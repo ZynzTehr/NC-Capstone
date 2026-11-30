@@ -1,8 +1,59 @@
 # First build
 
-This is the plan of record for the first build of the site, working name Paper Trail. It was written on 2026-11-30 from PRD Draft 7 and the decisions recorded since.
+This is the plan of record for the first build of the site, working name Paper Trail. It was written on 2026-11-30 from PRD Draft 7 and the decisions recorded since, and revised the same day after its review.
 
 The requirements (FR01 to FR10), the 12 acceptance checks (AC1 to AC12) and the two calculation fixtures are in `docs/product/PRD.md`. This spec cites those ids instead of restating them. Decisions and domain terms are in `CONTEXT.md`. The experience brief is `DESIGN.md`. The stack facts are in `docs/stack.md`, and the one decision record is `docs/adr/0001-one-static-document-on-the-pages-router.md`. Two rule files apply to every change: `.agents/rules/product-invariants.md` and `.agents/rules/authored-content.md`. If this spec and the PRD disagree, stop and ask the owner.
+
+This file is longer than one read in most agent tools, so read it to the end. Open Points, just ahead of Implementation Decisions, holds readings that bind tickets.
+
+## Revised Plan
+
+The owner changed four things on 2026-11-30, after the spec review. Where older wording below disagrees with this section, this section wins, and the tickets are written from it.
+
+- The framework is React and TypeScript on Vite+, not Next.js. The PRD names Next.js, and the owner chose to depart from it: the design used almost none of the framework and spent two tickets proving it harmless. Stack and One static document below are rewritten for this.
+- The address never changes. History entries carry a state object and no fragment, so there is no URL writer and screen ids are private.
+- The dates are new. A first showing is due on Wednesday Dec 2, an MVP on Friday Dec 4, and the deadline is Friday Dec 11, not Dec 16. Phases and Schedule and gates are rewritten for this.
+- The process is lighter. Gates 1 and 2 are a check, one review, a deploy and the owner's walk. The full tier 3 review is kept for tickets 02 and 31 and for Gate 3.
+
+Three round 2 points were settled the same day. The re-entry ceiling is 40 field entries until Gate 2 measures the real count. A note is one free-text field on an action record, added in ticket 22, printed only when selected and never re-entered. The owner keeps the hosting project alive after the deadline, because printed sheets carry its address.
+
+Tickets 14, 15 and 23 are now phase 2 and are written in full with the phase 1 tickets. An Open Points row that says it is settled "at Gate 1, when ticket 14, 15 or 23 is filled in" is settled when that ticket is written. Rows for the other tickets are settled at Gate 2, when the phase 3 outlines are filled in.
+
+## Who Does What
+
+The owner is the person who owns this repository. The owner signs off every tier 3 ticket and every gate, runs every hand check, and alone can authorize a push, a merge to `main`, a deploy or a new dependency.
+
+The tickets are built by AI coding agents working in the owner's checkout. One agent implements a ticket. A tier 2 review is a second agent reading the diff, and a tier 3 review is several reviewers and the owner's sign-off. At a gate several reviewers read the whole phase's work, some of them through other vendors' command-line tools, which is why sending repository text to such a tool needs the owner's word.
+
+The agents work under rules and skills in `.agents/`. That folder is local and is not part of this repository, apart from `LOCAL-RULES.md`, the two rule files named above and, once ticket 11 writes it, the verification skill. `MyNewAgent/` is an old local copy of the same folder, and no agent reads it. A second checkout would not contain the local files, so there are no worktree workers.
+
+"The owner's word in the current conversation" means the owner saying so in the working session where the action is taken. An earlier approval does not carry over.
+
+## Terms
+
+`CONTEXT.md` defines the domain terms. These are the ones it leaves out, and the words this spec uses in more than one way.
+
+- Release means release from jail or prison.
+- A release card is the prepaid card on which a facility pays out a person's money when they leave.
+- "Card" has three uses. The card pocket is the release card. A credit card appears only in the hardship path, as a bill. A route card is the authored page for one place's assistance route, which the PRD calls an application-navigation card.
+- The original issuer is the company that issued a credit card, as opposed to a collector.
+- A timing request is the PRD's voluntary payment request, which the PRD also calls the family request. A hardship request is its credit-card hardship request.
+- Dana, Renee and Tony are the PRD's fictional personas. Dana and Renee are also its two calculation fixtures. In the testing text a fixture is also shared test setup, such as the privacy guard.
+- The demonstration address, the production address, the demo URL, the site address, the live address and `siteUrl` are one address.
+- The policy is the Content-Security-Policy response header.
+- The phases here are build phases. The PRD's Phase 1 is this whole build, and its Phases 2 and 3 come after it.
+- A gate is the review that closes a phase. Gates 1, 2 and 3 close phases 1, 2 and 3, and Schedule and gates gives their steps and dates.
+- The plan-inputs and return-values contract named in Phases is the set of types that Module layout lists as frozen for tickets 03 and 05.
+- The logic packages are the three folders under `src/packages/`.
+- Guest paths are the paths a person can finish in phase 1 with nothing typed: food help, a fictional example and the blank sheet.
+- The money picture is the Will my money last? screen.
+- The Indiana rule is that Indiana's route carries no proof-return detail.
+- Tier means a verification tier from 1 to 3, except on a content record, where the tier is maintained guide or entry-only.
+- Verification means checking the build, except on an action record, where a verification request is an agency asking the person for proof.
+- Guard has three uses. The privacy guard is the shared setup every browser test runs under. The guard tests are the dependency allowlist, the name check and the banned-phrase test. A guard rejection is `apply` refusing a command.
+- A route is an assistance route, as `CONTEXT.md` defines it. A payment route is a way a cost can be paid.
+- Contact is the PRD's name for one of Dana's costs, $15 on Day 1. The PRD does not say what it buys.
+- A catch-up amount is money an issuer says must be paid later to make up for a lowered minimum. The site adds one only when the person reports it.
 
 ## Problem Statement
 
@@ -10,7 +61,7 @@ A person in their first week home after release has money problems that will not
 
 Useful tools and official services exist. The work between them is done by hand: the same facts are entered again, nothing shows what is still unresolved, and an answer from one place is not carried to the next. Many people in this position work on a library computer with a time limit, or on a phone with little data, and some have no phone of their own. They cannot be asked to create an account, and they have reasons to mistrust unfamiliar money services. What they can keep is paper.
 
-Nothing is built yet. The build window is three weeks and ends on 2026-12-16.
+Nothing is built yet. The build window ends on 2026-12-11.
 
 ## Solution
 
@@ -22,7 +73,7 @@ A free website that works on a narrow phone and on a library computer, with no a
 - read and print one guide to getting a release card balance back and to comparing bank accounts;
 - note what happened after an outside action, with no note ever changing a balance;
 - print a week sheet, filled or blank, that carries the numbered values needed to continue later;
-- come back with that paper, re-enter the values in a fresh browser, enter today's balances and see what remains.
+- come back with that paper, re-enter its numbered values in a fresh browser, with today's balances if they have changed, and see what remains.
 
 The site never moves money, files an application, negotiates with anyone or decides eligibility. Getting an answer stays outside its control.
 
@@ -49,7 +100,7 @@ The build delivers the PRD's 12 acceptance checks with evidence, one deployed de
 17. As a person with a pending application, I want a blank assistance worksheet I can print and fill in by hand without typing anything, so that I can track what my notice asks for. (FR01, FR05, AC12)
 18. As a person who took an outside action, I want to note what was started, what I reported as submitted, what evidence I hold and what came back as separate facts, so that opening a website is never recorded as filing. (FR05, AC6)
 19. As Dana, I want card-return and bank account questions in one printable guide, so that I can choose a route before spending or travelling. (FR01, FR10, AC11)
-20. As a person without a phone, I want a week sheet, filled or blank, with only the sections I choose, so that I can keep working away from the website. (FR06, AC8)
+20. As a person without a phone, I want a week sheet, filled or blank, and a choice of which sections of a filled sheet print, so that I can keep working away from the website. (FR06, AC8)
 21. As a returning person, I want to re-enter the numbered values from my sheet in a fresh browser and get the same remaining forecast, so that nothing has to be stored for me. (FR06, FR07, AC8)
 22. As a returning person, I want to enter today's balances, mark what is paid and see only what remains, with the plan end date kept unless I extend it, so that past spending is not subtracted twice. (FR06, AC7)
 23. As a person on a shared computer, I want nothing I type to be stored or sent, and a way to clear my work that says what it cannot reach, so that the next person sees nothing of mine. (FR07, FR08, AC9)
@@ -61,105 +112,135 @@ The build delivers the PRD's 12 acceptance checks with evidence, one deployed de
 
 ## Experience Acceptance
 
-The brief is `DESIGN.md`. It is the source for anything a person sees or prints, and UI tickets link to it.
+The brief is `DESIGN.md`. It is the source for anything a person sees or prints, and UI tickets link to it. This spec adds six things a person sees that the brief does not show yet: the static `404` page, the unexpected-error screen, the older-browser notice, the line that offers to print or copy before an outside link, the check line on the sheet and the compare prompt after re-entry. Their wording is written in the tickets that add them.
 
 - Audience and core task: a person in their first week home, on a library computer or a limited-data phone, who needs to see usable money, find the first short day, take one next step and leave with paper.
 - Direction: restrained. The organizing idea is that the screen is the sheet. Every screen is one section of the week sheet being filled in, and the print preview shows exactly what the printer produces.
 - Real content: authored official routes with their sources and checked dates, and the two fixtures, Dana and Renee, marked FICTIONAL on screen and on every printed page. There are no images and no downloaded fonts.
-- Prototype status: none was built. The six sketches in `docs/product/wireframes/` are the approved structure, confirmed on 2026-11-29. Visual balance is unproven until the rendered review at Gate 1. The brief's two hypotheses about trust and unknowns are untested with intended users.
+- Prototype status: none was built. The six sketches in `docs/product/wireframes/` are the approved structure, confirmed on 2026-11-29. Visual balance is unproven until the rendered review at Gate 1, which is the experience review in ticket 12 repeated at the gate. The brief's two hypotheses about trust and unknowns are untested with intended users.
 - Composition: one column up to 36rem on every screen size. A wide screen gets margins, not a second column.
 - Input: touch and keyboard. Amount fields open a decimal keypad on phones. Days inside the plan are chosen from a list.
 - Motion: nothing moves, so there is no reduced-motion variant to build.
 - Distinguishing interaction: none is invented. The identity is that the preview and the paper cannot disagree.
 
-Acceptance is the table at the end of `DESIGN.md`. Its checks and where their evidence is recorded:
+Acceptance is the table at the end of `DESIGN.md`, and this spec does not restate it. Each gate ticket records the rows that fall at its gate, beside its phase Exit. Two rows are evidenced in full only from Gate 2, because phase 1 has no entry screen and no sheet that holds fixture data: the browser check for the "does not include" line, which is a case in `enter-costs`, and the sheet tests on both fixtures. At Gate 1 the first is covered by its unit tests and the second by the blank week sheet. The automated keyboard-only journey of the core paths is first recorded at Gate 3, when ticket 30 adds it. At Gates 1 and 2 the keyboard row rests on the `start` suite and the owner's hand pass. The first-load size is also asserted by `pnpm check` on every run, so that budget is watched between the two gates at which the lab run measures it.
 
-| Outcome | Check | Evidence recorded |
-| --- | --- | --- |
-| Start to a dated first gap and a printable sheet with no account | Browser journey on the exported site at 360px and desktop width | Gate 2 |
-| Food help is two actions from Start with no money entered | Browser journey | Gate 1 |
-| Screen and paper agree | Sheet tests on both fixtures, a PDF of each sheet, one hand print | Each gate. The hand print depends on a printer |
-| A partial figure is never shown as complete | Unit tests per unknown, and a browser check for the "does not include" line | Gate 1 |
-| Usable on a narrow phone | No sideways scroll at 320px, every control at least 44 by 44 CSS pixels | Each gate |
-| Usable at 200 percent text size | Reflow check with the root size doubled | Each gate |
-| Usable by keyboard | Keyboard-only run of the three core paths with a visible focus ring | Each gate, automated and by hand |
-| Usable with a screen reader | VoiceOver in Safari through the three core paths | Each gate, by hand. Other screen readers are not tested |
-| Contrast holds | Text pairs at 4.5 to 1 or better, control edges at 3 to 1 or better | Automated scan and the token table in the brief |
-| Black-and-white paper is complete | Print emulation shows no meaning carried by colour | Each gate, plus the hand print |
-| Budgets are met | Lab run on a throttled mid-range phone profile on slow 4G: first load at most 200 KB compressed with no font or image requests, largest contentful paint under 2.5 seconds, interaction to next paint under 200 milliseconds, layout shift under 0.1 | Gate 1 and Gate 3 |
-
-The three core paths are: Start to food help; Start through money entry, a request and its answer to a printed week sheet; and paper back through Continue my work and Update from today. The brief uses the phrase without listing them, and the owner confirmed this list on 2026-11-30. At Gate 1 the keyboard and VoiceOver runs cover the first path, at Gate 2 the first two, and at Gate 3 all three. Each gate ticket records the rows of this table that fall at its gate, beside its phase Exit.
+The three core paths are: Start to food help; Start through money entry, a request and its answer to a printed week sheet; and paper back through Continue my work and Update from today. The third path walks both screens so that both are covered, although a person returning from paper needs only Continue my work. The brief uses the phrase without listing the paths, and the owner confirmed this list on 2026-11-30. At Gate 1 the owner's keyboard and VoiceOver passes cover the first path, at Gate 2 the first two, and at Gate 3 all three.
 
 Every screen in the brief is built in each state that can occur on it: empty, filled, partial, unresolved, error, fictional, stale content, withdrawn route, after print and outside link. Missing browser evidence is never recorded as a pass. At Gate 3 the running build is also scored on the six-criterion design rubric named in the brief, with typographic voice and motion held lower on purpose.
+
+## Open Points
+
+These are not settled by the PRD, `CONTEXT.md` or `DESIGN.md`. Each has the reading this spec uses and the place it is settled, and a ticket uses the reading unless the owner has said otherwise. They are listed roughly in the order they come due. None blocks ticket 01, and an open point never stops a run. The rows use names that Implementation Decisions defines below.
+
+Three points were settled when the owner approved this spec on 2026-11-30, and the text of this spec already states them. The three core paths are the ones listed under Experience Acceptance. A ticket that has to rename, remove or change the meaning of a contract frozen at the end of phase 1 stops and asks the owner, and an addition needs no stop. A verification request is a seventh independent fact of an action record, as AC6 lists it, although FR05 and the PRD's record table name six.
+
+| Point | Reading used here | Settled by |
+| --- | --- | --- |
+| Dana's main fixture does not say which pocket pays for food and contact | They permit either pocket and are left unassigned, so the combined figures in the PRD table are complete and the pocket ledgers are partial. Neither pocket runs short, and the example shows "payment method unresolved" for food and contact beneath the Day 11 headline. The pre-withdrawal test assigns them to card, as AC3 states. Assigned whole to cash, cash would run short on Day 7 at −$5. Assigned whole to card, the card would run short on Day 4 at −$1 | The owner, when the rows for tickets 03, 04 and 10 are written |
+| The recorded decision puts the earliest pocket shortfall beneath the headline and does not say where the unresolved line goes | Each shows when it applies, and both show when both apply, so an unresolved cost never hides an earlier pocket shortfall | The owner, when the rows for tickets 04 and 10 are written |
+| The loaded examples need a start date, and the PRD's fixtures give day numbers only | Both start on 2026-12-01, so the day labels on screen and paper are fixed and match the tests. After 2026-12-14 an update from today on a loaded example is dated after its plan end, and the row below on an update outside the plan applies | The owner, when the rows for tickets 03 and 10 are written |
+| The deploy project name and the production address | A neutral name that does not use the working name. Until the owner names it, `siteUrl` holds its placeholder | The owner, before ticket 02 |
+| Whether the header file also sets `Referrer-Policy: no-referrer` | Recommended, as a second guard behind the link component | Ticket 02, with its tier 3 review |
+| The colour values in `DESIGN.md` are sampled from the sketches | Each pair is confirmed with a contrast check before use | Ticket 06 |
+| Screen ids, and whether every sheet shares one preview screen | Short lowercase ids, one per screen in `DESIGN.md`, with one preview screen. The sheet it shows is held in memory, not in the address | Tickets 06 and 09, frozen at Gate 1 |
+| Whether the blank week sheet offers a choice of sections | It prints whole. Sections are chosen on the filled sheet only | The owner, when ticket 09 is written |
+| What the "source index" is | A list, shown with each route and guide, of its official starting pages with their addresses written out | Ticket 07 |
+| Whether a stale record blocks a deploy that only withdraws a route | A stale record fails `check-content` unless it is withdrawn, so a deploy that only withdraws a route is never blocked by that route | Ticket 07 |
+| What "food help" links to, and where the food-now step sits | "Food help" and "the food route" both mean the Choose my assistance route screen. The food-now step is a block on each Start food assistance screen. Ticket 07 shows the block. Ticket 08 adds its printable checklist and the route card sheets, on ticket 09's print layout | Tickets 07 and 08 |
+| The tool and the profile for the performance lab run | Chromium through the installed browser tooling, with the processor slowed four times and the network held to 1.6 Mbps down, 750 Kbps up and 150 ms of delay. A new dependency needs the owner's word | Gate 1 |
+| A day outside the plan cannot be picked from a list of plan days, but these can fall there: a later installment, expected pay, the hardship from and through dates, an action record's dates, a cost dated after the plan end and a withdrawal before the first snapshot. A hardship request and an action record can also be entered with no plan at all | A date outside the plan, or with no plan at all, is typed in a `DateField`. Days inside the plan are picked from the day list. "Date not known" stays a choice where the field allows unknown. This departs from `DESIGN.md`, which says only the plan start is typed | The owner, at Gate 1, when tickets 14, 15, 17, 19 and 22 are filled in |
+| What each of the eight hardship statuses means | Drafted: the worksheet is prepared and nothing has been sent. Asked: the person reports having asked. Pending: the issuer has said it is considering the request. Offered: the issuer has named terms. Accepted: the person has agreed to offered terms. Confirmed-effective: the person reports that the issuer confirmed the payment and its dates. Refused: the issuer said no. No answer: the person has stopped waiting | Gate 1, when ticket 19 is filled in |
+| `DESIGN.md` gives bracket words for five statuses | A timing request that is asked and has no answer yet prints `[PENDING]`. A status with no word in the brief prints its own name in capitals, such as `[DRAFTED]`, `[ASKED]` and `[ACCEPTED]` | Gate 1, when tickets 17 and 19 are filled in |
+| Whether a cost that has a request can be changed | Its amount, date and kind cannot be changed, and it cannot be deleted, until the request is removed. `apply` rejects the change | Gate 1, when tickets 16 and 18 are filled in |
+| FR04a does not limit a timing request to one-time costs | It takes a one-time cost only. A daily voluntary household cost is rejected with a line that says so | The owner, at Gate 1, when ticket 16 is filled in |
+| Whether a hardship request's through date may be unknown, and what a second request does | The through date may be unknown. The terms then apply to the request's occurrence when it falls on or after the from date, the affected results are partial and name the unknown end date, and the sheet prints the end as not known. A second hardship request is rejected until the first is removed | The owner, at Gate 1, when ticket 18 is filled in |
+| What sets the Day 1 lock | The first print of a sheet that carries the plan dates. A session rebuilt from paper starts locked. Ticket 14 builds the locked state of the plan start field, ticket 23 sets the lock on that print with a case in `week-sheet`, and ticket 27 starts a rebuilt session locked | Gate 1, when tickets 14 and 23 are filled in |
+| What "confirm card access again" does on an action record | It sends the person to the screen where balances are entered: the entry screen until ticket 28 exists, and Update from today after that. The record itself stores nothing that changes a balance | Gate 1, when ticket 22 is filled in |
+| The PRD lists source versions and the as-of time among the inputs printed for return | Both are printed and neither is typed. Versions are compared by eye, because nothing reads a typed version, and the time never enters arithmetic | The owner, at Gate 1, when ticket 23 is filled in |
+| Which requests get worked branches on paper | Every request with no answer yet, a drafted one included | Gate 1, when ticket 23 is filled in |
+| Which official starting links other bills get | The PRD names none for them, so none is inferred. Until the owner names a source, other bills show the general questions only | The owner, at Gate 1, when ticket 19 is filled in |
+| A past one-time cost marked "still owed" at an update has no stated day | It counts on the day of the new snapshot unless the person gives it another day | Gate 2, when ticket 26 is filled in |
+| Whether "drop" is offered for a past deferred installment | It is not. A deferred installment can only be marked paid or still owed, because deferred money remains owed. This narrows the recorded decision on past one-time costs | The owner, at Gate 2, when ticket 26 is filled in |
+| An update dated outside the plan | An update dated after the plan end, or before the previous snapshot, is rejected. After the plan end the screen offers extending to 21 days or starting a new plan | Gate 2, when ticket 26 is filled in |
+| The re-entry field-count ceiling | Counted in field entries on Dana's agreed $37 sheet. The owner decides whether that count is acceptable | The owner, at Gate 2 |
+| What "the demo build" means in the phase 3 Exit, and where `privacy-audit` runs | The sealed export of the commit under test. `privacy-audit` runs against it in ticket 31, and is repeated against the live address at Gate 3, after the deploy | Gate 2, when ticket 31 is filled in |
+| The shipped build has no withdrawn, conflicting or historical record for a browser test to reach | At seam B `stale-and-withdrawn` reaches the stale state by fixing the clock. It shows the withdrawn state from a second export built with a test register and written to a folder other than `out/`, so that the deploy script cannot upload it. That case is the one part of the suite that does not run on the demo build | Gate 2, when ticket 29 is filled in |
 
 ## Implementation Decisions
 
 ### Stack
 
-| Layer | Decision |
-| --- | --- |
-| Framework | Next.js 16.4.6 on the Pages Router, React 19.3, TypeScript 5.x at 5.8 or later. Never TypeScript 7 |
-| Rendering | Static export with `output: 'export'`, built with `next build --webpack`, one HTML document |
-| Styling | Plain CSS with CSS Modules and custom properties, the system font stack, no images |
-| Unit tests | The Node test runner on TypeScript files in the logic packages, run with an explicit glob |
-| Browser tests | Playwright 1.65 with `@axe-core/playwright`. Chromium is required and WebKit is best-effort |
-| Package manager | pnpm 12 pinned to an exact version, lockfile committed, frozen installs, each dependency build script reviewed and allowed by name |
-| Lint and format | The ESLint 9 command line with a flat config, `eslint-config-next`, extra `jsx-a11y` rules, the privacy bans, and Prettier |
-| Runtime | Node 26 on the development machine |
-| Hosting | Vercel, by uploading the tested `out/` folder from the command line to one fixed production address |
+The stack is React and TypeScript built by Vite+, the `vp` command, which bundles Vite, Vitest, Oxlint and Oxfmt. Version 1.2.0 is installed on the development machine. The build is static files in `out/`, set as Vite's output folder, from one hand-written `index.html`. Styling is plain CSS Modules. Unit tests run under Vitest. Playwright with axe drives the built site. Hosting is Vercel, by uploading the tested `out/` folder to one fixed address. The facts and sources are in `docs/stack.md`, and decision record 0002 replaces 0001. No stack fact has been confirmed by running a build yet.
 
-The reasons, sources, scaffold rules and six experiments are in `docs/stack.md`. Experiments 3 and 4 run in ticket 01, and experiments 1, 2, 5 and 6 run in ticket 02. Each has a named fallback there. No stack fact has been confirmed by running a build yet.
-
-The runtime dependencies are exactly `next`, `react` and `react-dom`. A test fails the check when that list changes. Any new dependency needs the owner's word.
-
-In the logic packages the TypeScript rules from `docs/stack.md` apply: no enums, namespaces or constructor parameter properties, relative imports written with the `.ts` extension, `import type` for types and no path aliases. Only UI code is `.tsx`.
+- In this spec `pnpm check` means the package script `check`, and `pnpm check:deployed` the script `check:deployed`. Vite+ runs them with its own package manager, as `vp run check`.
+- The runtime dependencies are exactly `react` and `react-dom`. The dependency allowlist test fails the check when that list changes, or when a development dependency is not on the approved list below.
+- The development dependencies approved with this spec are `vite-plus`, `@vitejs/plugin-react`, `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `@playwright/test` and `@axe-core/playwright`. Anything else needs the owner's word. The Vercel command-line tool is the one already installed on the development machine and is not a project dependency.
+- An agent that meets a dependency build script reports what the script does and waits. The owner allows it by name.
+- Lint is Oxlint with its accessibility rules for JSX turned on as errors, and formatting is Oxfmt. Both run through `vp check`.
+- WebKit runs the browser suites when it starts on this machine. A failure that only WebKit shows is reported in the ticket and does not fail `pnpm check`.
+- Four experiments replace the six in the old plan. Ticket 01 checks that the built `index.html` holds no inline script or style and runs under the policy with no violation. Ticket 02 checks that Oxlint can express every ban in the privacy table, that the host serves the headers, and that WebKit starts. If Oxlint cannot express a ban, a source-scan test under Vitest holds that ban instead. If WebKit does not start, the suites run on Chromium only. A failure of the other two stops the ticket, which asks the owner. For the headers the recommended fallback is Cloudflare Pages with a `_headers` file.
 
 ### One static document
 
-The whole app is one HTML document, as the decision record sets out. Screens switch in memory and the URL fragment names the current screen, so nothing is requested after the first load.
+The whole app is one HTML document. Screens switch in memory, the address never changes, and nothing is requested after the first load.
 
-- The screen list is closed. The address is always the origin plus an optional `#<screen id>`, and no entered value ever appears in it.
-- Only the shell writes history. It uses `history.pushState` with a state object the app owns, and at startup it replaces the first entry's state the same way with the start screen's fragment. Plain `#anchor` links are not used.
-- The app does not use `next/link`, `next/router`, `next/image`, `next/script`, `next/font` or styled-jsx, and keeps `style` props out of markup rendered at build time.
-- The app supplies its own `404` and `_error` pages, styled from CSS files. An error screen offers a plain button, because the policy blocks a form-based reload.
-- Back and Forward move through app-written entries, the first one included, with no reload and no request.
+- The screen list is closed. The address is always the origin, with no path, query or fragment.
+- Only the shell writes history. It uses `history.pushState` with a state object and no address, and at startup it replaces the first entry's state the same way. There is no router library and no `#anchor` link.
+- The state object holds three things only: a marker that it is the app's, a screen id from the closed list, and an id for the current page load, which is a random value made at startup. It never holds a value a person entered or a screen's subject. Which place, which cost and which sheet a screen shows live in memory, in the shell's holder that ticket 06 builds. From ticket 10 the session sits in the same holder.
+- Back and Forward move through app-written entries, the first one included, with no reload and no request. The shell takes the screen from the entry's state object. An entry written by an earlier page load, an unknown screen id and a screen that cannot be shown with the current session all open Start, and the shell replaces that entry.
+- Every page load opens Start.
 - A screen change moves focus to the new heading and sets the page title.
-- A reload shows the start screen with nothing kept. The browser's leave-page prompt is set while work is in memory.
-- Supported browsers are Chrome, Edge and Firefox 111 or later and Safari 16.4 or later. An older browser shows the prerendered start screen and a static notice with the official links.
+- A reload shows the start screen with nothing kept. The browser's leave-page prompt is set while work is in memory, which means any session that is not empty, a loaded example included.
+- Leaving the document ends the session. The shell drops the session on `pagehide`, and a page restored from the browser's back/forward cache shows Start with an empty session. A browser test dispatches `pagehide` and a restoring `pageshow` and checks both in Chromium. Safari and a phone browser are checked by hand at each gate, and Firefox is unverified.
+- An unexpected error on a screen does not end the session. The session provider sits outside the error boundary. The error screen offers the copy-by-hand view of the return block first, then a way back to Start with the session kept, and last a reload button that says it clears the work and asks first, as Clear my work does. Ticket 06 builds the boundary and the screen with its way back and its reload button. Ticket 10 adds the test that a thrown screen keeps the session. Ticket 23 adds the copy-by-hand view to that screen, and the assertion that the return values are still shown.
+- A static `404.html` offers a plain link back to the site.
+- The document is marked `translate="no"`, because a browser's translate feature sends page text to its vendor and can break a rendered page. The cost is that a person who reads through machine translation gets none.
+- Supported browsers are the ones Vite's default build target covers. Firefox is not run by this build's tests or hand passes, so it is recorded as unverified.
+- A browser that cannot run the app shows what `index.html` holds on its own: the name, a notice, and the two national official links with their checked date. The notice says that the task buttons have not started in this browser. The app hides the notice when it starts. The two links are written in `index.html` with the same new-tab, no-referrer and no-opener attributes that the link component sets, and a test compares their addresses with the register. Ticket 07 adds them, and a browser test with scripts disabled checks the notice and the links.
 - The site is English only.
 
 ### Module layout
 
-Business logic has no React or Next.js import.
+Business logic has no React import.
 
 ```text
 app.config.ts          name, siteUrl
-src/pages/             Next entry only: the document, the app wrapper, the index page, 404 and _error
-src/ui/shell/          session provider, screen list, fragment sync, focus and title, error boundary
+public/                404.html, and the header file if ticket 02 finds that the build carries it
+index.html, src/main.tsx  the one document and its entry script
+src/ui/shell/          session provider, screen list, history, focus and title, error boundary
 src/ui/screens/<id>/   one folder per screen
-src/ui/parts/          MoneyField, DayPicker, StatusChoice, ExternalLink, ProjectedAmount, SheetView
+src/ui/parts/          the shared parts listed under Shared parts and accessibility
 src/packages/domain/   engine and types; imports nothing
 src/packages/content/  authored register; may import domain date types
 src/packages/sheets/   print view-models; may import both
 e2e/                   browser tests
-scripts/               seal-export, check-content, serve-out
+scripts/               check-content, serve-out, deploy, check-deployed, and seal-export if ticket 02 needs it
 ```
 
-- `domain` exports `parseMoney`, `formatMoney`, `planWindow`, `apply(session, command)`, `forecast(input)`, `toReturnValues`, `fromReturnValues` and the two fixtures. `apply` returns the new session, or a typed rejection with the session untouched. `forecast` reads no clock and does no I/O. The return-values type is fixed with the other domain types in phase 1. Ticket 23 implements `toReturnValues` and `fromReturnValues` and owns the `return-values` suite.
-- `content` exports `routes(today)`, `route(id, today)`, `cardGuide(today)`, the request templates, the assistance worksheet and the register. `route` returns a maintained, entry-only, stale-fallback or withdrawn view.
+- `domain` exports `parseMoney`, `formatMoney`, `planWindow`, `apply(session, command)`, `toForecastInput(session)`, `forecast(input)`, `toReturnValues`, `fromReturnValues` and the two fixtures. `apply` returns the new session, or a typed rejection with the session untouched. `forecast` reads no clock and does no I/O.
+- `content` exports `routes(today)`, `route(id, today)`, `cardGuide(today)`, the request templates, the assistance worksheet and the register. `route` returns a maintained, entry-only, stale-fallback or withdrawn view. Each function takes the register as a last parameter that defaults to the shipped one, so a unit test can supply a withdrawn, conflicting or historical record.
 - `sheets` functions each return a plain `SheetModel` that the preview and the paper both render, plus `toPlainText` for the copy-by-hand view.
-- `domain` may not import `content`. `content` cannot see session types.
-- Frozen at the end of phase 1: the domain types, the return-values type among them, the command union, `SheetModel`, the screen list and `app.config.ts`. Later tickets build on them. A later ticket that finds it has to change one stops and asks the owner. Each gate's drift report compares the code with this spec.
-- File naming and the place of the global and print stylesheets are set by the scaffold in ticket 01.
+- `domain` may not import `content`. `content` cannot see session types. Lint rules hold both boundaries, as Privacy by construction says.
+- Frozen at the end of phase 1, each written in full in the text of its owning ticket so that the implementer designs nothing:
+  - ticket 03: the domain types, the session, the command union with its rejection kinds, `apply`, `toForecastInput`, and the forecast input and result types;
+  - ticket 05: the return-values type and its pair of functions for plan inputs, with a round trip on every fixture scenario that needs no request as the unit suite `return-values`;
+  - ticket 09: `SheetModel` and `toPlainText`;
+  - ticket 06: the screen list;
+  - ticket 01: `app.config.ts`.
+- Frozen means that existing names, fields and meanings do not change. Adding a command, a rejection kind, an optional field, a union member, a sheet section or a screen is not a change and needs no stop. A rename, a removal or a change of meaning stops the ticket, which asks the owner. Setting `siteUrl` in ticket 02 and merging two screens under the Dec 11 shrink are expected and are not changes.
+- Ticket 23 extends the return values with request and action statuses, brings the agreed and confirmed scenarios into the round trip, and renders the block. The phase 1 Exit names three unit suites, and `pnpm check` runs `return-values` with them.
+- Each gate's drift report compares the code and the tickets with this spec.
+- File names and the place of unit tests are set under Build, check and deploy. Ticket 01's text fixes where the global and print stylesheets sit.
 
 ### Domain model
 
-The sketch fixes the states and their names. It is not final code and did not come from a prototype. Ticket 03 writes the real types.
+The sketch fixes the states and their names. It is not final code and did not come from a prototype. Ticket 03's text carries the full types.
 
 ```ts
 type Amount = { kind: 'known'; cents: Cents } | { kind: 'unknown' } | { kind: 'notEntered' } | { kind: 'notApplicable' }
 type PlanWindow = { start: LocalDate; lengthDays: 14 | 21 }
-type CardFunds = { kind: 'none' } | { kind: 'card'; amount: Amount; access: 'available' | 'unavailable' | 'unknown' }
+type CardFunds = { amount: Amount; access: 'available' | 'unavailable' | 'unknown' }  // a notApplicable amount is "No card"
 type DatedCost = { id; label; amount: Amount; schedule: Once | Daily
   permitted: 'cash' | 'card' | 'either' | 'otherOrBank' | 'unknown'; assigned: 'cash' | 'card' | 'unassigned'
   kind: 'everyday' | 'voluntaryHousehold' | 'currentCardMinimum' | 'otherBill' | 'oldDormant' | 'collector' | 'courtOrdered' | 'uncertain'
@@ -175,22 +256,27 @@ type Projected = { kind: 'complete'; cents } | { kind: 'partial'; cents; missing
 
 - `Cents` is an integer. Dollars exist only in the formatter. Zero is a known amount.
 - On an amount field, blank means not entered, "I don't know" means unknown and "No card" means not applicable. None of the three has a number.
+- A `notApplicable` amount arises only for the card amount, as "No card". It is the one representation of having no card, so card funds have no separate no-card kind. `apply` rejects it on every other amount, and it is never read as zero. Card access that was not answered is unknown. With no card, access is not asked.
 - A money snapshot holds the as-of date, an optional time, the cash amount and the card funds with their access. The time is printed and never used in arithmetic. Arithmetic uses the date and the paid marks for that day, which are recorded on each cost.
 - A withdrawal holds its date, the cash received, the fee as an `Amount` and whether a snapshot already reflects it.
 - An income expectation holds an amount, expected and usable dates, a method and whether it is confirmed. Any of them may be unknown. It is recorded and shown as not counted.
-- An action record holds the route and channel, the date started, the reported submission or request date or unknown, whether evidence is held, whether a verification request was reported and its date or unknown, the response and its date, and issued, usable and access status.
+- An action record holds the route and channel, the date started, the reported submission or request date or unknown, whether evidence is held, whether a verification request was reported and its date or unknown, the response and its date, issued, usable and access status, and one optional free-text note that prints only when selected and is never re-entered.
 - `everyday` is the cost kind for food, transport and contact. It enters neither request template.
 - The later installment of a timing request is the deferred amount and its date.
 - The original minimum of a hardship request is the cost's own amount.
+- `unknownTerms` is a list of ids from the fixed questions on the hardship worksheet, not free text.
+- Each entry in a `Projected`'s `missing` list carries a reason: an amount or a date left out of the sum; card money left out because access is not confirmed; or a cost that is in the sum but that no pocket can be shown to pay. A fourth reason is a confirmed payment that is applied although its end date is unknown. The first two and the fourth print under "does not include", the fourth as the end date of the confirmed payment. The third prints under "payment method unresolved" and never under "does not include".
 - Dates are local calendar dates with no time zone. `DateValue` is a date or unknown.
+- The fixtures are exported as forecast inputs for every scenario in the PRD's tables, and as sessions for the scenarios that need no request. Tickets 16 and 18 add the sessions for the request scenarios. Both fixtures start on Tuesday 2026-12-01. The loaded Dana example is the original scenario from the post-withdrawal snapshot, with expected pay on Day 15 unconfirmed, no request and no withdrawal record, because its snapshot is taken after the withdrawal. The loaded Renee example is the original scenario with no request. The return snapshots split as cash $32 and card $38 for Dana's Day 7 end, cash $36 and card $38 for the mid-day case, and cash $45 with no card for Renee's Day 9 end. The Day 7 end split is the one sketch w3 shows. The start date, the mid-day split and Renee's "No card" are this spec's choices, not PRD figures. The Dana splits are the agreed $37 case with every cost through Day 7 paid from cash.
+- An amount prints with a dollar sign, a comma for thousands, and cents only when they are not zero: `$33`, `$1,250`, `$731.19`. A negative prints as `−$37 short`. A result with no figure prints "no figure yet" with its reason. Ticket 03's text carries the full rules for `formatMoney` and for printing a plain amount, and ticket 14's the accepted and rejected inputs of `parseMoney`.
 
 ### Forecast rules
 
 - The session stores facts, and `forecast` derives every occurrence and balance from them. Nothing is applied by mutating a schedule, so the order of events cannot apply a change twice or lose the original.
 - Money enters only through a snapshot. No command adds income. Income expectations and action records are not part of the forecast's input type, so expected pay and pending or approved aid cannot reach a balance.
-- `forecast` takes a snapshot, the plan window, the costs, the withdrawals, the effective installments and the confirmed hardship terms as plain data. Tickets 16, 18 and 26 own the rules that produce the last two and the return snapshot.
-- Day 1 is the first snapshot's as-of date, and that date is the plan start. At first entry it is one field, not two, and the person can correct it until they first use a print action. The plan window is 14 days, or a fixed 21 days for delayed pay. Its start and end dates are stored and printed. A later snapshot has its own as-of date and never moves them.
-- A 14 day plan is extended to 21 only when the person confirms it, after the added days are shown. A daily cost entered "through plan end" follows the extension. A daily cost with a fixed last day does not. Dana's food and bus costs are entered through plan end, so the PRD's 21 day row includes $70 of Day 15 to 21 essentials.
+- `forecast` takes a snapshot, the plan window, the costs, the withdrawals, the effective installments and the confirmed hardship terms as plain data, and `toForecastInput` builds that data from a session. Tickets 16, 18 and 26 own the rules that produce the last two and the return snapshot.
+- Day 1 is the first snapshot's as-of date, and that date is the plan start. At first entry it is one field, not two, and the person can correct it until Day 1 locks. Open Points gives the reading for what locks it. The plan window is 14 days, or a fixed 21 days for delayed pay. Its start and end dates are stored and printed. A later snapshot has its own as-of date and never moves them.
+- A 14 day plan is extended to 21 only when the person confirms it, after the added days are shown. Ticket 26 owns the rule and ticket 28 the step, with a case in `update-from-today`. A daily cost entered "through plan end" follows the extension. A daily cost with a fixed last day does not. Dana's food and bus costs are entered through plan end, so the PRD's 21 day row includes $70 of Day 15 to 21 essentials.
 - There are three ledgers: cash, card and combined. Each day's balance in each ledger is a `Projected`.
 - The usable total is cash plus card funds whose access is available.
 - A cost is assigned to one pocket as a whole. To pay part from each pocket the person enters two costs, or two date ranges for a daily cost. The engine never splits or allocates.
@@ -199,26 +285,34 @@ type Projected = { kind: 'complete'; cents } | { kind: 'partial'; cents; missing
 - A withdrawal takes the cash received plus the fee from the card and adds the cash received to cash. Only the fee is lost. A withdrawal dated before the snapshot's as-of date is marked as already reflected and is not applied again. For one on the same day the person is asked.
 - A cost dated after the plan end is listed as owed later and stays out of the end balance. A cost with no date is listed as unscheduled.
 - Issued-benefit status is recorded on an action record and never offsets a food cost. The person may change the remaining food costs themselves, and that change moves the projection once.
-- `formatMoney` takes a `Projected`, never a bare number, and one component prints it. A partial figure cannot appear without its "does not include" line.
+- `formatMoney` takes a `Projected`, never a bare number, and one component, `ProjectedAmount`, prints it. A partial figure cannot appear without the line that names what is missing: "does not include" or "payment method unresolved".
 
-How an unknown reaches a result:
+How an unknown reaches each ledger:
 
-| Condition | What the forecast shows |
-| --- | --- |
-| Cash unknown or not entered | Cash and combined unavailable, with no figure |
-| Card access unknown | Card outside the confirmed total. Combined from cash only, partial |
-| Card unavailable | Card excluded and the total complete. Costs assigned to card become unresolved |
-| Card amount unknown or not entered, with access available | Card and combined unavailable, with no figure. The cash ledger is unaffected |
-| Cost amount unknown or not entered | Left out of sums. Balances from its date on are partial |
-| Cost date unknown | Listed as unscheduled. Every balance partial |
-| Cost permits either pocket and is unassigned | Combined subtracts it and stays complete. Both pocket ledgers partial. The cost is listed as unresolved until it is assigned |
-| Cost needs a bank or its route is unknown | Never taken from a pocket. Listed as unresolved, counted in the combined gap, result partial |
+| Condition | Cash ledger | Card ledger | Combined ledger |
+| --- | --- | --- | --- |
+| Cash unknown or not entered | No figure | Unaffected | No figure |
+| No card | Unaffected | None | Equals cash |
+| Card access unavailable | Unaffected | No figure | Cash only, complete |
+| Card access unknown or not answered | Unaffected | No figure | Cash only, partial: does not include card money |
+| Card amount unknown or not entered, with access available | Unaffected | No figure | No figure |
+| Cost amount unknown or not entered | Partial from its date on, if the cost is paid from cash: does not include it | Partial from its date on, if the cost is paid from card: does not include it | Partial from its date on: does not include it |
+| Cost date unknown | Partial for every day, if the cost is paid from cash | Partial for every day, if the cost is paid from card | Partial for every day. The cost is listed as unscheduled |
+| Cost permits either pocket and is unassigned | Partial: does not include it | Partial: does not include it | Subtracts it and stays complete. Listed as unresolved until assigned |
+| Cost needs a bank, or its route is unknown | Unaffected | Unaffected | Subtracts it. Partial: payment method unresolved |
+| Cost assigned to card, or payable by card only, with no card, an unavailable card or unknown access | Unaffected | No figure, or none when there is no card | Subtracts it. Partial: payment method unresolved |
+| Withdrawal with an unknown fee | Complete | Partial from that day: does not include the fee | Partial from that day: does not include the fee |
+| Not applicable on any amount but the card amount | Reaches no ledger: `apply` rejects it | The same | The same |
+
+The No card row comes first: with no card, access is not asked and has no effect. The two access rows come before the card amount row: when access is unavailable or unknown, the card amount does not change the result. The rows for a card amount that was not entered, access that was not answered, a card-assigned cost with no usable card, a withdrawal with an unknown fee and a misplaced not applicable were added in the spec review of 2026-11-30. The owner confirms them when the rows for tickets 04 and 05 are written.
 
 ### Requests
 
+For both kinds of request, any status can follow any other, and the forecast follows the current status.
+
 Timing request, the voluntary template (FR04a):
 
-- `apply` accepts it only for a `voluntaryHousehold` cost with a known amount and date. A court-ordered or uncertain cost is rejected and keeps its date and amount.
+- `apply` accepts it only for a one-time `voluntaryHousehold` cost with a known amount and date. A daily cost is rejected. A court-ordered or uncertain cost is rejected and keeps its date and amount.
 - There is one request per cost, in two installments: the original date and one later date the person enters. The installments total the original amount. The template changes timing, never the amount owed. The request can also move the whole payment, so that nothing stays on the original date and the full amount moves to the later one. `timing-request` has a row for a full move and a row for a split.
 - Original, proposed and effective installments are separate. While a request is drafted or asked, the original terms stay in effect. A timing request has no separate pending status: pending means `asked`, with no answer recorded yet. Agreement in full makes the proposed installments effective. For agreement in part the person enters the agreed installments, which must also total the original.
 - Refusal and no answer keep the original terms and all work, and offer food help.
@@ -230,22 +324,25 @@ Hardship request, the card template (FR04b):
 - `apply` accepts it only for a `currentCardMinimum` cost whose issuer is the original issuer. Old, dormant, collector, court-related or uncertain debts are rejected, keep their reported facts, and get official help links with no instruction to acknowledge or pay.
 - There is one hardship request per session. It is reachable from Start with no other route completed, and the minimum is entered there.
 - The typed answers are the proposed payment, the status, the confirmed payment with its from and through dates, any reported fee or catch-up amount, and the confirmation date. The call or message wording is editable, and the person may add an optional generic reason, so no personal history is typed. Everything else is printed questions.
-- The eight statuses stay distinguishable: drafted, asked, pending, offered, accepted, confirmed-effective, refused and no answer. Only confirmed-effective changes the forecast, and only for matching occurrences inside its dates. A change that starts on Day 15 leaves a Day 9 occurrence unchanged.
-- A later minimum inside the plan whose amount is unknown, and a fee whose amount is unknown, keep the affected results partial. A reported fee or catch-up amount is added once to its occurrence. The original charge is never applied in addition to the confirmed one.
+- The eight statuses stay distinguishable: drafted, asked, pending, offered, accepted, confirmed-effective, refused and no answer. Open Points gives the meaning this spec uses for each. Only confirmed-effective changes the forecast, and only for matching occurrences. Matching means an occurrence of the request's own cost dated inside the confirmed from and through dates, or on or after the from date when the through date is unknown. A change that starts on Day 15 leaves a Day 9 occurrence unchanged.
+- A later minimum inside the plan is a separate cost. When its amount is unknown, the unknown cost amount row under Forecast rules applies. A fee whose amount is unknown keeps the affected results partial too. A reported fee or catch-up amount is added once to its occurrence. The original charge is never applied in addition to the confirmed one.
 - Nothing is inferred from the difference between two minimums: no interest, payoff, forgiveness or catch-up.
-- The debt-owed note is fixed wording on screen and paper.
+- The debt-owed note is fixed wording on screen and paper. Its text is written in ticket 19, as Content register says.
 - Refused and no answer keep the original minimum and all work, and offer food help.
-- A cost of kind `otherBill` opens neither template. It gets general questions and official starting links. A card minimum whose issuer is not the original issuer, or is unknown, does not open the hardship template either. It keeps its facts and gets the same official help links as a rejected debt. Ticket 19 owns both cases, with a `card-bill-journey` case for each.
+- A cost of kind `otherBill` opens neither template. It gets general questions, and official starting links once the owner names a source. A card minimum whose issuer is not the original issuer, or is unknown, does not open the hardship template either. It keeps its facts and gets the same official help links as a rejected debt. Ticket 19 owns both cases, with a `card-bill-journey` case for each.
 
 ### Session and updates
 
 - All state lives in one in-memory session changed only through `apply`. A rejected command or an input error leaves every other part of the work as it was.
 - Loading a fictional example sets the session and marks it FICTIONAL. Examples are plain loadable fixtures with no guided tour.
 - Clear my work asks first and says what clearing cannot reach: printed copies, pages waiting in a printer queue, downloads and browser history. It clears only this app's session.
-- Update from today takes a new snapshot that replaces the starting point. Each new snapshot asks for card access again, so an earlier answer is not carried forward after a freeze, closure or return request. The person marks which of today's costs are paid. Only unpaid occurrences from that day forward are applied. Paid occurrences drop, deferred obligations stay, and the plan end date holds.
+- Continue my work rebuilds a session from paper through `fromReturnValues`. It is the entry form with these differences. The day the balances were counted is its own field, because on a later sheet that day is not Day 1. The time is not typed. A one-time cost dated before the counted-on day is asked about as at an update. After the lines that first entry has, short sections take what first entry never asks: each request's status and terms with their paid marks, and any action summary the person chooses to copy. Its fields follow the return block line by line.
+- A person returning on a later day types today's balances and today's day into that form, from the new-values column of their sheet, and enters the costs still unpaid, with any cost that a request names, paid or not. They do not type the printed balances first. A daily cost's range starts at its first unpaid day, which settles whether that day's cost is already paid. A one-time cost dated before the counted-on day is asked about as at an update. Typed unchanged, the printed values rebuild the printed forecast, which is the round trip AC8 asks for.
+- Update from today is for a session that is already open, rebuilt or not. It takes a new snapshot that replaces the starting point. Each new snapshot asks for card access again, so an earlier answer is not carried forward after a freeze, closure or return request. The person marks which of today's costs are paid. Only unpaid occurrences from that day forward are applied. Paid occurrences drop, deferred obligations stay, and the plan end date holds.
 - At an update, a past one-time cost that is not marked paid is asked about: paid, still owed or drop. Left unanswered it stays listed and the result is partial.
-- Continue my work is the same form as first entry, in the order of the sheet's return block, and rebuilds the session through `fromReturnValues`.
 - Update from today offers checking the employer's pay method and usable date as a next action before expected pay.
+- Sketch w3 draws Continue my work and Update from today as one screen. They stay two tickets, and merging them into that one screen stays the Dec 11 shrink.
+- `paper-return` types each of its return states, Dana's Day 7 first, through Continue my work from the fixture's literal values, prints the sheet, and re-enters the printed block in a new browser context. It does not need Update from today.
 
 ### Action records
 
@@ -257,13 +354,17 @@ Hardship request, the card template (FR04b):
 ### Content register
 
 - Every route, request template and card example is a record with an id, version, owner, primary source, checked date, review status, applicability and tier, as `.agents/rules/authored-content.md` requires. The register is the list of all of them. The owner of every record in this build is the project owner.
+- Ids are short lowercase words joined by hyphens. A version is a whole number that starts at 1 and rises with each change to a record's wording or source. The two maintained routes and the two card examples start as current guidance, and the national route starts as a directory entry. Every other record's starting status is set in the text of the ticket that adds it.
 - The content is two maintained assistance routes (San Mateo County and Indiana), one entry-only national route, a food-now step, two request templates, one blank assistance worksheet and one card-return and banking guide with two program examples, JPY8 and Release Pay. The food-now step is Second Harvest's locator for San Mateo County and the USAGov emergency food starting point everywhere else. The official sources are the links in the PRD. The card guide's question for unknown terms has editable wording.
+- Content is drafted from the PRD's text and from nothing else. A fact the PRD does not state for that place, such as a phone or fax number, an address, an opening hour or a deadline, is not written: the card names the channel and links to the official page that lists it. The owner confirms each record against its source and stamps the checked date. Until then a record carries the PRD's date, 2026-11-25.
+- Fixed strings are written in the text of the ticket that adds them, and the owner reads them at that phase's gate: the route cards' text in tickets 07 and 08; the default request wording and the recipient roles in ticket 17; the debt-owed note, the generic reasons and the general questions for other bills in ticket 19; the card guide's questions in ticket 20; and the worksheet's rows in ticket 21.
 - The location choices are San Mateo County, Indiana and Somewhere else. Somewhere else is entry-only and includes every other California county. No county inherits San Mateo's instructions, and Indiana carries no proof-return detail. Each of the three, Somewhere else included, offers the blank assistance worksheet before any field.
 - Official URLs are created only in `content`. Card examples have no cents fields, so no fee from content can reach a calculation. A fee enters the forecast only as a typed withdrawal fee or a reported extra.
 - Review status takes the five values in FR10: current guidance, directory entry, historical lead, unknown and conflict. A record that is a historical lead, unknown or in conflict shows its questions and its official source and no rate. No place or brand input selects a card example.
 - The three JSON files in `docs/product/` are research ledgers. They are never imported and never shipped.
-- Freshness uses the device date at view time. More than 30 days past its checked date, a route or example shows the warning and the official source in place of detailed steps or rates. Day 30 is current and day 31 is stale. The same rule fails `check-content`, a script that reads the real date and runs before each deploy. It is separate from `pnpm check`, whose tests inject the date. A withdrawn route is closed to new use and keeps existing notes and dated paper.
-- A broken link cannot be detected without a request, so every outside link carries a permanent "Link not working?" line that points to the source index.
+- Freshness uses the device date at view time and applies to every record. Day 30 after the checked date is current and day 31 is stale. A stale maintained route or card example shows the warning and the official source in place of its detailed steps or rates. A stale template, worksheet, guide question list or entry-only route keeps its text and adds the warning, because it carries no local step or rate. A stale record that is not withdrawn fails `check-content`, a script that reads the real date and runs before each deploy. It is separate from `pnpm check`, whose tests inject the date.
+- A record also carries a withdrawn mark, which the owner sets by an edit and a redeploy. A withdrawn route is not offered on the route chooser. An action record that names it, whether typed in this session or re-entered from paper, is kept and shown with the withdrawal notice and the source index.
+- A broken link cannot be detected without a request, so every outside link carries a permanent "Link not working?" line that points to the source index. When work is in memory, each outside link is preceded by one line offering to print or copy the work first. Ticket 23 adds that line, with a case in `week-sheet`, because it builds the first sheet that carries the return block.
 - A banned-phrase test over the content module backs the wording rules: submitted is not accepted, opening a link is not filing, a deferral is not savings, a zero buffer is not safe, and a lower minimum is not forgiveness. The test also fails on an eligibility, approval or fee-waiver claim and on any instruction to acknowledge or pay a disputed debt.
 - No field asks for a name, birth date, address, SSN, card number, case number, credential or upload. Every field has autocomplete and spellcheck turned off.
 
@@ -271,22 +372,43 @@ Hardship request, the card template (FR04b):
 
 - A sheet is ordinary DOM on a preview screen, and the preview is what prints: letter paper, black on white, status in words and bracketed tags, no QR code and no PDF library.
 - The sheets are the week sheet, filled or blank, the blank assistance worksheet, each route card, the food-now checklist, each request, and the card guide. All use one print layout.
-- The person selects which sections of the week sheet print. The card guide's balance-return questions and its banking questions are two of those sections. Notes stay out unless selected.
-- The filled week sheet shows balances, needs, the first gap, payment restrictions, original, proposed and effective terms, the hardship request's confirmed payment and dates with its unknown terms and the debt-owed note, request and action status, the next official step, route scope and versions, and space for handwriting.
+- The week sheet's sections are: balances and plan dates; costs with the day-by-day table; the first gap and payment restrictions; requests; action summaries; the next official step with route scope and versions; the return block; and handwriting space. The person selects which of them print. Off unless selected: the card guide's balance-return questions, its banking questions, the application summary and notes. The return block can be left off a sheet meant for a helper.
+- The requests section shows original, proposed and effective terms, and for a hardship request its confirmed payment and dates, its unknown terms and the debt-owed note.
 - Worked branches on paper are a day-by-day table with a blank "actual" column, plus the original and proposed end figures for each request that has no answer yet.
-- An optional section holds selected facts for an official application, labelled "money on hand, not income". Cutting it needs the owner's approval, because it is not on the PRD's cut list.
-- The return block is one boxed, numbered list titled "To continue on the website", in the order of the Continue my work form, with a blank column for new values. A daily cost is one range line. It carries the balances and card access, the as-of point, the plan dates, unpaid occurrences and their assignments, effective installments or hardship occurrence changes, request and action statuses, and source versions.
-- `toReturnValues` and `fromReturnValues` round-trip: the forecast rebuilt from printed values equals the forecast that was printed, for both fixtures.
-- Gate 2 records the number of numbered lines in the return block of Dana's agreed $37 sheet as the ceiling. Ticket 27's `paper-return` test counts the field entries for Dana's Day 7 return and fails above it.
-- Each page footer carries the site address, the sheet date, any content versions and the line "Self-prepared and user-reported".
-- After `window.print()` the app shows one neutral line and never claims that printing happened. A cancelled or failed print keeps the session. Every sheet has a copy-by-hand view built from its `toPlainText`. On the week sheet that view is the return block as large plain text.
+- The application summary is the optional section of facts for an official application, labelled "money on hand, not income". It can hold cash on hand, card funds with their access and the day they were counted, and expected pay marked as not received. The person ticks which of them print. Cutting the section needs the owner's approval, because it is not on the PRD's cut list.
+- The blank week sheet has the same sections and the same numbered return lines, empty: eight cost lines, one request block and a day table of 21 rows whose last seven are marked for a 21 day plan. It prints whole.
+
+The return block is one boxed, numbered list titled "To continue on the website", with a blank column for new values. Its lines are in the order of the Continue my work form:
+
+| Line | Values | On re-entry |
+| --- | --- | --- |
+| 1. Plan start, Day 1 | A date | Required |
+| 2. Plan length | 14 or 21 days | Required |
+| 3. Balances counted on | A day in the plan, and an optional time | Required. The time is not typed |
+| 4. Cash | An amount or "I don't know" | Required |
+| 5. Card | An amount, "I don't know" or "No card" | Required |
+| 6. Card access | Available, unavailable or unknown | Required when there is a card |
+| 7. Withdrawal not yet in these balances | Day, cash received, and fee or "I don't know" | Only when one is recorded |
+| 8. Expected pay | Day, amount, usable day, method and whether it is confirmed, each of which may be unknown | Optional |
+| 9 and on. One line for each cost still owed | Label; amount or "I don't know"; one day, a first and last day, "through plan end" or "no date"; can be paid by; paid from; kind; issuer for a card minimum | Required. A daily cost is one line whose range starts at its first unpaid day. A paid one-time cost has no line, unless a request names it: that cost keeps its line, and its paid state is typed once, in its request block |
+| Then one block for each request | The cost's line number; the status; a timing request's proposed installments, and its agreed ones with a paid mark; a hardship request's proposed payment, confirmed payment with a paid mark, its from and through days and its confirmation date, reported fees and catch-up amounts, and the worksheet questions still unanswered | Required when the sheet has a request |
+| Then action summaries | The facts of each action record the person chose to print | Optional |
+| Last, source versions and the check line | Each content version the sheet used; the sheet's end figure and first short day, with the line that names what is missing when that figure is partial or absent | Not typed. The person compares them with what the site shows |
+
+- The re-entry ceiling and its test both count field entries, meaning every value typed or chosen. The ceiling is 40, which is the count the table gives for Dana's agreed $37 sheet. Gate 2 records the real count. If it is higher, the cuts come in this order: expected pay, action summaries, then kind and issuer. Ticket 27's `paper-return` test fails above the ceiling.
+- After Continue my work the rebuilt end figure and first short day are shown beside one fixed prompt to compare them with the sheet's check line. The prompt says both things: if the printed values were typed unchanged, a difference means a mistyped value, and if today's values were typed, the figures may differ. Ticket 27 adds the prompt, and ticket 23 the check line.
+- `toReturnValues` and `fromReturnValues` round-trip: the forecast rebuilt from printed values equals the forecast that was printed, for every fixture scenario.
+- Each page footer carries the site address, the sheet date, any content versions and the line "Self-prepared and user-reported". The sheet date is the device date when the preview opens, labelled as the print date.
+- How the strip and the footer reach every printed page is an experiment in ticket 09. It is not one of the stack experiments, and if the default fails, ticket 09 uses the fallback and records it. The default is elements fixed to the page in the print stylesheet. The fallback is page blocks built by `sheets`, each with its own strip and footer. The automated check is a print-media assertion that both are present and that rows and sections carry the rule that keeps them whole. Whether they appear on every sheet of paper, with nothing split, is checked by the owner's hand print at each gate.
+- After `window.print()` the app shows one neutral line and never claims that printing happened. A cancelled or failed print keeps the session. The copy-by-hand view shows the return block as large plain text, built from `toPlainText`. The plain text carries the same line for a partial figure. Every other sheet is copied from its preview, which stays on screen.
 
 ### Shared parts and accessibility
 
-- The shared parts are the only way to render a control: `MoneyField`, `DayPicker`, `StatusChoice`, `ExternalLink`, `ProjectedAmount`, `SheetView`, and native buttons, links and dialogs. They exist before any screen is built.
+- A control is only ever rendered through a shared part. The parts are `MoneyField`, `DayPicker`, `DateField` for a typed date, `TextField`, `TextArea`, `StatusChoice` for one choice, `CheckList` for several, `ExternalLink`, `ProjectedAmount` and `SheetView`, with native buttons, links and dialogs. The optional time is a `TextField`.
+- Each part is built by the first ticket whose screen uses it, and that screen's suite is its proof: `ExternalLink` in ticket 07, `SheetView` in 09, `ProjectedAmount` in 10, `MoneyField`, `DayPicker`, `DateField`, `TextField` and `StatusChoice` in 14, `TextArea` in 17, and `CheckList` in 19. A ticket that reaches a part before the ticket listed for it builds the part, and the listed ticket reuses it. Ticket 06 builds the base styles, the native controls, focus and title handling and the start screen.
 - The base CSS is one column, fluid down to 320px, with a 2.75rem minimum control height, one focus outline and no animation.
-- Automated checks: `jsx-a11y` lint, axe with zero violations on every screen and state at 320px and at desktop width, a keyboard-only journey, and reflow at 200 percent.
-- By hand at each gate: VoiceOver in Safari, a real phone and 200 percent zoom. Other screen readers are recorded as unverified.
+- Accessibility lint runs in `pnpm check` from ticket 01. From ticket 06 on, every browser suite runs a shared accessibility fixture on each screen and state it visits, as the privacy guard does: axe with zero violations, no sideways scroll, every control at least 44 by 44 CSS pixels, and reflow at 200 percent, at 320px and at 1280px wide. Ticket 30 adds the keyboard-only journey of the three core paths and the table of screens by states that proves coverage.
+- By hand at each gate: a keyboard-only pass of the core paths built so far, VoiceOver in Safari, a real phone and 200 percent zoom. In Safari and on the phone the owner also leaves the site, comes back with Back, and sees Start with nothing kept. Other screen readers are recorded as unverified.
 - The start screen shows only entries that work in the current build, so a phase never ships a dead button.
 
 ### Privacy by construction
@@ -295,51 +417,56 @@ Three independent layers hold the privacy requirement: the structure of the app,
 
 | Guarantee | Structure | Lint or build | Test |
 | --- | --- | --- | --- |
-| Nothing in URLs | One document. The only URL writer accepts a screen id from a closed list | History and location writes are banned outside the shell. Imports of `next/link` and `next/router` are banned everywhere | After every step the URL is the origin plus an optional `#id` |
+| Nothing in URLs | One document. The app never writes an address: history entries carry a state object only | History and location writes are banned outside the shell, and the shell passes no address | After every step the URL is the origin alone, and `history.state` holds only the marker, a screen id and the page-load id |
 | No persistence | One reducer and no storage code | Storage APIs, cookies, service workers, clipboard and downloads are banned | Zero storage writes. A reload shows the start screen |
 | No request carries data | No server code. The policy sets `default-src 'none'`, `connect-src 'none'` and `form-action 'none'` | Static export. `fetch`, XHR, WebSocket, beacons and server actions are banned in source | Every request is a same-origin static GET, with no policy violation |
 | No analytics, error reporting or AI | Nothing installed | The dependency allowlist test | The journey passes with every other host aborted |
-| Outbound links leak nothing | Official URLs come only from `content`, which cannot see session types | One link component sets no-referrer and no-opener. `window.open` is banned | An intercepted handoff has no Referer and the exact register URL, and no action record is created |
+| Outbound links leak nothing | Official URLs come only from `content`, which cannot see session types | One link component, `ExternalLink`, sets no-referrer and no-opener. A raw anchor to another origin and `window.open` are banned | An intercepted handoff has no Referer and the exact register URL, and no action record is created |
 
-- The policy is a response header from the host: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`. It needs no per-build hashes, because the webpack export carries no inline executable script.
-- A guard test in the check command scans the source for storage APIs, network calls, AI package names, raw external anchors and the working name. A planted violation fails lint.
-- The privacy test seeds values no page would contain, such as the amounts 731.19 and 268.43 and the label `SEED-LABEL-KQ7`. Every amount and every free-text value the journey types is a seed, and a ticket that adds a field adds a seed for it. The test walks the whole journey and asserts that no request, URL, storage write or console line carries a seed in any encoding.
+- The policy is a response header from the host: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`. It needs no per-build hashes, because the build carries no inline script. Ticket 02 records which request needs `img-src 'self'`, which is expected to be the browser's own favicon request. If no request needs it, the ticket asks the owner before removing it, because the policy is written here and in `docs/stack.md`.
+- Each guarantee has one static mechanism. The bans in the table are Oxlint rules over `src/`, or a source-scan test where Oxlint cannot express one, and ticket 02's text carries the closed list of banned identifiers and the closed list of storage surfaces the guard reads. The rules do not apply to `e2e/` or `scripts/`, which must read storage and make requests to do their work. The same rules hold the import boundaries between `domain`, `content`, `sheets` and the UI. The dependency allowlist test is the one check for AI packages and is the suite named `no-model-sdk`. The name check is the one check for the working name. There is no separate source scan. Ticket 02 proves each rule with a planted violation.
+- `privacy-guard` is the fixture every browser test runs under: other hosts are aborted, and requests, the URL, `history.state`, storage and the console are checked after each step. The seeded journey is a test in the `privacy-guard` suite. It types values no page would contain, such as the amounts 731.19 and 268.43 and the label `SEED-LABEL-KQ7`, and every amount and free-text value it types is a seed. It starts in ticket 02 with whatever can be typed, which at first is nothing, and grows with each ticket that adds a field, which adds a seed for it. `privacy-audit` in ticket 31 is that journey over every screen of the finished build, with model domains blocked for AC1.
+- The proof is structural: every request is a same-origin static GET with no query string, and nothing is written to storage, or to `history.state` beyond the marker, the screen id and the page-load id. Seed matching is a second net. It looks for each seed as typed, as integer cents, percent-encoded and in base64.
 - External links open a new tab with no referrer, no opener and no user data in the address, and opening one changes no status.
 - There is no analytics of any kind, no error reporting and no model SDK, AI client or AI credential.
-- A change to the allowlist test, the privacy lint rules or the policy is always a tier 3 ticket.
+- A change to the allowlist test, the privacy lint rules, the privacy guard's checks or the policy is always a tier 3 ticket. Adding a seed or a step to the seeded journey is not such a change.
+- Ticket 02 first tries keeping `vercel.json` in `public/`, which a static export copies into `out/` on every build. If that works there is no `seal-export` script, and `CONTEXT.md` and `docs/stack.md` are corrected in that ticket. If it does not, `seal-export` writes the file after each build.
 
 ### Name and configuration
 
-- `app.config.ts` holds `name` and `siteUrl`. Titles, headers, sheet headers and authored text read them.
+- `app.config.ts` holds `name` and `siteUrl`. Titles, headers, sheet headers and authored text read them. Ticket 01 creates the file with `siteUrl` set to a placeholder that cannot resolve. Ticket 02 sets the real address once the owner has named the project.
 - A check fails if the name string appears in any tracked file other than `app.config.ts`, files under `docs/` and `.scratch/`, and root Markdown files. The package name is `nc-capstone`.
-- The export carries its build commit, so a person or a command can tell which commit an address serves.
-- The neutral deploy project name is picked in ticket 02. Printed sheets carry the site address, and paper outlives a rename.
+- The build writes the short commit hash into a `build-commit` meta tag in the document, so a person or a command can tell which commit an address serves. Ticket 01 adds it.
+- The owner picks the neutral deploy project name before ticket 02. Printed sheets carry the site address, and paper outlives a rename.
 
 ### Build, check and deploy
 
-- Ticket 01 writes the scaffold by hand, because the folder is not empty and a generator may refuse it or write its own instruction files. Tool configs exclude `.agents/`, `MyNewAgent/` and `.scratch/`.
-- `pnpm check` is the single check command: lint, types, unit tests, the export, and the browser suites run against the export. It never touches the network.
-- `next build` deletes `out/` first, so `seal-export` writes `vercel.json` with the policy header into `out/` after every build. `serve-out` serves `out/` as static files with the same headers for the browser tests. The policy is never tested against `next dev`.
-- `pnpm check:deployed` reads the live site. It checks that the production address returns the policy on the document and on assets, sets no cookie and serves the expected build commit.
-- Deploying is `vercel deploy ./out --prod --project <name>`, run only on the owner's word. Nothing deploys on push. Only the production address is public.
-- Ticket 02 turns the Vercel toolbar off for the project. Web Analytics and Speed Insights stay off. The account's data preference about AI training on deployed content is the owner's setting.
+- Ticket 01 writes the scaffold by hand, because the folder is not empty and a generator may refuse it or write its own instruction files.
+- Setup that needs the network happens outside `pnpm check`: the frozen install and the Playwright browser download in ticket 01. Before ticket 02 the owner signs the Vercel command-line tool in on this machine, and creates and names the project. An agent never handles the account's credentials.
+- Lint, format, type-check and test tools include only `src/`, `e2e/`, `scripts/` and the root config files, so no local folder outside them is ever read.
+- File names are lowercase with hyphens. Unit tests sit beside the code as `*.test.ts` and run by an explicit glob over `src/` and `scripts/`.
+- `pnpm check` is the single check command: lint, a format check, types, unit tests, the export, a first-load size assertion and the browser suites run against the export. It never touches the network. The size assertion adds up the gzip size of the document and of every script and stylesheet it references, and fails above 200 KB. Ticket 01 records the framework's baseline. On an overrun the owner decides what is cut.
+- The header file is `vercel.json` with the policy. Privacy by construction says how it reaches `out/`. `serve-out` serves `out/` as static files with the headers from that file for the browser tests. The policy is never tested against `next dev`.
+- Deploying is one script, run only on the owner's word. It refuses a dirty tree, checks that the build commit in `out/` is HEAD and that the header file carries the policy, runs `check-content`, uploads with `vercel deploy ./out --prod --project <name>`, and then runs `pnpm check:deployed` against that hash. If the last step fails, the script says so and names the last hash that passed, which it keeps in a log under the ignored `artifacts/` folder. Redeploying that commit is the rollback. Nothing deploys on push. Only the production address is public.
+- `pnpm check:deployed` reads the live site. It checks that the production address returns the policy on the document and on assets, sets no cookie and serves the expected build commit. It also requests a path that does not exist, so the 404 document is covered. It and the deploy script are scripts under `scripts/`.
+- The owner turns the Vercel toolbar off in the project's settings before the first deploy. Web Analytics and Speed Insights stay off. The account's data preference about AI training on deployed content is the owner's setting.
 - The public demonstration carries a visible line, "demonstration build, fictional examples, not yet reviewed for public use", and a no-index tag. Both are on the page that ticket 02 deploys, so the address is never public without them.
-- Tickets are built one at a time in one checkout on `integrate/first-build`, with no worktrees and no ticket branches. Push, merge to `main`, deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, and sending repository text to another vendor's command line need the owner's word in the current conversation.
-- A build that an agent runs may stop once with an upgrade reminder. The agent reports it and does not upgrade.
+- At each gate `pnpm check` also runs in a clean clone of the gate commit, which holds tracked files only, after a frozen install, so a check cannot lean on a local file. The clone is a temporary copy for that run and is never a place of work. The Node version is pinned in `package.json`.
+- Tickets are built one at a time in one checkout on `integrate/first-build`, with no worktrees and no ticket branches. Push, merge to `main`, deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, and sending repository text to another vendor's command line need the owner's word in the current conversation. That list is the project's standing rule in `.agents/LOCAL-RULES.md`, so it also names actions this build does not plan, such as removing a worktree.
+- Where the cross-cutting pieces are built: the name check, the build commit, the size assertion, `serve-out` and the document's `translate` mark, which the smoke test asserts, in ticket 01; the dependency allowlist test, the lint bans, the privacy guard, the reload check, the header file and its serving by `serve-out`, the static `404.html`, the demonstration line and the no-index tag, the deploy script and `check:deployed`, which also looks for that line and tag, in ticket 02; the in-memory holder for a screen's subject, the shared accessibility fixture, the error boundary with its screen, and About and limits, in ticket 06; the register, `check-content` and its call from the deploy script, the banned-phrase test and the older-browser notice in ticket 07; the session store, Clear my work, the leave rules, the leave-page prompt and the test that an error keeps the session in ticket 10; the performance lab run in ticket 12, repeated in ticket 34; withdrawal and expected pay entry in ticket 14; the application summary, the print-or-copy line ahead of outside links and the return values on the error screen in ticket 23.
 
 ## Alternatives Considered
 
 | Decision | Chosen | Rejected, and why |
 | --- | --- | --- |
-| Framework | React, TypeScript and Next.js | Fixed by the PRD. No other framework was evaluated |
-| Router and bundler | Pages Router export built with webpack | App Router in one document: every exported page carries inline executable scripts, so the policy would need a hash per script per build, and its router reloads on a history entry it does not own. Pages Router with the default bundler: since 16.4 it inlines an executable bootstrap script |
+| Framework | React and TypeScript on Vite+, with no framework router | Next.js, which the PRD names. On the Pages Router it needed a list of banned features, a build flag due to change at the next major version, and two tickets proving that it emits no inline script and leaves Back alone. The owner chose to drop it on 2026-11-30 |
 | Screens | One document, screens switched in memory | Several static routes joined by links: moving between routes uses `fetch`, which the policy blocks, and a failed fetch falls back to a full page load that would wipe the person's work |
-| Navigation | App-owned history entries and a fragment | `next/link` and `next/router`, for the reasons above. Plain `#anchor` links, which write history entries without the app's state object |
+| Navigation | App-owned history entries with a state object and no address | A fragment naming the screen, which the first decision record fixed: nothing read it, and it made screen ids public. A router library, which this one document does not need |
 | Policy delivery | A response header with `script-src 'self'` | A `<meta>` policy cannot carry `frame-ancestors`. Per-build script hashes are not needed on this router and would add a build step that can drift |
 | Hosting | Vercel, by uploading `out/` to one production address | Deploy on push: a preview address changes on every deploy and sits behind a login, which breaks the header check and the address printed on paper. GitHub Pages: no response headers, and its path ties the address to the repository name. Cloudflare Pages with a `_headers` file is the named fallback |
 | Styling | Plain CSS Modules | Inline styles and CSS-in-JS are ruled out by `style-src 'self'`. Print needs hand-written `@media print` |
-| Unit runner | The Node test runner | Vitest adds a dependency the pure TypeScript packages do not need. The owner approved it in advance as the fallback if the import experiment fails |
-| Package manager | pnpm | npm, the named fallback, does not fail an install on a dependency build script that nobody has reviewed |
+| Unit runner | Vitest, which Vite+ bundles | The Node test runner needs no dependency, but Vite+ already ships Vitest and runs it with the same config as the build |
+| Package manager | pnpm | npm does not fail an install on a dependency build script that nobody has reviewed |
 | Component tests | None. Browser tests on the export | A jsdom seam cannot show the policy, storage, print or real requests, and would be a third seam and another dependency |
 | Persistence | Memory only, with paper as the return path | Browser storage, file export and import, and saved accounts are after-capstone conveniences in the PRD and would break FR07. State in the URL or a QR code would put entered data in an address, and FR09 forbids requiring a QR code |
 | Money type | Integer cents with explicit unknown, not entered and not applicable | A float or a nullable number lets unknown be read as zero |
@@ -349,9 +476,11 @@ Three independent layers hold the privacy requirement: the structure of the app,
 | Request scope | One timing request per cost in two installments, one hardship request per session | More installments or requests cover no further fixture or status and would not fit the build window |
 | Locations | San Mateo County, Indiana and Somewhere else | A state and county picker implies coverage the content does not have, and a California choice would lend San Mateo's instructions to other counties |
 | Content source | Authored records in the content package | Importing the research ledgers in `docs/product/`, which hold historical leads and conflicts that were never reviewed for use |
-| Broken links | A permanent "Link not working?" line | Checking a link needs a request, which the policy forbids |
-| Freshness clock | The device date at view time | A build date would freeze the 30 day rule at the last deploy |
+| Broken links | A permanent "Link not working?" line | Checking a link from the page needs a request, which the policy forbids. A link check run from the owner's machine beside `check-content` was raised in review and not adopted for this build: ticket 32 checks every link by hand, and a script that requests official sites would add a network step to every deploy |
+| Freshness clock | The device date at view time | A build date would freeze the 30 day rule at the last deploy. Using the later of the device date and the build date was raised in review and not adopted for this build: it adds a second date input to every content function, and a wrong device clock stays an accepted risk |
 | Printing | The DOM preview and the browser's print | A PDF library adds a dependency and a second rendering of the same facts |
+| Machine translation | The whole document is marked `translate="no"` | Marking only the elements that show entered values keeps guidance translatable, but one missed field leaks, and translating text the framework manages is a known cause of render errors, which here would risk the session |
+| Where checks run | On the development machine, and in a clean clone at each gate | A hosted CI service was not set up for a three-week build with one checkout, and the clean clone covers what it would catch |
 | Plan shape | One plan of record, three gated phases, tickets in order | Working straight from the PRD's weeks with ad hoc tasks drops the tickets, tiers and gates that make agent work checkable. Parallel workers in separate worktrees are ruled out because the agent toolkit is local and a worktree would not contain it |
 
 ## Risks and Limits
@@ -359,75 +488,83 @@ Three independent layers hold the privacy requirement: the structure of the app,
 | Risk or limit | Mitigation, or accepted with reason |
 | --- | --- |
 | A reload or closed tab loses all work | Accepted: it is the privacy design. The start screen warns before entry, the leave-page prompt is set, paper is offered early, and the return block rebuilds the forecast |
+| A phone discards the background tab while the person is on an official site | The leave-page prompt does not cover it, and some phone browsers never show that prompt. The offer to print or copy first sits ahead of every outside link from ticket 23 on, and the real-phone pass at each gate includes time spent on the official site |
 | Wrong arithmetic would mislead someone who is short of money | The Dana and Renee tables and AC3, AC5, AC7 and AC11 are test oracles that are never edited to fit the code. Engine tickets get an independent review. A partial figure cannot print without its label |
-| A partial figure read as complete | `formatMoney` takes only a `Projected`, and one component prints it with its "does not include" line |
-| Entered data leaving the page | Three layers: no storage or network code, the response-header policy, and the privacy test on the built files with seeded values |
+| A partial figure read as complete | `formatMoney` takes only a `Projected`, and one component prints it with the line that names what is missing |
+| Entered data leaving the page | Three layers: no storage or network code, the response-header policy, and the privacy guard with its seeded journey on the built files |
 | Script injection through typed text | Typed text is rendered only as text through the framework's escaping, and the policy allows scripts from the site's own origin only, with no inline script |
 | Framing and link abuse | `frame-ancestors 'none'`, and one link component that sets no-opener and no-referrer |
-| A shared computer or printer exposes work | Accepted. Memory is not a vault. Clear my work says what it cannot reach, fields set autocomplete and spellcheck off, and nothing is stored. Browser session restore on a shared machine cannot be verified |
+| A shared computer or printer exposes work | Accepted. Memory is not a vault. Leaving the document ends the session, Clear my work says what it cannot reach, fields set autocomplete and spellcheck off, and nothing is stored. Browser session restore on a shared machine cannot be verified |
+| A browser feature reads the page: translation, a reading mode or a spelling service | The document is marked not to translate and fields turn spellcheck off. What a browser or an extension does beyond that cannot be verified |
+| A defect in the field is not seen by the owner | Accepted, because there is no error reporting by design. An unexpected error keeps the session and offers the return values |
 | Free text can receive identifying details | Accepted, as the PRD notes. Nothing typed is stored or sent, and notes print only when selected |
-| The build depends on `next build --webpack` | Revisit at Next.js 17, as the decision record says. The fallbacks are per-file script hashes or the App Router with hashes |
-| The six stack experiments are unproven | Tickets 01 and 02 run them on the first build day. Each has a named fallback in `docs/stack.md` |
-| The host does not serve the headers | Experiment 5 reads them back. The fallback is Cloudflare Pages with a `_headers` file |
-| Host logs record each request's path, query string, user agent and IP address | Accepted as ordinary hosting data. The app is one document and a fragment is never sent, so logs show `/` and asset paths only |
+| The stack changed on the day before the build, and Vite+ is new | Ticket 01's first job is a build that passes the policy. If Vite+ itself is the problem, plain Vite with Vitest is the fallback, on the owner's word |
+| The four stack experiments are unproven | Tickets 01 and 02 run them on the first build day. Stack says which failures stop a ticket |
+| The host does not serve the headers | Ticket 02 reads them back. The fallback is Cloudflare Pages with a `_headers` file |
+| Host logs record each request's path, query string, user agent and IP address | Accepted as ordinary hosting data. The app is one document, so logs show `/` and asset paths only |
 | The free plan's terms allow deployed content to be used for AI model training unless the account opts out | The setting is the owner's. The deployed content is public static text with fictional examples only |
-| Content checked on 2026-11-25 is current through 2026-12-25 and stale from 2026-12-26 | Ticket 32 re-reads every source on Dec 13. Tests inject the date, so the stale path is shown and the demonstration stays current. After that the 30 day rule replaces steps with a warning. There is no live monitoring |
+| Content checked on 2026-11-25 is current through 2026-12-25 and stale from 2026-12-26 | Ticket 32 re-reads every source on Dec 9. Tests inject the date, so the stale path is shown and the demonstration stays current. After that the 30 day rule replaces steps with a warning. There is no live monitoring |
 | An official link breaks after release | It cannot be detected without a request. Every link carries the "Link not working?" line and the source index |
 | The device date is wrong | Accepted. There is no network clock by design, so freshness can be misjudged on that device |
-| A browser older than the supported list cannot run the app | Accepted. It shows the prerendered start screen and a static notice with the official links |
+| A browser older than the supported list cannot run the app | Accepted. It shows the prerendered start screen, with a notice at its foot that carries the two national official links |
+| Firefox is on the supported list and is never run | Recorded as unverified. No test or hand pass in this build uses it |
 | Agents cannot evidence real printing, and a layout may fail on real paper | Print-media assertions with a stubbed print call, a PDF artifact, the copy-by-hand view, and one real print dialog pass by the owner at each gate. Physical paper is recorded as unverified if no printer is available |
-| Re-entry from paper takes too many fields | One input model end to end, ticket 23's round-trip test, and the field-count ceiling recorded at Gate 2 |
+| Re-entry from paper takes too many fields | One input model end to end, the round-trip test from ticket 05 on, and a ceiling on field entries that the owner sets at Gate 2 |
+| A mistyped value on re-entry changes the forecast with no sign | The sheet prints a check line with its end figure and first short day, and after re-entry the site shows the rebuilt figures beside a prompt to compare them. That shows a mistyped value only when the printed values are typed unchanged. With today's values typed, a mistyped value is an accepted risk |
 | Entry, requests, sheet and re-entry drift apart | The contracts are frozen at the end of phase 1, ticket 03 proves the Day 7 and Day 9 return figures, and each gate's drift report compares spec, tickets and code |
-| A contract frozen before its screens exist proves wrong | The ticket that finds it stops and asks the owner before changing it. Ticket 23's round-trip test exercises the contract before any re-entry screen is built |
-| The first load grows past its budget | No library beyond the three runtime dependencies, no images and no fonts. Measured at Gate 1 and Gate 3. Lazy loading is not available, because nothing may be requested after the first load |
+| A contract frozen before its screens exist proves wrong | An addition needs no stop. A rename, a removal or a change of meaning stops the ticket, which asks the owner. The round trip runs in ticket 05, inside phase 1 and before the freeze, and ticket 23 extends it before any re-entry screen is built |
+| The first load grows past its budget | No library beyond the three runtime dependencies, no images and no fonts. `pnpm check` asserts the size on every run, and the lab run measures at Gate 1 and Gate 3. Lazy loading is not available, because nothing may be requested after the first load, so on an overrun the owner decides what is cut |
 | Accessibility is checked with one screen reader | VoiceOver in Safari by hand at each gate. Other screen readers are recorded as unverified. WebKit automation is best-effort, so Safari relies on the hand pass |
 | The three-week window | The dated checkpoints shrink named tickets before they are claimed, and a never-cut list protects privacy, the figures, direct help, paper return and the gates. See Further Notes |
+| The owner is unavailable on a gate day | Each gate needs the owner for the deploy, the hand passes, source confirmation and sign-off. A run stops at a tier 3 ticket, an owner-only ticket, a new dependency, a dependency build script, a failed experiment that needs the owner, a first-load overrun, a change to a frozen contract, and wherever this spec or a rule file says to stop and ask the owner. An open point never stops a run, because each has a reading. A missed gate day is a lost day under the schedule rule |
 | Supply chain | Three runtime dependencies behind an allowlist test, a frozen lockfile, and installs that fail on an unreviewed build script |
 | Something private reaches the public repository | Ignore rules, a `git ls-files` check before any push, and no force-add of an ignored path |
 | Wording and sources are not reviewed for public use | The demonstration notice and no-index tag. The PRD requires that review before real use |
+| The hosting project is deleted and someone else claims the address printed on old sheets | The owner keeps the project alive after the deadline, and the README says it must not be deleted while sheets may exist |
 | Usefulness with intended users is untested | Accepted for this build. The PRD proposes a trial after it |
 
-Scale limits: one person, one browser tab, one plan window of at most 21 days. There is one hardship request per session and one timing request per cost. Maintained content covers two places and two card programs, and adding a place means new sourced content, not new code. Each cost adds a line to the return block, so a long cost list means long re-entry. The demonstration runs on a free hosting plan.
+Scale limits: one person, one browser tab, one plan window of at most 21 days. There is one hardship request per session and one timing request per cost. Maintained content covers two places and two card programs, and adding a place means new sourced content, not new code. Every place and program ships to every visitor in the first load, so the 200 KB budget is also the ceiling on maintained content. Each cost adds a line to the return block, so a long cost list means long re-entry. The demonstration runs on a free hosting plan.
 
 ## Testing Decisions
 
 A good test here checks behaviour a person or a caller can observe, at one of two seams. It does not reach into implementation details, and its expected values are literals copied from the PRD's tables. An expected value is never edited to match the code: a failing expectation is a defect or a question for the owner.
 
-- Seam A is the package entry points under the Node test runner: `forecast`, `apply`, `parseMoney`, `formatMoney`, the return-values pair, the content functions and the sheet functions.
-- Seam B is the sealed export, meaning `out/` after the build with its header file, served as static files and driven in a real browser by role and label.
+- Seam A is the package entry points under Vitest: `forecast`, `toForecastInput`, `apply`, `parseMoney`, `formatMoney`, the return-values pair, the content functions and the sheet functions.
+- Seam B is the sealed export, meaning `out/` after the build with its header file, served as static files and driven in a real browser by role and label. The one exception is the withdrawn case of `stale-and-withdrawn`, which runs on the test-register export that Open Points describes.
 - There is no jsdom seam and there are no component tests.
 - Nothing is built yet, so there is no prior art. Tickets 01 to 03 set the pattern for both seams.
 
-Unit suites at seam A: `forecast-fixtures`, `payment-methods`, `card-access`, `route-content`, `amount-input`, `timing-request`, `hardship`, `card-evidence`, `action-record`, `return-values`, `return-update` and `content-status`, plus the guard tests for the dependency allowlist, the source scan, the name check, the banned phrases and `no-model-sdk`.
+Unit suites at seam A: `forecast-fixtures`, `payment-methods`, `card-access`, `route-content`, `amount-input`, `timing-request`, `hardship`, `card-evidence`, `action-record`, `return-values`, `return-update` and `content-status`, plus the guard tests: the dependency allowlist, which is the suite `no-model-sdk`, the name check and the banned phrases.
 
 Browser suites at seam B: `privacy-guard`, `start`, `food-entry-only`, `food-maintained`, `blank-print`, `fictional-example`, `guest-paths`, `enter-balances`, `enter-costs`, `timing-journey`, `card-bill-journey`, `card-guide`, `assistance-worksheet`, `record-what-happened`, `week-sheet`, `money-journey`, `paper-return`, `update-from-today`, `stale-and-withdrawn`, `accessibility` and `privacy-audit`.
 
-- The privacy guard from ticket 02 applies to every later browser test: other hosts are aborted, and requests, the URL, storage and the console are checked.
+- The privacy guard from ticket 02 applies to every later browser test: other hosts are aborted, and requests, the URL, `history.state`, storage and the console are checked. The shared accessibility fixture applies the same way from ticket 06.
 - Print is tested under print media with a stubbed print call, and each sheet is also written to a PDF artifact.
 - Evidence files such as PDFs, screenshots and reports are written to `artifacts/`, which git ignores.
 - Dates are injected. Content functions take `today`, and browser tests fix the clock.
 - The main Dana table starts from the post-withdrawal snapshot, $140 cash and $38 card. The withdrawal itself and the Day 5 cash shortfall are tested separately from the pre-withdrawal snapshot, $40 cash and $140 card.
 - Paper return is tested in a new browser context from the printed return values alone.
+- Two more unit tests guard the model, both in `forecast-fixtures`. Day numbers map to dates correctly across a month end, a year end and a clock change. Commands that record separate facts, such as adding costs and a withdrawal, give the same forecast in any order.
 - Each ticket at tier 2 or above carries a table of inputs and expected outcomes, and every row has a test that ran and passed before the ticket is done.
 - Verification tiers: tier 1 means the ticket's named check passes. Tier 2 adds one independent review of the diff. Tier 3 adds an adversarial review by several reviewers and the owner's sign-off.
-- Only a person can do these: put sheets through a real print dialog, cancel once, and re-enter from that paper in a fresh browser; the VoiceOver, real phone and zoom passes; and confirming each official source.
+- Only a person can do these: put sheets through a real print dialog, cancel once, and re-enter from that paper in a fresh browser; the keyboard-only, VoiceOver, real phone and zoom passes; and confirming each official source.
 
 Acceptance evidence, by check:
 
 | AC | Evidence | Owning tickets and gate | Cannot be verified in this build |
 | --- | --- | --- | --- |
-| 1 | Browser journey with every other host aborted, and the dependency allowlist test | 02, 31; Gate 3 | Browser extensions |
-| 2 | Browser tests of routes and handoff, including that a link opened from loaded work leaves the session intact; the register test; the owner's source confirmation | 07, 08, 12 at Gate 1; sources re-checked by 32 at Gate 3 | Whether official services work without a phone or account |
-| 3 | Unit tests on both fixtures and the withdrawal; a loaded example on screen | 03, 04, 05, 10 at Gate 1; Dana rebuilt from typed input by 15 at Gate 2 | None |
-| 4 | Unit tests of the four outcomes and the guard rejections; a wording test; a journey reaching food and hardship help with no family step | 16, 17, 19; Gate 2 | Reader comprehension |
-| 5 | Unit tests of Renee, the eight statuses, a Day 15 start leaving Day 9 unchanged, a reported fee added once, an unknown fee and an unknown later minimum staying partial, and the hardship guard rejections; the `payment-methods` test of a bank-required or unknown route staying unresolved with positive totals; the Renee journey | 18, 19, 04; Gate 2 | Real issuer terms |
-| 6 | A unit test proving action records are not forecast input; `action-record` unit tests that each fact set alone leaves the others unchanged, that a submission is reported with no receipt and an unknown date, and that a verification request does not undo a reported submission; a changed future food cost moves the projection once; an opened portal marks nothing submitted | 15, 22; Gate 2 | None |
-| 7 | Unit tests of the Day 7 return and the mid-day case | 26, 28; Gate 3 | None |
-| 8 | The round-trip unit test; sheet tests; fresh-context re-entry for confirmed and pending cases; the hand print check | 09, 23, 27; Gate 3 | Printing on library equipment |
-| 9 | The seeded-value privacy test; reload and clear checks | 02, 31; Gate 3 | Host logs beyond a manual look; browser session restore on shared machines |
-| 10 | The freshness unit test with an injected date; `card-evidence` and `content-status` unit tests that a conflict or historical record shows no rate and that no place or brand input selects an example; recovery and accessibility browser tests; the VoiceOver and paper pass | 09, 20, 29, 30; Gate 3 | Link rot after release; other screen readers |
-| 11 | The card-access unit test; the $0 and $50 sequence in the browser; the card guide sheet test; the source-check log | 05, 20, 22 at Gate 2; the access flag on re-entry by 27 at Gate 3 | Whether a person's card matches |
-| 12 | Start to worksheet with zero typing, from the entry-only route as well; the worksheet sheet test; the Indiana rule in the register test; a paper walkthrough of the missing-proof, no-phone case | 08, 21, 22; Gate 2 | Agency acceptance; a real phone-free process |
+| 1 | The seeded journey with every other host aborted and model domains blocked (`privacy-guard`, then `privacy-audit`), and the dependency allowlist test (`no-model-sdk`) | 02, 31; Gate 3 | Browser extensions; browser features that read the page |
+| 2 | Browser tests of routes and handoff (`food-entry-only`, `food-maintained`), including that a link opened from loaded work leaves the session intact (`guest-paths`); the register test (`route-content`); the owner's source confirmation | 07, 08, 12 at Gate 1; sources re-checked by 32 at Gate 3 | Whether official services work without a phone or account; a phone discarding the background tab during a handoff |
+| 3 | Unit tests on both fixtures and the withdrawal (`forecast-fixtures`, `payment-methods`, `card-access`); a loaded example on screen (`fictional-example`) | 03, 04, 05, 10 at Gate 1; Dana rebuilt from typed input by 15 at Gate 2 (`enter-costs`) | None |
+| 4 | Unit tests of the four outcomes and the guard rejections (`timing-request`); a wording test, which is the banned-phrase test over the request wording; a journey reaching food and hardship help with no family step (`timing-journey`, `card-bill-journey`) | 16, 17, 19; Gate 2 | Reader comprehension |
+| 5 | Unit tests of Renee, the eight statuses, a Day 15 start leaving Day 9 unchanged, a reported fee added once, an unknown fee and an unknown later minimum staying partial, and the hardship guard rejections (`hardship`); the `payment-methods` test of a bank-required or unknown route staying unresolved with positive totals; the Renee journey (`card-bill-journey`) | 18, 19, 04; Gate 2 | Real issuer terms |
+| 6 | Unit tests that action records are not forecast input, that each fact set alone leaves the others unchanged, that a submission is reported with no receipt and an unknown date, and that a verification request does not undo a reported submission (`action-record`); a changed future food cost moves the projection once (`enter-costs`); an opened portal marks nothing submitted (`record-what-happened`) | 15, 22; Gate 2 | None |
+| 7 | Unit tests of the Day 7 return and the mid-day case (`return-update`), and the same two cases in the browser (`update-from-today`) | 26, 28; Gate 3 | None |
+| 8 | The round-trip unit test (`return-values`); sheet tests (`blank-print`, `week-sheet`); fresh-context re-entry for confirmed and pending cases (`paper-return`); the hand print check | 05, 09, 23, 27; Gate 3 | Printing on library equipment |
+| 9 | The seeded journey (`privacy-guard`, then `privacy-audit`); the reload check (`privacy-guard`); the clear check (`fictional-example`) | 02, 10, 31; Gate 3 | Host logs beyond a manual look; browser session restore on shared machines |
+| 10 | The freshness unit test with an injected date (`content-status`); `card-evidence` and `content-status` unit tests that a conflict or historical record shows no rate and that no place or brand input selects an example; recovery and accessibility browser tests (`blank-print` and `week-sheet` for a cancelled print, `stale-and-withdrawn`, `accessibility`); the VoiceOver and paper pass | 09, 20, 23, 29, 30; Gate 3 | Link rot after release; other screen readers; Firefox |
+| 11 | The card-access unit test (`card-access`); the $0 and $50 sequence in the browser (`record-what-happened`); the card guide sheet test (`card-guide`); the owner's source check of both card examples, recorded in ticket 25 | 05, 20, 22 at Gate 2; the access flag on re-entry by 27 at Gate 3 (`paper-return`) | Whether a person's card matches |
+| 12 | Start to worksheet with zero typing, from the entry-only route as well, and the worksheet sheet test (`assistance-worksheet`); the Indiana rule in the register test (`route-content`); a paper walkthrough of the missing-proof, no-phone case | 08, 21, 22; Gate 2 | Agency acceptance; a real phone-free process |
 
 A gate ticket holds the part-rows this table places at its gate as well as the checks its Exit names. Ticket 25 also records AC3 from typed input and the Gate 2 part of AC11.
 
@@ -435,9 +572,9 @@ Anything left unverified at Gate 3 is repeated in the README's limits.
 
 ## Phases
 
-1. Guest paths and money engine. Freeze the plan-inputs and return-values contract, prove every fixture figure in tests, and put the start screen, direct food-assistance routes, the national entry link, a loadable fictional example and the blank printout on the deployed static site with the privacy guard on. Exit: `pnpm check` passes on `integrate/first-build`, including unit suites `forecast-fixtures`, `payment-methods` and `card-access` and e2e suites `guest-paths` and `privacy-guard` run against the exported site; the demo URL serves that commit; ticket 13 holds an evidence row for the engine figures of acceptance check 3 and the routes and handoff of acceptance check 2; and the owner has put the blank week sheet through a real print dialog from the demo URL and confirmed the San Mateo and Indiana channels against their official sources.
-2. Requests, guide and filled paper. Add money and cost entry, the voluntary timing request with its outcomes, the bounded card hardship record, the card-return and banking guide, the static assistance worksheet, brief action records and the filled week sheet. Exit: `pnpm check` passes, including unit suites `timing-request`, `hardship` and `return-values` and e2e suite `money-journey`, which rebuilds Dana from typed input, takes her through pending, full, partial, refused and no-answer outcomes with refusal and no answer leading to the food route, takes Renee from pending to confirmed-effective, and ends on a filled week sheet preview; e2e suite `assistance-worksheet` opens the blank worksheet with nothing entered; ticket 25 holds an evidence row for acceptance checks 4, 5, 6 and 12; and the owner has printed one filled week sheet and the card guide and read both card examples against their sources.
-3. Paper return, verification and freeze. Add paper re-entry, updates from today and content status handling by the feature freeze, then verify accessibility, privacy, no-AI operation, links, print recovery and both fixtures and fix defects only. Exit: e2e suite `paper-return` rebuilds, in a new browser context and from printed return values alone, Dana's Day 7 return ($0 at Day 14, end date still Day 14), Renee's Day 9 return (−$5 at Day 14, status still shown as confirmed) and a Renee sheet printed while pending (−$30 at Day 14, status still pending); suites `stale-and-withdrawn`, `accessibility` and `privacy-audit` pass against the demo build; ticket 35 holds an evidence row for each of the 12 acceptance checks, with anything unverified repeated in the README limits; and the owner has completed a keyboard-only and screen-reader pass of the three core paths and signed off.
+1. First showing. Build the money engine with every fixture figure proved in tests, and put the start screen, direct food-assistance routes, the national entry link, a loadable fictional example with its money picture and the blank printout on the deployed static site with the privacy guard on. Exit: by Wednesday Dec 2 `pnpm check` passes on `integrate/first-build`, including unit suites `forecast-fixtures`, `payment-methods`, `card-access` and `return-values` and e2e suites `guest-paths` and `privacy-guard` run against the built site; the demo URL serves that commit; ticket 13 holds an evidence row for the engine figures of acceptance check 3 and the routes and handoff of acceptance check 2; and the owner has walked the demo URL and printed the blank week sheet from it.
+2. MVP. Add money and cost entry and the filled week sheet with its return values. Exit: by Friday Dec 4 `pnpm check` passes, including e2e suites `enter-balances`, `enter-costs` and `week-sheet`, with `enter-costs` rebuilding Dana from typed input and `week-sheet` ending on a filled preview; the demo URL serves that commit; ticket 25 holds an evidence row for acceptance check 3 from typed input; and the owner has printed one filled week sheet.
+3. Requests, paper return and verification. Add the timing request, the card hardship record, the card guide, the assistance worksheet, action records, paper re-entry, updates from today and content status handling, then verify accessibility, privacy, no-AI operation, links, print recovery and both fixtures. Exit: by Thursday Dec 10 unit suites `timing-request` and `hardship` and e2e suites `money-journey`, `paper-return`, `stale-and-withdrawn`, `accessibility` and `privacy-audit` pass; ticket 35 holds an evidence row for each of the 12 acceptance checks, with anything unverified repeated in the README limits; and the owner has completed a keyboard-only and screen-reader pass of the three core paths, confirmed each official source, and signed off.
 
 ## Out of Scope
 
@@ -445,7 +582,7 @@ Anything left unverified at Gate 3 is repeated in the README's limits.
 - Any AI or model call, and any analytics, error reporting or session replay.
 - Expected-income scenarios, food-benefit calculations and automatic food offsets.
 - Bank linking, a bank ledger, a return-transfer engine, account opening, card closure and payments.
-- Full hardship flows for utilities, mortgages, auto loans and student loans. Other bills get general questions and official starting links only.
+- Full hardship flows for utilities, mortgages, auto loans and student loans. Other bills get general questions, and official starting links once the owner names a source.
 - APR, payoff, forgiveness and catch-up calculations.
 - Eligibility decisions, a deadline calculator, automatic status changes, a per-document tracker, a proof-entry form, uploads and OCR.
 - Filing, signing or submitting anything on a person's behalf, and autofill of official sites.
@@ -460,54 +597,49 @@ Anything left unverified at Gate 3 is repeated in the README's limits.
 
 ### Schedule and gates
 
-The clock started on 2026-11-25 and ends on 2026-12-16. Tickets are numbered 01 to 35 and live in `.scratch/first-build/issues/`. The gate tickets are 13, 25 and 35.
+The deadline is Friday 2026-12-11. Tickets are numbered 01 to 35 and live in `.scratch/first-build/issues/`. The gate tickets are 13, 25 and 35.
 
 | Date | Stage | Tickets, in order | Gate |
 | --- | --- | --- | --- |
 | Mon Nov 30 | Plan | This spec, its review, the tickets | Plan gate |
-| Tue Dec 1 | Phase 1 | 01, 02 | Demonstration address live |
-| Wed Dec 2 | Phase 1 | 03, 04 | |
-| Thu Dec 3 | Phase 1 | 06, 07, 05 | |
-| Fri Dec 4 | Phase 1 | 09, 10, 08 | |
-| Sat Dec 5 | Phase 1 | 12, then 13; phase 2 tickets completed | Gate 1 |
-| Sun Dec 6 | Phase 2 | 11, 14, 16 | |
-| Mon Dec 7 | Phase 2 | 15, 18 | |
-| Tue Dec 8 | Phase 2 | 17, 19, 22 | |
-| Wed Dec 9 | Phase 2 | 20, 21, 23 | |
-| Thu Dec 10 | Phase 2 | 24, then 25; phase 3 tickets completed | Gate 2 |
-| Fri Dec 11 | Phase 3 | 26, 27, 29 | |
-| Sat Dec 12 | Phase 3 | 28, 30 | Feature freeze, 6 pm |
-| Sun Dec 13 | Verify | 31, 32, 33 | |
-| Mon Dec 14 | Verify | Defect fixes, 34, then 35 | Gate 3 |
-| Tue Dec 15 | Freeze | Merge to `main`, the tag and the final redeploy on the owner's word; smoke run on the demonstration address | Demo freeze, noon |
-| Wed Dec 16 | Float | Nothing planned | Clock ends |
+| Tue Dec 1 | Phase 1 | 01, 02, 03, 04, 06 | Demonstration address live |
+| Wed Dec 2 | Phase 1 | 05, 07, 09, 10, 08, then 13. If time is left, 14 | Gate 1, the first showing |
+| Thu Dec 3 | Phase 2 | 14, 15 | |
+| Fri Dec 4 | Phase 2 | 23, then 25; phase 3 outlines filled in | Gate 2, the MVP |
+| Sat Dec 5 | Phase 3 | 11, 16, 18, 17 | |
+| Sun Dec 6 | Phase 3 | 19, 22, 20, 21 | |
+| Mon Dec 7 | Phase 3 | 26, 27, 28 | |
+| Tue Dec 8 | Phase 3 | 29, 30, 24 | Feature freeze, 6 pm |
+| Wed Dec 9 | Verify | 31, 32, 33 | |
+| Thu Dec 10 | Verify | Defect fixes, 34, then 35; merge to `main` and the tag on the owner's word | Gate 3 |
+| Fri Dec 11 | Float | `pnpm check:deployed` on the demonstration address | Deadline |
 
-A gate runs in this order: the project checks and a code review on the integration branch; the tier 3 review and any fixes; a deploy of the resulting commit to the demonstration address, which the owner authorizes; the owner's walk through the built flow and the print check from that address; the owner's sign-off; a drift report; then the merge to `main` and the push on the owner's word.
+Gates 1 and 2 run in this order: the project checks; one review of the phase's diff; the deploy script on the resulting commit, which the owner authorizes; the owner's walk through the built flow from the demonstration address; and the owner's sign-off. Gate 3 adds the same checks in a clean clone, the tier 3 review, the hand passes and a drift report, and ends with the merge to `main` and the push on the owner's word. The drift report is written by an agent, kept as a local file beside this spec, and its result is recorded in the gate ticket.
 
-At Gate 3 the merge to `main` and the push wait for Dec 15, when the owner also tags the merged commit and authorizes the final redeploy. The owner names the tag.
+The plan gate is this spec reviewed and the tickets written. The rendered review is the owner's walk at Gate 1. After the feature freeze only tickets 31 to 35 and fixes for a failing acceptance check land.
 
-After the feature freeze only tickets 30 to 35 and fixes for a failing acceptance check land: no new screen, field, content entry or dependency.
-
-The feature freeze and the clock end never move. Gate 1 or Gate 2 may slip one day. Gate 3 may slip to Dec 15, with the demo freeze on Dec 16 at noon. A second lost day is paid from the checkpoints below on the day it is lost.
+The owner would like the MVP's screens on Wednesday if the day allows. Ticket 14 is therefore next in line on Dec 2 once ticket 13's checks pass, and ticket 15 after it. Neither is promised for that day.
 
 ### Planned tickets
 
-Phase 1 tickets are written in full. Ticket 11 and tickets 14 to 35 start as `needs-info` outlines that already carry the input and outcome rows the PRD fixes, and are completed in place at the gate before their phase. An outline cannot be claimed before then, whatever its After column says. Tickets only the owner can do are 11, 32 and the three gates. They are marked `ready-for-human` when made ready, so an unattended run never claims them. Once the ticket files exist they are the authority, not this table. A ticket's number and tier do not change without the owner's word.
+Phase 1 and phase 2 tickets are written in full. The phase 3 tickets start as `needs-info` outlines that already carry the input and outcome rows the PRD fixes, and are filled in, in place, at the gate before their phase. An outline cannot be claimed before then, whatever its After column says. Tickets only the owner can do or start are 11, 32 and the three gates. They are marked `ready-for-human` when made ready, so an unattended run never claims them. Once the ticket files exist they are the authority, not this table. The table is then removed from this spec, and the paragraphs around it stay. A ticket's number and tier do not change without the owner's word.
+
+A ticket's state is the Status line in its file. `needs-info` marks an outline that cannot be built yet, `ready-for-agent` a ticket an agent may claim, and `ready-for-human` one that waits for the owner. An agent claims a ticket by setting that line to claimed before it changes code. A built ticket is `done`. Of a ticket, filled in means that its outline has been written out in full, and completed means built.
 
 | # | Title | After | Tier | Named check |
 | --- | --- | --- | --- | --- |
-| 01 | Static shell and check command | None | 1 | `pnpm check`: lint, types, unit tests, the export and a smoke test on the export |
-| 02 | Privacy guard and first deployment | 01 | 3 | e2e `privacy-guard`, applied to every later browser test; a planted violation fails lint; `pnpm check:deployed` reads the headers back |
+| 01 | Static shell and check command | None | 1 | `pnpm check`: lint, a format check, types, unit tests, the export, the size assertion and a smoke test on the export |
+| 02 | Privacy guard and first deployment | 01 | 3 | e2e `privacy-guard`, applied to every later browser test; a planted violation fails lint; the allowlist test `no-model-sdk`; `pnpm check:deployed` reads the headers back |
 | 03 | Money model and forecast core | 01 | 2 | unit `forecast-fixtures` |
 | 04 | Unknowns, payment methods, assignments | 03 | 2 | unit `payment-methods` (−$40 cash on Day 5 with $95 on card) |
-| 05 | Card access, withdrawals, snapshots | 04 | 2 | unit `card-access` |
-| 06 | Shell, design primitives, start screen | 01 | 2 | e2e `start` at 360px, keyboard only |
+| 05 | Card access, withdrawals, snapshots | 04 | 2 | unit `card-access`; unit `return-values` round trip on every fixture scenario that needs no request |
+| 06 | Shell, design primitives, start screen | 01, 02 | 2 | e2e `start` at 360px, keyboard only |
 | 07 | Route chooser, entry-only coverage, safe outside links | 06 | 2 | e2e `food-entry-only`; unit `route-content` |
-| 08 | San Mateo and Indiana cards | 07 | 2 | e2e `food-maintained`; a `route-content` row for the Indiana rule |
+| 08 | San Mateo and Indiana cards | 07, 09 | 2 | e2e `food-maintained`; a `route-content` row for the Indiana rule |
 | 09 | Print layout, blank week sheet, copy-by-hand view | 06 | 2 | e2e `blank-print` under print media with a stubbed print call, plus a PDF artifact |
 | 10 | Session store, fictional examples, read-only money picture | 04, 06, 09 | 2 | e2e `fictional-example` |
-| 12 | Assembled guest paths review | 07 to 10 | 2 | e2e `guest-paths`; an experience review against `DESIGN.md` |
-| 13 | Phase 1 review | 01 to 10, 12 | 3 | The phase 1 Exit evidence rows |
+| 12 | Assembled guest paths review | 13 | 2 | e2e `guest-paths`; an experience review against `DESIGN.md` |
+| 13 | Phase 1 review | 01 to 10 | 2 | The phase 1 Exit evidence rows |
 | 11 | Verification skill | 10 | 1 | The skill's own proof run |
 | 14 | Enter balances, card access, plan dates | 05, 10 | 2 | unit `amount-input`; e2e `enter-balances` |
 | 15 | Enter costs with dates, methods, kinds | 14 | 2 | e2e `enter-costs` reproduces Dana from typed input |
@@ -517,74 +649,44 @@ Phase 1 tickets are written in full. Ticket 11 and tickets 14 to 35 start as `ne
 | 19 | Ask about my card bill | 15, 18 | 2 | e2e `card-bill-journey` (both Renee rows) |
 | 20 | Release-card and banking guide | 07, 09 | 2 | e2e `card-guide`; unit `card-evidence` |
 | 21 | Static assistance worksheet in the print layout | 08, 09 | 2 | e2e `assistance-worksheet` |
-| 22 | Record what happened | 08, 10 | 2 | unit `action-record`; e2e `record-what-happened` ($0 usable with $50 unavailable and a pending check; a new snapshot counts $50 once) |
-| 23 | Filled week sheet with return values | 15, 17, 19, 20, 22 | 2 | unit `return-values` round trip for both fixtures; e2e `week-sheet` |
+| 22 | Record what happened | 08, 10, 14 | 2 | unit `action-record`; e2e `record-what-happened` ($0 usable with $50 unavailable and a pending check; a new snapshot counts $50 once) |
+| 23 | Filled week sheet with return values | 15 | 2 | unit `return-values` extended to statuses; e2e `week-sheet` |
 | 24 | Assembled money-to-paper review | 17 to 23 | 2 | e2e `money-journey` |
-| 25 | Phase 2 review | 11, 14 to 24 | 3 | The phase 2 Exit evidence rows |
+| 25 | Phase 2 review | 14, 15, 23 | 2 | The phase 2 Exit evidence rows |
 | 26 | Return and update rules | 03 | 2 | unit `return-update` |
 | 27 | Continue my work from paper | 23, 26 | 2 | e2e `paper-return` in a new browser context |
 | 28 | Update from today | 15, 26 | 2 | e2e `update-from-today` ($70 to $0; $74 less $4) |
-| 29 | Content status and recovery | 08, 20 | 2 | unit `content-status` with an injected date; e2e `stale-and-withdrawn` |
+| 29 | Content status and recovery | 08, 20, 22, 27 | 2 | unit `content-status` with an injected date; e2e `stale-and-withdrawn` |
 | 30 | Accessibility pass | 27, 28, 29 | 2 | e2e `accessibility` with axe |
-| 31 | Privacy and no-AI audit on the deployed build | 27, 28 | 3 | e2e `privacy-audit`; source scan `no-model-sdk`; a security audit against the product invariants |
-| 32 | Source re-check and link check | 29 | 1 | Every official link opens, and no checked date is before Dec 13 |
+| 31 | Privacy and no-AI audit on the finished build | 27 to 30 | 3 | e2e `privacy-audit`; the allowlist test `no-model-sdk`; a security audit against the product invariants |
+| 32 | Source re-check and link check | 29 | 1 | Every official link opens, and no checked date is before Dec 9 |
 | 33 | README and demo record | 27, 28 | 1 | The README's commands run as written |
 | 34 | Acceptance walk | 30 to 33 | 2 | An `acceptance` table with one row per check |
 | 35 | Phase 3 review | 26 to 34 | 3 | The phase 3 Exit evidence rows |
 
-Phase 1 is tickets 01 to 10, 12 and 13. Phase 2 is 11 and 14 to 25. Phase 3 is 26 to 35.
+Phase 1 is tickets 01 to 10 and 13. Phase 2 is 14, 15, 23 and 25. Phase 3 is every other ticket. Ticket 12's guest-path journey, `guest-paths`, is built in ticket 13, and ticket 12 becomes the experience review in phase 3. Ticket 23 first builds the sheet for balances and costs, and tickets 17, 19, 20 and 22 each add their own section to it.
 
-Ticket 01 builds the exported page and the check command. Ticket 02 doubles as the spike for the shell: one document with two screens, app-written history and fragment sync, the app's own 404 and error pages, and the headers read back. Ticket 06 builds the shell proper on that spike, with focus and title handling, the shared parts and the start screen. Ticket 10 adds the session store.
+Ticket 01 builds the page and the check command. Ticket 02 adds the policy, the bans, the privacy guard and the first deploy. Ticket 06 builds the shell, with history, the in-memory holder, the base styles, the native controls, focus and title handling and the start screen. Ticket 10 adds the session store, the UI's holder of the session that ticket 03 defines.
 
-Ticket 11 writes the project's verification skill at `.agents/skills/verify-app/`. It records how an agent launches the sealed export, drives it and saves evidence to the ignored `artifacts/` folder. The owner starts it.
+Ticket 11 writes the project's verification skill at `.agents/skills/verify-app/`. A skill is a file of instructions that an agent follows. This one records how an agent launches the sealed export, drives it and saves evidence to the ignored `artifacts/` folder. The owner starts it. Once ticket 11 is done, the agents that build and review the remaining tickets use the skill to look at the running site, and Gates 2 and 3 use it for evidence, which is why ticket 25 lists ticket 11. Its named check, the skill's own proof run, is one pass through those instructions against the phase 1 build that ends with saved evidence.
 
-The critical path is 01, 03, 04, 10, 12, 13, 14, 15, 17 and 19, 23, 24, 25, 26, 27, 30, 34, 35. The steps from 13 to 14 and from 25 to 26 are the gates, not After edges. The path is the single input model end to end: the contract in 03, the entry form in 14 and 15, the return block in 23 and re-entry in 27. First entry and re-entry share one form, and 23 carries the round-trip test before any re-entry screen exists.
+The critical path is 01, 03, 04, 10, 12, 13, 14, 15, 17 and 19, 23, 24, 25, 26, 27, 30, 34, 35. The steps from 13 to 14 and from 25 to 26 are the gates, not After edges. Tickets 02, 06 and 09 also gate ticket 10, and ticket 05 gates ticket 14. The path is the single input model end to end: the contract in 03, with its round trip in 05, the entry form in 14 and 15, the return block in 23 and re-entry in 27. Re-entry uses the entry form, with the differences listed under Session and updates. Ticket 05 carries the round-trip test for plan inputs inside phase 1, and ticket 23 extends it to statuses before any re-entry screen exists.
 
 ### Scope control
 
 Built in from the start, as the PRD's first cuts: no decoration beyond the shared parts, and fictional examples are plain loadable fixtures.
 
-A cut only saves time before its ticket is claimed, so each is decided at the end of a named day.
+A cut only saves time before its ticket is claimed. These are the cuts, each decided at the end of the named day.
 
 | End of | If not done | Shrink before claiming |
 | --- | --- | --- |
-| Wed Dec 2 | 03, 04 | 08: Indiana becomes verified portal and printable-form links labelled entry-only. 10: load Dana only |
-| Fri Dec 4 | 09, 10 | Fold 12 into 13: the gate drives the assembled flow itself |
-| Mon Dec 7 | 15 | 20: keep the generic guide, and the two program examples become static authored blocks. 22: one compact form. 19: eight statuses, one wording |
-| Wed Dec 9 | 23 | Fold 24 into 25. 29: its rules and one visible state each |
-| Fri Dec 11 | 27 | Merge 27 and 28 into one screen, as sketch w3 shows. The 14 to 21 extension becomes one confirm step that still shows the added days. 30: blockers on the three core paths, the rest listed as limits |
-| Sun Dec 13 | 31 to 33 | 33: run steps, checks, address, limits. Anything unevidenced is written as unverified in 35 and the README |
+| Tue Dec 1 | 02 or 04 | 08: Indiana becomes verified portal and printable-form links labelled entry-only. 10: load Dana only |
+| Wed Dec 2 | 10 | The showing uses the food routes and the blank sheet, and ticket 10 moves to Thursday |
+| Thu Dec 3 | 15 | 23: balances, costs, the first gap and the return block only, with no application summary |
+| Sun Dec 6 | 19 or 22 | 20: the two program examples become static authored blocks. 22: one compact form |
+| Mon Dec 7 | 27 | Merge 27 and 28 into one screen, as sketch w3 shows. 29: its rules and one visible state each. 30: blockers on the three core paths, the rest listed as limits |
+| Wed Dec 9 | 31 to 33 | 33: run steps, checks, address, limits. Anything unevidenced is written as unverified in 35 and the README |
 
-Never cut: 02 and 31 (privacy), 03 to 05 (the figures), 07 (entry-only coverage for every other place, which the PRD calls expansion access, and direct help), 09 and 21 (the blank sheet and worksheet), the generic part of 20, the eight statuses in 18 and 19, 23 and 27 (paper return), 26 and 28 (balance updates), 34, and the gates.
+A folded or merged ticket is set to `resolved`, with a comment naming the ticket that took its work, so the tickets after it are released.
 
-One deliberate difference from the PRD's cut list: it names program examples among the first cuts, but AC11 reads the JPY8 and Release Pay examples. They are kept, in full or as the static blocks of the Dec 7 shrink, and dropped only if their sources cannot be re-read on Dec 13, with that clause recorded as unmet.
-
-### Open points
-
-These are not settled by the PRD, `CONTEXT.md` or `DESIGN.md`. Each has the reading this spec uses and the place it is settled, and a ticket uses the reading unless the owner has said otherwise. They are listed in the order they come due. None blocks ticket 01.
-
-Three points were settled when the owner approved this spec on 2026-11-30, and the text above already states them. The three core paths are the ones listed under Experience Acceptance. A ticket that finds it has to change a contract frozen at the end of phase 1 stops and asks the owner. A verification request is a seventh independent fact of an action record, as AC6 lists it, although FR05 and the PRD's record table name six.
-
-| Point | Reading used here | Settled by |
-| --- | --- | --- |
-| Dana's main fixture does not say which pocket pays for food and contact | They permit either pocket and are left unassigned, so the combined figures in the PRD table are complete and the pocket ledgers are partial. Neither pocket runs short, and the example shows "payment method unresolved" for food and contact beneath the Day 11 headline. The pre-withdrawal test assigns them to card, as AC3 states. Assigned whole to cash, cash would run short on Day 7 at −$5. Assigned whole to card, the card would run short on Day 4 at −$1 | The owner, when the rows for tickets 03, 04 and 10 are written |
-| The recorded decision puts the earliest pocket shortfall "or" the unresolved line beneath the headline | Each shows when it applies, and both show when both apply, so an unresolved cost never hides an earlier pocket shortfall | The owner, when the rows for tickets 04 and 10 are written |
-| Two unknowns the table under Forecast rules does not list | A cost assigned to card while card access is unknown or unavailable is listed as unresolved, counted in the combined gap, and makes the result partial. A withdrawal whose fee is unknown leaves the fee out of sums, and card and combined are partial from the withdrawal date. The table's row for an unknown card amount applies the rule already recorded for an unknown starting balance | The owner, when the rows for tickets 04 and 05 are written |
-| How "No card" is stored | As the no-card state of card funds, shown as not applicable, with no number | Ticket 03 |
-| Which ticket builds About and limits | The screen, with the privacy statement, is built with the shell in ticket 06. The demonstration notice and the no-index tag do not wait for it: ticket 02 puts both on the page it deploys | The ticket breakdown |
-| When `check-content` runs and which ticket creates it | Before each deploy, with the real date, outside `pnpm check`. It is created with the register in ticket 07 | The ticket breakdown |
-| The deploy project name and the production address | A neutral name that does not use the working name | The owner, in ticket 02 |
-| Whether the header file also sets `Referrer-Policy: no-referrer` | Recommended, as a second guard behind the link component | Ticket 02, with its tier 3 review |
-| The colour values in `DESIGN.md` are sampled from the sketches | Each pair is confirmed with a contrast check before use | Ticket 06 |
-| Screen ids, and whether every sheet shares one preview screen | Short lowercase ids, one per screen in `DESIGN.md`, with one preview screen that takes the sheet to show | Tickets 06 and 09, frozen at Gate 1 |
-| What the "source index" is | A list, shown with each route and guide, of its official starting pages with their addresses written out | Ticket 07 |
-| What "food help" links to, and where the food-now step sits | "Food help" and "the food route" both mean the Choose my assistance route screen. The food-now step is a block on each Start food assistance screen, with its printable checklist | Tickets 07 and 08 |
-| The tool for the performance lab run | Chosen at Gate 1 from what the browser tooling already installed can do. A new dependency needs the owner's word | Gate 1 |
-| A day outside the plan cannot be picked from a list of plan days, but these can fall there: a later installment, expected pay, the hardship from and through dates, an action record's dates and a withdrawal before the first snapshot | The day list for those fields continues before Day 1 and past the plan end, with each day's calendar date shown. "Date not known" stays a choice where the field allows unknown. None is typed | Gate 1, when tickets 14, 17, 19 and 22 are completed |
-| `DESIGN.md` gives bracket words for five statuses | A timing request that is asked and has no answer yet prints `[PENDING]`. A status with no word in the brief prints its own name in capitals, such as `[DRAFTED]`, `[ASKED]` and `[ACCEPTED]` | Gate 1, when tickets 17 and 19 are completed |
-| Which requests get worked branches on paper | Every request with no answer yet, a drafted one included | Gate 1, when ticket 23 is completed |
-| Which official starting links other bills get | The PRD names none for them, so none is inferred. Until the owner names a source, other bills show the general questions only | The owner, at Gate 1, when ticket 19 is completed |
-| A past one-time cost marked "still owed" at an update has no stated day | It counts on the day of the new snapshot unless the person gives it another day | Gate 2, when ticket 26 is completed |
-| Whether "drop" is offered for a past deferred installment | It is not. A deferred installment can only be marked paid or still owed, because deferred money remains owed. This narrows the recorded decision on past one-time costs | The owner, at Gate 2, when ticket 26 is completed |
-| The re-entry field-count ceiling | Counted from the return block of Dana's agreed $37 sheet | Gate 2 |
-| What "the demo build" means in the phase 3 Exit, and where `privacy-audit` runs | The sealed export of the commit the demonstration address serves. Whether `privacy-audit` also runs against the live address is not settled | Gate 2, when ticket 31 is completed |
+Never cut: 02 and 31 (privacy), 03 to 05 (the figures), 07 (entry-only coverage for every other place, and direct help), 09 (the blank sheet), 14, 15 and 23 (the MVP), 34, and the gates. After the MVP the order of value is paper return (26, 27), the two requests (16 to 19), then the rest.
