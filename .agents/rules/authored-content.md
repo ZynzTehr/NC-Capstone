@@ -1,0 +1,14 @@
+---
+trigger: model_decision
+description: "Apply when creating or changing assistance routes, request templates, card program examples, worksheets, or any wording a person using the site will read."
+---
+
+# Authored content
+
+1. Every route, template and card example is a record with id, version, owner, primary source, checked date, review status, applicability (state, county or facility, program, channel) and tier (maintained guide or entry-only).
+2. Never infer. No fee, deadline, channel, office or phone number enters content unless a cited primary source states it for that exact applicability; otherwise mark it unknown and ask the owner. A state or brand match selects nothing. No county inherits San Mateo's instructions. Indiana proof-return details stay out.
+3. The JSON files in `docs/product/` are research ledgers: never import them and never ship them. The only card examples are JPY8 and Release Pay.
+4. Conflicting or historical fees never reach a calculation. Content more than 30 days past its checked date shows the warning and the official source in place of detailed steps or rates.
+5. Fictional people stay labelled Fictional on screen and on paper.
+6. Wording promises nothing. Submitted is not accepted; opening a link is not filing; a deferral is not savings; a zero buffer is not safe; a lower minimum is not forgiveness. Make no eligibility, approval or fee-waiver claim, and never tell someone to acknowledge or pay a disputed debt.
+7. No field asks for a name, birth date, address, SSN, card number, case number, credential or upload.

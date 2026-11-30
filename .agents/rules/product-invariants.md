@@ -1,0 +1,17 @@
+---
+trigger: always_on
+---
+
+# Product invariants
+
+These hold in every change to this product. Each one is checkable. When a change would break one, stop and ask the owner.
+
+1. Money is an `Amount`: known integer cents, or unknown, not entered, or not applicable with no number. No floats and no defaulting an amount to zero; dollars exist only in the formatter. An unknown input makes the result partial, never complete.
+2. Cash and card stay separate. Unavailable or unknown-access card funds, expected pay, pending or unissued benefits and pending checks never enter a usable total. A payment route that is unknown or needs a bank stays unresolved; never assign it to cash.
+3. Original, proposed and effective terms are separate records. Effective terms apply once, only to matching occurrences inside their dates. An offer or an acceptance alone changes nothing.
+4. The Dana and Renee tables in `docs/product/PRD.md` and acceptance checks 3, 5, 7 and 11 are test oracles. A failing expectation is a defect or a question for the owner, never an edit to the expected value.
+5. Nothing a person enters reaches a URL, request, log, analytics, error report or storage API. State lives in memory and a reload loses it. No API route, server action or form post receives user content.
+6. No model SDK, AI client or AI credential in dependencies, code or environment.
+7. External links go through the one link component: new tab, no referrer, no opener, no user data in the address, and opening one changes no status.
+8. The product name comes from one exported value in `app.config.ts`. Outside `docs/`, `.scratch/` and root Markdown files, the working name appears nowhere else.
+9. Dates are local calendar dates. The plan end date stays fixed on return unless the person extends it.
