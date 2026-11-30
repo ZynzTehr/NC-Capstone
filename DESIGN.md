@@ -82,7 +82,7 @@ Labels are written in the person's own voice, as in the sketches: "Work on my mo
 | Record what happened | Notes one outside action | Independent facts, with unknown date and no receipt allowed | w4 |
 | My week sheet | Previews and prints | Selected sections, return values in form order, and a blank handwriting sheet | w3 |
 | Update from today | Re-enters balances and marks costs paid | Which of today's costs are paid, and the plan end date unchanged | w3 |
-| Continue my work | Re-enters the numbered values from paper | The same form as first entry, in the sheet's order | w1 |
+| Continue my work | Re-enters the numbered values from paper | The entry form in the sheet's order, with the counted-on day as its own field and short sections for request answers and action summaries | w1 |
 | Get my remaining balance | Reads the card guide | Questions to ask, the two program examples with their sources, and that a pending check is not usable cash | w6 |
 | Do I want a bank account? | Reads comparison questions | That an account is optional and separate from this site | w6 |
 | Clear my work | Confirms clearing | What clearing cannot reach: printed copies, pages waiting in a printer queue, downloads, browser history | None |
@@ -94,7 +94,7 @@ Every screen is designed in each state that can occur on it.
 
 - Empty. Nothing entered yet. Show what to type first and offer the blank sheet.
 - Filled. Figures appear in the right-hand column.
-- Partial. An amount, date or payment method is unknown. The figure keeps the line "does not include" with the missing items named. A starting balance that is unknown produces no figure.
+- Partial. An amount, date or payment method is unknown. The figure keeps a line that names what is missing: "does not include" for an amount, a date or card money left out of the sum, and "payment method unresolved" for a cost that is counted but that no pocket can be shown to pay. A starting balance that is unknown produces no figure.
 - Unresolved. A cost no pocket can be shown to cover. It is listed under its own heading and counted in the combined gap.
 - Error. The message sits beside the field in words, and nothing else on the screen is cleared.
 - Fictional. The strip reads FICTIONAL on screen and on every printed page.
@@ -124,7 +124,7 @@ Print is a first-class surface. A sheet is built from the same data as its previ
 - Every control is reachable and usable by keyboard, with a focus ring of a white inner line and an Ink outer line so it shows on every background.
 - Every control is at least 44 by 44 CSS pixels with space around it.
 - The layout holds at 320px wide and at 200 percent text size with no sideways scrolling.
-- Amount fields have a visible label, a decimal keypad on phones, and choices for "I don't know" and "No card".
+- Amount fields have a visible label, a decimal keypad on phones, and a choice for "I don't know". The card amount also has "No card".
 - Days inside the plan are chosen from a list. Only the plan start is typed as a date.
 - The browser's leave-page prompt appears when work is in memory.
 - Nothing moves. There are no transitions to respect or disable.
@@ -144,11 +144,11 @@ Budgets for the exported site, measured in a lab run on a throttled mid-range ph
 | --- | --- | --- |
 | A first-time visitor gets from Start to a dated first gap and a printable sheet with no account | Browser journey on the exported site at 360px and at desktop width | Recorded at Gate 2 |
 | Food help is two actions from Start with no money entered | Browser journey | Recorded at Gate 1 |
-| Screen and paper agree | Sheet tests on both fixtures, a PDF of each sheet, and one hand print per gate | Hand print depends on a printer being available |
-| A partial figure is never shown as complete | Unit tests for each unknown, and a browser check that the "does not include" line is present | Recorded at Gate 1 |
+| Screen and paper agree | Sheet tests on both fixtures, a PDF of each sheet, and one hand print per gate | Gate 1 has no sheet that holds fixture data, so it records the blank week sheet, and the fixture sheet tests are first recorded at Gate 2. Hand print depends on a printer being available |
+| A partial figure is never shown as complete | Unit tests for each unknown, and a browser check that the "does not include" line is present | Unit tests recorded at Gate 1. The browser check is first recorded at Gate 2, when a person can enter an unknown |
 | Usable on a narrow phone | No sideways scroll at 320px, every control 44 by 44 | Automated at each gate |
 | Usable at 200 percent text size | Reflow check with the root size doubled | Automated at each gate |
-| Usable by keyboard | Keyboard-only run of the three core paths with a visible focus ring | Automated, plus a hand pass at each gate |
+| Usable by keyboard | Keyboard-only run of the three core paths with a visible focus ring | A hand pass at each gate on the core paths built by then. The automated journey is first recorded at Gate 3 |
 | Usable with a screen reader | VoiceOver in Safari through the three core paths | By hand at each gate. Other screen readers are not tested |
 | Contrast holds | Every text pair at 4.5 to 1 or better, every control edge at 3 to 1 or better | Automated scan plus the token table above |
 | Black-and-white paper is complete | Print emulation shows no meaning carried by colour | Automated, plus the hand print |
