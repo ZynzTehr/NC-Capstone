@@ -1,0 +1,55 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+
+# Private agent toolkit and local agent records
+/MyNewAgent/
+/.agents/*
+!/.agents/LOCAL-RULES.md
+!/.agents/rules/
+/.agents/rules/*
+!/.agents/rules/product-invariants.md
+!/.agents/rules/authored-content.md
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/verify-app/
+/.agents/skills/verify-app/*
+!/.agents/skills/verify-app/SKILL.md
+!/.agents/skills/verify-app/features/
+/.claude/
+/.codex/
+/GEMINI.md
+/docs/agents/
+
+# Plan of record: only the spec and tickets are public
+/.scratch/*
+!/.scratch/first-build/
+/.scratch/first-build/*
+!/.scratch/first-build/spec.md
+!/.scratch/first-build/issues/
+
+# Research notes and ledgers stay local until reviewed for publication
+/docs/product/research-and-coverage.md
+/docs/product/banking-and-balance-return.md
+/docs/product/worksheet-review.md
+/docs/product/*.json
+
+# Test and verification output
+/artifacts/
+/test-results/
+/playwright-report/
+/blob-report/
