@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0002
 ---
 
 # One static document on the Pages Router
