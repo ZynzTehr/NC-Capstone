@@ -39,7 +39,7 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Timing request | A voluntary request to split or move a household payment. It changes timing, not the amount owed |
 | Hardship request | A request to a credit card's original issuer for a temporary lower minimum |
 | Original, proposed, effective | What was owed, what was asked for, and what the person reports as confirmed |
-| Action record | Brief, independent facts about an outside action: started, reported submitted, evidence held, response, issued, usable |
+| Action record | Brief, independent facts about an outside action: started, reported submitted, evidence held, verification requested, response, issued, usable |
 | Route | An authored path to official assistance for one place, either a maintained guide or an entry-only link |
 | Entry-only | A place where the site offers the official starting link and nothing local |
 | Week sheet | The printable summary of balances, needs, requests and next steps |

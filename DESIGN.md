@@ -85,7 +85,7 @@ Labels are written in the person's own voice, as in the sketches: "Work on my mo
 | Continue my work | Re-enters the numbered values from paper | The same form as first entry, in the sheet's order | w1 |
 | Get my remaining balance | Reads the card guide | Questions to ask, the two program examples with their sources, and that a pending check is not usable cash | w6 |
 | Do I want a bank account? | Reads comparison questions | That an account is optional and separate from this site | w6 |
-| Clear my work | Confirms clearing | What clearing cannot reach: printed copies, downloads, browser history | None |
+| Clear my work | Confirms clearing | What clearing cannot reach: printed copies, pages waiting in a printer queue, downloads, browser history | None |
 | About and limits | Reads what the site does not do | No filing, no negotiating, no eligibility decisions, and the privacy statement | None |
 
 ## States
