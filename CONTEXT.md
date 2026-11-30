@@ -6,12 +6,14 @@ A free, phone-friendly website for people in their first week home after release
 
 ## Stack
 
-- Client and rendering: Next.js, React and TypeScript, fixed by the PRD. The rendering mode is decided in the stack step.
+- Client and rendering: Next.js 16.4 on the Pages Router, React 19.3 and TypeScript 5, exported as static files with `next build --webpack`. The whole app is one HTML document. Screens switch in memory and the URL fragment names the current screen, so nothing is requested after the first load.
 - Backend and language/runtime: not needed. No server code, API route or server action.
 - Storage: not needed. Work lives in browser memory and a reload loses it.
-- Styling and assets: decided in the stack step.
-- Deployment: decided in the stack step. It must serve static files with no analytics and with response headers we control.
-- Toolchain: decided in the stack step. The package manager and the single check command are recorded here once the scaffold exists.
+- Styling and assets: plain CSS with CSS Modules and custom properties, the system font stack, no images.
+- Deployment: Vercel, by uploading the tested `out/` folder from the command line to one fixed production address. Response headers come from a `vercel.json` generated into `out/` on every build. Nothing deploys on push.
+- Toolchain: pnpm with a committed lockfile, ESLint with the Next.js config plus accessibility and privacy rules, Prettier, the Node test runner for the logic packages, Playwright with axe for the built site. The single check command is `pnpm check`, recorded here in full once the scaffold exists.
+
+The facts behind each choice, with sources and the date checked, are in `docs/stack.md`.
 
 ## Experience
 
@@ -64,6 +66,8 @@ A free, phone-friendly website for people in their first week home after release
 | Locations are San Mateo County, Indiana and Somewhere else, which is entry-only and includes other California counties | No county inherits San Mateo's instructions | 2026-11-29 |
 | The public demo carries a visible demonstration notice and a no-index tag | Wording and sources are not yet reviewed for public use | 2026-11-29 |
 | English only, no analytics, and the browser's leave-page prompt when work is in memory | The PRD's privacy section; a reload loses work | 2026-11-29 |
+| One static document on the Pages Router, built with webpack | No inline executable script, so the script policy needs no hashes, and Back cannot cause a reload. See `docs/adr/0001-one-static-document-on-the-pages-router.md` | 2026-11-29 |
+| Hosting on Vercel by uploading the tested `out/` folder | Deploying stays an explicit act and nothing is added to production pages | 2026-11-29 |
 
 ## Conventions
 
