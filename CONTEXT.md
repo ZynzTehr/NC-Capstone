@@ -24,10 +24,13 @@ A free, phone-friendly website for people in their first week home after release
 | Term | Meaning |
 | --- | --- |
 | Money snapshot | The cash and card funds a person has right now, with the date they were counted |
+| Pocket | Cash or card. Each is its own balance and neither can pay for the other's costs |
 | Usable total | Money that can be spent today: cash, plus card funds whose access is confirmed |
 | Plan window | The fixed 14 or 21 days a forecast covers, with a printed start and end date |
 | Dated cost | A necessary cost with an amount, a date or daily range, and the payment methods it accepts |
+| Everyday cost | Food, transport or contact. It is never part of a request |
 | Occurrence | One day's instance of a cost |
+| Unresolved | A cost whose payment method is not settled, so no pocket can be said to cover it |
 | Gap | How far listed costs exceed received money by the end of the plan window |
 | First short day | The first day a balance falls below zero |
 | Partial result | A figure that leaves something out because an amount, date or payment route is unknown |
@@ -36,6 +39,7 @@ A free, phone-friendly website for people in their first week home after release
 | Original, proposed, effective | What was owed, what was asked for, and what the person reports as confirmed |
 | Action record | Brief, independent facts about an outside action: started, reported submitted, evidence held, response, issued, usable |
 | Route | An authored path to official assistance for one place, either a maintained guide or an entry-only link |
+| Entry-only | A place where the site offers the official starting link and nothing local |
 | Week sheet | The printable summary of balances, needs, requests and next steps |
 | Return values | The printed inputs a person re-enters to rebuild the forecast in a fresh browser |
 
@@ -50,6 +54,16 @@ A free, phone-friendly website for people in their first week home after release
 | One plan of record with three gated build phases | Checkable exits inside a three-week clock that started 2026-11-25 | 2026-11-29 |
 | Tickets are built one at a time in one checkout | The agent toolkit is installed locally and is not part of this repository | 2026-11-29 |
 | Research notes stay untracked until reviewed | They hold links to individuals' public posts and dated claims about named companies | 2026-11-29 |
+| The money picture leads with the combined figure, and the earliest single-pocket shortfall sits directly beneath it | It matches the sketches and the fixture tables without hiding the earlier problem | 2026-11-29 |
+| A cost with a bank-only or unknown payment route counts in the combined gap, never in a pocket, and makes the result partial | The gap has to show the whole need even though neither pocket can pay it | 2026-11-29 |
+| One timing request per voluntary household cost, in two installments; one hardship request per session | Covers both fixtures and all eight statuses inside the build window | 2026-11-29 |
+| Day 1 is the first snapshot's date. Time of day never changes arithmetic. A daily cost entered through plan end follows a 14 to 21 day extension | Follows the PRD's wording and reproduces its 21-day fixture row | 2026-11-29 |
+| A cost that accepts cash or card is assigned to one pocket as a whole; the app never splits it | An automatic split would hide an unresolved payment method | 2026-11-29 |
+| Blank means not entered, "I don't know" means unknown, "No card" means not applicable; a partial figure always says what it leaves out | Unknown has to stay visible | 2026-11-29 |
+| At an update, a past one-time cost not marked paid is asked about: paid, still owed or drop | A return from paper must not silently drop an obligation | 2026-11-29 |
+| Locations are San Mateo County, Indiana and Somewhere else, which is entry-only and includes other California counties | No county inherits San Mateo's instructions | 2026-11-29 |
+| The public demo carries a visible demonstration notice and a no-index tag | Wording and sources are not yet reviewed for public use | 2026-11-29 |
+| English only, no analytics, and the browser's leave-page prompt when work is in memory | The PRD's privacy section; a reload loses work | 2026-11-29 |
 
 ## Conventions
 
