@@ -1,0 +1,58 @@
+# NC-Capstone (working name: Paper Trail)
+
+## What this is
+
+A free, phone-friendly website for people in their first week home after release. It shows what money a person can actually use, finds the first dated gap before their next income, helps them prepare one request or start an official food-assistance route, and prints a sheet they can continue from on paper. It works without an account, a personal phone, AI or a participating organization. The requirements are in `docs/product/PRD.md` (Draft 7).
+
+## Stack
+
+- Client and rendering: Next.js, React and TypeScript, fixed by the PRD. The rendering mode is decided in the stack step.
+- Backend and language/runtime: not needed. No server code, API route or server action.
+- Storage: not needed. Work lives in browser memory and a reload loses it.
+- Styling and assets: decided in the stack step.
+- Deployment: decided in the stack step. It must serve static files with no analytics and with response headers we control.
+- Toolchain: decided in the stack step. The package manager and the single check command are recorded here once the scaffold exists.
+
+## Experience
+
+- Audience and core task: someone newly home, often on a library computer or a limited-data phone, who needs to see usable money, find the first gap, take one next step and leave with paper.
+- Direction: restrained. Clear money labels, generous controls, early paper output, no signup interruption.
+- Brief and acceptance: `DESIGN.md`, written in the planning session from the sketches in `docs/product/wireframes/`.
+
+## Domain terms
+
+| Term | Meaning |
+| --- | --- |
+| Money snapshot | The cash and card funds a person has right now, with the date they were counted |
+| Usable total | Money that can be spent today: cash, plus card funds whose access is confirmed |
+| Plan window | The fixed 14 or 21 days a forecast covers, with a printed start and end date |
+| Dated cost | A necessary cost with an amount, a date or daily range, and the payment methods it accepts |
+| Occurrence | One day's instance of a cost |
+| Gap | How far listed costs exceed received money by the end of the plan window |
+| First short day | The first day a balance falls below zero |
+| Partial result | A figure that leaves something out because an amount, date or payment route is unknown |
+| Timing request | A voluntary request to split or move a household payment. It changes timing, not the amount owed |
+| Hardship request | A request to a credit card's original issuer for a temporary lower minimum |
+| Original, proposed, effective | What was owed, what was asked for, and what the person reports as confirmed |
+| Action record | Brief, independent facts about an outside action: started, reported submitted, evidence held, response, issued, usable |
+| Route | An authored path to official assistance for one place, either a maintained guide or an entry-only link |
+| Week sheet | The printable summary of balances, needs, requests and next steps |
+| Return values | The printed inputs a person re-enters to rebuild the forecast in a fresh browser |
+
+## Key decisions
+
+| Decision | Why | Date |
+| --- | --- | --- |
+| Static site with no backend, accounts, AI or storage | Nothing a person enters may leave the page or persist, and every supported job must work without AI | 2026-11-25 |
+| React, TypeScript and Next.js | Chosen in the PRD | 2026-11-25 |
+| Money is integer cents with explicit unknown, not entered and not applicable states | Unknown must never be read as zero | 2026-11-25 |
+| The working name lives in one config value | There is no final name yet, so a rename has to be one edit | 2026-11-29 |
+| One plan of record with three gated build phases | Checkable exits inside a three-week clock that started 2026-11-25 | 2026-11-29 |
+| Tickets are built one at a time in one checkout | The agent toolkit is installed locally and is not part of this repository | 2026-11-29 |
+| Research notes stay untracked until reviewed | They hold links to individuals' public posts and dated claims about named companies | 2026-11-29 |
+
+## Conventions
+
+- File naming: set with the scaffold.
+- Folder structure: planning documents in `docs/product/`; the plan of record in `.scratch/first-build/` (spec and tickets); the application layout is set in the spec.
+- Testing: expected values for the Dana and Renee fixtures are copied as literals from the PRD tables and are never edited to match the code.
