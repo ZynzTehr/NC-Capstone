@@ -179,3 +179,95 @@ describe('T1 to T3 rules for the test files', () => {
     expect(execFileSync('git', ['ls-files'], { encoding: 'utf8' })).not.toContain('zz-planted.')
   })
 })
+
+describe('review fixes: file types, aliases and indirection', () => {
+  test('X1 any file under src that is not ts, tsx, css or d.ts is a hit', () => {
+    for (const path of [
+      'src/ui/screens/leak.mts',
+      'src/ui/screens/leak.js',
+      'src/ui/x.jsx',
+      'src/ui/x.html',
+      'src/packages/domain/leak.cts',
+    ]) {
+      expect(ids(path, "localStorage.setItem('k', typed)")).toContain('B41')
+    }
+    expect(ids('src/env.d.ts', '/// <reference types="vite/client" />')).toEqual([])
+    expect(ids('src/ui/styles/x.css', 'a { color: red }')).toEqual([])
+  })
+  test('holders and tokens cannot be aliased', () => {
+    const forms = [
+      'const w = window; w.localStorage.setItem(k, typed)',
+      "document.defaultView?.sessionStorage.setItem('k', typed)",
+      'window.top?.localStorage.setItem(k, typed)',
+      'const store = window[key]',
+      'const d = document[key]',
+      'const n = navigator',
+      'const idb = indexedDB',
+      'const c = caches',
+      'const cs = cookieStore',
+      'w.name = typed',
+    ]
+    for (const text of forms) expect(ids(UI, text).length).toBeGreaterThan(0)
+    expect(ids(UI, 'const w = window; w.localStorage.setItem(k, typed)')).toContain('B1')
+    expect(ids(UI, 'const store = window[key]')).toContain('B44')
+  })
+  test('B22 matches the bare token', () => {
+    for (const text of ["document['cookie'] = part('q=', typed)", 'document["cookie"] = x', 'document.cookie = x']) {
+      expect(count(UI, text, 'B22')).toBe(1)
+    }
+  })
+  test('B34 bare history, location and navigation outside the shell', () => {
+    for (const text of ['const h = history', 'const l = location', 'const n = navigation']) {
+      expect(caught(UI, text, 'B34')).toBe(true)
+    }
+    expect(ids(UI, "import { pushEntry } from '../shell/history'")).toEqual([])
+    expect(ids(UI, "import { pushEntry } from '../shell/history.ts'")).toEqual([])
+  })
+  test('shell aliases are hits', () => {
+    expect(ids(SHELL, 'const l = location\nl.href = typed')).toContain('B37')
+    expect(ids(SHELL, "const h = history\nh['pushState']({}, '', typed)")).toContain('B35')
+    expect(ids(SHELL, "const { pushState } = history\npushState.call(history, {}, '', typed)")).toContain('B36')
+    expect(ids(SHELL, "window['location'].href = typed")).toContain('B44')
+    expect(ids(SHELL, 'const w = window')).toContain('B44')
+    expect(ids(SHELL, "window.addEventListener('popstate', onPop)")).toEqual([])
+    expect(ids(SHELL, 'const s = history.state\nlocation.reload()')).toEqual([])
+  })
+  test('B28 B31 B17 B42 indirection', () => {
+    expect(caught(UI, "const f = document.createElement('form')", 'B31')).toBe(true)
+    expect(caught(UI, 'const b = document.createElement("img")', 'B31')).toBe(true)
+    expect(caught(UI, 'f.submit()', 'B28')).toBe(true)
+    expect(caught(UI, "w.sendBeacon('/b', typed)", 'B17')).toBe(true)
+    expect(caught(UI, "const get = Reflect.get(w, 'fetch')", 'B42')).toBe(true)
+    expect(caught(UI, 'Reflect.apply(f, w, [])', 'B42')).toBe(true)
+  })
+  test('I5 import.meta.glob and import.meta.url', () => {
+    expect(caught('src/packages/domain/x.ts', "const m = import.meta.glob('../../../scripts/*.ts')", 'I5')).toBe(true)
+    expect(caught('src/ui/x.ts', "new URL('../x', import.meta.url)", 'I5')).toBe(true)
+  })
+  test('T4 a spec cannot run the app outside the guard', () => {
+    const spec = 'e2e/x.spec.ts'
+    const forms = [
+      'async ({ browser }) => { const c = await browser.newContext() }',
+      'async ({ playwright }) => {}',
+      'async ({ request }) => {}',
+      'const t = test.extend({ guard: [async ({}, use) => use(stub), { auto: true }] })',
+      'chromium.launch()',
+    ]
+    for (const text of forms) {
+      expect(testFileProblems(spec, `import { test } from './privacy-guard.ts'\n${text}`)).not.toEqual([])
+    }
+    expect(testFileProblems(spec, "page.on('request', (request) => request.url())")).toEqual([])
+    expect(
+      testFileProblems(
+        'e2e/accessibility-fixture.ts',
+        "import { test as base } from './privacy-guard.ts'\nexport const test = base.extend({})",
+      ),
+    ).toEqual([])
+    expect(
+      testFileProblems(
+        'e2e/accessibility-fixture.ts',
+        'export const test = base.extend({ guard: [async () => {}, { auto: true }] })',
+      ),
+    ).not.toEqual([])
+  })
+})

@@ -87,3 +87,24 @@ describe('B34 history, location and navigation outside the shell', () => {
     expect(result.output).not.toContain("Unexpected use of 'location'")
   })
 })
+
+describe('review fixes: other script extensions and aliased holders', () => {
+  for (const ext of ['mts', 'cts', 'js', 'jsx', 'mjs', 'cjs']) {
+    test(`a ${ext} file under src is linted with the group 1 bans`, () => {
+      const result = lint(`src/ui/screens/zz-planted.${ext}`, "localStorage.setItem('k', 'v')\n")
+      expect(result.status).not.toBe(0)
+      expect(result.output).toContain("Unexpected use of 'localStorage'")
+    })
+  }
+  for (const holder of ['window', 'self', 'globalThis', 'top', 'parent', 'frames']) {
+    test(`B2x the holder ${holder} is banned outside the shell`, () => {
+      const result = lint(PLANTED, `const w = ${holder}\nexport { w }\n`)
+      expect(result.status).not.toBe(0)
+      expect(result.output).toContain(`Unexpected use of '${holder}'`)
+    })
+  }
+  test('the shell may still use window', () => {
+    const result = lint('src/ui/shell/zz-planted.ts', "window.addEventListener('popstate', () => undefined)\n")
+    expect(result.output).not.toContain("Unexpected use of 'window'")
+  })
+})

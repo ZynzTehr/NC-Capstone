@@ -85,6 +85,13 @@ Each row was planted in `src/` and run through `vp lint`. Oxlint 1.x as bundled 
 | B22 to B33, B35 to B40 | Source scan | Scan only by the ticket's table. `scripts/source-bans.ts` |
 | I1 to I5 | Source scan | Oxlint's patterns (`['**', '!./**']`) caught every planted form, but cannot tell `../x` inside the folder from `../x` outside it, so they would reject a legal import in a nested folder. They also cannot express the I2 exception for `import type` of two names. The scan resolves each relative path against the file's folder |
 
+### Review fixes (ticket 02), 2026-12-01
+
+- Scan-only rows added or widened: B41 (a file under `src/` that is not `.ts`, `.tsx`, `.css` or `.d.ts` fails closed), B1, B2, B3, B5, B6 and B17 as bare tokens, B22 as the bare token `cookie`, B23 for `.name =` and `defaultView`, B28 `.submit(`, B31 `createElement` of img, form, link, script or iframe, B42 `Reflect.get` and `Reflect.apply`, B44 a holder or `document` used with a computed key, and in the shell `window` only as `addEventListener` or `removeEventListener`. Outside the shell the address names `history`, `location` and `navigation` are bare-token hits (B34), and inside it every use must match an allowed form (B35 to B37). `import.meta.glob` and `import.meta.url` are I5 hits.
+- Oxlint now also bans the holders `window`, `self`, `globalThis`, `top`, `parent` and `frames` outside the shell, and its overrides cover `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`.
+- `scripts/tree-state.ts` counts ignored files under `public/`, `src/`, `index.html` and the config files, and files hidden with `skip-worktree`, as a dirty tree, for the build-commit tag, the pass stamp and the deploy preflight.
+- The guard watches every page of the context, checks every main-frame URL and every `pushState` and `replaceState` write as it happens, searches wrapped and URL-safe base64 forms of each seed (`seedSearchForms`; `seedForms` and G28 are unchanged), reports a rejected handler as `guard-error`, and has a planted case for every code.
+
 ### Experiment 3 (ticket 02)
 
 Passed on 2026-11-30 at commit 24f91f6. The first deploy created the project `first-week-home`, and the production address is <https://first-week-home.vercel.app>. `check:deployed` passed on the document, both assets and a missing path: the policy header is served on each, no cookie is set, and the document carries the build commit. The private-window check is the owner's.

@@ -6,6 +6,7 @@ import { siteUrl } from '../app.config.ts'
 import { refusals } from './deploy-preflight.ts'
 import { vercelProject } from './deploy-config.ts'
 import { outHash } from './out-hash.ts'
+import { treeState } from './tree-state.ts'
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const readOrNull = (path: string): string | null => (existsSync(path) ? readFileSync(path, 'utf8') : null)
@@ -28,7 +29,7 @@ function readStamp(): { commit: string; dirty: boolean; outHash: string } | null
 
 const head = git('rev-parse', '--short', 'HEAD')
 const reasons = refusals({
-  porcelain: git('status', '--porcelain'),
+  porcelain: treeState(),
   head,
   siteUrl,
   vercelProject,

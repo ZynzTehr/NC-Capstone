@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
 import { name } from './app.config.ts'
+import { treeState } from './scripts/tree-state.ts'
 
 function git(...args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8' }).trim()
@@ -11,7 +12,7 @@ function git(...args: string[]): string {
 /** The short hash of HEAD, with -dirty when the tree has uncommitted changes. */
 function buildCommit(): string {
   const hash = git('rev-parse', '--short', 'HEAD')
-  return git('status', '--porcelain') === '' ? hash : `${hash}-dirty`
+  return treeState() === '' ? hash : `${hash}-dirty`
 }
 
 function escapeHtml(text: string): string {
@@ -59,6 +60,11 @@ const BANNED_GLOBALS = [
 ]
 /** Group 3: the address and history. Allowed in src/ui/shell/, which the scan then holds to rows B35 to B37. */
 const ADDRESS_GLOBALS = ['history', 'location', 'navigation']
+/** Every script extension, so a file type the scan does not know is still linted. */
+const SCRIPT_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/**/*.${ext}`)
+const SHELL_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/shell/**/*.${ext}`)
+/** The objects that hold every global. Banned outside the shell, so a banned name cannot be reached through an alias. */
+const HOLDER_GLOBALS = ['window', 'self', 'globalThis', 'top', 'parent', 'frames']
 const HOLDERS = ['window', 'globalThis', 'self', 'document']
 
 function bannedProperties(names: string[]) {
@@ -92,9 +98,9 @@ export default defineConfig({
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
     overrides: [
       {
-        files: ['src/**/*.ts', 'src/**/*.tsx'],
+        files: SCRIPT_FILES,
         rules: {
-          'no-restricted-globals': ['error', ...BANNED_GLOBALS, ...ADDRESS_GLOBALS],
+          'no-restricted-globals': ['error', ...BANNED_GLOBALS, ...ADDRESS_GLOBALS, ...HOLDER_GLOBALS],
           'no-restricted-properties': [
             'error',
             ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),
@@ -105,7 +111,7 @@ export default defineConfig({
         },
       },
       {
-        files: ['src/ui/shell/**/*.ts', 'src/ui/shell/**/*.tsx'],
+        files: SHELL_FILES,
         rules: {
           'no-restricted-globals': ['error', ...BANNED_GLOBALS],
           'no-restricted-properties': [

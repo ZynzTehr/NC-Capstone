@@ -2,12 +2,13 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { outHash } from './out-hash.ts'
+import { treeState } from './tree-state.ts'
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 
 const stamp = {
   commit: git('rev-parse', '--short', 'HEAD'),
-  dirty: git('status', '--porcelain') !== '',
+  dirty: treeState() !== '',
   outHash: outHash('out'),
   at: new Date().toISOString(),
 }

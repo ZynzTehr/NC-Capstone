@@ -2,7 +2,7 @@
 import { readdirSync } from 'node:fs'
 import { test as base, expect, type Page, type Request, type Response } from '@playwright/test'
 import { CONTENT_SECURITY_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
-import { seedForms, seeds } from './seeds.ts'
+import { seeds, seedSearchForms } from './seeds.ts'
 
 export type Guard = {
   /** Runs the body as a named step, then check(). */
@@ -105,6 +105,9 @@ async function readPage(page: Page): Promise<PageState | null> {
   }
 }
 
+/** The message of every automatic check that failed a test's teardown. The self-test G29 reads it. */
+export const autoCheckFailures: string[] = []
+
 export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: string[] }>({
   autoCheck: [true, { option: true }],
   extraPaths: [[], { option: true }],
@@ -116,11 +119,20 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
       const seen = new Set<string>()
       const pending: Promise<void>[] = []
       const add = (code: string, detail: string) => seen.add(`${code}: ${detail}`)
-      const formsOfSeeds = seeds.flatMap((seed) => seedForms(seed))
-      const scanSeeds = (where: string, text: string) => {
-        for (const form of formsOfSeeds) if (text.includes(form)) add('seed', `${form} in ${where}`)
+      const formsOfSeeds = seeds.flatMap((seed) => seedSearchForms(seed))
+      const scanSeedsInto = (addTo: (code: string, detail: string) => void, where: string, text: string) => {
+        for (const form of formsOfSeeds) if (text.includes(form)) addTo('seed', `${form} in ${where}`)
       }
+      const scanSeeds = (where: string, text: string) => scanSeedsInto(add, where, text)
       const skippedNamed = new Set<string>()
+      /** Runs one handler. A handler that rejects becomes a problem, so a skipped check is never silent. */
+      const track = (label: string, work: () => Promise<void>) => {
+        pending.push(
+          work().catch((error: unknown) => {
+            add('guard-error', `${label}: ${String(error)}`)
+          }),
+        )
+      }
 
       await context.route('**/*', async (route) => {
         let origin = ''
@@ -144,89 +156,152 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
         }
       }
 
+      /** The address rule, applied to every main-frame URL and every history write as it happens. */
+      const addressProblem = (addTo: (code: string, detail: string) => void, url: string) => {
+        if (url === 'about:blank') return
+        let path = ''
+        try {
+          path = new URL(url).pathname
+        } catch {
+          path = ''
+        }
+        const allowedExtra = url === `${siteOrigin}${path}` && extraPaths.includes(path)
+        if (url !== `${siteOrigin}/` && !allowedExtra) addTo('url', url)
+        scanSeedsInto(addTo, 'the page URL', url)
+      }
+
       context.on('request', (request: Request) => {
-        pending.push(
-          (async () => {
-            const url = request.url()
-            let parsed: URL | null = null
-            try {
-              parsed = new URL(url)
-            } catch {
-              parsed = null
+        track('request', async () => {
+          const url = request.url()
+          let parsed: URL | null = null
+          try {
+            parsed = new URL(url)
+          } catch {
+            parsed = null
+          }
+          const sameOrigin = parsed !== null && parsed.origin === siteOrigin
+          // Everything that needs no header comes first, so a rejected header read cannot skip it.
+          if (!sameOrigin && !isPopupNavigation(request)) add('request-other-host', url)
+          if (request.method() !== 'GET') add('request-method', `${request.method()} ${url}`)
+          if (parsed !== null && parsed.search !== '') add('request-query', url)
+          const body = request.postData()
+          if (body !== null) {
+            add('request-body', url)
+            scanSeeds('a request body', body)
+          }
+          if (parsed !== null && sameOrigin) {
+            const path = parsed.pathname
+            if (path !== '/' && path !== '/favicon.ico' && !outFiles.has(path) && !extraPaths.includes(path)) {
+              add('request-path', path)
             }
-            const sameOrigin = parsed !== null && parsed.origin === siteOrigin
-            if (!sameOrigin && !isPopupNavigation(request)) add('request-other-host', url)
-            if (request.method() !== 'GET') add('request-method', `${request.method()} ${url}`)
-            if (parsed !== null && parsed.search !== '') add('request-query', url)
-            const body = request.postData()
-            if (body !== null) {
-              add('request-body', url)
-              scanSeeds('a request body', body)
-            }
-            if (parsed !== null && sameOrigin) {
-              const path = parsed.pathname
-              if (path !== '/' && path !== '/favicon.ico' && !outFiles.has(path) && !extraPaths.includes(path)) {
-                add('request-path', path)
-              }
-            }
-            const headers = await request.allHeaders()
-            if (headers['referer'] !== undefined) add('request-referer', url)
-            if (headers['cookie'] !== undefined) add('request-cookie', url)
-            scanSeeds('a request URL', url)
-            for (const value of Object.values(headers)) scanSeeds('a request header', value)
-          })(),
-        )
+          }
+          scanSeeds('a request URL', url)
+          const headers = await request.allHeaders()
+          if (headers['referer'] !== undefined) add('request-referer', url)
+          if (headers['cookie'] !== undefined) add('request-cookie', url)
+          for (const value of Object.values(headers)) scanSeeds('a request header', value)
+        })
       })
 
       context.on('response', (response: Response) => {
-        pending.push(
-          (async () => {
-            const url = response.url()
-            let parsed: URL | null = null
-            try {
-              parsed = new URL(url)
-            } catch {
-              parsed = null
-            }
-            const headers = await response.allHeaders()
-            const allowed404 =
-              parsed !== null && (parsed.pathname === '/favicon.ico' || extraPaths.includes(parsed.pathname))
-            if (response.status() !== 200 && !(response.status() === 404 && allowed404)) {
-              add('response-status', `${response.status()} ${url}`)
-            }
-            if (parsed !== null && parsed.origin === siteOrigin) {
-              if (headers['content-security-policy'] !== CONTENT_SECURITY_POLICY) add('response-policy', url)
-              if (headers['referrer-policy'] !== REFERRER_POLICY) add('response-referrer-policy', url)
-            }
-            if (headers['set-cookie'] !== undefined) add('response-set-cookie', url)
-          })(),
-        )
+        track('response', async () => {
+          const url = response.url()
+          let parsed: URL | null = null
+          try {
+            parsed = new URL(url)
+          } catch {
+            parsed = null
+          }
+          const allowed404 =
+            parsed !== null && (parsed.pathname === '/favicon.ico' || extraPaths.includes(parsed.pathname))
+          if (response.status() !== 200 && !(response.status() === 404 && allowed404)) {
+            add('response-status', `${response.status()} ${url}`)
+          }
+          const headers = await response.allHeaders()
+          if (parsed !== null && parsed.origin === siteOrigin) {
+            if (headers['content-security-policy'] !== CONTENT_SECURITY_POLICY) add('response-policy', url)
+            if (headers['referrer-policy'] !== REFERRER_POLICY) add('response-referrer-policy', url)
+          }
+          if (headers['set-cookie'] !== undefined) add('response-set-cookie', url)
+        })
       })
 
-      page.on('websocket', (socket) => add('websocket', socket.url()))
-      page.on('download', (download) => add('download', download.url()))
-      page.on('console', (message) => {
-        let listedPath = false
-        try {
-          listedPath = extraPaths.includes(new URL(message.location().url).pathname)
-        } catch {
-          listedPath = false
-        }
-        const listed404 = listedPath && message.text().startsWith('Failed to load resource')
-        if (!listed404 && (message.type() === 'error' || message.type() === 'warning')) {
-          add('console', `${message.type()}: ${message.text()}`)
-        }
-        scanSeeds('a console message', message.text())
-      })
-      page.on('pageerror', (error) => add('page-error', error.message))
-      await page.exposeBinding('__guardViolation', (_source, detail: string) => {
-        add('policy-violation', detail)
-      })
-      await page.addInitScript(() => {
-        document.addEventListener('securitypolicyviolation', (event) => {
-          const binding: unknown = Reflect.get(window, '__guardViolation')
-          if (typeof binding === 'function') binding(`${event.violatedDirective} ${event.blockedURI}`)
+      // Every page of the context is watched, the app page and any window it opens.
+      const watched = new Set<Page>()
+      const watch = (target: Page) => {
+        if (watched.has(target)) return
+        watched.add(target)
+        target.on('websocket', (socket) => add('websocket', socket.url()))
+        target.on('download', (download) => add('download', download.url()))
+        target.on('console', (message) => {
+          let listedPath = false
+          try {
+            listedPath = extraPaths.includes(new URL(message.location().url).pathname)
+          } catch {
+            listedPath = false
+          }
+          const listed404 = listedPath && message.text().startsWith('Failed to load resource')
+          if (!listed404 && (message.type() === 'error' || message.type() === 'warning')) {
+            add('console', `${message.type()}: ${message.text()}`)
+          }
+          scanSeeds('a console message', message.text())
         })
+        target.on('pageerror', (error) => add('page-error', error.message))
+        target.on('framenavigated', (frame) => {
+          if (frame.parentFrame() !== null) return
+          const url = frame.url()
+          // A window the app opened to another host is aborted and sits on an error page. Only its own host matters.
+          if (target === page || url.startsWith(siteOrigin)) addressProblem(add, url)
+        })
+      }
+      watch(page)
+      context.on('page', watch)
+
+      await context.exposeBinding('__guardEvent', (_source, kind: string, detail: string, extra: string) => {
+        if (kind === 'violation') add('policy-violation', detail)
+        if (kind === 'history') {
+          // detail is the JSON of the state argument, extra is the address argument made absolute.
+          if (detail !== '') {
+            let state: unknown = null
+            try {
+              state = JSON.parse(detail)
+            } catch {
+              state = null
+            }
+            const bad = stateProblem(state)
+            if (bad !== null) add('history-state', bad)
+            scanSeeds('a history.state write', detail)
+          }
+          if (extra !== '') addressProblem(add, extra)
+        }
+      })
+      await context.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+          const binding: unknown = Reflect.get(window, '__guardEvent')
+          if (typeof binding === 'function') binding('violation', `${event.violatedDirective} ${event.blockedURI}`, '')
+        })
+        for (const method of ['pushState', 'replaceState'] as const) {
+          const original = History.prototype[method]
+          History.prototype[method] = function (state: unknown, title: string, url?: string | URL | null) {
+            let json = ''
+            try {
+              json = JSON.stringify(state) ?? ''
+            } catch {
+              json = ''
+            }
+            let absolute = ''
+            if (url !== undefined && url !== null) {
+              try {
+                absolute = new URL(String(url), location.href).href
+              } catch {
+                absolute = String(url)
+              }
+            }
+            const binding: unknown = Reflect.get(window, '__guardEvent')
+            if (typeof binding === 'function') binding('history', json, absolute)
+            return original.call(this, state, title, url)
+          }
+        }
       })
 
       const problems = async (): Promise<string[]> => {
@@ -234,50 +309,38 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
         const now = new Set(seen)
         const addNow = (code: string, detail: string) => now.add(`${code}: ${detail}`)
         const url = page.url()
-        if (url !== 'about:blank') {
-          let path = ''
-          try {
-            path = new URL(url).pathname
-          } catch {
-            path = ''
+        addressProblem(addNow, url)
+        const cookies = await context.cookies()
+        if (cookies.length > 0) addNow('storage-cookie', `${cookies.length} cookie(s) in the context`)
+        if (context.serviceWorkers().length > 0) addNow('storage-service-worker', 'a worker is running')
+        for (const target of context.pages()) {
+          if (!target.url().startsWith(siteOrigin)) continue
+          const state = await readPage(target)
+          if (state === null) {
+            addNow('page-read', 'the page could not be read, so its storage was not checked')
+            continue
           }
-          const allowedExtra = url === `${siteOrigin}${path}` && extraPaths.includes(path)
-          if (url !== `${siteOrigin}/` && !allowedExtra) addNow('url', url)
-          scanSeedsInto(addNow, 'the page URL', url)
-        }
-        if (url.startsWith(siteOrigin)) {
-          const state = await readPage(page)
-          if (state === null) addNow('page-read', 'the page could not be read, so its storage was not checked')
-          else {
-            const bad = stateProblem(state.state)
-            if (bad !== null) addNow('history-state', bad)
-            scanSeedsInto(addNow, 'history.state', JSON.stringify(state.state))
-            scanSeedsInto(addNow, 'the page title', state.title)
-            const cookies = await context.cookies()
-            if (state.cookie !== '' || cookies.length > 0)
-              addNow('storage-cookie', state.cookie || cookies.length + ' cookie(s)')
-            scanSeedsInto(addNow, 'a cookie', state.cookie)
-            if (state.local.length > 0) addNow('storage-local', `${state.local.length} entries`)
-            if (state.session.length > 0) addNow('storage-session', `${state.session.length} entries`)
-            for (const [key, value] of [...state.local, ...state.session])
-              scanSeedsInto(addNow, 'a storage entry', `${key}=${value}`)
-            if (state.databases.length > 0) addNow('storage-indexeddb', state.databases.join(','))
-            if (state.caches.length > 0) addNow('storage-cache', state.caches.join(','))
-            if (state.registrations > 0 || context.serviceWorkers().length > 0)
-              addNow('storage-service-worker', 'registered')
-            if (state.windowName !== '') addNow('storage-window-name', state.windowName)
-            if (state.opfs.length > 0) addNow('storage-opfs', state.opfs.join(','))
-            for (const name of [...state.databases, ...state.caches, ...state.opfs, state.windowName]) {
-              scanSeedsInto(addNow, 'a storage name', name)
-            }
-            for (const name of state.skipped) skippedNamed.add(name)
+          const bad = stateProblem(state.state)
+          if (bad !== null) addNow('history-state', bad)
+          scanSeedsInto(addNow, 'history.state', JSON.stringify(state.state))
+          scanSeedsInto(addNow, 'the page title', state.title)
+          if (state.cookie !== '') addNow('storage-cookie', state.cookie)
+          scanSeedsInto(addNow, 'a cookie', state.cookie)
+          if (state.local.length > 0) addNow('storage-local', `${state.local.length} entries`)
+          if (state.session.length > 0) addNow('storage-session', `${state.session.length} entries`)
+          for (const [key, value] of [...state.local, ...state.session])
+            scanSeedsInto(addNow, 'a storage entry', `${key}=${value}`)
+          if (state.databases.length > 0) addNow('storage-indexeddb', state.databases.join(','))
+          if (state.caches.length > 0) addNow('storage-cache', state.caches.join(','))
+          if (state.registrations > 0) addNow('storage-service-worker', 'registered')
+          if (state.windowName !== '') addNow('storage-window-name', state.windowName)
+          if (state.opfs.length > 0) addNow('storage-opfs', state.opfs.join(','))
+          for (const name of [...state.databases, ...state.caches, ...state.opfs, state.windowName]) {
+            scanSeedsInto(addNow, 'a storage name', name)
           }
+          for (const name of state.skipped) skippedNamed.add(name)
         }
         return [...now]
-      }
-
-      const scanSeedsInto = (addNow: (code: string, detail: string) => void, where: string, text: string) => {
-        for (const form of formsOfSeeds) if (text.includes(form)) addNow('seed', `${form} in ${where}`)
       }
 
       const check = async (): Promise<void> => {
@@ -285,6 +348,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
         for (const name of skippedNamed) {
           if (!testInfo.annotations.some((a) => a.type === 'guard-skipped' && a.description === name)) {
             testInfo.annotations.push({ type: 'guard-skipped', description: name })
+            console.log(`privacy guard: ${name} is not read on this browser`)
           }
         }
         if (found.length > 0) throw new Error(`privacy guard found ${found.length} problem(s):\n${found.join('\n')}`)
@@ -300,9 +364,17 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
       }
 
       await use(guard)
-      if (autoCheck) await check()
+      if (autoCheck) {
+        try {
+          await check()
+        } catch (error) {
+          autoCheckFailures.push(error instanceof Error ? error.message : String(error))
+          throw error
+        }
+      }
     },
     { auto: true },
   ],
 })
 export { expect }
+export type { Page }

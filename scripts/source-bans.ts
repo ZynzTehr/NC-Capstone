@@ -10,13 +10,25 @@ const CODE: ('code' | 'css')[] = ['code']
 const BOTH: ('code' | 'css')[] = ['code', 'css']
 
 const RULES: Rule[] = [
-  { id: 'B22', patterns: [/\.cookie\b/], kinds: CODE },
-  { id: 'B23', patterns: [/\b(window|globalThis|self)\s*\.\s*name\b/], kinds: CODE },
+  { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE },
+  { id: 'B2', patterns: [/\bsessionStorage\b/], kinds: CODE },
+  { id: 'B3', patterns: [/\bindexedDB\b/], kinds: CODE },
+  { id: 'B5', patterns: [/\bcaches\b/], kinds: CODE },
+  { id: 'B6', patterns: [/\bcookieStore\b/], kinds: CODE },
+  { id: 'B17', patterns: [/\bnavigator\b/, /\bsendBeacon\b/], kinds: CODE },
+  { id: 'B22', patterns: [/\bcookie\b/], kinds: CODE },
+  {
+    id: 'B23',
+    patterns: [/\b(window|globalThis|self)\s*\.\s*name\b/, /\.\s*name\s*=(?!=)/, /\bdefaultView\b/],
+    kinds: CODE,
+  },
+  { id: 'B42', patterns: [/\bReflect\s*\.\s*(get|apply)\b/], kinds: CODE },
+  { id: 'B44', patterns: [/\b(window|self|globalThis|top|parent|frames|document)\s*\[/], kinds: CODE },
   { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
   { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
   { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?file\b/], kinds: CODE },
   { id: 'B27', patterns: [/\bimport\s*\(/], kinds: CODE },
-  { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/], kinds: CODE },
+  { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/, /\.submit\s*\(/], kinds: CODE },
   {
     id: 'B29',
     patterns: [
@@ -31,6 +43,7 @@ const RULES: Rule[] = [
     patterns: [
       /<(img|picture|source|video|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
       /\b(srcSet|ping)\s*=/,
+      /createElement\(\s*["'\x60](img|form|link|script|iframe)["'\x60]/,
     ],
     kinds: CODE,
   },
@@ -51,11 +64,11 @@ const RULES: Rule[] = [
   { id: 'B40', patterns: [/\b(oxlint|eslint)-disable/], kinds: BOTH },
 ]
 
-function kindOf(path: string): 'code' | 'css' | null {
+function kindOf(path: string): 'code' | 'css' | 'other' | null {
   if (!path.startsWith('src/')) return null
   if (path.endsWith('.css')) return 'css'
   if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'code'
-  return null
+  return 'other'
 }
 
 type Import = { specifier: string; typeOnly: boolean; names: string[] }
@@ -150,10 +163,14 @@ function importProblems(path: string, text: string): { id: string; specifier: st
   return problems
 }
 
+const tokens = (names: string): RegExp => new RegExp(`(?<![\\w$/.-])(${names})\\b(?!\\.(?:test\\.)?tsx?\\b)`, 'g')
+
 /** Every ban the scan holds that this file breaks. path is relative to the repository root, with forward slashes. */
 export function findBans(path: string, text: string): BanHit[] {
-  const kind = kindOf(path)
-  if (kind === null) return []
+  const kindOrOther = kindOf(path)
+  if (kindOrOther === null) return []
+  // A file type the scan does not know fails closed, and is read as code as well.
+  const kind = kindOrOther === 'other' ? 'code' : kindOrOther
   const hits: BanHit[] = []
   const lines = text.split('\n')
   const hit = (id: string, index: number) => {
@@ -161,6 +178,7 @@ export function findBans(path: string, text: string): BanHit[] {
       hits.push({ id, path, line: index + 1, text: (lines[index] ?? '').trim() })
     }
   }
+  if (kindOrOther === 'other') hit('B41', 0)
   lines.forEach((line, index) => {
     for (const rule of RULES) {
       if (!rule.kinds.includes(kind) || rule.skip?.(path) === true) continue
@@ -169,25 +187,30 @@ export function findBans(path: string, text: string): BanHit[] {
   })
 
   const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1
+  // The address tokens. A token in an import path or a file name (history.ts, '../shell/history') is not a use.
+  if (kind === 'code' && !path.startsWith('src/ui/shell/')) {
+    for (const match of text.matchAll(tokens('history|location|navigation'))) hit('B34', lineOf(match.index ?? 0))
+  }
   if (kind === 'code' && path.startsWith('src/ui/shell/')) {
-    for (const match of text.matchAll(/\bhistory\s*\.\s*(?!(?:test\.)?tsx?\b)([A-Za-z_$]+)/g)) {
-      if (!['state', 'pushState', 'replaceState'].includes(match[1] ?? '')) hit('B35', lineOf(match.index ?? 0))
+    const after = (match: RegExpMatchArray) => text.slice((match.index ?? 0) + match[0].length)
+    for (const match of text.matchAll(tokens('history'))) {
+      if (!/^\s*\.\s*(state\b|pushState\(|replaceState\()/.test(after(match))) hit('B35', lineOf(match.index ?? 0))
     }
     lines.forEach((line, index) => {
-      if (
-        /\b(pushState|replaceState)\(/.test(line) &&
-        !/history\.(pushState|replaceState)\([^,()]+, ''\)\s*;?\s*$/.test(line)
-      ) {
-        hit('B36', index)
-      }
+      const writes = /\b(pushState|replaceState)\b/.test(line)
+      if (writes && !/^\s*history\.(pushState|replaceState)\([^,()]+, ''\)\s*;?\s*$/.test(line)) hit('B36', index)
     })
-    for (const match of text.matchAll(/\blocation\s*\./g)) {
-      const after = text.slice((match.index ?? 0) + match[0].length)
-      if (!after.startsWith('reload()')) hit('B37', lineOf(match.index ?? 0))
+    for (const match of text.matchAll(tokens('location'))) {
+      if (!/^\s*\.\s*reload\(\)/.test(after(match))) hit('B37', lineOf(match.index ?? 0))
     }
-    for (const match of text.matchAll(/\bnavigation\s*\./g)) hit('B37', lineOf(match.index ?? 0))
+    for (const match of text.matchAll(tokens('navigation'))) hit('B37', lineOf(match.index ?? 0))
+    // The shell may use window only to add or remove a listener, so it cannot be aliased or indexed.
+    for (const match of text.matchAll(/(?<![\w$.])window\b/g)) {
+      if (!/^\s*\.\s*(add|remove)EventListener\(/.test(after(match))) hit('B44', lineOf(match.index ?? 0))
+    }
   }
   if (kind === 'code') {
+    for (const match of text.matchAll(/\bimport\.meta\.(glob|url)\b/g)) hit('I5', lineOf(match.index ?? 0))
     for (const problem of importProblems(path, text)) {
       const index = lines.findIndex((line) => line.includes(problem.specifier))
       hit(problem.id, Math.max(index, 0))
@@ -219,6 +242,16 @@ export function testFileProblems(path: string, text: string): string[] {
         problems.push(`T1 ${path}: test or expect from ${item.specifier}`)
       }
     }
+  }
+  if (path !== 'e2e/privacy-guard.ts') {
+    // T4: nothing may run the app outside the guard, or replace the guard fixture.
+    const outside = [/\bnewContext\b/, /\blaunch\s*\(/, /\bguard\s*:/]
+    for (const params of text.matchAll(/\(\s*\{([^}]*)\}[^)]*\)\s*=>/g)) {
+      if (/\b(browser|playwright|request|browserType)\b/.test(params[1] ?? ''))
+        problems.push(`T4 ${path}: fixture ${params[1]}`)
+    }
+    for (const pattern of outside) if (pattern.test(text)) problems.push(`T4 ${path}: ${pattern.source}`)
+    if (path !== 'e2e/accessibility-fixture.ts' && /\.extend\s*[<(]/.test(text)) problems.push(`T4 ${path}: extend`)
   }
   if (text.includes('autoCheck') && path !== 'e2e/privacy-guard.ts' && path !== 'e2e/privacy-guard.spec.ts') {
     problems.push(`T2 ${path}: autoCheck`)

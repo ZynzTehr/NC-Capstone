@@ -1,6 +1,9 @@
 // e2e/privacy-guard.spec.ts
-import { expect, test } from './privacy-guard.ts'
-import { seedForms, seeds } from './seeds.ts'
+import { readdirSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import { autoCheckFailures, expect, type Page, test } from './privacy-guard.ts'
+import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
+import { seedForms, seeds, seedSearchForms } from './seeds.ts'
 
 const has = (list: string[], code: string) => list.some((entry) => entry.startsWith(`${code}:`))
 
@@ -201,9 +204,224 @@ test.describe('self-tests', () => {
 })
 
 test.describe('an automatic check', () => {
+  test.describe.configure({ mode: 'serial' })
   test('G29 fails the test in teardown when the body plants a violation', async ({ page }) => {
     test.fail()
     await page.goto('/')
     await page.evaluate(() => localStorage.setItem('k', 'v'))
+  })
+  test('G29 the failure came from the fixture teardown and names the surface', () => {
+    const named = autoCheckFailures.filter(
+      (message) => message.startsWith('privacy guard found') && message.includes('storage-local'),
+    )
+    expect(named).toHaveLength(1)
+  })
+})
+
+const OPEN_POLICY = 'default-src *; connect-src *'
+
+/** Serves the start page with changed headers, so the planted request or response is not stopped by the policy. */
+async function changeDocument(page: Page, change: (headers: Record<string, string>) => Record<string, string>) {
+  await page.route('http://127.0.0.1:4173/', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, headers: change(response.headers()) })
+  })
+}
+const permissive = (headers: Record<string, string>) => ({ ...headers, 'content-security-policy': OPEN_POLICY })
+
+test.describe('review fixes: every code can fail', () => {
+  test.use({ autoCheck: false })
+
+  test('G31 request-referer and request-cookie', async ({ page, guard }) => {
+    await page.setExtraHTTPHeaders({ referer: 'http://127.0.0.1:4173/earlier', cookie: 'a=b' })
+    await page.goto('/')
+    const found = await guard.problems()
+    expect(has(found, 'request-referer')).toBe(true)
+    expect(has(found, 'request-cookie')).toBe(true)
+  })
+
+  test('G32 request-method and request-body', async ({ page, guard }) => {
+    await changeDocument(page, permissive)
+    await page.goto('/')
+    await page.evaluate(() => fetch('/', { method: 'POST', body: 'a' }).catch(() => undefined))
+    await expect.poll(async () => has(await guard.problems(), 'request-body')).toBe(true)
+    expect(has(await guard.problems(), 'request-method')).toBe(true)
+  })
+
+  test('G33 response-policy', async ({ page, guard }) => {
+    await changeDocument(page, permissive)
+    await page.goto('/')
+    expect(has(await guard.problems(), 'response-policy')).toBe(true)
+  })
+
+  test('G34 response-referrer-policy', async ({ page, guard }) => {
+    await changeDocument(page, (headers) =>
+      Object.fromEntries(Object.entries(headers).filter(([key]) => key !== 'referrer-policy')),
+    )
+    await page.goto('/')
+    expect(has(await guard.problems(), 'response-referrer-policy')).toBe(true)
+  })
+
+  test.describe('a host that sets a cookie', () => {
+    test.use({ baseURL: 'http://127.0.0.1:4392' })
+    let host: Server | undefined
+    test.beforeAll(async () => {
+      host = createServer((_request, response) => {
+        response.writeHead(200, {
+          'content-type': 'text/html',
+          'content-security-policy': CONTENT_SECURITY_POLICY,
+          'referrer-policy': 'no-referrer',
+          'set-cookie': 'a=b',
+        })
+        response.end('<h1>x</h1>')
+      })
+      await new Promise<void>((done) => host?.listen(4392, '127.0.0.1', done))
+    })
+    test.afterAll(() => {
+      host?.close()
+    })
+    test('G35 response-set-cookie', async ({ page, guard }) => {
+      await page.goto('/')
+      expect(has(await guard.problems(), 'response-set-cookie')).toBe(true)
+    })
+  })
+
+  test('G36 websocket', async ({ page, guard }) => {
+    await changeDocument(page, permissive)
+    await page.goto('/')
+    await page.evaluate(() => {
+      const socket = new WebSocket('ws://127.0.0.1:4173/ws')
+      socket.addEventListener('error', () => undefined)
+    })
+    await expect.poll(async () => has(await guard.problems(), 'websocket')).toBe(true)
+  })
+
+  test('G37 download', async ({ page, guard }) => {
+    await page.goto('/')
+    const asset = readdirSync('out/assets').find((name) => name.endsWith('.js')) ?? ''
+    const started = page.waitForEvent('download')
+    await page.evaluate((file) => {
+      const link = document.createElement('a')
+      link.href = `/assets/${file}`
+      link.download = 'x.js'
+      document.body.append(link)
+      link.click()
+    }, asset)
+    await started
+    expect(has(await guard.problems(), 'download')).toBe(true)
+  })
+
+  test('G38 storage-service-worker', async ({ page, guard, context }) => {
+    await context.route('**/zz-sw.js', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: 'self.addEventListener("fetch", () => undefined)',
+      }),
+    )
+    await page.goto('/')
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register('/zz-sw.js')
+      await navigator.serviceWorker.ready
+    })
+    expect(has(await guard.problems(), 'storage-service-worker')).toBe(true)
+  })
+
+  test('G39 storage-cookie from the context alone', async ({ page, guard, context }) => {
+    await page.goto('/')
+    await context.addCookies([{ name: 'k', value: 'v', url: 'http://127.0.0.1:4173', httpOnly: true }])
+    expect(await page.evaluate(() => document.cookie)).toBe('')
+    expect(has(await guard.problems(), 'storage-cookie')).toBe(true)
+  })
+
+  test('G40 wrapped and URL-safe seed forms are found', async ({ page, guard }) => {
+    await page.goto('/')
+    const loads = ['amount', 'label', 'padded'] as const
+    for (const kind of loads) {
+      await page.evaluate((what) => {
+        const text =
+          what === 'amount'
+            ? btoa(JSON.stringify({ amount: 731.19 })).replaceAll('=', '')
+            : what === 'label'
+              ? btoa('SEED-LABEL-KQ7').replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')
+              : btoa('xxSEED-LABEL-KQ7xx').replaceAll('=', '')
+        history.pushState({ app: true, screen: 'start', load: text }, '')
+      }, kind)
+      expect(has(await guard.problems(), 'seed')).toBe(true)
+    }
+  })
+
+  test('G41 seedSearchForms finds each wrapped form', () => {
+    const wrapped = [
+      Buffer.from('{"amount":731.19}').toString('base64').replace(/=+$/, ''),
+      Buffer.from('SEED-LABEL-KQ7').toString('base64url'),
+      Buffer.from('xSEED-LABEL-KQ7 x').toString('base64url'),
+      Buffer.from('xxSEED-LABEL-KQ7xx').toString('base64'),
+    ]
+    for (const text of wrapped) {
+      expect(seeds.some((seed) => seedSearchForms(seed).some((form) => text.includes(form)))).toBe(true)
+    }
+  })
+
+  test('G42 a seeded address that is covered by a clean one is still reported', async ({ page, guard }) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      history.pushState(null, '', '/?q=731.19')
+      history.pushState(null, '', '/')
+    })
+    expect(page.url()).toBe('http://127.0.0.1:4173/')
+    const found = await guard.problems()
+    expect(has(found, 'url')).toBe(true)
+    expect(has(found, 'seed')).toBe(true)
+  })
+
+  test('G43 a bad history state that is covered by a clean one is still reported', async ({ page, guard }) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      history.pushState({ app: true, screen: 'start', load: 'abcdefgh', cash: 1 }, '')
+      history.replaceState(null, '')
+    })
+    expect(await page.evaluate(() => history.state as unknown)).toBeNull()
+    expect(has(await guard.problems(), 'history-state')).toBe(true)
+  })
+
+  test('G44 a window the app opens is watched too', async ({ page, guard }) => {
+    await page.goto('/')
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.evaluate(() => {
+        open('/')
+      }),
+    ])
+    await popup.waitForLoadState()
+    await popup.evaluate(() => {
+      window.name = 'k'
+      console.error('x')
+    })
+    const found = await guard.problems()
+    expect(has(found, 'storage-window-name')).toBe(true)
+    expect(has(found, 'console')).toBe(true)
+  })
+
+  test('G45 a second page of the context is watched too', async ({ page, guard, context }) => {
+    await page.goto('/')
+    const second = await context.newPage()
+    await second.goto('/')
+    await second.evaluate(() => {
+      console.warn('x')
+      history.pushState({ app: true, screen: 'start', load: 'abcdefgh', cash: 1 }, '')
+    })
+    const found = await guard.problems()
+    expect(has(found, 'console')).toBe(true)
+    expect(has(found, 'history-state')).toBe(true)
+  })
+
+  test('G46 checks that need no headers still run when the window closes at once', async ({ page, guard }) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      const opened = open('https://other.invalid/SEED-LABEL-KQ7')
+      opened?.close()
+    })
+    await expect.poll(async () => has(await guard.problems(), 'seed')).toBe(true)
   })
 })

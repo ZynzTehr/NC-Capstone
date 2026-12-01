@@ -37,6 +37,9 @@ const refused = (change: Partial<Preflight>) => refusals({ ...good(), ...change 
 describe('refusals', () => {
   test('P1 a deploy that meets every rule', () => expect(refusals(good())).toEqual([]))
   test('P2 a dirty tree', () => expect(refused({ porcelain: ' M src/main.tsx' })).toHaveLength(1))
+  test('P2b an ignored file the build would copy', () => {
+    expect(refused({ porcelain: '!! public/zz-planted.html' })).toHaveLength(1)
+  })
   test('P3 a placeholder or a path', () => {
     expect(refused({ siteUrl: 'https://site.invalid' })).not.toEqual([])
     expect(refused({ siteUrl: 'https://example.org/path' })).not.toEqual([])

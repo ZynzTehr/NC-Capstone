@@ -41,9 +41,14 @@ const MODEL_SCOPES = [
   '@azure/openai',
   '@aws-sdk/client-bedrock',
   '@tensorflow/',
+  '@openai/',
+  '@modelcontextprotocol/',
+  '@mlc-ai/',
 ]
 /** Ticket 01 put the Vite+ overrides in pnpm-workspace.yaml, so package.json holds none. */
 const RECORDED_OVERRIDES: unknown = undefined
+/** pnpm-workspace.yaml must hold exactly these lines: the two overrides from ticket 01 and nothing else. */
+const RECORDED_WORKSPACE = ['overrides:', '  vite@*: npm:@voidzero-dev/vite-plus-core@1.2.0', '  vitest@*: 5.0.4']
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -52,7 +57,12 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Every reason the dependency lists, the lockfile or the tracked files break the allowlist. */
-export function allowlistProblems(pkg: unknown, lockText: string, trackedFiles: string[]): string[] {
+export function allowlistProblems(
+  pkg: unknown,
+  lockText: string,
+  trackedFiles: string[],
+  workspaceText: string,
+): string[] {
   const problems: string[] = []
   const root = record(pkg)
   const dependencies = record(root['dependencies'])
@@ -89,6 +99,10 @@ export function allowlistProblems(pkg: unknown, lockText: string, trackedFiles: 
       problems.push(`pnpm-lock.yaml names ${name}`)
     }
   }
+  const significant = workspaceText.split('\n').filter((line) => line.trim() !== '' && !line.trim().startsWith('#'))
+  if (significant.join('\n') !== RECORDED_WORKSPACE.join('\n')) {
+    problems.push('pnpm-workspace.yaml differs from the two recorded overrides')
+  }
   for (const file of trackedFiles) {
     const base = file.split('/').pop() ?? ''
     if ((base === '.env' || base.startsWith('.env.')) && base !== '.env.example') problems.push(`${file} is tracked`)
@@ -98,6 +112,7 @@ export function allowlistProblems(pkg: unknown, lockText: string, trackedFiles: 
 
 const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
 const lock = readFileSync('pnpm-lock.yaml', 'utf8')
+const workspace = readFileSync('pnpm-workspace.yaml', 'utf8')
 const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
   .split('\n')
   .filter((line) => line !== '')
@@ -109,32 +124,32 @@ const withDeps = (change: (root: Record<string, unknown>) => void): unknown => {
 
 describe('no-model-sdk', () => {
   test('A1 the real files are clean', () => {
-    expect(allowlistProblems(pkg, lock, tracked)).toEqual([])
+    expect(allowlistProblems(pkg, lock, tracked, workspace)).toEqual([])
   })
   test('A2 an added runtime package is a problem', () => {
     const bad = withDeps((root) => {
       root['dependencies'] = { ...record(root['dependencies']), zod: '4.0.0' }
     })
-    expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+    expect(allowlistProblems(bad, lock, tracked, workspace)).not.toEqual([])
   })
   test('A3 a removed runtime package is a problem', () => {
     const bad = withDeps((root) => {
       root['dependencies'] = { react: '19.3.1' }
     })
-    expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+    expect(allowlistProblems(bad, lock, tracked, workspace)).not.toEqual([])
   })
   test('A4 an added development package is a problem', () => {
     const bad = withDeps((root) => {
       root['devDependencies'] = { ...record(root['devDependencies']), eslint: '9.0.0' }
     })
-    expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+    expect(allowlistProblems(bad, lock, tracked, workspace)).not.toEqual([])
   })
   test('A5 a version that is not exact is a problem', () => {
     for (const version of ['^19.0.0', 'latest', 'npm:other@1.0.0']) {
       const bad = withDeps((root) => {
         root['dependencies'] = { ...record(root['dependencies']), react: version }
       })
-      expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+      expect(allowlistProblems(bad, lock, tracked, workspace)).not.toEqual([])
     }
   })
   test('A6 optional and peer blocks are problems', () => {
@@ -142,7 +157,7 @@ describe('no-model-sdk', () => {
       const bad = withDeps((root) => {
         root[key] = { x: '1.0.0' }
       })
-      expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+      expect(allowlistProblems(bad, lock, tracked, workspace)).not.toEqual([])
     }
   })
   test('A7 override blocks are problems', () => {
@@ -152,18 +167,36 @@ describe('no-model-sdk', () => {
     const nested = withDeps((root) => {
       root['pnpm'] = { overrides: { x: '1.0.0' } }
     })
-    expect(allowlistProblems(top, lock, tracked)).not.toEqual([])
-    expect(allowlistProblems(nested, lock, tracked)).not.toEqual([])
+    expect(allowlistProblems(top, lock, tracked, workspace)).not.toEqual([])
+    expect(allowlistProblems(nested, lock, tracked, workspace)).not.toEqual([])
   })
   test('A8 a model package in the lockfile is a problem', () => {
-    expect(allowlistProblems(pkg, `${lock}\n  openai@4.0.0:\n`, tracked)).not.toEqual([])
-    expect(allowlistProblems(pkg, `${lock}\n  '@anthropic-ai/sdk@0.1.0':\n`, tracked)).not.toEqual([])
+    expect(allowlistProblems(pkg, `${lock}\n  openai@4.0.0:\n`, tracked, workspace)).not.toEqual([])
+    expect(allowlistProblems(pkg, `${lock}\n  '@anthropic-ai/sdk@0.1.0':\n`, tracked, workspace)).not.toEqual([])
   })
   test('A9 a tracked env file is a problem', () => {
-    expect(allowlistProblems(pkg, lock, [...tracked, '.env'])).not.toEqual([])
-    expect(allowlistProblems(pkg, lock, [...tracked, '.env.local'])).not.toEqual([])
+    expect(allowlistProblems(pkg, lock, [...tracked, '.env'], workspace)).not.toEqual([])
+    expect(allowlistProblems(pkg, lock, [...tracked, '.env.local'], workspace)).not.toEqual([])
   })
   test('A10 .env.example and react-aria are fine', () => {
-    expect(allowlistProblems(pkg, `${lock}\n  react-aria@3.0.0:\n`, [...tracked, '.env.example'])).toEqual([])
+    expect(allowlistProblems(pkg, `${lock}\n  react-aria@3.0.0:\n`, [...tracked, '.env.example'], workspace)).toEqual(
+      [],
+    )
+  })
+  test('A11 pnpm-workspace.yaml must hold exactly the two recorded overrides', () => {
+    const bad = [
+      `${workspace}  react-dom@*: npm:some-fork@1.0.0\n`,
+      `${workspace}patchedDependencies:\n  react-dom: patches/react-dom.patch\n`,
+      `${workspace}catalog:\n  react: 19.0.0\n`,
+      `${workspace}onlyBuiltDependencies:\n  - esbuild\n`,
+      workspace.replace('5.0.4', '5.0.5'),
+    ]
+    for (const text of bad) expect(allowlistProblems(pkg, lock, tracked, text)).not.toEqual([])
+    expect(allowlistProblems(pkg, lock, tracked, `# a comment\n${workspace}`)).toEqual([])
+  })
+  test('A8b the added model scopes are problems', () => {
+    for (const name of ['@openai/agents', '@modelcontextprotocol/sdk', '@mlc-ai/web-llm']) {
+      expect(allowlistProblems(pkg, `${lock}\n  '${name}@1.0.0':\n`, tracked, workspace)).not.toEqual([])
+    }
   })
 })
