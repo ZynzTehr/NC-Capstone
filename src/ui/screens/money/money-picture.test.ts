@@ -274,6 +274,12 @@ describe('moneyPicture, notes and withdrawals that stop counting', () => {
     ).toEqual(NOT_COUNTED)
   })
 
+  test('M16 the example note stays after Day 1 is locked by a print', () => {
+    const locked = run(danaExampleSession, { type: 'lockDayOne' })
+    expect(locked.dayOneLocked).toBe(true)
+    expect(need(locked).fictionalNote).toBe(DANA_NOTE)
+  })
+
   test('M15 the example note shows only while the session equals the loaded example', () => {
     expect(need(run(emptySession, { type: 'loadExample', example: 'dana' })).fictionalNote).toBe(DANA_NOTE)
     expect(need(run(emptySession, { type: 'loadExample', example: 'renee' })).fictionalNote).toBe(RENEE_NOTE)

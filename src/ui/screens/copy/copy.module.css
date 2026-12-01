@@ -8,6 +8,10 @@
   overflow-wrap: anywhere;
 }
 
+.figure {
+  white-space: nowrap;
+}
+
 .wrapper {
   display: block;
   width: 100%;

@@ -95,7 +95,7 @@
   gap: var(--space-3);
   align-items: start;
   padding: var(--space-1) 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* A row left for handwriting puts its label on the ruled line. */
@@ -119,7 +119,12 @@
   border: var(--edge) solid var(--ink);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* A header word never breaks, and the line number keeps its natural width. */
+.table th {
+  white-space: nowrap;
 }
 
 .caption {
@@ -129,6 +134,7 @@
 }
 
 .lineNumber {
+  white-space: nowrap;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

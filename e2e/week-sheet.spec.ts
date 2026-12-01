@@ -158,6 +158,15 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
     // The return block is taller than a page here. No Check line is left without value rows above it.
     expect(pageOf(pages, 'To continue on the website')).toBeLessThan(pageOf(pages, 'compare the Check line'))
     const check = pageOf(pages, 'compare the Check line')
+    // The return table keeps its words and numbers whole: no header word and no line number breaks across lines.
+    const returned = pages.slice(pageOf(pages, 'To continue on the website')).join(' ')
+    expect(returned).toContain(squash('LineWhat to writeValueNew value'))
+    for (const [number, label] of [
+      ['10', 'Bus'],
+      ['11', 'Contact'],
+      ['12', 'Family'],
+    ])
+      expect(returned).toContain(squash(`${number}${label}`))
     expect(pageOf(pages, 'Source versions', true)).toBe(check)
     expect(pageOf(pages, 'Household payment I choose to make', true)).toBe(check)
   }

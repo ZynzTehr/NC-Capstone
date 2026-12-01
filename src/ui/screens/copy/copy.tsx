@@ -9,6 +9,25 @@ import { useNavigate } from '../../shell/shell'
 import { buildSheet } from '../preview/build-sheet'
 import styles from './copy.module.css'
 
+/** The copied text with each dollar figure in a span that never breaks, so no figure splits across two lines. The
+ *  words of the text are unchanged. */
+function Lines(props: { text: string }): ReactElement {
+  const parts = props.text.split(/([−-]?\$[\d,]+(?:\.\d+)?)/)
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? (
+          <span key={`${index}-${part}`} className={styles.figure}>
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  )
+}
+
 export function Copy(): ReactElement {
   const navigate = useNavigate()
   const subject = useMemory().subject.sheet
@@ -34,13 +53,17 @@ export function Copy(): ReactElement {
           <tbody>
             <tr>
               <td>
-                <pre className={styles.text}>{copy.text}</pre>
+                <pre className={styles.text}>
+                  <Lines text={copy.text} />
+                </pre>
               </td>
             </tr>
           </tbody>
         </table>
       ) : (
-        <pre className={styles.text}>{copy.text}</pre>
+        <pre className={styles.text}>
+          <Lines text={copy.text} />
+        </pre>
       )}
       <div className="screen-only">
         <button type="button" className={controls.plain} onClick={() => navigate('sheet')}>

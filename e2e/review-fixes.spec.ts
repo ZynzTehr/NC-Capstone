@@ -243,3 +243,78 @@ test('R10 the transfer sentence reads as one sentence with inline figures', asyn
   const box = await sentence.boundingBox()
   expect(box?.height ?? 999).toBeLessThan(60)
 })
+
+/** The words of the sheet that a line break splits in two, and the widths of the first two return columns. */
+const measureSheet = (page: Page) =>
+  page.evaluate(() => {
+    const broken: string[] = []
+    for (const cell of document.querySelectorAll('[data-sheet-section] td, [data-sheet-section] th')) {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.textContent ?? ''
+        for (const match of text.matchAll(/\S+/g)) {
+          const range = document.createRange()
+          range.setStart(node, match.index)
+          range.setEnd(node, match.index + match[0].length)
+          const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+          if (tops.size > 1) broken.push(match[0])
+        }
+      }
+    }
+    const heads = [...document.querySelectorAll('section[aria-labelledby="sheet-returnBlock"] thead th')].map((th) =>
+      Math.round(th.getBoundingClientRect().width),
+    )
+    return { broken, widths: heads.slice(0, 2) }
+  })
+
+test('R11 no word of a normal Dana sheet breaks inside, on screen and in print, and the columns keep their width', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('K1 checks the preview')
+  await loadDana(page)
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+  const screen = await measureSheet(page)
+  expect(screen.broken).toEqual([])
+  expect(screen.widths[0]).toBeGreaterThanOrEqual(53)
+  expect(screen.widths[1]).toBeGreaterThanOrEqual(123)
+  await page.setViewportSize({ width: 816, height: 1056 })
+  await page.emulateMedia({ media: 'print' })
+  const print = await measureSheet(page)
+  expect(print.broken).toEqual([])
+  expect(print.widths[0]).toBeGreaterThanOrEqual(45)
+})
+
+test('R12 no figure splits in the middle of a number on the entry, picture and copy screens', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('R7 checks these screens')
+  await loadDana(page)
+  const figures = () =>
+    page.evaluate(() => {
+      const split: string[] = []
+      const walker = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        for (const match of (node.textContent ?? '').matchAll(/[−-]?\$[\d,]+(\.\d+)?/g)) {
+          const range = document.createRange()
+          range.setStart(node, match.index)
+          range.setEnd(node, match.index + match[0].length)
+          if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) split.push(match[0])
+        }
+      }
+      return split
+    })
+  expect(await figures()).toEqual([])
+  await press(page, 'Change my money and costs')
+  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  expect(await figures()).toEqual([])
+  await review(page)
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await press(page, 'Copy by hand instead')
+  await expect(page).toHaveTitle(`Copy by hand - ${name}`)
+  expect(await figures()).toEqual([])
+})

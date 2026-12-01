@@ -93,8 +93,10 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /** The example's note shows only while the session still equals the example that was loaded. */
 function notePart(session: Session): string | null {
-  if (session.fictional === 'dana') return sameValue(session, danaExampleSession) ? DANA_NOTE : null
-  if (session.fictional === 'renee') return sameValue(session, reneeExampleSession) ? RENEE_NOTE : null
+  // Printing a sheet locks Day 1, which changes no figure, so the lock is not an edit.
+  const unlocked: Session = { ...session, dayOneLocked: false }
+  if (session.fictional === 'dana') return sameValue(unlocked, danaExampleSession) ? DANA_NOTE : null
+  if (session.fictional === 'renee') return sameValue(unlocked, reneeExampleSession) ? RENEE_NOTE : null
   return null
 }
 

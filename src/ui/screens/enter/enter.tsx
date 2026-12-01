@@ -21,7 +21,7 @@ import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
-import { notCountedLines } from '../../parts/not-counted'
+import { notCountedLines, stillSaved } from '../../parts/not-counted'
 import { MoneyField } from '../../parts/money-field'
 import { ProjectedFigure, ProjectedLines } from '../../parts/projected-amount'
 import { StatusChoice } from '../../parts/status-choice'
@@ -162,6 +162,7 @@ export function Enter(): ReactElement {
   const asOfValid = isLocalDate(asOf)
   const end = plan === null ? null : planWindow(plan).end
   const savedInput = toForecastInput(session)
+  const savedDraft = toEntryDraft(session, todayLocal())
   const notCounted =
     session.plan === null || savedInput === null
       ? new Map<string, string>()
@@ -366,7 +367,9 @@ export function Enter(): ReactElement {
                   <ProjectedLines moneys={[transfer.cash, transfer.card]} />
                 </p>
               )}
-              {w.id === null ? null : notCounted.has(w.id) ? <p>{notCounted.get(w.id)}</p> : null}
+              {w.id !== null && notCounted.has(w.id) && stillSaved(draft, savedDraft, w.key) ? (
+                <p>{notCounted.get(w.id)}</p>
+              ) : null}
               <button type="button" className={controls.plain} onClick={() => removeWithdrawal(w.key)}>
                 Remove this withdrawal
               </button>
