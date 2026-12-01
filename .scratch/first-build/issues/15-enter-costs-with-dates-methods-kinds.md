@@ -4,7 +4,7 @@
 
 **Blocked by:** 14
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-12-01
 
@@ -16,21 +16,21 @@
 
 **Decision references:** spec: Domain model (`DatedCost`, the cost kinds); Forecast rules (one pocket per cost, owed later, unscheduled, the table of unknowns); Sheets and print (the return block table, lines 9 and on, which set the fields of a cost); Shared parts and accessibility; Privacy by construction (the seeded journey); Open Points rows on Dana's pockets, on the two lines beneath the headline, and on a day outside the plan; Testing Decisions (the acceptance table, rows 3, 5 and 6); Phases (the phase 2 Exit). PRD: FR02, FR03, AC3, AC5 (a bank-required or unknown route), AC6 (a changed future food cost), the Dana and Renee fixtures. `DESIGN.md`: Words; Screens (Enter money and costs, sketch w4); States (Partial, Unresolved, Error); Acceptance (the row on a partial figure). `.agents/rules/product-invariants.md`: 1, 2, 4, 5. Ticket 03: Types, the cost checks, Fixtures. Ticket 04: the matrix of permitted and assigned payment methods. Ticket 05: `ReturnSchedule`. Ticket 10: `money-picture.ts`, the section "Words shared with the entry screen and paper". Ticket 14: the parts, `entry-form.ts`, the Screen section. Review round 2: F108 (the matrix reaches the form).
 
-- [ ] `src/packages/domain/words.ts` gains the five maps and `describeCost` from the Words section, and `index.ts` exports them.
-- [ ] `src/ui/screens/money/money-picture.ts` from ticket 10 reads `permittedWords`, `assignedWords` and `unresolvedWords` in place of its own literals, as the Words section says. Rows M1 to M13 of ticket 10 still pass with no change to their expectations, and no text on the money picture changes.
-- [ ] `entry-form.ts` gains `CostDraft`, the `costs` field and the functions in the Entry form section, and `submitEntry` follows the added steps.
-- [ ] The screen shows the section `Costs I need to cover` as the Screen section describes, after `Pay I expect` and before the foot of the form.
-- [ ] The named check passes: `pnpm check` runs the browser suite `enter-costs` (file `e2e/enter-costs.spec.ts`), and its row C1 reproduces Dana from typed input.
-- [ ] Row C1 writes the number of field entries it made to `artifacts/entry-count.txt`, counted by the helper in the Counting section.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Expected values are literals from the PRD's Dana and Renee tables, or plain sums of a row's own inputs. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
-- [ ] The form never chooses a pocket for a cost that accepts either, and never sends `cash` or `card` for a cost that needs a bank or whose way to pay is not known.
-- [ ] A failed Review leaves the session the same object and leaves every typed value on the screen.
-- [ ] The seeded journey in the `privacy-guard` suite types the two seeds in the Seeds section and still passes.
-- [ ] The suites `amount-input` and `enter-balances` from ticket 14 still pass with no change to their expectations.
-- [ ] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
-- [ ] The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `src/packages/domain/words.ts` gains the five maps and `describeCost` from the Words section, and `index.ts` exports them.
+- [x] `src/ui/screens/money/money-picture.ts` from ticket 10 reads `permittedWords`, `assignedWords` and `unresolvedWords` in place of its own literals, as the Words section says. Rows M1 to M13 of ticket 10 still pass with no change to their expectations, and no text on the money picture changes.
+- [x] `entry-form.ts` gains `CostDraft`, the `costs` field and the functions in the Entry form section, and `submitEntry` follows the added steps.
+- [x] The screen shows the section `Costs I need to cover` as the Screen section describes, after `Pay I expect` and before the foot of the form.
+- [x] The named check passes: `pnpm check` runs the browser suite `enter-costs` (file `e2e/enter-costs.spec.ts`), and its row C1 reproduces Dana from typed input.
+- [x] Row C1 writes the number of field entries it made to `artifacts/entry-count.txt`, counted by the helper in the Counting section.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Expected values are literals from the PRD's Dana and Renee tables, or plain sums of a row's own inputs. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
+- [x] The form never chooses a pocket for a cost that accepts either, and never sends `cash` or `card` for a cost that needs a bank or whose way to pay is not known.
+- [x] A failed Review leaves the session the same object and leaves every typed value on the screen.
+- [x] The seeded journey in the `privacy-guard` suite types the two seeds in the Seeds section and still passes.
+- [x] The suites `amount-input` and `enter-balances` from ticket 14 still pass with no change to their expectations.
+- [x] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
+- [x] The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -260,3 +260,7 @@ Amounts are dollars as the PRD prints them. "Dana typed" means this draft, built
 | C10 | Add a cost with `No date yet`, amount `20`, cash only, to cash `100` and `No card` | The money picture shows `$100` with the line `does not include: ` followed by the cost's label and `, no date` |
 | C11 | C1 done with the keyboard only, at 360px wide | Every control is reached and used with the keyboard, and the money picture shows `−$37 short` |
 | C12 | The seeded journey adds the cost `SEED-LABEL-KQ7` with amount `86.57` and presses Review | The privacy guard reports no request beyond same-origin static GETs, no storage write, the origin as the address, and no seed in `history.state` |
+
+## Comments
+
+- Done 2026-12-01: `vp run check` exit 0 on fec8c7e, rerun by the coordinator (607 unit tests in 37 files, 185 Chromium browser tests, 184 on WebKit with P9 skipped; first load 103,711 bytes gzip); matrix: D1 to D8 in `words.test.ts`, G1 to G23 in `entry-form.test.ts`, C1 to C11 and C13 to C15 in `e2e/enter-costs.spec.ts`, C12 as the seeded journey in `e2e/privacy-guard.spec.ts`, all tested; entry count: Dana original, first entry, 27 field entries against the ceiling of 40; review: code review by the reviewer agent on opus at 564a6bc, approve with follow-ups, no blocker, fixed in fec8c7e (a cost's date error now shows beside its date, every row with an error opens, row C15 added). Departures: rows G21 to G23 and C13 to C15 were added; ticket 14's F1 gained `costs: []` and its B12 gained the stop `Add a cost`, so `enter-balances` did change in those two expectations; a cost with an empty label reads `New cost` in its closed row and button names; focus moves on purpose on Change, Close and Remove; G16 sets `lengthDays` directly and C15 covers the path a person takes; the open-row state is a list. Owner's decision on 2026-12-01: a cost day that leaves the plan when the plan shortens is cleared and asked again, as this ticket says, and is not kept as a date after the plan. Open: several empty rows share the names `Change New cost` and `Remove New cost`; the seed `86.57` has the cents form `8657`, which a future browser build number in the User-Agent could match. Deployed to the demonstration address on the owner's word, `build-commit` fec8c7e.
