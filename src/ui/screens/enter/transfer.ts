@@ -19,7 +19,14 @@ const noLabel = (): string => ''
 export function transferOf(draft: EntryDraft, key: string): Transfer | null {
   const w = draft.withdrawals.find((entry) => entry.key === key)
   if (w === undefined) return null
-  const alone: EntryDraft = { ...draft, planLocked: false, asOf: null, income: null, withdrawals: [{ ...w, id: null }] }
+  const alone: EntryDraft = {
+    ...draft,
+    planLocked: false,
+    asOf: null,
+    income: null,
+    withdrawals: [{ ...w, id: null }],
+    costs: [],
+  }
   const result = submitEntry(alone, emptySession)
   if (!result.ok) return null
   const stored = result.session.withdrawals[0]

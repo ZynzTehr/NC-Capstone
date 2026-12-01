@@ -203,25 +203,27 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                 />
               ) : (
                 <>
-                  <strong>{nameOf(cost)}</strong>
+                  <strong className={styles.costName}>{nameOf(cost)}</strong>
                   <p className={styles.costWords}>{costSummary(cost, plan)}</p>
-                  <button
-                    type="button"
-                    id={`c:${cost.key}:change`}
-                    className={controls.plain}
-                    aria-label={`Change ${nameOf(cost)}`}
-                    onClick={() => onOpen(cost.key)}
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    className={controls.plain}
-                    aria-label={`Remove ${nameOf(cost)}`}
-                    onClick={() => onRemove(cost.key)}
-                  >
-                    Remove
-                  </button>
+                  <div className={styles.costActions}>
+                    <button
+                      type="button"
+                      id={`c:${cost.key}:change`}
+                      className={controls.plain}
+                      aria-label={`Change ${nameOf(cost)}`}
+                      onClick={() => onOpen(cost.key)}
+                    >
+                      Change
+                    </button>
+                    <button
+                      type="button"
+                      className={controls.plain}
+                      aria-label={`Remove ${nameOf(cost)}`}
+                      onClick={() => onRemove(cost.key)}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </>
               )}
             </li>

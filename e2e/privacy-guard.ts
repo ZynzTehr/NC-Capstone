@@ -34,9 +34,10 @@ type PageState = {
   skipped: string[]
 }
 
-/** The text of a history state with the load id blanked, for the seed scan. The id is 16 random lowercase hex
- *  characters and can hold a short seed form by chance. Its shape is checked on its own, and nothing else is blanked. */
-export function stateTextForSeeds(json: string): string {
+/** The text of a history state with the page's own load id blanked, for the seed scan. The id is 16 random hex
+ *  characters and can hold a short seed form by chance. Only a `load` that equals an id the page wrote in the first
+ *  history write of a page load is blanked. Any other value is scanned as it is, and nothing else is blanked. */
+export function stateTextForSeeds(json: string, ownLoadIds: ReadonlySet<string>): string {
   let state: unknown
   try {
     state = JSON.parse(json)
@@ -45,7 +46,7 @@ export function stateTextForSeeds(json: string): string {
   }
   if (typeof state !== 'object' || state === null || Array.isArray(state)) return json
   const load: unknown = Reflect.get(state, 'load')
-  if (typeof load !== 'string' || !/^[0-9a-f]{16}$/.test(load)) return json
+  if (typeof load !== 'string' || !ownLoadIds.has(load)) return json
   return JSON.stringify({ ...state, load: '' })
 }
 
@@ -277,24 +278,34 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
       watch(page)
       context.on('page', watch)
 
-      await context.exposeBinding('__guardEvent', (_source, kind: string, detail: string, extra: string) => {
-        if (kind === 'violation') add('policy-violation', detail)
-        if (kind === 'history') {
-          // detail is the JSON of the state argument, extra is the address argument made absolute.
-          if (detail !== '') {
-            let state: unknown = null
-            try {
-              state = JSON.parse(detail)
-            } catch {
-              state = null
+      // The load id of the first history write of each page load, as the page wrote it.
+      const ownLoadIds = new Set<string>()
+
+      await context.exposeBinding(
+        '__guardEvent',
+        (_source, kind: string, detail: string, extra: string, first: string) => {
+          if (kind === 'violation') add('policy-violation', detail)
+          if (kind === 'history') {
+            // detail is the JSON of the state argument, extra is the address argument made absolute.
+            if (detail !== '') {
+              let state: unknown = null
+              try {
+                state = JSON.parse(detail)
+              } catch {
+                state = null
+              }
+              const bad = stateProblem(state)
+              if (bad !== null) add('history-state', bad)
+              if (first === 'first' && typeof state === 'object' && state !== null) {
+                const written: unknown = Reflect.get(state, 'load')
+                if (typeof written === 'string') ownLoadIds.add(written)
+              }
+              scanSeeds('a history.state write', stateTextForSeeds(detail, ownLoadIds))
             }
-            const bad = stateProblem(state)
-            if (bad !== null) add('history-state', bad)
-            scanSeeds('a history.state write', stateTextForSeeds(detail))
+            if (extra !== '') addressProblem(add, extra)
           }
-          if (extra !== '') addressProblem(add, extra)
-        }
-      })
+        },
+      )
       await context.addInitScript(() => {
         document.addEventListener('securitypolicyviolation', (event) => {
           const binding: unknown = Reflect.get(window, '__guardEvent')
@@ -318,7 +329,9 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
               }
             }
             const binding: unknown = Reflect.get(window, '__guardEvent')
-            if (typeof binding === 'function') binding('history', json, absolute)
+            const wrote = Reflect.get(window, '__guardWrote') === true
+            Reflect.set(window, '__guardWrote', true)
+            if (typeof binding === 'function') binding('history', json, absolute, wrote ? '' : 'first')
             return original.call(this, state, title, url)
           }
         }
@@ -342,7 +355,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           }
           const bad = stateProblem(state.state)
           if (bad !== null) addNow('history-state', bad)
-          scanSeedsInto(addNow, 'history.state', stateTextForSeeds(JSON.stringify(state.state)))
+          scanSeedsInto(addNow, 'history.state', stateTextForSeeds(JSON.stringify(state.state), ownLoadIds))
           scanSeedsInto(addNow, 'the page title', state.title)
           if (state.cookie !== '') addNow('storage-cookie', state.cookie)
           scanSeedsInto(addNow, 'a cookie', state.cookie)

@@ -1,14 +1,13 @@
 // src/ui/screens/clear/clear.tsx
 import { useEffect, useRef, type ReactElement } from 'react'
 import { name } from '../../../../app.config'
-import { isEmptySession } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
-import { useDropEntryDraft } from '../../shell/memory'
+import { useDropEntryDraft, useEntryDraft } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
 import styles from './clear.module.css'
-import { clearWork } from './clear-work'
+import { clearWork, holdsWork } from './clear-work'
 
 const OUT_OF_REACH = ['printed copies', 'pages waiting in a printer queue', 'downloads', 'browser history']
 
@@ -17,7 +16,8 @@ export function Clear(): ReactElement {
   const back = useBack()
   const { session, dispatch } = useSession()
   const dropEntryDraft = useDropEntryDraft()
-  const empty = isEmptySession(session)
+  const entry = useEntryDraft()
+  const empty = !holdsWork(session, entry.read())
   const wasEmpty = useRef(empty)
 
   // After a clear the person's button is gone, so focus goes to the new heading.

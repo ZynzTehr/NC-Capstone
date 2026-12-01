@@ -9,6 +9,7 @@ export {
   returnLines,
   weekSheet,
   weekSheetFigures,
+  withdrawalNotCounted,
   type WeekSheetFigures,
   type ApplicationFact,
   type ReturnLine,

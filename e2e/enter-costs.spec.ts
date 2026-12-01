@@ -430,7 +430,8 @@ test.describe('at 360 pixels wide', () => {
     // Expected pay.
     await tabTo('Add pay I expect')
     await page.keyboard.press('Enter')
-    await tabTo('Day I expect it')
+    // Adding the pay group puts focus on its first field.
+    await expect(page.getByLabel('Day I expect it')).toBeFocused()
     await page.keyboard.type('Another')
     await tabTo('Date I expect it')
     await page.keyboard.type('12/15/2026')

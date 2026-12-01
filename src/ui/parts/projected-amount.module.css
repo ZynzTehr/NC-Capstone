@@ -19,3 +19,13 @@
   font-weight: 400;
   line-height: 1.4;
 }
+
+.inlineFigure {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.inlineLines {
+  display: block;
+  color: var(--ink);
+}

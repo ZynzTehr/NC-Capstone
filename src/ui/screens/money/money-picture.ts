@@ -1,5 +1,5 @@
 // src/ui/screens/money/money-picture.ts
-// The model of the Will my money last? screen. It imports the domain only, reads no clock and changes no session.
+// The model of the Will my money last? screen. It imports the domain, reads no clock and changes no session.
 import {
   dayLabel,
   forecast,
@@ -7,6 +7,8 @@ import {
   formatMoney,
   toForecastInput,
   assignedWords,
+  danaExampleSession,
+  reneeExampleSession,
   cardAccessWords,
   type CostId,
   type DatedCost,
@@ -21,6 +23,7 @@ import {
   triWords,
   unresolvedWords,
 } from '../../../packages/domain'
+import { notCountedLines } from '../../parts/not-counted'
 
 export type PictureFigure = { label: string; money: MoneyText }
 
@@ -46,6 +49,8 @@ export type MoneyPicture = {
   days: PictureFigure[]
   owedLater: string[]
   unscheduled: string[]
+  /** One line per saved withdrawal the forecast does not count, in the sheet's wording. */
+  withdrawalsNotCounted: string[]
   pay: string[]
 }
 
@@ -77,9 +82,19 @@ function costLine(cost: DatedCost, plan: PlanWindow, planEnd: string): string {
   return `${cost.label}: ${formatAmount(cost.amount)}${whenPart(cost, plan, planEnd)}. ${payPart(cost)}.`
 }
 
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const right = new Map(Object.entries(b))
+  const left = Object.entries(a)
+  return left.length === right.size && left.every(([key, value]) => right.has(key) && sameValue(value, right.get(key)))
+}
+
+/** The example's note shows only while the session still equals the example that was loaded. */
 function notePart(session: Session): string | null {
-  if (session.fictional === 'dana') return DANA_NOTE
-  if (session.fictional === 'renee') return RENEE_NOTE
+  if (session.fictional === 'dana') return sameValue(session, danaExampleSession) ? DANA_NOTE : null
+  if (session.fictional === 'renee') return sameValue(session, reneeExampleSession) ? RENEE_NOTE : null
   return null
 }
 
@@ -179,6 +194,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     unscheduled: result.unscheduled.map(
       (entry) => `${label(entry.costId)}: ${formatAmount(entry.amount)}. No date yet, so it is in no figure.`,
     ),
+    withdrawalsNotCounted: [...notCountedLines(session, plan, result.withdrawalsNotApplied).values()],
     pay,
   }
 }

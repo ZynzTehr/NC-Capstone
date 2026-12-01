@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import {
   cardAccessWords,
   dayLabel,
+  forecast,
   isLocalDate,
   payMethodWords,
   planLengthWords,
   planWindow,
   reflectedWords,
+  toForecastInput,
   triWords,
   type CardAccess,
   type PayMethod,
@@ -19,8 +21,9 @@ import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
+import { notCountedLines } from '../../parts/not-counted'
 import { MoneyField } from '../../parts/money-field'
-import { ProjectedAmount } from '../../parts/projected-amount'
+import { ProjectedFigure, ProjectedLines } from '../../parts/projected-amount'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
 import { useEntryDraft, type EntryDraftSlot } from '../../shell/memory'
@@ -52,6 +55,8 @@ const INTRO =
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
 const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
 const TRI_ORDER: Tri[] = ['yes', 'no', 'unknown']
+const ADD_WITHDRAWAL_ID = 'add-withdrawal'
+const ADD_PAY_ID = 'add-pay'
 const BLANK_MONEY: MoneyDraft = { text: '', choice: 'typed' }
 const NEW_INCOME: IncomeDraft = {
   expectedOn: { kind: 'none' },
@@ -156,6 +161,11 @@ export function Enter(): ReactElement {
   const asOf = formAsOf(draft, session)
   const asOfValid = isLocalDate(asOf)
   const end = plan === null ? null : planWindow(plan).end
+  const savedInput = toForecastInput(session)
+  const notCounted =
+    session.plan === null || savedInput === null
+      ? new Map<string, string>()
+      : notCountedLines(session, session.plan, forecast(savedInput).withdrawalsNotApplied)
 
   const review = (): void => {
     const result = submitEntry(draft, session)
@@ -183,6 +193,19 @@ export function Enter(): ReactElement {
     navigate('picture')
   }
 
+  const removeWithdrawal = (key: string): void => {
+    change({ ...draft, withdrawals: draft.withdrawals.filter((x) => x.key !== key) })
+    pendingFocus.current = ADD_WITHDRAWAL_ID
+  }
+  const addPay = (): void => {
+    change({ ...draft, income: NEW_INCOME })
+    pendingFocus.current = 'pay:expectedOn'
+  }
+  const removePay = (): void => {
+    change({ ...draft, income: null })
+    pendingFocus.current = ADD_PAY_ID
+  }
+
   const addWithdrawal = (): void => {
     const added = slot.added + 1
     const fresh: WithdrawalDraft = {
@@ -194,6 +217,7 @@ export function Enter(): ReactElement {
       reflected: null,
     }
     keep({ ...slot, added, draft: { ...draft, withdrawals: [...draft.withdrawals, fresh] } })
+    pendingFocus.current = `w:${fresh.key}:on`
   }
 
   const setWithdrawalOn = (w: WithdrawalDraft, on: DayDraft): void => {
@@ -335,23 +359,21 @@ export function Enter(): ReactElement {
               ) : (
                 <p>
                   {'After this transfer: cash '}
-                  <ProjectedAmount money={transfer.cash} />
+                  <ProjectedFigure money={transfer.cash} />
                   {', card '}
-                  <ProjectedAmount money={transfer.card} />
+                  <ProjectedFigure money={transfer.card} />
                   {transfer.fee === null ? '.' : `. Only the ${transfer.fee} fee is lost.`}
+                  <ProjectedLines moneys={[transfer.cash, transfer.card]} />
                 </p>
               )}
-              <button
-                type="button"
-                className={controls.plain}
-                onClick={() => change({ ...draft, withdrawals: draft.withdrawals.filter((x) => x.key !== w.key) })}
-              >
+              {w.id === null ? null : notCounted.has(w.id) ? <p>{notCounted.get(w.id)}</p> : null}
+              <button type="button" className={controls.plain} onClick={() => removeWithdrawal(w.key)}>
                 Remove this withdrawal
               </button>
             </fieldset>
           )
         })}
-        <button type="button" className={controls.plain} onClick={addWithdrawal}>
+        <button type="button" id={ADD_WITHDRAWAL_ID} className={controls.plain} onClick={addWithdrawal}>
           Add a withdrawal
         </button>
       </Section>
@@ -359,7 +381,7 @@ export function Enter(): ReactElement {
       <Section id="pay" heading="Pay I expect">
         <p>Expected pay is written down and not counted. The plan uses only money I have received.</p>
         {draft.income === null ? (
-          <button type="button" className={controls.plain} onClick={() => change({ ...draft, income: NEW_INCOME })}>
+          <button type="button" id={ADD_PAY_ID} className={controls.plain} onClick={addPay}>
             Add pay I expect
           </button>
         ) : (
@@ -409,7 +431,7 @@ export function Enter(): ReactElement {
               onChange={(value) => changeIncome({ confirmed: pick(TRI_ORDER, value) ?? 'unknown' }, 'pay:confirmed')}
               error={errors.get('pay:confirmed')}
             />
-            <button type="button" className={controls.plain} onClick={() => change({ ...draft, income: null })}>
+            <button type="button" className={controls.plain} onClick={removePay}>
               Remove expected pay
             </button>
           </fieldset>

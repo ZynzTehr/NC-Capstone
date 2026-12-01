@@ -2,6 +2,7 @@
 import { useState, type ReactElement } from 'react'
 import controls from '../../parts/controls.module.css'
 import { SheetView } from '../../parts/sheet-view'
+import { useLockOnPrint } from '../../shell/lock-on-print'
 import { useMemory } from '../../shell/memory'
 import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -21,6 +22,7 @@ export function Preview(): ReactElement {
   const [asked, setAsked] = useState(false)
 
   const filled = sheet.kind === 'weekSheet'
+  useLockOnPrint(filled)
 
   function print(): void {
     printSheet({ filled, dispatch, print: () => window.print() })
@@ -28,6 +30,7 @@ export function Preview(): ReactElement {
   }
 
   const copyable = sheet.sections.some((section) => section.copyByHand)
+  const boxed = sheet.sections.some((section) => section.boxed)
 
   return (
     <>
@@ -45,7 +48,7 @@ export function Preview(): ReactElement {
         <button type="button" className={`${controls.plain} ${styles.second}`} onClick={() => navigate('start')}>
           Back to start
         </button>
-        <output className={styles.status}>{asked ? (copyable ? AFTER_PRINT : AFTER_PRINT_PLAIN) : ''}</output>
+        <output className={styles.status}>{asked ? (boxed ? AFTER_PRINT : AFTER_PRINT_PLAIN) : ''}</output>
       </div>
       <SheetView sheet={sheet} />
     </>

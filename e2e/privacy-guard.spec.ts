@@ -53,6 +53,33 @@ test('seeded journey', async ({ page, guard, a11y }) => {
   expect(page.url()).toBe('http://127.0.0.1:4173/')
   expect(await guard.problems()).toEqual([])
   await a11y.check('picture/filled')
+
+  await guard.step('open my week sheet', async () => {
+    await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
+  })
+  await guard.step('tick every section', async () => {
+    const boxes = page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox')
+    const total = await boxes.count()
+    for (let index = 0; index < total; index += 1) await boxes.nth(index).check()
+  })
+  await guard.step('open the preview and print it', async () => {
+    await page.evaluate(() => {
+      window.print = () => undefined
+    })
+    await page.getByRole('button', { name: 'Preview and print', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Print this sheet', exact: true }).click()
+  })
+  await guard.step('copy by hand', async () => {
+    await page.getByRole('button', { name: 'Copy by hand instead', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Copy by hand' })).toBeVisible()
+  })
+  await guard.step('go back', async () => {
+    await page.goBack()
+    await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
+  })
+  expect(page.url()).toBe('http://127.0.0.1:4173/')
 })
 
 test('reload keeps every storage surface empty', async ({ page, guard, a11y }) => {
@@ -111,13 +138,12 @@ test.describe('self-tests', () => {
     expect(await guard.problems()).toEqual([])
   })
 
-  test('G49 a load id holding a short seed form is clean, a seed in another field is not', async ({ page, guard }) => {
+  test('G49 the page own load id is blanked, a planted one holding a seed form is not', async ({ page, guard }) => {
     await page.goto('/')
-    await page.evaluate(() => history.pushState({ app: true, screen: 'start', load: 'a361000417070000' }, ''))
+    const own = await page.evaluate(() => String(Reflect.get(Object(history.state), 'load')))
+    await page.evaluate((load) => history.pushState({ app: true, screen: 'start', load }, ''), own)
     expect(await guard.problems()).toEqual([])
-    await page.evaluate(() =>
-      history.pushState({ app: true, screen: 'start', load: 'a361000417070000', note: '73119' }, ''),
-    )
+    await page.evaluate(() => history.pushState({ app: true, screen: 'start', load: 'a361000417070000' }, ''))
     expect(has(await guard.problems(), 'seed')).toBe(true)
   })
 
@@ -269,13 +295,19 @@ test('G47 a seed form glued to letters or digits is found', ({ a11y }) => {
 
 const state = (extra: object, load: string) => JSON.stringify({ app: true, screen: 'start', load, ...extra })
 
-test('G48 only the load id is blanked from a history state before the scan', ({ a11y }) => {
+test('G48 only the page own load id is blanked from a history state before the scan', ({ a11y }) => {
   a11y.notApplicable('G48 reads text and opens no page')
-  expect(seedFormsIn(stateTextForSeeds(state({}, 'a361000417070000')))).toEqual([])
-  expect(seedFormsIn(stateTextForSeeds(state({}, '4170736100000000')))).toEqual([])
-  expect(seedFormsIn(stateTextForSeeds(state({ extra: '73119' }, '0123456789abcdef'))).length).toBeGreaterThan(0)
-  expect(seedFormsIn(stateTextForSeeds(state({}, 'NzMxLjE5ZmZmZmZm'))).length).toBeGreaterThan(0)
-  expect(seedFormsIn(stateTextForSeeds(state({}, 'a3610000000000bb')))).toEqual([])
+  const own = new Set(['a361000417070000', '4170736100000000', '0123456789abcdef', 'a3610000000000bb'])
+  expect(seedFormsIn(stateTextForSeeds(state({}, 'a361000417070000'), own))).toEqual([])
+  expect(seedFormsIn(stateTextForSeeds(state({}, '4170736100000000'), own))).toEqual([])
+  expect(seedFormsIn(stateTextForSeeds(state({ extra: '73119' }, '0123456789abcdef'), own)).length).toBeGreaterThan(0)
+  expect(seedFormsIn(stateTextForSeeds(state({}, 'NzMxLjE5ZmZmZmZm'), own)).length).toBeGreaterThan(0)
+  expect(seedFormsIn(stateTextForSeeds(state({}, 'a3610000000000bb'), own))).toEqual([])
+  // A 16 hex value the page did not write is scanned as it is.
+  expect(seedFormsIn(stateTextForSeeds(state({}, 'a361000417070000'), new Set())).length).toBeGreaterThan(0)
+  expect(
+    seedFormsIn(stateTextForSeeds(state({}, 'a361000417070000'), new Set(['0000000000000000']))).length,
+  ).toBeGreaterThan(0)
 })
 
 test.describe('an automatic check', () => {

@@ -9,6 +9,7 @@ import {
   type Command,
   type CostInput,
   type Session,
+  type SnapshotInput,
 } from '../../../packages/domain'
 import { moneyPicture, type MoneyPicture } from './money-picture'
 
@@ -244,5 +245,59 @@ describe('moneyPicture, changed sessions', () => {
     const second = moneyPicture(frozen)
     expect(first).toEqual(second)
     expect(first).not.toBeNull()
+  })
+})
+
+const NOT_COUNTED = ['Withdrawal on Day 2, Wed Dec 2 not counted: there is no card that can be used']
+const cashOf = { kind: 'known', cents: 4000 } as const
+const available = { amount: { kind: 'known', cents: 14000 }, access: 'available' } as const
+const withdrawalSession = (card: SnapshotInput['card']): Session =>
+  run(
+    emptySession,
+    { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+    { type: 'setSnapshot', snapshot: { time: null, cash: cashOf, card: available } },
+    {
+      type: 'addWithdrawal',
+      withdrawal: { on: '2026-12-02', cashReceived: 10000, fee: { kind: 'known', cents: 200 }, reflected: false },
+    },
+    { type: 'setSnapshot', snapshot: { time: null, cash: cashOf, card } },
+  )
+
+describe('moneyPicture, notes and withdrawals that stop counting', () => {
+  test('M14 a withdrawal the forecast does not count is named in the sheet wording', () => {
+    const card = available
+    expect(need(withdrawalSession(card)).withdrawalsNotCounted).toEqual([])
+    expect(need(withdrawalSession({ ...card, access: 'unavailable' })).withdrawalsNotCounted).toEqual(NOT_COUNTED)
+    expect(need(withdrawalSession({ ...card, access: 'unknown' })).withdrawalsNotCounted).toEqual(NOT_COUNTED)
+    expect(
+      need(withdrawalSession({ amount: { kind: 'notApplicable' }, access: 'unknown' })).withdrawalsNotCounted,
+    ).toEqual(NOT_COUNTED)
+  })
+
+  test('M15 the example note shows only while the session equals the loaded example', () => {
+    expect(need(run(emptySession, { type: 'loadExample', example: 'dana' })).fictionalNote).toBe(DANA_NOTE)
+    expect(need(run(emptySession, { type: 'loadExample', example: 'renee' })).fictionalNote).toBe(RENEE_NOTE)
+    const edited = run(danaExampleSession, {
+      type: 'setSnapshot',
+      snapshot: {
+        time: null,
+        cash: { kind: 'known', cents: 1 },
+        card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+      },
+    })
+    expect(edited.fictional).toBe('dana')
+    expect(need(edited).fictionalNote).toBeNull()
+    expect(
+      need(
+        run(reneeExampleSession, {
+          type: 'setSnapshot',
+          snapshot: {
+            time: null,
+            cash: { kind: 'known', cents: 1 },
+            card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+          },
+        }),
+      ).fictionalNote,
+    ).toBeNull()
   })
 })

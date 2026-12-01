@@ -84,6 +84,7 @@ export function Money(): ReactElement | null {
         <TextRow label="Cash" text={picture.cash} />
         <TextRow label="Card" text={picture.card} />
         {picture.cardAccess === null ? null : <p>{picture.cardAccess}</p>}
+        {picture.withdrawalsNotCounted.length > 0 ? <Lines items={picture.withdrawalsNotCounted} /> : null}
         <div className={styles.row}>
           <span className={styles.label}>Usable total</span>
           <ProjectedAmount money={picture.usableTotal} />

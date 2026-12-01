@@ -382,6 +382,30 @@ describe('weekSheet', () => {
     }
   })
 
+  test("S18b a blank amount reads I don't know in both lists, as the return line does", () => {
+    const blank: Amount = { kind: 'notEntered' }
+    const s = run(
+      planned(snap(known(10000), noCard)),
+      {
+        type: 'addCost',
+        cost: cost({ label: 'Undated', amount: blank, schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+      },
+      {
+        type: 'addCost',
+        cost: cost({
+          label: 'Deposit',
+          amount: blank,
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-20' } },
+        }),
+      },
+    )
+    const model = build(s)
+    expect(listUnder(model, 'firstGap', 'No date yet')).toEqual([['Undated', "I don't know"]])
+    expect(listUnder(model, 'firstGap', 'Owed after the plan ends')).toEqual([
+      ['Deposit', "I don't know on Sun Dec 20, 2026"],
+    ])
+  })
+
   test('S19 only the chosen sections print', () => {
     const model = build(danaExampleSession, { sections: ['balances', 'handwriting'], applicationFacts: [] })
     expect(model.sections.map((part) => part.id)).toEqual(['plan', 'balances', 'handwriting'])

@@ -187,6 +187,11 @@ function planSection(facts: Facts): SheetSection {
   }
 }
 
+/** The label and the reason the sheet prints for a saved withdrawal that no longer counts. The screens read it too. */
+export function withdrawalNotCounted(plan: PlanWindow, on: string): { label: string; value: string } {
+  return { label: `Withdrawal on ${dayLabel(plan, on)} not counted`, value: 'there is no card that can be used' }
+}
+
 function balancesSection(facts: Facts, session: Session): SheetSection {
   const { values, plan, result } = facts
   const list: FieldRow[] = [
@@ -207,7 +212,8 @@ function balancesSection(facts: Facts, session: Session): SheetSection {
   for (const id of result.withdrawalsNotApplied) {
     const found = session.withdrawals.find((w) => w.id === id)
     if (found === undefined) continue
-    list.push(row(`Withdrawal on ${dayLabel(plan, found.on)} not counted`, text('there is no card that can be used')))
+    const line = withdrawalNotCounted(plan, found.on)
+    list.push(row(line.label, text(line.value)))
   }
   if (values.income !== null) list.push(row('Expected pay, not counted', text(describePay(values.income, plan))))
   return section('balances', 'Balances and plan dates', [rows(list)])
@@ -243,6 +249,11 @@ function gapText(facts: Facts): string {
       .lines.map((line) => ` (${line})`)
       .join('')
   )
+}
+
+/** Paper has no way to say "not entered", so a blank amount reads as the return line reads it. */
+function paperAmount(amount: Amount): string {
+  return formatAmount(amount.kind === 'notEntered' ? { kind: 'unknown' } : amount)
 }
 
 function firstGapSection(facts: Facts): SheetSection {
@@ -281,7 +292,7 @@ function firstGapSection(facts: Facts): SheetSection {
     blocks.push({
       kind: 'fields',
       heading: 'No date yet',
-      rows: result.unscheduled.map((entry) => row(labelOf(entry.costId), text(formatAmount(entry.amount)))),
+      rows: result.unscheduled.map((entry) => row(labelOf(entry.costId), text(paperAmount(entry.amount)))),
     })
   }
   if (result.owedLater.length > 0) {
@@ -289,7 +300,7 @@ function firstGapSection(facts: Facts): SheetSection {
       kind: 'fields',
       heading: 'Owed after the plan ends',
       rows: result.owedLater.map((entry) =>
-        row(labelOf(entry.costId), text(`${formatAmount(entry.amount)} on ${withYear(entry.on)}`)),
+        row(labelOf(entry.costId), text(`${paperAmount(entry.amount)} on ${withYear(entry.on)}`)),
       ),
     })
   }

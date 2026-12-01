@@ -18,3 +18,27 @@ export function ProjectedAmount(props: { money: MoneyText }): ReactElement {
     </span>
   )
 }
+
+/** A figure that reads inside a sentence. Print its lines after the sentence with `ProjectedLines`. */
+export function ProjectedFigure(props: { money: MoneyText }): ReactElement {
+  return (
+    <strong className={styles.inlineFigure} data-projected-inline="">
+      {props.money.figure}
+    </strong>
+  )
+}
+
+/** The lines of the figures used in a sentence, each once, one under another. */
+export function ProjectedLines(props: { moneys: MoneyText[] }): ReactElement | null {
+  const lines = [...new Set(props.moneys.flatMap((money) => money.lines))]
+  if (lines.length === 0) return null
+  return (
+    <span className={styles.inlineLines}>
+      {lines.map((line) => (
+        <span key={line} className={styles.line}>
+          {line}
+        </span>
+      ))}
+    </span>
+  )
+}

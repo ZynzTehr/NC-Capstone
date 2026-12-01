@@ -1,0 +1,245 @@
+// e2e/review-fixes.spec.ts
+// Browser suite review-fixes: rows R1 to R10, the gate 2 review fixes, at 360 by 740 with the clock fixed at
+// 2026-12-01 noon and window.print stubbed.
+import { name } from '../app.config.ts'
+import { expect, test } from './accessibility-fixture.ts'
+import type { Page } from './privacy-guard.ts'
+import { entryCounter } from './support/entry-count.ts'
+import { addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
+
+test.use({ viewport: { width: 360, height: 740 } })
+
+const NOT_COUNTED = 'Withdrawal on Day 2, Wed Dec 2 not counted: there is no card that can be used'
+const LONG_LABEL = 'Q'.repeat(60)
+const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
+const DAY_TWO = 'Day 2, Wed Dec 2'
+
+const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
+const choose = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true }).check()
+const withdrawalBox = (page: Page) => page.getByRole('group', { name: 'Withdrawal', exact: true })
+const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? '')
+
+async function openStart(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
+  await page.addInitScript(() => {
+    Reflect.set(window, 'printCalls', 0)
+    window.print = () => {
+      Reflect.set(window, 'printCalls', Number(Reflect.get(window, 'printCalls')) + 1)
+    }
+  })
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+}
+
+async function openEntry(page: Page): Promise<void> {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+}
+
+async function loadDana(page: Page): Promise<void> {
+  await openStart(page)
+  await press(page, 'Try a fictional example')
+  await press(page, "Load Dana's example")
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+async function review(page: Page): Promise<void> {
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+async function typeForty(page: Page): Promise<void> {
+  await amountIn(page, 'Cash').fill('40')
+  await amountIn(page, 'Money on my release card').fill('140')
+  await choose(page, 'Available')
+}
+
+async function addDayTwoWithdrawal(page: Page): Promise<void> {
+  await press(page, 'Add a withdrawal')
+  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: DAY_TWO })
+  await amountIn(page, 'Cash I received').fill('100')
+  await amountIn(page, 'Fee').fill('2')
+}
+
+const wide = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+
+test('R1 costs typed first do not change the transfer line', async ({ page, a11y }) => {
+  a11y.notApplicable('B3 checks the entry screen with a withdrawal')
+  await openEntry(page)
+  await typeForty(page)
+  await addCost(page, entryCounter(), { label: 'Food', amount: '6', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
+  await press(page, 'Close this cost')
+  await press(page, 'Add a withdrawal')
+  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
+  await amountIn(page, 'Cash I received').fill('100')
+  await amountIn(page, 'Fee').fill('2')
+  await choose(page, 'No, not yet')
+  await expect(page.getByText('After this transfer: cash $140, card $38. Only the $2 fee is lost.')).toBeVisible()
+})
+
+test('R2 Clear my work offers to clear an unreviewed draft after the work was cleared', async ({ page, a11y }) => {
+  a11y.notApplicable('F6 checks the clear screen')
+  await loadDana(page)
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
+  await press(page, 'Clear my work now')
+  await expect(heading(page, 'No work is held on this page')).toBeFocused()
+  await press(page, 'Back to start')
+  await press(page, 'Work on my money')
+  await amountIn(page, 'Cash').fill('731.19')
+  await page.goBack()
+  await page.goBack()
+  await expect(heading(page, 'Clear my work')).toBeVisible()
+  await press(page, 'Clear my work now')
+  await expect(heading(page, 'No work is held on this page')).toBeFocused()
+  await page.goForward()
+  await page.goForward()
+  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  await expect(amountIn(page, 'Cash')).toHaveValue('')
+})
+
+for (const [id, change] of [
+  ['R3a No card', (page: Page) => page.getByRole('checkbox', { name: 'No card', exact: true }).check()],
+  ['R3b Not available', (page: Page) => choose(page, 'Not available')],
+  [
+    "R3c I don't know access",
+    (page: Page) =>
+      page.getByRole('radiogroup', { name: 'Card access' }).getByRole('radio', { name: "I don't know" }).check(),
+  ],
+] as const) {
+  test(`${id}: a saved withdrawal that stops counting is named on the picture and the entry screen`, async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('the picture and entry screens are checked by other rows')
+    await openEntry(page)
+    await typeForty(page)
+    await addDayTwoWithdrawal(page)
+    await review(page)
+    await expect(page.getByText(NOT_COUNTED, { exact: true })).toHaveCount(0)
+    await press(page, 'Change my money and costs')
+    await change(page)
+    await review(page)
+    await expect(page.getByRole('region', { name: 'Money counted', exact: true })).toContainText(NOT_COUNTED)
+    await press(page, 'Change my money and costs')
+    await expect(withdrawalBox(page)).toContainText(NOT_COUNTED)
+  })
+}
+
+test('R4a printing from the browser menu fixes the plan dates of a filled week sheet', async ({ page, a11y }) => {
+  a11y.notApplicable('K1 checks the week sheet screens')
+  await loadDana(page)
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+  await press(page, 'Back to start')
+  await press(page, 'Work on my money')
+  await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
+})
+
+test('R4b printing a blank week sheet from the browser menu fixes nothing', async ({ page, a11y }) => {
+  a11y.notApplicable('B1 checks the entry screen')
+  await loadDana(page)
+  await press(page, 'Back to start')
+  await press(page, 'Print a blank week sheet')
+  await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+  await press(page, 'Back to start')
+  await press(page, 'Work on my money')
+  await expect(page.getByLabel('Day 1: the day I counted this money', { exact: true })).toBeVisible()
+  await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toHaveCount(0)
+})
+
+test('R5 focus moves on purpose when pay and withdrawal groups are added and removed', async ({ page, a11y }) => {
+  a11y.notApplicable('B1 checks the entry screen')
+  await openEntry(page)
+  await press(page, 'Add pay I expect')
+  await expect(page.getByLabel('Day I expect it', { exact: true })).toBeFocused()
+  await press(page, 'Remove expected pay')
+  expect(await activeId(page)).toBe('add-pay')
+  await press(page, 'Add a withdrawal')
+  await expect(page.getByLabel('Day I took the cash out', { exact: true })).toBeFocused()
+  await press(page, 'Remove this withdrawal')
+  expect(await activeId(page)).toBe('add-withdrawal')
+})
+
+test('R6 Change and Remove on a closed cost row have a gap and stay 44px targets', async ({ page, a11y }) => {
+  a11y.notApplicable('C7 checks the closed row')
+  await openEntry(page)
+  await addCost(page, entryCounter(), { label: 'Food', amount: '6', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
+  await press(page, 'Close this cost')
+  const change = await page.getByRole('button', { name: 'Change Food', exact: true }).boundingBox()
+  const remove = await page.getByRole('button', { name: 'Remove Food', exact: true }).boundingBox()
+  if (change === null || remove === null) throw new Error('the buttons are not on the page')
+  expect(remove.x - (change.x + change.width)).toBeGreaterThanOrEqual(8)
+  for (const box of [change, remove]) {
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  }
+})
+
+test('R7 a 60 character label with no spaces causes no sideways scroll on four screens', async ({ page, a11y }) => {
+  await openEntry(page)
+  const c = entryCounter()
+  await typeBalances(page, c, '40', '140')
+  await addCost(page, c, { label: LONG_LABEL, amount: '6', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
+  await press(page, 'Close this cost')
+  expect(await wide(page)).toBe(false)
+  await a11y.check('enter/filled')
+  await review(page)
+  expect(await wide(page)).toBe(false)
+  await a11y.check('picture/filled')
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+  expect(await wide(page)).toBe(false)
+  await a11y.check('sheet/filled')
+  await press(page, 'Copy by hand instead')
+  await expect(page).toHaveTitle(`Copy by hand - ${name}`)
+  expect(await wide(page)).toBe(false)
+  await a11y.check('copy/filled')
+})
+
+test('R8 the after-print line is plain when the sheet has no boxed lines', async ({ page, a11y }) => {
+  a11y.notApplicable('K2 checks the preview')
+  await loadDana(page)
+  await press(page, 'My week sheet')
+  await page
+    .getByRole('group', { name: 'What prints on my sheet' })
+    .getByRole('checkbox', { name: 'Return values, to continue on the website', exact: true })
+    .uncheck()
+  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
+  await expect(page.getByRole('status')).toHaveText(AFTER_PRINT_PLAIN)
+})
+
+test('R9 an edited example no longer shows the example note', async ({ page, a11y }) => {
+  a11y.notApplicable('F2 checks the example picture')
+  await loadDana(page)
+  await expect(page.getByText(/a made-up \$100 cash withdrawal/)).toBeVisible()
+  await press(page, 'Change my money and costs')
+  await amountIn(page, 'Cash').fill('41')
+  await review(page)
+  await expect(page.getByText(/a made-up \$100 cash withdrawal/)).toHaveCount(0)
+  await expect(page.getByRole('banner')).toContainText('FICTIONAL')
+})
+
+test('R10 the transfer sentence reads as one sentence with inline figures', async ({ page, a11y }) => {
+  a11y.notApplicable('B3 checks the entry screen')
+  await openEntry(page)
+  await typeForty(page)
+  await press(page, 'Add a withdrawal')
+  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
+  await amountIn(page, 'Cash I received').fill('100')
+  await amountIn(page, 'Fee').fill('2')
+  await choose(page, 'No, not yet')
+  const sentence = page.getByText('After this transfer: cash $140, card $38. Only the $2 fee is lost.')
+  await expect(sentence).toBeVisible()
+  const displays = await sentence
+    .locator('[data-projected-inline]')
+    .evaluateAll((all) => all.map((el) => getComputedStyle(el).display))
+  expect(displays).toEqual(['inline', 'inline'])
+  const box = await sentence.boundingBox()
+  expect(box?.height ?? 999).toBeLessThan(60)
+})
