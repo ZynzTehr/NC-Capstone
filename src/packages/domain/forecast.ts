@@ -5,6 +5,7 @@ import { unbuilt } from './unbuilt'
 import type {
   Amount,
   Cents,
+  CostId,
   DatedCost,
   DayBalances,
   ForecastInput,
@@ -18,6 +19,7 @@ import type {
   UnresolvedCost,
   UnresolvedWhy,
   UnscheduledCost,
+  WithdrawalId,
 } from './types'
 
 type Route =
@@ -180,9 +182,27 @@ function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number,
   return list
 }
 
-export function forecast(input: ForecastInput): ForecastResult {
+export type PastPlanCost = { costId: CostId; amount: Amount; through: LocalDate }
+export type LedgerRun = {
+  window: { start: LocalDate; end: LocalDate; lengthDays: 14 | 21 }
+  asOfDay: number
+  days: DayBalances[]
+  usableTotal: Projected
+  unresolved: UnresolvedCost[]
+  unscheduled: UnscheduledCost[]
+  owedLater: OwedLater[]
+  withdrawalsNotApplied: WithdrawalId[]
+  pastPlan: PastPlanCost[]
+}
+
+/** The three ledgers stepped over the first throughDay days from the plan start. The forecast runs the plan's
+ *  own length; the longer run of ticket 36 runs more days through this same code. */
+export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun {
+  if (!Number.isInteger(throughDay) || throughDay < input.window.lengthDays)
+    throw new RangeError('forecast: the run is shorter than the plan')
   checkPreconditions(input)
   const win = planWindow(input.window)
+  const through = addDays(win.start, throughDay - 1)
   const asOf = input.snapshot.asOf
   const asOfDay = dayOf(input.window, asOf)
   if (asOfDay === null) throw new RangeError('forecast: the snapshot date is outside the window')
@@ -196,6 +216,7 @@ export function forecast(input: ForecastInput): ForecastResult {
   const applying = new Map<LocalDate, Occurrence[]>()
   const owedLater: OwedLater[] = []
   const hasApplying = new Set<number>()
+  const lastPastPlan = new Map<number, LocalDate>()
   const unscheduled: UnscheduledCost[] = []
   const unscheduledIndexes = new Set<number>()
   input.costs.forEach((cost, costIndex) => {
@@ -208,13 +229,14 @@ export function forecast(input: ForecastInput): ForecastResult {
       unscheduledIndexes.add(costIndex)
     }
     const owed: OwedLater[] = []
-    for (const o of occurrencesOf(input, cost, costIndex, win.end)) {
+    for (const o of occurrencesOf(input, cost, costIndex, through)) {
       if (cost.paid.includes(o.date) || o.date < asOf) continue
-      if (o.date > win.end) {
+      if (o.date > through) {
         owed.push({ costId: cost.id, on: o.date, amount: o.amount })
         continue
       }
       hasApplying.add(costIndex)
+      if (cost.schedule.kind === 'daily' && o.date > win.end) lastPastPlan.set(costIndex, o.date)
       applying.set(o.date, [...(applying.get(o.date) ?? []), o])
     }
     owedLater.push(...owed.toSorted((a, b) => a.on.localeCompare(b.on)))
@@ -287,12 +309,13 @@ export function forecast(input: ForecastInput): ForecastResult {
   }
 
   // Rule W1: a withdrawal that would apply with no usable card is applied to no ledger.
-  const withdrawalsNotApplied: string[] = cardUsable
+  const withdrawalsNotApplied: WithdrawalId[] = cardUsable
     ? []
     : input.withdrawals.filter((w) => !w.reflected && w.on >= asOf && w.on <= win.end).map((w) => w.id)
 
   const days: DayBalances[] = []
-  for (const { day, date } of win.days) {
+  const runDays = Array.from({ length: throughDay }, (_, i) => ({ day: i + 1, date: addDays(win.start, i) }))
+  for (const { day, date } of runDays) {
     if (day < asOfDay) continue
     for (const w of input.withdrawals) {
       if (w.reflected || w.on !== date || w.on < asOf || w.on > win.end) continue
@@ -347,9 +370,30 @@ export function forecast(input: ForecastInput): ForecastResult {
     else if (route.kind === 'unresolved') unresolved.push({ costId: cost.id, why: route.why })
   })
 
-  const last = days.at(-1)
-  if (last === undefined) throw new RangeError('forecast: the plan has no days')
-  const endCents = centsOf(last.combined)
+  const pastPlan: PastPlanCost[] = []
+  input.costs.forEach((cost, i) => {
+    const date = lastPastPlan.get(i)
+    if (date !== undefined) pastPlan.push({ costId: cost.id, amount: cost.amount, through: date })
+  })
+
+  return {
+    window: { start: win.start, end: win.end, lengthDays: win.lengthDays },
+    asOfDay,
+    days,
+    usableTotal,
+    unresolved,
+    unscheduled,
+    owedLater,
+    withdrawalsNotApplied,
+    pastPlan,
+  }
+}
+
+/** The first day the combined figure is below zero, and the first day a pocket is. */
+export function scanShortfalls(days: DayBalances[]): {
+  firstShortDay: ShortDay | null
+  pocketShortfall: PocketShortfall | null
+} {
   let firstShortDay: ShortDay | null = null
   let pocketShortfall: PocketShortfall | null = null
   for (const d of days) {
@@ -365,19 +409,27 @@ export function forecast(input: ForecastInput): ForecastResult {
       }
     }
   }
+  return { firstShortDay, pocketShortfall }
+}
 
+export function forecast(input: ForecastInput): ForecastResult {
+  const run = stepLedgers(input, input.window.lengthDays)
+  const scan = scanShortfalls(run.days)
+  const last = run.days.at(-1)
+  if (last === undefined) throw new RangeError('forecast: the plan has no days')
+  const endCents = centsOf(last.combined)
   return {
-    window: { start: win.start, end: win.end, lengthDays: win.lengthDays },
-    asOfDay,
-    days,
-    usableTotal,
+    window: run.window,
+    asOfDay: run.asOfDay,
+    days: run.days,
+    usableTotal: run.usableTotal,
     endBalance: last.combined,
     gapCents: endCents === null ? null : endCents < 0 ? -endCents : 0,
-    firstShortDay,
-    pocketShortfall,
-    unresolved,
-    unscheduled,
-    owedLater,
-    withdrawalsNotApplied,
+    firstShortDay: scan.firstShortDay,
+    pocketShortfall: scan.pocketShortfall,
+    unresolved: run.unresolved,
+    unscheduled: run.unscheduled,
+    owedLater: run.owedLater,
+    withdrawalsNotApplied: run.withdrawalsNotApplied,
   }
 }

@@ -1,7 +1,7 @@
 export * from './apply'
 export * from './dates'
 export * from './fixtures'
-export * from './forecast'
+export { forecast } from './forecast'
 export * from './format-money'
 export * from './parse-money'
 export * from './plan-window'
