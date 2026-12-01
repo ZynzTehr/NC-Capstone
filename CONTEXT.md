@@ -35,6 +35,7 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Unresolved | A cost whose payment method is not settled, so no pocket can be said to cover it |
 | Gap | How far listed costs exceed received money by the end of the plan window |
 | First short day | The first day a balance falls below zero |
+| How long my money lasts | The last day the costs I entered are covered and the first short day after it, worked out by carrying daily costs past the plan end for up to 180 days from Day 1. It is a result shown with the plan, not a third plan length |
 | Partial result | A figure that leaves something out because an amount, date or payment route is unknown |
 | Timing request | A voluntary request to split or move a household payment. It changes timing, not the amount owed |
 | Hardship request | A request to a credit card's original issuer for a temporary lower minimum |

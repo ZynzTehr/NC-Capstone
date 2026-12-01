@@ -250,7 +250,7 @@ export function Enter(): ReactElement {
             <StatusChoice
               id="lengthDays"
               legend="How long is this plan?"
-              hint="Choose 21 days when pay is delayed."
+              hint="Choose 21 days when pay is delayed. Not sure? Choose 14 days. The money picture also shows how long this money lasts."
               options={[
                 { value: '14', label: planLengthWords[14] },
                 { value: '21', label: planLengthWords[21] },

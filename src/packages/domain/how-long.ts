@@ -1,0 +1,70 @@
+// src/packages/domain/how-long.ts
+// How long the money lasts: the entered costs carried up to 180 days from Day 1.
+// It runs the same ledger arithmetic as the forecast; see stepLedgers in ./forecast.
+import { scanShortfalls, stepLedgers } from './forecast'
+import type { Amount, CostId, ForecastInput, LocalDate, Projected, ShortDay } from './types'
+
+export const LOOK_AHEAD_DAYS = 180
+
+export type HowLongDay = { day: number; date: LocalDate }
+export type CarriedCost = { costId: CostId; amount: Amount; through: LocalDate }
+export type HowLongPocket = {
+  pocket: 'cash' | 'card'
+  day: number
+  date: LocalDate
+  projected: Projected
+}
+export type HowLongOutcome =
+  | { kind: 'short'; lastCovered: HowLongDay | null; firstShort: ShortDay; projected: Projected }
+  | { kind: 'notShort'; projected: Projected }
+export type HowLong = {
+  lookAheadEnd: LocalDate
+  outcome: HowLongOutcome
+  pocketAfterPlan: HowLongPocket | null
+  carried: CarriedCost[]
+}
+
+/** Null when the combined starting figure is unavailable, as in the forecast. */
+export function howLong(input: ForecastInput): HowLong | null {
+  const run = stepLedgers(input, LOOK_AHEAD_DAYS)
+  if (run.usableTotal.kind === 'unavailable') return null
+  const last = run.days.at(-1)
+  if (last === undefined) throw new RangeError('forecast: the plan has no days')
+  const scan = scanShortfalls(run.days)
+
+  let outcome: HowLongOutcome
+  const short = scan.firstShortDay
+  if (short !== null) {
+    const at = run.days.findIndex((d) => d.day === short.day)
+    const entry = run.days[at]
+    const before = at > 0 ? run.days[at - 1] : undefined
+    if (entry === undefined) throw new RangeError('forecast: the first short day is not in the run')
+    outcome = {
+      kind: 'short',
+      lastCovered: before === undefined ? null : { day: before.day, date: before.date },
+      firstShort: short,
+      projected: entry.combined,
+    }
+  } else {
+    outcome = { kind: 'notShort', projected: last.combined }
+  }
+
+  let pocketAfterPlan: HowLongPocket | null = null
+  const pocket = scan.pocketShortfall
+  if (
+    pocket !== null &&
+    pocket.day > input.window.lengthDays &&
+    (outcome.kind === 'notShort' || pocket.day < outcome.firstShort.day)
+  ) {
+    const entry = run.days.find((d) => d.day === pocket.day)
+    if (entry === undefined) throw new RangeError('forecast: the pocket short day is not in the run')
+    pocketAfterPlan = {
+      pocket: pocket.pocket,
+      day: pocket.day,
+      date: pocket.date,
+      projected: pocket.pocket === 'cash' ? entry.cash : entry.card,
+    }
+  }
+
+  return { lookAheadEnd: last.date, outcome, pocketAfterPlan, carried: run.pastPlan }
+}

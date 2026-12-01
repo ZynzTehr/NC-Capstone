@@ -1,4 +1,4 @@
-// Unit suite money-picture: rows M1 to M13. Figures are the PRD's literals.
+// Unit suite money-picture: rows M1 to M24. Figures are the PRD's literals.
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
@@ -11,6 +11,15 @@ import {
   type Session,
   type SnapshotInput,
 } from '../../../packages/domain'
+import {
+  describeHowLong,
+  howLong,
+  howLongCarriedHeading,
+  howLongCounting,
+  howLongHeading,
+  toForecastInput,
+} from '../../../packages/domain'
+import { findBannedPhrases } from '../../../packages/content/banned-phrases'
 import { moneyPicture, type MoneyPicture } from './money-picture'
 
 function run(session: Session, ...commands: Command[]): Session {
@@ -305,5 +314,204 @@ describe('moneyPicture, notes and withdrawals that stop counting', () => {
         }),
       ).fictionalNote,
     ).toBeNull()
+  })
+})
+
+// Rows M17 to M24: the result "How long my money lasts" on the money picture.
+const NO_ROWS = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, carried: [], counting: null }
+const V1 = {
+  answer: 'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above.',
+  ...NO_ROWS,
+}
+const V2 = {
+  answer: 'My money covers the costs I entered through Day 11, Fri Dec 11. The first short day is shown above.',
+  ...NO_ROWS,
+}
+const FOOD_THROUGH = [{ label: 'Food', value: '$10, each day through Sat May 29, 2027' }]
+const V4 = {
+  answer: 'If the costs I entered keep going after the plan, my money covers them through Wed Dec 30, 2026.',
+  leftOut: [],
+  firstShortAfterPlan: {
+    label: 'First short day after the plan',
+    date: 'Thu Dec 31, 2026',
+    money: { figure: '−$10 short', lines: [] },
+  },
+  pocketAfterPlan: null,
+  carried: FOOD_THROUGH,
+  counting: howLongCounting,
+}
+const V6 = {
+  answer:
+    'If the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+  leftOut: [],
+  firstShortAfterPlan: null,
+  pocketAfterPlan: null,
+  carried: FOOD_THROUGH,
+  counting: howLongCounting,
+}
+const V11 = { answer: 'No figure yet, so how long my money lasts cannot be worked out.', ...NO_ROWS }
+const HINT =
+  'Choose 21 days when pay is delayed. Not sure? Choose 14 days. The money picture also shows how long this money lasts.'
+
+const noCard = { amount: { kind: 'notApplicable' }, access: 'unknown' } as const
+const food10: Command = {
+  type: 'addCost',
+  cost: {
+    label: 'Food',
+    amount: { kind: 'known', cents: 1000 },
+    schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+    permitted: 'cash',
+    assigned: 'cash',
+    kind: 'everyday',
+    issuer: 'notApplicable',
+  },
+}
+const typed = (cents: number, ...commands: Command[]): Session =>
+  run(
+    emptySession,
+    { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+    { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'known', cents }, card: noCard } },
+    ...commands,
+  )
+const m10 = run(
+  danaExampleSession,
+  phone({ amount: { kind: 'unknown' }, schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+)
+const m11 = run(
+  emptySession,
+  { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+  { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'unknown' }, card: noCard } },
+)
+const v10 = run(
+  emptySession,
+  { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+  {
+    type: 'setSnapshot',
+    snapshot: { time: null, cash: cashOf, card: { amount: { kind: 'known', cents: 14000 }, access: 'unknown' } },
+  },
+)
+const h18 = run(
+  emptySession,
+  { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+  { type: 'setSnapshot', snapshot: { time: null, cash: cashOf, card: available } },
+  {
+    type: 'addWithdrawal',
+    withdrawal: { on: '2026-12-01', cashReceived: 10000, fee: { kind: 'known', cents: 200 }, reflected: false },
+  },
+  food10,
+)
+const bus = danaExampleSession.costs.find((cost) => cost.label === 'Bus')
+if (bus === undefined) throw new Error('no Bus in the Dana example')
+const h23 = run(danaExampleSession, {
+  type: 'editCost',
+  id: bus.id,
+  cost: { ...bus, amount: { kind: 'unknown' } },
+})
+
+describe('moneyPicture, how long my money lasts', () => {
+  test('M17 Dana: the result, and every other field as M1 to M16 give', () => {
+    const picture = need(danaExampleSession)
+    expect(picture.howLong).toEqual(V1)
+    expect(picture.end.money).toEqual({ figure: '−$37 short', lines: [] })
+    expect(picture.firstShort?.label).toBe('First short day: Day 11, Fri Dec 11')
+    expect(picture.noShortLine).toBeNull()
+    expect(picture.pocketShort).toBeNull()
+  })
+
+  test('M18 Renee: the result, and the cash row of M6 stays', () => {
+    const picture = need(reneeExampleSession)
+    expect(picture.howLong).toEqual(V2)
+    expect(picture.pocketShort?.label.startsWith('Cash runs short first')).toBe(true)
+  })
+
+  test('M19 short only after the plan: the lead stays and the section says when', () => {
+    const picture = need(typed(30000, food10))
+    expect(picture.end.money).toEqual({ figure: '$160', lines: [] })
+    expect(picture.firstShort).toBeNull()
+    expect(picture.noShortLine).toBe('No short day in this plan for the costs listed.')
+    expect(picture.howLong).toEqual(V4)
+  })
+
+  test('M20 not short on any of the 180 days', () => {
+    expect(need(typed(180000, food10)).howLong).toEqual(V6)
+  })
+
+  test('M21 a cost with no amount and no date makes the answer partial', () => {
+    const picture = need(m10)
+    expect(picture.howLong.answer).toBe(
+      'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above. This leaves something out.',
+    )
+    expect(picture.firstShort?.label).toBe('First short day: Day 11, Fri Dec 11')
+  })
+
+  test('M22 no figure yet', () => {
+    const picture = need(m11)
+    expect(picture.howLong).toEqual(V11)
+    expect(picture.noShortLine).toBe('No short day can be shown yet.')
+  })
+
+  test('M23 no picture without a plan and a snapshot, and so no result', () => {
+    expect(moneyPicture(emptySession)).toBeNull()
+    expect(moneyPicture(run(emptySession, { type: 'setPlan', start: '2026-12-01', lengthDays: 14 }))).toBeNull()
+  })
+
+  test('M24 no word of the result is a banned phrase', () => {
+    const texts: string[] = [howLongHeading, howLongCarriedHeading, howLongCounting, HINT]
+    const sessions = [
+      danaExampleSession,
+      reneeExampleSession,
+      typed(30000, food10),
+      typed(180000, food10),
+      m10,
+      m11,
+      withdrawalSession(available),
+      typed(10000, phone({ amount: { kind: 'known', cents: 12000 } })),
+      h18,
+      h23,
+      v10,
+      typed(10000),
+    ]
+    const hand = describeHowLong(
+      {
+        lookAheadEnd: '2027-05-29',
+        outcome: {
+          kind: 'short',
+          lastCovered: null,
+          firstShort: { day: 7, date: '2026-12-07', cents: -500 },
+          projected: { kind: 'complete', cents: -500 },
+        },
+        pocketAfterPlan: null,
+        carried: [],
+      },
+      { start: '2026-12-01', lengthDays: 14 },
+      () => 'x',
+    )
+    const all = [...sessions.map((session) => need(session).howLong), hand]
+    for (const how of all) {
+      texts.push(how.answer, ...how.leftOut, ...how.carried.flatMap((c) => [c.label, c.value]))
+      for (const row of [how.firstShortAfterPlan, how.pocketAfterPlan])
+        if (row !== null) texts.push(row.label, row.date)
+      if (how.counting !== null) texts.push(how.counting)
+    }
+    expect(texts.length).toBeGreaterThan(40)
+    for (const text of texts) expect(findBannedPhrases(text)).toEqual([])
+  })
+
+  test('M24 screen and paper agree: the result is what describeHowLong returns for the same input (S34)', () => {
+    for (const session of [
+      danaExampleSession,
+      reneeExampleSession,
+      typed(30000, food10),
+      typed(180000, food10),
+      v10,
+      h18,
+      h23,
+      m11,
+    ]) {
+      const input = toForecastInput(session)
+      if (input === null) throw new Error('no input')
+      const label = (id: string) => session.costs.find((cost) => cost.id === id)?.label ?? id
+      expect(need(session).howLong).toEqual(describeHowLong(howLong(input), input.window, label))
+    }
   })
 })

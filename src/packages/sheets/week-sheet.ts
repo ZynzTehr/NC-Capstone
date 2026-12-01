@@ -4,11 +4,15 @@ import {
   cardAccessWords,
   dayLabel,
   describeCost,
+  describeHowLong,
   describePay,
   forecast,
   formatAmount,
   formatDate,
   formatMoney,
+  howLong,
+  howLongCarriedHeading,
+  howLongHeading,
   planLengthWords,
   toForecastInput,
   toReturnValues,
@@ -16,6 +20,7 @@ import {
   type Amount,
   type CostId,
   type ForecastResult,
+  type HowLongText,
   type LocalDate,
   type MoneyText,
   type PlanWindow,
@@ -52,6 +57,7 @@ type Facts = {
   values: ReturnValues
   plan: PlanWindow
   result: ForecastResult
+  howLong: HowLongText
   labelOf: (costId: CostId) => string
 }
 
@@ -64,6 +70,7 @@ function factsOf(session: Session): Facts | null {
     values,
     plan: { start: values.planStart, lengthDays: values.planLength },
     result: forecast(input),
+    howLong: describeHowLong(howLong(input), { start: values.planStart, lengthDays: values.planLength }, labelOf),
     labelOf,
   }
 }
@@ -280,6 +287,11 @@ function firstGapSection(facts: Facts): SheetSection {
       ),
     )
   }
+  const how = facts.howLong
+  list.push(row(howLongHeading, text(how.answer + how.leftOut.map((line) => ` (${line})`).join(''))))
+  for (const after of [how.firstShortAfterPlan, how.pocketAfterPlan]) {
+    if (after !== null) list.push(row(after.label, text(`${after.date}, ${figureText(after.money)}`)))
+  }
   const blocks: Block[] = [rows(list)]
   if (result.unresolved.length > 0) {
     blocks.push({
@@ -304,6 +316,14 @@ function firstGapSection(facts: Facts): SheetSection {
       ),
     })
   }
+  if (how.carried.length > 0) {
+    blocks.push({
+      kind: 'fields',
+      heading: howLongCarriedHeading,
+      rows: how.carried.map((cost) => row(cost.label, text(cost.value))),
+    })
+  }
+  if (how.counting !== null) blocks.push(paragraph(how.counting))
   blocks.push(
     paragraph('This is a list of the needs I entered, not an all-clear result. A figure marked short is unmet need.'),
   )

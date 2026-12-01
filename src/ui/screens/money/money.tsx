@@ -1,6 +1,7 @@
 // src/ui/screens/money/money.tsx
 // The Will my money last? screen. It is read-only and has no field.
 import type { ReactElement, ReactNode } from 'react'
+import { howLongCarriedHeading, howLongHeading } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ProjectedAmount } from '../../parts/projected-amount'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -71,6 +72,34 @@ export function Money(): ReactElement | null {
         )}
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} />}
       </div>
+
+      <Section id="howlong" heading={howLongHeading}>
+        <p>{picture.howLong.answer}</p>
+        {picture.howLong.leftOut.length > 0 ? <Lines items={picture.howLong.leftOut} /> : null}
+        {picture.howLong.firstShortAfterPlan === null ? null : (
+          <FigureRow
+            figure={{
+              label: `${picture.howLong.firstShortAfterPlan.label}: ${picture.howLong.firstShortAfterPlan.date}`,
+              money: picture.howLong.firstShortAfterPlan.money,
+            }}
+          />
+        )}
+        {picture.howLong.pocketAfterPlan === null ? null : (
+          <FigureRow
+            figure={{
+              label: `${picture.howLong.pocketAfterPlan.label}: ${picture.howLong.pocketAfterPlan.date}`,
+              money: picture.howLong.pocketAfterPlan.money,
+            }}
+          />
+        )}
+        {picture.howLong.carried.length > 0 ? (
+          <>
+            <p>{howLongCarriedHeading}</p>
+            <Lines items={picture.howLong.carried.map((cost) => `${cost.label}: ${cost.value}`)} />
+          </>
+        ) : null}
+        {picture.howLong.counting === null ? null : <p>{picture.howLong.counting}</p>}
+      </Section>
 
       {picture.unresolved.length > 0 ? (
         <Section id="unresolved" heading="Payment method unresolved">

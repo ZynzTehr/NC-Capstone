@@ -2,9 +2,12 @@
 // The model of the Will my money last? screen. It imports the domain, reads no clock and changes no session.
 import {
   dayLabel,
+  describeHowLong,
   forecast,
   formatAmount,
   formatMoney,
+  howLong,
+  type HowLongText,
   toForecastInput,
   assignedWords,
   danaExampleSession,
@@ -36,6 +39,8 @@ export type MoneyPicture = {
   /** Set only when firstShort is null. */
   noShortLine: string | null
   pocketShort: PictureFigure | null
+  /** How long my money lasts, in the words the week sheet prints too. */
+  howLong: HowLongText
   unresolved: string[]
   countedLabel: string
   cash: string
@@ -179,6 +184,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     firstShort,
     noShortLine: firstShort === null ? noShortFor(result) : null,
     pocketShort,
+    howLong: describeHowLong(howLong(input), plan, label),
     unresolved: result.unresolved.map((entry) => `${label(entry.costId)}: ${unresolvedWords[entry.why]}.`),
     countedLabel: `Counted on ${at(snapshot.asOf)}${time === null ? '' : `, ${time}`}`,
     cash: formatAmount(snapshot.cash),

@@ -1,12 +1,16 @@
-// Unit suite week-sheet: rows S1 to S23. Expected values are literals from the PRD tables and the ticket rows.
+// Unit suite week-sheet: rows S1 to S36. Expected values are literals from the PRD tables and the ticket rows.
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
   danaExampleSession,
   danaPreWithdrawalCardFoodSession,
   danaPreWithdrawalSession,
+  describeHowLong,
   emptySession,
+  howLong,
+  howLongCounting,
   reneeExampleSession,
+  toForecastInput,
   type Amount,
   type Command,
   type CostInput,
@@ -310,6 +314,10 @@ describe('weekSheet', () => {
       ['End of plan, Day 14, Mon Dec 14', `${MINUS}$37 short`],
       ['Gap through Day 14, Mon Dec 14', '$37'],
       ['First short day', `Day 11, Fri Dec 11, ${MINUS}$7 short`],
+      [
+        'How long my money lasts',
+        'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above.',
+      ],
     ])
     expect(listUnder(dana, 'firstGap', 'Payment method unresolved')).toEqual([
       ['Food', 'not assigned to cash or card'],
@@ -491,5 +499,135 @@ describe('weekSheet', () => {
     const balances = pairs(fieldRows(build(s), 'balances'))
     expect(balances).toContainEqual(['Withdrawal on Day 1, Tue Dec 1 not counted', 'there is no card that can be used'])
     expect(balances.map(([label]) => label)).not.toContain('Withdrawal on Day 1, Tue Dec 1')
+  })
+})
+
+// Rows S29 to S36: the result "How long my money lasts" on the first gap section.
+const food10: Command = {
+  type: 'addCost',
+  cost: cost({
+    label: 'Food',
+    amount: known(1000),
+    schedule: { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+  }),
+}
+const noCardSnap = (cents: number): SnapshotInput => ({
+  time: null,
+  cash: known(cents),
+  card: { amount: noCard, access: 'unknown' },
+})
+const m19 = run(planned(noCardSnap(30000)), food10)
+const m20 = run(planned(noCardSnap(180000)), food10)
+const v10 = planned({ time: null, cash: known(4000), card: { amount: known(14000), access: 'unknown' } })
+const h18 = run(
+  planned(snap(known(4000), known(14000))),
+  {
+    type: 'addWithdrawal',
+    withdrawal: { on: START, cashReceived: 10000, fee: known(200), reflected: false },
+  },
+  food10,
+)
+const bus = danaExampleSession.costs.find((entry) => entry.label === 'Bus')
+if (bus === undefined) throw new Error('no Bus in the Dana example')
+const h23 = run(danaExampleSession, { type: 'editCost', id: bus.id, cost: { ...bus, amount: { kind: 'unknown' } } })
+const m22 = planned({ time: null, cash: { kind: 'unknown' }, card: { amount: noCard, access: 'unknown' } })
+const howRow = (model: SheetModel) =>
+  pairs(fieldRows(model, 'firstGap')).find(([label]) => label === 'How long my money lasts')
+const deepFreeze = <T>(value: T): T => {
+  if (typeof value === 'object' && value !== null) {
+    for (const child of Object.values(value)) deepFreeze(child)
+    Object.freeze(value)
+  }
+  return value
+}
+const CLOSING = 'This is a list of the needs I entered, not an all-clear result. A figure marked short is unmet need.'
+
+describe('weekSheet, how long my money lasts', () => {
+  test('S29 Renee', () => {
+    expect(pairs(fieldRows(build(reneeExampleSession), 'firstGap'))).toContainEqual([
+      'How long my money lasts',
+      'My money covers the costs I entered through Day 11, Fri Dec 11. The first short day is shown above.',
+    ])
+  })
+
+  test('S30 short only after the plan: rows, carried block, note and closing paragraph', () => {
+    const model = build(m19)
+    const rowPairs = pairs(fieldRows(model, 'firstGap'))
+    const at = rowPairs.findIndex(([label]) => label === 'First short day')
+    expect(rowPairs[at]).toEqual(['First short day', 'none inside this plan'])
+    expect(rowPairs.slice(at + 1)).toEqual([
+      [
+        'How long my money lasts',
+        'If the costs I entered keep going after the plan, my money covers them through Wed Dec 30, 2026.',
+      ],
+      ['First short day after the plan', `Thu Dec 31, 2026, ${MINUS}$10 short`],
+    ])
+    expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([
+      ['Food', '$10, each day through Sat May 29, 2027'],
+    ])
+    const blocks = section(model, 'firstGap').blocks
+    expect(blocks.at(-2)).toEqual({ kind: 'paragraph', text: howLongCounting })
+    expect(blocks.at(-1)).toEqual({ kind: 'paragraph', text: CLOSING })
+  })
+
+  test('S31 not short and partial: the left out line follows the answer in brackets', () => {
+    const model = build(v10)
+    expect(howRow(model)).toEqual([
+      'How long my money lasts',
+      'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027. This leaves something out. (does not include: card money, access not confirmed)',
+    ])
+    expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([])
+    expect(section(model, 'firstGap').blocks).toContainEqual({ kind: 'paragraph', text: howLongCounting })
+  })
+
+  test('S32 the first short day after the plan, then the pocket row', () => {
+    const rowPairs = pairs(fieldRows(build(h18), 'firstGap'))
+    const at = rowPairs.findIndex(([label]) => label === 'First short day after the plan')
+    expect(rowPairs.slice(at)).toEqual([
+      ['First short day after the plan', `Fri Dec 18, 2026, ${MINUS}$2 short`],
+      ['Cash runs short first after the plan', `Tue Dec 15, 2026, ${MINUS}$10 short`],
+    ])
+  })
+
+  test('S33 no figure yet', () => {
+    const model = build(m22)
+    expect(howRow(model)).toEqual([
+      'How long my money lasts',
+      'No figure yet, so how long my money lasts cannot be worked out.',
+    ])
+    const blocks = section(model, 'firstGap').blocks
+    expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([])
+    expect(blocks).not.toContainEqual({ kind: 'paragraph', text: howLongCounting })
+    expect(blocks.at(-1)).toEqual({ kind: 'paragraph', text: CLOSING })
+  })
+
+  test('S34 screen and paper agree: the sheet row is the words (the picture half is in money-picture.test.ts M24)', () => {
+    for (const session of [danaExampleSession, reneeExampleSession, m19, m20, v10, h18, h23, m22]) {
+      const input = toForecastInput(session)
+      if (input === null) throw new Error('no input')
+      const label = (id: string) => session.costs.find((entry) => entry.id === id)?.label ?? id
+      const words = describeHowLong(howLong(input), input.window, label)
+      expect(howRow(build(session))?.[1]).toBe(words.answer + words.leftOut.map((line) => ` (${line})`).join(''))
+    }
+  })
+
+  test('S35 the Check line, the return lines and the copy text do not carry the result', () => {
+    expect(checkLine(danaExampleSession)).toBe(CHECK_DANA)
+    expect(checkLine(reneeExampleSession)).toBe(
+      `End of plan, Day 14, Mon Dec 14: ${MINUS}$30 short. First short day: Day 12, Sat Dec 12, ${MINUS}$10 short.`,
+    )
+    expect(checkLine(m19)).toBe('End of plan, Day 14, Mon Dec 14: $160. First short day: none inside this plan.')
+    for (const session of [danaExampleSession, reneeExampleSession, m19]) {
+      for (const line of lines(session)) expect(line.label + line.value).not.toContain('How long')
+    }
+    expect(lines(danaExampleSession)).toHaveLength(14)
+    const copy = toCopyText(build(m19, { sections: ['returnBlock'], applicationFacts: [] }))
+    expect(copy.split('\n').filter((line) => line.includes('How long'))).toEqual([])
+  })
+
+  test('S36 a frozen session gives equal models, and no return values gives no sheet', () => {
+    const frozen = deepFreeze(structuredClone(m19))
+    expect(build(frozen)).toEqual(build(frozen))
+    expect(weekSheet(emptySession, FIVE, FOOTER)).toBeNull()
   })
 })
