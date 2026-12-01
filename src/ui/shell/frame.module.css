@@ -1,0 +1,22 @@
+/* src/ui/shell/frame.module.css */
+.column {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: var(--space-4);
+  text-align: left;
+}
+
+.strip {
+  margin-bottom: var(--space-5);
+  font-size: var(--text-label);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-ink);
+}
+
+.foot {
+  margin-top: var(--space-6);
+  padding-top: var(--space-3);
+  border-top: var(--edge) solid var(--rule);
+}

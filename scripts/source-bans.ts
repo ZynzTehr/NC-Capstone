@@ -290,14 +290,13 @@ export function testFileProblems(path: string, text: string): string[] {
   if (!path.startsWith('e2e/')) return problems
   const imports = readImports(text)
   const guardFile = path === 'e2e/privacy-guard.ts'
-  const GUARDED = ['./privacy-guard.ts', './accessibility-fixture.ts']
   if (!guardFile && imports.some((item) => item.specifier === '@playwright/test')) {
     problems.push(`T1 ${path}: imports @playwright/test`)
   }
   if (path.endsWith('.spec.ts')) {
     for (const item of imports) {
       const takesFixture = item.names.some((name) => name === 'test' || name === 'expect')
-      if (takesFixture && !GUARDED.includes(item.specifier))
+      if (takesFixture && item.specifier !== './accessibility-fixture.ts')
         problems.push(`T1 ${path}: test or expect from ${item.specifier}`)
     }
   }

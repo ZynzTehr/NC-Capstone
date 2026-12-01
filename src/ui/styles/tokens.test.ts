@@ -1,0 +1,76 @@
+// src/ui/styles/tokens.test.ts
+// Unit suite design-tokens: rows T1 to T8.
+import { describe, expect, test } from 'vite-plus/test'
+import baseCss from './base.css?raw'
+import tokensCss from './tokens.css?raw'
+
+function token(name: string): string {
+  const match = new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(tokensCss)
+  if (match?.[1] === undefined) throw new Error(`${name} is not a colour in tokens.css`)
+  return match[1]
+}
+
+function channel(hex: string, from: number): number {
+  const value = Number.parseInt(hex.slice(from, from + 2), 16) / 255
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+}
+function luminance(hex: string): number {
+  return 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5)
+}
+function contrast(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].toSorted((x, y) => y - x)
+  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)
+}
+const cut = (value: number) => Math.floor(value * 10) / 10
+
+describe('contrast of the colour pairs', () => {
+  test('T1 ink on paper', () => {
+    const ratio = contrast(token('--ink'), token('--paper'))
+    expect(ratio).toBeGreaterThanOrEqual(4.5)
+    expect(cut(ratio)).toBe(14.5)
+  })
+  test('T2 muted ink on paper', () => {
+    const ratio = contrast(token('--muted-ink'), token('--paper'))
+    expect(ratio).toBeGreaterThanOrEqual(4.5)
+    expect(cut(ratio)).toBe(5.8)
+  })
+  test('T3 on-action on action', () => {
+    const ratio = contrast(token('--on-action'), token('--action'))
+    expect(ratio).toBeGreaterThanOrEqual(4.5)
+    expect(cut(ratio)).toBe(7.4)
+  })
+  test('T4 field border on paper', () => {
+    const ratio = contrast(token('--field-border'), token('--paper'))
+    expect(ratio).toBeGreaterThanOrEqual(3)
+    expect(cut(ratio)).toBe(4)
+  })
+  test('T5 ink and muted ink on field', () => {
+    expect(contrast(token('--ink'), token('--field'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--muted-ink'), token('--field'))).toBeGreaterThanOrEqual(4.5)
+  })
+  test('T6 field border on field', () => {
+    expect(contrast(token('--field-border'), token('--field'))).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('the tokens as written', () => {
+  test('T7 the eight colours equal the values in DESIGN.md', () => {
+    const expected: [string, string][] = [
+      ['--paper', '#F3F5F1'],
+      ['--field', '#FFFFFF'],
+      ['--ink', '#19241F'],
+      ['--muted-ink', '#53635A'],
+      ['--action', '#315E48'],
+      ['--on-action', '#FFFFFF'],
+      ['--rule', '#CBD3CC'],
+      ['--field-border', '#6F7B73'],
+    ]
+    // The project formatter writes hex digits in lowercase, so the case is not compared.
+    expect(expected.map(([name]) => [name, token(name).toUpperCase()])).toEqual(expected)
+  })
+  test('T8 no motion in tokens.css or base.css', () => {
+    for (const text of [tokensCss, baseCss]) {
+      for (const word of ['transition', 'animation', '@keyframes', 'scroll-behavior']) expect(text).not.toContain(word)
+    }
+  })
+})

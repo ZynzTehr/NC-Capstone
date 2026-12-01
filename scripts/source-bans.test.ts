@@ -149,11 +149,14 @@ describe('I1 to I5 import boundaries', () => {
 })
 
 describe('T1 to T3 rules for the test files', () => {
-  test('T1', () => {
+  test('T1 and R1 a spec takes test and expect from the accessibility fixture only', () => {
     const spec = 'e2e/x.spec.ts'
     expect(testFileProblems(spec, "import { test } from '@playwright/test'")).not.toEqual([])
     expect(testFileProblems(spec, "import { test } from './other-fixture.ts'")).not.toEqual([])
+    expect(testFileProblems(spec, "import { test } from './privacy-guard.ts'")).not.toEqual([])
+    expect(testFileProblems(spec, "import { expect, test } from './privacy-guard.ts'")).not.toEqual([])
     expect(testFileProblems(spec, "import { test, expect } from './accessibility-fixture.ts'")).toEqual([])
+    expect(testFileProblems(spec, "import { type Page } from './privacy-guard.ts'")).toEqual([])
     expect(testFileProblems('e2e/accessibility-fixture.ts', "import { test } from '@playwright/test'")).not.toEqual([])
     expect(
       testFileProblems('e2e/accessibility-fixture.ts', "import { test, expect } from './privacy-guard.ts'"),

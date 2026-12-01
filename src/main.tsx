@@ -1,13 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './ui/styles/global.css'
+import './ui/styles/tokens.css'
+import './ui/styles/base.css'
 import './ui/styles/print.css'
-import { App } from './ui/shell/app'
+import { Shell } from './ui/shell/shell'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('root element missing')
-createRoot(root).render(
+createRoot(root, { onCaughtError: () => {} }).render(
   <StrictMode>
-    <App />
+    <Shell />
   </StrictMode>,
 )

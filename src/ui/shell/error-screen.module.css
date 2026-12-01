@@ -1,0 +1,16 @@
+/* src/ui/shell/error-screen.module.css */
+.help {
+  margin: 0 0 var(--space-4);
+  color: var(--muted-ink);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.row > button {
+  width: auto;
+  flex: 1 1 12rem;
+}

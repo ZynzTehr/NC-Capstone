@@ -1,0 +1,45 @@
+// src/ui/shell/frame.tsx
+import type { ReactElement, ReactNode } from 'react'
+import { name } from '../../../app.config'
+import controls from '../parts/controls.module.css'
+import styles from './frame.module.css'
+import { useMemory, type Memory, type Subject } from './memory'
+import { useNavigate } from './shell'
+import { screens, type ScreenId } from './screens'
+
+type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject> }
+
+/** Ticket 10 adds `Clear my work`. No ticket adds a print action here. */
+const footActions: FootAction[] = [{ label: 'About and limits', to: 'about' }]
+
+function shown(action: FootAction, memory: Memory): boolean {
+  const def = screens[action.to]
+  return def !== undefined && def.canShow(memory)
+}
+
+/** The strip, the main region and the foot. The error screen leaves the foot out. */
+export function Frame(props: { children: ReactNode; foot: boolean }): ReactElement {
+  const memory = useMemory()
+  const navigate = useNavigate()
+  const actions = props.foot ? footActions.filter((action) => shown(action, memory)) : []
+  return (
+    <div className={styles.column}>
+      <header className={styles.strip}>{name}</header>
+      <main>{props.children}</main>
+      {actions.length > 0 ? (
+        <footer className={styles.foot}>
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className={controls.plain}
+              onClick={() => navigate(action.to, action.subject)}
+            >
+              {action.label}
+            </button>
+          ))}
+        </footer>
+      ) : null}
+    </div>
+  )
+}

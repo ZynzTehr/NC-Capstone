@@ -1,31 +1,36 @@
 // e2e/privacy-guard.spec.ts
 import { readdirSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
-import { autoCheckFailures, expect, type Page, test } from './privacy-guard.ts'
+import { expect, test } from './accessibility-fixture.ts'
+import { autoCheckFailures, type Page } from './privacy-guard.ts'
 import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
 import { seedForms, seeds, seedSearchForms } from './seeds.ts'
 
 const has = (list: string[], code: string) => list.some((entry) => entry.startsWith(`${code}:`))
 
-test('seeded journey', async ({ page, guard }) => {
+test('seeded journey', async ({ page, guard, a11y }) => {
   await guard.step('open the start page', async () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   })
   expect(await guard.problems()).toEqual([]) // G1
   expect(page.url()).toBe('http://127.0.0.1:4173/')
-  expect(await page.evaluate(() => history.state as unknown)).toBeNull()
+  const state = await page.evaluate(() => history.state as unknown)
+  expect(state).toEqual({ app: true, screen: 'start', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
+  await a11y.check('start/empty')
 })
 
-test('reload keeps every storage surface empty', async ({ page, guard }) => {
+test('reload keeps every storage surface empty', async ({ page, guard, a11y }) => {
   await page.goto('/')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   expect(await guard.problems()).toEqual([]) // G2
+  await a11y.check('start/empty')
 })
 
 test.describe('self-tests', () => {
   test.use({ autoCheck: false })
+  test.beforeEach(({ a11y }) => a11y.notApplicable('guard self-test'))
 
   const pageCases: [string, string, string][] = [
     ['G3', 'local', 'storage-local'],
@@ -205,6 +210,7 @@ test.describe('self-tests', () => {
 
 test.describe('an automatic check', () => {
   test.describe.configure({ mode: 'serial' })
+  test.beforeEach(({ a11y }) => a11y.notApplicable('guard self-test'))
   test('G29 fails the test in teardown when the body plants a violation', async ({ page }) => {
     test.fail()
     await page.goto('/')
@@ -231,6 +237,7 @@ const permissive = (headers: Record<string, string>) => ({ ...headers, 'content-
 
 test.describe('review fixes: every code can fail', () => {
   test.use({ autoCheck: false })
+  test.beforeEach(({ a11y }) => a11y.notApplicable('guard self-test'))
 
   test('G31 request-referer and request-cookie', async ({ page, guard }) => {
     await page.setExtraHTTPHeaders({ referer: 'http://127.0.0.1:4173/earlier', cookie: 'a=b' })

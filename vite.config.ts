@@ -86,6 +86,8 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',
     passWithNoTests: false,
+    // The tokens suite reads stylesheets as text with ?raw. Vitest otherwise returns an empty string for a .css import.
+    css: { include: [/\.css\?raw$/] },
   },
   fmt: {
     semi: false,

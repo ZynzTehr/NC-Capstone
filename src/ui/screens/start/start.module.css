@@ -1,0 +1,20 @@
+/* src/ui/screens/start/start.module.css */
+.intro {
+  margin-bottom: var(--space-3);
+  color: var(--muted-ink);
+}
+
+.list {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  margin-bottom: var(--space-4);
+}
+
+.description {
+  margin: var(--space-2) 0 0;
+  color: var(--muted-ink);
+}

@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { inlineProblems } from '../scripts/export-checks.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, NOT_FOUND_HEADING, REFERRER_POLICY } from '../scripts/policy.ts'
-import { expect, test } from './privacy-guard.ts'
+import { expect, test } from './accessibility-fixture.ts'
 
-test('the built site loads under the policy', async ({ page }) => {
+test('the built site loads under the policy', async ({ page, a11y }) => {
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   const requests: { method: string; url: string }[] = []
@@ -29,8 +29,8 @@ test('the built site loads under the policy', async ({ page }) => {
   const html = page.locator('html')
   await expect(html).toHaveAttribute('lang', 'en')
   await expect(html).toHaveAttribute('translate', 'no')
-  await expect(page).toHaveTitle(name)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+  await expect(page).toHaveTitle(`Start - ${name}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What do you need today?')
 
   const commit = await page.locator('meta[name="build-commit"]').getAttribute('content')
   expect(commit).toMatch(/^[0-9a-f]{7,40}(-dirty)?$/)
@@ -39,6 +39,8 @@ test('the built site loads under the policy', async ({ page }) => {
 
   const family = await page.evaluate(() => getComputedStyle(document.documentElement).fontFamily)
   expect(family).toContain('system-ui')
+
+  await a11y.check('start/empty')
 
   expect(await page.evaluate(() => Reflect.get(window, 'cspViolations'))).toEqual([])
   expect(consoleErrors).toEqual([])
@@ -50,8 +52,9 @@ test('the built site loads under the policy', async ({ page }) => {
   }
 })
 
-test('the demonstration line shows and the head says noindex', async ({ page }) => {
+test('the demonstration line shows and the head says noindex', async ({ page, a11y }) => {
   await page.goto('/')
+  await a11y.check('start/empty')
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
 })
@@ -59,7 +62,8 @@ test('the demonstration line shows and the head says noindex', async ({ page }) 
 test.describe('a path that does not exist', () => {
   test.use({ extraPaths: ['/no-such-page'] })
 
-  test('shows the static 404 page', async ({ page }) => {
+  test('shows the static 404 page', async ({ page, a11y }) => {
+    a11y.notApplicable('static 404 document')
     const response = await page.goto('/no-such-page')
     expect(response?.status()).toBe(404)
     expect(response?.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)

@@ -1,0 +1,92 @@
+// src/ui/shell/resolve-entry.test.ts
+// Unit suite shell-history: rows H1 to H10, and the closed list of screens.
+import { describe, expect, test } from 'vite-plus/test'
+import { emptySubject, type Memory } from './memory'
+import { resolveEntry } from './resolve-entry'
+import { isScreenId, SCREEN_IDS, screens, type Registry, type ScreenDef, type ScreenId } from './screens'
+
+const memory: Memory = { subject: emptySubject }
+const Nothing = () => null
+
+function def(id: ScreenId, canShow: boolean): ScreenDef {
+  return { id, title: id, canShow: () => canShow, Component: Nothing }
+}
+
+const registry: Registry = { start: def('start', true), about: def('about', true), food: def('food', false) }
+const START = { screen: 'start', replace: true }
+const about = { app: true, screen: 'about', load: 'L1' }
+
+describe('H1 to H10 resolveEntry', () => {
+  test('H1 a null state opens Start and replaces the entry', () => {
+    expect(resolveEntry(null, 'L1', memory, registry)).toEqual(START)
+  })
+  test('H2 a good entry is shown as it is', () => {
+    expect(resolveEntry(about, 'L1', memory, registry)).toEqual({ screen: 'about', replace: false })
+  })
+  test('H3 an entry from an earlier load opens Start', () => {
+    expect(resolveEntry(about, 'L2', memory, registry)).toEqual(START)
+  })
+  test('H4 an unknown screen id opens Start', () => {
+    expect(resolveEntry({ ...about, screen: 'zz-not-a-screen' }, 'L1', memory, registry)).toEqual(START)
+  })
+  test('H5 a screen that is not registered opens Start', () => {
+    expect(resolveEntry({ ...about, screen: 'enter' }, 'L1', memory, registry)).toEqual(START)
+  })
+  test('H6 a screen that cannot be shown opens Start', () => {
+    expect(resolveEntry({ ...about, screen: 'food' }, 'L1', memory, registry)).toEqual(START)
+  })
+  test('H7 a fourth key opens Start', () => {
+    expect(resolveEntry({ ...about, place: 'x' }, 'L1', memory, registry)).toEqual(START)
+  })
+  test('H8 a state that is not a plain object with a load key opens Start', () => {
+    for (const state of ['about', 7, ['app', 'about', 'L1'], { app: true, screen: 'about' }, undefined]) {
+      expect(resolveEntry(state, 'L1', memory, registry)).toEqual(START)
+    }
+  })
+  test('H9 an app value other than true opens Start', () => {
+    expect(resolveEntry({ ...about, app: 'yes' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...about, app: false }, 'L1', memory, registry)).toEqual(START)
+  })
+  test('H10 the Start entry of this load is shown and not replaced', () => {
+    expect(resolveEntry({ app: true, screen: 'start', load: 'L1' }, 'L1', memory, registry)).toEqual({
+      screen: 'start',
+      replace: false,
+    })
+  })
+})
+
+describe('the closed screen list', () => {
+  test('lists the 17 ids of the table, in order', () => {
+    expect([...SCREEN_IDS]).toEqual([
+      'start',
+      'enter',
+      'picture',
+      'request',
+      'card-bill',
+      'routes',
+      'food',
+      'record',
+      'week-sheet',
+      'sheet',
+      'copy',
+      'update',
+      'continue',
+      'card-guide',
+      'bank',
+      'clear',
+      'about',
+    ])
+  })
+  test('isScreenId accepts the ids and nothing else', () => {
+    expect(isScreenId('about')).toBe(true)
+    expect(isScreenId('zz-not-a-screen')).toBe(false)
+    expect(isScreenId(7)).toBe(false)
+  })
+  test('this build registers exactly start and about, each always shown', () => {
+    expect(Object.keys(screens).toSorted()).toEqual(['about', 'start'])
+    expect(screens.start?.canShow({ subject: emptySubject })).toBe(true)
+    expect(screens.about?.canShow({ subject: emptySubject })).toBe(true)
+    expect(screens.start?.title).toBe('Start')
+    expect(screens.about?.title).toBe('About and limits')
+  })
+})

@@ -1,0 +1,43 @@
+/* src/ui/parts/controls.module.css */
+.primary {
+  display: flex;
+  width: 100%;
+  min-height: var(--control);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--edge) solid var(--action);
+  border-radius: var(--radius);
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+}
+
+.choice {
+  display: flex;
+  width: 100%;
+  min-height: var(--control);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+}
+
+.plain {
+  min-height: var(--control);
+  min-width: var(--control);
+  margin-top: var(--space-3);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+}

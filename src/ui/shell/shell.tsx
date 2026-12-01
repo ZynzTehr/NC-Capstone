@@ -1,0 +1,106 @@
+// src/ui/shell/shell.tsx
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { name } from '../../../app.config'
+import { ErrorBoundary } from './error-boundary'
+import { ErrorScreen } from './error-screen'
+import { Frame } from './frame'
+import { makeLoadId, onEntry, pushEntry, replaceWithStart, writeFirstEntry } from './history'
+import { MemoryProvider, useMemory, useMergeSubject, type Subject } from './memory'
+import { resolveEntry } from './resolve-entry'
+import { screens, type ScreenId } from './screens'
+
+type Navigate = (to: ScreenId, subject?: Partial<Subject>) => void
+type Navigator = { navigate: Navigate; screen: ScreenId }
+
+const NavigatorContext = createContext<Navigator | null>(null)
+
+function useNavigator(): Navigator {
+  const value = useContext(NavigatorContext)
+  if (value === null) throw new Error('Shell is missing')
+  return value
+}
+
+/** The one way a screen changes the screen. */
+export function useNavigate(): Navigate {
+  return useNavigator().navigate
+}
+
+export function useScreen(): ScreenId {
+  return useNavigator().screen
+}
+
+/** Sets the page title after every screen change and, after the first one, moves focus to the heading. */
+function ScreenEffects(props: { title: string; serial: number }): null {
+  const focused = useRef<number | null>(null)
+  const { title, serial } = props
+  useEffect(() => {
+    document.title = `${title} - ${name}`
+    if (serial === 0 || focused.current === serial) return
+    focused.current = serial
+    const heading = document.querySelector('main h1')
+    if (heading instanceof HTMLElement) heading.focus()
+    document.documentElement.scrollTop = 0
+  }, [title, serial])
+  return null
+}
+
+function CurrentScreen(): ReactElement | null {
+  const screen = useScreen()
+  const def = screens[screen] ?? screens.start
+  if (def === undefined) return null
+  return <def.Component />
+}
+
+function ShellBody(): ReactElement {
+  const memory = useMemory()
+  const mergeSubject = useMergeSubject()
+  const [loadId] = useState(makeLoadId)
+  const [view, setView] = useState<{ screen: ScreenId; serial: number }>({ screen: 'start', serial: 0 })
+
+  useEffect(() => {
+    writeFirstEntry(loadId)
+  }, [loadId])
+
+  useEffect(
+    () =>
+      onEntry((state) => {
+        const next = resolveEntry(state, loadId, memory, screens)
+        if (next.replace) replaceWithStart(loadId)
+        setView((current) => ({ screen: next.screen, serial: current.serial + 1 }))
+      }),
+    [loadId, memory],
+  )
+
+  const navigate = useCallback<Navigate>(
+    (to, subject) => {
+      const merged = mergeSubject(subject)
+      const def = screens[to]
+      const target: ScreenId = def !== undefined && def.canShow(merged) ? to : 'start'
+      if (target !== view.screen) pushEntry(target, loadId)
+      setView((current) => ({ screen: target, serial: current.serial + 1 }))
+    },
+    [mergeSubject, view.screen, loadId],
+  )
+
+  const navigator = useMemo(() => ({ navigate, screen: view.screen }), [navigate, view.screen])
+  const title = (screens[view.screen] ?? screens.start)?.title ?? 'Start'
+
+  return (
+    <NavigatorContext value={navigator}>
+      <ErrorBoundary resetKey={view.serial} Fallback={ErrorScreen}>
+        <Frame foot>
+          <CurrentScreen />
+          <ScreenEffects title={title} serial={view.serial} />
+        </Frame>
+      </ErrorBoundary>
+    </NavigatorContext>
+  )
+}
+
+export function Shell(): ReactElement {
+  return (
+    <MemoryProvider>
+      <ShellBody />
+    </MemoryProvider>
+  )
+}
