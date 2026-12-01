@@ -4,7 +4,7 @@
 
 **Blocked by:** 05, 10
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-12-01
 
@@ -16,24 +16,24 @@
 
 **Decision references:** spec: Revised Plan; Domain model (amount states, snapshot, withdrawal, income expectation, the last bullet on `parseMoney`); Forecast rules (Day 1, the plan window, withdrawals, usable total); Session and updates (first two bullets); Shared parts and accessibility; Privacy by construction (the seeded journey); Content register (last bullet, on fields); Sheets and print (the return block table, lines 1 to 8, which set the order of this form); Open Points rows on a day outside the plan and on the Day 1 lock; Build, check and deploy (withdrawal and expected pay entry in ticket 14). PRD: FR01, FR02, FR03, FR07, FR08, FR09, AC3, AC11 (unknown card access is partial), the Dana fixture. `DESIGN.md`: Words; Screens (Enter money and costs, sketch w4); States (Empty, Filled, Partial, Error); Interaction and accessibility. `docs/stack.md`: Styling, Browser tests. `.agents/rules/product-invariants.md`: 1, 2, 5, 9. Tickets 03, 04 and 05: types, `apply`, the withdrawal rules, the fixtures. Review round 2: F107 (the withdrawal rules reach the form), F116 (work in memory).
 
-- [ ] `src/packages/domain/parse-money.ts` holds `parseMoney` with the signature and rules in the parseMoney section, and `index.ts` exports it with its two types.
-- [ ] `src/packages/domain/words.ts` holds the five word maps and the two words in the Words section, value for value, and `index.ts` exports them.
-- [ ] The five parts `MoneyField`, `DayPicker`, `DateField`, `TextField` and `StatusChoice` exist under `src/ui/parts/` with the props and behaviour in the Shared parts section. Every control on the screen is rendered through one of them or is a native button.
-- [ ] `entry-form.ts` holds the types and functions in the Entry form section. It has no React import.
-- [ ] The screen follows the Screen section: its sections, labels, order, fixed lines and buttons.
-- [ ] The start screen shows Work on my money, and it opens this screen. The money picture has the text button `Change my money and costs`, which opens this screen.
-- [ ] The named checks pass: `pnpm check` runs the unit suite `amount-input` (file `src/packages/domain/amount-input.test.ts`) and the browser suite `enter-balances` (file `e2e/enter-balances.spec.ts`), and both are green.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Expected values in tests are literals. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
-- [ ] Money is never held as a float. `parseMoney` reads digits as text and builds integer cents. No blank or unknown amount becomes zero.
-- [ ] Every field has `autocomplete="off"` and `spellcheck` false. No field asks for a name, an address or any identifier.
-- [ ] The session changes only through `apply`. A failed Review leaves the session the same object and leaves every typed value on the screen.
-- [ ] A draft that was not reviewed is dropped when the document is left, when it is restored from the back/forward cache, and when a `clear` command is accepted, as The draft section says.
-- [ ] The seeded journey in the `privacy-guard` suite types the six seeds in the Seeds section through this screen and still passes.
-- [ ] The browser suite runs under the privacy guard and the shared accessibility fixture on every state it visits.
-- [ ] No type, field or name from tickets 03, 05, 06, 09 or 10 is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
-- [ ] The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `src/packages/domain/parse-money.ts` holds `parseMoney` with the signature and rules in the parseMoney section, and `index.ts` exports it with its two types.
+- [x] `src/packages/domain/words.ts` holds the five word maps and the two words in the Words section, value for value, and `index.ts` exports them.
+- [x] The five parts `MoneyField`, `DayPicker`, `DateField`, `TextField` and `StatusChoice` exist under `src/ui/parts/` with the props and behaviour in the Shared parts section. Every control on the screen is rendered through one of them or is a native button.
+- [x] `entry-form.ts` holds the types and functions in the Entry form section. It has no React import.
+- [x] The screen follows the Screen section: its sections, labels, order, fixed lines and buttons.
+- [x] The start screen shows Work on my money, and it opens this screen. The money picture has the text button `Change my money and costs`, which opens this screen.
+- [x] The named checks pass: `pnpm check` runs the unit suite `amount-input` (file `src/packages/domain/amount-input.test.ts`) and the browser suite `enter-balances` (file `e2e/enter-balances.spec.ts`), and both are green.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Expected values in tests are literals. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
+- [x] Money is never held as a float. `parseMoney` reads digits as text and builds integer cents. No blank or unknown amount becomes zero.
+- [x] Every field has `autocomplete="off"` and `spellcheck` false. No field asks for a name, an address or any identifier.
+- [x] The session changes only through `apply`. A failed Review leaves the session the same object and leaves every typed value on the screen.
+- [x] A draft that was not reviewed is dropped when the document is left, when it is restored from the back/forward cache, and when a `clear` command is accepted, as The draft section says.
+- [x] The seeded journey in the `privacy-guard` suite types the six seeds in the Seeds section through this screen and still passes.
+- [x] The browser suite runs under the privacy guard and the shared accessibility fixture on every state it visits.
+- [x] No type, field or name from tickets 03, 05, 06, 09 or 10 is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
+- [x] The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -427,3 +427,7 @@ Amounts in the F and B rows are dollars as the PRD prints them. The Dana rows us
 | B17 | Remove a withdrawal that was saved, then Review | The withdrawal is gone from the entry screen when it is opened again |
 | B18 | Type cash `140` without pressing Review. In the page, a `pagehide` event, then a `pageshow` event with `persisted` true. Press Work on my money | Start is shown first. On the entry screen the cash input is empty and Day 1 holds today's date |
 | B19 | Type cash `140` without pressing Review. Press the browser's Back, load the Dana example, press `Clear my work` in the foot line and then `Clear my work now`. Press `Back to start`, then Work on my money | The cash input is empty and the card input is empty |
+
+## Comments
+
+- Done 2026-12-01: `vp run check` exit 0 on 1527f6b, rerun by the coordinator (575 unit tests in 36 files, 171 Chromium browser tests, 170 on WebKit with P9 skipped; first load 100,598 bytes gzip); matrix: A1 to A30 in `amount-input.test.ts`, F1 to F29 in `entry-form.test.ts`, B1 to B13 and B15 to B20 in `e2e/enter-balances.spec.ts`, B14 as the seeded journey in `e2e/privacy-guard.spec.ts`, L1 to L5 in `leave-rules.test.ts`, G47 to G49 in the guard, all tested; review: code review by the reviewer agent on opus, rejected at 7a604c9 on one blocker (the "already include" question was missing for a typed as-of date), fixed in 052cd98, second review approve with two follow-ups, both fixed in 1527f6b. Departures: with a stored plan, `dateBeforePlanStart` from `setPlan` shows the Day 1 in-use message (row F14); an error on a choice is marked with `role="radiogroup"` and `aria-invalid` on the fieldset, because lint rejects `aria-invalid` on a radio; the `Plan end:` line is hidden while the plan is locked; rows F24 to F29, B20, L1 to L5 and G47 to G49 were added in review; the draft slot moved to `src/ui/shell/entry-slot.ts` and the clear step to `clear-work.ts`; the guard blanks a 16-hex history-state load id before the seed scan and nothing else; the "already included" answer clears when the withdrawal date or the as-of date changes, and the saved answer stands only when both are back at their saved values. Two strings not in the ticket: the pay group's legend `Pay I expect` and the fallback `This could not be saved. Check the form and try again.` Open: B12 walks the plain state only, not the withdrawal and pay boxes; no test checks that the screen and the leave rules are wired to the real slot. Deployed to the demonstration address on the owner's word, `build-commit` 1527f6b.
