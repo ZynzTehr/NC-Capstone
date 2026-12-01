@@ -106,13 +106,42 @@ function keepIfInside(plan: PlanWindow | null, value: DayDraft): DayDraft {
   return plan !== null && dayOf(plan, value.date) !== null ? value : { kind: 'none' }
 }
 
-export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: 14 | 21): EntryDraft {
+/** The as-of date for a draft, given the start of the stored plan or null when there is none. */
+function asOfFor(draft: EntryDraft, storedStart: string | null): string {
+  if (draft.asOf === null) return draft.start
+  if (!draft.planLocked && storedStart !== null && draft.asOf === storedStart) return draft.start
+  return draft.asOf
+}
+
+/** The answer a withdrawal holds once its date and the as-of date are known. The saved answer stands when both
+ *  are back at their saved values. A date that is the as-of date otherwise starts unanswered. */
+function answerAfter(
+  w: WithdrawalDraft,
+  date: string | null,
+  asOf: string,
+  session: Session | undefined,
+): boolean | null {
+  const saved = w.id === null || session === undefined ? undefined : session.withdrawals.find((e) => e.id === w.id)
+  if (saved !== undefined && date === saved.on && session?.snapshot?.asOf === asOf) return saved.reflected
+  return date !== null && date === asOf ? null : w.reflected
+}
+
+/** Pass the session the draft was built from, so a change of Day 1 that moves the as-of date can clear the
+ *  "already included" answers it makes stale. */
+export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: 14 | 21, session?: Session): EntryDraft {
   const plan: PlanWindow | null = isLocalDate(start) ? { start, lengthDays } : null
+  const storedStart = session?.plan?.start ?? null
+  const before = asOfFor(draft, storedStart)
+  const after = asOfFor({ ...draft, start, lengthDays }, storedStart)
   return {
     ...draft,
     start,
     lengthDays,
-    withdrawals: draft.withdrawals.map((w) => ({ ...w, on: keepIfInside(plan, w.on) })),
+    withdrawals: draft.withdrawals.map((w) => {
+      const on = keepIfInside(plan, w.on)
+      if (before === after) return { ...w, on }
+      return { ...w, on, reflected: answerAfter(w, dayOfDraft(on), after, session) }
+    }),
     income:
       draft.income === null
         ? null
@@ -126,9 +155,7 @@ export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: 14 | 
 
 /** The form's as-of date. Day 1 and the first count are one field until the count is moved on its own. */
 export function formAsOf(draft: EntryDraft, session: Session): string {
-  if (draft.asOf === null) return draft.start
-  if (!draft.planLocked && session.plan !== null && draft.asOf === session.plan.start) return draft.start
-  return draft.asOf
+  return asOfFor(draft, session.plan === null ? null : session.plan.start)
 }
 
 /** The date a withdrawal draft holds, picked or typed, or null when it holds none. */
@@ -149,12 +176,9 @@ export function setWithdrawalDay(draft: EntryDraft, session: Session, key: strin
   const asOf = formAsOf(draft, session)
   return {
     ...draft,
-    withdrawals: draft.withdrawals.map((w) => {
-      if (w.key !== key) return w
-      const saved = w.id === null ? undefined : session.withdrawals.find((entry) => entry.id === w.id)
-      if (saved !== undefined && date === saved.on) return { ...w, on, reflected: saved.reflected }
-      return { ...w, on, reflected: date !== null && date === asOf ? null : w.reflected }
-    }),
+    withdrawals: draft.withdrawals.map((w) =>
+      w.key === key ? { ...w, on, reflected: answerAfter(w, date, asOf, session) } : w,
+    ),
   }
 }
 

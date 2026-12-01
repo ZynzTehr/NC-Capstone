@@ -2,9 +2,9 @@
 import { readdirSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { expect, missingCallFailures, test } from './accessibility-fixture.ts'
-import { autoCheckFailures, type Page } from './privacy-guard.ts'
+import { autoCheckFailures, seedFormsIn, stateTextForSeeds, type Page } from './privacy-guard.ts'
 import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
-import { holdsForm, seedForms, seeds, seedSearchForms } from './seeds.ts'
+import { seedForms, seeds, seedSearchForms } from './seeds.ts'
 
 const has = (list: string[], code: string) => list.some((entry) => entry.startsWith(`${code}:`))
 
@@ -103,6 +103,16 @@ test.describe('self-tests', () => {
     await page.goto('/')
     await page.evaluate(() => history.pushState({ app: true, screen: 'start', load: 'abcdefgh' }, ''))
     expect(await guard.problems()).toEqual([])
+  })
+
+  test('G49 a load id holding a short seed form is clean, a seed in another field is not', async ({ page, guard }) => {
+    await page.goto('/')
+    await page.evaluate(() => history.pushState({ app: true, screen: 'start', load: 'a361000417070000' }, ''))
+    expect(await guard.problems()).toEqual([])
+    await page.evaluate(() =>
+      history.pushState({ app: true, screen: 'start', load: 'a361000417070000', note: '73119' }, ''),
+    )
+    expect(has(await guard.problems(), 'seed')).toBe(true)
   })
 
   for (const address of ['/a', '#a', '?a=1']) {
@@ -243,14 +253,22 @@ test.describe('self-tests', () => {
   })
 })
 
-test('G47 a digit form is read on hex boundaries', ({ a11y }) => {
+test('G47 a seed form glued to letters or digits is found', ({ a11y }) => {
   a11y.notApplicable('G47 reads text and opens no page')
-  expect(holdsForm('{"load":"a3611b2c3d4e5f60"}', '361')).toBe(false)
-  expect(holdsForm('{"load":"0123456789abcdef"}', '361')).toBe(false)
-  expect(holdsForm('/?q=361', '361')).toBe(true)
-  expect(holdsForm('cash 361 now', '361')).toBe(true)
-  expect(holdsForm('{"load":"361"}', '361')).toBe(true)
-  expect(holdsForm('x3.61y', '3.61')).toBe(true)
+  for (const text of ['a73119', 'id41707', '4170700', '%3A41707', 'x3.61y']) {
+    expect(seedFormsIn(text).length, text).toBeGreaterThan(0)
+  }
+})
+
+const state = (extra: object, load: string) => JSON.stringify({ app: true, screen: 'start', load, ...extra })
+
+test('G48 only the load id is blanked from a history state before the scan', ({ a11y }) => {
+  a11y.notApplicable('G48 reads text and opens no page')
+  expect(seedFormsIn(stateTextForSeeds(state({}, 'a361000417070000')))).toEqual([])
+  expect(seedFormsIn(stateTextForSeeds(state({}, '4170736100000000')))).toEqual([])
+  expect(seedFormsIn(stateTextForSeeds(state({ extra: '73119' }, '0123456789abcdef'))).length).toBeGreaterThan(0)
+  expect(seedFormsIn(stateTextForSeeds(state({}, 'NzMxLjE5ZmZmZmZm'))).length).toBeGreaterThan(0)
+  expect(seedFormsIn(stateTextForSeeds(state({}, 'a3610000000000bb')))).toEqual([])
 })
 
 test.describe('an automatic check', () => {

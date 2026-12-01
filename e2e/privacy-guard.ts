@@ -2,7 +2,7 @@
 import { readdirSync } from 'node:fs'
 import { test as base, expect, type Page, type Request, type Response } from '@playwright/test'
 import { CONTENT_SECURITY_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
-import { holdsForm, seeds, seedSearchForms } from './seeds.ts'
+import { seeds, seedSearchForms } from './seeds.ts'
 
 export type Guard = {
   /** Runs the body as a named step, then check(). */
@@ -32,6 +32,26 @@ type PageState = {
   state: unknown
   title: string
   skipped: string[]
+}
+
+/** The text of a history state with the load id blanked, for the seed scan. The id is 16 random lowercase hex
+ *  characters and can hold a short seed form by chance. Its shape is checked on its own, and nothing else is blanked. */
+export function stateTextForSeeds(json: string): string {
+  let state: unknown
+  try {
+    state = JSON.parse(json)
+  } catch {
+    return json
+  }
+  if (typeof state !== 'object' || state === null || Array.isArray(state)) return json
+  const load: unknown = Reflect.get(state, 'load')
+  if (typeof load !== 'string' || !/^[0-9a-f]{16}$/.test(load)) return json
+  return JSON.stringify({ ...state, load: '' })
+}
+
+/** Every search form of every seed that the text holds. */
+export function seedFormsIn(text: string): string[] {
+  return seeds.flatMap((seed) => seedSearchForms(seed)).filter((form) => text.includes(form))
 }
 
 const STATE_KEYS = ['app', 'screen', 'load']
@@ -121,7 +141,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
       const add = (code: string, detail: string) => seen.add(`${code}: ${detail}`)
       const formsOfSeeds = seeds.flatMap((seed) => seedSearchForms(seed))
       const scanSeedsInto = (addTo: (code: string, detail: string) => void, where: string, text: string) => {
-        for (const form of formsOfSeeds) if (holdsForm(text, form)) addTo('seed', `${form} in ${where}`)
+        for (const form of formsOfSeeds) if (text.includes(form)) addTo('seed', `${form} in ${where}`)
       }
       const scanSeeds = (where: string, text: string) => scanSeedsInto(add, where, text)
       const skippedNamed = new Set<string>()
@@ -270,7 +290,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
             }
             const bad = stateProblem(state)
             if (bad !== null) add('history-state', bad)
-            scanSeeds('a history.state write', detail)
+            scanSeeds('a history.state write', stateTextForSeeds(detail))
           }
           if (extra !== '') addressProblem(add, extra)
         }
@@ -322,7 +342,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           }
           const bad = stateProblem(state.state)
           if (bad !== null) addNow('history-state', bad)
-          scanSeedsInto(addNow, 'history.state', JSON.stringify(state.state))
+          scanSeedsInto(addNow, 'history.state', stateTextForSeeds(JSON.stringify(state.state)))
           scanSeedsInto(addNow, 'the page title', state.title)
           if (state.cookie !== '') addNow('storage-cookie', state.cookie)
           scanSeedsInto(addNow, 'a cookie', state.cookie)

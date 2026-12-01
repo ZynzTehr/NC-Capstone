@@ -340,4 +340,20 @@ describe('the already included question', () => {
     const later = setWithdrawalDay(base, emptySession, 'new1', { kind: 'day', date: '2026-12-03' })
     expect(later.withdrawals[0]?.reflected).toBe(true)
   })
+  test('F28 moving Day 1 onto a withdrawal date clears its answer, and Review rejects it', () => {
+    const start: EntryDraft = { ...f4, withdrawals: [withdrawal({ reflected: true })] }
+    const moved = setWithdrawalDay(start, emptySession, 'new1', { kind: 'day', date: '2026-12-05' })
+    expect(moved.withdrawals[0]?.reflected).toBe(true)
+    const draft = setDraftPlan(moved, '2026-12-05', 14, emptySession)
+    const w = draft.withdrawals[0]
+    expect(w?.on).toEqual({ kind: 'day', date: '2026-12-05' })
+    expect(w?.reflected).toBeNull()
+    expect(asksReflected(draft, emptySession, draft.withdrawals[0] ?? withdrawal({}))).toBe(true)
+    expect(failed(draft, emptySession)).toEqual(QUESTION)
+  })
+  test('F29 a change of length that leaves the as-of date alone keeps the saved answer', () => {
+    const draft = toEntryDraft(danaPreWithdrawalSession, '2026-12-20')
+    const longer = setDraftPlan(draft, '2026-12-01', 21, danaPreWithdrawalSession)
+    expect(longer.withdrawals[0]?.reflected).toBe(false)
+  })
 })

@@ -169,7 +169,7 @@ export function Enter(): ReactElement {
               id="start"
               label="Day 1: the day I counted this money"
               value={draft.start}
-              onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays), 'start')}
+              onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays, session), 'start')}
               error={errors.get('start')}
             />
             <StatusChoice
@@ -181,7 +181,9 @@ export function Enter(): ReactElement {
                 { value: '21', label: planLengthWords[21] },
               ]}
               value={String(draft.lengthDays)}
-              onChange={(value) => change(setDraftPlan(draft, draft.start, value === '21' ? 21 : 14), 'lengthDays')}
+              onChange={(value) =>
+                change(setDraftPlan(draft, draft.start, value === '21' ? 21 : 14, session), 'lengthDays')
+              }
               error={errors.get('lengthDays')}
             />
             {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}

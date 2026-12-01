@@ -60,20 +60,3 @@ export function seedSearchForms(seed: Seed): string[] {
   }
   return [...forms]
 }
-
-/**
- * True when the text holds the form. A form of digits only is read on hex boundaries: the random load id of a
- * history entry is 16 hex digits and can hold any short run of digits by chance, but a hex digit on either side
- * means the run is part of a longer hex word and not an amount.
- */
-export function holdsForm(text: string, form: string): boolean {
-  if (!/^[0-9]+$/.test(form)) return text.includes(form)
-  let at = text.indexOf(form)
-  while (at !== -1) {
-    const before = text.charAt(at - 1)
-    const after = text.charAt(at + form.length)
-    if (!/[0-9a-fA-F]/.test(before) && !/[0-9a-fA-F]/.test(after)) return true
-    at = text.indexOf(form, at + 1)
-  }
-  return false
-}
