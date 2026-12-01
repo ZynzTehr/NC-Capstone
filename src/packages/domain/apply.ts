@@ -246,8 +246,15 @@ function run(session: Session, command: Command): { session: Session; createdId:
       }
     case 'clear':
       return { session: deepCopy(emptySession), createdId: null }
+    case 'assignCost': {
+      const existing = findCost(session, command.id)
+      const assigned = pocketOf(existing.permitted, command.assigned)
+      return {
+        session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? { ...c, assigned } : c)) },
+        createdId: null,
+      }
+    }
     case 'replaceSnapshot':
-    case 'assignCost':
     case 'addWithdrawal':
     case 'editWithdrawal':
     case 'removeWithdrawal':

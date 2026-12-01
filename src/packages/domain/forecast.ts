@@ -1,5 +1,6 @@
 import { addDays, isLocalDate } from './dates'
 import { dayOf, planWindow } from './plan-window'
+import { assertNever } from './assert-never'
 import { unbuilt } from './unbuilt'
 import type {
   Amount,
@@ -15,10 +16,17 @@ import type {
   Projected,
   ShortDay,
   UnresolvedCost,
+  UnresolvedWhy,
+  UnscheduledCost,
 } from './types'
 
-type Pocket = 'cash' | 'card' | 'unassigned'
-type Occurrence = { costIndex: number; cost: DatedCost; date: LocalDate; cents: Cents }
+type Route =
+  | { kind: 'cash' }
+  | { kind: 'card' }
+  | { kind: 'either' }
+  | { kind: 'unresolved'; why: Exclude<UnresolvedWhy, 'unassigned'> }
+type Occurrence = { costIndex: number; cost: DatedCost; date: LocalDate; amount: Amount }
+type Ledger = { state: 'live' | 'unavailable' | 'none'; cents: Cents; missing: Missing[] }
 
 function need(ok: boolean, what: string): void {
   if (!ok) throw new RangeError('forecast: ' + what)
@@ -67,63 +75,111 @@ function checkPreconditions(input: ForecastInput): void {
   }
 }
 
-function checkUnbuilt(input: ForecastInput, hasCard: boolean, start: LocalDate, end: LocalDate): void {
-  const { snapshot } = input
-  if (snapshot.cash.kind !== 'known') unbuilt('cash that is not a known amount')
-  const card = snapshot.card
-  if (card.amount.kind === 'unknown' || card.amount.kind === 'notEntered') unbuilt('a card amount that is not known')
-  if (card.amount.kind === 'known' && card.access !== 'available') unbuilt('card access that is not available')
-  for (const cost of input.costs) {
-    if (cost.amount.kind !== 'known') unbuilt('a cost whose amount is not known')
-    if (cost.schedule.kind === 'once' && cost.schedule.on.kind === 'unknown') unbuilt('a once cost with no date')
-    if (cost.permitted === 'otherOrBank' || cost.permitted === 'unknown') unbuilt('a cost with no cash or card route')
-    if (!hasCard && pocketOf(cost) === 'card') unbuilt('a cost assigned to card when there is no card')
-  }
+function checkUnbuilt(input: ForecastInput, cardUsable: boolean, start: LocalDate, end: LocalDate): void {
   for (const w of input.withdrawals) {
     if (w.reflected || w.on < start || w.on > end) continue
-    if (w.fee.kind !== 'known') unbuilt('a withdrawal fee that is not known')
-    if (!hasCard) unbuilt('a withdrawal when there is no card')
+    if (!cardUsable) unbuilt('a withdrawal when there is no card or card access is not available')
   }
   for (const t of input.confirmedTerms) {
     if (t.through.kind !== 'known' || t.extras.length > 0) unbuilt('confirmed terms with an unknown end or extras')
   }
 }
 
-function pocketOf(cost: DatedCost): Pocket {
-  if (cost.assigned !== 'unassigned') return cost.assigned
-  if (cost.permitted === 'cash') return 'cash'
-  if (cost.permitted === 'card') return 'card'
-  return 'unassigned'
+function routeOf(cost: DatedCost, cardUsable: boolean): Route {
+  if (cost.permitted === 'otherOrBank') return { kind: 'unresolved', why: 'needsBankOrOther' }
+  if (cost.permitted === 'unknown') return { kind: 'unresolved', why: 'methodUnknown' }
+  let pocket: 'cash' | 'card' | 'either'
+  if (cost.assigned !== 'unassigned') pocket = cost.assigned
+  else if (cost.permitted === 'cash') pocket = 'cash'
+  else if (cost.permitted === 'card') pocket = 'card'
+  else pocket = 'either'
+  if (pocket === 'card' && !cardUsable) return { kind: 'unresolved', why: 'cardNotUsable' }
+  return { kind: pocket }
 }
 
 function centsOf(p: Projected): number | null {
   return p.kind === 'complete' || p.kind === 'partial' ? p.cents : null
 }
 
-function projected(cents: Cents, missing: Missing[]): Projected {
-  return missing.length === 0 ? { kind: 'complete', cents } : { kind: 'partial', cents, missing: [...missing] }
+/** The place of a missing entry in the list order of rule 13. */
+function orderKey(input: ForecastInput, m: Missing): number[] {
+  const costRank = {
+    costAmountMissing: 0,
+    costDateMissing: 1,
+    costUnassigned: 2,
+    methodUnresolved: 3,
+    confirmedEndUnknown: 4,
+  }
+  switch (m.reason) {
+    case 'cashAmountMissing':
+      return [0, 0, 0]
+    case 'cardAmountMissing':
+      return [1, 0, 0]
+    case 'cardAccessUnavailable':
+      return [2, 0, 0]
+    case 'cardAccessUnconfirmed':
+      return [3, 0, 0]
+    case 'costAmountMissing':
+    case 'costDateMissing':
+    case 'costUnassigned':
+    case 'methodUnresolved':
+    case 'confirmedEndUnknown':
+      return [4, input.costs.findIndex((c) => c.id === m.costId), costRank[m.reason]]
+    case 'feeMissing':
+      return [5, input.withdrawals.findIndex((w) => w.id === m.withdrawalId), 0]
+    default:
+      return assertNever(m)
+  }
+}
+
+function sameMissing(a: Missing, b: Missing): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+function addMissing(ledger: Ledger, m: Missing): void {
+  if (ledger.state !== 'live') return
+  if (!ledger.missing.some((x) => sameMissing(x, m))) ledger.missing.push(m)
+}
+
+function project(input: ForecastInput, ledger: Ledger): Projected {
+  if (ledger.state === 'none') return { kind: 'none' }
+  const missing = ledger.missing
+    .map((m) => ({ m, key: orderKey(input, m) }))
+    .toSorted((a, b) => a.key[0]! - b.key[0]! || a.key[1]! - b.key[1]! || a.key[2]! - b.key[2]!)
+    .map((x) => x.m)
+  if (ledger.state === 'unavailable') return { kind: 'unavailable', missing }
+  return missing.length === 0
+    ? { kind: 'complete', cents: ledger.cents }
+    : { kind: 'partial', cents: ledger.cents, missing }
 }
 
 /** The occurrences of one cost, before they are placed. */
 function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number, end: LocalDate): Occurrence[] {
   let list: Occurrence[] = []
-  const cents = cost.amount.kind === 'known' ? cost.amount.cents : unbuilt('a cost whose amount is not known')
   const { schedule } = cost
   if (schedule.kind === 'once') {
     const installments = input.effectiveInstallments.find((e) => e.costId === cost.id)
     if (installments !== undefined) {
-      list = installments.installments.map((i) => ({ costIndex, cost, date: i.on, cents: i.cents }))
+      list = installments.installments.map((i) => ({
+        costIndex,
+        cost,
+        date: i.on,
+        amount: { kind: 'known', cents: i.cents },
+      }))
     } else if (schedule.on.kind === 'known') {
-      list = [{ costIndex, cost, date: schedule.on.date, cents }]
+      list = [{ costIndex, cost, date: schedule.on.date, amount: cost.amount }]
     }
   } else {
     const last = schedule.last.kind === 'date' && schedule.last.date < end ? schedule.last.date : end
-    for (let date = schedule.first; date <= last; date = addDays(date, 1)) list.push({ costIndex, cost, date, cents })
+    for (let date = schedule.first; date <= last; date = addDays(date, 1))
+      list.push({ costIndex, cost, date, amount: cost.amount })
   }
   const terms = input.confirmedTerms.find((t) => t.costId === cost.id)
   if (terms !== undefined && terms.through.kind === 'known') {
     const through = terms.through.date
-    list = list.map((o) => (o.date >= terms.from && o.date <= through ? { ...o, cents: terms.payment } : o))
+    list = list.map((o) =>
+      o.date >= terms.from && o.date <= through ? { ...o, amount: { kind: 'known', cents: terms.payment } } : o,
+    )
   }
   return list
 }
@@ -134,20 +190,32 @@ export function forecast(input: ForecastInput): ForecastResult {
   const asOf = input.snapshot.asOf
   const asOfDay = dayOf(input.window, asOf)
   if (asOfDay === null) throw new RangeError('forecast: the snapshot date is outside the window')
-  const card = input.snapshot.card
+  const { snapshot } = input
+  const card = snapshot.card
   const hasCard = card.amount.kind !== 'notApplicable'
-  checkUnbuilt(input, hasCard, asOf, win.end)
+  const cardUsable = hasCard && card.access === 'available'
+  checkUnbuilt(input, cardUsable, asOf, win.end)
 
   // Place every occurrence: dropped, owed later, or applied on its day.
   const applying = new Map<LocalDate, Occurrence[]>()
   const owedLater: OwedLater[] = []
   const hasApplying = new Set<number>()
+  const unscheduled: UnscheduledCost[] = []
+  const unscheduledIndexes = new Set<number>()
   input.costs.forEach((cost, costIndex) => {
+    if (
+      cost.schedule.kind === 'once' &&
+      cost.schedule.on.kind === 'unknown' &&
+      !input.effectiveInstallments.some((e) => e.costId === cost.id)
+    ) {
+      unscheduled.push({ costId: cost.id, amount: cost.amount })
+      unscheduledIndexes.add(costIndex)
+    }
     const owed: OwedLater[] = []
     for (const o of occurrencesOf(input, cost, costIndex, win.end)) {
       if (cost.paid.includes(o.date) || o.date < asOf) continue
       if (o.date > win.end) {
-        owed.push({ costId: cost.id, on: o.date, amount: { kind: 'known', cents: o.cents } })
+        owed.push({ costId: cost.id, on: o.date, amount: o.amount })
         continue
       }
       hasApplying.add(costIndex)
@@ -156,55 +224,124 @@ export function forecast(input: ForecastInput): ForecastResult {
     owedLater.push(...owed.toSorted((a, b) => a.on.localeCompare(b.on)))
   })
 
-  // Starting balances.
-  let cash = input.snapshot.cash.kind === 'known' ? input.snapshot.cash.cents : unbuilt('cash that is not known')
-  // With no card the card balance does not exist. It is not a zero amount.
-  let cardCents: number | null = null
-  if (card.amount.kind === 'known') cardCents = card.amount.cents
-  else if (card.amount.kind !== 'notApplicable') unbuilt('a card amount that is not known')
-  let combined = cash + (cardCents ?? 0)
-  const usableTotal = projected(combined, [])
-  const unassignedCosts = new Set<number>()
-  const missingNow = (): Missing[] =>
-    input.costs.flatMap((cost, i): Missing[] =>
-      unassignedCosts.has(i) ? [{ reason: 'costUnassigned', costId: cost.id }] : [],
-    )
+  // Starting balances, in the order of rules U1 to U5.
+  const cash: Ledger = { state: 'live', cents: 0, missing: [] }
+  const cardLedger: Ledger = { state: 'live', cents: 0, missing: [] }
+  const combined: Ledger = { state: 'live', cents: 0, missing: [] }
+  const combinedReasons: Missing[] = []
+  if (snapshot.cash.kind === 'known') cash.cents = snapshot.cash.cents
+  else {
+    cash.state = 'unavailable'
+    cash.missing.push({ reason: 'cashAmountMissing' })
+    combinedReasons.push({ reason: 'cashAmountMissing' })
+  }
+  let cardStart: Cents | null = null
+  if (card.amount.kind === 'notApplicable') cardLedger.state = 'none'
+  else if (card.access === 'unavailable') {
+    cardLedger.state = 'unavailable'
+    cardLedger.missing.push({ reason: 'cardAccessUnavailable' })
+  } else if (card.access === 'unknown') {
+    cardLedger.state = 'unavailable'
+    cardLedger.missing.push({ reason: 'cardAccessUnconfirmed' })
+    combinedReasons.push({ reason: 'cardAccessUnconfirmed' })
+  } else if (card.amount.kind === 'known') {
+    cardStart = card.amount.cents
+    cardLedger.cents = cardStart
+  } else {
+    cardLedger.state = 'unavailable'
+    cardLedger.missing.push({ reason: 'cardAmountMissing' })
+    combinedReasons.push({ reason: 'cardAmountMissing' })
+  }
+  const combinedBroken =
+    snapshot.cash.kind !== 'known' || (card.access === 'available' && cardStart === null && hasCard)
+  if (combinedBroken) {
+    combined.state = 'unavailable'
+    combined.missing.push(...combinedReasons)
+  } else {
+    combined.cents = cash.cents + (cardStart ?? 0)
+    // Access not confirmed: the card is left out, and the total says so.
+    for (const m of combinedReasons) addMissing(combined, m)
+  }
+  const usableTotal = project(input, combined)
+
+  const routes = input.costs.map((cost) => routeOf(cost, cardUsable))
+  const routeOfIndex = (i: number): Route => {
+    const route = routes[i]
+    if (route === undefined) throw new RangeError('forecast: a cost has no place in the list')
+    return route
+  }
+
+  /** Marks what a cost leaves out on its pocket and on combined: rule U6, U7, U8, U9, U10. */
+  const markLeftOut = (costIndex: number, cost: DatedCost, reason: 'costAmountMissing' | 'costDateMissing') => {
+    const route = routeOfIndex(costIndex)
+    const own: Missing = { reason, costId: cost.id }
+    const unassigned: Missing = { reason: 'costUnassigned', costId: cost.id }
+    addMissing(combined, own)
+    if (route.kind === 'cash') addMissing(cash, own)
+    else if (route.kind === 'card') addMissing(cardLedger, own)
+    else if (route.kind === 'either') {
+      addMissing(cash, unassigned)
+      addMissing(cardLedger, unassigned)
+    }
+  }
+  for (const i of unscheduledIndexes) {
+    const cost = input.costs[i]
+    if (cost !== undefined) markLeftOut(i, cost, 'costDateMissing')
+  }
 
   const days: DayBalances[] = []
   for (const { day, date } of win.days) {
     if (day < asOfDay) continue
     for (const w of input.withdrawals) {
       if (w.reflected || w.on !== date || w.on < asOf || w.on > win.end) continue
-      if (w.fee.kind !== 'known') unbuilt('a withdrawal fee that is not known')
-      if (cardCents === null) unbuilt('a withdrawal when there is no card')
-      const fee = w.fee.cents
-      cash += w.cashReceived
-      cardCents -= w.cashReceived + fee
-      combined -= fee
+      const fee = w.fee.kind === 'known' ? w.fee.cents : null
+      const feeMissing: Missing = { reason: 'feeMissing', withdrawalId: w.id }
+      if (cash.state === 'live') cash.cents += w.cashReceived
+      if (cardLedger.state === 'live') {
+        cardLedger.cents -= w.cashReceived + (fee ?? 0)
+        if (fee === null) addMissing(cardLedger, feeMissing)
+      }
+      if (combined.state === 'live') {
+        combined.cents -= fee ?? 0
+        if (fee === null) addMissing(combined, feeMissing)
+      }
     }
     for (const o of applying.get(date) ?? []) {
-      const pocket = pocketOf(o.cost)
-      combined -= o.cents
-      if (pocket === 'cash') cash -= o.cents
-      else if (pocket === 'card') {
-        if (cardCents === null) unbuilt('a cost assigned to card when there is no card')
-        cardCents -= o.cents
-      } else unassignedCosts.add(o.costIndex)
+      const route = routeOfIndex(o.costIndex)
+      if (o.amount.kind !== 'known') {
+        markLeftOut(o.costIndex, o.cost, 'costAmountMissing')
+        continue
+      }
+      const cents = o.amount.cents
+      if (combined.state === 'live') combined.cents -= cents
+      if (route.kind === 'cash') {
+        if (cash.state === 'live') cash.cents -= cents
+      } else if (route.kind === 'card') {
+        if (cardLedger.state === 'live') cardLedger.cents -= cents
+      } else if (route.kind === 'either') {
+        const unassigned: Missing = { reason: 'costUnassigned', costId: o.cost.id }
+        addMissing(cash, unassigned)
+        addMissing(cardLedger, unassigned)
+      } else {
+        addMissing(combined, { reason: 'methodUnresolved', costId: o.cost.id })
+      }
     }
-    const missing = missingNow()
     days.push({
       day,
       date,
-      cash: projected(cash, missing),
-      card: cardCents === null ? { kind: 'none' } : projected(cardCents, missing),
-      combined: projected(combined, []),
+      cash: project(input, cash),
+      card: project(input, cardLedger),
+      combined: project(input, combined),
     })
   }
 
   const unresolved: UnresolvedCost[] = []
   input.costs.forEach((cost, i) => {
-    const listed = hasApplying.has(i) || owedLater.some((o) => o.costId === cost.id)
-    if (listed && pocketOf(cost) === 'unassigned') unresolved.push({ costId: cost.id, why: 'unassigned' })
+    const listed = hasApplying.has(i) || unscheduledIndexes.has(i) || owedLater.some((o) => o.costId === cost.id)
+    if (!listed) return
+    const route = routeOfIndex(i)
+    if (route.kind === 'either') unresolved.push({ costId: cost.id, why: 'unassigned' })
+    else if (route.kind === 'unresolved') unresolved.push({ costId: cost.id, why: route.why })
   })
 
   const last = days.at(-1)
@@ -236,7 +373,7 @@ export function forecast(input: ForecastInput): ForecastResult {
     firstShortDay,
     pocketShortfall,
     unresolved,
-    unscheduled: [],
+    unscheduled,
     owedLater,
     withdrawalsNotApplied: [],
   }

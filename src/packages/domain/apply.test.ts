@@ -309,8 +309,8 @@ describe('income, examples and the forecast input', () => {
 
 describe('unbuilt commands', () => {
   it('names the command that is not built yet', () => {
-    expect(() => apply(planned(), { type: 'assignCost', id: 'c1', assigned: 'cash' })).toThrow(
-      'domain: not built yet: assignCost',
+    expect(() => apply(planned(), { type: 'removeWithdrawal', id: 'w1' })).toThrow(
+      'domain: not built yet: removeWithdrawal',
     )
   })
 })
