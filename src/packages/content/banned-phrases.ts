@@ -68,7 +68,15 @@ export const bannedPhrases: BannedPhrase[] = [
   },
 ]
 
-const NEGATION = /\b(?:not|no|never|cannot|nor|neither|without)\b|\b\w+n't\b/i
+const NEGATION = /\b(?:not|no|never|cannot|nor|neither|without)\b|\b\w+n't\b/gi
+const BREAK = /\b(?:and|but)\b/i
+
+/** True when a negation stands ahead of the match with no and or but between the last one and the match. */
+function excused(before: string): boolean {
+  const last = [...before.matchAll(NEGATION)].at(-1)
+  if (last === undefined) return false
+  return !BREAK.test(before.slice(last.index + last[0].length))
+}
 
 /** Each pattern is tried on each sentence. A negation ahead of the match in the same sentence allows it. */
 export function findBannedPhrases(text: string): { id: string; sentence: string }[] {
@@ -77,7 +85,7 @@ export function findBannedPhrases(text: string): { id: string; sentence: string 
     for (const phrase of bannedPhrases) {
       const match = phrase.pattern.exec(sentence)
       if (match === null) continue
-      if (NEGATION.test(sentence.slice(0, match.index))) continue
+      if (excused(sentence.slice(0, match.index))) continue
       found.push({ id: phrase.id, sentence: sentence.trim() })
     }
   }

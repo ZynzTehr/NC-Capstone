@@ -84,6 +84,12 @@ describe('findBannedPhrases', () => {
     expect(findBannedPhrases('The agency decides eligibility and timing. This site does not.')).toEqual([])
     expect(findBannedPhrases('Opening a link is not filing.')).toEqual([])
   })
+  test('and or but between the negation and the match removes the excuse', () => {
+    expect(ids('No account needed and you are eligible.')).toEqual(['B01'])
+    expect(ids('Not a loan but you may qualify.')).toEqual(['B02'])
+    expect(ids('No account needed and not guaranteed.')).toEqual([])
+    expect(ids('No stock, appointment, delivery or acceptance is guaranteed.')).toEqual([])
+  })
   test('a curly apostrophe is read as a straight one', () => {
     expect(ids('You\u2019re eligible.')).toEqual(['B01'])
     expect(ids('You\u2019ve applied.')).toEqual(['B08'])
