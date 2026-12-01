@@ -211,7 +211,8 @@ test('P9 the blank sheet prints to a PDF, and its pages are counted', async ({ p
   expect(statSync(PDF_PATH).size).toBeGreaterThan(0)
   const pages = pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)?.length ?? 0
   test.info().annotations.push({ type: 'pdf-pages', description: String(pages) })
-  expect(pages).toBeGreaterThan(0)
+  // The default mechanism prints the blank sheet on 11 pages. A layout change that adds or drops one is noticed here.
+  expect(pages).toBe(11)
 })
 
 test('P11 Back, Forward and a reload', async ({ page, a11y }) => {

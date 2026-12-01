@@ -128,3 +128,21 @@ describe('review fixes: other script extensions and aliased holders', () => {
     expect(result.output).not.toContain("Unexpected use of 'window'")
   })
 })
+
+const planted = (tag: string) =>
+  `import type { ReactElement } from 'react'\nexport function Planted(): ReactElement {\n  return <${tag} tabIndex={0} aria-label="x">x</${tag}>\n}\n`
+
+describe('tabIndex 0 is allowed on a section and nowhere else', () => {
+  for (const tag of ['div', 'p']) {
+    test(`${tag} fails`, () => {
+      const result = lint('src/ui/zz-planted.tsx', planted(tag))
+      expect(result.status).not.toBe(0)
+      expect(result.output).toContain('no-noninteractive-tabindex')
+    })
+  }
+  test('section passes', () => {
+    const result = lint('src/ui/zz-planted.tsx', planted('section'))
+    expect(result.output).not.toContain('no-noninteractive-tabindex')
+    expect(result.status).toBe(0)
+  })
+})

@@ -170,7 +170,8 @@ export default defineConfig({
       'jsx-a11y/no-aria-hidden-on-focusable': 'error',
       'jsx-a11y/no-autofocus': 'error',
       'jsx-a11y/no-distracting-elements': 'error',
-      'jsx-a11y/no-noninteractive-tabindex': 'error',
+      // A scrollable region must be reachable by keyboard, so tabIndex is allowed on a section and nowhere else.
+      'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: ['section'], roles: [], allowExpressionValues: false }],
       'jsx-a11y/no-redundant-roles': 'error',
       'jsx-a11y/no-static-element-interactions': 'error',
       'jsx-a11y/prefer-tag-over-role': 'error',
