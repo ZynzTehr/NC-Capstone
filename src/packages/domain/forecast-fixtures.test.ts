@@ -331,8 +331,7 @@ const labelsOf = (costs: DatedCost[]) => (id: string) => costs.find((c) => c.id 
 const byLabel = (list: Missing[], labelOf: (id: string) => string) =>
   [...list]
     .map((m) => ('costId' in m ? { ...m, costId: labelOf(m.costId) } : m))
-    // oxlint-disable-next-line unicorn/no-array-sort
-    .sort((a, b) => ('costId' in a ? a.costId : '').localeCompare('costId' in b ? b.costId : ''))
+    .toSorted((a, b) => ('costId' in a ? a.costId : '').localeCompare('costId' in b ? b.costId : ''))
 const normalize = (r: ForecastResult, costs: DatedCost[]) => {
   const labelOf = labelsOf(costs)
   const ledger = (p: ForecastResult['usableTotal']) =>

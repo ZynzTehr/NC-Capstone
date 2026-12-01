@@ -1,9 +1,11 @@
+import { assertNever } from './assert-never'
 import type { Amount, CostId, Missing, MoneyText, Projected } from './types'
 
 const MINUS = '−'
 
 /** The only place cents become dollars. */
 function dollars(cents: number): string {
+  if (!Number.isInteger(cents) || cents < 0) throw new RangeError('domain: not a whole non-negative cents amount')
   const whole = String(Math.floor(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   const rest = cents % 100
   return rest === 0 ? `$${whole}` : `$${whole}.${String(rest).padStart(2, '0')}`
@@ -12,13 +14,16 @@ function dollars(cents: number): string {
 export function formatAmount(amount: Amount): string {
   switch (amount.kind) {
     case 'known':
+      if (amount.cents < 0) throw new RangeError('domain: a known amount is never below zero')
       return dollars(amount.cents)
     case 'unknown':
       return "I don't know"
     case 'notEntered':
       return 'not entered'
-    default:
+    case 'notApplicable':
       return 'No card'
+    default:
+      return assertNever(amount)
   }
 }
 
@@ -46,8 +51,10 @@ export function describeMissing(missing: Missing, labelOf: (costId: CostId) => s
       return labelOf(missing.costId)
     case 'confirmedEndUnknown':
       return `the end date of the confirmed payment for ${labelOf(missing.costId)}`
-    default:
+    case 'feeMissing':
       return 'a withdrawal fee, amount not known'
+    default:
+      return assertNever(missing)
   }
 }
 
@@ -55,8 +62,22 @@ function figureOf(cents: number): string {
   return cents < 0 ? `${MINUS}${dollars(-cents)} short` : dollars(cents)
 }
 
+function entryKey(missing: Missing): string {
+  const id = 'costId' in missing ? missing.costId : 'withdrawalId' in missing ? missing.withdrawalId : ''
+  return missing.reason + '|' + id
+}
+
+/** One description per entry. Two entries with the same text stay two lines. */
 function describeAll(list: Missing[], labelOf: (costId: CostId) => string): string[] {
-  return [...new Set(list.map((m) => describeMissing(m, labelOf)))]
+  const seen = new Set<string>()
+  const lines: string[] = []
+  for (const m of list) {
+    const key = entryKey(m)
+    if (seen.has(key)) continue
+    seen.add(key)
+    lines.push(describeMissing(m, labelOf))
+  }
+  return lines
 }
 
 export function formatMoney(value: Projected, labelOf: (costId: CostId) => string): MoneyText {
@@ -79,7 +100,9 @@ export function formatMoney(value: Projected, labelOf: (costId: CostId) => strin
     }
     case 'unavailable':
       return { figure: 'no figure yet', lines: ['missing: ' + describeAll(value.missing, labelOf).join('; ')] }
-    default:
+    case 'none':
       return { figure: 'No card', lines: [] }
+    default:
+      return assertNever(value)
   }
 }

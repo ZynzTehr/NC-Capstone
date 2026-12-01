@@ -107,7 +107,7 @@ function projected(cents: Cents, missing: Missing[]): Projected {
 /** The occurrences of one cost, before they are placed. */
 function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number, end: LocalDate): Occurrence[] {
   let list: Occurrence[] = []
-  const cents = cost.amount.kind === 'known' ? cost.amount.cents : 0
+  const cents = cost.amount.kind === 'known' ? cost.amount.cents : unbuilt('a cost whose amount is not known')
   const { schedule } = cost
   if (schedule.kind === 'once') {
     const installments = input.effectiveInstallments.find((e) => e.costId === cost.id)
@@ -153,15 +153,16 @@ export function forecast(input: ForecastInput): ForecastResult {
       hasApplying.add(costIndex)
       applying.set(o.date, [...(applying.get(o.date) ?? []), o])
     }
-    // The lib is ES2022, so toSorted is unavailable.
-    // oxlint-disable-next-line unicorn/no-array-sort
-    owedLater.push(...owed.sort((a, b) => a.on.localeCompare(b.on)))
+    owedLater.push(...owed.toSorted((a, b) => a.on.localeCompare(b.on)))
   })
 
   // Starting balances.
   let cash = input.snapshot.cash.kind === 'known' ? input.snapshot.cash.cents : unbuilt('cash that is not known')
-  let cardCents = card.amount.kind === 'known' ? card.amount.cents : 0
-  let combined = cash + (hasCard ? cardCents : 0)
+  // With no card the card balance does not exist. It is not a zero amount.
+  let cardCents: number | null = null
+  if (card.amount.kind === 'known') cardCents = card.amount.cents
+  else if (card.amount.kind !== 'notApplicable') unbuilt('a card amount that is not known')
+  let combined = cash + (cardCents ?? 0)
   const usableTotal = projected(combined, [])
   const unassignedCosts = new Set<number>()
   const missingNow = (): Missing[] =>
@@ -174,7 +175,9 @@ export function forecast(input: ForecastInput): ForecastResult {
     if (day < asOfDay) continue
     for (const w of input.withdrawals) {
       if (w.reflected || w.on !== date || w.on < asOf || w.on > win.end) continue
-      const fee = w.fee.kind === 'known' ? w.fee.cents : 0
+      if (w.fee.kind !== 'known') unbuilt('a withdrawal fee that is not known')
+      if (cardCents === null) unbuilt('a withdrawal when there is no card')
+      const fee = w.fee.cents
       cash += w.cashReceived
       cardCents -= w.cashReceived + fee
       combined -= fee
@@ -183,15 +186,17 @@ export function forecast(input: ForecastInput): ForecastResult {
       const pocket = pocketOf(o.cost)
       combined -= o.cents
       if (pocket === 'cash') cash -= o.cents
-      else if (pocket === 'card') cardCents -= o.cents
-      else unassignedCosts.add(o.costIndex)
+      else if (pocket === 'card') {
+        if (cardCents === null) unbuilt('a cost assigned to card when there is no card')
+        cardCents -= o.cents
+      } else unassignedCosts.add(o.costIndex)
     }
     const missing = missingNow()
     days.push({
       day,
       date,
       cash: projected(cash, missing),
-      card: hasCard ? projected(cardCents, missing) : { kind: 'none' },
+      card: cardCents === null ? { kind: 'none' } : projected(cardCents, missing),
       combined: projected(combined, []),
     })
   }

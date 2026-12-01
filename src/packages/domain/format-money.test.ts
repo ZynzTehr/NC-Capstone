@@ -5,6 +5,8 @@ import type { Missing, Projected } from './types'
 const labels: Record<string, string> = { c1: 'Phone', c2: 'Rent', c3: 'Food', c4: 'Contact' }
 const labelOf = (id: string) => labels[id] ?? id
 const complete = (cents: number): Projected => ({ kind: 'complete', cents })
+const twin = (id: string): Missing => ({ reason: 'costUnassigned', costId: id })
+const sameLabel = () => 'Phone'
 const fmt = (value: Projected) => formatMoney(value, labelOf)
 
 describe('formatMoney', () => {
@@ -87,11 +89,17 @@ describe('formatMoney', () => {
   })
 
   it('E38 refuses a bare number', () => {
-    // The compile error is the test. The run only proves the line is reachable.
+    // The compile error is the first test. At run time the value is refused, not printed as another kind.
     expect(() => {
       // @ts-expect-error a balance is printed only from a Projected
       formatMoney(3300, labelOf)
-    }).not.toThrow()
+    }).toThrow('unrecognised value')
+  })
+
+  it('prints two different costs with the same label as two lines', () => {
+    expect(formatMoney({ kind: 'partial', cents: 100, missing: [twin('c1'), twin('c2')] }, sameLabel).lines).toEqual([
+      'does not include: Phone, not assigned to cash or card; Phone, not assigned to cash or card',
+    ])
   })
 })
 
@@ -99,6 +107,10 @@ describe('formatAmount', () => {
   it('E33 known amounts', () => {
     expect(formatAmount({ kind: 'known', cents: 0 })).toBe('$0')
     expect(formatAmount({ kind: 'known', cents: 73119 })).toBe('$731.19')
+  })
+
+  it('refuses a known negative amount', () => {
+    expect(() => formatAmount({ kind: 'known', cents: -1 })).toThrow(RangeError)
   })
 
   it('E34 amounts without a number', () => {

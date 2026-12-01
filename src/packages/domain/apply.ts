@@ -1,6 +1,7 @@
 import { addDays, isLocalDate } from './dates'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import { emptySession } from './session'
+import { assertNever } from './assert-never'
 import { unbuilt } from './unbuilt'
 import { MAX_CENTS } from './types'
 import type {
@@ -215,8 +216,7 @@ function run(session: Session, command: Command): { session: Session; createdId:
       const existing = findCost(session, command.costId)
       checkDate(command.on, 'on')
       if (!occurrenceDates(existing, session.plan).includes(command.on)) fail({ kind: 'notAnOccurrence' })
-      // oxlint-disable-next-line unicorn/no-array-sort
-      const paid = [...new Set([...existing.paid, command.on])].sort()
+      const paid = [...new Set([...existing.paid, command.on])].toSorted()
       return {
         session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? { ...c, paid } : c)) },
         createdId: null,
@@ -252,8 +252,9 @@ function run(session: Session, command: Command): { session: Session; createdId:
     case 'editWithdrawal':
     case 'removeWithdrawal':
     case 'setWithdrawalReflected':
-    default:
       return unbuilt(command.type)
+    default:
+      return assertNever(command)
   }
 }
 
