@@ -4,7 +4,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@local, 2026-11-30
+
+**Baseline:** 5a91f2d85c6055d58d2ee767113ac96aeabb8544
 
 **Phase:** 1
 
@@ -12,18 +16,18 @@
 
 **Decision references:** spec: Revised Plan; Module layout (the frozen contracts); Domain model; Forecast rules; Requests (only for the shape of the request types); Session and updates; Action records (only for the shape of the record); Testing Decisions; Open Points rows on Dana's pockets, the two lines beneath the headline, and the fixture start date. PRD: FR02, FR03, FR06, AC3, AC5, AC7, the Dana and Renee fixture tables, the Build plan record table. `CONTEXT.md`: Domain terms, Key decisions. `DESIGN.md`: Words, States (Partial, Unresolved). `docs/stack.md`: Unit tests row. `.agents/rules/product-invariants.md`: 1, 2, 3, 4, 9. Review round 2: F100 (first half), F105, F108, F109, F116.
 
-- [ ] The files under Target files exist, and nothing in `src/packages/domain/` imports from outside that folder: no React, no `content`, no `sheets`, no Node API, no browser API. The one exception is that a test file may read and set `process.env`, as row E19 does. A domain file that is not a test file may not.
-- [ ] `src/packages/domain/types.ts` matches the Types section exactly: every name, field and meaning.
-- [ ] `apply`, `toForecastInput`, `forecast`, `planWindow`, the date helpers, `formatMoney` and `formatAmount` have the signatures in the Functions section and follow the rules written under them.
-- [ ] `src/packages/domain/fixtures.ts` holds the fixture data from the Fixtures section, value for value.
-- [ ] The named check passes: `pnpm check` runs the unit suite `forecast-fixtures` (file `src/packages/domain/forecast-fixtures.test.ts`) and it is green.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The ticket's Done note lists the row ids each test file covers.
-- [ ] Every expected value in a test is a literal written in the test. No expected value is computed by calling the engine, and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
-- [ ] Money is integer cents everywhere outside `format-money.ts`. There is no float arithmetic on money and no amount defaults to zero.
-- [ ] `forecast` reads no clock, does no I/O and does not change its input. `apply` never changes the session it is given, and on a rejection it returns the same session object.
-- [ ] In `forecast`, only the cases listed under Cases this ticket leaves unbuilt call `unbuilt()`. In `apply`, only the six commands named under the command table do. Nothing else calls it.
-- [ ] The working name of the site appears in no file this ticket adds.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] The files under Target files exist, and nothing in `src/packages/domain/` imports from outside that folder: no React, no `content`, no `sheets`, no Node API, no browser API. The one exception is that a test file may read and set `process.env`, as row E19 does. A domain file that is not a test file may not.
+- [x] `src/packages/domain/types.ts` matches the Types section exactly: every name, field and meaning.
+- [x] `apply`, `toForecastInput`, `forecast`, `planWindow`, the date helpers, `formatMoney` and `formatAmount` have the signatures in the Functions section and follow the rules written under them.
+- [x] `src/packages/domain/fixtures.ts` holds the fixture data from the Fixtures section, value for value.
+- [x] The named check passes: `pnpm check` runs the unit suite `forecast-fixtures` (file `src/packages/domain/forecast-fixtures.test.ts`) and it is green.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The ticket's Done note lists the row ids each test file covers.
+- [x] Every expected value in a test is a literal written in the test. No expected value is computed by calling the engine, and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
+- [x] Money is integer cents everywhere outside `format-money.ts`. There is no float arithmetic on money and no amount defaults to zero.
+- [x] `forecast` reads no clock, does no I/O and does not change its input. `apply` never changes the session it is given, and on a rejection it returns the same session object.
+- [x] In `forecast`, only the cases listed under Cases this ticket leaves unbuilt call `unbuilt()`. In `apply`, only the six commands named under the command table do. Nothing else calls it.
+- [x] The working name of the site appears in no file this ticket adds.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -715,3 +719,7 @@ Amounts in this table are dollars as the PRD prints them. In test code they are 
 | E64 | In `forecast-fixtures.test.ts`: the same commands with the four costs added in reverse order, and with `setIncome` sent first | The forecast's `usableTotal`, `endBalance`, `gapCents`, `firstShortDay` and `pocketShortfall` equal those of E63, and each `days` entry equals E63's once each cost id is replaced by its label and each `missing` list is sorted by that label. Combined is complete on every day in both. Both also give the literals of E1: Day 7 $33, Day 14 −$37, `firstShortDay` Day 11 at −$7, `gapCents` 3700 and `usableTotal` $178. `unresolved` is left out because its order follows `input.costs` |
 | E65 | `toForecastInput(emptySession)`, and of a session with a plan and no snapshot | null in both cases |
 | E66 | `toForecastInput(danaExampleSession)` | Deep-equals `danaOriginal`. Its keys are exactly `window`, `snapshot`, `costs`, `withdrawals`, `effectiveInstallments` and `confirmedTerms`, so the expected pay is not in it |
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on c2aa85f, rerun by the coordinator (229 unit tests in 12 files, export checks, 35 Chromium browser tests); matrix: E1 to E22 and E64 in `forecast-fixtures.test.ts`, E23 to E38 in `format-money.test.ts`, E39 to E63, E49b, E65 and E66 in `apply.test.ts`, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, all four fixed in c2aa85f (exhaustive switches through `assertNever`, no zero fallback in `forecast`, `formatAmount` refuses a negative, repeats removed by entry). Departures from the ticket's text: tests import from `vite-plus/test`; `tsconfig.json` lib raised to ES2023 for `toSorted`, so no lint exemption remains under `src/`; an internal `Reject` class carries rejections; added `assert-never.ts`, not in the file table; E38 now asserts that a bare number throws; `forecast` calls `unbuilt()` for any listed cost with an unknown amount, no date or a bank or unknown route, paid or not; unverified: none.
