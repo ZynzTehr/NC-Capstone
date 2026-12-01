@@ -4,7 +4,7 @@
 
 **Blocked by:** 04, 06, 09
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,24 +16,24 @@
 
 **Decision references:** spec: Revised Plan; One static document (the leave rules, `pagehide`, the error boundary, a screen that cannot be shown with the current session); Session and updates (first three bullets); Forecast rules (the money picture leads with the combined gap; a negative balance; `formatMoney` and `ProjectedAmount`); Domain model (the loaded Dana and Renee examples); Shared parts and accessibility (`ProjectedAmount` is built here); Build, check and deploy (where the cross-cutting pieces are built, ticket 10); Open Points rows on Dana's pockets, on the two lines beneath the headline, and on the fixture start date; Scope control (the Dec 1 shrink, load Dana only); Testing Decisions (AC3 and AC9 rows). PRD: FR02, FR03, FR07, FR08, AC3, AC9, the Dana and Renee fixtures. `CONTEXT.md`: Key decisions on the headline figure, on unresolved costs and on the leave-page prompt. `DESIGN.md`: Screens (Will my money last?, Clear my work); States (Filled, Partial, Unresolved, Fictional); Words; Type. `.agents/rules/product-invariants.md`: 1, 2, 4, 5, 9. `.agents/rules/authored-content.md`: 5, 6. Ticket 03: Types, Functions, Money format rules, Fixtures. Ticket 04: rules U1 to U12. Ticket 09: `SheetView`, the preview screen. Review round 2: F115, F116.
 
-- [ ] The files under Target files exist.
-- [ ] The session lives in one store, mounted outside the error boundary, and changes only through `dispatch`, which calls `apply`. No screen changes a session any other way.
-- [ ] Loading an example sends `loadExample`. Both examples load, and the strip reads FICTIONAL on every screen while `session.fictional` is not null.
-- [ ] `moneyPicture` has the signature and follows the rules in the section "The money picture model", and the screen draws that model in the order written under "The money picture screen".
-- [ ] Every balance figure on the money picture is drawn by `ProjectedAmount` from a `MoneyText` that `formatMoney` returned. The snapshot's cash and card amounts are `formatAmount` text. No file under `src/ui/` builds a `MoneyText` by hand or turns a bare number into money text for a balance.
-- [ ] Every status word on the money picture is the word in the section "Words shared with the entry screen and paper", letter for letter.
-- [ ] `SheetView`'s money cell draws through `ProjectedAmount`.
-- [ ] Clear my work asks first, names the four things clearing cannot reach, and clears only this app's session.
-- [ ] Leave rules L1 to L5 hold.
-- [ ] The named check passes: `pnpm check` runs the e2e suite `fictional-example` and it is green.
-- [ ] Row F11 passes: a screen that throws keeps the session.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Expected figures in the tests are the PRD's literals, written in the test. A failing expectation stops the ticket, which asks the owner.
-- [ ] This ticket uses nothing that ticket 05 builds. It sends no withdrawal command and no `replaceSnapshot`.
-- [ ] This ticket adds no field a person can type into, so it adds no seed to the seeded journey.
-- [ ] The suite runs under the privacy guard from ticket 02 and the shared accessibility fixture from ticket 06 on every screen and state it visits.
-- [ ] The working name of the site appears in no file this ticket adds.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] The files under Target files exist.
+- [x] The session lives in one store, mounted outside the error boundary, and changes only through `dispatch`, which calls `apply`. No screen changes a session any other way.
+- [x] Loading an example sends `loadExample`. Both examples load, and the strip reads FICTIONAL on every screen while `session.fictional` is not null.
+- [x] `moneyPicture` has the signature and follows the rules in the section "The money picture model", and the screen draws that model in the order written under "The money picture screen".
+- [x] Every balance figure on the money picture is drawn by `ProjectedAmount` from a `MoneyText` that `formatMoney` returned. The snapshot's cash and card amounts are `formatAmount` text. No file under `src/ui/` builds a `MoneyText` by hand or turns a bare number into money text for a balance.
+- [x] Every status word on the money picture is the word in the section "Words shared with the entry screen and paper", letter for letter.
+- [x] `SheetView`'s money cell draws through `ProjectedAmount`.
+- [x] Clear my work asks first, names the four things clearing cannot reach, and clears only this app's session.
+- [x] Leave rules L1 to L5 hold.
+- [x] The named check passes: `pnpm check` runs the e2e suite `fictional-example` and it is green.
+- [x] Row F11 passes: a screen that throws keeps the session.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Expected figures in the tests are the PRD's literals, written in the test. A failing expectation stops the ticket, which asks the owner.
+- [x] This ticket uses nothing that ticket 05 builds. It sends no withdrawal command and no `replaceSnapshot`.
+- [x] This ticket adds no field a person can type into, so it adds no seed to the seeded journey.
+- [x] The suite runs under the privacy guard from ticket 02 and the shared accessibility fixture from ticket 06 on every screen and state it visits.
+- [x] The working name of the site appears in no file this ticket adds.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 **Why ticket 05 is not a blocker.** Review finding F115 asked whether this ticket should also wait for ticket 05. It does not. The two loaded examples have no withdrawal record and one snapshot, so no rule from ticket 05 is reached. The spec's After column stands.
 
@@ -361,3 +361,7 @@ Rows C and M are unit rows. Rows F run on the export under the privacy guard and
 | F14 | Dana loaded, then in the page a `pagehide` event, then a `pageshow` event with `persisted` true | Start is shown. The strip does not read `FICTIONAL`. Start has no `Back to my money picture` |
 | F15 | Dana loaded, `Print a blank week sheet` from the money picture, then `Print this sheet` with the print call stubbed | Under print media the sheet's strip does not hold `FICTIONAL`, because the blank sheet holds no example data. After the print call the neutral line shows, and Back shows the money picture with `−$37 short` |
 | F16 | The chooser, the money picture for Dana and for Renee, and both states of the clear screen, under the shared accessibility fixture | Zero axe violations, no sideways scroll, every control at least 44 by 44 CSS pixels, and reflow at 320px, at 1280px and at 200 percent |
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on 59f04eb, rerun by the coordinator (499 unit tests in 31 files, 135 Chromium browser tests, 131 of 134 on WebKit); matrix: C1 to C3 in `can-load-example.test.ts`, M1 to M13 in `money-picture.test.ts`, F1 to F16 with F2b and F10b in `e2e/fictional-example.spec.ts`, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, all fixed in 59f04eb (Keep my work goes back one history entry; FICTIONAL prints at the top of a screen while an example is loaded; the title follows the heading after a clear; a row for leave rule L3). Figures match the PRD: Dana ends Day 14 at minus $37 with the first short day on Day 11 at minus $7; Renee ends at minus $30 with the first short day on Day 12 at minus $10. Departures: the shell scan now allows `history.back()` with no argument, in one helper, so that Keep my work can go back; the screen is named `picture`; `examples` was added to the screen ids; `Memory` now holds the session; earlier suites were updated for the new entry with no expectation removed. Carried forward to tickets 17 and 19: an end figure of exactly $0 reads as no short day, and a zero buffer must not read as safe. unverified: no screen was looked at by eye by the implementer; Safari, a phone browser and a real back/forward cache restore were not tried; the leave prompt is covered on Chromium only.
