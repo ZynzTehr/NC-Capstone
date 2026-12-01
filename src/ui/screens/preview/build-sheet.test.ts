@@ -1,0 +1,51 @@
+// src/ui/screens/preview/build-sheet.test.ts
+// Rows for sheetCanShow and copyCanShow.
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
+import { emptySession } from '../../../packages/domain'
+import { emptySubject, type Memory, type SheetSubject } from '../../shell/memory'
+import { copyCanShow, sheetCanShow } from './build-sheet'
+
+const memoryFor = (sheet: SheetSubject | null): Memory => ({
+  subject: { ...emptySubject, sheet },
+  session: emptySession,
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('sheetCanShow', () => {
+  test('a null subject, an unknown ref and a null ref are false', () => {
+    expect(sheetCanShow(memoryFor(null))).toBe(false)
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'nope' }))).toBe(false)
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: null }))).toBe(false)
+  })
+  test('the blank sheet and a current route sheet are true', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    expect(sheetCanShow(memoryFor({ kind: 'blankWeekSheet', ref: null }))).toBe(true)
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'san-mateo' }))).toBe(true)
+    expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'somewhere-else' }))).toBe(true)
+  })
+  test('a stale checklist subject is false and a stale route card is true', () => {
+    vi.setSystemTime(new Date('2026-12-26T12:00:00'))
+    expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'san-mateo' }))).toBe(false)
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'san-mateo' }))).toBe(true)
+  })
+  test('a builder that throws is true, so the error boundary handles it', () => {
+    vi.spyOn(Date.prototype, 'getFullYear').mockImplementation(() => {
+      throw new Error('planted by test')
+    })
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'san-mateo' }))).toBe(true)
+  })
+})
+
+describe('copyCanShow', () => {
+  test('is true only for a sheet with a copy-by-hand section', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    expect(copyCanShow(memoryFor({ kind: 'blankWeekSheet', ref: null }))).toBe(true)
+    expect(copyCanShow(memoryFor({ kind: 'routeCard', ref: 'san-mateo' }))).toBe(false)
+    expect(copyCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'san-mateo' }))).toBe(false)
+    expect(copyCanShow(memoryFor(null))).toBe(false)
+  })
+})

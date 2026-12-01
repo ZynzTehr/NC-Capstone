@@ -44,7 +44,7 @@ export const sanMateo: RouteRecord = {
   intro: [
     'San Mateo County lists these ways to apply for CalFresh: online, by mail, by phone, by fax and in person.',
     "The county's page has the current details for each one. This site does not copy phone numbers, addresses or hours.",
-    'These steps are for San Mateo County only. No other county uses them.',
+    'These steps are for San Mateo County only. Do not use them for another county.',
   ],
   channels: [
     {

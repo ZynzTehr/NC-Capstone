@@ -9,6 +9,7 @@ import { buildSheet } from './build-sheet'
 import styles from './preview.module.css'
 
 const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
 
 export function Preview(): ReactElement {
   const navigate = useNavigate()
@@ -25,6 +26,8 @@ export function Preview(): ReactElement {
     setAsked(true)
   }
 
+  const copyable = sheet.sections.some((section) => section.copyByHand)
+
   return (
     <>
       <div className="screen-only">
@@ -33,7 +36,7 @@ export function Preview(): ReactElement {
         <button type="button" className={controls.primary} onClick={print}>
           Print this sheet
         </button>
-        {sheet.sections.some((section) => section.copyByHand) ? (
+        {copyable ? (
           <button type="button" className={controls.plain} onClick={() => navigate('copy')}>
             Copy by hand instead
           </button>
@@ -41,7 +44,7 @@ export function Preview(): ReactElement {
         <button type="button" className={`${controls.plain} ${styles.second}`} onClick={() => navigate('start')}>
           Back to start
         </button>
-        <output className={styles.status}>{asked ? AFTER_PRINT : ''}</output>
+        <output className={styles.status}>{asked ? (copyable ? AFTER_PRINT : AFTER_PRINT_PLAIN) : ''}</output>
       </div>
       <SheetView sheet={sheet} />
     </>

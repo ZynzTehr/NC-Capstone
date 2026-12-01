@@ -1,6 +1,6 @@
 // src/ui/screens/preview/build-sheet.ts
 import { siteUrl } from '../../../../app.config'
-import { register, route } from '../../../packages/content/index'
+import { route } from '../../../packages/content/index'
 import { blankWeekSheet, foodChecklistSheet, routeCardSheet, type SheetModel } from '../../../packages/sheets/index'
 import type { Memory, SheetSubject } from '../../shell/memory'
 import { todayLocal } from '../../shell/today'
@@ -18,14 +18,25 @@ function build(subject: SheetSubject | null): SheetModel | null {
   return subject.kind === 'routeCard' ? routeCardSheet(view, input) : foodChecklistSheet(view, input)
 }
 
-/** The kinds the preview and copy screens can build from memory. Later tickets add theirs.
- *  It reads no clock: a route sheet needs only the id of a route record. */
+/** True when the builder gives a sheet that passes `wanted`. A builder that throws counts as true, so the screen
+ *  renders and the error boundary handles the fault. */
+function canBuild(memory: Memory, wanted: (sheet: SheetModel) => boolean): boolean {
+  try {
+    const sheet = build(memory.subject.sheet)
+    return sheet !== null && wanted(sheet)
+  } catch {
+    return true
+  }
+}
+
+/** The kinds the preview screen can build from memory. Later tickets add theirs. */
 export function sheetCanShow(memory: Memory): boolean {
-  const subject = memory.subject.sheet
-  if (subject === null) return false
-  if (subject.kind === 'blankWeekSheet') return true
-  if (subject.kind !== 'routeCard' && subject.kind !== 'foodNowChecklist') return false
-  return register.some((record) => record.kind === 'route' && record.id === subject.ref)
+  return canBuild(memory, () => true)
+}
+
+/** The copy screen needs a sheet with at least one section to copy by hand. */
+export function copyCanShow(memory: Memory): boolean {
+  return canBuild(memory, (sheet) => sheet.sections.some((section) => section.copyByHand))
 }
 
 export function buildSheet(subject: SheetSubject | null): SheetModel {

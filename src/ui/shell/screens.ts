@@ -8,7 +8,7 @@ import { Food } from '../screens/food/food'
 import { foodCanShow } from '../screens/food/can-show'
 import { Money } from '../screens/money/money'
 import { Preview } from '../screens/preview/preview'
-import { sheetCanShow } from '../screens/preview/build-sheet'
+import { copyCanShow, sheetCanShow } from '../screens/preview/build-sheet'
 import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
 import { toForecastInput } from '../../packages/domain'
@@ -38,7 +38,7 @@ export const screens: Registry = {
   routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes },
   food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
   sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview },
-  copy: { id: 'copy', title: 'Copy by hand', canShow: sheetCanShow, Component: Copy },
+  copy: { id: 'copy', title: 'Copy by hand', canShow: copyCanShow, Component: Copy },
   examples: { id: 'examples', title: 'Try a fictional example', canShow: () => true, Component: Examples },
   picture: {
     id: 'picture',

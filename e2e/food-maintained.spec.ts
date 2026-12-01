@@ -9,7 +9,7 @@ test.use({ viewport: { width: 360, height: 740 } })
 
 const NEW_TAB = '(opens the official site in a new tab)'
 const NOT_WORKING = 'Link not working? The official addresses are written out under Official sources on this page.'
-const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const AFTER_PRINT = 'If nothing printed, your work is still here.'
 const AGENCY = 'The agency decides eligibility and timing. This site does not.'
 const SM_PLACE = 'San Mateo County, California · CalFresh'
 const IN_PLACE = 'Indiana · SNAP'
@@ -185,7 +185,7 @@ test('M2 the San Mateo screen', async ({ page, a11y }) => {
   for (const line of [
     'San Mateo County lists these ways to apply for CalFresh: online, by mail, by phone, by fax and in person.',
     "The county's page has the current details for each one. This site does not copy phone numbers, addresses or hours.",
-    'These steps are for San Mateo County only. No other county uses them.',
+    'These steps are for San Mateo County only. Do not use them for another county.',
     ...HANDOFF,
     "The county's page links to BenefitsCal, the official website for applying online.",
     'No answer is not a denial, a new application, a later deadline or money received.',
@@ -425,11 +425,13 @@ test('M12 the food checklist for San Mateo and for Indiana', async ({ page, brow
   for (const [place, address, file] of [
     [SM_PLACE, SECOND_HARVEST, 'food-checklist-san-mateo.pdf'],
     [IN_PLACE, EMERGENCY, 'food-checklist-indiana.pdf'],
+    ['Somewhere else', EMERGENCY, 'food-checklist-somewhere-else.pdf'],
   ] as const) {
     await openSheet(page, place, 'Print the food checklist', 'Before I go for food: checklist')
     await expectSheetText(page, [
       'Before I go for food: checklist',
       place.split(' · ')[0] ?? '',
+      'Official sources checked November 25 2026.',
       address,
       'Check each of these before you travel. Write what you find.',
       ...CHECK_ROWS,
@@ -505,4 +507,55 @@ test('M16 Back after choosing another place shows the place the holder has', asy
   await expect(heading(page, 'Start food assistance')).toBeFocused()
   await expect(page.locator('main').getByText(IN_PLACE, { exact: true })).toBeVisible()
   await expect(page.locator('main').getByText(SM_PLACE, { exact: true })).toHaveCount(0)
+})
+
+test('M17 a checklist button pressed after the route went stale lands on Start', async ({ page, a11y }) => {
+  a11y.notApplicable('M17 repeats screens that M2 and M13 check')
+  await openFood(page, SM_PLACE, '2026-12-25')
+  await page.clock.setFixedTime(new Date('2026-12-26T12:00:00'))
+  await tabTo(page, 'Print the food checklist')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: /something went wrong/i })).toHaveCount(0)
+})
+
+test('M18 Back to a copy entry whose sheet has nothing to copy lands on Start', async ({ page, a11y }) => {
+  a11y.notApplicable('M18 repeats screens that P8 and M9 check')
+  await openStart(page)
+  await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  await page.getByRole('button', { name: 'Copy by hand instead' }).click()
+  await expect(heading(page, 'Copy by hand')).toBeFocused()
+  await page.getByRole('button', { name: 'Back to the sheet' }).click()
+  await page.getByRole('button', { name: 'Back to start' }).click()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await tabTo(page, 'Start food assistance')
+  await page.keyboard.press('Enter')
+  await tabTo(page, SM_PLACE)
+  await page.keyboard.press('Enter')
+  await tabTo(page, 'Print this route card')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, SM_TITLE)).toBeFocused()
+  for (let step = 0; step < 5; step += 1) await page.goBack()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: /something went wrong/i })).toHaveCount(0)
+})
+
+test('M19 neighbouring foot actions do not touch', async ({ page, a11y }) => {
+  a11y.notApplicable('M19 repeats Start, which S1 checks')
+  await openStart(page)
+  const boxes = await page.locator('footer button').evaluateAll((elements) =>
+    elements.map((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect()
+      return { left, right, top, bottom }
+    }),
+  )
+  expect(boxes.length).toBeGreaterThanOrEqual(2)
+  for (const [index, box] of boxes.entries()) {
+    const next = boxes[index + 1]
+    if (next === undefined) continue
+    const apart = next.left - box.right >= 8 || box.left - next.right >= 8
+    const otherLine = next.top >= box.bottom || box.top >= next.bottom
+    expect(apart || otherLine).toBe(true)
+  }
 })

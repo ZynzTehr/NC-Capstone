@@ -6,6 +6,12 @@ import { routeCardSheet } from './route-card'
 import { toPlainText } from './to-plain-text'
 import type { SheetModel } from './types'
 
+const CHECK_ROWS = [
+  'The location, and how I will get there',
+  'The days and hours it is open, and any holiday closures',
+  'Who can use it, and how to get in',
+  'What I need to bring or show, if anything',
+]
 const input = { siteUrl: 'site.invalid', printDate: '2026-12-02' }
 
 function address(linkId: string): string {
@@ -107,7 +113,7 @@ describe('routeCardSheet', () => {
     expect(text).toContain('The steps for this place were last checked on November 25 2026.')
     expect(text).toContain('Official sources')
     for (const id of ['sm-apply', 'sm-verify', 'sm-offices', 'second-harvest']) expect(text).toContain(address(id))
-    for (const absent of ['Ways to apply', 'Online', 'By mail', 'By fax', 'In person'])
+    for (const absent of ['Ways to apply', 'Online', 'By mail', 'By phone', 'By fax', 'In person'])
       expect(text).not.toContain(absent)
   })
 })
@@ -128,6 +134,7 @@ describe('foodChecklistSheet', () => {
       expectInOrder(read(sheet), [
         'Before I go for food: checklist',
         place,
+        'Official sources checked November 25 2026.',
         'Check each of these before you travel. Write what you find.',
         '[ ] The location, and how I will get there',
         '[ ] The days and hours it is open, and any holiday closures',
@@ -141,6 +148,21 @@ describe('foodChecklistSheet', () => {
     expect(read(second)).toContain(address('emergency-food'))
     expect(read(second)).not.toContain('Second Harvest')
     expect(second.footer.versions).toEqual([{ id: 'indiana', version: 1 }])
+  })
+
+  test('K6 the checklist for Somewhere else', () => {
+    const sheet = foodChecklistSheet(view('somewhere-else'), input)
+    if (sheet === null) throw new Error('expected a sheet')
+    expect(ids(sheet)).toEqual(['place'])
+    expectInOrder(read(sheet), [
+      'Before I go for food: checklist',
+      'Somewhere else',
+      'Official sources checked November 25 2026.',
+      address('emergency-food'),
+      ...CHECK_ROWS.map((row) => `[ ] ${row}`),
+      'What I found',
+    ])
+    expect(sheet.footer.versions).toEqual([{ id: 'somewhere-else', version: 1 }])
   })
 
   test('K7 a stale or withdrawn view has no checklist', () => {

@@ -21,6 +21,14 @@
   border-top: var(--edge) solid var(--rule);
 }
 
+@media screen {
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+  }
+}
+
 @media print {
   .column {
     max-width: none;

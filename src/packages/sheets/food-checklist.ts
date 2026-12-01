@@ -24,6 +24,7 @@ export function foodChecklistSheet(view: RouteView, input: { siteUrl: string; pr
         boxed: false,
         copyByHand: false,
         blocks: [
+          { kind: 'paragraph', text: head.checkedLine },
           { kind: 'source', label: foodNow.link.label, url: foodNow.link.url },
           { kind: 'paragraph', text: foodChecklistIntro },
           { kind: 'checklist', items: foodChecklistRows },
