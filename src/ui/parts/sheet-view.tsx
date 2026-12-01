@@ -54,8 +54,8 @@ function ValueView(props: { value: LineValue }): ReactElement {
   )
 }
 
-function Scroller(props: { label: string; whole?: boolean; joined?: boolean; children: ReactElement }): ReactElement {
-  const kept = [styles.scroller, props.whole === true ? styles.whole : '', props.joined === true ? styles.joined : '']
+function Scroller(props: { label: string; joined?: boolean; children: ReactElement }): ReactElement {
+  const kept = [styles.scroller, props.joined === true ? styles.joined : '']
   const classes = kept.join(' ')
   return (
     <section tabIndex={0} aria-label={props.label} className={classes}>
@@ -87,7 +87,7 @@ function NumberedRow(props: { line: NumberedLine; newValuesColumn: boolean }): R
   )
 }
 
-function BlockView(props: { block: Block; heading: string; whole: boolean }): ReactElement {
+function BlockView(props: { block: Block; heading: string; filled: boolean }): ReactElement {
   const { block } = props
   switch (block.kind) {
     case 'paragraph':
@@ -115,7 +115,7 @@ function BlockView(props: { block: Block; heading: string; whole: boolean }): Re
       )
     case 'numbered':
       return (
-        <Scroller label={`${props.heading}, the lines to copy`} joined={props.whole}>
+        <Scroller label={`${props.heading}, the lines to copy`} joined={props.filled}>
           <table className={styles.table}>
             <thead className={styles.head}>
               <tr>
@@ -135,7 +135,7 @@ function BlockView(props: { block: Block; heading: string; whole: boolean }): Re
       )
     case 'table':
       return (
-        <Scroller label={block.caption} whole={props.whole}>
+        <Scroller label={block.caption}>
           <table className={styles.table}>
             <caption className={styles.caption}>{block.caption}</caption>
             <thead className={styles.head}>
@@ -193,8 +193,8 @@ function BlockView(props: { block: Block; heading: string; whole: boolean }): Re
   }
 }
 
-/** The blank sheet keeps its page count, so its return block and table may still break. A filled sheet keeps both
- *  whole when they fit. A section that holds a table kept whole on its own, so the section itself may start on one page and go on to the next. */
+/** The costs section holds the day-by-day table, which breaks between rows and repeats its header. The blank sheet
+ *  also lets its return block break, to keep its page count. A filled return block is whole when it fits a page. */
 const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs']
 
 function SectionView(props: { section: SheetSection; filled: boolean }): ReactElement {
@@ -210,7 +210,7 @@ function SectionView(props: { section: SheetSection; filled: boolean }): ReactEl
         {section.heading}
       </h2>
       {section.blocks.map((block, index) => (
-        <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} whole={props.filled} />
+        <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} filled={props.filled} />
       ))}
     </section>
   )

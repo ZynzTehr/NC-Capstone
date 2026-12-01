@@ -366,9 +366,12 @@
     overflow: visible;
   }
 
-  /* A table that fits on a page moves to the next page whole, with its caption. */
-  .whole {
-    break-inside: avoid;
+  /* In the day-by-day table the figure and the line that qualifies it share a row when they fit, to save paper. */
+  .table td [data-projected] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 2mm;
   }
 
   /* The numbered lines never end a page just before the lines printed beneath them, so the Check line is not

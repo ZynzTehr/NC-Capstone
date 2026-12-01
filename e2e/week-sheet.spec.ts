@@ -144,12 +144,17 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
   await expectFilledSheet(page)
   const pages = await writePdf(page, 'artifacts/week-sheet/k1-dana-example.pdf')
   if (pages !== null) {
-    // The day-by-day table is whole on the page of its caption.
-    const table = pageOf(pages, 'Combined money at the end of the day')
-    expect(pageOf(pages, 'Day by day')).toBe(table)
-    for (const day of ['Day 2, Wed Dec 2', 'Day 4, Fri Dec 4', 'Day 8, Tue Dec 8', 'Day 13, Sun Dec 13']) {
-      expect(pages[table]).toContain(squash(day))
+    // The day-by-day table may run on to the next page. Its caption stays with the first rows, and its header
+    // repeats on every page it runs to.
+    const header = 'Combined money at the end of the day'
+    const first = pageOf(pages, 'Day by day')
+    expect(pageOf(pages, header)).toBe(first)
+    expect(pages[first]).toContain(squash('Day 2, Wed Dec 2'))
+    for (let index = first; index <= pageOf(pages, 'Day 13, Sun Dec 13'); index += 1) {
+      expect(pages[index]).toContain(squash(header))
     }
+    // Page count: kept down so that paper is not wasted.
+    expect(pages.length).toBeLessThanOrEqual(4)
     // The return block is taller than a page here. No Check line is left without value rows above it.
     expect(pageOf(pages, 'To continue on the website')).toBeLessThan(pageOf(pages, 'compare the Check line'))
     const check = pageOf(pages, 'compare the Check line')
@@ -180,7 +185,8 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   const typed = await sectionTexts(page)
   expect(typed).toHaveLength(6)
   expect(typed).toEqual(example)
-  await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
+  const typedPages = await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
+  if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(4)
   await a11y.check('sheet/filled')
 })
 
@@ -294,6 +300,9 @@ test('K7 a cost with no known amount keeps its line in the check line and the pl
     expect(pageOf(pages, 'Source versions')).toBe(block)
     expect(pageOf(pages, 'compare the Check line')).toBe(block)
     expect(pageOf(pages, 'Phone, amount not known', true)).toBe(block)
+    // Four pages is the least this sheet reaches: its return block does not fit beside the table's last rows,
+    // and the notes do not fit beneath the return block.
+    expect(pages.length).toBeLessThanOrEqual(4)
   }
   await page.getByRole('button', { name: 'Copy by hand instead' }).click()
   const text = (await page.locator('main pre').textContent()) ?? ''
@@ -467,7 +476,8 @@ test('K11 under print media at Letter size the strip, the footer and the rules a
       backgrounds: [...backgrounds],
       small,
       rows: [...document.querySelectorAll('[data-sheet-row]')].map((el) => getComputedStyle(el).breakInside),
-      table: getComputedStyle(document.querySelector('section[aria-label="Day by day"]') ?? sheet).breakInside,
+      header: getComputedStyle(document.querySelector('section[aria-label="Day by day"] thead') ?? sheet).display,
+      caption: getComputedStyle(document.querySelector('section[aria-label="Day by day"] caption') ?? sheet).breakAfter,
       sections: [...document.querySelectorAll('[data-sheet-section]')]
         .filter((el) => el.getAttribute('aria-labelledby') !== 'sheet-costs')
         .map((el) => getComputedStyle(el).breakInside),
@@ -475,7 +485,8 @@ test('K11 under print media at Letter size the strip, the footer and the rules a
   })
   expect(found?.rows.length).toBeGreaterThan(30)
   expect(new Set([...(found?.rows ?? []), ...(found?.sections ?? [])])).toEqual(new Set(['avoid']))
-  expect(found?.table).toBe('avoid')
+  expect(found?.header).toBe('table-header-group')
+  expect(found?.caption).toBe('avoid')
   expect(found?.colours).toEqual(['rgb(0, 0, 0)'])
   expect(
     (found?.backgrounds ?? []).filter((value) => value !== 'rgba(0, 0, 0, 0)' && value !== 'rgb(255, 255, 255)'),
