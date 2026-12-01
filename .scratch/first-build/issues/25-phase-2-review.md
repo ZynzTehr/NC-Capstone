@@ -4,7 +4,11 @@
 
 **Blocked by:** 14, 15, 23
 
-**Status:** ready-for-human
+**Status:** claimed
+
+**Claimed by:** claude@local, 2026-12-01
+
+**Baseline:** e4b74e9d0f74171d33ba8a0a6fe2131194605ef6
 
 **Phase:** 2
 
