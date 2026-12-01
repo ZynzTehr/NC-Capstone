@@ -4,7 +4,7 @@
 
 **Blocked by:** 14, 15, 23
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-12-01
 
@@ -53,7 +53,7 @@ The phase 2 Exit, as the spec states it: by Friday Dec 4 `pnpm check` passes, in
 - [ ] (Not done at Gate 2, carried to ticket 35.) The owner has read the fixed strings that tickets 14, 15 and 23 add, as the spec's Content register asks of each phase's gate: the field labels, the error messages, the word maps and the fixed lines of the sheet.
 - [x] The owner has confirmed or changed each reading listed in the Readings section. A change is written into the ticket it touches before phase 3 starts.
 - [x] The Open Points rows that the spec settles at Gate 2 are settled and written into the tickets they name: a past one-time cost marked "still owed" (26), whether "drop" is offered for a past deferred installment (26), an update dated outside the plan (26), what "the demo build" means and where `privacy-audit` runs (31), and the withdrawn-route browser case (29). The Open Points rows first due at Gate 1 for tickets 16, 17, 18, 19 and 22 are settled the same way, because those tickets are now phase 3.
-- [ ] (In progress on 2026-12-01.) The phase 3 outlines are filled in, in place: tickets 11, 12, 16 to 22, 24 and 26 to 35 each meet the readiness standard, and each is marked `ready-for-agent` or `ready-for-human`.
+- [x] The phase 3 outlines are filled in, in place: tickets 11, 12, 16 to 22, 24 and 26 to 35 each meet the readiness standard, and each is marked `ready-for-agent` or `ready-for-human`.
 - [x] If ticket 15 was not done at the end of Thu Dec 3, the shrink in the spec's Scope control was applied to ticket 23 before it was claimed, and the Evidence table says what was left out. Otherwise the row says the shrink was not used.
 - [x] Anything this gate could not verify is listed under Unverified, in words, and is carried to ticket 35.
 
@@ -117,3 +117,7 @@ The spec's acceptance table was written before the Revised Plan and places these
 ## Sign-off
 
 Owner, date: signed off in the session ("walk done, everything passed, sign off gate 2"), 2026-12-01. Gate 2 passed with the items under Unverified carried to ticket 35.
+
+## Comments
+
+- Done 2026-12-01: `vp run check` exit 0 on d4d7953, rerun by the coordinator (658 unit tests in 42 files, 215 Chromium browser tests, 214 on WebKit with P9 skipped); the demonstration address serves `build-commit` d4d7953; review: five-lens review of the phase diff with a skeptic per lens, one blocker and seven concerns fixed in ac50aef, one review of that fix, its one blocker fixed in d4d7953; the owner's walk and sign-off are in the Evidence table. Phase 3 tickets 11, 12, 16 to 22, 24 and 26 to 35 are filled in: each was written by one agent, checked against the readiness standard by a second who recomputed its figures by hand, then edited twice to agree with the others, first from six conflict ledgers and then from a second trace of what still disagreed. The build order is 16, 18, 17, 19, 20, 21, 22, 26, 27, 28, 29, 11, 12, 24, 30, 31, 32, 33, 34, 35; the first ticket in that order that needs a shared piece creates it. Tickets 17 and 19 are built in two steps each. The owner's decisions made while the tickets were written, all on 2026-12-01: the hardship fee figures of ticket 18 are approved as test data, a fee dated on a paid day is dropped with it, and a cost with a hardship request locks its issuer and schedule; the source check of both card examples moves to Gate 3, and the guide page caps are 4, 2 and 7; ticket 22 keeps its full form and a 5 page cap, with its box last in the list; ticket 17's wording is a register record with an authored source and no outside link, both request wordings are limited to 600 characters and 12 lines, and Dana's sheet may reach 5 pages with the requests box ticked; `replaceSnapshot` is unchanged; ticket 11 stays at Verify 1; ticket 32's link-check script is dropped; page caps for several added sections ticked together are not asserted and ticket 24 measures them. Open at this gate and carried to ticket 35: the items under Unverified, and the owner's reading of the fixed strings of tickets 14, 15 and 23. The eight hosts ticket 31 checks are still the outline's list and await the owner's confirmation.
