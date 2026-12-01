@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,23 +16,23 @@
 
 **Decision references:** spec: Revised Plan; One static document (the bullet on a browser that cannot run the app); Module layout (the `content` exports and boundaries); Content register; Privacy by construction (the row Outbound links leak nothing); Shared parts and accessibility (`ExternalLink` is built here); Build, check and deploy (`check-content` and the deploy script); Testing Decisions (AC2 row); Open Points rows on the source index, on a stale record and a withdrawal-only deploy, and on what "food help" links to. PRD: FR01, FR05, FR10, AC2, AC10, the sections "The problem and the value" and "Start the official food assistance route". `DESIGN.md`: Screens (Choose my assistance route, Start food assistance), States (Stale content, Withdrawn route, Outside link), Words, sketches w2 and w5. `CONTEXT.md`: Domain terms (route, entry-only), Key decision on locations. `.agents/rules/authored-content.md`: 1, 2, 3, 4, 6, 7. `.agents/rules/product-invariants.md`: 5, 7, 8. Ticket 06: Screen id table, History rules, the holder, the accessibility fixture. Review round 2: F112.
 
-- [ ] `src/packages/content/types.ts` matches the Content register schema section exactly: every name, field and meaning.
-- [ ] The shipped register holds exactly one record, `somewhere-else`, value for value as written under The record. Its two addresses are the only addresses in the register.
-- [ ] `routes`, `route`, `validateRegister`, `checkContent`, `daysFrom` and `longDate` have the signatures in the Functions section and follow the rules written under them.
-- [ ] `src/packages/content/` imports nothing from `domain`, `sheets` or the UI, and nothing imports the JSON files in `docs/product/`.
-- [ ] Every relative import inside `src/packages/content/`, test files included, is written with its `.ts` extension, and every type-only import there is an `import type`. `node scripts/check-content.ts` starts with no module error.
-- [ ] Every outside link in the app is rendered by `ExternalLink` from a link object in the register. No address is typed anywhere else under `src/ui/`.
-- [ ] The route chooser and the food screen match the Screens section, string for string, and are registered as `routes` and `food`. Start now shows the entry `Start food assistance`.
-- [ ] The food screen shows no worksheet offer. Ticket 21 adds it.
-- [ ] `index.html` holds the older-browser notice as written, and the app removes it when it starts.
-- [ ] `scripts/check-content.ts` exists, runs as `node scripts/check-content.ts` and as `pnpm check:content`, exits with a failure on a stale record that is not withdrawn, and the deploy script runs it after its header check and before the upload, stopping with no upload when it fails. The reviewer confirms the order by reading the script. This ticket runs no deploy.
-- [ ] The banned-phrase test holds the closed list under Banned phrases and finds nothing in the content module. `scripts/fallback-notice.test.ts` finds nothing in the notice and holds the notice to the register.
-- [ ] The named checks pass: `pnpm check` runs the e2e suite `food-entry-only` (file `e2e/food-entry-only.spec.ts`) and the unit suite `route-content` (file `src/packages/content/route-content.test.ts`), and both are green. The unit tests in `scripts/fallback-notice.test.ts` and `scripts/check-content.test.ts` run in the same command and are green.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] No fee, phone number, fax number, street address, opening hour, deadline or office is written in any record. The checked date of the record is `2026-11-25` and this ticket does not change it. The owner stamps it at Gate 1.
-- [ ] This ticket adds no field, so it adds no seed to the seeded journey.
-- [ ] The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `src/packages/content/types.ts` matches the Content register schema section exactly: every name, field and meaning.
+- [x] The shipped register holds exactly one record, `somewhere-else`, value for value as written under The record. Its two addresses are the only addresses in the register.
+- [x] `routes`, `route`, `validateRegister`, `checkContent`, `daysFrom` and `longDate` have the signatures in the Functions section and follow the rules written under them.
+- [x] `src/packages/content/` imports nothing from `domain`, `sheets` or the UI, and nothing imports the JSON files in `docs/product/`.
+- [x] Every relative import inside `src/packages/content/`, test files included, is written with its `.ts` extension, and every type-only import there is an `import type`. `node scripts/check-content.ts` starts with no module error.
+- [x] Every outside link in the app is rendered by `ExternalLink` from a link object in the register. No address is typed anywhere else under `src/ui/`.
+- [x] The route chooser and the food screen match the Screens section, string for string, and are registered as `routes` and `food`. Start now shows the entry `Start food assistance`.
+- [x] The food screen shows no worksheet offer. Ticket 21 adds it.
+- [x] `index.html` holds the older-browser notice as written, and the app removes it when it starts.
+- [x] `scripts/check-content.ts` exists, runs as `node scripts/check-content.ts` and as `pnpm check:content`, exits with a failure on a stale record that is not withdrawn, and the deploy script runs it after its header check and before the upload, stopping with no upload when it fails. The reviewer confirms the order by reading the script. This ticket runs no deploy.
+- [x] The banned-phrase test holds the closed list under Banned phrases and finds nothing in the content module. `scripts/fallback-notice.test.ts` finds nothing in the notice and holds the notice to the register.
+- [x] The named checks pass: `pnpm check` runs the e2e suite `food-entry-only` (file `e2e/food-entry-only.spec.ts`) and the unit suite `route-content` (file `src/packages/content/route-content.test.ts`), and both are green. The unit tests in `scripts/fallback-notice.test.ts` and `scripts/check-content.test.ts` run in the same command and are green.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] No fee, phone number, fax number, street address, opening hour, deadline or office is written in any record. The checked date of the record is `2026-11-25` and this ticket does not change it. The owner stamps it at Gate 1.
+- [x] This ticket adds no field, so it adds no seed to the seeded journey.
+- [x] The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -535,3 +535,7 @@ Rows F1 to F14 run under the privacy guard and the accessibility fixture, in a v
 | F14 | After a reload on the food screen, then Forward and Back through the old entries | Start is shown each time. A food entry from the earlier page load never shows a place |
 
 Ticket 08 changes the expected values of rows C2, C3, C4, the second and fourth cases of C13, and F2, once the register holds three records.
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on 7a68cd7, rerun by the coordinator (465 unit tests in 27 files, 98 Chromium browser tests, 94 of 97 on WebKit); matrix: C1 to C13, C15 and C16 in `route-content.test.ts`, C14 and B16 in `scripts/fallback-notice.test.ts`, K1 in `scripts/check-content.test.ts`, C17 and C18 in `can-show.test.ts`, B1 to B15 and B17 in `banned-phrases.test.ts`, F1 to F14 in `e2e/food-entry-only.spec.ts`, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, fixed in 6bf611e and 7a68cd7 (a negation no longer excuses a banned phrase across `and` or `but`; curly apostrophes are read as straight; every start button is pressed in S17; `badUrl` cases added). One authored record, `somewhere-else`, from PRD lines 19, 98 and 128, checked date 2026-11-25. On WebKit the link component opens its address with no Referer (F5, F6); G19 fails there because it uses a scripted popup, not this component. Departures: `route` results are told apart by their keys, not by a `.view` read, because ban B45 flags that text; `routes(today)` ignores `today`; two earlier suites were updated for the new buttons and screens with no expectation removed. For the owner at Gate 1: the start entry says money questions are optional while the chooser says none are asked, and Somewhere else says it also covers every other California county before ticket 08 adds San Mateo; unverified: the chooser and the food screen were not looked at by eye; real Safari was not run.

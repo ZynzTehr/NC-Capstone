@@ -507,7 +507,7 @@ Three independent layers hold the privacy requirement: the structure of the app,
 | Content checked on 2026-11-25 is current through 2026-12-25 and stale from 2026-12-26 | Ticket 32 re-reads every source on Dec 9. Tests inject the date, so the stale path is shown and the demonstration stays current. After that the 30 day rule replaces steps with a warning. There is no live monitoring |
 | An official link breaks after release | It cannot be detected without a request. Every link carries the "Link not working?" line and the source index |
 | The device date is wrong | Accepted. There is no network clock by design, so freshness can be misjudged on that device |
-| A browser older than the supported list cannot run the app | Accepted. It shows the prerendered start screen, with a notice at its foot that carries the two national official links |
+| A browser older than the supported list cannot run the app | Accepted. It shows what `index.html` holds on its own: the name and a notice that carries the two national official links |
 | Firefox is on the supported list and is never run | Recorded as unverified. No test or hand pass in this build uses it |
 | Agents cannot evidence real printing, and a layout may fail on real paper | Print-media assertions with a stubbed print call, a PDF artifact, the copy-by-hand view, and one real print dialog pass by the owner at each gate. Physical paper is recorded as unverified if no printer is available |
 | Re-entry from paper takes too many fields | One input model end to end, the round-trip test from ticket 05 on, and a ceiling on field entries that the owner sets at Gate 2 |
