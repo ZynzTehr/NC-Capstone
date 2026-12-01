@@ -20,42 +20,42 @@ The phase 2 Exit, as the spec states it: by Friday Dec 4 `pnpm check` passes, in
 
 **The Exit**
 
-- [ ] Tickets 14, 15 and 23 are `done`, each with its Done note and its recorded review.
-- [ ] `pnpm check` passes on `integrate/first-build` at the gate commit. The run's output is saved under `artifacts/` and the commit hash is written in the Evidence table.
-- [ ] That run includes the browser suites `enter-balances`, `enter-costs` and `week-sheet`, all green.
-- [ ] In that run, `enter-costs` row C1 rebuilds Dana from typed input: `−$37 short` at the end of Day 14 and a first short day of `Day 11, Fri Dec 11` at `−$7 short`.
-- [ ] In that run, `week-sheet` row K2 ends on a filled preview built from typed input.
-- [ ] The phase 1 suites still pass in the same run: `forecast-fixtures`, `payment-methods`, `card-access`, `return-values`, `guest-paths` and `privacy-guard`.
-- [ ] The demonstration address serves the gate commit: `pnpm check:deployed` passes against it and reports that commit's hash.
-- [ ] This ticket holds an evidence row for acceptance check 3 from typed input, in the Evidence table.
-- [ ] The owner has printed one filled week sheet from the demonstration address through a real print dialog. If no printer is available, the row says so and the paper is recorded as unverified.
+- [x] Tickets 14, 15 and 23 are `done`, each with its Done note and its recorded review.
+- [x] `pnpm check` passes on `integrate/first-build` at the gate commit. The run's output is saved under `artifacts/` and the commit hash is written in the Evidence table.
+- [x] That run includes the browser suites `enter-balances`, `enter-costs` and `week-sheet`, all green.
+- [x] In that run, `enter-costs` row C1 rebuilds Dana from typed input: `−$37 short` at the end of Day 14 and a first short day of `Day 11, Fri Dec 11` at `−$7 short`.
+- [x] In that run, `week-sheet` row K2 ends on a filled preview built from typed input.
+- [x] The phase 1 suites still pass in the same run: `forecast-fixtures`, `payment-methods`, `card-access`, `return-values`, `guest-paths` and `privacy-guard`.
+- [x] The demonstration address serves the gate commit: `pnpm check:deployed` passes against it and reports that commit's hash.
+- [x] This ticket holds an evidence row for acceptance check 3 from typed input, in the Evidence table.
+- [x] The owner has printed one filled week sheet from the demonstration address through a real print dialog. If no printer is available, the row says so and the paper is recorded as unverified.
 
 **The gate steps, in order**
 
-- [ ] One review of the whole phase 2 diff, from the Gate 1 commit to the gate commit, is recorded here with its result. It reports no blocker, or each blocker is fixed and `pnpm check` is run again.
-- [ ] The owner authorizes the deploy in the current conversation. The deploy script is then run once on the gate commit. No agent deploys without that word.
-- [ ] The owner walks the built flow from the demonstration address at 360px and at desktop width: Start, Work on my money, type Dana's figures, Review my money picture, My week sheet, Preview and print. The walk is recorded with its date.
-- [ ] The owner signs off, with the date, in the Sign-off line.
+- [x] One review of the whole phase 2 diff, from the Gate 1 commit to the gate commit, is recorded here with its result. It reports no blocker, or each blocker is fixed and `pnpm check` is run again.
+- [x] The owner authorizes the deploy in the current conversation. The deploy script is then run once on the gate commit. No agent deploys without that word.
+- [x] The owner walks the built flow from the demonstration address at 360px and at desktop width: Start, Work on my money, type Dana's figures, Review my money picture, My week sheet, Preview and print. The walk is recorded with its date.
+- [x] The owner signs off, with the date, in the Sign-off line.
 
 **Evidence that falls at this gate**
 
-- [ ] `DESIGN.md` Acceptance, "A first-time visitor gets from Start to a dated first gap and a printable sheet with no account": recorded from `enter-costs` row C1 and `week-sheet` row K2 at 360px and at desktop width.
-- [ ] `DESIGN.md` Acceptance, "Screen and paper agree": recorded from the sheet tests on both fixtures, which are rows S1 to S15 of `week-sheet.test.ts`, the PDFs under `artifacts/`, and the owner's hand print.
-- [ ] `DESIGN.md` Acceptance, "A partial figure is never shown as complete": the browser check is first recorded here, from `enter-costs` row C3 and `week-sheet` row K7.
-- [ ] `DESIGN.md` Acceptance, the narrow phone, 200 percent, contrast and black-and-white rows: recorded from the shared accessibility fixture's results in the gate run.
-- [ ] The owner's hand passes on the first two core paths as built so far, which are Start to food help, and Start through money entry to a printed week sheet: keyboard only, VoiceOver in Safari, a real phone and 200 percent zoom. In Safari and on the phone the owner also leaves the site, comes back with Back, and sees Start with nothing kept. Each pass is recorded as done, or as not done with the reason. A pass that was not done is never recorded as a pass.
-- [ ] The `enter-costs` part of acceptance check 6, which the spec's acceptance table places with ticket 15 at Gate 2, is recorded in the Evidence table: a changed future food cost moves the projection once, from `entry-form.test.ts` row G18 and `enter-costs` row C5.
-- [ ] The owner cancels one print from the preview and confirms that the work is still there.
-- [ ] The field-entry count from `artifacts/entry-count.txt` is written in the Evidence table. It is the count for Dana's original sheet at first entry. The count for Dana's agreed $37 sheet, which is the one the ceiling of 40 is set on, cannot be measured before tickets 17 and 27, so it is recorded here as not yet measured and is carried to ticket 35.
+- [x] `DESIGN.md` Acceptance, "A first-time visitor gets from Start to a dated first gap and a printable sheet with no account": recorded from `enter-costs` row C1 and `week-sheet` row K2 at 360px and at desktop width.
+- [x] `DESIGN.md` Acceptance, "Screen and paper agree": recorded from the sheet tests on both fixtures, which are rows S1 to S15 of `week-sheet.test.ts`, the PDFs under `artifacts/`, and the owner's hand print.
+- [x] `DESIGN.md` Acceptance, "A partial figure is never shown as complete": the browser check is first recorded here, from `enter-costs` row C3 and `week-sheet` row K7.
+- [x] `DESIGN.md` Acceptance, the narrow phone, 200 percent, contrast and black-and-white rows: recorded from the shared accessibility fixture's results in the gate run.
+- [x] The owner's hand passes on the first two core paths as built so far, which are Start to food help, and Start through money entry to a printed week sheet: keyboard only, VoiceOver in Safari, a real phone and 200 percent zoom. In Safari and on the phone the owner also leaves the site, comes back with Back, and sees Start with nothing kept. Each pass is recorded as done, or as not done with the reason. A pass that was not done is never recorded as a pass.
+- [x] The `enter-costs` part of acceptance check 6, which the spec's acceptance table places with ticket 15 at Gate 2, is recorded in the Evidence table: a changed future food cost moves the projection once, from `entry-form.test.ts` row G18 and `enter-costs` row C5.
+- [x] The owner cancels one print from the preview and confirms that the work is still there.
+- [x] The field-entry count from `artifacts/entry-count.txt` is written in the Evidence table. It is the count for Dana's original sheet at first entry. The count for Dana's agreed $37 sheet, which is the one the ceiling of 40 is set on, cannot be measured before tickets 17 and 27, so it is recorded here as not yet measured and is carried to ticket 35.
 
 **Decisions and hand-over**
 
-- [ ] The owner has read the fixed strings that tickets 14, 15 and 23 add, as the spec's Content register asks of each phase's gate: the field labels, the error messages, the word maps and the fixed lines of the sheet.
-- [ ] The owner has confirmed or changed each reading listed in the Readings section. A change is written into the ticket it touches before phase 3 starts.
-- [ ] The Open Points rows that the spec settles at Gate 2 are settled and written into the tickets they name: a past one-time cost marked "still owed" (26), whether "drop" is offered for a past deferred installment (26), an update dated outside the plan (26), what "the demo build" means and where `privacy-audit` runs (31), and the withdrawn-route browser case (29). The Open Points rows first due at Gate 1 for tickets 16, 17, 18, 19 and 22 are settled the same way, because those tickets are now phase 3.
-- [ ] The phase 3 outlines are filled in, in place: tickets 11, 12, 16 to 22, 24 and 26 to 35 each meet the readiness standard, and each is marked `ready-for-agent` or `ready-for-human`.
-- [ ] If ticket 15 was not done at the end of Thu Dec 3, the shrink in the spec's Scope control was applied to ticket 23 before it was claimed, and the Evidence table says what was left out. Otherwise the row says the shrink was not used.
-- [ ] Anything this gate could not verify is listed under Unverified, in words, and is carried to ticket 35.
+- [ ] (Not done at Gate 2, carried to ticket 35.) The owner has read the fixed strings that tickets 14, 15 and 23 add, as the spec's Content register asks of each phase's gate: the field labels, the error messages, the word maps and the fixed lines of the sheet.
+- [x] The owner has confirmed or changed each reading listed in the Readings section. A change is written into the ticket it touches before phase 3 starts.
+- [x] The Open Points rows that the spec settles at Gate 2 are settled and written into the tickets they name: a past one-time cost marked "still owed" (26), whether "drop" is offered for a past deferred installment (26), an update dated outside the plan (26), what "the demo build" means and where `privacy-audit` runs (31), and the withdrawn-route browser case (29). The Open Points rows first due at Gate 1 for tickets 16, 17, 18, 19 and 22 are settled the same way, because those tickets are now phase 3.
+- [ ] (In progress on 2026-12-01.) The phase 3 outlines are filled in, in place: tickets 11, 12, 16 to 22, 24 and 26 to 35 each meet the readiness standard, and each is marked `ready-for-agent` or `ready-for-human`.
+- [x] If ticket 15 was not done at the end of Thu Dec 3, the shrink in the spec's Scope control was applied to ticket 23 before it was claimed, and the Evidence table says what was left out. Otherwise the row says the shrink was not used.
+- [x] Anything this gate could not verify is listed under Unverified, in words, and is carried to ticket 35.
 
 ## Evidence
 
@@ -63,26 +63,28 @@ The owner or the gate agent fills in this table. A row with no evidence is writt
 
 | Item | Evidence | Result |
 |---|---|---|
-| Gate commit | Hash, and the saved `pnpm check` output | |
-| AC3 from typed input | `enter-costs` row C1: Dana typed by hand gives Day 14 `−$37 short` and first short `Day 11, Fri Dec 11` at `−$7 short`, the same as the loaded example. `entry-form.test.ts` rows G1 and G3: the typed session equals the fixture, and the pre-withdrawal case gives cash −$40 on Day 5 with $95 on card. `enter-balances` row B3: the $100 withdrawal with a $2 fee shows cash $140 and card $38 | |
-| AC6, changed future food cost | `entry-form.test.ts` row G18: Dana's Food ended on Day 7 and a new Food cost of $4 every day from Day 8 gives combined Day 7 $33, Day 14 −$23 and a first short day of Day 12 at −$7, and the same draft submitted again gives no commands, so the change counts once. `enter-costs` row C5: the money picture shows `−$23 short` and `Day 12, Sat Dec 12` both times | |
-| Filled preview | `week-sheet` row K2, and its PDF | |
-| Demonstration address | `pnpm check:deployed` output with the commit hash | |
-| Phase diff review | Reviewer, date, result | |
-| Owner's walk | Date, widths, anything found | |
-| Owner's hand print | Date, printer or "no printer available" | |
-| Cancelled print | Date, result | |
-| Keyboard pass | Date, paths, result | |
-| VoiceOver pass | Date, paths, result | |
-| Real phone and Back | Date, device, result | |
-| 200 percent zoom | Date, result | |
-| Field entries, Dana original | The number from `artifacts/entry-count.txt` | |
-| Field entries, Dana agreed $37 | Not yet measured. Carried to ticket 35 | |
-| Dec 3 shrink | Used or not used | |
+| Gate commit | `d4d7953`. `vp run check` exit 0 on 2026-12-01, 7 of 7 steps: 658 unit tests in 42 files, Chromium 215 passed, WebKit 214 passed with P9 skipped. Output saved as `artifacts/gate-2/check-d4d7953.log` | pass |
+| AC3 from typed input | `enter-costs` C1 passes in Chromium and WebKit: Dana typed by hand gives Day 14 `−$37 short` and first short `Day 11, Fri Dec 11` at `−$7 short`. `entry-form.test.ts` G1 and G3 pass (54 of 54 in the file). `enter-balances` B3 passes in both browsers. The phase 1 suites pass in the same run: `forecast-fixtures` 26, `payment-methods` 55, `card-access` 32, `return-values` 29, `guest-paths` 11 in each browser, `privacy-guard` 52 in Chromium and 49 in WebKit with G9, G19 and G46 as the expected WebKit failures | pass |
+| AC6, changed future food cost | `entry-form.test.ts` G18 passes. `enter-costs` C5 passes in both browsers | pass |
+| Filled preview | `week-sheet` K2 passes in both browsers and compares the typed sheet with the example word for word. PDFs in `artifacts/week-sheet/`: Dana example 4 pages, Dana typed 4, partial 4. The coordinator read the Dana PDF at `d4d7953`: figures match the PRD, line numbers and headers print whole, FICTIONAL on every page | pass |
+| Demonstration address | Owner's word on 2026-12-01: "push integrate/first-build, then deploy". `node scripts/deploy.ts` ran once on `d4d7953` and its deployed check passed on the document, both assets and a missing path. <https://first-week-home.vercel.app> carries `build-commit` `d4d7953`. Output saved as `artifacts/gate-2/deploy-d4d7953.log` | pass |
+| Phase diff review | 2026-12-01. Five opus reviewers, one lens each (money from typed input, screen and paper, privacy, accessibility and words, the built app in a browser), each finding then checked by a skeptic, on `8e66e08...e4b74e9`. One blocker: the transfer line counted the draft's costs. Seven confirmed concerns. All fixed in `ac50aef`. One opus review of that fix found one blocker, table words breaking inside the return table, fixed in `d4d7953` with row R11. `d4d7953` itself rests on its tests, the full check and the coordinator's reading of the PDF, with no further independent review | pass after fixes |
+| Owner's walk | 2026-12-01, on the demonstration address at `d4d7953`, at 360px and at desktop width. The owner reported the walk done and everything passed, with nothing found | pass |
+| Owner's hand print | 2026-12-01, print dialog only. Physical paper is unverified | dialog pass; paper not verified |
+| Cancelled print | 2026-12-01, the owner cancelled one print from the preview and the work was still there | pass |
+| Keyboard pass | 2026-12-01, both paths, done by the owner, passed | pass |
+| VoiceOver pass | Not done at Gate 2 by the owner, unverified, carried to ticket 35 | not verified |
+| Real phone and Back | Not done at Gate 2 by the owner, unverified, carried to ticket 35. Leave-and-return in Safari was not run either | not verified |
+| 200 percent zoom | 2026-12-01, both paths, done by the owner, passed | pass |
+| Field entries, Dana original | 27, from `artifacts/entry-count.txt`, against the ceiling of 40 | pass |
+| Field entries, Dana agreed $37 | Not yet measured. Carried to ticket 35 | not measured |
+| Dec 3 shrink | Not used. Ticket 15 was done on 2026-12-01 and ticket 23 was built in full | not used |
 
 ## Readings
 
 These choices were made when tickets 14, 15 and 23 were written, because the spec left them open. The owner confirms or changes each one here.
+
+The owner confirmed all ten readings as written on 2026-12-01 ("confirm all"), together with the five Open Points readings due at this gate: "still owed" counts on the new snapshot's day (26), no "drop" for a past deferred installment (26), an update outside the plan is rejected (26), `privacy-audit` runs on the built export and again on the live address (31), and the withdrawn case uses a second export outside `out/` (29). The owner also decided that a cost day that leaves a shortened plan is cleared and asked again (15), and that each withdrawal's transfer line shows that withdrawal alone (14).
 
 | # | Reading | Where |
 |---|---|---|
@@ -103,8 +105,15 @@ The spec's acceptance table was written before the Revised Plan and places these
 
 ## Unverified
 
-List here, in words, anything this gate did not evidence. Firefox is not run and stays unverified. Physical paper is unverified if no printer was available.
+- Firefox is not run.
+- Physical paper: the owner used the print dialog only at Gate 1 and at Gate 2. No sheet has been checked on real paper.
+- VoiceOver in Safari, a real phone, and leaving and coming back with Back in Safari and on a phone have not been run at either gate. Safari's and a phone's back/forward cache behaviour is unverified outside the Chromium tests.
+- The owner has not read the fixed strings that tickets 14, 15 and 23 add.
+- The field-entry count for Dana's agreed $37 sheet is not measured.
+- Commit `d4d7953` had no independent review of its own; it fixes the one blocker the review of `ac50aef` found.
+- Return-block round trips fail for a label that contains the sheet's own words, such as "Can be", when read from copy-by-hand text. Ticket 27 re-enters field by field and carries this.
+- All of these are carried to ticket 35.
 
 ## Sign-off
 
-Owner, date:
+Owner, date: signed off in the session ("walk done, everything passed, sign off gate 2"), 2026-12-01. Gate 2 passed with the items under Unverified carried to ticket 35.
