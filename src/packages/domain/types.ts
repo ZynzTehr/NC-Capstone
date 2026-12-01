@@ -1,0 +1,323 @@
+// src/packages/domain/types.ts
+
+/** Integer cents. Never a float. Inputs are 0 to MAX_CENTS. Results may be negative. */
+export type Cents = number
+export const MAX_CENTS = 99_999_999
+
+/** A local calendar date written 'YYYY-MM-DD'. No time and no time zone. */
+export type LocalDate = string
+export type DateValue = { kind: 'known'; date: LocalDate } | { kind: 'unknown' }
+
+/** Zero is a known amount. The other three kinds have no number and are never read as zero.
+ *  notApplicable is legal only as the card amount, where it means "No card". */
+export type Amount =
+  | { kind: 'known'; cents: Cents }
+  | { kind: 'unknown' }
+  | { kind: 'notEntered' }
+  | { kind: 'notApplicable' }
+
+export type PlanWindow = { start: LocalDate; lengthDays: 14 | 21 }
+
+export type CardAccess = 'available' | 'unavailable' | 'unknown'
+/** amount.kind 'notApplicable' is "No card". Access is then stored as 'unknown' and ignored. */
+export type CardFunds = { amount: Amount; access: CardAccess }
+
+/** time is printed and never used in arithmetic. */
+export type MoneySnapshot = { asOf: LocalDate; time: string | null; cash: Amount; card: CardFunds }
+
+export type CostId = string // 'c' + number, for example 'c1'
+export type WithdrawalId = string // 'w' + number
+export type ActionId = string // 'a' + number
+
+export type Once = { kind: 'once'; on: DateValue } // on unknown means "no date"
+export type DailyLast = { kind: 'date'; date: LocalDate } | { kind: 'planEnd' }
+export type Daily = { kind: 'daily'; first: LocalDate; last: DailyLast }
+export type Schedule = Once | Daily
+
+export type PermittedMethod = 'cash' | 'card' | 'either' | 'otherOrBank' | 'unknown'
+export type AssignedPocket = 'cash' | 'card' | 'unassigned'
+export type CostKind =
+  | 'everyday'
+  | 'voluntaryHousehold'
+  | 'currentCardMinimum'
+  | 'otherBill'
+  | 'oldDormant'
+  | 'collector'
+  | 'courtOrdered'
+  | 'uncertain'
+export type IssuerRelation = 'original' | 'other' | 'unknown' | 'notApplicable'
+
+export type DatedCost = {
+  id: CostId
+  label: string
+  amount: Amount
+  schedule: Schedule
+  permitted: PermittedMethod
+  assigned: AssignedPocket
+  kind: CostKind
+  issuer: IssuerRelation
+  /** The occurrence dates the person marked paid. Sorted, no repeats. */
+  paid: LocalDate[]
+}
+
+/** cashReceived is always known. reflected true means a snapshot already includes it. */
+export type Withdrawal = {
+  id: WithdrawalId
+  on: LocalDate
+  cashReceived: Cents
+  fee: Amount
+  reflected: boolean
+}
+
+export type PayMethod = 'cash' | 'check' | 'directDeposit' | 'payCard' | 'other' | 'unknown'
+export type Tri = 'yes' | 'no' | 'unknown'
+/** Recorded and shown as not counted. It is not part of ForecastInput. */
+export type IncomeExpectation = {
+  amount: Amount
+  expectedOn: DateValue
+  usableOn: DateValue
+  method: PayMethod
+  confirmed: Tri
+}
+
+export type Installment = { on: LocalDate; cents: Cents }
+
+export type TimingStatus = 'drafted' | 'asked' | 'refused' | 'noAnswer' | 'agreedInFull' | 'agreedInPart'
+/** One per cost. proposed and agreedInPart hold one installment for a full move, or two
+ *  with the first on the original date. Each list totals original.cents.
+ *  agreedInPart is kept when the status moves away from 'agreedInPart' and back.
+ *  Ticket 16 owns the commands and rules. */
+export type TimingRequest = {
+  costId: CostId
+  original: Installment
+  proposed: Installment[]
+  agreedInPart: Installment[] | null
+  status: TimingStatus
+}
+
+export type HardshipStatus =
+  | 'drafted'
+  | 'asked'
+  | 'pending'
+  | 'offered'
+  | 'accepted'
+  | 'confirmedEffective'
+  | 'refused'
+  | 'noAnswer'
+export type HardshipQuestionId = string // an id from the fixed worksheet questions, set in ticket 19
+export type ReportedExtra = { amount: Amount; on: DateValue }
+/** The payment and the from date are always known. through may be unknown. */
+export type ConfirmedHardship = {
+  confirmedOn: DateValue
+  from: LocalDate
+  through: DateValue
+  payment: Cents
+}
+/** One per session. The original minimum is the cost's own amount.
+ *  confirmed is kept when the status moves away from 'confirmedEffective' and back.
+ *  The status 'confirmedEffective' needs confirmed to be set. Ticket 18 owns the commands and rules. */
+export type HardshipRequest = {
+  costId: CostId
+  proposed: Amount
+  unknownTerms: HardshipQuestionId[]
+  reportedExtras: ReportedExtra[]
+  confirmed: ConfirmedHardship | null
+  status: HardshipStatus
+}
+
+export type ReportedFact = { reported: boolean; on: DateValue }
+/** Seven independent facts. None changes another and none changes a balance.
+ *  It is not part of ForecastInput. Ticket 22 owns the commands and may add optional fields. */
+export type ActionRecord = {
+  id: ActionId
+  subject: 'assistance' | 'cardBalanceReturn'
+  routeId: string | null // a content record id, held as a plain string
+  channel: string | null // a channel id from that record
+  started: ReportedFact
+  submitted: ReportedFact
+  evidenceHeld: boolean
+  verificationRequested: ReportedFact
+  response: ReportedFact
+  issued: Tri
+  usable: Tri
+  access: CardAccess | 'notApplicable'
+  note: string | null // printed only when selected, never re-entered
+}
+
+export type ExampleId = 'dana' | 'renee'
+
+export type Session = {
+  fictional: ExampleId | null
+  plan: PlanWindow | null
+  dayOneLocked: boolean
+  snapshot: MoneySnapshot | null
+  costs: DatedCost[]
+  withdrawals: Withdrawal[]
+  income: IncomeExpectation | null
+  timingRequests: TimingRequest[]
+  hardshipRequest: HardshipRequest | null
+  actionRecords: ActionRecord[]
+  /** The number the next created id uses. Starts at 1 and rises by 1 with each created record. */
+  nextId: number
+}
+
+// ----- commands -----
+
+export type SnapshotInput = { time: string | null; cash: Amount; card: CardFunds }
+export type CostInput = {
+  label: string
+  amount: Amount
+  schedule: Schedule
+  permitted: PermittedMethod
+  assigned: AssignedPocket
+  kind: CostKind
+  issuer: IssuerRelation
+}
+export type WithdrawalInput = { on: LocalDate; cashReceived: Cents; fee: Amount; reflected: boolean | null }
+
+export type Command =
+  | { type: 'setPlan'; start: LocalDate; lengthDays: 14 | 21 }
+  | { type: 'lockDayOne' }
+  | { type: 'setSnapshot'; snapshot: SnapshotInput }
+  | { type: 'replaceSnapshot'; asOf: LocalDate; snapshot: SnapshotInput } // built in ticket 05
+  | { type: 'addCost'; cost: CostInput }
+  | { type: 'editCost'; id: CostId; cost: CostInput }
+  | { type: 'removeCost'; id: CostId }
+  | { type: 'assignCost'; id: CostId; assigned: AssignedPocket } // built in ticket 04
+  | { type: 'markPaid'; costId: CostId; on: LocalDate }
+  | { type: 'unmarkPaid'; costId: CostId; on: LocalDate }
+  | { type: 'addWithdrawal'; withdrawal: WithdrawalInput } // built in ticket 05
+  | { type: 'editWithdrawal'; id: WithdrawalId; withdrawal: WithdrawalInput } // built in ticket 05
+  | { type: 'removeWithdrawal'; id: WithdrawalId } // built in ticket 05
+  | { type: 'setWithdrawalReflected'; id: WithdrawalId; reflected: boolean } // built in ticket 05
+  | { type: 'setIncome'; income: IncomeExpectation }
+  | { type: 'clearIncome' }
+  | { type: 'loadExample'; example: ExampleId }
+  | { type: 'clear' }
+
+export type FieldName =
+  | 'start'
+  | 'asOf'
+  | 'time'
+  | 'cash'
+  | 'card'
+  | 'amount'
+  | 'on'
+  | 'first'
+  | 'last'
+  | 'fee'
+  | 'cashReceived'
+  | 'expectedOn'
+  | 'usableOn'
+
+export type Rejection =
+  | { kind: 'noPlan' }
+  | { kind: 'noSnapshot' }
+  | { kind: 'dateInvalid'; field: FieldName }
+  | { kind: 'amountInvalid'; field: FieldName }
+  | { kind: 'notApplicableNotAllowed'; field: FieldName }
+  | { kind: 'timeTooLong' }
+  | { kind: 'dayOneLocked' }
+  | { kind: 'planStartInUse' }
+  | { kind: 'planLengthInUse' }
+  | { kind: 'labelEmpty' }
+  | { kind: 'labelTooLong' }
+  | { kind: 'dateBeforePlanStart' }
+  | { kind: 'dayOutsidePlan'; field: FieldName }
+  | { kind: 'rangeReversed' }
+  | { kind: 'assignmentNotPermitted' }
+  | { kind: 'issuerNotPermitted' }
+  | { kind: 'unknownCost' }
+  | { kind: 'notAnOccurrence' }
+  | { kind: 'unknownWithdrawal' } // used from ticket 05
+  | { kind: 'asOfOutsidePlan' } // used from ticket 05
+  | { kind: 'asOfBeforePrevious' } // used from ticket 05
+  | { kind: 'withdrawalAfterPlanEnd' } // used from ticket 05
+  | { kind: 'withdrawalNoCard' } // used from ticket 05
+  | { kind: 'withdrawalCardNotUsable' } // used from ticket 05
+  | { kind: 'reflectedNotAnswered' } // used from ticket 05
+  | { kind: 'reflectedFixedByDate' } // used from ticket 05
+
+export type ApplyResult =
+  | { ok: true; session: Session; createdId: string | null }
+  | { ok: false; session: Session; rejection: Rejection } // session is the same object that was passed in
+
+// ----- forecast input -----
+
+export type ForecastSnapshot = { asOf: LocalDate; cash: Amount; card: CardFunds }
+export type EffectiveInstallments = { costId: CostId; installments: Installment[] }
+export type ConfirmedTerms = {
+  costId: CostId
+  from: LocalDate
+  through: DateValue
+  payment: Cents
+  extras: ReportedExtra[]
+}
+/** Plain data. It has no income expectation and no action record, by design. */
+export type ForecastInput = {
+  window: PlanWindow
+  snapshot: ForecastSnapshot
+  costs: DatedCost[]
+  withdrawals: Withdrawal[]
+  effectiveInstallments: EffectiveInstallments[]
+  confirmedTerms: ConfirmedTerms[]
+}
+
+// ----- forecast result -----
+
+export type Missing =
+  | { reason: 'cashAmountMissing' }
+  | { reason: 'cardAmountMissing' }
+  | { reason: 'cardAccessUnavailable' }
+  | { reason: 'cardAccessUnconfirmed' }
+  | { reason: 'costAmountMissing'; costId: CostId }
+  | { reason: 'costDateMissing'; costId: CostId }
+  | { reason: 'costUnassigned'; costId: CostId } // pocket ledgers only
+  | { reason: 'methodUnresolved'; costId: CostId } // combined ledger only
+  | { reason: 'confirmedEndUnknown'; costId: CostId }
+  | { reason: 'feeMissing'; withdrawalId: WithdrawalId }
+
+/** complete: a figure that leaves nothing out.
+ *  partial: a figure with a non-empty list of what it leaves out or cannot place.
+ *  unavailable: no figure, with a non-empty list of why.
+ *  none: the card ledger when there is no card. */
+export type Projected =
+  | { kind: 'complete'; cents: Cents }
+  | { kind: 'partial'; cents: Cents; missing: Missing[] }
+  | { kind: 'unavailable'; missing: Missing[] }
+  | { kind: 'none' }
+
+export type DayBalances = { day: number; date: LocalDate; cash: Projected; card: Projected; combined: Projected }
+export type ShortDay = { day: number; date: LocalDate; cents: Cents } // cents is below zero
+export type PocketShortfall = { pocket: 'cash' | 'card'; day: number; date: LocalDate; cents: Cents }
+export type UnresolvedWhy = 'unassigned' | 'needsBankOrOther' | 'methodUnknown' | 'cardNotUsable'
+export type UnresolvedCost = { costId: CostId; why: UnresolvedWhy }
+export type UnscheduledCost = { costId: CostId; amount: Amount }
+export type OwedLater = { costId: CostId; on: LocalDate; amount: Amount }
+
+export type ForecastResult = {
+  window: { start: LocalDate; end: LocalDate; lengthDays: 14 | 21 }
+  /** The plan day of the snapshot's as-of date. */
+  asOfDay: number
+  /** End-of-day balances, one entry per day from asOfDay to lengthDays, in order. */
+  days: DayBalances[]
+  /** The combined starting balance before any cost or withdrawal. */
+  usableTotal: Projected
+  /** The combined balance on the last plan day. */
+  endBalance: Projected
+  /** How far below zero endBalance is, as a positive number. 0 when it is zero or above. null when it has no figure. */
+  gapCents: Cents | null
+  /** The first day whose combined figure is below zero, or null. */
+  firstShortDay: ShortDay | null
+  /** The earliest day on which the cash or card figure is below zero, or null. Cash wins a tie. */
+  pocketShortfall: PocketShortfall | null
+  unresolved: UnresolvedCost[]
+  unscheduled: UnscheduledCost[]
+  owedLater: OwedLater[]
+  /** Withdrawals that should apply and cannot, because there is no usable card. Filled from ticket 05. */
+  withdrawalsNotApplied: WithdrawalId[]
+}
+
+// ----- formatter output -----
+
+export type MoneyText = { figure: string; lines: string[] }

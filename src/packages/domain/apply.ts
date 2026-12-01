@@ -1,0 +1,269 @@
+import { addDays, isLocalDate } from './dates'
+import { danaExampleSession, reneeExampleSession } from './fixtures'
+import { emptySession } from './session'
+import { unbuilt } from './unbuilt'
+import { MAX_CENTS } from './types'
+import type {
+  Amount,
+  ApplyResult,
+  AssignedPocket,
+  Command,
+  CostInput,
+  DatedCost,
+  FieldName,
+  LocalDate,
+  MoneySnapshot,
+  PlanWindow,
+  Rejection,
+  Session,
+  SnapshotInput,
+} from './types'
+
+class Reject {
+  rejection: Rejection
+  constructor(rejection: Rejection) {
+    this.rejection = rejection
+  }
+}
+
+function fail(rejection: Rejection): never {
+  throw new Reject(rejection)
+}
+
+function deepCopy<T>(value: T): T {
+  const copy: T = JSON.parse(JSON.stringify(value))
+  return copy
+}
+
+function isValidAmount(amount: Amount): boolean {
+  if (amount.kind !== 'known') return true
+  return Number.isInteger(amount.cents) && amount.cents >= 0 && amount.cents <= MAX_CENTS
+}
+
+/** An amount that may not be notApplicable. */
+function checkAmount(amount: Amount, field: FieldName): void {
+  if (amount.kind === 'notApplicable') fail({ kind: 'notApplicableNotAllowed', field })
+  if (!isValidAmount(amount)) fail({ kind: 'amountInvalid', field })
+}
+
+function checkDate(date: LocalDate, field: FieldName): void {
+  if (!isLocalDate(date)) fail({ kind: 'dateInvalid', field })
+}
+
+function planEnd(plan: PlanWindow): LocalDate {
+  return addDays(plan.start, plan.lengthDays - 1)
+}
+
+/** The occurrence dates of a cost under a plan. */
+function occurrenceDates(cost: Pick<DatedCost, 'schedule'>, plan: PlanWindow | null): LocalDate[] {
+  const { schedule } = cost
+  if (schedule.kind === 'once') return schedule.on.kind === 'known' ? [schedule.on.date] : []
+  let last: LocalDate
+  if (schedule.last.kind === 'date') last = schedule.last.date
+  else if (plan === null) return []
+  else last = planEnd(plan)
+  const dates: LocalDate[] = []
+  for (let date = schedule.first; date <= last; date = addDays(date, 1)) dates.push(date)
+  return dates
+}
+
+function checkTime(time: string | null): string | null {
+  if (time === null) return null
+  const trimmed = time.trim()
+  if (trimmed.length > 20) fail({ kind: 'timeTooLong' })
+  return trimmed === '' ? null : trimmed
+}
+
+function checkSnapshot(input: SnapshotInput): { time: string | null } {
+  const time = checkTime(input.time)
+  checkAmount(input.cash, 'cash')
+  if (!isValidAmount(input.card.amount)) fail({ kind: 'amountInvalid', field: 'card' })
+  return { time }
+}
+
+function pocketOf(permitted: CostInput['permitted'], assigned: AssignedPocket): AssignedPocket {
+  const allowed: Record<CostInput['permitted'], AssignedPocket[]> = {
+    cash: ['cash', 'unassigned'],
+    card: ['card', 'unassigned'],
+    either: ['cash', 'card', 'unassigned'],
+    otherOrBank: ['unassigned'],
+    unknown: ['unassigned'],
+  }
+  if (!allowed[permitted].includes(assigned)) fail({ kind: 'assignmentNotPermitted' })
+  if (assigned === 'unassigned') {
+    if (permitted === 'cash') return 'cash'
+    if (permitted === 'card') return 'card'
+  }
+  return assigned
+}
+
+/** Runs the cost checks in order and returns the cost fields to store. */
+function checkCost(session: Session, input: CostInput): CostInput {
+  const label = input.label.trim()
+  if (label === '') fail({ kind: 'labelEmpty' })
+  if (label.length > 60) fail({ kind: 'labelTooLong' })
+  checkAmount(input.amount, 'amount')
+  const { plan } = session
+  const { schedule } = input
+  if (schedule.kind === 'once') {
+    if (schedule.on.kind === 'known') {
+      checkDate(schedule.on.date, 'on')
+      if (plan !== null && schedule.on.date < plan.start) fail({ kind: 'dateBeforePlanStart' })
+    }
+  } else {
+    if (plan === null) fail({ kind: 'noPlan' })
+    checkDate(schedule.first, 'first')
+    if (schedule.last.kind === 'date') checkDate(schedule.last.date, 'last')
+    const end = planEnd(plan)
+    if (schedule.first < plan.start || schedule.first > end) fail({ kind: 'dayOutsidePlan', field: 'first' })
+    if (schedule.last.kind === 'date') {
+      if (schedule.last.date < plan.start || schedule.last.date > end) fail({ kind: 'dayOutsidePlan', field: 'last' })
+      if (schedule.last.date < schedule.first) fail({ kind: 'rangeReversed' })
+    }
+  }
+  const assigned = pocketOf(input.permitted, input.assigned)
+  if (input.kind === 'currentCardMinimum') {
+    if (input.issuer === 'notApplicable') fail({ kind: 'issuerNotPermitted' })
+  } else if (input.issuer !== 'notApplicable') {
+    fail({ kind: 'issuerNotPermitted' })
+  }
+  return { ...deepCopy(input), label, assigned }
+}
+
+function findCost(session: Session, id: string): DatedCost {
+  const found = session.costs.find((c) => c.id === id)
+  if (found === undefined) fail({ kind: 'unknownCost' })
+  return found
+}
+
+function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21): Session {
+  checkDate(start, 'start')
+  if (session.dayOneLocked) fail({ kind: 'dayOneLocked' })
+  const current = session.plan
+  const startChanged = current === null || current.start !== start
+  if (startChanged) {
+    const early = session.costs.some(
+      (c) => c.schedule.kind === 'once' && c.schedule.on.kind === 'known' && c.schedule.on.date < start,
+    )
+    if (early) fail({ kind: 'dateBeforePlanStart' })
+  }
+  if (current !== null && startChanged) {
+    const inUse =
+      session.costs.length > 0 ||
+      session.withdrawals.length > 0 ||
+      session.timingRequests.length > 0 ||
+      (session.snapshot !== null && session.snapshot.asOf !== current.start)
+    if (inUse) fail({ kind: 'planStartInUse' })
+  }
+  if (current !== null && current.lengthDays === 21 && lengthDays === 14) {
+    const end = addDays(start, 13)
+    const dailyAfter = session.costs.some(
+      (c) =>
+        c.schedule.kind === 'daily' &&
+        (c.schedule.first > end || (c.schedule.last.kind === 'date' && c.schedule.last.date > end)),
+    )
+    const withdrawalAfter = session.withdrawals.some((w) => w.on > end)
+    const snapshotAfter = session.snapshot !== null && session.snapshot.asOf > end
+    if (dailyAfter || withdrawalAfter || snapshotAfter) fail({ kind: 'planLengthInUse' })
+  }
+  const snapshot: MoneySnapshot | null =
+    startChanged && session.snapshot !== null ? { ...session.snapshot, asOf: start } : session.snapshot
+  return { ...session, plan: { start, lengthDays }, snapshot }
+}
+
+function run(session: Session, command: Command): { session: Session; createdId: string | null } {
+  switch (command.type) {
+    case 'setPlan':
+      return { session: setPlan(session, command.start, command.lengthDays), createdId: null }
+    case 'lockDayOne':
+      if (session.plan === null) fail({ kind: 'noPlan' })
+      return { session: { ...session, dayOneLocked: true }, createdId: null }
+    case 'setSnapshot': {
+      if (session.plan === null) fail({ kind: 'noPlan' })
+      const { time } = checkSnapshot(command.snapshot)
+      const card = deepCopy(command.snapshot.card)
+      if (card.amount.kind === 'notApplicable') card.access = 'unknown'
+      const asOf = session.snapshot?.asOf ?? session.plan.start
+      return {
+        session: { ...session, snapshot: { asOf, time, cash: deepCopy(command.snapshot.cash), card } },
+        createdId: null,
+      }
+    }
+    case 'addCost': {
+      const stored = checkCost(session, command.cost)
+      const id = 'c' + session.nextId
+      return {
+        session: { ...session, costs: [...session.costs, { ...stored, id, paid: [] }], nextId: session.nextId + 1 },
+        createdId: id,
+      }
+    }
+    case 'editCost': {
+      const existing = findCost(session, command.id)
+      const stored = checkCost(session, command.cost)
+      const dates = new Set(occurrenceDates(stored, session.plan))
+      const edited: DatedCost = { ...stored, id: existing.id, paid: existing.paid.filter((d) => dates.has(d)) }
+      return {
+        session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? edited : c)) },
+        createdId: null,
+      }
+    }
+    case 'removeCost': {
+      findCost(session, command.id)
+      return { session: { ...session, costs: session.costs.filter((c) => c.id !== command.id) }, createdId: null }
+    }
+    case 'markPaid': {
+      const existing = findCost(session, command.costId)
+      checkDate(command.on, 'on')
+      if (!occurrenceDates(existing, session.plan).includes(command.on)) fail({ kind: 'notAnOccurrence' })
+      // oxlint-disable-next-line unicorn/no-array-sort
+      const paid = [...new Set([...existing.paid, command.on])].sort()
+      return {
+        session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? { ...c, paid } : c)) },
+        createdId: null,
+      }
+    }
+    case 'unmarkPaid': {
+      const existing = findCost(session, command.costId)
+      const paid = existing.paid.filter((d) => d !== command.on)
+      return {
+        session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? { ...c, paid } : c)) },
+        createdId: null,
+      }
+    }
+    case 'setIncome': {
+      const { income } = command
+      checkAmount(income.amount, 'amount')
+      if (income.expectedOn.kind === 'known') checkDate(income.expectedOn.date, 'expectedOn')
+      if (income.usableOn.kind === 'known') checkDate(income.usableOn.date, 'usableOn')
+      return { session: { ...session, income: deepCopy(income) }, createdId: null }
+    }
+    case 'clearIncome':
+      return { session: { ...session, income: null }, createdId: null }
+    case 'loadExample':
+      return {
+        session: deepCopy(command.example === 'dana' ? danaExampleSession : reneeExampleSession),
+        createdId: null,
+      }
+    case 'clear':
+      return { session: deepCopy(emptySession), createdId: null }
+    case 'replaceSnapshot':
+    case 'assignCost':
+    case 'addWithdrawal':
+    case 'editWithdrawal':
+    case 'removeWithdrawal':
+    case 'setWithdrawalReflected':
+    default:
+      return unbuilt(command.type)
+  }
+}
+
+/** Returns a new session. It never changes the session it is given, and a rejection returns the same object. */
+export function apply(session: Session, command: Command): ApplyResult {
+  try {
+    const result = run(session, command)
+    return { ok: true, session: result.session, createdId: result.createdId }
+  } catch (error) {
+    if (error instanceof Reject) return { ok: false, session, rejection: error.rejection }
+    throw error
+  }
+}

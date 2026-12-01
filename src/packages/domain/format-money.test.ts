@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vite-plus/test'
+import { describeMissing, formatAmount, formatMoney, missingGroup } from './format-money'
+import type { Missing, Projected } from './types'
+
+const labels: Record<string, string> = { c1: 'Phone', c2: 'Rent', c3: 'Food', c4: 'Contact' }
+const labelOf = (id: string) => labels[id] ?? id
+const complete = (cents: number): Projected => ({ kind: 'complete', cents })
+const fmt = (value: Projected) => formatMoney(value, labelOf)
+
+describe('formatMoney', () => {
+  it('E23 prints whole and comma amounts', () => {
+    expect(fmt(complete(3300))).toEqual({ figure: '$33', lines: [] })
+    expect(fmt(complete(125000))).toEqual({ figure: '$1,250', lines: [] })
+    expect(fmt(complete(73119))).toEqual({ figure: '$731.19', lines: [] })
+  })
+
+  it('E24 prints zero and small cents', () => {
+    expect(fmt(complete(0)).figure).toBe('$0')
+    expect(fmt(complete(50)).figure).toBe('$0.50')
+    expect(fmt(complete(1205)).figure).toBe('$12.05')
+  })
+
+  it('E25 prints a short figure with U+2212', () => {
+    const { figure } = fmt(complete(-3700))
+    expect(figure).toBe('−$37 short')
+    expect(figure.codePointAt(0)).toBe(0x2212)
+  })
+
+  it('E26 prints short with commas and cents', () => {
+    expect(fmt(complete(-125000)).figure).toBe('−$1,250 short')
+    expect(fmt(complete(-50)).figure).toBe('−$0.50 short')
+  })
+
+  it('E27 partial with a missing amount', () => {
+    expect(fmt({ kind: 'partial', cents: -700, missing: [{ reason: 'costAmountMissing', costId: 'c1' }] })).toEqual({
+      figure: '−$7 short',
+      lines: ['does not include: Phone, amount not known'],
+    })
+  })
+
+  it('E28 partial with an unresolved method', () => {
+    expect(fmt({ kind: 'partial', cents: 13000, missing: [{ reason: 'methodUnresolved', costId: 'c2' }] })).toEqual({
+      figure: '$130',
+      lines: ['payment method unresolved: Rent'],
+    })
+  })
+
+  it('E29 two lines in order', () => {
+    expect(
+      fmt({
+        kind: 'partial',
+        cents: 8000,
+        missing: [{ reason: 'cardAccessUnconfirmed' }, { reason: 'methodUnresolved', costId: 'c2' }],
+      }).lines,
+    ).toEqual(['does not include: card money, access not confirmed', 'payment method unresolved: Rent'])
+  })
+
+  it('E30 joins descriptions with a semicolon', () => {
+    expect(
+      fmt({
+        kind: 'partial',
+        cents: 100,
+        missing: [
+          { reason: 'costUnassigned', costId: 'c3' },
+          { reason: 'costUnassigned', costId: 'c4' },
+        ],
+      }).lines,
+    ).toEqual(['does not include: Food, not assigned to cash or card; Contact, not assigned to cash or card'])
+  })
+
+  it('E31 unavailable', () => {
+    expect(fmt({ kind: 'unavailable', missing: [{ reason: 'cashAmountMissing' }] })).toEqual({
+      figure: 'no figure yet',
+      lines: ['missing: the cash amount'],
+    })
+  })
+
+  it('E32 none', () => {
+    expect(fmt({ kind: 'none' })).toEqual({ figure: 'No card', lines: [] })
+  })
+
+  it('E37 prints a repeated entry once', () => {
+    const same: Missing = { reason: 'costUnassigned', costId: 'c3' }
+    expect(fmt({ kind: 'partial', cents: 100, missing: [same, { ...same }] }).lines).toEqual([
+      'does not include: Food, not assigned to cash or card',
+    ])
+  })
+
+  it('E38 refuses a bare number', () => {
+    // The compile error is the test. The run only proves the line is reachable.
+    expect(() => {
+      // @ts-expect-error a balance is printed only from a Projected
+      formatMoney(3300, labelOf)
+    }).not.toThrow()
+  })
+})
+
+describe('formatAmount', () => {
+  it('E33 known amounts', () => {
+    expect(formatAmount({ kind: 'known', cents: 0 })).toBe('$0')
+    expect(formatAmount({ kind: 'known', cents: 73119 })).toBe('$731.19')
+  })
+
+  it('E34 amounts without a number', () => {
+    expect(formatAmount({ kind: 'unknown' })).toBe("I don't know")
+    expect(formatAmount({ kind: 'notEntered' })).toBe('not entered')
+    expect(formatAmount({ kind: 'notApplicable' })).toBe('No card')
+  })
+})
+
+describe('missing descriptions', () => {
+  const all: [Missing, string, 'doesNotInclude' | 'methodUnresolved'][] = [
+    [{ reason: 'cashAmountMissing' }, 'the cash amount', 'doesNotInclude'],
+    [{ reason: 'cardAmountMissing' }, 'the card amount', 'doesNotInclude'],
+    [{ reason: 'cardAccessUnavailable' }, 'card money, card not available', 'doesNotInclude'],
+    [{ reason: 'cardAccessUnconfirmed' }, 'card money, access not confirmed', 'doesNotInclude'],
+    [{ reason: 'costAmountMissing', costId: 'c1' }, 'Phone, amount not known', 'doesNotInclude'],
+    [{ reason: 'costDateMissing', costId: 'c1' }, 'Phone, no date', 'doesNotInclude'],
+    [{ reason: 'costUnassigned', costId: 'c1' }, 'Phone, not assigned to cash or card', 'doesNotInclude'],
+    [{ reason: 'methodUnresolved', costId: 'c1' }, 'Phone', 'methodUnresolved'],
+    [
+      { reason: 'confirmedEndUnknown', costId: 'c1' },
+      'the end date of the confirmed payment for Phone',
+      'doesNotInclude',
+    ],
+    [{ reason: 'feeMissing', withdrawalId: 'w1' }, 'a withdrawal fee, amount not known', 'doesNotInclude'],
+  ]
+
+  it('E35 describes each reason', () => {
+    for (const [missing, text] of all) expect(describeMissing(missing, labelOf)).toBe(text)
+    expect(all).toHaveLength(10)
+  })
+
+  it('E36 groups each reason', () => {
+    for (const [missing, , group] of all) expect(missingGroup(missing)).toBe(group)
+  })
+})
