@@ -7,18 +7,18 @@ import {
   formatMoney,
   toForecastInput,
   type AssignedPocket,
-  type CardAccess,
+  cardAccessWords,
   type CostId,
   type DatedCost,
   type DateValue,
   type ForecastResult,
   type MoneyText,
-  type PayMethod,
+  payMethodWords,
   type PermittedMethod,
   type PlanWindow,
   type Projected,
   type Session,
-  type Tri,
+  triWords,
   type UnresolvedWhy,
 } from '../../../packages/domain'
 
@@ -54,22 +54,6 @@ const DANA_NOTE =
 const RENEE_NOTE =
   'Fictional example. It assumes the card minimum can be paid from cash with no added fee. A real issuer may not accept cash.'
 
-// These words are the same ones the entry screen and the printed sheet use. Tickets 14 and 15 move them
-// into maps in the domain and this file then reads the maps.
-const CARD_ACCESS_WORDS: Record<CardAccess, string> = {
-  available: 'Available',
-  unavailable: 'Not available',
-  unknown: "I don't know",
-}
-const PAY_METHOD_WORDS: Record<PayMethod, string> = {
-  cash: 'Cash',
-  check: 'Check',
-  directDeposit: 'Direct deposit',
-  payCard: 'Pay card',
-  other: 'Another way',
-  unknown: "I don't know",
-}
-const TRI_WORDS: Record<Tri, string> = { yes: 'Yes', no: 'No', unknown: "I don't know" }
 const PERMITTED_WORDS: Record<PermittedMethod, string> = {
   cash: 'Cash only',
   card: 'Card only',
@@ -182,8 +166,8 @@ export function moneyPicture(session: Session): MoneyPicture | null {
           `Expected on: ${dateText(plan, income.expectedOn)}`,
           `Amount: ${formatAmount(income.amount)}`,
           `Usable on: ${dateText(plan, income.usableOn)}`,
-          `How it is paid: ${PAY_METHOD_WORDS[income.method]}`,
-          `Confirmed: ${TRI_WORDS[income.confirmed]}`,
+          `How it is paid: ${payMethodWords[income.method]}`,
+          `Confirmed: ${triWords[income.confirmed]}`,
         ]
 
   return {
@@ -198,7 +182,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     cash: formatAmount(snapshot.cash),
     card: formatAmount(snapshot.card.amount),
     cardAccess:
-      snapshot.card.amount.kind === 'notApplicable' ? null : `Card access: ${CARD_ACCESS_WORDS[snapshot.card.access]}`,
+      snapshot.card.amount.kind === 'notApplicable' ? null : `Card access: ${cardAccessWords[snapshot.card.access]}`,
     usableTotal: money(result.usableTotal),
     costs: session.costs.map((cost) => costLine(cost, plan, planEnd)),
     pockets,

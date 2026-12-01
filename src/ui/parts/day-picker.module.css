@@ -1,0 +1,59 @@
+/* src/ui/parts/day-picker.module.css */
+.field {
+  margin: 0 0 var(--space-4);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+
+.input[aria-invalid='true'] {
+  border-width: var(--focus-inner);
+  border-color: var(--ink);
+}
+
+.error {
+  margin: var(--space-1) 0 0;
+  font-weight: 700;
+}
+
+.select {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: var(--control);
+  padding-right: var(--space-6);
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.25rem) 50%,
+    calc(100% - 0.9rem) 50%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+.date {
+  margin-top: var(--space-3);
+}

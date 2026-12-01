@@ -1,0 +1,39 @@
+/* src/ui/parts/text-field.module.css */
+.field {
+  margin: 0 0 var(--space-4);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+
+.input[aria-invalid='true'] {
+  border-width: var(--focus-inner);
+  border-color: var(--ink);
+}
+
+.error {
+  margin: var(--space-1) 0 0;
+  font-weight: 700;
+}

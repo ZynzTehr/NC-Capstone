@@ -105,6 +105,7 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
     ),
   ).toBeVisible()
   await expect(page.locator('main button')).toHaveText([
+    'Work on my money',
     'Start food assistance',
     'Try a fictional example',
     'Print a blank week sheet',
@@ -318,6 +319,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   await page.goto('/')
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await expect(page.getByRole('button')).toHaveText([
+    'Work on my money',
     'Start food assistance',
     'Try a fictional example',
     'Print a blank week sheet',
@@ -325,6 +327,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'About and limits',
   ])
   for (const [label, title] of [
+    ['Work on my money', 'Enter money and costs'],
     ['Start food assistance', 'Choose my assistance route'],
     ['Try a fictional example', 'Try a fictional example'],
     ['Print a blank week sheet', 'Blank week sheet'],

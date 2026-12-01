@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactElement } from 'react'
 import { name } from '../../../../app.config'
 import { isEmptySession } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
+import { useDropEntryDraft } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
@@ -14,6 +15,7 @@ export function Clear(): ReactElement {
   const navigate = useNavigate()
   const back = useBack()
   const { session, dispatch } = useSession()
+  const dropEntryDraft = useDropEntryDraft()
   const empty = isEmptySession(session)
   const wasEmpty = useRef(empty)
 
@@ -52,7 +54,13 @@ export function Clear(): ReactElement {
           <li key={item}>{item}</li>
         ))}
       </ul>
-      <button type="button" className={controls.primary} onClick={() => dispatch({ type: 'clear' })}>
+      <button
+        type="button"
+        className={controls.primary}
+        onClick={() => {
+          if (dispatch({ type: 'clear' }).ok) dropEntryDraft()
+        }}
+      >
         Clear my work now
       </button>
       <button type="button" className={controls.plain} onClick={back}>

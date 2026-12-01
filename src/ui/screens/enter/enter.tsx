@@ -1,0 +1,379 @@
+// src/ui/screens/enter/enter.tsx
+// The Enter money and costs screen. Ticket 15 adds the costs section below the pay section.
+import { useState, type ReactElement, type ReactNode } from 'react'
+import {
+  cardAccessWords,
+  dayLabel,
+  isLocalDate,
+  payMethodWords,
+  planLengthWords,
+  planWindow,
+  reflectedWords,
+  triWords,
+  type CardAccess,
+  type PayMethod,
+  type PlanWindow,
+  type Tri,
+} from '../../../packages/domain'
+import controls from '../../parts/controls.module.css'
+import { DateField } from '../../parts/date-field'
+import { DayPicker } from '../../parts/day-picker'
+import type { DayDraft, MoneyDraft } from '../../parts/field-values'
+import { MoneyField } from '../../parts/money-field'
+import { ProjectedAmount } from '../../parts/projected-amount'
+import { StatusChoice } from '../../parts/status-choice'
+import { TextField } from '../../parts/text-field'
+import { useEntryDraft, type EntryDraftSlot } from '../../shell/memory'
+import { ScreenHeading } from '../../shell/screen-heading'
+import { useSession } from '../../shell/session-store'
+import { useNavigate } from '../../shell/shell'
+import { todayLocal } from '../../shell/today'
+import {
+  errorSummary,
+  formAsOf,
+  setDraftPlan,
+  submitEntry,
+  toEntryDraft,
+  type EntryDraft,
+  type IncomeDraft,
+  type WithdrawalDraft,
+} from './entry-form'
+import styles from './enter.module.css'
+import { transferOf } from './transfer'
+
+const INTRO =
+  "Type what I have now. Leave a box blank, or choose I don't know, when I am not sure. Nothing is saved on this computer."
+const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
+const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
+const TRI_ORDER: Tri[] = ['yes', 'no', 'unknown']
+const BLANK_MONEY: MoneyDraft = { text: '', choice: 'typed' }
+const NEW_INCOME: IncomeDraft = {
+  expectedOn: { kind: 'none' },
+  amount: BLANK_MONEY,
+  usableOn: { kind: 'none' },
+  method: 'unknown',
+  confirmed: 'unknown',
+}
+
+function pick<T extends string>(order: T[], value: string): T | null {
+  return order.find((entry) => entry === value) ?? null
+}
+
+/** Moves focus to the control of a field. A group of radio buttons takes focus on its first button. */
+function focusField(key: string): void {
+  const element = document.getElementById(key)
+  if (element instanceof HTMLFieldSetElement) element.querySelector('input')?.focus()
+  else if (element instanceof HTMLElement) element.focus()
+}
+
+function Section(props: { id: string; heading: string; children: ReactNode }): ReactElement {
+  return (
+    <section aria-labelledby={`enter-${props.id}`} className={styles.section}>
+      <h2 id={`enter-${props.id}`} className={styles.sectionHeading}>
+        {props.heading}
+      </h2>
+      {props.children}
+    </section>
+  )
+}
+
+export function Enter(): ReactElement {
+  const navigate = useNavigate()
+  const { session, dispatch } = useSession()
+  const entry = useEntryDraft()
+  const [slot, setSlot] = useState<EntryDraftSlot>(() => {
+    const held = entry.read()
+    return held !== null && held.session === session
+      ? held
+      : { draft: toEntryDraft(session, todayLocal()), session, added: 0 }
+  })
+  const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
+  const [summary, setSummary] = useState('')
+  const { draft } = slot
+
+  const keep = (next: EntryDraftSlot): void => {
+    setSlot(next)
+    entry.write(next)
+  }
+  const change = (next: EntryDraft, field?: string): void => {
+    keep({ ...slot, draft: next })
+    if (field === undefined || !errors.has(field)) return
+    const rest = new Map(errors)
+    rest.delete(field)
+    setErrors(rest)
+    if (rest.size === 0) setSummary('')
+  }
+  const changeWithdrawal = (key: string, patch: Partial<WithdrawalDraft>, field: string): void =>
+    change({ ...draft, withdrawals: draft.withdrawals.map((w) => (w.key === key ? { ...w, ...patch } : w)) }, field)
+  const changeIncome = (patch: Partial<IncomeDraft>, field: string): void =>
+    change({ ...draft, income: draft.income === null ? null : { ...draft.income, ...patch } }, field)
+
+  const plan: PlanWindow | null = isLocalDate(draft.start) ? { start: draft.start, lengthDays: draft.lengthDays } : null
+  const asOf = formAsOf(draft, session)
+  const asOfValid = isLocalDate(asOf)
+  const end = plan === null ? null : planWindow(plan).end
+
+  const review = (): void => {
+    const result = submitEntry(draft, session)
+    if (!result.ok) {
+      setErrors(new Map(result.errors.map((error) => [error.field, error.message])))
+      setSummary(errorSummary(result.errors.length))
+      const first = result.errors[0]
+      if (first !== undefined) focusField(first.field)
+      return
+    }
+    for (const command of result.commands) {
+      if (!dispatch(command).ok) {
+        setSummary('This could not be saved. Check the form and try again.')
+        return
+      }
+    }
+    navigate('picture')
+  }
+
+  const addWithdrawal = (): void => {
+    const added = slot.added + 1
+    const fresh: WithdrawalDraft = {
+      id: null,
+      key: `new${added}`,
+      on: { kind: 'none' },
+      cashReceived: BLANK_MONEY,
+      fee: BLANK_MONEY,
+      reflected: null,
+    }
+    keep({ ...slot, added, draft: { ...draft, withdrawals: [...draft.withdrawals, fresh] } })
+  }
+
+  const setWithdrawalOn = (w: WithdrawalDraft, on: DayDraft): void => {
+    const sameDay = on.kind === 'day' && on.date === asOf
+    changeWithdrawal(w.key, { on, reflected: sameDay ? null : w.reflected }, `w:${w.key}:on`)
+  }
+
+  return (
+    <>
+      <ScreenHeading>Enter money and costs</ScreenHeading>
+      <p>{INTRO}</p>
+
+      <Section id="plan" heading="Plan dates">
+        {draft.planLocked ? (
+          <>
+            <p>
+              {plan === null || end === null ? '' : `Plan: ${dayLabel(plan, plan.start)} to ${dayLabel(plan, end)}`}
+            </p>
+            <p>These dates are fixed because a sheet was printed with them.</p>
+          </>
+        ) : (
+          <>
+            <DateField
+              id="start"
+              label="Day 1: the day I counted this money"
+              value={draft.start}
+              onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays), 'start')}
+              error={errors.get('start')}
+            />
+            <StatusChoice
+              id="lengthDays"
+              legend="How long is this plan?"
+              hint="Choose 21 days when pay is delayed."
+              options={[
+                { value: '14', label: planLengthWords[14] },
+                { value: '21', label: planLengthWords[21] },
+              ]}
+              value={String(draft.lengthDays)}
+              onChange={(value) => change(setDraftPlan(draft, draft.start, value === '21' ? 21 : 14), 'lengthDays')}
+              error={errors.get('lengthDays')}
+            />
+            {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
+          </>
+        )}
+        <TextField
+          id="time"
+          label="Time I counted it (optional)"
+          value={draft.time}
+          maxLength={20}
+          onChange={(value) => change({ ...draft, time: value }, 'time')}
+          error={errors.get('time')}
+        />
+        {plan !== null && asOfValid && asOf !== draft.start ? (
+          <p>{`Balances counted on: ${dayLabel(plan, asOf)}`}</p>
+        ) : null}
+      </Section>
+
+      <Section id="money" heading="Money I have now">
+        <MoneyField
+          id="cash"
+          label="Cash"
+          value={draft.cash}
+          allowUnknown
+          onChange={(value) => change({ ...draft, cash: value }, 'cash')}
+          error={errors.get('cash')}
+        />
+        <MoneyField
+          id="card"
+          label="Money on my release card"
+          value={draft.card}
+          allowUnknown
+          allowNoCard
+          onChange={(value) => change({ ...draft, card: value }, 'card')}
+          error={errors.get('card')}
+        />
+        {draft.card.choice === 'noCard' ? null : (
+          <StatusChoice
+            id="cardAccess"
+            legend="Card access"
+            hint="Can the card be used today?"
+            options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
+            value={draft.cardAccess}
+            onChange={(value) => change({ ...draft, cardAccess: pick(ACCESS_ORDER, value) }, 'cardAccess')}
+            error={errors.get('cardAccess')}
+          />
+        )}
+      </Section>
+
+      <Section id="withdrawals" heading="Cash I took out of the card">
+        <p>A withdrawal moves money from the card to cash. Only the fee is lost.</p>
+        {draft.withdrawals.map((w) => {
+          const transfer = transferOf(draft, w.key)
+          const base = `w:${w.key}`
+          return (
+            <fieldset key={w.key} className={styles.box}>
+              <legend className={styles.boxLegend}>Withdrawal</legend>
+              <DayPicker
+                id={`${base}:on`}
+                label="Day I took the cash out"
+                plan={plan}
+                from={asOfValid ? asOf : undefined}
+                value={w.on}
+                onChange={(value) => setWithdrawalOn(w, value)}
+                otherDate={{ optionLabel: 'An earlier date', fieldLabel: 'Date I took the cash out' }}
+                error={errors.get(`${base}:on`)}
+              />
+              <MoneyField
+                id={`${base}:cashReceived`}
+                label="Cash I received"
+                value={w.cashReceived}
+                allowUnknown={false}
+                onChange={(value) => changeWithdrawal(w.key, { cashReceived: value }, `${base}:cashReceived`)}
+                error={errors.get(`${base}:cashReceived`)}
+              />
+              <MoneyField
+                id={`${base}:fee`}
+                label="Fee"
+                value={w.fee}
+                allowUnknown
+                onChange={(value) => changeWithdrawal(w.key, { fee: value }, `${base}:fee`)}
+                error={errors.get(`${base}:fee`)}
+              />
+              {w.on.kind === 'day' && w.on.date === asOf ? (
+                <StatusChoice
+                  id={`${base}:reflected`}
+                  legend="Do the balances above already include this withdrawal?"
+                  options={[
+                    { value: 'yes', label: reflectedWords.yes },
+                    { value: 'no', label: reflectedWords.no },
+                  ]}
+                  value={w.reflected === null ? null : w.reflected ? 'yes' : 'no'}
+                  onChange={(value) => changeWithdrawal(w.key, { reflected: value === 'yes' }, `${base}:reflected`)}
+                  error={errors.get(`${base}:reflected`)}
+                />
+              ) : null}
+              {transfer === null ? null : transfer.kind === 'included' ? (
+                <p>The balances already include this withdrawal. Nothing more is taken off.</p>
+              ) : (
+                <p>
+                  {'After this transfer: cash '}
+                  <ProjectedAmount money={transfer.cash} />
+                  {', card '}
+                  <ProjectedAmount money={transfer.card} />
+                  {transfer.fee === null ? '.' : `. Only the ${transfer.fee} fee is lost.`}
+                </p>
+              )}
+              <button
+                type="button"
+                className={controls.plain}
+                onClick={() => change({ ...draft, withdrawals: draft.withdrawals.filter((x) => x.key !== w.key) })}
+              >
+                Remove this withdrawal
+              </button>
+            </fieldset>
+          )
+        })}
+        <button type="button" className={controls.plain} onClick={addWithdrawal}>
+          Add a withdrawal
+        </button>
+      </Section>
+
+      <Section id="pay" heading="Pay I expect">
+        <p>Expected pay is written down and not counted. The plan uses only money I have received.</p>
+        {draft.income === null ? (
+          <button type="button" className={controls.plain} onClick={() => change({ ...draft, income: NEW_INCOME })}>
+            Add pay I expect
+          </button>
+        ) : (
+          <fieldset className={styles.box}>
+            <legend className={styles.boxLegend}>Pay I expect</legend>
+            <DayPicker
+              id="pay:expectedOn"
+              label="Day I expect it"
+              plan={plan}
+              value={draft.income.expectedOn}
+              onChange={(value) => changeIncome({ expectedOn: value }, 'pay:expectedOn')}
+              otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I expect it' }}
+              unknownLabel="I don't know"
+              error={errors.get('pay:expectedOn')}
+            />
+            <MoneyField
+              id="pay:amount"
+              label="Amount"
+              value={draft.income.amount}
+              allowUnknown
+              onChange={(value) => changeIncome({ amount: value }, 'pay:amount')}
+              error={errors.get('pay:amount')}
+            />
+            <DayPicker
+              id="pay:usableOn"
+              label="Day I can use it"
+              plan={plan}
+              value={draft.income.usableOn}
+              onChange={(value) => changeIncome({ usableOn: value }, 'pay:usableOn')}
+              otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I can use it' }}
+              unknownLabel="I don't know"
+              error={errors.get('pay:usableOn')}
+            />
+            <StatusChoice
+              id="pay:method"
+              legend="How it will be paid"
+              options={METHOD_ORDER.map((value) => ({ value, label: payMethodWords[value] }))}
+              value={draft.income.method}
+              onChange={(value) => changeIncome({ method: pick(METHOD_ORDER, value) ?? 'unknown' }, 'pay:method')}
+              error={errors.get('pay:method')}
+            />
+            <StatusChoice
+              id="pay:confirmed"
+              legend="Has the employer confirmed it?"
+              options={TRI_ORDER.map((value) => ({ value, label: triWords[value] }))}
+              value={draft.income.confirmed}
+              onChange={(value) => changeIncome({ confirmed: pick(TRI_ORDER, value) ?? 'unknown' }, 'pay:confirmed')}
+              error={errors.get('pay:confirmed')}
+            />
+            <button type="button" className={controls.plain} onClick={() => change({ ...draft, income: null })}>
+              Remove expected pay
+            </button>
+          </fieldset>
+        )}
+      </Section>
+
+      <output className={styles.summary}>{summary}</output>
+      <button type="button" className={controls.primary} onClick={review}>
+        Review my money picture
+      </button>
+      <button
+        type="button"
+        className={controls.plain}
+        onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
+      >
+        Print a blank week sheet
+      </button>
+    </>
+  )
+}

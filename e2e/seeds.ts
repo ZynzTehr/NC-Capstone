@@ -6,6 +6,10 @@ export const seeds: Seed[] = [
   { kind: 'amount', typed: '731.19' },
   { kind: 'amount', typed: '268.43' },
   { kind: 'text', typed: 'SEED-LABEL-KQ7' },
+  { kind: 'text', typed: 'SEED-TIME-R4' },
+  { kind: 'amount', typed: '417.07' },
+  { kind: 'amount', typed: '3.61' },
+  { kind: 'amount', typed: '592.83' },
 ]
 
 /** The forms searched for: as typed, percent-encoded, base64 of its UTF-8 bytes, and for an amount its integer cents. */
@@ -14,7 +18,12 @@ export function seedForms(seed: Seed): string[] {
   const encoded = encodeURIComponent(seed.typed)
   if (encoded !== seed.typed) forms.push(encoded)
   forms.push(Buffer.from(seed.typed, 'utf8').toString('base64'))
-  if (seed.kind === 'amount') forms.push(seed.typed.replace('.', ''))
+  // A cents form of fewer than five digits, such as 361, turns up by chance in the random load id that every
+  // history entry holds, so it would fail unrelated tests. The typed text and its encodings are still searched.
+  if (seed.kind === 'amount') {
+    const cents = seed.typed.replace('.', '')
+    if (cents.length >= 5) forms.push(cents)
+  }
   return forms
 }
 

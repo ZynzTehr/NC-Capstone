@@ -1,0 +1,28 @@
+/* src/ui/screens/enter/enter.module.css */
+.section {
+  margin: 0 0 var(--space-5);
+}
+
+.sectionHeading {
+  margin-top: var(--space-5);
+}
+
+.box {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+}
+
+.boxLegend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+}
+
+.summary {
+  display: block;
+  min-height: var(--space-5);
+  margin: var(--space-4) 0 0;
+  font-weight: 700;
+}

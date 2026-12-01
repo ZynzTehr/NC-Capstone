@@ -3,6 +3,7 @@ import type { ComponentType } from 'react'
 import { About } from '../screens/about/about'
 import { Clear } from '../screens/clear/clear'
 import { Copy } from '../screens/copy/copy'
+import { Enter } from '../screens/enter/enter'
 import { Examples } from '../screens/examples/examples'
 import { Food } from '../screens/food/food'
 import { foodCanShow } from '../screens/food/can-show'
@@ -35,6 +36,7 @@ export type Registry = Partial<Record<ScreenId, ScreenDef>>
 
 export const screens: Registry = {
   start: { id: 'start', title: 'Start', canShow: () => true, Component: Start },
+  enter: { id: 'enter', title: 'Enter money and costs', canShow: () => true, Component: Enter },
   routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes },
   food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
   sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview },

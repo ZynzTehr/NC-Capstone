@@ -18,6 +18,35 @@ test('seeded journey', async ({ page, guard, a11y }) => {
   const state = await page.evaluate(() => history.state as unknown)
   expect(state).toEqual({ app: true, screen: 'start', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
   await a11y.check('start/empty')
+
+  await guard.step('open the entry screen', async () => {
+    await page.getByRole('button', { name: 'Work on my money', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
+  })
+  await a11y.check('enter/empty')
+  await guard.step('type the six seeds', async () => {
+    const amount = (legend: string) =>
+      page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
+    await amount('Cash').fill('731.19')
+    await amount('Money on my release card').fill('268.43')
+    await page.getByRole('radio', { name: 'Available', exact: true }).check()
+    await page.getByLabel('Time I counted it (optional)', { exact: true }).fill('SEED-TIME-R4')
+    await page.getByRole('button', { name: 'Add a withdrawal', exact: true }).click()
+    await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ index: 1 })
+    await amount('Cash I received').fill('417.07')
+    await amount('Fee').fill('3.61')
+    await page.getByRole('radio', { name: 'Yes, already included', exact: true }).check()
+    await page.getByRole('button', { name: 'Add pay I expect', exact: true }).click()
+    await amount('Amount').fill('592.83')
+  })
+  await a11y.check('enter/filled')
+  await guard.step('review the money picture', async () => {
+    await page.getByRole('button', { name: 'Review my money picture', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+  })
+  expect(page.url()).toBe('http://127.0.0.1:4173/')
+  expect(await guard.problems()).toEqual([])
+  await a11y.check('picture/filled')
 })
 
 test('reload keeps every storage surface empty', async ({ page, guard, a11y }) => {
@@ -206,6 +235,10 @@ test.describe('self-tests', () => {
       ['731.19', 'NzMxLjE5', '73119'],
       ['268.43', 'MjY4LjQz', '26843'],
       ['SEED-LABEL-KQ7', 'U0VFRC1MQUJFTC1LUTc='],
+      ['SEED-TIME-R4', 'U0VFRC1USU1FLVI0'],
+      ['417.07', 'NDE3LjA3', '41707'],
+      ['3.61', 'My42MQ=='],
+      ['592.83', 'NTkyLjgz', '59283'],
     ])
   })
 })

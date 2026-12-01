@@ -152,6 +152,9 @@ export function Money(): ReactElement | null {
       >
         Print a blank week sheet
       </button>
+      <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+        Change my money and costs
+      </button>
       <button type="button" className={controls.plain} onClick={() => navigate('start')}>
         Back to start
       </button>
