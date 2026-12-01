@@ -361,3 +361,91 @@ describe('order independence', () => {
     }
   })
 })
+
+const forecastByLabel = (session: Session): string => {
+  const input = toForecastInput(session)
+  if (input === null) throw new Error('no input')
+  const labels = new Map(session.costs.map((c) => [c.id, c.label]))
+  return JSON.stringify(forecast(input), (key, value) =>
+    key === 'costId' && typeof value === 'string' ? (labels.get(value) ?? value) : value,
+  )
+}
+
+describe('withdrawal order', () => {
+  const costs: Command[] = [
+    {
+      type: 'addCost',
+      cost: {
+        label: 'Food',
+        amount: { kind: 'known', cents: 600 },
+        schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+        permitted: 'either',
+        assigned: 'unassigned',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+    },
+    {
+      type: 'addCost',
+      cost: {
+        label: 'Bus',
+        amount: { kind: 'known', cents: 400 },
+        schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+        permitted: 'cash',
+        assigned: 'cash',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+    },
+    {
+      type: 'addCost',
+      cost: {
+        label: 'Contact',
+        amount: { kind: 'known', cents: 1500 },
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-01' } },
+        permitted: 'either',
+        assigned: 'unassigned',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+    },
+    {
+      type: 'addCost',
+      cost: {
+        label: 'Family contribution',
+        amount: { kind: 'known', cents: 6000 },
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-05' } },
+        permitted: 'cash',
+        assigned: 'cash',
+        kind: 'voluntaryHousehold',
+        issuer: 'notApplicable',
+      },
+    },
+  ]
+  const withdrawal: Command = {
+    type: 'addWithdrawal',
+    withdrawal: { on: '2026-12-01', cashReceived: 10000, fee: { kind: 'known', cents: 200 }, reflected: false },
+  }
+  const start: Command[] = [
+    { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+    {
+      type: 'setSnapshot',
+      snapshot: {
+        time: null,
+        cash: { kind: 'known', cents: 4000 },
+        card: { amount: { kind: 'known', cents: 14000 }, access: 'available' },
+      },
+    },
+  ]
+  it('W18 the order of commands does not change the forecast', () => {
+    const costsFirst = run(emptySession, ...start, ...costs, withdrawal)
+    const withdrawalFirst = run(emptySession, ...start, withdrawal, ...costs)
+    expect(forecastByLabel(costsFirst)).toBe(forecastByLabel(withdrawalFirst))
+    const input = toForecastInput(costsFirst)
+    if (input === null) throw new Error('no input')
+    const r = forecast(input)
+    expect(day(r, 7).combined).toEqual({ kind: 'complete', cents: 3300 })
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: -3700 })
+    expect(r.firstShortDay).toEqual({ day: 11, date: '2026-12-11', cents: -700 })
+  })
+})

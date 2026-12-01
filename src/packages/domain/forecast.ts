@@ -75,11 +75,7 @@ function checkPreconditions(input: ForecastInput): void {
   }
 }
 
-function checkUnbuilt(input: ForecastInput, cardUsable: boolean, start: LocalDate, end: LocalDate): void {
-  for (const w of input.withdrawals) {
-    if (w.reflected || w.on < start || w.on > end) continue
-    if (!cardUsable) unbuilt('a withdrawal when there is no card or card access is not available')
-  }
+function checkUnbuilt(input: ForecastInput): void {
   for (const t of input.confirmedTerms) {
     if (t.through.kind !== 'known' || t.extras.length > 0) unbuilt('confirmed terms with an unknown end or extras')
   }
@@ -194,7 +190,7 @@ export function forecast(input: ForecastInput): ForecastResult {
   const card = snapshot.card
   const hasCard = card.amount.kind !== 'notApplicable'
   const cardUsable = hasCard && card.access === 'available'
-  checkUnbuilt(input, cardUsable, asOf, win.end)
+  checkUnbuilt(input)
 
   // Place every occurrence: dropped, owed later, or applied on its day.
   const applying = new Map<LocalDate, Occurrence[]>()
@@ -290,11 +286,17 @@ export function forecast(input: ForecastInput): ForecastResult {
     if (cost !== undefined) markLeftOut(i, cost, 'costDateMissing')
   }
 
+  // Rule W1: a withdrawal that would apply with no usable card is applied to no ledger.
+  const withdrawalsNotApplied: string[] = cardUsable
+    ? []
+    : input.withdrawals.filter((w) => !w.reflected && w.on >= asOf && w.on <= win.end).map((w) => w.id)
+
   const days: DayBalances[] = []
   for (const { day, date } of win.days) {
     if (day < asOfDay) continue
     for (const w of input.withdrawals) {
       if (w.reflected || w.on !== date || w.on < asOf || w.on > win.end) continue
+      if (!cardUsable) continue
       const fee = w.fee.kind === 'known' ? w.fee.cents : null
       const feeMissing: Missing = { reason: 'feeMissing', withdrawalId: w.id }
       if (cash.state === 'live') cash.cents += w.cashReceived
@@ -376,6 +378,6 @@ export function forecast(input: ForecastInput): ForecastResult {
     unresolved,
     unscheduled,
     owedLater,
-    withdrawalsNotApplied: [],
+    withdrawalsNotApplied,
   }
 }

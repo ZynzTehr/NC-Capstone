@@ -1,8 +1,8 @@
 import { addDays, isLocalDate } from './dates'
+import { dayOf } from './plan-window'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import { emptySession } from './session'
 import { assertNever } from './assert-never'
-import { unbuilt } from './unbuilt'
 import { MAX_CENTS } from './types'
 import type {
   Amount,
@@ -18,6 +18,8 @@ import type {
   Rejection,
   Session,
   SnapshotInput,
+  Withdrawal,
+  WithdrawalInput,
 } from './types'
 
 class Reject {
@@ -137,6 +139,37 @@ function findCost(session: Session, id: string): DatedCost {
   return found
 }
 
+function pocketCheck(snapshot: MoneySnapshot): void {
+  if (snapshot.card.amount.kind === 'notApplicable') fail({ kind: 'withdrawalNoCard' })
+  if (snapshot.card.access !== 'available') fail({ kind: 'withdrawalCardNotUsable' })
+}
+
+function findWithdrawal(session: Session, id: string): Withdrawal {
+  const found = session.withdrawals.find((w) => w.id === id)
+  if (found === undefined) fail({ kind: 'unknownWithdrawal' })
+  return found
+}
+
+/** Runs the withdrawal checks in order and returns the withdrawal fields to store. */
+function checkWithdrawal(session: Session, input: WithdrawalInput): Omit<Withdrawal, 'id'> {
+  const { plan, snapshot } = session
+  if (plan === null) fail({ kind: 'noPlan' })
+  if (snapshot === null) fail({ kind: 'noSnapshot' })
+  checkDate(input.on, 'on')
+  if (!Number.isInteger(input.cashReceived) || input.cashReceived < 1 || input.cashReceived > MAX_CENTS)
+    fail({ kind: 'amountInvalid', field: 'cashReceived' })
+  checkAmount(input.fee, 'fee')
+  if (input.on > planEnd(plan)) fail({ kind: 'withdrawalAfterPlanEnd' })
+  let reflected: boolean
+  if (input.on < snapshot.asOf) reflected = true
+  else if (input.on === snapshot.asOf) {
+    if (input.reflected === null) fail({ kind: 'reflectedNotAnswered' })
+    reflected = input.reflected
+  } else reflected = false
+  if (!reflected) pocketCheck(snapshot)
+  return { on: input.on, cashReceived: input.cashReceived, fee: deepCopy(input.fee), reflected }
+}
+
 function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21): Session {
   checkDate(start, 'start')
   if (session.dayOneLocked) fail({ kind: 'dayOneLocked' })
@@ -254,12 +287,71 @@ function run(session: Session, command: Command): { session: Session; createdId:
         createdId: null,
       }
     }
-    case 'replaceSnapshot':
-    case 'addWithdrawal':
-    case 'editWithdrawal':
-    case 'removeWithdrawal':
-    case 'setWithdrawalReflected':
-      return unbuilt(command.type)
+    case 'replaceSnapshot': {
+      const { plan, snapshot: current } = session
+      if (plan === null) fail({ kind: 'noPlan' })
+      if (current === null) fail({ kind: 'noSnapshot' })
+      checkDate(command.asOf, 'asOf')
+      if (dayOf(plan, command.asOf) === null) fail({ kind: 'asOfOutsidePlan' })
+      if (command.asOf < current.asOf) fail({ kind: 'asOfBeforePrevious' })
+      const { time } = checkSnapshot(command.snapshot)
+      const card = deepCopy(command.snapshot.card)
+      if (card.amount.kind === 'notApplicable') card.access = 'unknown'
+      return {
+        session: {
+          ...session,
+          snapshot: { asOf: command.asOf, time, cash: deepCopy(command.snapshot.cash), card },
+          withdrawals: session.withdrawals.map((w) => (w.on < command.asOf ? { ...w, reflected: true } : w)),
+        },
+        createdId: null,
+      }
+    }
+    case 'addWithdrawal': {
+      const stored = checkWithdrawal(session, command.withdrawal)
+      const id = 'w' + session.nextId
+      return {
+        session: {
+          ...session,
+          withdrawals: [...session.withdrawals, { ...stored, id }],
+          nextId: session.nextId + 1,
+        },
+        createdId: id,
+      }
+    }
+    case 'editWithdrawal': {
+      const existing = findWithdrawal(session, command.id)
+      const stored = checkWithdrawal(session, command.withdrawal)
+      return {
+        session: {
+          ...session,
+          withdrawals: session.withdrawals.map((w) => (w.id === existing.id ? { ...stored, id: existing.id } : w)),
+        },
+        createdId: null,
+      }
+    }
+    case 'removeWithdrawal': {
+      findWithdrawal(session, command.id)
+      return {
+        session: { ...session, withdrawals: session.withdrawals.filter((w) => w.id !== command.id) },
+        createdId: null,
+      }
+    }
+    case 'setWithdrawalReflected': {
+      const existing = findWithdrawal(session, command.id)
+      const { snapshot } = session
+      if (snapshot === null) fail({ kind: 'noSnapshot' })
+      if (existing.on !== snapshot.asOf) fail({ kind: 'reflectedFixedByDate' })
+      if (!command.reflected) pocketCheck(snapshot)
+      return {
+        session: {
+          ...session,
+          withdrawals: session.withdrawals.map((w) =>
+            w.id === existing.id ? { ...w, reflected: command.reflected } : w,
+          ),
+        },
+        createdId: null,
+      }
+    }
     default:
       return assertNever(command)
   }

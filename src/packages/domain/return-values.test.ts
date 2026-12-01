@@ -1,0 +1,442 @@
+import { describe, expect, it } from 'vite-plus/test'
+import { apply } from './apply'
+import {
+  danaExampleSession,
+  danaPreWithdrawalCardFoodSession,
+  danaPreWithdrawalSession,
+  reneeExampleSession,
+} from './fixtures'
+import { forecast } from './forecast'
+import { fromReturnValues, toReturnValues } from './return-values'
+import type { ReturnValues } from './return-values'
+import { emptySession } from './session'
+import { toForecastInput } from './to-forecast-input'
+import type { Amount, CardAccess, Command, CostInput, ForecastResult, Session, SnapshotInput } from './types'
+
+const known = (cents: number): Amount => ({ kind: 'known', cents })
+const START = '2026-12-01'
+
+const run = (session: Session, ...commands: Command[]): Session => {
+  let current = session
+  for (const command of commands) {
+    const result = apply(current, command)
+    if (!result.ok) throw new Error(`rejected ${result.rejection.kind}`)
+    current = result.session
+  }
+  return current
+}
+const forecastOf = (session: Session): ForecastResult => {
+  const input = toForecastInput(session)
+  if (input === null) throw new Error('no forecast input')
+  return forecast(input)
+}
+const day = (result: ForecastResult, n: number) => {
+  const found = result.days.find((d) => d.day === n)
+  if (!found) throw new Error(`no day ${n}`)
+  return found
+}
+const snap = (cash: Amount, card: Amount, access: CardAccess = 'available'): SnapshotInput => ({
+  time: null,
+  cash,
+  card: { amount: card, access },
+})
+const baseB = run(
+  emptySession,
+  { type: 'setPlan', start: START, lengthDays: 14 },
+  { type: 'setSnapshot', snapshot: snap(known(10000), known(5000)) },
+)
+const costInput = (over: Partial<CostInput> = {}): CostInput => ({
+  label: 'Phone',
+  amount: known(500),
+  schedule: { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+  permitted: 'cash',
+  assigned: 'cash',
+  kind: 'everyday',
+  issuer: 'notApplicable',
+  ...over,
+})
+const rebuilt = (session: Session): Session => {
+  const result = fromReturnValues(requireValues(session))
+  if (!result.ok) throw new Error('not ok: ' + JSON.stringify(result.errors))
+  return result.session
+}
+const requireValues = (session: Session): ReturnValues => {
+  const found = toReturnValues(session)
+  if (found === null) throw new Error('no values')
+  return found
+}
+
+/** Test code only. Replaces cost ids by labels, treats notEntered as unknown, and counts equal list entries once. */
+const normalize = (session: Session, result: ForecastResult): unknown => {
+  const labels = new Map(session.costs.map((c) => [c.id, c.label]))
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const seen = new Set<string>()
+      const out: unknown[] = []
+      for (const item of value) {
+        const mapped = walk(item)
+        const key = JSON.stringify(mapped)
+        if (!seen.has(key)) {
+          seen.add(key)
+          out.push(mapped)
+        }
+      }
+      return out
+    }
+    if (typeof value === 'object' && value !== null) {
+      const entries = Object.entries(value)
+      if (entries.length === 1 && entries[0]?.[0] === 'kind' && entries[0][1] === 'notEntered')
+        return { kind: 'unknown' }
+      return Object.fromEntries(
+        entries.map(([k, v]) => [k, k === 'costId' && typeof v === 'string' ? (labels.get(v) ?? v) : walk(v)]),
+      )
+    }
+    return value
+  }
+  const { window, asOfDay, days, usableTotal, endBalance, gapCents, firstShortDay, pocketShortfall } = result
+  const { unresolved, unscheduled, owedLater } = result
+  return walk({
+    window,
+    asOfDay,
+    days,
+    usableTotal,
+    endBalance,
+    gapCents,
+    firstShortDay,
+    pocketShortfall,
+    unresolved,
+    unscheduled,
+    owedLater,
+  })
+}
+const expectRoundTrip = (session: Session): Session => {
+  const first = requireValues(session)
+  const again = rebuilt(session)
+  expect(normalize(again, forecastOf(again))).toEqual(normalize(session, forecastOf(session)))
+  expect(toReturnValues(again)).toEqual({ ...first, countedTime: null })
+  return again
+}
+
+const day7 = (bus: boolean, cash: number): Session => {
+  const marks: Command[] = [
+    { type: 'markPaid', costId: 'c1', on: '2026-12-07' },
+    { type: 'markPaid', costId: 'c3', on: START },
+  ]
+  if (bus) marks.push({ type: 'markPaid', costId: 'c2', on: '2026-12-07' })
+  return run(danaExampleSession, ...marks, {
+    type: 'replaceSnapshot',
+    asOf: '2026-12-07',
+    snapshot: snap(known(cash), known(3800)),
+  })
+}
+const returnValues = (over: Partial<ReturnValues> = {}): ReturnValues => ({
+  planStart: START,
+  planLength: 14,
+  countedOn: START,
+  countedTime: null,
+  cash: known(10000),
+  card: known(5000),
+  cardAccess: 'available',
+  withdrawals: [],
+  income: null,
+  costs: [],
+  ...over,
+})
+const costLine = (n: number, label: string): ReturnValues['costs'][number] => ({
+  line: n,
+  label,
+  amount: known(500),
+  schedule: { kind: 'noDate' },
+  permitted: 'cash',
+  assigned: 'cash',
+  kind: 'everyday',
+  issuer: 'notApplicable',
+})
+
+describe('return values', () => {
+  it('R1 Dana as printed', () => {
+    const v = toReturnValues(danaExampleSession)
+    expect(v).toMatchObject({
+      planStart: START,
+      planLength: 14,
+      countedOn: START,
+      countedTime: null,
+      cash: known(14000),
+      card: known(3800),
+      cardAccess: 'available',
+      withdrawals: [],
+      income: {
+        amount: { kind: 'unknown' },
+        expectedOn: { kind: 'known', date: '2026-12-15' },
+        usableOn: { kind: 'unknown' },
+        method: 'unknown',
+        confirmed: 'no',
+      },
+    })
+    expect(v?.costs.map((c) => [c.line, c.label])).toEqual([
+      [9, 'Food'],
+      [10, 'Bus'],
+      [11, 'Contact'],
+      [12, 'Family contribution'],
+    ])
+    expect(v?.costs[0]?.schedule).toEqual({ kind: 'daily', first: START, last: { kind: 'planEnd' } })
+    expect(v?.costs[1]?.schedule).toEqual({ kind: 'daily', first: START, last: { kind: 'planEnd' } })
+  })
+
+  it('R2 Dana round trip', () => {
+    const r = forecastOf(expectRoundTrip(danaExampleSession))
+    expect(day(r, 7).combined).toEqual({ kind: 'complete', cents: 3300 })
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: -3700 })
+    expect(r.firstShortDay).toEqual({ day: 11, date: '2026-12-11', cents: -700 })
+  })
+
+  it('R3 Renee round trip', () => {
+    const v = toReturnValues(reneeExampleSession)
+    expect(v?.card).toEqual({ kind: 'notApplicable' })
+    expect(v?.cardAccess).toBeNull()
+    const r = forecastOf(expectRoundTrip(reneeExampleSession))
+    expect(day(r, 9).combined).toEqual({ kind: 'complete', cents: 2000 })
+    expect(day(r, 13).combined).toEqual({ kind: 'complete', cents: -2000 })
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: -3000 })
+    expect(r.firstShortDay).toEqual({ day: 12, date: '2026-12-12', cents: -1000 })
+  })
+
+  it('R4 pre-withdrawal round trip', () => {
+    const v = toReturnValues(danaPreWithdrawalSession)
+    expect(v?.withdrawals).toEqual([{ on: START, cashReceived: 10000, fee: known(200) }])
+    const r = forecastOf(expectRoundTrip(danaPreWithdrawalSession))
+    const unassigned = [
+      { reason: 'costUnassigned', costId: 'c1' },
+      { reason: 'costUnassigned', costId: 'c3' },
+    ] as const
+    expect(r.usableTotal).toEqual({ kind: 'complete', cents: 18000 })
+    expect(day(r, 1).combined).toEqual({ kind: 'complete', cents: 15300 })
+    expect(day(r, 1).cash).toEqual({ kind: 'partial', cents: 13600, missing: unassigned })
+    expect(day(r, 1).card).toEqual({ kind: 'partial', cents: 3800, missing: unassigned })
+    expect(day(r, 7).combined).toEqual({ kind: 'complete', cents: 3300 })
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: -3700 })
+  })
+
+  it('R5 card food round trip', () => {
+    const r = forecastOf(expectRoundTrip(danaPreWithdrawalCardFoodSession))
+    expect(day(r, 5).cash).toEqual({ kind: 'complete', cents: -4000 })
+    expect(day(r, 5).card).toEqual({ kind: 'complete', cents: 9500 })
+  })
+
+  it('R6 no plan or no snapshot gives null', () => {
+    expect(toReturnValues(emptySession)).toBeNull()
+    expect(toReturnValues(run(emptySession, { type: 'setPlan', start: START, lengthDays: 14 }))).toBeNull()
+  })
+
+  it('R7 every fixture session rebuilds locked, with ordered ids', () => {
+    for (const s of [
+      danaExampleSession,
+      reneeExampleSession,
+      danaPreWithdrawalSession,
+      danaPreWithdrawalCardFoodSession,
+    ]) {
+      const again = rebuilt(s)
+      expect(again.dayOneLocked).toBe(true)
+      expect(again.fictional).toBeNull()
+      expect(again.timingRequests).toEqual([])
+      expect(again.hardshipRequest).toBeNull()
+      expect(again.actionRecords).toEqual([])
+      expect(again.costs.map((c) => c.id)).toEqual(s.costs.map((_, i) => 'c' + (i + 1)))
+    }
+  })
+
+  it('R8 not entered becomes unknown', () => {
+    const s = run(
+      emptySession,
+      { type: 'setPlan', start: START, lengthDays: 14 },
+      { type: 'setSnapshot', snapshot: snap({ kind: 'notEntered' }, known(5000)) },
+      { type: 'addCost', cost: costInput({ amount: { kind: 'notEntered' } }) },
+    )
+    const v = toReturnValues(s)
+    expect(v?.cash).toEqual({ kind: 'unknown' })
+    expect(v?.costs[0]?.amount).toEqual({ kind: 'unknown' })
+    expectRoundTrip(s)
+  })
+
+  it('R9 paid days and the counted day', () => {
+    const s = day7(true, 3200)
+    const v = toReturnValues(s)
+    expect(v?.countedOn).toBe('2026-12-07')
+    expect(v?.costs.map((c) => [c.line, c.label, c.schedule])).toEqual([
+      [9, 'Food', { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } }],
+      [10, 'Bus', { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } }],
+      [11, 'Family contribution', { kind: 'once', on: '2026-12-05' }],
+    ])
+    expectRoundTrip(s)
+  })
+
+  it('R10 an unpaid Day 7 keeps the day', () => {
+    const v = toReturnValues(day7(false, 3600))
+    expect(v?.costs[0]?.schedule).toEqual({ kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } })
+    expect(v?.costs[1]).toMatchObject({
+      label: 'Bus',
+      schedule: { kind: 'daily', first: '2026-12-07', last: { kind: 'planEnd' } },
+    })
+  })
+
+  it('R11 a paid day splits a daily cost', () => {
+    const s = run(
+      baseB,
+      { type: 'addCost', cost: costInput({ label: 'Five', amount: known(500) }) },
+      { type: 'replaceSnapshot', asOf: '2026-12-08', snapshot: snap(known(10000), known(5000)) },
+      { type: 'markPaid', costId: 'c1', on: '2026-12-09' },
+    )
+    const v = toReturnValues(s)
+    expect(v?.costs).toMatchObject([
+      {
+        line: 9,
+        label: 'Five',
+        schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'date', date: '2026-12-08' } },
+      },
+      { line: 10, label: 'Five', schedule: { kind: 'daily', first: '2026-12-10', last: { kind: 'planEnd' } } },
+    ])
+    expectRoundTrip(s)
+  })
+
+  it('R12 a fully paid daily cost has no line', () => {
+    let s = run(
+      baseB,
+      {
+        type: 'addCost',
+        cost: costInput({
+          label: 'Ends',
+          schedule: { kind: 'daily', first: START, last: { kind: 'date', date: '2026-12-10' } },
+        }),
+      },
+      { type: 'addCost', cost: costInput({ label: 'After' }) },
+      { type: 'replaceSnapshot', asOf: '2026-12-08', snapshot: snap(known(10000), known(5000)) },
+    )
+    for (const on of ['2026-12-08', '2026-12-09', '2026-12-10']) s = run(s, { type: 'markPaid', costId: 'c1', on })
+    const v = toReturnValues(s)
+    expect(v?.costs.map((c) => [c.line, c.label])).toEqual([[9, 'After']])
+    expectRoundTrip(s)
+  })
+
+  it('R13 no date and after the plan end', () => {
+    const s = run(
+      baseB,
+      {
+        type: 'addCost',
+        cost: costInput({ label: 'Undated', schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+      },
+      {
+        type: 'addCost',
+        cost: costInput({ label: 'Later', schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-20' } } }),
+      },
+    )
+    const v = toReturnValues(s)
+    expect(v?.costs.map((c) => c.schedule)).toEqual([{ kind: 'noDate' }, { kind: 'once', on: '2026-12-20' }])
+    const r = forecastOf(expectRoundTrip(s))
+    expect(r.unscheduled).toHaveLength(1)
+    expect(r.owedLater).toHaveLength(1)
+    expect(r.owedLater[0]?.on).toBe('2026-12-20')
+  })
+
+  it('R14 a fixed last day and the plan end are both kept', () => {
+    const s = run(
+      baseB,
+      {
+        type: 'addCost',
+        cost: costInput({
+          label: 'Fixed',
+          schedule: { kind: 'daily', first: START, last: { kind: 'date', date: '2026-12-10' } },
+        }),
+      },
+      { type: 'addCost', cost: costInput({ label: 'Open' }) },
+    )
+    const again = expectRoundTrip(s)
+    expect(again.costs.map((c) => c.schedule)).toEqual([
+      { kind: 'daily', first: START, last: { kind: 'date', date: '2026-12-10' } },
+      { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+    ])
+  })
+
+  it('R15 only the withdrawal not reflected has a line', () => {
+    const s = run(
+      baseB,
+      { type: 'addWithdrawal', withdrawal: { on: START, cashReceived: 1000, fee: known(100), reflected: true } },
+      { type: 'addWithdrawal', withdrawal: { on: '2026-12-02', cashReceived: 2000, fee: known(100), reflected: null } },
+    )
+    expect(toReturnValues(s)?.withdrawals).toEqual([{ on: '2026-12-02', cashReceived: 2000, fee: known(100) }])
+    expectRoundTrip(s)
+  })
+
+  it('R16 an unknown fee survives', () => {
+    const s = run(baseB, {
+      type: 'addWithdrawal',
+      withdrawal: { on: '2026-12-02', cashReceived: 2000, fee: { kind: 'unknown' }, reflected: null },
+    })
+    expect(toReturnValues(s)?.withdrawals[0]?.fee).toEqual({ kind: 'unknown' })
+    const r = forecastOf(expectRoundTrip(s))
+    const missing = [{ reason: 'feeMissing', withdrawalId: 'w1' }]
+    expect(day(r, 2).card).toMatchObject({ kind: 'partial', missing })
+    expect(day(r, 2).combined).toMatchObject({ kind: 'partial', missing })
+  })
+
+  it('R17 a card with no access is an error on line 6', () => {
+    expect(fromReturnValues(returnValues({ cardAccess: null }))).toEqual({
+      ok: false,
+      errors: [{ line: 6, rejection: { kind: 'amountInvalid', field: 'card' } }],
+    })
+  })
+
+  it('R18 errors come in line order', () => {
+    expect(
+      fromReturnValues(returnValues({ countedOn: '2026-12-20', costs: [costLine(9, 'Ok'), costLine(10, '')] })),
+    ).toEqual({
+      ok: false,
+      errors: [
+        { line: 3, rejection: { kind: 'asOfOutsidePlan' } },
+        { line: 10, rejection: { kind: 'labelEmpty' } },
+      ],
+    })
+  })
+
+  it('R19 a line 7 date before the counted day is stored as reflected', () => {
+    const result = fromReturnValues(
+      returnValues({
+        countedOn: '2026-12-03',
+        withdrawals: [{ on: '2026-12-02', cashReceived: 1000, fee: known(100) }],
+      }),
+    )
+    if (!result.ok) throw new Error('not ok')
+    expect(result.session.withdrawals[0]?.reflected).toBe(true)
+    expect(day(forecastOf(result.session), 3).cash).toEqual({ kind: 'complete', cents: 10000 })
+  })
+
+  it('R20 the counted time is ignored', () => {
+    const result = fromReturnValues(returnValues({ countedTime: '9:30 am' }))
+    if (!result.ok) throw new Error('not ok')
+    expect(result.session.snapshot?.time).toBeNull()
+  })
+
+  it('R21 a withdrawal the forecast cannot apply has no line', () => {
+    const s = run(
+      baseB,
+      { type: 'addWithdrawal', withdrawal: { on: '2026-12-03', cashReceived: 4000, fee: known(200), reflected: null } },
+      { type: 'setSnapshot', snapshot: snap(known(10000), { kind: 'notApplicable' }, 'available') },
+    )
+    const v = toReturnValues(s)
+    expect(v?.withdrawals).toEqual([])
+    expect(v?.card).toEqual({ kind: 'notApplicable' })
+    expect(v?.cardAccess).toBeNull()
+    expectRoundTrip(s)
+  })
+
+  it('C5 the access survives the round trip in all three cases', () => {
+    for (const access of ['unavailable', 'unknown', 'available'] as const) {
+      const s = run(
+        emptySession,
+        { type: 'setPlan', start: START, lengthDays: 14 },
+        { type: 'setSnapshot', snapshot: snap(known(0), known(5000), access) },
+      )
+      expect(toReturnValues(s)?.cardAccess).toBe(access)
+      expect(expectRoundTrip(s).snapshot?.card.access).toBe(access)
+    }
+  })
+})
