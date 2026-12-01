@@ -1,5 +1,5 @@
 // e2e/enter-balances.spec.ts
-// Browser suite enter-balances: rows B1 to B19. The clock is fixed at 2026-12-01 noon. Controls are found by
+// Browser suite enter-balances: rows B1 to B21. The clock is fixed at 2026-12-01 noon. Controls are found by
 // role and name. Row B14 is the seeded journey in privacy-guard.spec.ts, and B1 to B19 all run under the guard.
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
@@ -292,6 +292,18 @@ test('B13 every field turns off autofill and spellcheck', async ({ page, a11y })
   const money = page.locator('main input[inputmode="decimal"]')
   expect(await money.count()).toBe(5)
   await expect(page.locator('main input[type="text"]:not([inputmode="decimal"])')).toHaveCount(1)
+})
+
+test('B21 the time field says what it is for', async ({ page, a11y }) => {
+  a11y.notApplicable('B1 checks the empty screen, and this row reads one line of it')
+  await openEntry(page)
+  const time = page.getByLabel('Time I counted it (optional)', { exact: true })
+  await expect(time).toHaveAccessibleDescription(
+    'Printed on your sheet so you know when you counted. It does not change any figure.',
+  )
+  await expect(
+    page.getByText('Printed on your sheet so you know when you counted. It does not change any figure.'),
+  ).toBeVisible()
 })
 
 test('B15 Back and Forward keep the pages without a reload', async ({ page, a11y }) => {

@@ -267,6 +267,7 @@ export function Enter(): ReactElement {
         <TextField
           id="time"
           label="Time I counted it (optional)"
+          hint="Printed on your sheet so you know when you counted. It does not change any figure."
           value={draft.time}
           maxLength={20}
           onChange={(value) => change({ ...draft, time: value }, 'time')}
