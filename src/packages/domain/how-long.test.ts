@@ -75,6 +75,7 @@ describe('howLong with the fixtures', () => {
     expect(combinedOn(danaOriginal, 11)).toEqual(complete(-700))
     expect(howLong(danaOriginal)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 10, date: '2026-12-10' },
@@ -99,6 +100,7 @@ describe('howLong with the fixtures', () => {
     expect(combinedOn(reneeOriginal, 12)).toEqual(complete(-1000))
     expect(howLong(reneeOriginal)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 11, date: '2026-12-11' },
@@ -238,6 +240,7 @@ describe('howLong boundaries', () => {
     expect(f.endBalance).toEqual(complete(16000))
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 30, date: '2026-12-30' },
@@ -309,6 +312,7 @@ describe('howLong boundaries', () => {
     expect(combinedOn(input, 180)).toEqual(complete(0))
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: { kind: 'notShort', projected: complete(0) },
       pocketFirst: null,
       pocketAfterPlan: null,
@@ -328,6 +332,7 @@ describe('howLong one-time and bounded costs', () => {
     expect(f.owedLater).toEqual([{ costId: 'c2', on: '2026-12-20', amount: cash(12000) }])
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 19, date: '2026-12-19' },
@@ -362,6 +367,7 @@ describe('howLong one-time and bounded costs', () => {
     expect(f.endBalance).toEqual(complete(0))
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: { kind: 'notShort', projected: complete(0) },
       pocketFirst: null,
       pocketAfterPlan: null,
@@ -395,6 +401,7 @@ describe('howLong pockets', () => {
     expect(forecast(input).pocketShortfall).toBeNull()
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 17, date: '2026-12-17' },
@@ -417,6 +424,7 @@ describe('howLong pockets', () => {
     expect(combinedOn(input, 20)).toEqual(complete(0))
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: { kind: 'short', ...days, projected: complete(-1000) },
       pocketFirst: null,
       pocketAfterPlan: null,
@@ -432,6 +440,7 @@ describe('howLong pockets', () => {
     })
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: { kind: 'short', ...days, projected: complete(-1000) },
       pocketFirst: null,
       pocketAfterPlan: null,
@@ -443,6 +452,7 @@ describe('howLong pockets', () => {
     const input = plain({ cash: cash(20000), card: { amount: cash(50000), access: 'unknown' }, costs: [food10] })
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         ...days,
@@ -471,6 +481,7 @@ describe('howLong pockets', () => {
     })
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 15, date: '2026-12-15' },
@@ -499,6 +510,7 @@ describe('howLong partial inputs and guards', () => {
     expect(combinedOn(p1, 18)).toMatchObject({ kind: 'partial', cents: -500 })
     expect(howLong(p1)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 17, date: '2026-12-17' },
@@ -578,6 +590,7 @@ describe('howLong when one pocket runs short before the combined figure', () => 
     expect(combinedOn(input, 180)).toEqual(complete(22000))
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: { kind: 'notShort', projected: complete(22000) },
       pocketFirst: { pocket: 'cash', day: 3, date: '2026-12-03', projected: complete(-1000) },
       pocketAfterPlan: null,
@@ -590,6 +603,7 @@ describe('howLong when one pocket runs short before the combined figure', () => 
     const input = plain({ cash: cash(2000), card: avail(40000), costs: [food10] })
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 42, date: '2027-01-11' },
@@ -609,6 +623,7 @@ describe('howLong when one pocket runs short before the combined figure', () => 
     const pocket = { pocket: 'cash', day: 21, date: '2026-12-21', projected: complete(-1000) } as const
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: { day: 60, date: '2027-01-29' },
@@ -628,6 +643,7 @@ describe('howLong when one pocket runs short before the combined figure', () => 
     const input = plain({ cash: cash(200000), card: avail(2000), costs: [cardFood] })
     expect(howLong(input)).toEqual({
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: { kind: 'notShort', projected: complete(22000) },
       pocketFirst: { pocket: 'card', day: 3, date: '2026-12-03', projected: complete(-1000) },
       pocketAfterPlan: null,
@@ -654,5 +670,15 @@ describe('howLong when one pocket runs short before the combined figure', () => 
 
   it('P7 no figure gives no result at all', () => {
     expect(howLong(plain({ cash: { kind: 'unknown' }, card: avail(200000), costs: [food10] }))).toBeNull()
+  })
+})
+
+describe('howLong carries the day the money was counted', () => {
+  it('D4 counted on Day 3: asOfDay is 3 and the last covered day is Day 7', () => {
+    // $50 cash counted 2026-12-03, Food $10 a day from Day 1. Costs dated before the count day are skipped and the
+    // count day's own cost applies: Day 3 = $40, Day 4 = $30, Day 5 = $20, Day 6 = $10, Day 7 = $0, Day 8 = -$10.
+    const how = need(howLong(plain({ cash: cash(5000), asOf: '2026-12-03', costs: [food10] })))
+    expect(how.asOfDay).toBe(3)
+    expect(how.outcome).toMatchObject({ kind: 'short', lastCovered: { day: 7, date: '2026-12-07' } })
   })
 })

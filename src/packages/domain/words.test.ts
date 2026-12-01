@@ -218,15 +218,19 @@ const none = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, ca
 const foodThrough = [{ label: 'Food', value: '$10, each day through Sat May 29, 2027' }]
 
 describe('describeHowLong', () => {
+  // Counts in the answers below, from Day 1 through the last covered day: V1 10, V2 11, V4 30, V5 19, V8 17, V9 17,
+  // V12 6, V13 22 (Dec 22), P2 42 (Jan 11), P3 60 (Jan 29), P5 20, P6 10.
   test('V1 Dana: covered through Day 10, first short day shown above', () => {
     expect(words(danaOriginal)).toEqual({
-      answer: 'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above.',
+      answer:
+        'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
       ...none,
     })
   })
   test('V2 Renee: exactly $0 on Day 11 is covered', () => {
     expect(words(reneeOriginal)).toEqual({
-      answer: 'My money covers the costs I entered through Day 11, Fri Dec 11. The first short day is shown above.',
+      answer:
+        'My money covers the costs I entered for 11 days from the day I counted it, through Day 11, Fri Dec 11. The first short day is shown above.',
       ...none,
     })
   })
@@ -244,7 +248,8 @@ describe('describeHowLong', () => {
   })
   test('V4 short after the plan, daily cost carried', () => {
     expect(words(plain({ cash: cashOf(30000), costs: [food10] }))).toEqual({
-      answer: 'If the costs I entered keep going after the plan, my money covers them through Wed Dec 30, 2026.',
+      answer:
+        'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.',
       leftOut: [],
       firstShortAfterPlan: {
         label: 'First short day after the plan',
@@ -265,7 +270,7 @@ describe('describeHowLong', () => {
       schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-20' } },
     }
     expect(words(plain({ cash: cashOf(10000), costs: [phone] }))).toEqual({
-      answer: 'My money covers the costs I entered through Sat Dec 19, 2026.',
+      answer: 'My money covers the costs I entered for 19 days from the day I counted it, through Sat Dec 19, 2026.',
       leftOut: [],
       firstShortAfterPlan: {
         label: 'First short day after the plan',
@@ -312,7 +317,7 @@ describe('describeHowLong', () => {
     })
     expect(words(input)).toEqual({
       answer:
-        'Cash runs short first on Tue Dec 15, 2026, shown below. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them through Thu Dec 17, 2026.',
+        'Cash runs short first on Tue Dec 15, 2026, shown below. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them for 17 days from the day I counted it, through Thu Dec 17, 2026.',
       leftOut: [],
       firstShortAfterPlan: {
         label: 'First short day after the plan',
@@ -335,7 +340,7 @@ describe('describeHowLong', () => {
     }
     expect(words(input)).toEqual({
       answer:
-        'If the costs I entered keep going after the plan, my money covers them through Thu Dec 17, 2026. This leaves something out.',
+        'If the costs I entered keep going after the plan, my money covers them for 17 days from the day I counted it, through Thu Dec 17, 2026. This leaves something out.',
       leftOut: [],
       firstShortAfterPlan: {
         label: 'First short day after the plan',
@@ -375,14 +380,14 @@ describe('describeHowLong', () => {
     }
     expect(words(input)).toEqual({
       answer:
-        'My money covers the costs I entered through Day 6, Sun Dec 6. The first short day is shown above. This leaves something out.',
+        'My money covers the costs I entered for 6 days from the day I counted it, through Day 6, Sun Dec 6. The first short day is shown above. This leaves something out.',
       ...none,
     })
   })
   test('V13 a 21-day plan, and a year boundary', () => {
     const long = words(plain({ cash: cashOf(22500), lengthDays: 21, costs: [food10] }))
     expect(long.answer).toBe(
-      'If the costs I entered keep going after the plan, my money covers them through Tue Dec 22, 2026.',
+      'If the costs I entered keep going after the plan, my money covers them for 22 days from the day I counted it, through Tue Dec 22, 2026.',
     )
     expect(long.firstShortAfterPlan).toEqual({
       label: 'First short day after the plan',
@@ -396,6 +401,7 @@ describe('describeHowLong', () => {
   test('V14 a short day after the plan with no covered day before it throws', () => {
     const how: HowLong = {
       lookAheadEnd: '2027-05-29',
+      asOfDay: 1,
       outcome: {
         kind: 'short',
         lastCovered: null,
@@ -425,7 +431,7 @@ describe('describeHowLong, a pocket short first', () => {
   test('P2 short after the plan with a pocket first inside it', () => {
     const w = words(plain({ cash: cashOf(2000), card: avail(40000), costs: [food10] }))
     expect(w.answer).toBe(
-      'Cash runs short first on Day 3, Thu Dec 3, shown above. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them through Mon Jan 11, 2027.',
+      'Cash runs short first on Day 3, Thu Dec 3, shown above. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them for 42 days from the day I counted it, through Mon Jan 11, 2027.',
     )
     expect(w.firstShortAfterPlan?.date).toBe('Tue Jan 12, 2027')
     expect(w.pocketAfterPlan).toBeNull()
@@ -433,7 +439,7 @@ describe('describeHowLong, a pocket short first', () => {
   test('P3 a pocket after the plan is shown below and has its row', () => {
     const w = words(plain({ cash: cashOf(20000), card: avail(40000), costs: [food10] }))
     expect(w.answer).toBe(
-      'Cash runs short first on Mon Dec 21, 2026, shown below. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them through Fri Jan 29, 2027.',
+      'Cash runs short first on Mon Dec 21, 2026, shown below. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them for 60 days from the day I counted it, through Fri Jan 29, 2027.',
     )
     expect(w.pocketAfterPlan).toEqual({
       label: 'Cash runs short first after the plan',
@@ -451,14 +457,15 @@ describe('describeHowLong, a pocket short first', () => {
   test('P5 the same day as the combined figure: no prefix', () => {
     const w = words(plain({ cash: cashOf(20000), card: avail(0), costs: [food10] }))
     expect(w.answer).toBe(
-      'If the costs I entered keep going after the plan, my money covers them through Sun Dec 20, 2026.',
+      'If the costs I entered keep going after the plan, my money covers them for 20 days from the day I counted it, through Sun Dec 20, 2026.',
     )
   })
   test('P6 short inside the plan with a pocket before it', () => {
     // Cash $20 and card $80: cash is short on Day 3, combined 10,000 - 1,000N cents is $0 on Day 10, short on Day 11.
     const w = words(plain({ cash: cashOf(2000), card: avail(8000), costs: [food10] }))
     expect(w.answer).toBe(
-      PREFIX + 'my money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above.',
+      PREFIX +
+        'my money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
     )
   })
   test('P7 a partial answer still ends with the suffix', () => {
@@ -475,5 +482,69 @@ describe('describeHowLong, a pocket short first', () => {
         'if the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027. This leaves something out.',
     )
     expect(w.leftOut).toEqual(['does not include: Fine, no date'])
+  })
+})
+
+describe('describeHowLong, the count of days', () => {
+  // The count is the days from the day the money was counted through the last covered day, both included.
+  test('D1 100 days, through Wed Mar 10, 2027', () => {
+    // $1,000 cash, Food $10 a day from Day 1: 1,000 - 10N is $0 at N = 100, -$10 at N = 101.
+    // December has 31 days, so Dec 31 is Day 31, Jan 31 is Day 62, Feb 28 is Day 90 and Mar 10 is Day 100.
+    const w = words(plain({ cash: cashOf(100000), costs: [food10] }))
+    expect(w.answer).toBe(
+      'If the costs I entered keep going after the plan, my money covers them for 100 days from the day I counted it, through Wed Mar 10, 2027.',
+    )
+    expect(w.firstShortAfterPlan?.date).toBe('Thu Mar 11, 2027')
+    expect(w.firstShortAfterPlan?.money).toEqual({ figure: '−$10 short', lines: [] })
+  })
+  test('D2 30 days when the money is short after the plan with nothing carried', () => {
+    // $300 cash and no daily cost: a one-time $300 cost on Day 30 leaves $0 and a one-time $10 cost on Day 31 makes
+    // Day 31 short (-$10), so Day 1 to Day 30 is 30 days.
+    const once = (id: string, label: string, cents: number, on: LocalDate): DatedCost => ({
+      ...food10,
+      id,
+      label,
+      amount: cashOf(cents),
+      schedule: { kind: 'once', on: { kind: 'known', date: on } },
+    })
+    const w = words(
+      plain({
+        cash: cashOf(30000),
+        costs: [once('c3', 'Phone', 30000, '2026-12-30'), once('c4', 'Fee', 1000, '2026-12-31')],
+      }),
+    )
+    expect(w.answer).toBe(
+      'My money covers the costs I entered for 30 days from the day I counted it, through Wed Dec 30, 2026.',
+    )
+  })
+  test('D4 the count starts on the day the money was counted', () => {
+    // Counted on Day 3 (2026-12-03) with $50, Food $10 a day from Day 1. The engine skips costs dated before the
+    // count day and applies the count day's own cost: Day 3 = $40, Day 4 = $30, Day 5 = $20, Day 6 = $10,
+    // Day 7 = $0, Day 8 = -$10. Day 3 through Day 7 is 5 days.
+    const w = words(plain({ cash: cashOf(5000), asOf: '2026-12-03', costs: [food10] }))
+    expect(w.answer).toBe(
+      'My money covers the costs I entered for 5 days from the day I counted it, through Day 7, Mon Dec 7. The first short day is shown above.',
+    )
+  })
+  test('D5 one day is written in the singular', () => {
+    // $10 cash, Food $10 a day: Day 1 = $0 (covered), Day 2 = -$10.
+    const w = words(plain({ cash: cashOf(1000), costs: [food10] }))
+    expect(w.answer).toBe(
+      'My money covers the costs I entered for 1 day from the day I counted it, through Day 1, Tue Dec 1. The first short day is shown above.',
+    )
+  })
+  test('D6 a partial result carries the count and the suffix', () => {
+    // $100 cash, Food $10 a day, a $20 fine with no date: Day 10 = $0, Day 11 = -$10, so 10 days.
+    const fine: DatedCost = {
+      ...food10,
+      id: 'c2',
+      label: 'Fine',
+      amount: cashOf(2000),
+      schedule: { kind: 'once', on: { kind: 'unknown' } },
+    }
+    const w = words(plain({ cash: cashOf(10000), costs: [food10, fine] }))
+    expect(w.answer).toBe(
+      'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above. This leaves something out.',
+    )
   })
 })

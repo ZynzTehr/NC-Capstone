@@ -63,6 +63,7 @@ export type EntryDraft = {
   planLocked: boolean
   start: string // the DateField value. '' while empty
   lengthDays: 14 | 21
+  unsure: boolean // only records that the third radio is checked; the plan is 14 days
   time: string
   asOf: LocalDate | null // the stored snapshot's as-of date, or null when there is no snapshot
   cash: MoneyDraft
@@ -173,6 +174,7 @@ export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
     planLocked: plan === null ? false : session.dayOneLocked,
     start: plan === null ? today : plan.start,
     lengthDays: plan === null ? 14 : plan.lengthDays,
+    unsure: false,
     time: snapshot === null ? '' : (snapshot.time ?? ''),
     asOf,
     cash: snapshot === null ? { ...BLANK } : draftOfAmount(snapshot.cash),
@@ -216,6 +218,25 @@ function answerAfter(
   const saved = w.id === null || session === undefined ? undefined : session.withdrawals.find((e) => e.id === w.id)
   if (saved !== undefined && date === saved.on && session?.snapshot?.asOf === asOf) return saved.reflected
   return date !== null && date === asOf ? null : w.reflected
+}
+
+export type LengthChoice = '14' | '21' | 'unsure'
+
+/** The radio of the plan length. 'unsure' is 14 days with the flag set; 14 and 21 clear the flag. */
+export function chooseDraftLength(
+  draft: EntryDraft,
+  start: string,
+  choice: LengthChoice,
+  session?: Session,
+): EntryDraft {
+  return { ...setDraftPlan(draft, start, choice === '21' ? 21 : 14, session), unsure: choice === 'unsure' }
+}
+
+/** A draft rebuilt from a saved session shows 14 or 21 days as saved. When the held draft had the third choice
+ *  checked and the saved plan is the 14 days it set, with the same Day 1, the choice stays checked. */
+export function keepUnsure(rebuilt: EntryDraft, held: EntryDraft): EntryDraft {
+  const same = held.unsure && !rebuilt.planLocked && rebuilt.lengthDays === 14 && rebuilt.start === held.start
+  return same ? { ...rebuilt, unsure: true } : rebuilt
 }
 
 /** Pass the session the draft was built from, so a change of Day 1 that moves the as-of date can clear the

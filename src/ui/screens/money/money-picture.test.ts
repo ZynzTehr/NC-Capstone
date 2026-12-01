@@ -320,16 +320,19 @@ describe('moneyPicture, notes and withdrawals that stop counting', () => {
 // Rows M17 to M24: the result "How long my money lasts" on the money picture.
 const NO_ROWS = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, carried: [], counting: null }
 const V1 = {
-  answer: 'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above.',
+  answer:
+    'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
   ...NO_ROWS,
 }
 const V2 = {
-  answer: 'My money covers the costs I entered through Day 11, Fri Dec 11. The first short day is shown above.',
+  answer:
+    'My money covers the costs I entered for 11 days from the day I counted it, through Day 11, Fri Dec 11. The first short day is shown above.',
   ...NO_ROWS,
 }
 const FOOD_THROUGH = [{ label: 'Food', value: '$10, each day through Sat May 29, 2027' }]
 const V4 = {
-  answer: 'If the costs I entered keep going after the plan, my money covers them through Wed Dec 30, 2026.',
+  answer:
+    'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.',
   leftOut: [],
   firstShortAfterPlan: {
     label: 'First short day after the plan',
@@ -439,7 +442,7 @@ describe('moneyPicture, how long my money lasts', () => {
   test('M21 a cost with no amount and no date makes the answer partial', () => {
     const picture = need(m10)
     expect(picture.howLong.answer).toBe(
-      'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above. This leaves something out.',
+      'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above. This leaves something out.',
     )
     expect(picture.firstShort?.label).toBe('First short day: Day 11, Fri Dec 11')
   })
@@ -474,6 +477,7 @@ describe('moneyPicture, how long my money lasts', () => {
     const hand = describeHowLong(
       {
         lookAheadEnd: '2027-05-29',
+        asOfDay: 1,
         outcome: {
           kind: 'short',
           lastCovered: null,

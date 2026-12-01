@@ -26,6 +26,8 @@ import {
   nextCostKey,
   setCostKind,
   setCostPermitted,
+  chooseDraftLength,
+  keepUnsure,
   setDraftPlan,
   setWithdrawalDay,
   submitEntry,
@@ -71,6 +73,7 @@ describe('toEntryDraft', () => {
       planLocked: false,
       start: '2026-12-01',
       lengthDays: 14,
+      unsure: false,
       time: '',
       asOf: null,
       cash: { text: '', choice: 'typed' },
@@ -303,6 +306,71 @@ describe('setDraftPlan', () => {
   test('F20 a withdrawal day outside the new plan becomes none', () => {
     expect(setDraftPlan(f5, '2026-12-05', 14).withdrawals[0]?.on).toEqual({ kind: 'none' })
     expect(setDraftPlan(f5, '', 14).withdrawals[0]?.on).toEqual({ kind: 'none' })
+  })
+})
+
+const commandsOf = (draft: EntryDraft, session: Session) => accepted(draft, session).commands
+describe('the unsure choice of plan length', () => {
+  const typedNew: EntryDraft = { ...f1, cash: typed('1000') }
+  test('U1 choosing it gives a 14-day plan and the flag', () => {
+    const chosen = chooseDraftLength(typedNew, typedNew.start, 'unsure')
+    expect(chosen.lengthDays).toBe(14)
+    expect(chosen.unsure).toBe(true)
+  })
+  test('U2 for a new plan it gives the same commands as choosing 14 days', () => {
+    const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
+    const fourteen = chooseDraftLength(typedNew, typedNew.start, '14')
+    expect(commandsOf(unsure, emptySession)).toEqual(commandsOf(fourteen, emptySession))
+    expect(commandsOf(unsure, emptySession)[0]).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14 })
+  })
+  test('U3 for a saved plan it sets a 14-day plan the way choosing 14 days does', () => {
+    const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
+    const long = chooseDraftLength(saved, saved.start, '21', danaPreWithdrawalSession)
+    expect(long.unsure).toBe(false)
+    const unsure = chooseDraftLength(long, long.start, 'unsure', danaPreWithdrawalSession)
+    const fourteen = chooseDraftLength(long, long.start, '14', danaPreWithdrawalSession)
+    expect(unsure.lengthDays).toBe(14)
+    const a = submitEntry(unsure, danaPreWithdrawalSession)
+    const b = submitEntry(fourteen, danaPreWithdrawalSession)
+    expect(a).toEqual(b)
+  })
+  test('U4 choosing 21 or 14 after it clears the flag', () => {
+    const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
+    const long = chooseDraftLength(unsure, unsure.start, '21')
+    expect(long.lengthDays).toBe(21)
+    expect(long.unsure).toBe(false)
+    const short = chooseDraftLength(unsure, unsure.start, '14')
+    expect(short.lengthDays).toBe(14)
+    expect(short.unsure).toBe(false)
+  })
+  test('U5 a draft rebuilt from a saved session has the flag false', () => {
+    expect(toEntryDraft(danaExampleSession, '2026-12-01').unsure).toBe(false)
+    expect(toEntryDraft(danaPreWithdrawalSession, '2026-12-01').unsure).toBe(false)
+    expect(toEntryDraft(emptySession, '2026-12-01').unsure).toBe(false)
+  })
+  test('U6 the flag survives a change of Day 1', () => {
+    const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
+    const moved = setDraftPlan(unsure, '2026-12-03', unsure.lengthDays)
+    expect(moved.unsure).toBe(true)
+    expect(moved.lengthDays).toBe(14)
+    expect(moved.start).toBe('2026-12-03')
+  })
+})
+
+describe('the unsure choice after Review', () => {
+  test('U7 a rebuilt 14-day draft with the same Day 1 keeps the third choice checked', () => {
+    const held = chooseDraftLength({ ...f1, cash: typed('1000') }, '2026-12-01', 'unsure')
+    const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
+    expect(keepUnsure(saved, held).unsure).toBe(true)
+    expect(keepUnsure(saved, held).lengthDays).toBe(14)
+  })
+  test('U8 it is not kept for another Day 1, a 21-day plan, a locked plan or a held draft without it', () => {
+    const held = chooseDraftLength(f1, '2026-12-01', 'unsure')
+    const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
+    expect(keepUnsure({ ...saved, start: '2026-12-02' }, held).unsure).toBe(false)
+    expect(keepUnsure({ ...saved, lengthDays: 21 }, held).unsure).toBe(false)
+    expect(keepUnsure({ ...saved, planLocked: true }, held).unsure).toBe(false)
+    expect(keepUnsure(saved, chooseDraftLength(f1, '2026-12-01', '14')).unsure).toBe(false)
   })
 })
 

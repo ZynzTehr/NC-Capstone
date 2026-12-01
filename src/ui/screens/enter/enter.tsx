@@ -7,6 +7,9 @@ import {
   forecast,
   isLocalDate,
   payMethodWords,
+  planLengthHint,
+  planLengthUnsureLabel,
+  planLengthUnsureNote,
   planLengthWords,
   planWindow,
   reflectedWords,
@@ -34,7 +37,9 @@ import { todayLocal } from '../../shell/today'
 import {
   errorSummary,
   asksReflected,
+  chooseDraftLength,
   formAsOf,
+  keepUnsure,
   newCostDraft,
   nextCostKey,
   setDraftPlan,
@@ -94,9 +99,9 @@ export function Enter(): ReactElement {
   const entry = useEntryDraft()
   const [slot, setSlot] = useState<EntryDraftSlot>(() => {
     const held = entry.read()
-    return held !== null && held.session === session
-      ? held
-      : { draft: toEntryDraft(session, todayLocal()), session, added: 0 }
+    if (held !== null && held.session === session) return held
+    const rebuilt = toEntryDraft(session, todayLocal())
+    return { draft: held === null ? rebuilt : keepUnsure(rebuilt, held.draft), session, added: 0 }
   })
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const [summary, setSummary] = useState('')
@@ -250,17 +255,27 @@ export function Enter(): ReactElement {
             <StatusChoice
               id="lengthDays"
               legend="How long is this plan?"
-              hint="Choose 21 days when pay is delayed. Not sure? Choose 14 days. The money picture also shows how long this money lasts."
+              hint={planLengthHint}
               options={[
                 { value: '14', label: planLengthWords[14] },
                 { value: '21', label: planLengthWords[21] },
+                { value: 'unsure', label: planLengthUnsureLabel },
               ]}
-              value={String(draft.lengthDays)}
+              value={draft.unsure ? 'unsure' : String(draft.lengthDays)}
               onChange={(value) =>
-                change(setDraftPlan(draft, draft.start, value === '21' ? 21 : 14, session), 'lengthDays')
+                change(
+                  chooseDraftLength(
+                    draft,
+                    draft.start,
+                    value === '21' ? '21' : value === 'unsure' ? 'unsure' : '14',
+                    session,
+                  ),
+                  'lengthDays',
+                )
               }
               error={errors.get('lengthDays')}
             />
+            {draft.unsure ? <p>{planLengthUnsureNote}</p> : null}
             {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
           </>
         )}

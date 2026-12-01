@@ -14,13 +14,20 @@ const MINUS = '−'
 const HEADING = 'How long my money lasts'
 const NOTE =
   'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
-const V1 = 'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above.'
-const V4 = 'If the costs I entered keep going after the plan, my money covers them through Wed Dec 30, 2026.'
+const V1 =
+  'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.'
+const V4 =
+  'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.'
 const V6 =
   'If the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.'
 const V11 = 'No figure yet, so how long my money lasts cannot be worked out.'
-const HINT =
-  'Choose 21 days when pay is delayed. Not sure? Choose 14 days. The money picture also shows how long this money lasts.'
+const HINT = 'Choose 21 days when pay is delayed.'
+const UNSURE = "I'm not sure. Show me how long my money will last"
+const UNSURE_LINE = 'The plan is set to 14 days. After Review, the money picture shows how many days this money covers.'
+// $1,000 cash and Food $10 a day from Day 1: 1,000 - 10N is $0 at N = 100 and -$10 at N = 101. December has 31 days,
+// so Dec 31 is Day 31, Jan 31 is Day 62, Feb 28 is Day 90 and Mar 10 is Day 100, a Wednesday. Counted on Day 1.
+const V100 =
+  'If the costs I entered keep going after the plan, my money covers them for 100 days from the day I counted it, through Wed Mar 10, 2027.'
 const FOOD_LINE = 'Food: $10, each day through Sat May 29, 2027'
 const CLOSING = 'These figures cover the listed costs only. They are not an all-clear.'
 
@@ -149,7 +156,7 @@ test('L7 the plan length hint is its accessible description', async ({ page, a11
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
   await expect(group).toHaveAccessibleDescription(HINT)
-  await expect(group.getByRole('radio')).toHaveCount(2)
+  await expect(group.getByRole('radio')).toHaveCount(3)
   const hint = page.getByText(HINT, { exact: true })
   await expect(hint.locator('button, a, input, select, textarea')).toHaveCount(0)
   // One Tab stop: from the checked radio, Tab and Shift+Tab both leave the group.
@@ -208,4 +215,50 @@ test('L10 cash runs short first: the section says so first, on screen and on the
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(first)
   await a11y.check('sheet/filled')
+})
+
+test('L11 the third choice is in the group and reachable by arrow keys', async ({ page, a11y }) => {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
+  await expect(group.getByRole('radio', { name: '14 days', exact: true })).toBeChecked()
+  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toHaveCount(1)
+  await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
+  await group.getByRole('radio', { name: '14 days', exact: true }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(group.getByRole('radio', { name: '21 days', exact: true })).toBeChecked()
+  await page.keyboard.press('ArrowDown')
+  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toBeChecked()
+  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(group.getByRole('radio', { name: '21 days', exact: true })).toBeChecked()
+  await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByText(UNSURE_LINE, { exact: true })).toBeVisible()
+  await a11y.check('enter/filled')
+})
+
+test('L12 the third choice shows its line, the 14-day end and the answer in days', async ({ page, a11y }) => {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
+  await group.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await expect(page.getByText(UNSURE_LINE, { exact: true })).toBeVisible()
+  await expect(page.getByText('Plan end: Day 14, Mon Dec 14', { exact: true })).toBeVisible()
+  await a11y.check('enter/filled')
+  const counter = entryCounter()
+  await typeBalances(page, counter, '1000', null)
+  await addCost(page, counter, { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(region(page)).toContainText(V100)
+  await expect(region(page).getByText('First short day after the plan: Thu Mar 11, 2027')).toBeVisible()
+  await a11y.check('picture/filled')
+  await page.goBack()
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toBeChecked()
+  await expect(page.getByText(UNSURE_LINE, { exact: true })).toBeVisible()
+  await expect(page.getByText('Plan end: Day 14, Mon Dec 14', { exact: true })).toBeVisible()
 })

@@ -22,6 +22,10 @@ import type {
 } from './types'
 
 export const planLengthWords: Record<14 | 21, string> = { 14: '14 days', 21: '21 days' }
+export const planLengthHint = 'Choose 21 days when pay is delayed.'
+export const planLengthUnsureLabel = "I'm not sure. Show me how long my money will last"
+export const planLengthUnsureNote =
+  'The plan is set to 14 days. After Review, the money picture shows how many days this money covers.'
 export const cardAccessWords: Record<CardAccess, string> = {
   available: 'Available',
   unavailable: 'Not available',
@@ -162,6 +166,11 @@ export function describeHowLong(
     const lower = core.charAt(0).toLowerCase() + core.slice(1)
     return `${name} runs short first on ${dayLabel(plan, first.date)}, shown ${where}. Counting cash and card together, ${lower}${mark}`
   }
+  /** The days from the day the money was counted through the last covered day, both included. */
+  const covered = (lastDay: number): string => {
+    const n = lastDay - how.asOfDay + 1
+    return `for ${n === 1 ? '1 day' : `${n} days`} from the day I counted it, `
+  }
   const empty = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, carried: [], counting: null }
   const beyond = (answer: string, firstShortAfterPlan: HowLongText['firstShortAfterPlan'], leftOut: string[]) => ({
     answer: said(answer),
@@ -187,7 +196,7 @@ export function describeHowLong(
         const answer =
           outcome.lastCovered === null
             ? 'My money does not cover the costs I entered from the day I counted it. The first short day is shown above.'
-            : `My money covers the costs I entered through ${dayLabel(plan, outcome.lastCovered.date)}. The first short day is shown above.`
+            : `My money covers the costs I entered ${covered(outcome.lastCovered.day)}through ${dayLabel(plan, outcome.lastCovered.date)}. The first short day is shown above.`
         return { answer: said(answer), ...empty }
       }
       if (outcome.lastCovered === null)
@@ -195,8 +204,8 @@ export function describeHowLong(
       const through = dayLabel(plan, outcome.lastCovered.date)
       const answer =
         how.carried.length > 0
-          ? `If the costs I entered keep going after the plan, my money covers them through ${through}.`
-          : `My money covers the costs I entered through ${through}.`
+          ? `If the costs I entered keep going after the plan, my money covers them ${covered(outcome.lastCovered.day)}through ${through}.`
+          : `My money covers the costs I entered ${covered(outcome.lastCovered.day)}through ${through}.`
       return beyond(
         answer,
         {

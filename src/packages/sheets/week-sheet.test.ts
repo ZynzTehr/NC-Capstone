@@ -316,7 +316,7 @@ describe('weekSheet', () => {
       ['First short day', `Day 11, Fri Dec 11, ${MINUS}$7 short`],
       [
         'How long my money lasts',
-        'My money covers the costs I entered through Day 10, Thu Dec 10. The first short day is shown above.',
+        'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
       ],
     ])
     expect(listUnder(dana, 'firstGap', 'Payment method unresolved')).toEqual([
@@ -546,7 +546,7 @@ describe('weekSheet, how long my money lasts', () => {
   test('S29 Renee', () => {
     expect(pairs(fieldRows(build(reneeExampleSession), 'firstGap'))).toContainEqual([
       'How long my money lasts',
-      'My money covers the costs I entered through Day 11, Fri Dec 11. The first short day is shown above.',
+      'My money covers the costs I entered for 11 days from the day I counted it, through Day 11, Fri Dec 11. The first short day is shown above.',
     ])
   })
 
@@ -558,7 +558,7 @@ describe('weekSheet, how long my money lasts', () => {
     expect(rowPairs.slice(at + 1)).toEqual([
       [
         'How long my money lasts',
-        'If the costs I entered keep going after the plan, my money covers them through Wed Dec 30, 2026.',
+        'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.',
       ],
       ['First short day after the plan', `Thu Dec 31, 2026, ${MINUS}$10 short`],
     ])

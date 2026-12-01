@@ -19,6 +19,8 @@ export type HowLongOutcome =
   | { kind: 'notShort'; projected: Projected }
 export type HowLong = {
   lookAheadEnd: LocalDate
+  /** The day number of the day the money was counted. The run starts on it. */
+  asOfDay: number
   outcome: HowLongOutcome
   /** The earliest single-pocket shortfall in the run, when it comes before the combined first short day or the
    *  combined figure is never short. */
@@ -66,5 +68,5 @@ export function howLong(input: ForecastInput): HowLong | null {
   }
   const pocketAfterPlan = pocketFirst !== null && pocketFirst.day > input.window.lengthDays ? pocketFirst : null
 
-  return { lookAheadEnd: last.date, outcome, pocketFirst, pocketAfterPlan, carried: run.pastPlan }
+  return { lookAheadEnd: last.date, asOfDay: run.asOfDay, outcome, pocketFirst, pocketAfterPlan, carried: run.pastPlan }
 }
