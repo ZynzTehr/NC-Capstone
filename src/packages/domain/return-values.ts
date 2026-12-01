@@ -167,7 +167,7 @@ export function fromReturnValues(values: ReturnValues): FromReturnResult {
     const moved = send({ type: 'replaceSnapshot', asOf: values.countedOn, snapshot })
     if (!moved.ok) errors.push({ line: 3, rejection: moved.rejection })
   }
-  for (const cost of values.costs) {
+  for (const cost of values.costs.toSorted((a, b) => a.line - b.line)) {
     const schedule: Session['costs'][number]['schedule'] =
       cost.schedule.kind === 'daily'
         ? { kind: 'daily', first: cost.schedule.first, last: copy(cost.schedule.last) }
