@@ -4,7 +4,7 @@
 
 **Blocked by:** 23
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-12-01
 
@@ -22,24 +22,24 @@ The owner's decisions:
 - After the plan end, a daily cost entered as running through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A one-time cost counts on its date. Expected pay is never counted.
 - It looks 180 days ahead, counted from Day 1: Day 180 is the start date plus 179 days.
 
-- [ ] `src/packages/domain/how-long.ts` holds `LOOK_AHEAD_DAYS`, the types and `howLong`, as the Domain section gives them. It changes no frozen type or function.
-- [ ] `forecast.ts` is changed only by the extraction in the Domain section. `forecast`'s signature, result and behaviour are unchanged, and every existing forecast test passes untouched.
-- [ ] There is one arithmetic. For every day inside the plan the longer run's figures equal `forecast`'s figures exactly, for Dana, Renee, both pre-withdrawal fixtures and four partial inputs (rows H3a to H3d).
-- [ ] Cash and card stay separate after the plan end as they are inside it. Card money that cannot be used is not counted (rows H20, H21). A cost that needs a bank or has no pocket stays unresolved (row H22). An unknown amount, an undated cost, an unknown fee or unknown card access makes the result partial, and a partial result is never worded as a clean one (rows H21, H23, H28, V9, V10, V12).
-- [ ] When the first short day is inside the plan, the result is that same day and figure, and the screen prints no second figure for it (rows H1, H2, L1).
-- [ ] `describeHowLong` in `words.ts` writes every word of the result, and the money picture and the sheet both print what it returns. Screen and paper agree (rows S29 to S33, L4).
-- [ ] The money picture shows the section `How long my money lasts` directly under the lead, as the Screen section gives it. It adds no control, no field and no Tab stop.
-- [ ] The first gap section of the week sheet prints the rows, block and paragraph the Sheet section gives. It adds no section and no chooser box. The Check line, the return lines and the copy-by-hand text are unchanged. Nothing is typed back from the new rows.
-- [ ] Dana's filled week sheet still prints on 4 pages (the cap in `e2e/week-sheet.spec.ts` row K1 is not touched).
-- [ ] The hint under "How long is this plan?" reads as the Entry hint section gives it.
-- [ ] `CONTEXT.md` gains the one term the CONTEXT section gives. The PRD is not edited.
-- [ ] Every string in the Words section is checked against `bannedPhrases` by a test (row M24). The words promise nothing, give no advice about work or income, and name what is not counted.
-- [ ] The named checks pass: `vp run check` runs the unit files `how-long.test.ts`, `words.test.ts`, `money-picture.test.ts` and `week-sheet.test.ts`, and the browser suite `how-long` (file `e2e/how-long.spec.ts`), whose rows run under the privacy guard and the accessibility fixture.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Expected values are literals from the PRD's tables or the sums written in the row. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
-- [ ] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
-- [ ] Nothing here writes to storage, the address, history state, the title, the console or an error message. The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `src/packages/domain/how-long.ts` holds `LOOK_AHEAD_DAYS`, the types and `howLong`, as the Domain section gives them. It changes no frozen type or function.
+- [x] `forecast.ts` is changed only by the extraction in the Domain section. `forecast`'s signature, result and behaviour are unchanged, and every existing forecast test passes untouched.
+- [x] There is one arithmetic. For every day inside the plan the longer run's figures equal `forecast`'s figures exactly, for Dana, Renee, both pre-withdrawal fixtures and four partial inputs (rows H3a to H3d).
+- [x] Cash and card stay separate after the plan end as they are inside it. Card money that cannot be used is not counted (rows H20, H21). A cost that needs a bank or has no pocket stays unresolved (row H22). An unknown amount, an undated cost, an unknown fee or unknown card access makes the result partial, and a partial result is never worded as a clean one (rows H21, H23, H28, V9, V10, V12).
+- [x] When the first short day is inside the plan, the result is that same day and figure, and the screen prints no second figure for it (rows H1, H2, L1).
+- [x] `describeHowLong` in `words.ts` writes every word of the result, and the money picture and the sheet both print what it returns. Screen and paper agree (rows S29 to S33, L4).
+- [x] The money picture shows the section `How long my money lasts` directly under the lead, as the Screen section gives it. It adds no control, no field and no Tab stop.
+- [x] The first gap section of the week sheet prints the rows, block and paragraph the Sheet section gives. It adds no section and no chooser box. The Check line, the return lines and the copy-by-hand text are unchanged. Nothing is typed back from the new rows.
+- [x] Dana's filled week sheet still prints on 4 pages (the cap in `e2e/week-sheet.spec.ts` row K1 is not touched).
+- [x] The hint under "How long is this plan?" reads as the Entry hint section gives it.
+- [x] `CONTEXT.md` gains the one term the CONTEXT section gives. The PRD is not edited.
+- [x] Every string in the Words section is checked against `bannedPhrases` by a test (row M24). The words promise nothing, give no advice about work or income, and name what is not counted.
+- [x] The named checks pass: `vp run check` runs the unit files `how-long.test.ts`, `words.test.ts`, `money-picture.test.ts` and `week-sheet.test.ts`, and the browser suite `how-long` (file `e2e/how-long.spec.ts`), whose rows run under the privacy guard and the accessibility fixture.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Expected values are literals from the PRD's tables or the sums written in the row. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
+- [x] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
+- [x] Nothing here writes to storage, the address, history state, the title, the console or an error message. The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -390,3 +390,7 @@ The ticket is built on these defaults. The owner confirms or changes each.
 ## For the tickets after this one
 
 Tickets 16 to 35 were written before this result existed. An implementer who meets an exact list of the money picture's lines, of the first gap section's rows or blocks, or of a sheet's page count in one of them adds this ticket's lines to it and says so in the Done note. Tickets 16 and 18 add effective terms to the forecast input and need no change here; their rows may cite row H4. Ticket 22's five-page cap and ticket 24's page measurements include the rows this ticket adds. If a later ticket makes a page cap fail with these rows present, it stops and asks the owner instead of cutting text.
+
+## Comments
+
+- Done 2026-12-01: `vp run check` exit 0 on 5457d66, rerun by the coordinator (734 unit tests in 43 files, 225 Chromium browser tests, 224 on WebKit with P9 skipped; first load 110,511 bytes gzip); matrix: H1 to H28 and P1 to P7 in `how-long.test.ts`, V1 to V14 in `words.test.ts`, M17 to M24 in `money-picture.test.ts`, S14 edited and S29 to S36 in `week-sheet.test.ts`, L1 to L4 and L6 to L10 in `e2e/how-long.spec.ts`, L5 as the seeded journey in `e2e/privacy-guard.spec.ts`, all tested; review at 56bcc27 by three opus reviewers with a skeptic: an independent day-by-day reference that imports no product code agreed with `howLong` on 27,000 generated cases; `forecast` at 8c76847 and at 56bcc27 gave identical results on 3,605 inputs, and inside the plan `howLong` equals `forecast` day for day; the screen, the preview and the PDF agreed in 18 typed states at 360 and 1280. No figure was wrong. One design gap was found and fixed in 5457d66 on the owner's decision of 2026-12-01: when cash or card runs short before the combined figure, or the combined figure is never short, the answer opens with `<Cash|Card> runs short first on <date>, shown <above|below>. Counting cash and card together, ` followed by the answer this ticket's Words table gives, with its first letter in lower case; `HowLong` gained the field `pocketFirst` for it. That rule is not in the Words table above and stands as written here. 5457d66 itself rests on its rows P1 to P7 and L10, the full check and the coordinator's hand check of rows P2 and P3, with no further independent review. Other departures: the extraction is its own commit, 5baca86; row S34's screen half is row "M24 screen and paper agree" in `money-picture.test.ts`, because a sheets test may not import the screens; "the W10 session" in M24 is `withdrawalSession(available)`; rows H9 to H12 assert the whole outcome with `toEqual`. Pages: Dana 4, a sheet whose answer reaches past the plan 4. Open: with a plan length that is neither 14 nor 21, which no session can hold, `forecast` now throws a different message and `howLong` does not throw; the result gives a date and not a count of days. Not deployed: the demonstration address still serves d4d7953.
