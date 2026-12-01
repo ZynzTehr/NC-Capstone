@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,16 +16,16 @@
 
 **Decision references:** spec: Forecast rules, with the table "How an unknown reaches each ledger" and the paragraph beneath it; Domain model (amount states, the `missing` reasons); Open Points rows on Dana's pockets and on the two lines beneath the headline; Testing Decisions. PRD: FR02, FR03, AC3, AC5 (the bank-required or unknown route), the Dana fixture. `CONTEXT.md`: Key decisions on the bank-only route, on one pocket per cost, and on blank, "I don't know" and "No card". `DESIGN.md`: States (Partial, Unresolved). `.agents/rules/product-invariants.md`: 1, 2, 4. Ticket 03: Types, Functions, Cases this ticket leaves unbuilt. Review round 2: F100 (first half), F108.
 
-- [ ] `forecast` follows rules U1 to U12 below, and the `unbuilt()` calls for the eight cases that ticket 03 marks "Built in 04" are removed.
-- [ ] `apply` handles `assignCost` as written below and no longer calls `unbuilt('assignCost')`.
-- [ ] The named check passes: `pnpm check` runs the unit suite `payment-methods` (file `src/packages/domain/payment-methods.test.ts`), and its row P1 shows cash at −$40 on Day 5 with $95 on the card.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids the test file covers.
-- [ ] No type, field or name from ticket 03 is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
-- [ ] No row's expected value is edited to match the code. Rows P1 to P6 use the PRD's and the spec's literals.
-- [ ] Unknown, not entered and not applicable are never read as zero anywhere in `forecast`.
-- [ ] A cost whose route needs a bank, or is unknown, is never assigned to cash or card by the engine.
-- [ ] The suite `forecast-fixtures` from ticket 03 still passes unchanged.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `forecast` follows rules U1 to U12 below, and the `unbuilt()` calls for the eight cases that ticket 03 marks "Built in 04" are removed.
+- [x] `apply` handles `assignCost` as written below and no longer calls `unbuilt('assignCost')`.
+- [x] The named check passes: `pnpm check` runs the unit suite `payment-methods` (file `src/packages/domain/payment-methods.test.ts`), and its row P1 shows cash at −$40 on Day 5 with $95 on the card.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids the test file covers.
+- [x] No type, field or name from ticket 03 is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
+- [x] No row's expected value is edited to match the code. Rows P1 to P6 use the PRD's and the spec's literals.
+- [x] Unknown, not entered and not applicable are never read as zero anywhere in `forecast`.
+- [x] A cost whose route needs a bank, or is unknown, is never assigned to cash or card by the engine.
+- [x] The suite `forecast-fixtures` from ticket 03 still passes unchanged.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -149,3 +149,7 @@ Rows P1 to P6 use the Dana fixtures from ticket 03 and the PRD's and spec's figu
 | U22 | `addCost` and `editCost` with amount `notApplicable` | Both rejected `notApplicableNotAllowed`, field `amount` |
 | U23 | `setIncome` with amount `notApplicable` | Rejected `notApplicableNotAllowed`, field `amount` |
 | U24 | Base B with a withdrawal on 2026-12-02, cash received $40, fee `unknown`, not reflected. The input is built as plain data, because ticket 05 builds the command | Day 1 is cash $100, card $50, combined $150, all complete. Day 2 cash is complete $140. Day 2 card is partial $10 with `feeMissing`. Day 2 combined is partial $150 with `feeMissing`. The partial mark holds through Day 14 |
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on 24d8d8b, rerun by the coordinator (284 unit tests in 13 files, 35 Chromium browser tests); matrix: P1 to P6, M1 to M18 and U1 to U24 in `payment-methods.test.ts`, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, fixed in 24d8d8b (combined names only the missing cash when cash is unknown, as U1 says; U11 and U17 fully asserted; a daily unknown-amount test added). No addition to `types.ts`. Decisions the ticket left open: the unbuilt-commands test in `apply.test.ts` now uses `removeWithdrawal`; an undated once cost with effective installments follows its installments; unknown-amount marks are added at each applying occurrence; unverified: a withdrawal with an available card of unknown amount, which ticket 05's row W17 tests.
