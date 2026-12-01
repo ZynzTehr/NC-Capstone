@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,17 +16,17 @@
 
 **Decision references:** spec: Forecast rules (withdrawals, usable total, the Day 1 lock); Domain model (snapshot, withdrawal, return snapshots); Sheets and print (the return block table, lines 1 to 9 and on, and the round trip); Session and updates (Continue my work, Update from today); Module layout (the frozen contracts, ticket 05); Open Points rows on the Day 1 lock and on an update dated outside the plan; Testing Decisions. PRD: FR03, FR06, FR07, AC3, AC8, AC11. `CONTEXT.md`: Domain terms (money snapshot, usable total, return values). `.agents/rules/product-invariants.md`: 1, 2, 4, 5, 9. Ticket 03: Types, Functions, Fixtures. Ticket 04: rules U1 to U12. Review round 2: F105, F107.
 
-- [ ] `apply` builds `addWithdrawal`, `editWithdrawal`, `removeWithdrawal`, `setWithdrawalReflected` and `replaceSnapshot` as written below, and none of the five calls `unbuilt()` any more.
-- [ ] `forecast` follows rule W1 below, and the `unbuilt()` call that ticket 03 marks "Built in 05" is removed. The only `unbuilt()` calls left in `forecast` are the two that ticket 18 owns.
-- [ ] `src/packages/domain/return-values.ts` holds the types and the two functions in the Return values section, and `index.ts` exports them.
-- [ ] The named checks pass: `pnpm check` runs the unit suite `card-access` (file `src/packages/domain/card-access.test.ts`) and the unit suite `return-values` (file `src/packages/domain/return-values.test.ts`), with the round trip on every fixture scenario that needs no request.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Row W18 is added to `forecast-fixtures.test.ts`, and that suite and `payment-methods` still pass with no other change.
-- [ ] No type, field or name from ticket 03 is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
-- [ ] No expected value is edited to match the code. Rows C1 to C5 and W1 use the PRD's literals.
-- [ ] The plan's start and end dates are the same before and after every `replaceSnapshot`.
-- [ ] Nothing in this ticket writes to storage, an address or a request. The return values are a plain object in memory.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `apply` builds `addWithdrawal`, `editWithdrawal`, `removeWithdrawal`, `setWithdrawalReflected` and `replaceSnapshot` as written below, and none of the five calls `unbuilt()` any more.
+- [x] `forecast` follows rule W1 below, and the `unbuilt()` call that ticket 03 marks "Built in 05" is removed. The only `unbuilt()` calls left in `forecast` are the two that ticket 18 owns.
+- [x] `src/packages/domain/return-values.ts` holds the types and the two functions in the Return values section, and `index.ts` exports them.
+- [x] The named checks pass: `pnpm check` runs the unit suite `card-access` (file `src/packages/domain/card-access.test.ts`) and the unit suite `return-values` (file `src/packages/domain/return-values.test.ts`), with the round trip on every fixture scenario that needs no request.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Row W18 is added to `forecast-fixtures.test.ts`, and that suite and `payment-methods` still pass with no other change.
+- [x] No type, field or name from ticket 03 is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
+- [x] No expected value is edited to match the code. Rows C1 to C5 and W1 use the PRD's literals.
+- [x] The plan's start and end dates are the same before and after every `replaceSnapshot`.
+- [x] Nothing in this ticket writes to storage, an address or a request. The return values are a plain object in memory.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -242,3 +242,7 @@ Rows C1 to C5 and W1 use the PRD's literals. Other rows use base B from ticket 0
 | R19 | `fromReturnValues` with a line 7 entry dated before `countedOn` | ok. The withdrawal is stored as reflected and the forecast does not apply it |
 | R20 | `fromReturnValues` with `countedTime` set to `9:30 am` | ok. The rebuilt snapshot's time is null |
 | R21 | The W15 session | `withdrawals` in the values is empty, `card` is `notApplicable` and `cardAccess` is null. Both round trip properties hold |
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on e6b9891, rerun by the coordinator (341 unit tests in 15 files, 35 Chromium browser tests); matrix: C1 to C7, W1 to W17 and S1 to S8 in `card-access.test.ts`, R1 to R24 and the C5 round trip in `return-values.test.ts`, W18 in `forecast-fixtures.test.ts`, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, fixed in f894b37 and e6b9891 (the round trip ignores withdrawal ids as it does cost ids, row R22; cost lines are rebuilt in line order, row R23; a daily run ends on a fixed date when the cost's own last day is paid, row R24; W14 fully asserted). No addition to `types.ts`. Departures: the unbuilt-commands test was removed because no command is unbuilt; `setWithdrawalReflected` returns `noSnapshot` with no snapshot; tests were written after the code, against the ticket's literals. Carried forward to ticket 28: a same-day `replaceSnapshot` keeps an unreflected withdrawal, so the screen must ask whether the new count already includes it (row S6). Known loss: a withdrawal that was not applied has no return line. unverified: the Day 7 and Day 9 return fixtures' round trip, which needs tickets 16 and 18.
