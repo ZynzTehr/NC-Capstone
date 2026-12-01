@@ -11,17 +11,20 @@ export type StatusChoiceProps = {
   value: string | null
   onChange: (value: string) => void
   error?: string
+  /** Ids of other elements that describe the group, read after its hint and error. */
+  describedByIds?: string[]
 }
 
 export function StatusChoice(props: StatusChoiceProps): ReactElement {
-  const { id, legend, hint, options, value, onChange, error } = props
+  const { id, legend, hint, options, value, onChange, error, describedByIds = [] } = props
+  const described = [describedBy(id, hint, error), ...describedByIds].filter((x) => x !== undefined).join(' ')
   return (
     <fieldset
       id={id}
       className={styles.group}
       role="radiogroup"
       aria-invalid={error === undefined ? undefined : true}
-      aria-describedby={describedBy(id, hint, error)}
+      aria-describedby={described === '' ? undefined : described}
     >
       <legend className={styles.legend}>{legend}</legend>
       {hint === undefined ? null : (

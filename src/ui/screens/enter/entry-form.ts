@@ -232,10 +232,12 @@ export function chooseDraftLength(
   return { ...setDraftPlan(draft, start, choice === '21' ? 21 : 14, session), unsure: choice === 'unsure' }
 }
 
-/** A draft rebuilt from a saved session shows 14 or 21 days as saved. When the held draft had the third choice
- *  checked and the saved plan is the 14 days it set, with the same Day 1, the choice stays checked. */
-export function keepUnsure(rebuilt: EntryDraft, held: EntryDraft): EntryDraft {
-  const same = held.unsure && !rebuilt.planLocked && rebuilt.lengthDays === 14 && rebuilt.start === held.start
+/** A draft rebuilt from a saved session shows 14 or 21 days as saved. The third choice stays checked only when
+ *  `belongs` says the saved session is the one this screen's own accepted Review produced with it checked, and the
+ *  saved plan is the 14 days it set, with the same Day 1 and not locked. */
+export function keepUnsure(rebuilt: EntryDraft, held: EntryDraft, belongs: boolean): EntryDraft {
+  const same =
+    belongs && held.unsure && !rebuilt.planLocked && rebuilt.lengthDays === 14 && rebuilt.start === held.start
   return same ? { ...rebuilt, unsure: true } : rebuilt
 }
 

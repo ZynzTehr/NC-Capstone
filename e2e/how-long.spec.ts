@@ -23,7 +23,8 @@ const V6 =
 const V11 = 'No figure yet, so how long my money lasts cannot be worked out.'
 const HINT = 'Choose 21 days when pay is delayed.'
 const UNSURE = "I'm not sure. Show me how long my money will last"
-const UNSURE_LINE = 'The plan is set to 14 days. After Review, the money picture shows how many days this money covers.'
+const UNSURE_LINE =
+  'The plan is set to 14 days. After Review, the money picture shows how long this money covers the costs I entered, up to 180 days.'
 // $1,000 cash and Food $10 a day from Day 1: 1,000 - 10N is $0 at N = 100 and -$10 at N = 101. December has 31 days,
 // so Dec 31 is Day 31, Jan 31 is Day 62, Feb 28 is Day 90 and Mar 10 is Day 100, a Wednesday. Counted on Day 1.
 const V100 =
@@ -261,4 +262,35 @@ test('L12 the third choice shows its line, the 14-day end and the answer in days
   await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toBeChecked()
   await expect(page.getByText(UNSURE_LINE, { exact: true })).toBeVisible()
   await expect(page.getByText('Plan end: Day 14, Mon Dec 14', { exact: true })).toBeVisible()
+})
+
+test('L13 the line is part of the description of the group, and only while it shows', async ({ page, a11y }) => {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
+  await expect(group).toHaveAccessibleDescription(HINT)
+  await group.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await expect(group).toHaveAccessibleDescription(`${HINT} ${UNSURE_LINE}`)
+  await group.getByRole('radio', { name: '14 days', exact: true }).check()
+  await expect(group).toHaveAccessibleDescription(HINT)
+  await a11y.check('enter/filled')
+})
+
+test('L14 the third choice does not follow an example load', async ({ page, a11y }) => {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
+  await group.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await page.goBack()
+  await press(page, 'Try a fictional example')
+  await press(page, "Load Dana's example")
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'Change my money and costs')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(group.getByRole('radio', { name: '14 days', exact: true })).toBeChecked()
+  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).not.toBeChecked()
+  await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
+  await a11y.check('enter/filled')
 })

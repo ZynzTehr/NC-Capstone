@@ -3,8 +3,10 @@
 import type { Session } from '../../packages/domain'
 import type { EntryDraft } from '../screens/enter/entry-form'
 
-/** The draft, the session object it was built from, and the count of unsaved withdrawals added to it. */
-export type EntryDraftSlot = { draft: EntryDraft; session: Session; added: number }
+/** The draft, the session object it was built from, and the count of unsaved withdrawals added to it.
+ *  `unsureFor` is the session object this screen's own accepted Review produced while the third plan-length
+ *  choice was checked, or null/absent. Only that exact session keeps the choice checked. */
+export type EntryDraftSlot = { draft: EntryDraft; session: Session; added: number; unsureFor?: Session | null }
 
 export type EntryDraftHolder = {
   read: () => EntryDraftSlot | null

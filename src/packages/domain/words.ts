@@ -25,7 +25,7 @@ export const planLengthWords: Record<14 | 21, string> = { 14: '14 days', 21: '21
 export const planLengthHint = 'Choose 21 days when pay is delayed.'
 export const planLengthUnsureLabel = "I'm not sure. Show me how long my money will last"
 export const planLengthUnsureNote =
-  'The plan is set to 14 days. After Review, the money picture shows how many days this money covers.'
+  'The plan is set to 14 days. After Review, the money picture shows how long this money covers the costs I entered, up to 180 days.'
 export const cardAccessWords: Record<CardAccess, string> = {
   available: 'Available',
   unavailable: 'Not available',

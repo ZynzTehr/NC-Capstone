@@ -18,6 +18,7 @@ import {
   type CardAccess,
   type PayMethod,
   type PlanWindow,
+  type Session,
   type Tri,
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
@@ -60,6 +61,7 @@ const INTRO =
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
 const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
 const TRI_ORDER: Tri[] = ['yes', 'no', 'unknown']
+const UNSURE_NOTE_ID = 'lengthDays-unsure-note'
 const ADD_WITHDRAWAL_ID = 'add-withdrawal'
 const ADD_PAY_ID = 'add-pay'
 const BLANK_MONEY: MoneyDraft = { text: '', choice: 'typed' }
@@ -101,7 +103,11 @@ export function Enter(): ReactElement {
     const held = entry.read()
     if (held !== null && held.session === session) return held
     const rebuilt = toEntryDraft(session, todayLocal())
-    return { draft: held === null ? rebuilt : keepUnsure(rebuilt, held.draft), session, added: 0 }
+    return {
+      draft: held === null ? rebuilt : keepUnsure(rebuilt, held.draft, held.unsureFor === session),
+      session,
+      added: 0,
+    }
   })
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const [summary, setSummary] = useState('')
@@ -190,12 +196,17 @@ export function Enter(): ReactElement {
       }
       return
     }
+    let produced: Session = session
     for (const command of result.commands) {
-      if (!dispatch(command).ok) {
+      const done = dispatch(command)
+      if (!done.ok) {
         setSummary('This could not be saved. Check the form and try again.')
         return
       }
+      produced = done.session
     }
+    // Only the session this Review produced may keep the third choice checked when the form comes back.
+    entry.write({ ...slot, unsureFor: draft.unsure ? produced : null })
     navigate('picture')
   }
 
@@ -274,8 +285,9 @@ export function Enter(): ReactElement {
                 )
               }
               error={errors.get('lengthDays')}
+              describedByIds={draft.unsure ? [UNSURE_NOTE_ID] : []}
             />
-            {draft.unsure ? <p>{planLengthUnsureNote}</p> : null}
+            {draft.unsure ? <p id={UNSURE_NOTE_ID}>{planLengthUnsureNote}</p> : null}
             {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
           </>
         )}

@@ -358,19 +358,22 @@ describe('the unsure choice of plan length', () => {
 })
 
 describe('the unsure choice after Review', () => {
-  test('U7 a rebuilt 14-day draft with the same Day 1 keeps the third choice checked', () => {
-    const held = chooseDraftLength({ ...f1, cash: typed('1000') }, '2026-12-01', 'unsure')
-    const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
-    expect(keepUnsure(saved, held).unsure).toBe(true)
-    expect(keepUnsure(saved, held).lengthDays).toBe(14)
+  const held = chooseDraftLength({ ...f1, cash: typed('1000') }, '2026-12-01', 'unsure')
+  const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
+  test('U7 the session the own Review produced keeps the third choice checked', () => {
+    expect(keepUnsure(saved, held, true).unsure).toBe(true)
+    expect(keepUnsure(saved, held, true).lengthDays).toBe(14)
   })
   test('U8 it is not kept for another Day 1, a 21-day plan, a locked plan or a held draft without it', () => {
-    const held = chooseDraftLength(f1, '2026-12-01', 'unsure')
-    const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
-    expect(keepUnsure({ ...saved, start: '2026-12-02' }, held).unsure).toBe(false)
-    expect(keepUnsure({ ...saved, lengthDays: 21 }, held).unsure).toBe(false)
-    expect(keepUnsure({ ...saved, planLocked: true }, held).unsure).toBe(false)
-    expect(keepUnsure(saved, chooseDraftLength(f1, '2026-12-01', '14')).unsure).toBe(false)
+    expect(keepUnsure({ ...saved, start: '2026-12-02' }, held, true).unsure).toBe(false)
+    expect(keepUnsure({ ...saved, lengthDays: 21 }, held, true).unsure).toBe(false)
+    expect(keepUnsure({ ...saved, planLocked: true }, held, true).unsure).toBe(false)
+    expect(keepUnsure(saved, chooseDraftLength(f1, '2026-12-01', '14'), true).unsure).toBe(false)
+  })
+  test('U9 a session that an example load put there does not keep it', () => {
+    const dana = toEntryDraft(danaExampleSession, '2026-12-01')
+    expect(dana.lengthDays).toBe(14)
+    expect(keepUnsure(dana, held, false).unsure).toBe(false)
   })
 })
 
