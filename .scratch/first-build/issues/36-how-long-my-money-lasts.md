@@ -4,7 +4,11 @@
 
 **Blocked by:** 23
 
-**Status:** ready-for-agent
+**Status:** claimed
+
+**Claimed by:** claude@local, 2026-12-01
+
+**Baseline:** 0a9bdb25d95531d65777942d6388e8ef8d8c7fbb
 
 **Phase:** 3
 
