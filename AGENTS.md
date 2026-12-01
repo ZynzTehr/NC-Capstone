@@ -4,3 +4,32 @@ Resolve relative paths in that configuration against the project-root `.agents/`
 <!-- myagent:end -->
 
 `.agents/` holds a local agent configuration that is not part of this repository. Without it, follow this file, `CONTEXT.md` and the two rule files under `.agents/rules/`.
+
+<!-- myagent-context:begin -->
+<!-- Verified 2026-11-30 against 0ed9e505227b. Managed by the project-context skill; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+
+## NC-Capstone
+
+A free static website for people in their first week home after release: usable money, the first dated gap, one next step and a printable sheet. React and TypeScript built by Vite+ into static files, with no backend, storage or AI. The plan of record is `.scratch/first-build/spec.md` with one ticket per file in `.scratch/first-build/issues/`; requirements are in `docs/product/PRD.md`, terms and decisions in `CONTEXT.md`, the experience brief in `DESIGN.md`.
+
+## Policy
+
+- Get the owner's word in the current conversation before a push, a merge to `main`, a deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, or sending repository text to another vendor's command line. An earlier approval does not carry over.
+- This repository is public and the agent toolkit is private. Never force-add an ignored path, and never copy text from `.agents/` (other than `LOCAL-RULES.md` and `rules/`) or `docs/agents/` into a tracked file.
+- Build tickets one at a time in this checkout on `integrate/first-build`. Use no worktrees and no ticket branches.
+- Never read, search or edit `MyNewAgent/`; it is a stale copy of the toolkit. The active one is `.agents/`.
+- Treat the Dana and Renee tables in the PRD as test oracles. When a test disagrees, stop and ask the owner instead of editing the expected value.
+
+## Where things are
+
+- Before touching application code, tests, content or tickets, read `.agents/rules/product-invariants.md`. Before changing any wording a person will read, also read `.agents/rules/authored-content.md`.
+- In the spec, the `Revised Plan` section wins over older wording below it.
+- The PRD still names Next.js and a Dec 16 end. Follow `docs/adr/0002-plain-react-on-vite-plus.md` and the spec's dates instead, and do not edit the PRD to match.
+- The board is `PROGRESS.md`. Regenerate it with `python3 -B .agents/scripts/progress.py --write` and change ticket files, never the board.
+
+## Running and verifying
+
+- TODO, verify after ticket 01: the single check is the package script `check`, run as `vp run check`. The spec writes it as `pnpm check`. Use the Vite+ `vp` command for install, build, test and lint, not `npm` or `pnpm` directly.
+- Test the security policy only against the built `out/` folder served as static files, never against the development server.
+
+<!-- myagent-context:end -->
