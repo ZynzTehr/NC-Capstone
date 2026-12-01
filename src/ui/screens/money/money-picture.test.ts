@@ -480,6 +480,7 @@ describe('moneyPicture, how long my money lasts', () => {
           firstShort: { day: 7, date: '2026-12-07', cents: -500 },
           projected: { kind: 'complete', cents: -500 },
         },
+        pocketFirst: null,
         pocketAfterPlan: null,
         carried: [],
       },

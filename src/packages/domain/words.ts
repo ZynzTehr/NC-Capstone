@@ -153,9 +153,18 @@ export function describeHowLong(
   const { outcome } = how
   const partial = outcome.projected.kind === 'partial'
   const mark = partial ? LEAVES_OUT : ''
+  /** The answer with the pocket sentence in front when one pocket runs short before the combined figure does. */
+  const said = (core: string): string => {
+    const first = how.pocketFirst
+    if (first === null) return core + mark
+    const name = first.pocket === 'cash' ? 'Cash' : 'Card'
+    const where = dayOf(plan, first.date) === null ? 'below' : 'above'
+    const lower = core.charAt(0).toLowerCase() + core.slice(1)
+    return `${name} runs short first on ${dayLabel(plan, first.date)}, shown ${where}. Counting cash and card together, ${lower}${mark}`
+  }
   const empty = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, carried: [], counting: null }
   const beyond = (answer: string, firstShortAfterPlan: HowLongText['firstShortAfterPlan'], leftOut: string[]) => ({
-    answer: answer + mark,
+    answer: said(answer),
     leftOut,
     firstShortAfterPlan,
     pocketAfterPlan:
@@ -179,7 +188,7 @@ export function describeHowLong(
           outcome.lastCovered === null
             ? 'My money does not cover the costs I entered from the day I counted it. The first short day is shown above.'
             : `My money covers the costs I entered through ${dayLabel(plan, outcome.lastCovered.date)}. The first short day is shown above.`
-        return { answer: answer + mark, ...empty }
+        return { answer: said(answer), ...empty }
       }
       if (outcome.lastCovered === null)
         throw new Error('describeHowLong: a short day after the plan has no covered day before it')

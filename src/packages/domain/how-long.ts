@@ -20,6 +20,9 @@ export type HowLongOutcome =
 export type HowLong = {
   lookAheadEnd: LocalDate
   outcome: HowLongOutcome
+  /** The earliest single-pocket shortfall in the run, when it comes before the combined first short day or the
+   *  combined figure is never short. */
+  pocketFirst: HowLongPocket | null
   pocketAfterPlan: HowLongPocket | null
   carried: CarriedCost[]
 }
@@ -49,22 +52,19 @@ export function howLong(input: ForecastInput): HowLong | null {
     outcome = { kind: 'notShort', projected: last.combined }
   }
 
-  let pocketAfterPlan: HowLongPocket | null = null
+  let pocketFirst: HowLongPocket | null = null
   const pocket = scan.pocketShortfall
-  if (
-    pocket !== null &&
-    pocket.day > input.window.lengthDays &&
-    (outcome.kind === 'notShort' || pocket.day < outcome.firstShort.day)
-  ) {
+  if (pocket !== null && (outcome.kind === 'notShort' || pocket.day < outcome.firstShort.day)) {
     const entry = run.days.find((d) => d.day === pocket.day)
     if (entry === undefined) throw new RangeError('forecast: the pocket short day is not in the run')
-    pocketAfterPlan = {
+    pocketFirst = {
       pocket: pocket.pocket,
       day: pocket.day,
       date: pocket.date,
       projected: pocket.pocket === 'cash' ? entry.cash : entry.card,
     }
   }
+  const pocketAfterPlan = pocketFirst !== null && pocketFirst.day > input.window.lengthDays ? pocketFirst : null
 
-  return { lookAheadEnd: last.date, outcome, pocketAfterPlan, carried: run.pastPlan }
+  return { lookAheadEnd: last.date, outcome, pocketFirst, pocketAfterPlan, carried: run.pastPlan }
 }

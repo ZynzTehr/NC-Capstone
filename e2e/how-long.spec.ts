@@ -40,12 +40,12 @@ async function openStart(page: Page): Promise<void> {
 }
 
 /** $cash with no card and one daily cost, Food $10 each day from Day 1, Cash only, then the money picture. */
-async function typeFood(page: Page, cash: string, label = 'Food'): Promise<void> {
+async function typeFood(page: Page, cash: string, label = 'Food', card: string | null = null): Promise<void> {
   await openStart(page)
   await press(page, 'Work on my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
-  await typeBalances(page, counter, cash, null)
+  await typeBalances(page, counter, cash, card)
   await addCost(page, counter, { label, amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
@@ -192,4 +192,20 @@ test('L9 no figure yet: one paragraph and nothing else', async ({ page, a11y }) 
   expect(await how.innerText()).not.toContain('$')
   await expect(page.getByText(CLOSING, { exact: true })).toBeVisible()
   await a11y.check('picture/partial')
+})
+
+test('L10 cash runs short first: the section says so first, on screen and on the sheet', async ({ page, a11y }) => {
+  // Cash $20, card $2,000 available, Food $10 a day from cash: cash is -$10 on Day 3, combined is $220 on Day 180.
+  await typeFood(page, '20', 'Food', '2000')
+  const first =
+    'Cash runs short first on Day 3, Thu Dec 3, shown above. Counting cash and card together, if the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.'
+  await expect(region(page).locator('p').first()).toHaveText(first)
+  await expect(page.locator('main')).toContainText(`Cash runs short first: Day 3, Thu Dec 3`)
+  await a11y.check('picture/filled')
+  await press(page, 'My week sheet')
+  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await press(page, 'Preview and print')
+  await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(first)
+  await a11y.check('sheet/filled')
 })
