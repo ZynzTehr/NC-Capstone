@@ -259,6 +259,8 @@ describe('withdrawals', () => {
     const r = forecastOf(s)
     const feeMissing = [{ reason: 'feeMissing', withdrawalId: 'w1' }] as const
     expect(day(r, 1).combined).toEqual({ kind: 'complete', cents: 15000 })
+    expect(day(r, 1).cash).toEqual({ kind: 'complete', cents: 10000 })
+    expect(day(r, 1).card).toEqual({ kind: 'complete', cents: 5000 })
     expect(day(r, 2).cash).toEqual({ kind: 'complete', cents: 14000 })
     expect(day(r, 2).card).toEqual({ kind: 'partial', cents: 1000, missing: feeMissing })
     expect(day(r, 2).combined).toEqual({ kind: 'partial', cents: 15000, missing: feeMissing })

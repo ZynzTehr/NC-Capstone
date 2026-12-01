@@ -69,6 +69,9 @@ const requireValues = (session: Session): ReturnValues => {
 /** Test code only. Replaces cost ids by labels, treats notEntered as unknown, and counts equal list entries once. */
 const normalize = (session: Session, result: ForecastResult): unknown => {
   const labels = new Map(session.costs.map((c) => [c.id, c.label]))
+  const snapshot = session.snapshot
+  const onPaper = session.withdrawals.filter((w) => !w.reflected && snapshot !== null && w.on >= snapshot.asOf)
+  const places = new Map(onPaper.map((w, i) => [w.id, 'line 7 #' + (i + 1)]))
   const walk = (value: unknown): unknown => {
     if (Array.isArray(value)) {
       const seen = new Set<string>()
@@ -88,7 +91,14 @@ const normalize = (session: Session, result: ForecastResult): unknown => {
       if (entries.length === 1 && entries[0]?.[0] === 'kind' && entries[0][1] === 'notEntered')
         return { kind: 'unknown' }
       return Object.fromEntries(
-        entries.map(([k, v]) => [k, k === 'costId' && typeof v === 'string' ? (labels.get(v) ?? v) : walk(v)]),
+        entries.map(([k, v]) => [
+          k,
+          k === 'costId' && typeof v === 'string'
+            ? (labels.get(v) ?? v)
+            : k === 'withdrawalId' && typeof v === 'string'
+              ? (places.get(v) ?? v)
+              : walk(v),
+        ]),
       )
     }
     return value
@@ -425,6 +435,47 @@ describe('return values', () => {
     expect(v?.withdrawals).toEqual([])
     expect(v?.card).toEqual({ kind: 'notApplicable' })
     expect(v?.cardAccess).toBeNull()
+    expectRoundTrip(s)
+  })
+
+  it('R22 a withdrawal recorded before a cost keeps its fee mark through the round trip', () => {
+    const s = run(
+      baseB,
+      {
+        type: 'addWithdrawal',
+        withdrawal: { on: '2026-12-03', cashReceived: 2000, fee: { kind: 'unknown' }, reflected: null },
+      },
+      { type: 'addCost', cost: costInput({ label: 'Later' }) },
+    )
+    const again = expectRoundTrip(s)
+    expect(again.withdrawals[0]?.id).not.toBe(s.withdrawals[0]?.id)
+    const r = forecastOf(again)
+    expect(day(r, 2).combined).toMatchObject({ kind: 'complete' })
+    for (const n of [3, 14]) {
+      expect(day(r, n).card).toMatchObject({ kind: 'partial', missing: [{ reason: 'feeMissing' }] })
+      expect(day(r, n).combined).toMatchObject({ kind: 'partial', missing: [{ reason: 'feeMissing' }] })
+    }
+  })
+
+  it('R23 cost lines are sent in line order', () => {
+    const result = fromReturnValues(returnValues({ costs: [costLine(10, 'Second'), costLine(9, 'First')] }))
+    if (!result.ok) throw new Error('not ok')
+    expect(result.session.costs.map((c) => [c.id, c.label])).toEqual([
+      ['c1', 'First'],
+      ['c2', 'Second'],
+    ])
+  })
+
+  it('R24 a paid last day ends the final run on a fixed date', () => {
+    const s = run(
+      baseB,
+      { type: 'addCost', cost: costInput({ label: 'Open' }) },
+      { type: 'replaceSnapshot', asOf: '2026-12-08', snapshot: snap(known(10000), known(5000)) },
+      { type: 'markPaid', costId: 'c1', on: '2026-12-14' },
+    )
+    expect(toReturnValues(s)?.costs).toMatchObject([
+      { line: 9, schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'date', date: '2026-12-13' } } },
+    ])
     expectRoundTrip(s)
   })
 
