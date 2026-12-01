@@ -1,5 +1,5 @@
 export * from './types'
-export { toPlainText } from './to-plain-text'
+export { toCopyText, toPlainText } from './to-plain-text'
 export { blankWeekSheet } from './blank-week-sheet'
 export { routeCardSheet } from './route-card'
 export { foodChecklistSheet } from './food-checklist'

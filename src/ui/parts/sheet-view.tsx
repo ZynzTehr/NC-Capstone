@@ -54,9 +54,11 @@ function ValueView(props: { value: LineValue }): ReactElement {
   )
 }
 
-function Scroller(props: { label: string; children: ReactElement }): ReactElement {
+function Scroller(props: { label: string; whole?: boolean; joined?: boolean; children: ReactElement }): ReactElement {
+  const kept = [styles.scroller, props.whole === true ? styles.whole : '', props.joined === true ? styles.joined : '']
+  const classes = kept.join(' ')
   return (
-    <section tabIndex={0} aria-label={props.label} className={styles.scroller}>
+    <section tabIndex={0} aria-label={props.label} className={classes}>
       {props.children}
     </section>
   )
@@ -85,7 +87,7 @@ function NumberedRow(props: { line: NumberedLine; newValuesColumn: boolean }): R
   )
 }
 
-function BlockView(props: { block: Block; heading: string }): ReactElement {
+function BlockView(props: { block: Block; heading: string; whole: boolean }): ReactElement {
   const { block } = props
   switch (block.kind) {
     case 'paragraph':
@@ -95,7 +97,11 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
         <div className={styles.fields}>
           {block.heading === null ? null : <h3 className={styles.blockHeading}>{block.heading}</h3>}
           {block.rows.map((row, index) => (
-            <div key={`${index}-${row.label}`} data-sheet-row="" className={`${styles.row} ${styles.field}`}>
+            <div
+              key={`${index}-${row.label}`}
+              data-sheet-row=""
+              className={`${styles.row} ${styles.field} ${row.cell.kind === 'blank' ? styles.fieldBlank : ''}`}
+            >
               <div>
                 <strong>{row.label}</strong>
                 {row.hint === null ? null : <span className={styles.hint}>{row.hint}</span>}
@@ -109,7 +115,7 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
       )
     case 'numbered':
       return (
-        <Scroller label={`${props.heading}, the lines to copy`}>
+        <Scroller label={`${props.heading}, the lines to copy`} joined={props.whole}>
           <table className={styles.table}>
             <thead className={styles.head}>
               <tr>
@@ -129,7 +135,7 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
       )
     case 'table':
       return (
-        <Scroller label={block.caption}>
+        <Scroller label={block.caption} whole={props.whole}>
           <table className={styles.table}>
             <caption className={styles.caption}>{block.caption}</caption>
             <thead className={styles.head}>
@@ -187,23 +193,24 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
   }
 }
 
-/** Sections taller than a page. Pushing one whole to the next page would only waste a page, so it may break between rows. */
-const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs', 'returnBlock']
+/** The blank sheet keeps its page count, so its return block and table may still break. A filled sheet keeps both
+ *  whole when they fit. A section that holds a table kept whole on its own, so the section itself may start on one page and go on to the next. */
+const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs']
 
-function SectionView(props: { section: SheetSection }): ReactElement {
+function SectionView(props: { section: SheetSection; filled: boolean }): ReactElement {
   const { section } = props
   const headingId = `sheet-${section.id}`
   return (
     <section
       aria-labelledby={headingId}
       data-sheet-section=""
-      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) ? styles.breaks : ''}`}
+      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
     >
       <h2 id={headingId} className={styles.heading}>
         {section.heading}
       </h2>
       {section.blocks.map((block, index) => (
-        <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} />
+        <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} whole={props.filled} />
       ))}
     </section>
   )
@@ -228,7 +235,7 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
           <tr>
             <td>
               {sheet.sections.map((section) => (
-                <SectionView key={section.id} section={section} />
+                <SectionView key={section.id} section={section} filled={sheet.kind !== 'blankWeekSheet'} />
               ))}
             </td>
           </tr>

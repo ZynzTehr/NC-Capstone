@@ -93,8 +93,13 @@
   border-bottom: 0;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
-  align-items: end;
+  align-items: start;
   padding: var(--space-1) 0;
+}
+
+/* A row left for handwriting puts its label on the ruled line. */
+.fieldBlank {
+  align-items: end;
 }
 
 .scroller {
@@ -359,6 +364,21 @@
 
   .scroller {
     overflow: visible;
+  }
+
+  /* A table that fits on a page moves to the next page whole, with its caption. */
+  .whole {
+    break-inside: avoid;
+  }
+
+  /* The numbered lines never end a page just before the lines printed beneath them, so the Check line is not
+     left alone at the top of a page. */
+  .joined {
+    break-after: avoid;
+  }
+
+  .fields {
+    break-inside: avoid;
   }
 
   .values {

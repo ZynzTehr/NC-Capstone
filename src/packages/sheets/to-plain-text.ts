@@ -3,6 +3,7 @@ import { describeUnhandled } from './describe-unhandled'
 import type { Block, Cell, SheetModel } from './types'
 
 const BLANK_TEXT = '________'
+const FICTIONAL_WORD = 'FICTIONAL'
 
 /** A kind this file does not handle is a compile error here, and an error at run time. */
 function unreachable(value: never): never {
@@ -65,4 +66,11 @@ export function toPlainText(sheet: SheetModel): string {
     .filter((section) => section.copyByHand)
     .map((section) => [section.heading, ...section.blocks.flatMap(blockLines)].join('\n'))
     .join('\n\n')
+}
+
+/** The text the person copies by hand. A sheet that holds a fictional example starts with the word the strip uses,
+ *  on its own line, so copied example values are never taken for real ones. Otherwise it is `toPlainText`. */
+export function toCopyText(sheet: SheetModel): string {
+  const text = toPlainText(sheet)
+  return sheet.fictional ? `${FICTIONAL_WORD}\n${text}` : text
 }

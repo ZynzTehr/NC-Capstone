@@ -554,7 +554,7 @@ describe('return values', () => {
     )
     const r = forecastOf(expectRoundTrip(s))
     expect(r.unresolved).toEqual([{ costId: 'c1', why: 'needsBankOrOther' }])
-    for (const n of [5, 14]) {
+    for (const n of [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
       expect(day(r, n).combined).toEqual({
         kind: 'partial',
         cents: 13000,

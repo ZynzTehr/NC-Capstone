@@ -13,7 +13,7 @@ import {
   type Session,
   type SnapshotInput,
 } from '../domain'
-import { toPlainText } from './to-plain-text'
+import { toCopyText, toPlainText } from './to-plain-text'
 import type { Block, Cell, FieldRow, SheetModel, SheetSection } from './types'
 import { checkLine, returnLines, weekSheet, type WeekSheetOptions } from './week-sheet'
 
@@ -27,6 +27,7 @@ const MINUS = '−'
 const known = (cents: number): Amount => ({ kind: 'known', cents })
 const PAY_W1 =
   "Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No"
+const PLAN_LINE = 'Plan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)'
 const EVERYDAY = 'Everyday (food, transport or contact)'
 const CHECK_DANA = `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short. First short day: Day 11, Fri Dec 11, ${MINUS}$7 short.`
 
@@ -421,5 +422,50 @@ describe('weekSheet', () => {
     expect(listUnder(model, 'firstGap', 'Payment method unresolved')).toEqual([
       ['Rent', 'needs a bank or another way to pay'],
     ])
+  })
+  test('S24 the copy text of a fictional example starts with FICTIONAL on its own line', () => {
+    const copied = toCopyText(build(danaExampleSession, { sections: ['returnBlock'], applicationFacts: [] })).split(
+      '\n',
+    )
+    expect(copied.slice(0, 3)).toEqual(['FICTIONAL', 'My week sheet', PLAN_LINE])
+    const renee = toCopyText(build(reneeExampleSession, { sections: ['returnBlock'], applicationFacts: [] }))
+    expect(renee.split('\n')[0]).toBe('FICTIONAL')
+    expect(toPlainText(build(danaExampleSession)).split('\n')[0]).toBe('My week sheet')
+  })
+
+  test('S25 the copy text of a typed session is the plain text and starts with My week sheet', () => {
+    const typed = { ...danaExampleSession, fictional: null }
+    const model = build(typed, { sections: ['returnBlock'], applicationFacts: [] })
+    expect(toCopyText(model)).toBe(toPlainText(model))
+    expect(toCopyText(model).split('\n').slice(0, 2)).toEqual(['My week sheet', PLAN_LINE])
+  })
+
+  test('S26 no short day in a complete plan reads none inside this plan', () => {
+    const s = planned(snap(known(10000), known(5000)))
+    expect(checkLine(s)).toBe('End of plan, Day 14, Mon Dec 14: $150. First short day: none inside this plan.')
+    expect(pairs(fieldRows(build(s), 'firstGap'))).toContainEqual(['First short day', 'none inside this plan'])
+  })
+
+  test('S27 a card that runs short first has its own row', () => {
+    const s = run(planned(snap(known(10000), known(1000))), {
+      type: 'addCost',
+      cost: cost({ label: 'Deposit', amount: known(5000), permitted: 'card', assigned: 'card' }),
+    })
+    expect(pairs(fieldRows(build(s), 'firstGap'))).toContainEqual([
+      'Card runs short first',
+      `Day 3, Thu Dec 3, ${MINUS}$40 short`,
+    ])
+  })
+
+  test('S28 a withdrawal with no usable card is listed as not counted', () => {
+    const snapshot = danaPreWithdrawalSession.snapshot
+    if (snapshot === null) throw new Error('no snapshot')
+    const s: Session = {
+      ...danaPreWithdrawalSession,
+      snapshot: { ...snapshot, card: { ...snapshot.card, access: 'unavailable' } },
+    }
+    const balances = pairs(fieldRows(build(s), 'balances'))
+    expect(balances).toContainEqual(['Withdrawal on Day 1, Tue Dec 1 not counted', 'there is no card that can be used'])
+    expect(balances.map(([label]) => label)).not.toContain('Withdrawal on Day 1, Tue Dec 1')
   })
 })

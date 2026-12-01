@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { Session } from '../../packages/domain'
 import { name, siteUrl } from '../../../app.config'
-import { toPlainText, weekSheet } from '../../packages/sheets/index'
+import { toCopyText, weekSheet } from '../../packages/sheets/index'
 import controls from '../parts/controls.module.css'
 import { RELOAD_WARNING } from '../parts/reload-warning'
 import styles from './error-screen.module.css'
@@ -26,7 +26,7 @@ function returnText(session: Session): ReturnText {
       { sections: ['returnBlock'], applicationFacts: [] },
       { siteUrl, printDate: '', versions: [] },
     )
-    return sheet === null ? { kind: 'none' } : { kind: 'text', text: toPlainText(sheet) }
+    return sheet === null ? { kind: 'none' } : { kind: 'text', text: toCopyText(sheet) }
   } catch {
     return { kind: 'failed' }
   }

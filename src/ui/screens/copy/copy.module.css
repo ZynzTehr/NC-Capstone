@@ -7,3 +7,44 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.wrapper {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.wrapper > tbody,
+.wrapper > tbody > tr,
+.wrapper > tbody > tr > td {
+  display: block;
+  padding: 0;
+}
+
+.fictionalHead {
+  display: none;
+}
+
+@media print {
+  .wrapper {
+    display: table;
+  }
+
+  .wrapper > tbody {
+    display: table-row-group;
+  }
+
+  .wrapper > tbody > tr {
+    display: table-row;
+  }
+
+  .wrapper > tbody > tr > td {
+    display: table-cell;
+  }
+
+  .fictionalHead {
+    display: table-header-group;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+}

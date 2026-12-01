@@ -6,6 +6,7 @@ import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
+import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { addCost, press, typeBalances, typeDana } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -70,15 +71,30 @@ async function openPreview(page: Page): Promise<void> {
 }
 
 /** Writes the Letter PDF of the open preview in Chromium, the only browser with page.pdf, and notes its page count. */
-async function writePdf(page: Page, path: string): Promise<void> {
-  if (page.context().browser()?.browserType().name() !== 'chromium') return
+async function writePdf(page: Page, path: string): Promise<string[] | null> {
+  if (page.context().browser()?.browserType().name() !== 'chromium') return null
   const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
   mkdirSync('artifacts/week-sheet', { recursive: true })
   writeFileSync(path, pdf)
   expect(statSync(path).size).toBeGreaterThan(0)
   const pages = pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)?.length ?? 0
   test.info().annotations.push({ type: 'pdf-pages', description: `${path}: ${pages}` })
+  return pdfPageTexts(pdf).map(squash)
 }
+
+/** The first or last page, counted from 0, of a PDF that holds the text. */
+function pageOf(pages: string[], text: string, last = false): number {
+  const found = pages.flatMap((page, index) => (page.includes(squash(text)) ? [index] : []))
+  const index = last ? found.at(-1) : found[0]
+  if (index === undefined) throw new Error(`no page holds ${text}`)
+  return index
+}
+
+/** Every sheet section as page text, for a comparison of two sheets. */
+const sectionTexts = (page: Page) =>
+  page
+    .locator('[data-sheet-section]')
+    .evaluateAll((all) => all.map((el) => (el instanceof HTMLElement ? el.innerText : '')))
 
 /** The preview's own words: the plan line, the check line and the return block, as page text. */
 async function expectFilledSheet(page: Page): Promise<void> {
@@ -89,15 +105,6 @@ async function expectFilledSheet(page: Page): Promise<void> {
   await expect(block).toContainText('Family contribution')
   await expect(block).toContainText('Day: Tue Dec 15, 2026; Amount: I don')
   await expect(block).toContainText('None used on this sheet')
-}
-
-async function openTypedDana(page: Page): Promise<void> {
-  await openStart(page)
-  await press(page, 'Work on my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await typeDana(page, entryCounter())
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
 async function pressTab(page: Page): Promise<void> {
@@ -135,21 +142,49 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
   await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My week sheet · FICTIONAL`)
   await expect(page.getByText('This is what the printer gets.', { exact: true })).toBeVisible()
   await expectFilledSheet(page)
-  await writePdf(page, 'artifacts/week-sheet/k1-dana-example.pdf')
+  const pages = await writePdf(page, 'artifacts/week-sheet/k1-dana-example.pdf')
+  if (pages !== null) {
+    // The day-by-day table is whole on the page of its caption.
+    const table = pageOf(pages, 'Combined money at the end of the day')
+    expect(pageOf(pages, 'Day by day')).toBe(table)
+    for (const day of ['Day 2, Wed Dec 2', 'Day 4, Fri Dec 4', 'Day 8, Tue Dec 8', 'Day 13, Sun Dec 13']) {
+      expect(pages[table]).toContain(squash(day))
+    }
+    // The return block is taller than a page here. No Check line is left without value rows above it.
+    expect(pageOf(pages, 'To continue on the website')).toBeLessThan(pageOf(pages, 'compare the Check line'))
+    const check = pageOf(pages, 'compare the Check line')
+    expect(pageOf(pages, 'Source versions', true)).toBe(check)
+    expect(pageOf(pages, 'Household payment I choose to make', true)).toBe(check)
+  }
 })
 
 test('K2 Dana typed through the entry screen gives the same sheet, without FICTIONAL', async ({ page, a11y }) => {
-  await openTypedDana(page)
+  await loadDana(page)
+  await openSheetScreen(page)
+  await openPreview(page)
+  const example = await sectionTexts(page)
+  await page.locator('footer').getByRole('button', { name: 'Clear my work' }).click()
+  await press(page, 'Clear my work now')
+  await press(page, 'Back to start')
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await typeDana(page, entryCounter())
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
   await openSheetScreen(page)
   await a11y.check('week-sheet/filled')
   await openPreview(page)
   await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My week sheet`)
   await expectFilledSheet(page)
-  await expect(page.getByText('Family contribution', { exact: true }).first()).toBeVisible()
+  // The whole sheet: balances, cost lines, day-by-day figures, first gap, return block and notes, word for word.
+  const typed = await sectionTexts(page)
+  expect(typed).toHaveLength(6)
+  expect(typed).toEqual(example)
   await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
   await a11y.check('sheet/filled')
 })
 
+// The order of lockDayOne and the print call is a unit row (L1 in print-sheet.test.ts): nothing on the page shows it.
 test('K3 the first print fixes the plan dates and a print call leaves the work in place', async ({ page, a11y }) => {
   await loadDana(page)
   await openSheetScreen(page)
@@ -182,8 +217,14 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
   await page.getByRole('button', { name: 'Copy by hand instead' }).click()
   await expect(heading(page, 'Copy by hand')).toBeFocused()
   const text = (await page.locator('main pre').textContent()) ?? ''
+  expect(text.split('\n').slice(0, 3)).toEqual(['FICTIONAL', 'My week sheet', PLAN_LINE])
   expect(text.split('\n')).toContain('1. Plan start, Day 1: Tue Dec 1, 2026')
   expect(text.split('\n')).toContain(FAMILY_LINE)
+  // On paper the word repeats at the top of every page.
+  await page.emulateMedia({ media: 'print' })
+  const head = page.locator('main thead')
+  await expect(head).toHaveText('FICTIONAL')
+  expect(await head.evaluate((el) => getComputedStyle(el).display)).toBe('table-header-group')
   expect(text.split('\n')).toContain(`Check: ${CHECK_DANA}`)
 })
 
@@ -213,6 +254,10 @@ test('K6 with nothing ticked the screen stays and says so beside the list', asyn
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
   await expect(list(page).getByText('Choose at least one part to print.', { exact: true })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Choose at least one part to print.')
+  // The polite line announces the error and is not a second visible copy.
+  const status = await page.getByRole('status').boundingBox()
+  expect(status?.width ?? Infinity).toBeLessThanOrEqual(1)
+  expect(status?.height ?? Infinity).toBeLessThanOrEqual(1)
   await expect(list(page).getByRole('checkbox').first()).toBeFocused()
   await a11y.check('week-sheet/error')
   await list(page).getByRole('checkbox', { name: 'Handwriting space', exact: true }).check()
@@ -241,9 +286,20 @@ test('K7 a cost with no known amount keeps its line in the check line and the pl
   await expect(
     page.locator('[data-sheet-row]').filter({ hasText: 'does not include: Phone, amount not known' }).first(),
   ).toBeVisible()
-  await writePdf(page, 'artifacts/week-sheet/k7-partial.pdf')
+  const pages = await writePdf(page, 'artifacts/week-sheet/k7-partial.pdf')
+  if (pages !== null) {
+    // A block that fits on a page is whole on one page, from its heading to its closing line.
+    const block = pageOf(pages, 'To continue on the website')
+    expect(pageOf(pages, 'Plan start, Day 1')).toBe(block)
+    expect(pageOf(pages, 'Source versions')).toBe(block)
+    expect(pageOf(pages, 'compare the Check line')).toBe(block)
+    expect(pageOf(pages, 'Phone, amount not known', true)).toBe(block)
+  }
   await page.getByRole('button', { name: 'Copy by hand instead' }).click()
   const text = (await page.locator('main pre').textContent()) ?? ''
+  expect(text.split('\n').slice(0, 2)).toEqual(['My week sheet', PLAN_LINE])
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('main thead')).toHaveCount(0)
   expect(text).toContain('does not include: Phone, amount not known')
   expect(text.split('\n')).toContain(`Check: ${line}`)
 })
@@ -316,7 +372,7 @@ test('K10 the error screen shows the return values while the clock is broken', a
   await expect(page.getByRole('heading', { level: 2, name: 'My return values' })).toBeVisible()
   const text = (await page.locator('main pre').textContent()) ?? ''
   const rows = text.split('\n')
-  expect(rows.slice(0, 4)).toEqual(['My week sheet', PLAN_LINE, '', 'To continue on the website'])
+  expect(rows.slice(0, 5)).toEqual(['FICTIONAL', 'My week sheet', PLAN_LINE, '', 'To continue on the website'])
   expect(rows).toContain('4. Cash: $140')
   expect(rows).toContain(`Check: ${CHECK_DANA}`)
   const returnBox = await page.locator('main pre').boundingBox()
@@ -355,6 +411,28 @@ test('K10b with no return values the error screen says so', async ({ page, a11y 
   await expect(page.locator('main pre')).toHaveCount(0)
 })
 
+test('K10c a typed session keeps the plain first line on the error screen', async ({ page, a11y }) => {
+  a11y.notApplicable('K10c repeats the error screen, which K10 checks')
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await typeBalances(page, entryCounter(), '100', null)
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await page.evaluate(() => {
+    const dates: object = Object.getPrototypeOf(new Date())
+    Object.defineProperty(dates, 'getFullYear', {
+      configurable: true,
+      value: () => {
+        throw new Error('planted by test')
+      },
+    })
+  })
+  await press(page, 'Print a blank week sheet')
+  await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
+  const rows = ((await page.locator('main pre').textContent()) ?? '').split('\n')
+  expect(rows.slice(0, 4)).toEqual(['My week sheet', PLAN_LINE, '', 'To continue on the website'])
+})
+
 test('K11 under print media at Letter size the strip, the footer and the rules are in place', async ({
   page,
   a11y,
@@ -389,13 +467,15 @@ test('K11 under print media at Letter size the strip, the footer and the rules a
       backgrounds: [...backgrounds],
       small,
       rows: [...document.querySelectorAll('[data-sheet-row]')].map((el) => getComputedStyle(el).breakInside),
+      table: getComputedStyle(document.querySelector('section[aria-label="Day by day"]') ?? sheet).breakInside,
       sections: [...document.querySelectorAll('[data-sheet-section]')]
-        .filter((el) => !['sheet-costs', 'sheet-returnBlock'].includes(el.getAttribute('aria-labelledby') ?? ''))
+        .filter((el) => el.getAttribute('aria-labelledby') !== 'sheet-costs')
         .map((el) => getComputedStyle(el).breakInside),
     }
   })
   expect(found?.rows.length).toBeGreaterThan(30)
   expect(new Set([...(found?.rows ?? []), ...(found?.sections ?? [])])).toEqual(new Set(['avoid']))
+  expect(found?.table).toBe('avoid')
   expect(found?.colours).toEqual(['rgb(0, 0, 0)'])
   expect(
     (found?.backgrounds ?? []).filter((value) => value !== 'rgba(0, 0, 0, 0)' && value !== 'rgb(255, 255, 255)'),

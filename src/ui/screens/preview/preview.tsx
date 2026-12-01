@@ -7,6 +7,7 @@ import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
 import { buildSheet } from './build-sheet'
+import { printSheet } from './print-sheet'
 import styles from './preview.module.css'
 
 const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
@@ -22,13 +23,7 @@ export function Preview(): ReactElement {
   const filled = sheet.kind === 'weekSheet'
 
   function print(): void {
-    // A filled week sheet carries the plan dates, so the first print fixes them, whether or not paper comes out.
-    if (filled) dispatch({ type: 'lockDayOne' })
-    try {
-      window.print()
-    } catch {
-      // A refused print call is answered by the same neutral line below.
-    }
+    printSheet({ filled, dispatch, print: () => window.print() })
     setAsked(true)
   }
 
