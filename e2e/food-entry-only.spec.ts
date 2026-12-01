@@ -85,7 +85,7 @@ test('F2 the route chooser lists the three places', async ({ page, a11y }) => {
     'San Mateo County, California · CalFresh',
     'Indiana · SNAP',
     'Somewhere else',
-    'Back to Start',
+    'Back to start',
   ])
   await expect(page.getByText('Official starting point only')).toBeVisible()
   await expect(
@@ -238,10 +238,10 @@ test('F8 Choose a different place returns to the chooser', async ({ page, a11y }
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
 })
 
-test('F2 Back to Start on the chooser returns to Start', async ({ page, a11y }) => {
+test('F2 Back to start on the chooser returns to Start', async ({ page, a11y }) => {
   a11y.notApplicable('this row repeats screens that S1 and F2 check')
   await openChooser(page)
-  await tabTo(page, 'Back to Start')
+  await tabTo(page, 'Back to start')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'What do you need today?')).toBeFocused()
 })

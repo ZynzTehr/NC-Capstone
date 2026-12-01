@@ -1,25 +1,12 @@
 // src/ui/screens/examples/examples.tsx
 import type { ReactElement } from 'react'
-import type { ExampleId } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { canLoadExample } from './can-load-example'
+import { CHOICES } from './example-choices'
 import styles from './examples.module.css'
-
-const CHOICES: { example: ExampleId; label: string; line: string }[] = [
-  {
-    example: 'dana',
-    label: "Load Dana's example",
-    line: 'Dana has $140 cash and $38 on a release card. Food, bus, a contact cost and a family contribution have to last 14 days.',
-  },
-  {
-    example: 'renee',
-    label: "Load Renee's example",
-    line: 'Renee has $150 cash and no card. Daily essentials and a $40 credit card minimum on Day 9 have to last 14 days.',
-  },
-]
 
 export function Examples(): ReactElement {
   const navigate = useNavigate()

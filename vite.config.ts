@@ -83,7 +83,7 @@ export default defineConfig({
     modulePreload: { polyfill: false },
   },
   test: {
-    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.{ts,tsx}'],
     environment: 'node',
     passWithNoTests: false,
     // The tokens suite reads stylesheets as text with ?raw. Vitest otherwise returns an empty string for a .css import.

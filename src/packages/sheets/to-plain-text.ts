@@ -1,11 +1,12 @@
 // src/packages/sheets/to-plain-text.ts
+import { describeUnhandled } from './describe-unhandled'
 import type { Block, Cell, SheetModel } from './types'
 
 const BLANK_TEXT = '________'
 
 /** A kind this file does not handle is a compile error here, and an error at run time. */
 function unreachable(value: never): never {
-  throw new Error(`unhandled sheet value ${JSON.stringify(value)}`)
+  throw new Error(`unhandled sheet value: ${describeUnhandled(value)}`)
 }
 
 function cellText(cell: Cell): string {

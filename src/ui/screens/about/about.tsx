@@ -51,7 +51,7 @@ export function About(): ReactElement {
         </section>
       ))}
       <button type="button" className={controls.primary} onClick={() => navigate('start')}>
-        Back to Start
+        Back to start
       </button>
     </>
   )

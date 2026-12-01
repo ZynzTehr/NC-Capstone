@@ -30,7 +30,7 @@ export function Routes(): ReactElement {
       <h2>{releaseCardHeading}</h2>
       <p>{releaseCardLine}</p>
       <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-        Back to Start
+        Back to start
       </button>
     </>
   )

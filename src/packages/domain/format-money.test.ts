@@ -96,6 +96,19 @@ describe('formatMoney', () => {
     }).toThrow('unrecognised value')
   })
 
+  it('E38b a thrown message names the kind and never the label or the cents', () => {
+    let message = ''
+    try {
+      // @ts-expect-error a balance is printed only from a Projected
+      formatMoney({ kind: 'bogus', label: 'SEED-LABEL-KQ7', cents: 73119 }, labelOf)
+    } catch (error) {
+      message = error instanceof Error ? error.message : ''
+    }
+    expect(message).toContain('unrecognised value')
+    expect(message).not.toContain('SEED-LABEL-KQ7')
+    expect(message).not.toContain('73119')
+  })
+
   it('prints two different costs with the same label as two lines', () => {
     expect(formatMoney({ kind: 'partial', cents: 100, missing: [twin('c1'), twin('c2')] }, sameLabel).lines).toEqual([
       'does not include: Phone, not assigned to cash or card; Phone, not assigned to cash or card',

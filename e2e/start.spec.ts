@@ -181,14 +181,14 @@ test('S7 About and limits on About adds no entry and moves focus to the heading'
   expect(await entryCount(page)).toBe(before)
 })
 
-test('S8 Back to Start adds an entry', async ({ page, a11y }) => {
+test('S8 Back to start adds an entry', async ({ page, a11y }) => {
   a11y.notApplicable('S8 repeats screens that S1 and S4 check')
   await page.goto('/')
   await tabTo(page, 'About and limits')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'About and limits')).toBeFocused()
   const before = await entryCount(page)
-  await tabTo(page, 'Back to Start')
+  await tabTo(page, 'Back to start')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'What do you need today?')).toBeFocused()
   expect(await entryCount(page)).toBe(before + 1)
@@ -339,7 +339,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   }
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
-  await expect(page.getByRole('button')).toHaveText(['Back to Start', 'Blank sheet to print', 'About and limits'])
+  await expect(page.getByRole('button')).toHaveText(['Back to start', 'Blank sheet to print', 'About and limits'])
   await pressTab(page)
   await page.keyboard.press('Enter')
   await expect(heading(page, 'What do you need today?')).toBeFocused()

@@ -157,7 +157,7 @@ async function seeHandoff(page: Page, address: string, text: string): Promise<vo
 
 test('M1 the chooser lists three places', async ({ page, a11y }) => {
   await openChooser(page)
-  await expect(page.locator('main button')).toHaveText([SM_PLACE, IN_PLACE, 'Somewhere else', 'Back to Start'])
+  await expect(page.locator('main button')).toHaveText([SM_PLACE, IN_PLACE, 'Somewhere else', 'Back to start'])
   await expect(page.getByText('Reviewed application navigation')).toHaveCount(2)
   await expect(
     page.getByText(

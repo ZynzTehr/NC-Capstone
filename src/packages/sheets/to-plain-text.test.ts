@@ -123,4 +123,26 @@ describe('toPlainText', () => {
     ])
     expect(toPlainText(sheet)).toBe('S\nRequest block\nStatus (a word): ________\nOther: ________')
   })
+
+  test('T7 an unhandled cell throws a message with no label and no cents', () => {
+    const sheet = sheetOf([
+      section('S', [
+        {
+          kind: 'fields',
+          heading: null,
+          // @ts-expect-error a cell of an unknown kind is a defect the compiler normally prevents
+          rows: [{ label: 'L', hint: null, cell: { kind: 'bogus', label: 'SEED-LABEL-KQ7', cents: 73119 } }],
+        },
+      ]),
+    ])
+    let message = ''
+    try {
+      toPlainText(sheet)
+    } catch (error) {
+      message = error instanceof Error ? error.message : ''
+    }
+    expect(message).toContain('unhandled sheet value')
+    expect(message).not.toContain('SEED-LABEL-KQ7')
+    expect(message).not.toContain('73119')
+  })
 })

@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react'
 import { name } from '../../../app.config'
 import {
+  describeUnhandled,
   type Block,
   type Cell,
   type LineValue,
@@ -16,7 +17,7 @@ import styles from './sheet-view.module.css'
 
 /** A kind this file does not draw is a compile error here, and an error at run time. */
 function unreachable(value: never): never {
-  throw new Error(`unhandled sheet value ${JSON.stringify(value)}`)
+  throw new Error(`unhandled sheet value: ${describeUnhandled(value)}`)
 }
 
 function CellView(props: { cell: Cell }): ReactElement {
