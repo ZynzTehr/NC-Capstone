@@ -520,7 +520,7 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 | # | Reading | Default taken |
 |---|---|---|
 | 1 | How the audit reuses ticket 02's journey | The journey moves unchanged into a support module that both suites call. A spec file cannot import another spec file, and a second copy would drift from the first as each ticket adds a step |
-| 2 | The model host list | The eight named in the criteria, as written. The guard already aborts every host but the site's, so the list adds a named record of attempts and the two proofs G50 and G51. It is not the only block |
+| 2 | The model host list | Confirmed by the owner on 2026-12-01: the eight named in the criteria, as written. The guard already aborts every host but the site's, so the list adds a named record of attempts and the two proofs G50 and G51. It is not the only block |
 | 3 | The clock | Fixed at 2026-12-01 noon for every test in the file, so freshness, the day list and the live run do not depend on the day it is run |
 | 4 | Accessibility checks in the audit run | The journey is passed a `check` that does nothing, and the file calls `a11y.notApplicable`. `privacy-guard` runs the same journey with the real checks, and the `accessibility` suite owns the states. The shared fixture is not weakened anywhere else |
 | 5 | One seed is replaced | `3.61` becomes `113.61`, so every amount seed has at least five digits as cents. Ticket 17 already replaced `86.57` by `186.57` and chose `129.38` and `141.76`, and every later ticket chose five-digit amounts. This edits ticket 02's pinned row G28 entry, one text in G47 and the `Fee` amount the journey types (a first commit, before the move). It changes no check in the guard |
