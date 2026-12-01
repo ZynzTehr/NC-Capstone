@@ -9,6 +9,8 @@ import {
   handoffLines,
   noMoneyLine,
   otherWaysHeading,
+  printFoodChecklist,
+  printRouteCard,
   route,
   type ChannelView,
   type RouteView,
@@ -122,6 +124,26 @@ export function Food(): ReactElement {
     <>
       {result === null ? <ScreenHeading>Start food assistance</ScreenHeading> : <Top result={result} />}
       {result !== null && 'channels' in result ? <Steps result={result} /> : null}
+      {result === null || place === null ? null : (
+        <>
+          <button
+            type="button"
+            className={`${controls.plain} ${styles.stacked}`}
+            onClick={() => navigate('sheet', { sheet: { kind: 'routeCard', ref: place } })}
+          >
+            {printRouteCard}
+          </button>
+          {'foodNow' in result ? (
+            <button
+              type="button"
+              className={`${controls.plain} ${styles.stacked}`}
+              onClick={() => navigate('sheet', { sheet: { kind: 'foodNowChecklist', ref: place } })}
+            >
+              {printFoodChecklist}
+            </button>
+          ) : null}
+        </>
+      )}
       {result === null ? null : <SourceIndex links={result.sourceIndex} />}
       <button type="button" className={controls.plain} onClick={() => navigate('routes')}>
         {chooseAnotherPlace}
