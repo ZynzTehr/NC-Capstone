@@ -4,7 +4,7 @@
 
 **Blocked by:** 07, 15
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-12-01
 
@@ -16,24 +16,24 @@
 
 **Decision references:** spec: Sheets and print (the week sheet's sections, the return block table, the application summary, the footer, the after-print line, the copy-by-hand view); One static document (the error screen); Content register (the print-or-copy line ahead of outside links); Module layout (`sheets`, `SheetModel`, `toPlainText`); Forecast rules (`formatMoney`, the money picture's lines); Open Points rows on the Day 1 lock, on source versions and the as-of time, on worked branches, and on the two lines beneath the headline; Risks and Limits (a phone discarding the tab, a mistyped value on re-entry); Phases (the phase 2 Exit); Scope control (the Dec 3 row). PRD: FR06, FR07, FR08, FR09, AC3, AC8 (the filled sheet), AC10 (a cancelled print), the section "The week sheet and paper path", the Dana and Renee fixtures. `DESIGN.md`: Words; Screens (My week sheet, sketch w3); States (Partial, Unresolved, Fictional, After print, Outside link); Print; Acceptance (the row "Screen and paper agree"). `.agents/rules/product-invariants.md`: 1, 2, 4, 5, 7, 9. `.agents/rules/authored-content.md`: 5, 6, 7. Ticket 03: `forecast`, `formatMoney`, `formatAmount`, `dayLabel`, `formatDate`. Ticket 06: the screen id table, the holder and its `SheetSubject` type, the error screen. Ticket 07: `ExternalLink`. Ticket 05: `toReturnValues`, `ReturnValues`, the round trip. Ticket 09: `SheetModel`, `SheetFooter`, `toPlainText`, the blank week sheet, the preview screen, the copy-by-hand screen. Ticket 10: the money picture screen. Tickets 14 and 15: `words.ts`, `describeCost`. Review round 2: F105.
 
-- [ ] `src/packages/sheets/week-sheet.ts` holds `returnLines`, `checkLine` and `weekSheet` as the Sheet section describes, and they return ticket 09's `SheetModel` without changing that type's existing names, fields or meanings.
-- [ ] `src/packages/domain/words.ts` gains `describePay`, as the Words section describes.
-- [ ] The My week sheet screen follows the Screen section, and the money picture has the primary button `My week sheet` that opens it.
-- [ ] The preview of the filled sheet is ticket 09's preview screen showing the model from `weekSheet`, built from the holder's `weekSheet` value as the Screen section describes. What prints is what the preview shows.
-- [ ] Pressing Print on a filled week sheet sends `lockDayOne` before the print call. After it, the entry screen shows the plan dates as fixed.
-- [ ] The print-or-copy line appears before every `ExternalLink` whenever `toReturnValues(session)` is not null, and never otherwise.
-- [ ] The error screen from ticket 06 shows the copy-by-hand view of the return block first, when the session has return values.
-- [ ] The named checks pass: `pnpm check` runs the unit suite `return-values` with rows V1 to V4 added, the unit file `src/packages/sheets/week-sheet.test.ts`, and the browser suite `week-sheet` (file `e2e/week-sheet.spec.ts`), whose row K2 ends on a filled preview built from typed input.
-- [ ] Each sheet state in rows K1, K2 and K7 is also written to a PDF under `artifacts/`. The files are `artifacts/week-sheet/k1-dana-example.pdf`, `artifacts/week-sheet/k2-dana-typed.pdf` and `artifacts/week-sheet/k7-partial.pdf`.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Expected values are literals from the PRD's tables or plain sums of a row's own inputs. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
-- [ ] Every balance on the sheet is printed through `formatMoney`, and a partial or missing figure always carries its line. No figure is built from a bare number.
-- [ ] The sheet of a loaded example is marked FICTIONAL in the strip of every page, as ticket 09's layout does for a fictional sheet.
-- [ ] Nothing in this ticket writes to storage, the address, the clipboard or a file. The copy-by-hand view is text on the page.
-- [ ] The request and action parts of the return values are not built here. The Not in this ticket section lists them, and no code in this ticket reads `timingRequests`, `hardshipRequest` or `actionRecords`.
-- [ ] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
-- [ ] The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `src/packages/sheets/week-sheet.ts` holds `returnLines`, `checkLine` and `weekSheet` as the Sheet section describes, and they return ticket 09's `SheetModel` without changing that type's existing names, fields or meanings.
+- [x] `src/packages/domain/words.ts` gains `describePay`, as the Words section describes.
+- [x] The My week sheet screen follows the Screen section, and the money picture has the primary button `My week sheet` that opens it.
+- [x] The preview of the filled sheet is ticket 09's preview screen showing the model from `weekSheet`, built from the holder's `weekSheet` value as the Screen section describes. What prints is what the preview shows.
+- [x] Pressing Print on a filled week sheet sends `lockDayOne` before the print call. After it, the entry screen shows the plan dates as fixed.
+- [x] The print-or-copy line appears before every `ExternalLink` whenever `toReturnValues(session)` is not null, and never otherwise.
+- [x] The error screen from ticket 06 shows the copy-by-hand view of the return block first, when the session has return values.
+- [x] The named checks pass: `pnpm check` runs the unit suite `return-values` with rows V1 to V4 added, the unit file `src/packages/sheets/week-sheet.test.ts`, and the browser suite `week-sheet` (file `e2e/week-sheet.spec.ts`), whose row K2 ends on a filled preview built from typed input.
+- [x] Each sheet state in rows K1, K2 and K7 is also written to a PDF under `artifacts/`. The files are `artifacts/week-sheet/k1-dana-example.pdf`, `artifacts/week-sheet/k2-dana-typed.pdf` and `artifacts/week-sheet/k7-partial.pdf`.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Expected values are literals from the PRD's tables or plain sums of a row's own inputs. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
+- [x] Every balance on the sheet is printed through `formatMoney`, and a partial or missing figure always carries its line. No figure is built from a bare number.
+- [x] The sheet of a loaded example is marked FICTIONAL in the strip of every page, as ticket 09's layout does for a fictional sheet.
+- [x] Nothing in this ticket writes to storage, the address, the clipboard or a file. The copy-by-hand view is text on the page.
+- [x] The request and action parts of the return values are not built here. The Not in this ticket section lists them, and no code in this ticket reads `timingRequests`, `hardshipRequest` or `actionRecords`.
+- [x] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
+- [x] The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -321,3 +321,7 @@ Amounts are dollars as the PRD prints them. "Base B" is a 14 day plan from 2026-
 | K10 | With the Dana example loaded, make a screen throw the way ticket 10's test does, which breaks `Date.prototype.getFullYear`. Check the error screen before the getter is put back | The error screen shows `My return values` and the return lines with the S4 check line, above the way back to Start, although the clock is still broken. The session is kept |
 | K11 | The preview under print media at letter size | The strip and the footer are present, the footer holds `Self-prepared and user-reported`, and the table rows and the return block carry the rule that keeps them whole. Nothing depends on colour |
 | K12 | K1 done with the keyboard only, at 360px wide, and again at 1280px | Every control is reached and used with the keyboard, there is no sideways scroll, and the preview opens |
+
+## Comments
+
+- Done 2026-12-01: `vp run check` exit 0 on 994649e, rerun by the coordinator (646 unit tests in 39 files, 200 Chromium browser tests, 199 on WebKit with P9 skipped; first load 108,135 bytes gzip); matrix: W1 to W3 in `words.test.ts`, V1 to V4 in `return-values.test.ts`, S1 to S28 in `week-sheet.test.ts`, L1 to L3 in `print-sheet.test.ts`, K1 to K12 with K10b and K10c in `e2e/week-sheet.spec.ts`, all tested; review: code review by the reviewer agent on opus at b66c481, approve with follow-ups, no blocker; its own parser rebuilt the session from the printed return lines in 12 cases (Dana, Renee, both pre-withdrawal fixtures, unknown card access, unknown amounts, no card, an unknown fee, a 21-day plan) and each matched the Check line; follow-ups fixed in e001c98 and 994649e, and the coordinator read the Dana and partial PDFs after each. Pages on Letter: Dana example 4, Dana typed 4, partial 4, Renee 4, blank week sheet 10. Departures: `weekSheetFigures` and `toCopyText` added to the sheets package with `toPlainText` and `sheets/types.ts` unchanged; a fictional session's copy text and error-screen text start with `FICTIONAL` on its own line, and the printed copy screen repeats it on every page, so K10 expects that line for an example; the return block keeps whole on a filled sheet when it fits a page, and the day-by-day table breaks between rows with its header repeated, which is the coordinator's choice of fewer pages over a whole table; on paper a figure and its "does not include" line share one row when they fit; `printSheet` was extracted so the lock-before-print order is unit tested; the typing helpers moved from `enter-costs.spec.ts` to `e2e/support/typed-dana.ts`; the unit footer uses `site.invalid`; the string `The return values could not be shown here.` is the implementer's, for a path no test reaches. Open: the notes section alone makes the fourth page on the partial and Renee sheets; Dana's return block is one row longer than a page. Not deployed: the demonstration address still serves fec8c7e.
