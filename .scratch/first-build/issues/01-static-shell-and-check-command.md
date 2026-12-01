@@ -4,7 +4,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@local, 2026-11-30
+
+**Baseline:** f8029223207cb6cb9d606e386f1d186d33a804b3
 
 **Phase:** 1
 
@@ -12,20 +16,20 @@
 
 **Decision references:** spec: Revised Plan; Stack; One static document (the `translate` mark, the closed address); Module layout (the frozen contracts, ticket 01); Privacy by construction (the policy string); Name and configuration; Build, check and deploy; Testing Decisions (seam B); Risks and Limits rows on the stack change and on the first-load budget. `docs/stack.md`: Decisions, Rules that follow (the scaffold), Experiments row 1, Sources. `docs/adr/0002-plain-react-on-vite-plus.md`. `DESIGN.md`: Type (one system font stack), Performance (first load no larger than 200 KB). `CONTEXT.md`: Stack, Conventions. PRD: FR07, AC1 (no storage, no model SDK). `.agents/rules/product-invariants.md`: 5, 6, 8. Review round 2: F85, F105, F117.
 
-- [ ] The files under Target files exist with the content written in this ticket, and no other file is added outside `node_modules/`, `out/` and `artifacts/`.
-- [ ] The named check passes: `pnpm check` runs, in this order, lint and the format check and types (`vp check` on the listed paths), the unit tests, the export (`vp build` into `out/`), the export checks with the size assertion (`node scripts/check-export.ts`) and the browser smoke test on the export (`e2e/smoke.spec.ts` on Chromium). It exits 0. It makes no request to any host but `127.0.0.1`.
-- [ ] `vp run check` gives the same result as `pnpm check`.
-- [ ] Types are part of the check. A planted type error in a temporary file under `src/` makes `pnpm check` fail, and the file is removed again. If `vp check` does not fail on it, `tsc --noEmit` is added to the `check` script straight after `vp check`, and the Done note says so.
-- [ ] Accessibility lint is on as errors. A planted `<img>` with no `alt` in a temporary `.tsx` file under `src/` makes `pnpm check` fail, and the file is removed again.
-- [ ] Experiment 1 is run and recorded: every `.html` file in `out/` holds no inline script, no `<style>` element and no `style` attribute, and the smoke test loads the site under the policy with no violation. The result is written into `docs/stack.md` under a new heading `## Results`. If experiment 1 fails, the ticket stops and asks the owner, with plain Vite and Vitest as the recommendation.
-- [ ] The size assertion passes, and the baseline is recorded in `docs/stack.md` under `## Results` and in the Done note: the gzip bytes of the document, of each script and stylesheet, and the total.
-- [ ] The name check passes, and the working name appears in no tracked or new file other than `app.config.ts`, files under `docs/` and `.scratch/`, and root Markdown files.
-- [ ] `out/index.html` carries `<meta name="build-commit" content="...">` with the short hash of HEAD, followed by `-dirty` when the tree has uncommitted changes.
-- [ ] The runtime dependencies are exactly `react` and `react-dom`. The development dependencies are a subset of `vite-plus`, `@vitejs/plugin-react`, `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `@playwright/test` and `@axe-core/playwright`. Every version in `package.json` is exact, with no `^` and no `~`. `pnpm-lock.yaml` is committed.
-- [ ] No dependency build script ran without the owner allowing it by name. If the install stops on one, the ticket reports what the script does and waits.
-- [ ] `docs/stack.md` Sources lists the Vite+ and Vite documentation pages this ticket relied on, each with the date read.
-- [ ] `CONTEXT.md` is corrected in two lines: the Toolchain line gives the `check` script in full, and the Conventions line on file naming reads "lowercase with hyphens; unit tests beside the code as `*.test.ts`; browser tests in `e2e/` as `*.spec.ts`".
-- [ ] The Done note lists the installed version of each dependency, the Node and pnpm versions, and every place where the installed Vite+ names an option differently from this ticket.
+- [x] The files under Target files exist with the content written in this ticket, and no other file is added outside `node_modules/`, `out/` and `artifacts/`.
+- [x] The named check passes: `pnpm check` runs, in this order, lint and the format check and types (`vp check` on the listed paths), the unit tests, the export (`vp build` into `out/`), the export checks with the size assertion (`node scripts/check-export.ts`) and the browser smoke test on the export (`e2e/smoke.spec.ts` on Chromium). It exits 0. It makes no request to any host but `127.0.0.1`.
+- [x] `vp run check` gives the same result as `pnpm check`.
+- [x] Types are part of the check. A planted type error in a temporary file under `src/` makes `pnpm check` fail, and the file is removed again. If `vp check` does not fail on it, `tsc --noEmit` is added to the `check` script straight after `vp check`, and the Done note says so.
+- [x] Accessibility lint is on as errors. A planted `<img>` with no `alt` in a temporary `.tsx` file under `src/` makes `pnpm check` fail, and the file is removed again.
+- [x] Experiment 1 is run and recorded: every `.html` file in `out/` holds no inline script, no `<style>` element and no `style` attribute, and the smoke test loads the site under the policy with no violation. The result is written into `docs/stack.md` under a new heading `## Results`. If experiment 1 fails, the ticket stops and asks the owner, with plain Vite and Vitest as the recommendation.
+- [x] The size assertion passes, and the baseline is recorded in `docs/stack.md` under `## Results` and in the Done note: the gzip bytes of the document, of each script and stylesheet, and the total.
+- [x] The name check passes, and the working name appears in no tracked or new file other than `app.config.ts`, files under `docs/` and `.scratch/`, and root Markdown files.
+- [x] `out/index.html` carries `<meta name="build-commit" content="...">` with the short hash of HEAD, followed by `-dirty` when the tree has uncommitted changes.
+- [x] The runtime dependencies are exactly `react` and `react-dom`. The development dependencies are a subset of `vite-plus`, `@vitejs/plugin-react`, `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `@playwright/test` and `@axe-core/playwright`. Every version in `package.json` is exact, with no `^` and no `~`. `pnpm-lock.yaml` is committed.
+- [x] No dependency build script ran without the owner allowing it by name. If the install stops on one, the ticket reports what the script does and waits.
+- [x] `docs/stack.md` Sources lists the Vite+ and Vite documentation pages this ticket relied on, each with the date read.
+- [x] `CONTEXT.md` is corrected in two lines: the Toolchain line gives the `check` script in full, and the Conventions line on file naming reads "lowercase with hyphens; unit tests beside the code as `*.test.ts`; browser tests in `e2e/` as `*.spec.ts`".
+- [x] The Done note lists the installed version of each dependency, the Node and pnpm versions, and every place where the installed Vite+ names an option differently from this ticket.
 
 ## Setup, outside the check
 
@@ -458,3 +462,7 @@ The question is whether the build holds inline script or style. It passes when s
 `docs/stack.md` names `out/404.html` in this experiment. That file does not exist until ticket 02, which records the same result for it.
 
 If the experiment fails, do not work around it with a hash, a nonce or a weaker policy. Stop and ask the owner. The recommendation is plain Vite with Vitest.
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 (5/5 tasks; lint, format and types clean on 14 files; 25 unit tests; export checks on 3 files; Chromium smoke test), rerun by the coordinator on 4056138; review: none (Verify 1); experiment 1 passed; first load 67,884 B gzip of 200,000 (document 295, script 67,464, stylesheet 125). Installed: react 19.3.1, react-dom 19.3.1, vite-plus 1.2.0, @vitejs/plugin-react 6.3.0, typescript 7.0.2, @types/node 26.6.11, @types/react 19.3.3, @types/react-dom 19.3.0, @playwright/test 1.65.1, @axe-core/playwright 4.14.1; Node 26.9.0, pnpm 12.23.0. Owner's decisions on 2026-11-30: the Vite+ guide's `overrides` block in `pnpm-workspace.yaml` (vite and vitest 5.0.4 pointed at the Vite+ copies), `react/react-in-jsx-scope` and `import/no-unassigned-import` turned off, TypeScript 7 kept. `vp check` fails a planted type error, so no `tsc --noEmit` was added. No dependency build script ran. Vite+ option names matched the ticket; unverified: WebKit not run (ticket 02), network traffic during the check not captured beyond the smoke test's own requests, Sources lists only the Vite+ guide page read from the installed package.
