@@ -296,6 +296,20 @@ describe('starting balances that are not known', () => {
     })
   }
 
+  it('U1 cash not known decides combined alone, whatever the card state', () => {
+    const cases = [
+      { amount: known(5000), access: 'unknown', own: { reason: 'cardAccessUnconfirmed' } },
+      { amount: unknownAmount, access: 'available', own: { reason: 'cardAmountMissing' } },
+    ] as const
+    for (const { amount, access, own } of cases) {
+      const r = forecast(withCard(amount, access, unknownAmount))
+      everyDay(r, 'combined', cashMissing)
+      expect(r.usableTotal).toEqual(cashMissing)
+      everyDay(r, 'card', unavailable(own))
+      everyDay(r, 'cash', cashMissing)
+    }
+  })
+
   it('U3 no card', () => {
     const r = forecast(withCard({ kind: 'notApplicable' }, 'unknown'))
     everyDay(r, 'card', none)
@@ -364,9 +378,25 @@ describe('costs whose amount or date is not known', () => {
 
   it('U11 amount not entered reads the same as unknown', () => {
     const r = forecast(withCosts(baseB(), cost({ amount: notEntered })))
+    range(r, 'cash', 1, 2, complete(10000))
     range(r, 'cash', 3, 14, partial(10000, missingAmount))
+    everyDay(r, 'card', complete(5000))
     range(r, 'combined', 3, 14, partial(15000, missingAmount))
     range(r, 'combined', 1, 2, complete(15000))
+  })
+
+  it('a daily cost with an unknown amount, paid on Days 1 and 2, is partial from Day 3 with one entry', () => {
+    const daily = cost({
+      amount: unknownAmount,
+      schedule: { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+      paid: ['2026-12-01', '2026-12-02'],
+    })
+    const r = forecast(withCosts(baseB(), daily))
+    range(r, 'cash', 1, 2, complete(10000))
+    range(r, 'cash', 3, 14, partial(10000, missingAmount))
+    everyDay(r, 'card', complete(5000))
+    range(r, 'combined', 1, 2, complete(15000))
+    range(r, 'combined', 3, 14, partial(15000, missingAmount))
   })
 
   const noDate = { kind: 'once', on: { kind: 'unknown' } } as const
@@ -422,6 +452,7 @@ describe('costs that no pocket can be shown to pay', () => {
     const r = forecast(withCosts(baseB(), unresolvedPermitted('unknown')))
     everyDay(r, 'cash', complete(10000))
     everyDay(r, 'card', complete(5000))
+    expect(day(r, 2).combined).toEqual(complete(15000))
     range(r, 'combined', 3, 14, partial(13000, { reason: 'methodUnresolved', costId: 'c1' }))
     expect(r.unresolved).toEqual([{ costId: 'c1', why: 'methodUnknown' }])
     expect(r.usableTotal).toEqual(complete(15000))

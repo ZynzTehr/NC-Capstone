@@ -233,7 +233,6 @@ export function forecast(input: ForecastInput): ForecastResult {
   else {
     cash.state = 'unavailable'
     cash.missing.push({ reason: 'cashAmountMissing' })
-    combinedReasons.push({ reason: 'cashAmountMissing' })
   }
   let cardStart: Cents | null = null
   if (card.amount.kind === 'notApplicable') cardLedger.state = 'none'
@@ -243,20 +242,22 @@ export function forecast(input: ForecastInput): ForecastResult {
   } else if (card.access === 'unknown') {
     cardLedger.state = 'unavailable'
     cardLedger.missing.push({ reason: 'cardAccessUnconfirmed' })
-    combinedReasons.push({ reason: 'cardAccessUnconfirmed' })
+    if (snapshot.cash.kind === 'known') combinedReasons.push({ reason: 'cardAccessUnconfirmed' })
   } else if (card.amount.kind === 'known') {
     cardStart = card.amount.cents
     cardLedger.cents = cardStart
   } else {
     cardLedger.state = 'unavailable'
     cardLedger.missing.push({ reason: 'cardAmountMissing' })
-    combinedReasons.push({ reason: 'cardAmountMissing' })
+    if (snapshot.cash.kind === 'known') combinedReasons.push({ reason: 'cardAmountMissing' })
   }
   const combinedBroken =
     snapshot.cash.kind !== 'known' || (card.access === 'available' && cardStart === null && hasCard)
   if (combinedBroken) {
     combined.state = 'unavailable'
-    combined.missing.push(...combinedReasons)
+    combined.missing.push(
+      ...(snapshot.cash.kind === 'known' ? combinedReasons : [{ reason: 'cashAmountMissing' } as const]),
+    )
   } else {
     combined.cents = cash.cents + (cardStart ?? 0)
     // Access not confirmed: the card is left out, and the total says so.
