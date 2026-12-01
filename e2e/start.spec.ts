@@ -104,7 +104,11 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
       'Nothing you type is saved. Closing or reloading this page loses your work, so print or copy what you need before you leave.',
     ),
   ).toBeVisible()
-  await expect(page.locator('main button')).toHaveText(['Start food assistance', 'Print a blank week sheet'])
+  await expect(page.locator('main button')).toHaveText([
+    'Start food assistance',
+    'Try a fictional example',
+    'Print a blank week sheet',
+  ])
   expect(page.url()).toBe(ORIGIN)
   expect(await entryState(page)).toEqual({ app: true, screen: 'start', load: expect.stringMatching(HEX16) })
   await expect(page.locator('body')).toBeFocused()
@@ -315,12 +319,14 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await expect(page.getByRole('button')).toHaveText([
     'Start food assistance',
+    'Try a fictional example',
     'Print a blank week sheet',
     'Blank sheet to print',
     'About and limits',
   ])
   for (const [label, title] of [
     ['Start food assistance', 'Choose my assistance route'],
+    ['Try a fictional example', 'Try a fictional example'],
     ['Print a blank week sheet', 'Blank week sheet'],
     ['Blank sheet to print', 'Blank week sheet'],
     ['About and limits', 'About and limits'],
