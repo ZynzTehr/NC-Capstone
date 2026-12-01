@@ -117,7 +117,7 @@ export const sanMateo: RouteRecord = {
     lines: [
       'Second Harvest runs a public locator for groceries or prepared meals.',
       'Check the location, hours, access and any required information before you travel.',
-      'Second Harvest is a separate public service. No stock, appointment, delivery or acceptance is guaranteed.',
+      'Second Harvest is a separate organization. No stock, appointment, delivery or acceptance is guaranteed.',
     ],
     action: 'Open the Second Harvest food locator',
     link: 'second-harvest',

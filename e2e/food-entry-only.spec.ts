@@ -68,7 +68,7 @@ test('F1 Start shows the entry with its description', async ({ page, a11y }) => 
   a11y.notApplicable('F1 repeats Start, which S1 checks')
   await openStart(page)
   await expect(page.getByRole('button', { name: 'Start food assistance' })).toBeVisible()
-  await expect(page.getByText('Choose an official online or paper route. Money questions are optional.')).toBeVisible()
+  await expect(page.getByText('Choose an official online or paper route. No money questions are asked.')).toBeVisible()
 })
 
 test('F2 the route chooser lists the three places', async ({ page, a11y }) => {

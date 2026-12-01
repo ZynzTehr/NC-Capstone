@@ -15,7 +15,7 @@ export const startEntries: StartEntry[] = [
   {
     id: 'food',
     label: 'Start food assistance',
-    description: 'Choose an official online or paper route. Money questions are optional.',
+    description: 'Choose an official online or paper route. No money questions are asked.',
     to: 'routes',
   },
   {
