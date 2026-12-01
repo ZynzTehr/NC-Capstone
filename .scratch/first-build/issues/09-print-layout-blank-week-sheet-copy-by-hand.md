@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,21 +16,21 @@
 
 **Decision references:** spec: Revised Plan; Module layout (the frozen contracts, ticket 09: `SheetModel` and `toPlainText`); Sheets and print (all of it, with the return block table, lines 1 to 9 and on); Shared parts and accessibility (`SheetView` is built here); One static document (the holder for which sheet a screen shows, the screen list); Open Points rows on screen ids and one preview screen, and on the blank week sheet printing whole; Testing Decisions (print media, stubbed print call, PDF artifact, `artifacts/`); Risks row on real printing. PRD: FR06, FR08, FR09, AC8, AC10, the section "The week sheet and paper path". `DESIGN.md`: Print; States (Empty, After print); Type; Layout; Interaction and accessibility; the Acceptance rows "Screen and paper agree" and "Black-and-white paper is complete". `docs/stack.md`: Styling row, Browser tests row. `.agents/rules/product-invariants.md`: 5, 8. `.agents/rules/authored-content.md`: 5, 6, 7. Review round 2: F105, F117 (stylesheets sit in `src/ui/styles/`).
 
-- [ ] The files under Target files exist. Nothing in `src/packages/sheets/` imports React, a browser API, a clock, `app.config.ts` or anything under `src/ui/`.
-- [ ] `src/packages/sheets/types.ts` matches the Types section exactly, and `toPlainText` and `blankWeekSheet` have the signatures written there and follow the rules written under them.
-- [ ] `blankWeekSheet` returns the model in the section "The blank week sheet", string for string.
-- [ ] The start screen shows the entry `Print a blank week sheet` from row 7 of ticket 06's start screen table, and it opens the preview with nothing typed. The foot of every screen shows the action `Blank sheet to print`.
-- [ ] The preview draws the sheet through `SheetView` only. The same `SheetModel` object feeds the screen and the paper. The blank sheet offers no choice of sections and prints whole.
-- [ ] The print stylesheet follows rules R1 to R14. The shell's strip, the shell's foot and the paragraph `#demonstration-notice` are hidden in print.
-- [ ] `Print this sheet` calls `window.print()` once inside a `try` block. After the call returns or throws, the screen shows the line `If nothing printed, copy the boxed lines by hand. Your work is still here.` No text on any screen says that printing happened.
-- [ ] Printing the blank sheet sends no command and sets no lock, because the blank sheet carries no plan dates.
-- [ ] The copy-by-hand screen shows `toPlainText(sheet)` as text at 1.5rem or larger.
-- [ ] The strip-and-footer experiment is run as written, and its result is recorded in the Done note: which mechanism shipped, the page count of the PDF, and what each page showed.
-- [ ] The named check passes: `pnpm check` runs the e2e suite `blank-print` under print media with a stubbed print call, and the suite writes the PDF artifact `artifacts/blank-print/blank-week-sheet.pdf`.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] The suite runs under the privacy guard from ticket 02 and the shared accessibility fixture from ticket 06, on the preview and the copy-by-hand screen.
-- [ ] The working name of the site appears in no file this ticket adds. The strip reads `name` from `app.config.ts`.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] The files under Target files exist. Nothing in `src/packages/sheets/` imports React, a browser API, a clock, `app.config.ts` or anything under `src/ui/`.
+- [x] `src/packages/sheets/types.ts` matches the Types section exactly, and `toPlainText` and `blankWeekSheet` have the signatures written there and follow the rules written under them.
+- [x] `blankWeekSheet` returns the model in the section "The blank week sheet", string for string.
+- [x] The start screen shows the entry `Print a blank week sheet` from row 7 of ticket 06's start screen table, and it opens the preview with nothing typed. The foot of every screen shows the action `Blank sheet to print`.
+- [x] The preview draws the sheet through `SheetView` only. The same `SheetModel` object feeds the screen and the paper. The blank sheet offers no choice of sections and prints whole.
+- [x] The print stylesheet follows rules R1 to R14. The shell's strip, the shell's foot and the paragraph `#demonstration-notice` are hidden in print.
+- [x] `Print this sheet` calls `window.print()` once inside a `try` block. After the call returns or throws, the screen shows the line `If nothing printed, copy the boxed lines by hand. Your work is still here.` No text on any screen says that printing happened.
+- [x] Printing the blank sheet sends no command and sets no lock, because the blank sheet carries no plan dates.
+- [x] The copy-by-hand screen shows `toPlainText(sheet)` as text at 1.5rem or larger.
+- [x] The strip-and-footer experiment is run as written, and its result is recorded in the Done note: which mechanism shipped, the page count of the PDF, and what each page showed.
+- [x] The named check passes: `pnpm check` runs the e2e suite `blank-print` under print media with a stubbed print call, and the suite writes the PDF artifact `artifacts/blank-print/blank-week-sheet.pdf`.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] The suite runs under the privacy guard from ticket 02 and the shared accessibility fixture from ticket 06, on the preview and the copy-by-hand screen.
+- [x] The working name of the site appears in no file this ticket adds. The strip reads `name` from `app.config.ts`.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -384,3 +384,7 @@ These numbered lines are the values the website asks for. Write a changed value 
 8. Expected pay (optional, and any part may be unknown): Day ________; Amount ________; Usable day ________; Method ________; Confirmed ________
 9. Cost: Label ________; Amount, or I don't know ________; One day, first and last day, through plan end, or no date ________; Can be paid by ________; Paid from ________; Kind ________; Issuer, for a card minimum ________
 ```
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on 3031b43, rerun by the coordinator (471 unit tests, 101 Chromium browser tests, 97 of 100 on WebKit); matrix: B1 to B6 in `blank-week-sheet.test.ts`, T1 to T6 in `to-plain-text.test.ts`, P1 to P15 in `e2e/blank-print.spec.ts` with P10 through the accessibility checks in P2, P6 and P8, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, all fixed in 3031b43 (screens remount on every navigation, a distinct label on the scroll region, no page-break push on the two sections taller than a page, a footer that cannot clip, the lint exception scoped to `sheet-view.tsx`, list keys that cannot collide). Experiment: the default mechanism shipped, a fixed strip and footer with a wrapper table, and no fallback code exists; the blank week sheet prints on 10 pages, pinned by P9, with the strip and footer on every page, no row split and no heading stranded; the PDF is written to `artifacts/blank-print/blank-week-sheet.pdf`. Departures: `jsx-a11y/no-noninteractive-tabindex` allows a tab stop on a `section` in `sheet-view.tsx` only, because a scrolling region must be reachable by keyboard; a `section` with a label and an `output` element stand in for `role="region"` and `role="status"`; the bottom spacer is 17mm, not 14mm, to clear the footer rule; added `build-sheet.ts` and `footer-text.ts`, not in the file table; `shown()` in `frame.tsx` tests a foot action against memory merged with the action's own subject. unverified: real paper and Safari; page 7 of the PDF was read as text, not seen; the keyboard scroll of the wide tables was not tried by hand.
