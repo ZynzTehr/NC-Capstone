@@ -79,3 +79,6 @@ Thumbs.db
 /.scratch/_improve/.ledger.lock
 /.agents/custom/*.user.json
 /.pr-wait/
+
+# Planted lint violations (scripts/planted-violations.test.ts)
+zz-planted.*

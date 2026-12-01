@@ -10,7 +10,7 @@ A free, phone-friendly website for people in their first week home after release
 - Backend and language/runtime: not needed. No server code, API route or server action.
 - Storage: not needed. Work lives in browser memory and a reload loses it.
 - Styling and assets: plain CSS with CSS Modules and custom properties, the system font stack, no images.
-- Deployment: Vercel, by uploading the tested `out/` folder from the command line to one fixed production address. Response headers come from a `vercel.json` generated into `out/` on every build. Nothing deploys on push.
+- Deployment: Vercel, by uploading the tested `out/` folder from the command line to one fixed production address. Response headers come from `public/vercel.json`, which the build copies into `out/` unchanged. Nothing deploys on push.
 - Toolchain: Vite+ (`vp`) for the build, Vitest, Oxlint and Oxfmt, with a committed lockfile, and Playwright with axe for the built site. The single check command is `pnpm check`, which runs `vp check src e2e scripts app.config.ts vite.config.ts playwright.config.ts && vp test run && vp build && node scripts/check-export.ts && playwright test --project=chromium`.
 
 The facts behind each choice, with sources and the date checked, are in `docs/stack.md`.

@@ -1,0 +1,169 @@
+// scripts/no-model-sdk.test.ts
+// The suite no-model-sdk: the one check for AI packages. A change to this test is always a tier 3 ticket.
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { describe, expect, test } from 'vite-plus/test'
+
+const RUNTIME = ['react', 'react-dom']
+const DEVELOPMENT = [
+  'vite-plus',
+  '@vitejs/plugin-react',
+  'typescript',
+  '@types/node',
+  '@types/react',
+  '@types/react-dom',
+  '@playwright/test',
+  '@axe-core/playwright',
+]
+const MODEL_PACKAGES = [
+  'openai',
+  'anthropic',
+  'ai',
+  'cohere-ai',
+  'ollama',
+  'replicate',
+  'groq-sdk',
+  'together-ai',
+  'llamaindex',
+  'langchain',
+  'onnxruntime-web',
+  'onnxruntime-node',
+]
+const MODEL_SCOPES = [
+  '@anthropic-ai/',
+  '@ai-sdk/',
+  '@google/generative-ai',
+  '@google/genai',
+  '@mistralai/',
+  '@langchain/',
+  '@huggingface/',
+  '@xenova/',
+  '@azure/openai',
+  '@aws-sdk/client-bedrock',
+  '@tensorflow/',
+]
+/** Ticket 01 put the Vite+ overrides in pnpm-workspace.yaml, so package.json holds none. */
+const RECORDED_OVERRIDES: unknown = undefined
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value))
+    : {}
+}
+
+/** Every reason the dependency lists, the lockfile or the tracked files break the allowlist. */
+export function allowlistProblems(pkg: unknown, lockText: string, trackedFiles: string[]): string[] {
+  const problems: string[] = []
+  const root = record(pkg)
+  const dependencies = record(root['dependencies'])
+  const devDependencies = record(root['devDependencies'])
+  const names = Object.keys(dependencies)
+  if (names.length !== RUNTIME.length || !RUNTIME.every((name) => names.includes(name))) {
+    problems.push(`dependencies must be exactly ${RUNTIME.join(', ')}`)
+  }
+  for (const name of Object.keys(devDependencies)) {
+    if (!DEVELOPMENT.includes(name)) problems.push(`devDependencies holds ${name}, which is not allowed`)
+  }
+  for (const key of ['optionalDependencies', 'peerDependencies', 'bundledDependencies', 'bundleDependencies']) {
+    if (key in root) problems.push(`package.json has ${key}`)
+  }
+  const pnpm = record(root['pnpm'])
+  for (const [where, value] of [
+    ['overrides', root['overrides']],
+    ['resolutions', root['resolutions']],
+    ['pnpm.overrides', pnpm['overrides']],
+  ] as const) {
+    if (value !== undefined && JSON.stringify(value) !== JSON.stringify(RECORDED_OVERRIDES)) {
+      problems.push(`package.json has ${where}`)
+    }
+  }
+  for (const block of [dependencies, devDependencies]) {
+    for (const [name, version] of Object.entries(block)) {
+      if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
+        problems.push(`${name} has the version ${String(version)}`)
+    }
+  }
+  for (const match of lockText.matchAll(/^\s{0,4}'?(@?[a-z0-9][\w.\-/]*?)@\d/gm)) {
+    const name = match[1] ?? ''
+    if (MODEL_PACKAGES.includes(name) || MODEL_SCOPES.some((scope) => name.startsWith(scope))) {
+      problems.push(`pnpm-lock.yaml names ${name}`)
+    }
+  }
+  for (const file of trackedFiles) {
+    const base = file.split('/').pop() ?? ''
+    if ((base === '.env' || base.startsWith('.env.')) && base !== '.env.example') problems.push(`${file} is tracked`)
+  }
+  return problems
+}
+
+const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
+const lock = readFileSync('pnpm-lock.yaml', 'utf8')
+const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
+  .split('\n')
+  .filter((line) => line !== '')
+const withDeps = (change: (root: Record<string, unknown>) => void): unknown => {
+  const copy = record(JSON.parse(JSON.stringify(pkg)))
+  change(copy)
+  return copy
+}
+
+describe('no-model-sdk', () => {
+  test('A1 the real files are clean', () => {
+    expect(allowlistProblems(pkg, lock, tracked)).toEqual([])
+  })
+  test('A2 an added runtime package is a problem', () => {
+    const bad = withDeps((root) => {
+      root['dependencies'] = { ...record(root['dependencies']), zod: '4.0.0' }
+    })
+    expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+  })
+  test('A3 a removed runtime package is a problem', () => {
+    const bad = withDeps((root) => {
+      root['dependencies'] = { react: '19.3.1' }
+    })
+    expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+  })
+  test('A4 an added development package is a problem', () => {
+    const bad = withDeps((root) => {
+      root['devDependencies'] = { ...record(root['devDependencies']), eslint: '9.0.0' }
+    })
+    expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+  })
+  test('A5 a version that is not exact is a problem', () => {
+    for (const version of ['^19.0.0', 'latest', 'npm:other@1.0.0']) {
+      const bad = withDeps((root) => {
+        root['dependencies'] = { ...record(root['dependencies']), react: version }
+      })
+      expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+    }
+  })
+  test('A6 optional and peer blocks are problems', () => {
+    for (const key of ['optionalDependencies', 'peerDependencies']) {
+      const bad = withDeps((root) => {
+        root[key] = { x: '1.0.0' }
+      })
+      expect(allowlistProblems(bad, lock, tracked)).not.toEqual([])
+    }
+  })
+  test('A7 override blocks are problems', () => {
+    const top = withDeps((root) => {
+      root['overrides'] = { x: '1.0.0' }
+    })
+    const nested = withDeps((root) => {
+      root['pnpm'] = { overrides: { x: '1.0.0' } }
+    })
+    expect(allowlistProblems(top, lock, tracked)).not.toEqual([])
+    expect(allowlistProblems(nested, lock, tracked)).not.toEqual([])
+  })
+  test('A8 a model package in the lockfile is a problem', () => {
+    expect(allowlistProblems(pkg, `${lock}\n  openai@4.0.0:\n`, tracked)).not.toEqual([])
+    expect(allowlistProblems(pkg, `${lock}\n  '@anthropic-ai/sdk@0.1.0':\n`, tracked)).not.toEqual([])
+  })
+  test('A9 a tracked env file is a problem', () => {
+    expect(allowlistProblems(pkg, lock, [...tracked, '.env'])).not.toEqual([])
+    expect(allowlistProblems(pkg, lock, [...tracked, '.env.local'])).not.toEqual([])
+  })
+  test('A10 .env.example and react-aria are fine', () => {
+    expect(allowlistProblems(pkg, `${lock}\n  react-aria@3.0.0:\n`, [...tracked, '.env.example'])).toEqual([])
+  })
+})

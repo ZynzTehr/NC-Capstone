@@ -52,7 +52,7 @@ A failed experiment 1 or 3 stops its ticket, which asks the owner with the last 
 ### Experiment 1 (ticket 01), 2026-11-30
 
 - Vite+ 1.2.0 (Vitest 5.0.4, TypeScript 7.0.2). Result: pass.
-- `out/` holds `index.html`, `assets/index-CjAp4MB-.js` and `assets/index-Cw6YeqfL.css`. `out/404.html` does not exist until ticket 02.
+- `out/` holds `index.html`, `assets/index-CjAp4MB-.js` and `assets/index-Cw6YeqfL.css`. `out/404.html` came with ticket 02.
 - `scripts/check-export.ts` reports no inline script, no `<style>` element and no `style` attribute in any `.html` file, and nothing in the stylesheet.
 - The Chromium smoke test loads the site under the policy from `serve-out` with no `securitypolicyviolation` event, no console error and no request outside `http://127.0.0.1:4173`.
 - Setup note: `@vitejs/plugin-react` brought in a second `vite` copy, which broke the type check. The Vite+ guide's `overrides` block in `pnpm-workspace.yaml` fixes it, with the owner's approval on 2026-11-30. TypeScript 7.0.2 passes the check.
@@ -67,6 +67,35 @@ Gzip level 9, limit 200,000 bytes.
 | `out/assets/index-CjAp4MB-.js` | 67,464 |
 | `out/assets/index-Cw6YeqfL.css` | 125 |
 | Total | 67,884 |
+
+### Experiment 1, second half (ticket 02), 2026-11-30
+
+- `out/404.html` exists, copied from `public/404.html`. `scripts/check-export.ts` reports no inline script, no `<style>` element, no `style` attribute and no event handler in it. Result: pass.
+- `public/vercel.json` reaches `out/vercel.json` byte for byte on every `vp build`, so there is no `seal-export` script. `CONTEXT.md` said the file was generated, and was corrected.
+
+### Experiment 2 (ticket 02), 2026-11-30
+
+Each row was planted in `src/` and run through `vp lint`. Oxlint 1.x as bundled in Vite+ 1.2.0 has `no-restricted-globals`, `no-restricted-properties` and `no-restricted-imports`, and `lint.overrides` with `files` globs works from `vite.config.ts`.
+
+| Rows | Held by | Note |
+| --- | --- | --- |
+| B1 to B18, B20, B21 | Oxlint | `no-restricted-globals` for the bare name, `no-restricted-properties` for the `window.`, `globalThis.`, `self.` and `document.` forms. Every planted form fails `vp lint` on that rule (`scripts/planted-violations.test.ts`) |
+| B19 | Oxlint | `no-restricted-properties` for `window.open`, `globalThis.open`, `self.open` |
+| B34 | Oxlint | An override on `src/**` turns the three address names on, and an override on `src/ui/shell/**` leaves them off |
+| B22 to B33, B35 to B40 | Source scan | Scan only by the ticket's table. `scripts/source-bans.ts` |
+| I1 to I5 | Source scan | Oxlint's patterns (`['**', '!./**']`) caught every planted form, but cannot tell `../x` inside the folder from `../x` outside it, so they would reject a legal import in a nested folder. They also cannot express the I2 exception for `import type` of two names. The scan resolves each relative path against the file's folder |
+
+### Experiment 3 (ticket 02)
+
+Not run yet. It needs the first deploy, on the owner's word.
+
+### Experiment 4 (ticket 02), 2026-11-30
+
+Playwright's WebKit (the `webkit-2388` build in the local cache) starts on this macOS, and the smoke tests run to a pass on it. The WebKit project stays. WebKit-only differences are listed in the ticket's Done note.
+
+### The request that needs `img-src 'self'` (ticket 02), 2026-11-30
+
+No request needed it. The guard recorded every request the built page makes in Chromium and in WebKit: the document, one script and one stylesheet, and nothing else. Neither browser requested `/favicon.ico`, and neither logged a console error. The policy is unchanged. Any later change to it waits for the owner.
 
 ## Sources
 

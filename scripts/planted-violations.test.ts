@@ -1,0 +1,89 @@
+// scripts/planted-violations.test.ts
+// Plants each Oxlint-held form in a file named zz-planted.*, expects vp lint to fail on that rule, and deletes the file.
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { describe, expect, test } from 'vite-plus/test'
+
+function lint(path: string, text: string): { status: number | null; output: string } {
+  mkdirSync(dirname(path), { recursive: true })
+  try {
+    writeFileSync(path, text)
+    const result = spawnSync('vp', ['lint', path], { encoding: 'utf8' })
+    return { status: result.status, output: `${result.stdout}${result.stderr}` }
+  } finally {
+    rmSync(path, { force: true })
+  }
+}
+
+const PLANTED = 'src/ui/zz-planted.ts'
+
+const groupOne: [string, string, string][] = [
+  ['B1', 'localStorage', "localStorage.setItem('a', 'b')"],
+  ['B2', 'sessionStorage', "sessionStorage.setItem('a', 'b')"],
+  ['B3', 'indexedDB', "indexedDB.open('a')"],
+  ['B4', 'openDatabase', "openDatabase('a', '1', 'a', 1)"],
+  ['B5', 'caches', "caches.open('a')"],
+  ['B6', 'cookieStore', "cookieStore.set('a', 'b')"],
+  ['B7', 'BroadcastChannel', "new BroadcastChannel('a')"],
+  ['B8', 'fetch', "fetch('/a')"],
+  ['B9', 'XMLHttpRequest', 'new XMLHttpRequest()'],
+  ['B10', 'WebSocket', "new WebSocket('wss://a.invalid')"],
+  ['B11', 'EventSource', "new EventSource('/a')"],
+  ['B12', 'WebTransport', "new WebTransport('https://a.invalid')"],
+  ['B13', 'RTCPeerConnection', 'new RTCPeerConnection()'],
+  ['B14', 'Worker', "new Worker('/a.js')"],
+  ['B14', 'SharedWorker', "new SharedWorker('/a.js')"],
+  ['B15', 'importScripts', "importScripts('/a.js')"],
+  ['B16', 'Image', "new Image().src = '/a'"],
+  ['B17', 'navigator', "navigator.sendBeacon('/a')"],
+  ['B18', 'showSaveFilePicker', 'showSaveFilePicker()'],
+  ['B18', 'showOpenFilePicker', 'showOpenFilePicker()'],
+  ['B18', 'showDirectoryPicker', 'showDirectoryPicker()'],
+  ['B20', 'eval', "eval('1')"],
+  ['B21', 'console', "console.log('a')"],
+]
+
+describe('group 1: banned global names are held by Oxlint', () => {
+  for (const [id, name, bare] of groupOne) {
+    test(`${id} ${name}, bare form`, () => {
+      const result = lint(PLANTED, `${bare}\n`)
+      expect(result.status).not.toBe(0)
+      expect(result.output).toContain(`no-restricted-globals`)
+      expect(result.output).toContain(`'${name}'`)
+    })
+    test(`${id} ${name}, window form`, () => {
+      const result = lint(PLANTED, `window.${name}\n`)
+      expect(result.status).not.toBe(0)
+      expect(result.output).toContain(`'window.${name}' is restricted`)
+    })
+  }
+  test('B19 window.open', () => {
+    const result = lint(PLANTED, "window.open('/a')\n")
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("'window.open' is restricted")
+  })
+})
+
+describe('B34 history, location and navigation outside the shell', () => {
+  const text = "history.pushState({}, '')\nlocation.assign('/a')\n"
+  test('caught outside the shell', () => {
+    const result = lint('src/ui/screens/zz-planted.ts', text)
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("Unexpected use of 'history'")
+    expect(result.output).toContain("Unexpected use of 'location'")
+  })
+  test('window forms are caught outside the shell', () => {
+    const result = lint(
+      'src/ui/screens/zz-planted.ts',
+      "window.history.pushState({}, '')\nwindow.location.assign('/a')\n",
+    )
+    expect(result.output).toContain("'window.history' is restricted")
+    expect(result.output).toContain("'window.location' is restricted")
+  })
+  test('the same text in the shell is not caught by B34', () => {
+    const result = lint('src/ui/shell/zz-planted.ts', text)
+    expect(result.output).not.toContain("Unexpected use of 'history'")
+    expect(result.output).not.toContain("Unexpected use of 'location'")
+  })
+})

@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
-import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
+import { inlineProblems } from '../scripts/export-checks.ts'
+import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, NOT_FOUND_HEADING, REFERRER_POLICY } from '../scripts/policy.ts'
+import { expect, test } from './privacy-guard.ts'
 
 test('the built site loads under the policy', async ({ page }) => {
   const consoleErrors: string[] = []
@@ -46,4 +48,25 @@ test('the built site loads under the policy', async ({ page }) => {
     expect(request.method).toBe('GET')
     expect(request.url.startsWith('http://127.0.0.1:4173')).toBe(true)
   }
+})
+
+test('the demonstration line shows and the head says noindex', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+})
+
+test.describe('a path that does not exist', () => {
+  test.use({ extraPaths: ['/no-such-page'] })
+
+  test('shows the static 404 page', async ({ page }) => {
+    const response = await page.goto('/no-such-page')
+    expect(response?.status()).toBe(404)
+    expect(response?.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
+    expect(response?.headers()['referrer-policy']).toBe(REFERRER_POLICY)
+    await expect(page.getByRole('heading', { level: 1, name: NOT_FOUND_HEADING })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', '/')
+    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+    expect(inlineProblems('out/404.html', readFileSync('out/404.html', 'utf8'))).toEqual([])
+  })
 })

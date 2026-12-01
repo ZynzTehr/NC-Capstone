@@ -1,0 +1,233 @@
+// scripts/source-bans.ts
+// The bans that Oxlint cannot hold, read from raw text. A banned form inside a comment or a string also fails.
+import { posix } from 'node:path'
+
+export type BanHit = { id: string; path: string; line: number; text: string }
+
+type Rule = { id: string; patterns: RegExp[]; kinds: ('code' | 'css')[]; skip?: (path: string) => boolean }
+
+const CODE: ('code' | 'css')[] = ['code']
+const BOTH: ('code' | 'css')[] = ['code', 'css']
+
+const RULES: Rule[] = [
+  { id: 'B22', patterns: [/\.cookie\b/], kinds: CODE },
+  { id: 'B23', patterns: [/\b(window|globalThis|self)\s*\.\s*name\b/], kinds: CODE },
+  { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
+  { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
+  { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?file\b/], kinds: CODE },
+  { id: 'B27', patterns: [/\bimport\s*\(/], kinds: CODE },
+  { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/], kinds: CODE },
+  {
+    id: 'B29',
+    patterns: [
+      /\b(innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|srcdoc|srcDoc)\b/,
+      /\bdocument\s*\.\s*write(ln)?\b/,
+    ],
+    kinds: CODE,
+  },
+  { id: 'B30', patterns: [/\bstyle=["'{]/], kinds: CODE },
+  {
+    id: 'B31',
+    patterns: [
+      /<(img|picture|source|video|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
+      /\b(srcSet|ping)\s*=/,
+    ],
+    kinds: CODE,
+  },
+  { id: 'B32', patterns: [/url\(/, /@import/, /@font-face/, /image-set\(/], kinds: ['css'] },
+  { id: 'B33', patterns: [/\b(mailto|tel|sms):/], kinds: BOTH },
+  {
+    id: 'B38',
+    patterns: [/https?:/i, /["'\x60]\/\/[A-Za-z0-9]/],
+    kinds: BOTH,
+    skip: (path) => path.startsWith('src/packages/content/'),
+  },
+  {
+    id: 'B39',
+    patterns: [/<a[\s>]/, /\b(target|rel)=["'{]/],
+    kinds: CODE,
+    skip: (path) => path === 'src/ui/parts/external-link.tsx',
+  },
+  { id: 'B40', patterns: [/\b(oxlint|eslint)-disable/], kinds: BOTH },
+]
+
+function kindOf(path: string): 'code' | 'css' | null {
+  if (!path.startsWith('src/')) return null
+  if (path.endsWith('.css')) return 'css'
+  if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'code'
+  return null
+}
+
+type Import = { specifier: string; typeOnly: boolean; names: string[] }
+
+const IMPORT_FROM = /\bimport\s+(type\s+)?([^'";]*?)\s*from\s*["']([^"']+)["']/g
+const IMPORT_BARE = /\bimport\s*["']([^"']+)["']/g
+const EXPORT_FROM = /\bexport\s+(type\s+)?(\*|\{[^}]*\})(?:\s+as\s+[\w$]+)?\s*from\s*["']([^"']+)["']/g
+const IMPORT_CALL = /\b(?:import|require)\s*\(\s*["']([^"']+)["']/g
+
+function namesOf(clause: string): string[] {
+  const names: string[] = []
+  const braces = /\{([^}]*)\}/.exec(clause)
+  const head = clause
+    .replace(/\{[^}]*\}/, '')
+    .replaceAll(',', ' ')
+    .trim()
+  if (head !== '') names.push('default')
+  for (const part of (braces?.[1] ?? '').split(',')) {
+    const name = part
+      .trim()
+      .replace(/^type\s+/, '')
+      .split(/\s+as\s+/)[0]
+      ?.trim()
+    if (name !== undefined && name !== '') names.push(name)
+  }
+  return names
+}
+
+function readImports(text: string): Import[] {
+  const found: Import[] = []
+  for (const m of text.matchAll(IMPORT_FROM)) {
+    found.push({ specifier: m[3] ?? '', typeOnly: m[1] !== undefined, names: namesOf(m[2] ?? '') })
+  }
+  for (const m of text.matchAll(IMPORT_BARE)) found.push({ specifier: m[1] ?? '', typeOnly: false, names: [] })
+  for (const m of text.matchAll(EXPORT_FROM)) {
+    found.push({ specifier: m[3] ?? '', typeOnly: m[1] !== undefined, names: namesOf(m[2] ?? '') })
+  }
+  for (const m of text.matchAll(IMPORT_CALL)) found.push({ specifier: m[1] ?? '', typeOnly: false, names: [] })
+  return found
+}
+
+/** The import specifiers in a file: static imports, re-exports, import() and require(). */
+export function importSpecifiers(text: string): string[] {
+  return readImports(text).map((item) => item.specifier)
+}
+
+const UI_PACKAGES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client']
+
+function resolveFrom(path: string, specifier: string): string {
+  return posix.normalize(posix.join(posix.dirname(path), specifier))
+}
+
+function isInside(resolved: string, folder: string): boolean {
+  return resolved === folder || resolved.startsWith(`${folder}/`)
+}
+
+function isConfig(resolved: string): boolean {
+  return resolved === 'app.config' || resolved === 'app.config.ts'
+}
+
+function importProblems(path: string, text: string): { id: string; specifier: string }[] {
+  const problems: { id: string; specifier: string }[] = []
+  const isTest = /\.test\.tsx?$/.test(path)
+  for (const item of readImports(text)) {
+    const { specifier } = item
+    if (isTest && specifier === 'vite-plus/test') continue
+    const relative = specifier.startsWith('.')
+    const resolved = relative ? resolveFrom(path, specifier) : specifier
+    const add = (id: string) => problems.push({ id, specifier })
+    if (path.startsWith('src/packages/domain/')) {
+      if (!relative || !isInside(resolved, 'src/packages/domain') || specifier.endsWith('.css')) add('I1')
+    } else if (path.startsWith('src/packages/content/')) {
+      const typeFromDomain =
+        relative &&
+        isInside(resolved, 'src/packages/domain') &&
+        item.typeOnly &&
+        item.names.length > 0 &&
+        item.names.every((name) => name === 'LocalDate' || name === 'DateValue')
+      if (!(relative && (isInside(resolved, 'src/packages/content') || isConfig(resolved))) && !typeFromDomain)
+        add('I2')
+    } else if (path.startsWith('src/packages/sheets/')) {
+      const insidePackages = relative && (isInside(resolved, 'src/packages') || isConfig(resolved))
+      if (!insidePackages || specifier.endsWith('.css')) add('I3')
+    } else if (path.startsWith('src/ui/') || path === 'src/main.tsx') {
+      const allowed = relative ? isInside(resolved, 'src') || isConfig(resolved) : UI_PACKAGES.includes(specifier)
+      if (!allowed) add('I4')
+    }
+    const outside = relative && ['e2e', 'scripts', 'docs'].some((folder) => isInside(resolved, folder))
+    const strangePackage = !relative && !UI_PACKAGES.includes(specifier)
+    if (outside || specifier.endsWith('.json') || strangePackage) add('I5')
+  }
+  return problems
+}
+
+/** Every ban the scan holds that this file breaks. path is relative to the repository root, with forward slashes. */
+export function findBans(path: string, text: string): BanHit[] {
+  const kind = kindOf(path)
+  if (kind === null) return []
+  const hits: BanHit[] = []
+  const lines = text.split('\n')
+  const hit = (id: string, index: number) => {
+    if (!hits.some((existing) => existing.id === id && existing.line === index + 1)) {
+      hits.push({ id, path, line: index + 1, text: (lines[index] ?? '').trim() })
+    }
+  }
+  lines.forEach((line, index) => {
+    for (const rule of RULES) {
+      if (!rule.kinds.includes(kind) || rule.skip?.(path) === true) continue
+      if (rule.patterns.some((pattern) => pattern.test(line))) hit(rule.id, index)
+    }
+  })
+
+  const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1
+  if (kind === 'code' && path.startsWith('src/ui/shell/')) {
+    for (const match of text.matchAll(/\bhistory\s*\.\s*(?!(?:test\.)?tsx?\b)([A-Za-z_$]+)/g)) {
+      if (!['state', 'pushState', 'replaceState'].includes(match[1] ?? '')) hit('B35', lineOf(match.index ?? 0))
+    }
+    lines.forEach((line, index) => {
+      if (
+        /\b(pushState|replaceState)\(/.test(line) &&
+        !/history\.(pushState|replaceState)\([^,()]+, ''\)\s*;?\s*$/.test(line)
+      ) {
+        hit('B36', index)
+      }
+    })
+    for (const match of text.matchAll(/\blocation\s*\./g)) {
+      const after = text.slice((match.index ?? 0) + match[0].length)
+      if (!after.startsWith('reload()')) hit('B37', lineOf(match.index ?? 0))
+    }
+    for (const match of text.matchAll(/\bnavigation\s*\./g)) hit('B37', lineOf(match.index ?? 0))
+  }
+  if (kind === 'code') {
+    for (const problem of importProblems(path, text)) {
+      const index = lines.findIndex((line) => line.includes(problem.specifier))
+      hit(problem.id, Math.max(index, 0))
+    }
+  }
+  return hits
+}
+
+/** Rules T1 to T3 for one file under e2e/. Empty when the file follows them. */
+export function testFileProblems(path: string, text: string): string[] {
+  const problems: string[] = []
+  if (!path.startsWith('e2e/')) return problems
+  const imports = readImports(text)
+  const guardFile = path === 'e2e/privacy-guard.ts'
+  const GUARDED = ['./privacy-guard.ts', './accessibility-fixture.ts']
+  if (!guardFile && imports.some((item) => item.specifier === '@playwright/test')) {
+    problems.push(`T1 ${path}: imports @playwright/test`)
+  }
+  if (path.endsWith('.spec.ts')) {
+    for (const item of imports) {
+      const takesFixture = item.names.some((name) => name === 'test' || name === 'expect')
+      if (takesFixture && !GUARDED.includes(item.specifier))
+        problems.push(`T1 ${path}: test or expect from ${item.specifier}`)
+    }
+  }
+  if (path === 'e2e/accessibility-fixture.ts') {
+    for (const item of imports) {
+      if (item.names.some((name) => name === 'test' || name === 'expect') && item.specifier !== './privacy-guard.ts') {
+        problems.push(`T1 ${path}: test or expect from ${item.specifier}`)
+      }
+    }
+  }
+  if (text.includes('autoCheck') && path !== 'e2e/privacy-guard.ts' && path !== 'e2e/privacy-guard.spec.ts') {
+    problems.push(`T2 ${path}: autoCheck`)
+  }
+  if (
+    text.includes('extraPaths') &&
+    !['e2e/privacy-guard.ts', 'e2e/privacy-guard.spec.ts', 'e2e/smoke.spec.ts'].includes(path)
+  ) {
+    problems.push(`T3 ${path}: extraPaths`)
+  }
+  return problems
+}

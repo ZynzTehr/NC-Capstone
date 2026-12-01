@@ -31,6 +31,40 @@ function documentValues(): Plugin {
   }
 }
 
+/** Group 1 of the privacy bans: names that store, send or open anything. Applies to every file under src/. */
+const BANNED_GLOBALS = [
+  'localStorage',
+  'sessionStorage',
+  'indexedDB',
+  'openDatabase',
+  'caches',
+  'cookieStore',
+  'BroadcastChannel',
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'EventSource',
+  'WebTransport',
+  'RTCPeerConnection',
+  'Worker',
+  'SharedWorker',
+  'importScripts',
+  'Image',
+  'navigator',
+  'showSaveFilePicker',
+  'showOpenFilePicker',
+  'showDirectoryPicker',
+  'eval',
+  'console',
+]
+/** Group 3: the address and history. Allowed in src/ui/shell/, which the scan then holds to rows B35 to B37. */
+const ADDRESS_GLOBALS = ['history', 'location', 'navigation']
+const HOLDERS = ['window', 'globalThis', 'self', 'document']
+
+function bannedProperties(names: string[]) {
+  return HOLDERS.flatMap((object) => names.map((property) => ({ object, property })))
+}
+
 export default defineConfig({
   base: '/',
   plugins: [react(), documentValues()],
@@ -56,6 +90,34 @@ export default defineConfig({
     plugins: ['typescript', 'unicorn', 'oxc', 'react', 'jsx-a11y', 'import'],
     categories: { correctness: 'error', suspicious: 'error' },
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
+    overrides: [
+      {
+        files: ['src/**/*.ts', 'src/**/*.tsx'],
+        rules: {
+          'no-restricted-globals': ['error', ...BANNED_GLOBALS, ...ADDRESS_GLOBALS],
+          'no-restricted-properties': [
+            'error',
+            ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),
+            { object: 'window', property: 'open' },
+            { object: 'globalThis', property: 'open' },
+            { object: 'self', property: 'open' },
+          ],
+        },
+      },
+      {
+        files: ['src/ui/shell/**/*.ts', 'src/ui/shell/**/*.tsx'],
+        rules: {
+          'no-restricted-globals': ['error', ...BANNED_GLOBALS],
+          'no-restricted-properties': [
+            'error',
+            ...bannedProperties(BANNED_GLOBALS),
+            { object: 'window', property: 'open' },
+            { object: 'globalThis', property: 'open' },
+            { object: 'self', property: 'open' },
+          ],
+        },
+      },
+    ],
     rules: {
       'react/react-in-jsx-scope': 'off',
       'import/no-unassigned-import': 'off',
