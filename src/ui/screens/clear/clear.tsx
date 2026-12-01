@@ -1,0 +1,61 @@
+// src/ui/screens/clear/clear.tsx
+import { useEffect, useRef, type ReactElement } from 'react'
+import { isEmptySession } from '../../../packages/domain'
+import controls from '../../parts/controls.module.css'
+import { ScreenHeading } from '../../shell/screen-heading'
+import { useSession } from '../../shell/session-store'
+import { useNavigate, usePreviousScreen } from '../../shell/shell'
+import styles from './clear.module.css'
+
+const OUT_OF_REACH = ['printed copies', 'pages waiting in a printer queue', 'downloads', 'browser history']
+
+export function Clear(): ReactElement {
+  const navigate = useNavigate()
+  const previous = usePreviousScreen()
+  const { session, dispatch } = useSession()
+  const empty = isEmptySession(session)
+  const wasEmpty = useRef(empty)
+
+  // After a clear the person's button is gone, so focus goes to the new heading.
+  useEffect(() => {
+    if (empty && !wasEmpty.current) {
+      const heading = document.querySelector('main h1')
+      if (heading instanceof HTMLElement) heading.focus()
+    }
+    wasEmpty.current = empty
+  }, [empty])
+
+  if (empty) {
+    return (
+      <>
+        <ScreenHeading>No work is held on this page</ScreenHeading>
+        <p>
+          Printed copies, pages waiting in a printer queue, downloads and browser history are outside this page.
+          Clearing does not reach them.
+        </p>
+        <button type="button" className={controls.primary} onClick={() => navigate('start')}>
+          Back to start
+        </button>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <ScreenHeading>Clear my work</ScreenHeading>
+      <p>This clears the work held on this page. It cannot be undone.</p>
+      <p id="clear-reach">Clearing cannot reach:</p>
+      <ul aria-labelledby="clear-reach" className={styles.list}>
+        {OUT_OF_REACH.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+      <button type="button" className={controls.primary} onClick={() => dispatch({ type: 'clear' })}>
+        Clear my work now
+      </button>
+      <button type="button" className={controls.plain} onClick={() => navigate(previous)}>
+        Keep my work
+      </button>
+    </>
+  )
+}

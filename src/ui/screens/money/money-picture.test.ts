@@ -1,0 +1,248 @@
+// Unit suite money-picture: rows M1 to M13. Figures are the PRD's literals.
+import { describe, expect, test } from 'vite-plus/test'
+import {
+  apply,
+  danaExampleSession,
+  danaPreWithdrawalCardFoodSession,
+  emptySession,
+  reneeExampleSession,
+  type Command,
+  type CostInput,
+  type Session,
+} from '../../../packages/domain'
+import { moneyPicture, type MoneyPicture } from './money-picture'
+
+function run(session: Session, ...commands: Command[]): Session {
+  let current = session
+  for (const command of commands) {
+    const result = apply(current, command)
+    if (!result.ok) throw new Error(`rejected ${command.type}: ${result.rejection.kind}`)
+    current = result.session
+  }
+  return current
+}
+
+function need(session: Session): MoneyPicture {
+  const picture = moneyPicture(session)
+  if (picture === null) throw new Error('no picture')
+  return picture
+}
+
+const phone = (over: Partial<CostInput>): Command => ({
+  type: 'addCost',
+  cost: {
+    label: 'Phone',
+    amount: { kind: 'known', cents: 2500 },
+    schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-20' } },
+    permitted: 'cash',
+    assigned: 'cash',
+    kind: 'otherBill',
+    issuer: 'notApplicable',
+    ...over,
+  },
+})
+
+const NOT_INCLUDED = 'does not include: Food, not assigned to cash or card; Contact, not assigned to cash or card'
+const DANA_NOTE =
+  'Fictional example, counted after a made-up $100 cash withdrawal with a $2 fee. This is not a fee schedule. Real fees depend on the actual card agreement.'
+const RENEE_NOTE =
+  'Fictional example. It assumes the card minimum can be paid from cash with no added fee. A real issuer may not accept cash.'
+
+const deepFreeze = <T>(value: T): T => {
+  if (typeof value === 'object' && value !== null) {
+    for (const child of Object.values(value)) deepFreeze(child)
+    Object.freeze(value)
+  }
+  return value
+}
+
+describe('moneyPicture, Dana', () => {
+  const picture = need(danaExampleSession)
+
+  test('M1 the plan, the money counted and the usable total', () => {
+    expect(picture.planLine).toBe('Plan: Day 1, Tue Dec 1 to Day 14, Mon Dec 14.')
+    expect(picture.countedLabel).toBe('Counted on Day 1, Tue Dec 1')
+    expect(picture.cash).toBe('$140')
+    expect(picture.card).toBe('$38')
+    expect(picture.cardAccess).toBe('Card access: Available')
+    expect(picture.usableTotal).toEqual({ figure: '$178', lines: [] })
+  })
+
+  test('M2 the lead, the first short day and no pocket shortfall', () => {
+    expect(picture.end).toEqual({
+      label: 'Money left at the end of Day 14, Mon Dec 14',
+      money: { figure: '−$37 short', lines: [] },
+    })
+    expect(picture.firstShort).toEqual({
+      label: 'First short day: Day 11, Fri Dec 11',
+      money: { figure: '−$7 short', lines: [] },
+    })
+    expect(picture.noShortLine).toBeNull()
+    expect(picture.pocketShort).toBeNull()
+  })
+
+  test('M3 the unresolved costs, the cost lines and the note', () => {
+    expect(picture.unresolved).toEqual([
+      'Food: not assigned to cash or card.',
+      'Contact: not assigned to cash or card.',
+    ])
+    expect(picture.costs).toEqual([
+      'Food: $6 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash or card. Paid from: Not decided.',
+      'Bus: $4 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash only.',
+      'Contact: $15 on Day 1, Tue Dec 1. Can be paid by: Cash or card. Paid from: Not decided.',
+      'Family contribution: $60 on Day 5, Sat Dec 5. Can be paid by: Cash only.',
+    ])
+    expect(picture.fictionalNote).toBe(DANA_NOTE)
+  })
+
+  test('M4 the days and the two pockets', () => {
+    expect(picture.days).toHaveLength(14)
+    expect(picture.days[6]).toEqual({ label: 'Day 7, Mon Dec 7', money: { figure: '$33', lines: [] } })
+    expect(picture.days[10]).toEqual({ label: 'Day 11, Fri Dec 11', money: { figure: '−$7 short', lines: [] } })
+    expect(picture.days[13]).toEqual({ label: 'Day 14, Mon Dec 14', money: { figure: '−$37 short', lines: [] } })
+    for (const day of picture.days) expect(day.money.lines).toEqual([])
+    expect(picture.pockets).toHaveLength(2)
+    expect(picture.pockets[0]?.label).toBe('Cash at the end of Day 14, Mon Dec 14')
+    expect(picture.pockets[1]?.label).toBe('Card at the end of Day 14, Mon Dec 14')
+    for (const pocket of picture.pockets) expect(pocket.money.lines).toEqual([NOT_INCLUDED])
+  })
+
+  test('M5 expected pay is listed and nothing is owed later or without a date', () => {
+    expect(picture.pay).toEqual([
+      'Expected on: Tue Dec 15, 2026',
+      "Amount: I don't know",
+      "Usable on: I don't know",
+      "How it is paid: I don't know",
+      'Confirmed: No',
+    ])
+    expect(picture.owedLater).toEqual([])
+    expect(picture.unscheduled).toEqual([])
+  })
+})
+
+describe('moneyPicture, Renee and the other fixtures', () => {
+  test('M6 Renee', () => {
+    const picture = need(reneeExampleSession)
+    expect(picture.cash).toBe('$150')
+    expect(picture.card).toBe('No card')
+    expect(picture.cardAccess).toBeNull()
+    expect(picture.usableTotal).toEqual({ figure: '$150', lines: [] })
+    expect(picture.end.money).toEqual({ figure: '−$30 short', lines: [] })
+    expect(picture.firstShort).toEqual({
+      label: 'First short day: Day 12, Sat Dec 12',
+      money: { figure: '−$10 short', lines: [] },
+    })
+    expect(picture.pocketShort).toEqual({
+      label: 'Cash runs short first: Day 12, Sat Dec 12',
+      money: { figure: '−$10 short', lines: [] },
+    })
+    const day = (n: number) => picture.days[n - 1]
+    expect(day(9)).toEqual({ label: 'Day 9, Wed Dec 9', money: { figure: '$20', lines: [] } })
+    expect(day(11)?.money.figure).toBe('$0')
+    expect(day(13)?.money.figure).toBe('−$20 short')
+    expect(day(14)?.money.figure).toBe('−$30 short')
+    expect(picture.pockets.map((pocket) => pocket.money)).toEqual([
+      { figure: '−$30 short', lines: [] },
+      { figure: 'No card', lines: [] },
+    ])
+    expect(picture.unresolved).toEqual([])
+    expect(picture.pay).toEqual(['No expected pay is recorded.'])
+    expect(picture.costs).toEqual([
+      'Essentials: $10 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash only.',
+      'Credit card minimum: $40 on Day 9, Wed Dec 9. Can be paid by: Cash only.',
+    ])
+    expect(picture.fictionalNote).toBe(RENEE_NOTE)
+  })
+
+  test('M7 the pre-withdrawal fixture with food and contact on the card', () => {
+    const picture = need(danaPreWithdrawalCardFoodSession)
+    expect(picture.cash).toBe('$40')
+    expect(picture.card).toBe('$140')
+    expect(picture.pocketShort).toEqual({
+      label: 'Cash runs short first: Day 5, Sat Dec 5',
+      money: { figure: '−$40 short', lines: [] },
+    })
+    expect(picture.unresolved).toEqual([])
+    expect(picture.costs[0]?.endsWith('Can be paid by: Cash or card. Paid from: Card.')).toBe(true)
+  })
+
+  test('M8 no picture without a plan and a snapshot', () => {
+    expect(moneyPicture(emptySession)).toBeNull()
+    expect(moneyPicture(run(emptySession, { type: 'setPlan', start: '2026-12-01', lengthDays: 14 }))).toBeNull()
+  })
+})
+
+describe('moneyPicture, changed sessions', () => {
+  test('M9 a cost dated after the plan is owed later and changes nothing', () => {
+    const picture = need(run(danaExampleSession, phone({})))
+    expect(picture.owedLater).toEqual(['Phone: $25 on Sun Dec 20, 2026. Owed later, and not in the end figure.'])
+    expect(picture.end.money).toEqual({ figure: '−$37 short', lines: [] })
+  })
+
+  test('M10 a cost with no amount and no date is in no figure', () => {
+    const picture = need(
+      run(
+        danaExampleSession,
+        phone({ amount: { kind: 'unknown' }, schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+      ),
+    )
+    expect(picture.unscheduled).toEqual(["Phone: I don't know. No date yet, so it is in no figure."])
+    expect(picture.end.money).toEqual({ figure: '−$37 short', lines: ['does not include: Phone, no date'] })
+    expect(picture.costs[picture.costs.length - 1]).toBe("Phone: I don't know with no date. Can be paid by: Cash only.")
+  })
+
+  test('M11 an unknown cash amount gives no figure and no short day', () => {
+    const session = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+      {
+        type: 'setSnapshot',
+        snapshot: {
+          time: null,
+          cash: { kind: 'unknown' },
+          card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+        },
+      },
+    )
+    const picture = need(session)
+    expect(picture.cash).toBe("I don't know")
+    expect(picture.end.money).toEqual({ figure: 'no figure yet', lines: ['missing: the cash amount'] })
+    expect(picture.firstShort).toBeNull()
+    expect(picture.noShortLine).toBe('No short day can be shown yet.')
+  })
+
+  test('M12 a cost that needs a bank stays unresolved and the figure says so', () => {
+    const session = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+      {
+        type: 'setSnapshot',
+        snapshot: {
+          time: null,
+          cash: { kind: 'known', cents: 10000 },
+          card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+        },
+      },
+      phone({
+        label: 'Rent',
+        amount: { kind: 'known', cents: 2000 },
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-03' } },
+        permitted: 'otherOrBank',
+        assigned: 'unassigned',
+      }),
+    )
+    const picture = need(session)
+    expect(picture.unresolved).toEqual(['Rent: needs a bank or another way to pay.'])
+    expect(picture.end.money).toEqual({ figure: '$80', lines: ['payment method unresolved: Rent'] })
+    expect(picture.noShortLine).toBe('No short day shows yet. These figures leave something out.')
+    expect(picture.costs).toEqual(['Rent: $20 on Day 3, Thu Dec 3. Can be paid by: Needs a bank or another way.'])
+  })
+
+  test('M13 it reads a frozen session twice and gives the same picture', () => {
+    const frozen = deepFreeze(structuredClone(danaExampleSession))
+    const first = moneyPicture(frozen)
+    const second = moneyPicture(frozen)
+    expect(first).toEqual(second)
+    expect(first).not.toBeNull()
+  })
+})

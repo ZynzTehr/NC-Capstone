@@ -1,14 +1,17 @@
 // src/ui/screens/start/start.tsx
 import type { ReactElement } from 'react'
+import { toForecastInput } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { screens } from '../../shell/screens'
+import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import styles from './start.module.css'
 import { startEntries, visibleEntries } from './start-entries'
 
 export function Start(): ReactElement {
   const navigate = useNavigate()
+  const { session } = useSession()
   const entries = visibleEntries(startEntries, screens)
   return (
     <>
@@ -37,6 +40,11 @@ export function Start(): ReactElement {
           ))}
         </ul>
       ) : null}
+      {toForecastInput(session) === null ? null : (
+        <button type="button" className={controls.plain} onClick={() => navigate('picture')}>
+          Back to my money picture
+        </button>
+      )}
     </>
   )
 }

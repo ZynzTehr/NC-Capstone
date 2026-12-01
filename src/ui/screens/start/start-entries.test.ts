@@ -26,13 +26,14 @@ describe('visibleEntries', () => {
       'Check release-card terms',
     ])
   })
-  test('the list holds the six entries of this build with the fixed wording', () => {
+  test('the list holds the seven entries of this build with the fixed wording', () => {
     expect(startEntries.map((entry) => [entry.id, entry.label, entry.to])).toEqual([
       ['money', 'Work on my money', 'enter'],
       ['food', 'Start food assistance', 'routes'],
       ['card-bill', 'Ask about a card bill', 'card-bill'],
       ['continue', 'Continue my work', 'continue'],
       ['card-terms', 'Check release-card terms', 'card-guide'],
+      ['example', 'Try a fictional example', 'examples'],
       ['blank-sheet', 'Print a blank week sheet', 'sheet'],
     ])
   })

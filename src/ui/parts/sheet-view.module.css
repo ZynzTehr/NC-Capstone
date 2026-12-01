@@ -159,20 +159,6 @@
   white-space: nowrap;
 }
 
-.money {
-  display: block;
-}
-
-.figure {
-  display: block;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.moneyLine {
-  display: block;
-}
-
 .tag {
   text-transform: uppercase;
 }

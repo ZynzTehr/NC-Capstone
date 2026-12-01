@@ -1,6 +1,8 @@
 // src/ui/shell/memory.tsx
 import { createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import type { Session } from '../../packages/domain'
 import type { SheetKind } from '../../packages/sheets/index'
+import { useLatestSession, useSession } from './session-store'
 
 /** Which sheet the preview screen shows. `ref` is a route record id for a route sheet and null for
  *  a week sheet. Ticket 23 adds an optional `options` field, which is an addition. The value is
@@ -15,8 +17,8 @@ export type Subject = {
 }
 export const emptySubject: Subject = { place: null, costId: null, sheet: null }
 
-/** Ticket 10 adds `session` here. */
-export type Memory = { subject: Subject }
+/** The subject and the session. The session is the store's, read here so a screen's `canShow` sees both. */
+export type Memory = { subject: Subject; session: Session }
 
 type Holder = { memory: Memory; merge: (patch: Partial<Subject> | undefined) => Memory }
 
@@ -28,16 +30,19 @@ function useHolder(): Holder {
   return holder
 }
 
-/** The memory is React state. A reload starts again from `emptySubject`. */
+/** The subject is React state. A reload starts again from `emptySubject`. The session comes from the store. */
 export function MemoryProvider(props: { children: ReactNode }): ReactElement {
-  const [memory, setMemory] = useState<Memory>({ subject: emptySubject })
+  const [subject, setSubject] = useState<Subject>(emptySubject)
+  const { session } = useSession()
+  const latest = useLatestSession()
+  const memory = useMemo<Memory>(() => ({ subject, session }), [subject, session])
   const merge = useCallback(
     (patch: Partial<Subject> | undefined): Memory => {
-      const merged: Memory = { ...memory, subject: { ...memory.subject, ...patch } }
-      setMemory(merged)
+      const merged: Memory = { subject: { ...subject, ...patch }, session: latest() }
+      setSubject(merged.subject)
       return merged
     },
-    [memory],
+    [subject, latest],
   )
   const holder = useMemo(() => ({ memory, merge }), [memory, merge])
   return <HolderContext value={holder}>{props.children}</HolderContext>

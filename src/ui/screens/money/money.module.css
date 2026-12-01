@@ -1,0 +1,102 @@
+/* src/ui/screens/money/money.module.css */
+.note {
+  padding: var(--space-3) var(--space-4);
+  border: var(--edge) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.lead {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) 0;
+  border-top: var(--edge) solid var(--ink);
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+.section {
+  margin-top: var(--space-5);
+}
+
+.sectionHeading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-ink);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.label {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  flex: 0 1 auto;
+  max-width: 100%;
+  font-size: var(--text-figure);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  margin: 0 0 var(--space-3);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.caption {
+  padding-bottom: var(--space-2);
+  text-align: left;
+  font-weight: 700;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border-top: var(--edge) solid var(--rule);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table thead th {
+  text-align: left;
+  border-top: 0;
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+.table thead th.amountColumn {
+  text-align: right;
+}
+
+.dayCell {
+  font-weight: 400;
+  text-align: left;
+}
+
+.table td {
+  padding-right: 0;
+}
+
+.closing {
+  margin-top: var(--space-5);
+  font-weight: 700;
+}

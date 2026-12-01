@@ -1,0 +1,21 @@
+/* src/ui/parts/projected-amount.module.css */
+.amount {
+  display: block;
+  text-align: right;
+  color: var(--ink);
+}
+
+.figure {
+  display: block;
+  font-size: var(--text-figure);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.line {
+  display: block;
+  font-size: var(--text-label);
+  font-weight: 400;
+  line-height: 1.4;
+}

@@ -1,11 +1,12 @@
 // src/ui/shell/resolve-entry.test.ts
 // Unit suite shell-history: rows H1 to H10, and the closed list of screens.
 import { describe, expect, test } from 'vite-plus/test'
+import { emptySession } from '../../packages/domain'
 import { emptySubject, type Memory } from './memory'
 import { resolveEntry } from './resolve-entry'
 import { isScreenId, SCREEN_IDS, screens, type Registry, type ScreenDef, type ScreenId } from './screens'
 
-const memory: Memory = { subject: emptySubject }
+const memory: Memory = { subject: emptySubject, session: emptySession }
 const Nothing = () => null
 
 function def(id: ScreenId, canShow: boolean): ScreenDef {
@@ -56,7 +57,7 @@ describe('H1 to H10 resolveEntry', () => {
 })
 
 describe('the closed screen list', () => {
-  test('lists the 17 ids of the table, in order', () => {
+  test('lists the 17 ids of the table, in order, then the one this build adds', () => {
     expect([...SCREEN_IDS]).toEqual([
       'start',
       'enter',
@@ -75,6 +76,7 @@ describe('the closed screen list', () => {
       'bank',
       'clear',
       'about',
+      'examples',
     ])
   })
   test('isScreenId accepts the ids and nothing else', () => {
@@ -82,15 +84,28 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, about, routes, food, sheet and copy', () => {
-    expect(Object.keys(screens).toSorted()).toEqual(['about', 'copy', 'food', 'routes', 'sheet', 'start'])
-    expect(screens.start?.canShow({ subject: emptySubject })).toBe(true)
-    expect(screens.about?.canShow({ subject: emptySubject })).toBe(true)
-    expect(screens.routes?.canShow({ subject: emptySubject })).toBe(true)
-    expect(screens.food?.canShow({ subject: emptySubject })).toBe(false)
-    expect(screens.sheet?.canShow({ subject: emptySubject })).toBe(false)
-    expect(screens.copy?.canShow({ subject: emptySubject })).toBe(false)
-    const blank = { subject: { ...emptySubject, sheet: { kind: 'blankWeekSheet' as const, ref: null } } }
+  test('this build registers start, about, routes, food, sheet, copy, examples, picture and clear', () => {
+    expect(Object.keys(screens).toSorted()).toEqual([
+      'about',
+      'clear',
+      'copy',
+      'examples',
+      'food',
+      'picture',
+      'routes',
+      'sheet',
+      'start',
+    ])
+    expect(screens.start?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(screens.about?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(screens.routes?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(screens.food?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
+    expect(screens.sheet?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
+    expect(screens.copy?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
+    const blank = {
+      subject: { ...emptySubject, sheet: { kind: 'blankWeekSheet' as const, ref: null } },
+      session: emptySession,
+    }
     expect(screens.sheet?.canShow(blank)).toBe(true)
     expect(screens.copy?.canShow(blank)).toBe(true)
     expect(screens.start?.title).toBe('Start')

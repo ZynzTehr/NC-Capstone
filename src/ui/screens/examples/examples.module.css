@@ -1,0 +1,15 @@
+/* src/ui/screens/examples/examples.module.css */
+.list {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  margin-bottom: var(--space-4);
+}
+
+.line {
+  margin: var(--space-2) 0 0;
+  color: var(--muted-ink);
+}

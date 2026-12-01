@@ -1,0 +1,4 @@
+/* src/ui/screens/clear/clear.module.css */
+.list {
+  margin: 0 0 var(--space-4);
+}

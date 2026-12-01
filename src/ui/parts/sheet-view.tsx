@@ -11,6 +11,7 @@ import {
   type SheetSection,
 } from '../../packages/sheets/index'
 import { footerRoom, footerText } from './footer-text'
+import { ProjectedAmount } from './projected-amount'
 import styles from './sheet-view.module.css'
 
 /** A kind this file does not draw is a compile error here, and an error at run time. */
@@ -24,16 +25,7 @@ function CellView(props: { cell: Cell }): ReactElement {
     case 'text':
       return <span>{cell.text}</span>
     case 'money':
-      return (
-        <span className={styles.money}>
-          <strong className={styles.figure}>{cell.figure}</strong>
-          {cell.lines.map((line, index) => (
-            <span key={`${index}-${line}`} className={styles.moneyLine}>
-              {line}
-            </span>
-          ))}
-        </span>
-      )
+      return <ProjectedAmount money={{ figure: cell.figure, lines: cell.lines }} />
     case 'tag':
       return <strong className={styles.tag}>{`[${cell.word}]`}</strong>
     case 'blank':

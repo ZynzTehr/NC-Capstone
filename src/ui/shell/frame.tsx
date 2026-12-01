@@ -1,16 +1,17 @@
 // src/ui/shell/frame.tsx
 import type { ReactElement, ReactNode } from 'react'
 import { name } from '../../../app.config'
+import { isEmptySession } from '../../packages/domain'
 import controls from '../parts/controls.module.css'
 import styles from './frame.module.css'
 import { useMemory, type Memory, type Subject } from './memory'
 import { useNavigate } from './shell'
 import { screens, type ScreenId } from './screens'
 
-type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject> }
+type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject>; needsWork?: true }
 
-/** Ticket 10 adds `Clear my work`. */
 const footActions: FootAction[] = [
+  { label: 'Clear my work', to: 'clear', needsWork: true },
   { label: 'Blank sheet to print', to: 'sheet', subject: { sheet: { kind: 'blankWeekSheet', ref: null } } },
   { label: 'About and limits', to: 'about' },
 ]
@@ -18,6 +19,7 @@ const footActions: FootAction[] = [
 /** An action is shown when its screen can show what the action would put in memory. */
 function shown(action: FootAction, memory: Memory): boolean {
   const def = screens[action.to]
+  if (action.needsWork === true && isEmptySession(memory.session)) return false
   return def !== undefined && def.canShow({ ...memory, subject: { ...memory.subject, ...action.subject } })
 }
 
@@ -28,7 +30,10 @@ export function Frame(props: { children: ReactNode; foot: boolean }): ReactEleme
   const actions = props.foot ? footActions.filter((action) => shown(action, memory)) : []
   return (
     <div className={styles.column}>
-      <header className={`${styles.strip} screen-only`}>{name}</header>
+      <header className={`${styles.strip} screen-only`}>
+        {name}
+        {memory.session.fictional === null ? null : ' FICTIONAL'}
+      </header>
       <main>{props.children}</main>
       {actions.length > 0 ? (
         <footer className={`${styles.foot} screen-only`}>

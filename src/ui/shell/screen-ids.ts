@@ -18,5 +18,6 @@ export const SCREEN_IDS = [
   'bank',
   'clear',
   'about',
+  'examples',
 ] as const
 export type ScreenId = (typeof SCREEN_IDS)[number]

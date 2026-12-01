@@ -1,13 +1,17 @@
 // src/ui/shell/screens.ts
 import type { ComponentType } from 'react'
 import { About } from '../screens/about/about'
+import { Clear } from '../screens/clear/clear'
 import { Copy } from '../screens/copy/copy'
+import { Examples } from '../screens/examples/examples'
 import { Food } from '../screens/food/food'
 import { foodCanShow } from '../screens/food/can-show'
+import { Money } from '../screens/money/money'
 import { Preview } from '../screens/preview/preview'
 import { sheetCanShow } from '../screens/preview/build-sheet'
 import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
+import { toForecastInput } from '../../packages/domain'
 import type { Memory } from './memory'
 import { SCREEN_IDS, type ScreenId } from './screen-ids'
 
@@ -35,5 +39,13 @@ export const screens: Registry = {
   food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
   sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview },
   copy: { id: 'copy', title: 'Copy by hand', canShow: sheetCanShow, Component: Copy },
+  examples: { id: 'examples', title: 'Try a fictional example', canShow: () => true, Component: Examples },
+  picture: {
+    id: 'picture',
+    title: 'Will my money last?',
+    canShow: (memory) => toForecastInput(memory.session) !== null,
+    Component: Money,
+  },
+  clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
   about: { id: 'about', title: 'About and limits', canShow: () => true, Component: About },
 }
