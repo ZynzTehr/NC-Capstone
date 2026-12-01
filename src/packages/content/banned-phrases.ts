@@ -73,7 +73,7 @@ const NEGATION = /\b(?:not|no|never|cannot|nor|neither|without)\b|\b\w+n't\b/i
 /** Each pattern is tried on each sentence. A negation ahead of the match in the same sentence allows it. */
 export function findBannedPhrases(text: string): { id: string; sentence: string }[] {
   const found: { id: string; sentence: string }[] = []
-  for (const sentence of text.split(/[.!?;]+/)) {
+  for (const sentence of text.replaceAll('\u2019', "'").split(/[.!?;]+/)) {
     for (const phrase of bannedPhrases) {
       const match = phrase.pattern.exec(sentence)
       if (match === null) continue

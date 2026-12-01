@@ -84,6 +84,11 @@ describe('findBannedPhrases', () => {
     expect(findBannedPhrases('The agency decides eligibility and timing. This site does not.')).toEqual([])
     expect(findBannedPhrases('Opening a link is not filing.')).toEqual([])
   })
+  test('a curly apostrophe is read as a straight one', () => {
+    expect(ids('You\u2019re eligible.')).toEqual(['B01'])
+    expect(ids('You\u2019ve applied.')).toEqual(['B08'])
+    expect(findBannedPhrases('This isn\u2019t guaranteed.')).toEqual([])
+  })
   test('the list holds the thirteen patterns', () => {
     expect(bannedPhrases.map((phrase) => phrase.id)).toEqual(
       Array.from({ length: 13 }, (_, index) => `B${String(index + 1).padStart(2, '0')}`),

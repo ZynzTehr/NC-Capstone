@@ -218,6 +218,12 @@ describe('validateRegister', () => {
     expect(kinds([planted({ intro: ['  '] })])).toEqual(['emptyText'])
   })
 
+  test('badUrl on an address with a user name and on one that does not parse', () => {
+    for (const url of ['https://user@example.test/a', 'https://user:secret@example.test/a', 'https://']) {
+      expect(kinds([planted({ links: [{ id: 'main', label: 'Main', url }] })])).toEqual(['badUrl'])
+    }
+  })
+
   test('a route with no channel is empty text', () => {
     expect(kinds([planted({ channels: [] })])).toContain('emptyText')
   })

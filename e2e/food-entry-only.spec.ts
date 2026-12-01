@@ -233,6 +233,14 @@ test('F8 Choose a different place returns to the chooser', async ({ page, a11y }
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
 })
 
+test('F2 Back to Start on the chooser returns to Start', async ({ page, a11y }) => {
+  a11y.notApplicable('this row repeats screens that S1 and F2 check')
+  await openChooser(page)
+  await tabTo(page, 'Back to Start')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+})
+
 test('F9 a stale record keeps the links and shows the warning', async ({ page, a11y }) => {
   await openChooser(page, '2026-12-26')
   await expect(page.getByRole('button', { name: 'Somewhere else' })).toBeVisible()

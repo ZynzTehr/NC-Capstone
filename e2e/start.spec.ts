@@ -319,9 +319,19 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Blank sheet to print',
     'About and limits',
   ])
-  for (let step = 0; step < 4; step += 1) await pressTab(page)
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  for (const [label, title] of [
+    ['Start food assistance', 'Choose my assistance route'],
+    ['Print a blank week sheet', 'Blank week sheet'],
+    ['Blank sheet to print', 'Blank week sheet'],
+    ['About and limits', 'About and limits'],
+  ] as const) {
+    await page.goto('/')
+    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await tabTo(page, label)
+    await page.keyboard.press('Enter')
+    await expect(heading(page, title)).toBeFocused()
+    await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
+  }
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await expect(page.getByRole('button')).toHaveText(['Back to Start', 'Blank sheet to print', 'About and limits'])
   await pressTab(page)
