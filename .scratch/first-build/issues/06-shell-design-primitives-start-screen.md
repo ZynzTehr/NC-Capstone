@@ -4,7 +4,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,23 +16,23 @@
 
 **Decision references:** spec: Revised Plan; One static document; Module layout (the frozen contracts, ticket 06: the screen list); Shared parts and accessibility; Privacy by construction (the rows Nothing in URLs and No persistence); Name and configuration; Build, check and deploy (the paragraph on where the cross-cutting pieces are built); Experience Acceptance; Open Points rows on the colour values and on screen ids. `DESIGN.md`: Visual system (Colour, Type, Layout), Words, Screens, States, Interaction and accessibility, and the Acceptance rows for a narrow phone, 200 percent text, keyboard and contrast. PRD: FR01, FR07, FR08, FR09, AC9, AC10. `docs/stack.md`: the Navigation, Styling and Browser tests rows. `docs/adr/0002-plain-react-on-vite-plus.md`. `CONTEXT.md`: Key decisions on one static document and on the working name. `.agents/rules/product-invariants.md`: 5, 8. Review round 2: F105, F111, F116, F117.
 
-- [ ] The files under Target files exist. `history` and `location` are read and written only in `src/ui/shell/history.ts`.
-- [ ] `src/ui/shell/screens.ts` holds the closed screen list from the Screen id table, id for id, and registers exactly two screens: `start` and `about`.
-- [ ] The shell follows every rule under History rules. The address is the origin alone after every step, and `history.state` holds only the three keys.
-- [ ] The holder matches The in-memory holder section. No module-level variable holds a subject.
-- [ ] `tokens.css` and `base.css` match the Base styles section, value for value. No file this ticket adds contains `transition`, `animation`, `@keyframes` or `scroll-behavior`.
-- [ ] The start screen shows the fixed strings from The start screen section and only the entries whose screen is registered. In this ticket that is none.
-- [ ] About and limits shows the fixed strings from the About and limits section, in order.
-- [ ] The error boundary sits inside the holder's provider. The error screen matches The error screen section.
-- [ ] `e2e/accessibility-fixture.ts` matches The shared accessibility fixture section. Every browser test that exists after this ticket, the ones from tickets 01 and 02 included, imports `test` and `expect` from it and calls `a11y.check` or `a11y.notApplicable`. Rule T1 in `scripts/source-bans.test.ts` reads as that section restates it.
-- [ ] The named check passes: `pnpm check` runs the e2e suite `start` (file `e2e/start.spec.ts`) at a viewport of 360 by 740, using the keyboard only, and it is green under the privacy guard.
-- [ ] `pnpm check` also runs the unit suites `shell-history`, `design-tokens` and `start-entries`, and the first-load size assertion still passes.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] The contrast rows T1 to T7 pass with the values in `DESIGN.md`. If one fails, the ticket stops and asks the owner. It does not change a colour.
-- [ ] The demonstration line and the no-index tag from ticket 02 are still present on every screen, with their wording unchanged.
-- [ ] The name of the site is read from `app.config.ts`. The working name appears in no file this ticket adds or changes.
-- [ ] No dependency is added.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] The files under Target files exist. `history` and `location` are read and written only in `src/ui/shell/history.ts`.
+- [x] `src/ui/shell/screens.ts` holds the closed screen list from the Screen id table, id for id, and registers exactly two screens: `start` and `about`.
+- [x] The shell follows every rule under History rules. The address is the origin alone after every step, and `history.state` holds only the three keys.
+- [x] The holder matches The in-memory holder section. No module-level variable holds a subject.
+- [x] `tokens.css` and `base.css` match the Base styles section, value for value. No file this ticket adds contains `transition`, `animation`, `@keyframes` or `scroll-behavior`.
+- [x] The start screen shows the fixed strings from The start screen section and only the entries whose screen is registered. In this ticket that is none.
+- [x] About and limits shows the fixed strings from the About and limits section, in order.
+- [x] The error boundary sits inside the holder's provider. The error screen matches The error screen section.
+- [x] `e2e/accessibility-fixture.ts` matches The shared accessibility fixture section. Every browser test that exists after this ticket, the ones from tickets 01 and 02 included, imports `test` and `expect` from it and calls `a11y.check` or `a11y.notApplicable`. Rule T1 in `scripts/source-bans.test.ts` reads as that section restates it.
+- [x] The named check passes: `pnpm check` runs the e2e suite `start` (file `e2e/start.spec.ts`) at a viewport of 360 by 740, using the keyboard only, and it is green under the privacy guard.
+- [x] `pnpm check` also runs the unit suites `shell-history`, `design-tokens` and `start-entries`, and the first-load size assertion still passes.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] The contrast rows T1 to T7 pass with the values in `DESIGN.md`. If one fails, the ticket stops and asks the owner. It does not change a colour.
+- [x] The demonstration line and the no-index tag from ticket 02 are still present on every screen, with their wording unchanged.
+- [x] The name of the site is read from `app.config.ts`. The working name appears in no file this ticket adds or changes.
+- [x] No dependency is added.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -458,3 +458,7 @@ Rows S1 to S18 run in a viewport 360 wide and 740 high. They use only the keyboa
 | S16 | Enter on `Reload and clear my work` | The page reloads. Start is shown and the window mark is gone |
 | S17 | On Start, on About and on the error screen | The demonstration line from ticket 02 is shown. Every button leads to a screen in the registry |
 | S18 | On Start, the test breaks one thing at a time through script: a button's height set to 20px, the body's width set to `200vw`, and the `lang` attribute removed from the document | `a11y.check` fails each time: on the control size, on sideways scroll, and on an axe violation. This proves the fixture |
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on b55e354, rerun by the coordinator (404 unit tests in 19 files, export checks, 71 Chromium browser tests, 68 of 71 on WebKit); matrix: H1 to H10 in `resolve-entry.test.ts`, N1 to N3 in `start-entries.test.ts`, T1 to T8 in `tokens.test.ts`, R1 in `scripts/source-bans.test.ts`, S1 to S18 and a scroll-to-top row in `e2e/start.spec.ts`, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, all fixed in b55e354 (Option+Tab on WebKit so the keyboard rows run there, default and namespace imports of the guard reported, a self-test for a test that checks nothing, scan rule M1 on `useMergeSubject`, one shared `screen-ids.ts`). Contrast: ink on paper 14.57, muted ink on paper 5.80, on-action on action 7.43, field border on paper 4.02, ink on field 15.99, muted ink on field 6.36, field border on field 4.41. Departures: `src/ui/parts/reload-warning.ts` holds the reload sentence, because the shell scan flags the word history even in text (judged an honest move by the reviewer, not to be repeated for code); `test.css` added to `vite.config.ts` so raw CSS can be read in tests; hex values are lowercase after the formatter; `scripts/source-bans.ts` rule T1 tightened as R1 requires. Coordinator looked at Start at 360px and it matches the brief; unverified: About, the error screen, the focus ring and the 200 percent layout were not looked at by eye; Safari on macOS skips buttons and links on plain Tab unless a system setting is on, which belongs in the README limits.
