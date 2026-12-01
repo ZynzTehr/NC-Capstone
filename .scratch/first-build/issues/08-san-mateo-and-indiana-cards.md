@@ -4,7 +4,7 @@
 
 **Blocked by:** 07, 09
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,23 +16,23 @@
 
 **Decision references:** spec: Content register; Sheets and print (the list of sheets, the footer, the print rules); Module layout (`sheets` may import `content`); Privacy by construction (the row Outbound links leak nothing); Testing Decisions (the AC2 and AC12 rows); Open Points row on what "food help" links to; Scope control (the Dec 1 row for ticket 08). PRD: FR01, FR05, FR10, AC2, AC12 (the last sentence), the section "Start the official food assistance route". `DESIGN.md`: Screens (Choose my assistance route, Start food assistance), States (Stale content, Outside link, After print), Print, sketches w2 and w5. `CONTEXT.md`: Key decision on locations. `.agents/rules/authored-content.md`: 1, 2, 3, 4, 6, 7. `.agents/rules/product-invariants.md`: 5, 7. Ticket 07: Content register schema, Functions, Fixed strings, Screens. Ticket 09: `SheetModel`, `SheetView`, the print layout and the sheet kinds. Review round 2: F112.
 
-- [ ] The shipped register holds three route records in this order: `san-mateo`, `indiana`, `somewhere-else`. The two new records match The records section, value for value.
-- [ ] Every address in the register is one of the eight under The official addresses. No other address is written anywhere.
-- [ ] No record holds a phone number, a fax number, a street address, an opening hour, a fee or a deadline. No text string in a route record holds a digit.
-- [ ] Indiana's `proofReturn` is null, and no Indiana string holds a proof-return detail. The named `route-content` row for the Indiana rule, R6, passes.
-- [ ] No string or address in the `indiana` or `somewhere-else` record names San Mateo, CalFresh, BenefitsCal or Second Harvest.
-- [ ] Every relative import in the files this ticket adds or changes under `src/packages/content/` carries its `.ts` extension, and every type-only import there is an `import type`, as ticket 07 requires. `node scripts/check-content.ts` starts with no module error.
-- [ ] No type, field or name from ticket 07 is renamed, removed or given a new meaning. The food screen from ticket 07 renders the maintained view with no new block. This ticket adds two print buttons to it.
-- [ ] `routeCardSheet` and `foodChecklistSheet` return a `SheetModel` from ticket 09 and follow The sheets section. They use only the block kinds ticket 09 wrote, and no sheet kind or block kind is added. The preview and the paper render the same model.
-- [ ] The named check passes: `pnpm check` runs the e2e suite `food-maintained` (file `e2e/food-maintained.spec.ts`), and it is green under the privacy guard and the accessibility fixture.
-- [ ] `route-content`, `food-entry-only`, the banned-phrase test and `blank-print` still pass. The only changes to their expected values are these: ticket 07's C2, C3 and C4, as rows R1 to R3 say; C13's second case, which becomes the three `stale` problems of row R10; C13's fourth case, which becomes the three `checkedAfterToday` problems of row R10; and F2 in `food-entry-only`, which now expects three place buttons with `Somewhere else` last.
-- [ ] No file under `src/` outside `src/packages/content/` holds a written address. `src/packages/sheets/route-card.test.ts` takes every address from the register, so ticket 02's ban B38 finds nothing.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] The checked date of both records is `2026-11-25` and this ticket does not change it. The owner confirms each record against its source and stamps the date at Gate 1.
-- [ ] The food screen shows no worksheet offer. Ticket 21 adds it.
-- [ ] This ticket adds no field, so it adds no seed to the seeded journey.
-- [ ] The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] The shipped register holds three route records in this order: `san-mateo`, `indiana`, `somewhere-else`. The two new records match The records section, value for value.
+- [x] Every address in the register is one of the eight under The official addresses. No other address is written anywhere.
+- [x] No record holds a phone number, a fax number, a street address, an opening hour, a fee or a deadline. No text string in a route record holds a digit.
+- [x] Indiana's `proofReturn` is null, and no Indiana string holds a proof-return detail. The named `route-content` row for the Indiana rule, R6, passes.
+- [x] No string or address in the `indiana` or `somewhere-else` record names San Mateo, CalFresh, BenefitsCal or Second Harvest.
+- [x] Every relative import in the files this ticket adds or changes under `src/packages/content/` carries its `.ts` extension, and every type-only import there is an `import type`, as ticket 07 requires. `node scripts/check-content.ts` starts with no module error.
+- [x] No type, field or name from ticket 07 is renamed, removed or given a new meaning. The food screen from ticket 07 renders the maintained view with no new block. This ticket adds two print buttons to it.
+- [x] `routeCardSheet` and `foodChecklistSheet` return a `SheetModel` from ticket 09 and follow The sheets section. They use only the block kinds ticket 09 wrote, and no sheet kind or block kind is added. The preview and the paper render the same model.
+- [x] The named check passes: `pnpm check` runs the e2e suite `food-maintained` (file `e2e/food-maintained.spec.ts`), and it is green under the privacy guard and the accessibility fixture.
+- [x] `route-content`, `food-entry-only`, the banned-phrase test and `blank-print` still pass. The only changes to their expected values are these: ticket 07's C2, C3 and C4, as rows R1 to R3 say; C13's second case, which becomes the three `stale` problems of row R10; C13's fourth case, which becomes the three `checkedAfterToday` problems of row R10; and F2 in `food-entry-only`, which now expects three place buttons with `Somewhere else` last.
+- [x] No file under `src/` outside `src/packages/content/` holds a written address. `src/packages/sheets/route-card.test.ts` takes every address from the register, so ticket 02's ban B38 finds nothing.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] The checked date of both records is `2026-11-25` and this ticket does not change it. The owner confirms each record against its source and stamps the date at Gate 1.
+- [x] The food screen shows no worksheet offer. Ticket 21 adds it.
+- [x] This ticket adds no field, so it adds no seed to the seeded journey.
+- [x] The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -342,3 +342,7 @@ In rows K1 to K6 the test takes each address from the register (`register` impor
 | M14 | The clock fixed at 2026-12-25, then San Mateo | The maintained screen is shown with no warning |
 | M15 | Every food screen in rows M2, M5 and M7 | No control or text offers an assistance worksheet |
 | M16 | From the San Mateo screen: `Choose a different place`, then Indiana, then Back twice | The chooser, then the Indiana screen, then the chooser, then the food screen. The food screen shows Indiana, the place the holder has now, as ticket 06's history rule 8 says |
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on 2c53304, rerun by the coordinator; matrix: R1 to R10 in `route-content.test.ts` and R11 through B15 in `banned-phrases.test.ts`, K1 to K7 in `route-card.test.ts`, the `sheetCanShow` and `copyCanShow` cases in `build-sheet.test.ts`, M1 to M19 in `e2e/food-maintained.spec.ts`, all tested; review: code review by the reviewer agent on opus, pass with follow-ups, fixed in 2c53304 (a stale checklist opens Start, not the error screen; the copy view needs a copy-by-hand section; the after-print line no longer names boxed lines on sheets that have none; the checklist prints its checked date; foot actions no longer run together). Three records: `san-mateo`, `indiana` and `somewhere-else`, all with checked date 2026-11-25, eight addresses matching the PRD's links, no digit in any authored string, and no proof-return detail for Indiana. One authored line changed from the ticket's text because the PRD does not support it: San Mateo's `No other county uses them.` now reads `Do not use them for another county.` For the owner at Gate 1, wording that goes a little beyond the PRD and was left as written: Indiana's `where to hand it in`, San Mateo's `Ask the county what else it accepts` and `Second Harvest is a separate public service`; also the `Link not working?` line repeats under each of seven links on the San Mateo card, which makes it about seven phone screens long. PDF pages: San Mateo card 4, Indiana card 2, Somewhere else card 2, each checklist 1. Incident: a bare formatter run rewrote 42 files outside the source tree; they were restored from HEAD and the commits hold only `src/` and `e2e/` paths. unverified: the PDFs were counted, not looked at; the owner's confirmation of each source against its official page is still to come at the gate.
