@@ -622,47 +622,9 @@ The owner would like the MVP's screens on Wednesday if the day allows. Ticket 14
 
 ### Planned tickets
 
-Phase 1 and phase 2 tickets are written in full. The phase 3 tickets start as `needs-info` outlines that already carry the input and outcome rows the PRD fixes, and are filled in, in place, at the gate before their phase. An outline cannot be claimed before then, whatever its After column says. Tickets only the owner can do or start are 11, 32 and the three gates. They are marked `ready-for-human` when made ready, so an unattended run never claims them. Once the ticket files exist they are the authority, not this table. The table is then removed from this spec, and the paragraphs around it stay. A ticket's number and tier do not change without the owner's word.
+Phase 1 and phase 2 tickets are written in full. The phase 3 tickets start as `needs-info` outlines that already carry the input and outcome rows the PRD fixes, and are filled in, in place, at the gate before their phase. An outline cannot be claimed before then, whatever its After column says. Tickets only the owner can do or start are 11, 32 and the three gates. They are marked `ready-for-human` when made ready, so an unattended run never claims them. The ticket files are the authority for each ticket's title, After list, tier and named check. The table that stood here was removed when they were written. A ticket's number and tier do not change without the owner's word.
 
 A ticket's state is the Status line in its file. `needs-info` marks an outline that cannot be built yet, `ready-for-agent` a ticket an agent may claim, and `ready-for-human` one that waits for the owner. An agent claims a ticket by setting that line to claimed before it changes code. A built ticket is `done`. Of a ticket, filled in means that its outline has been written out in full, and completed means built.
-
-| # | Title | After | Tier | Named check |
-| --- | --- | --- | --- | --- |
-| 01 | Static shell and check command | None | 1 | `pnpm check`: lint, a format check, types, unit tests, the export, the size assertion and a smoke test on the export |
-| 02 | Privacy guard and first deployment | 01 | 3 | e2e `privacy-guard`, applied to every later browser test; a planted violation fails lint; the allowlist test `no-model-sdk`; `pnpm check:deployed` reads the headers back |
-| 03 | Money model and forecast core | 01 | 2 | unit `forecast-fixtures` |
-| 04 | Unknowns, payment methods, assignments | 03 | 2 | unit `payment-methods` (−$40 cash on Day 5 with $95 on card) |
-| 05 | Card access, withdrawals, snapshots | 04 | 2 | unit `card-access`; unit `return-values` round trip on every fixture scenario that needs no request |
-| 06 | Shell, design primitives, start screen | 01, 02 | 2 | e2e `start` at 360px, keyboard only |
-| 07 | Route chooser, entry-only coverage, safe outside links | 06 | 2 | e2e `food-entry-only`; unit `route-content` |
-| 08 | San Mateo and Indiana cards | 07, 09 | 2 | e2e `food-maintained`; a `route-content` row for the Indiana rule |
-| 09 | Print layout, blank week sheet, copy-by-hand view | 06 | 2 | e2e `blank-print` under print media with a stubbed print call, plus a PDF artifact |
-| 10 | Session store, fictional examples, read-only money picture | 04, 06, 09 | 2 | e2e `fictional-example` |
-| 12 | Assembled guest paths review | 13 | 2 | e2e `guest-paths`; an experience review against `DESIGN.md` |
-| 13 | Phase 1 review | 01 to 10 | 2 | The phase 1 Exit evidence rows |
-| 11 | Verification skill | 10 | 1 | The skill's own proof run |
-| 14 | Enter balances, card access, plan dates | 05, 10 | 2 | unit `amount-input`; e2e `enter-balances` |
-| 15 | Enter costs with dates, methods, kinds | 14 | 2 | e2e `enter-costs` reproduces Dana from typed input |
-| 16 | Timing-request rules | 03 | 2 | unit `timing-request` |
-| 17 | Prepare, print and answer a voluntary request | 15, 16 | 2 | e2e `timing-journey` (the $20 and $37 rows) |
-| 18 | Hardship rules | 03 | 2 | unit `hardship` (a Day 15 start leaves Day 9) |
-| 19 | Ask about my card bill | 15, 18 | 2 | e2e `card-bill-journey` (both Renee rows) |
-| 20 | Release-card and banking guide | 07, 09 | 2 | e2e `card-guide`; unit `card-evidence` |
-| 21 | Static assistance worksheet in the print layout | 08, 09 | 2 | e2e `assistance-worksheet` |
-| 22 | Record what happened | 08, 10, 14 | 2 | unit `action-record`; e2e `record-what-happened` ($0 usable with $50 unavailable and a pending check; a new snapshot counts $50 once) |
-| 23 | Filled week sheet with return values | 15 | 2 | unit `return-values` extended to statuses; e2e `week-sheet` |
-| 24 | Assembled money-to-paper review | 17 to 23 | 2 | e2e `money-journey` |
-| 25 | Phase 2 review | 14, 15, 23 | 2 | The phase 2 Exit evidence rows |
-| 26 | Return and update rules | 03 | 2 | unit `return-update` |
-| 27 | Continue my work from paper | 23, 26 | 2 | e2e `paper-return` in a new browser context |
-| 28 | Update from today | 15, 26 | 2 | e2e `update-from-today` ($70 to $0; $74 less $4) |
-| 29 | Content status and recovery | 08, 20, 22, 27 | 2 | unit `content-status` with an injected date; e2e `stale-and-withdrawn` |
-| 30 | Accessibility pass | 27, 28, 29 | 2 | e2e `accessibility` with axe |
-| 31 | Privacy and no-AI audit on the finished build | 27 to 30 | 3 | e2e `privacy-audit`; the allowlist test `no-model-sdk`; a security audit against the product invariants |
-| 32 | Source re-check and link check | 29 | 1 | Every official link opens, and no checked date is before Dec 9 |
-| 33 | README and demo record | 27, 28 | 1 | The README's commands run as written |
-| 34 | Acceptance walk | 30 to 33 | 2 | An `acceptance` table with one row per check |
-| 35 | Phase 3 review | 26 to 34 | 3 | The phase 3 Exit evidence rows |
 
 Phase 1 is tickets 01 to 10 and 13. Phase 2 is 14, 15, 23 and 25. Phase 3 is every other ticket. Ticket 12's guest-path journey, `guest-paths`, is built in ticket 13, and ticket 12 becomes the experience review in phase 3. Ticket 23 first builds the sheet for balances and costs, and tickets 17, 19, 20 and 22 each add their own section to it.
 
