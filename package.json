@@ -13,6 +13,7 @@
     "fix": "vp check --fix src e2e scripts app.config.ts vite.config.ts playwright.config.ts",
     "test:unit": "vp test run",
     "build": "vp build",
+    "check:content": "node scripts/check-content.ts",
     "check:export": "node scripts/check-export.ts",
     "test:e2e": "playwright test --project=chromium",
     "serve-out": "node scripts/serve-out.ts",

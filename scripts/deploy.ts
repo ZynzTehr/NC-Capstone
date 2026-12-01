@@ -45,8 +45,13 @@ if (reasons.length > 0) {
   process.exit(1)
 }
 
-// Ticket 07 adds here: node scripts/check-content.ts through execFileSync. On failure print
-// "check-content failed, nothing was uploaded" and exit with code 1.
+// Step 2: the register must be current. A stale record that is not withdrawn stops the deploy before the upload.
+try {
+  execFileSync('node', ['scripts/check-content.ts'], { stdio: 'inherit' })
+} catch {
+  console.error('check-content failed, nothing was uploaded')
+  process.exit(1)
+}
 
 let deployment = ''
 try {

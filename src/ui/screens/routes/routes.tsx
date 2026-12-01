@@ -1,0 +1,37 @@
+// src/ui/screens/routes/routes.tsx
+import type { ReactElement } from 'react'
+import { chooserIntro, releaseCardHeading, releaseCardLine, routes } from '../../../packages/content/index'
+import controls from '../../parts/controls.module.css'
+import { ScreenHeading } from '../../shell/screen-heading'
+import { useNavigate } from '../../shell/shell'
+import { todayLocal } from '../../shell/today'
+import styles from './routes.module.css'
+
+export function Routes(): ReactElement {
+  const navigate = useNavigate()
+  const choices = routes(todayLocal())
+  return (
+    <>
+      <ScreenHeading>Choose my assistance route</ScreenHeading>
+      <p>{chooserIntro}</p>
+      {choices.map((choice) => (
+        <div key={choice.id} className={styles.block}>
+          <button type="button" className={controls.choice} onClick={() => navigate('food', { place: choice.id })}>
+            {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
+          </button>
+          <p className={styles.tier}>{choice.tierHeading}</p>
+          {choice.lines.map((line) => (
+            <p key={line} className={styles.line}>
+              {line}
+            </p>
+          ))}
+        </div>
+      ))}
+      <h2>{releaseCardHeading}</h2>
+      <p>{releaseCardLine}</p>
+      <button type="button" className={controls.plain} onClick={() => navigate('start')}>
+        Back to Start
+      </button>
+    </>
+  )
+}

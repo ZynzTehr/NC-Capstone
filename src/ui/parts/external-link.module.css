@@ -1,0 +1,23 @@
+/* src/ui/parts/external-link.module.css */
+.note {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.sources {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.source {
+  margin-bottom: var(--space-3);
+}
+
+.address {
+  display: block;
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}

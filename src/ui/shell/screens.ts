@@ -1,6 +1,9 @@
 // src/ui/shell/screens.ts
 import type { ComponentType } from 'react'
 import { About } from '../screens/about/about'
+import { Food } from '../screens/food/food'
+import { foodCanShow } from '../screens/food/can-show'
+import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
 import type { Memory } from './memory'
 import { SCREEN_IDS, type ScreenId } from './screen-ids'
@@ -25,5 +28,7 @@ export type Registry = Partial<Record<ScreenId, ScreenDef>>
 
 export const screens: Registry = {
   start: { id: 'start', title: 'Start', canShow: () => true, Component: Start },
+  routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes },
+  food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
   about: { id: 'about', title: 'About and limits', canShow: () => true, Component: About },
 }

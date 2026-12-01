@@ -104,7 +104,7 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
       'Nothing you type is saved. Closing or reloading this page loses your work, so print or copy what you need before you leave.',
     ),
   ).toBeVisible()
-  await expect(page.locator('main button')).toHaveCount(0)
+  await expect(page.locator('main button')).toHaveText(['Start food assistance'])
   expect(page.url()).toBe(ORIGIN)
   expect(await entryState(page)).toEqual({ app: true, screen: 'start', load: expect.stringMatching(HEX16) })
   await expect(page.locator('body')).toBeFocused()
@@ -313,7 +313,8 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   a11y.notApplicable('S17 repeats screens that S1, S4 and S12 check')
   await page.goto('/')
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
-  await expect(page.getByRole('button')).toHaveText(['About and limits'])
+  await expect(page.getByRole('button')).toHaveText(['Start food assistance', 'About and limits'])
+  await pressTab(page)
   await pressTab(page)
   await page.keyboard.press('Enter')
   await expect(heading(page, 'About and limits')).toBeFocused()

@@ -82,10 +82,12 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers exactly start and about, each always shown', () => {
-    expect(Object.keys(screens).toSorted()).toEqual(['about', 'start'])
+  test('this build registers start, about, routes and food', () => {
+    expect(Object.keys(screens).toSorted()).toEqual(['about', 'food', 'routes', 'start'])
     expect(screens.start?.canShow({ subject: emptySubject })).toBe(true)
     expect(screens.about?.canShow({ subject: emptySubject })).toBe(true)
+    expect(screens.routes?.canShow({ subject: emptySubject })).toBe(true)
+    expect(screens.food?.canShow({ subject: emptySubject })).toBe(false)
     expect(screens.start?.title).toBe('Start')
     expect(screens.about?.title).toBe('About and limits')
   })

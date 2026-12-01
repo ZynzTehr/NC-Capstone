@@ -78,3 +78,11 @@ dialog::backdrop {
   color: var(--muted-ink);
   font-size: var(--text-label);
 }
+.fallback {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+.fallback a {
+  font-weight: 700;
+}
