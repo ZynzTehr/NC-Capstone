@@ -9,7 +9,7 @@ The decisions for the first build. The owner replaced the first stack on 2026-11
 | Framework | React and TypeScript, with no framework router | The app is one document with no server, routes, images or fonts | None expected |
 | Build | Vite+, the `vp` command, building static files into `out/` from one hand-written `index.html` | One tool for build, tests, lint and format. A Vite build links its script and stylesheet as files, so a strict policy needs no hashes | Experiment 1 fails. Fallback is plain Vite with Vitest |
 | Navigation | Screens switch in memory. The app writes its own history entries with a state object and no address | Nothing is requested after the first load, Back and Forward cannot cause a reload, and the address never changes | None expected |
-| Policy | A response header from the host: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'` | A `<meta>` policy cannot carry `frame-ancestors` | An inline script or style appears in the build |
+| Policy | A response header from the host: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'` | A `<meta>` policy cannot carry `frame-ancestors` | An inline script or style appears in the build |
 | Hosting | Vercel, by uploading the tested `out/` folder from the command line to one fixed production address | Deploying is an explicit act. Headers apply to static files | Fallback is Cloudflare Pages with a `_headers` file |
 | Styling | Plain CSS with CSS Modules and custom properties, the system font stack, no images | Print needs hand-written `@media print`, and `style-src 'self'` rules out inline styles | None expected |
 | Unit tests | Vitest, through `vp test` | Vite+ bundles it | None expected |
@@ -95,7 +95,7 @@ Playwright's WebKit (the `webkit-2388` build in the local cache) starts on this 
 
 ### The request that needs `img-src 'self'` (ticket 02), 2026-11-30
 
-No request needed it. The guard recorded every request the built page makes in Chromium and in WebKit: the document, one script and one stylesheet, and nothing else. Neither browser requested `/favicon.ico`, and neither logged a console error. The policy is unchanged. Any later change to it waits for the owner.
+No request needed it. The guard recorded every request the built page makes in Chromium and in WebKit: the document, one script and one stylesheet, and nothing else. Neither browser requested `/favicon.ico`, and neither logged a console error. The owner removed the allowance from the policy on 2026-11-30.
 
 ## Sources
 

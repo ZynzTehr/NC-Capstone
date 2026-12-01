@@ -49,7 +49,7 @@ if (reasons.length > 0) {
 
 let deployment = ''
 try {
-  deployment = execFileSync('vercel', ['deploy', './out', '--prod', '--yes', '--project', vercelProject], {
+  deployment = execFileSync('vercel', ['deploy', './out', '--prod', '--yes', '--project', vercelProject, '--create-if-missing'], {
     encoding: 'utf8',
   }).trim()
 } catch (error) {
