@@ -145,9 +145,12 @@ export function Money(): ReactElement | null {
 
       <p className={styles.closing}>These figures cover the listed costs only. They are not an all-clear.</p>
 
+      <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
+        My week sheet
+      </button>
       <button
         type="button"
-        className={controls.primary}
+        className={controls.plain}
         onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
       >
         Print a blank week sheet

@@ -1,0 +1,40 @@
+/* src/ui/parts/check-list.module.css */
+.group {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: var(--space-1) 0;
+}
+
+.box {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
+.error {
+  margin: var(--space-1) 0 0;
+  font-weight: 700;
+}

@@ -8,6 +8,8 @@ import type {
   AssignedPocket,
   CardAccess,
   CostKind,
+  DateValue,
+  IncomeExpectation,
   IssuerRelation,
   PayMethod,
   PermittedMethod,
@@ -96,4 +98,18 @@ export function describeCost(cost: Omit<ReturnCost, 'line' | 'label'>, plan: Pla
     parts.push(`Bill from: ${cost.issuer === 'notApplicable' ? issuerWords.unknown : issuerWords[cost.issuer]}`)
   }
   return parts.join('; ')
+}
+
+const dayWords = (value: DateValue, plan: PlanWindow): string =>
+  value.kind === 'known' ? dayLabel(plan, value.date) : "I don't know"
+
+/** The expected pay in words, for paper. Paper has no way to say "not entered", so that prints as unknown. */
+export function describePay(income: IncomeExpectation, plan: PlanWindow): string {
+  return [
+    `Day: ${dayWords(income.expectedOn, plan)}`,
+    `Amount: ${income.amount.kind === 'notEntered' ? unknownAmountWord : formatAmount(income.amount)}`,
+    `Usable day: ${dayWords(income.usableOn, plan)}`,
+    `Method: ${payMethodWords[income.method]}`,
+    `Confirmed: ${triWords[income.confirmed]}`,
+  ].join('; ')
 }

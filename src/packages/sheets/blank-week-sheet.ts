@@ -67,6 +67,13 @@ function dayRows(): Cell[][] {
   })
 }
 
+/** The handwriting section. The filled week sheet uses it as it is. */
+export function handwritingSection(): SheetSection {
+  return plain('handwriting', 'Notes by hand', [
+    writeIn('Changed balances, paid costs, answers and my next check day', 8),
+  ])
+}
+
 /** The blank week sheet: every section of the filled sheet, every cell empty. Reads no clock. */
 export function blankWeekSheet(input: { siteUrl: string; printDate: string }): SheetModel {
   const sections: SheetSection[] = [
@@ -164,7 +171,7 @@ export function blankWeekSheet(input: { siteUrl: string; printDate: string }): S
         fields('Action summary', ['What I choose to copy from What happened']),
       ],
     },
-    plain('handwriting', 'Notes by hand', [writeIn('Changed balances, paid costs, answers and my next check day', 8)]),
+    handwritingSection(),
   ]
   return {
     kind: 'blankWeekSheet',

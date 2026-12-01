@@ -2,7 +2,15 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import type { ReturnCost } from './return-values'
-import { assignedWords, costKindWords, describeCost, issuerWords, permittedWords, unresolvedWords } from './words'
+import {
+  assignedWords,
+  costKindWords,
+  describeCost,
+  describePay,
+  issuerWords,
+  permittedWords,
+  unresolvedWords,
+} from './words'
 import type { PlanWindow, Session } from './types'
 
 const plan: PlanWindow = { start: '2026-12-01', lengthDays: 14 }
@@ -123,5 +131,45 @@ describe('the word maps', () => {
     expect(unresolvedWords.needsBankOrOther).toBe('needs a bank or another way to pay')
     expect(unresolvedWords.methodUnknown).toBe('way to pay not known')
     expect(unresolvedWords.cardNotUsable).toBe('set to card, and no card can be used')
+  })
+})
+
+describe('describePay', () => {
+  test('W1 Dana expected pay on her plan', () => {
+    const income = danaExampleSession.income
+    if (income === null) throw new Error('no income')
+    expect(describePay(income, plan)).toBe(
+      "Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
+    )
+  })
+  test('W2 a known amount, days, method and confirmation', () => {
+    expect(
+      describePay(
+        {
+          amount: { kind: 'known', cents: 20000 },
+          expectedOn: { kind: 'known', date: '2026-12-10' },
+          usableOn: { kind: 'known', date: '2026-12-12' },
+          method: 'check',
+          confirmed: 'yes',
+        },
+        plan,
+      ),
+    ).toBe('Day: Day 10, Thu Dec 10; Amount: $200; Usable day: Day 12, Sat Dec 12; Method: Check; Confirmed: Yes')
+  })
+  test('W3 not entered and unknown parts all read as I do not know', () => {
+    expect(
+      describePay(
+        {
+          amount: { kind: 'notEntered' },
+          expectedOn: { kind: 'unknown' },
+          usableOn: { kind: 'unknown' },
+          method: 'unknown',
+          confirmed: 'unknown',
+        },
+        plan,
+      ),
+    ).toBe(
+      "Day: I don't know; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: I don't know",
+    )
   })
 })

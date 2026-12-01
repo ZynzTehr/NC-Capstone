@@ -1,16 +1,41 @@
 // src/ui/shell/error-screen.tsx
-import { useEffect, useRef, type ReactElement } from 'react'
-import { name } from '../../../app.config'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+import type { Session } from '../../packages/domain'
+import { name, siteUrl } from '../../../app.config'
+import { toPlainText, weekSheet } from '../../packages/sheets/index'
 import controls from '../parts/controls.module.css'
 import { RELOAD_WARNING } from '../parts/reload-warning'
 import styles from './error-screen.module.css'
 import { Frame } from './frame'
 import { reloadPage } from './history'
 import { ScreenHeading } from './screen-heading'
+import { useSession } from './session-store'
 import { useNavigate } from './shell'
+
+const NO_VALUES = 'There are no return values to copy yet.'
+const NOT_SHOWN = 'The return values could not be shown here.'
+
+/** The return block as plain text. It reads no clock, because a broken clock can be what made the screen throw.
+ *  The empty print date is never shown, because the plain text never holds the footer. */
+type ReturnText = { kind: 'none' } | { kind: 'text'; text: string } | { kind: 'failed' }
+
+function returnText(session: Session): ReturnText {
+  try {
+    const sheet = weekSheet(
+      session,
+      { sections: ['returnBlock'], applicationFacts: [] },
+      { siteUrl, printDate: '', versions: [] },
+    )
+    return sheet === null ? { kind: 'none' } : { kind: 'text', text: toPlainText(sheet) }
+  } catch {
+    return { kind: 'failed' }
+  }
+}
 
 export function ErrorScreen(props: { reset: () => void }): ReactElement {
   const navigate = useNavigate()
+  const { session } = useSession()
+  const [text] = useState(() => returnText(session))
   const reload = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
@@ -28,6 +53,12 @@ export function ErrorScreen(props: { reset: () => void }): ReactElement {
     <Frame foot={false}>
       <ScreenHeading>Something went wrong on this screen</ScreenHeading>
       <p>Your work is still in this tab.</p>
+      <h2 className={styles.returnHeading}>My return values</h2>
+      {text.kind === 'text' ? (
+        <pre className={styles.text}>{text.text}</pre>
+      ) : (
+        <p>{text.kind === 'none' ? NO_VALUES : NOT_SHOWN}</p>
+      )}
       <button
         type="button"
         className={controls.primary}

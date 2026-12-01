@@ -1,0 +1,425 @@
+// Unit suite week-sheet: rows S1 to S23. Expected values are literals from the PRD tables and the ticket rows.
+import { describe, expect, test } from 'vite-plus/test'
+import {
+  apply,
+  danaExampleSession,
+  danaPreWithdrawalCardFoodSession,
+  danaPreWithdrawalSession,
+  emptySession,
+  reneeExampleSession,
+  type Amount,
+  type Command,
+  type CostInput,
+  type Session,
+  type SnapshotInput,
+} from '../domain'
+import { toPlainText } from './to-plain-text'
+import type { Block, Cell, FieldRow, SheetModel, SheetSection } from './types'
+import { checkLine, returnLines, weekSheet, type WeekSheetOptions } from './week-sheet'
+
+const FOOTER = { siteUrl: 'site.invalid', printDate: '2026-12-02', versions: [] }
+const FIVE: WeekSheetOptions = {
+  sections: ['balances', 'costs', 'firstGap', 'returnBlock', 'handwriting'],
+  applicationFacts: [],
+}
+const START = '2026-12-01'
+const MINUS = '−'
+const known = (cents: number): Amount => ({ kind: 'known', cents })
+const PAY_W1 =
+  "Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No"
+const EVERYDAY = 'Everyday (food, transport or contact)'
+const CHECK_DANA = `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short. First short day: Day 11, Fri Dec 11, ${MINUS}$7 short.`
+
+const run = (session: Session, ...commands: Command[]): Session => {
+  let current = session
+  for (const command of commands) {
+    const result = apply(current, command)
+    if (!result.ok) throw new Error(`rejected ${result.rejection.kind}`)
+    current = result.session
+  }
+  return current
+}
+const snap = (cash: Amount, card: Amount, time: string | null = null): SnapshotInput => ({
+  time,
+  cash,
+  card: { amount: card, access: 'available' },
+})
+const planned = (snapshot: SnapshotInput): Session =>
+  run(emptySession, { type: 'setPlan', start: START, lengthDays: 14 }, { type: 'setSnapshot', snapshot })
+const cost = (over: Partial<CostInput>): CostInput => ({
+  label: 'Phone',
+  amount: known(500),
+  schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-03' } },
+  permitted: 'cash',
+  assigned: 'cash',
+  kind: 'everyday',
+  issuer: 'notApplicable',
+  ...over,
+})
+const noCard: Amount = { kind: 'notApplicable' }
+
+const build = (session: Session, options: WeekSheetOptions = FIVE): SheetModel => {
+  const model = weekSheet(session, options, FOOTER)
+  if (model === null) throw new Error('no sheet')
+  return model
+}
+const lines = (session: Session) => {
+  const found = returnLines(session)
+  if (found === null) throw new Error('no lines')
+  return found
+}
+const section = (model: SheetModel, id: string): SheetSection => {
+  const found = model.sections.find((candidate) => candidate.id === id)
+  if (found === undefined) throw new Error(`no section ${id}`)
+  return found
+}
+const cellText = (cell: Cell): string => {
+  switch (cell.kind) {
+    case 'text':
+      return cell.text
+    case 'money':
+      return cell.figure + cell.lines.map((line) => ` (${line})`).join('')
+    case 'tag':
+      return cell.word
+    case 'blank':
+      return '_'
+    default:
+      throw new Error('unhandled cell')
+  }
+}
+const fieldBlocks = (blocks: Block[]): Extract<Block, { kind: 'fields' }>[] =>
+  blocks.flatMap((block) => (block.kind === 'fields' ? [block] : []))
+const fieldRows = (model: SheetModel, id: string): FieldRow[] =>
+  fieldBlocks(section(model, id).blocks).flatMap((block) => (block.heading === null ? block.rows : []))
+const pairs = (rowList: FieldRow[]): [string, string][] => rowList.map((r) => [r.label, cellText(r.cell)])
+const listUnder = (model: SheetModel, id: string, heading: string): [string, string][] => {
+  const found = fieldBlocks(section(model, id).blocks).find((block) => block.heading === heading)
+  return found === undefined ? [] : pairs(found.rows)
+}
+const table = (model: SheetModel) => {
+  const found = section(model, 'costs').blocks.find((block) => block.kind === 'table')
+  if (found === undefined || found.kind !== 'table') throw new Error('no table')
+  return found
+}
+const dayRow = (model: SheetModel, day: number) => {
+  const found = table(model).rows[day - 1]
+  if (found === undefined) throw new Error(`no row ${day}`)
+  return found
+}
+
+describe('returnLines', () => {
+  test('S1 Dana lines 1 to 8', () => {
+    expect(lines(danaExampleSession).slice(0, 8)).toEqual([
+      { number: '1', label: 'Plan start, Day 1', value: 'Tue Dec 1, 2026' },
+      { number: '2', label: 'Plan length', value: '14 days' },
+      { number: '3', label: 'Balances counted on', value: 'Day 1, Tue Dec 1' },
+      { number: '4', label: 'Cash', value: '$140' },
+      { number: '5', label: 'Card', value: '$38' },
+      { number: '6', label: 'Card access', value: 'Available' },
+      { number: '7', label: 'Withdrawal not yet in these balances', value: 'None' },
+      { number: '8', label: 'Expected pay', value: PAY_W1 },
+    ])
+  })
+
+  test('S2 Dana cost lines', () => {
+    expect(lines(danaExampleSession).slice(8, 12)).toEqual([
+      {
+        number: '9',
+        label: 'Food',
+        value: `$6; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash or card; Paid from: Not decided; Kind: ${EVERYDAY}`,
+      },
+      {
+        number: '10',
+        label: 'Bus',
+        value: `$4; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash only; Paid from: Cash; Kind: ${EVERYDAY}`,
+      },
+      {
+        number: '11',
+        label: 'Contact',
+        value: `$15; One day: Day 1, Tue Dec 1; Can be paid by: Cash or card; Paid from: Not decided; Kind: ${EVERYDAY}`,
+      },
+      {
+        number: '12',
+        label: 'Family contribution',
+        value:
+          '$60; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Household payment I choose to make',
+      },
+    ])
+  })
+
+  test('S3 the two printed lines are not numbered', () => {
+    const all = lines(danaExampleSession)
+    expect(all).toHaveLength(14)
+    expect(all.slice(12)).toEqual([
+      { number: '', label: 'Source versions', value: 'None used on this sheet' },
+      { number: '', label: 'Check', value: CHECK_DANA },
+    ])
+  })
+
+  test('S6 Renee has no card and no expected pay', () => {
+    const all = lines(reneeExampleSession)
+    expect(all.slice(3, 8)).toEqual([
+      { number: '4', label: 'Cash', value: '$150' },
+      { number: '5', label: 'Card', value: 'No card' },
+      { number: '6', label: 'Card access', value: 'Does not apply (no card)' },
+      { number: '7', label: 'Withdrawal not yet in these balances', value: 'None' },
+      { number: '8', label: 'Expected pay', value: 'None' },
+    ])
+    expect(all[8]).toEqual({
+      number: '9',
+      label: 'Essentials',
+      value: `$10; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash only; Paid from: Cash; Kind: ${EVERYDAY}`,
+    })
+    expect(all[9]).toEqual({
+      number: '10',
+      label: 'Credit card minimum',
+      value:
+        "$40; One day: Day 9, Wed Dec 9; Can be paid by: Cash only; Paid from: Cash; Kind: Credit card minimum; Bill from: The card's issuer",
+    })
+  })
+
+  test('S7 a withdrawal not yet in the balances is line 7', () => {
+    const all = lines(danaPreWithdrawalSession)
+    expect(all[6]).toEqual({
+      number: '7',
+      label: 'Withdrawal not yet in these balances',
+      value: 'Day 1, Tue Dec 1; cash received $100; fee $2',
+    })
+    expect(all[3]?.value).toBe('$40')
+    expect(all[4]?.value).toBe('$140')
+  })
+
+  test('S21 no plan gives null for all three functions', () => {
+    expect(weekSheet(emptySession, FIVE, FOOTER)).toBeNull()
+    expect(returnLines(emptySession)).toBeNull()
+    expect(checkLine(emptySession)).toBeNull()
+  })
+
+  test('S22 a time is printed after the counted day', () => {
+    const s = planned(snap(known(10000), known(5000), '9:30 am'))
+    const model = build(s)
+    expect(lines(s)[2]).toEqual({ number: '3', label: 'Balances counted on', value: 'Day 1, Tue Dec 1 at 9:30 am' })
+    expect(pairs(fieldRows(model, 'balances'))[0]).toEqual(['Counted on', 'Day 1, Tue Dec 1 at 9:30 am'])
+  })
+})
+
+describe('checkLine', () => {
+  test('S4 Dana', () => {
+    expect(checkLine(danaExampleSession)).toBe(CHECK_DANA)
+  })
+
+  test('S5 Renee', () => {
+    expect(checkLine(reneeExampleSession)).toBe(
+      `End of plan, Day 14, Mon Dec 14: ${MINUS}$30 short. First short day: Day 12, Sat Dec 12, ${MINUS}$10 short.`,
+    )
+  })
+
+  test('S8 an unknown cash amount gives no figure', () => {
+    const s = planned(snap({ kind: 'unknown' }, known(5000)))
+    expect(checkLine(s)).toBe(
+      'End of plan, Day 14, Mon Dec 14: no figure yet (missing: the cash amount). First short day: no figure yet.',
+    )
+  })
+
+  test('S9 a cost that needs a bank leaves the figure partial', () => {
+    const s = run(planned(snap(known(10000), noCard)), {
+      type: 'addCost',
+      cost: cost({ label: 'Rent', amount: known(2000), permitted: 'otherOrBank', assigned: 'unassigned' }),
+    })
+    expect(checkLine(s)).toBe(
+      'End of plan, Day 14, Mon Dec 14: $80 (payment method unresolved: Rent). First short day: none shows yet, and these figures leave something out.',
+    )
+  })
+
+  test('S10 an unknown cost amount leaves the figure partial', () => {
+    const s = run(planned(snap(known(10000), noCard)), {
+      type: 'addCost',
+      cost: cost({ amount: { kind: 'unknown' } }),
+    })
+    expect(checkLine(s)).toBe(
+      'End of plan, Day 14, Mon Dec 14: $100 (does not include: Phone, amount not known). First short day: none shows yet, and these figures leave something out.',
+    )
+  })
+})
+
+describe('weekSheet', () => {
+  const dana = build(danaExampleSession)
+
+  test('S11 the model and its plain text', () => {
+    expect(dana.kind).toBe('weekSheet')
+    expect(dana.title).toBe('My week sheet')
+    expect(dana.fictional).toBe(true)
+    expect(dana.pages).toBeNull()
+    expect(dana.footer).toEqual(FOOTER)
+    expect(dana.sections.map((part) => part.id)).toEqual([
+      'plan',
+      'balances',
+      'costs',
+      'firstGap',
+      'returnBlock',
+      'handwriting',
+    ])
+    const text = toPlainText(dana).split('\n')
+    expect(text.slice(0, 4)).toEqual([
+      'My week sheet',
+      'Plan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)',
+      '',
+      'To continue on the website',
+    ])
+    expect(text[4]).toBe('1. Plan start, Day 1: Tue Dec 1, 2026')
+    expect(text).toContain('4. Cash: $140')
+    expect(text).toContain('12. Family contribution: ' + (lines(danaExampleSession)[11]?.value ?? ''))
+    expect(text.slice(-3)).toEqual([
+      'Source versions: None used on this sheet',
+      `Check: ${CHECK_DANA}`,
+      'After re-entering these values, compare the Check line with what the website shows.',
+    ])
+    expect(text).toHaveLength(4 + 12 + 3)
+  })
+
+  test('S12 the balances section', () => {
+    expect(pairs(fieldRows(dana, 'balances'))).toEqual([
+      ['Counted on', 'Day 1, Tue Dec 1'],
+      ['Cash', '$140'],
+      ['Card', '$38'],
+      ['Card access', 'Available'],
+      ['Usable total', '$178'],
+      ['Expected pay, not counted', PAY_W1],
+    ])
+    expect(fieldRows(dana, 'balances')[4]?.cell).toEqual({ kind: 'money', figure: '$178', lines: [] })
+  })
+
+  test('S13 the day-by-day table', () => {
+    expect(table(dana).caption).toBe('Day by day')
+    expect(table(dana).columns).toEqual(['Day', 'Combined money at the end of the day', 'Actual'])
+    expect(table(dana).rows).toHaveLength(14)
+    const at = (day: number) => [
+      cellText(dayRow(dana, day)[0] ?? { kind: 'blank' }),
+      cellText(dayRow(dana, day)[1] ?? { kind: 'blank' }),
+    ]
+    expect(at(7)).toEqual(['Day 7, Mon Dec 7', '$33'])
+    expect(at(10)).toEqual(['Day 10, Thu Dec 10', '$3'])
+    expect(at(11)).toEqual(['Day 11, Fri Dec 11', `${MINUS}$7 short`])
+    expect(at(14)).toEqual(['Day 14, Mon Dec 14', `${MINUS}$37 short`])
+    for (const cells of table(dana).rows) expect(cells[2]).toEqual({ kind: 'blank' })
+  })
+
+  test('S14 the first gap section', () => {
+    expect(pairs(fieldRows(dana, 'firstGap'))).toEqual([
+      ['End of plan, Day 14, Mon Dec 14', `${MINUS}$37 short`],
+      ['Gap through Day 14, Mon Dec 14', '$37'],
+      ['First short day', `Day 11, Fri Dec 11, ${MINUS}$7 short`],
+    ])
+    expect(listUnder(dana, 'firstGap', 'Payment method unresolved')).toEqual([
+      ['Food', 'not assigned to cash or card'],
+      ['Contact', 'not assigned to cash or card'],
+    ])
+    const blocks = section(dana, 'firstGap').blocks
+    expect(blocks.at(-1)).toEqual({
+      kind: 'paragraph',
+      text: 'This is a list of the needs I entered, not an all-clear result. A figure marked short is unmet need.',
+    })
+  })
+
+  test('S15 Renee has no card row and a short end', () => {
+    const renee = build(reneeExampleSession)
+    const balances = pairs(fieldRows(renee, 'balances'))
+    expect(balances).toContainEqual(['Card', 'No card'])
+    expect(balances.map(([label]) => label)).not.toContain('Card access')
+    expect(balances).toContainEqual(['Usable total', '$150'])
+    const at = (day: number) => cellText(dayRow(renee, day)[1] ?? { kind: 'blank' })
+    expect(at(9)).toBe('$20')
+    expect(at(11)).toBe('$0')
+    expect(at(12)).toBe(`${MINUS}$10 short`)
+    expect(at(13)).toBe(`${MINUS}$20 short`)
+    expect(at(14)).toBe(`${MINUS}$30 short`)
+    expect(pairs(fieldRows(renee, 'firstGap'))).toContainEqual(['Gap through Day 14, Mon Dec 14', '$30'])
+  })
+
+  test('S16 a pocket that runs short first has its own row', () => {
+    const model = build(danaPreWithdrawalCardFoodSession)
+    expect(pairs(fieldRows(model, 'firstGap'))).toContainEqual([
+      'Cash runs short first',
+      `Day 5, Sat Dec 5, ${MINUS}$40 short`,
+    ])
+    expect(listUnder(model, 'firstGap', 'Payment method unresolved')).toEqual([])
+  })
+
+  test('S17 a withdrawal not yet in the balances has its row', () => {
+    const model = build(danaPreWithdrawalSession)
+    const balances = pairs(fieldRows(model, 'balances'))
+    expect(balances).toContainEqual(['Cash', '$40'])
+    expect(balances).toContainEqual(['Card', '$140'])
+    expect(balances).toContainEqual(['Usable total', '$180'])
+    expect(balances).toContainEqual(['Withdrawal on Day 1, Tue Dec 1', 'cash received $100, fee $2'])
+    expect(cellText(dayRow(model, 7)[1] ?? { kind: 'blank' })).toBe('$33')
+  })
+
+  test('S18 a cost with no date and a cost after the plan end', () => {
+    const s = run(
+      planned(snap(known(10000), noCard)),
+      {
+        type: 'addCost',
+        cost: cost({ label: 'Undated', amount: known(2000), schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+      },
+      {
+        type: 'addCost',
+        cost: cost({
+          label: 'Deposit',
+          amount: known(2000),
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-20' } },
+        }),
+      },
+    )
+    const model = build(s)
+    expect(listUnder(model, 'firstGap', 'No date yet')).toEqual([['Undated', '$20']])
+    expect(listUnder(model, 'firstGap', 'Owed after the plan ends')).toEqual([['Deposit', '$20 on Sun Dec 20, 2026']])
+    for (const cells of table(model).rows) {
+      const cell = cells[1]
+      expect(cell?.kind).toBe('money')
+      expect(cell?.kind === 'money' ? cell.lines : []).toContain('does not include: Undated, no date')
+    }
+  })
+
+  test('S19 only the chosen sections print', () => {
+    const model = build(danaExampleSession, { sections: ['balances', 'handwriting'], applicationFacts: [] })
+    expect(model.sections.map((part) => part.id)).toEqual(['plan', 'balances', 'handwriting'])
+    expect(toPlainText(model)).toBe('My week sheet\nPlan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)')
+  })
+
+  test('S20 the application summary prints the chosen facts only', () => {
+    const model = build(danaExampleSession, { sections: ['applicationSummary'], applicationFacts: ['cash', 'card'] })
+    const summary = section(model, 'applicationSummary')
+    expect(summary.heading).toBe('Facts for an official application')
+    expect(summary.blocks[0]).toEqual({ kind: 'paragraph', text: 'Money on hand, not income' })
+    expect(pairs(fieldRows(model, 'applicationSummary'))).toEqual([
+      ['Cash on hand', '$140'],
+      ['Card money', '$38; access: Available; counted Day 1, Tue Dec 1'],
+    ])
+    expect(summary.blocks.at(-1)).toEqual({
+      kind: 'paragraph',
+      text: 'I counted these amounts myself. The agency decides what it needs.',
+    })
+    const none = build(danaExampleSession, { sections: ['applicationSummary'], applicationFacts: [] })
+    expect(section(none, 'applicationSummary').blocks).toHaveLength(2)
+  })
+
+  test('S23 a partial end figure keeps its line in every cell that shows it', () => {
+    const s = run(planned(snap(known(10000), noCard)), {
+      type: 'addCost',
+      cost: cost({ label: 'Rent', amount: known(2000), permitted: 'otherOrBank', assigned: 'unassigned' }),
+    })
+    const model = build(s)
+    const found = fieldRows(model, 'firstGap')
+    expect(found[0]?.label).toBe('End of plan, Day 14, Mon Dec 14')
+    expect(found[0]?.cell).toEqual({ kind: 'money', figure: '$80', lines: ['payment method unresolved: Rent'] })
+    expect([found[1]?.label, cellText(found[1]?.cell ?? { kind: 'blank' })]).toEqual([
+      'Gap through Day 14, Mon Dec 14',
+      '$0 (payment method unresolved: Rent)',
+    ])
+    expect(cellText(found[2]?.cell ?? { kind: 'blank' })).toBe('none shows yet, and these figures leave something out')
+    expect(listUnder(model, 'firstGap', 'Payment method unresolved')).toEqual([
+      ['Rent', 'needs a bank or another way to pay'],
+    ])
+  })
+})

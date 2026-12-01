@@ -14,3 +14,18 @@
   width: auto;
   flex: 1 1 12rem;
 }
+
+.returnHeading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.text {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font);
+  font-size: 1.5rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

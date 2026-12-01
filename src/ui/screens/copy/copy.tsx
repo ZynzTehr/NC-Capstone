@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react'
 import { toPlainText } from '../../../packages/sheets/index'
 import controls from '../../parts/controls.module.css'
 import { useMemory } from '../../shell/memory'
+import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
 import { buildSheet } from '../preview/build-sheet'
@@ -11,7 +12,8 @@ import styles from './copy.module.css'
 export function Copy(): ReactElement {
   const navigate = useNavigate()
   const subject = useMemory().subject.sheet
-  const [text] = useState(() => toPlainText(buildSheet(subject)))
+  const { session } = useSession()
+  const [text] = useState(() => toPlainText(buildSheet(subject, session, true)))
   return (
     <>
       <div className="screen-only">

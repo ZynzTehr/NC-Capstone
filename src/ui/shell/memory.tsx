@@ -1,14 +1,14 @@
 // src/ui/shell/memory.tsx
 import { createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import type { Session } from '../../packages/domain'
-import type { SheetKind } from '../../packages/sheets/index'
+import type { SheetKind, WeekSheetOptions } from '../../packages/sheets/index'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
 import { useLatestSession, useSession } from './session-store'
 
 /** Which sheet the preview screen shows. `ref` is a route record id for a route sheet and null for
- *  a week sheet. Ticket 23 adds an optional `options` field, which is an addition. The value is
- *  always this object and never a bare kind. */
-export type SheetSubject = { kind: SheetKind; ref: string | null }
+ *  a week sheet. `options` is read only when `kind` is 'weekSheet': the parts the person chose to
+ *  print. The value is always this object and never a bare kind. */
+export type SheetSubject = { kind: SheetKind; ref: string | null; options?: WeekSheetOptions }
 
 /** What a screen is about. Held in memory only, never in the entry state and never in the address. */
 export type Subject = {

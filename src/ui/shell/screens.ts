@@ -12,7 +12,8 @@ import { Preview } from '../screens/preview/preview'
 import { copyCanShow, sheetCanShow } from '../screens/preview/build-sheet'
 import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
-import { toForecastInput } from '../../packages/domain'
+import { WeekSheetScreen } from '../screens/week-sheet/week-sheet'
+import { toForecastInput, toReturnValues } from '../../packages/domain'
 import type { Memory } from './memory'
 import { SCREEN_IDS, type ScreenId } from './screen-ids'
 
@@ -39,6 +40,12 @@ export const screens: Registry = {
   enter: { id: 'enter', title: 'Enter money and costs', canShow: () => true, Component: Enter },
   routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes },
   food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
+  'week-sheet': {
+    id: 'week-sheet',
+    title: 'My week sheet',
+    canShow: (memory) => toReturnValues(memory.session) !== null,
+    Component: WeekSheetScreen,
+  },
   sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview },
   copy: { id: 'copy', title: 'Copy by hand', canShow: copyCanShow, Component: Copy },
   examples: { id: 'examples', title: 'Try a fictional example', canShow: () => true, Component: Examples },

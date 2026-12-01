@@ -490,4 +490,104 @@ describe('return values', () => {
       expect(expectRoundTrip(s).snapshot?.card.access).toBe(access)
     }
   })
+  it('V1 Dana built by commands round trips, with the lock sent last', () => {
+    const food = costInput({
+      label: 'Food',
+      amount: known(600),
+      permitted: 'either',
+      assigned: 'unassigned',
+    })
+    const s = run(
+      emptySession,
+      { type: 'setPlan', start: START, lengthDays: 14 },
+      { type: 'setSnapshot', snapshot: snap(known(14000), known(3800)) },
+      { type: 'addCost', cost: food },
+      { type: 'addCost', cost: costInput({ label: 'Bus', amount: known(400) }) },
+      {
+        type: 'addCost',
+        cost: {
+          ...food,
+          label: 'Contact',
+          amount: known(1500),
+          schedule: { kind: 'once', on: { kind: 'known', date: START } },
+        },
+      },
+      {
+        type: 'addCost',
+        cost: costInput({
+          label: 'Family contribution',
+          amount: known(6000),
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-05' } },
+          kind: 'voluntaryHousehold',
+        }),
+      },
+      { type: 'lockDayOne' },
+    )
+    expect(s.dayOneLocked).toBe(true)
+    const r = forecastOf(expectRoundTrip(s))
+    expect(day(r, 7).combined).toEqual({ kind: 'complete', cents: 3300 })
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: -3700 })
+    expect(r.firstShortDay).toEqual({ day: 11, date: '2026-12-11', cents: -700 })
+  })
+
+  it('V2 a bank-only cost and an unknown amount survive the round trip', () => {
+    const s = run(
+      baseB,
+      {
+        type: 'addCost',
+        cost: costInput({
+          label: 'Rent',
+          amount: known(2000),
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-03' } },
+          permitted: 'otherOrBank',
+          assigned: 'unassigned',
+        }),
+      },
+      {
+        type: 'addCost',
+        cost: costInput({
+          label: 'Phone',
+          amount: { kind: 'unknown' },
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-05' } },
+        }),
+      },
+    )
+    const r = forecastOf(expectRoundTrip(s))
+    expect(r.unresolved).toEqual([{ costId: 'c1', why: 'needsBankOrOther' }])
+    for (const n of [5, 14]) {
+      expect(day(r, n).combined).toEqual({
+        kind: 'partial',
+        cents: 13000,
+        missing: [
+          { reason: 'methodUnresolved', costId: 'c1' },
+          { reason: 'costAmountMissing', costId: 'c2' },
+        ],
+      })
+    }
+  })
+
+  it('V3 a 21 day plan round trips with its end date', () => {
+    const longer = run(danaExampleSession, { type: 'setPlan', start: START, lengthDays: 21 })
+    const again = expectRoundTrip(longer)
+    expect(toReturnValues(again)?.planLength).toBe(21)
+    expect(forecastOf(again).window.end).toBe('2026-12-21')
+  })
+
+  it('V4 the return values hold exactly the ten keys of ticket 05', () => {
+    const keys = [
+      'card',
+      'cardAccess',
+      'cash',
+      'costs',
+      'countedOn',
+      'countedTime',
+      'income',
+      'planLength',
+      'planStart',
+      'withdrawals',
+    ]
+    for (const s of [danaExampleSession, reneeExampleSession]) {
+      expect(Object.keys(requireValues(s)).toSorted()).toEqual(keys)
+    }
+  })
 })

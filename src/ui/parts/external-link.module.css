@@ -21,3 +21,7 @@
   font-size: var(--text-label);
   overflow-wrap: anywhere;
 }
+
+.before {
+  margin: var(--space-3) 0 0;
+}

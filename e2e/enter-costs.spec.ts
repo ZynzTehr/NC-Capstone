@@ -4,51 +4,20 @@
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter, writeEntryCount, type EntryCounter } from './support/entry-count.ts'
+import { entryCounter, writeEntryCount } from './support/entry-count.ts'
+import { amountIn, costBox, DAY_1, press, typeBalances, typeDana, addCost } from './support/typed-dana.ts'
 
 const END_LABEL = 'Money left at the end of Day 14, Mon Dec 14'
 const FOOD_WORDS =
   '$6; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash or card; Paid from: Not decided; Kind: Everyday (food, transport or contact)'
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
-const DAY_1 = 'Day 1, Tue Dec 1'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const press = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true }).click()
 const strip = (page: Page) => page.locator('header').first()
 const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const endFigure = (page: Page) => rowOf(page, END_LABEL)
-const costBox = (page: Page) => page.getByRole('group', { name: 'Cost', exact: true })
 const costRows = (page: Page) =>
   page.getByRole('region', { name: 'Costs I need to cover', exact: true }).getByRole('listitem')
-const amountIn = (page: Page, legend: string) =>
-  page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars', { exact: true })
-
-type CostSpec = {
-  label: string
-  amount: string // dollars, or 'unknown' to tick I don't know
-  when?: 'Every day' | 'No date yet' // left out means One day
-  day?: string // the option of the Day list
-  after?: string // a typed date after the plan ends
-  first?: string
-  last?: string
-  permitted: string
-  from?: 'Cash' | 'Card'
-  kind?: string
-}
-
-const DANA_COSTS: CostSpec[] = [
-  { label: 'Food', amount: '6', when: 'Every day', first: DAY_1, permitted: 'Cash or card' },
-  { label: 'Bus', amount: '4', when: 'Every day', first: DAY_1, permitted: 'Cash only' },
-  { label: 'Contact', amount: '15', day: DAY_1, permitted: 'Cash or card' },
-  {
-    label: 'Family contribution',
-    amount: '60',
-    day: 'Day 5, Sat Dec 5',
-    permitted: 'Cash only',
-    kind: 'Household payment I choose to make',
-  },
-]
-
 /** Fixes the clock, opens Start and opens the entry screen. */
 async function openEntry(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
@@ -61,82 +30,6 @@ async function openEntry(page: Page): Promise<void> {
 async function review(page: Page): Promise<void> {
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-}
-
-async function typeBalances(page: Page, c: EntryCounter, cash: string, card: string | null): Promise<void> {
-  await c.fill(amountIn(page, 'Cash'), cash)
-  if (card === null) await c.check(page.getByRole('checkbox', { name: 'No card', exact: true }))
-  else {
-    await c.fill(amountIn(page, 'Money on my release card'), card)
-    await c.check(page.getByRole('radio', { name: 'Available', exact: true }))
-  }
-}
-
-async function typePay(page: Page, c: EntryCounter): Promise<void> {
-  await press(page, 'Add pay I expect')
-  const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
-  await c.select(page.getByLabel('Day I expect it', { exact: true }), 'Another date')
-  await c.fill(page.getByLabel('Date I expect it', { exact: true }), '2026-12-15')
-  await c.check(pay.getByRole('group', { name: 'Amount', exact: true }).getByRole('checkbox', { name: "I don't know" }))
-  await c.select(page.getByLabel('Day I can use it', { exact: true }), "I don't know")
-  await c.check(
-    page
-      .getByRole('radiogroup', { name: 'Has the employer confirmed it?', exact: true })
-      .getByRole('radio', { name: 'No', exact: true }),
-  )
-}
-
-/** Adds one cost through the screen. The row it opens is the one filled, and it stays open. */
-async function addCost(page: Page, c: EntryCounter, spec: CostSpec): Promise<void> {
-  await press(page, 'Add a cost')
-  const box = costBox(page)
-  await expect(box.getByLabel('What it is', { exact: true })).toBeFocused()
-  await c.fill(box.getByLabel('What it is', { exact: true }), spec.label)
-  const money = box.getByRole('group', { name: /^Amount( each day)?$/ })
-  if (spec.amount === 'unknown') await c.check(money.getByRole('checkbox', { name: "I don't know" }))
-  else await c.fill(money.getByLabel('Amount in dollars', { exact: true }), spec.amount)
-  if (spec.when !== undefined) {
-    await c.check(box.getByRole('radiogroup', { name: 'When', exact: true }).getByRole('radio', { name: spec.when }))
-  }
-  if (spec.day !== undefined) await c.select(box.getByLabel('Day', { exact: true }), spec.day)
-  if (spec.after !== undefined) {
-    await c.select(box.getByLabel('Day', { exact: true }), 'A date after the plan ends')
-    await c.fill(box.getByLabel('Date', { exact: true }), spec.after)
-  }
-  if (spec.first !== undefined) await c.select(box.getByLabel('First day', { exact: true }), spec.first)
-  if (spec.last !== undefined) await c.select(box.getByLabel('Last day', { exact: true }), spec.last)
-  await c.check(
-    box
-      .getByRole('radiogroup', { name: 'Can be paid by', exact: true })
-      .getByRole('radio', { name: spec.permitted, exact: true }),
-  )
-  if (spec.from !== undefined) {
-    await c.check(
-      box
-        .getByRole('radiogroup', { name: 'Paid from', exact: true })
-        .getByRole('radio', { name: spec.from, exact: true }),
-    )
-  }
-  if (spec.kind !== undefined) {
-    await c.check(
-      box
-        .getByRole('radiogroup', { name: 'What kind of cost', exact: true })
-        .getByRole('radio', { name: spec.kind, exact: true }),
-    )
-  }
-}
-
-async function typeDana(
-  page: Page,
-  c: EntryCounter,
-  over?: { cash: string; card: string; from: boolean },
-): Promise<void> {
-  await typeBalances(page, c, over?.cash ?? '140', over?.card ?? '38')
-  if (over === undefined) await typePay(page, c)
-  for (const spec of DANA_COSTS) {
-    const fromCard = over?.from === true && (spec.label === 'Food' || spec.label === 'Contact')
-    await addCost(page, c, fromCard ? { ...spec, from: 'Card' } : spec)
-  }
 }
 
 /** The text of the main part of the page, with the fictional note and the printed FICTIONAL line left out. */

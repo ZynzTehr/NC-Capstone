@@ -1,7 +1,7 @@
 // src/ui/screens/preview/build-sheet.test.ts
 // Rows for sheetCanShow and copyCanShow.
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
-import { emptySession } from '../../../packages/domain'
+import { danaExampleSession, emptySession } from '../../../packages/domain'
 import { emptySubject, type Memory, type SheetSubject } from '../../shell/memory'
 import { copyCanShow, sheetCanShow } from './build-sheet'
 
@@ -47,5 +47,24 @@ describe('copyCanShow', () => {
     expect(copyCanShow(memoryFor({ kind: 'routeCard', ref: 'san-mateo' }))).toBe(false)
     expect(copyCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'san-mateo' }))).toBe(false)
     expect(copyCanShow(memoryFor(null))).toBe(false)
+  })
+})
+
+describe('a filled week sheet subject', () => {
+  const options = { sections: ['returnBlock' as const], applicationFacts: [] }
+  const filled = (session = danaExampleSession, held: SheetSubject['options'] | null = options): Memory => ({
+    subject: {
+      ...emptySubject,
+      sheet: { kind: 'weekSheet', ref: null, ...(held === null ? {} : { options: held }) },
+    },
+    session,
+  })
+  test('shows for a session with return values and its options, and for nothing else', () => {
+    expect(sheetCanShow(filled())).toBe(true)
+    expect(copyCanShow(filled())).toBe(true)
+    expect(sheetCanShow(filled(emptySession))).toBe(false)
+    expect(copyCanShow(filled(emptySession))).toBe(false)
+    expect(sheetCanShow(filled(danaExampleSession, null))).toBe(false)
+    expect(copyCanShow(filled(danaExampleSession, null))).toBe(false)
   })
 })
