@@ -1,7 +1,7 @@
 // scripts/planted-violations.test.ts
 // Plants each Oxlint-held form in a file named zz-planted.*, expects vp lint to fail on that rule, and deletes the file.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 
@@ -13,6 +13,11 @@ function lint(path: string, text: string): { status: number | null; output: stri
     return { status: result.status, output: `${result.stdout}${result.stderr}` }
   } finally {
     rmSync(path, { force: true })
+    try {
+      rmdirSync(dirname(path))
+    } catch {
+      // the folder is not empty, so it is real
+    }
   }
 }
 
@@ -96,13 +101,28 @@ describe('review fixes: other script extensions and aliased holders', () => {
       expect(result.output).toContain("Unexpected use of 'localStorage'")
     })
   }
-  for (const holder of ['window', 'self', 'globalThis', 'top', 'parent', 'frames']) {
+  for (const holder of ['self', 'globalThis', 'top', 'parent', 'frames']) {
     test(`B2x the holder ${holder} is banned outside the shell`, () => {
       const result = lint(PLANTED, `const w = ${holder}\nexport { w }\n`)
       expect(result.status).not.toBe(0)
       expect(result.output).toContain(`Unexpected use of '${holder}'`)
     })
   }
+  test('B2x the holder window is banned in the logic packages', () => {
+    const result = lint('src/packages/sheets/zz-planted.ts', 'const w = window\nexport { w }\n')
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("Unexpected use of 'window'")
+  })
+  test('B window.print() is allowed under src/ui, window.localStorage is not', () => {
+    const allowed = lint(PLANTED, 'window.print()\nprint()\n')
+    expect(allowed.output).not.toContain('restricted')
+    const banned = lint(PLANTED, 'window.localStorage\n')
+    expect(banned.output).toContain("'window.localStorage' is restricted")
+  })
+  test('E a local variable named top is not the global', () => {
+    const result = lint(PLANTED, 'const top = [1, 2, 3]\nexport const first = top[0]\n')
+    expect(result.output).not.toContain('restricted')
+  })
   test('the shell may still use window', () => {
     const result = lint('src/ui/shell/zz-planted.ts', "window.addEventListener('popstate', () => undefined)\n")
     expect(result.output).not.toContain("Unexpected use of 'window'")

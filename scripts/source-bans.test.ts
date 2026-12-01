@@ -205,7 +205,7 @@ describe('review fixes: file types, aliases and indirection', () => {
       'const idb = indexedDB',
       'const c = caches',
       'const cs = cookieStore',
-      'w.name = typed',
+      'window.name = typed',
     ]
     for (const text of forms) expect(ids(UI, text).length).toBeGreaterThan(0)
     expect(ids(UI, 'const w = window; w.localStorage.setItem(k, typed)')).toContain('B1')
@@ -269,5 +269,106 @@ describe('review fixes: file types, aliases and indirection', () => {
         'export const test = base.extend({ guard: [async () => {}, { auto: true }] })',
       ),
     ).not.toEqual([])
+  })
+})
+
+describe('final pass: code forms only, print allowed, extra bans', () => {
+  const CONTENT = 'src/packages/content/x.ts'
+  const SHEETS = 'src/packages/sheets/x.ts'
+  test('E authored text and ordinary names give no hit', () => {
+    const clean = [
+      "const a = 'Reviewed application navigation'",
+      "const b = 'Check the location, hours, access'",
+      "const c = 'The location, and how I will get there'",
+      "const d = 'Ask a benefits navigator'",
+      "const e = 'This site sets no cookie'",
+      'type Place = { location: string }',
+      'function f(history: string) {}',
+      'copy.name = next',
+      'const top = [1, 2, 3]\ntop[0]',
+      'const n = event.target.name',
+      '<input name="amount" />',
+    ]
+    for (const text of clean) {
+      for (const path of [UI, CONTENT]) expect(ids(path, text), `${path}: ${text}`).toEqual([])
+    }
+  })
+  test('A code forms of the address names outside the shell are hits', () => {
+    for (const text of [
+      'history.pushState({}, "")',
+      'location?.href',
+      "history['pushState']",
+      'const h = history',
+      'const { href } = location',
+      'x.ownerDocument.location.href',
+      'x.location.href',
+      'x.history[0]',
+      'x.location = y',
+    ]) {
+      expect(caught(UI, text, 'B34'), text).toBe(true)
+    }
+  })
+  test('A cookie, navigator, name and top', () => {
+    for (const text of ['x.cookie', "x['cookie']", 'x["cookie"]']) expect(caught(UI, text, 'B22'), text).toBe(true)
+    expect(caught(UI, 'cookieStore.set(a)', 'B6')).toBe(true)
+    for (const text of [
+      'navigator.sendBeacon(a)',
+      'navigator?.x',
+      "navigator['x']",
+      'const n = navigator',
+      'b.sendBeacon(a)',
+    ]) {
+      expect(caught(UI, text, 'B17'), text).toBe(true)
+    }
+    for (const text of ['window.name = a', 'globalThis.name = a', 'top.name = a'])
+      expect(caught(UI, text, 'B23'), text).toBe(true)
+    expect(caught(UI, "top.localStorage.getItem('k')", 'B44')).toBe(true)
+    expect(caught(UI, "parent['localStorage']", 'B44')).toBe(true)
+    expect(caught(UI, 'window[key]', 'B44')).toBe(true)
+    expect(ids(UI, 'top[0]\nparent.id')).toEqual([])
+  })
+  test('B printing is allowed, other uses of window are not', () => {
+    expect(ids(UI, 'window.print()\nprint()')).toEqual([])
+    expect(ids(SHELL, 'window.print()')).toEqual([])
+    expect(caught(UI, 'const w = window', 'B44')).toBe(true)
+    expect(caught(UI, 'window.open(a)', 'B44')).toBe(true)
+    expect(caught(UI, 'foo(window)', 'B44')).toBe(true)
+    expect(caught(SHELL, 'globalThis.open(a)', 'B44')).toBe(true)
+    expect(caught(SHELL, 'const s = self', 'B44')).toBe(true)
+    expect(ids(UI, "const a = 'the plan window. Next'")).toEqual([])
+  })
+  test('C low-noise bans', () => {
+    const forms: [string, string][] = [
+      ['B45', 'a.ownerDocument.body'],
+      ['B45', 'e.nativeEvent.view'],
+      ['B45', 'e.view.open(a)'],
+      ['B45', 'a.constructor.constructor("x")'],
+      ['B23', 'document.defaultView'],
+      ['B42', "Reflect.set(a, 'b', c)"],
+      ['B42', 'Reflect.defineProperty(a, b, c)'],
+      ['B42', 'Object.getOwnPropertyDescriptor(a, b)'],
+      ['B42', 'Object.getOwnPropertyDescriptors(a)'],
+      ['B42', 'Object.defineProperty(a, b, c)'],
+      ['B42', 'Object.defineProperties(a, b)'],
+      ['B31', "document.createElement('a')"],
+      ['B31', 'document.createElement("a")'],
+    ]
+    for (const [id, text] of forms) {
+      expect(caught(UI, text, id), text).toBe(true)
+      expect(caught(SHELL, text, id), `shell ${text}`).toBe(true)
+    }
+    expect(ids(UI, "import { x } from './screen.view.ts'\nconst v = items.view")).toEqual(['B45'])
+  })
+  test('D DOM type names in the logic packages', () => {
+    for (const text of [
+      'const d: Document = x',
+      'function f(w: Window) {}',
+      'const e = x as HTMLElement',
+      'const l: Array<Element> = []',
+    ]) {
+      expect(caught(SHEETS, text, 'B46'), text).toBe(true)
+    }
+    expect(ids(SHEETS, "const a = 'Document your income'\nconst b = 'Window: Element of the plan'")).toEqual([])
+    expect(ids(UI, 'const d: Document = x')).toEqual([])
   })
 })

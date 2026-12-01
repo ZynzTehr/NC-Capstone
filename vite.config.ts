@@ -62,6 +62,7 @@ const BANNED_GLOBALS = [
 const ADDRESS_GLOBALS = ['history', 'location', 'navigation']
 /** Every script extension, so a file type the scan does not know is still linted. */
 const SCRIPT_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/**/*.${ext}`)
+const UI_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/**/*.${ext}`)
 const SHELL_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/shell/**/*.${ext}`)
 /** The objects that hold every global. Banned outside the shell, so a banned name cannot be reached through an alias. */
 const HOLDER_GLOBALS = ['window', 'self', 'globalThis', 'top', 'parent', 'frames']
@@ -101,6 +102,25 @@ export default defineConfig({
         files: SCRIPT_FILES,
         rules: {
           'no-restricted-globals': ['error', ...BANNED_GLOBALS, ...ADDRESS_GLOBALS, ...HOLDER_GLOBALS],
+          'no-restricted-properties': [
+            'error',
+            ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),
+            { object: 'window', property: 'open' },
+            { object: 'globalThis', property: 'open' },
+            { object: 'self', property: 'open' },
+          ],
+        },
+      },
+      {
+        // src/ui/ may call window.print(). Every other use of window is held by the scan, and its properties by the rules above.
+        files: UI_FILES,
+        rules: {
+          'no-restricted-globals': [
+            'error',
+            ...BANNED_GLOBALS,
+            ...ADDRESS_GLOBALS,
+            ...HOLDER_GLOBALS.filter((holder) => holder !== 'window'),
+          ],
           'no-restricted-properties': [
             'error',
             ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),

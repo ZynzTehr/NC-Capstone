@@ -4,7 +4,13 @@ import { posix } from 'node:path'
 
 export type BanHit = { id: string; path: string; line: number; text: string }
 
-type Rule = { id: string; patterns: RegExp[]; kinds: ('code' | 'css')[]; skip?: (path: string) => boolean }
+type Rule = {
+  id: string
+  patterns: RegExp[]
+  kinds: ('code' | 'css')[]
+  skip?: (path: string) => boolean
+  only?: (path: string) => boolean
+}
 
 const CODE: ('code' | 'css')[] = ['code']
 const BOTH: ('code' | 'css')[] = ['code', 'css']
@@ -15,15 +21,65 @@ const RULES: Rule[] = [
   { id: 'B3', patterns: [/\bindexedDB\b/], kinds: CODE },
   { id: 'B5', patterns: [/\bcaches\b/], kinds: CODE },
   { id: 'B6', patterns: [/\bcookieStore\b/], kinds: CODE },
-  { id: 'B17', patterns: [/\bnavigator\b/, /\bsendBeacon\b/], kinds: CODE },
-  { id: 'B22', patterns: [/\bcookie\b/], kinds: CODE },
+  // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use.
   {
-    id: 'B23',
-    patterns: [/\b(window|globalThis|self)\s*\.\s*name\b/, /\.\s*name\s*=(?!=)/, /\bdefaultView\b/],
+    id: 'B17',
+    patterns: [/\b(navigator|sendBeacon)(\.(?=[A-Za-z_$])|\?\.|\[)/, /=\s*(navigator|sendBeacon)\b/, /\bsendBeacon\(/],
     kinds: CODE,
   },
-  { id: 'B42', patterns: [/\bReflect\s*\.\s*(get|apply)\b/], kinds: CODE },
-  { id: 'B44', patterns: [/\b(window|self|globalThis|top|parent|frames|document)\s*\[/], kinds: CODE },
+  { id: 'B22', patterns: [/\.cookie\b/, /\[\s*["']cookie["']\s*\]/], kinds: CODE },
+  {
+    id: 'B23',
+    patterns: [/\b(window|self|globalThis|top|parent|frames)\s*\.\s*name\s*=(?!=)/, /\bdefaultView\b/],
+    kinds: CODE,
+  },
+  {
+    id: 'B42',
+    patterns: [
+      /\bReflect\s*\.\s*(get|apply|set|defineProperty)\b/,
+      /\bObject\s*\.\s*(getOwnPropertyDescriptors?|defineProperty|defineProperties)\b/,
+    ],
+    kinds: CODE,
+  },
+  {
+    id: 'B44',
+    patterns: [
+      /\b(window|self|globalThis|frames|document)\s*\[/,
+      /\b(top|parent)\s*\.\s*(localStorage|sessionStorage|indexedDB|caches|cookieStore|navigator|history|location|document|name|open|fetch)\b/,
+      /\b(top|parent)\s*\[\s*["'\x60]/,
+    ],
+    kinds: CODE,
+  },
+  {
+    // window is allowed only for print() under src/ui/, so any other code form of it is a hit. The shell has its own rule.
+    id: 'B44',
+    patterns: [
+      /(?<![\w$.-])window(\?\.|\.(?!print\s*\()[A-Za-z_$]|\[)/,
+      /=\s*window\b(?!\s*\.\s*print\s*\()/,
+      /[(,]\s*window\s*[,)]/,
+    ],
+    kinds: CODE,
+    skip: (path) => path.startsWith('src/ui/shell/'),
+  },
+  {
+    id: 'B45',
+    patterns: [
+      /\bownerDocument\b/,
+      /\bnativeEvent\b/,
+      /\.view\b(?!\.(?:test\.)?tsx?\b)/,
+      /\.constructor\s*\.\s*constructor\b/,
+    ],
+    kinds: CODE,
+  },
+  {
+    id: 'B46',
+    patterns: [
+      /[:<|&(,]\s*(Document|Window|HTMLElement|Element)\s*[>|&;,)=[\]]/,
+      /\b(as|extends|instanceof)\s+(Document|Window|HTMLElement|Element)\b/,
+    ],
+    kinds: CODE,
+    only: (path) => path.startsWith('src/packages/'),
+  },
   { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
   { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
   { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?file\b/], kinds: CODE },
@@ -43,7 +99,7 @@ const RULES: Rule[] = [
     patterns: [
       /<(img|picture|source|video|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
       /\b(srcSet|ping)\s*=/,
-      /createElement\(\s*["'\x60](img|form|link|script|iframe)["'\x60]/,
+      /createElement\(\s*["'\x60](img|form|link|script|iframe|a)["'\x60]/,
     ],
     kinds: CODE,
   },
@@ -163,6 +219,12 @@ function importProblems(path: string, text: string): { id: string; specifier: st
   return problems
 }
 
+const ADDRESS_FORMS = [
+  /\b(history|location|navigation)(\.(?!(?:test\.)?tsx?\b)(?=[A-Za-z_$])|\?\.|\[)/,
+  /=\s*(history|location|navigation)\b/,
+  /\{[^}]*\}\s*=\s*(history|location|navigation)\b/,
+  /\.\s*(history|location|navigation)\s*(\.(?=[A-Za-z_$])|\?\.|\[|=(?!=))/,
+]
 const tokens = (names: string): RegExp => new RegExp(`(?<![\\w$/.-])(${names})\\b(?!\\.(?:test\\.)?tsx?\\b)`, 'g')
 
 /** Every ban the scan holds that this file breaks. path is relative to the repository root, with forward slashes. */
@@ -181,7 +243,7 @@ export function findBans(path: string, text: string): BanHit[] {
   if (kindOrOther === 'other') hit('B41', 0)
   lines.forEach((line, index) => {
     for (const rule of RULES) {
-      if (!rule.kinds.includes(kind) || rule.skip?.(path) === true) continue
+      if (!rule.kinds.includes(kind) || rule.skip?.(path) === true || rule.only?.(path) === false) continue
       if (rule.patterns.some((pattern) => pattern.test(line))) hit(rule.id, index)
     }
   })
@@ -189,7 +251,10 @@ export function findBans(path: string, text: string): BanHit[] {
   const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1
   // The address tokens. A token in an import path or a file name (history.ts, '../shell/history') is not a use.
   if (kind === 'code' && !path.startsWith('src/ui/shell/')) {
-    for (const match of text.matchAll(tokens('history|location|navigation'))) hit('B34', lineOf(match.index ?? 0))
+    // Code forms only: the global followed by a dot, a bracket or an optional chain, or assigned from.
+    lines.forEach((line, index) => {
+      if (ADDRESS_FORMS.some((pattern) => pattern.test(line))) hit('B34', index)
+    })
   }
   if (kind === 'code' && path.startsWith('src/ui/shell/')) {
     const after = (match: RegExpMatchArray) => text.slice((match.index ?? 0) + match[0].length)
@@ -204,9 +269,9 @@ export function findBans(path: string, text: string): BanHit[] {
       if (!/^\s*\.\s*reload\(\)/.test(after(match))) hit('B37', lineOf(match.index ?? 0))
     }
     for (const match of text.matchAll(tokens('navigation'))) hit('B37', lineOf(match.index ?? 0))
-    // The shell may use window only to add or remove a listener, so it cannot be aliased or indexed.
-    for (const match of text.matchAll(/(?<![\w$.])window\b/g)) {
-      if (!/^\s*\.\s*(add|remove)EventListener\(/.test(after(match))) hit('B44', lineOf(match.index ?? 0))
+    // The shell may use window, globalThis and self only to add or remove a listener, or to print.
+    for (const match of text.matchAll(/(?<![\w$.])(window|globalThis|self)\b/g)) {
+      if (!/^\s*\.\s*((add|remove)EventListener|print)\(/.test(after(match))) hit('B44', lineOf(match.index ?? 0))
     }
   }
   if (kind === 'code') {

@@ -92,6 +92,9 @@ Each row was planted in `src/` and run through `vp lint`. Oxlint 1.x as bundled 
 - `scripts/tree-state.ts` counts ignored files under `public/`, `src/`, `index.html` and the config files, and files hidden with `skip-worktree`, as a dirty tree, for the build-commit tag, the pass stamp and the deploy preflight.
 - The guard watches every page of the context, checks every main-frame URL and every `pushState` and `replaceState` write as it happens, searches wrapped and URL-safe base64 forms of each seed (`seedSearchForms`; `seedForms` and G28 are unchanged), reports a rejected handler as `guard-error`, and has a planted case for every code.
 
+- Final pass, owner's decision of 2026-11-30: the static bans are a tripwire for plain use. They match code forms (a dot, a bracket, an optional chain or an assignment after the name), so authored text such as "a benefits navigator" or "no cookie" passes. Access built from string pieces, or reached through an event or an element, cannot be proved by a text scan. It is left to the runtime guard and to diff review, and a reviewer treats a string-built property name under `src/` as a blocker.
+- `window.print()` and `print()` are allowed under `src/ui/`, in both the lint settings and the scan. Ban B45 covers `ownerDocument`, `nativeEvent`, `.view` and `.constructor.constructor`. B42 also covers `Reflect.set`, `Reflect.defineProperty` and the `Object` descriptor and define calls. B46 bans the DOM type names `Document`, `Window`, `HTMLElement` and `Element` under `src/packages/`.
+
 ### Experiment 3 (ticket 02)
 
 Passed on 2026-11-30 at commit 24f91f6. The first deploy created the project `first-week-home`, and the production address is <https://first-week-home.vercel.app>. `check:deployed` passed on the document, both assets and a missing path: the policy header is served on each, no cookie is set, and the document carries the build commit. The private-window check is the owner's.
