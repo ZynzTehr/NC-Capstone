@@ -259,7 +259,8 @@ export function findBans(path: string, text: string): BanHit[] {
   if (kind === 'code' && path.startsWith('src/ui/shell/')) {
     const after = (match: RegExpMatchArray) => text.slice((match.index ?? 0) + match[0].length)
     for (const match of text.matchAll(tokens('history'))) {
-      if (!/^\s*\.\s*(state\b|pushState\(|replaceState\()/.test(after(match))) hit('B35', lineOf(match.index ?? 0))
+      if (!/^\s*\.\s*(state\b|pushState\(|replaceState\(|back\(\s*\))/.test(after(match)))
+        hit('B35', lineOf(match.index ?? 0))
     }
     lines.forEach((line, index) => {
       const writes = /\b(pushState|replaceState)\b/.test(line)

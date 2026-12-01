@@ -1,5 +1,10 @@
 /* src/ui/styles/print.css */
 /* R1 to R4. The rules for the sheet itself are in src/ui/parts/sheet-view.module.css. */
+/* A line that shows on paper only. */
+.print-only {
+  display: none;
+}
+
 @page {
   size: letter;
   margin: 0.5in;
@@ -19,5 +24,12 @@
   /* R3: everything that is not the sheet. */
   .screen-only {
     display: none;
+  }
+
+  .print-only {
+    display: block;
+    margin: 0 0 12pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
   }
 }

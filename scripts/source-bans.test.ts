@@ -67,7 +67,16 @@ describe('B22 to B33 scan rows', () => {
 
 describe('B34 to B37 the address and history in the shell', () => {
   test('B35', () => {
-    expect(ids(SHELL, 'history.go(-1)\nhistory.back()')).toEqual(['B35', 'B35'])
+    expect(ids(SHELL, 'history.go(-1)\nhistory.go()\nhistory.back(1)\nhistory.back(-1)')).toEqual([
+      'B35',
+      'B35',
+      'B35',
+      'B35',
+    ])
+    expect(ids(SHELL, 'history.back()')).toEqual([])
+    expect(ids(SHELL, 'history.back ()')).toEqual(['B35'])
+    expect(ids(SHELL, 'history.forward()')).toEqual(['B35'])
+    expect(ids(UI, 'history.back()')).toContain('B34')
     const clean = [
       'const s = history.state',
       '// src/ui/shell/history.ts',

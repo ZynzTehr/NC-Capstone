@@ -171,6 +171,9 @@ test('F7 Keep my work goes back to the picture with the work intact', async ({ p
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(rowOf(page, DANA_END)).toContainText('−$37 short')
   await expect(strip(page)).toContainText('FICTIONAL')
+  // The step went back one entry, so one more Back reaches the screen before the picture, not the clear screen.
+  await page.goBack()
+  await expect(heading(page, 'Try a fictional example')).toBeVisible()
 })
 
 test('F8 Clear my work now ends the session and writes nothing', async ({ page, guard, a11y }) => {
@@ -179,6 +182,7 @@ test('F8 Clear my work now ends the session and writes nothing', async ({ page, 
   await foot(page).getByRole('button', { name: 'Clear my work' }).click()
   await page.getByRole('button', { name: 'Clear my work now' }).click()
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
+  await expect(page).toHaveTitle(`No work is held on this page - ${name}`)
   await expect(strip(page)).not.toContainText('FICTIONAL')
   await expect(foot(page).getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
   await guard.check()
@@ -218,6 +222,22 @@ test('F10 a reload with work asks first and loses the work, and an empty one doe
   expect(dialogs).toEqual(['beforeunload'])
 })
 
+test('F10b a reload after the work was cleared asks nothing', async ({ page, a11y }) => {
+  a11y.notApplicable('F10b repeats Start, which S1 checks')
+  const dialogs: string[] = []
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.type())
+    void dialog.accept()
+  })
+  await openDana(page)
+  await foot(page).getByRole('button', { name: 'Clear my work' }).click()
+  await page.getByRole('button', { name: 'Clear my work now' }).click()
+  await expect(heading(page, 'No work is held on this page')).toBeFocused()
+  await page.reload()
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  expect(dialogs).toEqual([])
+})
+
 test('F11 a screen that throws keeps the session', async ({ page, a11y }) => {
   a11y.notApplicable('F11 repeats the error screen, which E1 checks')
   await openDana(page)
@@ -247,6 +267,23 @@ test('F11 a screen that throws keeps the session', async ({ page, a11y }) => {
   await expect(strip(page)).toContainText('FICTIONAL')
   await page.getByRole('button', { name: 'Back to my money picture' }).click()
   await expect(rowOf(page, DANA_END)).toContainText('−$37 short')
+})
+
+test('F2b the picture prints with the word FICTIONAL, and the sheet preview does not double it', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('F2b repeats the picture, which F16 checks')
+  await openDana(page)
+  await page.emulateMedia({ media: 'print' })
+  const line = page.locator('main .print-only')
+  await expect(line).toBeVisible()
+  await expect(line).toHaveText('FICTIONAL')
+  await page.emulateMedia({ media: 'screen' })
+  await expect(line).toBeHidden()
+  await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  await expect(page.locator('.print-only')).toHaveCount(0)
 })
 
 test('F12 a second example replaces the first with no question', async ({ page, a11y }) => {

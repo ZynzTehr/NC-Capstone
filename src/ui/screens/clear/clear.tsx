@@ -1,17 +1,18 @@
 // src/ui/screens/clear/clear.tsx
 import { useEffect, useRef, type ReactElement } from 'react'
+import { name } from '../../../../app.config'
 import { isEmptySession } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
-import { useNavigate, usePreviousScreen } from '../../shell/shell'
+import { useBack, useNavigate } from '../../shell/shell'
 import styles from './clear.module.css'
 
 const OUT_OF_REACH = ['printed copies', 'pages waiting in a printer queue', 'downloads', 'browser history']
 
 export function Clear(): ReactElement {
   const navigate = useNavigate()
-  const previous = usePreviousScreen()
+  const back = useBack()
   const { session, dispatch } = useSession()
   const empty = isEmptySession(session)
   const wasEmpty = useRef(empty)
@@ -19,6 +20,7 @@ export function Clear(): ReactElement {
   // After a clear the person's button is gone, so focus goes to the new heading.
   useEffect(() => {
     if (empty && !wasEmpty.current) {
+      document.title = `No work is held on this page - ${name}`
       const heading = document.querySelector('main h1')
       if (heading instanceof HTMLElement) heading.focus()
     }
@@ -53,7 +55,7 @@ export function Clear(): ReactElement {
       <button type="button" className={controls.primary} onClick={() => dispatch({ type: 'clear' })}>
         Clear my work now
       </button>
-      <button type="button" className={controls.plain} onClick={() => navigate(previous)}>
+      <button type="button" className={controls.plain} onClick={back}>
         Keep my work
       </button>
     </>

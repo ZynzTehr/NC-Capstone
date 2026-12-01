@@ -37,6 +37,11 @@ export function onEntry(listener: (state: unknown) => void): () => void {
   return () => window.removeEventListener('popstate', handler)
 }
 
+/** Steps the browser back one entry. */
+export function goBack(): void {
+  history.back()
+}
+
 export function reloadPage(): void {
   location.reload()
 }

@@ -5,14 +5,14 @@ import { ErrorBoundary } from './error-boundary'
 import { ErrorScreen } from './error-screen'
 import { Frame } from './frame'
 import { useLeaveRules } from './leave-rules'
-import { makeLoadId, onEntry, pushEntry, replaceWithStart, writeFirstEntry } from './history'
+import { goBack, makeLoadId, onEntry, pushEntry, replaceWithStart, writeFirstEntry } from './history'
 import { MemoryProvider, useMemory, useMergeSubject, type Subject } from './memory'
 import { resolveEntry } from './resolve-entry'
 import { screens, type ScreenId } from './screens'
 import { SessionProvider } from './session-store'
 
 type Navigate = (to: ScreenId, subject?: Partial<Subject>) => void
-type Navigator = { navigate: Navigate; screen: ScreenId; previous: ScreenId }
+type Navigator = { navigate: Navigate; screen: ScreenId }
 
 const NavigatorContext = createContext<Navigator | null>(null)
 
@@ -31,9 +31,10 @@ export function useScreen(): ScreenId {
   return useNavigator().screen
 }
 
-/** The screen that was shown before this one, or Start. */
-export function usePreviousScreen(): ScreenId {
-  return useNavigator().previous
+/** Steps back one entry, so Back afterwards does not return to the screen that was left. */
+export function useBack(): () => void {
+  useNavigator()
+  return goBack
 }
 
 /** Sets the page title after every screen change and, after the first one, moves focus to the heading. */
@@ -59,22 +60,18 @@ function CurrentScreen(props: { serial: number }): ReactElement | null {
   return <def.Component key={props.serial} />
 }
 
-type View = { screen: ScreenId; serial: number; previous: ScreenId }
+type View = { screen: ScreenId; serial: number }
 
-/** Every screen change makes a new serial, and a change of screen remembers the one it left. */
+/** Every screen change makes a new serial. */
 function stepTo(current: View, screen: ScreenId): View {
-  return {
-    screen,
-    serial: current.serial + 1,
-    previous: screen === current.screen ? current.previous : current.screen,
-  }
+  return { screen, serial: current.serial + 1 }
 }
 
 function ShellBody(): ReactElement {
   const memory = useMemory()
   const mergeSubject = useMergeSubject()
   const [loadId] = useState(makeLoadId)
-  const [view, setView] = useState<View>({ screen: 'start', serial: 0, previous: 'start' })
+  const [view, setView] = useState<View>({ screen: 'start', serial: 0 })
 
   useEffect(() => {
     writeFirstEntry(loadId)
@@ -107,10 +104,7 @@ function ShellBody(): ReactElement {
     [mergeSubject, view.screen, loadId],
   )
 
-  const navigator = useMemo(
-    () => ({ navigate, screen: view.screen, previous: view.previous }),
-    [navigate, view.screen, view.previous],
-  )
+  const navigator = useMemo(() => ({ navigate, screen: view.screen }), [navigate, view.screen])
   const title = (screens[view.screen] ?? screens.start)?.title ?? 'Start'
 
   return (
