@@ -224,6 +224,7 @@ test.describe('at 360 pixels wide', () => {
       'Available',
       'Add a withdrawal',
       'Add pay I expect',
+      'Add a cost',
       'Review my money picture',
       'Print a blank week sheet',
       'Blank sheet to print',

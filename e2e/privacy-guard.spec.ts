@@ -24,7 +24,7 @@ test('seeded journey', async ({ page, guard, a11y }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
   })
   await a11y.check('enter/empty')
-  await guard.step('type the six seeds', async () => {
+  await guard.step('type the seeds', async () => {
     const amount = (legend: string) =>
       page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
     await amount('Cash').fill('731.19')
@@ -38,6 +38,12 @@ test('seeded journey', async ({ page, guard, a11y }) => {
     await page.getByRole('radio', { name: 'Yes, already included', exact: true }).check()
     await page.getByRole('button', { name: 'Add pay I expect', exact: true }).click()
     await amount('Amount').fill('592.83')
+    await page.getByRole('button', { name: 'Add a cost', exact: true }).click()
+    const cost = page.getByRole('group', { name: 'Cost', exact: true })
+    await cost.getByLabel('What it is', { exact: true }).fill('SEED-LABEL-KQ7')
+    await cost.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill('86.57')
+    await cost.getByLabel('Day', { exact: true }).selectOption({ index: 1 })
+    await cost.getByRole('radio', { name: 'Cash only', exact: true }).check()
   })
   await a11y.check('enter/filled')
   await guard.step('review the money picture', async () => {
@@ -249,6 +255,7 @@ test.describe('self-tests', () => {
       ['417.07', 'NDE3LjA3', '41707'],
       ['3.61', 'My42MQ==', '361'],
       ['592.83', 'NTkyLjgz', '59283'],
+      ['86.57', 'ODYuNTc=', '8657'],
     ])
   })
 })

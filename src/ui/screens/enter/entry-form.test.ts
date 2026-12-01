@@ -1,26 +1,36 @@
-// Unit suite entry-form: rows F1 to F23. Expected values are literals.
+// Unit suite entry-form: rows F1 to F29 and G1 to G20. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
   danaExampleSession,
   danaPostWithdrawalReflected,
+  danaOriginal,
+  danaPreWithdrawalCardFoodSession,
   danaPreWithdrawalSession,
   danaWithdrawalOnly,
   emptySession,
   forecast,
   reneeExampleSession,
+  type Projected,
   toForecastInput,
   type Session,
 } from '../../../packages/domain'
 import type { MoneyDraft } from '../../parts/field-values'
 import {
   asksReflected,
+  costInputOf,
+  costSummary,
   errorSummary,
   formAsOf,
+  newCostDraft,
+  nextCostKey,
+  setCostKind,
+  setCostPermitted,
   setDraftPlan,
   setWithdrawalDay,
   submitEntry,
   toEntryDraft,
+  type CostDraft,
   type EntryDraft,
   type WithdrawalDraft,
 } from './entry-form'
@@ -68,6 +78,7 @@ describe('toEntryDraft', () => {
       cardAccess: null,
       withdrawals: [],
       income: null,
+      costs: [],
     })
   })
   test('F2 the Dana example', () => {
@@ -355,5 +366,349 @@ describe('the already included question', () => {
     const draft = toEntryDraft(danaPreWithdrawalSession, '2026-12-20')
     const longer = setDraftPlan(draft, '2026-12-01', 21, danaPreWithdrawalSession)
     expect(longer.withdrawals[0]?.reflected).toBe(false)
+  })
+})
+
+// ----- ticket 15: costs. Rows G1 to G20. Expected values are the PRD's literals. -----
+
+const day = (n: number) => ({ kind: 'day' as const, date: `2026-12-${String(n).padStart(2, '0')}` })
+const cost = (key: string, over: Partial<CostDraft>): CostDraft => ({ ...newCostDraft(key), ...over })
+const daily = (over: Partial<CostDraft>): Partial<CostDraft> => ({
+  when: 'daily',
+  first: day(1),
+  last: { kind: 'planEnd' },
+  ...over,
+})
+const once = (n: number, over: Partial<CostDraft>): Partial<CostDraft> => ({ when: 'once', on: day(n), ...over })
+const danaCostDrafts = (): CostDraft[] => [
+  cost('newc1', daily({ label: 'Food', amount: typed('6'), permitted: 'either' })),
+  cost('newc2', daily({ label: 'Bus', amount: typed('4'), permitted: 'cash' })),
+  cost('newc3', once(1, { label: 'Contact', amount: typed('15'), permitted: 'either' })),
+  cost(
+    'newc4',
+    once(5, { label: 'Family contribution', amount: typed('60'), permitted: 'cash', kind: 'voluntaryHousehold' }),
+  ),
+]
+const dana: EntryDraft = {
+  ...f4,
+  income: {
+    expectedOn: { kind: 'other', date: '2026-12-15' },
+    amount: { text: '', choice: 'unknown' },
+    usableOn: { kind: 'unknown' },
+    method: 'unknown',
+    confirmed: 'no',
+  },
+  costs: danaCostDrafts(),
+}
+const centsOf = (value: Projected | undefined): number | null =>
+  value !== undefined && (value.kind === 'complete' || value.kind === 'partial') ? value.cents : null
+const combinedOn = (session: Session, dayNumber: number): number | null =>
+  centsOf(forecastOf(session).result.days.find((entry) => entry.day === dayNumber)?.combined)
+const cashOnly: EntryDraft = { ...f1, cash: typed('100'), card: { text: '', choice: 'noCard' } }
+const withCosts = (base: EntryDraft, ...costs: CostDraft[]): EntryDraft => ({ ...base, costs })
+
+const named = (label: string) =>
+  withCosts(cashOnly, cost('newc1', once(3, { label, amount: typed('20'), permitted: 'cash' })))
+
+describe('costs', () => {
+  test('G1 Dana typed reproduces the loaded example', () => {
+    const { session, commands } = accepted(dana, emptySession)
+    expect(commands.map((c) => c.type)).toEqual([
+      'setPlan',
+      'setSnapshot',
+      'addCost',
+      'addCost',
+      'addCost',
+      'addCost',
+      'setIncome',
+    ])
+    expect(session).toEqual({ ...danaExampleSession, fictional: null })
+    const { input, result } = forecastOf(session)
+    expect(input).toEqual(danaOriginal)
+    expect(combinedOn(session, 7)).toBe(3300)
+    expect(combinedOn(session, 14)).toBe(-3700)
+    expect(result.firstShortDay).toEqual({ day: 11, date: '2026-12-11', cents: -700 })
+    expect(result.gapCents).toBe(3700)
+  })
+  test('G2 Renee typed reproduces the loaded example', () => {
+    const draft = withCosts(
+      cashOnly,
+      cost('newc1', daily({ label: 'Essentials', amount: typed('10'), permitted: 'cash' })),
+      cost(
+        'newc2',
+        once(9, {
+          label: 'Credit card minimum',
+          amount: typed('40'),
+          permitted: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        }),
+      ),
+    )
+    const { session } = accepted({ ...draft, cash: typed('150') }, emptySession)
+    expect(session).toEqual({ ...reneeExampleSession, fictional: null })
+    expect(combinedOn(session, 9)).toBe(2000)
+    expect(combinedOn(session, 11)).toBe(0)
+    expect(combinedOn(session, 13)).toBe(-2000)
+    expect(combinedOn(session, 14)).toBe(-3000)
+    expect(forecastOf(session).result.firstShortDay).toEqual({ day: 12, date: '2026-12-12', cents: -1000 })
+  })
+  test('G3 Food and Contact paid from the card', () => {
+    const costs = danaCostDrafts().map((c) =>
+      c.label === 'Food' || c.label === 'Contact' ? { ...c, assigned: 'card' as const } : c,
+    )
+    const draft: EntryDraft = { ...dana, cash: typed('40'), card: typed('140'), income: null, costs }
+    const { session } = accepted(draft, emptySession)
+    expect(session).toEqual({ ...danaPreWithdrawalCardFoodSession, fictional: null })
+    const { result } = forecastOf(session)
+    expect(centsOf(result.days.find((entry) => entry.day === 5)?.cash)).toBe(-4000)
+    expect(centsOf(result.days.find((entry) => entry.day === 5)?.card)).toBe(9500)
+    expect(result.pocketShortfall).toEqual({ pocket: 'cash', day: 5, date: '2026-12-05', cents: -4000 })
+  })
+  test('G4 the Dana example as cost drafts', () => {
+    const { costs } = toEntryDraft(danaExampleSession, '2026-12-01')
+    expect(costs.map((c) => c.key)).toEqual(['c1', 'c2', 'c3', 'c4'])
+    expect(costs.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4'])
+    expect(costs[0]).toEqual({
+      id: 'c1',
+      key: 'c1',
+      label: 'Food',
+      amount: { text: '$6', choice: 'typed' },
+      when: 'daily',
+      on: { kind: 'none' },
+      first: day(1),
+      last: { kind: 'planEnd' },
+      permitted: 'either',
+      assigned: 'unassigned',
+      kind: 'everyday',
+      issuer: null,
+    })
+    expect(costs[3]).toMatchObject({
+      label: 'Family contribution',
+      when: 'once',
+      on: day(5),
+      permitted: 'cash',
+      assigned: 'cash',
+      kind: 'voluntaryHousehold',
+    })
+  })
+  test('G5 the draft of a saved session submits as no change', () => {
+    const result = accepted(toEntryDraft(danaExampleSession, '2026-12-01'), danaExampleSession)
+    expect(result.commands).toEqual([])
+    expect(result.session).toBe(danaExampleSession)
+  })
+  test('G6 a changed food amount is one editCost', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    const changed = { ...draft, costs: draft.costs.map((c) => (c.key === 'c1' ? { ...c, amount: typed('5') } : c)) }
+    const result = accepted(changed, danaExampleSession)
+    expect(result.commands.map((c) => [c.type, 'id' in c ? c.id : null])).toEqual([['editCost', 'c1']])
+    expect(result.session.costs.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4'])
+    expect(result.session.costs[0]?.amount).toEqual({ kind: 'known', cents: 500 })
+  })
+  test('G7 a removed cost is one removeCost and the others keep their ids', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    const result = accepted({ ...draft, costs: draft.costs.filter((c) => c.key !== 'c3') }, danaExampleSession)
+    expect(result.commands).toEqual([{ type: 'removeCost', id: 'c3' }])
+    expect(result.session.costs.map((c) => c.id)).toEqual(['c1', 'c2', 'c4'])
+  })
+  test('G8 a one day cost needs a day, or No date yet', () => {
+    const base = cost('newc1', { label: 'Phone', amount: typed('20'), permitted: 'cash', when: 'once' })
+    expect(failed(withCosts(cashOnly, base), emptySession)).toEqual([
+      { field: 'c:newc1:on', message: 'Choose the day, or choose No date yet.' },
+    ])
+    const { session } = accepted(withCosts(cashOnly, { ...base, when: 'noDate' }), emptySession)
+    expect(forecastOf(session).result.unscheduled).toEqual([{ costId: 'c1', amount: { kind: 'known', cents: 2000 } }])
+  })
+  test('G8b a typed date left empty asks for the date', () => {
+    const draft = withCosts(
+      cashOnly,
+      cost('newc1', { label: 'Phone', amount: typed('20'), permitted: 'cash', on: { kind: 'other', date: '' } }),
+    )
+    expect(failed(draft, emptySession)).toEqual([{ field: 'c:newc1:on', message: 'Enter the date.' }])
+  })
+  test('G9 a date after the plan end is owed later', () => {
+    const draft = withCosts(
+      cashOnly,
+      cost('newc1', {
+        label: 'Deposit',
+        amount: typed('20'),
+        permitted: 'cash',
+        on: { kind: 'other', date: '2026-12-20' },
+      }),
+    )
+    const { session } = accepted(draft, emptySession)
+    const { result } = forecastOf(session)
+    expect(result.owedLater).toEqual([{ costId: 'c1', on: '2026-12-20', amount: { kind: 'known', cents: 2000 } }])
+    expect(combinedOn(session, 14)).toBe(10000)
+  })
+  test('G10 a date before Day 1 is rejected and nothing changes', () => {
+    const draft = withCosts(
+      cashOnly,
+      cost('newc1', {
+        label: 'Old',
+        amount: typed('20'),
+        permitted: 'cash',
+        on: { kind: 'other', date: '2026-11-30' },
+      }),
+    )
+    expect(failed(draft, emptySession)).toEqual([
+      { field: 'c:newc1:on', message: 'This date is before Day 1. Choose Day 1 or later.' },
+    ])
+    const result = submitEntry(draft, emptySession)
+    expect(result.ok).toBe(false)
+  })
+  test('G11 no way to pay chosen', () => {
+    const draft = withCosts(cashOnly, cost('newc1', { label: 'Phone', amount: typed('20'), ...once(3, {}) }))
+    expect(failed(draft, emptySession)).toEqual([
+      { field: 'c:newc1:permitted', message: 'Choose how this can be paid.' },
+    ])
+  })
+  test('G12 an empty label and a label of 61 characters', () => {
+    expect(failed(named(''), emptySession)).toEqual([{ field: 'c:newc1:label', message: 'Write what this cost is.' }])
+    expect(failed(named('x'.repeat(61)), emptySession)).toEqual([
+      { field: 'c:newc1:label', message: 'Keep this to 60 characters or fewer.' },
+    ])
+    expect(accepted(named('x'.repeat(60)), emptySession).session.costs).toHaveLength(1)
+  })
+  test('G13 a last day before the first day', () => {
+    const draft = withCosts(
+      cashOnly,
+      cost('newc1', {
+        label: 'Fare',
+        amount: typed('2'),
+        permitted: 'cash',
+        when: 'daily',
+        first: day(10),
+        last: day(5),
+      }),
+    )
+    expect(failed(draft, emptySession)).toEqual([
+      { field: 'c:newc1:last', message: 'The last day is before the first day.' },
+    ])
+  })
+  test('G14 setCostPermitted resets the pocket', () => {
+    const either = cost('newc1', { permitted: 'either', assigned: 'card' })
+    const changed = setCostPermitted(either, 'cash')
+    expect(changed.assigned).toBe('unassigned')
+    const built = costInputOf({ ...changed, label: 'Fare', amount: typed('2'), ...once(3, {}) })
+    expect(built.ok && built.input.assigned).toBe('cash')
+  })
+  test('G15 the issuer', () => {
+    const minimum = cost(
+      'newc1',
+      once(9, { label: 'Card', amount: typed('40'), permitted: 'cash', kind: 'currentCardMinimum' }),
+    )
+    const first = costInputOf(minimum)
+    expect(first.ok && first.input.issuer).toBe('unknown')
+    const everyday = setCostKind({ ...minimum, issuer: 'original' }, 'everyday')
+    expect(everyday.issuer).toBeNull()
+    const second = costInputOf(everyday)
+    expect(second.ok && second.input.issuer).toBe('notApplicable')
+    expect(setCostKind({ ...minimum, issuer: 'other' }, 'currentCardMinimum').issuer).toBe('other')
+  })
+  test('G16 a shorter plan than a saved cost date', () => {
+    const long: EntryDraft = {
+      ...cashOnly,
+      lengthDays: 21,
+      costs: [
+        cost('newc1', {
+          label: 'Fare',
+          amount: typed('2'),
+          permitted: 'cash',
+          when: 'daily',
+          first: day(1),
+          last: day(18),
+        }),
+      ],
+    }
+    const saved = accepted(long, emptySession).session
+    const draft = { ...toEntryDraft(saved, '2026-12-01'), lengthDays: 14 as const }
+    expect(failed(draft, saved)).toEqual([
+      {
+        field: 'lengthDays',
+        message: 'A cost or withdrawal is dated after Day 14. Change or remove it first, then choose 14 days.',
+      },
+    ])
+  })
+  test('G17 an amount marked unknown and an amount left blank are not zero', () => {
+    const unknown = cost(
+      'newc1',
+      once(3, { label: 'Phone', amount: { text: '', choice: 'unknown' }, permitted: 'cash' }),
+    )
+    const blank = cost('newc2', once(5, { label: 'Fee', amount: typed(''), permitted: 'cash' }))
+    const { session } = accepted(withCosts(cashOnly, unknown, blank), emptySession)
+    expect(session.costs.map((c) => c.amount)).toEqual([{ kind: 'unknown' }, { kind: 'notEntered' }])
+    const { result } = forecastOf(session)
+    const on = (n: number) => result.days.find((entry) => entry.day === n)?.combined
+    expect(on(2)).toEqual({ kind: 'complete', cents: 10000 })
+    expect(on(3)).toEqual({ kind: 'partial', cents: 10000, missing: [{ reason: 'costAmountMissing', costId: 'c1' }] })
+    expect(on(5)).toEqual({
+      kind: 'partial',
+      cents: 10000,
+      missing: [
+        { reason: 'costAmountMissing', costId: 'c1' },
+        { reason: 'costAmountMissing', costId: 'c2' },
+      ],
+    })
+  })
+  test('G18 a changed range and a new cost count once', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    const changed: EntryDraft = {
+      ...draft,
+      costs: [
+        ...draft.costs.map((c) => (c.key === 'c1' ? { ...c, last: day(7) } : c)),
+        cost('newc1', daily({ label: 'Food', amount: typed('4'), first: day(8), permitted: 'either' })),
+      ],
+    }
+    const result = accepted(changed, danaExampleSession)
+    expect(result.commands.map((c) => c.type)).toEqual(['editCost', 'addCost'])
+    expect(combinedOn(result.session, 7)).toBe(3300)
+    expect(combinedOn(result.session, 14)).toBe(-2300)
+    expect(forecastOf(result.session).result.firstShortDay).toEqual({ day: 12, date: '2026-12-12', cents: -700 })
+    const again = accepted(toEntryDraft(result.session, '2026-12-01'), result.session)
+    expect(again.commands).toEqual([])
+    expect(again.session).toBe(result.session)
+  })
+  test('G19 a bank-only cost stays unresolved and unassigned', () => {
+    const rent = cost('newc1', once(3, { label: 'Rent', amount: typed('20'), permitted: 'otherOrBank' }))
+    const { session } = accepted(withCosts(cashOnly, rent), emptySession)
+    expect(session.costs[0]?.assigned).toBe('unassigned')
+    const { result } = forecastOf(session)
+    expect(result.unresolved).toEqual([{ costId: 'c1', why: 'needsBankOrOther' }])
+    for (const entry of result.days) {
+      expect(entry.cash).toEqual({ kind: 'complete', cents: 10000 })
+      if (entry.day < 3) expect(entry.combined).toEqual({ kind: 'complete', cents: 10000 })
+      else
+        expect(entry.combined).toEqual({
+          kind: 'partial',
+          cents: 8000,
+          missing: [{ reason: 'methodUnresolved', costId: 'c1' }],
+        })
+    }
+  })
+  test('G20 a bad amount is the only error while a label waits for apply', () => {
+    const costs = danaCostDrafts().map((c) =>
+      c.label === 'Food' ? { ...c, amount: typed('abc') } : c.label === 'Bus' ? { ...c, label: '' } : c,
+    )
+    expect(failed({ ...dana, costs }, emptySession)).toEqual([
+      { field: 'c:newc1:amount', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
+    ])
+  })
+  test('G22 a closed row reads its words, or not finished', () => {
+    const plan = { start: '2026-12-01', lengthDays: 14 as const }
+    const food = danaCostDrafts()[0] ?? newCostDraft('newc1')
+    expect(costSummary(food, plan)).toBe(
+      '$6; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash or card; Paid from: Not decided; Kind: Everyday (food, transport or contact)',
+    )
+    expect(costSummary({ ...food, permitted: null }, plan)).toBe('not finished')
+    expect(costSummary(food, null)).toBe('not finished')
+  })
+  test('G21 each new key is unused, and a plan change drops days outside it', () => {
+    expect(nextCostKey([])).toBe('newc1')
+    expect(nextCostKey([cost('c1', {}), cost('newc1', {}), cost('newc3', {})])).toBe('newc4')
+    const long = { ...f1, lengthDays: 21 as const, costs: [cost('newc1', daily({ last: day(18) }))] }
+    const short = setDraftPlan(long, '2026-12-01', 14)
+    expect(short.costs[0]?.last).toEqual({ kind: 'none' })
+    expect(short.costs[0]?.first).toEqual(day(1))
   })
 })

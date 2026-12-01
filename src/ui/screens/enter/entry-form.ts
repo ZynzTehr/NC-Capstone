@@ -4,16 +4,25 @@ import {
   addDays,
   apply,
   dayOf,
+  describeCost,
   isLocalDate,
   type Amount,
+  type AssignedPocket,
   type CardAccess,
   type Command,
+  type CostId,
+  type CostInput,
+  type CostKind,
+  type DatedCost,
   type DateValue,
   type IncomeExpectation,
   type LocalDate,
   type PayMethod,
+  type PermittedMethod,
   type PlanWindow,
   type Rejection,
+  type ReturnSchedule,
+  type Schedule,
   type Session,
   type Tri,
   type Withdrawal,
@@ -36,6 +45,20 @@ export type IncomeDraft = {
   method: PayMethod
   confirmed: Tri
 }
+export type CostDraft = {
+  id: CostId | null // null for one not saved yet
+  key: string // the id, or 'newc1', 'newc2' and so on for an unsaved one
+  label: string
+  amount: MoneyDraft
+  when: 'once' | 'daily' | 'noDate'
+  on: DayDraft // read when `when` is 'once'
+  first: DayDraft // read when `when` is 'daily'
+  last: DayDraft // read when `when` is 'daily'
+  permitted: PermittedMethod | null // null means not chosen yet
+  assigned: AssignedPocket // read when permitted is 'either'
+  kind: CostKind
+  issuer: 'original' | 'other' | 'unknown' | null // read when kind is 'currentCardMinimum'
+}
 export type EntryDraft = {
   planLocked: boolean
   start: string // the DateField value. '' while empty
@@ -47,6 +70,7 @@ export type EntryDraft = {
   cardAccess: CardAccess | null // null means not answered
   withdrawals: WithdrawalDraft[]
   income: IncomeDraft | null
+  costs: CostDraft[]
 }
 
 export type FieldKey = string
@@ -61,6 +85,73 @@ function dayDraftOfDate(plan: PlanWindow | null, date: LocalDate): DayDraft {
 
 function dayDraftOfValue(plan: PlanWindow | null, value: DateValue): DayDraft {
   return value.kind === 'unknown' ? { kind: 'unknown' } : dayDraftOfDate(plan, value.date)
+}
+
+export function newCostDraft(key: string): CostDraft {
+  return {
+    id: null,
+    key,
+    label: '',
+    amount: { ...BLANK },
+    when: 'once',
+    on: { kind: 'none' },
+    first: { kind: 'none' },
+    last: { kind: 'planEnd' },
+    permitted: null,
+    assigned: 'unassigned',
+    kind: 'everyday',
+    issuer: null,
+  }
+}
+
+/** The key the next unsaved cost takes: 'newc1', then 'newc2' and so on, never one already in the draft. */
+export function nextCostKey(costs: CostDraft[]): string {
+  let highest = 0
+  for (const cost of costs) {
+    const match = /^newc(\d+)$/.exec(cost.key)
+    if (match?.[1] !== undefined) highest = Math.max(highest, Number(match[1]))
+  }
+  return `newc${highest + 1}`
+}
+
+export function setCostPermitted(cost: CostDraft, permitted: PermittedMethod): CostDraft {
+  return { ...cost, permitted, assigned: 'unassigned' }
+}
+
+export function setCostKind(cost: CostDraft, kind: CostKind): CostDraft {
+  return { ...cost, kind, issuer: kind === 'currentCardMinimum' ? cost.issuer : null }
+}
+
+function costDraftOf(plan: PlanWindow | null, stored: DatedCost): CostDraft {
+  const { schedule } = stored
+  let when: CostDraft['when'] = 'noDate'
+  let on: DayDraft = { kind: 'none' }
+  let first: DayDraft = { kind: 'none' }
+  let last: DayDraft = { kind: 'planEnd' }
+  if (schedule.kind === 'once') {
+    if (schedule.on.kind === 'known') {
+      when = 'once'
+      on = dayDraftOfDate(plan, schedule.on.date)
+    }
+  } else {
+    when = 'daily'
+    first = dayDraftOfDate(plan, schedule.first)
+    last = schedule.last.kind === 'planEnd' ? { kind: 'planEnd' } : dayDraftOfDate(plan, schedule.last.date)
+  }
+  return {
+    id: stored.id,
+    key: stored.id,
+    label: stored.label,
+    amount: draftOfAmount(stored.amount),
+    when,
+    on,
+    first,
+    last,
+    permitted: stored.permitted,
+    assigned: stored.assigned,
+    kind: stored.kind,
+    issuer: stored.issuer === 'notApplicable' ? null : stored.issuer,
+  }
 }
 
 export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
@@ -98,6 +189,7 @@ export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
             method: income.method,
             confirmed: income.confirmed,
           },
+    costs: session.costs.map((stored) => costDraftOf(plan, stored)),
   }
 }
 
@@ -150,6 +242,12 @@ export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: 14 | 
             expectedOn: keepIfInside(plan, draft.income.expectedOn),
             usableOn: keepIfInside(plan, draft.income.usableOn),
           },
+    costs: draft.costs.map((cost) => ({
+      ...cost,
+      on: keepIfInside(plan, cost.on),
+      first: keepIfInside(plan, cost.first),
+      last: keepIfInside(plan, cost.last),
+    })),
   }
 }
 
@@ -243,7 +341,64 @@ function formErrors(draft: EntryDraft, session: Session): FieldError[] {
     amountError('pay:amount', draft.income.amount, errors)
     dayError('pay:usableOn', draft.income.usableOn, errors, null)
   }
+  for (const cost of draft.costs) {
+    const built = costInputOf(cost)
+    if (!built.ok) errors.push(...built.errors)
+  }
   return errors
+}
+
+function pickedDay(value: DayDraft): LocalDate | null {
+  return value.kind === 'day' || value.kind === 'other' ? value.date : null
+}
+
+/** The checks on one cost that need no session, in the order of the fields, and the input they build. */
+export function costInputOf(cost: CostDraft): { ok: true; input: CostInput } | { ok: false; errors: FieldError[] } {
+  const base = `c:${cost.key}`
+  const errors: FieldError[] = []
+  const amount = amountOfDraft(cost.amount)
+  if (!amount.ok) errors.push({ field: `${base}:amount`, message: parseMessage(amount.error) })
+  let schedule: Schedule | null = null
+  if (cost.when === 'noDate') {
+    schedule = { kind: 'once', on: { kind: 'unknown' } }
+  } else if (cost.when === 'once') {
+    const date = pickedDay(cost.on)
+    if (cost.on.kind === 'other' && cost.on.date === '')
+      errors.push({ field: `${base}:on`, message: 'Enter the date.' })
+    else if (date === null) errors.push({ field: `${base}:on`, message: 'Choose the day, or choose No date yet.' })
+    else schedule = { kind: 'once', on: { kind: 'known', date } }
+  } else {
+    const first = pickedDay(cost.first)
+    if (first === null) errors.push({ field: `${base}:first`, message: 'Choose the first day.' })
+    const lastDay = pickedDay(cost.last)
+    if (cost.last.kind !== 'planEnd' && lastDay === null)
+      errors.push({ field: `${base}:last`, message: 'Choose the last day.' })
+    if (first !== null && (cost.last.kind === 'planEnd' || lastDay !== null)) {
+      schedule = {
+        kind: 'daily',
+        first,
+        last: cost.last.kind === 'planEnd' || lastDay === null ? { kind: 'planEnd' } : { kind: 'date', date: lastDay },
+      }
+    }
+  }
+  if (cost.permitted === null) errors.push({ field: `${base}:permitted`, message: 'Choose how this can be paid.' })
+  if (!amount.ok || schedule === null || cost.permitted === null) return { ok: false, errors }
+  let assigned: AssignedPocket = 'unassigned'
+  if (cost.permitted === 'cash') assigned = 'cash'
+  else if (cost.permitted === 'card') assigned = 'card'
+  else if (cost.permitted === 'either') assigned = cost.assigned
+  return {
+    ok: true,
+    input: {
+      label: cost.label,
+      amount: amount.amount,
+      schedule,
+      permitted: cost.permitted,
+      assigned,
+      kind: cost.kind,
+      issuer: cost.kind === 'currentCardMinimum' ? (cost.issuer ?? 'unknown') : 'notApplicable',
+    },
+  }
 }
 
 function sameAmount(a: Amount, b: Amount): boolean {
@@ -281,7 +436,36 @@ function knownDay(value: DayDraft): LocalDate {
   throw new Error('entry-form: a withdrawal without a day reached the commands')
 }
 
-type Origin = { part: 'plan' } | { part: 'snapshot' } | { part: 'withdrawal'; key: string } | { part: 'income' }
+type Origin =
+  | { part: 'plan' }
+  | { part: 'snapshot' }
+  | { part: 'withdrawal'; key: string }
+  | { part: 'income' }
+  | { part: 'cost'; key: string }
+
+function sameSchedule(a: Schedule, b: Schedule): boolean {
+  if (a.kind === 'once') return b.kind === 'once' && sameDate(a.on, b.on)
+  if (b.kind !== 'daily' || a.first !== b.first) return false
+  return a.last.kind === 'planEnd' ? b.last.kind === 'planEnd' : b.last.kind === 'date' && a.last.date === b.last.date
+}
+
+function sameCost(stored: DatedCost, input: CostInput): boolean {
+  return (
+    stored.label === input.label.trim() &&
+    sameAmount(stored.amount, input.amount) &&
+    sameSchedule(stored.schedule, input.schedule) &&
+    stored.permitted === input.permitted &&
+    stored.assigned === input.assigned &&
+    stored.kind === input.kind &&
+    stored.issuer === input.issuer
+  )
+}
+
+function costInputOrThrow(cost: CostDraft): CostInput {
+  const built = costInputOf(cost)
+  if (!built.ok) throw new Error('entry-form: a cost that failed its check reached the commands')
+  return built.input
+}
 
 function cashReceivedOf(w: WithdrawalDraft): number {
   const amount = amountOf(w.cashReceived)
@@ -301,6 +485,11 @@ function buildCommands(draft: EntryDraft, session: Session): { commands: Command
   const add = (command: Command, origin: Origin): void => {
     commands.push(command)
     origins.push(origin)
+  }
+
+  const keptCosts = new Set(draft.costs.flatMap((c) => (c.id === null ? [] : [c.id])))
+  for (const stored of session.costs) {
+    if (!keptCosts.has(stored.id)) add({ type: 'removeCost', id: stored.id }, { part: 'cost', key: stored.id })
   }
 
   const kept = new Set(draft.withdrawals.flatMap((w) => (w.id === null ? [] : [w.id])))
@@ -357,6 +546,18 @@ function buildCommands(draft: EntryDraft, session: Session): { commands: Command
     }
   }
 
+  for (const cost of draft.costs) {
+    if (cost.id === null) continue
+    const input = costInputOrThrow(cost)
+    const stored = session.costs.find((entry) => entry.id === cost.id)
+    if (stored === undefined || !sameCost(stored, input)) {
+      add({ type: 'editCost', id: cost.id, cost: input }, { part: 'cost', key: cost.key })
+    }
+  }
+  for (const cost of draft.costs) {
+    if (cost.id === null) add({ type: 'addCost', cost: costInputOrThrow(cost) }, { part: 'cost', key: cost.key })
+  }
+
   if (draft.income === null) {
     if (session.income !== null) add({ type: 'clearIncome' }, { part: 'income' })
   } else {
@@ -392,6 +593,8 @@ function firstField(origin: Origin): FieldKey {
       return `w:${origin.key}:on`
     case 'income':
       return 'pay:expectedOn'
+    case 'cost':
+      return `c:${origin.key}:label`
     default:
       throw new Error('entry-form: unrecognised origin')
   }
@@ -408,7 +611,7 @@ function fieldOfName(origin: Origin, name: string): FieldKey {
     case 'card':
       return 'card'
     case 'amount':
-      return 'pay:amount'
+      return origin.part === 'cost' ? `c:${origin.key}:amount` : 'pay:amount'
     case 'expectedOn':
       return 'pay:expectedOn'
     case 'usableOn':
@@ -417,6 +620,9 @@ function fieldOfName(origin: Origin, name: string): FieldKey {
     case 'fee':
     case 'cashReceived':
       return origin.part === 'withdrawal' ? `w:${origin.key}:${name}` : firstField(origin)
+    case 'first':
+    case 'last':
+      return origin.part === 'cost' ? `c:${origin.key}:${name}` : firstField(origin)
     default:
       return firstField(origin)
   }
@@ -453,6 +659,7 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
             'A cost or withdrawal is dated after Day 14. Change or remove it first, then choose 14 days.',
           )
     case 'dateBeforePlanStart':
+      if (origin.part === 'cost') return at(`c:${origin.key}:on`, 'This date is before Day 1. Choose Day 1 or later.')
       if (origin.part !== 'plan') return at(firstField(origin), MESSAGE_GENERIC)
       // apply checks the early cost before it checks that a stored plan is in use. A stored plan with a cost
       // dated before the new Day 1 is also a plan in use, so the message for Day 1 in use is the true one.
@@ -472,6 +679,22 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
       )
     case 'reflectedNotAnswered':
       return at(withdrawalField('reflected'), MESSAGE_REFLECTED)
+    case 'labelEmpty':
+      return at(firstField(origin), 'Write what this cost is.')
+    case 'labelTooLong':
+      return at(firstField(origin), 'Keep this to 60 characters or fewer.')
+    case 'dayOutsidePlan':
+      return at(fieldOfName(origin, rejection.field === 'last' ? 'last' : 'first'), 'Choose a day inside the plan.')
+    case 'rangeReversed':
+      return at(
+        origin.part === 'cost' ? `c:${origin.key}:last` : firstField(origin),
+        'The last day is before the first day.',
+      )
+    case 'assignmentNotPermitted':
+      return at(
+        origin.part === 'cost' ? `c:${origin.key}:assigned` : firstField(origin),
+        'This cost cannot be paid from that pocket. Choose again.',
+      )
     default:
       return at(firstField(origin), MESSAGE_GENERIC)
   }
@@ -492,4 +715,18 @@ export function submitEntry(draft: EntryDraft, session: Session): SubmitResult {
     current = result.session
   }
   return { ok: true, session: current, commands }
+}
+
+function returnScheduleOf(schedule: Schedule): ReturnSchedule {
+  if (schedule.kind === 'daily') return schedule
+  return schedule.on.kind === 'known' ? { kind: 'once', on: schedule.on.date } : { kind: 'noDate' }
+}
+
+/** The words of a closed cost row: `describeCost` for the input the draft builds, or `not finished` when the draft
+ *  fails its checks or the plan has no valid Day 1. */
+export function costSummary(cost: CostDraft, plan: PlanWindow | null): string {
+  const built = costInputOf(cost)
+  if (!built.ok || plan === null) return 'not finished'
+  const { input } = built
+  return describeCost({ ...input, schedule: returnScheduleOf(input.schedule) }, plan)
 }

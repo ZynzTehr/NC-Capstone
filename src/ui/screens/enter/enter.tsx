@@ -1,6 +1,6 @@
 // src/ui/screens/enter/enter.tsx
-// The Enter money and costs screen. Ticket 15 adds the costs section below the pay section.
-import { useState, type ReactElement, type ReactNode } from 'react'
+// The Enter money and costs screen: plan dates, balances, withdrawals, expected pay and costs.
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import {
   cardAccessWords,
   dayLabel,
@@ -32,14 +32,18 @@ import {
   errorSummary,
   asksReflected,
   formAsOf,
+  newCostDraft,
+  nextCostKey,
   setDraftPlan,
   setWithdrawalDay,
   submitEntry,
   toEntryDraft,
+  type CostDraft,
   type EntryDraft,
   type IncomeDraft,
   type WithdrawalDraft,
 } from './entry-form'
+import { ADD_ID, CostsSection } from './costs-section'
 import styles from './enter.module.css'
 import { transferOf } from './transfer'
 
@@ -91,19 +95,57 @@ export function Enter(): ReactElement {
   })
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const [summary, setSummary] = useState('')
+  const [openCost, setOpenCost] = useState<string | null>(null)
+  // The field to focus once the next render has put it on the page.
+  const pendingFocus = useRef<string | null>(null)
   const { draft } = slot
+
+  useEffect(() => {
+    const key = pendingFocus.current
+    if (key === null) return
+    pendingFocus.current = null
+    focusField(key)
+  })
 
   const keep = (next: EntryDraftSlot): void => {
     setSlot(next)
     entry.write(next)
   }
-  const change = (next: EntryDraft, field?: string): void => {
+  const change = (next: EntryDraft, field?: string | string[]): void => {
     keep({ ...slot, draft: next })
-    if (field === undefined || !errors.has(field)) return
+    const cleared = field === undefined ? [] : typeof field === 'string' ? [field] : field
+    if (!cleared.some((key) => errors.has(key))) return
     const rest = new Map(errors)
-    rest.delete(field)
+    for (const key of cleared) rest.delete(key)
     setErrors(rest)
     if (rest.size === 0) setSummary('')
+  }
+  const changeCost = (next: CostDraft, clear: string[]): void =>
+    change({ ...draft, costs: draft.costs.map((c) => (c.key === next.key ? next : c)) }, clear)
+  const removeCost = (key: string): void => {
+    const prefix = `c:${key}:`
+    const rest = new Map([...errors].filter(([field]) => !field.startsWith(prefix)))
+    keep({ ...slot, draft: { ...draft, costs: draft.costs.filter((c) => c.key !== key) } })
+    if (rest.size !== errors.size) {
+      setErrors(rest)
+      if (rest.size === 0) setSummary('')
+    }
+    if (openCost === key) setOpenCost(null)
+    pendingFocus.current = ADD_ID
+  }
+  const openRow = (key: string): void => {
+    setOpenCost(key)
+    pendingFocus.current = `c:${key}:label`
+  }
+  const closeRow = (key: string): void => {
+    setOpenCost(null)
+    pendingFocus.current = `c:${key}:change`
+  }
+  const addCost = (): void => {
+    const key = nextCostKey(draft.costs)
+    keep({ ...slot, draft: { ...draft, costs: [...draft.costs, newCostDraft(key)] } })
+    setOpenCost(key)
+    pendingFocus.current = `c:${key}:label`
   }
   const changeWithdrawal = (key: string, patch: Partial<WithdrawalDraft>, field: string): void =>
     change({ ...draft, withdrawals: draft.withdrawals.map((w) => (w.key === key ? { ...w, ...patch } : w)) }, field)
@@ -121,7 +163,12 @@ export function Enter(): ReactElement {
       setErrors(new Map(result.errors.map((error) => [error.field, error.message])))
       setSummary(errorSummary(result.errors.length))
       const first = result.errors[0]
-      if (first !== undefined) focusField(first.field)
+      if (first !== undefined) {
+        // A cost row that is closed opens first, and focus moves once its field is on the page.
+        const owner = /^c:([^:]+):/.exec(first.field)?.[1]
+        if (owner !== undefined) setOpenCost(owner)
+        pendingFocus.current = first.field
+      }
       return
     }
     for (const command of result.commands) {
@@ -364,6 +411,20 @@ export function Enter(): ReactElement {
             </button>
           </fieldset>
         )}
+      </Section>
+
+      <Section id="costs" heading="Costs I need to cover">
+        <CostsSection
+          costs={draft.costs}
+          plan={plan}
+          errors={errors}
+          open={openCost}
+          onOpen={openRow}
+          onClose={closeRow}
+          onChange={changeCost}
+          onRemove={removeCost}
+          onAdd={addCost}
+        />
       </Section>
 
       <output className={styles.summary}>{summary}</output>

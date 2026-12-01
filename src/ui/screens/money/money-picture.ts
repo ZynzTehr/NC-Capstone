@@ -6,7 +6,7 @@ import {
   formatAmount,
   formatMoney,
   toForecastInput,
-  type AssignedPocket,
+  assignedWords,
   cardAccessWords,
   type CostId,
   type DatedCost,
@@ -14,12 +14,12 @@ import {
   type ForecastResult,
   type MoneyText,
   payMethodWords,
-  type PermittedMethod,
+  permittedWords,
   type PlanWindow,
   type Projected,
   type Session,
   triWords,
-  type UnresolvedWhy,
+  unresolvedWords,
 } from '../../../packages/domain'
 
 export type PictureFigure = { label: string; money: MoneyText }
@@ -54,21 +54,6 @@ const DANA_NOTE =
 const RENEE_NOTE =
   'Fictional example. It assumes the card minimum can be paid from cash with no added fee. A real issuer may not accept cash.'
 
-const PERMITTED_WORDS: Record<PermittedMethod, string> = {
-  cash: 'Cash only',
-  card: 'Card only',
-  either: 'Cash or card',
-  otherOrBank: 'Needs a bank or another way',
-  unknown: "I don't know",
-}
-const ASSIGNED_WORDS: Record<AssignedPocket, string> = { cash: 'Cash', card: 'Card', unassigned: 'Not decided' }
-const UNRESOLVED_WORDS: Record<UnresolvedWhy, string> = {
-  unassigned: 'not assigned to cash or card',
-  needsBankOrOther: 'needs a bank or another way to pay',
-  methodUnknown: 'way to pay not known',
-  cardNotUsable: 'set to card, and no card can be used',
-}
-
 function dateText(plan: PlanWindow, value: DateValue): string {
   return value.kind === 'known' ? dayLabel(plan, value.date) : "I don't know"
 }
@@ -84,8 +69,8 @@ function whenPart(cost: DatedCost, plan: PlanWindow, planEnd: string): string {
 }
 
 function payPart(cost: DatedCost): string {
-  const base = `Can be paid by: ${PERMITTED_WORDS[cost.permitted]}`
-  return cost.permitted === 'either' ? `${base}. Paid from: ${ASSIGNED_WORDS[cost.assigned]}` : base
+  const base = `Can be paid by: ${permittedWords[cost.permitted]}`
+  return cost.permitted === 'either' ? `${base}. Paid from: ${assignedWords[cost.assigned]}` : base
 }
 
 function costLine(cost: DatedCost, plan: PlanWindow, planEnd: string): string {
@@ -177,7 +162,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     firstShort,
     noShortLine: firstShort === null ? noShortFor(result) : null,
     pocketShort,
-    unresolved: result.unresolved.map((entry) => `${label(entry.costId)}: ${UNRESOLVED_WORDS[entry.why]}.`),
+    unresolved: result.unresolved.map((entry) => `${label(entry.costId)}: ${unresolvedWords[entry.why]}.`),
     countedLabel: `Counted on ${at(snapshot.asOf)}${time === null ? '' : `, ${time}`}`,
     cash: formatAmount(snapshot.cash),
     card: formatAmount(snapshot.card.amount),
