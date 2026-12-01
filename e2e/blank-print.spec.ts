@@ -107,10 +107,13 @@ test('P4 rows and sections do not split under print media', async ({ page, a11y 
   await openPreview(page)
   await page.emulateMedia({ media: 'print' })
   const values = await page.evaluate(() => ({
-    sections: [...document.querySelectorAll('[data-sheet-section]')].map((el) => getComputedStyle(el).breakInside),
+    // The day table and the return block are each taller than a page, so they may break between rows.
+    sections: [...document.querySelectorAll('[data-sheet-section]')]
+      .filter((el) => !['sheet-costs', 'sheet-returnBlock'].includes(el.getAttribute('aria-labelledby') ?? ''))
+      .map((el) => getComputedStyle(el).breakInside),
     rows: [...document.querySelectorAll('[data-sheet-row]')].map((el) => getComputedStyle(el).breakInside),
   }))
-  expect(values.sections).toHaveLength(8)
+  expect(values.sections).toHaveLength(6)
   expect(values.rows.length).toBeGreaterThan(80)
   expect(new Set([...values.sections, ...values.rows])).toEqual(new Set(['avoid']))
 })
@@ -211,8 +214,8 @@ test('P9 the blank sheet prints to a PDF, and its pages are counted', async ({ p
   expect(statSync(PDF_PATH).size).toBeGreaterThan(0)
   const pages = pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)?.length ?? 0
   test.info().annotations.push({ type: 'pdf-pages', description: String(pages) })
-  // The default mechanism prints the blank sheet on 11 pages. A layout change that adds or drops one is noticed here.
-  expect(pages).toBe(11)
+  // The default mechanism prints the blank sheet on 10 pages. A layout change that adds or drops one is noticed here.
+  expect(pages).toBe(10)
 })
 
 test('P11 Back, Forward and a reload', async ({ page, a11y }) => {
@@ -250,4 +253,46 @@ test('P12 the entry holds only the marker, a screen id and the load id', async (
   expect(shape(await read())).toEqual({ keys: ['app', 'load', 'screen'], screen: 'copy' })
   const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)
   expect(stored).toBe(0)
+})
+
+test('P13 the foot action on the preview shows a fresh blank sheet', async ({ page, a11y }) => {
+  a11y.notApplicable('P13 repeats the preview, which P2 checks')
+  await openPreview(page)
+  await page.getByRole('button', { name: 'Print this sheet' }).click()
+  await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
+  await page.locator('footer').getByRole('button', { name: 'Blank sheet to print' }).click()
+  await expect(page.getByRole('status')).toHaveText('')
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+})
+
+test('P14 no two regions on the preview share a name', async ({ page, a11y }) => {
+  a11y.notApplicable('P14 repeats the preview, which P2 checks')
+  await openPreview(page)
+  const names = await page.evaluate(() =>
+    [...document.querySelectorAll('section[aria-label], section[aria-labelledby]')].map((el) => {
+      const labelled = el.getAttribute('aria-labelledby')
+      return (
+        el.getAttribute('aria-label') ??
+        (labelled === null ? '' : (document.getElementById(labelled)?.textContent ?? ''))
+      )
+    }),
+  )
+  expect(names.length).toBeGreaterThan(8)
+  expect(new Set(names).size).toBe(names.length)
+})
+
+test('P15 the footer never cuts text, even with a long versions list', async ({ page, a11y }) => {
+  a11y.notApplicable('P15 repeats the preview, which P2 checks')
+  await openPreview(page)
+  await page.emulateMedia({ media: 'print' })
+  const longList = Array.from({ length: 30 }, (_, index) => `record${index} v${index}`).join(', ')
+  expect(longList.length).toBeGreaterThanOrEqual(300)
+  const found = await page.locator('[data-sheet-footer]').evaluate((footer, list) => {
+    footer.textContent = `Versions: ${list} · Self-prepared and user-reported`
+    const style = getComputedStyle(footer)
+    return { overflow: style.overflow, clipped: footer.scrollHeight > footer.clientHeight }
+  }, longList)
+  expect(found).toEqual({ overflow: 'visible', clipped: false })
+  await expect(page.locator('[data-sheet-footer]')).toContainText('Self-prepared and user-reported')
 })

@@ -244,8 +244,6 @@
 
   .footer {
     bottom: 0;
-    height: 14mm;
-    overflow: hidden;
     line-height: 1.2;
   }
 
@@ -285,8 +283,17 @@
     height: 10mm;
   }
 
-  .spacerBottom {
+  /* Three lines of footer at 12pt and a line height of 1.2 are about 15.5mm. The spacer adds 1.5mm of air above the rule. */
+  .three {
     height: 17mm;
+  }
+
+  .five {
+    height: 28mm;
+  }
+
+  .eight {
+    height: 44mm;
   }
 
   .heading {
@@ -308,6 +315,10 @@
   .section {
     break-inside: avoid;
     margin-bottom: 4mm;
+  }
+
+  .breaks {
+    break-inside: auto;
   }
 
   .row,

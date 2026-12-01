@@ -3,7 +3,6 @@
 import type { ReactElement } from 'react'
 import { name } from '../../../app.config'
 import {
-  SELF_PREPARED_LINE,
   type Block,
   type Cell,
   type LineValue,
@@ -11,6 +10,7 @@ import {
   type SheetModel,
   type SheetSection,
 } from '../../packages/sheets/index'
+import { footerRoom, footerText } from './footer-text'
 import styles from './sheet-view.module.css'
 
 /** A kind this file does not draw is a compile error here, and an error at run time. */
@@ -27,8 +27,8 @@ function CellView(props: { cell: Cell }): ReactElement {
       return (
         <span className={styles.money}>
           <strong className={styles.figure}>{cell.figure}</strong>
-          {cell.lines.map((line) => (
-            <span key={line} className={styles.moneyLine}>
+          {cell.lines.map((line, index) => (
+            <span key={`${index}-${line}`} className={styles.moneyLine}>
               {line}
             </span>
           ))}
@@ -101,8 +101,8 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
       return (
         <div className={styles.fields}>
           {block.heading === null ? null : <h3 className={styles.blockHeading}>{block.heading}</h3>}
-          {block.rows.map((row) => (
-            <div key={row.label} data-sheet-row="" className={`${styles.row} ${styles.field}`}>
+          {block.rows.map((row, index) => (
+            <div key={`${index}-${row.label}`} data-sheet-row="" className={`${styles.row} ${styles.field}`}>
               <div>
                 <strong>{row.label}</strong>
                 {row.hint === null ? null : <span className={styles.hint}>{row.hint}</span>}
@@ -116,7 +116,7 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
       )
     case 'numbered':
       return (
-        <Scroller label={props.heading}>
+        <Scroller label={`${props.heading}, the lines to copy`}>
           <table className={styles.table}>
             <thead className={styles.head}>
               <tr>
@@ -127,8 +127,8 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
               </tr>
             </thead>
             <tbody>
-              {block.lines.map((line) => (
-                <NumberedRow key={line.number} line={line} newValuesColumn={block.newValuesColumn} />
+              {block.lines.map((line, index) => (
+                <NumberedRow key={`${index}-${line.number}`} line={line} newValuesColumn={block.newValuesColumn} />
               ))}
             </tbody>
           </table>
@@ -141,8 +141,8 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
             <caption className={styles.caption}>{block.caption}</caption>
             <thead className={styles.head}>
               <tr>
-                {block.columns.map((column) => (
-                  <th key={column} scope="col">
+                {block.columns.map((column, index) => (
+                  <th key={`${index}-${column}`} scope="col">
                     {column}
                   </th>
                 ))}
@@ -174,8 +174,8 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
     case 'checklist':
       return (
         <ul className={styles.checklist}>
-          {block.items.map((item) => (
-            <li key={item} data-sheet-row="" className={styles.item}>
+          {block.items.map((item, index) => (
+            <li key={`${index}-${item}`} data-sheet-row="" className={styles.item}>
               <span className={styles.box} />
               {item}
             </li>
@@ -194,6 +194,9 @@ function BlockView(props: { block: Block; heading: string }): ReactElement {
   }
 }
 
+/** Sections taller than a page. Pushing one whole to the next page would only waste a page, so it may break between rows. */
+const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs', 'returnBlock']
+
 function SectionView(props: { section: SheetSection }): ReactElement {
   const { section } = props
   const headingId = `sheet-${section.id}`
@@ -201,13 +204,13 @@ function SectionView(props: { section: SheetSection }): ReactElement {
     <section
       aria-labelledby={headingId}
       data-sheet-section=""
-      className={`${styles.section} ${section.boxed ? styles.boxed : ''}`}
+      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) ? styles.breaks : ''}`}
     >
       <h2 id={headingId} className={styles.heading}>
         {section.heading}
       </h2>
       {section.blocks.map((block, index) => (
-        <BlockView key={index} block={block} heading={section.heading} />
+        <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} />
       ))}
     </section>
   )
@@ -216,11 +219,7 @@ function SectionView(props: { section: SheetSection }): ReactElement {
 export function SheetView(props: { sheet: SheetModel }): ReactElement {
   const { sheet } = props
   const { footer } = sheet
-  const versions =
-    footer.versions.length === 0
-      ? []
-      : [`Versions: ${footer.versions.map((entry) => `${entry.id} v${entry.version}`).join(', ')}`]
-  const footerText = [footer.siteUrl, `Print date: ${footer.printDate}`, ...versions, SELF_PREPARED_LINE].join(' · ')
+  const room = footerRoom(footer)
   return (
     <div className={styles.sheet}>
       <div data-sheet-strip="" className={styles.strip}>
@@ -243,12 +242,12 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
         </tbody>
         <tfoot className={styles.wrapperFoot}>
           <tr>
-            <td aria-hidden="true" className={styles.spacerBottom} />
+            <td aria-hidden="true" className={`${styles.spacerBottom} ${styles[room]}`} />
           </tr>
         </tfoot>
       </table>
       <div data-sheet-footer="" className={styles.footer}>
-        {footerText}
+        {footerText(footer)}
       </div>
     </div>
   )

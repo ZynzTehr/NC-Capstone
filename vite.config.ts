@@ -133,6 +133,16 @@ export default defineConfig({
         },
       },
       {
+        // A scrollable table region must be reachable by keyboard, so a section may take a tab stop here and nowhere else.
+        files: ['src/ui/parts/sheet-view.tsx'],
+        rules: {
+          'jsx-a11y/no-noninteractive-tabindex': [
+            'error',
+            { tags: ['section'], roles: [], allowExpressionValues: false },
+          ],
+        },
+      },
+      {
         files: SHELL_FILES,
         rules: {
           'no-restricted-globals': ['error', ...BANNED_GLOBALS],
@@ -170,8 +180,7 @@ export default defineConfig({
       'jsx-a11y/no-aria-hidden-on-focusable': 'error',
       'jsx-a11y/no-autofocus': 'error',
       'jsx-a11y/no-distracting-elements': 'error',
-      // A scrollable region must be reachable by keyboard, so tabIndex is allowed on a section and nowhere else.
-      'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: ['section'], roles: [], allowExpressionValues: false }],
+      'jsx-a11y/no-noninteractive-tabindex': 'error',
       'jsx-a11y/no-redundant-roles': 'error',
       'jsx-a11y/no-static-element-interactions': 'error',
       'jsx-a11y/prefer-tag-over-role': 'error',

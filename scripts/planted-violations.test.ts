@@ -1,7 +1,7 @@
 // scripts/planted-violations.test.ts
 // Plants each Oxlint-held form in a file named zz-planted.*, expects vp lint to fail on that rule, and deletes the file.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 
@@ -132,17 +132,18 @@ describe('review fixes: other script extensions and aliased holders', () => {
 const planted = (tag: string) =>
   `import type { ReactElement } from 'react'\nexport function Planted(): ReactElement {\n  return <${tag} tabIndex={0} aria-label="x">x</${tag}>\n}\n`
 
-describe('tabIndex 0 is allowed on a section and nowhere else', () => {
-  for (const tag of ['div', 'p']) {
-    test(`${tag} fails`, () => {
+describe('tabIndex 0 is allowed on a section in the sheet view and nowhere else', () => {
+  for (const tag of ['div', 'p', 'section']) {
+    test(`${tag} in another file fails`, () => {
       const result = lint('src/ui/zz-planted.tsx', planted(tag))
       expect(result.status).not.toBe(0)
       expect(result.output).toContain('no-noninteractive-tabindex')
     })
   }
-  test('section passes', () => {
-    const result = lint('src/ui/zz-planted.tsx', planted('section'))
-    expect(result.output).not.toContain('no-noninteractive-tabindex')
+  test('the sheet view, which has a section with a tab stop, passes', () => {
+    expect(readFileSync('src/ui/parts/sheet-view.tsx', 'utf8')).toContain('<section tabIndex={0}')
+    const result = spawnSync('vp', ['lint', 'src/ui/parts/sheet-view.tsx'], { encoding: 'utf8' })
+    expect(`${result.stdout}${result.stderr}`).not.toContain('no-noninteractive-tabindex')
     expect(result.status).toBe(0)
   })
 })

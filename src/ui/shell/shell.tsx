@@ -44,11 +44,12 @@ function ScreenEffects(props: { title: string; serial: number }): null {
   return null
 }
 
-function CurrentScreen(): ReactElement | null {
+/** Keyed by the serial of each screen change, so a screen always starts afresh. */
+function CurrentScreen(props: { serial: number }): ReactElement | null {
   const screen = useScreen()
   const def = screens[screen] ?? screens.start
   if (def === undefined) return null
-  return <def.Component />
+  return <def.Component key={props.serial} />
 }
 
 function ShellBody(): ReactElement {
@@ -89,7 +90,7 @@ function ShellBody(): ReactElement {
     <NavigatorContext value={navigator}>
       <ErrorBoundary resetKey={view.serial} Fallback={ErrorScreen}>
         <Frame foot>
-          <CurrentScreen />
+          <CurrentScreen serial={view.serial} />
           <ScreenEffects title={title} serial={view.serial} />
         </Frame>
       </ErrorBoundary>
