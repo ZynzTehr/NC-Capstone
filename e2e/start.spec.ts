@@ -26,9 +26,15 @@ const mark = (page: Page) => page.evaluate(() => Reflect.get(window, 'mark') as 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 
 /** Presses Tab until the control with this label has focus. */
+async function pressTab(page: Page): Promise<void> {
+  // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
+  const webkit = page.context().browser()?.browserType().name() === 'webkit'
+  await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
+}
+
 async function tabTo(page: Page, label: string): Promise<void> {
   for (let step = 0; step < 12; step += 1) {
-    await page.keyboard.press('Tab')
+    await pressTab(page)
     const text = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())
     if (text === label) return
   }
@@ -308,12 +314,12 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   await page.goto('/')
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await expect(page.getByRole('button')).toHaveText(['About and limits'])
-  await page.keyboard.press('Tab')
+  await pressTab(page)
   await page.keyboard.press('Enter')
   await expect(heading(page, 'About and limits')).toBeFocused()
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await expect(page.getByRole('button')).toHaveText(['Back to Start', 'About and limits'])
-  await page.keyboard.press('Tab')
+  await pressTab(page)
   await page.keyboard.press('Enter')
   await expect(heading(page, 'What do you need today?')).toBeFocused()
   await openErrorScreen(page)
@@ -345,4 +351,19 @@ test('S18 the fixture fails when a thing is broken', async ({ page, a11y }) => {
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   await page.evaluate(() => document.documentElement.removeAttribute('lang'))
   await expect(a11y.check('start/empty')).rejects.toThrow(/axe /)
+})
+
+test('a screen change scrolls the window to the top', async ({ page, a11y }) => {
+  a11y.notApplicable('the scroll row repeats screens that S1 and S4 check')
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await page.evaluate(() => {
+    document.body.style.minHeight = '3000px'
+    window.scrollTo(0, 600)
+  })
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await tabTo(page, 'About and limits')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'About and limits')).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })

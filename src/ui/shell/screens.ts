@@ -3,27 +3,9 @@ import type { ComponentType } from 'react'
 import { About } from '../screens/about/about'
 import { Start } from '../screens/start/start'
 import type { Memory } from './memory'
+import { SCREEN_IDS, type ScreenId } from './screen-ids'
 
-export const SCREEN_IDS = [
-  'start',
-  'enter',
-  'picture',
-  'request',
-  'card-bill',
-  'routes',
-  'food',
-  'record',
-  'week-sheet',
-  'sheet',
-  'copy',
-  'update',
-  'continue',
-  'card-guide',
-  'bank',
-  'clear',
-  'about',
-] as const
-export type ScreenId = (typeof SCREEN_IDS)[number]
+export { SCREEN_IDS, type ScreenId }
 
 const KNOWN: readonly string[] = SCREEN_IDS
 

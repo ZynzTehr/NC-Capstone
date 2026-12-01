@@ -148,6 +148,15 @@ describe('I1 to I5 import boundaries', () => {
   })
 })
 
+describe('M1 the subject changes only through navigate', () => {
+  test('M1 useMergeSubject outside shell.tsx and memory.tsx is a hit', () => {
+    expect(caught(UI, "import { useMergeSubject } from '../../shell/memory'", 'M1')).toBe(true)
+    expect(caught('src/ui/shell/frame.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(true)
+    expect(caught('src/ui/shell/shell.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(false)
+    expect(caught('src/ui/shell/memory.tsx', 'export function useMergeSubject() {}', 'M1')).toBe(false)
+  })
+})
+
 describe('T1 to T3 rules for the test files', () => {
   test('T1 and R1 a spec takes test and expect from the accessibility fixture only', () => {
     const spec = 'e2e/x.spec.ts'
@@ -155,6 +164,10 @@ describe('T1 to T3 rules for the test files', () => {
     expect(testFileProblems(spec, "import { test } from './other-fixture.ts'")).not.toEqual([])
     expect(testFileProblems(spec, "import { test } from './privacy-guard.ts'")).not.toEqual([])
     expect(testFileProblems(spec, "import { expect, test } from './privacy-guard.ts'")).not.toEqual([])
+    expect(testFileProblems(spec, "import * as guard from './privacy-guard.ts'")).not.toEqual([])
+    expect(testFileProblems(spec, "import guard from './privacy-guard.ts'")).not.toEqual([])
+    expect(testFileProblems(spec, "import * as fixture from './accessibility-fixture.ts'")).not.toEqual([])
+    expect(testFileProblems(spec, "import fixture from './accessibility-fixture.ts'")).not.toEqual([])
     expect(testFileProblems(spec, "import { test, expect } from './accessibility-fixture.ts'")).toEqual([])
     expect(testFileProblems(spec, "import { type Page } from './privacy-guard.ts'")).toEqual([])
     expect(testFileProblems('e2e/accessibility-fixture.ts', "import { test } from '@playwright/test'")).not.toEqual([])

@@ -1,7 +1,7 @@
 // e2e/privacy-guard.spec.ts
 import { readdirSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
-import { expect, test } from './accessibility-fixture.ts'
+import { expect, missingCallFailures, test } from './accessibility-fixture.ts'
 import { autoCheckFailures, type Page } from './privacy-guard.ts'
 import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
 import { seedForms, seeds, seedSearchForms } from './seeds.ts'
@@ -221,6 +221,18 @@ test.describe('an automatic check', () => {
       (message) => message.startsWith('privacy guard found') && message.includes('storage-local'),
     )
     expect(named).toHaveLength(1)
+  })
+})
+
+test.describe('the accessibility fixture', () => {
+  test.describe.configure({ mode: 'serial' })
+  test('a test that calls neither check nor notApplicable fails in teardown', async ({ page }) => {
+    test.fail()
+    await page.goto('/')
+  })
+  test('the failure is the fixture message', ({ a11y }) => {
+    a11y.notApplicable('reads the failures of the test before it')
+    expect(missingCallFailures).toEqual(['this test called neither a11y.check nor a11y.notApplicable'])
   })
 })
 

@@ -68,6 +68,10 @@ describe('the tokens as written', () => {
     // The project formatter writes hex digits in lowercase, so the case is not compared.
     expect(expected.map(([name]) => [name, token(name).toUpperCase()])).toEqual(expected)
   })
+  test('the raw texts are read and not empty', () => {
+    expect(tokensCss).toContain('--paper')
+    expect(baseCss).toContain('box-sizing')
+  })
   test('T8 no motion in tokens.css or base.css', () => {
     for (const text of [tokensCss, baseCss]) {
       for (const word of ['transition', 'animation', '@keyframes', 'scroll-behavior']) expect(text).not.toContain(word)

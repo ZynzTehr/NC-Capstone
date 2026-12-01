@@ -3,6 +3,7 @@
 // and runs under both. `expect` is the guard's `expect`, exported again. This file does not import
 // `@playwright/test`.
 import { AxeBuilder } from '@axe-core/playwright'
+import { SCREEN_IDS } from '../src/ui/shell/screen-ids.ts'
 import { expect, test as guarded } from './privacy-guard.ts'
 
 export type A11y = {
@@ -11,28 +12,8 @@ export type A11y = {
   notApplicable(reason: string): void
 }
 
-/** The closed list of screen ids from ticket 06, with the two screens that are not in it. */
-const SCREENS = [
-  'start',
-  'enter',
-  'picture',
-  'request',
-  'card-bill',
-  'routes',
-  'food',
-  'record',
-  'week-sheet',
-  'sheet',
-  'copy',
-  'update',
-  'continue',
-  'card-guide',
-  'bank',
-  'clear',
-  'about',
-  'error-screen',
-  'fallback',
-]
+/** The closed list of screen ids, read from the shell, with the two screens that are not in it. */
+const SCREENS: string[] = [...SCREEN_IDS, 'error-screen', 'fallback']
 /** The States section of DESIGN.md. */
 const STATES = [
   'empty',
@@ -61,6 +42,9 @@ function labelProblem(label: string): string | null {
   if (!STATES.includes(state)) return `label '${label}' names a state that is not in the closed list`
   return null
 }
+
+/** The message of each test that ended with no call to check or notApplicable. Read by a self-test. */
+export const missingCallFailures: string[] = []
 
 export const test = guarded.extend<{ a11y: A11y }>({
   a11y: [
@@ -136,7 +120,9 @@ export const test = guarded.extend<{ a11y: A11y }>({
 
       await use(a11y)
       if (calls === 0 && testInfo.status === 'passed') {
-        throw new Error('this test called neither a11y.check nor a11y.notApplicable')
+        const message = 'this test called neither a11y.check nor a11y.notApplicable'
+        missingCallFailures.push(message)
+        throw new Error(message)
       }
     },
     { auto: true },

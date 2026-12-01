@@ -274,6 +274,12 @@ export function findBans(path: string, text: string): BanHit[] {
       if (!/^\s*\.\s*((add|remove)EventListener|print)\(/.test(after(match))) hit('B44', lineOf(match.index ?? 0))
     }
   }
+  // The subject changes only through navigate, so only the shell's own files may name the merge hook.
+  if (kind === 'code' && path !== 'src/ui/shell/shell.tsx' && path !== 'src/ui/shell/memory.tsx') {
+    lines.forEach((line, index) => {
+      if (/\buseMergeSubject\b/.test(line)) hit('M1', index)
+    })
+  }
   if (kind === 'code') {
     for (const match of text.matchAll(/\bimport\.meta\.(glob|url)\b/g)) hit('I5', lineOf(match.index ?? 0))
     for (const problem of importProblems(path, text)) {
@@ -295,9 +301,12 @@ export function testFileProblems(path: string, text: string): string[] {
   }
   if (path.endsWith('.spec.ts')) {
     for (const item of imports) {
-      const takesFixture = item.names.some((name) => name === 'test' || name === 'expect')
+      const takesFixture = item.names.some((name) => name === 'test' || name === 'expect' || name === 'default')
       if (takesFixture && item.specifier !== './accessibility-fixture.ts')
         problems.push(`T1 ${path}: test or expect from ${item.specifier}`)
+      // A default or namespace import of the fixture hides which names the spec takes.
+      if (item.specifier === './accessibility-fixture.ts' && item.names.includes('default'))
+        problems.push(`T1 ${path}: default or namespace import of ${item.specifier}`)
     }
   }
   if (path === 'e2e/accessibility-fixture.ts') {
