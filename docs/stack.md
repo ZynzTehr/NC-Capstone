@@ -87,7 +87,7 @@ Each row was planted in `src/` and run through `vp lint`. Oxlint 1.x as bundled 
 
 ### Experiment 3 (ticket 02)
 
-Not run yet. It needs the first deploy, on the owner's word.
+Passed on 2026-11-30 at commit 24f91f6. The first deploy created the project `first-week-home`, and the production address is <https://first-week-home.vercel.app>. `check:deployed` passed on the document, both assets and a missing path: the policy header is served on each, no cookie is set, and the document carries the build commit. The private-window check is the owner's.
 
 ### Experiment 4 (ticket 02), 2026-11-30
 
