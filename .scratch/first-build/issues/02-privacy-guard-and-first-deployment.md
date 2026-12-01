@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -16,24 +16,24 @@
 
 **Decision references:** spec: Revised Plan; Stack (the dependency lists, WebKit, the four experiments); One static document (the state object, the static `404.html`); Privacy by construction (the table, the policy, the guard, the seeded journey, the header file); Name and configuration; Build, check and deploy (the header file, `serve-out`, the deploy script, `check:deployed`, the demonstration line and no-index tag); Open Points rows on the deploy project name and on `Referrer-Policy`; Testing Decisions; Risks and Limits rows on entered data, framing, the host and supply chain. `docs/stack.md`: Decisions (Policy, Hosting, Lint and format), Rules that follow (deploying), Experiments rows 2, 3 and 4. `CONTEXT.md`: Stack (Deployment), Key decisions on the demonstration notice and on hosting. `DESIGN.md`: Layout (the line at the foot of every screen), Words. PRD: FR01, FR07, FR08, the section Privacy and service boundaries, AC1, AC9. `.agents/rules/product-invariants.md`: 5, 6, 7, 8. Ticket 01: `scripts/policy.ts`, `serve-out`, the export checks, the smoke test. Review round 2: F94, F95, F117.
 
-- [ ] The named check passes: `pnpm check` runs the e2e suite `privacy-guard` (file `e2e/privacy-guard.spec.ts`), and every browser test file imports `test` and `expect` from `e2e/privacy-guard.ts`, or from `e2e/accessibility-fixture.ts` once ticket 06 adds it, which itself takes `test` and `expect` from `e2e/privacy-guard.ts` and from nowhere else. So the guard applies to every later browser test.
-- [ ] The named check passes: a planted violation fails lint. `scripts/planted-violations.test.ts` and `scripts/source-bans.test.ts` plant every form in the Bans section and each one is caught.
-- [ ] The named check passes: the allowlist test `no-model-sdk` (file `scripts/no-model-sdk.test.ts`) is green and fails when a row A2 to A9 is planted.
-- [ ] The named check passes: `pnpm check:deployed` reads the policy back from the production address, on the document, on each first-load asset and on a path that does not exist, and exits 0.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Experiment 2 is recorded in `docs/stack.md` under `## Results`: for each ban row, whether Oxlint or the source scan holds it.
-- [ ] Experiment 3 is recorded there: the production address returns the policy on HTML and on assets and sets no cookie, by `pnpm check:deployed`, and the owner has opened the address in a private window. If the host does not serve the headers, the ticket stops and asks the owner, with Cloudflare Pages and a `_headers` file as the recommendation.
-- [ ] Experiment 4 is recorded there: the WebKit project starts and runs the smoke test, or the fallback under WebKit was taken.
-- [ ] The request that needs `img-src 'self'` is recorded there. If no request needs it, the ticket asks the owner before changing the policy.
-- [ ] The export check from ticket 01 passes on `out/404.html`, and that result is recorded as the second half of experiment 1.
-- [ ] `public/vercel.json` reaches `out/vercel.json` on every build with no `seal-export` script. `CONTEXT.md` and `docs/stack.md` are corrected where they say the file is generated. If the build does not copy it, the ticket adds `scripts/seal-export.ts`, which copies it after each build, and the `check` script calls it straight after `vp build`.
-- [ ] `app.config.ts` holds the real `siteUrl`, and `scripts/deploy-config.ts` holds the project name. Both come from the owner. Neither uses the working name.
-- [ ] The deploy script ran only on the owner's word in the current conversation, and the Done note quotes the hash it deployed.
-- [ ] The owner has turned the Vercel toolbar off for the project and confirmed that Web Analytics and Speed Insights are off, before the first deploy. The Done note records the owner saying so.
-- [ ] The live document shows the demonstration line and carries the no-index tag.
-- [ ] No agent read, typed, stored or passed a Vercel credential. The script passes no token.
-- [ ] Nothing in `src/` was given an exemption from a ban. The bans do not apply to `e2e/` or `scripts/`.
-- [ ] An adversarial review by several reviewers is recorded in the ticket, with each finding and its outcome, and the owner has signed the ticket off.
+- [x] The named check passes: `pnpm check` runs the e2e suite `privacy-guard` (file `e2e/privacy-guard.spec.ts`), and every browser test file imports `test` and `expect` from `e2e/privacy-guard.ts`, or from `e2e/accessibility-fixture.ts` once ticket 06 adds it, which itself takes `test` and `expect` from `e2e/privacy-guard.ts` and from nowhere else. So the guard applies to every later browser test.
+- [x] The named check passes: a planted violation fails lint. `scripts/planted-violations.test.ts` and `scripts/source-bans.test.ts` plant every form in the Bans section and each one is caught.
+- [x] The named check passes: the allowlist test `no-model-sdk` (file `scripts/no-model-sdk.test.ts`) is green and fails when a row A2 to A9 is planted.
+- [x] The named check passes: `pnpm check:deployed` reads the policy back from the production address, on the document, on each first-load asset and on a path that does not exist, and exits 0.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Experiment 2 is recorded in `docs/stack.md` under `## Results`: for each ban row, whether Oxlint or the source scan holds it.
+- [x] Experiment 3 is recorded there: the production address returns the policy on HTML and on assets and sets no cookie, by `pnpm check:deployed`, and the owner has opened the address in a private window. If the host does not serve the headers, the ticket stops and asks the owner, with Cloudflare Pages and a `_headers` file as the recommendation.
+- [x] Experiment 4 is recorded there: the WebKit project starts and runs the smoke test, or the fallback under WebKit was taken.
+- [x] The request that needs `img-src 'self'` is recorded there. If no request needs it, the ticket asks the owner before changing the policy.
+- [x] The export check from ticket 01 passes on `out/404.html`, and that result is recorded as the second half of experiment 1.
+- [x] `public/vercel.json` reaches `out/vercel.json` on every build with no `seal-export` script. `CONTEXT.md` and `docs/stack.md` are corrected where they say the file is generated. If the build does not copy it, the ticket adds `scripts/seal-export.ts`, which copies it after each build, and the `check` script calls it straight after `vp build`.
+- [x] `app.config.ts` holds the real `siteUrl`, and `scripts/deploy-config.ts` holds the project name. Both come from the owner. Neither uses the working name.
+- [x] The deploy script ran only on the owner's word in the current conversation, and the Done note quotes the hash it deployed.
+- [x] The owner has turned the Vercel toolbar off for the project and confirmed that Web Analytics and Speed Insights are off, before the first deploy. The Done note records the owner saying so.
+- [x] The live document shows the demonstration line and carries the no-index tag.
+- [x] No agent read, typed, stored or passed a Vercel credential. The script passes no token.
+- [x] Nothing in `src/` was given an exemption from a ban. The bans do not apply to `e2e/` or `scripts/`.
+- [x] An adversarial review by several reviewers is recorded in the ticket, with each finding and its outcome, and the owner has signed the ticket off.
 
 ## Owner inputs, needed before the deploy steps
 
@@ -645,3 +645,7 @@ Also record which request needs `img-src 'self'`. The expected answer is the bro
 | P8 | A missing `out/404.html` | A reason |
 | P9 | No stamp; a stamp for another commit; a stamp with `dirty` true; a stamp whose `outHash` differs | A reason each time, and each names `pnpm check` |
 | P10 | `outHash` on a temporary folder, before and after one byte of one file changes, and before and after a top-level `.vercel` folder is added | The hash changes. The hash does not change |
+
+## Comments
+
+- Done 2026-11-30: `vp run check` exit 0 on 30aa4ee (369 unit tests before the last pass and more after it, the export checks, 52 Chromium browser tests); `check:deployed` passed on the document, both assets and a missing path at 24f91f6, the commit the address serves; matrix: G1 to G46 in `e2e/privacy-guard.spec.ts`, S1 to S3 in `e2e/smoke.spec.ts`, H1 to H9, A1 to A11, B1 to B46, I1 to I5, T1 to T4, D1 to D14 and P1 to P10 in the test files under `scripts/`, all tested; review: two adversarial rounds by reviewer agents on opus, each finding checked by a second reviewer. Round 1 found 3 blockers and 10 concerns, all fixed in 074a17a. Round 2 found three evasions through an event's view, an element's `ownerDocument` and string-built names, and false positives on authored text. The owner decided on 2026-11-30 that the static bans are a tripwire for plain use, that obfuscated access is left to the runtime guard and to diff review, and that there is no third round; 30aa4ee narrows the word bans to code forms, allows `print()`, and adds bans B45 and B46. Owner's sign-off given on that basis. Experiments: 2, Oxlint holds B1 to B21 and B34 and the scan holds the rest and the import boundaries; 3, the headers are served and the owner's private-window check passed; 4, WebKit starts. Owner's actions on 2026-11-30: project `first-week-home` created by the first deploy, address https://first-week-home.vercel.app, toolbar off, Web Analytics and Speed Insights off, `img-src` removed from the policy as no request needed it. WebKit-only failures that do not fail the check: G9 (storage API refused on a local address), G19 (a Referer on a popup navigation) and G46. unverified: the live address serves 24f91f6, not the latest commit, until the next deploy; G19 means ticket 07 must confirm that Safari sends no Referer from the link component.
