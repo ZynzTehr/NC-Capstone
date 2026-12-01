@@ -1,0 +1,93 @@
+// vite.config.ts
+import { execFileSync } from 'node:child_process'
+import react from '@vitejs/plugin-react'
+import { defineConfig, type Plugin } from 'vite-plus'
+import { name } from './app.config.ts'
+
+function git(...args: string[]): string {
+  return execFileSync('git', args, { encoding: 'utf8' }).trim()
+}
+
+/** The short hash of HEAD, with -dirty when the tree has uncommitted changes. */
+function buildCommit(): string {
+  const hash = git('rev-parse', '--short', 'HEAD')
+  return git('status', '--porcelain') === '' ? hash : `${hash}-dirty`
+}
+
+function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+/** Writes the name into the document and adds the build-commit meta tag. */
+function documentValues(): Plugin {
+  return {
+    name: 'document-values',
+    transformIndexHtml(html) {
+      return {
+        html: html.replaceAll('%APP_NAME%', escapeHtml(name)),
+        tags: [{ tag: 'meta', attrs: { name: 'build-commit', content: buildCommit() }, injectTo: 'head' }],
+      }
+    },
+  }
+}
+
+export default defineConfig({
+  base: '/',
+  plugins: [react(), documentValues()],
+  build: {
+    outDir: 'out',
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+    sourcemap: false,
+    modulePreload: { polyfill: false },
+  },
+  test: {
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+    environment: 'node',
+    passWithNoTests: false,
+  },
+  fmt: {
+    semi: false,
+    singleQuote: true,
+    printWidth: 120,
+    trailingComma: 'all',
+  },
+  lint: {
+    plugins: ['typescript', 'unicorn', 'oxc', 'react', 'jsx-a11y', 'import'],
+    categories: { correctness: 'error', suspicious: 'error' },
+    options: { typeAware: true, typeCheck: true, denyWarnings: true },
+    rules: {
+      'react/react-in-jsx-scope': 'off',
+      'import/no-unassigned-import': 'off',
+      'jsx-a11y/alt-text': 'error',
+      'jsx-a11y/anchor-has-content': 'error',
+      'jsx-a11y/anchor-is-valid': 'error',
+      'jsx-a11y/aria-activedescendant-has-tabindex': 'error',
+      'jsx-a11y/aria-props': 'error',
+      'jsx-a11y/aria-role': 'error',
+      'jsx-a11y/aria-unsupported-elements': 'error',
+      'jsx-a11y/autocomplete-valid': 'error',
+      'jsx-a11y/click-events-have-key-events': 'error',
+      'jsx-a11y/heading-has-content': 'error',
+      'jsx-a11y/html-has-lang': 'error',
+      'jsx-a11y/iframe-has-title': 'error',
+      'jsx-a11y/img-redundant-alt': 'error',
+      'jsx-a11y/label-has-associated-control': 'error',
+      'jsx-a11y/lang': 'error',
+      'jsx-a11y/media-has-caption': 'error',
+      'jsx-a11y/mouse-events-have-key-events': 'error',
+      'jsx-a11y/no-access-key': 'error',
+      'jsx-a11y/no-aria-hidden-on-focusable': 'error',
+      'jsx-a11y/no-autofocus': 'error',
+      'jsx-a11y/no-distracting-elements': 'error',
+      'jsx-a11y/no-noninteractive-tabindex': 'error',
+      'jsx-a11y/no-redundant-roles': 'error',
+      'jsx-a11y/no-static-element-interactions': 'error',
+      'jsx-a11y/prefer-tag-over-role': 'error',
+      'jsx-a11y/role-has-required-aria-props': 'error',
+      'jsx-a11y/role-supports-aria-props': 'error',
+      'jsx-a11y/scope': 'error',
+      'jsx-a11y/tabindex-no-positive': 'error',
+    },
+  },
+})

@@ -47,6 +47,27 @@ A failed experiment 1 or 3 stops its ticket, which asks the owner with the last 
 | 3 | 02 | Are the headers served? | The production address returns the policy on HTML and assets, opens in a private window, and sets no cookie | Cloudflare Pages with `_headers` |
 | 4 | 02 | Does Playwright's WebKit start on this macOS? | A WebKit smoke test runs | Chromium only, with Safari covered by the hand pass at each gate |
 
+## Results
+
+### Experiment 1 (ticket 01), 2026-11-30
+
+- Vite+ 1.2.0 (Vitest 5.0.4, TypeScript 7.0.2). Result: pass.
+- `out/` holds `index.html`, `assets/index-CjAp4MB-.js` and `assets/index-Cw6YeqfL.css`. `out/404.html` does not exist until ticket 02.
+- `scripts/check-export.ts` reports no inline script, no `<style>` element and no `style` attribute in any `.html` file, and nothing in the stylesheet.
+- The Chromium smoke test loads the site under the policy from `serve-out` with no `securitypolicyviolation` event, no console error and no request outside `http://127.0.0.1:4173`.
+- Setup note: `@vitejs/plugin-react` brought in a second `vite` copy, which broke the type check. The Vite+ guide's `overrides` block in `pnpm-workspace.yaml` fixes it, with the owner's approval on 2026-11-30. TypeScript 7.0.2 passes the check.
+
+### First-load size baseline (ticket 01), 2026-11-30
+
+Gzip level 9, limit 200,000 bytes.
+
+| File | Gzip bytes |
+| --- | --- |
+| `out/index.html` | 295 |
+| `out/assets/index-CjAp4MB-.js` | 67,464 |
+| `out/assets/index-Cw6YeqfL.css` | 125 |
+| Total | 67,884 |
+
 ## Sources
 
-Not yet re-read for this stack. Ticket 01 records the Vite+ and Vite documentation pages it relies on, with the date. The Vercel and Cloudflare sources from the first version of this file still apply: <https://vercel.com/docs/cli/deploy>, <https://vercel.com/docs/project-configuration/vercel-json>, <https://vercel.com/docs/vercel-toolbar>, <https://vercel.com/legal/terms> and <https://developers.cloudflare.com/pages/configuration/headers/>.
+Ticket 01 relied on the Vite+ guide page "Local CLI" (`local-cli.md`, the overrides for `vite` and `vitest`), read on 2026-11-30 from the copy shipped in the installed `vite-plus` 1.2.0 package (`node_modules/vite-plus/docs/guide/`), and on the output of `vp --help` and `vp toolchain vitest` the same day. No Vite documentation page was read. The Vercel and Cloudflare sources from the first version of this file still apply: <https://vercel.com/docs/cli/deploy>, <https://vercel.com/docs/project-configuration/vercel-json>, <https://vercel.com/docs/vercel-toolbar>, <https://vercel.com/legal/terms> and <https://developers.cloudflare.com/pages/configuration/headers/>.

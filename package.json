@@ -1,0 +1,35 @@
+{
+  "name": "nc-capstone",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "26.9.0"
+  },
+  "scripts": {
+    "dev": "vp dev",
+    "lint": "vp check src e2e scripts app.config.ts vite.config.ts playwright.config.ts",
+    "fix": "vp check --fix src e2e scripts app.config.ts vite.config.ts playwright.config.ts",
+    "test:unit": "vp test run",
+    "build": "vp build",
+    "check:export": "node scripts/check-export.ts",
+    "test:e2e": "playwright test --project=chromium",
+    "serve-out": "node scripts/serve-out.ts",
+    "check": "vp check src e2e scripts app.config.ts vite.config.ts playwright.config.ts && vp test run && vp build && node scripts/check-export.ts && playwright test --project=chromium"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite-plus": "1.2.0"
+  }
+}

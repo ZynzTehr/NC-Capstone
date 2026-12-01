@@ -1,0 +1,7 @@
+/* src/ui/styles/print.css */
+@media print {
+  :root {
+    background: #fff;
+    color: #000;
+  }
+}

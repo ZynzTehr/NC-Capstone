@@ -1,0 +1,60 @@
+// scripts/check-export.ts
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { cssProblems, firstLoadAssets, FIRST_LOAD_LIMIT_BYTES, inlineProblems } from './export-checks.ts'
+
+const OUT = 'out'
+
+function listFiles(dir: string): string[] {
+  const files: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) files.push(...listFiles(path))
+    else files.push(path)
+  }
+  return files
+}
+
+function gzipBytes(path: string): number {
+  return gzipSync(readFileSync(path), { level: 9 }).length
+}
+
+const problems: string[] = []
+const indexPath = join(OUT, 'index.html')
+
+if (!existsSync(indexPath)) {
+  console.error(`${indexPath} does not exist`)
+  process.exit(1)
+}
+
+const files = listFiles(OUT)
+for (const file of files) {
+  if (file.endsWith('.html')) problems.push(...inlineProblems(file, readFileSync(file, 'utf8')))
+  if (file.endsWith('.css')) problems.push(...cssProblems(file, readFileSync(file, 'utf8')))
+  if (file.endsWith('.map')) problems.push(`${file}: source map in the export`)
+}
+
+const assets = firstLoadAssets(readFileSync(indexPath, 'utf8'))
+const loaded = [indexPath]
+for (const asset of assets) {
+  const path = join(OUT, asset)
+  if (existsSync(path)) loaded.push(path)
+  else problems.push(`${asset}: listed by ${indexPath} but missing from ${OUT}/`)
+}
+
+let total = 0
+for (const path of loaded) {
+  const bytes = gzipBytes(path)
+  total += bytes
+  console.log(`${String(bytes).padStart(8)} B gzip  ${path}`)
+}
+console.log(`${String(total).padStart(8)} B gzip  total (limit ${FIRST_LOAD_LIMIT_BYTES})`)
+if (total > FIRST_LOAD_LIMIT_BYTES)
+  problems.push(`first load is ${total} bytes, over the ${FIRST_LOAD_LIMIT_BYTES} limit`)
+
+if (problems.length > 0) {
+  for (const problem of problems) console.error(problem)
+  process.exit(1)
+}
+console.log(`export checks passed on ${files.length} files`)
