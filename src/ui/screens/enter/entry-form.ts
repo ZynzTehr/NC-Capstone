@@ -617,6 +617,8 @@ function fieldOfName(origin: Origin, name: string): FieldKey {
     case 'usableOn':
       return 'pay:usableOn'
     case 'on':
+      if (origin.part === 'cost') return `c:${origin.key}:on`
+      return origin.part === 'withdrawal' ? `w:${origin.key}:on` : firstField(origin)
     case 'fee':
     case 'cashReceived':
       return origin.part === 'withdrawal' ? `w:${origin.key}:${name}` : firstField(origin)

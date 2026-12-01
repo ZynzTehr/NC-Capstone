@@ -53,7 +53,7 @@ export type CostsSectionProps = {
   costs: CostDraft[]
   plan: PlanWindow | null
   errors: Map<string, string>
-  open: string | null
+  open: string[]
   onOpen: (key: string) => void
   onClose: (key: string) => void
   /** Replaces one cost. `clear` lists the fields whose shown error goes away with this change. */
@@ -193,7 +193,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
         <ul className={styles.costList}>
           {costs.map((cost) => (
             <li key={cost.key} className={styles.costItem}>
-              {open === cost.key ? (
+              {open.includes(cost.key) ? (
                 <OpenCost
                   cost={cost}
                   plan={plan}

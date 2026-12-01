@@ -703,6 +703,18 @@ describe('costs', () => {
     expect(costSummary({ ...food, permitted: null }, plan)).toBe('not finished')
     expect(costSummary(food, null)).toBe('not finished')
   })
+  test('G23 a typed date that is not a real date lands on the cost day field', () => {
+    const draft = withCosts(
+      cashOnly,
+      cost('newc1', {
+        label: 'Deposit',
+        amount: typed('20'),
+        permitted: 'cash',
+        on: { kind: 'other', date: '275760-01-01' },
+      }),
+    )
+    expect(failed(draft, emptySession)).toEqual([{ field: 'c:newc1:on', message: 'Enter a real date.' }])
+  })
   test('G21 each new key is unused, and a plan change drops days outside it', () => {
     expect(nextCostKey([])).toBe('newc1')
     expect(nextCostKey([cost('c1', {}), cost('newc1', {}), cost('newc3', {})])).toBe('newc4')

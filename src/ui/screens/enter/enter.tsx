@@ -95,7 +95,7 @@ export function Enter(): ReactElement {
   })
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const [summary, setSummary] = useState('')
-  const [openCost, setOpenCost] = useState<string | null>(null)
+  const [openCost, setOpenCost] = useState<string[]>([])
   // The field to focus once the next render has put it on the page.
   const pendingFocus = useRef<string | null>(null)
   const { draft } = slot
@@ -130,21 +130,21 @@ export function Enter(): ReactElement {
       setErrors(rest)
       if (rest.size === 0) setSummary('')
     }
-    if (openCost === key) setOpenCost(null)
+    setOpenCost(openCost.filter((other) => other !== key))
     pendingFocus.current = ADD_ID
   }
   const openRow = (key: string): void => {
-    setOpenCost(key)
+    setOpenCost([key])
     pendingFocus.current = `c:${key}:label`
   }
   const closeRow = (key: string): void => {
-    setOpenCost(null)
+    setOpenCost(openCost.filter((other) => other !== key))
     pendingFocus.current = `c:${key}:change`
   }
   const addCost = (): void => {
     const key = nextCostKey(draft.costs)
     keep({ ...slot, draft: { ...draft, costs: [...draft.costs, newCostDraft(key)] } })
-    setOpenCost(key)
+    setOpenCost([key])
     pendingFocus.current = `c:${key}:label`
   }
   const changeWithdrawal = (key: string, patch: Partial<WithdrawalDraft>, field: string): void =>
@@ -165,8 +165,11 @@ export function Enter(): ReactElement {
       const first = result.errors[0]
       if (first !== undefined) {
         // A cost row that is closed opens first, and focus moves once its field is on the page.
-        const owner = /^c:([^:]+):/.exec(first.field)?.[1]
-        if (owner !== undefined) setOpenCost(owner)
+        const owners = result.errors.flatMap((error) => {
+          const owner = /^c:([^:]+):/.exec(error.field)?.[1]
+          return owner === undefined ? [] : [owner]
+        })
+        if (owners.length > 0) setOpenCost([...new Set(owners)])
         pendingFocus.current = first.field
       }
       return

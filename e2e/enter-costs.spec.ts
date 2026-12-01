@@ -405,6 +405,79 @@ test('C13 every error a cost can give has a field on the page, with the message 
   await expect(endFigure(page)).toContainText('$40')
 })
 
+test('C14 two mistakes in two closed rows open both rows and show both messages', async ({ page, a11y }) => {
+  a11y.notApplicable('C6 and C13 check the entry screen in its error state')
+  await openEntry(page)
+  await typeDana(page, entryCounter())
+  await press(page, 'Change Food')
+  await costBox(page)
+    .getByRole('group', { name: /^Amount/ })
+    .getByLabel('Amount in dollars')
+    .fill('abc')
+  await press(page, 'Change Bus')
+  await costBox(page)
+    .getByRole('group', { name: /^Amount/ })
+    .getByLabel('Amount in dollars')
+    .fill('xyz')
+  await press(page, 'Close this cost')
+  await press(page, 'Change Food')
+  await press(page, 'Close this cost')
+  await expect(costBox(page)).toHaveCount(0)
+  await press(page, 'Review my money picture')
+  await expect(page.getByText('2 things to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(costBox(page)).toHaveCount(2)
+  await expect(page.getByText('Enter an amount in dollars, such as 12 or 12.50.')).toHaveCount(2)
+  const food = costBox(page)
+    .filter({ has: page.getByLabel('What it is', { exact: true }) })
+    .nth(0)
+  await expect(food.getByLabel('What it is', { exact: true })).toHaveValue('Food')
+  await expect(food.getByLabel('Amount in dollars', { exact: true })).toBeFocused()
+})
+
+test('C15 shortening a plan under a saved cost asks the day, then the plan length is refused', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('C6 and C13 check the entry screen in its error state')
+  await openEntry(page)
+  const c = entryCounter()
+  await amountIn(page, 'Cash').fill('100')
+  await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
+  await page.getByRole('radio', { name: '21 days', exact: true }).check()
+  await addCost(page, c, {
+    label: 'Fare',
+    amount: '5',
+    when: 'Every day',
+    first: DAY_1,
+    last: 'Day 18, Fri Dec 18',
+    permitted: 'Cash only',
+  })
+  await review(page)
+  await press(page, 'Change my money and costs')
+  await page.getByRole('radio', { name: '14 days', exact: true }).check()
+  // The last day is dropped from the form, not redated: the cost row asks for it again.
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  await expect(page.getByText('Choose the last day.', { exact: true })).toBeVisible()
+  await expect(costBox(page).getByLabel('Last day', { exact: true })).toBeFocused()
+  await costBox(page).getByLabel('Last day', { exact: true }).selectOption({ label: 'Day 12, Sat Dec 12' })
+  // The saved cost still ends on Day 18, so the shorter plan is refused and nothing is saved.
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  const message = 'A cost or withdrawal is dated after Day 14. Change or remove it first, then choose 14 days.'
+  await expect(page.getByText(message, { exact: true })).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'How long is this plan?' })).toHaveAttribute('aria-invalid', 'true')
+  // The ticket's path: save the new day with 21 days, then shorten.
+  await page.getByRole('radio', { name: '21 days', exact: true }).check()
+  await review(page)
+  await press(page, 'Change my money and costs')
+  await page.getByRole('radio', { name: '14 days', exact: true }).check()
+  await review(page)
+  await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 14, Mon Dec 14.', { exact: true })).toBeVisible()
+  // $100 less $5 on each of Day 1 to Day 12
+  await expect(endFigure(page)).toContainText('$40')
+})
+
 test.describe('at 360 pixels wide', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
