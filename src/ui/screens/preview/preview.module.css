@@ -1,0 +1,10 @@
+/* src/ui/screens/preview/preview.module.css */
+.second {
+  display: flex;
+}
+
+.status {
+  display: block;
+  margin: var(--space-3) 0 var(--space-4);
+  font-weight: 700;
+}

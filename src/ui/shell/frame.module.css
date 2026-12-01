@@ -20,3 +20,11 @@
   padding-top: var(--space-3);
   border-top: var(--edge) solid var(--rule);
 }
+
+@media print {
+  .column {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}

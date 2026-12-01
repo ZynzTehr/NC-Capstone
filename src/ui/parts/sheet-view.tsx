@@ -1,0 +1,255 @@
+// src/ui/parts/sheet-view.tsx
+// The only code that draws a sheet, on screen and on paper.
+import type { ReactElement } from 'react'
+import { name } from '../../../app.config'
+import {
+  SELF_PREPARED_LINE,
+  type Block,
+  type Cell,
+  type LineValue,
+  type NumberedLine,
+  type SheetModel,
+  type SheetSection,
+} from '../../packages/sheets/index'
+import styles from './sheet-view.module.css'
+
+/** A kind this file does not draw is a compile error here, and an error at run time. */
+function unreachable(value: never): never {
+  throw new Error(`unhandled sheet value ${JSON.stringify(value)}`)
+}
+
+function CellView(props: { cell: Cell }): ReactElement {
+  const { cell } = props
+  switch (cell.kind) {
+    case 'text':
+      return <span>{cell.text}</span>
+    case 'money':
+      return (
+        <span className={styles.money}>
+          <strong className={styles.figure}>{cell.figure}</strong>
+          {cell.lines.map((line) => (
+            <span key={line} className={styles.moneyLine}>
+              {line}
+            </span>
+          ))}
+        </span>
+      )
+    case 'tag':
+      return <strong className={styles.tag}>{`[${cell.word}]`}</strong>
+    case 'blank':
+      return (
+        <span className={styles.blank} data-sheet-blank="">
+          <span className={styles.hidden}>blank</span>
+        </span>
+      )
+    default:
+      return unreachable(cell)
+  }
+}
+
+function ValueView(props: { value: LineValue }): ReactElement {
+  const { value } = props
+  return value.label === null ? (
+    <div className={styles.valueSolo}>
+      <CellView cell={value.cell} />
+    </div>
+  ) : (
+    <div className={styles.valuePair}>
+      <span>{value.label}</span>
+      <CellView cell={value.cell} />
+    </div>
+  )
+}
+
+function Scroller(props: { label: string; children: ReactElement }): ReactElement {
+  return (
+    <section tabIndex={0} aria-label={props.label} className={styles.scroller}>
+      {props.children}
+    </section>
+  )
+}
+
+function NumberedRow(props: { line: NumberedLine; newValuesColumn: boolean }): ReactElement {
+  const { line } = props
+  return (
+    <tr data-sheet-row="" className={styles.row}>
+      <td className={styles.lineNumber}>{line.number}</td>
+      <td>
+        <strong>{line.label}</strong>
+        {line.hint === null ? null : <span className={styles.hint}>{line.hint}</span>}
+      </td>
+      <td className={styles.values}>
+        {line.values.map((value, index) => (
+          <ValueView key={index} value={value} />
+        ))}
+      </td>
+      {props.newValuesColumn ? (
+        <td>
+          <CellView cell={{ kind: 'blank' }} />
+        </td>
+      ) : null}
+    </tr>
+  )
+}
+
+function BlockView(props: { block: Block; heading: string }): ReactElement {
+  const { block } = props
+  switch (block.kind) {
+    case 'paragraph':
+      return <p className={styles.paragraph}>{block.text}</p>
+    case 'fields':
+      return (
+        <div className={styles.fields}>
+          {block.heading === null ? null : <h3 className={styles.blockHeading}>{block.heading}</h3>}
+          {block.rows.map((row) => (
+            <div key={row.label} data-sheet-row="" className={`${styles.row} ${styles.field}`}>
+              <div>
+                <strong>{row.label}</strong>
+                {row.hint === null ? null : <span className={styles.hint}>{row.hint}</span>}
+              </div>
+              <div>
+                <CellView cell={row.cell} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )
+    case 'numbered':
+      return (
+        <Scroller label={props.heading}>
+          <table className={styles.table}>
+            <thead className={styles.head}>
+              <tr>
+                <th scope="col">Line</th>
+                <th scope="col">What to write</th>
+                <th scope="col">Value</th>
+                {block.newValuesColumn ? <th scope="col">New value</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {block.lines.map((line) => (
+                <NumberedRow key={line.number} line={line} newValuesColumn={block.newValuesColumn} />
+              ))}
+            </tbody>
+          </table>
+        </Scroller>
+      )
+    case 'table':
+      return (
+        <Scroller label={block.caption}>
+          <table className={styles.table}>
+            <caption className={styles.caption}>{block.caption}</caption>
+            <thead className={styles.head}>
+              <tr>
+                {block.columns.map((column) => (
+                  <th key={column} scope="col">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, rowIndex) => (
+                <tr key={rowIndex} data-sheet-row="" className={styles.row}>
+                  {row.map((cell, cellIndex) => (
+                    <td key={cellIndex}>
+                      <CellView cell={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroller>
+      )
+    case 'writeIn':
+      return (
+        <div className={styles.writeIn}>
+          <p className={styles.writeInLabel}>{block.label}</p>
+          {Array.from({ length: block.lines }, (_, index) => (
+            <div key={index} data-sheet-row="" className={styles.ruled} />
+          ))}
+        </div>
+      )
+    case 'checklist':
+      return (
+        <ul className={styles.checklist}>
+          {block.items.map((item) => (
+            <li key={item} data-sheet-row="" className={styles.item}>
+              <span className={styles.box} />
+              {item}
+            </li>
+          ))}
+        </ul>
+      )
+    case 'source':
+      return (
+        <p className={styles.paragraph}>
+          <strong>{block.label}</strong>
+          <span className={styles.hint}>{block.url}</span>
+        </p>
+      )
+    default:
+      return unreachable(block)
+  }
+}
+
+function SectionView(props: { section: SheetSection }): ReactElement {
+  const { section } = props
+  const headingId = `sheet-${section.id}`
+  return (
+    <section
+      aria-labelledby={headingId}
+      data-sheet-section=""
+      className={`${styles.section} ${section.boxed ? styles.boxed : ''}`}
+    >
+      <h2 id={headingId} className={styles.heading}>
+        {section.heading}
+      </h2>
+      {section.blocks.map((block, index) => (
+        <BlockView key={index} block={block} heading={section.heading} />
+      ))}
+    </section>
+  )
+}
+
+export function SheetView(props: { sheet: SheetModel }): ReactElement {
+  const { sheet } = props
+  const { footer } = sheet
+  const versions =
+    footer.versions.length === 0
+      ? []
+      : [`Versions: ${footer.versions.map((entry) => `${entry.id} v${entry.version}`).join(', ')}`]
+  const footerText = [footer.siteUrl, `Print date: ${footer.printDate}`, ...versions, SELF_PREPARED_LINE].join(' · ')
+  return (
+    <div className={styles.sheet}>
+      <div data-sheet-strip="" className={styles.strip}>
+        {[name, sheet.title, ...(sheet.fictional ? ['FICTIONAL'] : [])].join(' · ')}
+      </div>
+      <table role="presentation" className={styles.wrapper}>
+        <thead className={styles.wrapperHead}>
+          <tr>
+            <td aria-hidden="true" className={styles.spacerTop} />
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              {sheet.sections.map((section) => (
+                <SectionView key={section.id} section={section} />
+              ))}
+            </td>
+          </tr>
+        </tbody>
+        <tfoot className={styles.wrapperFoot}>
+          <tr>
+            <td aria-hidden="true" className={styles.spacerBottom} />
+          </tr>
+        </tfoot>
+      </table>
+      <div data-sheet-footer="" className={styles.footer}>
+        {footerText}
+      </div>
+    </div>
+  )
+}

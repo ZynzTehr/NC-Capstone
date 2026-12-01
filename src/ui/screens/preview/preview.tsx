@@ -1,0 +1,49 @@
+// src/ui/screens/preview/preview.tsx
+import { useState, type ReactElement } from 'react'
+import controls from '../../parts/controls.module.css'
+import { SheetView } from '../../parts/sheet-view'
+import { useMemory } from '../../shell/memory'
+import { ScreenHeading } from '../../shell/screen-heading'
+import { useNavigate } from '../../shell/shell'
+import { buildSheet } from './build-sheet'
+import styles from './preview.module.css'
+
+const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+
+export function Preview(): ReactElement {
+  const navigate = useNavigate()
+  const subject = useMemory().subject.sheet
+  const [sheet] = useState(() => buildSheet(subject))
+  const [asked, setAsked] = useState(false)
+
+  function print(): void {
+    try {
+      window.print()
+    } catch {
+      // A refused print call is answered by the same neutral line below.
+    }
+    setAsked(true)
+  }
+
+  return (
+    <>
+      <div className="screen-only">
+        <ScreenHeading>{sheet.title}</ScreenHeading>
+        <p>This is what the printer gets. The sheet prints whole.</p>
+        <button type="button" className={controls.primary} onClick={print}>
+          Print this sheet
+        </button>
+        {sheet.sections.some((section) => section.copyByHand) ? (
+          <button type="button" className={controls.plain} onClick={() => navigate('copy')}>
+            Copy by hand instead
+          </button>
+        ) : null}
+        <button type="button" className={`${controls.plain} ${styles.second}`} onClick={() => navigate('start')}>
+          Back to start
+        </button>
+        <output className={styles.status}>{asked ? AFTER_PRINT : ''}</output>
+      </div>
+      <SheetView sheet={sheet} />
+    </>
+  )
+}

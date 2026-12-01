@@ -1,0 +1,252 @@
+// e2e/blank-print.spec.ts
+// Browser suite blank-print: rows P1 to P12, at 360 by 740, with the clock fixed at 2026-12-02 and window.print stubbed.
+import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { name, siteUrl } from '../app.config.ts'
+import { expect, test } from './accessibility-fixture.ts'
+import type { Page } from './privacy-guard.ts'
+
+test.use({ viewport: { width: 360, height: 740 } })
+
+const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const ORIGIN = 'http://127.0.0.1:4173/'
+const HEADINGS = [
+  'Balances and plan dates',
+  'Costs and day by day',
+  'First gap and payment limits',
+  'Requests',
+  'What happened',
+  'Next official step',
+  'To continue on the website',
+  'Notes by hand',
+]
+const PDF_PATH = 'artifacts/blank-print/blank-week-sheet.pdf'
+
+const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
+const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
+
+/** Replaces window.print before any page script runs. The stub counts its calls, or throws. */
+async function stubPrint(page: Page, throws = false): Promise<void> {
+  await page.addInitScript((shouldThrow) => {
+    Reflect.set(window, 'printCalls', 0)
+    window.print = () => {
+      Reflect.set(window, 'printCalls', Number(Reflect.get(window, 'printCalls')) + 1)
+      if (shouldThrow) throw new Error('print is not available')
+    }
+  }, throws)
+}
+const printCalls = (page: Page) => page.evaluate(() => Number(Reflect.get(window, 'printCalls')))
+
+async function openStart(page: Page, options: { throws?: boolean } = {}): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-12-02T12:00:00'))
+  await stubPrint(page, options.throws === true)
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+}
+
+async function openPreview(page: Page, options: { throws?: boolean } = {}): Promise<void> {
+  await openStart(page, options)
+  await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+}
+
+test('P1 Start offers the blank sheet and opens the preview with nothing typed', async ({ page, a11y }) => {
+  a11y.notApplicable('P1 repeats Start, which S1 checks')
+  await openStart(page)
+  await expect(page.getByRole('button', { name: 'Print a blank week sheet' })).toBeVisible()
+  await expect(page.getByText('Fill it in by hand. Nothing is typed.')).toBeVisible()
+  await expect(page.locator('footer').getByRole('button', { name: 'Blank sheet to print' })).toBeVisible()
+  await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  expect(page.url()).toBe(ORIGIN)
+  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+})
+
+test('P1 the foot action opens the preview from any screen', async ({ page, a11y }) => {
+  a11y.notApplicable('P1 repeats the preview, which P10 checks')
+  await openStart(page)
+  await page.locator('footer').getByRole('button', { name: 'Blank sheet to print' }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+})
+
+test('P2 the preview shows the eight sections and the sixteen lines', async ({ page, a11y }) => {
+  await openPreview(page)
+  await expect(page.getByText('This is what the printer gets. The sheet prints whole.')).toBeVisible()
+  await expect(page.locator('[data-sheet-section] > h2')).toHaveText(HEADINGS)
+  const dayTable = page.locator('caption', { hasText: 'Day by day' }).locator('..')
+  await expect(dayTable.locator('tbody tr')).toHaveCount(21)
+  const numbers = page.locator('section[aria-labelledby="sheet-returnBlock"] tr[data-sheet-row] > td:first-child')
+  await expect(numbers).toHaveText(Array.from({ length: 16 }, (_, index) => String(index + 1)))
+  await expect(page.locator('main input, main select, main textarea')).toHaveCount(0)
+  await expect(page.locator('main').getByRole('checkbox')).toHaveCount(0)
+  await a11y.check('sheet/empty')
+})
+
+test('P3 under print media only the sheet is visible, with its strip and footer', async ({ page, a11y }) => {
+  a11y.notApplicable('P3 repeats the preview, which P10 checks')
+  await openPreview(page)
+  await page.emulateMedia({ media: 'print' })
+  const strip = page.locator('[data-sheet-strip]')
+  await expect(strip).toBeVisible()
+  await expect(strip).toHaveText(`${name} · Blank week sheet`)
+  await expect(strip).not.toContainText('FICTIONAL')
+  const footer = page.locator('[data-sheet-footer]')
+  await expect(footer).toBeVisible()
+  await expect(footer).toContainText(siteUrl)
+  await expect(footer).toContainText('Print date: 2026-12-02')
+  await expect(footer).toContainText('Self-prepared and user-reported')
+  await expect(heading(page, 'Blank week sheet')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeHidden()
+  await expect(page.getByRole('status')).toBeHidden()
+  await expect(page.locator('header').first()).toBeHidden()
+  await expect(page.locator('footer').first()).toBeHidden()
+  await expect(page.locator('#demonstration-notice')).toBeHidden()
+})
+
+test('P4 rows and sections do not split under print media', async ({ page, a11y }) => {
+  a11y.notApplicable('P4 repeats the preview, which P10 checks')
+  await openPreview(page)
+  await page.emulateMedia({ media: 'print' })
+  const values = await page.evaluate(() => ({
+    sections: [...document.querySelectorAll('[data-sheet-section]')].map((el) => getComputedStyle(el).breakInside),
+    rows: [...document.querySelectorAll('[data-sheet-row]')].map((el) => getComputedStyle(el).breakInside),
+  }))
+  expect(values.sections).toHaveLength(8)
+  expect(values.rows.length).toBeGreaterThan(80)
+  expect(new Set([...values.sections, ...values.rows])).toEqual(new Set(['avoid']))
+})
+
+test('P5 the paper is black on white, plain and large enough', async ({ page, a11y }) => {
+  a11y.notApplicable('P5 repeats the preview, which P10 checks')
+  await openPreview(page)
+  await page.emulateMedia({ media: 'print' })
+  const found = await page.evaluate(() => {
+    const strip = document.querySelector('[data-sheet-strip]')
+    const sheet = strip?.parentElement
+    if (sheet === null || sheet === undefined) return null
+    const all = [sheet, ...sheet.querySelectorAll('*')]
+    const colours = new Set<string>()
+    const backgrounds = new Set<string>()
+    const small: string[] = []
+    for (const element of all) {
+      const style = getComputedStyle(element)
+      colours.add(style.color)
+      backgrounds.add(style.backgroundColor)
+      const ownText = [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
+      )
+      if (ownText && parseFloat(style.fontSize) < 16) small.push(`${element.tagName} ${style.fontSize}`)
+    }
+    const heights = (selector: string) =>
+      [...sheet.querySelectorAll(selector)].map((element) => element.getBoundingClientRect().height)
+    return {
+      colours: [...colours],
+      backgrounds: [...backgrounds],
+      small,
+      media: sheet.querySelectorAll('img, svg, canvas, a').length,
+      blanks: heights('[data-sheet-blank]'),
+      ruled: heights('div[data-sheet-row]:empty'),
+    }
+  })
+  expect(found).not.toBeNull()
+  expect(found?.colours).toEqual(['rgb(0, 0, 0)'])
+  expect(
+    (found?.backgrounds ?? []).filter((value) => value !== 'rgba(0, 0, 0, 0)' && value !== 'rgb(255, 255, 255)'),
+  ).toEqual([])
+  expect(found?.small).toEqual([])
+  expect(found?.media).toBe(0)
+  expect(found?.blanks.length).toBeGreaterThan(100)
+  expect(Math.min(...(found?.blanks ?? [0]))).toBeGreaterThanOrEqual(30)
+  expect(found?.ruled.length).toBeGreaterThan(0)
+  expect(Math.min(...(found?.ruled ?? [0]))).toBeGreaterThanOrEqual(30)
+})
+
+test('P6 Print this sheet calls print once and says only what is known', async ({ page, a11y }) => {
+  await openPreview(page)
+  await expect(page.getByRole('status')).toHaveText('')
+  await page.getByRole('button', { name: 'Print this sheet' }).click()
+  expect(await printCalls(page)).toBe(1)
+  await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
+  await expect(heading(page, 'Blank week sheet')).toBeVisible()
+  await expect(page.getByText(/printed successfully|has been printed|was printed/i)).toHaveCount(0)
+  await a11y.check('sheet/after-print')
+})
+
+test('P7 a print call that throws gives the same line and no error screen', async ({ page, a11y }) => {
+  a11y.notApplicable('P7 repeats the after-print state, which P6 checks')
+  await openPreview(page, { throws: true })
+  await page.getByRole('button', { name: 'Print this sheet' }).click()
+  expect(await printCalls(page)).toBe(1)
+  await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
+  await expect(heading(page, 'Blank week sheet')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /something went wrong/i })).toHaveCount(0)
+})
+
+test('P8 Copy by hand instead shows the return block as large plain text', async ({ page, a11y }) => {
+  await openPreview(page)
+  await page.evaluate(() => {
+    Reflect.set(window, 'mark', 'still here')
+  })
+  await page.getByRole('button', { name: 'Copy by hand instead' }).click()
+  await expect(heading(page, 'Copy by hand')).toBeFocused()
+  await expect(page).toHaveTitle(`Copy by hand - ${name}`)
+  const text = page.locator('main pre')
+  const content = (await text.textContent()) ?? ''
+  expect(content.split('\n')[0]).toBe('To continue on the website')
+  expect(content.split('\n')).toContain('1. Plan start, Day 1 (a date): ________')
+  const size = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+  expect(size).toBeGreaterThanOrEqual(24)
+  await a11y.check('copy/empty')
+  await page.getByRole('button', { name: 'Back to the sheet' }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  expect(await page.evaluate(() => Reflect.get(window, 'mark') as unknown)).toBe('still here')
+})
+
+test('P9 the blank sheet prints to a PDF, and its pages are counted', async ({ page, browserName, a11y }) => {
+  a11y.notApplicable('P9 repeats the preview, which P10 checks')
+  test.skip(browserName !== 'chromium', 'page.pdf is Chromium only')
+  await openPreview(page)
+  const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
+  mkdirSync('artifacts/blank-print', { recursive: true })
+  writeFileSync(PDF_PATH, pdf)
+  expect(statSync(PDF_PATH).size).toBeGreaterThan(0)
+  const pages = pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)?.length ?? 0
+  test.info().annotations.push({ type: 'pdf-pages', description: String(pages) })
+  expect(pages).toBeGreaterThan(0)
+})
+
+test('P11 Back, Forward and a reload', async ({ page, a11y }) => {
+  a11y.notApplicable('P11 repeats screens that P1 and P2 check')
+  await openPreview(page)
+  await page.evaluate(() => {
+    Reflect.set(window, 'mark', 'still here')
+  })
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.url()))
+  await page.goBack()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await page.goForward()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  expect(await page.evaluate(() => Reflect.get(window, 'mark') as unknown)).toBe('still here')
+  expect(requests).toEqual([])
+  await page.reload()
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await page.goForward()
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+})
+
+function shape(state: unknown): { keys: string[]; screen: unknown } {
+  const record = state !== null && typeof state === 'object' ? Object.fromEntries(Object.entries(state)) : {}
+  return { keys: Object.keys(record).toSorted(), screen: record['screen'] }
+}
+
+test('P12 the entry holds only the marker, a screen id and the load id', async ({ page, a11y }) => {
+  a11y.notApplicable('P12 repeats screens that P2 and P8 check')
+  await openPreview(page)
+  const read = () => entryState(page)
+  expect(shape(await read())).toEqual({ keys: ['app', 'load', 'screen'], screen: 'sheet' })
+  await page.getByRole('button', { name: 'Copy by hand instead' }).click()
+  await expect(heading(page, 'Copy by hand')).toBeFocused()
+  expect(shape(await read())).toEqual({ keys: ['app', 'load', 'screen'], screen: 'copy' })
+  const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)
+  expect(stored).toBe(0)
+})

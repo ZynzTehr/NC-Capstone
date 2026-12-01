@@ -1,8 +1,11 @@
 // src/ui/shell/screens.ts
 import type { ComponentType } from 'react'
 import { About } from '../screens/about/about'
+import { Copy } from '../screens/copy/copy'
 import { Food } from '../screens/food/food'
 import { foodCanShow } from '../screens/food/can-show'
+import { Preview } from '../screens/preview/preview'
+import { sheetCanShow } from '../screens/preview/build-sheet'
 import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
 import type { Memory } from './memory'
@@ -30,5 +33,7 @@ export const screens: Registry = {
   start: { id: 'start', title: 'Start', canShow: () => true, Component: Start },
   routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes },
   food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
+  sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview },
+  copy: { id: 'copy', title: 'Copy by hand', canShow: sheetCanShow, Component: Copy },
   about: { id: 'about', title: 'About and limits', canShow: () => true, Component: About },
 }

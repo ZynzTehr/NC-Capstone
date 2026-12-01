@@ -4,7 +4,7 @@ import type { Registry, ScreenId } from '../../shell/screens'
 
 export type StartEntry = { id: string; label: string; description: string; to: ScreenId; subject?: Partial<Subject> }
 
-/** Rows 1 to 5 of the table. Tickets 10 and 09 add `example` and `blank-sheet` at their own places in the list. */
+/** Rows 1 to 5 and 7 of the table. Ticket 10 adds `example` at its own place in the list. */
 export const startEntries: StartEntry[] = [
   {
     id: 'money',
@@ -35,6 +35,13 @@ export const startEntries: StartEntry[] = [
     label: 'Check release-card terms',
     description: 'Balance-return options and bank-account questions.',
     to: 'card-guide',
+  },
+  {
+    id: 'blank-sheet',
+    label: 'Print a blank week sheet',
+    description: 'Fill it in by hand. Nothing is typed.',
+    to: 'sheet',
+    subject: { sheet: { kind: 'blankWeekSheet', ref: null } },
   },
 ]
 

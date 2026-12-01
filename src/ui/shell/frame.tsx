@@ -9,12 +9,16 @@ import { screens, type ScreenId } from './screens'
 
 type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject> }
 
-/** Ticket 10 adds `Clear my work`. No ticket adds a print action here. */
-const footActions: FootAction[] = [{ label: 'About and limits', to: 'about' }]
+/** Ticket 10 adds `Clear my work`. */
+const footActions: FootAction[] = [
+  { label: 'Blank sheet to print', to: 'sheet', subject: { sheet: { kind: 'blankWeekSheet', ref: null } } },
+  { label: 'About and limits', to: 'about' },
+]
 
+/** An action is shown when its screen can show what the action would put in memory. */
 function shown(action: FootAction, memory: Memory): boolean {
   const def = screens[action.to]
-  return def !== undefined && def.canShow(memory)
+  return def !== undefined && def.canShow({ ...memory, subject: { ...memory.subject, ...action.subject } })
 }
 
 /** The strip, the main region and the foot. The error screen leaves the foot out. */
@@ -24,10 +28,10 @@ export function Frame(props: { children: ReactNode; foot: boolean }): ReactEleme
   const actions = props.foot ? footActions.filter((action) => shown(action, memory)) : []
   return (
     <div className={styles.column}>
-      <header className={styles.strip}>{name}</header>
+      <header className={`${styles.strip} screen-only`}>{name}</header>
       <main>{props.children}</main>
       {actions.length > 0 ? (
-        <footer className={styles.foot}>
+        <footer className={`${styles.foot} screen-only`}>
           {actions.map((action) => (
             <button
               key={action.label}

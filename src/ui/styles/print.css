@@ -1,7 +1,23 @@
 /* src/ui/styles/print.css */
+/* R1 to R4. The rules for the sheet itself are in src/ui/parts/sheet-view.module.css. */
+@page {
+  size: letter;
+  margin: 0.5in;
+}
+
 @media print {
-  :root {
+  :root,
+  body {
     background: #fff;
     color: #000;
+  }
+
+  body {
+    font-size: 12pt;
+  }
+
+  /* R3: everything that is not the sheet. */
+  .screen-only {
+    display: none;
   }
 }

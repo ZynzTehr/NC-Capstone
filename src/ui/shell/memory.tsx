@@ -1,11 +1,11 @@
 // src/ui/shell/memory.tsx
 import { createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import type { SheetKind } from '../../packages/sheets/index'
 
-/** Which sheet the preview screen shows. Ticket 09 replaces `kind: string` with its closed list of
- *  sheet kinds. That narrowing is expected and is not a change. `ref` is a route record id for a
- *  route sheet and null for a week sheet. Ticket 23 adds an optional `options` field, which is an
- *  addition. The value is always this object and never a bare kind. */
-export type SheetSubject = { kind: string; ref: string | null }
+/** Which sheet the preview screen shows. `ref` is a route record id for a route sheet and null for
+ *  a week sheet. Ticket 23 adds an optional `options` field, which is an addition. The value is
+ *  always this object and never a bare kind. */
+export type SheetSubject = { kind: SheetKind; ref: string | null }
 
 /** What a screen is about. Held in memory only, never in the entry state and never in the address. */
 export type Subject = {

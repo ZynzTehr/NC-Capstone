@@ -1,0 +1,9 @@
+/* src/ui/screens/copy/copy.module.css */
+.text {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font);
+  font-size: 1.5rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
