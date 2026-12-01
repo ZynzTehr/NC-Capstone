@@ -4,7 +4,7 @@
 
 **Blocked by:** 01, 02, 03, 04, 05, 06, 07, 08, 09, 10
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@local, 2026-11-30
 
@@ -18,21 +18,21 @@
 
 The criteria are the phase 1 Exit, step by step.
 
-- [ ] The e2e suite `guest-paths` exists at `e2e/guest-paths.spec.ts`, and every row G1 to G10 in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids.
-- [ ] `pnpm check` passes on `integrate/first-build` at the gate commit. Its output shows the unit suites `forecast-fixtures`, `payment-methods`, `card-access` and `return-values` and the e2e suites `guest-paths` and `privacy-guard`, run against the built site in `out/`. Row EV1 to EV3 hold the commit hash and the counts.
-- [ ] One review of the phase's diff is recorded, by an agent that built none of it, and it reports no blocker. Row EV4 holds its result.
-- [ ] The owner has confirmed each route record against its official source, or row EV7 says which records are not confirmed yet and still carry the date 2026-11-25. If the owner changes a record, `pnpm check` runs again before the deploy.
-- [ ] The owner has given the word for the deploy in the current conversation. The deploy script ran on the gate commit and ended with `pnpm check:deployed` passing. Row EV5 shows that the demonstration address serves the gate commit.
-- [ ] Row EV6 is the evidence row for the engine figures of acceptance check 3.
-- [ ] Row EV7 is the evidence row for the routes and handoff of acceptance check 2.
-- [ ] The owner has walked the demonstration address by the walk below. Row EV8 holds the date and what the owner saw.
-- [ ] The owner's hand passes on the first core path, Start to food help, are recorded in row EV12: keyboard only, VoiceOver in Safari, a real phone and 200 percent zoom. In Safari and on the phone the owner also leaves the site, comes back with Back, and sees Start with nothing kept. Each pass is recorded as done, or as not done with the reason. A pass that was not done is never recorded as a pass.
-- [ ] The owner has printed the blank week sheet from the demonstration address. Row EV9 says whether it reached real paper. If no printer was available, it says so and records physical paper as unverified.
-- [ ] The rows D1 to D10 from the `DESIGN.md` Acceptance table are filled in, each with its evidence or with the words "not verified at Gate 1" and the reason.
-- [ ] Row EV10 lists the frozen contract files and states that each matches the text of its owning ticket: 01, 03, 05, 06 and 09.
-- [ ] Row EV11 records every shrink from Scope control that was applied, or "none".
-- [ ] Nothing is recorded as passed without evidence. Missing browser evidence is written as not verified.
-- [ ] The owner has signed off in this ticket with a date. No push and no merge to `main` happens at this gate.
+- [x] The e2e suite `guest-paths` exists at `e2e/guest-paths.spec.ts`, and every row G1 to G10 in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids.
+- [x] `pnpm check` passes on `integrate/first-build` at the gate commit. Its output shows the unit suites `forecast-fixtures`, `payment-methods`, `card-access` and `return-values` and the e2e suites `guest-paths` and `privacy-guard`, run against the built site in `out/`. Row EV1 to EV3 hold the commit hash and the counts.
+- [x] One review of the phase's diff is recorded, by an agent that built none of it, and it reports no blocker. Row EV4 holds its result.
+- [x] The owner has confirmed each route record against its official source, or row EV7 says which records are not confirmed yet and still carry the date 2026-11-25. If the owner changes a record, `pnpm check` runs again before the deploy.
+- [x] The owner has given the word for the deploy in the current conversation. The deploy script ran on the gate commit and ended with `pnpm check:deployed` passing. Row EV5 shows that the demonstration address serves the gate commit.
+- [x] Row EV6 is the evidence row for the engine figures of acceptance check 3.
+- [x] Row EV7 is the evidence row for the routes and handoff of acceptance check 2.
+- [x] The owner has walked the demonstration address by the walk below. Row EV8 holds the date and what the owner saw.
+- [x] The owner's hand passes on the first core path, Start to food help, are recorded in row EV12: keyboard only, VoiceOver in Safari, a real phone and 200 percent zoom. In Safari and on the phone the owner also leaves the site, comes back with Back, and sees Start with nothing kept. Each pass is recorded as done, or as not done with the reason. A pass that was not done is never recorded as a pass.
+- [x] The owner has printed the blank week sheet from the demonstration address. Row EV9 says whether it reached real paper. If no printer was available, it says so and records physical paper as unverified.
+- [x] The rows D1 to D10 from the `DESIGN.md` Acceptance table are filled in, each with its evidence or with the words "not verified at Gate 1" and the reason.
+- [x] Row EV10 lists the frozen contract files and states that each matches the text of its owning ticket: 01, 03, 05, 06 and 09.
+- [x] Row EV11 records every shrink from Scope control that was applied, or "none".
+- [x] Nothing is recorded as passed without evidence. Missing browser evidence is written as not verified.
+- [x] The owner has signed off in this ticket with a date. No push and no merge to `main` happens at this gate.
 
 ## Gate 1, in order
 
@@ -88,18 +88,18 @@ The agent fills in the Evidence and Result columns at the gate. A row is never l
 
 | Row | What it shows | Where the evidence comes from | Evidence | Result |
 |---|---|---|---|---|
-| EV1 | `pnpm check` passes at the gate commit on `integrate/first-build` | The command's output and `git rev-parse --short HEAD` | | |
-| EV2 | The four unit suites ran and passed | The unit output for `forecast-fixtures`, `payment-methods`, `card-access` and `return-values`, with test counts | | |
-| EV3 | `guest-paths` and `privacy-guard` ran against `out/` and passed | The browser output, with test counts and the browsers used | | |
-| EV4 | One review of the phase's diff found no blocker | The reviewer's report | | |
-| EV5 | The demonstration address serves the gate commit | The output of `pnpm check:deployed`: the policy on the document and on assets, no cookie, and the `build-commit` value equal to EV1's hash | | |
-| EV6 | Acceptance check 3, engine figures | The passing rows named under "Acceptance check 3" below, and `fictional-example` rows F2, F3 and F5 from ticket 10 | | |
-| EV7 | Acceptance check 2, routes and handoff | `food-entry-only`, `food-maintained`, `route-content` with its Indiana row, `guest-paths` rows G1 to G4, and the owner's source confirmation with its date, or the list of records not confirmed yet. Also the known gap: no blank assistance worksheet offer until ticket 21 | | |
-| EV8 | The owner walked the demonstration address | The date, the browser and device, and the owner's notes from the walk | | |
-| EV9 | The owner printed the blank week sheet from the demonstration address | Real paper, or the print dialog only with physical paper unverified. The mechanism ticket 09's experiment shipped, and what each page showed | | |
-| EV10 | The contracts frozen at the end of phase 1 | `app.config.ts`; `src/packages/domain/types.ts` and the functions of ticket 03; `src/packages/domain/return-values.ts`; the screen list of ticket 06 with the screens tickets 09 and 10 added; `src/packages/sheets/types.ts` and `toPlainText`. Each is compared with its ticket's text | | |
-| EV11 | Shrinks applied | The Scope control rows for Dec 1 and Dec 2, each as applied or not applied | | |
-| EV12 | The owner's hand passes on the first core path | One line for each pass, as done or as not done with the reason: keyboard only; VoiceOver in Safari; a real phone, with its model and browser; 200 percent zoom; leaving and coming back with Back in Safari; the same on the phone. A pass that was not done reads, for example, "not run at Gate 1: Safari and phone back/forward cache unverified" | | |
+| EV1 | `pnpm check` passes at the gate commit on `integrate/first-build` | The command's output and `git rev-parse --short HEAD` | `vp run check` (the spec's `pnpm check`) ended exit 0 at `8e66e08` on 2026-11-30, 7 of 7 steps, pass stamp written for `8e66e08`. 509 unit tests in 33 files; Chromium 149 passed; WebKit 148 passed, 1 skipped (P9, the PDF row) | pass |
+| EV2 | The four unit suites ran and passed | The unit output for `forecast-fixtures`, `payment-methods`, `card-access` and `return-values`, with test counts | `forecast-fixtures` 26 of 26, `payment-methods` 55 of 55, `card-access` 32 of 32, `return-values` 25 of 25 | pass |
+| EV3 | `guest-paths` and `privacy-guard` ran against `out/` and passed | The browser output, with test counts and the browsers used | Against `out/` served by `serve-out`. `guest-paths` 11 of 11 in Chromium and 11 of 11 in WebKit. `privacy-guard` 51 of 51 in Chromium. In WebKit 48 pass and G9, G19 and G46 are marked expected failures on WebKit only, with ticket 02's reasons; since `8e66e08` any other WebKit failure fails the check | pass |
+| EV4 | One review of the phase's diff found no blocker | The reviewer's report | One opus reviewer that built none of the phase read every commit since the plan commit: no blocker, pass with follow-ups. The small ones were fixed in `60c9eaf`; the rest are carried to tickets 16, 17, 19, 26 and 28 at Gate 2 | pass |
+| EV5 | The demonstration address serves the gate commit | The output of `pnpm check:deployed`: the policy on the document and on assets, no cookie, and the `build-commit` value equal to EV1's hash | Owner's word on 2026-11-30: "approved all four as recommended, deploy". `node scripts/deploy.ts` ran at `8e66e08` and ended with the deployed check passing on the document, both assets and a missing path: policy served on each, no cookie. <https://first-week-home.vercel.app> carries `build-commit` `8e66e08` | pass |
+| EV6 | Acceptance check 3, engine figures | The passing rows named under "Acceptance check 3" below, and `fictional-example` rows F2, F3 and F5 from ticket 10 | The unit rows in the table below pass inside EV2's suites and `apply` (28 of 28). `fictional-example` passes 18 of 18 in each browser, rows F2, F3 and F5 among them | pass |
+| EV7 | Acceptance check 2, routes and handoff | `food-entry-only`, `food-maintained`, `route-content` with its Indiana row, `guest-paths` rows G1 to G4, and the owner's source confirmation with its date, or the list of records not confirmed yet. Also the known gap: no blank assistance worksheet offer until ticket 21 | `food-entry-only` 15 of 15 and `food-maintained` 19 of 19 in each browser, `route-content` 23 of 23 with its Indiana row, `guest-paths` G1 to G4. The agent read stored copies of all eight official pages and every record matched. The owner opened the live addresses on 2026-11-30 and reported that they all hold; on Indiana the printable SNAP application downloads as a PDF from Indiana's own forms page, not from this site. The checked date stays 2026-11-25 on the owner's word. Known gap: no blank assistance worksheet offer until ticket 21 | pass, with the known gap |
+| EV8 | The owner walked the demonstration address | The date, the browser and device, and the owner's notes from the walk | 2026-12-01, Chrome on a Mac, on <https://first-week-home.vercel.app>. The owner reported the walk done and everything passed, with no defect noted | pass |
+| EV9 | The owner printed the blank week sheet from the demonstration address | Real paper, or the print dialog only with physical paper unverified. The mechanism ticket 09's experiment shipped, and what each page showed | Print dialog only, in Chrome on a Mac. Physical paper is unverified. The sheet prints through `window.print()` from the preview, the mechanism ticket 09 shipped | dialog pass; paper not verified |
+| EV10 | The contracts frozen at the end of phase 1 | `app.config.ts`; `src/packages/domain/types.ts` and the functions of ticket 03; `src/packages/domain/return-values.ts`; the screen list of ticket 06 with the screens tickets 09 and 10 added; `src/packages/sheets/types.ts` and `toPlainText`. Each is compared with its ticket's text | An opus reviewer compared each file with its ticket at `8e66e08`: `app.config.ts` (01), `types.ts` and the ticket 03 functions, `return-values.ts` (05), the screen list (06, with 09 and 10) and `sheets/types.ts` with `toPlainText` (09) all match. Every departure is recorded in a Done note: the real `siteUrl` (02), `assert-never.ts` (03), one shared `screen-ids.ts` (06), and `picture` in place of `money` plus `examples` (10). One wording slip in ticket 06 line 120 says `week` where its table, the code and ticket 23 say `week-sheet`; ticket 23 follows the code | pass |
+| EV11 | Shrinks applied | The Scope control rows for Dec 1 and Dec 2, each as applied or not applied | Dec 1 row not applied: tickets 02 and 04 were done on time. Dec 2 row not applied: ticket 10 is done. None | none |
+| EV12 | The owner's hand passes on the first core path | One line for each pass, as done or as not done with the reason: keyboard only; VoiceOver in Safari; a real phone, with its model and browser; 200 percent zoom; leaving and coming back with Back in Safari; the same on the phone. A pass that was not done reads, for example, "not run at Gate 1: Safari and phone back/forward cache unverified" | Keyboard only: done, passed (Chrome on a Mac). VoiceOver in Safari: not run at Gate 1 by the owner, unverified. A real phone: not run at Gate 1 by the owner, unverified. 200 percent zoom: not run at Gate 1 by the owner, unverified. Leaving and coming back with Back in Safari: not run at Gate 1 by the owner, unverified, so Safari's back/forward cache is unverified. The same on a phone: not run at Gate 1 by the owner, unverified | keyboard pass; five passes not done |
 
 ### Acceptance check 3: the engine figures
 
@@ -126,16 +126,16 @@ Dana rebuilt from typed input is recorded at Gate 2, in ticket 25.
 
 | Row | Intended outcome | Evidence at Gate 1 | Evidence | Result |
 |---|---|---|---|---|
-| D1 | Food help is two actions from Start with no money entered | `guest-paths` row G1 | | |
-| D2 | Screen and paper agree | The blank week sheet only: `blank-print`, its PDF artifact, and the hand print in EV9. The fixture sheets are first recorded at Gate 2 | | |
-| D3 | A partial figure is never shown as complete | Ticket 03 rows E27 to E31 and E38, ticket 04 rows U1 to U24 of its I/O table, and `fictional-example` row F3. The browser check from typed input is first recorded at Gate 2 | | |
-| D4 | Usable on a narrow phone | The shared accessibility fixture at 320px in every browser suite, and the real-phone line of row EV12 | | |
-| D5 | Usable at 200 percent text size | The fixture's reflow check, and the zoom line of row EV12 | | |
-| D6 | Usable by keyboard | The `start` suite, and the keyboard line of row EV12 | | |
-| D7 | Usable with a screen reader | The VoiceOver line of row EV12. Other screen readers are not tested | | |
-| D8 | Contrast holds | Ticket 06's contrast check of each colour pair, and the axe scan in every suite | | |
-| D9 | Black-and-white paper is complete | `blank-print` row P5 and the hand print | | |
-| D10 | Budgets are met | The first-load size from `pnpm check`, in bytes, against the 200 KB limit. The three timing budgets are not measured at Gate 1: the lab run is ticket 12's | | |
+| D1 | Food help is two actions from Start with no money entered | `guest-paths` row G1 | `guest-paths` G1 passes in Chromium and WebKit | pass |
+| D2 | Screen and paper agree | The blank week sheet only: `blank-print`, its PDF artifact, and the hand print in EV9. The fixture sheets are first recorded at Gate 2 | `blank-print` 15 of 15 in Chromium, and 14 with the PDF row P9 skipped in WebKit, with its PDF artifact. Hand print: dialog only (EV9), paper not verified at Gate 1 | automated pass; paper not verified |
+| D3 | A partial figure is never shown as complete | Ticket 03 rows E27 to E31 and E38, ticket 04 rows U1 to U24 of its I/O table, and `fictional-example` row F3. The browser check from typed input is first recorded at Gate 2 | `apply` 28 of 28, `payment-methods` 55 of 55, `card-access` 32 of 32, and `fictional-example` F3 in both browsers | pass for Gate 1; typed input at Gate 2 |
+| D4 | Usable on a narrow phone | The shared accessibility fixture at 320px in every browser suite, and the real-phone line of row EV12 | The fixture's 320px check passes in every browser suite. The real-phone pass was not run (EV12): not verified at Gate 1 on a device | automated pass; phone not verified |
+| D5 | Usable at 200 percent text size | The fixture's reflow check, and the zoom line of row EV12 | The fixture's reflow check passes in every browser suite. The owner's zoom pass was not run (EV12) | automated pass; hand pass not done |
+| D6 | Usable by keyboard | The `start` suite, and the keyboard line of row EV12 | `start` 17 of 17 in each browser, and the owner's keyboard-only pass in Chrome (EV12) | pass |
+| D7 | Usable with a screen reader | The VoiceOver line of row EV12. Other screen readers are not tested | Not verified at Gate 1: the VoiceOver pass was not run (EV12). The axe scan in every suite is the only evidence | not verified |
+| D8 | Contrast holds | Ticket 06's contrast check of each colour pair, and the axe scan in every suite | Ticket 06's contrast check of each colour pair passes in the unit run, and the axe scan runs in every browser suite with no violation | pass |
+| D9 | Black-and-white paper is complete | `blank-print` row P5 and the hand print | `blank-print` row P5 passes. No hand print on paper (EV9): not verified at Gate 1 on paper | automated pass; paper not verified |
+| D10 | Budgets are met | The first-load size from `pnpm check`, in bytes, against the 200 KB limit. The three timing budgets are not measured at Gate 1: the lab run is ticket 12's | First load 93,025 bytes gzip (document 679, script 89,474, stylesheet 2,872) against the 200,000 limit. Timings not verified at Gate 1: the lab run is ticket 12's | size pass; timings not measured |
 
 ## I/O and edge cases
 
@@ -154,6 +154,10 @@ Dana rebuilt from typed input is recorded at Gate 2, in ticket 25.
 
 ## Sign-off
 
-Owner: ____  Date: ____  Gate 1 passed: yes / no
+Owner: signed off in the session ("walk done, everything passed, sign off gate 1")  Date: 2026-12-01  Gate 1 passed: yes
+
+Open at sign-off, carried to Gate 2 (ticket 25): VoiceOver in Safari, a real phone, 200 percent zoom, leave-and-return in Safari and on a phone, and the sheet on real paper.
+
+- Done 2026-12-01: `vp run check` exit 0 on 8e66e08, rerun by the coordinator (509 unit tests in 33 files, 149 Chromium browser tests, 148 on WebKit with P9 skipped); deployed and `build-commit` 8e66e08 confirmed on the demonstration address; owner's walk and sign-off recorded above
 
 After sign-off, ticket 14 is next in line.
