@@ -1,0 +1,58 @@
+// Unit suite leave-rules: the draft is dropped when the document is left or restored, and when a clear is accepted.
+import { describe, expect, test } from 'vite-plus/test'
+import { apply, emptySession, type ApplyResult, type Command } from '../../packages/domain'
+import { clearWork } from '../screens/clear/clear-work'
+import { toEntryDraft } from '../screens/enter/entry-form'
+import { createEntryHolder } from './entry-slot'
+import { leaveHandlers } from './leave-rules'
+
+function setup() {
+  const holder = createEntryHolder()
+  holder.write({ draft: toEntryDraft(emptySession, '2026-12-01'), session: emptySession, added: 0 })
+  const sent: Command[] = []
+  const dispatch = (command: Command): ApplyResult => {
+    sent.push(command)
+    return apply(emptySession, command)
+  }
+  let opened = 0
+  const handlers = leaveHandlers({ dispatch, dropEntryDraft: holder.drop, openStart: () => (opened += 1) })
+  return { holder, sent, handlers, opened: () => opened }
+}
+
+describe('the draft slot', () => {
+  test('L1 a written slot is read back and a drop empties it', () => {
+    const { holder } = setup()
+    expect(holder.read()).not.toBeNull()
+    holder.drop()
+    expect(holder.read()).toBeNull()
+  })
+  test('L2 pagehide empties the slot and clears the session', () => {
+    const { holder, sent, handlers } = setup()
+    handlers.leave()
+    expect(holder.read()).toBeNull()
+    expect(sent).toEqual([{ type: 'clear' }])
+  })
+  test('L3 a persisted pageshow empties the slot and opens Start', () => {
+    const { holder, handlers, opened } = setup()
+    handlers.show({ persisted: true })
+    expect(holder.read()).toBeNull()
+    expect(opened()).toBe(1)
+  })
+  test('L4 a pageshow that is not persisted leaves the slot', () => {
+    const { holder, handlers, opened } = setup()
+    handlers.show({ persisted: false })
+    expect(holder.read()).not.toBeNull()
+    expect(opened()).toBe(0)
+  })
+  test('L5 an accepted clear empties the slot', () => {
+    const { holder } = setup()
+    clearWork((command) => apply(emptySession, command), holder.drop)
+    expect(holder.read()).toBeNull()
+  })
+  test('L6 a rejected clear leaves the slot', () => {
+    const { holder } = setup()
+    const rejected: ApplyResult = { ok: false, session: emptySession, rejection: { kind: 'noPlan' } }
+    clearWork(() => rejected, holder.drop)
+    expect(holder.read()).not.toBeNull()
+  })
+})

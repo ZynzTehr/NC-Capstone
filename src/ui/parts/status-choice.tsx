@@ -16,7 +16,13 @@ export type StatusChoiceProps = {
 export function StatusChoice(props: StatusChoiceProps): ReactElement {
   const { id, legend, hint, options, value, onChange, error } = props
   return (
-    <fieldset id={id} className={styles.group} aria-describedby={describedBy(id, hint, error)}>
+    <fieldset
+      id={id}
+      className={styles.group}
+      role="radiogroup"
+      aria-invalid={error === undefined ? undefined : true}
+      aria-describedby={describedBy(id, hint, error)}
+    >
       <legend className={styles.legend}>{legend}</legend>
       {hint === undefined ? null : (
         <p id={`${id}-hint`} className={styles.hint}>

@@ -2,7 +2,7 @@
 import { readdirSync } from 'node:fs'
 import { test as base, expect, type Page, type Request, type Response } from '@playwright/test'
 import { CONTENT_SECURITY_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
-import { seeds, seedSearchForms } from './seeds.ts'
+import { holdsForm, seeds, seedSearchForms } from './seeds.ts'
 
 export type Guard = {
   /** Runs the body as a named step, then check(). */
@@ -121,7 +121,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
       const add = (code: string, detail: string) => seen.add(`${code}: ${detail}`)
       const formsOfSeeds = seeds.flatMap((seed) => seedSearchForms(seed))
       const scanSeedsInto = (addTo: (code: string, detail: string) => void, where: string, text: string) => {
-        for (const form of formsOfSeeds) if (text.includes(form)) addTo('seed', `${form} in ${where}`)
+        for (const form of formsOfSeeds) if (holdsForm(text, form)) addTo('seed', `${form} in ${where}`)
       }
       const scanSeeds = (where: string, text: string) => scanSeedsInto(add, where, text)
       const skippedNamed = new Set<string>()

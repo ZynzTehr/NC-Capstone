@@ -131,6 +131,33 @@ export function formAsOf(draft: EntryDraft, session: Session): string {
   return draft.asOf
 }
 
+/** The date a withdrawal draft holds, picked or typed, or null when it holds none. */
+function dayOfDraft(on: DayDraft): string | null {
+  return on.kind === 'day' || on.kind === 'other' ? on.date : null
+}
+
+/** True while the "already include" question is showing: the chosen date, picked or typed, is the form's as-of date. */
+export function asksReflected(draft: EntryDraft, session: Session, w: WithdrawalDraft): boolean {
+  const date = dayOfDraft(w.on)
+  return date !== null && date !== '' && date === formAsOf(draft, session)
+}
+
+/** Sets a withdrawal's day. Moving back to the saved date restores the saved answer. A new date that is the
+ *  as-of date starts unanswered. Any other date keeps the answer. */
+export function setWithdrawalDay(draft: EntryDraft, session: Session, key: string, on: DayDraft): EntryDraft {
+  const date = dayOfDraft(on)
+  const asOf = formAsOf(draft, session)
+  return {
+    ...draft,
+    withdrawals: draft.withdrawals.map((w) => {
+      if (w.key !== key) return w
+      const saved = w.id === null ? undefined : session.withdrawals.find((entry) => entry.id === w.id)
+      if (saved !== undefined && date === saved.on) return { ...w, on, reflected: saved.reflected }
+      return { ...w, on, reflected: date !== null && date === asOf ? null : w.reflected }
+    }),
+  }
+}
+
 export function errorSummary(count: number): string {
   return count === 1 ? '1 thing to fix. Nothing was saved yet.' : `${count} things to fix. Nothing was saved yet.`
 }
@@ -142,6 +169,7 @@ const MESSAGE_LARGE = 'Enter an amount up to $999,999.99.'
 const MESSAGE_RANGE = 'Enter an amount from $0 to $999,999.99.'
 const MESSAGE_START_IN_USE =
   'Day 1 cannot change while costs or withdrawals are listed. Remove them first, or clear my work and start again.'
+const MESSAGE_REFLECTED = 'Say whether the balances already include this withdrawal.'
 const MESSAGE_GENERIC = 'This could not be saved. Check this part and try again.'
 
 function parseMessage(error: 'notANumber' | 'negative' | 'tooManyDecimals' | 'tooLarge'): string {
@@ -169,7 +197,7 @@ function dayError(field: FieldKey, value: DayDraft, errors: FieldError[], choose
   if (value.kind === 'other' && value.date === '') errors.push({ field, message: 'Enter the date.' })
 }
 
-function formErrors(draft: EntryDraft): FieldError[] {
+function formErrors(draft: EntryDraft, session: Session): FieldError[] {
   const errors: FieldError[] = []
   if (!draft.planLocked && draft.start === '') errors.push({ field: 'start', message: 'Enter the date for Day 1.' })
   amountError('cash', draft.cash, errors)
@@ -182,6 +210,9 @@ function formErrors(draft: EntryDraft): FieldError[] {
     else if (received.amount.kind !== 'known')
       errors.push({ field: `${base}:cashReceived`, message: 'Enter the cash received.' })
     amountError(`${base}:fee`, w.fee, errors)
+    if (w.reflected === null && asksReflected(draft, session, w)) {
+      errors.push({ field: `${base}:reflected`, message: MESSAGE_REFLECTED })
+    }
   }
   if (draft.income !== null) {
     dayError('pay:expectedOn', draft.income.expectedOn, errors, null)
@@ -416,14 +447,14 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
         'A withdrawal needs a card that can be used. Card access is not marked Available.',
       )
     case 'reflectedNotAnswered':
-      return at(withdrawalField('reflected'), 'Say whether the balances already include this withdrawal.')
+      return at(withdrawalField('reflected'), MESSAGE_REFLECTED)
     default:
       return at(firstField(origin), MESSAGE_GENERIC)
   }
 }
 
 export function submitEntry(draft: EntryDraft, session: Session): SubmitResult {
-  const errors = formErrors(draft)
+  const errors = formErrors(draft, session)
   if (errors.length > 0) return { ok: false, errors }
   const { commands, origins } = buildCommands(draft, session)
   let current = session

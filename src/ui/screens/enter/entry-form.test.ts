@@ -4,6 +4,7 @@ import {
   apply,
   danaExampleSession,
   danaPostWithdrawalReflected,
+  danaPreWithdrawalSession,
   danaWithdrawalOnly,
   emptySession,
   forecast,
@@ -13,9 +14,11 @@ import {
 } from '../../../packages/domain'
 import type { MoneyDraft } from '../../parts/field-values'
 import {
+  asksReflected,
   errorSummary,
   formAsOf,
   setDraftPlan,
+  setWithdrawalDay,
   submitEntry,
   toEntryDraft,
   type EntryDraft,
@@ -296,5 +299,45 @@ describe('errorSummary', () => {
   test('one and several', () => {
     expect(errorSummary(1)).toBe('1 thing to fix. Nothing was saved yet.')
     expect(errorSummary(3)).toBe('3 things to fix. Nothing was saved yet.')
+  })
+})
+
+describe('the already included question', () => {
+  const QUESTION = [{ field: 'w:new1:reflected', message: 'Say whether the balances already include this withdrawal.' }]
+  test('F24 a typed date that is the as-of date asks the question and Review rejects it unanswered', () => {
+    const asked = withdrawal({ on: { kind: 'other', date: '2026-12-01' }, reflected: null })
+    const draft: EntryDraft = { ...f4, withdrawals: [asked] }
+    expect(asksReflected(draft, emptySession, asked)).toBe(true)
+    expect(failed(draft, emptySession)).toEqual(QUESTION)
+    const answered: EntryDraft = {
+      ...draft,
+      withdrawals: [withdrawal({ on: { kind: 'other', date: '2026-12-01' }, reflected: true })],
+    }
+    expect(accepted(answered, emptySession).session.withdrawals[0]?.reflected).toBe(true)
+  })
+  test('F25 a saved withdrawal whose answer was cleared is rejected though nothing else changed', () => {
+    const draft = toEntryDraft(danaPreWithdrawalSession, '2026-12-20')
+    expect(accepted(draft, danaPreWithdrawalSession).commands).toEqual([])
+    const cleared: EntryDraft = { ...draft, withdrawals: draft.withdrawals.map((w) => ({ ...w, reflected: null })) }
+    expect(failed(cleared, danaPreWithdrawalSession)).toEqual([
+      { field: 'w:w5:reflected', message: 'Say whether the balances already include this withdrawal.' },
+    ])
+  })
+  test('F26 moving the date away and back restores the saved answer', () => {
+    const draft = toEntryDraft(danaPreWithdrawalSession, '2026-12-20')
+    const away = setWithdrawalDay(draft, danaPreWithdrawalSession, 'w5', { kind: 'day', date: '2026-12-03' })
+    expect(away.withdrawals[0]?.reflected).toBe(false)
+    const back = setWithdrawalDay(away, danaPreWithdrawalSession, 'w5', { kind: 'day', date: '2026-12-01' })
+    expect(back.withdrawals[0]?.reflected).toBe(false)
+    expect(accepted(back, danaPreWithdrawalSession).commands).toEqual([])
+  })
+  test('F27 a new withdrawal moved to the as-of date, picked or typed, starts unanswered', () => {
+    const base: EntryDraft = { ...f4, withdrawals: [withdrawal({ on: { kind: 'none' }, reflected: true })] }
+    const picked = setWithdrawalDay(base, emptySession, 'new1', { kind: 'day', date: '2026-12-01' })
+    expect(picked.withdrawals[0]?.reflected).toBeNull()
+    const typedDay = setWithdrawalDay(base, emptySession, 'new1', { kind: 'other', date: '2026-12-01' })
+    expect(typedDay.withdrawals[0]?.reflected).toBeNull()
+    const later = setWithdrawalDay(base, emptySession, 'new1', { kind: 'day', date: '2026-12-03' })
+    expect(later.withdrawals[0]?.reflected).toBe(true)
   })
 })

@@ -1,17 +1,8 @@
 // src/ui/shell/memory.tsx
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
+import { createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import type { Session } from '../../packages/domain'
 import type { SheetKind } from '../../packages/sheets/index'
-import type { EntryDraft } from '../screens/enter/entry-form'
+import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
 import { useLatestSession, useSession } from './session-store'
 
 /** Which sheet the preview screen shows. `ref` is a route record id for a route sheet and null for
@@ -30,11 +21,7 @@ export const emptySubject: Subject = { place: null, costId: null, sheet: null }
 /** The subject and the session. The session is the store's, read here so a screen's `canShow` sees both. */
 export type Memory = { subject: Subject; session: Session }
 
-/** The Enter money and costs draft, the session object it was built from, and the count of unsaved
- *  withdrawals added to it. */
-export type EntryDraftSlot = { draft: EntryDraft; session: Session; added: number }
-
-type EntryDraftHolder = { read: () => EntryDraftSlot | null; write: (slot: EntryDraftSlot) => void; drop: () => void }
+export type { EntryDraftSlot } from './entry-slot'
 
 type Holder = {
   memory: Memory
@@ -66,19 +53,7 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   )
   // The draft changes with each keystroke, so it is held beside the memory and not in it. It is never a prop
   // or a state of the memory, and a read of it does not draw anything again.
-  const slot = useRef<EntryDraftSlot | null>(null)
-  const entry = useMemo<EntryDraftHolder>(
-    () => ({
-      read: () => slot.current,
-      write: (next) => {
-        slot.current = next
-      },
-      drop: () => {
-        slot.current = null
-      },
-    }),
-    [],
-  )
+  const [entry] = useState(createEntryHolder)
   const holder = useMemo(() => ({ memory, merge, entry }), [memory, merge, entry])
   return <HolderContext value={holder}>{props.children}</HolderContext>
 }

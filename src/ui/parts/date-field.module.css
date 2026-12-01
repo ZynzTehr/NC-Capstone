@@ -37,3 +37,10 @@
   margin: var(--space-1) 0 0;
   font-weight: 700;
 }
+
+/* WebKit puts focus on a segment inside the box, so the box itself shows the ring. */
+.input:focus-within {
+  outline: var(--focus-outer) solid var(--ink);
+  outline-offset: var(--focus-inner);
+  box-shadow: 0 0 0 var(--focus-inner) var(--field);
+}

@@ -30,8 +30,10 @@ import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import {
   errorSummary,
+  asksReflected,
   formAsOf,
   setDraftPlan,
+  setWithdrawalDay,
   submitEntry,
   toEntryDraft,
   type EntryDraft,
@@ -145,8 +147,7 @@ export function Enter(): ReactElement {
   }
 
   const setWithdrawalOn = (w: WithdrawalDraft, on: DayDraft): void => {
-    const sameDay = on.kind === 'day' && on.date === asOf
-    changeWithdrawal(w.key, { on, reflected: sameDay ? null : w.reflected }, `w:${w.key}:on`)
+    change(setWithdrawalDay(draft, session, w.key, on), `w:${w.key}:on`)
   }
 
   return (
@@ -264,7 +265,7 @@ export function Enter(): ReactElement {
                 onChange={(value) => changeWithdrawal(w.key, { fee: value }, `${base}:fee`)}
                 error={errors.get(`${base}:fee`)}
               />
-              {w.on.kind === 'day' && w.on.date === asOf ? (
+              {asksReflected(draft, session, w) ? (
                 <StatusChoice
                   id={`${base}:reflected`}
                   legend="Do the balances above already include this withdrawal?"

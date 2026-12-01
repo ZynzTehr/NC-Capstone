@@ -8,6 +8,7 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
 import styles from './clear.module.css'
+import { clearWork } from './clear-work'
 
 const OUT_OF_REACH = ['printed copies', 'pages waiting in a printer queue', 'downloads', 'browser history']
 
@@ -58,7 +59,7 @@ export function Clear(): ReactElement {
         type="button"
         className={controls.primary}
         onClick={() => {
-          if (dispatch({ type: 'clear' }).ok) dropEntryDraft()
+          clearWork(dispatch, dropEntryDraft)
         }}
       >
         Clear my work now

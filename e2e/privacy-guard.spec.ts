@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http'
 import { expect, missingCallFailures, test } from './accessibility-fixture.ts'
 import { autoCheckFailures, type Page } from './privacy-guard.ts'
 import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
-import { seedForms, seeds, seedSearchForms } from './seeds.ts'
+import { holdsForm, seedForms, seeds, seedSearchForms } from './seeds.ts'
 
 const has = (list: string[], code: string) => list.some((entry) => entry.startsWith(`${code}:`))
 
@@ -237,10 +237,20 @@ test.describe('self-tests', () => {
       ['SEED-LABEL-KQ7', 'U0VFRC1MQUJFTC1LUTc='],
       ['SEED-TIME-R4', 'U0VFRC1USU1FLVI0'],
       ['417.07', 'NDE3LjA3', '41707'],
-      ['3.61', 'My42MQ=='],
+      ['3.61', 'My42MQ==', '361'],
       ['592.83', 'NTkyLjgz', '59283'],
     ])
   })
+})
+
+test('G47 a digit form is read on hex boundaries', ({ a11y }) => {
+  a11y.notApplicable('G47 reads text and opens no page')
+  expect(holdsForm('{"load":"a3611b2c3d4e5f60"}', '361')).toBe(false)
+  expect(holdsForm('{"load":"0123456789abcdef"}', '361')).toBe(false)
+  expect(holdsForm('/?q=361', '361')).toBe(true)
+  expect(holdsForm('cash 361 now', '361')).toBe(true)
+  expect(holdsForm('{"load":"361"}', '361')).toBe(true)
+  expect(holdsForm('x3.61y', '3.61')).toBe(true)
 })
 
 test.describe('an automatic check', () => {

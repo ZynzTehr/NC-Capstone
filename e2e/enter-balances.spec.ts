@@ -118,7 +118,7 @@ test('B7 No card removes the card access question', async ({ page, a11y }) => {
   await openEntry(page)
   await amount(page, 'Cash').fill('140')
   await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
-  await expect(page.getByRole('group', { name: 'Card access' })).toHaveCount(0)
+  await expect(page.getByRole('radiogroup', { name: 'Card access' })).toHaveCount(0)
   await a11y.check('enter/filled')
   await review(page)
   await expect(endFigure(page)).toContainText('$140')
@@ -165,7 +165,7 @@ test('B11 expected pay is kept and not counted', async ({ page, a11y }) => {
   await page.getByLabel('Date I expect it', { exact: true }).fill('2026-12-15')
   await page.getByRole('group', { name: 'Amount', exact: true }).getByRole('checkbox', { name: "I don't know" }).check()
   await page.getByLabel('Day I can use it', { exact: true }).selectOption({ label: "I don't know" })
-  const confirmed = page.getByRole('group', { name: 'Has the employer confirmed it?', exact: true })
+  const confirmed = page.getByRole('radiogroup', { name: 'Has the employer confirmed it?', exact: true })
   await confirmed.getByRole('radio', { name: 'No', exact: true }).check()
   await a11y.check('enter/filled')
   await review(page)
@@ -183,7 +183,7 @@ test('B11 expected pay is kept and not counted', async ({ page, a11y }) => {
 test.describe('at 360 pixels wide', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
-  test('B12 the plain path with the keyboard only', async ({ page, a11y }) => {
+  test('B12 the plain path with the keyboard only, through the whole form', async ({ page, a11y }) => {
     a11y.notApplicable('B1 and B3 check the entry screen')
     await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
     await page.goto('/')
@@ -191,51 +191,86 @@ test.describe('at 360 pixels wide', () => {
     // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
     const webkit = page.context().browser()?.browserType().name() === 'webkit'
     const key = webkit ? 'Alt+Tab' : 'Tab'
-    const focusName = () =>
+    const stop = () =>
       page.evaluate(() => {
         const element = document.activeElement
-        if (element === null) return ''
+        if (element === null) return { name: '', ring: 0 }
         const text =
           element instanceof HTMLInputElement ? (element.labels?.[0]?.textContent ?? '') : (element.textContent ?? '')
-        return text.trim()
-      })
-    const outline = () =>
-      page.evaluate(() => {
-        const element = document.activeElement
-        if (element === null) return 0
         const style = getComputedStyle(element)
-        return style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth)
+        return { name: text.trim(), ring: style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth) }
       })
-    /** Presses Tab until the focus label matches, checks the ring and returns. */
-    const tabTo = async (label: string, ring = true): Promise<void> => {
+    const tabTo = async (label: string): Promise<void> => {
       for (let step = 0; step < 30; step += 1) {
         await page.keyboard.press(key)
-        if ((await focusName()) === label) {
-          if (ring) expect(await outline()).toBeGreaterThan(0)
-          return
-        }
+        if ((await stop()).name === label) return
       }
       throw new Error(`Tab never reached ${label}`)
     }
     await tabTo('Work on my money')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
-    // WebKit puts the focus on a segment inside a date box, which has its own highlight and no outline.
-    await tabTo('Day 1: the day I counted this money', !webkit)
-    await tabTo('14 days')
-    await tabTo('Time I counted it (optional)')
-    await tabTo('Amount in dollars')
-    await page.keyboard.type('140')
-    await tabTo("I don't know")
-    await tabTo('Amount in dollars')
-    await page.keyboard.type('38')
-    await tabTo('Available')
-    await page.keyboard.press('Space')
+
+    // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these.
+    const expected = [
+      'Day 1: the day I counted this money',
+      '14 days',
+      'Time I counted it (optional)',
+      'Amount in dollars',
+      "I don't know",
+      'Amount in dollars',
+      "I don't know",
+      'No card',
+      'Available',
+      'Add a withdrawal',
+      'Add pay I expect',
+      'Review my money picture',
+      'Print a blank week sheet',
+      'Blank sheet to print',
+      'About and limits',
+    ]
+    const seen: string[] = []
+    const dateLabel = expected[0]
+    for (let presses = 0; presses < 40 && seen.at(-1) !== 'About and limits'; presses += 1) {
+      await page.keyboard.press(key)
+      const here = await stop()
+      expect(here.ring, `ring on ${here.name}`).toBeGreaterThan(0)
+      // A date box has one stop for each of its parts in Chromium. They count as one.
+      if (here.name === dateLabel && seen.at(-1) === dateLabel) continue
+      seen.push(here.name)
+      if (seen.length === 4) await page.keyboard.type('140')
+      if (seen.length === 6) await page.keyboard.type('38')
+      if (here.name === 'Available') await page.keyboard.press('Space')
+    }
+    expect(seen).toEqual(expected)
+
     await tabTo('Review my money picture')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     await expect(endFigure(page)).toContainText('$178')
   })
+})
+
+test('B20 a typed date that is the count date asks the question', async ({ page, a11y }) => {
+  await openEntry(page)
+  await fillDana(page)
+  await press(page, 'Add a withdrawal')
+  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'An earlier date' })
+  await page.getByLabel('Date I took the cash out', { exact: true }).fill('2026-12-01')
+  await amount(page, 'Cash I received').fill('100')
+  const question = page.getByRole('radiogroup', {
+    name: 'Do the balances above already include this withdrawal?',
+    exact: true,
+  })
+  await expect(question).toBeVisible()
+  await press(page, 'Review my money picture')
+  await expect(page.getByText('Say whether the balances already include this withdrawal.')).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(question.getByRole('radio', { name: 'Yes, already included', exact: true })).toBeFocused()
+  await a11y.check('enter/error')
+  await choose(page, 'Yes, already included')
+  await review(page)
+  await expect(endFigure(page)).toContainText('$178')
 })
 
 test('B13 every field turns off autofill and spellcheck', async ({ page, a11y }) => {

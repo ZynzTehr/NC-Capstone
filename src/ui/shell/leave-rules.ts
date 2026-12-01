@@ -1,9 +1,28 @@
 // src/ui/shell/leave-rules.ts
 // Leaving the document ends the session. The shell calls this hook once.
 import { useEffect } from 'react'
-import { isEmptySession } from '../../packages/domain'
+import { isEmptySession, type ApplyResult, type Command } from '../../packages/domain'
 import { useDropEntryDraft } from './memory'
 import { useSession } from './session-store'
+
+type Deps = { dispatch: (command: Command) => ApplyResult; dropEntryDraft: () => void; openStart: () => void }
+
+/** The two handlers: L4 on pagehide and L5 on a pageshow. Both drop the draft that was not reviewed. */
+export function leaveHandlers(deps: Deps): { leave: () => void; show: (event: { persisted: boolean }) => void } {
+  const { dispatch, dropEntryDraft, openStart } = deps
+  return {
+    leave: () => {
+      dropEntryDraft()
+      dispatch({ type: 'clear' })
+    },
+    show: (event) => {
+      if (!event.persisted) return
+      dropEntryDraft()
+      dispatch({ type: 'clear' })
+      openStart()
+    },
+  }
+}
 
 /** Sets the browser's own leave prompt while work is in memory (L2, L3), drops the session when the document
  *  is hidden for good (L4) and when a stored copy of the page is shown again (L5). `openStart` shows Start in
@@ -24,16 +43,7 @@ export function useLeaveRules(openStart: () => void): void {
   }, [hasWork])
 
   useEffect(() => {
-    const leave = (): void => {
-      dropEntryDraft()
-      dispatch({ type: 'clear' })
-    }
-    const show = (event: PageTransitionEvent): void => {
-      if (!event.persisted) return
-      dropEntryDraft()
-      dispatch({ type: 'clear' })
-      openStart()
-    }
+    const { leave, show } = leaveHandlers({ dispatch, dropEntryDraft, openStart })
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', show)
     return () => {
