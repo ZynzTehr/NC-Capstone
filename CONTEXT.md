@@ -41,8 +41,10 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Hardship request | A request to a credit card's original issuer for a temporary lower minimum |
 | Original, proposed, effective | What was owed, what was asked for, and what the person reports as confirmed |
 | Action record | Brief, independent facts about an outside action: started, reported submitted, evidence held, verification requested, response, issued, usable |
-| Route | An authored path to official assistance for one place, either a maintained guide or an entry-only link |
-| Entry-only | A place where the site offers the official starting link and nothing local |
+| Route | An authored path to official assistance for one place, either a maintained guide or an entry-only link. The places are California and Somewhere else. A county is not a route |
+| Entry-only | A place or a county where the site offers the official starting link and nothing local |
+| County record | One of the 58 California counties, holding only the ways the county's own page states, each with its source. It is not a route, and a way the page does not state is absent. No county is entry-only now, though a county record can be |
+| ZIP table | The list of California ZIP areas and the counties each lies in, from the US Census Bureau's 2020 ZCTA to County Relationship File. It ships with the site, is read in the page and is not a content record |
 | Week sheet | The printable summary of balances, needs, requests and next steps |
 | Return values | The printed inputs a person re-enters to rebuild the forecast in a fresh browser |
 
@@ -64,7 +66,10 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | A cost that accepts cash or card is assigned to one pocket as a whole; the app never splits it | An automatic split would hide an unresolved payment method | 2026-11-29 |
 | Blank means not entered, "I don't know" means unknown, "No card" means not applicable; a partial figure always says what it leaves out | Unknown has to stay visible | 2026-11-29 |
 | At an update, a past one-time cost not marked paid is asked about: paid, still owed or drop | A return from paper must not silently drop an obligation | 2026-11-29 |
-| Locations are San Mateo County, Indiana and Somewhere else, which is entry-only and includes other California counties | No county inherits San Mateo's instructions | 2026-11-29 |
+| Locations are San Mateo County, Indiana and Somewhere else, which is entry-only and includes other California counties | No county inherits San Mateo's instructions. Superseded on 2026-12-03 by the next two rows | 2026-11-29 |
+| Locations are California, by ZIP code or county, and Somewhere else, which is entry-only and covers every other state. California is one statewide record and one record for each of its 58 counties, each re-checked by hand every 30 days. San Mateo County, Indiana and Second Harvest are removed | The owner asked for the state as a whole, with the ways to apply shown so that no one is failed, and with the information verified. No county inherits another county's instructions, and a way the county's page does not state is not shown | 2026-12-03 |
+| A browser read by the owner counts as the owner's hand read for the counties it loaded. On 2026-12-03 the owner read 15 county pages in their own browser: 14 loaded and count, and Lassen's did not, so it is the one county still owed a hand read before launch | The owner accepted the read as the hand read, so only Lassen's card keeps the note that its page was read from a copy. See `.scratch/first-build/spec.md`, Revised Plan, entry "2026-12-03: Browser read of 15 counties" | 2026-12-03 |
+| A ZIP code may be typed on the California page. It is looked up in the page, kept in the screen's memory only, and never stored, sent, printed or logged | A ZIP is a delivery area, not an address. The county list works without it. Product invariant 5 holds | 2026-12-03 |
 | The public demo carries a visible demonstration notice and a no-index tag | Wording and sources are not yet reviewed for public use | 2026-11-29 |
 | English only, no analytics, and the browser's leave-page prompt when work is in memory | The PRD's privacy section; a reload loses work | 2026-11-29 |
 | One static document, with history entries that carry a state object and no address | No inline script, Back cannot cause a reload, and the address never changes. Replaces the Pages Router decision of 2026-11-29 | 2026-11-30 |

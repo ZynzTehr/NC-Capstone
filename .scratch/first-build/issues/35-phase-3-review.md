@@ -2,7 +2,7 @@
 
 **What to build:** Gate 3, the review that closes the build. Nothing is built here. The owner sees each of the PRD's 12 acceptance checks either evidenced or listed as unverified, walks the three core paths by hand on the demonstration address, and signs off. The owner's re-read of every official source is ticket 32, and this ticket records it. The gate runs in the order the spec gives: the project check, then the same check in a clean clone of the gate commit, a drift report, the tier 3 review by several reviewers, the owner's read of the fixed words, the deploy on the owner's word, the live checks, the owner's walk and hand passes, the evidence and the sign-off, and last the merge to `main`, the push and the tag, each only on the owner's word. An agent runs the commands, gathers the evidence and fills in the tables below. Only the owner gives the word for a deploy, a push, a merge and a tag, does the hand passes, reads the fixed words and signs off. A defect found at this gate is fixed under the ticket that owns the failing check, and the gate starts again at step 1.
 
-**Blocked by:** 11, 12, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 37
+**Blocked by:** 11, 12, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 39, 40, 41
 
 **Status:** ready-for-human
 
@@ -15,6 +15,15 @@
 The phase 3 Exit, as the spec states it: by Thursday Dec 10 unit suites `timing-request` and `hardship` and e2e suites `money-journey`, `paper-return`, `stale-and-withdrawn`, `accessibility` and `privacy-audit` pass; this ticket holds an evidence row for each of the 12 acceptance checks, with anything unverified repeated in the README limits; and the owner has completed a keyboard-only and screen-reader pass of the three core paths, confirmed each official source, and signed off.
 
 **The Exit**
+
+**Changed 2026-12-03:** The owner took San Mateo County, Indiana and Second Harvest out of the build and replaced them with California-wide food assistance by ZIP code or county. The decision, the table that says how older wording is read, and the new tickets 39, 40 and 41 are in `spec.md`, Revised Plan, entry 2026-12-03. Read it first. Where this note and a row below disagree, this note wins, and a row is read through that table. A row that cannot be read that way stops the ticket, which asks the owner. This ticket changes as follows.
+
+- The ticket waits for 39, 40 and 41. The California records, the California screen and the re-check tools must exist before this review.
+- Path 1 and row AC2 are rewritten in place. The suite lists name `food-california` in place of `food-maintained`, and add the five California unit suites.
+- The withdrawn states that no browser reaches are five, the fifth being a withdrawn county card. The README's limits gain one always-added bullet on the 30 day re-check.
+- The first re-check cycle (ticket 41, ticket 32's row P7) falls after this ticket's date. It is listed as open.
+- The review of this ticket reads the owner's confirmation of each California record: the research's read of 2026-12-03 is not the owner's read (spec entry of 2026-12-03, owner question 3).
+- No other line changes.
 
 - [ ] Ticket 37, the penetration test of the finished site, is done. Its Evidence section has no open finding above Low, and the owner has signed it off.
 - [ ] Every ticket from 01 to 34 is `done`, or `resolved` with a comment that names the ticket that took its work (a shrink under Scope control). Each done ticket has its Done note and its recorded review. Row V1 lists any `resolved` ticket and the shrink behind it.
@@ -94,12 +103,16 @@ The run's output lists each unit file with its test count and each browser test 
 | `action-record` | unit | `src/packages/domain/action-record.test.ts` | 22 |
 | `return-update` | unit | `src/packages/domain/return-update.test.ts` | 26 |
 | `route-content`, `banned-phrases`, `card-evidence` | unit | `src/packages/content/<name>.test.ts` | 07, 08, 20 |
+| `california-content`, `california-zips`, `county-view` | unit | `src/packages/content/<name>.test.ts` | 39 |
+| `county-card` | unit | `src/packages/sheets/county-card.test.ts` | 40 |
+| `recheck-california` | unit | `scripts/recheck-california.test.ts` | 41 |
 | `leave-rules` | unit | `src/ui/shell/leave-rules.test.ts` | 10 |
 | `content-status` | unit | `src/packages/content/content-status.test.ts` and `src/ui/screens/record/withdrawn-record.test.ts` | 29 |
 | `continue-form` | unit | `src/ui/screens/continue/continue-form.test.ts` | 27 |
 | `update-form` | unit | `src/ui/screens/update/update-form.test.ts` | 28 |
 | `no-model-sdk`, `name-check`, `fallback-notice`, `lab-run-report` | unit | `scripts/<name>.test.ts` | 02, 07, 12 |
-| `privacy-guard`, `start`, `food-entry-only`, `food-maintained`, `blank-print`, `fictional-example`, `guest-paths`, `review-fixes` | browser | `e2e/<name>.spec.ts` | 01 to 13, 25 |
+| `privacy-guard`, `start`, `food-entry-only`, `blank-print`, `fictional-example`, `guest-paths`, `review-fixes` | browser | `e2e/<name>.spec.ts` | 01 to 13, 25 |
+| `food-california` | browser | `e2e/food-california.spec.ts` | 40 |
 | `enter-balances`, `enter-costs`, `week-sheet` | browser | `e2e/<name>.spec.ts` | 14, 15, 23 |
 | `timing-journey`, `card-bill-journey`, `card-guide`, `assistance-worksheet`, `record-what-happened` | browser | `e2e/<name>.spec.ts` | 17, 19, 20, 21, 22 |
 | `experience-review` | browser | `e2e/experience-review.spec.ts` | 12 |
@@ -119,12 +132,12 @@ The owner does this on the demonstration address, after step 9. The address is i
 
 The three core paths are the spec's. The first is Start to food help. The second is Start through money entry, a request and its answer to a printed week sheet. The third is paper back through Continue my work and Update from today. The figures are by day number, from the PRD.
 
-**Path 1, Start to food help.** For each of San Mateo County, Indiana and Somewhere else:
+**Path 1, Start to food help.** For California, once with a ZIP and once with a county chosen from the list, and for Somewhere else:
 
-1. From Start press `Start food assistance`, then choose the place. This is two actions and nothing is typed.
+1. From Start press `Start food assistance`, then choose the place. For California, type a ZIP code (`94401`) or choose a county in `Choose my county instead`. Somewhere else is two actions with nothing typed. California is three presses and a ZIP, which the spec entry of 2026-12-03 asks the owner about (question 6).
 2. Before any field, the offer of the blank assistance worksheet shows.
-3. The checked date of each record reads a date on or after 2026-12-09.
-4. Somewhere else carries the entry-only label. Indiana shows no proof-return detail and nothing from San Mateo.
+3. The checked date of each record reads a date on or after 2026-12-09, except a county that ticket 32's Part C leaves, which reads December 3 2026.
+4. Somewhere else carries the entry-only label. A county card shows only what its own record holds, and a card built from a copy of the county's page says so (the read note). Every county has ways of its own; the card of a county that fell back to entry-only (the state's ways and the state's county list) is proved in unit tests only, as no shipped county is entry-only. The ZIP is on no card and on no sheet.
 5. Press one official link. It opens in a new tab, and the first tab still shows the route. Each outside link has its own `Link not working?` line.
 
 **Path 2, Dana typed by hand.** Open Start in a private window.
@@ -196,7 +209,8 @@ A blocker is a wrong figure, a partial figure shown as complete, entered data th
 Ticket 33 wrote the README. This ticket may change the README only by adding bullets under `### Not verified`, and changes nothing else. It deletes no bullet, including the one on real devices: a limit is removed only by a later ticket whose evidence closes it, with the owner's word. It states no hand pass as done. The bullets to add are fixed here:
 
 - If any of rows H1 to H8 is not done, add one bullet: `Hand checks not run before the deadline: <list>. Each stays unverified.` The list holds the phrases below, in this order, separated by commas, for each row that was not done: `keyboard only` (H1), `VoiceOver in Safari` (H2), `a real phone` (H3), `200 percent zoom` (H4), `leaving and returning in Safari` (H5), `leaving and returning on a phone` (H6), `a sheet on real paper and its numbers typed back in` (H7), `the assistance worksheet paper walkthrough` (H8).
-- Always add this bullet: `Four withdrawn states are checked in unit tests only and not in any browser: a withdrawn food screen, a withdrawn bank screen, a withdrawn request wording and a saved action record that names a withdrawn route.`
+- Always add this bullet: `Five withdrawn states are checked in unit tests only and not in any browser: a withdrawn food screen, a withdrawn county card, a withdrawn bank screen, a withdrawn request wording and a saved action record that names a withdrawn route.`
+- Always add this bullet: `California county records are checked by hand every 30 days. The first cycle is due by 2027-01-02. A record not re-read by then shows a warning and its official source in place of its steps.`
 - If row H7 records that no sheet reached real paper, the bullet that begins `Printing on library equipment` already covers it, and nothing is added for it.
 - If any source in ticket 32's tables is not confirmed at the end of 2026-12-10, add one bullet: `Official sources not confirmed: <the record ids, separated by commas>.`
 
@@ -217,7 +231,7 @@ These are settled here so that nobody looks for them. Each is recorded as unveri
 - Reader comprehension and trust. No trial with intended users is part of this build.
 - Host logs beyond the manual look of row H10, and browser session restore on a shared machine.
 - A phone discarding the background tab while the person is on an official site, beyond the one pass of row H3.
-- The withdrawn food screen, the withdrawn bank screen, the withdrawn request wording for a family member and a saved record that names a withdrawn route, in a browser (row E5).
+- The withdrawn food screen, a withdrawn county card, the withdrawn bank screen, the withdrawn request wording for a family member and a saved record that names a withdrawn route, in a browser (row E5).
 - Safari's and a phone's back/forward cache, outside rows H5 and H6.
 
 ## Evidence
@@ -251,7 +265,7 @@ The figures are the PRD's, written in "The figures" below. Each row names the su
 | Row | What it shows | Where the evidence comes from | Evidence | Result |
 |---|---|---|---|---|
 | AC1 | Every core function works with no account, storage, model SDK or AI credential, and blocking model domains removes none | `privacy-guard` and its seeded journey, `privacy-audit` on the sealed export with the eight model domains blocked, `no-model-sdk`, and the live run of row V8 | | |
-| AC2 | Online and paper assistance with no money entry, phone or family request. San Mateo and Indiana channels match their sources. Other places show entry-only scope. A handoff keeps the work, sends no entered data or referrer and files nothing | `food-entry-only`, `food-maintained`, `guest-paths` (G1 to G4, the link opened from loaded work), `route-content` with its Indiana row, `assistance-worksheet` for the offer on each of the three places, and ticket 32's tables for the sources | | |
+| AC2 | Online and paper assistance with no money entry, phone or family request. The California channels and each county's ways match their sources. Other places show entry-only scope. A handoff keeps the work, sends no entered data or referrer and files nothing | `food-entry-only`, `food-california`, `guest-paths` (G1 to G4, the link opened from loaded work), `route-content`, `california-content`, `county-view`, `assistance-worksheet` for the offer on each of the two places, and ticket 32's tables for the sources | | |
 | AC3 | Every Dana figure, the withdrawal and the pre-withdrawal case | `forecast-fixtures`, `payment-methods`, `card-access`, `fictional-example`, `enter-costs` row C1 from typed input, and `money-journey` | | |
 | AC4 | Family full agreement, partial agreement, refusal and no answer, with no obligation deleted. A deferral is never a saving and a zero buffer is never safe. Court-ordered and uncertain items cannot enter a request. A person with no family support reaches food and hardship help directly | `timing-request` (the split rows and the full-move rows), `timing-journey` rows J1 to J5 and the court-ordered row J11, `card-bill-journey`, `guest-paths` G1, `banned-phrases`, and `money-journey` | | |
 | AC5 | Renee, the eight statuses, a Day 15 start that leaves Day 9 unchanged, a reported fee added once, an unknown fee or later minimum that stays partial, the guard rejections, and a bank-required or unknown route that stays unresolved with positive totals | `hardship` (including the row for a Day 15 start), `payment-methods`, `card-bill-journey` with both Renee rows, the case for `otherBill` and the case for a card minimum not from the original issuer, and `money-journey` | | |
@@ -261,7 +275,7 @@ The figures are the PRD's, written in "The figures" below. Each row names the su
 | AC9 | No entered work leaves the frontend or becomes persistent. A reload loses work as explained. Clearing claims no erasure of outside copies | `privacy-guard` (the seeded journey and the reload check), `privacy-audit` (the reload and the clear rows), `fictional-example` (the clear check), `leave-rules`, and the live run of row V8 | | |
 | AC10 | Cancelled print, broken links, stale checks and conflicting fees keep the work and give a fallback. A same-state or same-brand mismatch cannot select fees. Content past 30 days warns, and a withdrawn route is closed to new use. Keyboard, screen reader, zoom, narrow screen and black-and-white print work | `content-status`, `card-evidence`, the stale request wording in a browser (`request/stale` in `accessibility`, and ticket 29's row D10; its withdrawn state is proved at the unit seam only, row E5), `blank-print` and `week-sheet` (the cancelled print), `stale-and-withdrawn`, `accessibility`, and rows H1 to H4 and H7 | | |
 | AC11 | With $0 cash, $50 unavailable card funds and a pending $50 check, usable is $0. A new $50 cash and $0 card count $50 once. Unknown access makes a partial result and paper re-entry keeps the flag. The banking guide makes no approval promise and opens, cancels or transfers nothing. JPY8's before-use and cancellation conditions, and Release Pay's request channels, match their agreements | `card-access`, `record-what-happened` rows K4 and K5 and `update-from-today` row V5 (the `$0` and `$50` sequence), `card-guide`, `paper-return` (the access flag), and ticket 32's Table 2 for the two agreements | | |
-| AC12 | The blank assistance worksheet opens with no typing, from the entry-only route as well. The distinct states, dates and ways are on the sheet. Indiana carries no proof-return detail | `assistance-worksheet`, `route-content`, and the paper walkthrough of row H8 | | |
+| AC12 | The blank assistance worksheet opens with no typing, from the entry-only route as well. The distinct states, dates and ways are on the sheet. A county carries only the proof-return detail its own record holds | `assistance-worksheet`, `route-content`, and the paper walkthrough of row H8 | | |
 
 ### The figures
 
@@ -303,7 +317,7 @@ Each pass is recorded as done, or as not done with the reason. A pass that was n
 | H10 | The hosting request log | After the live audit, open the hosting dashboard's request log for the window of the audit and the walk, if it shows one. Record whether any path other than `/`, the two asset paths, the favicon path and the missing path of the deployed check appears, and whether any query string appears. If the dashboard shows no request log, record "not available" | | |
 | H11 | Renee's two sheets (optional) | Type Renee, prepare a hardship request, print the sheet with the request pending, then record the confirmed $15 payment for Day 9 only and print again. Read the two sheets side by side: the status reads differently, and the figures are F7 and F8 | | |
 
-**The paper walkthrough for row H8.** The owner prints the blank assistance worksheet from Start through `Start food assistance`, for each of the three places, with nothing typed. The case is made up: a person who applied, has a notice asking for a paystub and a photo identification copy, has no job and no wages, and has no phone of their own.
+**The paper walkthrough for row H8.** The owner prints the blank assistance worksheet from Start through `Start food assistance`, for each of the two places, California (once with no county chosen and once with a county chosen) and Somewhere else, with nothing typed. The case is made up: a person who applied, has a notice asking for a paystub and a photo identification copy, has no job and no wages, and has no phone of their own.
 
 1. Fill in the dates: make up a filing date, write `not known` for the notice date, and copy a made-up proof due date.
 2. On the item rows write the paystub as: have it no, handed in no, need help yes, receipt held no, agency accepted not known. Write the identification copy as: have it yes, handed in yes, need help no, receipt held yes, agency accepted not known.
@@ -364,7 +378,7 @@ The owner reads each row at step 6, on the gate commit, and the row says read or
 | W10 | 27 | `continueWords`, with the compare prompt first | |
 | W11 | 28 | The update screen's words, including the question about a count on the same day and the answers `Paid`, `Still owed`, `Take it off my list` and `Not sure yet` | |
 | W12 | 29 | Every warning and notice for a stale or withdrawn record, in one place, including `staleTimingWarning` and `withdrawnTimingNotice` for the request wording | |
-| W13 | 07, 08 | The button name `Back to start`, which is the app's one name where ticket 07's text says `Back to Start`. The San Mateo line `Ask the county what else it accepts.` The Indiana line `Ask a local DFR office, or check Indiana's SNAP page, for where to hand it in. This site does not repeat that.` Ticket 12 left both lines as written and asked the owner to confirm them here | |
+| W13 | 07, 08 | The button name `Back to start`, which is the app's one name where ticket 07's text says `Back to Start`. The San Mateo and Indiana lines no longer exist, because both records are deleted (spec entry of 2026-12-03). The owner confirms the strings S1 to S21 of ticket 39 and F1 to F22 of ticket 40 here instead, and ticket 12 records the same note | |
 | W14 | 24, 17, 19 | The two zero-buffer sentences (ticket 17's and ticket 19's), read together. Both stand as written, each once under its own request, and a person with both requests at exactly $0 sees two sentences for one idea, which the owner may unify. Also how the `Requests and their terms` box starts after an earlier preview: it shows unticked and the held choice stands, so a person who prints again without looking at the list leaves the request off the paper | |
 
 ### Page caps
@@ -431,7 +445,7 @@ Every defect found at the gate, by the check, a reviewer or the owner, is one ro
 | E2 | An acceptance check with no evidence | Recorded as unverified here and in the README's limits. Never recorded as a pass |
 | E3 | Dana and Renee figures in any evidence row | The literals in the PRD's tables, such as Day 14 end −$37 and Day 14 end −$5. They are never computed by the code under test and never edited to fit it |
 | E4 | Firefox, other screen readers, physical paper with no printer | Recorded as unverified |
-| E5 | The withdrawn route in a browser | `stale-and-withdrawn` shows the withdrawn state that a person can reach, on the second export built with a test register: the chooser without San Mateo County, no worksheet offer, a withdrawn guide, a withdrawn template and the place list of a new record. That export is not the deployed build. The second export does not withdraw the request wording `timing-request`, so its withdrawn state is proved at seam A only (ticket 29's row W4b), and its stale state is visited as `request/stale`. The withdrawn food screen, the withdrawn bank screen and a saved record that names a withdrawn route cannot be reached in any export. These four withdrawn states are recorded as unverified in a browser and as proved at seam A by `content-status` |
+| E5 | The withdrawn route in a browser | `stale-and-withdrawn` shows the withdrawn state that a person can reach, on the second export built with a test register: the chooser without California, no worksheet offer, a withdrawn guide, a withdrawn template and the place list of a new record. That export is not the deployed build. The second export does not withdraw the request wording `timing-request`, so its withdrawn state is proved at seam A only (ticket 29's row W4b), and its stale state is visited as `request/stale`. The withdrawn food screen, a withdrawn county card, the withdrawn bank screen and a saved record that names a withdrawn route cannot be reached in any export. These five withdrawn states are recorded as unverified in a browser and as proved at seam A by `content-status` |
 | E6 | The evidence row for acceptance check 6 | It says: "The `enter-costs` part (a changed future food cost moves the projection once) was evidenced at Gate 2 in ticket 25, row 'AC6, changed future food cost'. This gate records the rest: the `action-record` unit tests and the `record-what-happened` browser case of ticket 22." |
 | E7 | A suite of "The suites the run must show" is absent from the run's output | Row V2 says "missing" and the result is fail. The gate stops, and the defect is fixed under the ticket that owns the suite |
 | E8 | A skip, or an expected failure beyond the five `privacy-guard` expected failures, with no reason in its title | The check fails, or V2 lists it with the reason and the gate waits for the owner. It is never counted as a pass |

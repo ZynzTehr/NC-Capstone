@@ -161,3 +161,7 @@ Open at sign-off, carried to Gate 2 (ticket 25): VoiceOver in Safari, a real pho
 - Done 2026-12-01: `vp run check` exit 0 on 8e66e08, rerun by the coordinator (509 unit tests in 33 files, 149 Chromium browser tests, 148 on WebKit with P9 skipped); deployed and `build-commit` 8e66e08 confirmed on the demonstration address; owner's walk and sign-off recorded above
 
 After sign-off, ticket 14 is next in line.
+
+## Comments
+
+- 2026-12-03: the Gate 1 evidence above names the San Mateo County and Indiana routes and the suite `food-maintained`. The owner removed those routes on 2026-12-03 (`spec.md`, Revised Plan, entry 2026-12-03). The evidence stays as the record of Gate 1 on 2026-12-01, and ticket 12 walks the food path again on California. No box is changed and the ticket is not reopened.

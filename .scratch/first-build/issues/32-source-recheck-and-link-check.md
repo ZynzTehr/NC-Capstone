@@ -2,7 +2,7 @@
 
 **What to build:** The owner opens every official address the site ships, reads each source again, and stamps each content record with the day it was read. After this ticket no record has a checked date before 2026-12-09, so the demonstration stays current past the deadline: a record read on 2026-12-09 is current through 2027-01-08. The work is the owner's. An agent does three things around it: it prepares the date helper and the tests before the owner starts, it makes the edits the owner dictates, and it fills in the evidence tables. An agent never opens a link on the owner's behalf and calls it opened, never confirms a source, and never types a date the owner did not state. Nothing in the repository requests an outside page: the check is the owner's, by hand.
 
-**Blocked by:** 17, 19, 20, 21, 22, 29, 30
+**Blocked by:** 17, 19, 20, 21, 22, 29, 30, 39, 40, 41
 
 **Status:** ready-for-human
 
@@ -12,8 +12,32 @@
 
 **Decision references:** spec: Content register (the checked date, the owner confirms each record, freshness at day 30 and day 31, the withdrawn mark, "Link not working?"), Risks and Limits (the 2026-11-25 row and the broken link row), Alternatives Considered (Broken links, Freshness clock), Who Does What, Schedule and gates (Wed Dec 9), Planned tickets (32 is owner-only), Scope control. PRD: FR10, acceptance checks 2, 10 and 11, and the official addresses in its text. `.agents/rules/authored-content.md` rules 1, 2 and 4. Ticket 13's rows EV7 (what Gate 1 confirmed and the date it left) and Gate 1 step 3. Tickets 17, 19, 20, 21, 22, 29 and 30 for the records and tests this ticket reads.
 
-- [ ] Named check: every official link opens, and no checked date is before 2026-12-09.
-- [ ] Part A is done before the owner starts: `src/packages/content/register-dates.ts` and its test exist, the file holds no copy of the 31 day rule (ticket 29's row S3 scans it), every test that reads a date from the shipped register derives it from the register, and `vp run check` passes with every checked date still 2026-11-25. Rows D1 to D9 and T1 to T3 pass.
+**Changed 2026-12-03:** The owner took San Mateo County, Indiana and Second Harvest out of the build and replaced them with California-wide food assistance by ZIP code or county. The decision, the table that says how older wording is read, and the new tickets 39, 40 and 41 are in `spec.md`, Revised Plan, entry 2026-12-03. Read it first. Where this note and a row below disagree, this note wins, and a row is read through that table. A row that cannot be read that way stops the ticket, which asks the owner. This ticket changes as follows.
+
+- **The register has 66 records.** The 59 California records are checked 2026-12-03 (day 30 is 2027-01-02, day 31 is 2027-01-03). Seven records keep 2026-11-25 until this ticket. The older sentences that say nine records, 17 lines on 15 addresses, or that every checked date is 2026-11-25 are read that way. `somewhere-else` is version 2 (ticket 40).
+- **Part A** also derives the dates of the California records. `register-dates.ts` is unchanged. The grep gains `2026-12-03|December 3 2026|2027-01-02|2027-01-03`. The hits in tickets 39 and 40 are changed by the four patterns of Part A: `california-content.test.ts` (row CA7's date and the `version` of each county), `county-view.test.ts` (rows CV1, CV7 to CV11), `county-card.test.ts` and `route-card.test.ts` (rows SH1 to SH9), `build-sheet.test.ts` (rows U3 to U6), `food-california.spec.ts` (rows K18 and K19, which write `2027-01-02` and `2027-01-03`) and rows U7 of `can-show.test.ts`. A row that reads the 59 at one date becomes one call or one clock for each record. The `checked:` lines of the 59 record files are data, the one more allowed place of Part A.
+- **Part B** is the work of the original ticket for the six records that are not California and for `somewhere-else`, and for the statewide record `california`, which the owner reads on or after 2026-12-09 like the others. The owner does not open the other 58 counties' addresses one by one. See Part C.
+- **Part C: the California hand reads.** One county is owed a hand read, Lassen. On 2026-12-03 the owner read 15 county pages in their own browser, and 14 loaded (Riverside, Amador, Butte, Fresno, Humboldt, Madera, Marin, Mendocino, Merced, Santa Barbara, Santa Clara, Shasta, Tuolumne and Ventura). The owner accepted that read as the hand read for those 14, which keep their date 2026-12-03 and carry no `readNote` (spec, Revised Plan, entry "2026-12-03: Browser read of 15 counties"). Lassen's page did not load. The owner, or a person the owner names, reads live pages. The agent edits only what the owner dictates, one record at a time, as in "Applying the owner's answer". Each record read here is stamped with the day it was read, on or after 2026-12-09.
+
+| Row | Who | What |
+|---|---|---|
+| P1 | Owner | Opens the 8 addresses of `california`, and the links of Lassen, by hand. Table 1 records each |
+| P2 | Owner | Riverside: nothing is owed. The browser read of 2026-12-03 loaded its CalFresh page and its office list, and the record is a maintained guide, version 1, dated 2026-12-03, with no `readNote`. The row stays so that P3 to P7 keep their numbers. If a first-cycle read finds a difference, the answer is `corrected` (row S2) or `withdrawn` (row S4) |
+| P3 | Owner | Lassen: reads the live page against the card, in every way (its copy is dated 2025-12-09, about a year old, and its page did not load in the browser read). When a value matches, the agent sets `readNote` to null and raises `version` by one. When a value does not match, the answer is `corrected` (row S2) or `withdrawn` (row S4) and the `readNote` is cleared with it. The 13 other counties that had a `readNote` (Amador, Butte, Fresno, Humboldt, Madera, Marin, Mendocino, Merced, Santa Barbara, Santa Clara, Shasta, Tuolumne and Ventura) were read live on 2026-12-03 and carry none, so nothing is owed for them |
+| P4 | Owner | Imperial: reads the live page for the two El Centro street numbers, which carry a caution. Imperial has no `readNote`, because the research fetched its page live. A match is `confirmed`; a mismatch is `corrected` or `withdrawn`. The seven counties whose page address alone was read from a copy (El Dorado, Glenn, Kern, Kings, Sutter, Tehama and Tulare) are opened in the first cycle of ticket 41, not here |
+| P5 | Owner | Reads the report of `node scripts/recheck-california.ts` for the other 57 counties (Table 1b: the 14 read live in the owner's browser on 2026-12-03 and the 43 the research read), and opens the pages the script marked `blocked`, `not reached` or `check by hand` |
+| P6 | Agent | Edits as the owner says, then runs `node scripts/check-content.ts`, `node scripts/check-content.ts --due` and `vp run check`. The rows of ticket 39 that pin Lassen's `readNote` (CA10, CV6) change in the same edit to the records: CA10 lists the ids that still hold a `readNote`, which is none after P3, and CV6 expects null for Lassen |
+| P7 | Owner | Puts the first cycle of ticket 41's runbook on a calendar, to start by 2026-12-24 and end by 2027-01-02. The first cycle is after this build ends. The Done note names it as open, and this ticket does not wait for it |
+
+- **S10 and the floor.** `recheck.test.ts` holds two literals, `2026-12-09` for every record except the 57 counties, and `2026-12-03` for those. The 57 counties are the 14 read live in the owner's browser on 2026-12-03 and the 43 the research read; neither group is read again by hand before launch (Imperial is read for its caution under P4 and may be stamped later), so the demonstration shows each county's own date, `Official sources checked December 3 2026.`.
+- **The Census link** is not a link of any record. It is not in Table 1. The owner opens it once, by hand, at step 3.
+- Table 2's lines for the six non-California records and for `somewhere-else` stay as written. Tables 1 and 2 gain the lines the agent copied for the two California records of Part C (`california` and Lassen), Table 2 gains a line for Imperial, and Table 1b the 57. Table 2's lines for the 14 counties read live on 2026-12-03 are removed, because nothing is owed for them.
+- Added acceptance criteria, in the order of the checkboxes below:
+- [ ] Part C is done: the owner has said, for Lassen, `california` and Imperial, a read date on or after 2026-12-09 and one answer (`confirmed`, `corrected` or `withdrawn`), and Table 1, Table 1b and Table 2 hold them. No `readNote` remains on a record the owner read live.
+- [ ] Row P7 is recorded: the first cycle of ticket 41 is dated on the owner's calendar, and the Done note lists it as open.
+
+- [ ] Named check: every official link of the records of Parts B and C opens, and no checked date of a record other than the 57 counties that Part C leaves is before 2026-12-09.
+- [ ] Part A is done before the owner starts: `src/packages/content/register-dates.ts` and its test exist, the file holds no copy of the 31 day rule (ticket 29's row S3 scans it), every test that reads a date from the shipped register derives it from the register, and `vp run check` passes with every checked date unchanged (2026-11-25 for seven records and 2026-12-03 for the 59 California records). Rows D1 to D9 and T1 to T3 pass.
 - [ ] The owner opens each address in Table 1 by hand, in a browser, on a day on or after 2026-12-09, and Table 1 records for each one: opened, or not reached, with the date read and what was seen. The two national links written in `index.html` are the first two addresses of the `somewhere-else` record, and row C14 of `scripts/fallback-notice.test.ts` proves the file holds exactly those two.
 - [ ] The owner reads each record in Table 2 against its sources, using the list of claims under "What the owner confirms", and gives one answer for each record: confirmed, corrected, or withdrawn. An agent never gives that answer.
 - [ ] For the two card examples the owner re-checks, on the agreement itself, JPY8's before-use provision (section 1) against its cancellation provision (section 25), and Release Pay's documented request channels.
@@ -22,7 +46,7 @@
 - [ ] A source that has moved, changed or gone is handled by the owner's choice of two: correct the record from the official page's own text, or mark it withdrawn. Nothing is inferred and no address is added. A source that could not be reached on the day follows row S5.
 - [ ] No fee, phone number, address, deadline or office is added unless the source states it for that exact place and the PRD's text allows it.
 - [ ] `index.html` carries `Official sources checked <date>.` with the date of the `somewhere-else` record, written as `longDate` writes it.
-- [ ] `src/packages/content/recheck.test.ts` exists, holds row S10, and passes: every shipped record's `checked` is on or after 2026-12-09.
+- [ ] `src/packages/content/recheck.test.ts` exists, holds row S10, and passes: every shipped record's `checked` is on or after 2026-12-09, except the 57 counties that the hand reads of Part C leave, whose `checked` is on or after 2026-12-03 until the first cycle of ticket 41 re-stamps them.
 - [ ] `node scripts/check-content.ts` passes with the machine's real date.
 - [ ] `vp run check` passes after the edits, including `scripts/fallback-notice.test.ts` (the `index.html` addresses and date against the register).
 - [ ] Table 1 and Table 2 below are filled in, one line for each address and one for each record, with the version and date before and after.
@@ -36,7 +60,7 @@ The owner starts the ticket by saying so in the working session. These steps run
 | Step | Who | What |
 |---|---|---|
 | 1 | Agent | Part A. Builds the date helper and makes the tests independent of the literal checked date. Runs `vp run check` with all dates unchanged. This step needs no outside request |
-| 2 | Agent | Lists every link of every record of the register, in register order, from the record files, and copies the list into Table 1, so the owner sees the whole list and the counts. The list has 17 lines on 15 distinct addresses. It sends no request |
+| 2 | Agent | Lists every link of every record of the register, in register order, from the record files, and copies the list into Table 1, so the owner sees the whole list and the counts. The list has one line for each link of the records of Parts B and C, and its counts are read from the record files, not pinned here. It sends no request |
 | 3 | Owner | Opens each address in Table 1 by hand, in a private window of a browser. A PDF counts as opened when the browser shows the document. Marks each as opened, or not reached. The agent writes the owner's words in Table 1, and for a not reached address the time of day as `HH:MM` local |
 | 4 | Owner | Reads each record against its sources, with the claims listed under "What the owner confirms", and says for each record: the date read, and confirmed, corrected, or withdrawn |
 | 5 | Agent | Makes only the edits the owner has said, one record at a time, following "Applying the owner's answer". After the last record is stamped or withdrawn it adds `recheck.test.ts` |
@@ -47,7 +71,7 @@ If a step fails, the ticket stays open. A record the owner has not yet confirmed
 
 ## Part A: before the owner starts
 
-Part A changes no checked date, no version and no word a person reads. `vp run check` passes before it, and passes after it with the same nine records dated 2026-11-25 and the same version numbers.
+Part A changes no checked date, no version and no word a person reads. `vp run check` passes before it, and passes after it with the same 66 records, seven dated 2026-11-25 and 59 dated 2026-12-03, and the same version numbers.
 
 ### The date helper
 
@@ -71,7 +95,7 @@ export function lastCurrentDay(id: string, from: Register = register): ContentDa
 A test that reads the shipped `register`, calls `route`, `routes`, `timingTemplate`, `hardshipTemplate`, `cardGuide`, `assistanceWorksheet` or `checkContent` without a register argument, or looks at the running page, must not hold the record's checked date as a literal. Run this from the project root:
 
 ```
-grep -rnE "2026-11-25|November 25 2026|2026-12-25|2026-12-26" src e2e scripts index.html
+grep -rnE "2026-11-25|November 25 2026|2026-12-25|2026-12-26|2026-12-03|December 3 2026|2027-01-02|2027-01-03" src e2e scripts index.html
 ```
 
 A hit is allowed only in these places, and every other hit is changed:
@@ -98,10 +122,10 @@ At the gate commit these files hold hits to change:
 
 | File | What changes |
 |---|---|
-| `src/packages/content/route-content.test.ts` | Row R1 (the `checked: '2026-11-25'` key of its loop is deleted, and nothing else in R1 changes). The two `checkedLine` rows for shipped records (R4 for `san-mateo`, C5 for `somewhere-else`). Row R9 (San Mateo day 30 and day 31, with the warning). Row C6 (`somewhere-else` day 30, day 31, warning). Row R10 and C13, which becomes the three checks below |
-| `src/packages/sheets/route-card.test.ts` | Row K1 (the checked line, record `san-mateo`). Row K5 (the call `view('san-mateo', '2026-12-26')` and the two `November 25 2026` expectations, record `san-mateo`). The first row K6, whose loop tuples `[sheet, place]` gain the record id as a third member (`'san-mateo'`, then `'indiana'`) so the checked line is built from each record's own date. The second row K6 (`somewhere-else`). Row K7 (the call `view('san-mateo', '2026-12-26')`) |
-| `src/ui/screens/preview/build-sheet.test.ts` | The `new Date('2026-12-26T12:00:00')` of the stale checklist row, record `san-mateo` |
-| `e2e/food-maintained.spec.ts` | The `STALE_WARNING` constant, the `Official sources checked` lines in the card and checklist lists, row M13, and the day 30 and day 31 rows |
+| `src/packages/content/route-content.test.ts` | Row RG1 (the `checked` key of its loop is deleted, and nothing else in RG1 changes). The `checkedLine` rows for shipped records (RG3 for `california`, C5 for `somewhere-else`). The California day 30 and day 31 rows are ticket 39's CV7 and ticket 40's U7, which replaced the old R9. Row C6 (`somewhere-else` day 30, day 31, warning). Row RG11, which replaces the old R10 and C13 and becomes the three checks below |
+| `src/packages/sheets/route-card.test.ts` and `county-card.test.ts` | Rows SH1 to SH9 of ticket 40, which replaced rows K1 to K8. The checked line and the stale dates of SH1, SH6 and the stale checklist come from `checkedDate('ca-san-mateo')`, `checkedDate('ca-alameda')`, `firstStaleDay('ca-alameda')` and `checkedDate('california')`, and row SH8 reads `checkedDate('somewhere-else')` |
+| `src/ui/screens/preview/build-sheet.test.ts` | The `new Date('2026-12-26T12:00:00')` of the stale checklist row, now a `Date` written from `firstStaleDay('california')` |
+| `e2e/food-california.spec.ts` | The `STALE_WARNING` constant, the `Official sources checked` lines in the card and checklist lists, and rows K18 and K19 |
 | `e2e/food-entry-only.spec.ts` | The `STALE_WARNING` constant, the last entry of `NOTICE_LINES` (the `index.html` notice, so it uses the `somewhere-else` record), rows F9 and F10, and the checked-line check |
 | `e2e/guest-paths.spec.ts` | The checked-line check in row G2 |
 
@@ -110,16 +134,16 @@ Tickets 17 to 30 add more hits, and the grep finds them. These are examples, tak
 | Ticket | Where | Record |
 |---|---|---|
 | 17 | Rows C7, C9 and J24: the clock or the `today` of `2026-12-25` and `2026-12-26`, and the warning text with `November 25 2026` | `timing-request` |
-| 19 | The `hardship-request` sheet row that checks the `Official sources checked` paragraph (row Q2), the record's `checked` (row M2), rows M5, M13 and Q16, and the browser row that fixes the clock at 2026-12-26 and reads the stale warning (row J12). Rows R10 and C13 of `route-content.test.ts` are the three checks below | `hardship-request` |
+| 19 | The `hardship-request` sheet row that checks the `Official sources checked` paragraph (row Q2), the record's `checked` (row M2), rows M5, M13 and Q16, and the browser row that fixes the clock at 2026-12-26 and reads the stale warning (row J12). Row RG11 of `route-content.test.ts` (the old R10 and C13) is the three checks below | `hardship-request` |
 | 20 | Rows E7 (day 30 and day 31 with both warnings), V4 (`checkContent`), U4 (the `Checked` rows of both examples), B2 (the checked line on the balance screen), U8, P5, P8 and B19 | `card-guide`, `jpy8`, `release-pay` |
 | 21 | Rows W1 (the `head` with `checked` and `checkedLine`), W4 (the record's `checked`), S2 (the date `2026-12-26`), A12 (the clock and the warning text), W2, H6, H7, H8 and S3 | `assistance-worksheet` |
-| 22 | Rows H3 (the checked paragraph) and H8 (`printDate` `2026-12-26` and `2026-12-25`) | `san-mateo` |
+| 22 | Rows H3 (the checked paragraph) and H8 (`printDate` `2027-01-03` and `2027-01-02`) | `california` |
 | 29 | Every row of `content-status.test.ts`, `withdrawn-record.test.ts` and `e2e/stale-and-withdrawn.spec.ts` that sets `2026-12-25` or `2026-12-26` or writes `November 25 2026` (the E, W, D and L rows). Where a row reads several records at one date, it becomes one call or one clock for each record. Rows S1 and S2 stay | each record the row names |
 | 30 | The accessibility visits that fix the clock at 2026-12-26 to reach a stale state, including `request/stale` | `timing-request` and the record of each other stale state it visits |
 
 A hit that fits none of the four patterns and none of the six allowed places stops Part A: the agent lists it and asks the owner.
 
-Row R10 and C13 of `route-content.test.ts` is replaced by these checks, because the nine records will no longer share one date:
+Row RG11 of `route-content.test.ts` (the old R10 and C13) is replaced by these checks, because the 66 records will no longer share one date:
 
 1. For every record `id` in the shipped register: `checkContent(lastCurrentDay(id))` holds no problem of kind `stale` with that id. `checkContent(firstStaleDay(id))` holds exactly one problem of kind `stale` with that id, which is `{ kind: 'stale', id, checked: checkedDate(id), daysOld: 31 }`, when the record is not withdrawn, and none when it is withdrawn.
 2. `checkContent(latestChecked)` is `[]`, where `latestChecked` is the latest `checked` among the shipped records. This holds while the shipped dates are less than 31 days apart.
@@ -133,15 +157,15 @@ The e2e default clock of `2026-12-02` stays. A record checked after the clock is
 
 ## What the owner confirms
 
-The register is the list. It holds nine records, in this order: `san-mateo`, `indiana`, `somewhere-else`, `timing-request`, `hardship-request`, `card-guide`, `jpy8`, `release-pay` and `assistance-worksheet`. Eight of them hold links: 17 record links on 15 distinct addresses. `timing-request` holds no link. Table 1 is the list of every `links` entry of every record, in register order.
+The register is the list. It holds 66 records, in this order: `california`, the 58 counties, `somewhere-else`, `timing-request`, `hardship-request`, `card-guide`, `jpy8`, `release-pay` and `assistance-worksheet`. Table 1 is the list of every `links` entry of the records of Parts B and C (the two California records of Part C, `california` and Lassen, and the six records that are not California), in register order. The other 57 counties are read from the report of ticket 41's script (Table 1b), not opened one by one.
 
 For each address the owner confirms only what the record says about it. A sentence in a record that says what a page offers, lists, links, holds or provides is a claim. The claims below are the sentences of the records and of the fixed screen strings that name a source, and no claim is added to them. If a claim no longer holds, the page is not as the record says, and the owner chooses correct or withdraw.
 
 | Record (version, tier) | Addresses | The owner confirms |
 |---|---|---|
-| `san-mateo` (1, maintained guide) | `sm-apply`, `sm-verify`, `sm-offices`, `second-harvest` | The apply page lists these ways to apply for CalFresh: online, by mail, by phone, by fax and in person. It links BenefitsCal for applying online and gives the mailing details, the phone number, the fax number and where to go. The verification page links online, return-envelope, fax and regional-office options and the office list. The offices page is the list of regional offices. Second Harvest's page is a public locator for groceries or prepared meals. The record copies no phone number, address or hour |
-| `indiana` (1, maintained guide) | `in-snap`, `in-forms`, `emergency-food` | The SNAP page links to the Benefits Portal and to local DFR offices. The forms index holds the printable SNAP application (it downloads from Indiana's own forms page, as Gate 1 found, and that is not a fault). The USAGov page is an emergency food starting point that links to lookups for food near you. The record still says nothing about how Indiana takes proof back |
-| `somewhere-else` (1, entry-only) | `state-directory`, `emergency-food` | The directory page lists the social services agency of each state. The USAGov emergency food page is as above. These are the two addresses in `index.html` |
+| `california` (1, maintained guide) | `state-calfresh`, `benefitscal`, `cdss-letter`, `cf285`, `county-list`, `office-finder`, `food-banks`, `food-source` | The state's CalFresh page lists how to apply, including by phone at 1-877-847-3663 with its languages and the line for speech or hearing assistance. BenefitsCal is the state's online way to apply, and the state's letter says it is available in all 58 counties. CF 285 is the paper application. The county list page links each county's own page, and the office finder finds offices. The food bank finder is a public locator for food. The `food-source` address is the state's CalFresh outreach page, where the pointer to the food bank finder sits. The page says the state points people to BenefitsCal to apply and to GetCalFresh for information and support only, which is why the site names GetCalFresh nowhere and shows no link to it. The address itself ends `getcalfresh-transition` The record copies no county phone number, address or hour |
+| `ca-lassen` (Part C), and `ca-imperial` for its caution (P4) | each county's `page` and each link of its record | The county's own page holds every value the card shows, in every way of Lassen (Imperial: the two El Centro street numbers that carry a caution). Lassen's page was read from a copy dated 2025-12-09 and did not load in the browser read of 2026-12-03: the owner reads the live page, and then the `readNote` is cleared and the `version` is raised by one |
+| `somewhere-else` (2, entry-only) | `state-directory`, `emergency-food` | The directory page lists the social services agency of each state. The USAGov emergency food page is as above. These are the two addresses in `index.html` |
 | `timing-request` (1, entry-only) | none | The record holds no outside link. Its source statement says the words were written by the site owner and that no official page covers a request to a family member, a friend or someone a person lives with. The owner reads the four roles and the two suggested texts (one to split a payment, one to move it) and confirms that the statement is still true and that the texts promise nothing and state no fee, deadline, office or phone. If the owner has found an official page that does cover such a request, the agent changes nothing in the record and the owner decides what to do |
 | `hardship-request` (1, entry-only) | `cfpb-payment-difficulty`, `cfpb-debt-collection` | The first page is CFPB guidance on what to do when a credit card bill cannot be paid, and it recommends contacting the issuer early and saying what you can afford and for how long. The second page is CFPB's debt collection help. The record's questions (dates, required payments, interest, fees, restrictions, credit reporting, what is owed later, confirmation) state nothing about either page |
 | `card-guide` (1, maintained guide) | `agreements`, `cfpb-checklist`, `bank-on` | The agreements page is a directory of release-card agreements. The CFPB file is the printable account checklist. The Bank On page is a directory of accounts. The guide's bank notes contradict none of them, including the note that a certified low-cost account may still charge for some uses |
@@ -155,13 +179,15 @@ Filled in at step 2 (the first three columns) and at step 3 (the rest). `Opened 
 
 | Record | Link id | Address | Opened by the owner | Date read | What was seen, if it differs from the claims |
 |---|---|---|---|---|---|
-| `san-mateo` | `sm-apply` | `https://www.smcgov.org/hsa/apply-calfresh` | | | |
-| `san-mateo` | `sm-verify` | `https://www.smcgov.org/hsa/submit-verifications` | | | |
-| `san-mateo` | `sm-offices` | `https://www.smcgov.org/hsa/medi-cal-hsa-regional-offices` | | | |
-| `san-mateo` | `second-harvest` | `https://www.shfb.org/get-food/` | | | |
-| `indiana` | `in-snap` | `https://www.in.gov/fssa/dfr/snap-food-assistance/` | | | |
-| `indiana` | `in-forms` | `https://www.in.gov/fssa/dfr/forms-documents-and-tools/forms` | | | |
-| `indiana` | `emergency-food` | `https://www.usa.gov/emergency-food-assistance` | | | |
+| `california` | `state-calfresh` | `https://calfresh.dss.ca.gov/food/index.html` | | | |
+| `california` | `benefitscal` | `https://benefitscal.com` | | | |
+| `california` | `cdss-letter` | (copied from the record file at step 2) | | | |
+| `california` | `cf285` | `https://cdss.ca.gov/Portals/9/FMUForms/A-D/CF285.pdf` | | | |
+| `california` | `county-list` | `https://www.cdss.ca.gov/county-offices` | | | |
+| `california` | `office-finder` | `https://calfresh.dss.ca.gov/food/officelocator/` | | | |
+| `california` | `food-banks` | `https://www.cafoodbanks.org/find-food/` | | | |
+| `california` | `food-source` | `https://cdss.ca.gov/inforesources/cdss-programs/calfresh-outreach/getcalfresh-transition` | | | |
+| `ca-lassen` | every link of the record | (copied from the record file at step 2, one line for each link) | | | |
 | `somewhere-else` | `state-directory` (in `index.html`) | `https://www.usa.gov/state-social-services` | | | |
 | `somewhere-else` | `emergency-food` (in `index.html`) | `https://www.usa.gov/emergency-food-assistance` | | | |
 | `hardship-request` | `cfpb-payment-difficulty` | `https://www.consumerfinance.gov/ask-cfpb/what-should-i-do-if-i-cant-pay-my-credit-card-bills-en-1697/` | | | |
@@ -173,7 +199,12 @@ Filled in at step 2 (the first three columns) and at step 3 (the rest). `Opened 
 | `release-pay` | `release-pay-site` | `https://releasepay.com/` | | | |
 | `assistance-worksheet` | `state-directory` | `https://www.usa.gov/state-social-services` | | | |
 
-The 17 lines are 15 distinct addresses: the USAGov emergency food address is in two records and the state directory address is in two. The record `timing-request` holds no outside address and has no line here.
+The USAGov emergency food address is in `somewhere-else` only now, and the state directory address is in two records. The count of lines and of distinct addresses is written here by the agent at step 2 from the record files. The record `timing-request` holds no outside address and has no line here.
+
+**Table 1b: the other 57 counties.** One line for each, filled at step 2 and step 3 from the report that `node scripts/recheck-california.ts` wrote (ticket 41). The owner reads the report and does not open these addresses one by one. A county whose verdict is `blocked`, `not reached` or `check by hand` is opened by the owner, and its line says so.
+
+| County | Report date | Verdict of the script | Opened by the owner, if it was opened | What was seen |
+|---|---|---|---|---|
 
 ## Table 2: records
 
@@ -181,9 +212,10 @@ Filled in at step 6. The result is `confirmed`, `corrected`, `withdrawn`, or `no
 
 | Record | Version before | Version after | Checked before | Checked after | Result | Edit made, in one line |
 |---|---|---|---|---|---|---|
-| `san-mateo` | 1 | | 2026-11-25 | | | |
-| `indiana` | 1 | | 2026-11-25 | | | |
-| `somewhere-else` | 1 | | 2026-11-25 | | | |
+| `california` | 1 | | 2026-12-03 | | | |
+| `ca-imperial` | 1 | | 2026-12-03 | | | |
+| `ca-lassen` | 1 | | 2026-12-03 | | | |
+| `somewhere-else` | 2 | | 2026-11-25 | | | |
 | `timing-request` | 1 | | 2026-11-25 | | | |
 | `hardship-request` | 1 | | 2026-11-25 | | | |
 | `card-guide` | 1 | | 2026-11-25 | | | |
@@ -210,24 +242,24 @@ The agent edits a record only after the owner has said, for that record, the dat
 | D2 | `addDays('2026-11-25', 30)` and `addDays('2026-11-25', 31)` | `2026-12-25` and `2026-12-26`, the dates Part A removes from the tests |
 | D3 | `addDays('2026-12-31', 1)`, `addDays('2028-02-28', 1)`, `addDays('2026-12-09', -5)` | `2027-01-01`, `2028-02-29`, `2026-12-04` |
 | D4 | `addDays('2026-02-30', 1)`, `addDays('nope', 1)` | Both throw. The message is `not a date: 2026-02-30` and `not a date: nope` |
-| D5 | `checkedDate('san-mateo')` and `checkedDate('timing-request')` against the shipped register | The record's `checked` in each case |
+| D5 | `checkedDate('california')`, `checkedDate('ca-alameda')` and `checkedDate('timing-request')` against the shipped register | The record's `checked` in each case |
 | D6 | `checkedDate('no-such-record')` | Throws `no record named no-such-record` |
 | D7 | A two-record test register, the records checked 2026-12-09 and 2026-12-10, with `lastCurrentDay` and `firstStaleDay` of each | `2027-01-08`, `2027-01-09` for the first and `2027-01-09`, `2027-01-10` for the second |
 | D8 | For every record of the shipped register: `daysFrom(checked, lastCurrentDay(id))` and `daysFrom(checked, firstStaleDay(id))` | 30 and 31. This proves the helper against the rule in `dates.ts` |
-| D9 | `route('san-mateo', lastCurrentDay('san-mateo'))` and `route('san-mateo', firstStaleDay('san-mateo'))` | A `maintained` view, then a `staleFallback` view. The same for `somewhere-else`: an `entryOnly` view with no warning, then one with the warning. `timingTemplate(lastCurrentDay('timing-request'))` is a `ready` view with `warning` null, and at `firstStaleDay('timing-request')` it is a `ready` view with a warning. If the owner later withdraws one of these records, this row falls under item 4 of "Applying the owner's answer" |
+| D9 | `route('california', lastCurrentDay('california'))` and `route('california', firstStaleDay('california'))`, and `countyView('ca-alameda', lastCurrentDay('ca-alameda'))` and `countyView('ca-alameda', firstStaleDay('ca-alameda'))` | A `maintained` view, then a `staleFallback` view; a `county` view, then a `staleFallback` view. The same for `somewhere-else`: an `entryOnly` view with no warning, then one with the warning. `timingTemplate(lastCurrentDay('timing-request'))` is a `ready` view with `warning` null, and at `firstStaleDay('timing-request')` it is a `ready` view with a warning. If the owner later withdraws one of these records, this row falls under item 4 of "Applying the owner's answer" |
 | T1 | Part A done, no date changed. `vp run check` | Passes. The counts of unit and browser tests are the same as before Part A, plus the rows of `register-dates.test.ts` |
 | T2 | The grep in Part A, after Part A | Every hit is in an allowed place. No test that reads the shipped register or the page holds `2026-11-25`, `November 25 2026`, `2026-12-25` or `2026-12-26` |
 | T3 | As a proof, once: change `checked` of every record under `src/packages/content/records/` to `2026-12-09` and the `index.html` date to `December 9 2026`, run `vp run check`, then change every one of those edits back by hand | The run passes. After the edits are undone, `git diff` of `src/packages/content/records/` and `index.html` is empty |
-| S1 | The owner says "san-mateo, read 2026-12-09, confirmed" | `checked` is `2026-12-09`, `version` stays 1, nothing else in the record changes. Table 2 says `confirmed`, 1 to 1 |
-| S2 | The owner finds that a sentence of `indiana` no longer matches its page, and gives the page's text | The sentence follows the page. `checked` is the date, `version` is 2. Tests that held the old sentence now hold the new one. Table 2 says `corrected`, 1 to 2. The new sentence holds no fee, phone number, address, deadline or office the page does not state for Indiana, holds no digit (rows R8 and C15 of `route-content.test.ts`), and passes `banned-phrases.test.ts`. A proposed sentence that fails either test is not saved: the agent shows the failure and asks the owner for another |
+| S1 | The owner says "california, read 2026-12-09, confirmed" | `checked` is `2026-12-09`, `version` stays 1, nothing else in the record changes. Table 2 says `confirmed`, 1 to 1 |
+| S2 | The owner finds that a value of `ca-alameda` no longer matches its page, and gives the page's text | The value follows the page's own words: a phone, mail, fax, in person or proof text is copied as the page states it, and a value the page no longer states is removed. `checked` is the date, `version` is 2. Tests that held the old value now hold the new one (ticket 39's rows CA12 to CA14 change with the record). Table 2 says `corrected`, 1 to 2. The new text passes `banned-phrases.test.ts`. A value that fails it is not saved: the agent shows the failure and asks the owner for another (ticket 39, row CA17) |
 | S3 | An address answers 301 to a new official address, and the owner says to correct it | The record's link `url` is the new address. The old address appears nowhere in `src`, `e2e`, `scripts` or `index.html`. `version` rises by one, `checked` is the date. Table 1 says what was seen |
 | S4 | A page is gone (404 or 410) or no longer says what the record says, and the owner says withdraw | `withdrawn: true`, `version` rises by one, `checked` is the date. If the record is a route, it is not on the chooser, and `checkContent(firstStaleDay(id))` holds no `stale` problem for it. Failing suites are listed to the owner and not edited |
-| S5 | An address cannot be reached on the day (no answer, a timeout, a 5xx, or a block at the owner's location) | Table 1 says `not reached`, with what was seen, the date and the time of day. The record is unchanged: same `checked`, same `version`. The owner tries again on a later day. A record still not reached at the end of 2026-12-10 is either withdrawn (row S4) or left as it is, and the owner says which. A record left as it is makes this ticket not done: the Done note and ticket 35 list it as unconfirmed, `check-content` fails from 2026-12-26, and `recheck.test.ts` is not added while any record is still dated before 2026-12-09, because it would fail |
+| S5 | An address cannot be reached on the day (no answer, a timeout, a 5xx, or a block at the owner's location) | Table 1 says `not reached`, with what was seen, the date and the time of day. The record is unchanged: same `checked`, same `version`. The owner tries again on a later day. A record still not reached at the end of 2026-12-10 is either withdrawn (row S4) or left as it is, and the owner says which. A record left as it is makes this ticket not done: the Done note and ticket 35 list it as unconfirmed, `check-content` fails from 2026-12-26 (from 2027-01-03 for a California record), and `recheck.test.ts` is not added while any record that S10 holds to 2026-12-09 is still dated before it, because it would fail |
 | S6 | The owner says a read date before 2026-12-09 | The agent does not set it. The owner reads again on or after 2026-12-09 |
 | S7 | The owner says a date after the machine's date | The agent does not set it. `checkContent` would report `checkedAfterToday` |
 | S8 | The owner supplies the official Release Pay request page | The `url` of link `release-pay-site` becomes that address and its `label` becomes `Release Pay: official request page`. `version` rises to 2, `checked` is the date. The tests of ticket 20 that hold `https://releasepay.com/` or the old label change to the new values. No other link is added |
-| S9 | The owner supplies the agreement version and date shown in the JPY8 document | `agreementVersion` is the version exactly as the owner gives it, and `agreementDate` is the date written `YYYY-MM-DD`. `version` rises to 2, `checked` is the date. Where the owner gives one only, the other stays null. The keys `agreementVersion` and `agreementDate` join the `skip` list of rows R8 and C15 of `route-content.test.ts`, because the owner's version may hold digits. The rows of ticket 20 that hold `Version and date not recorded here.` for JPY8 (find them with `grep -rn "not recorded here" src e2e`) change to the line that ticket 20 prints for what the owner gave: `JPY8, version <version>, dated <longDate>.` for both, `JPY8, version <version>. Date not recorded here.` for the version only, `JPY8, dated <longDate>. Version not recorded here.` for the date only. Where the owner gives neither, both stay null and print as not recorded |
-| S10 | `recheck.test.ts`, run after the last record is stamped | For every record of the shipped register, `checked >= '2026-12-09'`. A record dated 2026-11-25 fails it. The test holds the one literal `2026-12-09` and the rule's reason in a comment of one line |
+| S9 | The owner supplies the agreement version and date shown in the JPY8 document | `agreementVersion` is the version exactly as the owner gives it, and `agreementDate` is the date written `YYYY-MM-DD`. `version` rises to 2, `checked` is the date. Where the owner gives one only, the other stays null. The keys `agreementVersion` and `agreementDate` join the `skip` list of row RG10 of `route-content.test.ts` (the old R8 and C15), because the owner's version may hold digits. The rows of ticket 20 that hold `Version and date not recorded here.` for JPY8 (find them with `grep -rn "not recorded here" src e2e`) change to the line that ticket 20 prints for what the owner gave: `JPY8, version <version>, dated <longDate>.` for both, `JPY8, version <version>. Date not recorded here.` for the version only, `JPY8, dated <longDate>. Version not recorded here.` for the date only. Where the owner gives neither, both stay null and print as not recorded |
+| S10 | `recheck.test.ts`, run after the last record is stamped | For every shipped record other than the 57 counties that Part C leaves, `checked >= '2026-12-09'`. For each of those 57, `checked >= '2026-12-03'`. A record other than those 57, dated 2026-11-25 or 2026-12-03, fails it. The test holds the two literals and the rule's reason in a comment of one line, and names the 57 as `californiaCounties` without `ca-lassen` |
 | S11 | The owner says `confirmed` for a record and gives no date | The agent sets nothing and asks for the date the owner read it |
 | S12 | The owner says a record is `corrected` and gives no page text or new address (for `timing-request`, no new words) | The agent changes nothing in that record and asks for the page's text, the address or the words |
 
@@ -243,17 +275,17 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 | Which tests change in Part A | Only the hits of the grep, by the four patterns. A test of a clock helper that reads no register stays, and so does a date typed into a plan or update field (allowed place 6). A row that makes one call for several records at one date becomes one call for each record at its own date. A version number a test holds changes to the new literal when a record is corrected |
 | What the machine's date is | The output of `date +%F` |
 | The order of answers | The owner may answer the records in any order. Each is edited on its own, and `recheck.test.ts` is added after the last |
-| One date or several | Each record gets the date the owner read its sources, so the dates may differ. Each is on or after 2026-12-09 and not after the machine's date. `index.html` carries the `somewhere-else` date |
+| One date or several | Each record gets the date the owner read its sources, so the dates may differ. Each record this ticket stamps is on or after 2026-12-09 and not after the machine's date. The 57 counties that Part C leaves keep 2026-12-03 until the first cycle. `index.html` carries the `somewhere-else` date |
 | Where the tests get the checked date | From the register through `register-dates.ts`, which is not exported from `index.ts`. The alternative, one shared literal in every test, would break at the first record read on another day |
-| The default clock of the browser suites | Stays `2026-12-02`. A record checked after the clock is not stale and shows as it does now |
+| The default clock of the browser suites | Stays `2026-12-02` for every suite except `food-california`, whose rows fix `2026-12-03` (ticket 40), so that a California card never reads a date after today. A record checked after the clock (a California record, 2026-12-03) is not stale in the other suites and shows as it does now |
 | What "corrected" may use | Only the official page's own text for that exact place. For `timing-request`, which has no page, only the words the owner gives. An agent does not fill a gap from memory or from another place |
 | A moved address | Corrected by replacing the `url` with the address the owner copies from the official page, keeping the link's id and label. The one exception is S8 |
 | A withdrawn record that breaks suites | The agent stops and lists them. It does not change a suite to fit, because a withdrawn shipped record changes the guest paths |
 | An address that cannot be reached | Table 1 says `not reached` with the date and time. The record is unchanged. The last day to read again is 2026-12-10, the day of Gate 3. After it the owner withdraws the record or leaves it unconfirmed, and an unconfirmed record keeps this ticket open and is listed in ticket 35 and the README limits |
 | A PDF | It counts as opened when the browser shows the document. The JPY8 agreement and the CFPB checklist are PDFs |
-| The permanent floor | `recheck.test.ts` fails any shipped record checked before 2026-12-09, so a record added later with the PRD's old date is caught. It stays after this ticket |
+| The permanent floor | `recheck.test.ts` fails any shipped record other than the 57 counties checked before 2026-12-09, and any county checked before 2026-12-03, so a record added later with an old date is caught. It stays after this ticket |
 | Evidence for ticket 35 | Tables 1 and 2 and the Done note are the evidence for the owner's source check of both card examples, which ticket 20 moved to Gate 3, and for the source row of acceptance check 2 |
 
 ## Questions for the owner
 
-None.
+Owner questions 3, 4 and 9 of the spec entry of 2026-12-03 bear on this ticket: whether the research's read is enough for the first showing, whether the re-check script is approved, and how many of the California addresses the owner opens by hand. This ticket is built on the defaults in this note and in Part C.

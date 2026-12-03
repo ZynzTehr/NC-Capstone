@@ -2,7 +2,7 @@
 
 **What to build:** A review of the guest paths as one assembled experience, with the performance lab run. The guest paths are Start to food help, a loaded fictional example with its money picture, and the blank week sheet. The person types nothing on these paths. The browser suite `guest-paths` was built in ticket 13 and already passes, so this ticket does two things it does not do. First, it records an experience review against `DESIGN.md`: one line for each screen and state on the paths, each marked pass, defect, unverified or not yet built, backed by a screenshot and by measured values. Second, it runs the lab that measures the three timing budgets, which Gate 1 left unmeasured, and saves the report under `artifacts/`. The review has already found two defects, and the ticket fixes both: a layout shift when the page first loads, and a printed money picture that says FICTIONAL on its first page only. Any further defect the review finds is fixed only when `DESIGN.md` states the target value. Otherwise the ticket stops and asks the owner.
 
-**Blocked by:** 13, 17, 19, 20, 21, 22, 27, 28, 29
+**Blocked by:** 13, 17, 19, 20, 21, 22, 27, 28, 29, 39, 40
 
 **Status:** ready-for-agent
 
@@ -15,7 +15,7 @@
 ## Where things stand
 
 - Gate 1 did not run the lab. Ticket 13's row D10 records the first-load size and says the timings were not measured. This is the first lab run. Ticket 34 repeats it, and so does Gate 3.
-- `guest-paths` rows G1 to G10 exist in `e2e/guest-paths.spec.ts` and cover E1, E2 and most of E7. This ticket does not rewrite them.
+- `guest-paths` rows G1 to G10 exist in `e2e/guest-paths.spec.ts` and cover E1, E2 and most of E7. This ticket does not rewrite them. Ticket 40 owns the edits to G2, G3, G7 and G10 and to the constants of that file (the San Mateo and Indiana ones), so the rows this ticket reads are the rows as ticket 40 leaves them.
 - Three guest-path features were built after Gate 1, and the fixed build order puts both tickets before this one: the blank assistance worksheet offer on the route chooser and on each place's screen (ticket 21), and the stale warning and the withdrawn route in a browser (ticket 29). A line that depends on one of them is checked from a capture or from ticket 29's browser rows: `pass` or `defect`. It is `unverified` only where no capture can show it.
 - Ticket 29 edits `scripts/serve-out.ts` (it reads the folder from `SERVE_DIR`) and `scripts/serve-out.test.ts` (its row T2 starts a server on port 4392), and this ticket edits both files again. That is why 29 is in Blocked by. This ticket's gzip mode and its test server (port 4393) are written against the files as 29 leaves them.
 - A trial run by the author on commit `d4d7953`, before any fix, gave these figures. They are not evidence. They tell the implementer what to expect: first load 110,241 bytes on the wire with gzip, largest contentful paint 936 ms, interaction to next paint 48 ms, cumulative layout shift 0.0576, all of it from one shift at about 930 ms. The shifted element was the demonstration notice under `#root`, which moves when the app replaces the fallback block. Without gzip the largest contentful paint was 2.23 s, which is why the lab server compresses (Readings 4).
@@ -265,8 +265,8 @@ A reviewer who built none of the changes in this ticket reads the PNGs in `artif
 | V3 | Try a fictional example, empty | C1 to C10 |
 | V4 | Choose my assistance route, empty | C1 to C10 |
 | V5 | Start food assistance, Somewhere else, outside link | C1 to C10 |
-| V6 | Start food assistance, San Mateo County, outside link | C1 to C10 |
-| V7 | Start food assistance, Indiana, outside link | C1 to C10 |
+| V6 | Start food assistance, California, ZIP `94401` typed, the card of San Mateo County, outside link | C1 to C10 |
+| V7 | Start food assistance, California, ZIP `89019` typed, then `Inyo County` chosen, outside link | C1 to C10 |
 | V8 | Start food assistance, Somewhere else, fictional, after an outside link was opened and the tab closed | C1 to C10 |
 | V9 | Will my money last?, Dana, fictional | C1 to C10 |
 | V10 | Will my money last?, Renee, fictional | C1 to C10 |
@@ -286,6 +286,13 @@ A reviewer who built none of the changes in this ticket reads the PNGs in `artif
 Rules for filling it in. Start shows seven entries when this review runs (`Work on my money`, `Start food assistance`, `Ask about a card bill`, `Continue my work`, `Check release-card terms`, `Try a fictional example`, `Print a blank week sheet`), which is the six that `DESIGN.md` lists and the blank sheet offer. The blank assistance worksheet offer (`A worksheet to keep by hand` and the button `Print the blank assistance worksheet`, ticket 21) is checked from a capture on V4 to V8. Each outside link's `Link not working?` line (ticket 29) is read under C9 on V5 to V8. A defect found at one screen and caused by a shared part (the frame, the strip, the foot) is recorded once on the first line that shows it and by reference on the others.
 
 ## Acceptance criteria
+
+**Changed 2026-12-03:** The owner took San Mateo County, Indiana and Second Harvest out of the build and replaced them with California-wide food assistance by ZIP code or county. The decision, the table that says how older wording is read, and the new tickets 39, 40 and 41 are in `spec.md`, Revised Plan, entry 2026-12-03. Read it first. Where this note and a row below disagree, this note wins, and a row is read through that table. A row that cannot be read that way stops the ticket, which asks the owner. This ticket changes as follows.
+
+- The ticket waits for 39 and 40 as well. The California screen is theirs.
+- Line V4 is the chooser with two buttons, `California · CalFresh` and `Somewhere else`. Lines V6 and V7, row E22 and step 1 of the review walk are rewritten below in place. V6 and V7 are two California states. C1 to C10 apply to both, and on V6 the ZIP shows only in the box and in the chip `ZIP 94401`, and the reviewer looks for it in the address bar, the window title and any preview or sheet and finds it in none of them. On V7 the box is empty, because choosing a county empties it, and no ZIP shows.
+- Ticket 40 rewrites rows G2, G3, G7 and G10 of `guest-paths` and the constants of that file for California. This ticket reads those rows as they stand after ticket 40 and edits none of them.
+- No other line changes.
 
 - [ ] Named check: e2e `guest-paths` passes in `vp run check` on the commit under review, under the privacy guard and the shared accessibility fixture. The Done note lists the commit.
 - [ ] Named check: the suite `experience-review` passes in `vp run check`, rows X1 to X7. Rows X1 to X5 run in Chromium and are skipped in WebKit with the reason in the title. Rows X6 and X7 run in both.
@@ -327,7 +334,7 @@ Rules for filling it in. Start shows seven entries when this review runs (`Work 
 | E18 | A review line with no PNG or no measurement for a check | `unverified` for that check | The review record |
 | E19 | Start shows fewer entries than the seven listed under the rules for filling in the record | V1 is a `defect` and names each missing entry. With all seven shown, V1 notes that the six entries of `DESIGN.md` and the blank sheet offer are all present | The review record |
 | E20 | The example chooser, Renee's picture and the copy-by-hand screen are on the path and are reviewed | They are reviewed as V3, V10 and V13 | The review record |
-| E22 | Lines V5 to V7 hold wording that earlier gates left as written, and ticket 07's text spells the button `Back to Start` | The record notes, on V6, that the San Mateo line `Ask the county what else it accepts.` is read as written; on V7, that the Indiana line `Ask a local DFR office, or check Indiana's SNAP page, for where to hand it in. This site does not repeat that.` is read as written; and on V5, that the app's one button name is `Back to start`, which the walk uses. None is a defect, none is edited here, and the owner confirms the wording at Gate 3 | The review record |
+| E22 | Lines V5 to V7 hold wording that earlier gates left as written, and ticket 07's text spells the button `Back to Start` | The record notes, on V6 and V7, that the strings of tickets 39 and 40 (S1 to S21 and F1 to F22) and the county's own words in each value are read as written; and on V5, that the app's one button name is `Back to start`, which the walk uses. None is a defect, none is edited here, and the owner confirms the wording at Gate 3 | The review record |
 | L1 | `vp run lab` on an export built at HEAD | The process prints the five lines, writes `artifacts/lab-run/lab-run-<short hash>.json` with the keys in the order listed above, and exits 0 when `judged.overrun` is false, 1 when true | Manual run, recorded in the Done note |
 | L2 | `vp run lab` with `out/index.html` missing or without the `build-commit` meta, or with port 4174 in use | It prints `lab-run: out/index.html has no build-commit meta. Run vp build first.` or `lab-run: serve-out did not start on port 4174.` respectively, exits 1 and writes no report | Manual, recorded in the Done note |
 | E21 | A fix to D1 or D2 | A blank sheet still prints on 10 pages, Dana's filled sheet on at most 4, and no existing suite changes an expected value | X3, X4, `vp run check` |
@@ -366,7 +373,7 @@ Rules for filling it in. Start shows seven entries when this review runs (`Work 
 
 **The review walk for X1.** After `openStart`:
 
-1. V1 at Start. Press `Start food assistance`: V4. Press `Somewhere else`: V5. Press `Choose a different place`, then `San Mateo County, California · CalFresh`: V6. Press `Choose a different place`, then `Indiana · SNAP`: V7. Press `Choose a different place`, then `Back to start`.
+1. V1 at Start. Press `Start food assistance`: V4. Press `Somewhere else`: V5. Press `Choose a different place`, then `California · CalFresh`, and type `94401`: V6. Clear the box, type `89019`, and choose `Inyo County` in the list `Choose my county instead`: V7. Press `Choose a different place`, then `Back to start`.
 2. Press `Print a blank week sheet`: V11. Press `Print this sheet`: V12. Press `Copy by hand instead`: V13. Press `Back to the sheet`, then `Back to start`.
 3. In the footer press `About and limits`: V16. Press `Back to start`.
 4. Press `Try a fictional example`: V3. Press `Load Dana's example`: V9. Press `Back to start`: V2.

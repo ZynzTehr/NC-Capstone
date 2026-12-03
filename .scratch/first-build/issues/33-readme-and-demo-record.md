@@ -14,6 +14,13 @@
 
 ## Acceptance criteria
 
+**Changed 2026-12-03:** The owner took San Mateo County, Indiana and Second Harvest out of the build and replaced them with California-wide food assistance by ZIP code or county. The decision, the table that says how older wording is read, and the new tickets 39, 40 and 41 are in `spec.md`, Revised Plan, entry 2026-12-03. Read it first. Where this note and a row below disagree, this note wins, and a row is read through that table. A row that cannot be read that way stops the ticket, which asks the owner. This ticket changes as follows.
+
+- The README's food bullet, its limit on maintained content and its Known behaviour gain the California wording below. The README holds no name of a county, and none of `San Mateo`, `Indiana` or `Second Harvest`.
+- Row D23 reads F1 to F37. Rows F35 to F37 are added after F34.
+- The README text in the fenced block below is read with these three lines changed: the food bullet, the maintained-content bullet and the two new bullets, which are after it. Every `unslop` pass applies to them.
+- No other line changes.
+
 - [ ] Named check: every command in the README runs as written in a clean clone after a frozen install, and each result is recorded in `## Demo record` below. The clone is a temporary copy of HEAD under the scratchpad folder, never a place of work.
 - [ ] The only file changed in the project is `README.md` (and this ticket file's Demo record and Comments, by the coordinator). `package.json`, `app.config.ts`, `scripts/`, `src/`, `e2e/`, `CONTEXT.md`, `AGENTS.md` and the PRD are not edited.
 - [ ] `README.md` holds the text under "The README, in full", with one change allowed: the shrink in "The Dec 9 shrink", applied when the owner has applied it. No other sentence is added, reworded or reordered.
@@ -54,7 +61,7 @@ The README is written once, from the code as it stands when this ticket is claim
 | README statement | Ticket |
 |---|---|
 | "Enter cash and card money" bullet | 14, 15 |
-| "Start an official food assistance route" bullet | 07, 08 |
+| "Start an official food assistance route" bullet | 07, 08, 39, 40 |
 | "Prepare a voluntary timing request" bullet | 16, 17, 18, 19 |
 | "Read and print one guide" bullet | 20, 21 |
 | "Note what happened" bullet | 22 |
@@ -98,7 +105,7 @@ To see which commit an address serves, read the `build-commit` tag in the page s
 The site never asks who the person is. It has no signup. Each of these works without one.
 
 - Enter cash and card money as two separate pockets, with the date they were counted. See the usable total, the first day the money runs short and the gap across a fixed plan of 14 or 21 days. Anything unknown is named, not guessed.
-- Start an official food assistance route for San Mateo County or Indiana, or reach the national official starting points from anywhere else, without entering any money.
+- Find the ways to apply for CalFresh in California, by ZIP code or by choosing the county, or reach the national official starting points from anywhere else, without entering any money.
 - Prepare a voluntary timing request for a household payment, or a hardship request to a credit card's original issuer, print it and record the answer. Preparing a request is not making it.
 - Read and print two short guides, one on asking a card company for a release card balance back and one on questions to ask when comparing bank accounts. Print a blank assistance worksheet.
 - Note what happened after an outside action. A note never changes a balance.
@@ -287,7 +294,9 @@ This is a demonstration build. What it did not verify is listed here, so that no
 - In WebKit, three privacy-guard cases are marked as expected to fail, each with its reason in `e2e/privacy-guard.spec.ts`: G9, where WebKit refuses the storage API on a local address, G19, where WebKit sends a Referer on a scripted popup navigation, and G46, where the window closes before the request is seen.
 - A person who comes back with a printed sheet types its numbered values in again, because nothing is saved. That follows from the privacy design, and the site does not work around it.
 - A browser older than the supported list shows only the site's name and a notice that carries two national official links.
-- Maintained content covers two places, San Mateo County and Indiana, and two card programs. Any other place shows an entry-only route. The site is in English only.
+- Maintained content covers CalFresh in California, county by county, and two card programs. A county's card shows only the ways its own page states, and a card built from a copy of the county's page says so. Any other state shows an entry-only route. The site is in English only.
+- The California page asks for a ZIP code, or lets a person choose a county instead. The ZIP is looked up on the page from a list that ships with the site. It is kept in the page's memory only, is on no printed sheet and goes nowhere. The list comes from the US Census Bureau's 2020 ZCTA to County Relationship File. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line.
+- The California records are re-checked by hand every 30 days. The routine is in `docs/california-recheck.md`. A record not re-read within 30 days shows a warning and its official source in place of its steps.
 ````
 
 ## Facts the README states, and where each is checked
@@ -330,6 +339,9 @@ The implementer checks each row before writing the file. A row that is false sto
 | F32 | `audit:live` runs `privacy-audit` in both browsers against `siteUrl` only, refuses a placeholder, reads no credential, is not part of `check`, needs a local `out/`, and writes `artifacts/privacy-audit/` | `scripts/audit-live.ts`, `scripts/audit-live-checks.ts`, `playwright.config.ts` (`PRIVACY_AUDIT_URL`), `e2e/privacy-audit.spec.ts` |
 | F33 | `lab` does not build, is not part of `check`, runs five times with fixed budgets and writes `artifacts/lab-run/` | `scripts/lab-run.ts`, `scripts/lab-run-report.ts` |
 | F34 | No browser test or hand pass used forced colours, no test measures the edge of a native radio button or checkbox, and a person returning from paper types the values again | The Done note of `.scratch/first-build/issues/30-accessibility-pass.md`, section "What no browser run here can show" |
+| F35 | The California lines | `README.md` holds the bullets on the ZIP code and on the 30 day re-check, and holds none of the names `San Mateo`, `Indiana` and `Second Harvest` | `grep -n -i -E "San Mateo\|Indiana\|Second Harvest" README.md` has no hit, and the two bullets are found by reading |
+| F36 | The runbook the README names exists | `docs/california-recheck.md` exists, is tracked, and the README's path to it is that path | `git ls-files docs/california-recheck.md` prints the path (ticket 41 writes it) |
+| F37 | The README's sentences on what a county card shows are true of the records | In `src/packages/content/records/counties/`, every county file holds at least two ways (the fewest are `san-bernardino.ts` and `tulare.ts`, with two each), and only `lassen.ts` carries a `readNote` until ticket 32's Part C clears it (ticket 39 rows CA8 and CA10). The bullet holds no sentence about a county with no checked ways, because none exists (it was Riverside until the owner's browser read of 2026-12-03). The sentence that a card built from a copy of the county's page says so describes what a card does, and stays true once Lassen's note is cleared |
 
 ## Demo record
 
@@ -363,7 +375,7 @@ The coordinator fills in the last two columns. A row that fails stays failed, wi
 | D20 | `git ls-files <path>` for each of these, in the clone: `docs/adr/0002-plain-react-on-vite-plus.md`, `package.json`, `pnpm-lock.yaml`, `app.config.ts`, `public/vercel.json`, `public/404.html`, `scripts/check-export.ts`, `scripts/build-withdrawn-export.ts`, `scripts/a11y-coverage.ts`, `scripts/stamp-check.ts`, `scripts/deploy-config.ts`, `e2e/privacy-guard.spec.ts`, `docs/product/PRD.md`, `CONTEXT.md`, `DESIGN.md`, `docs/stack.md`, `.agents/rules/product-invariants.md`, `.scratch/first-build/issues/35-phase-3-review.md`. For these folders, `git ls-files <folder>` prints at least one path: `src/packages/domain`, `src/packages/content`, `src/packages/sheets`, `src/ui`, `src/ui/shell`, `e2e`, `scripts`, `public`, `docs/adr`, `.scratch/first-build`. Then read the README for any other path in backticks that names a file or folder and check it the same way. Skip the seven build outputs in the criterion above | Every path prints. List the paths checked, and any path the README holds that this row does not list | | |
 | D21 | `grep -n "siteUrl\|name:" app.config.ts` and the README's address and first heading | The address in the README equals the `siteUrl` value, and the heading text after `# ` equals the `name` value | | |
 | D22 | Run `python3 -I` over `README.md` lines of eight or more words. For each, `grep -rFl -- "<line>" .agents docs/agents`, and ignore a hit only in `.agents/LOCAL-RULES.md` or `.agents/rules/` | No hit outside those two. The README text was written in this ticket and not taken from either folder. `MyNewAgent/` is never read | | |
-| D23 | Every row F1 to F34 | Each true, with the file and line seen | | |
+| D23 | Every row F1 to F37 | Each true, with the file and line seen | | |
 | D24 | The coordinator's `vp run check` on the commit that holds `README.md` | Exit 0. The name check inside it passes with the README present | | |
 | D25 | `node --input-type=module -e "import {readFileSync} from 'node:fs'; import {findBannedPhrases} from './src/packages/content/banned-phrases.ts'; console.log(JSON.stringify(findBannedPhrases(readFileSync('README.md','utf8'))))"` in the clone | Prints `[]`. The README holds no phrase the content tests ban | | |
 

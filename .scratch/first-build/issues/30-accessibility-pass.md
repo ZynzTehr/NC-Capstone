@@ -2,7 +2,7 @@
 
 **What to build:** A person using a keyboard, a screen reader, enlarged text or a narrow phone can finish every task on the site. This ticket records an automated keyboard-only run of the three core paths, adds a table of screens by states that proves each screen was checked in each state that can occur on it, and fixes what those checks find. The checks that find the faults live in the shared accessibility fixture, so every browser suite gets them. The fixes are small and are made in the shared parts: a field whose name repeats now says which field it is, a choice group's error is now read when focus lands on one of its buttons, and a box or row that repeats on a screen now says which one it is. The screens it walks and the labels it types are the ones the tickets named under Blocked by built, each listed under What this ticket takes from earlier tickets.
 
-**Blocked by:** 17, 19, 20, 21, 22, 27, 28, 29
+**Blocked by:** 17, 19, 20, 21, 22, 27, 28, 29, 39, 40
 
 **Status:** ready-for-agent
 
@@ -11,6 +11,14 @@
 **Verify:** 2
 
 **Decision references:** spec: Experience Acceptance (the three core paths, the states list, "missing browser evidence is never recorded as a pass"), Shared parts and accessibility, Open Points (a day outside the plan is typed in a `DateField`), Testing Decisions (the `accessibility` suite, acceptance row 10), Scope control (the Dec 7 row). `DESIGN.md`: Colour, Type, Layout, States, Print, Interaction and accessibility, and the Acceptance rows on phone, zoom, keyboard, screen reader, contrast and black-and-white paper. PRD: FR09, FR10, AC10. Tickets: 06 (the fixture, `screen-ids.ts`, focus and title handling), 14 and 15 (the parts, the keyboard rows `B12` of `enter-balances` and the stop lists of `enter-costs`), 17 (request), 19 (card bill), 20 (guides), 21 (worksheet), 22 (record), 27 (Continue my work), 28 (Update from today), 29 (stale and withdrawn, the second export). Owner decisions of 2026-12-01: 2 (unreviewed typing survives Back and Forward and is dropped when the document is left), 3 (a typed date uses the browser's date input), 4 (more than one withdrawal), 7 (every print of a filled week sheet fixes the plan dates), 17 (the static bans are a tripwire).
+
+**Changed 2026-12-03:** The owner took San Mateo County, Indiana and Second Harvest out of the build and replaced them with California-wide food assistance by ZIP code or county. The decision, the table that says how older wording is read, and the new tickets 39, 40 and 41 are in `spec.md`, Revised Plan, entry 2026-12-03. Read it first. Where this note and a row below disagree, this note wins, and a row is read through that table. A row that cannot be read that way stops the ticket, which asks the owner. This ticket changes as follows.
+
+- The ticket waits for 39 and 40 as well. The California screen and its states are theirs.
+- The chooser has two buttons, `California · CalFresh` and `Somewhere else`. Every step that pressed `San Mateo County, California · CalFresh` presses `California · CalFresh`. A step that needs a card types `94401` after it.
+- **New states.** Ticket 40 visits four cells in its own suite (its row K26): `food/empty`, `food/filled`, `food/stale` and `sheet/filled`, because the fixture's closed list and this ticket's table have no cell for a ZIP error, a choice among counties or an unknown ZIP, and `a11y-coverage verify` fails a label whose cell is marked cannot occur. Those three states are checked under `food/empty` (the error) and `food/filled` (the choice and the unknown ZIP). The cells `food/empty`, `food/filled`, `food/fictional` and `food/outside-link` are the California screen: empty with no card, with a result and work held, with the fictional example loaded, and with a card's outside link. `food/stale` is the Somewhere else screen, as row D4 of ticket 29 has it, and the stale California screen, as rows D2 and D3 of ticket 29 and row K18 of ticket 40 have it. The cell `food/withdrawn` stays marked `h`, and a withdrawn county card has no cell, because no control opens one.
+- Rows that name San Mateo or `san-mateo` are rewritten in place: the line of ticket 29's ids, step 3 of the journey, the `food` and `record` cells, T-A, T-B, T-K, L4, p8 and reading 10.
+- No other line changes.
 
 - [ ] The browser suite `accessibility` (file `e2e/accessibility.spec.ts`) passes inside `vp run check`, under the privacy guard and the shared fixture, in Chromium and in WebKit. It adds no expected failure.
 - [ ] The suite walks the three core paths with the keyboard alone (rows J1 to J3): Start to food help; Start through typed money and costs, a request and its answer to a printed week sheet; and paper values typed through Continue my work, then Update from today. The only keys used are Tab, Shift+Tab, Enter, Space, the arrow keys and typing. The browser's Back button is not used.
@@ -44,7 +52,7 @@ Each number under Blocked by is here with the reason. Each piece is named as tha
 | 22 | The screen `record` (title `Record what happened`), its button on the money picture and on the food screen (rows T-G, T-K, K2) and the action summaries |
 | 27 | The screen `continue`, its field labels and block legends, its name `Line <n>: <name>` for a closed cost row, and its holder (paths J3, rows N5 and L4) |
 | 28 | The screen `update`, its labels and its figures (path J3, rows K2 and L4) |
-| 29 | The 30-day rule `isStale` (the stale cells), the second export on port 4174 with the option `siteFolder` of the privacy guard (the cell `sheet/withdrawn`), the ids it withdraws (`san-mateo`, `assistance-worksheet`, `card-guide`, `hardship-request`) and the step it adds to the script `check` |
+| 29 | The 30-day rule `isStale` (the stale cells), the second export on port 4174 with the option `siteFolder` of the privacy guard (the cell `sheet/withdrawn`), the ids it withdraws (`california`, `assistance-worksheet`, `card-guide`, `hardship-request`) and the step it adds to the script `check` |
 
 ## Target files
 
@@ -246,7 +254,7 @@ Clock 2026-12-02 noon. Names are the ones the chooser and food screen show today
 
 1. `page.goto('/')`. Heading `What do you need today?` is visible and `body` is focused. `a11y.check('start/empty')`.
 2. `tabTo('Start food assistance')`. Enter: `enterTo('Choose my assistance route', 'Choose my assistance route')`. `a11y.check('routes/empty')`.
-3. `tabTo('San Mateo County, California · CalFresh')`. Enter: `enterTo('Start food assistance', 'Start food assistance')`. `a11y.check('food/empty')`.
+3. `tabTo('California · CalFresh')`. Enter: `enterTo('Start food assistance', 'Start food assistance')`. `a11y.check('food/empty')`, with the ZIP box empty and no card.
 4. `tabTo('Apply on the official website (opens the official site in a new tab)')`. The link has `target="_blank"` and an `href` that starts `https://`. The element after it holds the text `linkNotWorking` (imported from `src/packages/content/index.ts`). Start waiting for `context.waitForEvent('page')`, press Enter, and close the page that opens. The first page still shows the heading `Start food assistance`, the link is still focused, `history.length` and `history.state` equal their values before the press, and the address is `http://127.0.0.1:4173/`.
 5. `tabTo('Print the food checklist')`. Enter: expect `main h1` focused and the title `Sheet preview - <name>`. Call `expectPrintClean` (p9). `tabTo('Print this sheet')`. Enter. The print stub was called once and the status reads `If nothing printed, your work is still here.`
 
@@ -303,10 +311,10 @@ For each of these screens, `walkStops` gives a list that equals `domStops` for t
 | `about` | Z0, `About and limits` |
 | `examples` | Z0, `Try a fictional example` |
 | `routes` | Z0, `Start food assistance` |
-| `food` | Z0, the chooser, `San Mateo County, California · CalFresh` |
+| `food` | Z0, the chooser, `California · CalFresh` |
 | `request` | Z4, `Prepare a request for Family contribution` |
 | `card-bill` | Z0, `Ask about a card bill` |
-| `record` | Z0, the chooser, San Mateo, `Record what happened` |
+| `record` | Z0, the chooser, California, `Record what happened` |
 | `update` | Z4, then `page.clock.setFixedTime(new Date('2026-12-07T12:00:00'))`, then `Update from today` on the picture |
 | `continue` | Z0, `Continue my work` |
 | `card-guide` | Z0, `Check release-card terms` |
@@ -324,8 +332,8 @@ A visited cell is checked with `a11y.check('<screen>/<state>')`. The cells below
 
 | Test | Recipe | Cells, in order |
 |---|---|---|
-| T-A | Z0 | `routes/empty` (`Start food assistance`), `food/empty` (San Mateo), `about/empty`, `bank/outside-link` (Start, `Check release-card terms`, `Do I want a bank account?`) |
-| T-B | Z1, then `Back to start` | `start/filled`, `routes/filled`, `food/filled` (San Mateo, the print-or-copy line shows), `card-guide/outside-link`, `bank/filled`, `clear/filled` (the foot's `Clear my work`, shown because the session holds work, left again with `Keep my work`; the screen offers to clear whenever any holder of unsaved typing or the session holds something, and this sweep reaches it through the session), `about/filled`, `examples/filled` (the blocked state: `Loading an example replaces the work on this page. Clear my work first.`) |
+| T-A | Z0 | `routes/empty` (`Start food assistance`), `food/empty` (California, nothing typed), `about/empty`, `bank/outside-link` (Start, `Check release-card terms`, `Do I want a bank account?`) |
+| T-B | Z1, then `Back to start` | `start/filled`, `routes/filled`, `food/filled` (California with `94401` typed, the card of San Mateo County, the print-or-copy line shows), `card-guide/outside-link`, `bank/filled`, `clear/filled` (the foot's `Clear my work`, shown because the session holds work, left again with `Keep my work`; the screen offers to clear whenever any holder of unsaved typing or the session holds something, and this sweep reaches it through the session), `about/filled`, `examples/filled` (the blocked state: `Loading an example replaces the work on this page. Clear my work first.`) |
 | T-C | Z2 | `request/partial` (the picture, `Prepare a request for Family contribution`, the steps of J2 step 6; the text `does not include: Phone, amount not known` is shown in `main`), `sheet/partial` (`Back to my money picture`, `My week sheet`, `Preview and print`; the sheet holds `does not include: Phone, amount not known`; call `expectPrintClean` (p5)), `copy/partial` (`Copy by hand instead`) |
 | T-D | Z3 | `sheet/unresolved` (`My week sheet`, `Preview and print`; the heading `Payment method unresolved` is shown in the sheet; call `expectPrintClean` (p6)) |
 | T-E | Z4 | `enter/fictional` (`Change my money and costs`), `request/fictional`, `sheet/fictional`, `copy/fictional` |
@@ -334,7 +342,7 @@ A visited cell is checked with `a11y.check('<screen>/<state>')`. The cells below
 | T-H | Z5 | `card-bill/fictional` (`Back to start`, `Ask about a card bill`) |
 | T-I | Z1 | `enter/after-print`: `My week sheet`, `Preview and print`, `Print this sheet`, `Back to start`, `Work on my money`; the line `These dates are fixed because a sheet was printed with them.` is shown |
 | T-J | Z6 | `enter/partial`: `Work on my money`, cash `20`, card `140` with `Available`, `Add a withdrawal`, pick `Day 1, Tue Dec 1`, cash received `100`, tick `I don't know` in the group `Fee`, choose `No, not yet`. The paragraph reads `After this transfer: cash $120, card $40.` and holds the line `does not include: a withdrawal fee, amount not known` (cash 20 plus 100 is $120; card 140 less 100 is $40 and the unknown fee is left out, so the card figure is partial) |
-| T-K | Z1 | `record/partial`: on the picture press `Record what happened`. Choose `Applying for help from an agency`, then in `Which place?` `San Mateo County, California`, then in `How did I do it?` `Online`. In `Did I start it?` choose `Yes` and in `Day I started` choose `Day 2, Wed Dec 2`. In `Did I submit it or hand it in?` choose `Yes` and in `Day I submitted or handed it in` choose `Date not known`. Press `Save this record`. The list shows `Record 1` and the facts, with `Reported submitted: Yes, date not known` |
+| T-K | Z1 | `record/partial`: on the picture press `Record what happened`. Choose `Applying for help from an agency`, then in `Which place?` `California`, then in `How did I do it?` `Online`. In `Did I start it?` choose `Yes` and in `Day I started` choose `Day 2, Wed Dec 2`. In `Did I submit it or hand it in?` choose `Yes` and in `Day I submitted or handed it in` choose `Date not known`. Press `Save this record`. The list shows `Record 1` and the facts, with `Reported submitted: Yes, date not known` |
 | T-L | withdrawn export, Z4. The test sits in a `test.describe` that calls `test.use({ baseURL: 'http://127.0.0.1:4174', siteFolder: 'artifacts/withdrawn-export' })`, exactly as ticket 29's rows V1 to V8 do, and `playwright.config.ts` already serves that folder on that port | `sheet/withdrawn`: `My week sheet`, tick `Questions about getting my card balance back`, `Preview and print`; the sheet shows `This guide is closed to new use on this site. The official sources are listed below.` |
 | T-M | Z1 | `error-screen/filled`: `breakScreen`; the screen shows `My return values` with the lines |
 | T-N | Z4 | `error-screen/fictional`: `breakScreen`; the strip reads FICTIONAL |
@@ -411,7 +419,7 @@ Each row opens Start, plants the fault with `page.evaluate`, and expects `a11y.c
 | L1 | Entry screen with nothing typed | A `status` element exists, is empty and is marked by the test. After Review it is the same element and its text matches `^\d+ things? to fix\. Nothing was saved yet\.$` |
 | L2 | The week sheet screen (Z1) with every box unticked, `Preview and print` pressed | The `status` element is the same element before and after. Before it is empty. After it holds `Choose at least one part to print.` |
 | L3 | The sheet preview of Z1's week sheet, `Print this sheet` | The same `status` element reads `If nothing printed, copy the boxed lines by hand. Your work is still here.` |
-| L4 | Five screens, each reached as written and its button pressed with nothing typed. `request`: Z4, `Prepare a request for Family contribution`, `Print my request`. `card-bill`: Z0, `Ask about a card bill`, `Save this bill`. `record`: Z0, `Start food assistance`, `San Mateo County, California · CalFresh`, `Record what happened`, `Save this record`. `update`: Z4, the clock set to 2026-12-07 noon, `Update from today`, `Update my money picture`. `continue`: Z0, `Continue my work`, `Rebuild my figures` | Each screen has one `status` element before the press, empty, the same element after, with text that matches the pattern of L1. No session value is stored |
+| L4 | Five screens, each reached as written and its button pressed with nothing typed. `request`: Z4, `Prepare a request for Family contribution`, `Print my request`. `card-bill`: Z0, `Ask about a card bill`, `Save this bill`. `record`: Z0, `Start food assistance`, `California · CalFresh`, `Record what happened`, `Save this record`. `update`: Z4, the clock set to 2026-12-07 noon, `Update from today`, `Update my money picture`. `continue`: Z0, `Continue my work`, `Rebuild my figures` | Each screen has one `status` element before the press, empty, the same element after, with text that matches the pattern of L1. No session value is stored |
 | L5 | Every cell visited | No `role="alert"` and no `aria-live="assertive"` exists. The fixture's check passes |
 
 ### Layout and size
@@ -446,7 +454,7 @@ The points that call `expectPrintClean` and the text check of P2 are these eleve
 | p5 | The week sheet of Z2 | T-C, at `sheet/partial` |
 | p6 | The week sheet of Z3 | T-D, at `sheet/unresolved` |
 | p7 | The card bill sheet | Z5, `Ask about a card bill`, `Save this bill`, `Print questions and terms` |
-| p8 | The San Mateo route card | Z0, `Start food assistance`, `San Mateo County, California · CalFresh`, `Print this route card` |
+| p8 | The route card of San Mateo County | Z0, `Start food assistance`, `California · CalFresh`, type `94401`, `Print this route card` |
 | p9 | The food checklist | J1 step 5, on the preview |
 | p10 | The blank assistance worksheet | Z0, `Start food assistance`, `Print the blank assistance worksheet` |
 | p11 | The balance guide and the bank guide | Z0, `Check release-card terms`, `Print these questions`, then `Back to start`, `Check release-card terms`, `Do I want a bank account?`, `Print these questions`: two previews, each checked |
@@ -481,7 +489,7 @@ These go into the Done note and into ticket 35 as unverified, and ticket 33 repe
 - Windows high contrast and forced colours.
 - The contrast of the drawn edge of a native radio or checkbox, which the browser paints.
 - A sheet on real paper and in a real print dialog.
-- The withdrawn state of the wording record `timing-request`, of the food screen, of the bank screen and of a saved action record that names a withdrawn route. No control opens any of them in a browser, and the second export of ticket 29 does not withdraw the wording record. Each is proved at the package level by the ticket that owns it (17, 29), and the four cells `request/withdrawn`, `food/withdrawn`, `bank/withdrawn` and `record/withdrawn` are marked `h`.
+- The withdrawn state of the wording record `timing-request`, of the food screen, of a county card, of the bank screen and of a saved action record that names a withdrawn route. No control opens any of them in a browser, and the second export of ticket 29 does not withdraw the wording record. Each is proved at the package level by the ticket that owns it (17, 29), and the four cells `request/withdrawn`, `food/withdrawn`, `bank/withdrawn` and `record/withdrawn` are marked `h`.
 - WCAG 2.2 criterion 3.3.7, redundant entry: a person returning from paper types the printed values again, because nothing is stored. That is the privacy design and is recorded as a limit, not fixed.
 
 ## Left to later tickets
@@ -505,7 +513,7 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 | 7 | Pay in J2 | Left out. The pay box is walked by the `enter-costs` stop lists, and expected pay is not counted, so Dana's figures are the same |
 | 8 | J3 starts from a fresh page, not a second browser context | The keyboard path needs the privacy guard, which wraps only the test's own page. The fresh page holds an empty session, as a new context does. The new-context case is `paper-return` of ticket 27 |
 | 9 | What "visited" means for a cell whose state is the same screen under another session | A state is a different session or clock, so `food/filled` is the food screen with work held, where the print-or-copy line shows, and `routes/filled` is the chooser with work held. They are visited on purpose even where an earlier suite used the label with an empty session |
-| 10 | Links in the duplicate name check | Left out. San Mateo repeats an official address in several blocks, and each link carries its own `Link not working?` line. The text of the links is ticket 29's row L1 |
+| 10 | Links in the duplicate name check | Left out. A county card repeats an official address in several blocks, and each link carries its own `Link not working?` line. The text of the links is ticket 29's row L1 |
 | 11 | Clipped text rule | Elements with `overflow` hidden or clip and no `clip-path`. A rule that read every box would flag the sheet's scrolling table wrapper, which is a scroll region on purpose |
 | 12 | `error-screen/empty` | The error screen with no work is `error-screen/error`, so the empty cell is `k`. Its states `filled` and `fictional` are real: the screen then lists return values or shows the strip |
 | 13 | `fallback` | The page shows one notice with two outside links. Only `outside-link` is a state. It is visited by `food-entry-only` row F12 |

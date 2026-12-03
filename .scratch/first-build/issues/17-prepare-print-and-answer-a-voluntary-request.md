@@ -2,7 +2,7 @@
 
 **What to build:** The Prepare my request screen. A person opens it from the money picture for one voluntary household payment that falls on one day. They choose who they are asking, whether to pay part now and the rest later or all of it on a later day, the amount and the day, and they edit the suggested wording, which is a record of the content register and is limited to 600 characters and 12 lines. The screen shows what the plan would look like if the request were agreed and says plainly when that leaves $0. They print the request as its own sheet, and later record the answer: not asked yet, asked with no answer yet, agreed in full, agreed in part, refused, or stopped waiting. The money picture changes only when an agreement is reported. A refusal or no answer keeps every term and all work and offers food help. The filled week sheet gains a Requests section and a numbered return line for each request. A cost that has a request keeps its amount, day and kind until the request is removed. No field asks for a name or a contact detail. The ticket also creates the pieces that later tickets reuse (`TextArea` and `capText`, `focusField`, `dropWork`, `HeldInputs`, the cost lock, `returnLineNumbers`, `hasRequest`, the section `requests` with its chooser box, and the content register's record union), each written out below.
 
-**Blocked by:** 15, 16, 18
+**Blocked by:** 15, 16, 18, 39, 40
 
 **Status:** ready-for-agent
 
@@ -11,6 +11,14 @@
 **Verify:** 2
 
 **Decision references:** spec: Requests (timing request); Sheets and print (the requests section, worked branches, the return block table, the request block row, the footer, the after-print line); Shared parts and accessibility (`TextArea`); Content register (the record `timing-request`, the source of authored words, freshness, the withdrawn mark, fixed strings, the banned-phrase test); Privacy by construction (the seeded journey); Module layout (frozen contracts: additions only); Open Points (bracket words for the statuses; a cost that has a request; one-time costs only; dates outside the plan; which requests get worked branches); Testing Decisions (acceptance row 4); Phases (the phase 3 Exit). PRD: FR04a, FR06, AC4, the Dana fixture. `DESIGN.md`: Words; Screens (Prepare my request, sketch w2); States; Print; Interaction and accessibility. `.agents/rules/product-invariants.md`: 1, 3, 4, 5. `.agents/rules/authored-content.md`: 1, 4, 5, 6, 7. Tickets: 03 (`apply`, `forecast`), 06 (the screen id `request`, the holder), 09 (the sheet layout, the preview screen), 10 (the money picture), 14 and 15 (the form parts, `entry-form.ts`, the cost rows), 16 (the rules, the commands and rejection kinds, the return values, the rule under Which request a screen shows), 18 (the field `session.hardshipRequest`, read by `hasRequest`), 23 (the week sheet and `describeCost`). Owner decisions of 2026-12-01: 3 (a typed date uses the browser's own date input), 6 (the day-by-day table prints the combined figure only), 9 (requests join the return values), the request wording is a register record, the wording is limited to 600 characters and 12 lines, and Dana's week sheet with the requests box ticked may print on 5 pages.
+
+**Changed 2026-12-03:** The owner took San Mateo County, Indiana and Second Harvest out of the build and replaced them with California-wide food assistance by ZIP code or county. The decision, the table that says how older wording is read, and the new tickets 39, 40 and 41 are in `spec.md`, Revised Plan, entry 2026-12-03. Read it first. Where this note and a row below disagree, this note wins, and a row is read through that table. A row that cannot be read that way stops the ticket, which asks the owner. This ticket changes as follows.
+
+- The ticket waits for 39 and 40. The register it extends is the one ticket 40 builds: `california`, the 58 county records and `somewhere-else`, then this ticket's record. The two route records that ticket 08 wrote are gone.
+- Ticket 39 already built `isStale` in `dates.ts`, `links.ts` with `linkOf` and `sourceIndexOf` (and moved `routes.ts` onto them), and the `county` case of `validateRegister`, with `ContentRecord` as `RouteRecord | CountyRecord`. This ticket does not build them again. It adds `TimingTemplateRecord` to the union, so `ContentRecord` is `RouteRecord | CountyRecord | TimingTemplateRecord`, and adds the case `timingTemplate` to the `switch`. Rows C10, C11 and C12 below are ticket 39's rows CV13 and CV14 and already pass; this ticket does not write a second copy of them, and the Done note says so. Where a line below says a function or file is new or added by this ticket, read it as already there.
+- The old rows R1 to R10 of `route-content.test.ts` are retired by ticket 40 in favour of RG1 to RG11. Where this ticket names R1, R2, R8, R10, C13 or C15, read RG1 (extended), RG9 (extended), RG10 and RG11 (extended), as written below.
+- Rows R1, R10, C13 and C11 are rewritten in place. Every other row that names a shipped route reads it through the spec's table. A call of `checkContent` or `route` at a clock before `2026-12-03` for the shipped register sees the California records dated after the clock, so such a clock is `2026-12-03` or later.
+- The California records are checked `2026-12-03`, so their day 30 and day 31 are `2027-01-02` and `2027-01-03`. This ticket's own record keeps `2026-11-25` until ticket 32.
 
 - [ ] A person opens the screen `request` with the title `Prepare my request` from a button on the money picture. It shows the original terms, the proposed terms, the suggested wording in a text area that can be edited, `Print my request`, and `What answer did I receive?` with the six answers of Words.
 - [ ] The person chooses a recipient role from the four in Words, one amount and one day. No field asks for a name or a contact detail. Every text input, date input and text area on the screen has autocomplete off and spellcheck off.
@@ -57,15 +65,15 @@ The ticket is built in two steps. Each ends with `vp run check` green and one co
 | `src/packages/domain/words.ts` | Add `timingStatusWords`, `timingAnswerWords`, `describeInstallments`, `describePaidInstallments`, `describeInstallmentDates`, `describePaidInstallmentDates` and `describeTimingRequest`. Nothing existing changes |
 | `src/packages/domain/words.test.ts` | Add rows TD1 to TD9 |
 | `src/packages/domain/return-values.ts`, `return-values.test.ts` | Add `ReturnLineNumbers` and `returnLineNumbers`. Rows LN1 to LN3 |
-| `src/packages/content/types.ts` | Add `RequestRoleId`, `TimingRole`, `TimingWording`, `AuthoredSource`, `RecordCore`, `TimingTemplateRecord`, `TemplateHead`, `TimingTemplateView` and `ReadyTimingTemplate`. `RecordMeta` is written as `RecordCore & { primarySource; links }` (the same fields). `ContentRecord` becomes `RouteRecord \| TimingTemplateRecord` |
+| `src/packages/content/types.ts` | Add `RequestRoleId`, `TimingRole`, `TimingWording`, `AuthoredSource`, `RecordCore`, `TimingTemplateRecord`, `TemplateHead`, `TimingTemplateView` and `ReadyTimingTemplate`. `RecordMeta` is written as `RecordCore & { primarySource; links }` (the same fields). `ContentRecord` becomes `RouteRecord \| CountyRecord \| TimingTemplateRecord` (ticket 39 made it `RouteRecord \| CountyRecord`) |
 | `src/packages/content/records/timing-template.ts` | New. `timingTemplateRecord`. Not exported from `index.ts` |
 | `src/packages/content/timing-template.ts`, `timing-template.test.ts` | New. `timingTemplate`. Rows C1 to C3, C5 to C7 and C10 |
 | `src/packages/content/timing-request.ts`, `timing-request.test.ts` | New. `timingRequestWords`, `timingRejectionWords`, `staleTimingWarning`, `withdrawnTimingNotice`, `authoredCheckedLine`. Rows C4 and C8 |
-| `src/packages/content/links.ts`, `links.test.ts` | New. `linkOf` and `sourceIndexOf`. Rows C11 and C12. Not exported from `index.ts` |
-| `src/packages/content/dates.ts` | Add `isStale` |
-| `src/packages/content/routes.ts` | Call `isStale`, `linkOf` and `sourceIndexOf`. Delete its private `STALE_AFTER_DAYS`, `isStale`, `resolve` and `sourceIndex` |
-| `src/packages/content/register.ts` | `[sanMateo, indiana, somewhereElse, timingTemplateRecord]` |
-| `src/packages/content/validate-register.ts` | The shared checks, then `switch (record.kind)` with the cases `route` and `timingTemplate` |
+| `src/packages/content/links.ts`, `links.test.ts` | Built by ticket 39. Not edited here. Not exported from `index.ts` |
+| `src/packages/content/dates.ts` | Not edited here. `isStale` was added by ticket 39 |
+| `src/packages/content/routes.ts` | Not edited here. Ticket 39 moved it onto `isStale`, `linkOf` and `sourceIndexOf` |
+| `src/packages/content/register.ts` | `[california, ...californiaCounties, somewhereElse, timingTemplateRecord]` |
+| `src/packages/content/validate-register.ts` | The shared checks, then `switch (record.kind)`: ticket 39 wrote the cases `route` and `county`, and this ticket adds `timingTemplate` |
 | `src/packages/content/index.ts` | Add `export * from './timing-template.ts'` after the `routes.ts` line and `export * from './timing-request.ts'` after the `strings.ts` line |
 | `src/packages/content/route-content.test.ts` | Four tests and one helper change, listed under Changed tests |
 | `src/packages/sheets/week-sheet.ts` | Add `'requests'` to `WeekSheetSection`, `session` to the private `Facts`, the private `factsWith`, the exported `hasRequest`, the exported `requestBranches` and `RequestBranches`, the `requests` section, the request lines of the return block, and the optional `dated` parameter of the private `checkText` |
@@ -101,15 +109,14 @@ These existing files change in the same commit, and no other expectation changes
 
 1. `resolve-entry.test.ts`: the row that lists the registered screens gains `request`.
 2. `e2e/privacy-guard.spec.ts`, the seeded journey: the seeded cost also takes the kind `Household payment I choose to make`, so a request can be seeded, and its amount `86.57` becomes `186.57` in `e2e/seeds.ts`, in the step that types the seeds and in the eighth and last existing entry of row G28 (`['186.57', 'MTg2LjU3', '18657']` in place of `['86.57', 'ODYuNTc=', '8657']`), so that both request seeds are below the cost and every seed this ticket adds or changes has at least five digits in its cents form. Row G28's expected list gains three entries at the end.
-3. `src/packages/content/route-content.test.ts`: four tests and one helper follow the new record and change only as follows.
+3. `src/packages/content/route-content.test.ts`: three tests (RG1, RG9 and RG11) and one helper follow the new record and change only as follows.
    - The helper `kinds` takes `Register` in place of `RouteRecord[]`.
-   - R1: the ids are `['san-mateo', 'indiana', 'somewhere-else', 'timing-request']`. The loop expects `tier` `entryOnly` and `status` `directoryEntry` for `somewhere-else` and `timing-request`, and `maintainedGuide` and `currentGuidance` for the other two. The primary sources are read as `register.flatMap((record) => ('primarySource' in record ? [record.primarySource] : []))` and are still `['sm-apply', 'in-snap', 'state-directory']`, because the new record has no outside source.
-   - R2: the addresses are read as `register.flatMap((record) => ('links' in record ? record.links.map((link) => link.url) : []))`. The expected list and the distinct count of 8 are unchanged: the new record has no outside address.
-   - R6: the record found by id is narrowed with `record?.kind === 'route'` before `proofReturn` is read.
-   - R10 and C13: `ids` is `['san-mateo', 'indiana', 'somewhere-else', 'timing-request']`. At `2026-12-26` there are four `stale` problems in that order, each with `daysOld` 31. At `2026-11-20` there are four `checkedAfterToday`.
+   - RG1 (extended): the ids are `[...californiaIds, 'somewhere-else', 'timing-request']`. The loop expects `tier` `entryOnly` and `status` `directoryEntry` for `somewhere-else` and `timing-request`, and `maintainedGuide` and `currentGuidance` for all 59 California records (the statewide record and the 58 counties; Riverside became a maintained county on 2026-12-03). The primary sources are read as `register.flatMap((record) => ('primarySource' in record ? [record.primarySource] : []))` and are still `[...californiaRecords.map((record) => record.primarySource), 'state-directory']`, because the new record has no outside source.
+   - RG9 (extended): the addresses are read as RG9 reads them (the records that are not `california` and not a county). The expected list and the distinct count of 2 are unchanged: the new record has no outside address.
+   - RG11 (extended): `ids` is `[...californiaIds, 'somewhere-else', 'timing-request']`. At `2026-12-26` there are two `stale` problems, `somewhere-else` then `timing-request`, each with `daysOld` 31, and none for a California record, which is 23 days old. At `2026-11-20` there are 61 `checkedAfterToday`.
 4. `holdsWork` in `clear-work.ts` gains an optional third argument with the default `false`, so every existing call and row is unchanged.
 
-Every other expectation is unchanged, including all rows of the suites `week-sheet`, `enter-costs`, `enter-balances`, `money-picture`, `timing-request` and `return-values`, rows R8 and C15 (which must pass with the new record in the walk) and the page cap row of Dana's week sheet.
+Every other expectation is unchanged, including all rows of the suites `week-sheet`, `enter-costs`, `enter-balances`, `money-picture`, `timing-request` and `return-values`, row RG10 (which must pass with the new record in the walk) and the page cap row of Dana's week sheet.
 
 ## Words
 
@@ -292,7 +299,7 @@ export type TimingTemplateRecord = RecordCore & {
   roles: TimingRole[]
   wording: TimingWording
 }
-export type ContentRecord = RouteRecord | TimingTemplateRecord // replaces `= RouteRecord`
+export type ContentRecord = RouteRecord | CountyRecord | TimingTemplateRecord // replaces `= RouteRecord | CountyRecord`
 
 /** Used by every template view. */
 export type TemplateHead = { id: string; version: number; checked: ContentDate; checkedLine: string }
@@ -883,7 +890,7 @@ Rows E1 to E12 are the figures that other rows test. A test file that covers a f
 | C8 | `staleTimingWarning`, `withdrawnTimingNotice` and `authoredCheckedLine` | `findBannedPhrases` finds none in any of them. None holds a digit but the `30` of `staleTimingWarning` |
 | C9 | `timingRequestSheet` built with the ready view of `timingTemplate('2026-12-26')` and with that of `timingTemplate('2026-12-02')` | With the stale view the first block of the `payment` section is a paragraph holding `staleTimingWarning` with the date filled. With the fresh view there is no such block, and the section starts with the `fields` block |
 | C10 | `isStale('2026-11-25', '2026-12-25')`, `('2026-11-25', '2026-12-26')`, `('2026-02-30', '2026-12-02')`, `('2026-11-25', '2026-11-20')` | false, true, true, false |
-| C11 | `linkOf` for the record `san-mateo` with its primary source id, and with `nope` | The link with that id. The second throws `san-mateo: link nope is not in the record` |
+| C11 | `linkOf` for the record `california` with its primary source id, and with `nope` | The link with that id. The second throws `california: link nope is not in the record` |
 | C12 | `sourceIndexOf` for each route record of the register | The list holds every link once, the link whose id is `primarySource` first and the rest in written order |
 | LN1 | `returnLineNumbers(toReturnValues(danaExampleSession))` | `timing` is `[]` and `next` is 13. The row reads those two fields only |
 | LN2 | `returnLineNumbers` on `toReturnValues(danaAsked37Session)` after `markPaid` on `c4` for 2026-12-05 | The cost lines are 9 to 12, `timing` is `[13]` and `next` is 14, read as those two fields only |

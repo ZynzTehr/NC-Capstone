@@ -12,6 +12,14 @@
 
 **Decision references:** the owner's request of 2026-12-01 and decisions 14 and 17 of that day; spec: Privacy by construction (the table, the policy paragraph, "the static bans are a tripwire for plain use, not a proof"), One static document, Build, check and deploy, Risks and Limits (script injection, framing and link abuse, a host that does not serve the headers); `docs/stack.md` (the Policy row, the rules for deploying, experiment 3, the note that no request needed `img-src`); `.agents/rules/product-invariants.md` 5, 6 and 7; ticket 02 (the guard, the seeds, the policy and header file, `check:deployed`, and the WebKit-only failure G19 in its Comments); ticket 31 (the variable `PRIVACY_AUDIT_URL`, `vp run audit:live`, `e2e/support/seeded-journey.ts`, `scripts/audit-live-checks.ts`).
 
+**Changed 2026-12-03:** The owner took San Mateo County, Indiana and Second Harvest out of the build and replaced them with California-wide food assistance by ZIP code or county. The decision, the table that says how older wording is read, and the new tickets 39, 40 and 41 are in `spec.md`, Revised Plan, entry 2026-12-03. Read it first. Where this note and a row below disagree, this note wins, and a row is read through that table. A row that cannot be read that way stops the ticket, which asks the owner. This ticket changes as follows.
+
+- The ZIP box of the California screen is a new typed field. It takes digits only, so most payloads leave nothing in it, and it is the one field whose text is turned into a lookup. It joins the typed fields as place T9 and gains row I17. The table above lists T1 to T8, and the places type is read as `T1` to `T9`.
+- The county card and the ZIP notice are built from bundled data. Typed text reaches neither of them except the five digits the lookup reads.
+- `registerAddresses()` also holds the ZIP table's Census link, which ticket 29 adds. The address check of the built folder, the `href` check of `domProblems` and row B9 read it as a register address. Every other outside address is refused as before.
+- Row I1 to I16 and the policy rows keep their text. The seeded journey of ticket 31 now types `94401` in step 8, and the places copy that step for T9.
+- No other line changes.
+
 - [ ] Every typed field in the table under The typed fields takes every payload of The payloads, and after each one the screens, sheet preview, print rendering and copy-by-hand text that show it are checked. Nothing typed is run, parsed as markup, kept, sent or put in the address, `history.state`, the title or the console (rows I1 to I14).
 - [ ] Nothing ran is proved four ways, as How a test shows nothing ran says: a sentinel on the window, the guard's policy-violation count, the request log, and the page holding the payload as a text node only. Row N4 plants markup into the page and shows each instrument sees it, so no instrument can pass with nothing to find.
 - [ ] The source check holds. The bans that already exist are named with the evidence that each fires. One ban row, B47, is added for the forms that were missing, with its planted violations, and the real tree has no hit (rows S1 to S6).
@@ -40,7 +48,7 @@
 |---|---|
 | `e2e/support/payloads.ts` | New. `PAYLOADS`, `CORE`, `MULTILINE`, the long strings, `fitTo` |
 | `e2e/support/pen-checks.ts` | New. `domProblems`, `sentinelProblems`, `surfaceProblems`, `logRequests`, `payloadForms`, `positionsOf`, `checkView`, `FORBIDDEN_TAGS`, `FORBIDDEN_POSITIONS` |
-| `e2e/support/injection-places.ts` | New. `PLACES`: the places T1 to T8 that take typed text, with how each is reached and the views that show it |
+| `e2e/support/injection-places.ts` | New. `PLACES`: the places T1 to T9 that take typed text, with how each is reached and the views that show it |
 | `e2e/support/policy-attacks.ts` | New. `ATTACKS`, `LOOSE`, `runAttack`, `withPolicy` |
 | `e2e/pen-injection.spec.ts` | New. Rows I1 to I16. Runs under the guard with its automatic check on |
 | `e2e/pen-policy.spec.ts` | New. Rows A1 to A27 and N1 to N5. Plants violations on purpose, so it turns the automatic check off |
@@ -78,6 +86,7 @@ Each row is a field a person can type free text into, found by reading the scree
 | T6 | `record` | `Note (optional)` | 200 characters | Ticket 22, row Z22: `Record what happened`, `Applying for help from an agency`, `Somewhere else`, `Find my state's agency` | The record screen; the action summaries box of the week sheet when its note is ticked; the PDF. It is not in the return values or the copy-by-hand text |
 | T7 | `update` | `Time I counted it (optional)` | 20 characters | Ticket 28, the steps of its Seeds section: `Update from today`, tick `Replace my count from…` (the box whose name starts so), fill the `Cash` and `Money on my release card` boxes, choose `Available`, fill the time box, tick every box of `Which of today's costs are paid?`, `Update my money picture` | The `Update from today` screen (the cost label in the paid list); the money picture line of T1 after the update is saved |
 | T8 | `continue` | `What it is`, in a cost line | 60 characters | Ticket 27, row Z27: `Continue my work` | The rebuilt session on the money picture; the legends of its questions |
+| T9 | `food` | The ZIP box (ticket 40, string F1) | 5 digits | `Start food assistance`, `California · CalFresh` | The ZIP chip of a card (`ZIP 94401`) and the notice for an unknown or shared ZIP. It is on no sheet, not in the copy-by-hand text and not in any return value |
 
 ```ts
 // e2e/support/injection-places.ts
@@ -85,7 +94,7 @@ import type { Page } from '../privacy-guard.ts'
 
 export type View = { name: string; open(page: Page): Promise<void>; shows: boolean }
 export type Place = {
-  id: string       // 'T1' to 'T8'
+  id: string       // 'T1' to 'T9'
   screen: string
   field: string    // the label in the table
   limit: number
@@ -171,7 +180,7 @@ No test relies on the absence of an alert. After a payload is typed, each view t
    - an element whose tag is in `FORBIDDEN_TAGS`: `img svg math iframe frame frameset object embed applet video audio source track picture canvas form template noscript portal b i u font marquee center`;
    - a count other than exactly one `script`, exactly one `link`, exactly four `meta` (charset, viewport, robots, build-commit), no `style` and no `base`;
    - any attribute whose name begins `on`, or is `style`, `srcdoc`, `action`, `formaction` or `xlink:href`;
-   - a `src` attribute anywhere but on the one `script`, and a `href` anywhere but on the one `link` and on `a` elements whose address is one of `registerAddresses()`, which is every `url` of every entry of the `links` array of every record in `register` of `src/packages/content/register.ts`.
+   - a `src` attribute anywhere but on the one `script`, and a `href` anywhere but on the one `link` and on `a` elements whose address is one of `registerAddresses()`, which is every `url` of every entry of the `links` array of every record in `register` of `src/packages/content/register.ts`, and the address of the ZIP table's link (ticket 29 adds it to `registerAddresses()`).
 
    `surfaceProblems(page, forms)` reports a form of the text in `location.href`, `JSON.stringify(history.state)`, `document.title`, `document.cookie`, `window.name`, and every key and value of `localStorage` and `sessionStorage`. `checkView(page, log, values)` runs the four, and for each entry of `values` whose `shows` is true and whose text is ASCII it reports the text when `document.body.textContent` does not hold it. This last check also shows that a name such as `&lt;` stays as typed and is not decoded.
 
@@ -511,6 +520,7 @@ The outline's rows E1, E2 and E3 are replaced by I1 (a script in a label), A25 (
 | I14 | P01, P02 and P08 inserted with `page.keyboard.insertText` (the path a paste or an input method takes) into `What it is`, the time box and `My request, in my own words`, then the views of I1 and I3 | Every view is clean, as in I1 and I3. The typed value is the same as with `fill` |
 | I15 | The labels P22, P23, P24 and P25 on a typed session (not an example), every view of T1 and T2 | No element that matches a forbidden selector holds the text. The strip reads `<name> · <title>` with no `FICTIONAL`. `[data-sheet-footer]` holds only the site address, `Print date: <date>`, the source versions and the self-prepared line |
 | I16 | The same four values: write the positions | `artifacts/pen-test/typed-positions.json` exists and is an object keyed by payload id (`P22` to `P25`), whose values are objects keyed by view name (the `name` of the view of `PLACES`, for T1 and T2), whose values are the array that `positionsOf` returned, written with `JSON.stringify(object, null, 2)`. The test passes whatever the list holds. The owner reads it for question 1 |
+| I17 | Each of P01 to P29 typed into the ZIP box with `page.keyboard.type`, and again with `page.keyboard.insertText`, then `Show the ways to apply` | The box keeps only the digits of the payload: its `value` is digits only. `document.body.textContent` holds the payload nowhere as a whole string (the page's own words hold letters and marks, so no single character is tested). With fewer than 5 digits the error `Enter the 5 digits of your ZIP code.` shows beside the box and `aria-invalid` is `true`. With 5 digits the card, the notice or the unknown-ZIP notice of ticket 40 shows and none of them holds the typed payload as a string, only its digits in the ZIP chip and the notice heading. `domProblems` is empty, `__pwn` is not set and the guard reports nothing. The digits are in no address, `history.state`, title, storage or request. 29 tests for each browser |
 | N1 | The header removed with `withPolicy(page, null)`, then I1 for P01 | `__pwn` is not set. `domProblems` is empty. The first layer holds with no policy. Export only |
 | N2 | The same for P02 | As N1 |
 | N3 | The same for P03 and P10 | As N1 |
