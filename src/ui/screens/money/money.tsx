@@ -74,8 +74,10 @@ export function Money(): ReactElement | null {
       </div>
 
       <Section id="howlong" heading={howLongHeading}>
-        <p>{picture.howLong.answer}</p>
+        {/* The note and the lines no figure row carries are read before the answer. */}
+        {picture.howLong.partialNote === null ? null : <p>{picture.howLong.partialNote}</p>}
         {picture.howLong.leftOut.length > 0 ? <Lines items={picture.howLong.leftOut} /> : null}
+        <p>{picture.howLong.answer}</p>
         {picture.howLong.firstShortAfterPlan === null ? null : (
           <FigureRow
             figure={{

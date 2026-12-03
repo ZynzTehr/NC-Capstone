@@ -1,7 +1,8 @@
 // e2e/food-maintained.spec.ts
 // Browser suite food-maintained: rows M1 to M16, at 360 by 740, with the clock fixed at 2026-12-02 unless a row says otherwise.
+// Rows EU19 to EU21 of ticket 38 are the last tests: a route sheet's preview leads back to the food page it was built for.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
-import { siteUrl } from '../app.config.ts'
+import { name, siteUrl } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
@@ -62,6 +63,32 @@ async function pressTab(page: Page): Promise<void> {
   // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
   const webkit = page.context().browser()?.browserType().name() === 'webkit'
   await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
+}
+
+/** Each button above the sheet sits on a line of its own, below the one before it, in a narrow and a wide window. */
+async function expectOwnLines(page: Page): Promise<void> {
+  const size = page.viewportSize()
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport)
+    const boxes = await page
+      .locator('main')
+      .getByRole('button')
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const { top, bottom } = element.getBoundingClientRect()
+          return { top, bottom }
+        }),
+      )
+    expect(boxes.length).toBeGreaterThanOrEqual(3)
+    for (const [index, box] of boxes.entries()) {
+      const next = boxes[index + 1]
+      if (next !== undefined) expect(next.top).toBeGreaterThanOrEqual(box.bottom)
+    }
+  }
+  if (size !== null) await page.setViewportSize(size)
 }
 
 async function tabTo(page: Page, label: string): Promise<void> {
@@ -558,4 +585,68 @@ test('M19 neighbouring foot actions do not touch', async ({ page, a11y }) => {
     const otherLine = next.top >= box.bottom || box.top >= next.bottom
     expect(apart || otherLine).toBe(true)
   }
+})
+
+test('EU19 a route card preview leads back to its own food page', async ({ page, a11y }) => {
+  await openSheet(page, SM_PLACE, 'Print this route card', SM_TITLE)
+  await expect(page.locator('main').getByRole('button')).toHaveText([
+    'Print this sheet',
+    'Back to food assistance',
+    'Back to start',
+  ])
+  await expectOwnLines(page)
+  await a11y.check('sheet/filled')
+  await page.getByRole('button', { name: 'Print this sheet', exact: true }).focus()
+  for (const label of ['Back to food assistance', 'Back to start']) {
+    await pressTab(page)
+    await expect(page.getByRole('button', { name: label, exact: true })).toBeFocused()
+  }
+  await page.getByRole('button', { name: 'Back to food assistance', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(page).toHaveTitle(`Start food assistance - ${name}`)
+  await expect(page.locator('main').getByText(SM_PLACE, { exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(heading(page, SM_TITLE)).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Back to food assistance', exact: true })).toBeVisible()
+})
+
+test('EU20 a food checklist preview leads back to its own food page', async ({ page, a11y }) => {
+  a11y.notApplicable('EU20 repeats the preview that EU19 checks')
+  await openSheet(page, IN_PLACE, 'Print the food checklist', 'Before I go for food: checklist')
+  await expect(page.locator('main').getByRole('button')).toHaveText([
+    'Print this sheet',
+    'Back to food assistance',
+    'Back to start',
+  ])
+  await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
+  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(page.locator('main').getByText(IN_PLACE, { exact: true })).toBeVisible()
+})
+
+test('EU21 the way back opens the place the sheet was built for, not a place opened after it', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('EU21 repeats the preview that EU19 checks')
+  await openSheet(page, SM_PLACE, 'Print this route card', SM_TITLE)
+  await page.getByRole('button', { name: 'Back to start', exact: true }).click()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await tabTo(page, 'Start food assistance')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await tabTo(page, IN_PLACE)
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(page.locator('main').getByText(IN_PLACE, { exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await page.goBack()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await page.goBack()
+  await expect(heading(page, SM_TITLE)).toBeFocused()
+  await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
+  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(page.locator('main').getByText(SM_PLACE, { exact: true })).toBeVisible()
+  await expect(page.locator('main').getByText(IN_PLACE, { exact: true })).toHaveCount(0)
 })

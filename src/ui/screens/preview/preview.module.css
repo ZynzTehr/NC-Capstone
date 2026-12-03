@@ -1,5 +1,6 @@
 /* src/ui/screens/preview/preview.module.css */
-.second {
+/* A text button on its own line. */
+.stacked {
   display: flex;
 }
 

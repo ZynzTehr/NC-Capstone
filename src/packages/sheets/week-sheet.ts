@@ -70,7 +70,12 @@ function factsOf(session: Session): Facts | null {
     values,
     plan: { start: values.planStart, lengthDays: values.planLength },
     result: forecast(input),
-    howLong: describeHowLong(howLong(input), { start: values.planStart, lengthDays: values.planLength }, labelOf),
+    howLong: describeHowLong(
+      howLong(input),
+      { start: values.planStart, lengthDays: values.planLength },
+      labelOf,
+      input.costs.length,
+    ),
     labelOf,
   }
 }
@@ -288,7 +293,9 @@ function firstGapSection(facts: Facts): SheetSection {
     )
   }
   const how = facts.howLong
-  list.push(row(howLongHeading, text(how.answer + how.leftOut.map((line) => ` (${line})`).join(''))))
+  // The note and the lines no figure row carries come before the answer, as on the money picture.
+  const howParts = [...(how.partialNote === null ? [] : [how.partialNote]), ...how.leftOut.map((line) => `(${line})`)]
+  list.push(row(howLongHeading, text([...howParts, how.answer].join(' '))))
   for (const after of [how.firstShortAfterPlan, how.pocketAfterPlan]) {
     if (after !== null) list.push(row(after.label, text(`${after.date}, ${figureText(after.money)}`)))
   }

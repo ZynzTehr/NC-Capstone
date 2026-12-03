@@ -1,6 +1,7 @@
 // e2e/week-sheet.spec.ts
 // Browser suite week-sheet: rows K1 to K12, at 360 by 740 unless a row says otherwise, with the clock fixed at
-// 2026-12-01 noon and window.print stubbed. Row K2 ends on a filled preview built from typed input.
+// 2026-12-01 noon and window.print stubbed. Row K2 ends on a filled preview built from typed input. Rows EU17, EU18
+// and EU25 of ticket 38 follow them: the preview's own way back to the choices of the sheet.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
@@ -113,6 +114,32 @@ async function pressTab(page: Page): Promise<void> {
   await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
 }
 
+/** Each button above the sheet sits on a line of its own, below the one before it, in a narrow and a wide window. */
+async function expectOwnLines(page: Page): Promise<void> {
+  const size = page.viewportSize()
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport)
+    const boxes = await page
+      .locator('main')
+      .getByRole('button')
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const { top, bottom } = element.getBoundingClientRect()
+          return { top, bottom }
+        }),
+      )
+    expect(boxes.length).toBeGreaterThanOrEqual(3)
+    for (const [index, box] of boxes.entries()) {
+      const next = boxes[index + 1]
+      if (next !== undefined) expect(next.top).toBeGreaterThanOrEqual(box.bottom)
+    }
+  }
+  if (size !== null) await page.setViewportSize(size)
+}
+
 async function tabTo(page: Page, label: string): Promise<void> {
   for (let step = 0; step < 80; step += 1) {
     await pressTab(page)
@@ -124,6 +151,17 @@ async function tabTo(page: Page, label: string): Promise<void> {
     if (text === label) return
   }
   throw new Error(`Tab never reached ${label}`)
+}
+
+/** Dana's sheet on the preview, with the handwriting space left off and one application fact chosen. */
+async function openChosenPreview(page: Page): Promise<void> {
+  await loadDana(page)
+  await openSheetScreen(page)
+  await list(page).getByRole('checkbox', { name: 'Handwriting space', exact: true }).uncheck()
+  await list(page).getByRole('checkbox', { name: APPLICATION_LABEL, exact: true }).check()
+  const facts = page.getByRole('group', { name: 'Which facts print' })
+  await facts.getByRole('checkbox', { name: 'Cash on hand', exact: true }).check()
+  await openPreview(page)
 }
 
 test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints to a PDF', async ({ page, a11y }) => {
@@ -538,3 +576,72 @@ for (const width of [360, 1280]) {
     expect(wide).toBe(false)
   })
 }
+
+test('EU17 Change what prints opens My week sheet with the same boxes ticked', async ({ page, a11y }) => {
+  await openChosenPreview(page)
+  await expect(page.locator('main').getByRole('button')).toHaveText([
+    'Print this sheet',
+    'Copy by hand instead',
+    'Change what prints',
+    'Back to start',
+  ])
+  await expectOwnLines(page)
+  await a11y.check('sheet/fictional')
+  await page.getByRole('button', { name: 'Print this sheet', exact: true }).focus()
+  for (const label of ['Copy by hand instead', 'Change what prints', 'Back to start']) {
+    await pressTab(page)
+    await expect(page.getByRole('button', { name: label, exact: true })).toBeFocused()
+  }
+  await page.getByRole('button', { name: 'Change what prints', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
+  for (const label of SECTION_LABELS) {
+    const box = list(page).getByRole('checkbox', { name: label, exact: true })
+    if (label === 'Handwriting space') await expect(box).not.toBeChecked()
+    else await expect(box).toBeChecked()
+  }
+  await expect(list(page).getByRole('checkbox', { name: APPLICATION_LABEL, exact: true })).toBeChecked()
+  const facts = page.getByRole('group', { name: 'Which facts print' })
+  await expect(facts.getByRole('checkbox', { name: 'Cash on hand', exact: true })).toBeChecked()
+  await expect(
+    facts.getByRole('checkbox', { name: 'Card money, with access and the day counted', exact: true }),
+  ).not.toBeChecked()
+  await expect(
+    facts.getByRole('checkbox', { name: 'Expected pay, marked not received', exact: true }),
+  ).not.toBeChecked()
+  await expect(page.getByText('End of plan, Day 14, Mon Dec 14', { exact: true }).locator('..')).toContainText(
+    `${MINUS}$37 short`,
+  )
+})
+
+test('EU18 Back from My week sheet shows the preview again', async ({ page, a11y }) => {
+  a11y.notApplicable('EU18 repeats the preview that EU17 checks')
+  await openChosenPreview(page)
+  await page.getByRole('button', { name: 'Change what prints', exact: true }).click()
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
+  await page.goBack()
+  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+  await expect(page.getByRole('button', { name: 'Change what prints', exact: true })).toBeVisible()
+  const summary = page.locator('section[aria-labelledby="sheet-applicationSummary"]')
+  await expect(summary).toContainText('Cash on hand')
+  await expect(summary).toContainText('$140')
+  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(0)
+  // The button added one entry and took none away: one more Back is the My week sheet the preview was opened from.
+  await page.goBack()
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
+  await expect(list(page).getByRole('checkbox', { name: 'Handwriting space', exact: true })).not.toBeChecked()
+})
+
+test('EU25 a part ticked after Change what prints is on the next preview', async ({ page, a11y }) => {
+  a11y.notApplicable('EU25 repeats the preview that EU17 checks')
+  await openChosenPreview(page)
+  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Change what prints', exact: true }).click()
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
+  await list(page).getByRole('checkbox', { name: 'Handwriting space', exact: true }).check()
+  await openPreview(page)
+  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(1)
+  await expect(page.locator('section[aria-labelledby="sheet-applicationSummary"]')).toContainText('Cash on hand')
+  await expect(page.getByText(CHECK_DANA, { exact: true })).toBeVisible()
+})

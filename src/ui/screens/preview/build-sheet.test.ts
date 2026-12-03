@@ -1,9 +1,10 @@
 // src/ui/screens/preview/build-sheet.test.ts
-// Rows for sheetCanShow and copyCanShow.
+// Rows for sheetCanShow and copyCanShow, and row EU16 of ticket 38 for wayBack.
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
+import { findBannedPhrases } from '../../../packages/content/banned-phrases'
 import { danaExampleSession, emptySession } from '../../../packages/domain'
 import { emptySubject, type Memory, type SheetSubject } from '../../shell/memory'
-import { copyCanShow, sheetCanShow } from './build-sheet'
+import { copyCanShow, sheetCanShow, wayBack } from './build-sheet'
 
 const memoryFor = (sheet: SheetSubject | null): Memory => ({
   subject: { ...emptySubject, sheet },
@@ -66,5 +67,43 @@ describe('a filled week sheet subject', () => {
     expect(copyCanShow(filled(emptySession))).toBe(false)
     expect(sheetCanShow(filled(danaExampleSession, null))).toBe(false)
     expect(copyCanShow(filled(danaExampleSession, null))).toBe(false)
+  })
+})
+
+describe('wayBack', () => {
+  const options = { sections: ['returnBlock' as const], applicationFacts: [] }
+  const FOOD = { label: 'Back to food assistance', to: 'food', subject: { place: 'san-mateo' } }
+
+  test('EU16 a week sheet leads to its choices and a route sheet to its own place', () => {
+    expect(wayBack({ kind: 'weekSheet', ref: null, options })).toEqual({
+      label: 'Change what prints',
+      to: 'week-sheet',
+      subject: {},
+    })
+    expect(wayBack({ kind: 'routeCard', ref: 'san-mateo' })).toEqual(FOOD)
+    expect(wayBack({ kind: 'foodNowChecklist', ref: 'san-mateo' })).toEqual(FOOD)
+  })
+
+  test('EU16 no sheet, a route sheet with no place and the blank week sheet have no way back', () => {
+    expect(wayBack(null)).toBeNull()
+    expect(wayBack({ kind: 'routeCard', ref: null })).toBeNull()
+    expect(wayBack({ kind: 'foodNowChecklist', ref: null })).toBeNull()
+    expect(wayBack({ kind: 'blankWeekSheet', ref: null })).toBeNull()
+  })
+
+  test('EU16 a kind the preview cannot build yet has no way back', () => {
+    for (const kind of ['assistanceWorksheet', 'timingRequest', 'hardshipRequest', 'cardGuide'] as const) {
+      expect(wayBack({ kind, ref: null })).toBeNull()
+      expect(wayBack({ kind, ref: 'san-mateo' })).toBeNull()
+    }
+  })
+
+  test('EU16 neither label holds a banned phrase', () => {
+    const labels = [
+      wayBack({ kind: 'weekSheet', ref: null, options }),
+      wayBack({ kind: 'routeCard', ref: 'san-mateo' }),
+    ].map((back) => back?.label)
+    expect(labels).toEqual(['Change what prints', 'Back to food assistance'])
+    for (const label of labels) expect(findBannedPhrases(label ?? '')).toEqual([])
   })
 })

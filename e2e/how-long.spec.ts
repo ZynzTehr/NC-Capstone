@@ -1,12 +1,14 @@
 // e2e/how-long.spec.ts
 // Browser suite how-long: rows L1 to L9 of ticket 36, the result "How long my money lasts". Every row runs at
 // 360 by 740 with the clock fixed at 2026-12-01 noon and window.print stubbed. Row L5 is the seeded journey that
-// stays in e2e/privacy-guard.spec.ts, unchanged, so it has no test here.
+// stays in e2e/privacy-guard.spec.ts, unchanged, so it has no test here. Rows EU14 and EU15 of ticket 38 follow them:
+// a partial answer opens with the note, and no cost listed is said in place of the 180 days.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
-import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
+import { DAY_1, addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
+import type { CostSpec } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -31,6 +33,13 @@ const V100 =
   'If the costs I entered keep going after the plan, my money covers them for 100 days from the day I counted it, through Wed Mar 10, 2027.'
 const FOOD_LINE = 'Food: $10, each day through Sat May 29, 2027'
 const CLOSING = 'These figures cover the listed costs only. They are not an all-clear.'
+const PARTIAL = 'These figures leave something out.'
+const NO_COSTS = 'No costs are listed, so how long my money lasts cannot be worked out.'
+const CARD_LINE = 'does not include: card money, access not confirmed'
+const LEAD_PARTIAL = 'No short day shows yet. These figures leave something out.'
+// $100 cash counted and Food $6 a day from Day 1: 100 - 6 x 16 = $4 on Day 16, Wed Dec 16, and -$2 on Day 17.
+const EU2 =
+  'If the costs I entered keep going after the plan, my money covers them for 16 days from the day I counted it, through Wed Dec 16, 2026.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const region = (page: Page) => page.getByRole('region', { name: HEADING, exact: true })
@@ -57,6 +66,32 @@ async function typeFood(page: Page, cash: string, label = 'Food', card: string |
   await addCost(page, counter, { label, amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+/** $100 cash and $200 on a card whose access is "I don't know", so only the $100 counts. Then the costs, then the money picture. */
+async function typeUnknownCard(page: Page, costs: CostSpec[]): Promise<void> {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const counter = entryCounter()
+  await counter.fill(amountIn(page, 'Cash'), '100')
+  await counter.fill(amountIn(page, 'Money on my release card'), '200')
+  await counter.check(
+    page.getByRole('radiogroup', { name: 'Card access' }).getByRole('radio', { name: "I don't know" }),
+  )
+  for (const cost of costs) await addCost(page, counter, cost)
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+/** The row "How long my money lasts" of the sheet now on the preview. */
+async function sheetRow(page: Page) {
+  await press(page, 'My week sheet')
+  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await press(page, 'Preview and print')
+  await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
+  const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')
+  return { gap, row: gap.getByText(HEADING, { exact: true }).locator('xpath=ancestor::tr[1]') }
 }
 
 test('L1 Dana: the result sits after the lead and repeats no figure', async ({ page, a11y }) => {
@@ -293,4 +328,39 @@ test('L14 the third choice does not follow an example load', async ({ page, a11y
   await expect(group.getByRole('radio', { name: UNSURE, exact: true })).not.toBeChecked()
   await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
   await a11y.check('enter/filled')
+})
+
+test('EU14 partial with no cost listed: the note, its line, then the no-costs sentence', async ({ page, a11y }) => {
+  await typeUnknownCard(page, [])
+  const main = page.locator('main')
+  const end = main.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..')
+  await expect(end).toContainText('$100')
+  await expect(end).toContainText(CARD_LINE)
+  await expect(main.getByText(LEAD_PARTIAL, { exact: true })).toBeVisible()
+  const how = region(page)
+  await expect(how.locator('p')).toHaveText([PARTIAL, NO_COSTS])
+  await expect(how.locator('p, li')).toHaveText([PARTIAL, CARD_LINE, NO_COSTS])
+  const said = await how.innerText()
+  // In lower case, so an answer that begins "My money covers" is caught too.
+  expect(said.toLowerCase()).not.toContain('my money covers')
+  expect(said.toLowerCase()).not.toContain('not short on any')
+  expect(said).not.toContain(NOTE)
+  await a11y.check('picture/partial')
+  const { gap, row } = await sheetRow(page)
+  await expect(row).toContainText(`${PARTIAL} (${CARD_LINE}) ${NO_COSTS}`)
+  await expect(gap.getByText('Daily costs carried past the plan end', { exact: true })).toHaveCount(0)
+  await expect(gap.getByText(NOTE, { exact: true })).toHaveCount(0)
+  await a11y.check('sheet/partial')
+})
+
+test('EU15 partial and short after the plan: the note opens the section and the sheet row', async ({ page, a11y }) => {
+  await typeUnknownCard(page, [{ label: 'Food', amount: '6', when: 'Every day', first: DAY_1, permitted: 'Cash only' }])
+  const how = region(page)
+  await expect(how.locator('p')).toHaveText([PARTIAL, EU2, 'Daily costs carried past the plan end', NOTE])
+  const after = how.getByText('First short day after the plan: Thu Dec 17, 2026', { exact: true }).locator('..')
+  await expect(after).toContainText(`${MINUS}$2 short`)
+  await expect(after).toContainText(CARD_LINE)
+  await a11y.check('picture/partial')
+  const { row } = await sheetRow(page)
+  await expect(row).toContainText(`${PARTIAL} ${EU2}`)
 })

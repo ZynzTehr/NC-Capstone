@@ -7,7 +7,7 @@ import { useMemory } from '../../shell/memory'
 import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
-import { buildSheet } from './build-sheet'
+import { buildSheet, wayBack } from './build-sheet'
 import { printSheet } from './print-sheet'
 import styles from './preview.module.css'
 
@@ -19,6 +19,8 @@ export function Preview(): ReactElement {
   const subject = useMemory().subject.sheet
   const { session, dispatch } = useSession()
   const [sheet] = useState(() => buildSheet(subject, session))
+  // Read with the sheet and from the same subject, so the button always belongs to the sheet on screen.
+  const [back] = useState(() => wayBack(subject))
   const [asked, setAsked] = useState(false)
 
   const filled = sheet.kind === 'weekSheet'
@@ -45,7 +47,16 @@ export function Preview(): ReactElement {
             Copy by hand instead
           </button>
         ) : null}
-        <button type="button" className={`${controls.plain} ${styles.second}`} onClick={() => navigate('start')}>
+        {back === null ? null : (
+          <button
+            type="button"
+            className={`${controls.plain} ${styles.stacked}`}
+            onClick={() => navigate(back.to, back.subject)}
+          >
+            {back.label}
+          </button>
+        )}
+        <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('start')}>
           Back to start
         </button>
         <output className={styles.status}>{asked ? (boxed ? AFTER_PRINT : AFTER_PRINT_PLAIN) : ''}</output>

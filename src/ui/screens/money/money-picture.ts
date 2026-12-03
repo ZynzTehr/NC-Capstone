@@ -7,6 +7,7 @@ import {
   formatAmount,
   formatMoney,
   howLong,
+  howLongPartial,
   type HowLongText,
   toForecastInput,
   assignedWords,
@@ -111,7 +112,9 @@ function noShortFor(result: ForecastResult): string {
     case 'none':
       return 'No short day in this plan for the costs listed.'
     case 'partial':
-      return 'No short day shows yet. These figures leave something out.'
+      // The same sentence opens a partial answer under "How long my money lasts". That answer's figure runs on past
+      // the plan end, so either can show without the other.
+      return `No short day shows yet. ${howLongPartial}`
     case 'unavailable':
       return 'No short day can be shown yet.'
     default:
@@ -184,7 +187,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     firstShort,
     noShortLine: firstShort === null ? noShortFor(result) : null,
     pocketShort,
-    howLong: describeHowLong(howLong(input), plan, label),
+    howLong: describeHowLong(howLong(input), plan, label, session.costs.length),
     unresolved: result.unresolved.map((entry) => `${label(entry.costId)}: ${unresolvedWords[entry.why]}.`),
     countedLabel: `Counted on ${at(snapshot.asOf)}${time === null ? '' : `, ${time}`}`,
     cash: formatAmount(snapshot.cash),

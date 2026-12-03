@@ -1,5 +1,6 @@
 // e2e/blank-print.spec.ts
 // Browser suite blank-print: rows P1 to P12, at 360 by 740, with the clock fixed at 2026-12-02 and window.print stubbed.
+// Row EU22 of ticket 38 is the last test: the blank week sheet holds none of the person's choices, so it gains no way back.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name, siteUrl } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
@@ -295,4 +296,33 @@ test('P15 the footer never cuts text, even with a long versions list', async ({ 
   }, longList)
   expect(found).toEqual({ overflow: 'visible', clipped: false })
   await expect(page.locator('[data-sheet-footer]')).toContainText('Self-prepared and user-reported')
+})
+
+test('EU22 a blank week sheet preview gains no way back, with or without work in memory', async ({ page, a11y }) => {
+  a11y.notApplicable('EU22 repeats the preview, which P2 checks')
+  const buttons = ['Print this sheet', 'Copy by hand instead', 'Back to start']
+  const expectNoWayBack = async () => {
+    await expect(page.locator('main').getByRole('button')).toHaveText(buttons)
+    for (const label of ['Change what prints', 'Back to food assistance']) {
+      await expect(page.getByRole('button', { name: label })).toHaveCount(0)
+    }
+  }
+  await openPreview(page)
+  await expectNoWayBack()
+  await page.getByRole('button', { name: 'Back to start', exact: true }).click()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await page.locator('main').getByRole('button', { name: 'Print a blank week sheet', exact: true }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  await expectNoWayBack()
+  // A filled week sheet is held, then the blank sheet takes its place from the foot of the same screen.
+  await page.goBack()
+  await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
+  await page.getByRole('button', { name: 'Preview and print', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Change what prints', exact: true })).toBeVisible()
+  await page.locator('footer').getByRole('button', { name: 'Blank sheet to print' }).click()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  await expectNoWayBack()
 })

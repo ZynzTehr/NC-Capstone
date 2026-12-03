@@ -101,6 +101,9 @@ const listUnder = (model: SheetModel, id: string, heading: string): [string, str
   const found = fieldBlocks(section(model, id).blocks).find((block) => block.heading === heading)
   return found === undefined ? [] : pairs(found.rows)
 }
+/** The headings of a section's lists. `listUnder` gives [] for a list that is missing and for one that is empty. */
+const listHeadings = (model: SheetModel, id: string): (string | null)[] =>
+  fieldBlocks(section(model, id).blocks).map((block) => block.heading)
 const table = (model: SheetModel) => {
   const found = section(model, 'costs').blocks.find((block) => block.kind === 'table')
   if (found === undefined || found.kind !== 'table') throw new Error('no table')
@@ -541,6 +544,26 @@ const deepFreeze = <T>(value: T): T => {
   return value
 }
 const CLOSING = 'This is a list of the needs I entered, not an all-clear result. A figure marked short is unmet need.'
+// Sessions X, Y and Z of ticket 38: $100 cash and a $200 card whose access is not known, so only the $100 counts.
+const sessionX = planned({ time: null, cash: known(10000), card: { amount: known(20000), access: 'unknown' } })
+const foodAt = (cents: number): Command => ({ type: 'addCost', cost: { ...food10.cost, amount: known(cents) } })
+const sessionY = run(sessionX, foodAt(600))
+const sessionZ = run(sessionX, foodAt(800))
+// Row EU27 of ticket 38: $100 cash, no card, and one cost listed that has no amount and no date.
+const phoneOnly = run(planned(noCardSnap(10000)), {
+  type: 'addCost',
+  cost: cost({ label: 'Phone', amount: { kind: 'unknown' }, schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+})
+// Rows EU28 and EU29 of ticket 38, for S34. EU28: $0 cash, a $50 card, and a $100 withdrawal on Day 1 whose fee is
+// not known, with no cost. EU29: $100 cash, no card, and a Phone cost with no amount on Sun Dec 20, after the plan end.
+const cardFirstNoCost = run(planned(snap(known(0), known(5000))), {
+  type: 'addWithdrawal',
+  withdrawal: { on: START, cashReceived: 10000, fee: { kind: 'unknown' }, reflected: false },
+})
+const phoneLater = run(planned(noCardSnap(10000)), {
+  type: 'addCost',
+  cost: cost({ amount: { kind: 'unknown' }, schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-20' } } }),
+})
 
 describe('weekSheet, how long my money lasts', () => {
   test('S29 Renee', () => {
@@ -570,14 +593,14 @@ describe('weekSheet, how long my money lasts', () => {
     expect(blocks.at(-1)).toEqual({ kind: 'paragraph', text: CLOSING })
   })
 
-  test('S31 not short and partial: the left out line follows the answer in brackets', () => {
+  test('S31 not short and partial with no cost listed: the note, the left out line in brackets, then the answer', () => {
     const model = build(v10)
     expect(howRow(model)).toEqual([
       'How long my money lasts',
-      'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027. This leaves something out. (does not include: card money, access not confirmed)',
+      'These figures leave something out. (does not include: card money, access not confirmed) No costs are listed, so how long my money lasts cannot be worked out.',
     ])
-    expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([])
-    expect(section(model, 'firstGap').blocks).toContainEqual({ kind: 'paragraph', text: howLongCounting })
+    expect(listHeadings(model, 'firstGap')).not.toContain('Daily costs carried past the plan end')
+    expect(section(model, 'firstGap').blocks).not.toContainEqual({ kind: 'paragraph', text: howLongCounting })
   })
 
   test('S32 the first short day after the plan, then the pocket row', () => {
@@ -602,12 +625,28 @@ describe('weekSheet, how long my money lasts', () => {
   })
 
   test('S34 screen and paper agree: the sheet row is the words (the picture half is in money-picture.test.ts M24)', () => {
-    for (const session of [danaExampleSession, reneeExampleSession, m19, m20, v10, h18, h23, m22]) {
+    const sessions = [
+      danaExampleSession,
+      reneeExampleSession,
+      m19,
+      m20,
+      v10,
+      h18,
+      h23,
+      m22,
+      sessionX,
+      sessionY,
+      phoneOnly,
+      cardFirstNoCost,
+      phoneLater,
+    ]
+    for (const session of sessions) {
       const input = toForecastInput(session)
       if (input === null) throw new Error('no input')
       const label = (id: string) => session.costs.find((entry) => entry.id === id)?.label ?? id
-      const words = describeHowLong(howLong(input), input.window, label)
-      expect(howRow(build(session))?.[1]).toBe(words.answer + words.leftOut.map((line) => ` (${line})`).join(''))
+      const words = describeHowLong(howLong(input), input.window, label, session.costs.length)
+      const parts = [words.partialNote, ...words.leftOut.map((line) => `(${line})`), words.answer]
+      expect(howRow(build(session))?.[1]).toBe(parts.filter((part) => part !== null).join(' '))
     }
   })
 
@@ -629,5 +668,70 @@ describe('weekSheet, how long my money lasts', () => {
     const frozen = deepFreeze(structuredClone(m19))
     expect(build(frozen)).toEqual(build(frozen))
     expect(weekSheet(emptySession, FIVE, FOOTER)).toBeNull()
+  })
+})
+
+describe('weekSheet, the opening note and no cost listed', () => {
+  test('EU9 partial with no cost listed: one row, no carried block and no counting paragraph', () => {
+    const model = build(sessionX)
+    expect(howRow(model)?.[1]).toBe(
+      'These figures leave something out. (does not include: card money, access not confirmed) No costs are listed, so how long my money lasts cannot be worked out.',
+    )
+    const blocks = section(model, 'firstGap').blocks
+    expect(listHeadings(model, 'firstGap')).not.toContain('Daily costs carried past the plan end')
+    expect(blocks).not.toContainEqual({ kind: 'paragraph', text: howLongCounting })
+    expect(blocks.at(-1)).toEqual({ kind: 'paragraph', text: CLOSING })
+  })
+
+  test('EU10 partial and short after the plan: the note opens the row, and the rows after it stay', () => {
+    // Food $6 a day from cash: 100 - 6 x 16 = $4 on Day 16 (Wed Dec 16) and 100 - 6 x 17 = -$2 on Day 17.
+    const model = build(sessionY)
+    const rowPairs = pairs(fieldRows(model, 'firstGap'))
+    const at = rowPairs.findIndex(([label]) => label === 'How long my money lasts')
+    expect(rowPairs.slice(at)).toEqual([
+      [
+        'How long my money lasts',
+        'These figures leave something out. If the costs I entered keep going after the plan, my money covers them for 16 days from the day I counted it, through Wed Dec 16, 2026.',
+      ],
+      [
+        'First short day after the plan',
+        `Thu Dec 17, 2026, ${MINUS}$2 short (does not include: card money, access not confirmed)`,
+      ],
+    ])
+    expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([
+      ['Food', '$6, each day through Sat May 29, 2027'],
+    ])
+    const blocks = section(model, 'firstGap').blocks
+    expect(blocks.at(-2)).toEqual({ kind: 'paragraph', text: howLongCounting })
+    expect(blocks.at(-1)).toEqual({ kind: 'paragraph', text: CLOSING })
+  })
+
+  test('EU11 partial and short inside the plan: the note opens the row', () => {
+    // Food $8 a day from cash: 100 - 8 x 12 = $4 on Day 12 (Sat Dec 12) and 100 - 8 x 13 = -$4 on Day 13.
+    expect(howRow(build(sessionZ))?.[1]).toBe(
+      'These figures leave something out. My money covers the costs I entered for 12 days from the day I counted it, through Day 12, Sat Dec 12. The first short day is shown above.',
+    )
+  })
+
+  test('EU27 a cost that cannot be counted is still a cost listed: the 180 days sentence and the counting paragraph', () => {
+    const model = build(phoneOnly)
+    expect(howRow(model)?.[1]).toBe(
+      'These figures leave something out. (does not include: Phone, no date) None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+    )
+    const blocks = section(model, 'firstGap').blocks
+    expect(listHeadings(model, 'firstGap')).not.toContain('Daily costs carried past the plan end')
+    expect(blocks.at(-2)).toEqual({ kind: 'paragraph', text: howLongCounting })
+    expect(blocks.at(-1)).toEqual({ kind: 'paragraph', text: CLOSING })
+  })
+
+  test('EU28 and EU29 on paper: the row prints the words of those rows, and EU29 keeps its first short day row', () => {
+    expect(howRow(build(cardFirstNoCost))?.[1]).toBe(
+      'These figures leave something out. (does not include: a withdrawal fee, amount not known) Card runs short first on Day 1, Tue Dec 1, shown above. No costs are listed, so how long my money lasts cannot be worked out.',
+    )
+    const later = build(phoneLater)
+    expect(pairs(fieldRows(later, 'firstGap'))).toContainEqual(['First short day', 'none inside this plan'])
+    expect(howRow(later)?.[1]).toBe(
+      'These figures leave something out. (does not include: Phone, amount not known) None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+    )
   })
 })

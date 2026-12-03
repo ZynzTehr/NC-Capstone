@@ -17,6 +17,8 @@ import {
   howLongCarriedHeading,
   howLongCounting,
   howLongHeading,
+  howLongNoCosts,
+  howLongPartial,
   toForecastInput,
 } from '../../../packages/domain'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
@@ -318,7 +320,14 @@ describe('moneyPicture, notes and withdrawals that stop counting', () => {
 })
 
 // Rows M17 to M24: the result "How long my money lasts" on the money picture.
-const NO_ROWS = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, carried: [], counting: null }
+const NO_ROWS = {
+  partialNote: null,
+  leftOut: [],
+  firstShortAfterPlan: null,
+  pocketAfterPlan: null,
+  carried: [],
+  counting: null,
+}
 const V1 = {
   answer:
     'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
@@ -331,6 +340,7 @@ const V2 = {
 }
 const FOOD_THROUGH = [{ label: 'Food', value: '$10, each day through Sat May 29, 2027' }]
 const V4 = {
+  partialNote: null,
   answer:
     'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.',
   leftOut: [],
@@ -344,6 +354,7 @@ const V4 = {
   counting: howLongCounting,
 }
 const V6 = {
+  partialNote: null,
   answer:
     'If the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
   leftOut: [],
@@ -403,6 +414,49 @@ const h18 = run(
   },
   food10,
 )
+// Sessions X and Y of ticket 38: $100 cash and a $200 card whose access is not known, so only the $100 counts.
+const NOTE = 'These figures leave something out.'
+const CARD_LINE = 'does not include: card money, access not confirmed'
+const sessionX = run(
+  emptySession,
+  { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+  {
+    type: 'setSnapshot',
+    snapshot: {
+      time: null,
+      cash: { kind: 'known', cents: 10000 },
+      card: { amount: { kind: 'known', cents: 20000 }, access: 'unknown' },
+    },
+  },
+)
+const sessionY = run(sessionX, {
+  type: 'addCost',
+  cost: { ...food10.cost, amount: { kind: 'known', cents: 600 } },
+})
+// Row EU26 of ticket 38: $100 cash, no card, and one cost listed that has no amount and no date.
+const phoneOnly = typed(
+  10000,
+  phone({ amount: { kind: 'unknown' }, schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+)
+// Row EU29 of ticket 38: $100 cash, no card, and a Phone cost with no amount on Sun Dec 20, after the plan end.
+const phoneLater = typed(10000, phone({ amount: { kind: 'unknown' } }))
+// Row EU28 of ticket 38, for M24: $0 cash, a $50 card, and a $100 withdrawal on Day 1 whose fee is not known. No cost.
+const cardFirstNoCost = run(
+  emptySession,
+  { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+  {
+    type: 'setSnapshot',
+    snapshot: {
+      time: null,
+      cash: { kind: 'known', cents: 0 },
+      card: { amount: { kind: 'known', cents: 5000 }, access: 'available' },
+    },
+  },
+  {
+    type: 'addWithdrawal',
+    withdrawal: { on: '2026-12-01', cashReceived: 10000, fee: { kind: 'unknown' }, reflected: false },
+  },
+)
 const bus = danaExampleSession.costs.find((cost) => cost.label === 'Bus')
 if (bus === undefined) throw new Error('no Bus in the Dana example')
 const h23 = run(danaExampleSession, {
@@ -441,8 +495,9 @@ describe('moneyPicture, how long my money lasts', () => {
 
   test('M21 a cost with no amount and no date makes the answer partial', () => {
     const picture = need(m10)
+    expect(picture.howLong.partialNote).toBe(NOTE)
     expect(picture.howLong.answer).toBe(
-      'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above. This leaves something out.',
+      'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
     )
     expect(picture.firstShort?.label).toBe('First short day: Day 11, Fri Dec 11')
   })
@@ -459,7 +514,14 @@ describe('moneyPicture, how long my money lasts', () => {
   })
 
   test('M24 no word of the result is a banned phrase', () => {
-    const texts: string[] = [howLongHeading, howLongCarriedHeading, howLongCounting, HINT]
+    const texts: string[] = [
+      howLongHeading,
+      howLongCarriedHeading,
+      howLongCounting,
+      howLongPartial,
+      howLongNoCosts,
+      HINT,
+    ]
     const sessions = [
       danaExampleSession,
       reneeExampleSession,
@@ -473,6 +535,11 @@ describe('moneyPicture, how long my money lasts', () => {
       h23,
       v10,
       typed(10000),
+      sessionX,
+      sessionY,
+      phoneOnly,
+      phoneLater,
+      cardFirstNoCost,
     ]
     const hand = describeHowLong(
       {
@@ -490,10 +557,12 @@ describe('moneyPicture, how long my money lasts', () => {
       },
       { start: '2026-12-01', lengthDays: 14 },
       () => 'x',
+      1,
     )
     const all = [...sessions.map((session) => need(session).howLong), hand]
     for (const how of all) {
       texts.push(how.answer, ...how.leftOut, ...how.carried.flatMap((c) => [c.label, c.value]))
+      if (how.partialNote !== null) texts.push(how.partialNote)
       for (const row of [how.firstShortAfterPlan, how.pocketAfterPlan])
         if (row !== null) texts.push(row.label, row.date)
       if (how.counting !== null) texts.push(how.counting)
@@ -512,11 +581,83 @@ describe('moneyPicture, how long my money lasts', () => {
       h18,
       h23,
       m11,
+      sessionX,
+      sessionY,
+      phoneOnly,
+      phoneLater,
+      cardFirstNoCost,
     ]) {
       const input = toForecastInput(session)
       if (input === null) throw new Error('no input')
       const label = (id: string) => session.costs.find((cost) => cost.id === id)?.label ?? id
-      expect(need(session).howLong).toEqual(describeHowLong(howLong(input), input.window, label))
+      expect(need(session).howLong).toEqual(describeHowLong(howLong(input), input.window, label, session.costs.length))
     }
+  })
+
+  test('EU12 partial with no cost listed: the note, the card line and the no-costs sentence, under the same lead', () => {
+    const picture = need(sessionX)
+    expect(picture.howLong).toEqual({
+      ...NO_ROWS,
+      partialNote: NOTE,
+      answer: 'No costs are listed, so how long my money lasts cannot be worked out.',
+      leftOut: [CARD_LINE],
+    })
+    expect(picture.end.money).toEqual({ figure: '$100', lines: [CARD_LINE] })
+    expect(picture.firstShort).toBeNull()
+    expect(picture.noShortLine).toBe('No short day shows yet. These figures leave something out.')
+  })
+
+  test('EU13 partial and short after the plan: the note, and the lead as before', () => {
+    // Food $6 a day from cash: 100 - 6 x 14 = $16 at the plan end, $4 on Day 16 and -$2 on Day 17.
+    const picture = need(sessionY)
+    expect(picture.howLong).toEqual({
+      partialNote: NOTE,
+      answer:
+        'If the costs I entered keep going after the plan, my money covers them for 16 days from the day I counted it, through Wed Dec 16, 2026.',
+      leftOut: [],
+      firstShortAfterPlan: {
+        label: 'First short day after the plan',
+        date: 'Thu Dec 17, 2026',
+        money: { figure: '−$2 short', lines: [CARD_LINE] },
+      },
+      pocketAfterPlan: null,
+      carried: [{ label: 'Food', value: '$6, each day through Sat May 29, 2027' }],
+      counting: howLongCounting,
+    })
+    expect(picture.end.money).toEqual({ figure: '$16', lines: [CARD_LINE] })
+    expect(picture.firstShort).toBeNull()
+    expect(picture.noShortLine).toBe('No short day shows yet. These figures leave something out.')
+  })
+
+  test('EU26 a cost that cannot be counted is still a cost listed: the 180 days sentence, not the no-costs one', () => {
+    expect(need(phoneOnly).howLong).toEqual({
+      partialNote: NOTE,
+      answer:
+        'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+      leftOut: ['does not include: Phone, no date'],
+      firstShortAfterPlan: null,
+      pocketAfterPlan: null,
+      carried: [],
+      counting: howLongCounting,
+    })
+  })
+
+  test('EU29 left out after the plan end: the lead says no short day in this plan, and the section opens with the note', () => {
+    // Phone has no amount and falls on Sun Dec 20. The lead's figure stops at the plan end, Mon Dec 14, and leaves
+    // nothing out. The count runs on to Day 180, passes Dec 20, and its combined figure leaves the Phone out.
+    const picture = need(phoneLater)
+    expect(picture.end.money).toEqual({ figure: '$100', lines: [] })
+    expect(picture.firstShort).toBeNull()
+    expect(picture.noShortLine).toBe('No short day in this plan for the costs listed.')
+    expect(picture.howLong).toEqual({
+      partialNote: NOTE,
+      answer:
+        'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+      leftOut: ['does not include: Phone, amount not known'],
+      firstShortAfterPlan: null,
+      pocketAfterPlan: null,
+      carried: [],
+      counting: howLongCounting,
+    })
   })
 })

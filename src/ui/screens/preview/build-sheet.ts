@@ -4,13 +4,15 @@ import { route } from '../../../packages/content/index'
 import { toReturnValues, type Session } from '../../../packages/domain'
 import {
   blankWeekSheet,
+  describeUnhandled,
   foodChecklistSheet,
   routeCardSheet,
   weekSheet,
   type SheetModel,
   type WeekSheetOptions,
 } from '../../../packages/sheets/index'
-import type { Memory, SheetSubject } from '../../shell/memory'
+import type { Memory, SheetSubject, Subject } from '../../shell/memory'
+import type { ScreenId } from '../../shell/screen-ids'
 import { todayLocal } from '../../shell/today'
 
 /** The one model that feeds both the screen and the paper, or null when the subject names no sheet this screen builds.
@@ -58,4 +60,35 @@ export function buildSheet(subject: SheetSubject | null, session: Session, copy 
   const sheet = build(subject, session, copy)
   if (sheet === null) throw new Error('this sheet cannot be built')
   return sheet
+}
+
+/** Where a preview's own way back leads. */
+export type WayBack = { label: string; to: ScreenId; subject: Partial<Subject> }
+
+/** A sheet kind with no case below is a compile error here, and an error at run time. */
+function unreachable(value: never): never {
+  throw new Error(`unhandled sheet kind: ${describeUnhandled(value)}`)
+}
+
+/** Null for a sheet that holds none of the person's choices, and for a kind the preview cannot build yet. */
+export function wayBack(subject: SheetSubject | null): WayBack | null {
+  if (subject === null) return null
+  switch (subject.kind) {
+    case 'weekSheet':
+      // My week sheet reads the ticked parts from the sheet held in memory, so the subject stays as it is.
+      return { label: 'Change what prints', to: 'week-sheet', subject: {} }
+    case 'routeCard':
+    case 'foodNowChecklist':
+      // The place the sheet was built for, whichever place was opened after it.
+      if (subject.ref === null) return null
+      return { label: 'Back to food assistance', to: 'food', subject: { place: subject.ref } }
+    case 'blankWeekSheet':
+    case 'assistanceWorksheet':
+    case 'timingRequest':
+    case 'hardshipRequest':
+    case 'cardGuide':
+      return null
+    default:
+      return unreachable(subject.kind)
+  }
 }

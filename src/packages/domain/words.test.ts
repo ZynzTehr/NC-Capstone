@@ -1,4 +1,4 @@
-// Unit suite words: rows D1 to D8. Expected values are literals.
+// Unit suite words: rows D1 to D8, then the rows of "How long my money lasts" from tickets 36 and 38. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
 import { danaExampleSession, danaOriginal, reneeExampleSession, reneeOriginal } from './fixtures'
 import { howLong } from './how-long'
@@ -179,6 +179,7 @@ describe('describePay', () => {
 })
 
 // Rows V1 to V14: the words of "How long my money lasts". The inputs are the hand-built ones of rows H1 to H28.
+// Rows EU1 to EU8, EU23, EU24 and EU28 of ticket 38 are at the end of the file: the opening note and no cost listed.
 const cashOf = (cents: number): Amount => ({ kind: 'known', cents })
 function plain(o: {
   cash: Amount
@@ -213,8 +214,21 @@ const food10: DatedCost = {
   paid: [],
 }
 const words = (input: ForecastInput) =>
-  describeHowLong(howLong(input), input.window, (id) => input.costs.find((c) => c.id === id)?.label ?? 'unknown cost')
-const none = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, carried: [], counting: null }
+  describeHowLong(
+    howLong(input),
+    input.window,
+    (id) => input.costs.find((c) => c.id === id)?.label ?? 'unknown cost',
+    input.costs.length,
+  )
+const NOTE = 'These figures leave something out.'
+const none = {
+  partialNote: null,
+  leftOut: [],
+  firstShortAfterPlan: null,
+  pocketAfterPlan: null,
+  carried: [],
+  counting: null,
+}
 const foodThrough = [{ label: 'Food', value: '$10, each day through Sat May 29, 2027' }]
 
 describe('describeHowLong', () => {
@@ -248,6 +262,7 @@ describe('describeHowLong', () => {
   })
   test('V4 short after the plan, daily cost carried', () => {
     expect(words(plain({ cash: cashOf(30000), costs: [food10] }))).toEqual({
+      partialNote: null,
       answer:
         'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.',
       leftOut: [],
@@ -270,6 +285,7 @@ describe('describeHowLong', () => {
       schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-20' } },
     }
     expect(words(plain({ cash: cashOf(10000), costs: [phone] }))).toEqual({
+      partialNote: null,
       answer: 'My money covers the costs I entered for 19 days from the day I counted it, through Sat Dec 19, 2026.',
       leftOut: [],
       firstShortAfterPlan: {
@@ -284,6 +300,7 @@ describe('describeHowLong', () => {
   })
   test('V6 not short on any of the 180 days, daily cost carried', () => {
     expect(words(plain({ cash: cashOf(180000), costs: [food10] }))).toEqual({
+      partialNote: null,
       answer:
         'If the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
       leftOut: [],
@@ -299,6 +316,7 @@ describe('describeHowLong', () => {
       schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'date', date: '2026-12-10' } },
     }
     expect(words(plain({ cash: cashOf(10000), costs: [stops] }))).toEqual({
+      partialNote: null,
       answer:
         'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
       leftOut: [],
@@ -316,6 +334,7 @@ describe('describeHowLong', () => {
       costs: [food10],
     })
     expect(words(input)).toEqual({
+      partialNote: null,
       answer:
         'Cash runs short first on Tue Dec 15, 2026, shown below. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them for 17 days from the day I counted it, through Thu Dec 17, 2026.',
       leftOut: [],
@@ -339,8 +358,9 @@ describe('describeHowLong', () => {
       costs: danaOriginal.costs.map((c) => (c.id === 'c2' ? { ...c, amount: { kind: 'unknown' } } : c)),
     }
     expect(words(input)).toEqual({
+      partialNote: NOTE,
       answer:
-        'If the costs I entered keep going after the plan, my money covers them for 17 days from the day I counted it, through Thu Dec 17, 2026. This leaves something out.',
+        'If the costs I entered keep going after the plan, my money covers them for 17 days from the day I counted it, through Thu Dec 17, 2026.',
       leftOut: [],
       firstShortAfterPlan: {
         label: 'First short day after the plan',
@@ -355,33 +375,34 @@ describe('describeHowLong', () => {
       counting: howLongCounting,
     })
   })
-  test('V10 not short and partial: the lines are left out lines', () => {
+  test('V10 not short and partial with no cost listed: the lines are left out lines', () => {
     const input = plain({ cash: cashOf(4000), card: { amount: cashOf(14000), access: 'unknown' } })
     expect(words(input)).toEqual({
-      answer:
-        'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027. This leaves something out.',
+      partialNote: NOTE,
+      answer: 'No costs are listed, so how long my money lasts cannot be worked out.',
       leftOut: ['does not include: card money, access not confirmed'],
       firstShortAfterPlan: null,
       pocketAfterPlan: null,
       carried: [],
-      counting: howLongCounting,
+      counting: null,
     })
   })
   test('V11 no figure yet', () => {
-    expect(describeHowLong(null, plan, () => 'x')).toEqual({
+    expect(describeHowLong(null, plan, () => 'x', 1)).toEqual({
       answer: 'No figure yet, so how long my money lasts cannot be worked out.',
       ...none,
     })
   })
-  test('V12 partial inside the plan keeps the sentence and adds the line', () => {
+  test('V12 partial inside the plan keeps the sentence and opens with the note', () => {
     const input: ForecastInput = {
       ...danaOriginal,
       snapshot: { ...danaOriginal.snapshot, card: { amount: cashOf(3800), access: 'unknown' } },
     }
     expect(words(input)).toEqual({
-      answer:
-        'My money covers the costs I entered for 6 days from the day I counted it, through Day 6, Sun Dec 6. The first short day is shown above. This leaves something out.',
       ...none,
+      partialNote: NOTE,
+      answer:
+        'My money covers the costs I entered for 6 days from the day I counted it, through Day 6, Sun Dec 6. The first short day is shown above.',
     })
   })
   test('V13 a 21-day plan, and a year boundary', () => {
@@ -412,7 +433,7 @@ describe('describeHowLong', () => {
       pocketAfterPlan: null,
       carried: [],
     }
-    expect(() => describeHowLong(how, plan, () => 'x')).toThrow(
+    expect(() => describeHowLong(how, plan, () => 'x', 1)).toThrow(
       new Error('describeHowLong: a short day after the plan has no covered day before it'),
     )
   })
@@ -468,7 +489,7 @@ describe('describeHowLong, a pocket short first', () => {
         'my money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
     )
   })
-  test('P7 a partial answer still ends with the suffix', () => {
+  test('P7 a partial answer opens with the note, before the pocket sentence', () => {
     const fine: DatedCost = {
       ...food10,
       id: 'c2',
@@ -479,8 +500,9 @@ describe('describeHowLong, a pocket short first', () => {
     const w = words(plain({ cash: cashOf(2000), card: avail(200000), costs: [food10, fine] }))
     expect(w.answer).toBe(
       PREFIX +
-        'if the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027. This leaves something out.',
+        'if the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
     )
+    expect(w.partialNote).toBe(NOTE)
     expect(w.leftOut).toEqual(['does not include: Fine, no date'])
   })
 })
@@ -533,7 +555,7 @@ describe('describeHowLong, the count of days', () => {
       'My money covers the costs I entered for 1 day from the day I counted it, through Day 1, Tue Dec 1. The first short day is shown above.',
     )
   })
-  test('D6 a partial result carries the count and the suffix', () => {
+  test('D6 a partial result carries the count and opens with the note', () => {
     // $100 cash, Food $10 a day, a $20 fine with no date: Day 10 = $0, Day 11 = -$10, so 10 days.
     const fine: DatedCost = {
       ...food10,
@@ -544,7 +566,165 @@ describe('describeHowLong, the count of days', () => {
     }
     const w = words(plain({ cash: cashOf(10000), costs: [food10, fine] }))
     expect(w.answer).toBe(
-      'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above. This leaves something out.',
+      'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
     )
+    expect(w.partialNote).toBe(NOTE)
+  })
+})
+
+// Rows EU1 to EU8, EU23, EU24 and EU28 of ticket 38: the note that opens a partial answer, and a session with no cost
+// listed.
+// Session X is $100 cash and a $200 card whose access is not known, so only the $100 counts.
+const CARD_LINE = 'does not include: card money, access not confirmed'
+const unknownCard = { amount: cashOf(20000), access: 'unknown' } as const
+const foodAt = (cents: number): DatedCost => ({ ...food10, amount: cashOf(cents) })
+
+describe('describeHowLong, the opening note', () => {
+  test('EU2 short after the plan and partial: the note, and the card line on the figure row', () => {
+    // Food $6 a day from cash: 100 - 6 x 16 = $4 on Day 16 (Wed Dec 16) and 100 - 6 x 17 = -$2 on Day 17.
+    expect(words(plain({ cash: cashOf(10000), card: unknownCard, costs: [foodAt(600)] }))).toEqual({
+      partialNote: NOTE,
+      answer:
+        'If the costs I entered keep going after the plan, my money covers them for 16 days from the day I counted it, through Wed Dec 16, 2026.',
+      leftOut: [],
+      firstShortAfterPlan: {
+        label: 'First short day after the plan',
+        date: 'Thu Dec 17, 2026',
+        money: { figure: '−$2 short', lines: [CARD_LINE] },
+      },
+      pocketAfterPlan: null,
+      carried: [{ label: 'Food', value: '$6, each day through Sat May 29, 2027' }],
+      counting: howLongCounting,
+    })
+  })
+  test('EU3 short inside the plan and partial: the note, and nothing else added', () => {
+    // Food $8 a day from cash: 100 - 8 x 12 = $4 on Day 12 (Sat Dec 12) and 100 - 8 x 13 = -$4 on Day 13.
+    expect(words(plain({ cash: cashOf(10000), card: unknownCard, costs: [foodAt(800)] }))).toEqual({
+      ...none,
+      partialNote: NOTE,
+      answer:
+        'My money covers the costs I entered for 12 days from the day I counted it, through Day 12, Sat Dec 12. The first short day is shown above.',
+    })
+  })
+  test('EU7 a listed cost that cannot be counted keeps the 180 days sentence, after the note and its line', () => {
+    const phone: DatedCost = {
+      ...food10,
+      id: 'c2',
+      label: 'Phone',
+      amount: { kind: 'unknown' },
+      schedule: { kind: 'once', on: { kind: 'unknown' } },
+    }
+    expect(words(plain({ cash: cashOf(10000), costs: [phone] }))).toEqual({
+      partialNote: NOTE,
+      answer:
+        'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+      leftOut: ['does not include: Phone, no date'],
+      firstShortAfterPlan: null,
+      pocketAfterPlan: null,
+      carried: [],
+      counting: howLongCounting,
+    })
+  })
+  test('EU24 a pocket figure that leaves something out sets no note when the combined figure is complete', () => {
+    // Card $50 pays Food $12 a day: 50 - 12 x 5 = -$10 on Day 5, without the Bus, which is not assigned.
+    // Cash $300 and card $50 together, with Bus $1 on Day 2: 350 - 12 x 29 - 1 = $1 on Day 29 (Tue Dec 29) and
+    // 350 - 12 x 30 - 1 = -$11 on Day 30.
+    const cardFood: DatedCost = { ...food10, amount: cashOf(1200), permitted: 'card', assigned: 'card' }
+    const bus: DatedCost = {
+      ...food10,
+      id: 'c2',
+      label: 'Bus',
+      amount: cashOf(100),
+      schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-02' } },
+      permitted: 'either',
+      assigned: 'unassigned',
+    }
+    expect(words(plain({ cash: cashOf(30000), card: avail(5000), costs: [cardFood, bus] }))).toEqual({
+      partialNote: null,
+      answer:
+        'Card runs short first on Day 5, Sat Dec 5, shown above. Counting cash and card together, if the costs I entered keep going after the plan, my money covers them for 29 days from the day I counted it, through Tue Dec 29, 2026.',
+      leftOut: [],
+      firstShortAfterPlan: {
+        label: 'First short day after the plan',
+        date: 'Wed Dec 30, 2026',
+        money: { figure: '−$11 short', lines: [] },
+      },
+      pocketAfterPlan: null,
+      carried: [{ label: 'Food', value: '$12, each day through Sat May 29, 2027' }],
+      counting: howLongCounting,
+    })
+  })
+})
+
+const NO_COSTS = 'No costs are listed, so how long my money lasts cannot be worked out.'
+/** $100 cash received for a $2 fee, not yet in the balances. */
+const withdrawalOn = (on: LocalDate): ForecastInput['withdrawals'][number] => ({
+  id: 'w1',
+  on,
+  cashReceived: 10000,
+  fee: cashOf(200),
+  reflected: false,
+})
+
+describe('describeHowLong, no cost listed', () => {
+  test('EU1 partial and no cost: the note, the card line, then the no-costs sentence', () => {
+    expect(words(plain({ cash: cashOf(10000), card: unknownCard }))).toEqual({
+      partialNote: NOTE,
+      answer: NO_COSTS,
+      leftOut: [CARD_LINE],
+      firstShortAfterPlan: null,
+      pocketAfterPlan: null,
+      carried: [],
+      counting: null,
+    })
+  })
+  test('EU4 complete and no cost: the no-costs sentence alone', () => {
+    expect(words(plain({ cash: cashOf(10000) }))).toEqual({ ...none, answer: NO_COSTS })
+  })
+  test('EU5 no cost and the card short first: two sentences, with no words about a combined figure', () => {
+    // $0 cash and a $50 card. A withdrawal of $100 with a $2 fee on Day 1: the card is 50 - 102 = -$52, and cash
+    // and card together are 50 - 2 = $48 on every day.
+    const input = plain({ cash: cashOf(0), card: avail(5000), withdrawals: [withdrawalOn('2026-12-01')] })
+    expect(words(input)).toEqual({
+      ...none,
+      answer:
+        'Card runs short first on Day 1, Tue Dec 1, shown above. No costs are listed, so how long my money lasts cannot be worked out.',
+    })
+  })
+  test('EU28 no cost, a partial figure and the card short first: the note, the fee line, then both sentences', () => {
+    // $0 cash and a $50 card. A withdrawal of $100 on Day 1 whose fee is not known: the card is 50 - 100 = -$50
+    // before any fee, and cash and card together are $50 less the fee, so that figure leaves the fee out.
+    const noFee: ForecastInput['withdrawals'][number] = { ...withdrawalOn('2026-12-01'), fee: { kind: 'unknown' } }
+    expect(words(plain({ cash: cashOf(0), card: avail(5000), withdrawals: [noFee] }))).toEqual({
+      ...none,
+      partialNote: NOTE,
+      leftOut: ['does not include: a withdrawal fee, amount not known'],
+      answer:
+        'Card runs short first on Day 1, Tue Dec 1, shown above. No costs are listed, so how long my money lasts cannot be worked out.',
+    })
+  })
+  test('EU6 no cost and short on the day the money was counted: the short answer stands', () => {
+    // $0 cash and a $1 card, with the same withdrawal on Day 1: cash and card together are 1 - 2 = -$1.
+    const input = plain({ cash: cashOf(0), card: avail(100), withdrawals: [withdrawalOn('2026-12-01')] })
+    expect(words(input)).toEqual({
+      ...none,
+      answer:
+        'My money does not cover the costs I entered from the day I counted it. The first short day is shown above.',
+    })
+  })
+  test('EU23 no cost and short on a later day of the plan: the short answer stands', () => {
+    // The same with the withdrawal on Day 5: $1 through Day 4 (Fri Dec 4), then 1 - 2 = -$1 on Day 5.
+    const input = plain({ cash: cashOf(0), card: avail(100), withdrawals: [withdrawalOn('2026-12-05')] })
+    expect(words(input)).toEqual({
+      ...none,
+      answer:
+        'My money covers the costs I entered for 4 days from the day I counted it, through Day 4, Fri Dec 4. The first short day is shown above.',
+    })
+  })
+  test('EU8 no figure and no cost: the no-figure sentence, not the no-costs sentence', () => {
+    expect(describeHowLong(null, plan, () => 'x', 0)).toEqual({
+      ...none,
+      answer: 'No figure yet, so how long my money lasts cannot be worked out.',
+    })
   })
 })
