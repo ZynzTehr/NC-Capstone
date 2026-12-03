@@ -29,3 +29,17 @@ export const entryOnlyHeading = 'Find the official starting point'
 export const otherWaysHeading = 'Paper and other ways to apply'
 export const beforeTripHeading = 'Before a trip'
 export const chooseAnotherPlace = 'Choose a different place'
+
+// The California county screen and its records. Each is shown on the card or the printed card.
+export const countyMoreLine = "For other ways, check the county's CalFresh page:"
+export const countyMoreEntryLine = "For other ways, find your county's office on the state's county list:"
+export const countyNoDetailsLine = "This county's own phone, mail, fax and office details are not in our checked list."
+export const proofNoneLine = "This county's page does not say how to send proof. Ask the county how it takes proof."
+export const readNoteLine =
+  'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
+export const wayLabels = { phone: 'Phone', mail: 'Mail', fax: 'Fax', inPerson: 'In person' }
+export const countyViewLines = { online: 'Online', paperForm: 'Paper form', stateLine: 'California CalFresh line' }
+export const countyDecidesLine = 'The county decides eligibility and timing.'
+export const openingNotApplyingLine = 'Opening a link is not applying.'
+export const proofHeading = 'If the county asks for proof'
+export const proofSummary = 'Show the options'

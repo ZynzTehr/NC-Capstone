@@ -108,6 +108,27 @@ describe('the walk', () => {
     expect(strings.length).toBeGreaterThan(30)
     for (const text of strings) expect(findBannedPhrases(text)).toEqual([])
   })
+  test('B15 the walk reaches the California strings and records', () => {
+    const strings = collectStrings(content)
+    const wanted = [
+      "For other ways, check the county's CalFresh page:",
+      "For other ways, find your county's office on the state's county list:",
+      "This county's own phone, mail, fax and office details are not in our checked list.",
+      "This county's page does not say how to send proof. Ask the county how it takes proof.",
+      'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.',
+      'California CalFresh line',
+      'The county decides eligibility and timing.',
+      'Opening a link is not applying.',
+      'If the county asks for proof',
+      'Show the options',
+      'Enter your ZIP code to see the official ways to apply.',
+      '(510) 272-3663, to apply by phone or request a mail-in application',
+    ]
+    for (const text of wanted) {
+      expect(strings).toContain(text)
+      expect(findBannedPhrases(text)).toEqual([])
+    }
+  })
   test('B17 a banned sentence under lines is found and under url is skipped', () => {
     const sentence = 'You are eligible for food help.'
     const strings = collectStrings({ lines: [sentence], url: sentence })

@@ -70,7 +70,44 @@ export type RouteRecord = RecordMeta & {
   foodNow: FoodNow
 }
 
-export type ContentRecord = RouteRecord
+/** One way a county's own page states for applying or sending proof. */
+export type CountyWay = {
+  /** The research text, with any address moved to links. Empty when the value was only an address. */
+  lines: string[]
+  /** Link ids from the record's links, for the addresses that were inside the value. */
+  links: string[]
+  /** The id of the link whose page states the value. */
+  source: string
+  /** The research caution, or null. */
+  caution: string | null
+}
+
+export type CountyRecord = RecordMeta & {
+  kind: 'county'
+  /** 'San Mateo County'. */
+  name: string
+  /** 'San Mateo County, California'. The route card's place. */
+  place: string
+  /** Always 'CalFresh'. */
+  program: string
+  /** The id of the statewide record, 'california'. */
+  parent: string
+  /** The Census county code, '06081'. */
+  fips: string
+  /** The agency as the research names it. */
+  agency: string
+  /** The link id of the county's CalFresh page. Null only for an entry-only county, and none ships. */
+  page: string | null
+  phone: CountyWay | null
+  mail: CountyWay | null
+  fax: CountyWay | null
+  inPerson: CountyWay | null
+  proofReturn: CountyWay | null
+  /** The sentence S16 for Lassen, whose page did not load in the browser read. Otherwise null. */
+  readNote: string | null
+}
+
+export type ContentRecord = RouteRecord | CountyRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -122,6 +159,41 @@ export type RouteView =
     }
   | { view: 'staleFallback'; head: RouteHead; warning: string; sourceIndex: OfficialLink[] }
   | { view: 'withdrawn'; head: RouteHead; notice: string; sourceIndex: OfficialLink[] }
+
+export type WayRow = {
+  id: 'phone' | 'mail' | 'fax' | 'in-person'
+  label: string
+  lines: string[]
+  links: OfficialLink[]
+  caution: string | null
+}
+
+export type CountyView =
+  | {
+      view: 'county'
+      head: RouteHead
+      agency: string
+      /** In the order phone, mail, fax, in-person; only the ways the record holds. */
+      rows: WayRow[]
+      /** Set when rows is empty. */
+      noDetailsLine: string | null
+      more: { text: string; link: OfficialLink }
+      proof:
+        | { kind: 'options'; lines: string[]; links: OfficialLink[]; caution: string | null }
+        | { kind: 'none'; line: string }
+      readNote: string | null
+      /** The stale entry-only warning, for an entry-only county only. */
+      warning: string | null
+      sourceIndex: OfficialLink[]
+    }
+  | { view: 'staleFallback'; head: RouteHead; warning: string; sourceIndex: OfficialLink[] }
+  | { view: 'withdrawn'; head: RouteHead; notice: string; sourceIndex: OfficialLink[] }
+
+export type ZipLookup =
+  | { kind: 'incomplete' }
+  | { kind: 'unknown'; zip: string }
+  | { kind: 'one'; zip: string; county: string }
+  | { kind: 'several'; zip: string; counties: string[] }
 
 // ----- checks -----
 
