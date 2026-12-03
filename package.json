@@ -14,6 +14,7 @@
     "test:unit": "vp test run",
     "build": "vp build",
     "check:content": "node scripts/check-content.ts",
+    "recheck:california": "node scripts/recheck-california.ts",
     "check:export": "node scripts/check-export.ts",
     "test:e2e": "playwright test --project=chromium",
     "serve-out": "node scripts/serve-out.ts",

@@ -6,7 +6,11 @@ The owner's words of 2026-12-03, approving the plan: "approved". The plan was to
 
 **Blocked by:** 39, 40
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-03
+
+**Baseline:** 32477c02c311eb3e0abf2cb82c76ce192174070e
 
 **Phase:** 3
 
@@ -14,20 +18,20 @@ The owner's words of 2026-12-03, approving the plan: "approved". The plan was to
 
 **Decision references:** spec: Revised Plan, entry 2026-12-03 (the 30 day re-check); Content register (freshness, the owner confirms each record); Alternatives Considered (Broken links, Freshness clock), which this ticket changes for the California records only; Who Does What. `.agents/rules/authored-content.md` rules 1, 2 and 4. Ticket 32 (the owner's hand re-check, which this ticket reads), ticket 29 (the stale view and the 31 day rule), ticket 39 (the records and the research the checks read against).
 
-- [ ] `scripts/recheck-california.ts` exists. Run by hand as `node scripts/recheck-california.ts`, it reads the 59 California records, requests each distinct address of their `links` once, and writes a report to `artifacts/recheck/<today>.md`. It prints where it wrote the report. It never edits a record, never sets a checked date and never decides that a source is confirmed. Rows RC1 to RC9, RC14 to RC17.
-- [ ] The script is not called by `vp run check`, `vp build`, the deploy script, a hook or the test run. The `check` script in `package.json` does not name it. One package script, `recheck:california`, runs it. Row RC10.
-- [ ] For each way of each county (phone, mail, fax, in person, proof) the report lists the numbers the record holds (each phone or fax number, each P.O. Box number and each ZIP code) and says for each whether the page at the way's source holds it. The report is advice: a page that draws its text with a script reads as `not found` however current it is. Rows RC2 to RC6.
-- [ ] A page that blocks the request (HTTP 403, 429 or 503, or a challenge page) is `blocked`, never `ok`. A page that is gone (HTTP 404 or 410) is `not found`. A request that fails, times out, ends in another 4xx or 5xx, or follows more than 5 redirects is `not reached`. Only a status from 200 to 299 with every token found is `ok`. None of the others counts as a pass. Rows RC4, RC5, RC14, RC15.
-- [ ] `node scripts/check-content.ts --due` lists every record with its checked date, its last current day and the days left, fewest first, and marks the records with 9 days left or fewer. The option `--today=YYYY-MM-DD` sets the date in place of the machine's local date, which stays the default, so the rows can run on any day. The options are read by the pure function `parseArgs(argv)`, the list is built by the pure function `dueRows(register, today)`, and `runCheckContent(argv, register, localToday)` joins them with `checkContent`. All of them live in the new `scripts/check-content-options.ts`, which `scripts/check-content.ts` calls, so a test imports them without running the script. Without `--due` the script behaves as before. Rows RC11, RC12.
-- [ ] `docs/california-recheck.md` exists and holds the sections under The runbook. It is public and tracked. It holds no text from the agent toolkit. Row RC13.
-- [ ] The runbook lists the one hand-read record (Lassen, every way), the 14 counties the owner's browser read loaded live on 2026-12-03, the seven counties whose page address alone was read from a copy, and what clearing a `readNote` means. It says that the other records follow the same steps with their own dates. Row RC13.
-- [ ] No dependency is added. The script uses Node's own `fetch` and `node:` modules. It sends no cookie, no user data and a generic client name that is not the product's working name. Rows RC2, RC9.
-- [ ] The Done note says what the script reported on the real records, if the owner allowed one run in the working session, and otherwise says it was not run against the live sites.
-- [ ] Named checks: the unit suites `recheck-california` (`scripts/recheck-california.test.ts`) and `check-content-options` (`scripts/check-content-options.test.ts`) pass in `vp run check`, and the existing `scripts/check-content.test.ts` is unchanged and still passes. No test makes a network request: the fetch is a parameter and the tests pass a stub. The rows that read the shipped register read the one ticket 40 leaves, so this ticket waits for it.
-- [ ] Every row of the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers, and lists what is unverified.
-- [ ] Expected values are literals from this ticket or from ticket 39's pinned values. None is edited to make a test pass.
-- [ ] The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `scripts/recheck-california.ts` exists. Run by hand as `node scripts/recheck-california.ts`, it reads the 59 California records, requests each distinct address of their `links` once, and writes a report to `artifacts/recheck/<today>.md`. It prints where it wrote the report. It never edits a record, never sets a checked date and never decides that a source is confirmed. Rows RC1 to RC9, RC14 to RC17.
+- [x] The script is not called by `vp run check`, `vp build`, the deploy script, a hook or the test run. The `check` script in `package.json` does not name it. One package script, `recheck:california`, runs it. Row RC10.
+- [x] For each way of each county (phone, mail, fax, in person, proof) the report lists the numbers the record holds (each phone or fax number, each P.O. Box number and each ZIP code) and says for each whether the page at the way's source holds it. The report is advice: a page that draws its text with a script reads as `not found` however current it is. Rows RC2 to RC6.
+- [x] A page that blocks the request (HTTP 403, 429 or 503, or a challenge page) is `blocked`, never `ok`. A page that is gone (HTTP 404 or 410) is `not found`. A request that fails, times out, ends in another 4xx or 5xx, or follows more than 5 redirects is `not reached`. Only a status from 200 to 299 with every token found is `ok`. None of the others counts as a pass. Rows RC4, RC5, RC14, RC15.
+- [x] `node scripts/check-content.ts --due` lists every record with its checked date, its last current day and the days left, fewest first, and marks the records with 9 days left or fewer. The option `--today=YYYY-MM-DD` sets the date in place of the machine's local date, which stays the default, so the rows can run on any day. The options are read by the pure function `parseArgs(argv)`, the list is built by the pure function `dueRows(register, today)`, and `runCheckContent(argv, register, localToday)` joins them with `checkContent`. All of them live in the new `scripts/check-content-options.ts`, which `scripts/check-content.ts` calls, so a test imports them without running the script. Without `--due` the script behaves as before. Rows RC11, RC12.
+- [x] `docs/california-recheck.md` exists and holds the sections under The runbook. It is public and tracked. It holds no text from the agent toolkit. Row RC13.
+- [x] The runbook lists the one hand-read record (Lassen, every way), the 14 counties the owner's browser read loaded live on 2026-12-03, the seven counties whose page address alone was read from a copy, and what clearing a `readNote` means. It says that the other records follow the same steps with their own dates. Row RC13.
+- [x] No dependency is added. The script uses Node's own `fetch` and `node:` modules. It sends no cookie, no user data and a generic client name that is not the product's working name. Rows RC2, RC9.
+- [x] The Done note says what the script reported on the real records, if the owner allowed one run in the working session, and otherwise says it was not run against the live sites.
+- [x] Named checks: the unit suites `recheck-california` (`scripts/recheck-california.test.ts`) and `check-content-options` (`scripts/check-content-options.test.ts`) pass in `vp run check`, and the existing `scripts/check-content.test.ts` is unchanged and still passes. No test makes a network request: the fetch is a parameter and the tests pass a stub. The rows that read the shipped register read the one ticket 40 leaves, so this ticket waits for it.
+- [x] Every row of the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers, and lists what is unverified.
+- [x] Expected values are literals from this ticket or from ticket 39's pinned values. None is edited to make a test pass.
+- [x] The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Who does what, each cycle
 
@@ -169,3 +173,5 @@ No file under `src/` and no record changes.
 1. Who reads the county pages each cycle, and is the first cycle yours?
 
 ## Comments
+
+- Done 2026-12-03: `vp run check` exit 0 on the working tree over 32477c0 (976 unit tests in 53 files; export checks pass; Chromium 260 passed; WebKit 258 passed, 2 skipped (existing P9 and K9's San Mateo half)); matrix: RC1-RC17 tested and passing with stub fetches only. check-content-options was seen failing first; recheck-california's tests were written first but first run after the code; review: independent tier-2 review (reviewer agent, Opus 5.5), pass with fixes. Fixes applied: the report lists the addresses no way uses with status and verdict; the runbook no longer states a stamp date as fact; a scripted page is named `check by hand`, not `not found`; the ZIP separator accepts a non-breaking space; the report and runbook say the output is advice and no verdict confirms a record; hand run: one live run over Alameda, San Mateo and Riverside (10 requests): Alameda and San Mateo `ok` on their phone, mail and fax rows, with in person `check by hand`; Riverside 403 on every address, so `blocked`, as the runbook expects; unverified: the other 55 counties' sites were not fetched live, the hand run was not repeated after the review fixes, the 20 s timeout was tested only through stubs, and a phone match on digits alone can in rare cases find a number that spans two others (advice only).
