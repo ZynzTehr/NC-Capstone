@@ -1,6 +1,6 @@
 # Design brief
 
-This brief sets the direction for the first build. The requirements are in `docs/product/PRD.md` and the screen sketches are in `docs/product/wireframes/`. Implementation tickets link here for anything a person will see or print.
+This brief sets the direction for the first build. The requirements are in `docs/product/PRD.md` and the screen sketches are in `docs/product/wireframes/`. Implementation tickets link here for anything a person will see or print. Rules added on 2026-12-02 are under Ease of use, with their checks.
 
 ## Who this is for and what they do
 
@@ -129,6 +129,113 @@ Print is a first-class surface. A sheet is built from the same data as its previ
 - The browser's leave-page prompt appears when work is in memory.
 - Nothing moves. There are no transitions to respect or disable.
 
+## Ease of use
+
+Added on 2026-12-02. These rules come from one desk walkthrough of the live site in a desktop browser, made in the role of the person this brief describes: first week home, a timed library computer, no phone of their own, wanting food and one next step on paper. They also draw on a review of rendered screens at 360 and 1280 pixels wide. No intended user, real phone, screen reader or printer took part, so each rule is a judgment still to be tested, like the two hypotheses under Direction.
+
+On 2026-12-02 the owner approved the recommendations made from this section, in a two-word reply to a report that listed UX1 to UX5 in that order and named UX1 and UX2 as the first batch. This brief reads the reply as approval of those five and of that batch, and the owner can correct the reading. UX6 was not among them. It was written into this brief the same day, under the owner's permission to change the brief, and kept apart from the five because it was not reproduced on a phone. The owner has not ruled on it. Ticket 38 builds UX1 and UX2, and the Checks table names the rows that test them. UX3, UX4, UX5 and UX6 are not built, and each needs a ticket. Each new fixed string is written out in its ticket and read by the owner at that phase's gate, so the wording quoted here for a rule that is not built is a proposal. Until a ticket changes them, the wording and order that the tickets record stand.
+
+Some words used below.
+
+- The money picture is the screen titled "Will my money last?". Its lead is the top of that screen: the combined gap and first short day, with the earliest single-pocket shortfall directly beneath. A figure there carries any line that names what is missing.
+- A route page is the Start food assistance screen for one place. Today it prints two sheets, the route card and the food checklist.
+- The hand-off lines are the three sentences above a route page's first link. They say that a link opens the official site in a new tab, that opening a link is not filing, and that the official site has its own rules.
+- Dana is one of the site's two fictional examples.
+
+### UX1. Say what is missing before saying the money holds
+
+This rule covers the section "How long my money lasts", on the money picture and on the week sheet.
+
+- A partial answer opens with the sentence "These figures leave something out." The lead prints the same sentence, after "No short day shows yet.", when its own figure leaves something out. It comes before everything else in the answer, including the sentence that says which pocket runs short first.
+- The lines that name what is missing come next, and the answer follows them.
+- The words "This leaves something out." at the end of the answer go, because the opening sentence has said it.
+- When the cost list is empty, the answer is "No costs are listed, so how long my money lasts cannot be worked out." in place of the sentence about the 180 days, whether the figure is complete or partial, and the paragraph that begins "A daily cost I entered through the plan end keeps going at the same amount each day." is not shown. If the figure is partial, the opening sentence and its lines still come first. When a short day shows, answer 4 below applies.
+- A complete answer with one cost or more keeps its words.
+- The week sheet prints the answer as one row. That row reads in the same order: the opening sentence, the lines in round brackets, then the answer.
+- No amount and no day is worked out differently, and the lead does not change. What changes is words, their order, and what is left out when no cost is listed.
+
+The recommendation the owner approved did not settle five points, and ticket 38 needed an answer to each. These are the answers it took. Each is what the build does today, and each is the owner's to confirm or change.
+
+1. An answer is partial when the combined figure of its count leaves something out. The lead makes the same test on its own figure, which stops at the plan end, while the count runs on to 180 days. So something left out after the plan end, such as a cost with no amount on a later date, opens the section with the sentence under a lead that says "No short day in this plan for the costs listed." Each is true of its own days. A pocket figure that leaves something out, beside a combined figure that is complete, keeps its line beneath it and sets no opening sentence.
+2. A line that a figure already carries stays beneath that figure and is not repeated after the opening sentence. When no short day shows, a person reads the opening sentence, the line, then the answer, as the recommendation said. When a short day shows, a person reads the opening sentence and the answer, and the line is beneath the first short day's figure. That figure is in the lead for a day inside the plan and below the answer for a day after it.
+3. The cost list is empty when nothing is under "Costs listed". A cost with no amount or no date is listed, so its answer keeps the sentence about the 180 days, after the opening sentence and its line. So does a listed cost that the count skips, one marked paid or dated before the day the money was counted, and then with no opening sentence if nothing else is left out.
+4. When no cost is listed and a short day shows anyway, which a withdrawal fee larger than the money counted can do, the answer keeps the words it has for a short day, "the costs I entered" among them. The new sentence replaces only the sentence about the 180 days.
+5. When no cost is listed and one pocket runs short first, the sentence that names the pocket stands on its own before the no-costs sentence, without "Counting cash and card together".
+
+Why: a person who stops after one sentence leaves with the wrong answer. Before ticket 38, with $100 in cash, $200 on a card with access "I don't know" and no cost listed, the section opened "None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1", named the last of those days, and only then said "This leaves something out." With no cost listed that sentence would be true of any amount of money, so it read as good news and said nothing.
+
+### UX2. A preview has a way back to the screen that holds its choices
+
+A preview keeps "Print this sheet" as its one primary button and keeps "Back to start". It gains one plain button that says where it leads or what the person goes back to do, placed before "Back to start" and after "Copy by hand instead" where that shows.
+
+- On a week sheet preview the button is "Change what prints". It opens My week sheet with the same boxes ticked.
+- On a route card or food checklist preview the button is "Back to food assistance". It opens the route page of the same place, not the list of places.
+- The entered work is kept in both cases.
+- A preview of a sheet that holds none of the person's choices, such as the blank week sheet, gains no button.
+- The button belongs to the sheet on screen. A route sheet's button opens the place that sheet was built for, even when another place was opened after it.
+- The site still holds one sheet at a time. A sheet opened later takes the place of the one held, and its preview shows its own button or none.
+
+Why: the preview is where a person sees that the wrong parts are ticked. Before ticket 38 its buttons led to Start and to the copy-by-hand view, and neither returned to the choices. The browser's Back button does return with everything kept, but Start warns that closing or reloading the page loses the work, so a person may not want to risk a browser button with it. The plan has the same idea once, not yet built: ticket 17 gives the request preview a "Back to my request" button in the same place.
+
+### UX3. A route page puts its actions first, and a list links an official page once
+
+- The sections run in this order: "Apply on the official website", "Paper and other ways to apply", the blank assistance worksheet when ticket 21 adds it, "Food needed before benefits arrive", the proof section, "Before a trip". Food moves up from below the proof section and "Before a trip". A page keeps only the sections its record has.
+- Above the first link a route page keeps what a person must know before acting: the place, the date its sources were checked, the sentence that says which place the steps are for, any sentence that says what this site has not reviewed, and the hand-off lines. A sentence that lists the ways to apply, or says where their details are, moves to the top of "Paper and other ways to apply". On San Mateo County's page the record's first two intro lines move, and the third, which says the steps are for San Mateo County only, stays.
+- When several ways in one list lead to the same official page, each way keeps its own lines as text and the page is linked once, after the list. A way that alone leads to its page keeps its own link. San Mateo County's four other ways then share one link, for example "Open the county page for these ways to apply". Its route page still links the county page twice, once under each of the first two headings.
+- A link's words name the page it opens. San Mateo County's first link opens the county's page of ways to apply, so its words say that, for example "Open the county page of ways to apply". "Apply on the official website" stays as the section heading. Each place's words are set in its own ticket from its own record.
+- Every link that remains keeps its new-tab words, its "Link not working?" line and, when work is in memory, the line that offers to print or copy first. No safeguard is removed. With fewer links there are fewer copies of those lines.
+- The route card prints the address of a shared page once in the same way. Its order, and the food checklist's, do not change.
+
+Why: a person who needs food today finds the food locator below every other step, after seven other links. The route page for San Mateo County has eight links. Five go to the same county page, and when work is in memory each of the eight carries the same warning and button. The first link reads "Apply on the official website", and it opens a page of choices.
+
+A sentence that tells the person what to choose on an official page states a fact about that page. A link straight to an application site states one too. Each is added only after its source is checked, as `.agents/rules/authored-content.md` requires.
+
+### UX4. The money picture offers the next step
+
+Approved on 2026-12-02 in the same reply. The report said the name is the owner's to pick and recommended "Start food assistance". This brief reads the approval as taking that name, and the owner can change it before a ticket builds it. Not built, and no ticket holds it yet. Its ticket writes the button out, and the owner reads it at that phase's gate.
+
+The money picture has one plain button that opens Choose my assistance route. It sits directly beneath "My week sheet", which stays the primary button, and above "Print a blank week sheet". It shows on every money picture, whatever the figures say, so the figures never decide who is offered food assistance and a partial figure cannot hide it. The entered work is kept.
+
+The plan had two names for a button that opens this screen. "Start food assistance" is on Start today, and ticket 19 plans it for the card bill screen. "Open food help" is planned in ticket 17, on the request screen and on the money picture, after a request is refused or goes unanswered. With this rule the money picture has one food button with one name, always shown, in place of ticket 17's button there. The request screen is not changed by this rule.
+
+Why: the core task includes one next step. After a person sees a short day, the picture offers the sheet, a blank sheet, a change to the entries, and Start. Food assistance is the next step this build has. From the picture a place's page is three presses away: "Back to start", "Start food assistance", then the place.
+
+### UX5. Labels need no translating
+
+- The entry form asks about paying in questions. "Can be paid by" becomes "What can I use to pay?". "Paid from" becomes "What will I use?", because it records a plan and not a payment already made. The second question still shows only after "Cash or card", and it keeps its hint. "I don't know" and "Not decided" stay as choices, and nothing is chosen for the person.
+- Wherever the second answer is printed, or left blank to write in, its label says that it is a plan: "Will be paid from", not "Paid from". That covers the money picture, a cost's one-line summary on the entry form, the week sheet and the blank week sheet. "Can be paid by" keeps its words in those places. The form asks in full and paper prints a short label, as they do today with "What kind of cost" and "Kind", so a line on paper still matches its box on the form.
+- A screen's own button for the blank week sheet reads "Print a blank week sheet" everywhere. My week sheet says "Use a blank handwriting sheet" today. The action at the foot of every screen keeps "Blank sheet to print", which ticket 09 chose so that no screen has two buttons with the same name.
+- My week sheet explains return values where the person first chooses them: "Return values are the numbered lines I type back in to continue this work later."
+- A route card gains a third write-in line after its two: "What I found on the official page (where to go, days and hours, phone, what to bring):". The card gives the web addresses of the official pages. It never copies a street address, a phone number or an hour from them.
+- The cost kind question gains one line that says what the kind is used for. It is written in the first ticket that makes the kind change what the site offers for a cost, which tickets 17 and 19 plan. Until then nothing is added. "Not sure" stays a choice, and the site never works out a kind from a cost's name.
+
+Why: "Paid from" reads as a payment already made, and it follows another question about the same cash and card. One sheet has three names on screen, and this brings them to two. "Return values" is this site's own term. A route card gives web addresses, and where to go, the hours and the phone number are what a person needs in hand before a trip.
+
+### UX6. A figure stays on the right edge
+
+This applies the Type rule to a figure that wraps. In a row with a label on the left and a figure on the right, the figure keeps to the right edge of the page's column when it wraps onto the line below its label, and when a line that names what is missing sits beneath it. Cash and Card under "Money counted" are figures too.
+
+### Checks
+
+These rows are not part of the Acceptance table, which keeps its eleven rows. They use its three columns, so a row can move there if the owner decides that a gate records it. "Fails today" describes the build on 2026-12-02 before ticket 38. It is not a gate result and it blocks nothing. The rows for UX1 and UX2 name the tests ticket 38 added, by the row ids of that ticket.
+
+| Rule and intended outcome | Check and conditions | Evidence or remaining gap |
+| --- | --- | --- |
+| UX1. A result that leaves something out never opens with reassurance | A browser check and a sheet test on one session: $100 cash, a $200 card with access "I don't know", a 14 day plan. With no cost, "How long my money lasts" opens "These figures leave something out.", names the card money left out, then says that no costs are listed, and no sentence says the money covers the costs or is not short. With food at $6 every day from Day 1 through the plan end, cash only, the section opens "These figures leave something out." and the words "my money covers" come after it, on the screen and in the sheet's row. The figures are the ones the build gives today: 16 days covered, and the first short day after the plan at $2 short | Built in ticket 38. Rows EU1 to EU8, EU23, EU24 and EU28 test the words, EU9 to EU13, EU26, EU27 and EU29 the sheet and the money picture, and EU14 and EU15 the browser, in Chromium and WebKit. Not a gate result. Whether intended users read it as meant is untested |
+| UX2. No preview of the person's own choices is a dead end | A browser check. On My week sheet, change which boxes are ticked, open the preview and press "Change what prints": My week sheet shows the same boxes ticked and the same figures. On San Mateo County's route page, open the route card preview and press "Back to food assistance": the same place's page shows | Built in ticket 38. Row EU16 tests where each kind of sheet leads, and rows EU17 to EU22 and EU25 the browser, in Chromium and WebKit, with the order of the buttons and of the Tab stops. EU17 and EU19 also check that each button is on a line of its own at 320 and 1280 pixels wide. Not a gate result. The focus ring was looked at in rendered screens at 360 and 1280 pixels wide, not on a real phone |
+| UX3. Food comes before proof, and no list repeats a link | A browser check on San Mateo County's route page after loading Dana's example, so that work is in memory. These headings come in this order: "Apply on the official website", "Paper and other ways to apply", "A worksheet to keep by hand" once ticket 21 adds it, "Food needed before benefits arrive", "If the county asks for proof", "Before a trip". "Paper and other ways to apply" holds one link. Each link keeps its new-tab words, its "Link not working?" line and its print-or-copy line. By reading, the first link's words name the county page. The route card prints the county page's address once for the four other ways | Fails today: food comes after proof and "Before a trip", that list holds four links to one page, the first link reads "Apply on the official website", and the card prints the county address for each way |
+| UX4. One next step from the result | A browser check. On Dana's money picture, on a picture with no short day and on a partial picture, one press on the button opens Choose my assistance route, and the browser's Back button returns to the same figures | Approved on 2026-12-02 with the name "Start food assistance". Not built: no such button today |
+| UX5. Labels need no translating | A reading check of the entry form with one cost open, the money picture, My week sheet, a week sheet preview, a blank week sheet preview and a route card preview. The two pay questions are worded as questions. The label of the second answer reads "Will be paid from" wherever it is printed or left blank. The button on My week sheet reads "Print a blank week sheet". The sentence that explains return values is there. The route card has the third write-in line | Fails today on each. Whether intended users read them as meant is untested |
+| UX6. Figures stay in their column | At 360 and 1280 pixels wide, on Dana's money picture, on the money picture of the UX1 session and on My week sheet, the right edge of every figure is within 1 pixel of the right edge of the page's column | Seen failing in rendered screens at 360 wide and in one desktop screenshot of a partial figure: the figure wraps below its label and sits at the left edge. Not tried on a real phone |
+
+These rules change wording and order that tickets record and tests pin. The main ones are below, and a ticket for a rule names the rest.
+
+- UX1: the Words table and sheet rows of ticket 36, and its rule for the counting note. Ticket 38 changes them.
+- UX2: the preview buttons of ticket 09, which ticket 23 reuses. Ticket 38 changes them, and says what the tickets after it take from it.
+- UX3: the block order of ticket 07, San Mateo County's links, first label and route card in ticket 08, and the order and rows of ticket 21.
+- UX4: the food button of ticket 17, and every ticket that lists the money picture's buttons.
+- UX5: the pay questions of ticket 15, which ticket 27 reuses, the "Paid from" label wherever a ticket prints it, the button of ticket 23 and the route card of ticket 08.
+
 ## Performance
 
 Budgets for the exported site, measured in a lab run on a throttled mid-range phone profile on a slow 4G connection, with the device and network recorded beside the result.
@@ -161,3 +268,9 @@ The running build is also scored at Gate 3 on a six-criterion design rubric, and
 - The colour values are sampled from the sketches and need the contrast check in ticket 06.
 - No real-device or real-printer run has happened yet.
 - Reader comprehension and trust are untested with the intended users. The PRD proposes that trial for after the build.
+- UX1 and UX2 are built in ticket 38. UX3 to UX6 are not built. Whether a gate records the Ease of use checks is the owner's decision, and so is whether ticket 35 waits for ticket 38. Ticket 35 records the eleven rows of the Acceptance table as D1 to D11, and no ticket records the Ease of use checks.
+- Five readings that ticket 38 builds on are the owner's to confirm or change. UX1 lists them, and the ticket's Readings table has each one with the rows that test it.
+- On a partial picture with no short day, "These figures leave something out." is read twice: at the end of the lead, and again where "How long my money lasts" opens. On the week sheet the row "First short day" ends with "these figures leave something out", and the row "How long my money lasts" opens with the sentence, after the row that names a pocket's short day when one shows. UX1 asks for both. Whether one of them is reworded is the owner's decision.
+- When something left out falls after the plan end, the lead says "No short day in this plan for the costs listed." and "How long my money lasts" below it opens with "These figures leave something out." Each is true of its own days: the lead of the plan, the section of the 180 days. Ticket 36 showed the same pair, with "This leaves something out." at the end of the answer. Whether the section's sentence says which days it is about is the owner's decision.
+- UX4, the button from the money picture to food assistance, was approved on 2026-12-02 with the name "Start food assistance" and has no ticket yet. The owner can still change the name before a ticket builds it. Ticket 17 plans a button to the same screen, "Open food help", shown only after a request is refused or goes unanswered.
+- When Card access is left untouched, the build saves it as unknown, as ticket 14 records. The money picture, the sheet and the form on return then show "I don't know" as if the person had chosen it. Whether that stays is the owner's decision. UX1 holds either way.
