@@ -22,6 +22,7 @@ import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
+import { CaliforniaFood } from './california-food'
 import styles from './food.module.css'
 
 /** Blocks 1 to 4 of the screen: the heading, the place, the checked line and the warning or notice. */
@@ -119,6 +120,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
 export function Food(): ReactElement {
   const navigate = useNavigate()
   const place = useMemory().subject.place
+  if (place === 'california') return <CaliforniaFood />
   const result = place === null ? null : route(place, todayLocal())
   return (
     <>

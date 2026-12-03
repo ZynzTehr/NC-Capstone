@@ -5,7 +5,7 @@ import type { SheetKind, WeekSheetOptions } from '../../packages/sheets/index'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
 import { useLatestSession, useSession } from './session-store'
 
-/** Which sheet the preview screen shows. `ref` is a route record id for a route sheet and null for
+/** Which sheet the preview screen shows. `ref` is a route record id or a county record id for a route sheet and null for
  *  a week sheet. `options` is read only when `kind` is 'weekSheet': the parts the person chose to
  *  print. The value is always this object and never a bare kind. */
 export type SheetSubject = { kind: SheetKind; ref: string | null; options?: WeekSheetOptions }
@@ -13,10 +13,11 @@ export type SheetSubject = { kind: SheetKind; ref: string | null; options?: Week
 /** What a screen is about. Held in memory only, never in the entry state and never in the address. */
 export type Subject = {
   place: string | null // a route record id, for `food`
+  county: string | null // a county record id, for `food` with place `california`. Set only when a preview leads back to a card
   costId: string | null // a cost id, for `request`
   sheet: SheetSubject | null // for `sheet`
 }
-export const emptySubject: Subject = { place: null, costId: null, sheet: null }
+export const emptySubject: Subject = { place: null, county: null, costId: null, sheet: null }
 
 /** The subject and the session. The session is the store's, read here so a screen's `canShow` sees both. */
 export type Memory = { subject: Subject; session: Session }

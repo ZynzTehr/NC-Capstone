@@ -1,7 +1,7 @@
 // src/ui/shell/leave-rules.ts
 // Leaving the document ends the session. The shell calls this hook once.
 import { useEffect } from 'react'
-import { isEmptySession, type ApplyResult, type Command } from '../../packages/domain'
+import { isEmptySession, type ApplyResult, type Command, type Session } from '../../packages/domain'
 import { useDropEntryDraft } from './memory'
 import { useSession } from './session-store'
 
@@ -24,13 +24,19 @@ export function leaveHandlers(deps: Deps): { leave: () => void; show: (event: { 
   }
 }
 
+/** True when the browser's own leave prompt is armed. Only work in the session arms it: what a screen holds in its own
+ *  state, such as a ZIP code typed on the food screen, is not work. */
+export function armsLeavePrompt(session: Session): boolean {
+  return !isEmptySession(session)
+}
+
 /** Sets the browser's own leave prompt while work is in memory (L2, L3), drops the session when the document
  *  is hidden for good (L4) and when a stored copy of the page is shown again (L5). `openStart` shows Start in
  *  place of the current entry. */
 export function useLeaveRules(openStart: () => void): void {
   const { session, dispatch } = useSession()
   const dropEntryDraft = useDropEntryDraft()
-  const hasWork = !isEmptySession(session)
+  const hasWork = armsLeavePrompt(session)
 
   useEffect(() => {
     if (!hasWork) return undefined

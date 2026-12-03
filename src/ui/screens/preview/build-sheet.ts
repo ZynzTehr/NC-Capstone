@@ -1,9 +1,10 @@
 // src/ui/screens/preview/build-sheet.ts
 import { siteUrl } from '../../../../app.config'
-import { route } from '../../../packages/content/index'
+import { countyChoices, countyView, route } from '../../../packages/content/index'
 import { toReturnValues, type Session } from '../../../packages/domain'
 import {
   blankWeekSheet,
+  countyCardSheet,
   describeUnhandled,
   foodChecklistSheet,
   routeCardSheet,
@@ -14,6 +15,11 @@ import {
 import type { Memory, SheetSubject, Subject } from '../../shell/memory'
 import type { ScreenId } from '../../shell/screen-ids'
 import { todayLocal } from '../../shell/today'
+
+/** True for the id of a county record. */
+function isCountyId(ref: string): boolean {
+  return countyChoices().some((choice) => choice.id === ref)
+}
 
 /** The one model that feeds both the screen and the paper, or null when the subject names no sheet this screen builds.
  *  Reads the device date once, while rendering. */
@@ -29,6 +35,16 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean): S
   }
   if (subject.kind !== 'routeCard' && subject.kind !== 'foodNowChecklist') return null
   if (subject.ref === null) return null
+  // A county id builds that county's card from the county view and the statewide view. A card needs a county, so the
+  // statewide record builds no route card of its own.
+  if (subject.kind === 'routeCard') {
+    const county = countyView(subject.ref, input.printDate)
+    if (county !== null) {
+      const state = route('california', input.printDate)
+      return state === null ? null : countyCardSheet(county, state, input)
+    }
+    if (subject.ref === 'california') return null
+  }
   const view = route(subject.ref, input.printDate)
   if (view === null) return null
   return subject.kind === 'routeCard' ? routeCardSheet(view, input) : foodChecklistSheet(view, input)
@@ -79,8 +95,15 @@ export function wayBack(subject: SheetSubject | null): WayBack | null {
       return { label: 'Change what prints', to: 'week-sheet', subject: {} }
     case 'routeCard':
     case 'foodNowChecklist':
-      // The place the sheet was built for, whichever place was opened after it.
+      // The place the sheet was built for, whichever place was opened after it. A county card leads back to its county,
+      // and the checklist of California to the California screen with no county.
       if (subject.ref === null) return null
+      if (subject.kind === 'routeCard' && isCountyId(subject.ref)) {
+        return { label: 'Back to food assistance', to: 'food', subject: { place: 'california', county: subject.ref } }
+      }
+      if (subject.ref === 'california') {
+        return { label: 'Back to food assistance', to: 'food', subject: { place: 'california', county: null } }
+      }
       return { label: 'Back to food assistance', to: 'food', subject: { place: subject.ref } }
     case 'blankWeekSheet':
     case 'assistanceWorksheet':

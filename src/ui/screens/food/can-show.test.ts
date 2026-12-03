@@ -1,11 +1,14 @@
 // src/ui/screens/food/can-show.test.ts
-// Rows C17 and C18.
+// Rows C17 and C18 of ticket 07, and rows U1 and U2 of ticket 40.
 import { describe, expect, test } from 'vite-plus/test'
 import { emptySession } from '../../../packages/domain'
 import { emptySubject, type Memory } from '../../shell/memory'
 import { foodCanShow } from './can-show'
 
-const memoryFor = (place: string | null): Memory => ({ subject: { ...emptySubject, place }, session: emptySession })
+const memoryFor = (place: string | null, county: string | null = null): Memory => ({
+  subject: { ...emptySubject, place, county },
+  session: emptySession,
+})
 
 describe('foodCanShow', () => {
   test('C17 a null place and an unknown place are false', () => {
@@ -14,5 +17,16 @@ describe('foodCanShow', () => {
   })
   test('C18 the place somewhere-else is true', () => {
     expect(foodCanShow(memoryFor('somewhere-else'))).toBe(true)
+  })
+  test('U1 california, with and without a county; an unknown county; a county as the place; no place', () => {
+    expect(foodCanShow(memoryFor('california'))).toBe(true)
+    expect(foodCanShow(memoryFor('california', 'ca-alameda'))).toBe(true)
+    expect(foodCanShow(memoryFor('california', 'nope'))).toBe(false)
+    expect(foodCanShow(memoryFor('ca-alameda'))).toBe(false)
+    expect(foodCanShow(memoryFor(null))).toBe(false)
+  })
+  test('U2 the empty subject, and a county id that is the id of a route record is not a county', () => {
+    expect(emptySubject).toEqual({ place: null, county: null, costId: null, sheet: null })
+    expect(foodCanShow(memoryFor('california', 'california'))).toBe(false)
   })
 })

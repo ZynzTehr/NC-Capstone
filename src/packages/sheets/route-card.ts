@@ -8,15 +8,31 @@ import {
   routeCardWriteIns,
   sourcesHeading,
   type OfficialLink,
+  type RouteHead,
   type RouteView,
 } from '../content/index'
 import type { Block, SheetModel, SheetSection } from './types'
 
-const paragraph = (text: string): Block => ({ kind: 'paragraph', text })
-const source = (link: OfficialLink): Block => ({ kind: 'source', label: link.label, url: link.url })
+export const paragraph = (text: string): Block => ({ kind: 'paragraph', text })
+export const source = (link: OfficialLink): Block => ({ kind: 'source', label: link.label, url: link.url })
 
-function plain(id: string, heading: string, blocks: Block[]): SheetSection {
+/** A section that is not boxed and not copied by hand. */
+export function plain(id: string, heading: string, blocks: Block[]): SheetSection {
   return { id, heading, boxed: false, copyByHand: false, blocks }
+}
+
+/** The title of a route card: the prefix, the place and the program. */
+export function routeCardTitle(head: Pick<RouteHead, 'place' | 'program'>): string {
+  return `${routeCardTitlePrefix}${head.place}${head.program === null ? '' : ` · ${head.program}`}`
+}
+
+/** The two write-in lines and the limits, at the foot of every route card. */
+export function notesSection(): SheetSection {
+  return plain('notes', routeCardNotesHeading, [
+    { kind: 'writeIn', label: routeCardWriteIns[0] ?? '', lines: 1 },
+    { kind: 'writeIn', label: routeCardWriteIns[1] ?? '', lines: 2 },
+    paragraph(routeCardLimits),
+  ])
 }
 
 function statusSection(card: RouteView): SheetSection {
@@ -57,18 +73,11 @@ export function routeCardSheet(card: RouteView, input: { siteUrl: string; printD
       plain('foodNow', card.foodNow.heading, [...card.foodNow.lines.map(paragraph), source(card.foodNow.link)]),
     )
   }
-  sections.push(
-    plain('sources', sourcesHeading, card.sourceIndex.map(source)),
-    plain('notes', routeCardNotesHeading, [
-      { kind: 'writeIn', label: routeCardWriteIns[0] ?? '', lines: 1 },
-      { kind: 'writeIn', label: routeCardWriteIns[1] ?? '', lines: 2 },
-      paragraph(routeCardLimits),
-    ]),
-  )
+  sections.push(plain('sources', sourcesHeading, card.sourceIndex.map(source)), notesSection())
   const { head } = card
   return {
     kind: 'routeCard',
-    title: `${routeCardTitlePrefix}${head.place}${head.program === null ? '' : ` · ${head.program}`}`,
+    title: routeCardTitle(head),
     fictional: false,
     sections,
     footer: { siteUrl: input.siteUrl, printDate: input.printDate, versions: [{ id: head.id, version: head.version }] },

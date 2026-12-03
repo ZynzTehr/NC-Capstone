@@ -122,6 +122,12 @@ describe('the walk', () => {
       'If the county asks for proof',
       'Show the options',
       'Enter your ZIP code to see the official ways to apply.',
+      'Stays on this device. Nothing is saved or sent.',
+      'Which county do you live in?',
+      'ZIP code {zip} is not in the California list.',
+      'This page covers California. Choose your county from the list above and the ways to apply appear.',
+      'Not your county? Choose another',
+      'You chose this county',
       '(510) 272-3663, to apply by phone or request a mail-in application',
     ]
     for (const text of wanted) {

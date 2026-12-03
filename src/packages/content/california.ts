@@ -4,6 +4,7 @@ import { californiaZipMeta, californiaZipTable } from './california-zips.ts'
 import { isStale, longDate } from './dates.ts'
 import { headOf } from './head.ts'
 import { linkOf, sourceIndexOf } from './links.ts'
+import { register } from './register.ts'
 import { californiaRecord } from './records/california.ts'
 import { californiaCounties } from './records/counties/index.ts'
 import {
@@ -56,7 +57,7 @@ function orderKey(name: string): string {
 }
 
 /** Every county record of the register, withdrawn or not, in name order ignoring the word County. */
-export function countyChoices(from: Register = californiaRecords): { id: string; name: string }[] {
+export function countyChoices(from: Register = register): { id: string; name: string }[] {
   return countyRecords(from)
     .map((record) => ({ id: record.id, name: record.name }))
     .toSorted((a, b) => {
@@ -81,7 +82,7 @@ function rowOf(record: CountyRecord, id: WayRow['id'], label: string, way: Count
 }
 
 /** Null for an id that is not a county record. Otherwise the view, picked as route picks: withdrawn, stale, county. */
-export function countyView(id: string, today: ContentDate, from: Register = californiaRecords): CountyView | null {
+export function countyView(id: string, today: ContentDate, from: Register = register): CountyView | null {
   const record = countyRecords(from).find((candidate) => candidate.id === id)
   if (record === undefined) return null
   const head = headOf(record)

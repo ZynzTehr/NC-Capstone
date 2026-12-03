@@ -71,7 +71,7 @@ test('F1 Start shows the entry with its description', async ({ page, a11y }) => 
   await expect(page.getByText('Choose an official online or paper route. No money questions are asked.')).toBeVisible()
 })
 
-test('F2 the route chooser lists the three places', async ({ page, a11y }) => {
+test('F2 the route chooser lists California and Somewhere else', async ({ page, a11y }) => {
   const before = await (async () => {
     await openStart(page)
     return page.evaluate(() => history.length)
@@ -81,17 +81,12 @@ test('F2 the route chooser lists the three places', async ({ page, a11y }) => {
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
   await expect(page.getByText('Pick the place where you will apply. No money questions are asked.')).toBeVisible()
-  await expect(page.locator('main button')).toHaveText([
-    'San Mateo County, California · CalFresh',
-    'Indiana · SNAP',
-    'Somewhere else',
-    'Back to start',
-  ])
+  await expect(page.locator('main button')).toHaveText(['California · CalFresh', 'Somewhere else', 'Back to start'])
   await expect(page.getByText('Official starting point only')).toBeVisible()
   await expect(
     page.getByText('Open the USAGov state agency directory. Local steps are not reviewed here.'),
   ).toBeVisible()
-  await expect(page.getByText('This choice also covers every other California county.')).toBeVisible()
+  await expect(page.getByText('This choice is for places outside California.')).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Release-card coverage is separate' })).toBeVisible()
   await expect(
     page.getByText(

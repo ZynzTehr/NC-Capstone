@@ -1,10 +1,10 @@
 // Unit suite leave-rules: the draft is dropped when the document is left or restored, and when a clear is accepted.
 import { describe, expect, test } from 'vite-plus/test'
-import { apply, emptySession, type ApplyResult, type Command } from '../../packages/domain'
+import { apply, danaExampleSession, emptySession, type ApplyResult, type Command } from '../../packages/domain'
 import { clearWork } from '../screens/clear/clear-work'
 import { toEntryDraft } from '../screens/enter/entry-form'
 import { createEntryHolder } from './entry-slot'
-import { leaveHandlers } from './leave-rules'
+import { armsLeavePrompt, leaveHandlers } from './leave-rules'
 
 function setup() {
   const holder = createEntryHolder()
@@ -54,5 +54,13 @@ describe('the draft slot', () => {
     const rejected: ApplyResult = { ok: false, session: emptySession, rejection: { kind: 'noPlan' } }
     clearWork(() => rejected, holder.drop)
     expect(holder.read()).not.toBeNull()
+  })
+})
+
+describe('the leave-page prompt', () => {
+  test('U8 a ZIP typed with nothing else in memory arms no prompt, and work in memory does', () => {
+    // A ZIP is state of the food screen alone. The session is what the prompt reads, and a typed ZIP is not in it.
+    expect(armsLeavePrompt(emptySession)).toBe(false)
+    expect(armsLeavePrompt(danaExampleSession)).toBe(true)
   })
 })

@@ -33,6 +33,13 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
       'Memory is not a vault. A shared computer or a shared printer can show your work to someone else.',
     ],
   },
+  {
+    heading: 'ZIP codes',
+    lines: [
+      'The ZIP list comes from US Census areas. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line. If yours is missing or looks wrong, choose your county from the list.',
+      "The list is built from the US Census Bureau's 2020 ZCTA to County Relationship File. A ZIP code is not an address. The one you type stays on this device.",
+    ],
+  },
 ]
 
 export function About(): ReactElement {

@@ -89,12 +89,12 @@ describe('countyView', () => {
   })
 
   test('CV3 San Mateo, Alameda and Napa', () => {
-    const sanMateo = shown('ca-san-mateo')
-    expect(sanMateo.rows[3]?.links.map((link) => link.label)).toEqual(['San Mateo County: office list'])
-    expect(sanMateo.rows[3]?.lines).toEqual([
+    const sanMateoView = shown('ca-san-mateo')
+    expect(sanMateoView.rows[3]?.links.map((link) => link.label)).toEqual(['San Mateo County: office list'])
+    expect(sanMateoView.rows[3]?.lines).toEqual([
       'Daly City 271 92nd St; East Palo Alto 2415 University Avenue, 3rd Floor; Redwood City 2500 Middlefield Rd; San Mateo 1500 Fashion Island Blvd',
     ])
-    expect(sanMateo.proof).toEqual({
+    expect(sanMateoView.proof).toEqual({
       kind: 'options',
       lines: [
         'Online through BenefitsCal or Covered California; by mail in the return envelope provided; upload to the county dropbox; drop off at a Regional Office; fax (650) 654-8885',

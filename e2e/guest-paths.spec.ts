@@ -1,6 +1,7 @@
 // e2e/guest-paths.spec.ts
-// Browser suite guest-paths: rows G1 to G10, the three paths a person can finish with nothing typed.
+// Browser suite guest-paths: rows G1 to G10, the paths a person can finish with nothing typed.
 // The clock is fixed at 2026-12-02 and window.print is stubbed. Controls are found by role and name.
+import { register } from '../src/packages/content/index.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
@@ -10,15 +11,23 @@ const DANA_END = 'Money left at the end of Day 14, Mon Dec 14'
 
 const DIRECTORY = 'https://www.usa.gov/state-social-services'
 const EMERGENCY = 'https://www.usa.gov/emergency-food-assistance'
-const SM_APPLY = 'https://www.smcgov.org/hsa/apply-calfresh'
-const SM_VERIFY = 'https://www.smcgov.org/hsa/submit-verifications'
-const SECOND_HARVEST = 'https://www.shfb.org/get-food/'
-const IN_SNAP = 'https://www.in.gov/fssa/dfr/snap-food-assistance/'
-const IN_FORMS = 'https://www.in.gov/fssa/dfr/forms-documents-and-tools/forms'
+const BENEFITSCAL = 'https://benefitscal.com'
+const FOOD_FINDER = 'https://www.cafoodbanks.org/find-food/'
 
-const SM_PLACE = 'San Mateo County, California · CalFresh'
-const IN_PLACE = 'Indiana · SNAP'
+const CALIFORNIA = 'California · CalFresh'
+const COUNTY = 'San Mateo County'
+const COUNTY_PAGE = countyPage('ca-san-mateo')
 const ELSEWHERE = 'Somewhere else'
+
+/** The address of a county's own CalFresh page, read from the register. */
+function countyPage(id: string): string {
+  const record = register.find((candidate) => candidate.id === id)
+  if (record === undefined || record.kind !== 'county' || record.page === null)
+    throw new Error(`no county page for ${id}`)
+  const link = record.links.find((candidate) => candidate.id === record.page)
+  if (link === undefined) throw new Error(`no county page link for ${id}`)
+  return link.url
+}
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const strip = (page: Page) => page.locator('header').first()
@@ -42,10 +51,18 @@ async function openStart(page: Page): Promise<void> {
 }
 const printCalls = (page: Page) => page.evaluate(() => Number(Reflect.get(window, 'printCalls')))
 
-/** Nothing on this screen takes typing: no textarea and no input except a radio button or a checkbox. */
+/** Nothing on this screen has to be typed: no textarea and no input except a radio button or a checkbox. The ZIP box of
+ *  the California screen is the one other input, and it is optional, so it must be there and empty and the county list works without it. */
 async function expectNothingToType(page: Page): Promise<void> {
   await expect(page.locator('textarea')).toHaveCount(0)
-  await expect(page.locator('input:not([type="radio"]):not([type="checkbox"])')).toHaveCount(0)
+  await expect(page.locator('input:not([type="radio"]):not([type="checkbox"]):not(#zip-code)')).toHaveCount(0)
+  for (const box of await page.locator('#zip-code').all()) await expect(box).toHaveValue('')
+}
+
+/** The county list is a pick from a list, not typing, so a screen with it still takes no typed text. */
+async function chooseCounty(page: Page, county: string): Promise<void> {
+  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: county })
+  await expect(page.getByRole('heading', { level: 2, name: `CalFresh, ${county}` })).toBeVisible()
 }
 
 /** Start to the place chooser, then to the food screen for one place. Returns the number of presses. */
@@ -115,23 +132,18 @@ for (const width of [360, 1280]) {
 test.describe('guest paths at 360px', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
-  test('G2 San Mateo County shows its two links and the date its sources were checked', async ({ page, a11y }) => {
+  test('G2 California shows a county its card, with links to its page, BenefitsCal and the food finder, and the date its sources were checked', async ({
+    page,
+    a11y,
+  }) => {
     a11y.notApplicable('G2 repeats a screen that G10 checks')
     await openStart(page)
-    await openFood(page, SM_PLACE)
-    await expect(href(page, SM_APPLY).first()).toBeVisible()
-    await expect(href(page, SECOND_HARVEST)).toBeVisible()
-    await expect(page.locator('main').getByText('Official sources checked November 25 2026.')).toBeVisible()
-  })
-
-  test('G3 Indiana shows its two links and no San Mateo proof-return detail', async ({ page, a11y }) => {
-    a11y.notApplicable('G3 repeats a screen that G10 checks')
-    await openStart(page)
-    await openFood(page, IN_PLACE)
-    await expect(href(page, IN_SNAP).first()).toBeVisible()
-    await expect(href(page, IN_FORMS).first()).toBeVisible()
-    await expect(href(page, SM_VERIFY)).toHaveCount(0)
-    await expect(page.locator('main').getByText(/San Mateo/)).toHaveCount(0)
+    await openFood(page, CALIFORNIA)
+    await chooseCounty(page, COUNTY)
+    await expect(href(page, COUNTY_PAGE).first()).toBeVisible()
+    await expect(href(page, BENEFITSCAL).first()).toBeVisible()
+    await expect(href(page, FOOD_FINDER)).toBeVisible()
+    await expect(page.locator('main').getByText('Official sources checked December 3 2026.')).toBeVisible()
   })
 
   test('G4 an outside link opens one bare request in a new tab and leaves the example alone', async ({
@@ -215,15 +227,10 @@ test.describe('guest paths at 360px', () => {
     await page.setViewportSize({ width: 360, height: 740 })
     // G2
     await press(page, 'Choose a different place')
-    await press(page, SM_PLACE)
+    await press(page, CALIFORNIA)
     await expect(heading(page, 'Start food assistance')).toBeFocused()
-    await expect(href(page, SM_APPLY).first()).toBeVisible()
-    await visit()
-    // G3
-    await press(page, 'Choose a different place')
-    await press(page, IN_PLACE)
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
-    await expect(href(page, IN_SNAP).first()).toBeVisible()
+    await chooseCounty(page, COUNTY)
+    await expect(href(page, COUNTY_PAGE).first()).toBeVisible()
     await visit()
     await press(page, 'Choose a different place')
     await press(page, 'Back to start')
@@ -325,13 +332,18 @@ test.describe('guest paths at 360px', () => {
     await press(page, 'Start food assistance')
     await expect(heading(page, 'Choose my assistance route')).toBeFocused()
     await a11y.check('routes/filled')
-    for (const place of [ELSEWHERE, SM_PLACE, IN_PLACE]) {
-      await press(page, place)
-      await expect(heading(page, 'Start food assistance')).toBeFocused()
-      await a11y.check('food/outside-link')
-      await press(page, 'Choose a different place')
-      await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-    }
+    await press(page, ELSEWHERE)
+    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await a11y.check('food/outside-link')
+    await press(page, 'Choose a different place')
+    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await press(page, CALIFORNIA)
+    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await a11y.check('food/empty')
+    await chooseCounty(page, COUNTY)
+    await a11y.check('food/filled')
+    await press(page, 'Choose a different place')
+    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
     await press(page, 'Back to start')
     await press(page, 'Try a fictional example')
     await expect(heading(page, 'Try a fictional example')).toBeFocused()

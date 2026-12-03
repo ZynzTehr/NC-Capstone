@@ -1,18 +1,23 @@
 // src/packages/content/route-content.test.ts
-// Unit suite route-content: rows C1 to C13, C15 and C16, with rows R1 to R11 of ticket 08 in place of C2, C3, C4 and parts of C13.
+// Unit suite route-content: rows C1 to C13 and C16 of ticket 07, and rows RG1 to RG11 of ticket 40, which replace R1 to R10 of ticket 08.
 import { describe, expect, test } from 'vite-plus/test'
 import * as content from './index.ts'
-import { checkContent, daysFrom, isContentDate, longDate, register, route, routes, validateRegister } from './index.ts'
-import type { Channel, RouteRecord } from './index.ts'
+import {
+  checkContent,
+  countyView,
+  daysFrom,
+  isContentDate,
+  longDate,
+  register,
+  route,
+  routes,
+  validateRegister,
+} from './index.ts'
+import type { Channel, CountyRecord, RouteRecord } from './index.ts'
 
 const ADDRESS_DIRECTORY = 'https://www.usa.gov/state-social-services'
 const ADDRESS_FOOD = 'https://www.usa.gov/emergency-food-assistance'
-const SM_APPLY = 'https://www.smcgov.org/hsa/apply-calfresh'
-const SM_VERIFY = 'https://www.smcgov.org/hsa/submit-verifications'
-const SM_OFFICES = 'https://www.smcgov.org/hsa/medi-cal-hsa-regional-offices'
-const SECOND_HARVEST = 'https://www.shfb.org/get-food/'
-const IN_SNAP = 'https://www.in.gov/fssa/dfr/snap-food-assistance/'
-const IN_FORMS = 'https://www.in.gov/fssa/dfr/forms-documents-and-tools/forms'
+const CALIFORNIA_FOOD_FINDER = 'https://www.cafoodbanks.org/find-food/'
 
 const online: Channel = {
   id: 'online',
@@ -48,46 +53,105 @@ const planted = (change: Partial<RouteRecord>): RouteRecord => ({ ...testPlace, 
 const recordText = (id: string) => JSON.stringify(register.find((record) => record.id === id)).toLowerCase()
 const kinds = (list: RouteRecord[]) => validateRegister(list).map((problem) => problem.kind)
 
+const COUNTY_IDS = [
+  'ca-alameda',
+  'ca-alpine',
+  'ca-amador',
+  'ca-butte',
+  'ca-calaveras',
+  'ca-colusa',
+  'ca-contra-costa',
+  'ca-del-norte',
+  'ca-el-dorado',
+  'ca-fresno',
+  'ca-glenn',
+  'ca-humboldt',
+  'ca-imperial',
+  'ca-inyo',
+  'ca-kern',
+  'ca-kings',
+  'ca-lake',
+  'ca-lassen',
+  'ca-los-angeles',
+  'ca-madera',
+  'ca-marin',
+  'ca-mariposa',
+  'ca-mendocino',
+  'ca-merced',
+  'ca-modoc',
+  'ca-mono',
+  'ca-monterey',
+  'ca-napa',
+  'ca-nevada',
+  'ca-orange',
+  'ca-placer',
+  'ca-plumas',
+  'ca-riverside',
+  'ca-sacramento',
+  'ca-san-benito',
+  'ca-san-bernardino',
+  'ca-san-diego',
+  'ca-san-francisco',
+  'ca-san-joaquin',
+  'ca-san-luis-obispo',
+  'ca-san-mateo',
+  'ca-santa-barbara',
+  'ca-santa-clara',
+  'ca-santa-cruz',
+  'ca-shasta',
+  'ca-sierra',
+  'ca-siskiyou',
+  'ca-solano',
+  'ca-sonoma',
+  'ca-stanislaus',
+  'ca-sutter',
+  'ca-tehama',
+  'ca-trinity',
+  'ca-tulare',
+  'ca-tuolumne',
+  'ca-ventura',
+  'ca-yolo',
+  'ca-yuba',
+]
+const CHOOSER_LINE_ONE = 'Open the USAGov state agency directory. Local steps are not reviewed here.'
+const CHOOSER_LINE_TWO = 'This choice is for places outside California.'
+
+const textOf = (record: CountyRecord) => JSON.stringify(record)
+const countyRecords = (): CountyRecord[] =>
+  register.filter((record): record is CountyRecord => record.kind === 'county')
+/** Phone-shaped numbers, as ten digits, found in one text. */
+const numbersIn = (text: string): string[] =>
+  [...text.matchAll(/(?:1[-. ])?\(?(\d{3})\)?[-. ](\d{3})[-.](\d{4})/g)].map(
+    (found) => `${found[1]}${found[2]}${found[3]}`,
+  )
+const waysOf = (record: CountyRecord, names: ('phone' | 'mail' | 'fax')[]): string[] =>
+  names.flatMap((name) => record[name]?.lines ?? [])
+
 describe('the shipped register', () => {
-  test('C1 validateRegister finds nothing', () => {
-    expect(validateRegister()).toEqual([])
+  test('RG1 the ids, in order', () => {
+    const ids = register.map((record) => record.id)
+    expect(COUNTY_IDS).toHaveLength(58)
+    expect(ids).toEqual(['california', ...COUNTY_IDS, 'somewhere-else'])
+    expect(ids).toHaveLength(60)
   })
 
-  test('R1 the register holds three records, in order', () => {
+  test('C1 and RG7 validateRegister and checkContent find nothing on the shipped register', () => {
     expect(validateRegister()).toEqual([])
-    expect(register.map((record) => record.id)).toEqual(['san-mateo', 'indiana', 'somewhere-else'])
-    for (const record of register) {
-      expect(record).toMatchObject({
-        version: 1,
-        checked: '2026-11-25',
-        withdrawn: false,
-        owner: 'project owner',
-        tier: record.id === 'somewhere-else' ? 'entryOnly' : 'maintainedGuide',
-        status: record.id === 'somewhere-else' ? 'directoryEntry' : 'currentGuidance',
-      })
-    }
-    expect(register.map((record) => record.primarySource)).toEqual(['sm-apply', 'in-snap', 'state-directory'])
+    expect(checkContent('2026-12-03')).toEqual([])
   })
 
-  test('R2 holds exactly the eight addresses', () => {
-    const addresses = register.flatMap((record) => record.links.map((link) => link.url))
-    expect(addresses.toSorted()).toEqual(
-      [
-        SM_APPLY,
-        SM_VERIFY,
-        SM_OFFICES,
-        SECOND_HARVEST,
-        IN_SNAP,
-        IN_FORMS,
-        ADDRESS_FOOD,
-        ADDRESS_DIRECTORY,
-        ADDRESS_FOOD,
-      ].toSorted(),
+  test('RG9 the addresses of the records that are not California and not a county', () => {
+    const addresses = register.flatMap((record) =>
+      'links' in record && record.kind !== 'county' && record.id !== 'california'
+        ? record.links.map((link) => link.url)
+        : [],
     )
-    expect(new Set(addresses).size).toBe(8)
+    expect(addresses.toSorted()).toEqual([ADDRESS_FOOD, ADDRESS_DIRECTORY].toSorted())
+    expect(new Set(addresses).size).toBe(2)
+    expect(validateRegister(register)).toEqual([])
   })
 
-  test('R8 and C15 no text string of any record holds a digit', () => {
+  test('RG10 no text string of a record that is not California and not a county holds a digit', () => {
     const texts: string[] = []
     const skip = [
       'id',
@@ -112,91 +176,112 @@ describe('the shipped register', () => {
         for (const [childKey, child] of Object.entries(value)) collect(child, childKey)
       }
     }
-    collect(register, '')
+    collect(
+      register.filter((record) => record.kind !== 'county' && record.id !== 'california'),
+      '',
+    )
     expect(texts.length).toBeGreaterThan(5)
     for (const text of texts) expect(text).not.toMatch(/\d/)
+  })
+
+  test('RG6 no county repeats the phone, mail or fax value of another, except the state line', () => {
+    const STATE_LINE = '8778473663'
+    const counties = countyRecords()
+    expect(counties).toHaveLength(58)
+    for (const first of counties) {
+      const own = waysOf(first, ['phone', 'mail', 'fax'])
+      const ownNumbers = new Set(own.flatMap(numbersIn))
+      const ownFax = new Set(waysOf(first, ['fax']).flatMap(numbersIn))
+      for (const second of counties) {
+        if (second.id === first.id) continue
+        const other = textOf(second)
+        const otherNumbers = new Set(numbersIn(other))
+        for (const number of ownNumbers) {
+          if (!otherNumbers.has(number)) continue
+          const allowed =
+            number === STATE_LINE &&
+            ['ca-modoc', 'ca-san-luis-obispo'].includes(first.id) &&
+            ['ca-modoc', 'ca-san-luis-obispo'].includes(second.id)
+          expect(allowed, `${first.id} and ${second.id} share ${number}`).toBe(true)
+        }
+        for (const number of ownFax)
+          expect(otherNumbers.has(number), `${first.id} fax ${number} in ${second.id}`).toBe(false)
+        for (const line of waysOf(first, ['mail'])) {
+          expect(other.includes(JSON.stringify(line).slice(1, -1)), `${first.id} mail line is in ${second.id}`).toBe(
+            false,
+          )
+        }
+      }
+    }
+    const holders = counties
+      .filter((record) => numbersIn(textOf(record)).includes(STATE_LINE))
+      .map((record) => record.id)
+    expect(holders).toEqual(['ca-modoc', 'ca-san-luis-obispo'])
   })
 })
 
 describe('routes and route', () => {
-  test('R3 routes lists three choices', () => {
-    const list = routes('2026-12-02')
-    expect(list.map((choice) => choice.id)).toEqual(['san-mateo', 'indiana', 'somewhere-else'])
-    expect(list[0]).toMatchObject({
-      place: 'San Mateo County, California',
+  test('RG2 routes lists two choices', () => {
+    const list = routes('2026-12-03')
+    expect(list.map((choice) => choice.id)).toEqual(['california', 'somewhere-else'])
+    expect(list[0]).toEqual({
+      id: 'california',
+      place: 'California',
       program: 'CalFresh',
       tierHeading: 'Reviewed application navigation',
+      lines: [
+        "Enter your ZIP code or choose your county. You see the ways to apply that the county's own page states.",
+      ],
     })
-    expect(list[1]).toMatchObject({ place: 'Indiana', program: 'SNAP', tierHeading: 'Reviewed application navigation' })
-    expect(list[2]).toEqual({
+    expect(list[1]).toEqual({
       id: 'somewhere-else',
       place: 'Somewhere else',
       program: null,
       tierHeading: 'Official starting point only',
-      lines: [
-        'Open the USAGov state agency directory. Local steps are not reviewed here.',
-        'This choice also covers every other California county.',
-      ],
+      lines: [CHOOSER_LINE_ONE, CHOOSER_LINE_TWO],
     })
   })
 
-  test('R4 route gives the San Mateo view', () => {
-    const result = route('san-mateo', '2026-12-02')
-    if (result === null || !('channels' in result) || !('proofReturn' in result)) throw new Error('expected maintained')
-    expect(result).toMatchObject({ view: 'maintained' })
-    expect(result.channels.map((channel) => channel.id)).toEqual(['online', 'mail', 'phone', 'fax', 'in-person'])
-    for (const channel of result.channels) expect(channel.link.url).toBe(SM_APPLY)
-    expect(result.proofReturn?.heading).toBe('If the county asks for proof')
-    expect(result.proofReturn?.lines).toHaveLength(7)
-    expect(result.proofReturn?.links.map((link) => link.url)).toEqual([SM_VERIFY, SM_OFFICES])
-    expect(result.beforeTrip).toHaveLength(3)
-    expect(result.foodNow.link.url).toBe(SECOND_HARVEST)
-    expect(result.sourceIndex).toHaveLength(4)
-    expect(result.sourceIndex[0]?.id).toBe('sm-apply')
-    expect(result.head.checkedLine).toBe('Official sources checked November 25 2026.')
-  })
-
-  test('R5 route gives the Indiana view', () => {
-    const result = route('indiana', '2026-12-02')
+  test('RG3 route gives the California view', () => {
+    const result = route('california', '2026-12-03')
     if (result === null || !('channels' in result)) throw new Error('expected channels')
     expect(result).toMatchObject({ view: 'maintained' })
-    expect(result.channels.map((channel) => channel.id)).toEqual(['online', 'paper-form', 'in-person'])
-    expect(result.channels.map((channel) => channel.link.url)).toEqual([IN_SNAP, IN_FORMS, IN_SNAP])
-    expect(result.foodNow.link.url).toBe(ADDRESS_FOOD)
-    expect(result.sourceIndex).toHaveLength(3)
-    expect(result.sourceIndex[0]?.id).toBe('in-snap')
+    expect(result.head.place).toBe('California')
+    expect(result.channels[0]?.id).toBe('online')
+    expect(result.foodNow.link.url).toBe(CALIFORNIA_FOOD_FINDER)
+    expect(result.sourceIndex[0]?.id).toBe('state-calfresh')
   })
 
-  test('R6 Indiana carries no proof-return detail', () => {
-    const record = register.find((candidate) => candidate.id === 'indiana')
-    expect(record?.proofReturn).toBeNull()
-    const view = route('indiana', '2026-12-02')
-    expect(view !== null && 'proofReturn' in view ? view.proofReturn : null).toBeNull()
-    const text = JSON.stringify({ ...record, links: undefined }).toLowerCase()
-    for (const word of ['envelope', 'fax', 'upload', 'verification address', 'postage', 'regional office']) {
+  test('RG4 route gives the Somewhere else view, version 2', () => {
+    const result = route('somewhere-else', '2026-12-03')
+    if (result === null || !('channels' in result)) throw new Error('expected channels')
+    expect(result).toMatchObject({ view: 'entryOnly' })
+    expect(result.head.version).toBe(2)
+    expect(result.intro).toEqual([
+      "This site has no reviewed local steps for your place. It does not borrow another county's or another state's instructions.",
+      'The official USAGov directory lists the social services agency for each state. Start there to find where food assistance is handled where you live.',
+    ])
+    expect(result.channels.map((channel) => channel.id)).toEqual(['directory'])
+    expect(result.channels[0]?.link.url).toBe(ADDRESS_DIRECTORY)
+    expect(routes('2026-12-03')[1]?.lines[1]).toBe(CHOOSER_LINE_TWO)
+  })
+
+  test('RG5 Somewhere else holds nothing of California, and the word California once', () => {
+    const text = recordText('somewhere-else')
+    for (const word of ['calfresh', 'benefitscal', 'san mateo', 'indiana', 'second harvest']) {
       expect(text).not.toContain(word)
     }
+    expect(text.match(/california/g)).toHaveLength(1)
+    expect(text).toContain(CHOOSER_LINE_TWO.toLowerCase())
   })
 
-  test('R7 no county inherits San Mateo, and San Mateo holds nothing of Indiana', () => {
-    for (const id of ['indiana', 'somewhere-else']) {
-      for (const word of ['san mateo', 'smcgov', 'calfresh', 'benefitscal', 'second harvest', 'shfb']) {
-        expect(recordText(id)).not.toContain(word)
-      }
-    }
-    for (const word of ['in.gov', 'indiana']) expect(recordText('san-mateo')).not.toContain(word)
-  })
-
-  test('R9 San Mateo is current on day 30 and a fallback on day 31', () => {
-    expect(route('san-mateo', '2026-12-25')).toMatchObject({ view: 'maintained' })
-    const stale = route('san-mateo', '2026-12-26')
-    expect(stale).toMatchObject({
-      view: 'staleFallback',
-      warning:
-        'The steps for this place were last checked on November 25 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
-    })
-    expect(stale !== null && 'sourceIndex' in stale ? stale.sourceIndex : []).toHaveLength(4)
-    for (const key of ['channels', 'proofReturn', 'beforeTrip', 'foodNow']) expect(stale).not.toHaveProperty(key)
+  test('U7 California and a county are current on day 30 and a fallback on day 31', () => {
+    const warning =
+      'The steps for this place were last checked on December 3 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
+    expect(route('california', '2027-01-02')).toMatchObject({ view: 'maintained' })
+    expect(countyView('ca-alameda', '2027-01-02')).toMatchObject({ view: 'county' })
+    expect(route('california', '2027-01-03')).toMatchObject({ view: 'staleFallback', warning })
+    expect(countyView('ca-alameda', '2027-01-03')).toMatchObject({ view: 'staleFallback', warning })
   })
 
   test('C5 route gives the entry-only view', () => {
@@ -317,14 +402,26 @@ describe('validateRegister', () => {
 })
 
 describe('checkContent', () => {
-  test('R10 and C13 report a stale record, never a withdrawn one, and a date after today', () => {
+  test('RG11 report a stale record, never a withdrawn one, and a date after today', () => {
     expect(checkContent('2026-12-25')).toEqual([])
-    const ids = ['san-mateo', 'indiana', 'somewhere-else']
-    expect(checkContent('2026-12-26')).toEqual(
-      ids.map((id) => ({ kind: 'stale', id, checked: '2026-11-25', daysOld: 31 })),
-    )
+    expect(checkContent('2026-12-26')).toEqual([
+      { kind: 'stale', id: 'somewhere-else', checked: '2026-11-25', daysOld: 31 },
+    ])
+    expect(checkContent('2027-01-02')).toEqual([
+      { kind: 'stale', id: 'somewhere-else', checked: '2026-11-25', daysOld: 38 },
+    ])
+    const stale = checkContent('2027-01-03')
+    expect(stale).toHaveLength(60)
+    expect(stale.every((problem) => problem.kind === 'stale')).toBe(true)
+    expect(stale.map((problem) => problem.id)).toEqual(['california', ...COUNTY_IDS, 'somewhere-else'])
+    expect(stale.map((problem) => ('daysOld' in problem ? problem.daysOld : -1))).toEqual([
+      ...Array.from({ length: 59 }, () => 31),
+      39,
+    ])
+    const early = checkContent('2026-11-20')
+    expect(early).toHaveLength(60)
+    expect(early.every((problem) => problem.kind === 'checkedAfterToday')).toBe(true)
     expect(checkContent('2026-12-26', [planted({ withdrawn: true })])).toEqual([])
-    expect(checkContent('2026-11-20')).toEqual(ids.map((id) => ({ kind: 'checkedAfterToday', id })))
   })
 })
 

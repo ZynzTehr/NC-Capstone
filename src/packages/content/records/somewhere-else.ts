@@ -4,7 +4,7 @@ import type { RouteRecord } from '../types.ts'
 export const somewhereElse: RouteRecord = {
   kind: 'route',
   id: 'somewhere-else',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'state-directory',
   links: [
@@ -28,7 +28,7 @@ export const somewhereElse: RouteRecord = {
   program: null,
   chooserLines: [
     'Open the USAGov state agency directory. Local steps are not reviewed here.',
-    'This choice also covers every other California county.',
+    'This choice is for places outside California.',
   ],
   intro: [
     "This site has no reviewed local steps for your place. It does not borrow another county's or another state's instructions.",

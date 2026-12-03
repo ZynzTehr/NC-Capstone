@@ -95,7 +95,9 @@ function ShellBody(): ReactElement {
 
   const navigate = useCallback<Navigate>(
     (to, subject) => {
-      const merged = mergeSubject(subject)
+      // A county card belongs to the food screen it was shown on. Leaving that screen for any other forgets it, so a
+      // Back to the food screen shows no card unless a preview's own way back names one.
+      const merged = mergeSubject(to === 'food' ? subject : { county: null, ...subject })
       const def = screens[to]
       const target: ScreenId = def !== undefined && def.canShow(merged) ? to : 'start'
       if (target !== view.screen) pushEntry(target, loadId)

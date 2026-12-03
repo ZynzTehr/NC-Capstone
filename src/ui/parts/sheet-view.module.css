@@ -78,6 +78,7 @@
 .hint {
   display: block;
   font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .fields {

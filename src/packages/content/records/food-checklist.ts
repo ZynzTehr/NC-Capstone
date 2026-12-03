@@ -1,5 +1,5 @@
 // src/packages/content/records/food-checklist.ts
-// The strings of the food checklist and the route card. One checklist serves all three places.
+// The strings of the food checklist and the route card. One checklist serves every place.
 export const foodChecklistTitle = 'Before I go for food: checklist'
 export const foodChecklistIntro = 'Check each of these before you travel. Write what you find.'
 export const foodChecklistRows: string[] = [

@@ -16,7 +16,11 @@ export function Routes(): ReactElement {
       <p>{chooserIntro}</p>
       {choices.map((choice) => (
         <div key={choice.id} className={styles.block}>
-          <button type="button" className={controls.choice} onClick={() => navigate('food', { place: choice.id })}>
+          <button
+            type="button"
+            className={controls.choice}
+            onClick={() => navigate('food', { place: choice.id, county: null })}
+          >
             {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
           </button>
           <p className={styles.tier}>{choice.tierHeading}</p>
