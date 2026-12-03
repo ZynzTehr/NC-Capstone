@@ -8,6 +8,14 @@ This file is longer than one read in most agent tools, so read it to the end. Op
 
 ## Revised Plan
 
+### 2026-12-03: The project ends Thu Dec 10
+
+The owner's words: "the whole project, there is other things i want to add change, but lets focus on finishing this and the foodbank stuff today". The whole project now ends Thu 2026-12-10, a day earlier than the Fri Dec 11 deadline below. Gate 3 is already set for Dec 10, so it is now the last day. The feature freeze date is not yet reset; ticket 42's question 21 asks the owner. Tickets 39 to 41 (food assistance) are built first, on 2026-12-03, and ticket 42 follows once the owner approves it. The owner has further changes to raise after these.
+
+### 2026-12-03: Proposed, not decided: calendar money picture and shorter text
+
+Ticket 42 (`issues/42-calendar-money-picture-and-shorter-text.md`) is a draft that turns the owner-reviewed mockup of 2026-12-02 into buildable work. It is `ready-for-human`: it waits on the owner's answers to five blocking questions and approval of its strings. Nothing in it is a decision yet. The owner said the whole project now ends Thu Dec 10; this entry changes no date in the plan, and the coordinator records the date change. Ticket 42's Question 21 asks what it does to the feature freeze (Tue Dec 8) and ticket 35. Tickets 39 to 41 still go first.
+
 ### 2026-12-03: Browser read of 15 counties
 
 Later on 2026-12-03 the owner read 15 county CalFresh pages in their own browser (Claude in Chrome). This entry changes the entry below, "2026-12-03: California-wide food assistance". Where the two disagree, this one wins, and tickets 39, 40 and 41 are written from both.

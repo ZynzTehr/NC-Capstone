@@ -2,7 +2,7 @@
 
 **What to build:** One table, named `acceptance`, with a row for each of the PRD's 12 acceptance checks, AC1 to AC12. Each row names the suites that ran and passed on one commit of the finished build, the figures those suites assert, and what cannot be verified. A check with missing evidence reads "unverified", never "pass". The ticket also repeats the performance lab run that ticket 12 built, on the same commit, and records the owner's paper walkthrough for AC12. It builds no feature and changes no test, no expected value and no wording. Where a suite fails, the defect is fixed in the ticket that owns the suite and the walk starts again.
 
-**Blocked by:** 12, 24, 30, 31, 32, 33
+**Blocked by:** 12, 24, 30, 31, 32, 33, 42
 
 **Status:** ready-for-human
 

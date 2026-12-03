@@ -2,7 +2,7 @@
 
 **What to build:** Gate 3, the review that closes the build. Nothing is built here. The owner sees each of the PRD's 12 acceptance checks either evidenced or listed as unverified, walks the three core paths by hand on the demonstration address, and signs off. The owner's re-read of every official source is ticket 32, and this ticket records it. The gate runs in the order the spec gives: the project check, then the same check in a clean clone of the gate commit, a drift report, the tier 3 review by several reviewers, the owner's read of the fixed words, the deploy on the owner's word, the live checks, the owner's walk and hand passes, the evidence and the sign-off, and last the merge to `main`, the push and the tag, each only on the owner's word. An agent runs the commands, gathers the evidence and fills in the tables below. Only the owner gives the word for a deploy, a push, a merge and a tag, does the hand passes, reads the fixed words and signs off. A defect found at this gate is fixed under the ticket that owns the failing check, and the gate starts again at step 1.
 
-**Blocked by:** 11, 12, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 39, 40, 41
+**Blocked by:** 11, 12, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 39, 40, 41, 42
 
 **Status:** ready-for-human
 

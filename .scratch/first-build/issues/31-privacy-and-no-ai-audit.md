@@ -2,7 +2,7 @@
 
 **What to build:** Proof, on the finished build, that nothing a person types leaves the page or is kept, and that the site works with no AI of any kind. The seeded journey from ticket 02 is run over every screen of the closed screen list, with every other host aborted and the eight named model hosts blocked and counted. A set of browser tests then proves that the entry screen's unreviewed draft is held in the one real draft slot, that every leave rule and Clear my work reach it, and that the other places that hold unsaved typing are dropped with it. A security audit reads the build against the nine product invariants and writes one line for each. The same suite can be run against the live address by one named command that reads one environment variable, which Gate 3 does after the deploy and which `vp run check` never does.
 
-**Blocked by:** 16, 17, 18, 19, 20, 21, 22, 26, 27, 28, 29, 30, 39, 40
+**Blocked by:** 16, 17, 18, 19, 20, 21, 22, 26, 27, 28, 29, 30, 39, 40, 42
 
 **Status:** ready-for-agent
 
