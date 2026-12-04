@@ -8,6 +8,7 @@ import { californiaRecord } from './records/california.ts'
 import { caAlpine } from './records/counties/alpine.ts'
 import { caAlameda } from './records/counties/alameda.ts'
 import { californiaCounties } from './records/counties/index.ts'
+import { checkedDate } from './register-dates.ts'
 
 const GETCALFRESH_ADDRESS = 'https://cdss.ca.gov/inforesources/cdss-programs/calfresh-outreach/getcalfresh-transition'
 const S16 =
@@ -229,7 +230,7 @@ describe('CA3 to CA6 the statewide record', () => {
           url: GETCALFRESH_ADDRESS,
         },
       ],
-      checked: '2026-12-03',
+      checked: checkedDate('california'),
       status: 'currentGuidance',
       applicability: {
         state: 'California',
@@ -387,7 +388,6 @@ describe('CA7 to CA10 the 58 county records', () => {
         program: 'CalFresh',
         owner: 'project owner',
         version: 1,
-        checked: '2026-12-03',
         withdrawn: false,
       })
       expect(record.place).toBe(`${record.name}, California`)
@@ -870,9 +870,9 @@ describe('CA12 the pinned values', () => {
       ['ca-riverside', 'Department of Public Social Services'],
     ]
     for (const [id, agency] of agencies) {
-      expect(county(id)).toMatchObject({ agency, checked: '2026-12-03', version: 1 })
+      expect(county(id)).toMatchObject({ agency, version: 1 })
     }
-    for (const pin of PINNED) expect(county(pin.id)).toMatchObject({ checked: '2026-12-03', version: 1 })
+    for (const pin of PINNED) expect(county(pin.id)).toMatchObject({ version: 1 })
   })
 })
 

@@ -1,7 +1,8 @@
 // e2e/guest-paths.spec.ts
 // Browser suite guest-paths: rows G1 to G10, the paths a person can finish with nothing typed.
 // The clock is fixed at 2026-12-02 and window.print is stubbed. Controls are found by role and name.
-import { register } from '../src/packages/content/index.ts'
+import { longDate, register } from '../src/packages/content/index.ts'
+import { checkedDate } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
@@ -143,7 +144,9 @@ test.describe('guest paths at 360px', () => {
     await expect(href(page, COUNTY_PAGE).first()).toBeVisible()
     await expect(href(page, BENEFITSCAL).first()).toBeVisible()
     await expect(href(page, FOOD_FINDER)).toBeVisible()
-    await expect(page.locator('main').getByText('Official sources checked December 3 2026.')).toBeVisible()
+    await expect(
+      page.locator('main').getByText(`Official sources checked ${longDate(checkedDate('ca-san-mateo'))}.`),
+    ).toBeVisible()
   })
 
   test('G4 an outside link opens one bare request in a new tab and leaves the example alone', async ({

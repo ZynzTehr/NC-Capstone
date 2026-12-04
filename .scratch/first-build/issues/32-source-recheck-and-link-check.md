@@ -4,7 +4,11 @@
 
 **Blocked by:** 17, 22, 30, 39, 40, 41
 
-**Status:** ready-for-human
+**Status:** claimed
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-04 (Part A; the owner's reads follow on or after 2026-12-09)
+
+**Baseline:** 373c280bf83a8e1cfda9094b96ec1a6b39468b1f
 
 **Phase:** 3
 
@@ -289,3 +293,14 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 ## Questions for the owner
 
 Owner questions 3, 4 and 9 of the spec entry of 2026-12-03 bear on this ticket: whether the research's read is enough for the first showing, whether the re-check script is approved, and how many of the California addresses the owner opens by hand. This ticket is built on the defaults in this note and in Part C.
+
+## Comments
+- Part A done 2026-12-04; Parts B and C are the owner's, on or after 2026-12-09.
+  - `vp run check` exit 0 before and after with the same record dates and versions: 1518, then 1527 unit tests (the nine D rows); Chromium 516 passed, 2 skipped; WebKit 514 passed, 4 skipped.
+  - The register holds 61 records, not 66: `california`, 58 counties, `somewhere-else` and `timing-request`. Two are dated 2026-11-25 and 59 are dated 2026-12-03. The five others belong to the deferred tickets 19, 20 and 21.
+  - `register-dates.ts` reuses `isStale` and holds no copy of the 31-day rule. Rows D1-D9 pass.
+  - Tests that read a shipped date now derive it from the register (patterns 1-4).
+  - T2 holds.
+  - T3, a trial restamp, was not run. The tool's permission check denied the bulk edit of the record files, so it was not retried. It runs for real when the owner's reads restamp the records.
+  - Coordinator's ruling, under the owner's standing instruction: the plain 2026-12-03 clocks in the listed tests stay. A record checked after the clock is not stale, so they keep passing after a restamp, and T3 at restamp time proves it.
+  - The ZIP table's own checked date and the runbook's 2027-01-02 sentence are outside the register and stay.

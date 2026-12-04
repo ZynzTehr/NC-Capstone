@@ -3,6 +3,8 @@
 // The clock is fixed at 2026-12-03 with page.clock.setFixedTime, except in rows K18 and K19, which set their own.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { siteUrl } from '../app.config.ts'
+import { longDate } from '../src/packages/content/dates.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
@@ -33,8 +35,21 @@ const S16 =
   'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
 const S19 = 'The county decides eligibility and timing.'
 const S20 = 'Opening a link is not applying.'
-const STALE =
-  'The steps for this place were last checked on December 3 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
+const staleSteps = (id: string) =>
+  `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`
+const checkedLineOf = (id: string) => `Official sources checked ${longDate(checkedDate(id))}.`
+/** An Alameda card reads the statewide record too, so a clock for the card must suit both records. */
+const LAST_CURRENT_BOTH = [lastCurrentDay('california'), lastCurrentDay('ca-alameda')].toSorted()[0] ?? ''
+const FIRST_STALE_BOTH = [firstStaleDay('california'), firstStaleDay('ca-alameda')].toSorted().at(-1) ?? ''
+/** The county's warning and the statewide warning, each once, or the one text twice when the two records share a date. */
+async function expectBothWarnings(page: Page): Promise<void> {
+  const warnings = [staleSteps('ca-alameda'), staleSteps('california')]
+  for (const warning of new Set(warnings)) {
+    await expect(main(page).getByText(warning, { exact: true })).toHaveCount(
+      warnings.filter((text) => text === warning).length,
+    )
+  }
+}
 const LIMITS =
   'This card is not an official form. Submitted does not mean accepted. The agency decides eligibility and timing.'
 const CHECK_ROWS = [
@@ -674,7 +689,7 @@ test('K16 the route card of San Mateo County previews and prints', async ({ page
   const parts = [
     SAN_MATEO_TITLE,
     'Reviewed application navigation',
-    'Official sources checked December 3 2026.',
+    checkedLineOf('ca-san-mateo'),
     'County of San Mateo Human Services Agency',
     'Ways to apply',
     'Online',
@@ -741,7 +756,7 @@ test('K17 Back to food assistance shows the county card with no chip and an empt
 })
 
 test('K18 on day 31 a county and the state show their warnings in place of their ways', async ({ page, a11y }) => {
-  await openCalifornia(page, '2027-01-03')
+  await openCalifornia(page, FIRST_STALE_BOTH)
   await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Print the food checklist', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 2, name: 'Food needed before benefits arrive' })).toHaveCount(0)
@@ -749,8 +764,8 @@ test('K18 on day 31 a county and the state show their warnings in place of their
   await page.keyboard.type('Alameda')
   await expect(card(page, 'Alameda County')).toBeVisible()
   await expect(countyList(page)).toBeFocused()
-  await expect(main(page).getByText(STALE, { exact: true })).toHaveCount(2)
-  await expect(main(page).getByText('Official sources checked December 3 2026.', { exact: true })).toBeVisible()
+  await expectBothWarnings(page)
+  await expect(main(page).getByText(checkedLineOf('ca-alameda'), { exact: true })).toBeVisible()
   await expect(main(page).getByRole('button', { name: 'Show the options', exact: true })).toHaveCount(0)
   await expect(main(page).locator('li > p:first-child')).toHaveCount(0)
   await expect(main(page).getByText('Alameda County Social Services Agency')).toHaveCount(0)
@@ -778,7 +793,7 @@ test('K18 on day 31 a county and the state show their warnings in place of their
   await expect(heading(page, 'Food assistance route: Alameda County, California · CalFresh')).toBeFocused()
   await expectSheetText(page, [
     'Food assistance route: Alameda County, California · CalFresh',
-    STALE,
+    staleSteps('ca-alameda'),
     'Official sources',
     'My notes',
   ])
@@ -790,10 +805,10 @@ test('K18 on day 31 a county and the state show their warnings in place of their
 
 test('K19 day 30 shows the steps, and the clock is read again each time the screen opens', async ({ page, a11y }) => {
   a11y.notApplicable('K19 repeats screens that K9 and K18 check')
-  await openCard(page, 'Alameda County', '2027-01-02')
+  await openCard(page, 'Alameda County', LAST_CURRENT_BOTH)
   await expect(main(page).getByText(/more than 30 days ago/)).toHaveCount(0)
   await expect(main(page).getByRole('link', { name: linkText('Open BenefitsCal') })).toBeVisible()
-  await page.clock.setFixedTime(new Date('2027-01-03T12:00:00'))
+  await page.clock.setFixedTime(new Date(`${FIRST_STALE_BOTH}T12:00:00`))
   await tabTo(page, 'Choose a different place')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
@@ -801,7 +816,7 @@ test('K19 day 30 shows the steps, and the clock is read again each time the scre
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Start food assistance')).toBeFocused()
   await chooseCounty(page, 'Alameda County')
-  await expect(main(page).getByText(STALE, { exact: true })).toHaveCount(2)
+  await expectBothWarnings(page)
   await expect(main(page).getByRole('link', { name: linkText('Open BenefitsCal') })).toHaveCount(0)
 })
 
@@ -1086,21 +1101,11 @@ test('K32 the food checklist for California with and without a county, and for S
     await writePdf(page, browserName, file)
   }
   await openCard(page, 'Alameda County')
-  await check('California', 'Official sources checked December 3 2026.', FOOD_FINDER, 'food-checklist-california.pdf')
+  await check('California', checkedLineOf('california'), FOOD_FINDER, 'food-checklist-california.pdf')
   await openCalifornia(page)
-  await check(
-    'California',
-    'Official sources checked December 3 2026.',
-    FOOD_FINDER,
-    'food-checklist-california-no-county.pdf',
-  )
+  await check('California', checkedLineOf('california'), FOOD_FINDER, 'food-checklist-california-no-county.pdf')
   await openElsewhere(page)
-  await check(
-    'Somewhere else',
-    'Official sources checked November 25 2026.',
-    EMERGENCY,
-    'food-checklist-somewhere-else.pdf',
-  )
+  await check('Somewhere else', checkedLineOf('somewhere-else'), EMERGENCY, 'food-checklist-somewhere-else.pdf')
 })
 
 test('K33 Back after choosing another place shows the place the holder has', async ({ page, a11y }) => {
@@ -1123,8 +1128,8 @@ test('K33 Back after choosing another place shows the place the holder has', asy
 
 test('K34 a checklist button pressed after the state went stale lands on Start', async ({ page, a11y }) => {
   a11y.notApplicable('K34 repeats screens that K2 and K18 check')
-  await openCalifornia(page, '2027-01-02')
-  await page.clock.setFixedTime(new Date('2027-01-03T12:00:00'))
+  await openCalifornia(page, lastCurrentDay('california'))
+  await page.clock.setFixedTime(new Date(`${firstStaleDay('california')}T12:00:00`))
   await tabTo(page, 'Print the food checklist')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'What do you need today?')).toBeFocused()

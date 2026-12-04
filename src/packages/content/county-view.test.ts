@@ -1,10 +1,11 @@
 // src/packages/content/county-view.test.ts
 // Unit suite county-view: rows CV1 to CV12 of ticket 39. Every expected value is a literal from the ticket or the research.
 import { describe, expect, test } from 'vite-plus/test'
-import { californiaRecords, checkContent, countyChoices, countyView } from './index.ts'
+import { californiaRecords, checkContent, countyChoices, countyView, longDate } from './index.ts'
 import type { CountyRecord, CountyView } from './index.ts'
 import { caAlpine } from './records/counties/alpine.ts'
 import { caAlameda } from './records/counties/alameda.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 
 const S12 = "For other ways, check the county's CalFresh page:"
 const S13 = "For other ways, find your county's office on the state's county list:"
@@ -12,10 +13,8 @@ const S14 = "This county's own phone, mail, fax and office details are not in ou
 const S15 = "This county's page does not say how to send proof. Ask the county how it takes proof."
 const S16 =
   'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
-const STALE =
-  'The steps for this place were last checked on December 3 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
-const STALE_ENTRY =
-  'These links were last checked on December 3 2026. That is more than 30 days ago. The official pages may have changed.'
+const staleSteps = (id: string) =>
+  `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`
 const WITHDRAWN = 'This route is closed to new use on this site. The official sources are listed below.'
 const TODAY = '2026-12-03'
 
@@ -68,7 +67,7 @@ describe('countyView', () => {
       place: 'Alameda County, California',
       program: 'CalFresh',
       tier: 'maintainedGuide',
-      checkedLine: 'Official sources checked December 3 2026.',
+      checkedLine: `Official sources checked ${longDate(checkedDate('ca-alameda'))}.`,
     })
     expect(result.rows.map((row) => row.id)).toEqual(['phone', 'mail', 'fax', 'in-person'])
     expect(result.rows.map((row) => row.label)).toEqual(['Phone', 'Mail', 'Fax', 'In person'])
@@ -171,9 +170,9 @@ describe('countyView', () => {
   })
 
   test('CV7 current on day 30 and a fallback on day 31', () => {
-    expect(countyView('ca-alameda', '2027-01-02')).toMatchObject({ view: 'county' })
-    const stale = countyView('ca-alameda', '2027-01-03')
-    expect(stale).toMatchObject({ view: 'staleFallback', warning: STALE })
+    expect(countyView('ca-alameda', lastCurrentDay('ca-alameda'))).toMatchObject({ view: 'county' })
+    const stale = countyView('ca-alameda', firstStaleDay('ca-alameda'))
+    expect(stale).toMatchObject({ view: 'staleFallback', warning: staleSteps('ca-alameda') })
     if (stale === null || !('sourceIndex' in stale)) throw new Error('expected a source index')
     expect(stale.sourceIndex.map((link) => link.id)).toEqual(['page', 'source-a', 'source-b', 'offices'])
     expect(stale.sourceIndex[0]?.url).toBe(
@@ -203,17 +202,19 @@ describe('countyView', () => {
         },
       },
     })
-    expect(countyView('ca-fixture-entry-only', '2027-01-03', fixture)).toMatchObject({
-      view: 'county',
-      rows: [],
-      noDetailsLine: S14,
-      warning: STALE_ENTRY,
-    })
+    expect(countyView('ca-fixture-entry-only', firstStaleDay('ca-fixture-entry-only', fixture), fixture)).toMatchObject(
+      {
+        view: 'county',
+        rows: [],
+        noDetailsLine: S14,
+        warning: `These links were last checked on ${longDate(checkedDate('ca-fixture-entry-only', fixture))}. That is more than 30 days ago. The official pages may have changed.`,
+      },
+    )
   })
 
   test('CV9 a withdrawn county shows its notice on every day', () => {
     const withdrawn = [{ ...caAlameda, withdrawn: true }]
-    for (const today of [TODAY, '2027-01-02', '2027-01-03']) {
+    for (const today of [TODAY, lastCurrentDay('ca-alameda'), firstStaleDay('ca-alameda')]) {
       const result = countyView('ca-alameda', today, withdrawn)
       expect(result).toMatchObject({ view: 'withdrawn', notice: WITHDRAWN })
       expect(result).toHaveProperty('sourceIndex')
@@ -230,13 +231,16 @@ describe('countyView', () => {
 
 describe('checkContent', () => {
   test('CV11 current on day 0 and day 30, 59 stale on day 31, none when withdrawn, 59 dated ahead', () => {
-    expect(checkContent(TODAY, californiaRecords)).toEqual([])
-    expect(checkContent('2027-01-02', californiaRecords)).toEqual([])
-    const stale = checkContent('2027-01-03', californiaRecords)
-    expect(stale).toHaveLength(59)
-    for (const problem of stale) expect(problem).toMatchObject({ kind: 'stale', checked: TODAY, daysOld: 31 })
+    expect(californiaRecords).toHaveLength(59)
     const withdrawn = californiaRecords.map((record) => ({ ...record, withdrawn: true }))
-    expect(checkContent('2027-01-03', withdrawn)).toEqual([])
+    for (const { id } of californiaRecords) {
+      const problemsOf = (today: string, from = californiaRecords) =>
+        checkContent(today, from).filter((p) => p.id === id)
+      expect(problemsOf(checkedDate(id)), id).toEqual([])
+      expect(problemsOf(lastCurrentDay(id)), id).toEqual([])
+      expect(problemsOf(firstStaleDay(id)), id).toEqual([{ kind: 'stale', id, checked: checkedDate(id), daysOld: 31 }])
+      expect(problemsOf(firstStaleDay(id), withdrawn), id).toEqual([])
+    }
     const early = checkContent('2026-12-02', californiaRecords)
     expect(early).toHaveLength(59)
     for (const problem of early) expect(problem.kind).toBe('checkedAfterToday')

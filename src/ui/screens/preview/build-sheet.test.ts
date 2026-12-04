@@ -2,6 +2,7 @@
 // Rows for sheetCanShow and copyCanShow, row EU16 of ticket 38 for wayBack, and rows U3 to U6 of ticket 40.
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
+import { firstStaleDay } from '../../../packages/content/register-dates.ts'
 import {
   apply,
   danaAsked37Session,
@@ -46,7 +47,7 @@ describe('sheetCanShow', () => {
     expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'somewhere-else' }))).toBe(true)
   })
   test('a stale checklist subject is false and a stale county route card is true', () => {
-    vi.setSystemTime(new Date('2027-01-03T12:00:00'))
+    vi.setSystemTime(new Date(`${firstStaleDay('california')}T12:00:00`))
     expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'california' }))).toBe(false)
     expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'ca-san-mateo' }))).toBe(true)
   })

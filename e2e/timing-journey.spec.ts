@@ -4,6 +4,8 @@
 // The money picture shows the calendar of ticket 42, so a day's figure is read from its list form.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
+import { longDate } from '../src/packages/content/dates.ts'
+import { checkedDate, firstStaleDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
@@ -35,8 +37,7 @@ const DAILY_LINE =
   'This cost repeats every day, so it cannot be moved or split here. Its dates and amount stay as they are.'
 const COURT_NOTE =
   'A court-ordered payment, or one I am not sure about, keeps its date and amount. A request here does not change it.'
-const STALE_WARNING =
-  'The suggested words on this page were last checked on November 25 2026. That is more than 30 days ago. Read them again before you use them.'
+const STALE_WARNING = `The suggested words on this page were last checked on ${longDate(checkedDate('timing-request'))}. That is more than 30 days ago. Read them again before you use them.`
 const FIXED = 'These dates are fixed because a sheet was printed with them.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -751,7 +752,7 @@ test('J23 the wording box cuts at 12 lines and 600 characters with no message', 
 })
 
 test('J24 a stale record keeps its words and shows the warning once', async ({ page, a11y }) => {
-  await loadDana(page, '2026-12-26T12:00:00')
+  await loadDana(page, `${firstStaleDay('timing-request')}T12:00:00`)
   await openRequest(page, FAMILY)
   const warning = page.getByText(STALE_WARNING, { exact: true })
   await expect(warning).toHaveCount(1)

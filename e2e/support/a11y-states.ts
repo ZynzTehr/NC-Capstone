@@ -3,6 +3,7 @@
 // window.print to count calls, as the week-sheet suite does. Reaching a screen here uses mouse clicks. The keyboard paths
 // are in the suite itself.
 import { name } from '../../app.config.ts'
+import { firstStaleDay } from '../../src/packages/content/register-dates.ts'
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
 import { entryCounter } from './entry-count.ts'
@@ -103,9 +104,8 @@ export const z4 = (page: Page) => loadExample(page, '2026-12-01', "Dana's exampl
 export const z5 = (page: Page) => loadExample(page, '2026-12-01', "Renee's example")
 /** Z6: Z0 with the clock of Z1, so Day 1 is `Day 1, Tue Dec 1`. */
 export const z6 = (page: Page) => openAt(page, '2026-12-01')
-/** Z7: Dana's example on 2026-12-26, so Day 1 is `Day 1, Sat Dec 26`. The record `timing-request` was checked on
- *  2026-11-25, so on this date it is 31 days old and stale. */
-export const z7 = (page: Page) => loadExample(page, '2026-12-26', "Dana's example")
+/** Z7: Dana's example on the first day the record `timing-request` is stale, so Day 1 is that day. */
+export const z7 = (page: Page) => loadExample(page, firstStaleDay('timing-request'), "Dana's example")
 
 /** Plants the one title failure and opens About and limits with the keyboard, as `openErrorScreen` of
  *  `e2e/start.spec.ts` does. The error screen then shows. */

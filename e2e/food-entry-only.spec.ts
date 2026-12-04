@@ -1,6 +1,8 @@
 // e2e/food-entry-only.spec.ts
 // Browser suite food-entry-only: rows F1 to F14, at 360 by 740, with the clock fixed at 2026-12-02 unless a row says otherwise.
 import { name } from '../app.config.ts'
+import { longDate } from '../src/packages/content/dates.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
@@ -12,14 +14,14 @@ const FOOD_PAGE = 'https://www.usa.gov/emergency-food-assistance'
 const DIRECTORY_TEXT = 'Open the official state agency directory (opens the official site in a new tab)'
 const FOOD_TEXT = 'Open USAGov emergency food help (opens the official site in a new tab)'
 const NOT_WORKING = 'Link not working? The official addresses are written out under Official sources on this page.'
-const STALE_WARNING =
-  'These links were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.'
+const CHECKED_LINE = `Official sources checked ${longDate(checkedDate('somewhere-else'))}.`
+const STALE_WARNING = `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 30 days ago. The official pages may have changed.`
 const NOTICE_LINES = [
   'The task buttons have not started in this browser.',
   'This site needs a newer browser with scripts turned on. Until then, these two official pages are a place to start.',
   "Find your state's social services agency on USAGov (opens the official site in a new tab)",
   'Find emergency food help on USAGov (opens the official site in a new tab)',
-  'Official sources checked November 25 2026.',
+  CHECKED_LINE,
 ]
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -107,7 +109,7 @@ test('F3 the food screen for Somewhere else', async ({ page, a11y }) => {
   const main = page.locator('main')
   await expect(main.getByText('Somewhere else', { exact: true })).toBeVisible()
   await expect(main.getByText('Official starting point only', { exact: true })).toBeVisible()
-  await expect(main.getByText('Official sources checked November 25 2026.')).toBeVisible()
+  await expect(main.getByText(CHECKED_LINE)).toBeVisible()
   await expect(main.getByText('You can start here without entering any money.')).toBeVisible()
   for (const line of [
     "This site has no reviewed local steps for your place. It does not borrow another county's or another state's instructions.",
@@ -242,7 +244,7 @@ test('F2 Back to start on the chooser returns to Start', async ({ page, a11y }) 
 })
 
 test('F9 a stale record keeps the links and shows the warning', async ({ page, a11y }) => {
-  await openChooser(page, '2026-12-26')
+  await openChooser(page, firstStaleDay('somewhere-else'))
   await expect(page.getByRole('button', { name: 'Somewhere else' })).toBeVisible()
   await tabTo(page, 'Somewhere else')
   await page.keyboard.press('Enter')
@@ -255,7 +257,7 @@ test('F9 a stale record keeps the links and shows the warning', async ({ page, a
 
 test('F10 on day 30 the food screen shows no warning', async ({ page, a11y }) => {
   a11y.notApplicable('F10 repeats the screen that F3 checks')
-  await openFood(page, '2026-12-25')
+  await openFood(page, lastCurrentDay('somewhere-else'))
   await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
 })
 

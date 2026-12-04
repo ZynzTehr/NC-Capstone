@@ -1,7 +1,8 @@
 // Unit suite action-summaries: rows H1 to H17 of ticket 22. Expected values are literals from the ticket rows.
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../content/banned-phrases'
-import { register } from '../content/index'
+import { longDate, register } from '../content/index'
+import { checkedDate, firstStaleDay, lastCurrentDay } from '../content/register-dates.ts'
 import type { Register } from '../content/index'
 import { apply, danaAsked37Session, danaExampleSession, type ActionInput, type Command, type Session } from '../domain'
 import {
@@ -19,6 +20,7 @@ import { checkLine, weekSheet, type WeekSheetOptions } from './week-sheet'
 
 const MINUS = '−'
 const FOOTER: SheetFooter = { siteUrl: 'site.invalid', printDate: '2026-12-03', versions: [] }
+const CHECKED_LINE = `Official sources checked ${longDate(checkedDate('california'))}.`
 const unknownDay = { kind: 'unknown' } as const
 const notDone = { reported: false, on: unknownDay } as const
 
@@ -205,7 +207,7 @@ describe('the week sheet with action summaries', () => {
         ],
       },
       { kind: 'fields', heading: 'Next official step: California', rows: [] },
-      { kind: 'paragraph', text: 'Official sources checked December 3 2026.' },
+      { kind: 'paragraph', text: CHECKED_LINE },
       primarySource,
       { kind: 'paragraph', text: 'The agency decides eligibility and timing. This site does not.' },
       { kind: 'paragraph', text: 'Money that becomes usable counts only after I count my balances again.' },
@@ -253,20 +255,19 @@ describe('the week sheet with action summaries', () => {
   })
 
   test('H8 past 30 days the next step shows the stale warning', () => {
-    const stale = nextSteps(build(BOTH, SIX, { ...FOOTER, printDate: '2027-01-03' }))
-    const section = sectionOf(build(BOTH, SIX, { ...FOOTER, printDate: '2027-01-03' }), 'actionSummaries')
-    const at = section.blocks.findIndex(
-      (b) => b.kind === 'paragraph' && b.text === 'Official sources checked December 3 2026.',
+    const stale = nextSteps(build(BOTH, SIX, { ...FOOTER, printDate: firstStaleDay('california') }))
+    const section = sectionOf(
+      build(BOTH, SIX, { ...FOOTER, printDate: firstStaleDay('california') }),
+      'actionSummaries',
     )
+    const at = section.blocks.findIndex((b) => b.kind === 'paragraph' && b.text === CHECKED_LINE)
     expect(stale).toHaveLength(1)
     expect(section.blocks[at + 1]).toEqual({
       kind: 'paragraph',
-      text: 'The steps for this place were last checked on December 3 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+      text: `The steps for this place were last checked on ${longDate(checkedDate('california'))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`,
     })
-    const fresh = sectionOf(build(BOTH, SIX, { ...FOOTER, printDate: '2027-01-02' }), 'actionSummaries')
-    const freshAt = fresh.blocks.findIndex(
-      (b) => b.kind === 'paragraph' && b.text === 'Official sources checked December 3 2026.',
-    )
+    const fresh = sectionOf(build(BOTH, SIX, { ...FOOTER, printDate: lastCurrentDay('california') }), 'actionSummaries')
+    const freshAt = fresh.blocks.findIndex((b) => b.kind === 'paragraph' && b.text === CHECKED_LINE)
     expect(fresh.blocks[freshAt + 1]?.kind).toBe('source')
     expect(JSON.stringify(fresh)).not.toContain('more than 30 days ago')
   })

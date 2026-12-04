@@ -1,7 +1,8 @@
 // Unit suite route-card: rows SH7 and SH8 of ticket 40, which replace K1 to K7 of ticket 08. The ids K1 to K8 are retired and not reused.
 // It writes no address but the ones a row names: the rest come from the register.
 import { describe, expect, test } from 'vite-plus/test'
-import { register, route } from '../content/index'
+import { longDate, register, route } from '../content/index'
+import { checkedDate, firstStaleDay } from '../content/register-dates.ts'
 import { foodChecklistSheet } from './food-checklist'
 import { routeCardSheet } from './route-card'
 import { toPlainText } from './to-plain-text'
@@ -72,7 +73,7 @@ describe('foodChecklistSheet', () => {
     expectInOrder(read(sheet), [
       'Before I go for food: checklist',
       'California',
-      'Official sources checked December 3 2026.',
+      `Official sources checked ${longDate(checkedDate('california'))}.`,
       address('food-banks'),
       'Check each of these before you travel. Write what you find.',
       ...CHECK_ROWS.map((row) => `[ ] ${row}`),
@@ -90,7 +91,7 @@ describe('foodChecklistSheet', () => {
     expectInOrder(read(sheet), [
       'Before I go for food: checklist',
       'Somewhere else',
-      'Official sources checked November 25 2026.',
+      `Official sources checked ${longDate(checkedDate('somewhere-else'))}.`,
       address('emergency-food'),
       ...CHECK_ROWS.map((row) => `[ ] ${row}`),
       'What I found',
@@ -99,7 +100,7 @@ describe('foodChecklistSheet', () => {
   })
 
   test('SH7 a stale or withdrawn California view has no checklist', () => {
-    expect(foodChecklistSheet(view('california', '2027-01-03'), input)).toBeNull()
+    expect(foodChecklistSheet(view('california', firstStaleDay('california')), input)).toBeNull()
     const record = register.find((candidate) => candidate.id === 'california')
     if (record === undefined || record.kind !== 'route') throw new Error('missing record')
     const closed = route('california', '2026-12-03', [{ ...record, withdrawn: true }])

@@ -15,6 +15,7 @@ import {
   validateRegister,
 } from './index.ts'
 import type { Channel, CountyRecord, Register, RouteRecord } from './index.ts'
+import { addDays, checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 
 const ADDRESS_DIRECTORY = 'https://www.usa.gov/state-social-services'
 const ADDRESS_FOOD = 'https://www.usa.gov/emergency-food-assistance'
@@ -53,6 +54,12 @@ const testRegister = [testPlace]
 const planted = (change: Partial<RouteRecord>): RouteRecord => ({ ...testPlace, ...change })
 const recordText = (id: string) => JSON.stringify(register.find((record) => record.id === id)).toLowerCase()
 const kinds = (list: Register) => validateRegister(list).map((problem) => problem.kind)
+const sortedChecked = register.map((record) => record.checked).toSorted()
+const earliestChecked = sortedChecked[0] ?? ''
+const latestChecked = sortedChecked.at(-1) ?? ''
+/** The warning of a maintained guide that is stale, written for the record with that id. */
+const staleSteps = (id: string) =>
+  `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`
 
 const COUNTY_IDS = [
   'ca-alameda',
@@ -149,7 +156,7 @@ describe('the shipped register', () => {
 
   test('C1 and RG7 validateRegister and checkContent find nothing on the shipped register', () => {
     expect(validateRegister()).toEqual([])
-    expect(checkContent('2026-12-03')).toEqual([])
+    expect(checkContent(latestChecked)).toEqual([])
   })
 
   test('RG9 the addresses of the records that are not California and not a county', () => {
@@ -288,19 +295,23 @@ describe('routes and route', () => {
   })
 
   test('U7 California and a county are current on day 30 and a fallback on day 31', () => {
-    const warning =
-      'The steps for this place were last checked on December 3 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
-    expect(route('california', '2027-01-02')).toMatchObject({ view: 'maintained' })
-    expect(countyView('ca-alameda', '2027-01-02')).toMatchObject({ view: 'county' })
-    expect(route('california', '2027-01-03')).toMatchObject({ view: 'staleFallback', warning })
-    expect(countyView('ca-alameda', '2027-01-03')).toMatchObject({ view: 'staleFallback', warning })
+    expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
+    expect(countyView('ca-alameda', lastCurrentDay('ca-alameda'))).toMatchObject({ view: 'county' })
+    expect(route('california', firstStaleDay('california'))).toMatchObject({
+      view: 'staleFallback',
+      warning: staleSteps('california'),
+    })
+    expect(countyView('ca-alameda', firstStaleDay('ca-alameda'))).toMatchObject({
+      view: 'staleFallback',
+      warning: staleSteps('ca-alameda'),
+    })
   })
 
   test('C5 route gives the entry-only view', () => {
     const result = route('somewhere-else', '2026-12-02')
     expect(result).toMatchObject({ view: 'entryOnly', warning: null })
     if (result === null || !('channels' in result)) throw new Error('expected channels')
-    expect(result.head.checkedLine).toBe('Official sources checked November 25 2026.')
+    expect(result.head.checkedLine).toBe(`Official sources checked ${longDate(checkedDate('somewhere-else'))}.`)
     expect(result.channels).toHaveLength(1)
     expect(result.channels[0]?.id).toBe('directory')
     expect(result.channels[0]?.link.url).toBe(ADDRESS_DIRECTORY)
@@ -309,12 +320,14 @@ describe('routes and route', () => {
   })
 
   test('C6 day 30 is current and day 31 warns but keeps the text', () => {
-    expect(route('somewhere-else', '2026-12-25')).toMatchObject({ view: 'entryOnly', warning: null })
-    const stale = route('somewhere-else', '2026-12-26')
+    expect(route('somewhere-else', lastCurrentDay('somewhere-else'))).toMatchObject({
+      view: 'entryOnly',
+      warning: null,
+    })
+    const stale = route('somewhere-else', firstStaleDay('somewhere-else'))
     expect(stale).toMatchObject({
       view: 'entryOnly',
-      warning:
-        'These links were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.',
+      warning: `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 30 days ago. The official pages may have changed.`,
     })
     if (stale === null || !('channels' in stale)) throw new Error('expected channels')
     expect(stale.intro).toHaveLength(2)
@@ -415,32 +428,19 @@ describe('validateRegister', () => {
 
 describe('checkContent', () => {
   test('RG11 report a stale record, never a withdrawn one, and a date after today', () => {
-    expect(checkContent('2026-12-25')).toEqual([])
-    expect(checkContent('2026-12-26')).toEqual([
-      { kind: 'stale', id: 'somewhere-else', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'timing-request', checked: '2026-11-25', daysOld: 31 },
-    ])
-    expect(checkContent('2027-01-02')).toEqual([
-      { kind: 'stale', id: 'somewhere-else', checked: '2026-11-25', daysOld: 38 },
-      { kind: 'stale', id: 'timing-request', checked: '2026-11-25', daysOld: 38 },
-    ])
-    const stale = checkContent('2027-01-03')
-    expect(stale).toHaveLength(61)
-    expect(stale.every((problem) => problem.kind === 'stale')).toBe(true)
-    expect(stale.map((problem) => problem.id)).toEqual([
-      'california',
-      ...COUNTY_IDS,
-      'somewhere-else',
-      'timing-request',
-    ])
-    expect(stale.map((problem) => ('daysOld' in problem ? problem.daysOld : -1))).toEqual([
-      ...Array.from({ length: 59 }, () => 31),
-      39,
-      39,
-    ])
-    const early = checkContent('2026-11-20')
-    expect(early).toHaveLength(61)
-    expect(early.every((problem) => problem.kind === 'checkedAfterToday')).toBe(true)
+    for (const record of register) {
+      const { id } = record
+      const staleOf = (today: string) =>
+        checkContent(today).filter((problem) => problem.kind === 'stale' && problem.id === id)
+      expect(staleOf(lastCurrentDay(id)), id).toEqual([])
+      expect(staleOf(firstStaleDay(id)), id).toEqual(
+        record.withdrawn ? [] : [{ kind: 'stale', id, checked: checkedDate(id), daysOld: 31 }],
+      )
+    }
+    expect(checkContent(latestChecked)).toEqual([])
+    expect(checkContent(addDays(earliestChecked, -5))).toEqual(
+      register.map((record) => ({ kind: 'checkedAfterToday', id: record.id })),
+    )
     expect(checkContent('2026-12-26', [planted({ withdrawn: true })])).toEqual([])
   })
 })

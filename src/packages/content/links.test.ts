@@ -3,7 +3,8 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { californiaRecord } from './records/california.ts'
 import { caAlameda } from './records/counties/alameda.ts'
-import { isStale, linkOf, route, sourceIndexOf } from './index.ts'
+import { isStale, linkOf, longDate, route, sourceIndexOf } from './index.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 
 describe('isStale', () => {
   test('CV13 day 30 is current, day 31 is stale, a date that is not real is stale, a date ahead is current', () => {
@@ -14,11 +15,13 @@ describe('isStale', () => {
   })
 
   test('CV13 route reads the shared check', () => {
-    expect(route('somewhere-else', '2026-12-25')).toMatchObject({ view: 'entryOnly', warning: null })
-    expect(route('somewhere-else', '2026-12-26')).toMatchObject({
+    expect(route('somewhere-else', lastCurrentDay('somewhere-else'))).toMatchObject({
       view: 'entryOnly',
-      warning:
-        'These links were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.',
+      warning: null,
+    })
+    expect(route('somewhere-else', firstStaleDay('somewhere-else'))).toMatchObject({
+      view: 'entryOnly',
+      warning: `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 30 days ago. The official pages may have changed.`,
     })
   })
 })

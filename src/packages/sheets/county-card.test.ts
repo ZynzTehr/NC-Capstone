@@ -1,8 +1,17 @@
 // Unit suite county-card: rows SH1 to SH6 and SH9 of ticket 40. Every expected value is a literal from the tickets or the research.
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../content/banned-phrases'
-import { countyView, register, route, type CountyRecord, type CountyView, type RouteView } from '../content/index'
+import {
+  countyView,
+  longDate,
+  register,
+  route,
+  type CountyRecord,
+  type CountyView,
+  type RouteView,
+} from '../content/index'
 import { caAlpine } from '../content/records/counties/alpine'
+import { checkedDate, firstStaleDay } from '../content/register-dates.ts'
 import { countyCardSheet } from './county-card'
 import { foodChecklistSheet } from './food-checklist'
 import { toPlainText } from './to-plain-text'
@@ -113,7 +122,7 @@ describe('countyCardSheet', () => {
     expectInOrder(text, [
       'Food assistance route: San Mateo County, California · CalFresh',
       'Reviewed application navigation',
-      'Official sources checked December 3 2026.',
+      `Official sources checked ${longDate(checkedDate('ca-san-mateo'))}.`,
       'County of San Mateo Human Services Agency',
       'Ways to apply',
       'Online',
@@ -215,11 +224,11 @@ describe('countyCardSheet', () => {
   })
 
   test('SH6 a stale county and a withdrawn county keep the status, the warning or notice, the sources and the notes', () => {
-    const stale = sheetFor('ca-alameda', '2027-01-03')
+    const stale = sheetFor('ca-alameda', firstStaleDay('ca-alameda'))
     expect(ids(stale)).toEqual(['status', 'sources', 'notes'])
     const staleText = read(stale)
     expect(staleText).toContain(
-      'The steps for this place were last checked on December 3 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+      `The steps for this place were last checked on ${longDate(checkedDate('ca-alameda'))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`,
     )
     expect(staleText).toContain('Official sources')
     for (const absent of ['Ways to apply', 'If the county asks for proof', 'Phone', 'Fax']) {
@@ -244,12 +253,12 @@ describe('countyCardSheet', () => {
 
   test('a current county with a stale statewide record prints its own ways and the state warning, with no food section', () => {
     const county = countyView('ca-alameda', TODAY)
-    const state = stateView('2027-01-03')
+    const state = stateView(firstStaleDay('california'))
     if (county === null) throw new Error('no county')
     const sheet = countyCardSheet(county, state, input)
     expect(ids(sheet)).toEqual(['status', 'ways', 'proof', 'sources', 'notes'])
     const text = read(sheet)
-    expect(text).toContain('The steps for this place were last checked on December 3 2026.')
+    expect(text).toContain(`The steps for this place were last checked on ${longDate(checkedDate('california'))}.`)
     expect(text).not.toContain('Online')
     expect(text).not.toContain('Paper form')
     expect(text).not.toContain('California CalFresh line')
@@ -265,7 +274,7 @@ describe('countyCardSheet', () => {
       sheetFor('ca-riverside'),
       sheetFor('ca-lassen'),
       sheetFor('ca-ventura'),
-      sheetFor('ca-alameda', '2027-01-03'),
+      sheetFor('ca-alameda', firstStaleDay('ca-alameda')),
       fixtureSheet(),
       checklist,
     ]

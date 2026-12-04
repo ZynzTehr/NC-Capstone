@@ -1,7 +1,8 @@
 // e2e/accessibility.spec.ts
 // Browser suite accessibility: ticket 30. Rows F plant a fault and expect the shared fixture to fail with its text.
 import { readFileSync } from 'node:fs'
-import { linkNotWorking } from '../src/packages/content/index.ts'
+import { linkNotWorking, longDate } from '../src/packages/content/index.ts'
+import { checkedDate } from '../src/packages/content/register-dates.ts'
 import { expect, test, type A11y } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import {
@@ -767,7 +768,7 @@ test('T-O a stale request wording keeps its words and shows the warning', async 
   await go(page, 'Prepare a request for Family contribution', 'Prepare my request', 'Prepare my request')
   await expect(
     page.getByText(
-      'The suggested words on this page were last checked on November 25 2026. That is more than 30 days ago. Read them again before you use them.',
+      `The suggested words on this page were last checked on ${longDate(checkedDate('timing-request'))}. That is more than 30 days ago. Read them again before you use them.`,
     ),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print my request', exact: true })).toBeVisible()

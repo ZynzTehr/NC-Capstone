@@ -3,6 +3,8 @@
 // size, with the clock fixed at 2026-12-03 noon and window.print stubbed.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
+import { longDate } from '../src/packages/content/dates.ts'
+import { checkedDate } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
@@ -615,7 +617,7 @@ test('Y2 the preview holds the action lines, and the sheet prints on at most 5 p
   await expect(sheet).toContainText('Action summaries')
   await expect(sheet).toContainText('Self-reported. Nothing here shows that an agency received or accepted anything.')
   await expect(sheet).toContainText('Next official step: California')
-  await expect(sheet).toContainText('Official sources checked December 3 2026.')
+  await expect(sheet).toContainText(`Official sources checked ${longDate(checkedDate('california'))}.`)
   const printed = ((await sheet.textContent()) ?? '').replaceAll(/\s+/g, ' ')
   expect(printed).toContain(T1)
   expect(printed).toContain(T2)

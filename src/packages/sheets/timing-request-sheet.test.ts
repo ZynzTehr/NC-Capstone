@@ -4,12 +4,14 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../content/banned-phrases'
 import {
+  longDate,
   staleTimingWarning,
   timingRequestWords,
   timingTemplate,
   type ReadyTimingTemplate,
   type RequestRoleId,
 } from '../content/index'
+import { checkedDate, firstStaleDay } from '../content/register-dates.ts'
 import {
   apply,
   danaAgreed37Session,
@@ -37,7 +39,7 @@ const ready = (today: string): ReadyTimingTemplate => {
   return view
 }
 const TEMPLATE = ready('2026-12-02')
-const STALE = ready('2026-12-26')
+const STALE = ready(firstStaleDay('timing-request'))
 
 const run = (session: Session, ...commands: Command[]): Session => {
   let current = session
@@ -379,7 +381,7 @@ describe('the request sheet', () => {
     const stale = section(sheetOf(danaAsked37Session, 'family', null, STALE), 'payment')
     expect(stale.blocks[0]).toEqual({
       kind: 'paragraph',
-      text: staleTimingWarning.replaceAll('{date}', 'November 25 2026'),
+      text: staleTimingWarning.replaceAll('{date}', longDate(checkedDate('timing-request'))),
     })
     expect(stale.blocks[1]?.kind).toBe('fields')
     expect(section(sheetOf(danaAsked37Session), 'payment').blocks[0]?.kind).toBe('fields')
