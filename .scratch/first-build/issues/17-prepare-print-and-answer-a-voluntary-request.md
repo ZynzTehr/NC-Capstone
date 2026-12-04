@@ -2,7 +2,7 @@
 
 **What to build:** The Prepare my request screen. A person opens it from the money picture for one voluntary household payment that falls on one day. They choose who they are asking, whether to pay part now and the rest later or all of it on a later day, the amount and the day, and they edit the suggested wording, which is a record of the content register and is limited to 600 characters and 12 lines. The screen shows what the plan would look like if the request were agreed and says plainly when that leaves $0. They print the request as its own sheet, and later record the answer: not asked yet, asked with no answer yet, agreed in full, agreed in part, refused, or stopped waiting. The money picture changes only when an agreement is reported. A refusal or no answer keeps every term and all work and offers food help. The filled week sheet gains a Requests section and a numbered return line for each request. A cost that has a request keeps its amount, day and kind until the request is removed. No field asks for a name or a contact detail. The ticket also creates the pieces that later tickets reuse (`TextArea` and `capText`, `focusField`, `dropWork`, `HeldInputs`, the cost lock, `returnLineNumbers`, `hasRequest`, the section `requests` with its chooser box, and the content register's record union), each written out below.
 
-**Blocked by:** 15, 16, 18, 39, 40
+**Blocked by:** 15, 16, 39, 40
 
 **Status:** ready-for-agent
 

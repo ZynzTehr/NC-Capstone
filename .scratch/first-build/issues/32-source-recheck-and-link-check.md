@@ -2,7 +2,7 @@
 
 **What to build:** The owner opens every official address the site ships, reads each source again, and stamps each content record with the day it was read. After this ticket no record has a checked date before 2026-12-09, so the demonstration stays current past the deadline: a record read on 2026-12-09 is current through 2027-01-08. The work is the owner's. An agent does three things around it: it prepares the date helper and the tests before the owner starts, it makes the edits the owner dictates, and it fills in the evidence tables. An agent never opens a link on the owner's behalf and calls it opened, never confirms a source, and never types a date the owner did not state. Nothing in the repository requests an outside page: the check is the owner's, by hand.
 
-**Blocked by:** 17, 19, 20, 21, 22, 29, 30, 39, 40, 41
+**Blocked by:** 17, 22, 30, 39, 40, 41
 
 **Status:** ready-for-human
 

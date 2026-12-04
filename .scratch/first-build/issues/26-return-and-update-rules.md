@@ -2,7 +2,7 @@
 
 **What to build:** The rules in `src/packages/domain/` that let a person come back on a later day. A new count of their money replaces the starting point. Only unpaid costs from the count's day forward are applied. Paid costs drop, deferred money stays owed, and the plan end date holds unless the person confirms an extension from 14 to 21 days. A cost dated before the count that is not marked paid is never dropped silently: the person answers paid, still owed or drop, and until they answer the figure is partial and says so. This ticket has no screen. It adds three commands (`updateFromToday`, `answerPast`, `extendPlan`), one optional field on a cost (`stillOwed`), the forecast rule that flags an unanswered past cost, the paper support for a still-owed cost, and the unit suite `return-update`. Tickets 27 and 28 use these rules.
 
-**Blocked by:** 03, 05, 16, 18, 19
+**Blocked by:** 03, 05, 16
 
 **Status:** ready-for-agent
 

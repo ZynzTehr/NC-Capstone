@@ -4,7 +4,7 @@
 
 **Blocked by:** 15, 16, 17, 18
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -1011,3 +1011,7 @@ The spec, the PRD, the design and the owner's decisions do not settle these. The
 | A32 | How a typed input reaches `buildSheet` | As an optional field of ticket 17's `HeldInputs` (`hardshipWording`), not as a parameter |
 | A34 | The accessible name of the open button on a locked bill | `Open Ask about my card bill for <label>`, a fixed string, because several controls would share one name otherwise |
 | A35 | How the card bill request prints in the return block | One numbered line of eight labelled parts, using the labels of the blank week sheet's rows for a card bill request, after any timing request lines and before any action lines |
+
+## Comments
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.

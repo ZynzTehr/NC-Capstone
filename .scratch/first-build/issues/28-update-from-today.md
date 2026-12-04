@@ -2,7 +2,7 @@
 
 **What to build:** A person with a session already open, typed or rebuilt from paper, opens Update from today from the money picture. They choose the day of the new count, type today's cash and card balances, answer card access again, and mark which of today's costs are paid. A cost that was due before the count and is not marked paid is asked about: paid, still owed or take it off the list. A saved withdrawal that the new card line stops counting is asked about too, and a count on the same day as the last one asks before it replaces it. The site then forecasts only what remains, with the plan end date unchanged. The screen lists the added days, Day 15 to Day 21 with their dates, before it asks whether to extend a 14 day plan to 21 days. A day after the plan end offers the extension or a new plan. The screen also offers checking the employer's pay method and usable date as a next action before expected pay. Confirm card access again on an action record opens this screen. All the rules are ticket 26's. This ticket adds a screen, a draft slot and no domain code.
 
-**Blocked by:** 15, 16, 17, 18, 19, 20, 22, 26, 27
+**Blocked by:** 15, 16, 17, 22, 26, 27
 
 **Status:** ready-for-agent
 

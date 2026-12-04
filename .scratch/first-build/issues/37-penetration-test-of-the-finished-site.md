@@ -4,7 +4,7 @@
 
 **Blocked by:** 31
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -657,3 +657,5 @@ Rows H1 to H16 on the demonstration address, the audit output (D7 to D9), the va
 ## Comments
 
 Left empty until the ticket is built. The Done note lists: the row ids each test file covers; the output of `vp run check`; the rows that were run on the demonstration address and the commit it served; the audit output; each review finding with its outcome; and the owner's sign-off.
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.

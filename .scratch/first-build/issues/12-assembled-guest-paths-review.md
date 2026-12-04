@@ -4,7 +4,7 @@
 
 **Blocked by:** 13, 17, 19, 20, 21, 22, 27, 28, 29, 39, 40
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -437,3 +437,7 @@ The spec, the PRD and `DESIGN.md` did not settle these. The ticket is built on t
 ## Questions for the owner
 
 None that block. Readings 3, 13 and 14 are the ones most worth a second look.
+
+## Comments
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.

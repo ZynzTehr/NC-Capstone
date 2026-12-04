@@ -2,7 +2,7 @@
 
 **What to build:** A person using a keyboard, a screen reader, enlarged text or a narrow phone can finish every task on the site. This ticket records an automated keyboard-only run of the three core paths, adds a table of screens by states that proves each screen was checked in each state that can occur on it, and fixes what those checks find. The checks that find the faults live in the shared accessibility fixture, so every browser suite gets them. The fixes are small and are made in the shared parts: a field whose name repeats now says which field it is, a choice group's error is now read when focus lands on one of its buttons, and a box or row that repeats on a screen now says which one it is. The screens it walks and the labels it types are the ones the tickets named under Blocked by built, each listed under What this ticket takes from earlier tickets.
 
-**Blocked by:** 17, 19, 20, 21, 22, 27, 28, 29, 39, 40, 42
+**Blocked by:** 17, 22, 27, 28, 39, 40, 42
 
 **Status:** ready-for-agent
 

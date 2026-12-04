@@ -4,7 +4,7 @@
 
 **Blocked by:** 07, 09, 17, 18, 19
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -769,3 +769,5 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 | Typing in the question field | Any text is accepted, 200 characters at most. The field has no error state, so it has no error row |
 
 ## Comments
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.

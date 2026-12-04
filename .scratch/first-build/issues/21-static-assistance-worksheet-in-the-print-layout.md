@@ -4,7 +4,7 @@
 
 **Blocked by:** 08, 09, 17, 19, 20, 40
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -516,3 +516,5 @@ Record: whether every fact had its own box, whether any line was too small to wr
 ## Comments
 
 None yet.
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.

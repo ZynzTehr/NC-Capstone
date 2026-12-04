@@ -2,7 +2,7 @@
 
 **What to build:** A person holding a printed week sheet opens Continue my work from Start in a fresh browser and types the numbered values from the box "To continue on the website", line by line, in the sheet's order. They may type today's day and today's balances from the New value column instead of the printed ones. The form is the first-entry form's parts laid out as the sheet's lines: plan start, plan length, the day the balances were counted, cash, card, card access, any withdrawal, expected pay and one block for each cost line. Short sections follow for costs the sheet marks as still owed, for each request's status, terms and paid marks, and for any action summary the sheet carries. Nothing is stored or loaded from a file, and nothing is parsed from text. Every box is filled by hand, one value at a time, because a printed label can hold a colon and a space, or the words `Can be`, so no program can tell where a label ends. Rebuild my figures builds the sheet's values from the boxes, rebuilds the session from them with `fromReturnValues` (through its recording twin `replayReturnValues`), and starts it with Day 1 locked. The screen then shows the rebuilt end figure and first short day beside one fixed prompt to compare them with the sheet's Check line, and asks about any one-time cost dated before the counted-on day that the sheet does not say is paid, as an update would. The time, the source versions, the Check line and any note are never typed.
 
-**Blocked by:** 16, 17, 18, 19, 20, 22, 23, 26
+**Blocked by:** 16, 17, 22, 23, 26
 
 **Status:** ready-for-agent
 

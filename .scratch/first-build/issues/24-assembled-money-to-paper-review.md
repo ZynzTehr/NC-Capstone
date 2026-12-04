@@ -4,7 +4,7 @@
 
 **Blocked by:** 16, 17, 18, 19, 20, 21, 22, 23, 27, 28, 39, 40
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -383,3 +383,7 @@ The spec, the PRD, `DESIGN.md` and tickets 17 to 23 did not settle these. The ti
 ## Questions for the owner
 
 None that block. Each default above stands unless the owner changes it. Four are most worth a second look at Gate 3: the two zero-buffer sentences, the box that starts unticked after an earlier preview, the page counts of the sheets with several added sections (measured here, with no cap approved), and the two `Source versions` rows (Readings).
+
+## Comments
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.

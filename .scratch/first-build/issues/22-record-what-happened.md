@@ -2,7 +2,7 @@
 
 **What to build:** The Record what happened screen. A person writes down one outside action as separate facts: what they started, what they report as submitted or handed in, whether they hold evidence, whether proof was asked for, what answer came back, and whether a benefit was issued and is usable. No fact changes another, and none changes a balance. An unknown date and no receipt are allowed. A card balance-return request or check is written down the same way, and the person is offered Confirm card access again, which opens the screen where balances are entered. A record has one optional note. The person chooses on My week sheet which records print, and which notes. The chosen records print as action summaries, with the official source of their place, and as lines of the return block. There is no per-document tracker and no upload, and opening an outside link records nothing.
 
-**Blocked by:** 08, 10, 14, 16, 17, 18, 19, 20, 21, 39, 40
+**Blocked by:** 08, 10, 14, 16, 17, 39, 40
 
 **Status:** ready-for-agent
 

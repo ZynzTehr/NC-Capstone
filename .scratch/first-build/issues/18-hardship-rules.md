@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 16
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -330,3 +330,7 @@ The spec, the PRD and the design do not settle these. The ticket is built on the
 | Q17 | Clearing the confirmed terms while the status is `confirmedEffective` | Refused with `confirmationMissing`. The person first moves the status away, then edits. This keeps the rule that `confirmedEffective` always has terms |
 | Q18 | What an extra with an unknown date does | It cannot be placed on a day, so every day of the plan is partial with `extraMissing` until the date is known (H8). It does not wait for the first matching minimum |
 | Q19 | Order of the two cost guards | `unknownCost`, then ticket 16's `costHasRequest`, then `costHasHardshipRequest`, then the existing checks, in `editCost` and `removeCost`. A cost holds at most one kind of request, because the kinds differ. Both tickets guard the same two cases |
+
+## Comments
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.

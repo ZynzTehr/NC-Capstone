@@ -2,7 +2,7 @@
 
 **What to build:** A README at the repository root that lets a stranger understand the site, run it, check it, deploy it and know its limits, and the demo record that proves each command in it runs as written. The README text is fixed in this ticket, section by section, in "The README, in full". The implementer checks every fact in it against the code as it stands, replaces the one-line `README.md`, and then runs every command in a clean clone. The demo record is the table `## Demo record` at the foot of this ticket. It holds one row per README command with the result of that run, so a reader can see that the README was tried and not only written. The README itself holds no commit hash, no date and no count, because a commit cannot hold its own hash and a count goes stale on the next change. The README is a public file in a public repository, so no text from `.agents/` (other than `LOCAL-RULES.md` and `rules/`) and none from `docs/agents/` goes into it.
 
-**Blocked by:** 12, 27, 28, 29, 30, 31
+**Blocked by:** 27, 28, 30, 31
 
 **Status:** ready-for-agent
 

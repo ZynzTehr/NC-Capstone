@@ -8,6 +8,26 @@ This file is longer than one read in most agent tools, so read it to the end. Op
 
 ## Revised Plan
 
+### 2026-12-03: The cut to reach Dec 10
+
+The owner's words: "approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."
+
+- **Built before Dec 10:** 16, 17 and 22, the money-to-request-to-paper path; 26, 27 and 28, the return from paper and from today; 30, 31 and 32, the accessibility pass, the privacy audit and the source re-read, including Lassen's hand read; 33, 34 and 35, the README, the acceptance walk and Gate 3.
+- **Deferred and set to `needs-triage`:**
+
+  | Ticket | What it covers | Acceptance check |
+  |---|---|---|
+  | 18, 19 | Renee's card hardship request | AC5 |
+  | 20 | The release-card guide | AC11 |
+  | 21 | The assistance worksheet | AC12 |
+  | 29 | Content status and recovery; the food routes already show stale and withdrawn states from tickets 39 to 41 | AC10 |
+  | 37 | The penetration test | none |
+  | 12, 24 | The assembled-path reviews, folded into Gate 3 | none |
+
+  At Gate 3 these acceptance checks read unverified, never pass. The owner returns to them after the kept tickets are done.
+- **Blockers changed:** the deferred tickets are removed from the Blocked by lines of the kept tickets. If a kept ticket's row needs something only a deferred ticket builds (for example hardship terms on the printed sheet), the builder stops that row and asks; it does not build the deferred feature.
+- **The owner's own list of changes** comes next and is planned as it arrives.
+
 ### 2026-12-03: The project ends Thu Dec 10
 
 The owner's words: "the whole project, there is other things i want to add change, but lets focus on finishing this and the foodbank stuff today". The whole project now ends Thu 2026-12-10, a day earlier than the Fri Dec 11 deadline below. Gate 3 is already set for Dec 10, so it is now the last day. The feature freeze date is not yet reset; ticket 42's question 21 asks the owner. Tickets 39 to 41 (food assistance) are built first, on 2026-12-03, and ticket 42 follows once the owner approves it. The owner has further changes to raise after these.

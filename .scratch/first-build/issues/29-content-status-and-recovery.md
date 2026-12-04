@@ -4,7 +4,7 @@
 
 **Blocked by:** 08, 17, 19, 20, 21, 22, 27, 39, 40
 
-**Status:** ready-for-agent
+**Status:** needs-triage
 
 **Phase:** 3
 
@@ -335,3 +335,7 @@ The ticket is built on each default. The owner confirms or changes them.
 - A route view for a historical lead, unknown or conflict.
 - Changing the text of California, its counties and Somewhere else, the 30-day number or the wording of any warning.
 - Real-device, VoiceOver and print-on-paper checks. Those are ticket 35's and the owner's.
+
+## Comments
+
+- Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.
