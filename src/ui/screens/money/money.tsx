@@ -223,6 +223,9 @@ export function Money(): ReactElement | null {
       >
         Print a blank week sheet
       </button>
+      <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('update')}>
+        Update from today
+      </button>
       <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('record')}>
         Record what happened
       </button>

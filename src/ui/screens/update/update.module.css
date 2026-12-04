@@ -1,0 +1,24 @@
+/* src/ui/screens/update/update.module.css */
+.section {
+  margin: 0 0 var(--space-5);
+}
+
+.sectionHeading {
+  margin-top: var(--space-5);
+}
+
+.summary {
+  display: block;
+  min-height: var(--space-5);
+  margin: var(--space-4) 0 0;
+  font-weight: 700;
+}
+
+.dayList {
+  margin: 0 0 var(--space-4);
+  padding: 0 0 0 var(--space-5);
+}
+
+.answer {
+  margin: 0 0 var(--space-4);
+}

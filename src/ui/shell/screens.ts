@@ -16,6 +16,7 @@ import { RequestScreen } from '../screens/request/request'
 import { requestCanShow } from '../screens/request/request-form'
 import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
+import { Update } from '../screens/update/update'
 import { WeekSheetScreen } from '../screens/week-sheet/week-sheet'
 import { toForecastInput, toReturnValues } from '../../packages/domain'
 import type { Memory } from './memory'
@@ -58,6 +59,12 @@ export const screens: Registry = {
     title: 'Will my money last?',
     canShow: (memory) => toForecastInput(memory.session) !== null,
     Component: Money,
+  },
+  update: {
+    id: 'update',
+    title: 'Update from today',
+    canShow: (memory) => toForecastInput(memory.session) !== null,
+    Component: Update,
   },
   record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
   request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },

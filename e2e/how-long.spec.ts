@@ -178,6 +178,7 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   await expect(page.locator('main > button')).toHaveText([
     'My week sheet',
     'Print a blank week sheet',
+    'Update from today',
     'Record what happened',
     'Change my money and costs',
     'Back to start',

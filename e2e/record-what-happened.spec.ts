@@ -289,8 +289,15 @@ test('K4 a card record changes no balance, and only a new count adds the money',
   await expect(usableRow(page)).toContainText('$0')
   await openRecord(page)
   await press(page, 'Confirm card access again')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await typeMoney(page, '50', '0', 'Available')
+  await expect(heading(page, 'Update from today')).toBeFocused()
+  await page.getByRole('checkbox', { name: /^Replace my count from/ }).check()
+  const amount = (legend: string) =>
+    page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
+  await amount('Cash').fill('50')
+  await amount('Money on my release card').fill('0')
+  await page.getByRole('radio', { name: 'Available', exact: true }).check()
+  await press(page, 'Update my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(usableRow(page)).toContainText('$50')
   await expect(tray(page)).not.toContainText('does not include')
   await openRecord(page)
@@ -401,12 +408,25 @@ test('K10 a record is changed one fact at a time and removed at once', async ({ 
   await expect(page.locator('#rec-list-heading')).toBeFocused()
 })
 
-test('K11 Confirm card access again opens the entry screen and keeps the record', async ({ page, a11y }) => {
+test('K11 Confirm card access again opens Update from today with a count and Enter money and costs without one, and keeps the record', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('K11 repeats the screens that K1 and K2 check')
+  // With a record saved and no count, the button opens Enter money and costs.
   await openEmptyRecord(page)
   await saveRecord(page, CARD_RECORD, 1)
   await press(page, 'Confirm card access again')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await page.goBack()
+  await expect(heading(page, 'Record what happened')).toBeVisible()
+  await expect(recordOf(page, 1)).toContainText('Record 1: Card balance return')
+  // With a plan and a count in the session, it opens Update from today.
+  await enterMoney(page, '0', '50', 'Not available')
+  await openRecord(page)
+  await saveRecord(page, CARD_RECORD, 1)
+  await press(page, 'Confirm card access again')
+  await expect(heading(page, 'Update from today')).toBeFocused()
   await page.goBack()
   await expect(heading(page, 'Record what happened')).toBeVisible()
   await expect(recordOf(page, 1)).toContainText('Record 1: Card balance return')

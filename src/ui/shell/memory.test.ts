@@ -1,4 +1,4 @@
-// Unit suite memory: rows DW1 and DW2 of ticket 17, and DW5 of ticket 27.
+// Unit suite memory: rows DW1 and DW2 of ticket 17, DW5 of ticket 27 and DW6 of ticket 28.
 import { describe, expect, test } from 'vite-plus/test'
 import { apply, danaExampleSession, emptySession, type ApplyResult, type Command } from '../../packages/domain'
 import { clearWork } from '../screens/clear/clear-work'
@@ -10,15 +10,19 @@ import { createEntryHolder } from './entry-slot'
 import { leaveHandlers } from './leave-rules'
 import { dropWork } from './memory'
 import { createRequestHolder } from './request-slot'
+import { createUpdateHolder } from './update-slot'
+import { newUpdateDraft } from '../screens/update/update-form'
 
 function written() {
   const entry = createEntryHolder()
   const request = createRequestHolder()
   const continueDraft = createContinueHolder()
+  const update = createUpdateHolder()
   continueDraft.write({ draft: newContinueDraft(), stored: null })
+  update.write({ draft: newUpdateDraft(danaExampleSession, '2026-12-07'), session: danaExampleSession })
   entry.write({ draft: toEntryDraft(emptySession, '2026-12-01'), session: emptySession, added: 0 })
   request.write('c4', { draft: draftOfSession(danaExampleSession, 'c4'), session: danaExampleSession })
-  return { entry, request, continueDraft, drop: () => dropWork({ entry, request, continueDraft }) }
+  return { entry, request, continueDraft, update, drop: () => dropWork({ entry, request, continueDraft, update }) }
 }
 
 const dispatch = (command: Command): ApplyResult => apply(emptySession, command)
@@ -66,5 +70,29 @@ describe('dropWork', () => {
     drop()
     expect(continueDraft.read()).toBeNull()
     expect(continueDraft.holds()).toBe(false)
+  })
+
+  test('DW6 dropWork empties the update holder, and the leave rules and Clear reach it', () => {
+    const { update, entry, drop } = written()
+    expect(update.holds()).toBe(true)
+    drop()
+    expect(update.read()).toBeNull()
+    expect(entry.read()).toBeNull()
+
+    const leaving = written()
+    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
+    expect(leaving.update.read()).toBeNull()
+
+    const shown = written()
+    leaveHandlers({ dispatch, dropEntryDraft: shown.drop, openStart: () => undefined }).show({ persisted: true })
+    expect(shown.update.read()).toBeNull()
+
+    const accepted = written()
+    clearWork(dispatch, accepted.drop)
+    expect(accepted.update.read()).toBeNull()
+
+    const rejected = written()
+    clearWork(refuse, rejected.drop)
+    expect(rejected.update.holds()).toBe(true)
   })
 })

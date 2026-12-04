@@ -1,0 +1,406 @@
+// src/ui/screens/update/update.tsx
+// The Update from today screen: a new count on a later day, the costs due before it and the costs due on it. Nothing
+// typed here reaches the session until Update my money picture is pressed and every command is accepted.
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  cardAccessWords,
+  dayLabel,
+  describePay,
+  planWindow,
+  reflectedWords,
+  type CardAccess,
+  type PlanWindow,
+} from '../../../packages/domain'
+import { CheckList } from '../../parts/check-list'
+import controls from '../../parts/controls.module.css'
+import { DayPicker } from '../../parts/day-picker'
+import type { DayDraft, MoneyDraft } from '../../parts/field-values'
+import { focusField } from '../../parts/focus-field'
+import { MoneyField } from '../../parts/money-field'
+import { StatusChoice } from '../../parts/status-choice'
+import { TextField } from '../../parts/text-field'
+import { useUpdateDraft } from '../../shell/memory'
+import { ScreenHeading } from '../../shell/screen-heading'
+import { useSession } from '../../shell/session-store'
+import { useNavigate } from '../../shell/shell'
+import { todayLocal } from '../../shell/today'
+import { draftFor, type UpdateDraftSlot } from '../../shell/update-slot'
+import { errorSummary } from '../enter/entry-form'
+import {
+  newUpdateDraft,
+  setCardLine,
+  setExtend,
+  setFutureAnswer,
+  setPaidKeys,
+  setPastChoice,
+  setPastOn,
+  setPastWhen,
+  setSameDayAnswer,
+  setUpdateDay,
+  submitUpdate,
+  updateRows,
+  type PastChoice,
+  type UpdateDraft,
+} from './update-form'
+import styles from './update.module.css'
+import { updateWords } from './update-words'
+
+const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
+
+function pick<T extends string>(order: T[], value: string): T | null {
+  return order.find((entry) => entry === value) ?? null
+}
+
+function pastChoiceOf(value: string): PastChoice | 'notSure' {
+  if (value === 'paid' || value === 'stillOwed' || value === 'drop') return value
+  return 'notSure'
+}
+
+function Section(props: { id: string; heading: string; children: ReactNode }): ReactElement {
+  return (
+    <section aria-labelledby={`update-${props.id}`} className={styles.section}>
+      <h2 id={`update-${props.id}`} className={styles.sectionHeading}>
+        {props.heading}
+      </h2>
+      {props.children}
+    </section>
+  )
+}
+
+export function Update(): ReactElement {
+  const navigate = useNavigate()
+  const { session, dispatch } = useSession()
+  const update = useUpdateDraft()
+  const [slot, setSlot] = useState<UpdateDraftSlot>(() =>
+    draftFor(update.read(), session, () => newUpdateDraft(session, todayLocal())),
+  )
+  const [errors, setErrors] = useState<ReadonlyMap<string, string>>(() => new Map())
+  const [summary, setSummary] = useState('')
+  const pendingFocus = useRef<string | null>(null)
+  const { draft } = slot
+
+  useEffect(() => {
+    const key = pendingFocus.current
+    if (key === null) return
+    pendingFocus.current = null
+    focusField(key)
+  })
+
+  const keep = (next: UpdateDraft): void => {
+    const written: UpdateDraftSlot = { ...slot, draft: next }
+    setSlot(written)
+    update.write(written)
+  }
+  /** Removes the errors whose key `names` accepts, and empties the summary when none is left. */
+  const clear = (names: (key: string) => boolean): void => {
+    if (![...errors.keys()].some(names)) return
+    const rest = new Map([...errors].filter(([key]) => !names(key)))
+    setErrors(rest)
+    if (rest.size === 0) setSummary('')
+  }
+  const change = (next: UpdateDraft, names: (key: string) => boolean): void => {
+    keep(next)
+    clear(names)
+  }
+
+  const rows = updateRows(draft, session)
+  const stored: PlanWindow | null = session.plan
+  if (stored === null) throw new RangeError('update: the session has no plan')
+  const { plan, previous, asOf } = rows
+  const end = planWindow(stored).end
+  const plan21: PlanWindow = { start: stored.start, lengthDays: 21 }
+  const added = planWindow(plan21).days.filter((entry) => entry.day > 14)
+  const labelOfCost = (costId: string): string => session.costs.find((c) => c.id === costId)?.label ?? costId
+  const { income } = session
+
+  const review = (): void => {
+    const result = submitUpdate(draft, session)
+    if (!result.ok) {
+      setErrors(new Map(result.errors.map((error) => [error.field, error.message])))
+      setSummary(errorSummary(result.errors.length))
+      const first = result.errors[0]
+      if (first !== undefined) pendingFocus.current = first.field
+      return
+    }
+    for (const command of result.commands) {
+      if (!dispatch(command).ok) {
+        setSummary(updateWords.saveFailed)
+        return
+      }
+    }
+    update.drop()
+    navigate('picture')
+  }
+
+  const onDay = (value: DayDraft): void =>
+    change(
+      setUpdateDay(draft, session, value),
+      (key) => key === 'day' || key === 'replace' || key === 'extend' || key === 'paid' || /^[wp]:/.test(key),
+    )
+  const onExtend = (value: string): void =>
+    change(
+      setExtend(draft, session, value === 'yes'),
+      (key) => key === 'extend' || key === 'day' || key.startsWith('p:'),
+    )
+  const onCard = (value: MoneyDraft): void =>
+    change(setCardLine(draft, { card: value }), (key) => key === 'card' || key === 'cardAccess' || key.startsWith('w:'))
+  const onAccess = (value: string): void =>
+    change(
+      setCardLine(draft, { cardAccess: pick(ACCESS_ORDER, value) }),
+      (key) => key === 'card' || key === 'cardAccess' || key.startsWith('w:'),
+    )
+  const onPastAnswer = (key: string, value: string): void =>
+    change(
+      setPastChoice(draft, key, pastChoiceOf(value)),
+      (name) => name === `p:${key}:answer` || name === `p:${key}:when` || name === `p:${key}:on`,
+    )
+
+  const showLists = rows.state === 'inside' && asOf !== null
+  const asOfLabel = asOf === null ? '' : dayLabel(plan, asOf)
+  return (
+    <>
+      <ScreenHeading>{updateWords.heading}</ScreenHeading>
+      <p>{updateWords.intro}</p>
+      <p>{updateWords.replacesLine}</p>
+      <p>{updateWords.lastCount(dayLabel(stored, previous))}</p>
+
+      <Section id="day" heading={updateWords.dayHeading}>
+        <DayPicker
+          id="day"
+          label={updateWords.dayLabel}
+          plan={stored}
+          from={previous}
+          value={draft.day}
+          onChange={onDay}
+          otherDate={{ optionLabel: updateWords.anotherDate, fieldLabel: updateWords.anotherDateField }}
+          error={errors.get('day')}
+        />
+        {rows.storedState === 'afterEndCanExtend' || rows.storedState === 'afterEnd' ? (
+          <>
+            <p>
+              {rows.storedState === 'afterEndCanExtend'
+                ? updateWords.canExtendNotice(dayLabel(stored, end))
+                : updateWords.afterEndNotice(dayLabel(stored, end))}
+            </p>
+            <button type="button" className={controls.plain} onClick={() => navigate('clear')}>
+              {updateWords.newPlan}
+            </button>
+          </>
+        ) : null}
+        {rows.asksReplace ? (
+          <CheckList
+            id="replace"
+            legend={updateWords.replaceLegend}
+            hint={updateWords.replaceHint}
+            options={[{ value: 'replace', label: updateWords.replaceOption(dayLabel(stored, previous)) }]}
+            values={draft.replace ? ['replace'] : []}
+            onChange={(values) => change({ ...draft, replace: values.includes('replace') }, (key) => key === 'replace')}
+            error={errors.get('replace')}
+          />
+        ) : null}
+        <TextField
+          id="time"
+          label={updateWords.timeLabel}
+          value={draft.time}
+          maxLength={20}
+          onChange={(value) => change({ ...draft, time: value }, (key) => key === 'time')}
+          error={errors.get('time')}
+        />
+      </Section>
+
+      <Section id="plan" heading={updateWords.planHeading}>
+        {stored.lengthDays === 14 ? (
+          <>
+            <p>{updateWords.planLine14(dayLabel(stored, stored.start), dayLabel(stored, end))}</p>
+            <p>{updateWords.addedDays}</p>
+            <ul className={styles.dayList}>
+              {added.map((entry) => (
+                <li key={entry.date}>{dayLabel(plan21, entry.date)}</li>
+              ))}
+            </ul>
+            <p>{updateWords.extendEffect(dayLabel(plan21, planWindow(plan21).end))}</p>
+            <StatusChoice
+              id="extend"
+              legend={updateWords.extendLegend}
+              options={[
+                { value: 'no', label: updateWords.extendNo(dayLabel(stored, end)) },
+                { value: 'yes', label: updateWords.extendYes(dayLabel(plan21, planWindow(plan21).end)) },
+              ]}
+              value={draft.extend ? 'yes' : 'no'}
+              onChange={onExtend}
+              error={errors.get('extend')}
+            />
+          </>
+        ) : (
+          <p>{updateWords.planLine21(dayLabel(stored, stored.start), dayLabel(stored, end))}</p>
+        )}
+      </Section>
+
+      <Section id="money" heading={updateWords.moneyHeading}>
+        <MoneyField
+          id="cash"
+          label={updateWords.cashLegend}
+          value={draft.cash}
+          allowUnknown
+          onChange={(value) => change({ ...draft, cash: value }, (key) => key === 'cash')}
+          error={errors.get('cash')}
+        />
+        <MoneyField
+          id="card"
+          label={updateWords.cardLegend}
+          value={draft.card}
+          allowUnknown
+          allowNoCard
+          onChange={onCard}
+          error={errors.get('card')}
+        />
+        {draft.card.choice === 'noCard' ? null : (
+          <StatusChoice
+            id="cardAccess"
+            legend={updateWords.accessLegend}
+            hint={updateWords.accessHint}
+            options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
+            value={draft.cardAccess}
+            onChange={onAccess}
+            error={errors.get('cardAccess')}
+          />
+        )}
+      </Section>
+
+      {showLists && (rows.sameDay.length > 0 || rows.future.length > 0) ? (
+        <Section id="withdrawals" heading={updateWords.withdrawalsHeading}>
+          {rows.sameDay.map((row) => {
+            const answer = draft.sameDay.find((entry) => entry.id === row.id)
+            const id = `w:${row.id}:reflected`
+            return (
+              <StatusChoice
+                key={id}
+                id={id}
+                legend={row.legend}
+                options={[
+                  { value: 'yes', label: reflectedWords.yes },
+                  { value: 'no', label: reflectedWords.no },
+                ]}
+                value={answer === undefined ? null : answer.reflected ? 'yes' : 'no'}
+                onChange={(value) => change(setSameDayAnswer(draft, row.id, value === 'yes'), (key) => key === id)}
+                error={errors.get(id)}
+              />
+            )
+          })}
+          {rows.future.map((row) => {
+            const answer = draft.future.find((entry) => entry.id === row.id)
+            const id = `w:${row.id}:keep`
+            return (
+              <StatusChoice
+                key={id}
+                id={id}
+                legend={row.legend}
+                hint={row.hint}
+                options={[
+                  { value: 'keep', label: updateWords.futureKeep },
+                  { value: 'remove', label: updateWords.futureRemove },
+                ]}
+                value={answer === undefined ? null : answer.keep ? 'keep' : 'remove'}
+                onChange={(value) => change(setFutureAnswer(draft, row.id, value === 'keep'), (key) => key === id)}
+                error={errors.get(id)}
+              />
+            )
+          })}
+        </Section>
+      ) : null}
+
+      {showLists && rows.past.length > 0 ? (
+        <Section id="past" heading={updateWords.pastHeading}>
+          <p>{updateWords.pastIntro}</p>
+          {rows.past.map((row) => {
+            const entry = draft.past.find((held) => held.key === row.key)
+            const label = labelOfCost(row.costId)
+            const options = [
+              { value: 'paid', label: updateWords.pastPaid },
+              { value: 'stillOwed', label: updateWords.pastStillOwed },
+              ...(row.dropAllowed ? [{ value: 'drop', label: updateWords.pastDrop }] : []),
+              { value: 'notSure', label: updateWords.pastNotSure },
+            ]
+            return (
+              <div key={row.key} className={styles.answer}>
+                <StatusChoice
+                  id={`p:${row.key}:answer`}
+                  legend={row.legend}
+                  hint={row.dropAllowed ? undefined : updateWords.pastLockedHint}
+                  options={options}
+                  value={entry === undefined ? 'notSure' : entry.choice}
+                  onChange={(value) => onPastAnswer(row.key, value)}
+                  error={errors.get(`p:${row.key}:answer`)}
+                />
+                {entry !== undefined && entry.choice === 'stillOwed' ? (
+                  <>
+                    <StatusChoice
+                      id={`p:${row.key}:when`}
+                      legend={updateWords.whenLegend(label)}
+                      options={[
+                        { value: 'countDay', label: updateWords.whenCountDay(asOfLabel) },
+                        { value: 'otherDay', label: updateWords.whenOtherDay },
+                      ]}
+                      value={entry.counts}
+                      onChange={(value) =>
+                        change(
+                          setPastWhen(draft, row.key, value === 'otherDay' ? 'otherDay' : 'countDay'),
+                          (key) => key === `p:${row.key}:when` || key === `p:${row.key}:on`,
+                        )
+                      }
+                      error={errors.get(`p:${row.key}:when`)}
+                    />
+                    {entry.counts === 'otherDay' ? (
+                      <DayPicker
+                        id={`p:${row.key}:on`}
+                        label={updateWords.onDayLabel(label)}
+                        plan={plan}
+                        from={asOf ?? undefined}
+                        value={entry.on}
+                        onChange={(value) =>
+                          change(setPastOn(draft, row.key, value), (key) => key === `p:${row.key}:on`)
+                        }
+                        otherDate={{ optionLabel: updateWords.onAfterEnd, fieldLabel: updateWords.onDateLabel(label) }}
+                        error={errors.get(`p:${row.key}:on`)}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+            )
+          })}
+        </Section>
+      ) : null}
+
+      {showLists && rows.today.length > 0 ? (
+        <Section id="today" heading={updateWords.todayHeading}>
+          <CheckList
+            id="paid"
+            legend={updateWords.paidLegend}
+            hint={updateWords.paidHint(asOfLabel)}
+            options={rows.today.map((row) => ({ value: row.key, label: row.label }))}
+            values={draft.paid}
+            onChange={(values) => change(setPaidKeys(draft, values), (key) => key === 'paid')}
+            error={errors.get('paid')}
+          />
+        </Section>
+      ) : null}
+
+      <Section id="pay" heading={updateWords.payHeading}>
+        <p>{updateWords.payStep}</p>
+        <p>{income === null ? updateWords.payNone : updateWords.payRecorded(describePay(income, plan))}</p>
+      </Section>
+
+      <output className={styles.summary}>{summary}</output>
+      <button type="button" className={controls.primary} onClick={review}>
+        {updateWords.primary}
+      </button>
+      <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+        {updateWords.changeCosts}
+      </button>
+      <button type="button" className={controls.plain} onClick={() => navigate('picture')}>
+        {updateWords.back}
+      </button>
+    </>
+  )
+}

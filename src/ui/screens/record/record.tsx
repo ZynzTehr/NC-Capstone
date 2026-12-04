@@ -171,7 +171,11 @@ export function RecordScreen(): ReactElement {
           {hasCard ? (
             <>
               <p>{recordWords.cardLine}</p>
-              <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+              <button
+                type="button"
+                className={controls.plain}
+                onClick={() => navigate(toForecastInput(session) === null ? 'enter' : 'update')}
+              >
                 {recordWords.confirmCard}
               </button>
             </>

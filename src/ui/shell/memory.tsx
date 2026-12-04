@@ -6,6 +6,7 @@ import { createContinueHolder, type ContinueDraftHolder } from './continue-slot'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
 import { createRequestHolder, type RequestDraftHolder } from './request-slot'
 import { useLatestSession, useSession } from './session-store'
+import { createUpdateHolder, type UpdateDraftHolder } from './update-slot'
 
 /** Which sheet the preview screen shows. `ref` is a route record id or a county record id for a route sheet and null for
  *  a week sheet. `options` is read only when `kind` is 'weekSheet': the parts the person chose to
@@ -29,15 +30,22 @@ export type Memory = { subject: Subject; session: Session }
 export type { EntryDraftSlot } from './entry-slot'
 export type { RequestDraftSlot } from './request-slot'
 export type { ContinueDraftSlot } from './continue-slot'
+export type { UpdateDraftSlot } from './update-slot'
 
 /** Every holder of unreviewed typing. A ticket that adds a holder adds one member here and one line to dropWork. */
-export type WorkHolders = { entry: EntryDraftHolder; request: RequestDraftHolder; continueDraft: ContinueDraftHolder }
+export type WorkHolders = {
+  entry: EntryDraftHolder
+  request: RequestDraftHolder
+  continueDraft: ContinueDraftHolder
+  update: UpdateDraftHolder
+}
 
 /** Empties every holder. The leave rules and the Clear screen reach it through useDropEntryDraft. */
 export function dropWork(holders: WorkHolders): void {
   holders.entry.drop()
   holders.request.drop()
   holders.continueDraft.drop()
+  holders.update.drop()
 }
 
 type Holder = {
@@ -46,6 +54,7 @@ type Holder = {
   entry: EntryDraftHolder
   request: RequestDraftHolder
   continueDraft: ContinueDraftHolder
+  update: UpdateDraftHolder
   drop: () => void
 }
 
@@ -76,12 +85,13 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   const [entry] = useState(createEntryHolder)
   const [request] = useState(createRequestHolder)
   const [continueDraft] = useState(createContinueHolder)
+  const [update] = useState(createUpdateHolder)
   const drop = useCallback(() => {
-    dropWork({ entry, request, continueDraft })
-  }, [entry, request, continueDraft])
+    dropWork({ entry, request, continueDraft, update })
+  }, [entry, request, continueDraft, update])
   const holder = useMemo(
-    () => ({ memory, merge, entry, request, continueDraft, drop }),
-    [memory, merge, entry, request, continueDraft, drop],
+    () => ({ memory, merge, entry, request, continueDraft, update, drop }),
+    [memory, merge, entry, request, continueDraft, update, drop],
   )
   return <HolderContext value={holder}>{props.children}</HolderContext>
 }
@@ -108,6 +118,11 @@ export function useRequestDraft(): RequestDraftHolder {
 /** The holder of the Continue my work draft. */
 export function useContinueDraft(): ContinueDraftHolder {
   return useHolder().continueDraft
+}
+
+/** The draft slot of the Update from today screen. */
+export function useUpdateDraft(): UpdateDraftHolder {
+  return useHolder().update
 }
 
 /** Drops every holder of unreviewed typing. A draft that was not reviewed is dropped with the document, with a restored

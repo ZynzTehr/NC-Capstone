@@ -1,7 +1,7 @@
 // src/ui/shell/resolve-entry.test.ts
 // Unit suite shell-history: rows H1 to H10, and the closed list of screens.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaAsked37Session, emptySession } from '../../packages/domain'
+import { danaAsked37Session, danaExampleSession, emptySession, reneeExampleSession } from '../../packages/domain'
 import { emptySubject, type Memory } from './memory'
 import { resolveEntry } from './resolve-entry'
 import { isScreenId, SCREEN_IDS, screens, type Registry, type ScreenDef, type ScreenId } from './screens'
@@ -84,7 +84,7 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, about, enter, routes, food, sheet, copy, examples, picture, request, record, clear, continue and week-sheet', () => {
+  test('this build registers start, about, enter, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update and week-sheet', () => {
     expect(Object.keys(screens).toSorted()).toEqual([
       'about',
       'clear',
@@ -99,6 +99,7 @@ describe('the closed screen list', () => {
       'routes',
       'sheet',
       'start',
+      'update',
       'week-sheet',
     ])
     expect(screens.start?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
@@ -114,6 +115,17 @@ describe('the closed screen list', () => {
     }
     expect(screens.sheet?.canShow(blank)).toBe(true)
     expect(screens.copy?.canShow(blank)).toBe(true)
+    // Row L6 of ticket 28.
+    expect(screens.update?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
+    expect(
+      screens.update?.canShow({
+        subject: emptySubject,
+        session: { ...emptySession, plan: { start: '2026-12-01', lengthDays: 14 } },
+      }),
+    ).toBe(false)
+    expect(screens.update?.canShow({ subject: emptySubject, session: danaExampleSession })).toBe(true)
+    expect(screens.update?.canShow({ subject: emptySubject, session: reneeExampleSession })).toBe(true)
+    expect(screens.update?.title).toBe('Update from today')
     expect(screens.start?.title).toBe('Start')
     expect(screens.about?.title).toBe('About and limits')
     expect(screens.record?.title).toBe('Record what happened')

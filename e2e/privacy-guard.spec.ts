@@ -100,6 +100,26 @@ test('seeded journey', async ({ page, guard, a11y }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
   })
 
+  await guard.step('update from today', async () => {
+    const amount = (legend: string) =>
+      page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
+    await page.getByRole('button', { name: 'Update from today', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Update from today' })).toBeFocused()
+    // The journey runs on the device clock and today is Day 1 of the seeded plan, so this count has the same day.
+    await page.getByRole('checkbox', { name: /^Replace my count from/ }).check()
+    await amount('Cash').fill('352.64')
+    await amount('Money on my release card').fill('149.82')
+    await page.getByRole('radio', { name: 'Available', exact: true }).check()
+    await page.getByLabel('Time I counted it (optional)', { exact: true }).fill('SEED-TIME-U9')
+    const withdrawals = page.locator('section[aria-labelledby="update-withdrawals"]')
+    for (const included of await withdrawals.getByRole('radio', { name: 'Yes, already included', exact: true }).all())
+      await included.check()
+    const paid = page.getByRole('group', { name: "Which of today's costs are paid?", exact: true })
+    for (const box of await paid.getByRole('checkbox').all()) await box.check()
+    await page.getByRole('button', { name: 'Update my money picture', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+  })
+
   await guard.step('open my week sheet', async () => {
     await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
@@ -470,6 +490,9 @@ test.describe('self-tests', () => {
       ['SEED-LABEL-ZN8', 'U0VFRC1MQUJFTC1aTjg='],
       ['345.67', 'MzQ1LjY3', '34567'],
       ['158.36', 'MTU4LjM2', '15836'],
+      ['352.64', 'MzUyLjY0', '35264'],
+      ['149.82', 'MTQ5Ljgy', '14982'],
+      ['SEED-TIME-U9', 'U0VFRC1USU1FLVU5'],
     ])
   })
 })
