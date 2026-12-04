@@ -8,6 +8,10 @@ This file is longer than one read in most agent tools, so read it to the end. Op
 
 ## Revised Plan
 
+### 2026-12-04: Guided start for "Work on my money", with a back-on-track mark
+
+The owner asked on 2026-12-04 for an interview before Enter, ending on the calendar, with an Income step and a green mark on the day expected income would cover a short day. Ticket 43 (`issues/43-guided-start-for-money.md`, phase 3, verify 2, `ready-for-agent`) plans it. "Work on my money" opens a six-step guided start; its last step creates the session through Enter's own commands and opens the money picture; Enter stays for later changes. The calendar gets a separate what-if ring, "Back on track if my income arrives". No figure counts expected income, because product invariant 2 and FR03 say it never does; counting it is Question 7 of the ticket for the owner at Gate 3. The ticket is estimated at 2.5 to 4 working days, Dec 5 to Dec 8, with no day to spare before the owner's source re-reads on Dec 9 and ticket 34 and Gate 3 on Dec 10; the ticket names a cut (steps 3 and 4, then the mark as a separate ticket). Tickets 34 and 35 must list 43 in "Blocked by". The strings and the coordinator's decisions are for the owner's read at Gate 3.
+
 ### 2026-12-03: The cut to reach Dec 10
 
 The owner's words: "approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."
