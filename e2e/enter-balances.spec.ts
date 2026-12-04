@@ -15,7 +15,7 @@ const amount = (page: Page, legend: string) =>
   page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars', { exact: true })
 const choose = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true }).check()
 const endFigure = (page: Page) => page.getByText(END_LABEL, { exact: true }).locator('..')
-const counted = (page: Page) => page.getByRole('region', { name: 'Money counted', exact: true })
+const counted = (page: Page) => page.getByRole('region', { name: 'Assets', exact: true })
 
 /** Fixes the clock, opens Start and opens the entry screen. */
 async function openEntry(page: Page): Promise<void> {
@@ -213,6 +213,7 @@ test.describe('at 360 pixels wide', () => {
 
     // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these.
     const expected = [
+      'Assets so far: nothing counted yet▾, Show assets so far',
       'Day 1: the day I counted this money',
       '14 days',
       'Time I counted it (optional)',
@@ -231,7 +232,7 @@ test.describe('at 360 pixels wide', () => {
       'About and limits',
     ]
     const seen: string[] = []
-    const dateLabel = expected[0]
+    const dateLabel = expected[1]
     for (let presses = 0; presses < 40 && seen.at(-1) !== 'About and limits'; presses += 1) {
       await page.keyboard.press(key)
       const here = await stop()
@@ -239,8 +240,8 @@ test.describe('at 360 pixels wide', () => {
       // A date box has one stop for each of its parts in Chromium. They count as one.
       if (here.name === dateLabel && seen.at(-1) === dateLabel) continue
       seen.push(here.name)
-      if (seen.length === 4) await page.keyboard.type('140')
-      if (seen.length === 6) await page.keyboard.type('38')
+      if (seen.length === 5) await page.keyboard.type('140')
+      if (seen.length === 7) await page.keyboard.type('38')
       if (here.name === 'Available') await page.keyboard.press('Space')
     }
     expect(seen).toEqual(expected)

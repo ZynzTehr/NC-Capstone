@@ -1,0 +1,102 @@
+/* src/ui/screens/enter/assets-so-far.module.css */
+/* On a wide screen: the card, in the one column. On a phone: a one-line strip that opens the card. */
+.strip {
+  display: none;
+}
+
+.card {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) 0;
+  border-top: var(--edge) solid var(--ink);
+  border-bottom: var(--edge) solid var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-ink);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-1) 0;
+}
+
+.label {
+  flex: 1 1 8rem;
+  font-weight: 700;
+}
+
+.value {
+  font-size: var(--text-figure);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.costs {
+  margin: var(--space-2) 0 0;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .strip {
+    display: block;
+    margin: var(--space-3) 0;
+    background: var(--paper);
+    border-top: var(--edge) solid var(--ink);
+    border-bottom: var(--edge) solid var(--ink);
+  }
+
+  .stripButton {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control);
+    padding: var(--space-1) 0;
+    border: 0;
+    background: none;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .stripText {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .caret {
+    flex: none;
+  }
+
+  .card {
+    display: none;
+    margin-top: 0;
+  }
+
+  .card.open {
+    display: block;
+  }
+}

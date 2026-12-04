@@ -212,6 +212,68 @@
   border: var(--edge) solid var(--ink);
 }
 
+/* The calendar: one cell a day, Sunday first, with a line to write the real figure. A short day is a heavy border,
+   the minus sign and the word, with no fill. The first short day has a double border. */
+.calTable {
+  width: 100%;
+  min-width: 48rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.calTable th {
+  padding: var(--space-1) var(--space-2);
+  border: var(--edge) solid var(--ink);
+  text-align: center;
+}
+
+.calCell {
+  height: 6rem;
+  padding: var(--space-1);
+  border: var(--edge) solid var(--ink);
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+.calShort {
+  border: 2px solid var(--ink);
+}
+
+.calFirst {
+  border: 5px double var(--ink);
+}
+
+.calDate {
+  display: block;
+  font-weight: 400;
+}
+
+.calTag {
+  display: block;
+  font-size: var(--text-label);
+}
+
+.noBreak {
+  white-space: nowrap;
+}
+
+.calLegend {
+  display: block;
+  font-weight: 400;
+}
+
+.calActual {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.calLine {
+  display: block;
+  min-height: 8mm;
+  border-bottom: var(--edge) solid var(--ink);
+}
+
 @media print {
   .sheet,
   .sheet * {
@@ -365,6 +427,38 @@
 
   .head {
     display: table-header-group;
+  }
+
+  .calTable {
+    min-width: 0;
+  }
+
+  .calTable th {
+    padding: 0.5mm 1mm;
+    border: 1px solid #000;
+  }
+
+  .calRow,
+  .whole {
+    break-inside: avoid;
+  }
+
+  .calCell {
+    height: auto;
+    padding: 1mm;
+    border: 1px solid #000;
+  }
+
+  .calShort {
+    border: 2px solid #000;
+  }
+
+  .calFirst {
+    border: 4px double #000;
+  }
+
+  .calLine {
+    border-bottom: 1px solid #000;
   }
 
   .field {

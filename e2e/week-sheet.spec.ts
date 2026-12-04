@@ -15,13 +15,15 @@ test.use({ viewport: { width: 360, height: 740 } })
 const MINUS = '−'
 const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
 const PLAN_LINE = 'Plan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)'
+/** The printed page count of Dana's sheet, measured: 4 before ticket 42 and 4 after it. The owner's hope was 2. */
+const PAGES = 4
 const CHECK_DANA = `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short. First short day: Day 11, Fri Dec 11, ${MINUS}$7 short.`
 const CHECK_LINE = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
 const RETURN_LABEL = 'Return values, to continue on the website'
 const APPLICATION_LABEL = 'Facts for an official application (money on hand, not income)'
 const SECTION_LABELS = [
-  'Balances and plan dates',
-  'Costs and the day-by-day table',
+  'Assets',
+  'Costs and the calendar',
   'First gap and payment restrictions',
   RETURN_LABEL,
   'Handwriting space',
@@ -182,17 +184,13 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
   await expectFilledSheet(page)
   const pages = await writePdf(page, 'artifacts/week-sheet/k1-dana-example.pdf')
   if (pages !== null) {
-    // The day-by-day table may run on to the next page. Its caption stays with the first rows, and its header
-    // repeats on every page it runs to.
-    const header = 'Combined money at the end of the day'
-    const first = pageOf(pages, 'Day by day')
-    expect(pageOf(pages, header)).toBe(first)
-    expect(pages[first]).toContain(squash('Day 2, Wed Dec 2'))
-    for (let index = first; index <= pageOf(pages, 'Day 13, Sun Dec 13'); index += 1) {
-      expect(pages[index]).toContain(squash(header))
-    }
-    // Page count: kept down so that paper is not wasted.
-    expect(pages.length).toBeLessThanOrEqual(4)
+    // The calendar's caption stays with its first week, and every day has its write-in line.
+    const caption = 'Money left at the end of each day'
+    const first = pageOf(pages, caption)
+    expect(pages[first]).toContain(squash('SunMonTueWedThuFriSat'))
+    expect(pages[first]).toContain(squash('Actual:'))
+    // Page count (CS5): the sheet printed 4 pages before ticket 42 and prints 4 now.
+    expect(pages.length).toBeLessThanOrEqual(PAGES)
     // The return block is taller than a page here. No Check line is left without value rows above it.
     expect(pageOf(pages, 'To continue on the website')).toBeLessThan(pageOf(pages, 'compare the Check line'))
     const check = pageOf(pages, 'compare the Check line')
@@ -233,7 +231,7 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   expect(typed).toHaveLength(6)
   expect(typed).toEqual(example)
   const typedPages = await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
-  if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(4)
+  if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(PAGES)
   await a11y.check('sheet/filled')
 })
 
@@ -261,8 +259,8 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
   await openPreview(page)
   await expect(page.locator('[data-sheet-section] > h2')).toHaveText([
     'My week sheet',
-    'Balances and plan dates',
-    'Costs and day by day',
+    'Assets',
+    'Costs and calendar',
     'First gap and payment limits',
     'Notes by hand',
   ])
@@ -527,8 +525,12 @@ test('K11 under print media at Letter size the strip, the footer and the rules a
       backgrounds: [...backgrounds],
       small,
       rows: [...document.querySelectorAll('[data-sheet-row]')].map((el) => getComputedStyle(el).breakInside),
-      header: getComputedStyle(document.querySelector('section[aria-label="Day by day"] thead') ?? sheet).display,
-      caption: getComputedStyle(document.querySelector('section[aria-label="Day by day"] caption') ?? sheet).breakAfter,
+      header: getComputedStyle(
+        document.querySelector('section[aria-label="Money left at the end of each day"] thead') ?? sheet,
+      ).display,
+      caption: getComputedStyle(
+        document.querySelector('section[aria-label="Money left at the end of each day"] caption') ?? sheet,
+      ).breakAfter,
       sections: [...document.querySelectorAll('[data-sheet-section]')]
         .filter((el) => el.getAttribute('aria-labelledby') !== 'sheet-costs')
         .map((el) => getComputedStyle(el).breakInside),
@@ -543,6 +545,41 @@ test('K11 under print media at Letter size the strip, the footer and the rules a
     (found?.backgrounds ?? []).filter((value) => value !== 'rgba(0, 0, 0, 0)' && value !== 'rgb(255, 255, 255)'),
   ).toEqual([])
   expect(found?.small).toEqual([])
+})
+
+test('CS6 under print media a short day has a 2 pixel border and no fill, and no week splits', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CS6 repeats the preview, which K1 checks')
+  await loadDana(page)
+  await openSheetScreen(page)
+  await openPreview(page)
+  await page.setViewportSize({ width: 816, height: 1056 })
+  await page.emulateMedia({ media: 'print' })
+  const found = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll('[data-cell-short]')]
+    const lines = [...document.querySelectorAll('[data-sheet-section] td [data-sheet-blank]')]
+    return {
+      shortCells: cells.length,
+      fills: cells.map((cell) => getComputedStyle(cell).backgroundColor),
+      borders: cells.map((cell) => getComputedStyle(cell).borderTopWidth),
+      weeks: [...document.querySelectorAll('tr[data-sheet-row]')]
+        .filter(
+          (row) =>
+            row.querySelector('td[data-cell-short], td') !== null &&
+            row.closest('table')?.querySelector('caption')?.textContent?.startsWith('Money left') === true,
+        )
+        .map((row) => getComputedStyle(row).breakInside),
+      lineHeights: lines.map((line) => line.getBoundingClientRect().height),
+    }
+  })
+  expect(found.shortCells).toBe(4)
+  for (const fill of found.fills) expect(['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)']).toContain(fill)
+  for (const width of found.borders) expect(['2px', '4px']).toContain(width)
+  expect(found.weeks).toEqual(['avoid', 'avoid', 'avoid'])
+  // 8mm is 30.2 CSS pixels: each write-in line is a block at least that tall.
+  for (const height of found.lineHeights) expect(height).toBeGreaterThanOrEqual(30)
 })
 
 for (const width of [360, 1280]) {

@@ -7,18 +7,21 @@ import {
   describeHowLong,
   describePay,
   forecast,
+  calendarGrid,
   formatAmount,
   formatDate,
   formatMoney,
   howLong,
   howLongCarriedHeading,
   howLongHeading,
+  howLongNoFigureSheet,
   planLengthWords,
   toForecastInput,
   toReturnValues,
   unresolvedWords,
   type Amount,
   type CostId,
+  type CalendarGrid,
   type ForecastResult,
   type HowLongText,
   type LocalDate,
@@ -30,7 +33,7 @@ import {
 } from '../domain'
 import { handwritingSection } from './blank-week-sheet'
 import { describeUnhandled } from './describe-unhandled'
-import type { Block, Cell, FieldRow, NumberedLine, SheetFooter, SheetModel, SheetSection } from './types'
+import type { Block, CalendarCell, Cell, FieldRow, NumberedLine, SheetFooter, SheetModel, SheetSection } from './types'
 
 export type WeekSheetSection = 'balances' | 'costs' | 'firstGap' | 'returnBlock' | 'handwriting' | 'applicationSummary'
 export type ApplicationFact = 'cash' | 'card' | 'expectedPay'
@@ -51,6 +54,10 @@ function unreachable(value: never): never {
 const NO_FIGURE = 'no figure yet'
 const NOTHING_SHORT_YET = 'none shows yet, and these figures leave something out'
 const RETURN_HEADING = 'To continue on the website'
+const ASSETS_HEADING = 'Assets'
+const COSTS_HEADING = 'Costs and calendar'
+const CALENDAR_CAPTION = 'Money left at the end of each day'
+const PAY_TAG = 'Pay expected, not counted'
 
 /** Everything the three functions read, computed once for a call. */
 type Facts = {
@@ -58,6 +65,9 @@ type Facts = {
   plan: PlanWindow
   result: ForecastResult
   howLong: HowLongText
+  /** False when no figure can be worked out, so the how-long row says so in its own words. */
+  hasHowLong: boolean
+  grid: CalendarGrid | null
   labelOf: (costId: CostId) => string
 }
 
@@ -66,16 +76,21 @@ function factsOf(session: Session): Facts | null {
   const input = toForecastInput(session)
   if (values === null || input === null) return null
   const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
+  const how = howLong(input)
+  const payOn =
+    session.income !== null && session.income.expectedOn.kind === 'known' ? session.income.expectedOn.date : null
   return {
     values,
     plan: { start: values.planStart, lengthDays: values.planLength },
     result: forecast(input),
     howLong: describeHowLong(
-      howLong(input),
+      how,
       { start: values.planStart, lengthDays: values.planLength },
       labelOf,
       input.costs.length,
     ),
+    hasHowLong: how !== null,
+    grid: calendarGrid(input, payOn, labelOf),
     labelOf,
   }
 }
@@ -228,26 +243,46 @@ function balancesSection(facts: Facts, session: Session): SheetSection {
     list.push(row(line.label, text(line.value)))
   }
   if (values.income !== null) list.push(row('Expected pay, not counted', text(describePay(values.income, plan))))
-  return section('balances', 'Balances and plan dates', [rows(list)])
+  return section('balances', ASSETS_HEADING, [rows(list)])
+}
+
+function calendarCells(grid: CalendarGrid): CalendarCell[][] {
+  return grid.weeks.map((week) =>
+    week.map((cell): CalendarCell => {
+      if (cell.kind === 'before') return { date: null, figure: null, tags: [], actualLine: false }
+      const tags: string[] = []
+      if (cell.firstShort) tags.push('First short day')
+      if (cell.afterPlan) tags.push('After the plan ends')
+      if (cell.payExpected) tags.push(PAY_TAG)
+      tags.push(...cell.oneOff)
+      return {
+        date: cell.dateText,
+        figure: cell.figure === null ? null : { kind: 'money', figure: cell.figure.figure, lines: cell.figure.lines },
+        tags,
+        actualLine: cell.kind === 'day',
+      }
+    }),
+  )
 }
 
 function costsSection(facts: Facts): SheetSection {
-  const { values, result } = facts
+  const { values, grid } = facts
   const costBlocks: Block[] =
     values.costs.length === 0
       ? [paragraph('No costs are listed.')]
       : [rows(values.costs.map((cost) => row(cost.label, text(describeCost(cost, facts.plan)))))]
-  const table: Block = {
-    kind: 'table',
-    caption: 'Day by day',
-    columns: ['Day', 'Combined money at the end of the day', 'Actual'],
-    rows: result.days.map((day) => [
-      text(dayLabel(facts.plan, day.date)),
-      moneyCell(day.combined, facts),
-      { kind: 'blank' },
-    ]),
-  }
-  return section('costs', 'Costs and day by day', [...costBlocks, table])
+  const calendar: Block[] =
+    grid === null
+      ? []
+      : [
+          {
+            kind: 'calendar',
+            caption: CALENDAR_CAPTION,
+            weeks: calendarCells(grid),
+            legend: grid.legend.map((line) => `† ${line}`),
+          },
+        ]
+  return section('costs', COSTS_HEADING, [...costBlocks, ...calendar])
 }
 
 function gapText(facts: Facts): string {
@@ -295,10 +330,14 @@ function firstGapSection(facts: Facts): SheetSection {
   const how = facts.howLong
   // The note and the lines no figure row carries come before the answer, as on the money picture.
   const howParts = [...(how.partialNote === null ? [] : [how.partialNote]), ...how.leftOut.map((line) => `(${line})`)]
-  list.push(row(howLongHeading, text([...howParts, how.answer].join(' '))))
-  for (const after of [how.firstShortAfterPlan, how.pocketAfterPlan]) {
-    if (after !== null) list.push(row(after.label, text(`${after.date}, ${figureText(after.money)}`)))
-  }
+  const answer = facts.hasHowLong ? [how.covers, how.runsShort, how.carryClause] : [howLongNoFigureSheet]
+  list.push(
+    row(howLongHeading, text([...howParts, ...answer].filter((part): part is string => part !== null).join(' '))),
+  )
+  if (how.pocketAfterPlan !== null)
+    list.push(
+      row(how.pocketAfterPlan.label, text(`${how.pocketAfterPlan.date}, ${figureText(how.pocketAfterPlan.money)}`)),
+    )
   const blocks: Block[] = [rows(list)]
   if (result.unresolved.length > 0) {
     blocks.push({

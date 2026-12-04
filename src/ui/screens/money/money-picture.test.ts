@@ -1,4 +1,4 @@
-// Unit suite money-picture: rows M1 to M24. Figures are the PRD's literals.
+// Unit suite money-picture: rows M1 to M24 and CM1 to CM15, CW11 of ticket 42. Figures are the PRD's literals.
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
@@ -17,12 +17,28 @@ import {
   howLongCarriedHeading,
   howLongCounting,
   howLongHeading,
-  howLongNoCosts,
+  howLongNoCostsSheet,
+  howLongNoFigureSheet,
+  howLongCarryClause,
   howLongPartial,
   toForecastInput,
 } from '../../../packages/domain'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
-import { moneyPicture, type MoneyPicture } from './money-picture'
+import {
+  AFTER_THE_PLAN,
+  CALENDAR_HEADING,
+  CANT_TELL,
+  CANT_TELL_CASH,
+  CANT_TELL_COST,
+  COVERS_ONLY,
+  NOT_ALL_CLEAR,
+  NO_COSTS_THIS_DAY,
+  PAY_EXPECTED_TAG,
+  PLACEHOLDER_CASH,
+  PLACEHOLDER_COST,
+  moneyPicture,
+  type MoneyPicture,
+} from './money-picture'
 
 function run(session: Session, ...commands: Command[]): Session {
   let current = session
@@ -220,7 +236,8 @@ describe('moneyPicture, changed sessions', () => {
     expect(picture.cash).toBe("I don't know")
     expect(picture.end.money).toEqual({ figure: 'no figure yet', lines: ['missing: the cash amount'] })
     expect(picture.firstShort).toBeNull()
-    expect(picture.noShortLine).toBe('No short day can be shown yet.')
+    expect(picture.noShortLine).toBe(CANT_TELL)
+    expect(picture.leadHelp).toBe(CANT_TELL_CASH)
   })
 
   test('M12 a cost that needs a bank stays unresolved and the figure says so', () => {
@@ -319,53 +336,49 @@ describe('moneyPicture, notes and withdrawals that stop counting', () => {
   })
 })
 
-// Rows M17 to M24: the result "How long my money lasts" on the money picture.
+// Rows M17 to M24: the result "How long it lasts" on the money picture, in the words of ticket 42.
 const NO_ROWS = {
   partialNote: null,
+  carryClause: null,
   leftOut: [],
-  firstShortAfterPlan: null,
   pocketAfterPlan: null,
   carried: [],
   counting: null,
 }
 const V1 = {
-  answer:
-    'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
   ...NO_ROWS,
+  covers: 'Covers your listed costs for 10 days.',
+  runsShort: '(Money runs short Fri Dec 11)',
 }
 const V2 = {
-  answer:
-    'My money covers the costs I entered for 11 days from the day I counted it, through Day 11, Fri Dec 11. The first short day is shown above.',
   ...NO_ROWS,
+  covers: 'Covers your listed costs for 11 days.',
+  runsShort: '(Money runs short Sat Dec 12)',
 }
 const FOOD_THROUGH = [{ label: 'Food', value: '$10, each day through Sat May 29, 2027' }]
+const COVERS_180 = 'Covers your listed costs through the 180 days counted.'
 const V4 = {
-  partialNote: null,
-  answer:
-    'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.',
-  leftOut: [],
-  firstShortAfterPlan: {
-    label: 'First short day after the plan',
-    date: 'Thu Dec 31, 2026',
-    money: { figure: '−$10 short', lines: [] },
-  },
-  pocketAfterPlan: null,
+  ...NO_ROWS,
+  covers: 'Covers your listed costs for 30 days.',
+  runsShort: '(Money runs short Thu Dec 31)',
+  carryClause: 'Daily costs carry on past the plan end.',
   carried: FOOD_THROUGH,
   counting: howLongCounting,
 }
 const V6 = {
-  partialNote: null,
-  answer:
-    'If the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
-  leftOut: [],
-  firstShortAfterPlan: null,
-  pocketAfterPlan: null,
+  ...NO_ROWS,
+  covers: COVERS_180,
+  runsShort: null,
+  carryClause: 'Daily costs carry on past the plan end.',
   carried: FOOD_THROUGH,
   counting: howLongCounting,
 }
-const V11 = { answer: 'No figure yet, so how long my money lasts cannot be worked out.', ...NO_ROWS }
-const HINT =
-  'Choose 21 days when pay is delayed. Not sure? Choose 14 days. The money picture also shows how long this money lasts.'
+const V11 = {
+  ...NO_ROWS,
+  covers: 'No figure yet, so how long my money lasts cannot be worked out.',
+  runsShort: null,
+}
+const HINT = 'Set to 14 days. The picture shows how long it lasts.'
 
 const noCard = { amount: { kind: 'notApplicable' }, access: 'unknown' } as const
 const food10: Command = {
@@ -429,10 +442,20 @@ const sessionX = run(
     },
   },
 )
-const sessionY = run(sessionX, {
+const food = (cents: number): Command => ({
   type: 'addCost',
-  cost: { ...food10.cost, amount: { kind: 'known', cents: 600 } },
+  cost: { ...food10.cost, amount: { kind: 'known', cents } },
 })
+const sessionY = run(sessionX, food(600))
+const sessionZ = run(sessionX, food(800))
+const sessionN = typed(
+  10000,
+  phone({
+    label: 'Phone',
+    amount: { kind: 'known', cents: 2000 },
+    schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-03' } },
+  }),
+)
 // Row EU26 of ticket 38: $100 cash, no card, and one cost listed that has no amount and no date.
 const phoneOnly = typed(
   10000,
@@ -457,6 +480,23 @@ const cardFirstNoCost = run(
     withdrawal: { on: '2026-12-01', cashReceived: 10000, fee: { kind: 'unknown' }, reflected: false },
   },
 )
+// Row CM9: $0 cash, a $1 card available and a $100 withdrawal with a $2 fee on Day 1, not yet in the balances.
+const noCostShort = run(
+  emptySession,
+  { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+  {
+    type: 'setSnapshot',
+    snapshot: {
+      time: null,
+      cash: { kind: 'known', cents: 0 },
+      card: { amount: { kind: 'known', cents: 100 }, access: 'available' },
+    },
+  },
+  {
+    type: 'addWithdrawal',
+    withdrawal: { on: '2026-12-01', cashReceived: 10000, fee: { kind: 'known', cents: 200 }, reflected: false },
+  },
+)
 const bus = danaExampleSession.costs.find((cost) => cost.label === 'Bus')
 if (bus === undefined) throw new Error('no Bus in the Dana example')
 const h23 = run(danaExampleSession, {
@@ -465,7 +505,7 @@ const h23 = run(danaExampleSession, {
   cost: { ...bus, amount: { kind: 'unknown' } },
 })
 
-describe('moneyPicture, how long my money lasts', () => {
+describe('moneyPicture, how long it lasts', () => {
   test('M17 Dana: the result, and every other field as M1 to M16 give', () => {
     const picture = need(danaExampleSession)
     expect(picture.howLong).toEqual(V1)
@@ -496,16 +536,16 @@ describe('moneyPicture, how long my money lasts', () => {
   test('M21 a cost with no amount and no date makes the answer partial', () => {
     const picture = need(m10)
     expect(picture.howLong.partialNote).toBe(NOTE)
-    expect(picture.howLong.answer).toBe(
-      'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
-    )
+    expect(picture.howLong.covers).toBe('Covers your listed costs for 10 days.')
+    expect(picture.howLong.runsShort).toBe('(Money runs short Fri Dec 11)')
     expect(picture.firstShort?.label).toBe('First short day: Day 11, Fri Dec 11')
   })
 
   test('M22 no figure yet', () => {
     const picture = need(m11)
     expect(picture.howLong).toEqual(V11)
-    expect(picture.noShortLine).toBe('No short day can be shown yet.')
+    expect(picture.noShortLine).toBe(CANT_TELL)
+    expect(picture.leadHelp).toBe(CANT_TELL_CASH)
   })
 
   test('M23 no picture without a plan and a snapshot, and so no result', () => {
@@ -519,7 +559,9 @@ describe('moneyPicture, how long my money lasts', () => {
       howLongCarriedHeading,
       howLongCounting,
       howLongPartial,
-      howLongNoCosts,
+      howLongNoCostsSheet,
+      howLongNoFigureSheet,
+      howLongCarryClause,
       HINT,
     ]
     const sessions = [
@@ -537,9 +579,12 @@ describe('moneyPicture, how long my money lasts', () => {
       typed(10000),
       sessionX,
       sessionY,
+      sessionZ,
+      sessionN,
       phoneOnly,
       phoneLater,
       cardFirstNoCost,
+      noCostShort,
     ]
     const hand = describeHowLong(
       {
@@ -561,10 +606,11 @@ describe('moneyPicture, how long my money lasts', () => {
     )
     const all = [...sessions.map((session) => need(session).howLong), hand]
     for (const how of all) {
-      texts.push(how.answer, ...how.leftOut, ...how.carried.flatMap((c) => [c.label, c.value]))
+      texts.push(how.covers, ...how.leftOut, ...how.carried.flatMap((c) => [c.label, c.value]))
+      if (how.runsShort !== null) texts.push(how.runsShort)
+      if (how.carryClause !== null) texts.push(how.carryClause)
       if (how.partialNote !== null) texts.push(how.partialNote)
-      for (const row of [how.firstShortAfterPlan, how.pocketAfterPlan])
-        if (row !== null) texts.push(row.label, row.date)
+      if (how.pocketAfterPlan !== null) texts.push(how.pocketAfterPlan.label, how.pocketAfterPlan.date)
       if (how.counting !== null) texts.push(how.counting)
     }
     expect(texts.length).toBeGreaterThan(40)
@@ -594,33 +640,30 @@ describe('moneyPicture, how long my money lasts', () => {
     }
   })
 
-  test('EU12 partial with no cost listed: the note, the card line and the no-costs sentence, under the same lead', () => {
+  test('EU12 partial with no cost listed: the lead says I cannot tell yet, and the how-long block is not shown', () => {
     const picture = need(sessionX)
     expect(picture.howLong).toEqual({
       ...NO_ROWS,
       partialNote: NOTE,
-      answer: 'No costs are listed, so how long my money lasts cannot be worked out.',
+      covers: "Can't tell yet. No costs listed.",
+      runsShort: null,
       leftOut: [CARD_LINE],
     })
     expect(picture.end.money).toEqual({ figure: '$100', lines: [CARD_LINE] })
     expect(picture.firstShort).toBeNull()
-    expect(picture.noShortLine).toBe('No short day shows yet. These figures leave something out.')
+    expect(picture.noShortLine).toBe("I can't tell yet.")
+    expect(picture.tray.showHowLong).toBe(false)
   })
 
   test('EU13 partial and short after the plan: the note, and the lead as before', () => {
     // Food $6 a day from cash: 100 - 6 x 14 = $16 at the plan end, $4 on Day 16 and -$2 on Day 17.
     const picture = need(sessionY)
     expect(picture.howLong).toEqual({
+      ...NO_ROWS,
       partialNote: NOTE,
-      answer:
-        'If the costs I entered keep going after the plan, my money covers them for 16 days from the day I counted it, through Wed Dec 16, 2026.',
-      leftOut: [],
-      firstShortAfterPlan: {
-        label: 'First short day after the plan',
-        date: 'Thu Dec 17, 2026',
-        money: { figure: '−$2 short', lines: [CARD_LINE] },
-      },
-      pocketAfterPlan: null,
+      covers: 'Covers your listed costs for 16 days.',
+      runsShort: '(Money runs short Thu Dec 17)',
+      carryClause: 'Daily costs carry on past the plan end.',
       carried: [{ label: 'Food', value: '$6, each day through Sat May 29, 2027' }],
       counting: howLongCounting,
     })
@@ -629,15 +672,13 @@ describe('moneyPicture, how long my money lasts', () => {
     expect(picture.noShortLine).toBe('No short day shows yet. These figures leave something out.')
   })
 
-  test('EU26 a cost that cannot be counted is still a cost listed: the 180 days sentence, not the no-costs one', () => {
+  test('EU26 a cost that cannot be counted is still a cost listed: the 180 days line, not the no-costs one', () => {
     expect(need(phoneOnly).howLong).toEqual({
+      ...NO_ROWS,
       partialNote: NOTE,
-      answer:
-        'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+      covers: COVERS_180,
+      runsShort: null,
       leftOut: ['does not include: Phone, no date'],
-      firstShortAfterPlan: null,
-      pocketAfterPlan: null,
-      carried: [],
       counting: howLongCounting,
     })
   })
@@ -650,14 +691,394 @@ describe('moneyPicture, how long my money lasts', () => {
     expect(picture.firstShort).toBeNull()
     expect(picture.noShortLine).toBe('No short day in this plan for the costs listed.')
     expect(picture.howLong).toEqual({
+      ...NO_ROWS,
       partialNote: NOTE,
-      answer:
-        'None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+      covers: COVERS_180,
+      runsShort: null,
       leftOut: ['does not include: Phone, amount not known'],
-      firstShortAfterPlan: null,
-      pocketAfterPlan: null,
-      carried: [],
       counting: howLongCounting,
     })
+  })
+})
+
+// Rows CM1 to CM15 of ticket 42: the calendar, the day panel, the tray and the lead.
+const cellOf = (picture: MoneyPicture, date: string) => {
+  const cell = picture.calendar?.weeks.flat().find((c) => c.date === date)
+  if (cell === undefined) throw new Error(`no cell for ${date}`)
+  return cell
+}
+const panelOf = (picture: MoneyPicture, date: string) => {
+  const panel = picture.panels.find((p) => p.date === date)
+  if (panel === undefined) throw new Error(`no panel for ${date}`)
+  return panel
+}
+const withPay = (session: Session, date: string): Session =>
+  run(session, {
+    type: 'setIncome',
+    income: {
+      amount: { kind: 'unknown' },
+      expectedOn: { kind: 'known', date },
+      usableOn: { kind: 'unknown' },
+      method: 'unknown',
+      confirmed: 'no',
+    },
+  })
+
+describe('moneyPicture, the calendar', () => {
+  test('CM1 Dana: the lead as M2, W8 and W9 under it', () => {
+    const picture = need(danaExampleSession)
+    expect(picture.end.money).toEqual({ figure: '−$37 short', lines: [] })
+    expect(picture.firstShort).toEqual({
+      label: 'First short day: Day 11, Fri Dec 11',
+      money: { figure: '−$7 short', lines: [] },
+    })
+    expect(picture.pocketShort).toBeNull()
+    expect(picture.noShortLine).toBeNull()
+    expect(picture.caveat).toEqual(['Covers the costs you listed only.', 'Not an all-clear.'])
+  })
+
+  test('CM2 Dana: December 2026, 3 weeks of 7, Sunday first', () => {
+    const picture = need(danaExampleSession)
+    const calendar = picture.calendar
+    if (calendar === null) throw new Error('no calendar')
+    expect(calendar.caption).toBe('December 2026')
+    expect(calendar.weeks).toHaveLength(3)
+    expect(calendar.weeks.flat()).toHaveLength(21)
+    expect(calendar.weeks.map((week) => week[0]?.date)).toEqual(['2026-11-29', '2026-12-06', '2026-12-13'])
+    expect(cellOf(picture, '2026-11-29').kind).toBe('before')
+    expect(cellOf(picture, '2026-11-30').kind).toBe('before')
+    expect(cellOf(picture, '2026-11-30').figure).toBeNull()
+    const dec1 = cellOf(picture, '2026-12-01')
+    expect(dec1.figure).toEqual({ figure: '$153', lines: [] })
+    expect(dec1.dateText).toBe('Dec 1')
+    expect(dec1.oneOff).toEqual(['Contact −$15'])
+    expect(dec1.name.endsWith('one-off cost: Contact −$15')).toBe(true)
+    const dec5 = cellOf(picture, '2026-12-05')
+    expect(dec5.figure?.figure).toBe('$53')
+    expect(dec5.oneOff).toEqual(['Family contribution −$60'])
+    expect(cellOf(picture, '2026-12-10').figure?.figure).toBe('$3')
+    expect(cellOf(picture, '2026-12-10').short).toBe(false)
+    const dec11 = cellOf(picture, '2026-12-11')
+    expect(dec11.figure?.figure).toBe('−$7 short')
+    expect(dec11.short).toBe(true)
+    expect(dec11.firstShort).toBe(true)
+    expect(dec11.name).toBe('Day 11, Fri Dec 11, money left −$7 short, first short day')
+    expect(dec11.dateText).toBe('11')
+    expect(cellOf(picture, '2026-12-12').figure?.figure).toBe('−$17 short')
+    expect(cellOf(picture, '2026-12-12').firstShort).toBe(false)
+    const dec14 = cellOf(picture, '2026-12-14')
+    expect(dec14.figure?.figure).toBe('−$37 short')
+    expect(dec14.planEnd).toBe(true)
+    const dec15 = cellOf(picture, '2026-12-15')
+    expect(dec15.kind).toBe('after')
+    expect(dec15.payExpected).toBe(true)
+    expect(dec15.figure).toBeNull()
+    for (const date of ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']) {
+      expect(cellOf(picture, date).kind).toBe('after')
+      expect(cellOf(picture, date).figure).toBeNull()
+    }
+    // Dana's combined figures are complete, so no cell carries a dagger and there is no legend.
+    for (const cell of calendar.weeks.flat()) expect(cell.figure?.lines ?? []).toEqual([])
+    expect(picture.legend).toEqual([])
+    expect(picture.defaultDay).toBe('2026-12-11')
+  })
+
+  test('CM3 session Y: 3 weeks, the dagger on each figure, one legend line', () => {
+    const picture = need(sessionY)
+    expect(picture.calendar?.weeks).toHaveLength(3)
+    expect(cellOf(picture, '2026-12-14').figure).toEqual({ figure: '$16', lines: [CARD_LINE] })
+    expect(cellOf(picture, '2026-12-14').afterPlan).toBe(false)
+    expect(cellOf(picture, '2026-12-15').figure?.figure).toBe('$10')
+    expect(cellOf(picture, '2026-12-15').afterPlan).toBe(true)
+    expect(cellOf(picture, '2026-12-16').figure?.figure).toBe('$4')
+    expect(cellOf(picture, '2026-12-16').name).toBe(
+      'Wed Dec 16, 2026, money left $4, leaves something out, after the plan ends',
+    )
+    const dec17 = cellOf(picture, '2026-12-17')
+    expect(dec17.figure?.figure).toBe('−$2 short')
+    expect(dec17.firstShort).toBe(true)
+    expect(dec17.afterPlan).toBe(true)
+    expect(dec17.name.endsWith('first short day, after the plan ends')).toBe(true)
+    expect(picture.legend).toEqual(['† does not include: card money, access not confirmed'])
+    expect(picture.defaultDay).toBe('2026-12-17')
+  })
+
+  test('CM4 session X: no calendar, I cannot tell yet, and Assets with the dagger', () => {
+    const picture = need(sessionX)
+    expect(picture.calendar).toBeNull()
+    expect(picture.noShortLine).toBe(CANT_TELL)
+    expect(picture.leadHelp).toBe(CANT_TELL_COST)
+    expect(picture.leadAction).toEqual({ label: 'Add a cost', goes: 'cost' })
+    expect(picture.placeholder).toBe(PLACEHOLDER_COST)
+    expect(picture.caveat).toBeNull()
+    expect(picture.cash).toBe('$100')
+    expect(picture.card).toBe('$200')
+    expect(picture.cardAccess).toBe("Card access: I don't know")
+    expect(picture.usableTotal).toEqual({ figure: '$100', lines: [CARD_LINE] })
+    expect(picture.tray.legend).toEqual(['† does not include: card money, access not confirmed'])
+    expect(picture.tray.showHowLong).toBe(false)
+    expect(picture.panels).toEqual([])
+  })
+
+  test('CM5 no cash figure: I cannot tell yet, the cash line, the button and the placeholder', () => {
+    const session = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+      {
+        type: 'setSnapshot',
+        snapshot: {
+          time: null,
+          cash: { kind: 'unknown' },
+          card: { amount: { kind: 'known', cents: 5000 }, access: 'available' },
+        },
+      },
+      food(600),
+    )
+    const picture = need(session)
+    expect(picture.usableTotal.figure).toBe('no figure yet')
+    expect(picture.noShortLine).toBe(CANT_TELL)
+    expect(picture.leadHelp).toBe(CANT_TELL_CASH)
+    expect(picture.leadAction).toEqual({ label: 'Enter cash', goes: 'cash' })
+    expect(picture.placeholder).toBe(PLACEHOLDER_CASH)
+    expect(picture.calendar).toBeNull()
+  })
+
+  test('CM6 Renee: exactly $0 is neutral and the next day is the first short day', () => {
+    const picture = need(reneeExampleSession)
+    const dec11 = cellOf(picture, '2026-12-11')
+    expect(dec11.figure?.figure).toBe('$0')
+    expect(dec11.short).toBe(false)
+    expect(dec11.firstShort).toBe(false)
+    const dec12 = cellOf(picture, '2026-12-12')
+    expect(dec12.figure?.figure).toBe('−$10 short')
+    expect(dec12.firstShort).toBe(true)
+    expect(picture.howLong.covers).toBe('Covers your listed costs for 11 days.')
+    expect(picture.howLong.runsShort).toBe('(Money runs short Sat Dec 12)')
+  })
+
+  test('CM7 session N: no short day, 14 cells with figures, the 180 days line and no sub-line', () => {
+    const picture = need(sessionN)
+    expect(picture.end.money).toEqual({ figure: '$80', lines: [] })
+    expect(picture.noShortLine).toBe('No short day in this plan for the costs listed.')
+    const cells = picture.calendar?.weeks.flat().filter((cell) => cell.kind === 'day') ?? []
+    expect(cells).toHaveLength(14)
+    expect(cells.filter((cell) => cell.short)).toEqual([])
+    expect(picture.howLong.covers).toBe(COVERS_180)
+    expect(picture.howLong.runsShort).toBeNull()
+  })
+
+  test('CM8 session Z: the daggers, the first short day and W33 before the covers line', () => {
+    const picture = need(sessionZ)
+    expect(cellOf(picture, '2026-12-12').figure).toEqual({ figure: '$4', lines: [CARD_LINE] })
+    const dec13 = cellOf(picture, '2026-12-13')
+    expect(dec13.figure).toEqual({ figure: '−$4 short', lines: [CARD_LINE] })
+    expect(dec13.firstShort).toBe(true)
+    const dec14 = cellOf(picture, '2026-12-14')
+    expect(dec14.figure).toEqual({ figure: '−$12 short', lines: [CARD_LINE] })
+    expect(dec14.planEnd).toBe(true)
+    expect(picture.howLong.partialNote).toBe(NOTE)
+    expect(picture.howLong.covers).toBe('Covers your listed costs for 12 days.')
+    expect(picture.howLong.runsShort).toBe('(Money runs short Sun Dec 13)')
+  })
+
+  test('CM9 no cost and short anyway: the short lead, the calendar and Short from Day 1', () => {
+    const picture = need(noCostShort)
+    expect(picture.firstShort).toEqual({
+      label: 'First short day: Day 1, Tue Dec 1',
+      money: { figure: '−$1 short', lines: [] },
+    })
+    expect(picture.noShortLine).toBeNull()
+    expect(picture.leadAction).toBeNull()
+    expect(picture.calendar).not.toBeNull()
+    expect(picture.howLong.covers).toBe('Short from Day 1.')
+    expect(picture.howLong.runsShort).toBe('(Money runs short Tue Dec 1)')
+  })
+
+  test('CM10 the day panel: Dana on Dec 5, and a cost that needs a bank', () => {
+    const panel = panelOf(need(danaExampleSession), '2026-12-05')
+    expect(panel.heading).toBe('Day 5, Sat Dec 5')
+    expect(panel.moneyLeft).toEqual({ figure: '$53', lines: [] })
+    expect(panel.debits).toEqual([
+      { costId: 'c1', text: 'Food −$6 (cash or card, not decided)', link: true },
+      { costId: 'c2', text: 'Bus −$4 (cash)', link: false },
+      { costId: 'c4', text: 'Family contribution −$60 (cash)', link: false },
+    ])
+    expect(panel.noCosts).toBeNull()
+    expect(panel.pay).toBeNull()
+    const rent = run(
+      typed(10000),
+      phone({
+        label: 'Rent',
+        amount: { kind: 'known', cents: 2000 },
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-03' } },
+        permitted: 'otherOrBank',
+        assigned: 'unassigned',
+      }),
+    )
+    expect(panelOf(need(rent), '2026-12-03').debits).toEqual([
+      { costId: 'c1', text: 'Rent −$20 (needs a bank or another way to pay)', link: false },
+    ])
+    expect(panelOf(need(rent), '2026-12-02').noCosts).toBe('No costs this day.')
+  })
+
+  test('CM11 expected pay on Wed Dec 9: the tag on the cell and the pay lines in the panel', () => {
+    const picture = need(withPay(danaExampleSession, '2026-12-09'))
+    const cell = cellOf(picture, '2026-12-09')
+    expect(cell.figure?.figure).toBe('$13')
+    expect(cell.payExpected).toBe(true)
+    expect(cell.name.endsWith('pay expected, not counted')).toBe(true)
+    expect(panelOf(picture, '2026-12-09').pay).toEqual([
+      'Expected on: Day 9, Wed Dec 9',
+      "Amount: I don't know",
+      "Usable on: I don't know",
+      "How it is paid: I don't know",
+      'Confirmed: No',
+    ])
+  })
+
+  test('CM12 expected pay on Tue Dec 29 has no cell and stays in the pay section', () => {
+    const picture = need(withPay(danaExampleSession, '2026-12-29'))
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.date === '2026-12-29')).toBe(false)
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.payExpected)).toBe(false)
+    expect(picture.pay[0]).toBe('Expected on: Tue Dec 29, 2026')
+  })
+
+  test('CM13 a return on Day 7: the days before it are muted cells with no figure', () => {
+    const returned: Session = {
+      ...emptySession,
+      plan: { start: '2026-12-01', lengthDays: 14 },
+      snapshot: {
+        asOf: '2026-12-07',
+        time: null,
+        cash: { kind: 'known', cents: 3200 },
+        card: { amount: { kind: 'known', cents: 3800 }, access: 'available' },
+      },
+      costs: [
+        {
+          ...danaExampleSession.costs[0]!,
+          schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } },
+        },
+        {
+          ...danaExampleSession.costs[1]!,
+          schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } },
+        },
+      ],
+    }
+    const picture = need(returned)
+    for (const date of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']) {
+      const cell = cellOf(picture, date)
+      expect(cell.kind).toBe('before')
+      expect(cell.figure).toBeNull()
+      expect(cell.short).toBe(false)
+    }
+    expect(cellOf(picture, '2026-12-07').figure?.figure).toBe('$70')
+    expect(cellOf(picture, '2026-12-14').figure?.figure).toBe('$0')
+    expect(cellOf(picture, '2026-12-14').short).toBe(false)
+  })
+
+  test('CM14 the list: one row a day under the caption of W10', () => {
+    const picture = need(danaExampleSession)
+    expect(picture.calendarHeading).toBe('Money left at the end of each day')
+    expect(picture.listDays).toHaveLength(14)
+    expect(picture.listDays[0]).toEqual({ label: 'Day 1, Tue Dec 1', money: { figure: '$153', lines: [] } })
+    expect(picture.listDays[10]).toEqual({ label: 'Day 11, Fri Dec 11', money: { figure: '−$7 short', lines: [] } })
+  })
+
+  test('CM15 a plan from Sun Dec 20 for 21 days crosses the new year', () => {
+    const session = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-20', lengthDays: 21 },
+      { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'known', cents: 100000 }, card: noCard } },
+      {
+        type: 'addCost',
+        cost: {
+          ...food10.cost,
+          // The cost stops on the plan's last day, Jan 9. A daily cost that goes on past the plan end would run the
+          // $1,000 out on Day 101 and the grid would run on to that day.
+          schedule: { kind: 'daily', first: '2026-12-20', last: { kind: 'date', date: '2027-01-09' } },
+        },
+      },
+    )
+    const picture = need(session)
+    expect(picture.calendar?.caption).toBe('December 2026 to January 2027')
+    expect(picture.calendar?.weeks).toHaveLength(3)
+    const dec31 = cellOf(picture, '2026-12-31')
+    expect(dec31.dateText).toBe('Dec 31')
+    expect(dec31.figure?.figure).toBe('$880')
+    const jan1 = cellOf(picture, '2027-01-01')
+    expect(jan1.dateText).toBe('Jan 1')
+    expect(jan1.figure?.figure).toBe('$870')
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.short)).toBe(false)
+  })
+
+  test('CW11 every string of the redesign passes the banned phrases', () => {
+    const picture = need(danaExampleSession)
+    const strings = [
+      CANT_TELL,
+      CANT_TELL_COST,
+      CANT_TELL_CASH,
+      'Add a cost',
+      'Enter cash',
+      PLACEHOLDER_COST,
+      PLACEHOLDER_CASH,
+      COVERS_ONLY,
+      NOT_ALL_CLEAR,
+      CALENDAR_HEADING,
+      'Show as a list',
+      'Show as a calendar',
+      'Short',
+      'First short day',
+      'Pay expected, not counted',
+      'After the plan ends',
+      'One-off cost',
+      '† does not include: card money, access not confirmed',
+      'Showing as a list because the calendar does not fit at this text size.',
+      'Money left',
+      'Debits',
+      '(Money leaving on this day)',
+      NO_COSTS_THIS_DAY,
+      'Choose cash or card',
+      AFTER_THE_PLAN,
+      PAY_EXPECTED_TAG,
+      'Expected pay is not in any figure on this page.',
+      'Assets',
+      'Counted on Day 1, Tue Dec 1',
+      'How long it lasts',
+      'Covers your listed costs for 10 days.',
+      'Short from Day 1.',
+      'Covers your listed costs through the 180 days counted.',
+      '(Money runs short Fri Dec 11)',
+      'Daily costs carry on past the plan end.',
+      'These figures leave something out.',
+      'Costs (4)',
+      "What you have now and what you must pay. Not sure? Choose I don't know.",
+      'Which days the calendar covers.',
+      'Cash and card are kept apart.',
+      'What must be paid in the plan.',
+      'Set to 14 days. The picture shows how long it lasts.',
+      'Assets so far',
+      'Nothing counted yet.',
+      'Costs listed: 4',
+      'Costs listed: none yet',
+      'Usable total $178 · 4 costs',
+      'Assets so far: nothing counted yet',
+      'Show assets so far',
+      'Hide assets so far',
+      'Food will be paid from cash.',
+      'Food is not assigned to cash or card yet.',
+      'Back to my money picture',
+      'Card is not counted, so it cannot pay this yet.',
+      'Costs and calendar',
+      'Money left at the end of each day',
+      'Actual:',
+      'Costs and the calendar',
+      'How days are counted',
+      "Can't tell yet. No costs listed.",
+      "Can't tell yet. No cash figure yet.",
+      ...picture.panels.flatMap((panel) => [panel.heading, ...panel.debits.map((d) => d.text)]),
+      ...(picture.calendar?.weeks.flat().map((cell) => cell.name) ?? []),
+    ]
+    expect(strings.length).toBeGreaterThan(60)
+    for (const text of strings) expect(findBannedPhrases(text)).toEqual([])
   })
 })

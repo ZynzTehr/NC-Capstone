@@ -15,6 +15,8 @@
 }
 
 .section {
+  /* The measuring copy of the calendar sits inside its section while the list shows. */
+  position: relative;
   margin-top: var(--space-5);
   overflow-wrap: anywhere;
 }
@@ -99,7 +101,11 @@
   padding-right: 0;
 }
 
-.closing {
-  margin-top: var(--space-5);
+.caveat {
+  margin: 0 0 var(--space-3);
   font-weight: 700;
+}
+
+.caveatLine {
+  display: block;
 }

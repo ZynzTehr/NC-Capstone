@@ -45,6 +45,12 @@ function ScreenEffects(props: { title: string; serial: number }): null {
     document.title = `${title} - ${name}`
     if (serial === 0 || focused.current === serial) return
     focused.current = serial
+    // A screen that has put focus on a field the person asked for keeps it. Otherwise the heading takes focus.
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active !== document.body && active.closest('main') !== null) {
+      document.documentElement.scrollTop = 0
+      return
+    }
     const heading = document.querySelector('main h1')
     if (heading instanceof HTMLElement) heading.focus()
     document.documentElement.scrollTop = 0
@@ -97,7 +103,11 @@ function ShellBody(): ReactElement {
     (to, subject) => {
       // A county card belongs to the food screen it was shown on. Leaving that screen for any other forgets it, so a
       // Back to the food screen shows no card unless a preview's own way back names one.
-      const merged = mergeSubject(to === 'food' ? subject : { county: null, ...subject })
+      // The day the money picture shows and the cost Enter opens are held only for the trip they were set for.
+      const base: Partial<Subject> = to === 'food' ? {} : { county: null }
+      base.editCost = null
+      if (to !== 'picture') base.day = null
+      const merged = mergeSubject({ ...base, ...subject })
       const def = screens[to]
       const target: ScreenId = def !== undefined && def.canShow(merged) ? to : 'start'
       if (target !== view.screen) pushEntry(target, loadId)

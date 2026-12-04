@@ -114,3 +114,14 @@ describe('the closed screen list', () => {
     expect(screens.about?.title).toBe('About and limits')
   })
 })
+
+describe('the subject of ticket 42', () => {
+  test('emptySubject holds neither the selected day nor the cost to open', () => {
+    expect(emptySubject.day).toBeNull()
+    expect(emptySubject.editCost).toBeNull()
+  })
+  test('an entry that names a day or a cost is a fourth key, so neither field can be held in an entry state', () => {
+    expect(resolveEntry({ ...about, day: '2026-12-11' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...about, editCost: 'c1' }, 'L1', memory, registry)).toEqual(START)
+  })
+})

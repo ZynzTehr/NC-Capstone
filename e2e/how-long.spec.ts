@@ -13,33 +13,27 @@ import type { CostSpec } from './support/typed-dana.ts'
 test.use({ viewport: { width: 360, height: 740 } })
 
 const MINUS = '−'
-const HEADING = 'How long my money lasts'
-const NOTE =
-  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
-const V1 =
-  'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.'
-const V4 =
-  'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.'
-const V6 =
-  'If the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.'
-const V11 = 'No figure yet, so how long my money lasts cannot be worked out.'
+const HEADING = 'How long it lasts'
+const V1 = 'Covers your listed costs for 10 days.'
+const RUNS1 = '(Money runs short Fri Dec 11)'
+const V4 = 'Covers your listed costs for 30 days.'
+const RUNS4 = '(Money runs short Thu Dec 31)'
+const CARRY = 'Daily costs carry on past the plan end.'
+const V6 = 'Covers your listed costs through the 180 days counted.'
 const HINT = 'Choose 21 days when pay is delayed.'
 const UNSURE = "I'm not sure. Show me how long my money will last"
-const UNSURE_LINE =
-  'The plan is set to 14 days. After Review, the money picture shows how long this money covers the costs I entered, up to 180 days.'
-// $1,000 cash and Food $10 a day from Day 1: 1,000 - 10N is $0 at N = 100 and -$10 at N = 101. December has 31 days,
-// so Dec 31 is Day 31, Jan 31 is Day 62, Feb 28 is Day 90 and Mar 10 is Day 100, a Wednesday. Counted on Day 1.
-const V100 =
-  'If the costs I entered keep going after the plan, my money covers them for 100 days from the day I counted it, through Wed Mar 10, 2027.'
+const UNSURE_LINE = 'Set to 14 days. The picture shows how long it lasts.'
+// $1,000 cash and Food $10 a day from Day 1: 1,000 - 10N is $0 at N = 100 and -$10 at N = 101, Thu Mar 11, 2027.
+const V100 = 'Covers your listed costs for 100 days.'
+const RUNS100 = '(Money runs short Thu Mar 11)'
+const COUNTING =
+  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
 const FOOD_LINE = 'Food: $10, each day through Sat May 29, 2027'
-const CLOSING = 'These figures cover the listed costs only. They are not an all-clear.'
 const PARTIAL = 'These figures leave something out.'
-const NO_COSTS = 'No costs are listed, so how long my money lasts cannot be worked out.'
+const NO_COSTS = "Can't tell yet. No costs listed."
 const CARD_LINE = 'does not include: card money, access not confirmed'
-const LEAD_PARTIAL = 'No short day shows yet. These figures leave something out.'
 // $100 cash counted and Food $6 a day from Day 1: 100 - 6 x 16 = $4 on Day 16, Wed Dec 16, and -$2 on Day 17.
-const EU2 =
-  'If the costs I entered keep going after the plan, my money covers them for 16 days from the day I counted it, through Wed Dec 16, 2026.'
+const EU2 = 'Covers your listed costs for 16 days.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const region = (page: Page) => page.getByRole('region', { name: HEADING, exact: true })
@@ -100,7 +94,7 @@ test('L1 Dana: the result sits after the lead and repeats no figure', async ({ p
   await press(page, "Load Dana's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   const how = region(page)
-  await expect(how).toContainText(V1)
+  await expect(how.locator('p')).toHaveText([V1, RUNS1])
   await expect(page.getByText('First short day: Day 11, Fri Dec 11')).toHaveCount(1)
   expect(await how.innerText()).not.toContain('$')
   await expect(page.getByText('No short day')).toHaveCount(0)
@@ -120,12 +114,13 @@ test('L2 short only after the plan: the lead stays and the region says when', as
   await expect(main).toContainText('$160')
   await expect(main.getByText('No short day in this plan for the costs listed.')).toBeVisible()
   const how = region(page)
-  await expect(how.getByText(V4, { exact: true })).toBeVisible()
-  const after = how.getByText('First short day after the plan: Thu Dec 31, 2026', { exact: true }).locator('..')
-  await expect(after).toContainText(`${MINUS}$10 short`)
-  await expect(how.getByRole('listitem').filter({ hasText: FOOD_LINE })).toHaveCount(1)
-  await expect(how.getByText('Daily costs carried past the plan end', { exact: true })).toBeVisible()
-  await expect(how.getByText(NOTE, { exact: true })).toBeVisible()
+  await expect(how.locator('p')).toHaveText([V4, RUNS4, CARRY])
+  await page.getByText('Costs (1)', { exact: true }).click()
+  const costs = page.locator('details')
+  await expect(costs.getByRole('listitem').filter({ hasText: FOOD_LINE })).toHaveCount(1)
+  await expect(costs.getByText('Daily costs carried past the plan end', { exact: true })).toBeVisible()
+  // The counting paragraph is on About and limits, not on the picture.
+  await expect(page.getByText('This is arithmetic on what I entered, not a prediction.')).toHaveCount(0)
   await a11y.check('picture/filled')
 })
 
@@ -133,7 +128,7 @@ test('L3 not short on any of the 180 days', async ({ page, a11y }) => {
   await typeFood(page, '1800')
   const how = region(page)
   await expect(how.getByText(V6, { exact: true })).toBeVisible()
-  await expect(how.getByText('First short day after the plan')).toHaveCount(0)
+  await expect(how.getByText('Money runs short')).toHaveCount(0)
   await a11y.check('picture/filled')
 })
 
@@ -145,11 +140,10 @@ test('L4 the sheet prints the same sentence, the rows, the carried block and the
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')
   const how = gap.getByText(HEADING, { exact: true }).locator('xpath=ancestor::tr[1]')
-  await expect(how).toContainText(V4)
-  await expect(gap.getByText('First short day after the plan', { exact: true })).toBeVisible()
+  await expect(how).toContainText(`${V4} ${RUNS4} ${CARRY}`)
   await expect(gap.getByText('Daily costs carried past the plan end', { exact: true })).toBeVisible()
   await expect(gap).toContainText('$10, each day through Sat May 29, 2027')
-  await expect(gap.getByText(NOTE, { exact: true })).toBeVisible()
+  await expect(gap.getByText(COUNTING, { exact: true })).toBeVisible()
   await a11y.check('sheet/filled')
   if (page.context().browser()?.browserType().name() === 'chromium') {
     const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
@@ -167,8 +161,12 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   const label = 'Abcdefghij'.repeat(6)
   await typeFood(page, '300', label)
   const how = region(page)
+  await page.getByText('Costs (1)', { exact: true }).click()
   await expect(
-    how.getByRole('listitem').filter({ hasText: `${label}: $10, each day through Sat May 29, 2027` }),
+    page
+      .locator('details')
+      .getByRole('listitem')
+      .filter({ hasText: `${label}: $10, each day through Sat May 29, 2027` }),
   ).toHaveCount(1)
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -177,7 +175,7 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   const box = await how.boundingBox()
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360)
   await expect(how.locator('button, a, input, select, textarea')).toHaveCount(0)
-  await expect(page.locator('main').getByRole('button')).toHaveText([
+  await expect(page.locator('main > button')).toHaveText([
     'My week sheet',
     'Print a blank week sheet',
     'Change my money and costs',
@@ -217,7 +215,7 @@ test('L8 Back from the week sheet shows the same region', async ({ page, a11y })
   await a11y.check('picture/filled')
 })
 
-test('L9 no figure yet: one paragraph and nothing else', async ({ page, a11y }) => {
+test('L9 no figure yet: the lead says so and no how-long block shows', async ({ page, a11y }) => {
   await openStart(page)
   await press(page, 'Work on my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
@@ -228,28 +226,31 @@ test('L9 no figure yet: one paragraph and nothing else', async ({ page, a11y }) 
   await counter.check(page.getByRole('checkbox', { name: 'No card', exact: true }))
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-  const how = region(page)
-  await expect(how.getByRole('heading', { name: HEADING })).toBeVisible()
-  await expect(how.locator('p')).toHaveText([V11])
-  await expect(how.locator('ul, li, table')).toHaveCount(0)
-  expect(await how.innerText()).not.toContain('$')
-  await expect(page.getByText(CLOSING, { exact: true })).toBeVisible()
+  // With no cash figure the lead says it cannot tell, the days wait for the cash amount, and no how-long block shows.
+  await expect(
+    page.getByText('No cash figure yet. Enter the amount to fill in the days.', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('The days fill in once the cash amount is entered.', { exact: true })).toBeVisible()
+  await expect(region(page)).toHaveCount(0)
+  await expect(page.getByRole('table')).toHaveCount(0)
+  expect(await page.locator('main').innerText()).not.toContain('Covers your listed')
   await a11y.check('picture/partial')
 })
 
-test('L10 cash runs short first: the section says so first, on screen and on the sheet', async ({ page, a11y }) => {
+test('L10 cash runs short first: the lead says so, and the section gives the answer, on screen and on the sheet', async ({
+  page,
+  a11y,
+}) => {
   // Cash $20, card $2,000 available, Food $10 a day from cash: cash is -$10 on Day 3, combined is $220 on Day 180.
   await typeFood(page, '20', 'Food', '2000')
-  const first =
-    'Cash runs short first on Day 3, Thu Dec 3, shown above. Counting cash and card together, if the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.'
-  await expect(region(page).locator('p').first()).toHaveText(first)
+  await expect(region(page).locator('p')).toHaveText([V6, CARRY])
   await expect(page.locator('main')).toContainText(`Cash runs short first: Day 3, Thu Dec 3`)
   await a11y.check('picture/filled')
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
   await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
-  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(first)
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(V6)
   await a11y.check('sheet/filled')
 })
 
@@ -289,8 +290,7 @@ test('L12 the third choice shows its line, the 14-day end and the answer in days
   await addCost(page, counter, { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(region(page)).toContainText(V100)
-  await expect(region(page).getByText('First short day after the plan: Thu Mar 11, 2027')).toBeVisible()
+  await expect(region(page).locator('p')).toHaveText([V100, RUNS100, CARRY])
   await a11y.check('picture/filled')
   await page.goBack()
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
@@ -336,31 +336,27 @@ test('EU14 partial with no cost listed: the note, its line, then the no-costs se
   const end = main.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..')
   await expect(end).toContainText('$100')
   await expect(end).toContainText(CARD_LINE)
-  await expect(main.getByText(LEAD_PARTIAL, { exact: true })).toBeVisible()
-  const how = region(page)
-  await expect(how.locator('p')).toHaveText([PARTIAL, NO_COSTS])
-  await expect(how.locator('p, li')).toHaveText([PARTIAL, CARD_LINE, NO_COSTS])
-  const said = await how.innerText()
-  // In lower case, so an answer that begins "My money covers" is caught too.
-  expect(said.toLowerCase()).not.toContain('my money covers')
+  await expect(main.getByText("I can't tell yet.", { exact: true })).toBeVisible()
+  await expect(main.getByText('Add a cost to see when money runs short.', { exact: true })).toBeVisible()
+  // No how-long block, and no sentence that says the money covers or is not short.
+  await expect(region(page)).toHaveCount(0)
+  const said = await main.innerText()
+  expect(said.toLowerCase()).not.toContain('covers your listed')
   expect(said.toLowerCase()).not.toContain('not short on any')
-  expect(said).not.toContain(NOTE)
   await a11y.check('picture/partial')
   const { gap, row } = await sheetRow(page)
   await expect(row).toContainText(`${PARTIAL} (${CARD_LINE}) ${NO_COSTS}`)
   await expect(gap.getByText('Daily costs carried past the plan end', { exact: true })).toHaveCount(0)
-  await expect(gap.getByText(NOTE, { exact: true })).toHaveCount(0)
+  await expect(gap.getByText(COUNTING, { exact: true })).toHaveCount(0)
   await a11y.check('sheet/partial')
 })
 
 test('EU15 partial and short after the plan: the note opens the section and the sheet row', async ({ page, a11y }) => {
   await typeUnknownCard(page, [{ label: 'Food', amount: '6', when: 'Every day', first: DAY_1, permitted: 'Cash only' }])
   const how = region(page)
-  await expect(how.locator('p')).toHaveText([PARTIAL, EU2, 'Daily costs carried past the plan end', NOTE])
-  const after = how.getByText('First short day after the plan: Thu Dec 17, 2026', { exact: true }).locator('..')
-  await expect(after).toContainText(`${MINUS}$2 short`)
-  await expect(after).toContainText(CARD_LINE)
+  await expect(how.locator('p')).toHaveText([PARTIAL, EU2, '(Money runs short Thu Dec 17)', CARRY])
+  await expect(page.getByRole('button', { name: /^Thu Dec 17, 2026/ })).toContainText(`${MINUS}$2 short`)
   await a11y.check('picture/partial')
   const { row } = await sheetRow(page)
-  await expect(row).toContainText(`${PARTIAL} ${EU2}`)
+  await expect(row).toContainText(`${PARTIAL} ${EU2} (Money runs short Thu Dec 17) ${CARRY}`)
 })

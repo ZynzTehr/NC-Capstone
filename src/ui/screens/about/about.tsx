@@ -1,5 +1,6 @@
 // src/ui/screens/about/about.tsx
 import type { ReactElement } from 'react'
+import { howLongCounting } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
@@ -32,6 +33,10 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
       'The site does not ask for your name, birth date, address, Social Security number, card number or case number. Do not type them into any box.',
       'Memory is not a vault. A shared computer or a shared printer can show your work to someone else.',
     ],
+  },
+  {
+    heading: 'How days are counted',
+    lines: [howLongCounting],
   },
   {
     heading: 'ZIP codes',

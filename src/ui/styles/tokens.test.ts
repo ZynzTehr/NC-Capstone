@@ -53,6 +53,13 @@ describe('contrast of the colour pairs', () => {
   })
 })
 
+describe('the calendar marks of ticket 42', () => {
+  test('T9 a figure sits on a Field chip over the hatch, and the heavy borders are Ink on Paper', () => {
+    expect(contrast(token('--ink'), token('--field'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--ink'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  })
+})
+
 describe('the tokens as written', () => {
   test('T7 the eight colours equal the values in DESIGN.md', () => {
     const expected: [string, string][] = [

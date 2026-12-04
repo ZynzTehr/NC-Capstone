@@ -49,6 +49,20 @@ function blockLines(block: Block): string[] {
         block.columns.join(' | '),
         ...block.rows.map((row) => row.map((cell) => cellText(cell)).join(' | ')),
       ]
+    case 'calendar':
+      return [
+        block.caption,
+        ...block.legend,
+        ...block.weeks.map((week) =>
+          week
+            .map((day) =>
+              [day.date ?? '', day.figure === null ? '' : cellText(day.figure), ...day.tags]
+                .filter((part) => part !== '')
+                .join(' '),
+            )
+            .join(' | '),
+        ),
+      ]
     case 'writeIn':
       return [`${block.label}: ${BLANK_TEXT}`]
     case 'checklist':

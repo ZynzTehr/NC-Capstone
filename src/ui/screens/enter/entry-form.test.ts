@@ -32,6 +32,7 @@ import {
   setWithdrawalDay,
   submitEntry,
   toEntryDraft,
+  tryReview,
   type CostDraft,
   type EntryDraft,
   type WithdrawalDraft,
@@ -793,5 +794,21 @@ describe('costs', () => {
     const short = setDraftPlan(long, '2026-12-01', 14)
     expect(short.costs[0]?.last).toEqual({ kind: 'none' })
     expect(short.costs[0]?.first).toEqual(day(1))
+  })
+})
+
+describe('tryReview, row CE2 of ticket 42', () => {
+  test('it returns the session submitEntry would produce, and changes nothing', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    const frozen = structuredClone(danaExampleSession)
+    const result = submitEntry(draft, danaExampleSession)
+    expect(result.ok).toBe(true)
+    expect(tryReview(draft, danaExampleSession)).toEqual(result.ok ? result.session : null)
+    expect(danaExampleSession).toEqual(frozen)
+  })
+
+  test('it returns null for a form that submitEntry would not accept', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    expect(tryReview({ ...draft, cash: typed('12x') }, danaExampleSession)).toBeNull()
   })
 })

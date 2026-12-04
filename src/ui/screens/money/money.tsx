@@ -1,29 +1,27 @@
 // src/ui/screens/money/money.tsx
-// The Will my money last? screen. It is read-only and has no field.
-import type { ReactElement, ReactNode } from 'react'
-import { howLongCarriedHeading, howLongHeading } from '../../../packages/domain'
+// The Will my money last? screen. It has no field. The calendar is a month grid of money left at the end of each day.
+import { useCallback, useState, type ReactElement, type ReactNode } from 'react'
 import controls from '../../parts/controls.module.css'
-import { ProjectedAmount } from '../../parts/projected-amount'
+import { Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
+import { Calendar, CalendarKey, DayList, LEGEND_ID } from './calendar'
+import { DayPanelView } from './day-panel'
 import styles from './money.module.css'
-import { moneyPicture, type PictureFigure } from './money-picture'
+import { moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
+import { Tray } from './tray'
+
+const SHOW_LIST = 'Show as a list'
+const SHOW_CALENDAR = 'Show as a calendar'
+const DOES_NOT_FIT = 'Showing as a list because the calendar does not fit at this text size.'
 
 function FigureRow(props: { figure: PictureFigure }): ReactElement {
   return (
     <div className={styles.row}>
       <span className={styles.label}>{props.figure.label}</span>
       <ProjectedAmount money={props.figure.money} />
-    </div>
-  )
-}
-
-function TextRow(props: { label: string; text: string }): ReactElement {
-  return (
-    <div className={styles.row}>
-      <span className={styles.label}>{props.label}</span>
-      <span className={styles.text}>{props.text}</span>
     </div>
   )
 }
@@ -49,11 +47,57 @@ function Lines(props: { items: string[] }): ReactElement {
   )
 }
 
+/** The part of the screen that depends on the calendar: it holds the selected day and the way it is shown. */
+function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string }): ReactElement {
+  const { picture, labelOf } = props
+  const navigate = useNavigate()
+  const memory = useMemory()
+  const held = memory.subject.day
+  const [selected, setSelected] = useState<string | null>(() =>
+    held !== null && picture.panels.some((panel) => panel.date === held) ? held : picture.defaultDay,
+  )
+  const [asList, setAsList] = useState(false)
+  const [fits, setFits] = useState(true)
+  const onFit = useCallback((next: boolean) => setFits(next), [])
+  const panel = picture.panels.find((entry) => entry.date === selected) ?? null
+  const showList = asList || !fits
+
+  if (picture.calendar === null || selected === null) {
+    return (
+      <Section id="calendar" heading={picture.calendarHeading}>
+        {picture.placeholder === null ? null : <p>{picture.placeholder}</p>}
+      </Section>
+    )
+  }
+  return (
+    <>
+      <Section id="calendar" heading={picture.calendarHeading}>
+        {fits ? (
+          <button type="button" className={controls.plain} onClick={() => setAsList(!asList)}>
+            {asList ? SHOW_CALENDAR : SHOW_LIST}
+          </button>
+        ) : (
+          <p>{DOES_NOT_FIT}</p>
+        )}
+        {showList ? null : <Legend id={LEGEND_ID} lines={picture.legend} />}
+        <Calendar picture={picture} selected={selected} onSelect={setSelected} onFit={onFit} hidden={showList} />
+        {showList ? <DayList picture={picture} /> : <CalendarKey />}
+      </Section>
+      <DayPanelView
+        panel={panel}
+        labelOf={labelOf}
+        onChoose={(costId) => navigate('enter', { day: selected, editCost: costId })}
+      />
+    </>
+  )
+}
+
 export function Money(): ReactElement | null {
   const navigate = useNavigate()
   const { session } = useSession()
   const picture = moneyPicture(session)
   if (picture === null) return null
+  const labelOf = (id: string): string => session.costs.find((cost) => cost.id === id)?.label ?? id
 
   return (
     <>
@@ -70,38 +114,31 @@ export function Money(): ReactElement | null {
         ) : (
           <FigureRow figure={picture.firstShort} />
         )}
+        {picture.leadHelp === null ? null : <p>{picture.leadHelp}</p>}
+        {picture.leadAction === null ? null : (
+          <button
+            type="button"
+            className={controls.choice}
+            onClick={() => navigate('enter', { editCost: picture.leadAction?.goes === 'cash' ? 'cash' : 'new' })}
+          >
+            {picture.leadAction.label}
+          </button>
+        )}
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} />}
       </div>
+      {picture.caveat === null ? null : (
+        <p className={styles.caveat}>
+          {picture.caveat.map((line) => (
+            <span key={line} className={styles.caveatLine}>
+              {line}
+            </span>
+          ))}
+        </p>
+      )}
 
-      <Section id="howlong" heading={howLongHeading}>
-        {/* The note and the lines no figure row carries are read before the answer. */}
-        {picture.howLong.partialNote === null ? null : <p>{picture.howLong.partialNote}</p>}
-        {picture.howLong.leftOut.length > 0 ? <Lines items={picture.howLong.leftOut} /> : null}
-        <p>{picture.howLong.answer}</p>
-        {picture.howLong.firstShortAfterPlan === null ? null : (
-          <FigureRow
-            figure={{
-              label: `${picture.howLong.firstShortAfterPlan.label}: ${picture.howLong.firstShortAfterPlan.date}`,
-              money: picture.howLong.firstShortAfterPlan.money,
-            }}
-          />
-        )}
-        {picture.howLong.pocketAfterPlan === null ? null : (
-          <FigureRow
-            figure={{
-              label: `${picture.howLong.pocketAfterPlan.label}: ${picture.howLong.pocketAfterPlan.date}`,
-              money: picture.howLong.pocketAfterPlan.money,
-            }}
-          />
-        )}
-        {picture.howLong.carried.length > 0 ? (
-          <>
-            <p>{howLongCarriedHeading}</p>
-            <Lines items={picture.howLong.carried.map((cost) => `${cost.label}: ${cost.value}`)} />
-          </>
-        ) : null}
-        {picture.howLong.counting === null ? null : <p>{picture.howLong.counting}</p>}
-      </Section>
+      <Days picture={picture} labelOf={labelOf} />
+
+      <Tray picture={picture} />
 
       {picture.unresolved.length > 0 ? (
         <Section id="unresolved" heading="Payment method unresolved">
@@ -110,52 +147,10 @@ export function Money(): ReactElement | null {
         </Section>
       ) : null}
 
-      <Section id="counted" heading="Money counted">
-        <p>{picture.countedLabel}</p>
-        <TextRow label="Cash" text={picture.cash} />
-        <TextRow label="Card" text={picture.card} />
-        {picture.cardAccess === null ? null : <p>{picture.cardAccess}</p>}
-        {picture.withdrawalsNotCounted.length > 0 ? <Lines items={picture.withdrawalsNotCounted} /> : null}
-        <div className={styles.row}>
-          <span className={styles.label}>Usable total</span>
-          <ProjectedAmount money={picture.usableTotal} />
-        </div>
-      </Section>
-
-      <Section id="costs" heading="Costs listed">
-        <Lines items={picture.costs} />
-      </Section>
-
       <Section id="pockets" heading="Cash and card">
         {picture.pockets.map((pocket) => (
           <FigureRow key={pocket.label} figure={pocket} />
         ))}
-      </Section>
-
-      <Section id="days" heading="Day by day">
-        <table className={styles.table}>
-          <caption className={styles.caption}>Money left at the end of each day</caption>
-          <thead>
-            <tr>
-              <th scope="col">Day</th>
-              <th scope="col" className={styles.amountColumn}>
-                Money left
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {picture.days.map((day) => (
-              <tr key={day.label}>
-                <th scope="row" className={styles.dayCell}>
-                  {day.label}
-                </th>
-                <td>
-                  <ProjectedAmount money={day.money} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </Section>
 
       {picture.owedLater.length > 0 ? (
@@ -174,8 +169,6 @@ export function Money(): ReactElement | null {
         <Lines items={picture.pay} />
         <p>Expected pay is not in any figure on this page.</p>
       </Section>
-
-      <p className={styles.closing}>These figures cover the listed costs only. They are not an all-clear.</p>
 
       <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
         My week sheet

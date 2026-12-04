@@ -12,7 +12,7 @@ import {
   type SheetSection,
 } from '../../packages/sheets/index'
 import { footerRoom, footerText } from './footer-text'
-import { ProjectedAmount } from './projected-amount'
+import { DaggerFigure, ProjectedAmount } from './projected-amount'
 import styles from './sheet-view.module.css'
 
 /** A kind this file does not draw is a compile error here, and an error at run time. */
@@ -40,6 +40,19 @@ function CellView(props: { cell: Cell }): ReactElement {
   }
 }
 
+/** A tag such as 'Family contribution −$60' keeps its amount whole on one line. */
+function TagText(props: { tag: string }): ReactElement {
+  const at = props.tag.lastIndexOf(' ')
+  const amount = at < 0 ? '' : props.tag.slice(at + 1)
+  if (!/^[−-]\$[\d,.]+$/.test(amount)) return <>{props.tag}</>
+  return (
+    <>
+      {props.tag.slice(0, at + 1)}
+      <span className={styles.noBreak}>{amount}</span>
+    </>
+  )
+}
+
 function ValueView(props: { value: LineValue }): ReactElement {
   const { value } = props
   return value.label === null ? (
@@ -54,8 +67,8 @@ function ValueView(props: { value: LineValue }): ReactElement {
   )
 }
 
-function Scroller(props: { label: string; joined?: boolean; children: ReactElement }): ReactElement {
-  const kept = [styles.scroller, props.joined === true ? styles.joined : '']
+function Scroller(props: { label: string; joined?: boolean; whole?: boolean; children: ReactElement }): ReactElement {
+  const kept = [styles.scroller, props.joined === true ? styles.joined : '', props.whole === true ? styles.whole : '']
   const classes = kept.join(' ')
   return (
     <section tabIndex={0} aria-label={props.label} className={classes}>
@@ -155,6 +168,66 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
                       <CellView cell={cell} />
                     </td>
                   ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroller>
+      )
+    case 'calendar':
+      return (
+        <Scroller label={block.caption} whole>
+          <table className={styles.calTable}>
+            <caption className={styles.caption}>
+              {block.caption}
+              {block.legend.map((line) => (
+                <span key={line} className={styles.calLegend} data-legend="">
+                  {line}
+                </span>
+              ))}
+            </caption>
+            <thead className={styles.head}>
+              <tr>
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+                  <th key={day} scope="col">
+                    {day}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.weeks.map((week, weekIndex) => (
+                <tr key={weekIndex} data-sheet-row="" className={styles.calRow}>
+                  {week.map((day, dayIndex) => {
+                    const short =
+                      day.figure !== null && day.figure.kind === 'money' && day.figure.figure.startsWith('−')
+                    const first = day.tags.includes('First short day')
+                    return (
+                      <td
+                        key={dayIndex}
+                        data-cell-short={short ? '' : undefined}
+                        className={`${styles.calCell} ${short ? styles.calShort : ''} ${first ? styles.calFirst : ''}`}
+                      >
+                        {day.date === null ? null : <span className={styles.calDate}>{day.date}</span>}
+                        {day.figure === null ? null : day.figure.kind === 'money' ? (
+                          <DaggerFigure money={{ figure: day.figure.figure, lines: day.figure.lines }} />
+                        ) : (
+                          <CellView cell={day.figure} />
+                        )}
+                        {day.tags.map((tag) => (
+                          <span key={tag} className={styles.calTag}>
+                            <TagText tag={tag} />
+                          </span>
+                        ))}
+                        {day.actualLine ? (
+                          <span className={styles.calActual}>
+                            Actual:
+                            <span className={styles.calLine} data-sheet-blank="" />
+                          </span>
+                        ) : null}
+                      </td>
+                    )
+                  })}
                 </tr>
               ))}
             </tbody>

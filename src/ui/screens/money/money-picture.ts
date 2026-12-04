@@ -1,12 +1,16 @@
 // src/ui/screens/money/money-picture.ts
 // The model of the Will my money last? screen. It imports the domain, reads no clock and changes no session.
 import {
+  calendarDays,
+  calendarGrid,
+  debitLine,
   dayLabel,
   describeHowLong,
   forecast,
   formatAmount,
   formatMoney,
   howLong,
+  howLongHeading,
   howLongPartial,
   type HowLongText,
   toForecastInput,
@@ -14,8 +18,10 @@ import {
   danaExampleSession,
   reneeExampleSession,
   cardAccessWords,
+  type CalendarGrid,
   type CostId,
   type DatedCost,
+  type DebitLine,
   type DateValue,
   type ForecastResult,
   type MoneyText,
@@ -30,6 +36,35 @@ import {
 import { notCountedLines } from '../../parts/not-counted'
 
 export type PictureFigure = { label: string; money: MoneyText }
+
+/** What the day panel shows for one day with a figure. */
+export type DayPanel = {
+  date: string
+  /** `dayLabel`, for example `Day 5, Sat Dec 5`. */
+  heading: string
+  moneyLeft: MoneyText
+  /** W23 on a day after the plan, else null. */
+  afterPlan: string | null
+  /** W20 when no cost is due, else null. */
+  noCosts: string | null
+  debits: DebitLine[]
+  /** The pay lines of the screen, set on the day expected pay is noted for, else null. */
+  pay: string[] | null
+}
+
+export type Tray = {
+  heading: string
+  /** The heading of the how-long block. It shows only when `showHowLong` is true. */
+  howLongHeading: string
+  showHowLong: boolean
+  /** The usable total carries a dagger, and its lines are in `legend`. False when it has no figure. */
+  usableDagger: boolean
+  costsSummary: string
+  /** The lines the usable total and the how-long answer leave out, each once. */
+  legend: string[]
+}
+
+export type LeadAction = { label: string; goes: 'cost' | 'cash' }
 
 export type MoneyPicture = {
   fictionalNote: string | null
@@ -53,6 +88,23 @@ export type MoneyPicture = {
   pockets: PictureFigure[]
   /** One entry per day in the forecast's days, with the combined figure. */
   days: PictureFigure[]
+  /** W1 to W9 of the lead: what stands under the lead when nothing can be told, and the line that follows it. */
+  leadHelp: string | null
+  leadAction: LeadAction | null
+  /** W8 and W9, set whenever a calendar shows. */
+  caveat: string[] | null
+  calendarHeading: string
+  calendar: CalendarGrid | null
+  /** W6 or W7, shown where the calendar would be. */
+  placeholder: string | null
+  /** The calendar's legend, one line each, each starting with the dagger. */
+  legend: string[]
+  /** The calendar as one row a day, the list a screen reader gets and the person can ask for. */
+  listDays: PictureFigure[]
+  panels: DayPanel[]
+  /** The day the panel opens on: the first short day, or Day 1. */
+  defaultDay: string | null
+  tray: Tray
   owedLater: string[]
   unscheduled: string[]
   /** One line per saved withdrawal the forecast does not count, in the sheet's wording. */
@@ -105,6 +157,18 @@ function notePart(session: Session): string | null {
   if (session.fictional === 'renee') return sameValue(unlocked, reneeExampleSession) ? RENEE_NOTE : null
   return null
 }
+
+export const CANT_TELL = "I can't tell yet."
+export const CANT_TELL_COST = 'Add a cost to see when money runs short.'
+export const CANT_TELL_CASH = 'No cash figure yet. Enter the amount to fill in the days.'
+export const PLACEHOLDER_COST = 'The days fill in once a cost is listed.'
+export const PLACEHOLDER_CASH = 'The days fill in once the cash amount is entered.'
+export const COVERS_ONLY = 'Covers the costs you listed only.'
+export const NOT_ALL_CLEAR = 'Not an all-clear.'
+export const CALENDAR_HEADING = 'Money left at the end of each day'
+export const NO_COSTS_THIS_DAY = 'No costs this day.'
+export const AFTER_THE_PLAN = 'After the plan ends'
+export const PAY_EXPECTED_TAG = 'Pay expected, not counted'
 
 function noShortFor(result: ForecastResult): string {
   switch (result.endBalance.kind) {
@@ -180,24 +244,96 @@ export function moneyPicture(session: Session): MoneyPicture | null {
           `Confirmed: ${triWords[income.confirmed]}`,
         ]
 
+  const fore = howLong(input)
+  const daysList = calendarDays(input)
+  const cashKnown = snapshot.cash.kind === 'known'
+  // What the lead can say. No figure with no cash, or no cost and no short day, is "I can't tell yet."
+  let noShortLine = firstShort === null ? noShortFor(result) : null
+  let leadHelp: string | null = null
+  let leadAction: LeadAction | null = null
+  let placeholder: string | null = null
+  let draw = daysList !== null
+  if (daysList === null && !cashKnown) {
+    noShortLine = CANT_TELL
+    leadHelp = CANT_TELL_CASH
+    leadAction = { label: 'Enter cash', goes: 'cash' }
+    placeholder = PLACEHOLDER_CASH
+  } else if (daysList !== null && session.costs.length === 0 && firstShort === null) {
+    noShortLine = CANT_TELL
+    leadHelp = CANT_TELL_COST
+    leadAction = { label: 'Add a cost', goes: 'cost' }
+    placeholder = PLACEHOLDER_COST
+    draw = false
+  }
+  const payOn =
+    session.income !== null && session.income.expectedOn.kind === 'known' ? session.income.expectedOn.date : null
+  const calendar = draw ? calendarGrid(input, payOn, label) : null
+  const how = describeHowLong(fore, plan, label, session.costs.length)
+  const payLines = pay
+  const panels: DayPanel[] = []
+  if (calendar !== null && daysList !== null) {
+    for (const cell of calendar.weeks.flat()) {
+      if (cell.kind !== 'day' || cell.figure === null) continue
+      const entry = daysList.find((d) => d.date === cell.date)
+      if (entry === undefined) continue
+      panels.push({
+        date: cell.date,
+        heading: at(cell.date),
+        moneyLeft: cell.figure,
+        afterPlan: cell.afterPlan ? AFTER_THE_PLAN : null,
+        noCosts: entry.debits.length === 0 ? NO_COSTS_THIS_DAY : null,
+        debits: entry.debits.map((debit) => debitLine(input, debit)),
+        pay: cell.payExpected ? payLines : null,
+      })
+    }
+  }
+  const usable = money(result.usableTotal)
+  const trayLegend: string[] = []
+  const usableDagger = result.usableTotal.kind === 'partial'
+  for (const line of [...(usableDagger ? usable.lines : []), ...(calendar === null ? [] : how.leftOut)])
+    if (!trayLegend.includes(line)) trayLegend.push(line)
+  const firstShortCell = calendar?.weeks.flat().find((cell) => cell.firstShort)
+  const firstDayCell = calendar?.weeks.flat().find((cell) => cell.kind === 'day')
+
   return {
     fictionalNote: notePart(session),
     planLine: `Plan: ${at(result.window.start)} to ${at(planEnd)}.`,
     end: { label: `Money left at the end of ${at(planEnd)}`, money: money(result.endBalance) },
     firstShort,
-    noShortLine: firstShort === null ? noShortFor(result) : null,
+    noShortLine,
     pocketShort,
-    howLong: describeHowLong(howLong(input), plan, label, session.costs.length),
+    howLong: how,
     unresolved: result.unresolved.map((entry) => `${label(entry.costId)}: ${unresolvedWords[entry.why]}.`),
     countedLabel: `Counted on ${at(snapshot.asOf)}${time === null ? '' : `, ${time}`}`,
     cash: formatAmount(snapshot.cash),
     card: formatAmount(snapshot.card.amount),
     cardAccess:
       snapshot.card.amount.kind === 'notApplicable' ? null : `Card access: ${cardAccessWords[snapshot.card.access]}`,
-    usableTotal: money(result.usableTotal),
+    usableTotal: usable,
     costs: session.costs.map((cost) => costLine(cost, plan, planEnd)),
     pockets,
     days,
+    leadHelp,
+    leadAction,
+    caveat: calendar === null ? null : [COVERS_ONLY, NOT_ALL_CLEAR],
+    calendarHeading: CALENDAR_HEADING,
+    calendar,
+    placeholder,
+    legend: calendar === null ? [] : calendar.legend.map((line) => `† ${line}`),
+    listDays:
+      calendar === null || daysList === null
+        ? []
+        : daysList.map((entry) => ({ label: at(entry.date), money: money(entry.combined) })),
+    panels,
+    defaultDay: firstShortCell?.date ?? firstDayCell?.date ?? null,
+    tray: {
+      heading: 'Assets',
+      howLongHeading,
+      showHowLong: calendar !== null,
+      usableDagger,
+      costsSummary: `Costs (${session.costs.length})`,
+      legend: trayLegend.map((line) => `† ${line}`),
+    },
     owedLater: result.owedLater.map(
       (entry) =>
         `${label(entry.costId)}: ${formatAmount(entry.amount)} on ${at(entry.on)}. Owed later, and not in the end figure.`,

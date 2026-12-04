@@ -502,6 +502,7 @@ test.describe('at 360 pixels wide', () => {
       if (top instanceof HTMLElement) top.focus()
     })
     const expected = [
+      'Usable total $178 · 4 costs▾, Show assets so far',
       'Day 1: the day I counted this money',
       '14 days',
       'Time I counted it (optional)',

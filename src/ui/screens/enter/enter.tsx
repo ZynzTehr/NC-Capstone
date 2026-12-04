@@ -30,7 +30,7 @@ import { MoneyField } from '../../parts/money-field'
 import { ProjectedFigure, ProjectedLines } from '../../parts/projected-amount'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
-import { useEntryDraft, type EntryDraftSlot } from '../../shell/memory'
+import { useEntryDraft, useMemory, type EntryDraftSlot } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
@@ -52,12 +52,17 @@ import {
   type IncomeDraft,
   type WithdrawalDraft,
 } from './entry-form'
+import { assetsSoFar } from './assets-so-far'
+import { AssetsSoFarView } from './assets-so-far-card'
 import { ADD_ID, CostsSection } from './costs-section'
 import styles from './enter.module.css'
 import { transferOf } from './transfer'
 
-const INTRO =
-  "Type what I have now. Leave a box blank, or choose I don't know, when I am not sure. Nothing is saved on this computer."
+const INTRO = "What you have now and what you must pay. Not sure? Choose I don't know."
+const PLAN_LINE = 'Which days the calendar covers.'
+const MONEY_LINE = 'Cash and card are kept apart.'
+const COSTS_LINE = 'What must be paid in the plan.'
+const BACK_TO_PICTURE = 'Back to my money picture'
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
 const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
 const TRI_ORDER: Tri[] = ['yes', 'no', 'unknown']
@@ -73,6 +78,8 @@ const NEW_INCOME: IncomeDraft = {
   confirmed: 'unknown',
 }
 
+const nameOfCost = (label: string): string => (label.trim() === '' ? 'New cost' : label)
+
 function pick<T extends string>(order: T[], value: string): T | null {
   return order.find((entry) => entry === value) ?? null
 }
@@ -84,12 +91,13 @@ function focusField(key: string): void {
   else if (element instanceof HTMLElement) element.focus()
 }
 
-function Section(props: { id: string; heading: string; children: ReactNode }): ReactElement {
+function Section(props: { id: string; heading: string; line?: string; children: ReactNode }): ReactElement {
   return (
     <section aria-labelledby={`enter-${props.id}`} className={styles.section}>
       <h2 id={`enter-${props.id}`} className={styles.sectionHeading}>
         {props.heading}
       </h2>
+      {props.line === undefined ? null : <p>{props.line}</p>}
       {props.children}
     </section>
   )
@@ -99,21 +107,42 @@ export function Enter(): ReactElement {
   const navigate = useNavigate()
   const { session, dispatch } = useSession()
   const entry = useEntryDraft()
+  // "Choose cash or card" names a cost to open. "Add a cost" and "Enter cash" name a place to start.
+  const memory = useMemory()
+  const [named] = useState(memory.subject.editCost)
   const [slot, setSlot] = useState<EntryDraftSlot>(() => {
-    const held = entry.read()
-    if (held !== null && held.session === session) return held
-    const rebuilt = toEntryDraft(session, todayLocal())
-    return {
-      draft: held === null ? rebuilt : keepUnsure(rebuilt, held.draft, held.unsureFor === session),
-      session,
-      added: 0,
+    const saved = entry.read()
+    let base: EntryDraftSlot
+    if (saved !== null && saved.session === session) base = saved
+    else {
+      const rebuilt = toEntryDraft(session, todayLocal())
+      base = {
+        draft: saved === null ? rebuilt : keepUnsure(rebuilt, saved.draft, saved.unsureFor === session),
+        session,
+        added: 0,
+      }
     }
+    if (named !== 'new') return base
+    const key = nextCostKey(base.draft.costs)
+    return { ...base, draft: { ...base.draft, costs: [...base.draft.costs, newCostDraft(key)] } }
   })
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const [summary, setSummary] = useState('')
-  const [openCost, setOpenCost] = useState<string[]>([])
+  // The cost row this visit opens: the one named, or the new one that "Add a cost" made.
+  const [startKey] = useState<string | null>(() => {
+    if (named === 'new') return slot.draft.costs.at(-1)?.key ?? null
+    return named !== null && slot.draft.costs.some((cost) => cost.key === named) ? named : null
+  })
+  const choosing = startKey !== null && named !== 'new'
+  const [openCost, setOpenCost] = useState<string[]>(() => (startKey === null ? [] : [startKey]))
   // The field to focus once the next render has put it on the page.
-  const pendingFocus = useRef<string | null>(null)
+  const pendingFocus = useRef<string | null>(
+    startKey !== null ? `c:${startKey}:${named === 'new' ? 'label' : 'assigned'}` : named === 'cash' ? 'cash' : null,
+  )
+  const [status, setStatus] = useState(() => {
+    const first = slot.draft.costs.find((cost) => cost.key === startKey)
+    return choosing && first !== undefined ? `Editing ${nameOfCost(first.label)}.` : ''
+  })
   const { draft } = slot
 
   useEffect(() => {
@@ -136,8 +165,18 @@ export function Enter(): ReactElement {
     setErrors(rest)
     if (rest.size === 0) setSummary('')
   }
-  const changeCost = (next: CostDraft, clear: string[]): void =>
+  const changeCost = (next: CostDraft, clear: string[]): void => {
+    const before = draft.costs.find((c) => c.key === next.key)
+    if (choosing && next.key === startKey && before !== undefined && before.assigned !== next.assigned) {
+      const name = nameOfCost(next.label)
+      setStatus(
+        next.assigned === 'unassigned'
+          ? `${name} is not assigned to cash or card yet.`
+          : `${name} will be paid from ${next.assigned}.`,
+      )
+    }
     change({ ...draft, costs: draft.costs.map((c) => (c.key === next.key ? next : c)) }, clear)
+  }
   const removeCost = (key: string): void => {
     const prefix = `c:${key}:`
     const rest = new Map([...errors].filter(([field]) => !field.startsWith(prefix)))
@@ -172,6 +211,7 @@ export function Enter(): ReactElement {
   const asOf = formAsOf(draft, session)
   const asOfValid = isLocalDate(asOf)
   const end = plan === null ? null : planWindow(plan).end
+  const cardUsable = draft.card.choice !== 'noCard' && draft.cardAccess === 'available'
   const savedInput = toForecastInput(session)
   const savedDraft = toEntryDraft(session, todayLocal())
   const notCounted =
@@ -245,8 +285,9 @@ export function Enter(): ReactElement {
     <>
       <ScreenHeading>Enter money and costs</ScreenHeading>
       <p>{INTRO}</p>
+      <AssetsSoFarView card={assetsSoFar(draft, session)} />
 
-      <Section id="plan" heading="Plan dates">
+      <Section id="plan" heading="Plan dates" line={PLAN_LINE}>
         {draft.planLocked ? (
           <>
             <p>
@@ -305,7 +346,7 @@ export function Enter(): ReactElement {
         ) : null}
       </Section>
 
-      <Section id="money" heading="Money I have now">
+      <Section id="money" heading="Money I have now" line={MONEY_LINE}>
         <MoneyField
           id="cash"
           label="Cash"
@@ -469,7 +510,7 @@ export function Enter(): ReactElement {
         )}
       </Section>
 
-      <Section id="costs" heading="Costs I need to cover">
+      <Section id="costs" heading="Costs I need to cover" line={COSTS_LINE}>
         <CostsSection
           costs={draft.costs}
           plan={plan}
@@ -480,7 +521,16 @@ export function Enter(): ReactElement {
           onChange={changeCost}
           onRemove={removeCost}
           onAdd={addCost}
+          cardUsable={cardUsable}
         />
+        {choosing ? (
+          <>
+            <output className={styles.status}>{status}</output>
+            <button type="button" className={controls.plain} onClick={review}>
+              {BACK_TO_PICTURE}
+            </button>
+          </>
+        ) : null}
       </Section>
 
       <output className={styles.summary}>{summary}</output>

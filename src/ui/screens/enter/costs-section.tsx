@@ -37,8 +37,7 @@ const ISSUER_ORDER: ('original' | 'other' | 'unknown')[] = ['original', 'other',
 const WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'noDate']
 const WHEN_WORDS: Record<CostDraft['when'], string> = { once: 'One day', daily: 'Every day', noDate: 'No date yet' }
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
-const SECTION_LINE =
-  'List what has to be paid in this plan. A cost with no pocket to pay it stays unresolved and still counts in the gap.'
+const CARD_NOT_COUNTED = 'Card is not counted, so it cannot pay this yet.'
 
 function pick<T extends string>(order: T[], value: string): T | null {
   return order.find((entry) => entry === value) ?? null
@@ -60,6 +59,8 @@ export type CostsSectionProps = {
   onChange: (cost: CostDraft, clear: string[]) => void
   onRemove: (key: string) => void
   onAdd: () => void
+  /** True when a card is counted, so it can pay a cost. Otherwise Card is disabled beside its reason. */
+  cardUsable: boolean
 }
 
 function OpenCost(props: {
@@ -68,8 +69,9 @@ function OpenCost(props: {
   errors: Map<string, string>
   onChange: (cost: CostDraft, clear: string[]) => void
   onClose: () => void
+  cardUsable: boolean
 }): ReactElement {
-  const { cost, plan, errors, onChange, onClose } = props
+  const { cost, plan, errors, onChange, onClose, cardUsable } = props
   const base = `c:${cost.key}`
   const field = (name: string): string => `${base}:${name}`
   const set = (patch: Partial<CostDraft>, ...clear: string[]): void => onChange({ ...cost, ...patch }, clear.map(field))
@@ -150,7 +152,15 @@ function OpenCost(props: {
           id={field('assigned')}
           legend="Paid from"
           hint="One pocket pays the whole cost. To pay part from each, add two costs."
-          options={ASSIGNED_ORDER.map((value) => ({ value, label: assignedWords[value] }))}
+          options={ASSIGNED_ORDER.map((value) => {
+            const blocked = value === 'card' && !cardUsable && cost.assigned !== 'card'
+            return {
+              value,
+              label: assignedWords[value],
+              disabled: blocked,
+              note: blocked ? CARD_NOT_COUNTED : undefined,
+            }
+          })}
           value={cost.assigned}
           onChange={(value) => set({ assigned: pick(ASSIGNED_ORDER, value) ?? 'unassigned' }, 'assigned')}
           error={errors.get(field('assigned'))}
@@ -185,10 +195,9 @@ function OpenCost(props: {
 }
 
 export function CostsSection(props: CostsSectionProps): ReactElement {
-  const { costs, plan, errors, open, onOpen, onClose, onChange, onRemove, onAdd } = props
+  const { costs, plan, errors, open, onOpen, onClose, onChange, onRemove, onAdd, cardUsable } = props
   return (
     <>
-      <p>{SECTION_LINE}</p>
       {costs.length === 0 ? null : (
         <ul className={styles.costList}>
           {costs.map((cost) => (
@@ -200,6 +209,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                   errors={errors}
                   onChange={onChange}
                   onClose={() => onClose(cost.key)}
+                  cardUsable={cardUsable}
                 />
               ) : (
                 <>

@@ -26,7 +26,7 @@ describe('foodCanShow', () => {
     expect(foodCanShow(memoryFor(null))).toBe(false)
   })
   test('U2 the empty subject, and a county id that is the id of a route record is not a county', () => {
-    expect(emptySubject).toEqual({ place: null, county: null, costId: null, sheet: null })
+    expect(emptySubject).toEqual({ place: null, county: null, costId: null, sheet: null, day: null, editCost: null })
     expect(foodCanShow(memoryFor('california', 'california'))).toBe(false)
   })
 })

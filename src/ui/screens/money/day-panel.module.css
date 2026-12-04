@@ -1,0 +1,75 @@
+/* src/ui/screens/money/day-panel.module.css */
+.panel {
+  margin-top: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: var(--edge) solid var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-h2);
+}
+
+.after {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+
+.subHeading {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-label);
+  font-weight: 700;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-ink);
+}
+
+.gloss {
+  margin: 0 0 var(--space-2);
+  color: var(--muted-ink);
+}
+
+.money {
+  margin: 0;
+}
+
+.moneyFigure {
+  font-size: var(--text-figure);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.debits {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.debits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  padding: var(--space-1) 0;
+}
+
+.choose {
+  margin: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-align: left;
+}
+
+.pay {
+  margin-top: var(--space-3);
+}
+
+.payTag {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}

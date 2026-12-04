@@ -16,8 +16,8 @@ import { useNavigate } from '../../shell/shell'
 import styles from './week-sheet.module.css'
 
 const SECTION_OPTIONS: { value: WeekSheetSection; label: string }[] = [
-  { value: 'balances', label: 'Balances and plan dates' },
-  { value: 'costs', label: 'Costs and the day-by-day table' },
+  { value: 'balances', label: 'Assets' },
+  { value: 'costs', label: 'Costs and the calendar' },
   { value: 'firstGap', label: 'First gap and payment restrictions' },
   { value: 'returnBlock', label: 'Return values, to continue on the website' },
   { value: 'handwriting', label: 'Handwriting space' },

@@ -16,8 +16,10 @@ export type Subject = {
   county: string | null // a county record id, for `food` with place `california`. Set only when a preview leads back to a card
   costId: string | null // a cost id, for `request`
   sheet: SheetSubject | null // for `sheet`
+  day: string | null // the day selected on the money picture, a local date. Memory only, never in an entry state
+  editCost: string | null // a cost id for Enter to open, set by "Choose cash or card". Memory only
 }
-export const emptySubject: Subject = { place: null, county: null, costId: null, sheet: null }
+export const emptySubject: Subject = { place: null, county: null, costId: null, sheet: null, day: null, editCost: null }
 
 /** The subject and the session. The session is the store's, read here so a screen's `canShow` sees both. */
 export type Memory = { subject: Subject; session: Session }

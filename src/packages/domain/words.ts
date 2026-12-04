@@ -1,6 +1,7 @@
 // src/packages/domain/words.ts
 // The same word is used on the screen and, from ticket 23, on paper.
 import { assertNever } from './assert-never'
+import { formatDate } from './dates'
 import { formatAmount, formatMoney } from './format-money'
 import type { HowLong } from './how-long'
 import { dayLabel, dayOf } from './plan-window'
@@ -24,8 +25,7 @@ import type {
 export const planLengthWords: Record<14 | 21, string> = { 14: '14 days', 21: '21 days' }
 export const planLengthHint = 'Choose 21 days when pay is delayed.'
 export const planLengthUnsureLabel = "I'm not sure. Show me how long my money will last"
-export const planLengthUnsureNote =
-  'The plan is set to 14 days. After Review, the money picture shows how long this money covers the costs I entered, up to 180 days.'
+export const planLengthUnsureNote = 'Set to 14 days. The picture shows how long it lasts.'
 export const cardAccessWords: Record<CardAccess, string> = {
   available: 'Available',
   unavailable: 'Not available',
@@ -121,7 +121,7 @@ export function describePay(income: IncomeExpectation, plan: PlanWindow): string
   ].join('; ')
 }
 
-export const howLongHeading = 'How long my money lasts'
+export const howLongHeading = 'How long it lasts'
 export const howLongCarriedHeading = 'Daily costs carried past the plan end'
 export const howLongCounting =
   'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
@@ -129,23 +129,30 @@ export const howLongCounting =
 /** The sentence that opens an answer whose combined figure leaves something out. The lead of the money picture ends
  *  its own line with it when the figure at the plan end leaves something out. */
 export const howLongPartial = 'These figures leave something out.'
-/** What the answer says of the combined figure when no cost is listed and that figure shows no short day. Any amount
- *  of money would then last the 180 days. The sentence that names a pocket's short day may stand before it. */
-export const howLongNoCosts = 'No costs are listed, so how long my money lasts cannot be worked out.'
+/** What the sheet row says when the money is known and no cost is listed, whether the figure is complete or partial. */
+export const howLongNoCostsSheet = "Can't tell yet. No costs listed."
+/** What the sheet row says when no cash figure can be worked out. */
+export const howLongNoFigureSheet = "Can't tell yet. No cash figure yet."
+export const howLongCarryClause = 'Daily costs carry on past the plan end.'
+export const howLongNoFigure = 'No figure yet, so how long my money lasts cannot be worked out.'
 
 export type HowLongText = {
-  /** The sentence that opens a partial answer, or null. The screen and the sheet print it before the lines and the answer. */
+  /** The sentence that opens a partial answer, or null. The screen and the sheet print it before the answer. */
   partialNote: string | null
-  answer: string
+  /** "Covers your listed costs for N days.", "Short from Day 1." or the 180 days line. */
+  covers: string
+  /** "(Money runs short Fri Dec 11)", or null when no day is short in the 180. */
+  runsShort: string | null
+  /** Said once when a daily cost goes on past the plan end, or null. */
+  carryClause: string | null
   /** The lines of a partial figure that no figure row on the page carries. */
   leftOut: string[]
-  firstShortAfterPlan: { label: string; date: string; money: MoneyText } | null
   pocketAfterPlan: { label: string; date: string; money: MoneyText } | null
   carried: { label: string; value: string }[]
   counting: string | null
 }
 
-/** The words of the result "How long my money lasts". The money picture and the week sheet print what this returns.
+/** The words of the result "How long it lasts". The money picture and the week sheet print what this returns.
  *  `costCount` is the number of costs the person listed, counted or not. */
 export function describeHowLong(
   how: HowLong | null,
@@ -156,9 +163,10 @@ export function describeHowLong(
   if (how === null) {
     return {
       partialNote: null,
-      answer: 'No figure yet, so how long my money lasts cannot be worked out.',
+      covers: howLongNoFigure,
+      runsShort: null,
+      carryClause: null,
       leftOut: [],
-      firstShortAfterPlan: null,
       pocketAfterPlan: null,
       carried: [],
       counting: null,
@@ -169,30 +177,13 @@ export function describeHowLong(
   // Something left out after the plan end sets the note under a lead that leaves nothing out. A pocket figure keeps
   // its own line.
   const partialNote = outcome.projected.kind === 'partial' ? howLongPartial : null
-  const first = how.pocketFirst
-  /** The sentence that names the pocket that runs short before the combined figure does, or null. */
-  let pocket: string | null = null
-  if (first !== null) {
-    const name = first.pocket === 'cash' ? 'Cash' : 'Card'
-    const where = dayOf(plan, first.date) === null ? 'below' : 'above'
-    pocket = `${name} runs short first on ${dayLabel(plan, first.date)}, shown ${where}.`
-  }
-  /** An answer about the combined figure, with the pocket sentence in front when there is one. */
-  const said = (core: string): string =>
-    pocket === null
-      ? core
-      : `${pocket} Counting cash and card together, ${core.charAt(0).toLowerCase()}${core.slice(1)}`
-  /** The days from the day the money was counted through the last covered day, both included. */
-  const covered = (lastDay: number): string => {
-    const n = lastDay - how.asOfDay + 1
-    return `for ${n === 1 ? '1 day' : `${n} days`} from the day I counted it, `
-  }
-  const empty = { leftOut: [], firstShortAfterPlan: null, pocketAfterPlan: null, carried: [], counting: null }
-  const beyond = (answer: string, firstShortAfterPlan: HowLongText['firstShortAfterPlan'], leftOut: string[]) => ({
+  const empty = { carryClause: null, leftOut: [], pocketAfterPlan: null, carried: [], counting: null }
+  const beyond = (covers: string, runsShort: string | null, leftOut: string[]): HowLongText => ({
     partialNote,
-    answer: said(answer),
+    covers,
+    runsShort,
+    carryClause: how.carried.length > 0 ? howLongCarryClause : null,
     leftOut,
-    firstShortAfterPlan,
     pocketAfterPlan:
       how.pocketAfterPlan === null
         ? null
@@ -209,43 +200,22 @@ export function describeHowLong(
   })
   switch (outcome.kind) {
     case 'short': {
-      if (dayOf(plan, outcome.firstShort.date) !== null) {
-        const answer =
-          outcome.lastCovered === null
-            ? 'My money does not cover the costs I entered from the day I counted it. The first short day is shown above.'
-            : `My money covers the costs I entered ${covered(outcome.lastCovered.day)}through ${dayLabel(plan, outcome.lastCovered.date)}. The first short day is shown above.`
-        return { partialNote, answer: said(answer), ...empty }
+      const runsShort = `(Money runs short ${formatDate(outcome.firstShort.date)})`
+      if (outcome.lastCovered === null) {
+        if (dayOf(plan, outcome.firstShort.date) === null)
+          throw new Error('describeHowLong: a short day after the plan has no covered day before it')
+        return { partialNote, covers: `Short from Day ${outcome.firstShort.day}.`, runsShort, ...empty }
       }
-      if (outcome.lastCovered === null)
-        throw new Error('describeHowLong: a short day after the plan has no covered day before it')
-      const through = dayLabel(plan, outcome.lastCovered.date)
-      const answer =
-        how.carried.length > 0
-          ? `If the costs I entered keep going after the plan, my money covers them ${covered(outcome.lastCovered.day)}through ${through}.`
-          : `My money covers the costs I entered ${covered(outcome.lastCovered.day)}through ${through}.`
-      return beyond(
-        answer,
-        {
-          label: 'First short day after the plan',
-          date: dayLabel(plan, outcome.firstShort.date),
-          money: formatMoney(outcome.projected, labelOf),
-        },
-        [],
-      )
+      const n = outcome.lastCovered.day - how.asOfDay + 1
+      const covers = `Covers your listed costs for ${n === 1 ? '1 day' : `${n} days`}.`
+      if (dayOf(plan, outcome.firstShort.date) !== null) return { partialNote, covers, runsShort, ...empty }
+      return beyond(covers, runsShort, [])
     }
     case 'notShort': {
       const leftOut = formatMoney(outcome.projected, labelOf).lines
-      // The no-costs sentence is not about a combined figure, so a pocket sentence stands on its own before it.
-      if (costCount === 0) {
-        const answer = pocket === null ? howLongNoCosts : `${pocket} ${howLongNoCosts}`
-        return { ...empty, partialNote, answer, leftOut }
-      }
-      const end = dayLabel(plan, how.lookAheadEnd)
-      const answer =
-        how.carried.length > 0
-          ? `If the costs I entered keep going after the plan, my money is not short on any of the 180 days from Day 1, through ${end}.`
-          : `None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through ${end}.`
-      return beyond(answer, null, leftOut)
+      // With no cost listed nothing was counted against the money, so there is no answer to give.
+      if (costCount === 0) return { ...empty, partialNote, covers: howLongNoCostsSheet, runsShort: null, leftOut }
+      return beyond('Covers your listed costs through the 180 days counted.', null, leftOut)
     }
     default:
       return assertNever(outcome)

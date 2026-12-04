@@ -22,6 +22,10 @@ export type Cell =
   | { kind: 'tag'; word: string }
   | { kind: 'blank' }
 
+/** One day of the calendar block. date is null for a cell before the day the money was counted. figure is null for a
+ *  day with no figure. tags are printed after the figure, in order. actualLine is a write-in line for the real figure. */
+export type CalendarCell = { date: string | null; figure: Cell | null; tags: string[]; actualLine: boolean }
+
 export type FieldRow = { label: string; hint: string | null; cell: Cell }
 export type LineValue = { label: string | null; cell: Cell }
 export type NumberedLine = { number: number; label: string; hint: string | null; values: LineValue[] }
@@ -33,6 +37,8 @@ export type Block =
   | { kind: 'numbered'; lines: NumberedLine[]; newValuesColumn: boolean }
   /** Every row has one cell per column. */
   | { kind: 'table'; caption: string; columns: string[]; rows: Cell[][] }
+  /** A month grid, Sunday first, one cell a day. legend is the dagger lines, printed once under the caption. */
+  | { kind: 'calendar'; caption: string; weeks: CalendarCell[][]; legend: string[] }
   /** Ruled lines for handwriting. lines is 1 or more. */
   | { kind: 'writeIn'; label: string; lines: number }
   | { kind: 'checklist'; items: string[] }

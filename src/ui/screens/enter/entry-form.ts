@@ -742,6 +742,13 @@ export function submitEntry(draft: EntryDraft, session: Session): SubmitResult {
   return { ok: true, session: current, commands }
 }
 
+/** The session `submitEntry` would produce for this draft, or null when it would not accept the form. It runs the same
+ *  commands the Review button runs on a copy, dispatches nothing and changes nothing. */
+export function tryReview(draft: EntryDraft, session: Session): Session | null {
+  const result = submitEntry(draft, session)
+  return result.ok ? result.session : null
+}
+
 function returnScheduleOf(schedule: Schedule): ReturnSchedule {
   if (schedule.kind === 'daily') return schedule
   return schedule.on.kind === 'known' ? { kind: 'once', on: schedule.on.date } : { kind: 'noDate' }

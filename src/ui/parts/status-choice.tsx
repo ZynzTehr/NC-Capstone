@@ -7,7 +7,8 @@ export type StatusChoiceProps = {
   id: string
   legend: string
   hint?: string
-  options: { value: string; label: string }[]
+  /** A disabled option cannot be chosen. Its `note` is written beside it and describes it. */
+  options: { value: string; label: string; disabled?: boolean; note?: string }[]
   value: string | null
   onChange: (value: string) => void
   error?: string
@@ -33,17 +34,26 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
         </p>
       )}
       {options.map((option) => (
-        <label key={option.value} className={styles.option}>
-          <input
-            type="radio"
-            className={styles.radio}
-            name={id}
-            value={option.value}
-            checked={value === option.value}
-            onChange={() => onChange(option.value)}
-          />
-          {option.label}
-        </label>
+        <div key={option.value} className={styles.optionRow}>
+          <label className={styles.option}>
+            <input
+              type="radio"
+              className={styles.radio}
+              name={id}
+              value={option.value}
+              checked={value === option.value}
+              disabled={option.disabled === true}
+              aria-describedby={option.note === undefined ? undefined : `${id}-${option.value}-note`}
+              onChange={() => onChange(option.value)}
+            />
+            {option.label}
+          </label>
+          {option.note === undefined ? null : (
+            <p id={`${id}-${option.value}-note`} className={styles.note}>
+              {option.note}
+            </p>
+          )}
+        </div>
       ))}
       {error === undefined ? null : (
         <p id={`${id}-error`} className={styles.error}>

@@ -1,4 +1,4 @@
-// Unit suite week-sheet: rows S1 to S36. Expected values are literals from the PRD tables and the ticket rows.
+// Unit suite week-sheet: rows S1 to S36 and CS1 to CS4, CS6, CS7 of ticket 42. Expected values are literals from the PRD tables and the ticket rows.
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
@@ -104,14 +104,17 @@ const listUnder = (model: SheetModel, id: string, heading: string): [string, str
 /** The headings of a section's lists. `listUnder` gives [] for a list that is missing and for one that is empty. */
 const listHeadings = (model: SheetModel, id: string): (string | null)[] =>
   fieldBlocks(section(model, id).blocks).map((block) => block.heading)
-const table = (model: SheetModel) => {
-  const found = section(model, 'costs').blocks.find((block) => block.kind === 'table')
-  if (found === undefined || found.kind !== 'table') throw new Error('no table')
+const calendar = (model: SheetModel) => {
+  const found = section(model, 'costs').blocks.find((block) => block.kind === 'calendar')
+  if (found === undefined || found.kind !== 'calendar') throw new Error('no calendar')
   return found
 }
-const dayRow = (model: SheetModel, day: number) => {
-  const found = table(model).rows[day - 1]
-  if (found === undefined) throw new Error(`no row ${day}`)
+const dayCell = (model: SheetModel, date: number) => {
+  // The date of the month, 1 to 31, of a cell that has a figure.
+  const found = calendar(model)
+    .weeks.flat()
+    .find((cell) => (cell.date === String(date) || cell.date === `Dec ${date}`) && cell.figure !== null)
+  if (found === undefined) throw new Error(`no cell ${date}`)
   return found
 }
 
@@ -285,7 +288,8 @@ describe('weekSheet', () => {
     expect(text).toHaveLength(4 + 12 + 3)
   })
 
-  test('S12 the balances section', () => {
+  test('S12 the balances section, under the heading Assets (W49)', () => {
+    expect(section(dana, 'balances').heading).toBe('Assets')
     expect(pairs(fieldRows(dana, 'balances'))).toEqual([
       ['Counted on', 'Day 1, Tue Dec 1'],
       ['Cash', '$140'],
@@ -297,19 +301,31 @@ describe('weekSheet', () => {
     expect(fieldRows(dana, 'balances')[4]?.cell).toEqual({ kind: 'money', figure: '$178', lines: [] })
   })
 
-  test('S13 the day-by-day table', () => {
-    expect(table(dana).caption).toBe('Day by day')
-    expect(table(dana).columns).toEqual(['Day', 'Combined money at the end of the day', 'Actual'])
-    expect(table(dana).rows).toHaveLength(14)
-    const at = (day: number) => [
-      cellText(dayRow(dana, day)[0] ?? { kind: 'blank' }),
-      cellText(dayRow(dana, day)[1] ?? { kind: 'blank' }),
-    ]
-    expect(at(7)).toEqual(['Day 7, Mon Dec 7', '$33'])
-    expect(at(10)).toEqual(['Day 10, Thu Dec 10', '$3'])
-    expect(at(11)).toEqual(['Day 11, Fri Dec 11', `${MINUS}$7 short`])
-    expect(at(14)).toEqual(['Day 14, Mon Dec 14', `${MINUS}$37 short`])
-    for (const cells of table(dana).rows) expect(cells[2]).toEqual({ kind: 'blank' })
+  test('S13 the calendar block in place of the day table (CS1)', () => {
+    expect(section(dana, 'costs').heading).toBe('Costs and calendar')
+    expect(section(dana, 'costs').blocks.some((block) => block.kind === 'table')).toBe(false)
+    expect(section(dana, 'costs').blocks.at(-1)?.kind).toBe('calendar')
+    const block = calendar(dana)
+    expect(block.caption).toBe('Money left at the end of each day')
+    expect(block.weeks).toHaveLength(3)
+    expect(block.weeks.flat()).toHaveLength(21)
+    expect(block.legend).toEqual([])
+    const dec11 = dayCell(dana, 11)
+    expect(dec11).toEqual({
+      date: '11',
+      figure: { kind: 'money', figure: `${MINUS}$7 short`, lines: [] },
+      tags: ['First short day'],
+      actualLine: true,
+    })
+    expect(dayCell(dana, 7).figure).toEqual({ kind: 'money', figure: '$33', lines: [] })
+    expect(dayCell(dana, 14).figure).toEqual({ kind: 'money', figure: `${MINUS}$37 short`, lines: [] })
+    const [first, second] = block.weeks[0] ?? []
+    expect(first).toEqual({ date: null, figure: null, tags: [], actualLine: false })
+    expect(second).toEqual({ date: null, figure: null, tags: [], actualLine: false })
+    // Dec 15 is the day pay is expected, after the last figure: a tag and no write-in line.
+    const trailing = block.weeks[2]?.[2]
+    expect(trailing).toEqual({ date: '15', figure: null, tags: ['Pay expected, not counted'], actualLine: false })
+    expect(dayCell(dana, 1).tags).toEqual(['Contact −$15'])
   })
 
   test('S14 the first gap section', () => {
@@ -317,10 +333,7 @@ describe('weekSheet', () => {
       ['End of plan, Day 14, Mon Dec 14', `${MINUS}$37 short`],
       ['Gap through Day 14, Mon Dec 14', '$37'],
       ['First short day', `Day 11, Fri Dec 11, ${MINUS}$7 short`],
-      [
-        'How long my money lasts',
-        'My money covers the costs I entered for 10 days from the day I counted it, through Day 10, Thu Dec 10. The first short day is shown above.',
-      ],
+      ['How long it lasts', 'Covers your listed costs for 10 days. (Money runs short Fri Dec 11)'],
     ])
     expect(listUnder(dana, 'firstGap', 'Payment method unresolved')).toEqual([
       ['Food', 'not assigned to cash or card'],
@@ -339,7 +352,7 @@ describe('weekSheet', () => {
     expect(balances).toContainEqual(['Card', 'No card'])
     expect(balances.map(([label]) => label)).not.toContain('Card access')
     expect(balances).toContainEqual(['Usable total', '$150'])
-    const at = (day: number) => cellText(dayRow(renee, day)[1] ?? { kind: 'blank' })
+    const at = (day: number) => cellText(dayCell(renee, day).figure ?? { kind: 'blank' })
     expect(at(9)).toBe('$20')
     expect(at(11)).toBe('$0')
     expect(at(12)).toBe(`${MINUS}$10 short`)
@@ -364,7 +377,7 @@ describe('weekSheet', () => {
     expect(balances).toContainEqual(['Card', '$140'])
     expect(balances).toContainEqual(['Usable total', '$180'])
     expect(balances).toContainEqual(['Withdrawal on Day 1, Tue Dec 1', 'cash received $100, fee $2'])
-    expect(cellText(dayRow(model, 7)[1] ?? { kind: 'blank' })).toBe('$33')
+    expect(cellText(dayCell(model, 7).figure ?? { kind: 'blank' })).toBe('$33')
   })
 
   test('S18 a cost with no date and a cost after the plan end', () => {
@@ -386,10 +399,10 @@ describe('weekSheet', () => {
     const model = build(s)
     expect(listUnder(model, 'firstGap', 'No date yet')).toEqual([['Undated', '$20']])
     expect(listUnder(model, 'firstGap', 'Owed after the plan ends')).toEqual([['Deposit', '$20 on Sun Dec 20, 2026']])
-    for (const cells of table(model).rows) {
-      const cell = cells[1]
-      expect(cell?.kind).toBe('money')
-      expect(cell?.kind === 'money' ? cell.lines : []).toContain('does not include: Undated, no date')
+    for (const cell of calendar(model).weeks.flat()) {
+      if (cell.figure === null) continue
+      expect(cell.figure.kind).toBe('money')
+      expect(cell.figure.kind === 'money' ? cell.figure.lines : []).toContain('does not include: Undated, no date')
     }
   })
 
@@ -535,7 +548,7 @@ if (bus === undefined) throw new Error('no Bus in the Dana example')
 const h23 = run(danaExampleSession, { type: 'editCost', id: bus.id, cost: { ...bus, amount: { kind: 'unknown' } } })
 const m22 = planned({ time: null, cash: { kind: 'unknown' }, card: { amount: noCard, access: 'unknown' } })
 const howRow = (model: SheetModel) =>
-  pairs(fieldRows(model, 'firstGap')).find(([label]) => label === 'How long my money lasts')
+  pairs(fieldRows(model, 'firstGap')).find(([label]) => label === 'How long it lasts')
 const deepFreeze = <T>(value: T): T => {
   if (typeof value === 'object' && value !== null) {
     for (const child of Object.values(value)) deepFreeze(child)
@@ -568,8 +581,8 @@ const phoneLater = run(planned(noCardSnap(10000)), {
 describe('weekSheet, how long my money lasts', () => {
   test('S29 Renee', () => {
     expect(pairs(fieldRows(build(reneeExampleSession), 'firstGap'))).toContainEqual([
-      'How long my money lasts',
-      'My money covers the costs I entered for 11 days from the day I counted it, through Day 11, Fri Dec 11. The first short day is shown above.',
+      'How long it lasts',
+      'Covers your listed costs for 11 days. (Money runs short Sat Dec 12)',
     ])
   })
 
@@ -580,10 +593,9 @@ describe('weekSheet, how long my money lasts', () => {
     expect(rowPairs[at]).toEqual(['First short day', 'none inside this plan'])
     expect(rowPairs.slice(at + 1)).toEqual([
       [
-        'How long my money lasts',
-        'If the costs I entered keep going after the plan, my money covers them for 30 days from the day I counted it, through Wed Dec 30, 2026.',
+        'How long it lasts',
+        'Covers your listed costs for 30 days. (Money runs short Thu Dec 31) Daily costs carry on past the plan end.',
       ],
-      ['First short day after the plan', `Thu Dec 31, 2026, ${MINUS}$10 short`],
     ])
     expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([
       ['Food', '$10, each day through Sat May 29, 2027'],
@@ -596,28 +608,28 @@ describe('weekSheet, how long my money lasts', () => {
   test('S31 not short and partial with no cost listed: the note, the left out line in brackets, then the answer', () => {
     const model = build(v10)
     expect(howRow(model)).toEqual([
-      'How long my money lasts',
-      'These figures leave something out. (does not include: card money, access not confirmed) No costs are listed, so how long my money lasts cannot be worked out.',
+      'How long it lasts',
+      "These figures leave something out. (does not include: card money, access not confirmed) Can't tell yet. No costs listed.",
     ])
     expect(listHeadings(model, 'firstGap')).not.toContain('Daily costs carried past the plan end')
     expect(section(model, 'firstGap').blocks).not.toContainEqual({ kind: 'paragraph', text: howLongCounting })
   })
 
-  test('S32 the first short day after the plan, then the pocket row', () => {
+  test('S32 the how-long row, then the pocket row', () => {
     const rowPairs = pairs(fieldRows(build(h18), 'firstGap'))
-    const at = rowPairs.findIndex(([label]) => label === 'First short day after the plan')
+    const at = rowPairs.findIndex(([label]) => label === 'How long it lasts')
     expect(rowPairs.slice(at)).toEqual([
-      ['First short day after the plan', `Fri Dec 18, 2026, ${MINUS}$2 short`],
+      [
+        'How long it lasts',
+        'Covers your listed costs for 17 days. (Money runs short Fri Dec 18) Daily costs carry on past the plan end.',
+      ],
       ['Cash runs short first after the plan', `Tue Dec 15, 2026, ${MINUS}$10 short`],
     ])
   })
 
   test('S33 no figure yet', () => {
     const model = build(m22)
-    expect(howRow(model)).toEqual([
-      'How long my money lasts',
-      'No figure yet, so how long my money lasts cannot be worked out.',
-    ])
+    expect(howRow(model)).toEqual(['How long it lasts', "Can't tell yet. No cash figure yet."])
     const blocks = section(model, 'firstGap').blocks
     expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([])
     expect(blocks).not.toContainEqual({ kind: 'paragraph', text: howLongCounting })
@@ -645,7 +657,13 @@ describe('weekSheet, how long my money lasts', () => {
       if (input === null) throw new Error('no input')
       const label = (id: string) => session.costs.find((entry) => entry.id === id)?.label ?? id
       const words = describeHowLong(howLong(input), input.window, label, session.costs.length)
-      const parts = [words.partialNote, ...words.leftOut.map((line) => `(${line})`), words.answer]
+      const parts = [
+        words.partialNote,
+        ...words.leftOut.map((line) => `(${line})`),
+        input === null ? null : howLong(input) === null ? "Can't tell yet. No cash figure yet." : words.covers,
+        howLong(input) === null ? null : words.runsShort,
+        howLong(input) === null ? null : words.carryClause,
+      ]
       expect(howRow(build(session))?.[1]).toBe(parts.filter((part) => part !== null).join(' '))
     }
   })
@@ -675,7 +693,7 @@ describe('weekSheet, the opening note and no cost listed', () => {
   test('EU9 partial with no cost listed: one row, no carried block and no counting paragraph', () => {
     const model = build(sessionX)
     expect(howRow(model)?.[1]).toBe(
-      'These figures leave something out. (does not include: card money, access not confirmed) No costs are listed, so how long my money lasts cannot be worked out.',
+      "These figures leave something out. (does not include: card money, access not confirmed) Can't tell yet. No costs listed.",
     )
     const blocks = section(model, 'firstGap').blocks
     expect(listHeadings(model, 'firstGap')).not.toContain('Daily costs carried past the plan end')
@@ -687,15 +705,11 @@ describe('weekSheet, the opening note and no cost listed', () => {
     // Food $6 a day from cash: 100 - 6 x 16 = $4 on Day 16 (Wed Dec 16) and 100 - 6 x 17 = -$2 on Day 17.
     const model = build(sessionY)
     const rowPairs = pairs(fieldRows(model, 'firstGap'))
-    const at = rowPairs.findIndex(([label]) => label === 'How long my money lasts')
+    const at = rowPairs.findIndex(([label]) => label === 'How long it lasts')
     expect(rowPairs.slice(at)).toEqual([
       [
-        'How long my money lasts',
-        'These figures leave something out. If the costs I entered keep going after the plan, my money covers them for 16 days from the day I counted it, through Wed Dec 16, 2026.',
-      ],
-      [
-        'First short day after the plan',
-        `Thu Dec 17, 2026, ${MINUS}$2 short (does not include: card money, access not confirmed)`,
+        'How long it lasts',
+        'These figures leave something out. Covers your listed costs for 16 days. (Money runs short Thu Dec 17) Daily costs carry on past the plan end.',
       ],
     ])
     expect(listUnder(model, 'firstGap', 'Daily costs carried past the plan end')).toEqual([
@@ -709,14 +723,14 @@ describe('weekSheet, the opening note and no cost listed', () => {
   test('EU11 partial and short inside the plan: the note opens the row', () => {
     // Food $8 a day from cash: 100 - 8 x 12 = $4 on Day 12 (Sat Dec 12) and 100 - 8 x 13 = -$4 on Day 13.
     expect(howRow(build(sessionZ))?.[1]).toBe(
-      'These figures leave something out. My money covers the costs I entered for 12 days from the day I counted it, through Day 12, Sat Dec 12. The first short day is shown above.',
+      'These figures leave something out. Covers your listed costs for 12 days. (Money runs short Sun Dec 13)',
     )
   })
 
   test('EU27 a cost that cannot be counted is still a cost listed: the 180 days sentence and the counting paragraph', () => {
     const model = build(phoneOnly)
     expect(howRow(model)?.[1]).toBe(
-      'These figures leave something out. (does not include: Phone, no date) None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+      'These figures leave something out. (does not include: Phone, no date) Covers your listed costs through the 180 days counted.',
     )
     const blocks = section(model, 'firstGap').blocks
     expect(listHeadings(model, 'firstGap')).not.toContain('Daily costs carried past the plan end')
@@ -726,12 +740,61 @@ describe('weekSheet, the opening note and no cost listed', () => {
 
   test('EU28 and EU29 on paper: the row prints the words of those rows, and EU29 keeps its first short day row', () => {
     expect(howRow(build(cardFirstNoCost))?.[1]).toBe(
-      'These figures leave something out. (does not include: a withdrawal fee, amount not known) Card runs short first on Day 1, Tue Dec 1, shown above. No costs are listed, so how long my money lasts cannot be worked out.',
+      "These figures leave something out. (does not include: a withdrawal fee, amount not known) Can't tell yet. No costs listed.",
     )
     const later = build(phoneLater)
     expect(pairs(fieldRows(later, 'firstGap'))).toContainEqual(['First short day', 'none inside this plan'])
     expect(howRow(later)?.[1]).toBe(
-      'These figures leave something out. (does not include: Phone, amount not known) None of the daily costs I entered goes on after the plan. My money is not short on any of the 180 days from Day 1, through Sat May 29, 2027.',
+      'These figures leave something out. (does not include: Phone, amount not known) Covers your listed costs through the 180 days counted.',
     )
+  })
+})
+
+describe('weekSheet, the calendar of ticket 42', () => {
+  test('CS1 Dana: the headings in order, and the calendar at the end of the costs section', () => {
+    const model = build(danaExampleSession)
+    expect(model.sections.map((part) => part.heading)).toEqual([
+      'My week sheet',
+      'Assets',
+      'Costs and calendar',
+      'First gap and payment limits',
+      'To continue on the website',
+      'Notes by hand',
+    ])
+    expect(calendar(model).caption).toBe('Money left at the end of each day')
+    expect(dayCell(model, 11).date).toBe('11')
+    expect(dayCell(model, 11).actualLine).toBe(true)
+  })
+
+  test('CS2 session Y: the legend once under the caption, and the dagger on Dec 15 to Dec 17', () => {
+    const model = build(sessionY)
+    expect(calendar(model).legend).toEqual(['† does not include: card money, access not confirmed'])
+    const figure = (n: number) => dayCell(model, n).figure
+    for (const n of [15, 16, 17]) {
+      const f = figure(n)
+      expect(f?.kind === 'money' ? f.lines : []).toEqual(['does not include: card money, access not confirmed'])
+    }
+    expect(dayCell(model, 17).tags).toEqual(['First short day', 'After the plan ends'])
+  })
+
+  test("CS3 Dana: the return lines and the Check line are today's", () => {
+    expect(checkLine(danaExampleSession)).toBe(CHECK_DANA)
+    const text = lines(danaExampleSession)
+    expect(text).toHaveLength(14)
+    expect(text.map((line) => line.number).slice(0, 8)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+    expect(text[13]).toEqual({ number: '', label: 'Check', value: CHECK_DANA })
+  })
+
+  test('CS4 Dana: the plain text is the return block alone, as before', () => {
+    const text = toPlainText(build(danaExampleSession))
+    expect(text.split('\n')).toHaveLength(4 + 12 + 3)
+    expect(text).not.toContain('Money left at the end of each day')
+    expect(text).not.toContain('Actual')
+  })
+
+  test('CS7 session X: the how-long row says it cannot tell, and there is no calendar', () => {
+    const model = build(sessionX)
+    expect(howRow(model)?.[1]).toContain("Can't tell yet. No costs listed.")
+    expect(section(model, 'costs').blocks.some((block) => block.kind === 'calendar')).toBe(false)
   })
 })

@@ -42,3 +42,34 @@ export function ProjectedLines(props: { moneys: MoneyText[] }): ReactElement | n
     </span>
   )
 }
+
+/** The figure of a MoneyText with a dagger when it leaves something out, and no lines. The lines are written once in a
+ *  `Legend` beside the figures. Use it where space is tight: a calendar cell, the day panel, the assets block. */
+export function DaggerFigure(props: { money: MoneyText; className?: string }): ReactElement {
+  const { figure, lines } = props.money
+  return (
+    <strong className={props.className ?? styles.inlineFigure} data-projected-dagger="">
+      {figure}
+      {lines.length > 0 ? (
+        <>
+          <wbr />
+          <span>†</span>
+        </>
+      ) : null}
+    </strong>
+  )
+}
+
+/** The legend of the dagger: one line for each distinct text, the dagger first. `lines` already carry it. */
+export function Legend(props: { id: string; lines: string[] }): ReactElement | null {
+  if (props.lines.length === 0) return null
+  return (
+    <p id={props.id} className={styles.legend} data-legend="">
+      {props.lines.map((line) => (
+        <span key={line} className={styles.line}>
+          {line}
+        </span>
+      ))}
+    </p>
+  )
+}

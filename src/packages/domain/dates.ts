@@ -32,6 +32,16 @@ export function daysBetween(from: LocalDate, to: LocalDate): number {
   return Math.round((utcOf(to) - utcOf(from)) / DAY_MS)
 }
 
+/** 0 for Sunday through 6 for Saturday. */
+export function weekdayOf(date: LocalDate): number {
+  return new Date(utcOf(date)).getUTCDay()
+}
+
+/** 'Dec' for 2026-12-05. */
+export function monthName(date: LocalDate): string {
+  return MONTHS[Number(date.slice(5, 7)) - 1] ?? ''
+}
+
 /** For example 'Sat Dec 5'. */
 export function formatDate(date: LocalDate): string {
   const d = new Date(utcOf(date))

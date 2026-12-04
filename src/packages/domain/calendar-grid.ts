@@ -1,0 +1,183 @@
+// src/packages/domain/calendar-grid.ts
+// The month grid of the money picture and of the week sheet, built once from calendarDays so that the screen and
+// the paper cannot disagree. Weeks start on Sunday.
+import { calendarDays, type CalendarDay, type CalendarDebit } from './calendar-days'
+import { addDays, formatDate, monthName, weekdayOf } from './dates'
+import { formatAmount, formatMoney } from './format-money'
+import { dayLabel, dayOf } from './plan-window'
+import type { CostId, DatedCost, ForecastInput, LocalDate, MoneyText, Projected, UnresolvedWhy } from './types'
+import { unresolvedWords } from './words'
+
+export type GridCell = {
+  date: LocalDate
+  /** before: earlier than the day the money was counted. after: later than the last figure. day: has a figure. */
+  kind: 'before' | 'day' | 'after'
+  /** The date as a cell shows it: '11', or 'Dec 1' on the first of a month (and the last of one when the grid crosses). */
+  dateText: string
+  /** The plan day number of a day with a figure, or null. */
+  day: number | null
+  figure: MoneyText | null
+  /** The combined figure is below zero. A cell that holds exactly $0 is not short. */
+  short: boolean
+  firstShort: boolean
+  planEnd: boolean
+  afterPlan: boolean
+  payExpected: boolean
+  /** One-off costs of the day, written 'Contact −$15'. */
+  oneOff: string[]
+  /** The cell's accessible name, or the date alone for a cell that is not a button. */
+  name: string
+}
+export type CalendarGrid = {
+  caption: string
+  weeks: GridCell[][]
+  /** Each distinct line the figures carry, in the order they first appear. */
+  legend: string[]
+}
+
+const MINUS = '−'
+const centsOf = (p: Projected): number | null => (p.kind === 'complete' || p.kind === 'partial' ? p.cents : null)
+
+/** How a cost on a given day is paid, in the words the forms use. `link` is true for a cost that can be paid by cash
+ *  or card and has no pocket yet. */
+const reason = (why: Exclude<UnresolvedWhy, 'unassigned'>) => ({ how: unresolvedWords[why], link: false })
+
+export function debitHow(input: ForecastInput, cost: DatedCost): { how: string; link: boolean } {
+  const card = input.snapshot.card
+  const cardUsable = card.amount.kind !== 'notApplicable' && card.access === 'available'
+  if (cost.permitted === 'otherOrBank') return reason('needsBankOrOther')
+  if (cost.permitted === 'unknown') return reason('methodUnknown')
+  const pocket =
+    cost.assigned !== 'unassigned'
+      ? cost.assigned
+      : cost.permitted === 'cash'
+        ? 'cash'
+        : cost.permitted === 'card'
+          ? 'card'
+          : 'either'
+  if (pocket === 'card' && !cardUsable) return reason('cardNotUsable')
+  if (pocket === 'either') return { how: 'cash or card, not decided', link: true }
+  return { how: pocket, link: false }
+}
+
+export type DebitLine = { costId: CostId; text: string; link: boolean }
+/** 'Food −$6 (cash or card, not decided)'. */
+export function debitLine(input: ForecastInput, debit: CalendarDebit): DebitLine {
+  const cost = input.costs.find((c) => c.id === debit.costId)
+  if (cost === undefined) throw new RangeError('calendar: a debit names no listed cost')
+  const { how, link } = debitHow(input, cost)
+  const amount =
+    debit.amount.kind === 'known' ? `${MINUS}${formatAmount(debit.amount)}` : `amount ${formatAmount(debit.amount)}`
+  return { costId: cost.id, text: `${cost.label} ${amount} (${how})`, link }
+}
+
+function oneOffTexts(input: ForecastInput, day: CalendarDay): string[] {
+  return day.debits
+    .filter((d) => day.oneOff.includes(d.costId))
+    .map((d) => {
+      const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
+      return d.amount.kind === 'known'
+        ? `${label} ${MINUS}${formatAmount(d.amount)}`
+        : `${label}, amount ${formatAmount(d.amount)}`
+    })
+}
+
+function lastOfMonth(date: LocalDate): boolean {
+  return addDays(date, 1).slice(8) === '01'
+}
+
+const full = (d: LocalDate): string => `${MONTHS_FULL[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`
+
+function captionOf(first: LocalDate, last: LocalDate): string {
+  return first.slice(0, 7) === last.slice(0, 7) ? full(first) : `${full(first)} to ${full(last)}`
+}
+const MONTHS_FULL = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+/** Null when there is no figure to draw. `payOn` is the day expected pay is noted for, or null. */
+export function calendarGrid(
+  input: ForecastInput,
+  payOn: LocalDate | null,
+  labelOf: (costId: CostId) => string,
+): CalendarGrid | null {
+  const days = calendarDays(input)
+  if (days === null) return null
+  const firstDay = days[0]
+  const lastDay = days[days.length - 1]
+  if (firstDay === undefined || lastDay === undefined) return null
+  const plan = input.window
+  const byDate = new Map(days.map((d) => [d.date, d]))
+  let shortDate: LocalDate | null = null
+  for (const d of days) {
+    const c = centsOf(d.combined)
+    if (shortDate === null && c !== null && c < 0) {
+      shortDate = d.date
+      break
+    }
+  }
+  // With no cost listed and no short day there is nothing to draw: every day would repeat the money counted.
+  if (input.costs.length === 0 && shortDate === null) return null
+  const planEndDate = addDays(plan.start, plan.lengthDays - 1)
+  const crosses = firstDay.date.slice(0, 7) !== lastDay.date.slice(0, 7)
+
+  // Weeks run from the week of Day 1 through the week of the last figure day.
+  const gridStart = addDays(plan.start, -weekdayOf(plan.start))
+  const gridEnd = addDays(lastDay.date, 6 - weekdayOf(lastDay.date))
+  const weeks: GridCell[][] = []
+  const legend: string[] = []
+  for (let weekStart = gridStart; weekStart <= gridEnd; weekStart = addDays(weekStart, 7)) {
+    const week: GridCell[] = []
+    for (let i = 0; i < 7; i++) {
+      const date = addDays(weekStart, i)
+      const entry = byDate.get(date)
+      const kind: GridCell['kind'] = entry !== undefined ? 'day' : date < firstDay.date ? 'before' : 'after'
+      const dom = Number(date.slice(8))
+      const dateText = dom === 1 || (crosses && lastOfMonth(date)) ? `${monthName(date)} ${dom}` : String(dom)
+      const payExpected = payOn === date
+      const afterPlan = kind === 'day' && date > planEndDate
+      const first = date === shortDate
+      const figure = entry === undefined ? null : formatMoney(entry.combined, labelOf)
+      const cents = entry === undefined ? null : centsOf(entry.combined)
+      const oneOff = entry === undefined ? [] : oneOffTexts(input, entry)
+      const label = dayOf(plan, date) === null ? `${formatDate(date)}, ${date.slice(0, 4)}` : dayLabel(plan, date)
+      let name = label
+      if (figure !== null) {
+        name += `, money left ${figure.figure}`
+        if (figure.lines.length > 0) name += ', leaves something out'
+        if (first) name += ', first short day'
+        if (afterPlan) name += ', after the plan ends'
+      }
+      if (payExpected) name += ', pay expected, not counted'
+      if (oneOff.length > 0) name += `, one-off cost: ${oneOff.join('; ')}`
+      if (figure !== null) for (const line of figure.lines) if (!legend.includes(line)) legend.push(line)
+      week.push({
+        date,
+        kind,
+        dateText,
+        day: entry === undefined ? null : entry.day,
+        figure,
+        short: cents !== null && cents < 0,
+        firstShort: first,
+        planEnd: date === planEndDate,
+        afterPlan,
+        payExpected,
+        oneOff,
+        name,
+      })
+    }
+    weeks.push(week)
+  }
+  return { caption: captionOf(firstDay.date, lastDay.date), weeks, legend }
+}

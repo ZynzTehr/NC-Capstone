@@ -53,3 +53,10 @@
   flex-wrap: wrap;
   gap: 0 var(--space-4);
 }
+
+.status {
+  display: block;
+  min-height: var(--space-5);
+  margin: var(--space-2) 0 0;
+  font-weight: 700;
+}

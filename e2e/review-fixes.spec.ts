@@ -120,7 +120,7 @@ for (const [id, change] of [
     await press(page, 'Change my money and costs')
     await change(page)
     await review(page)
-    await expect(page.getByRole('region', { name: 'Money counted', exact: true })).toContainText(NOT_COUNTED)
+    await expect(page.getByRole('region', { name: 'Assets', exact: true })).toContainText(NOT_COUNTED)
     await press(page, 'Change my money and costs')
     await expect(withdrawalBox(page)).toContainText(NOT_COUNTED)
   })
