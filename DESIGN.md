@@ -38,6 +38,8 @@ The values were sampled from the sketches. Ticket 06 confirms each pair with a c
 
 The sketches draw input edges in the light Rule colour, which is 1.4 to 1 against Paper and too faint to mark a control. Inputs use Field border in its place.
 
+The money picture's calendar marks a short day with a hatch of Ink lines on Field, a 3 pixel Ink border, the minus sign and the word "short". The first short day has a second mark that is not colour, motion or an icon: a double border, named in the calendar's key and in the cell's name. Figure text over the hatch is checked at 4.5 to 1 in `tokens.test.ts`, and the borders against Paper at 3 to 1. No cell is green, red or ticked, and a cell that holds exactly $0 is neutral.
+
 Deep green is the only accent. It reads as money without borrowing a bank's blue, and it prints as dark grey. There is no red: a shortfall is shown with a minus sign, bold ink and the word "short". There is no dark theme in this build, and print is always black on white.
 
 ### Type
@@ -52,7 +54,7 @@ Headings are 1.75rem and 1.25rem bold. No text on screen is smaller than 1rem, a
 
 ### Layout
 
-One column up to 36rem wide, left-aligned, on every screen size. A wide screen gets margins, not a second column. Spacing follows one scale of 0.25, 0.5, 0.75, 1, 1.5, 2 and 3rem.
+One column up to 36rem wide, left-aligned, on every screen size. A wide screen gets margins, not a second column. On a phone the calendar may use the page's side gutters so that seven day cells are at least 44 pixels wide. On a phone Enter carries a one-line strip of "Assets so far" that opens a card. The strip is not sticky, because a sticky strip covers fields scrolled beneath it. Spacing follows one scale of 0.25, 0.5, 0.75, 1, 1.5, 2 and 3rem.
 
 Each screen has one primary button, full width and at least 2.75rem tall. Other actions are plain text buttons beneath it. Rows are separated by rules and space. There are no shadows, cards, icons that carry meaning alone, images or animation.
 
@@ -65,7 +67,7 @@ Labels are written in the person's own voice, as in the sketches: "Work on my mo
 - Use the short word: gap, short, owed later, paid, unknown.
 - Say what is not known. "Pay expected Day 15. Amount and usable date not confirmed."
 - Promise nothing. The banned phrases and their reasons are in `.agents/rules/authored-content.md`.
-- A day is always written with its number and its date: "Day 5, Sat Dec 5".
+- A day is always written with its number and its date: "Day 5, Sat Dec 5". A calendar cell shows its date, and its accessible name and the day panel give the number. The sub-line "(Money runs short Fri Dec 11)" beside the calendar is written by date alone, because the calendar above it shows the day.
 - A status is a word in brackets and is the same on screen and paper: `[PENDING]`, `[OFFERED]`, `[CONFIRMED]`, `[REFUSED]`, `[NO ANSWER]`.
 
 ## Screens
@@ -73,8 +75,8 @@ Labels are written in the person's own voice, as in the sketches: "Work on my mo
 | Screen | What the person does | It must show | Sketch |
 | --- | --- | --- | --- |
 | Start | Chooses a task | Six entries, that no account or phone is needed, that a reload loses work, and a blank sheet offer | w1 |
-| Enter money and costs | Types cash, card, card access, costs and how each can be paid | The as-of date, a withdrawal as a transfer with its fee, and "unknown" as a choice on every amount | w4 |
-| Will my money last? | Reads the picture | The combined gap and first short day, the earliest single-pocket shortfall directly beneath, what the figure does not include, and expected pay as not counted | w1 |
+| Enter money and costs | Types cash, card, card access, costs and how each can be paid | The as-of date, a withdrawal as a transfer with its fee, "unknown" as a choice on every amount, and an "Assets so far" card (a one-line strip on a phone) | w4 |
+| Will my money last? | Reads the picture | The calendar, the combined gap and first short day, the earliest single-pocket shortfall directly beneath, what the figure does not include, and expected pay as not counted | w1 |
 | Prepare my request | Proposes a later date or a split | Original and proposed terms, editable wording, print, and the answer received | w2 |
 | Ask about my card bill | Prepares a hardship request | That an offer is not effective relief, the eight statuses, confirmed terms, and that the debt is still owed | w5 |
 | Choose my assistance route | Picks a place | California, Somewhere else, and that release-card coverage is separate | w5 |
@@ -87,6 +89,10 @@ Labels are written in the person's own voice, as in the sketches: "Work on my mo
 | Do I want a bank account? | Reads comparison questions | That an account is optional and separate from this site | w6 |
 | Clear my work | Confirms clearing | What clearing cannot reach: printed copies, pages waiting in a printer queue, downloads, browser history | None |
 | About and limits | Reads what the site does not do | No filing, no negotiating, no eligibility decisions, and the privacy statement | None |
+
+## Shorter text
+
+Added on 2026-12-03 with the calendar redesign (ticket 42). Each section has a heading and one short purpose line. An instruction paragraph that only repeats another line goes, and so does "nothing is saved" where Start already says it. A caveat stays beside its figure, as a dagger and one legend line. Fine print lives in "About and limits", and on paper where the paper has no About page. No sentence that qualifies a figure is removed.
 
 ## The California food screen
 
@@ -109,7 +115,7 @@ Every screen is designed in each state that can occur on it.
 
 - Empty. Nothing entered yet. Show what to type first and offer the blank sheet.
 - Filled. Figures appear in the right-hand column.
-- Partial. An amount, date or payment method is unknown. The figure keeps a line that names what is missing: "does not include" for an amount, a date or card money left out of the sum, and "payment method unresolved" for a cost that is counted but that no pocket can be shown to pay. A starting balance that is unknown produces no figure.
+- Partial. An amount, date or payment method is unknown. The figure keeps a line that names what is missing: "does not include" for an amount, a date or card money left out of the sum, and "payment method unresolved" for a cost that is counted but that no pocket can be shown to pay. A starting balance that is unknown produces no figure. A calendar cell, the day panel, the Assets block and the "Assets so far" card mark a figure that leaves something out with a dagger, and one legend line states what is missing, in the same words. The lead and the pocket figures keep their line under them.
 - Unresolved. A cost no pocket can be shown to cover. It is listed under its own heading and counted in the combined gap.
 - Error. The message sits beside the field in words, and nothing else on the screen is cleared.
 - Fictional. The strip reads FICTIONAL on screen and on every printed page.
@@ -128,13 +134,13 @@ Print is a first-class surface. A sheet is built from the same data as its previ
 - Rows and sections do not split across pages.
 - Each page footer carries the site address, the sheet date, any content versions, and the line "Self-prepared and user-reported".
 - The return block is one boxed, numbered list titled "To continue on the website", in the order of the Continue my work form, with a blank column for new values.
-- The week sheet has a day-by-day table with a blank "actual" column, so the person can keep working by hand.
+- The week sheet carries a calendar, one cell a day, each with a blank "Actual:" line, so the person can keep working by hand. A short day is a heavy border, the minus sign and the word, with no fill. A week does not split across pages.
 - The assistance worksheet, the card guide questions and each request print in the same layout.
 - A copy-by-hand view shows the return block as large plain text for anyone who cannot print.
 
 ## Interaction and accessibility
 
-- A screen change moves focus to the new heading and updates the page title.
+- A screen change moves focus to the new heading and updates the page title. When a link names a field, such as "Choose cash or card" on a cost, focus goes to that field, and the page title and the status line name the screen.
 - Results and error summaries are announced through a polite live region.
 - Every control is reachable and usable by keyboard, with a focus ring of a white inner line and an Ink outer line so it shows on every background.
 - Every control is at least 44 by 44 CSS pixels with space around it.
@@ -142,6 +148,7 @@ Print is a first-class surface. A sheet is built from the same data as its previ
 - Amount fields have a visible label, a decimal keypad on phones, and a choice for "I don't know". The card amount also has "No card".
 - Days inside the plan are chosen from a list. Only the plan start is typed as a date.
 - The browser's leave-page prompt appears when work is in memory.
+- The calendar falls back to the list, with a line saying so, when a cell cannot hold its figure at the width in use, and at 150 percent text or more. It has one Tab stop, the arrow keys move by day and week, and Home and End go to the ends of the row.
 - Nothing moves. There are no transitions to respect or disable.
 
 ## Ease of use
@@ -292,3 +299,4 @@ The running build is also scored at Gate 3 on a six-criterion design rubric, and
 - Food help on the California screen is Start, California, then a ZIP or a county: three presses, where the Acceptance row says two. The owner has not ruled on it (spec entry of 2026-12-03, question 6). The ZIP table is reference data with its own source line and no 30 day rule, which the owner has not confirmed (question 2). The wording of the county cards is the research's own, and the owner reads every county's card at Gate 3 (questions 3 and 5).
 - UX4, the button from the money picture to food assistance, was approved on 2026-12-02 with the name "Start food assistance" and has no ticket yet. The owner can still change the name before a ticket builds it. Ticket 17 plans a button to the same screen, "Open food help", shown only after a request is refused or goes unanswered.
 - When Card access is left untouched, the build saves it as unknown, as ticket 14 records. The money picture, the sheet and the form on return then show "I don't know" as if the person had chosen it. Whether that stays is the owner's decision. UX1 holds either way.
+- Ticket 42 builds on readings the owner accepted on 2026-12-03 and may change on the built screens: "Assets" and "Debits" as headings (agencies use "assets" for what counts toward eligibility, so the sheet's self-count line stays); the calendar falling back to the list when a cell cannot hold its figure and at 150 percent text or more; a double border as the first short day's mark; the unchanged title "Will my money last?"; the lead keeping the order of `CONTEXT.md` row 62; and "Start food assistance" (UX4) still unbuilt.
