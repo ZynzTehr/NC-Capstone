@@ -58,6 +58,7 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | React and TypeScript on Vite+, in place of the PRD's Next.js | The design used almost none of the framework and spent two tickets proving it harmless. See `docs/adr/0002-plain-react-on-vite-plus.md` | 2026-11-30 |
 | Money is integer cents with explicit unknown, not entered and not applicable states | Unknown must never be read as zero | 2026-11-25 |
 | The working name lives in one config value | There is no final name yet, so a rename has to be one edit | 2026-11-29 |
+| A card marked not available leaves the usable total complete; its note goes on the card's own line only | The PRD excludes unavailable card money from the usable total, and only unknown access makes a result partial. The owner chose this over a note on the total | 2026-12-04 |
 | One plan of record with three gated build phases: a first showing on Dec 2, an MVP on Dec 4 and the deadline on Dec 11 | The owner's dates | 2026-11-30 |
 | Tickets are built one at a time in one checkout | The agent toolkit is installed locally and is not part of this repository | 2026-11-29 |
 | Research notes stay untracked until reviewed | They hold links to individuals' public posts and dated claims about named companies | 2026-11-29 |
