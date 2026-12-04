@@ -367,7 +367,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       howLongHeading,
       showHowLong: calendar !== null,
       usableDagger,
-      costsSummary: `Costs (${session.costs.length})`,
+      costsSummary: `Total costs (${session.costs.length})`,
       legend: trayLegend.map((line) => `† ${line}`),
     },
     owedLater: result.owedLater.map(

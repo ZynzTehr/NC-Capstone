@@ -115,7 +115,7 @@ test('L2 short only after the plan: the lead stays and the region says when', as
   await expect(main.getByText('No short day in this plan for the costs listed.')).toBeVisible()
   const how = region(page)
   await expect(how.locator('p')).toHaveText([V4, RUNS4, CARRY])
-  await page.getByText('Costs (1)', { exact: true }).click()
+  await page.getByText('Total costs (1)', { exact: true }).click()
   const costs = page.locator('details')
   await expect(costs.getByRole('listitem').filter({ hasText: FOOD_LINE })).toHaveCount(1)
   await expect(costs.getByText('Daily costs carried past the plan end', { exact: true })).toBeVisible()
@@ -161,7 +161,7 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   const label = 'Abcdefghij'.repeat(6)
   await typeFood(page, '300', label)
   const how = region(page)
-  await page.getByText('Costs (1)', { exact: true }).click()
+  await page.getByText('Total costs (1)', { exact: true }).click()
   await expect(
     page
       .locator('details')

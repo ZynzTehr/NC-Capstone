@@ -103,7 +103,7 @@ test('F3 the payment methods left open are named and no pocket runs short', asyn
   await expect(pockets).toHaveCount(2)
   await expect(pockets.nth(0)).toContainText(NOT_INCLUDED)
   await expect(pockets.nth(1)).toContainText(NOT_INCLUDED)
-  await page.getByText('Costs (4)', { exact: true }).click()
+  await page.getByText('Total costs (4)', { exact: true }).click()
   await expect(page.locator('details').getByRole('listitem')).toHaveText([
     'Food: $6 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash or card. Paid from: Not decided.',
     'Bus: $4 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash only.',

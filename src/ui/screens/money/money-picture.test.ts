@@ -1056,7 +1056,7 @@ describe('moneyPicture, the calendar', () => {
       '(Money runs short Fri Dec 11)',
       'Daily costs carry on past the plan end.',
       'These figures leave something out.',
-      'Costs (4)',
+      'Total costs (4)',
       "What you have now and what you must pay. Not sure? Choose I don't know.",
       'Which days the calendar covers.',
       'Cash and card are kept apart.',
