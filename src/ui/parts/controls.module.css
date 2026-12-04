@@ -33,6 +33,7 @@
   min-height: var(--control);
   min-width: var(--control);
   margin-top: var(--space-3);
+  margin-right: var(--space-4);
   padding: var(--space-2) 0;
   border: 0;
   background: none;

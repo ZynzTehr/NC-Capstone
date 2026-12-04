@@ -297,9 +297,10 @@ test('CB10 the day and the cost to open stay out of the address, the history sta
     .click()
   await expect(page.getByText('Editing Food.')).toBeVisible()
   expect(page.url()).toBe(address)
-  const during = JSON.stringify(await entryState(page))
-  expect(during).not.toContain('2026-12-11')
-  expect(during).not.toContain('c1')
+  const duringState = await entryState(page)
+  expect(JSON.stringify(duringState)).not.toContain('2026-12-11')
+  // The state holds a random hex load id, which can contain "c1" by chance, so the whole state is matched, not searched as text.
+  expect(duringState).toEqual({ app: true, screen: 'enter', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
   expect(JSON.stringify(before)).not.toContain('2026-12-11')
   await page
     .getByRole('radiogroup', { name: 'Paid from', exact: true })
