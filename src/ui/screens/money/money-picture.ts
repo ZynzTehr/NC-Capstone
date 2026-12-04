@@ -5,10 +5,12 @@ import {
   calendarDays,
   calendarGrid,
   debitLine,
+  feeLine,
   dayLabel,
   describeHowLong,
   forecast,
   formatAmount,
+  formatDebits,
   formatMoney,
   howLong,
   howLongHeading,
@@ -21,11 +23,14 @@ import {
   danaExampleSession,
   reneeExampleSession,
   cardAccessWords,
+  type CalendarDebit,
+  type CalendarFee,
   type CalendarGrid,
   type CostId,
   type DatedCost,
   type DebitLine,
   type DateValue,
+  type ForecastInput,
   type ForecastResult,
   type MoneyText,
   payMethodWords,
@@ -40,17 +45,41 @@ import { notCountedLines } from '../../parts/not-counted'
 
 export type PictureFigure = { label: string; money: MoneyText }
 
+/** A debit line with a key that is unique within its day, as a cost can be listed twice on one day. */
+export type PanelDebit = DebitLine & { key: string }
+
+/** The lines of one day's itemized debits: fees first, then costs. The key is the line's cost or fee, the day it was
+ *  due (the carried-from day for a cost still owed, the day itself otherwise) and, only when that repeats, its place. */
+function panelDebits(date: string, fees: CalendarFee[], costs: CalendarDebit[], input: ForecastInput): PanelDebit[] {
+  const lines: { line: DebitLine; due: string }[] = [
+    ...fees.map((fee) => ({ line: feeLine(fee), due: date })),
+    ...costs.map((debit) => ({ line: debitLine(input, debit), due: debit.carriedFrom ?? date })),
+  ]
+  const seen = new Set<string>()
+  return lines.map(({ line, due }, index) => {
+    const base = `${line.costId}@${due}`
+    const key = seen.has(base) ? `${base}#${index}` : base
+    seen.add(key)
+    return { ...line, key }
+  })
+}
+
 /** What the day panel shows for one day with a figure. */
 export type DayPanel = {
   date: string
   /** `dayLabel`, for example `Day 5, Sat Dec 5`. */
   heading: string
+  /** The combined money at the start of the day. */
+  moneyAvailable: MoneyText
+  /** What the forecast deducts on the day, shown below zero. It carries what the day's deductions leave out. */
+  debitsTotal: MoneyText
+  /** The combined money at the end of the day. */
   moneyLeft: MoneyText
   /** W23 on a day after the plan, else null. */
   afterPlan: string | null
   /** W20 when no cost is due, else null. */
   noCosts: string | null
-  debits: DebitLine[]
+  debits: PanelDebit[]
   /** The pay lines of the screen, set on the day expected pay is noted for, else null. */
   pay: string[] | null
 }
@@ -170,6 +199,15 @@ function notePart(session: Session): string | null {
   if (session.fictional === 'dana') return sameValue(unlocked, danaExampleSession) ? DANA_NOTE : null
   if (session.fictional === 'renee') return sameValue(unlocked, reneeExampleSession) ? RENEE_NOTE : null
   return null
+}
+
+/** The calendar's lines, then any line a day panel's money lines carry that the calendar's do not, each once. */
+function legendOf(calendarLines: string[], panels: DayPanel[]): string[] {
+  const lines = [...calendarLines]
+  for (const panel of panels)
+    for (const line of [...panel.moneyAvailable.lines, ...panel.debitsTotal.lines])
+      if (!lines.includes(line)) lines.push(line)
+  return lines.map((line) => `† ${line}`)
 }
 
 export const CANT_TELL = "I can't tell yet."
@@ -315,10 +353,12 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       panels.push({
         date: cell.date,
         heading: at(cell.date),
+        moneyAvailable: money(entry.available),
+        debitsTotal: formatDebits(entry.debitTotal, label),
         moneyLeft: cell.figure,
         afterPlan: cell.afterPlan ? AFTER_THE_PLAN : null,
-        noCosts: entry.debits.length === 0 ? NO_COSTS_THIS_DAY : null,
-        debits: entry.debits.map((debit) => debitLine(input, debit)),
+        noCosts: entry.debits.length === 0 && entry.fees.length === 0 ? NO_COSTS_THIS_DAY : null,
+        debits: panelDebits(cell.date, entry.fees, entry.debits, input),
         pay: cell.payExpected ? payLines : null,
       })
     }
@@ -355,7 +395,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     calendarHeading: CALENDAR_HEADING,
     calendar,
     placeholder,
-    legend: calendar === null ? [] : calendar.legend.map((line) => `† ${line}`),
+    legend: calendar === null ? [] : legendOf(calendar.legend, panels),
     listDays:
       calendar === null || daysList === null
         ? []

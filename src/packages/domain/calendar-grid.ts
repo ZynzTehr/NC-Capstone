@@ -1,7 +1,7 @@
 // src/packages/domain/calendar-grid.ts
 // The month grid of the money picture and of the week sheet, built once from calendarDays so that the screen and
 // the paper cannot disagree. Weeks start on Sunday.
-import { calendarDays, type CalendarDay, type CalendarDebit } from './calendar-days'
+import { calendarDays, type CalendarDay, type CalendarDebit, type CalendarFee } from './calendar-days'
 import { addDays, formatDate, monthName, weekdayOf } from './dates'
 import { formatAmount, formatMoney } from './format-money'
 import { dayLabel, dayOf } from './plan-window'
@@ -60,6 +60,7 @@ export function debitHow(input: ForecastInput, cost: DatedCost): { how: string; 
   return { how: pocket, link: false }
 }
 
+/** `costId` names the cost, or `withdrawal-<id>` for the line of a withdrawal fee, which has no cost. */
 export type DebitLine = { costId: CostId; text: string; link: boolean }
 /** 'Food −$6 (cash or card, not decided)'. */
 export function debitLine(input: ForecastInput, debit: CalendarDebit): DebitLine {
@@ -68,18 +69,30 @@ export function debitLine(input: ForecastInput, debit: CalendarDebit): DebitLine
   const { how, link } = debitHow(input, cost)
   const amount =
     debit.amount.kind === 'known' ? `${MINUS}${formatAmount(debit.amount)}` : `amount ${formatAmount(debit.amount)}`
-  return { costId: cost.id, text: `${cost.label} ${amount} (${how})`, link }
+  // A cost that was due before the count and is still owed says when it was due, in the words of "Still owed" on a sheet.
+  const owed = debit.carriedFrom === undefined ? '' : `. Still owed: ${dayLabel(input.window, debit.carriedFrom)}`
+  return { costId: cost.id, text: `${cost.label} ${amount} (${how})${owed}`, link }
+}
+
+/** 'Withdrawal fee −$2', or "Withdrawal fee amount I don't know". The line stands for a fee, not a listed cost. */
+export function feeLine(fee: CalendarFee): DebitLine {
+  const amount =
+    fee.amount.kind === 'known' ? `${MINUS}${formatAmount(fee.amount)}` : `amount ${formatAmount(fee.amount)}`
+  return { costId: `withdrawal-${fee.withdrawalId}`, text: `Withdrawal fee ${amount}`, link: false }
 }
 
 function oneOffTexts(input: ForecastInput, day: CalendarDay): string[] {
-  return day.debits
-    .filter((d) => day.oneOff.includes(d.costId))
-    .map((d) => {
-      const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
-      return d.amount.kind === 'known'
-        ? `${label} ${MINUS}${formatAmount(d.amount)}`
-        : `${label}, amount ${formatAmount(d.amount)}`
-    })
+  return (
+    day.debits
+      // A cost carried onto this day from an earlier due day is owed money, not this day's one-off.
+      .filter((d) => day.oneOff.includes(d.costId) && d.carriedFrom === undefined)
+      .map((d) => {
+        const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
+        return d.amount.kind === 'known'
+          ? `${label} ${MINUS}${formatAmount(d.amount)}`
+          : `${label}, amount ${formatAmount(d.amount)}`
+      })
+  )
 }
 
 function lastOfMonth(date: LocalDate): boolean {

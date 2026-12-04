@@ -35,6 +35,29 @@
   margin: 0;
 }
 
+.moneyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  padding: var(--space-1) 0;
+}
+
+.moneyRow dt {
+  margin: 0;
+}
+
+.moneyRow dd {
+  margin: 0;
+  text-align: right;
+}
+
+.lineFigure {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .moneyFigure {
   font-size: var(--text-figure);
   font-weight: 700;

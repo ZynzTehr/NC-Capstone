@@ -108,3 +108,14 @@ export function formatMoney(value: Projected, labelOf: (costId: CostId) => strin
       return assertNever(value)
   }
 }
+
+/** A total of money taken out: the figure of formatMoney with a minus before any amount above zero, as a debit line
+ *  reads. A total of exactly $0 has no minus. A partial total keeps its lines. A partial total whose known part is $0
+ *  has no figure, because $0 would read as nothing taken out. */
+export function formatDebits(value: Projected, labelOf: (costId: CostId) => string): MoneyText {
+  if (value.kind === 'partial' && value.cents === 0)
+    return formatMoney({ kind: 'unavailable', missing: value.missing }, labelOf)
+  const text = formatMoney(value, labelOf)
+  const taken = (value.kind === 'complete' || value.kind === 'partial') && value.cents > 0
+  return taken ? { figure: `${MINUS}${text.figure}`, lines: text.lines } : text
+}

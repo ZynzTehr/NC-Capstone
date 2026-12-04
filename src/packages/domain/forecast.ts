@@ -28,7 +28,8 @@ type Route =
   | { kind: 'card' }
   | { kind: 'either' }
   | { kind: 'unresolved'; why: Exclude<UnresolvedWhy, 'unassigned'> }
-type Occurrence = { costIndex: number; cost: DatedCost; date: LocalDate; amount: Amount }
+/** `from` is the date a carried occurrence was due, set only when it was carried onto the count day. */
+type Occurrence = { costIndex: number; cost: DatedCost; date: LocalDate; amount: Amount; from?: LocalDate }
 type Ledger = { state: 'live' | 'unavailable' | 'none'; cents: Cents; missing: Missing[] }
 
 function need(ok: boolean, what: string): void {
@@ -190,10 +191,27 @@ function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number,
 }
 
 export type PastPlanCost = { costId: CostId; amount: Amount; through: LocalDate }
+/** What one day started with and what the forecast deducted from the combined money that day, for the day panel. The
+ *  deducted total carries what that day's deductions leave out: an amount not known, a payment method not resolved or
+ *  a withdrawal fee not known. Available minus debits is the day's combined figure. */
+export type FlowCost = { costId: CostId; amount: Amount; carriedFrom?: LocalDate }
+export type FlowFee = { withdrawalId: WithdrawalId; amount: Amount }
+export type DayFlow = {
+  day: number
+  available: Projected
+  debits: Projected
+  /** The costs that make up `debits`, in the order the costs were listed. `carriedFrom` is the day a cost was due
+   *  when it was still owed at the count and counts here instead. An unknown amount is listed and adds nothing. */
+  costs: FlowCost[]
+  /** The withdrawal fees that make up `debits` on this day. */
+  fees: FlowFee[]
+}
 export type LedgerRun = {
   window: { start: LocalDate; end: LocalDate; lengthDays: 14 | 21 }
   asOfDay: number
   days: DayBalances[]
+  /** One entry for each entry of `days`, in the same order. */
+  flows: DayFlow[]
   usableTotal: Projected
   unresolved: UnresolvedCost[]
   unscheduled: UnscheduledCost[]
@@ -245,7 +263,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       if (raw.date < asOf) {
         const carried = cost.schedule.kind === 'once' ? carriedOn(cost, raw.date, asOf) : null
         if (carried === null) continue
-        o = { ...raw, date: carried }
+        o = { ...raw, date: carried, from: raw.date }
       }
       if (o.date > through) {
         owed.push({ costId: cost.id, on: o.date, amount: o.amount })
@@ -338,14 +356,22 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
     : input.withdrawals.filter((w) => !w.reflected && w.on >= asOf && w.on <= win.end).map((w) => w.id)
 
   const days: DayBalances[] = []
+  const flows: DayFlow[] = []
+  let available: Projected = usableTotal
   const runDays = Array.from({ length: throughDay }, (_, i) => ({ day: i + 1, date: addDays(win.start, i) }))
   for (const { day, date } of runDays) {
     if (day < asOfDay) continue
+    const debit: Ledger = { state: 'live', cents: 0, missing: [] }
+    const dayCosts: FlowCost[] = []
+    const dayFees: FlowFee[] = []
     for (const w of input.withdrawals) {
       if (w.reflected || w.on !== date || w.on < asOf || w.on > win.end) continue
       if (!cardUsable) continue
       const fee = w.fee.kind === 'known' ? w.fee.cents : null
       const feeMissing: Missing = { reason: 'feeMissing', withdrawalId: w.id }
+      debit.cents += fee ?? 0
+      dayFees.push({ withdrawalId: w.id, amount: w.fee })
+      if (fee === null) addMissing(debit, feeMissing)
       if (cash.state === 'live') cash.cents += w.cashReceived
       if (cardLedger.state === 'live') {
         cardLedger.cents -= w.cashReceived + (fee ?? 0)
@@ -358,11 +384,18 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
     }
     for (const o of applying.get(date) ?? []) {
       const route = routeOfIndex(o.costIndex)
+      dayCosts.push(
+        o.from === undefined
+          ? { costId: o.cost.id, amount: o.amount }
+          : { costId: o.cost.id, amount: o.amount, carriedFrom: o.from },
+      )
       if (o.amount.kind !== 'known') {
         markLeftOut(o.costIndex, o.cost, 'costAmountMissing')
+        addMissing(debit, { reason: 'costAmountMissing', costId: o.cost.id })
         continue
       }
       const cents = o.amount.cents
+      debit.cents += cents
       if (combined.state === 'live') combined.cents -= cents
       if (route.kind === 'cash') {
         if (cash.state === 'live') cash.cents -= cents
@@ -374,15 +407,19 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
         addMissing(cardLedger, unassigned)
       } else {
         addMissing(combined, { reason: 'methodUnresolved', costId: o.cost.id })
+        addMissing(debit, { reason: 'methodUnresolved', costId: o.cost.id })
       }
     }
+    const combinedToday = project(input, combined)
     days.push({
       day,
       date,
       cash: project(input, cash),
       card: project(input, cardLedger),
-      combined: project(input, combined),
+      combined: combinedToday,
     })
+    flows.push({ day, available, debits: project(input, debit), costs: dayCosts, fees: dayFees })
+    available = combinedToday
   }
 
   const unresolved: UnresolvedCost[] = []
@@ -408,6 +445,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
     window: { start: win.start, end: win.end, lengthDays: win.lengthDays },
     asOfDay,
     days,
+    flows,
     usableTotal,
     unresolved,
     unscheduled,

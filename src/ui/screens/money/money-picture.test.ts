@@ -18,6 +18,7 @@ import {
   type SnapshotInput,
 } from '../../../packages/domain'
 import {
+  calendarDays,
   describeHowLong,
   howLong,
   howLongCarriedHeading,
@@ -905,9 +906,9 @@ describe('moneyPicture, the calendar', () => {
     expect(panel.heading).toBe('Day 5, Sat Dec 5')
     expect(panel.moneyLeft).toEqual({ figure: '$53', lines: [] })
     expect(panel.debits).toEqual([
-      { costId: 'c1', text: 'Food −$6 (cash or card, not decided)', link: true },
-      { costId: 'c2', text: 'Bus −$4 (cash)', link: false },
-      { costId: 'c4', text: 'Family contribution −$60 (cash)', link: false },
+      { key: 'c1@2026-12-05', costId: 'c1', text: 'Food −$6 (cash or card, not decided)', link: true },
+      { key: 'c2@2026-12-05', costId: 'c2', text: 'Bus −$4 (cash)', link: false },
+      { key: 'c4@2026-12-05', costId: 'c4', text: 'Family contribution −$60 (cash)', link: false },
     ])
     expect(panel.noCosts).toBeNull()
     expect(panel.pay).toBeNull()
@@ -922,7 +923,7 @@ describe('moneyPicture, the calendar', () => {
       }),
     )
     expect(panelOf(need(rent), '2026-12-03').debits).toEqual([
-      { costId: 'c1', text: 'Rent −$20 (needs a bank or another way to pay)', link: false },
+      { key: 'c1@2026-12-03', costId: 'c1', text: 'Rent −$20 (needs a bank or another way to pay)', link: false },
     ])
     expect(panelOf(need(rent), '2026-12-02').noCosts).toBe('No costs this day.')
   })
@@ -1196,5 +1197,338 @@ describe('the requests of the picture, rows RM1 to RM8 of ticket 17', () => {
     const picture = need(fineOnly)
     expect(picture.requests).toEqual([])
     expect(picture.courtNote).toBe(true)
+  })
+})
+
+// The three lines under "Money left" in the day panel: money available, debits, money leftover.
+const onDec3 = (label: string, cents: number | null): Command =>
+  phone({
+    label,
+    amount: cents === null ? { kind: 'unknown' } : { kind: 'known', cents },
+    schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-03' } },
+  })
+
+/** The known amounts of an itemized list, in cents: every '−$N' in its lines. Unknown amounts have none. */
+function listedCents(texts: string[]): number {
+  let total = 0
+  for (const text of texts) {
+    const match = /−\$([\d,]+)(?:\.(\d\d))?/.exec(text)
+    if (match !== null) total += Number((match[1] ?? '').replaceAll(',', '')) * 100 + Number(match[2] ?? '0')
+  }
+  return total
+}
+
+describe('the day panel money lines', () => {
+  const MINUS = '−'
+  /** Whole cents of a shown figure, read without floating point. '−$7 short' is -700, '−$25' is -2500. */
+  function centsOfFigure(text: string): number {
+    const match = /^(−?)\$([\d,]+)(?:\.(\d\d))?(?: short)?$/.exec(text)
+    if (match === null) throw new Error(`not a figure: ${text}`)
+    const cents = Number((match[2] ?? '').replaceAll(',', '')) * 100 + Number(match[3] ?? '0')
+    return match[1] === MINUS ? -cents : cents
+  }
+
+  const SESSIONS: [string, Session][] = [
+    ['Dana', danaExampleSession],
+    ['Renee', reneeExampleSession],
+    ['session X', sessionX],
+    ['session Y', sessionY],
+    ['session Z', sessionZ],
+  ]
+
+  test('PD1 Dana: the PRD figures on Days 1, 4, 5 and 11', () => {
+    const picture = need(danaExampleSession)
+    const lines = (date: string) => {
+      const panel = panelOf(picture, date)
+      return [panel.moneyAvailable, panel.debitsTotal, panel.moneyLeft]
+    }
+    expect(lines('2026-12-01')).toEqual([
+      { figure: '$178', lines: [] },
+      { figure: `${MINUS}$25`, lines: [] },
+      { figure: '$153', lines: [] },
+    ])
+    expect(lines('2026-12-04')).toEqual([
+      { figure: '$133', lines: [] },
+      { figure: `${MINUS}$10`, lines: [] },
+      { figure: '$123', lines: [] },
+    ])
+    expect(lines('2026-12-05')).toEqual([
+      { figure: '$123', lines: [] },
+      { figure: `${MINUS}$70`, lines: [] },
+      { figure: '$53', lines: [] },
+    ])
+    expect(lines('2026-12-11')).toEqual([
+      { figure: '$3', lines: [] },
+      { figure: `${MINUS}$10`, lines: [] },
+      { figure: `${MINUS}$7 short`, lines: [] },
+    ])
+  })
+
+  test('PD2 available minus debits is leftover on every day of Dana, Renee and sessions X, Y and Z', () => {
+    for (const [name, session] of SESSIONS) {
+      const input = toForecastInput(session)
+      if (input === null) throw new Error(`${name} has no forecast input`)
+      const days = calendarDays(input)
+      if (days === null) throw new Error(`${name} has no days`)
+      expect(days.length, name).toBeGreaterThan(0)
+      for (const day of days) {
+        const { available: start, debitTotal, combined } = day
+        if (start.kind !== 'complete' && start.kind !== 'partial') throw new Error(`${name} day ${day.day}`)
+        if (debitTotal.kind !== 'complete' && debitTotal.kind !== 'partial') throw new Error(`${name} day ${day.day}`)
+        if (combined.kind !== 'complete' && combined.kind !== 'partial') throw new Error(`${name} day ${day.day}`)
+        expect(start.cents - debitTotal.cents, `${name} day ${day.day}`).toBe(combined.cents)
+      }
+      const picture = need(session)
+      for (const panel of picture.panels) {
+        const shown =
+          centsOfFigure(panel.moneyAvailable.figure) +
+          centsOfFigure(panel.debitsTotal.figure) -
+          centsOfFigure(panel.moneyLeft.figure)
+        expect(shown, `${name} ${panel.heading}`).toBe(0)
+      }
+    }
+    // Dana, Renee and session Y draw a calendar, so each of those has a panel on every day with a figure.
+    expect(need(danaExampleSession).panels).toHaveLength(14)
+    expect(need(sessionY).panels.length).toBeGreaterThan(14)
+  })
+
+  test('PD3 the first panel of a returned session starts from the counted money', () => {
+    const returned: Session = {
+      ...emptySession,
+      plan: { start: '2026-12-01', lengthDays: 14 },
+      snapshot: {
+        asOf: '2026-12-07',
+        time: null,
+        cash: { kind: 'known', cents: 3200 },
+        card: { amount: { kind: 'known', cents: 3800 }, access: 'available' },
+      },
+      costs: [
+        {
+          ...danaExampleSession.costs[0]!,
+          schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } },
+        },
+      ],
+    }
+    const picture = need(returned)
+    expect(panelOf(picture, '2026-12-07').moneyAvailable).toEqual({ figure: '$70', lines: [] })
+    expect(panelOf(picture, '2026-12-07').debitsTotal).toEqual({ figure: '$0', lines: [] })
+    expect(panelOf(picture, '2026-12-08').moneyAvailable).toEqual({ figure: '$70', lines: [] })
+    expect(panelOf(picture, '2026-12-08').debitsTotal).toEqual({ figure: `${MINUS}$6`, lines: [] })
+  })
+
+  test('PD4 a day with no cost shows $0 debits and the same figure twice', () => {
+    const panel = panelOf(need(run(typed(10000), onDec3('Phone', 2000))), '2026-12-02')
+    expect(panel.moneyAvailable).toEqual({ figure: '$100', lines: [] })
+    expect(panel.debitsTotal).toEqual({ figure: '$0', lines: [] })
+    expect(panel.moneyLeft).toEqual({ figure: '$100', lines: [] })
+    expect(panel.noCosts).toBe(NO_COSTS_THIS_DAY)
+  })
+
+  test('PD5 an unknown debit amount: debits are partial, and available and leftover keep their own lines', () => {
+    const NOT_KNOWN = 'does not include: Phone, amount not known'
+    const picture = need(run(typed(10000), onDec3('Food', 600), onDec3('Phone', null)))
+    const dec3 = panelOf(picture, '2026-12-03')
+    expect(dec3.moneyAvailable).toEqual({ figure: '$100', lines: [] })
+    expect(dec3.debitsTotal).toEqual({ figure: `${MINUS}$6`, lines: [NOT_KNOWN] })
+    expect(dec3.moneyLeft).toEqual({ figure: '$94', lines: [NOT_KNOWN] })
+    const dec4 = panelOf(picture, '2026-12-04')
+    expect(dec4.moneyAvailable).toEqual({ figure: '$94', lines: [NOT_KNOWN] })
+    expect(dec4.debitsTotal).toEqual({ figure: '$0', lines: [] })
+    expect(picture.legend).toEqual([`† ${NOT_KNOWN}`])
+  })
+
+  test('PD6 only unknown debits: no figure, never $0, and the missing line joins the legend', () => {
+    const picture = need(run(typed(10000), onDec3('Phone', null)))
+    const dec3 = panelOf(picture, '2026-12-03')
+    expect(dec3.debitsTotal).toEqual({ figure: 'no figure yet', lines: ['missing: Phone, amount not known'] })
+    expect(dec3.moneyLeft).toEqual({ figure: '$100', lines: ['does not include: Phone, amount not known'] })
+    expect(picture.legend).toContain('† missing: Phone, amount not known')
+    expect(picture.legend).toContain('† does not include: Phone, amount not known')
+  })
+
+  test('PD7 card access not confirmed marks available and leftover but not the debits', () => {
+    const picture = need(sessionY)
+    const dec2 = panelOf(picture, '2026-12-02')
+    expect(dec2.moneyAvailable).toEqual({ figure: '$94', lines: [CARD_LINE] })
+    expect(dec2.debitsTotal).toEqual({ figure: `${MINUS}$6`, lines: [] })
+    expect(dec2.moneyLeft).toEqual({ figure: '$88', lines: [CARD_LINE] })
+    expect(panelOf(picture, '2026-12-01').moneyAvailable).toEqual({ figure: '$100', lines: [CARD_LINE] })
+    expect(picture.legend).toEqual([`† ${CARD_LINE}`])
+  })
+
+  test('PD8 a withdrawal fee on the day is a debit, so the identity holds', () => {
+    const picture = need(noCostShort)
+    const day1 = panelOf(picture, '2026-12-01')
+    expect(day1.moneyAvailable).toEqual({ figure: '$1', lines: [] })
+    expect(day1.debitsTotal).toEqual({ figure: `${MINUS}$2`, lines: [] })
+    expect(day1.moneyLeft).toEqual({ figure: `${MINUS}$1 short`, lines: [] })
+  })
+
+  // Bus was due on Day 5, before the count on Day 7, and is still owed, so it counts on Day 7 with Food from Day 8.
+  const carriedBus: Session = {
+    ...emptySession,
+    plan: { start: '2026-12-01', lengthDays: 14 },
+    snapshot: {
+      asOf: '2026-12-07',
+      time: null,
+      cash: { kind: 'known', cents: 3200 },
+      card: { amount: { kind: 'known', cents: 3800 }, access: 'available' },
+    },
+    costs: [
+      {
+        ...danaExampleSession.costs[1]!,
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-05' } },
+        stillOwed: [{ date: '2026-12-05', on: '2026-12-07' }],
+      },
+      {
+        ...danaExampleSession.costs[0]!,
+        schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } },
+      },
+    ],
+  }
+  const unknownFee = run(
+    typed(10000),
+    {
+      type: 'setSnapshot',
+      snapshot: {
+        time: null,
+        cash: { kind: 'known', cents: 0 },
+        card: { amount: { kind: 'known', cents: 20000 }, access: 'available' },
+      },
+    },
+    {
+      type: 'addWithdrawal',
+      withdrawal: { on: '2026-12-02', cashReceived: 5000, fee: { kind: 'unknown' }, reflected: false },
+    },
+    onDec3('Phone', 1000),
+  )
+
+  test('PD10 the itemized list adds up to the Debits line on every day of every session', () => {
+    const all: [string, Session][] = [
+      ...SESSIONS,
+      ['carried Bus', carriedBus],
+      ['fee on Day 1', noCostShort],
+      ['unknown fee', unknownFee],
+      ['returned Dana', danaAgreed37Session],
+      ['unknown amount', run(typed(10000), onDec3('Food', 600), onDec3('Phone', null))],
+      ['only unknown', run(typed(10000), onDec3('Phone', null))],
+      ['card fee', withdrawalSession(available)],
+    ]
+    for (const [name, session] of all) {
+      const picture = moneyPicture(session)
+      if (picture === null) continue
+      for (const panel of picture.panels) {
+        const figure = panel.debitsTotal.figure
+        const total = /^[−$]/.test(figure) ? Math.abs(centsOfFigure(figure)) : 0
+        expect(listedCents(panel.debits.map((line) => line.text)), `${name} ${panel.heading}`).toBe(total)
+      }
+    }
+    expect(need(carriedBus).panels.length).toBeGreaterThan(0)
+  })
+
+  test('PD11 a cost carried onto the count day is listed there with where it was due', () => {
+    const picture = need(carriedBus)
+    const day7 = panelOf(picture, '2026-12-07')
+    expect(day7.debits).toEqual([
+      { key: 'c2@2026-12-05', costId: 'c2', text: 'Bus −$4 (cash). Still owed: Day 5, Sat Dec 5', link: false },
+    ])
+    expect(day7.noCosts).toBeNull()
+    expect(day7.moneyAvailable).toEqual({ figure: '$70', lines: [] })
+    expect(day7.debitsTotal).toEqual({ figure: `${MINUS}$4`, lines: [] })
+    expect(day7.moneyLeft).toEqual({ figure: '$66', lines: [] })
+  })
+
+  test('PD12 an unreflected withdrawal fee is listed on its day, known or not', () => {
+    const day1 = panelOf(need(noCostShort), '2026-12-01')
+    expect(day1.debits).toEqual([
+      { key: 'withdrawal-w1@2026-12-01', costId: 'withdrawal-w1', text: `Withdrawal fee ${MINUS}$2`, link: false },
+    ])
+    expect(day1.noCosts).toBeNull()
+    const day2 = panelOf(need(unknownFee), '2026-12-02')
+    expect(day2.debits.map((line) => line.text)).toEqual(["Withdrawal fee amount I don't know"])
+    expect(day2.debitsTotal.figure).toBe('no figure yet')
+  })
+
+  test('PD13 a cost with no date marks the leftover but not the money available on Day 1', () => {
+    const picture = need(
+      run(
+        typed(10000),
+        onDec3('Food', 600),
+        phone({ label: 'Phone', schedule: { kind: 'once', on: { kind: 'unknown' } } }),
+      ),
+    )
+    const day1 = panelOf(picture, '2026-12-01')
+    expect(day1.moneyAvailable).toEqual(need(typed(10000)).usableTotal)
+    expect(day1.moneyAvailable).toEqual({ figure: '$100', lines: [] })
+    expect(day1.moneyLeft).toEqual({ figure: '$100', lines: ['does not include: Phone, no date'] })
+    expect(panelOf(picture, '2026-12-02').moneyAvailable.lines).toEqual(['does not include: Phone, no date'])
+  })
+
+  // Family contribution c4, agreed as $23 on Dec 3 and $37 on Dec 5. Both were due before the count on Day 7 and are
+  // still owed, so both count on Day 7, where Family contribution is listed twice.
+  const twoInstallments: Session = {
+    ...danaExampleSession,
+    snapshot: {
+      asOf: '2026-12-07',
+      time: null,
+      cash: { kind: 'known', cents: 3200 },
+      card: { amount: { kind: 'known', cents: 3800 }, access: 'available' },
+    },
+    costs: [
+      { ...danaExampleSession.costs[0]!, schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } } },
+      { ...danaExampleSession.costs[1]!, schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } } },
+      { ...danaExampleSession.costs[2]!, paid: ['2026-12-01'] },
+      {
+        ...danaExampleSession.costs[3]!,
+        stillOwed: [
+          { date: '2026-12-03', on: '2026-12-07' },
+          { date: '2026-12-05', on: '2026-12-07' },
+        ],
+      },
+    ],
+    timingRequests: [
+      {
+        costId: 'c4',
+        original: { on: '2026-12-05', cents: 6000 },
+        proposed: [
+          { on: '2026-12-03', cents: 2300 },
+          { on: '2026-12-05', cents: 3700 },
+        ],
+        agreedInPart: null,
+        status: 'agreedInFull',
+      },
+    ],
+  }
+
+  test('PD14 a cost listed twice on one day: both lines, distinct keys, and the list still sums to Debits', () => {
+    const picture = need(twoInstallments)
+    const day7 = panelOf(picture, '2026-12-07')
+    expect(day7.debits).toEqual([
+      {
+        key: 'c4@2026-12-03',
+        costId: 'c4',
+        text: 'Family contribution −$23 (cash). Still owed: Day 3, Thu Dec 3',
+        link: false,
+      },
+      {
+        key: 'c4@2026-12-05',
+        costId: 'c4',
+        text: 'Family contribution −$37 (cash). Still owed: Day 5, Sat Dec 5',
+        link: false,
+      },
+    ])
+    expect(day7.debitsTotal).toEqual({ figure: `${MINUS}$60`, lines: [] })
+    expect(listedCents(day7.debits.map((line) => line.text))).toBe(6000)
+    for (const panel of picture.panels) {
+      const keys = panel.debits.map((line) => line.key)
+      expect(new Set(keys).size, panel.heading).toBe(keys.length)
+    }
+    // A carried line is not a one-off of the day it lands on.
+    expect(cellOf(picture, '2026-12-07').oneOff).toEqual([])
+  })
+
+  test('PD9 the new labels pass the banned-phrase check', () => {
+    for (const text of ['Money available', 'Debits', 'Money leftover'])
+      expect(findBannedPhrases(text), text).toEqual([])
   })
 })

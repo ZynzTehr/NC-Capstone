@@ -3,45 +3,30 @@
 // forecast and "how long it lasts" run, so no figure is worked out a second way.
 import { scanShortfalls, stepLedgers } from './forecast'
 import { LOOK_AHEAD_DAYS } from './how-long'
-import { addDays } from './dates'
-import type { Amount, CostId, DatedCost, ForecastInput, LocalDate, Projected } from './types'
+import type { Amount, CostId, DatedCost, ForecastInput, LocalDate, Projected, WithdrawalId } from './types'
 
 export type CalendarDay = {
   day: number
   date: LocalDate
   combined: Projected
+  /** The combined money at the start of the day: the day before's end, or the counted usable total on the first day. */
+  available: Projected
+  /** What the forecast deducted from the combined money on this day, with what that total leaves out. */
+  debitTotal: Projected
   cash: Projected
   card: Projected
   /** Costs with a single known date that falls on this day and counts. */
   oneOff: CostId[]
   /** Every cost that comes due on this day and counts, in the order the costs were listed. */
   debits: CalendarDebit[]
+  /** The unreflected withdrawal fees deducted on this day. They are part of `debitTotal`. */
+  fees: CalendarFee[]
 }
-export type CalendarDebit = { costId: CostId; amount: Amount }
+/** A cost the forecast deducts on a day. `carriedFrom` is the day it was due when it was still owed at the count. */
+export type CalendarDebit = { costId: CostId; amount: Amount; carriedFrom?: LocalDate }
+/** A withdrawal fee the forecast deducts on a day. */
+export type CalendarFee = { withdrawalId: WithdrawalId; amount: Amount }
 export type CalendarDays = CalendarDay[]
-
-/** The amount a cost takes on a date it counts on, or null when it does not count on that date. This only says which
- *  costs are due on a day. Every balance still comes from stepLedgers. */
-function debitOn(input: ForecastInput, cost: DatedCost, date: LocalDate, lastDate: LocalDate): CalendarDebit | null {
-  if (cost.paid.includes(date) || date < input.snapshot.asOf) return null
-  const { schedule } = cost
-  let amount: Amount | null = null
-  if (schedule.kind === 'once') {
-    const installments = input.effectiveInstallments.find((e) => e.costId === cost.id)
-    if (installments !== undefined) {
-      const hit = installments.installments.find((i) => i.on === date)
-      if (hit !== undefined) amount = { kind: 'known', cents: hit.cents }
-    } else if (schedule.on.kind === 'known' && schedule.on.date === date) amount = cost.amount
-  } else {
-    const last = schedule.last.kind === 'date' && schedule.last.date < lastDate ? schedule.last.date : lastDate
-    if (date >= schedule.first && date <= last) amount = cost.amount
-  }
-  if (amount === null) return null
-  const terms = input.confirmedTerms.find((t) => t.costId === cost.id)
-  if (terms !== undefined && terms.through.kind === 'known' && date >= terms.from && date <= terms.through.date)
-    amount = { kind: 'known', cents: terms.payment }
-  return { costId: cost.id, amount }
-}
 
 function oneOffDates(input: ForecastInput, cost: DatedCost): LocalDate[] {
   if (cost.schedule.kind !== 'once') return []
@@ -62,16 +47,22 @@ export function calendarDays(input: ForecastInput): CalendarDays | null {
   if (run.usableTotal.kind === 'unavailable') return null
   const short = scanShortfalls(run.days).firstShortDay
   const lastDay = Math.min(LOOK_AHEAD_DAYS, Math.max(input.window.lengthDays, short?.day ?? 0))
-  const runEnd = addDays(run.window.start, LOOK_AHEAD_DAYS - 1)
   return run.days
     .filter((d) => d.day <= lastDay)
-    .map((d) => ({
-      day: d.day,
-      date: d.date,
-      combined: d.combined,
-      cash: d.cash,
-      card: d.card,
-      oneOff: input.costs.filter((cost) => oneOffDates(input, cost).includes(d.date)).map((cost) => cost.id),
-      debits: input.costs.flatMap((cost) => debitOn(input, cost, d.date, runEnd) ?? []),
-    }))
+    .map((d) => {
+      const flow = run.flows.find((entry) => entry.day === d.day)
+      if (flow === undefined) throw new RangeError('calendar: a day has no flow')
+      return {
+        day: d.day,
+        date: d.date,
+        combined: d.combined,
+        available: flow.available,
+        debitTotal: flow.debits,
+        cash: d.cash,
+        card: d.card,
+        oneOff: input.costs.filter((cost) => oneOffDates(input, cost).includes(d.date)).map((cost) => cost.id),
+        debits: flow.costs,
+        fees: flow.fees,
+      }
+    })
 }

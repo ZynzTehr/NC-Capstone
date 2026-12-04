@@ -428,3 +428,50 @@ test('CB15 one Tab stop after arrows and a click, and no day is marked as the cu
   await expect(panel(page).getByRole('heading', { name: 'Day 3, Thu Dec 3' })).toBeVisible()
   await expect(calendar(page).locator('button[tabindex="0"]')).toHaveCount(1)
 })
+
+test('CB16 Dana on Dec 5: Money left holds money available, debits and money leftover as a description list', async ({
+  page,
+  a11y,
+}) => {
+  await loadExample(page, 'Dana')
+  await day(page, 'Day 5, Sat Dec 5').click()
+  const open = panel(page)
+  await expect(open.getByRole('heading', { name: 'Day 5, Sat Dec 5' })).toBeVisible()
+  const lines = open.locator('dl')
+  await expect(lines).toHaveCount(1)
+  await expect(lines.locator('dt')).toHaveText(['Money available', 'Debits', 'Money leftover'])
+  await expect(lines.locator('dd')).toHaveText(['$123', `${MINUS}$70`, '$53'])
+  // The itemized list keeps its own Debits heading and gloss.
+  await expect(open.getByRole('heading', { name: 'Debits' })).toBeVisible()
+  await expect(open.getByText('(Money leaving on this day)', { exact: true })).toBeVisible()
+  await expect(open.getByText('Family contribution −$60 (cash)', { exact: true })).toBeVisible()
+  await a11y.check('picture/filled')
+})
+
+test('CB17 switching days and back shows each day its own debit lines, with no console error', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB17 repeats the picture, which CB1 and CB16 check')
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text())
+  })
+  await loadExample(page, 'Dana')
+  const open = panel(page)
+  const items = open.locator('ul').first().locator('li')
+  await day(page, 'Day 5, Sat Dec 5').click()
+  await expect(items).toHaveText([
+    'Food −$6 (cash or card, not decided)Choose cash or card',
+    'Bus −$4 (cash)',
+    'Family contribution −$60 (cash)',
+  ])
+  await day(page, 'Day 11, Fri Dec 11').click()
+  await expect(open.getByRole('heading', { name: 'Day 11, Fri Dec 11' })).toBeVisible()
+  await expect(items).toHaveText(['Food −$6 (cash or card, not decided)Choose cash or card', 'Bus −$4 (cash)'])
+  await day(page, 'Day 5, Sat Dec 5').click()
+  await expect(open.getByRole('heading', { name: 'Day 5, Sat Dec 5' })).toBeVisible()
+  await expect(items).toHaveCount(3)
+  await expect(open.locator('dl dd')).toHaveText(['$123', `${MINUS}$70`, '$53'])
+  expect(problems).toEqual([])
+})
