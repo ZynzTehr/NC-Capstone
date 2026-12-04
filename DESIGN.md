@@ -148,7 +148,7 @@ Print is a first-class surface. A sheet is built from the same data as its previ
 - Amount fields have a visible label, a decimal keypad on phones, and a choice for "I don't know". The card amount also has "No card".
 - Days inside the plan are chosen from a list. Only the plan start is typed as a date.
 - The browser's leave-page prompt appears when work is in memory.
-- The calendar falls back to the list, with a line saying so, when a cell cannot hold its figure at the width in use, and at 150 percent text or more. It has one Tab stop, the arrow keys move by day and week, and Home and End go to the ends of the row.
+- The calendar falls back to the list, with a line saying so, when a cell cannot hold its figure at the width in use, and at 150 percent text or more. Each month grid on screen has one Tab stop, the arrow keys move by day and week within it, and Home and End go to the ends of the row. When the days span more than one month, the first month and every month with a short day show as grids; each other month shows as a summary of Money available, Debits and Money leftover, with a More info button that opens its grid.
 - Nothing moves. There are no transitions to respect or disable.
 
 ## Ease of use

@@ -19,6 +19,22 @@ const CARD_LINE = '† does not include: card money, access not confirmed'
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const calendar = (page: Page) => page.getByRole('table', { name: `${CAPTION}, December 2026`, exact: true })
 const list = (page: Page) => page.getByRole('table', { name: CAPTION, exact: true })
+// "I'm not sure" with no short day draws 180 days, December 2026 to May 2027: the first month is a grid, the rest are
+// months. The range is a line above the months, and the first table is named for December alone.
+const rangeLine = (page: Page) => page.locator('[data-range]')
+const LATER_MONTHS = ['January 2027', 'February 2027', 'March 2027', 'April 2027', 'May 2027']
+const monthBlock = (page: Page, key: string) => page.locator(`[data-month="${key}"]`)
+const monthGrid = (page: Page, month: string) => page.getByRole('table', { name: `${CAPTION}, ${month}`, exact: true })
+const moreInfo = (page: Page, month: string) =>
+  page.getByRole('button', { name: `More info about ${month}`, exact: true })
+const lessInfo = (page: Page, month: string) =>
+  page.getByRole('button', { name: `Less info about ${month}`, exact: true })
+/** '$1,490' is 1490, '−$310' is -310. A figure with a dagger or the word short drops them. */
+const dollars = (text: string): number => {
+  const negative = text.startsWith(MINUS)
+  const value = Number(text.replaceAll(/[^0-9.]/g, ''))
+  return negative ? -value : value
+}
 const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
 const panel = (page: Page) => page.locator('[data-day-panel]')
 const HOW_LONG = 'How long it lasts'
@@ -69,12 +85,29 @@ async function typeUnknownCard(page: Page, costs: CostSpec[], length: string | n
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
+const UNSURE = "I'm not sure. Show me how long my money will last"
+
 const FOOD6: CostSpec = {
   label: 'Food',
   amount: '6',
   when: 'Every day',
   first: DAY_1,
   permitted: 'Cash only',
+}
+
+/** "I'm not sure" with `cash` dollars and no card, and Food at $1 on every day from Day 1. With $180 no day is short in
+ *  the 180 days counted and Day 180 ends on $0; with $100 the money runs short on Day 101, Thu Mar 11. Figures stay at
+ *  three digits so that the calendar fits at 360 wide and does not give way to the list. */
+async function typeNotSure(page: Page, cash: string, permitted = 'Cash only'): Promise<void> {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const counter = entryCounter()
+  await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
+  await typeBalances(page, counter, cash, null)
+  await addCost(page, counter, { label: 'Food', amount: '1', when: 'Every day', first: DAY_1, permitted })
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
 test('CB1 Dana: one table of 21 cells, the lead, How long it lasts first, and the panel on the first short day once chosen', async ({
@@ -505,7 +538,6 @@ test('CB17 switching days and back shows each day its own debit lines, with no c
   expect(problems).toEqual([])
 })
 
-const UNSURE = "I'm not sure. Show me how long my money will last"
 const ENDS = /plan ends|after the plan/i
 
 test('CB18 plan chosen, money short on Day 17: 14 days drawn, the list holds 14, and How long it lasts still says Dec 17', async ({
@@ -581,14 +613,24 @@ test('CB20 not sure: Day 1 to the first short day, Dec 17, and nothing marks a p
   await a11y.check('picture/partial')
 })
 
-test('CB21 not sure with no short day in 180 days: all 180 days, Day 1 to Day 180', async ({ page, a11y }) => {
+test('CB21 not sure with no short day in 180 days: December is the grid, five months are summaries, and opening them all draws all 180 days', async ({
+  page,
+  a11y,
+}) => {
   await typeUnknownCard(page, [{ label: 'Phone', amount: '20', day: DAY_1, permitted: 'Cash only' }], UNSURE)
-  const table = page.getByRole('table', { name: `${CAPTION}, December 2026 to May 2027`, exact: true })
-  await expect(table.getByRole('button')).toHaveCount(180)
+  const table = calendar(page)
+  await expect(table.getByRole('button')).toHaveCount(31)
   await expect(table.getByRole('button').first()).toHaveAccessibleName(/^Day 1, Tue Dec 1/)
-  await expect(table.getByRole('button').last()).toHaveAccessibleName(/^Day 180, Sat May 29/)
+  await expect(table.getByRole('button').last()).toHaveAccessibleName(/^Day 31, Thu Dec 31/)
+  await expect(page.locator('[data-month]')).toHaveCount(5)
   await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: ENDS })).toHaveCount(0)
+  await a11y.check('picture/partial')
+  for (const month of LATER_MONTHS) await moreInfo(page, month).click()
+  const every = page.locator('[data-month-grid] button')
+  await expect(every).toHaveCount(180)
+  await expect(every.first()).toHaveAccessibleName(/^Day 1, Tue Dec 1/)
+  await expect(every.last()).toHaveAccessibleName(/^Day 180, Sat May 29/)
   await a11y.check('picture/partial')
 })
 
@@ -600,12 +642,15 @@ test('CB21b 180 days drawn: no sideways scroll at 320 wide in the calendar or th
   await typeUnknownCard(page, [{ label: 'Phone', amount: '20', day: DAY_1, permitted: 'Cash only' }], UNSURE)
   const sideways = () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  // With the dagger in every figure the cells may not hold them at 320, and then the list stands in. Either way, 180 days.
-  const asCalendar = page.getByRole('table', { name: `${CAPTION}, December 2026 to May 2027`, exact: true })
+  // With the dagger in every figure the cells may not hold them at 320, and then the list stands in. Either way the list
+  // holds all 180 days, and the calendar holds December and a summary for each month after it.
+  const asCalendar = calendar(page)
   await expect(asCalendar.or(list(page))).toBeVisible()
   expect(await sideways()).toBe(0)
   if (await asCalendar.isVisible()) {
-    await expect(asCalendar.getByRole('button')).toHaveCount(180)
+    await expect(asCalendar.getByRole('button')).toHaveCount(31)
+    await expect(page.locator('[data-month]')).toHaveCount(5)
+    expect(await sideways()).toBe(0)
     await page.getByRole('button', { name: 'Show as a list' }).click()
   }
   const rows = list(page).locator('tbody tr')
@@ -622,23 +667,20 @@ test('CB21c 180 days drawn with no dagger: at 320 the calendar or the list holds
   a11y,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await openStart(page)
-  await press(page, 'Work on my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  const counter = entryCounter()
-  await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
-  await typeBalances(page, counter, '2000', null)
-  await addCost(page, counter, { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await typeNotSure(page, '180')
   const sideways = () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  const asCalendar = page.getByRole('table', { name: `${CAPTION}, December 2026 to May 2027`, exact: true })
+  const asCalendar = calendar(page)
   await expect(asCalendar.or(list(page))).toBeVisible()
   expect(await sideways()).toBe(0)
   if (await asCalendar.isVisible()) {
-    await expect(asCalendar.getByRole('button')).toHaveCount(180)
-    await expect(asCalendar.getByRole('button').last()).toHaveAccessibleName(/^Day 180, Sat May 29, money left \$200/)
+    await expect(asCalendar.getByRole('button')).toHaveCount(31)
+    await expect(asCalendar.getByRole('button').last()).toHaveAccessibleName(/^Day 31, Thu Dec 31, money left \$149/)
+    for (const month of LATER_MONTHS) await moreInfo(page, month).click()
+    expect(await sideways()).toBe(0)
+    const every = page.locator('[data-month-grid] button')
+    await expect(every).toHaveCount(180)
+    await expect(every.last()).toHaveAccessibleName(/^Day 180, Sat May 29, money left \$0/)
     const crowded = await page.evaluate(
       () =>
         [...document.querySelectorAll('[data-cell-inner]')].filter(
@@ -1025,4 +1067,333 @@ test('CB27 not sure survives saving a request: back on the picture the calendar 
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(calendar(page).getByRole('button')).toHaveCount(16)
   await expect(day(page, 'Day 16, Wed Dec 16')).toHaveAccessibleName(/first short day$/)
+})
+
+test('CB35 not sure, no short day: December is a grid, five months are summaries with the right figures, and More info opens one', async ({
+  page,
+  a11y,
+}) => {
+  await typeNotSure(page, '180')
+  // The first month is the grid as it was, and each later month is three lines in a description list.
+  await expect(calendar(page).getByRole('button')).toHaveCount(31)
+  const keys = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05']
+  await expect(page.locator('[data-month]')).toHaveCount(5)
+  await expect(page.locator('[data-month] h3')).toHaveText([
+    'January 2027',
+    'February 2027',
+    'March 2027',
+    'April 2027',
+    'May 2027',
+  ])
+  const expected = [
+    ['$149', `${MINUS}$31`, '$118'],
+    ['$118', `${MINUS}$28`, '$90'],
+    ['$90', `${MINUS}$31`, '$59'],
+    ['$59', `${MINUS}$30`, '$29'],
+    ['$29', `${MINUS}$29`, '$0'],
+  ]
+  for (const [index, key] of keys.entries()) {
+    const block = monthBlock(page, key)
+    await expect(block.locator('dt')).toHaveText(['Money available', 'Debits', 'Money leftover'])
+    const figures = await block.locator('dd').allInnerTexts()
+    expect(
+      figures.map((text) => text.trim()),
+      key,
+    ).toEqual(expected[index])
+    // Available minus debits is leftover.
+    const [available, debits, leftover] = figures.map(dollars)
+    expect((available ?? 0) + (debits ?? 0), key).toBe(leftover)
+    await expect(block.getByRole('button')).toHaveCount(1)
+    await expect(block.getByRole('button')).toHaveText(/^More info/)
+  }
+  // The money at the start of a month is the money at the end of the day before.
+  await expect(day(page, 'Day 31, Thu Dec 31')).toHaveAccessibleName(/money left \$149$/)
+  await a11y.check('picture/filled')
+
+  // More info opens January in place, in the grid's own format, and the button now says Less info.
+  // Pressed with the keyboard, as Safari does not focus a button on a click. Focus stays on the button.
+  await moreInfo(page, 'January 2027').focus()
+  await page.keyboard.press('Enter')
+  await expect(lessInfo(page, 'January 2027')).toBeFocused()
+  await expect(lessInfo(page, 'January 2027')).toHaveText(/^Less info/)
+  await expect(lessInfo(page, 'January 2027')).toHaveAttribute('aria-expanded', 'true')
+  await expect(moreInfo(page, 'January 2027')).toHaveCount(0)
+  const january = monthGrid(page, 'January 2027')
+  await expect(january.getByRole('button')).toHaveCount(31)
+  await expect(january.getByRole('button').first()).toHaveAccessibleName(/^Day 32, Fri Jan 1, money left \$148/)
+  await expect(january.getByRole('button').last()).toHaveAccessibleName(/^Day 62, Sun Jan 31, money left \$118/)
+  await expect(monthBlock(page, '2027-01').locator('dl')).toHaveCount(0)
+  // The other months stay summaries, and the first month is untouched.
+  await expect(page.locator('[data-month] dl')).toHaveCount(4)
+  await expect(calendar(page).getByRole('button')).toHaveCount(31)
+  // A day in the opened month opens its panel, and one Tab stop sits in each grid.
+  await day(page, 'Day 40, Sat Jan 9').click()
+  await expect(panel(page).getByRole('heading', { name: 'Day 40, Sat Jan 9' })).toBeVisible()
+  await expect(panel(page).locator('dl dd')).toHaveText(['$141', `${MINUS}$1`, '$140'])
+  await expect(calendar(page).locator('button[tabindex="0"]')).toHaveCount(1)
+  await expect(january.locator('button[tabindex="0"]')).toHaveCount(1)
+  await expect(january.locator('button[tabindex="0"]')).toHaveAccessibleName(/^Day 40, Sat Jan 9/)
+  await a11y.check('picture/filled')
+
+  // Less info closes it again.
+  await lessInfo(page, 'January 2027').focus()
+  await page.keyboard.press('Enter')
+  await expect(moreInfo(page, 'January 2027')).toBeFocused()
+  await expect(monthGrid(page, 'January 2027')).toHaveCount(0)
+  await expect(monthBlock(page, '2027-01').locator('dd')).toHaveCount(3)
+  await expect(page.locator('[data-month] dl')).toHaveCount(5)
+  await expect(moreInfo(page, 'January 2027')).toHaveAttribute('aria-expanded', 'false')
+  // The chosen day was in that month, so the choice is cleared: the panel area is back on How long it lasts, and focus
+  // is on the button that was pressed.
+  await expect(panel(page)).toHaveCount(0)
+  await expect(howLong(page)).toBeVisible()
+  await expect(moreInfo(page, 'January 2027')).toBeFocused()
+})
+
+test('CB36 not sure, short in March: December is a grid, January and February are summaries, March is a grid with no button', async ({
+  page,
+  a11y,
+}) => {
+  await typeNotSure(page, '100')
+  const first = calendar(page)
+  await expect(first.getByRole('button')).toHaveCount(31)
+  await expect(page.locator('[data-month]')).toHaveCount(3)
+  await expect(page.locator('[data-month] h3')).toHaveText(['January 2027', 'February 2027', 'March 2027'])
+  // The months between are summaries, with figures that carry on from one to the next.
+  for (const [key, figures] of [
+    ['2027-01', ['$69', `${MINUS}$31`, '$38']],
+    ['2027-02', ['$38', `${MINUS}$28`, '$10']],
+  ] as const) {
+    const block = monthBlock(page, key)
+    expect((await block.locator('dd').allInnerTexts()).map((text) => text.trim())).toEqual(figures)
+    await expect(block.getByRole('button')).toHaveText(/^More info/)
+  }
+  // The month that holds the first short day is the grid, with no More info and no Less info.
+  const march = monthBlock(page, '2027-03')
+  await expect(march.locator('dl')).toHaveCount(0)
+  await expect(march.getByRole('button', { name: /More info|Less info/ })).toHaveCount(0)
+  const grid = monthGrid(page, 'March 2027')
+  await expect(grid.getByRole('button')).toHaveCount(11)
+  await expect(grid.getByRole('button').last()).toHaveAccessibleName(
+    new RegExp(`^Day 101, Thu Mar 11, money left ${MINUS}\\$1 short, first short day$`),
+  )
+  await expect(grid.locator('button[tabindex="0"]')).toHaveAccessibleName(/^Day 101, Thu Mar 11/)
+  await day(page, 'Day 101, Thu Mar 11').click()
+  await expect(panel(page).getByRole('heading', { name: 'Day 101, Thu Mar 11' })).toBeVisible()
+  await expect(panel(page).locator('dl dd')).toHaveText(['$0', `${MINUS}$1`, `${MINUS}$1 short`])
+  // The keys move inside the grid they are in.
+  await day(page, 'Day 101, Thu Mar 11').focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(day(page, 'Day 100, Wed Mar 10')).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(day(page, 'Day 93, Wed Mar 3')).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(day(page, 'Day 91, Mon Mar 1')).toBeFocused()
+  await a11y.check('picture/filled')
+})
+
+test('CB37 the range line shows an arrow and says to, above the months, and no table is named for the range', async ({
+  page,
+  a11y,
+}) => {
+  await typeNotSure(page, '180')
+  const line = rangeLine(page)
+  await expect(line).toBeVisible()
+  // The arrow is drawn and hidden from assistive technology. The word to is read and not drawn.
+  await expect(line.locator('[aria-hidden="true"]')).toHaveText('→')
+  const words = await line.evaluate((element) => {
+    const drawn: string[] = []
+    const read: string[] = []
+    const walk = (node: Node, hidden: boolean, clipped: boolean): void => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent ?? ''
+        if (!clipped) drawn.push(text)
+        if (!hidden) read.push(text)
+        return
+      }
+      if (!(node instanceof HTMLElement)) return
+      const off = getComputedStyle(node).position === 'absolute' && node.getBoundingClientRect().width <= 1
+      for (const child of node.childNodes)
+        walk(child, hidden || node.getAttribute('aria-hidden') === 'true', clipped || off)
+    }
+    walk(element, false, false)
+    return {
+      drawn: drawn.join('').replaceAll(/\s+/g, ' ').trim(),
+      read: read.join('').replaceAll(/\s+/g, ' ').trim(),
+    }
+  })
+  expect(words.drawn).toBe('December 2026 → May 2027')
+  expect(words.read).toBe('December 2026 to May 2027')
+  // The first month has its own heading under the range line, and its table is named for December alone.
+  await expect(page.locator('[data-month-first] h3')).toHaveText('December 2026')
+  await expect(calendar(page)).toBeVisible()
+  await expect(page.getByRole('table', { name: /→| to / })).toHaveCount(0)
+  const above = await page.evaluate(() => {
+    const range = document.querySelector('[data-range]')?.getBoundingClientRect().bottom ?? 0
+    const first = document.querySelector('[data-month-first] h3')?.getBoundingClientRect().top ?? 0
+    const table = document.querySelector('[data-month-grid]')?.getBoundingClientRect().top ?? 0
+    return range <= first && first <= table
+  })
+  expect(above).toBe(true)
+  // The list view keeps its caption as it was.
+  await page.getByRole('button', { name: 'Show as a list' }).click()
+  await expect(list(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Show as a calendar' }).click()
+  await a11y.check('picture/filled')
+})
+
+test('CB37b one month: the caption is as it was, with no arrow', async ({ page, a11y }) => {
+  await loadExample(page, 'Dana')
+  await expect(calendar(page)).toBeVisible()
+  await expect(calendar(page).locator('caption [aria-hidden="true"]')).toHaveCount(0)
+  await expect(rangeLine(page)).toHaveCount(0)
+  await expect(page.locator('[data-month], [data-month-first]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /More info|Less info/ })).toHaveCount(0)
+  await a11y.check('picture/fictional')
+})
+
+test('CB38 a day held for one trip in a month that is a summary opens that month when the picture returns', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB38 walks screens that CB35 and CB36 check')
+  // Food can be paid by cash or card with no card, so every day has a Choose cash or card line.
+  await typeNotSure(page, '180', 'Cash or card')
+  await moreInfo(page, 'January 2027').click()
+  await day(page, 'Day 40, Sat Jan 9').click()
+  await panel(page)
+    .getByRole('button', { name: /Choose cash or card/ })
+    .click()
+  await expect(page.getByText('Editing Food.')).toBeVisible()
+  await press(page, 'Back to my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  // January is open again, with the day chosen, and the other months are still summaries.
+  await expect(panel(page).getByRole('heading', { name: 'Day 40, Sat Jan 9' })).toBeVisible()
+  await expect(monthGrid(page, 'January 2027')).toBeVisible()
+  await expect(lessInfo(page, 'January 2027')).toBeVisible()
+  await expect(page.locator('[data-month] dl')).toHaveCount(4)
+})
+
+test('CB39 at 320 wide the summaries and the opened months do not scroll sideways, and every button is 44 by 44', async ({
+  page,
+  a11y,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await typeNotSure(page, '180')
+  const sideways = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  // $149 and its neighbours fit seven cells at 320, so the calendar shows and not the list.
+  await expect(calendar(page)).toBeVisible()
+  await expect(page.locator('[data-month] dl')).toHaveCount(5)
+  expect(await sideways()).toBe(0)
+  const tooSmall = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('[data-month] button, [data-month-grid] button')]
+          .map((element) => element.getBoundingClientRect())
+          .filter((box) => box.width < 44 || box.height < 44).length,
+    )
+  expect(await tooSmall()).toBe(0)
+  for (const month of LATER_MONTHS) await moreInfo(page, month).click()
+  await expect(page.locator('[data-month] dl')).toHaveCount(0)
+  await expect(page.locator('[data-month-grid] button')).toHaveCount(180)
+  expect(await sideways()).toBe(0)
+  expect(await tooSmall()).toBe(0)
+  await a11y.check('picture/filled')
+})
+
+test('CB40 a later month that begins already short is a grid with no summary and no button', async ({ page, a11y }) => {
+  // Today is Sun Dec 20, so a 21-day plan runs to Sat Jan 9. $100 and Food at $10 a day is short on Day 11, Dec 30, and
+  // short on every day of January.
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00'))
+  await page.addInitScript(() => {
+    window.print = () => undefined
+  })
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const counter = entryCounter()
+  await page
+    .getByRole('radiogroup', { name: 'How long is this plan?' })
+    .getByRole('radio', { name: '21 days', exact: true })
+    .check()
+  await typeBalances(page, counter, '100', null)
+  await addCost(page, counter, {
+    label: 'Food',
+    amount: '10',
+    when: 'Every day',
+    first: 'Day 1, Sun Dec 20',
+    permitted: 'Cash only',
+  })
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  const first = calendar(page)
+  await expect(first.getByRole('button')).toHaveCount(12)
+  await expect(day(page, 'Day 11, Wed Dec 30')).toHaveAccessibleName(/first short day$/)
+  // January begins short, so it is the grid, with no three lines and no More info.
+  const january = monthBlock(page, '2027-01')
+  await expect(january.locator('h3')).toHaveText('January 2027')
+  await expect(january.locator('dl')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /More info|Less info/ })).toHaveCount(0)
+  await expect(monthGrid(page, 'January 2027').getByRole('button')).toHaveCount(9)
+  await expect(day(page, 'Day 13, Fri Jan 1')).toHaveAccessibleName(
+    new RegExp(`^Day 13, Fri Jan 1, money left ${MINUS}\\$30 short$`),
+  )
+  await a11y.check('picture/partial')
+})
+
+test('CB41 choosing Dec 31 with January open marks one cell as chosen, not the blank Dec 31 in January', async ({
+  page,
+  a11y,
+}) => {
+  await typeNotSure(page, '180')
+  await moreInfo(page, 'January 2027').click()
+  await day(page, 'Day 31, Thu Dec 31').click()
+  await expect(panel(page).getByRole('heading', { name: 'Day 31, Thu Dec 31' })).toBeVisible()
+  // January's first week holds a blank cell for Dec 31. It is a date and not a day of January, so it is not marked.
+  await expect(page.locator('td[class*="selected"]')).toHaveCount(1)
+  await expect(calendar(page).locator('td[class*="selected"]')).toHaveCount(1)
+  await expect(monthGrid(page, 'January 2027').locator('td[class*="selected"]')).toHaveCount(0)
+  // And the day chosen in January marks its own cell only.
+  await day(page, 'Day 40, Sat Jan 9').click()
+  await expect(page.locator('td[class*="selected"]')).toHaveCount(1)
+  await expect(monthGrid(page, 'January 2027').locator('td[class*="selected"]')).toHaveCount(1)
+  a11y.notApplicable('CB41 walks the picture that CB35 checks')
+})
+
+test('CB43 opening a month whose figures carry a dagger does not change whether the calendar fits, and a change of fit moves focus to the line', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const counter = entryCounter()
+  await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
+  await typeBalances(page, counter, '300', null)
+  // Rent has no amount and falls on Jan 10: from that day, every figure carries the dagger.
+  await addCost(page, counter, { label: 'Rent', amount: 'unknown', after: '2027-01-10', permitted: 'Cash only' })
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  const doesNotFit = page.getByText('Showing as a list because the calendar does not fit at this text size.')
+  await expect(calendar(page)).toBeVisible()
+  // The collapsed months are laid out off screen too, so the fit is decided for every month at once.
+  await expect(page.locator('[data-measure-grid]')).toHaveCount(5)
+  await expect(page.locator('[data-measure-grid] [data-cell-inner]').first()).toBeAttached()
+  await moreInfo(page, 'January 2027').focus()
+  await page.keyboard.press('Enter')
+  await expect(monthGrid(page, 'January 2027')).toBeVisible()
+  await expect(page.locator('[data-measure-grid]')).toHaveCount(4)
+  await expect(calendar(page)).toBeVisible()
+  await expect(doesNotFit).toHaveCount(0)
+  // A change of fit with focus in the calendar moves focus to the line that says why the list stands in.
+  await day(page, 'Day 5, Sat Dec 5').click()
+  await page.setViewportSize({ width: 640, height: 800 })
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  await expect(doesNotFit).toBeVisible()
+  await expect(doesNotFit).toBeFocused()
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''))
+  await a11y.check('picture/partial')
 })

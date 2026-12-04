@@ -4,6 +4,8 @@ import { timingRequestWords } from '../../../packages/content/index'
 import {
   calendarDays,
   calendarGrid,
+  gridMonths,
+  monthTotals,
   debitLine,
   feeLine,
   dayLabel,
@@ -31,6 +33,7 @@ import {
   type CostId,
   type DatedCost,
   type DebitLine,
+  type GridCell,
   type DateValue,
   type ForecastInput,
   type ForecastResult,
@@ -84,6 +87,23 @@ export type DayPanel = {
   pay: string[] | null
 }
 
+/** The three lines of a month shown as a summary, in the day panel's labels: the money at the start of the month's first
+ *  drawn day, what the month's drawn days deduct (below zero), and the money at the end of its last drawn day. */
+export type MonthSummary = { available: MoneyText; debits: MoneyText; leftover: MoneyText }
+
+/** One calendar month of the drawn days. The first month and any month with a short day always show as the full grid,
+ *  and have no summary. Every other month shows as its summary, and opens into the same grid. */
+export type PictureMonth = {
+  /** 'YYYY-MM'. */
+  key: string
+  /** 'January 2027'. */
+  heading: string
+  weeks: GridCell[][]
+  /** The drawn days of the month, in order. */
+  dates: string[]
+  summary: MonthSummary | null
+}
+
 export type Tray = {
   heading: string
   /** True when the calendar shows, so the costs carried past the plan end are listed under the total costs. */
@@ -134,6 +154,9 @@ export type MoneyPicture = {
   caveat: string[] | null
   calendarHeading: string
   calendar: CalendarGrid | null
+  /** The calendar split by month: the first month, the month with the first short day and any month opened by the
+   *  person as grids, every other month as a summary. Empty when no calendar shows. */
+  months: PictureMonth[]
   /** W6 or W7, shown where the calendar would be. */
   placeholder: string | null
   /** The calendar's legend, one line each, each starting with the dagger. */
@@ -207,11 +230,11 @@ function notePart(session: Session): string | null {
 }
 
 /** The calendar's lines, then any line a day panel's money lines carry that the calendar's do not, each once. */
-function legendOf(calendarLines: string[], panels: DayPanel[]): string[] {
+function legendOf(calendarLines: string[], panels: DayPanel[], months: PictureMonth[]): string[] {
   const lines = [...calendarLines]
-  for (const panel of panels)
-    for (const line of [...panel.moneyAvailable.lines, ...panel.debitsTotal.lines])
-      if (!lines.includes(line)) lines.push(line)
+  const summaries = months.flatMap((month) => (month.summary === null ? [] : Object.values(month.summary)))
+  const figures = [...panels.flatMap((panel) => [panel.moneyAvailable, panel.debitsTotal]), ...summaries]
+  for (const figure of figures) for (const line of figure.lines) if (!lines.includes(line)) lines.push(line)
   return lines.map((line) => `† ${line}`)
 }
 
@@ -385,6 +408,30 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       })
     }
   }
+  const totals = daysList === null ? [] : monthTotals(daysList, input)
+  const months: PictureMonth[] =
+    calendar === null
+      ? []
+      : gridMonths(calendar).map((month, index) => {
+          const total = totals.find((entry) => entry.key === month.key)
+          // A month with any short day shows as the grid: the one that holds the first short day, and every month after it.
+          const short = month.weeks.some((week) => week.some((cell) => cell.short))
+          const alwaysGrid = index === 0 || short || total === undefined
+          return {
+            key: month.key,
+            heading: month.heading,
+            weeks: month.weeks,
+            dates: month.dates,
+            summary:
+              alwaysGrid || total === undefined
+                ? null
+                : {
+                    available: money(total.available),
+                    debits: formatDebits(total.debits, label),
+                    leftover: money(total.leftover),
+                  },
+          }
+        })
   const usable = money(result.usableTotal)
   const usableDagger = result.usableTotal.kind === 'partial'
   const trayLegend = [...new Set(usableDagger ? usable.lines : [])]
@@ -417,8 +464,9 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     caveat: calendar === null ? null : [COVERS_ONLY, NOT_ALL_CLEAR],
     calendarHeading: CALENDAR_HEADING,
     calendar,
+    months,
     placeholder,
-    legend: calendar === null ? [] : legendOf(calendar.legend, panels),
+    legend: calendar === null ? [] : legendOf(calendar.legend, panels, months),
     listDays:
       calendar === null || daysList === null
         ? []

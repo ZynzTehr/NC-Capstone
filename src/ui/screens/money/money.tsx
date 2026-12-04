@@ -100,12 +100,25 @@ function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string })
   )
   const [asList, setAsList] = useState(false)
   const [fits, setFits] = useState(true)
-  const onFit = useCallback((next: boolean) => setFits(next), [])
+  // When the calendar stops fitting while focus is in it, focus goes to the line that says why the list stands in.
+  const doesNotFit = useRef<HTMLParagraphElement>(null)
+  const focusLine = useRef(false)
+  const onFit = useCallback((next: boolean, hadFocus: boolean) => {
+    if (!next && hadFocus) focusLine.current = true
+    setFits(next)
+  }, [])
   // A day that no longer has a panel is no choice: the area is back on "How long it lasts".
   const panel = picture.panels.find((entry) => entry.date === selected) ?? null
   const showList = asList || !fits
   const howHeading = useRef<HTMLHeadingElement>(null)
   const backToHeading = useRef(false)
+
+  useEffect(() => {
+    if (focusLine.current && !fits) {
+      focusLine.current = false
+      doesNotFit.current?.focus()
+    }
+  })
 
   // After the way back, focus goes to the heading that replaced the day's panel.
   useEffect(() => {
@@ -130,13 +143,16 @@ function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string })
             {asList ? SHOW_CALENDAR : SHOW_LIST}
           </button>
         ) : (
-          <p>{DOES_NOT_FIT}</p>
+          <p ref={doesNotFit} tabIndex={-1}>
+            {DOES_NOT_FIT}
+          </p>
         )}
         {showList ? null : <Legend id={LEGEND_ID} lines={picture.legend} />}
         <Calendar
           picture={picture}
           selected={panel?.date ?? null}
           onSelect={setSelected}
+          onClear={() => setSelected(null)}
           onFit={onFit}
           hidden={showList}
         />

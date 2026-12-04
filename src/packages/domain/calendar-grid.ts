@@ -35,7 +35,11 @@ export type GridCell = {
   name: string
 }
 export type CalendarGrid = {
+  /** 'December 2026', or 'December 2026 to May 2027' when the drawn days span more than one month. */
   caption: string
+  /** The caption's two ends: the first month, and the last month or null when the days are all in one. A screen draws
+   *  the arrow between them where `caption` has the word to. */
+  captionEnds: { first: string; last: string | null }
   weeks: GridCell[][]
   /** Each distinct line the figures carry, in the order they first appear. */
   legend: string[]
@@ -109,6 +113,69 @@ const full = (d: LocalDate): string => `${MONTHS_FULL[Number(d.slice(5, 7)) - 1]
 
 function captionOf(first: LocalDate, last: LocalDate): string {
   return first.slice(0, 7) === last.slice(0, 7) ? full(first) : `${full(first)} to ${full(last)}`
+}
+function captionEndsOf(first: LocalDate, last: LocalDate): CalendarGrid['captionEnds'] {
+  return { first: full(first), last: first.slice(0, 7) === last.slice(0, 7) ? null : full(last) }
+}
+
+/** One calendar month of a grid: the weeks that hold its drawn days, with the days of the months beside it left as
+ *  blank date cells. A month's grid reads like the whole grid does, for that month only. */
+export type GridMonth = {
+  /** 'YYYY-MM'. */
+  key: string
+  /** 'January 2027'. */
+  heading: string
+  weeks: GridCell[][]
+  /** The drawn days of the month, in order. */
+  dates: LocalDate[]
+  /** The month holds the first short day. */
+  holdsFirstShort: boolean
+}
+
+/** A month's grid names its own first day, 'Jan 1', and writes every other date as its day number: the days of the
+ *  months beside it are blank cells, and a month's last day needs no month name because no later month follows it. */
+function monthDateText(date: LocalDate, month: string): string {
+  const dom = Number(date.slice(8))
+  return dom === 1 && date.slice(0, 7) === month ? `${monthName(date)} ${dom}` : String(dom)
+}
+
+function blankCell(cell: GridCell, month: string): GridCell {
+  return {
+    ...cell,
+    kind: cell.date.slice(0, 7) < month ? 'before' : 'after',
+    day: null,
+    figure: null,
+    short: false,
+    firstShort: false,
+    planEnd: false,
+    payExpected: false,
+    oneOff: [],
+    name: cell.name.split(', money left')[0] ?? cell.name,
+  }
+}
+
+/** The grid split by calendar month, in order. Every drawn day is in exactly one month. */
+export function gridMonths(grid: CalendarGrid): GridMonth[] {
+  const days = grid.weeks.flat().filter((cell) => cell.kind === 'day')
+  const keys = [...new Set(days.map((cell) => cell.date.slice(0, 7)))]
+  return keys.map((key) => {
+    const mine = days.filter((cell) => cell.date.slice(0, 7) === key)
+    const first = mine[0]
+    return {
+      key,
+      heading: full(first?.date ?? `${key}-01`),
+      weeks: grid.weeks
+        .filter((week) => week.some((cell) => cell.kind === 'day' && cell.date.slice(0, 7) === key))
+        .map((week) =>
+          week.map((cell) => {
+            const own = cell.kind === 'day' && cell.date.slice(0, 7) !== key ? blankCell(cell, key) : cell
+            return { ...own, dateText: monthDateText(cell.date, key) }
+          }),
+        ),
+      dates: mine.map((cell) => cell.date),
+      holdsFirstShort: mine.some((cell) => cell.firstShort),
+    }
+  })
 }
 const MONTHS_FULL = [
   'January',
@@ -204,5 +271,10 @@ export function calendarGrid(
     }
     weeks.push(week)
   }
-  return { caption: captionOf(firstDay.date, lastDay.date), weeks, legend }
+  return {
+    caption: captionOf(firstDay.date, lastDay.date),
+    captionEnds: captionEndsOf(firstDay.date, lastDay.date),
+    weeks,
+    legend,
+  }
 }

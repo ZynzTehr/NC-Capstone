@@ -1,8 +1,8 @@
 // Unit suite calendar-days: rows CD1 to CD6 of ticket 42. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
 import { danaOriginal, danaReturnDay7End, reneeOriginal } from './fixtures'
-import { calendarDays } from './calendar-days'
-import { formatMoney } from './format-money'
+import { calendarDays, monthTotals } from './calendar-days'
+import { formatDebits, formatMoney } from './format-money'
 import type { Amount, DatedCost, ForecastInput } from './types'
 
 const cashOf = (cents: number): Amount => ({ kind: 'known', cents })
@@ -46,6 +46,11 @@ const need = <T>(value: T | null): T => {
 }
 const figures = (input: ForecastInput): string[] =>
   need(calendarDays(input)).map((d) => formatMoney(d.combined, labelOf(input)).figure)
+
+const centsOf = (p: { kind: string; cents?: number }): number => {
+  if (p.kind !== 'complete' || p.cents === undefined) throw new Error('not a complete figure')
+  return p.cents
+}
 
 const sessionX = plain({ cash: cashOf(10000), card: unknownCard })
 const sessionY = plain({ cash: cashOf(10000), card: unknownCard, costs: [food(600)] })
@@ -194,5 +199,76 @@ describe('calendarDays', () => {
     const days = need(calendarDays(input, 'firstShort'))
     expect(days).toHaveLength(180)
     expect(formatMoney(need(days[179] ?? null).combined, labelOf(input)).figure).toBe('$0')
+  })
+
+  test('CD13 the months of 180 days: available minus debits is leftover, and each month starts where the last ended', () => {
+    const input = plain({ cash: cashOf(180000), costs: [food(1000)] })
+    const months = monthTotals(need(calendarDays(input, 'firstShort')), input)
+    expect(months.map((m) => m.key)).toEqual(['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05'])
+    expect(months.map((m) => centsOf(m.available))).toEqual([180000, 149000, 118000, 90000, 59000, 29000])
+    expect(months.map((m) => centsOf(m.debits))).toEqual([31000, 31000, 28000, 31000, 30000, 29000])
+    expect(months.map((m) => centsOf(m.leftover))).toEqual([149000, 118000, 90000, 59000, 29000, 0])
+    for (const m of months) expect(centsOf(m.available) - centsOf(m.debits), m.key).toBe(centsOf(m.leftover))
+    months
+      .slice(1)
+      .forEach((m, i) => expect(centsOf(m.available)).toBe(centsOf(months[i]?.leftover ?? { kind: 'none' })))
+    expect(months.map((m) => [m.firstDate, m.lastDate])).toEqual([
+      ['2026-12-01', '2026-12-31'],
+      ['2027-01-01', '2027-01-31'],
+      ['2027-02-01', '2027-02-28'],
+      ['2027-03-01', '2027-03-31'],
+      ['2027-04-01', '2027-04-30'],
+      ['2027-05-01', '2027-05-29'],
+    ])
+  })
+
+  test('CD14 a month with an amount not known keeps the line, and a first month starts on the counted total', () => {
+    const rent: DatedCost = {
+      ...food(0),
+      id: 'c3',
+      label: 'Rent',
+      amount: { kind: 'unknown' },
+      schedule: { kind: 'once', on: { kind: 'known', date: '2027-01-10' } },
+    }
+    const input = plain({ cash: cashOf(10000), costs: [rent] })
+    const months = monthTotals(need(calendarDays(input, 'firstShort')), input)
+    expect(months[0]?.available).toEqual({ kind: 'complete', cents: 10000 })
+    expect(months[1]?.debits).toEqual({
+      kind: 'partial',
+      cents: 0,
+      missing: [{ reason: 'costAmountMissing', costId: 'c3' }],
+    })
+    expect(months[1]?.available).toEqual({ kind: 'complete', cents: 10000 })
+    expect(months[2]?.debits).toEqual({ kind: 'complete', cents: 0 })
+  })
+
+  test('CD15 the lines of a month are in the order of the costs listed, not the order of the days they fall on', () => {
+    const rent: DatedCost = {
+      ...food(0),
+      id: 'c3',
+      label: 'Rent',
+      amount: { kind: 'unknown' },
+      schedule: { kind: 'once', on: { kind: 'known', date: '2027-01-20' } },
+    }
+    const bill: DatedCost = {
+      ...rent,
+      id: 'c4',
+      label: 'Bill',
+      schedule: { kind: 'once', on: { kind: 'known', date: '2027-01-05' } },
+    }
+    // Rent is listed first and falls later; Bill is listed second and falls first.
+    const input = plain({ cash: cashOf(10000), costs: [rent, bill] })
+    const january = monthTotals(need(calendarDays(input, 'firstShort')), input)[1]
+    expect(january?.debits).toEqual({
+      kind: 'partial',
+      cents: 0,
+      missing: [
+        { reason: 'costAmountMissing', costId: 'c3' },
+        { reason: 'costAmountMissing', costId: 'c4' },
+      ],
+    })
+    expect(formatDebits(need(january?.debits ?? null), labelOf(input)).lines).toEqual([
+      'missing: Rent, amount not known; Bill, amount not known',
+    ])
   })
 })

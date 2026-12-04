@@ -1,11 +1,13 @@
 // src/ui/screens/money/calendar.tsx
 // The month calendar of the money picture: a real table, one button a day, one Tab stop and the arrow keys. When its
 // cells cannot hold their figures at the width or text size in use, the screen shows the list instead.
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { addDays, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
+import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
-import type { MoneyPicture } from './money-picture'
+import { DEBITS, MONEY_AVAILABLE, MONEY_LEFTOVER } from './day-panel'
+import type { MoneyPicture, MonthSummary, PictureMonth } from './money-picture'
 
 const LARGE_TEXT_PX = 24
 export const LEGEND_ID = 'money-calendar-legend'
@@ -113,37 +115,84 @@ export function moveTo(weeks: GridCell[][], from: string, key: string): string |
   }
 }
 
+export const MORE_INFO = 'More info'
+export const LESS_INFO = 'Less info'
+
+/** The month a date is in, as 'YYYY-MM'. */
+const monthOfDate = (date: string | null): string | null => (date === null ? null : date.slice(0, 7))
+
+/** The three figures of a month shown as a summary, in the day panel's labels. */
+function MonthFigures(props: { summary: MonthSummary }): ReactElement {
+  const { summary } = props
+  return (
+    <dl className={styles.summary}>
+      <div className={styles.summaryRow}>
+        <dt>{MONEY_AVAILABLE}</dt>
+        <dd>
+          <DaggerFigure money={summary.available} className={styles.summaryFigure} />
+        </dd>
+      </div>
+      <div className={styles.summaryRow}>
+        <dt>{DEBITS}</dt>
+        <dd>
+          <DaggerFigure money={summary.debits} className={styles.summaryFigure} />
+        </dd>
+      </div>
+      <div className={styles.summaryRow}>
+        <dt>{MONEY_LEFTOVER}</dt>
+        <dd>
+          <DaggerFigure money={summary.leftover} className={styles.summaryTotal} />
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
 export function Calendar(props: {
   picture: MoneyPicture
   /** The chosen day, or null while none is chosen. */
   selected: string | null
   onSelect: (date: string) => void
-  /** Called with true when a cell cannot hold its figure, and false when all of them can. */
-  onFit: (fits: boolean) => void
+  /** Called when a month closes over the chosen day: the choice is no more. */
+  onClear: () => void
+  /** Called with true when a cell cannot hold its figure, and false when all of them can. `hadFocus` is true when focus
+   *  was inside the calendar when it was measured, so that a change to the list can put focus somewhere that stays. */
+  onFit: (fits: boolean, hadFocus: boolean) => void
   hidden: boolean
 }): ReactElement | null {
-  const { picture, selected, onSelect, onFit, hidden } = props
-  const grid = picture.calendar
+  const { picture, selected, onSelect, onClear, onFit, hidden } = props
+  const months = picture.months
   const wrapper = useRef<HTMLDivElement>(null)
-  const table = useRef<HTMLTableElement>(null)
-  // The tab stop is the chosen day, or the picture's first stop while none is chosen. It follows the arrow keys while
-  // focus is inside the calendar.
+  // Each visible grid has one Tab stop: the chosen day when it is in the grid, else the picture's first stop when it is
+  // there, else the grid's first day. The stop follows the arrow keys while focus is inside the grid.
   const [moved, setMoved] = useState<string | null>(null)
-  const active = moved ?? selected ?? picture.tabStop
+  // The months the person opened into the grid. A chosen day's month is opened with the choice, as when a day held for
+  // one trip comes back, and closing that month clears the choice, so a chosen day is never hidden in a summary.
+  const selectedMonth = monthOfDate(selected)
+  const [opened, setOpened] = useState<ReadonlySet<string>>(
+    () => new Set(selectedMonth === null ? [] : [selectedMonth]),
+  )
+  const [seen, setSeen] = useState(selected)
+  if (seen !== selected) {
+    setSeen(selected)
+    if (selectedMonth !== null && !opened.has(selectedMonth)) setOpened(new Set([...opened, selectedMonth]))
+  }
   const refs = useRef(new Map<string, HTMLButtonElement>())
+  const moreRefs = useRef(new Map<string, HTMLButtonElement>())
 
   const measure = useCallback(() => {
     const root = wrapper.current
     if (root === null) return
     const rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
     // A cell that needs more room than it has: its content is wider than the cell. A one-off label is one line cut short
-    // with an ellipsis, so it counts here but never widens the cell.
+    // with an ellipsis, so it counts here but never widens the cell. Every month counts, the months shown as a summary
+    // too (each is laid out off screen), so opening a month never changes the answer.
     const crowded = [...root.querySelectorAll<HTMLElement>('[data-cell-inner]')].some(
       (element) => element.scrollWidth > element.clientWidth + 1,
     )
     // At 150 percent text or more a cell would hold a figure only in a few lines of very large type: the list reads better.
     const large = rootPx >= LARGE_TEXT_PX
-    onFit(!crowded && !large)
+    onFit(!crowded && !large, root.contains(document.activeElement))
   }, [onFit])
 
   // Every render can change a cell's content, so the fit is read after each one.
@@ -159,24 +208,41 @@ export function Calendar(props: {
     return () => observer.disconnect()
   }, [measure])
 
-  if (grid === null) return null
+  const first = months[0]
+  if (picture.calendar === null || first === undefined) return null
+  const ends = picture.calendar.captionEnds
 
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, date: string): void => {
-    const target = moveTo(grid.weeks, date, event.key)
-    if (target === null) return
-    event.preventDefault()
-    setMoved(target)
-    refs.current.get(target)?.focus()
+  const toggle = (key: string): void => {
+    const next = new Set(opened)
+    if (next.has(key)) {
+      next.delete(key)
+      // The chosen day was in this month: with its cell gone the panel returns to How long it lasts.
+      if (selectedMonth === key) {
+        setMoved(null)
+        onClear()
+      }
+    } else next.add(key)
+    setOpened(next)
+    // The button stays where it is and keeps focus, as a click does not focus a button on every browser.
+    moreRefs.current.get(key)?.focus()
   }
 
-  return (
-    <div
-      ref={wrapper}
-      className={`${styles.wrapper} ${hidden ? styles.measuring : ''}`}
-      aria-hidden={hidden || undefined}
-    >
-      <table ref={table} className={styles.table} aria-describedby={picture.legend.length > 0 ? LEGEND_ID : undefined}>
-        <caption className={styles.caption}>{`${picture.calendarHeading}, ${grid.caption}`}</caption>
+  const stopOf = (month: PictureMonth): string | undefined => {
+    if (moved !== null && month.dates.includes(moved)) return moved
+    if (selected !== null && month.dates.includes(selected)) return selected
+    if (picture.tabStop !== null && month.dates.includes(picture.tabStop)) return picture.tabStop
+    return month.dates[0]
+  }
+
+  const grid = (month: PictureMonth, caption: ReactNode): ReactElement => {
+    const active = stopOf(month)
+    return (
+      <table
+        className={styles.table}
+        aria-describedby={picture.legend.length > 0 ? LEGEND_ID : undefined}
+        data-month-grid={month.key}
+      >
+        {caption}
         <thead>
           <tr>
             {WEEKDAYS.map(([short, long]) => (
@@ -187,10 +253,10 @@ export function Calendar(props: {
           </tr>
         </thead>
         <tbody>
-          {grid.weeks.map((week) => (
+          {month.weeks.map((week) => (
             <tr key={week[0]?.date}>
               {week.map((cell) => (
-                <td key={cell.date} className={cellClass(cell, cell.date === selected)}>
+                <td key={cell.date} className={cellClass(cell, cell.kind === 'day' && cell.date === selected)}>
                   {cell.kind === 'day' ? (
                     <button
                       type="button"
@@ -205,9 +271,15 @@ export function Calendar(props: {
                         onSelect(cell.date)
                       }}
                       onBlur={(event) => {
-                        if (!table.current?.contains(event.relatedTarget)) setMoved(null)
+                        if (!event.currentTarget.closest('table')?.contains(event.relatedTarget)) setMoved(null)
                       }}
-                      onKeyDown={(event) => onKeyDown(event, cell.date)}
+                      onKeyDown={(event) => {
+                        const target = moveTo(month.weeks, cell.date, event.key)
+                        if (target === null) return
+                        event.preventDefault()
+                        setMoved(target)
+                        refs.current.get(target)?.focus()
+                      }}
                     >
                       <span className={styles.sr}>{cell.name}</span>
                       <CellBody cell={cell} />
@@ -223,6 +295,97 @@ export function Calendar(props: {
           ))}
         </tbody>
       </table>
+    )
+  }
+
+  const multi = ends.last !== null
+  const monthBlock = (month: PictureMonth, isFirst: boolean): ReactElement => {
+    const open = isFirst || month.summary === null || opened.has(month.key)
+    const headingId = `money-month-${month.key}`
+    const bodyId = `money-month-body-${month.key}`
+    return (
+      <div
+        key={month.key}
+        className={styles.month}
+        data-month={isFirst ? undefined : month.key}
+        data-month-first={isFirst ? month.key : undefined}
+      >
+        <div className={styles.monthHead}>
+          <h3 id={headingId} className={styles.monthHeading}>
+            {month.heading}
+          </h3>
+          {isFirst || month.summary === null ? null : (
+            <button
+              type="button"
+              className={`${controls.plain} ${styles.more}`}
+              aria-controls={bodyId}
+              aria-expanded={open}
+              tabIndex={hidden ? -1 : undefined}
+              ref={(element) => {
+                if (element === null) moreRefs.current.delete(month.key)
+                else moreRefs.current.set(month.key, element)
+              }}
+              onClick={() => toggle(month.key)}
+            >
+              {open ? LESS_INFO : MORE_INFO}
+              <span className={styles.sr}>{` about ${month.heading}`}</span>
+            </button>
+          )}
+        </div>
+        <div id={bodyId}>
+          {open ? (
+            grid(month, <caption className={styles.sr}>{`${picture.calendarHeading}, ${month.heading}`}</caption>)
+          ) : month.summary === null ? null : (
+            <MonthFigures summary={month.summary} />
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // The months shown as a summary, laid out as grids off screen, so that the fit is read for them too.
+  const collapsed = months.filter((month, index) => index > 0 && month.summary !== null && !opened.has(month.key))
+
+  return (
+    <div
+      ref={wrapper}
+      className={`${styles.wrapper} ${hidden ? styles.measuring : ''}`}
+      aria-hidden={hidden || undefined}
+    >
+      {multi ? (
+        // The range of the months drawn, above them. A screen reader hears to, and the page shows the arrow.
+        <p className={styles.range} data-range="">
+          {ends.first}
+          <span aria-hidden="true">{' \u2192 '}</span>
+          <span className={styles.sr}> to </span>
+          {ends.last}
+        </p>
+      ) : null}
+      {multi
+        ? monthBlock(first, true)
+        : grid(first, <caption className={styles.caption}>{`${picture.calendarHeading}, ${ends.first}`}</caption>)}
+      {months.slice(1).map((month) => monthBlock(month, false))}
+      {collapsed.length === 0 ? null : (
+        <div className={styles.measureOnly} aria-hidden="true">
+          {collapsed.map((month) => (
+            <table key={month.key} className={styles.table} data-measure-grid={month.key}>
+              <tbody>
+                {month.weeks.map((week) => (
+                  <tr key={week[0]?.date}>
+                    {week.map((cell) => (
+                      <td key={cell.date} className={cellClass(cell, false)}>
+                        <div className={cell.kind === 'day' ? styles.button : styles.plainCell}>
+                          <CellBody cell={cell} />
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

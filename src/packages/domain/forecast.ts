@@ -106,7 +106,7 @@ function centsOf(p: Projected): number | null {
 }
 
 /** The place of a missing entry in the list order of rule 13. */
-function orderKey(input: ForecastInput, m: Missing): number[] {
+export function orderKey(input: ForecastInput, m: Missing): number[] {
   const costRank = {
     costAmountMissing: 0,
     costDateMissing: 1,

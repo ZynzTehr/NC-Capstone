@@ -59,6 +59,10 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Money is integer cents with explicit unknown, not entered and not applicable states | Unknown must never be read as zero | 2026-11-25 |
 | The working name lives in one config value | There is no final name yet, so a rename has to be one edit | 2026-11-29 |
 | A card marked not available leaves the usable total complete; its note goes on the card's own line only | The PRD excludes unavailable card money from the usable total, and only unknown access makes a result partial. The owner chose this over a note on the total | 2026-12-04 |
+| The day panel shows Money available, Debits and Money leftover, and the itemized debits add up to Debits | The owner asked for the three lines; the engine reports each day's flows so the list and the total cannot disagree | 2026-12-04 |
+| A chosen 14 or 21 day plan draws only its own days; "I'm not sure" draws to the first short day, or 180 days when never short, with every day numbered and no plan end | The owner found a plan end shown for a plan they did not choose, and days drawn past a plan they did. "Not sure" lives on the session in memory, never on paper | 2026-12-04 |
+| The money picture opens on How long it lasts, not on a day | The owner asked for How long it lasts in the panel until a day is chosen, with a muted line asking the person to choose a day | 2026-12-04 |
+| When the days span several months, months after the first show as summaries unless money runs short in them | The owner asked for a shorter calendar; a month with a short day always shows every day | 2026-12-04 |
 | One plan of record with three gated build phases: a first showing on Dec 2, an MVP on Dec 4 and the deadline on Dec 11 | The owner's dates | 2026-11-30 |
 | Tickets are built one at a time in one checkout | The agent toolkit is installed locally and is not part of this repository | 2026-11-29 |
 | Research notes stay untracked until reviewed | They hold links to individuals' public posts and dated claims about named companies | 2026-11-29 |

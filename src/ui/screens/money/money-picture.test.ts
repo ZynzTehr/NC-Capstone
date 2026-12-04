@@ -1560,6 +1560,7 @@ const DASH = '−'
 const withoutDays = (picture: MoneyPicture): unknown => ({
   ...picture,
   calendar: null,
+  months: [],
   listDays: [],
   panels: [],
   legend: [],
@@ -1760,5 +1761,196 @@ describe('moneyPicture, a first short day after the plan', () => {
 
   test('FS5 the new label passes the banned phrases', () => {
     expect(findBannedPhrases(FIRST_SHORT_AFTER_PLAN)).toEqual([])
+  })
+})
+
+// Rows MB1 to MB6: the drawn days split by month. The first month and the month with the first short day show as grids;
+// every month between shows its money available, debits and money leftover.
+const foodThrough = (first: string, last: string): Command => ({
+  type: 'addCost',
+  cost: { ...food10.cost, schedule: { kind: 'daily', first, last: { kind: 'date', date: last } } },
+})
+const summariesOf = (picture: MoneyPicture) =>
+  picture.months.map((month) =>
+    month.summary === null
+      ? null
+      : [month.summary.available.figure, month.summary.debits.figure, month.summary.leftover.figure],
+  )
+// $1,800 and Food at $10 a day on each of the 180 days: the money ends exactly on $0 on Day 180, and no day is short.
+const all180 = needUnsure(typed(180000, food10))
+// $1,000 and $10 a day: the money runs short on Day 101, Thu Mar 11, which "not sure" draws as the last day.
+const shortInMarch = needUnsure(typed(100000, food10))
+
+describe('moneyPicture, the months', () => {
+  test('MB1 not sure, no short day in 180 days: the first month is a grid and five months are summaries', () => {
+    expect(all180.months.map((month) => month.heading)).toEqual([
+      'December 2026',
+      'January 2027',
+      'February 2027',
+      'March 2027',
+      'April 2027',
+      'May 2027',
+    ])
+    expect(all180.months.map((month) => month.key)).toEqual([
+      '2026-12',
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04',
+      '2027-05',
+    ])
+    expect(summariesOf(all180)).toEqual([
+      null,
+      ['$1,490', `${DASH}$310`, '$1,180'],
+      ['$1,180', `${DASH}$280`, '$900'],
+      ['$900', `${DASH}$310`, '$590'],
+      ['$590', `${DASH}$300`, '$290'],
+      ['$290', `${DASH}$290`, '$0'],
+    ])
+    // The money at the start of a month is the leftover of the day before: the last day of the month before.
+    expect(cellOf(all180, '2026-12-31').figure?.figure).toBe('$1,490')
+    expect(cellOf(all180, '2027-05-29').figure?.figure).toBe('$0')
+    expect(all180.months.map((month) => month.dates.length)).toEqual([31, 31, 28, 31, 30, 29])
+    expect(all180.months.flatMap((month) => month.dates)).toEqual(drawnDates(all180))
+  })
+
+  test('MB2 the first month is the same grid as the continuous one, for that month only', () => {
+    const first = all180.months[0]
+    expect(first?.weeks.map((week) => week[0]?.date)).toEqual([
+      '2026-11-29',
+      '2026-12-06',
+      '2026-12-13',
+      '2026-12-20',
+      '2026-12-27',
+    ])
+    // The last week holds Dec 27 to Jan 2: the days of January in it are blank date cells with no figure, and a month's
+    // grid has no month name on its last day.
+    const week = first?.weeks[4] ?? []
+    expect(week.map((cell) => cell.kind)).toEqual(['day', 'day', 'day', 'day', 'day', 'after', 'after'])
+    expect(week.map((cell) => cell.dateText)).toEqual(['27', '28', '29', '30', '31', '1', '2'])
+    expect(week[5]?.figure).toBeNull()
+    expect(all180.months[1]?.weeks[0]?.map((cell) => cell.kind)).toEqual([
+      'before',
+      'before',
+      'before',
+      'before',
+      'before',
+      'day',
+      'day',
+    ])
+    expect(all180.months[1]?.weeks[0]?.map((cell) => cell.dateText)).toEqual([
+      '27',
+      '28',
+      '29',
+      '30',
+      '31',
+      'Jan 1',
+      '2',
+    ])
+  })
+
+  test('MB3 not sure, short in March: December is a grid, January and February are summaries, March is a grid', () => {
+    expect(shortInMarch.months.map((month) => month.heading)).toEqual([
+      'December 2026',
+      'January 2027',
+      'February 2027',
+      'March 2027',
+    ])
+    expect(summariesOf(shortInMarch)).toEqual([
+      null,
+      ['$690', `${DASH}$310`, '$380'],
+      ['$380', `${DASH}$280`, '$100'],
+      null,
+    ])
+    expect(cellOf(shortInMarch, '2027-03-11').firstShort).toBe(true)
+    expect(shortInMarch.months[3]?.dates.at(-1)).toBe('2027-03-11')
+    expect(shortInMarch.tabStop).toBe('2027-03-11')
+  })
+
+  test('MB4 a chosen plan that stays in one month, and one that crosses the new year, split the same way', () => {
+    expect(need(danaExampleSession).months.map((month) => month.key)).toEqual(['2026-12'])
+    expect(need(danaExampleSession).months[0]?.summary).toBeNull()
+    expect(need(danaExampleSession).calendar?.captionEnds).toEqual({ first: 'December 2026', last: null })
+    const crossing = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-20', lengthDays: 21 },
+      { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'known', cents: 100000 }, card: noCard } },
+      foodThrough('2026-12-20', '2027-01-09'),
+    )
+    const picture = need(crossing)
+    expect(picture.months.map((month) => month.heading)).toEqual(['December 2026', 'January 2027'])
+    expect(summariesOf(picture)).toEqual([null, ['$880', `${DASH}$90`, '$790']])
+  })
+
+  test('MB5 the caption has its two ends, and the caption text still says to', () => {
+    expect(all180.calendar?.caption).toBe('December 2026 to May 2027')
+    expect(all180.calendar?.captionEnds).toEqual({ first: 'December 2026', last: 'May 2027' })
+    expect(shortInMarch.calendar?.captionEnds).toEqual({ first: 'December 2026', last: 'March 2027' })
+  })
+
+  test('MB6 a partial month keeps the dagger lines and the legend, and an unknown debit shows no figure', () => {
+    const rent = phone({
+      label: 'Rent',
+      amount: { kind: 'unknown' },
+      schedule: { kind: 'once', on: { kind: 'known', date: '2027-01-10' } },
+    })
+    const picture = needUnsure(
+      run(
+        emptySession,
+        { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+        {
+          type: 'setSnapshot',
+          snapshot: {
+            time: null,
+            cash: { kind: 'known', cents: 10000 },
+            card: { amount: { kind: 'known', cents: 20000 }, access: 'unknown' },
+          },
+        },
+        rent,
+      ),
+    )
+    const january = picture.months[1]?.summary
+    expect(january?.available).toEqual({ figure: '$100', lines: [CARD_LINE] })
+    expect(january?.debits).toEqual({
+      figure: 'no figure yet',
+      lines: ['missing: Rent, amount not known'],
+    })
+    expect(january?.leftover.figure).toBe('$100')
+    expect(january?.leftover.lines).toEqual([`${CARD_LINE}; Rent, amount not known`])
+    expect(picture.legend).toContain(`† ${CARD_LINE}`)
+    expect(picture.legend).toContain(`† ${CARD_LINE}; Rent, amount not known`)
+    expect(picture.legend).toContain('† missing: Rent, amount not known')
+    // February starts from January's leftover and takes nothing.
+    expect(picture.months[2]?.summary?.debits.figure).toBe('$0')
+  })
+
+  test('MB7 a later month that begins already short is a grid, with no summary', () => {
+    // $100 and Food at $10 a day from Sun Dec 20: short on Day 11, Wed Dec 30, and short on every day of January.
+    const picture = need(
+      run(
+        emptySession,
+        { type: 'setPlan', start: '2026-12-20', lengthDays: 21 },
+        { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'known', cents: 10000 }, card: noCard } },
+        foodThrough('2026-12-20', '2027-01-09'),
+      ),
+    )
+    expect(picture.months.map((month) => month.heading)).toEqual(['December 2026', 'January 2027'])
+    expect(cellOf(picture, '2026-12-30').firstShort).toBe(true)
+    expect(cellOf(picture, '2027-01-01').short).toBe(true)
+    expect(cellOf(picture, '2027-01-01').firstShort).toBe(false)
+    expect(summariesOf(picture)).toEqual([null, null])
+  })
+
+  test('MB8 a later month with no short day stays a summary, in the same chosen plan', () => {
+    // $350 and Food at $10 a day from Dec 20: $230 on Dec 31 and $140 on Jan 9. No day is short.
+    const clear = need(
+      run(
+        emptySession,
+        { type: 'setPlan', start: '2026-12-20', lengthDays: 21 },
+        { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'known', cents: 35000 }, card: noCard } },
+        foodThrough('2026-12-20', '2027-01-09'),
+      ),
+    )
+    expect(summariesOf(clear)).toEqual([null, ['$230', `${DASH}$90`, '$140']])
   })
 })

@@ -1,9 +1,9 @@
 // src/packages/domain/calendar-days.ts
 // The day-by-day series the money picture draws as a calendar. Every figure comes from stepLedgers, the same code the
 // forecast and "how long it lasts" run, so no figure is worked out a second way.
-import { scanShortfalls, stepLedgers } from './forecast'
+import { orderKey, scanShortfalls, stepLedgers } from './forecast'
 import { LOOK_AHEAD_DAYS } from './how-long'
-import type { Amount, CostId, DatedCost, ForecastInput, LocalDate, Projected, WithdrawalId } from './types'
+import type { Amount, CostId, DatedCost, ForecastInput, LocalDate, Missing, Projected, WithdrawalId } from './types'
 
 export type CalendarDay = {
   day: number
@@ -75,4 +75,69 @@ export function calendarDays(input: ForecastInput, through: CalendarThrough = 'p
         fees: flow.fees,
       }
     })
+}
+
+/** One calendar month of drawn days, in three figures: the money at the start of the month's first drawn day, what the
+ *  forecast deducted over the month's drawn days, and the money at the end of its last drawn day. `available` is the
+ *  day before's leftover, taken from the engine's own flows. `available` minus `debits` is `leftover`. */
+export type MonthTotals = {
+  /** The month as 'YYYY-MM'. */
+  key: string
+  firstDate: LocalDate
+  lastDate: LocalDate
+  available: Projected
+  debits: Projected
+  leftover: Projected
+}
+
+/** The total of a month's daily debits. An amount not known adds nothing and leaves its line in `missing`, as it does in
+ *  the day; the total of a month never shows $0 for an unknown, because `formatDebits` handles the partial case. */
+function sumDebits(list: Projected[], input: ForecastInput): Projected {
+  let cents = 0
+  const missing: Missing[] = []
+  let unavailable = false
+  for (const debit of list) {
+    if (debit.kind === 'none') continue
+    if (debit.kind === 'unavailable') unavailable = true
+    else cents += debit.cents
+    for (const m of debit.kind === 'complete' ? [] : debit.missing) {
+      if (!missing.some((x) => JSON.stringify(x) === JSON.stringify(m))) missing.push(m)
+    }
+  }
+  // The lines of a month are in the order of the engine's own list, as a day's are, and not in the order of the days.
+  const ordered = missing
+    .map((m) => ({ m, key: orderKey(input, m) }))
+    .toSorted((a, b) => a.key[0]! - b.key[0]! || a.key[1]! - b.key[1]! || a.key[2]! - b.key[2]!)
+    .map((x) => x.m)
+  if (unavailable) return { kind: 'unavailable', missing: ordered }
+  return ordered.length === 0 ? { kind: 'complete', cents } : { kind: 'partial', cents, missing: ordered }
+}
+
+/** The drawn days split by calendar month, in order. */
+export function monthTotals(days: CalendarDays, input: ForecastInput): MonthTotals[] {
+  const months: MonthTotals[] = []
+  const groups = new Map<string, CalendarDays>()
+  for (const day of days) {
+    const key = day.date.slice(0, 7)
+    const group = groups.get(key)
+    if (group === undefined) groups.set(key, [day])
+    else group.push(day)
+  }
+  for (const [key, group] of groups) {
+    const first = group[0]
+    const last = group[group.length - 1]
+    if (first === undefined || last === undefined) continue
+    months.push({
+      key,
+      firstDate: first.date,
+      lastDate: last.date,
+      available: first.available,
+      debits: sumDebits(
+        group.map((d) => d.debitTotal),
+        input,
+      ),
+      leftover: last.combined,
+    })
+  }
+  return months
 }
