@@ -53,6 +53,8 @@ export function describeMissing(missing: Missing, labelOf: (costId: CostId) => s
       return `the end date of the confirmed payment for ${labelOf(missing.costId)}`
     case 'feeMissing':
       return 'a withdrawal fee, amount not known'
+    case 'pastCostUnanswered':
+      return `${labelOf(missing.costId)}, due before the count, not marked paid or still owed`
     default:
       return assertNever(missing)
   }

@@ -1,5 +1,6 @@
 import { addDays, isLocalDate } from './dates'
 import { dayOf, planWindow } from './plan-window'
+import { carriedOn, pendingOccurrences } from './return-update'
 import { assertNever } from './assert-never'
 import { unbuilt } from './unbuilt'
 import type {
@@ -58,6 +59,10 @@ function checkPreconditions(input: ForecastInput): void {
       if (schedule.last.kind === 'date') needDate(schedule.last.date, 'a last date')
     }
     for (const date of cost.paid) needDate(date, 'a paid date')
+    for (const entry of cost.stillOwed ?? []) {
+      needDate(entry.date, 'a still owed date')
+      needDate(entry.on, 'a still owed date')
+    }
   }
   for (const w of input.withdrawals) {
     needDate(w.on, 'a withdrawal date')
@@ -107,6 +112,7 @@ function orderKey(input: ForecastInput, m: Missing): number[] {
     costUnassigned: 2,
     methodUnresolved: 3,
     confirmedEndUnknown: 4,
+    pastCostUnanswered: 6,
   }
   switch (m.reason) {
     case 'cashAmountMissing':
@@ -122,6 +128,7 @@ function orderKey(input: ForecastInput, m: Missing): number[] {
     case 'costUnassigned':
     case 'methodUnresolved':
     case 'confirmedEndUnknown':
+    case 'pastCostUnanswered':
       return [4, input.costs.findIndex((c) => c.id === m.costId), costRank[m.reason]]
     case 'feeMissing':
       return [5, input.withdrawals.findIndex((w) => w.id === m.withdrawalId), 0]
@@ -219,6 +226,8 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   const lastPastPlan = new Map<number, LocalDate>()
   const unscheduled: UnscheduledCost[] = []
   const unscheduledIndexes = new Set<number>()
+  const unansweredIndexes = new Set<number>()
+  const unanswered = new Set(pendingOccurrences(input.costs, input.effectiveInstallments, asOf).map((o) => o.costId))
   input.costs.forEach((cost, costIndex) => {
     if (
       cost.schedule.kind === 'once' &&
@@ -229,8 +238,15 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       unscheduledIndexes.add(costIndex)
     }
     const owed: OwedLater[] = []
-    for (const o of occurrencesOf(input, cost, costIndex, through)) {
-      if (cost.paid.includes(o.date) || o.date < asOf) continue
+    if (unanswered.has(cost.id)) unansweredIndexes.add(costIndex)
+    for (const raw of occurrencesOf(input, cost, costIndex, through)) {
+      if (cost.paid.includes(raw.date)) continue
+      let o = raw
+      if (raw.date < asOf) {
+        const carried = cost.schedule.kind === 'once' ? carriedOn(cost, raw.date, asOf) : null
+        if (carried === null) continue
+        o = { ...raw, date: carried }
+      }
       if (o.date > through) {
         owed.push({ costId: cost.id, on: o.date, amount: o.amount })
         continue
@@ -291,7 +307,11 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   }
 
   /** Marks what a cost leaves out on its pocket and on combined: rule U6, U7, U8, U9, U10. */
-  const markLeftOut = (costIndex: number, cost: DatedCost, reason: 'costAmountMissing' | 'costDateMissing') => {
+  const markLeftOut = (
+    costIndex: number,
+    cost: DatedCost,
+    reason: 'costAmountMissing' | 'costDateMissing' | 'pastCostUnanswered',
+  ) => {
     const route = routeOfIndex(costIndex)
     const own: Missing = { reason, costId: cost.id }
     const unassigned: Missing = { reason: 'costUnassigned', costId: cost.id }
@@ -306,6 +326,10 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   for (const i of unscheduledIndexes) {
     const cost = input.costs[i]
     if (cost !== undefined) markLeftOut(i, cost, 'costDateMissing')
+  }
+  for (const i of unansweredIndexes) {
+    const cost = input.costs[i]
+    if (cost !== undefined) markLeftOut(i, cost, 'pastCostUnanswered')
   }
 
   // Rule W1: a withdrawal that would apply with no usable card is applied to no ledger.
@@ -363,7 +387,11 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
 
   const unresolved: UnresolvedCost[] = []
   input.costs.forEach((cost, i) => {
-    const listed = hasApplying.has(i) || unscheduledIndexes.has(i) || owedLater.some((o) => o.costId === cost.id)
+    const listed =
+      hasApplying.has(i) ||
+      unscheduledIndexes.has(i) ||
+      unansweredIndexes.has(i) ||
+      owedLater.some((o) => o.costId === cost.id)
     if (!listed) return
     const route = routeOfIndex(i)
     if (route.kind === 'either') unresolved.push({ costId: cost.id, why: 'unassigned' })

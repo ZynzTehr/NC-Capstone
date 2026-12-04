@@ -160,3 +160,30 @@ describe('missing descriptions', () => {
     for (const [missing, , group] of all) expect(missingGroup(missing)).toBe(group)
   })
 })
+
+const family = (id: string) => (id === 'c4' ? 'Family contribution' : id === 'c5' ? 'Phone' : id)
+
+describe('the words of ticket 26', () => {
+  it('G1 a past cost with no answer is described and listed under does not include', () => {
+    const missing: Missing = { reason: 'pastCostUnanswered', costId: 'c4' }
+    expect(describeMissing(missing, family)).toBe(
+      'Family contribution, due before the count, not marked paid or still owed',
+    )
+    expect(missingGroup(missing)).toBe('doesNotInclude')
+  })
+
+  it('G2 two reasons for one cost stay two entries on one line', () => {
+    const value: Projected = {
+      kind: 'partial',
+      cents: 0,
+      missing: [
+        { reason: 'costAmountMissing', costId: 'c5' },
+        { reason: 'pastCostUnanswered', costId: 'c5' },
+      ],
+    }
+    expect(formatMoney(value, family)).toEqual({
+      figure: '$0',
+      lines: ['does not include: Phone, amount not known; Phone, due before the count, not marked paid or still owed'],
+    })
+  })
+})

@@ -47,6 +47,10 @@ export type CostKind =
   | 'uncertain'
 export type IssuerRelation = 'original' | 'other' | 'unknown' | 'notApplicable'
 
+/** An occurrence that was due before the count and is still owed. `date` names the occurrence.
+ *  `on` is the day it counts, on or after the count's day. */
+export type StillOwed = { date: LocalDate; on: LocalDate }
+
 export type DatedCost = {
   id: CostId
   label: string
@@ -58,6 +62,8 @@ export type DatedCost = {
   issuer: IssuerRelation
   /** The occurrence dates the person marked paid. Sorted, no repeats. */
   paid: LocalDate[]
+  /** Sorted by date, one entry for each date. The key is absent when the list is empty. */
+  stillOwed?: StillOwed[]
 }
 
 /** cashReceived is always known. reflected true means a snapshot already includes it. */
@@ -182,6 +188,16 @@ export type CostInput = {
 }
 export type WithdrawalInput = { on: LocalDate; cashReceived: Cents; fee: Amount; reflected: boolean | null }
 
+/** The card on a new count. access null means the person did not answer, and is stored as 'unknown'. */
+export type UpdateCardInput = { amount: Amount; access: CardAccess | null }
+export type UpdateSnapshotInput = { time: string | null; cash: Amount; card: UpdateCardInput }
+export type PastAnswer =
+  | { kind: 'paid' }
+  | { kind: 'stillOwed'; on: LocalDate | null } // null means the day of the count
+  | { kind: 'drop' }
+export type PastAnswerInput = { costId: CostId; date: LocalDate; answer: PastAnswer }
+export type WithdrawalAnswer = { id: WithdrawalId; reflected: boolean }
+
 export type Command =
   | { type: 'setPlan'; start: LocalDate; lengthDays: 14 | 21 }
   | { type: 'lockDayOne' }
@@ -207,6 +223,15 @@ export type Command =
   | { type: 'addAction'; action: ActionInput }
   | { type: 'editAction'; id: ActionId; action: ActionInput }
   | { type: 'removeAction'; id: ActionId }
+  | {
+      type: 'updateFromToday'
+      asOf: LocalDate
+      snapshot: UpdateSnapshotInput
+      withdrawals: WithdrawalAnswer[]
+      past: PastAnswerInput[]
+    }
+  | { type: 'answerPast'; costId: CostId; date: LocalDate; answer: PastAnswer }
+  | { type: 'extendPlan' }
   | { type: 'loadExample'; example: ExampleId }
   | { type: 'clear' }
 
@@ -276,6 +301,11 @@ export type Rejection =
   | { kind: 'dateWithoutReport'; field: FieldName }
   | { kind: 'responseKindWithoutResponse' }
   | { kind: 'noteTooLong' }
+  | { kind: 'notPastOccurrence' }
+  | { kind: 'stillOwedBeforeCount' }
+  | { kind: 'dropNotAllowed' }
+  | { kind: 'planAlreadyLong' }
+  | { kind: 'answerRepeated' }
 
 export type ApplyResult =
   | { ok: true; session: Session; createdId: string | null }
@@ -315,6 +345,7 @@ export type Missing =
   | { reason: 'methodUnresolved'; costId: CostId } // combined ledger only
   | { reason: 'confirmedEndUnknown'; costId: CostId }
   | { reason: 'feeMissing'; withdrawalId: WithdrawalId }
+  | { reason: 'pastCostUnanswered'; costId: CostId }
 
 /** complete: a figure that leaves nothing out.
  *  partial: a figure with a non-empty list of what it leaves out or cannot place.

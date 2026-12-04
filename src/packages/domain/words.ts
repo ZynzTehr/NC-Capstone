@@ -110,6 +110,8 @@ export function describeCost(cost: Omit<ReturnCost, 'line' | 'label'>, plan: Pla
   if (cost.kind === 'currentCardMinimum') {
     parts.push(`Bill from: ${cost.issuer === 'notApplicable' ? issuerWords.unknown : issuerWords[cost.issuer]}`)
   }
+  for (const entry of cost.stillOwed ?? [])
+    parts.push(`Still owed: ${dayLabel(plan, entry.date)}, counts on ${dayLabel(plan, entry.on)}`)
   return parts.join('; ')
 }
 

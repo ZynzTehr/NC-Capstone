@@ -3,6 +3,7 @@ import { apply } from './apply'
 import {
   danaAgreed37Session,
   danaAsked37Session,
+  danaDay7EndSession,
   danaExampleSession,
   danaMovedAllSession,
   danaPartAgreed20Session,
@@ -25,8 +26,10 @@ import type {
   CostInput,
   ForecastInput,
   ForecastResult,
+  PastAnswerInput,
   Session,
   SnapshotInput,
+  StillOwed,
 } from './types'
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
@@ -1014,5 +1017,229 @@ describe('rows X1 to X8 of ticket 22: action records in the return values', () =
     expect(values?.timingRequests?.[0]?.line).toBe(12)
     expect(returnLineNumbers(values!).timing).toEqual([13])
     expect(values?.actionSummaries?.[0]?.line).toBe(14)
+  })
+})
+
+const UPD7 = (past: PastAnswerInput[]): Command => ({
+  type: 'updateFromToday',
+  asOf: '2026-12-07',
+  snapshot: { time: null, cash: known(3200), card: { amount: known(3800), access: 'available' } },
+  withdrawals: [],
+  past,
+})
+
+const lineOf = (values: ReturnValues, label: string) => {
+  const found = values.costs.find((c) => c.label === label)
+  if (found === undefined) throw new Error('no line ' + label)
+  return found
+}
+const costOf = (session: Session, label: string) => {
+  const found = session.costs.find((c) => c.label === label)
+  if (found === undefined) throw new Error('no cost ' + label)
+  return found
+}
+const withEntries = (values: ReturnValues, label: string, stillOwed: StillOwed[]): ReturnValues => ({
+  ...values,
+  costs: values.costs.map((c) => (c.label === label ? { ...c, stillOwed } : c)),
+})
+
+describe('still owed on paper (rows PV of ticket 26)', () => {
+  const AC3: PastAnswerInput = { costId: 'c3', date: '2026-12-01', answer: { kind: 'paid' } }
+  const AC4: PastAnswerInput = { costId: 'c4', date: '2026-12-05', answer: { kind: 'stillOwed', on: null } }
+  const ENTRY: StillOwed = { date: '2026-12-05', on: '2026-12-07' }
+  const pv2 = (): Session => run(danaExampleSession, UPD7([AC3, AC4]))
+  const pv4 = (): Session =>
+    run(
+      danaAgreed37Session,
+      UPD7([AC3, AC4]),
+      { type: 'markPaid', costId: 'c1', on: '2026-12-07' },
+      {
+        type: 'markPaid',
+        costId: 'c2',
+        on: '2026-12-07',
+      },
+    )
+  const FAMILY = 'Family contribution'
+
+  it('PV1 no cost line has a stillOwed key when nothing is still owed', () => {
+    for (const session of [
+      danaDay7EndSession,
+      danaExampleSession,
+      danaAgreed37Session,
+      danaAsked37Session,
+      danaMovedAllSession,
+      danaPartAgreed20Session,
+      danaPreWithdrawalSession,
+      reneeExampleSession,
+    ]) {
+      const values = requireValues(session)
+      for (const line of values.costs) expect('stillOwed' in line).toBe(false)
+    }
+  })
+
+  it('PV2 a still owed cost prints its entry and the forecast follows it', () => {
+    const session = pv2()
+    const values = requireValues(session)
+    expect(values.countedOn).toBe('2026-12-07')
+    expect(values.costs).toEqual([
+      {
+        line: 9,
+        label: 'Food',
+        amount: known(600),
+        schedule: { kind: 'daily', first: '2026-12-07', last: { kind: 'planEnd' } },
+        permitted: 'either',
+        assigned: 'unassigned',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+      {
+        line: 10,
+        label: 'Bus',
+        amount: known(400),
+        schedule: { kind: 'daily', first: '2026-12-07', last: { kind: 'planEnd' } },
+        permitted: 'cash',
+        assigned: 'cash',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+      {
+        line: 11,
+        label: FAMILY,
+        amount: known(6000),
+        schedule: { kind: 'once', on: '2026-12-05' },
+        permitted: 'cash',
+        assigned: 'cash',
+        kind: 'voluntaryHousehold',
+        issuer: 'notApplicable',
+        stillOwed: [ENTRY],
+      },
+    ])
+    const result = forecastOf(session)
+    expect(result.days.map((d) => (d.combined.kind === 'complete' ? d.combined.cents : null))).toEqual([
+      0, -1000, -2000, -3000, -4000, -5000, -6000, -7000,
+    ])
+    expect(result.firstShortDay).toEqual({ day: 8, date: '2026-12-08', cents: -1000 })
+  })
+
+  it('PV3 the round trip rebuilds the entry and no paid mark', () => {
+    const session = pv2()
+    const again = expectRoundTrip(session)
+    expect(costOf(again, FAMILY).stillOwed).toEqual([ENTRY])
+    expect(costOf(again, FAMILY).paid).toEqual([])
+  })
+
+  it('PV4 a cost with a request keeps its line and carries the entry', () => {
+    const session = pv4()
+    const values = requireValues(session)
+    expect(lineOf(values, FAMILY).stillOwed).toEqual([ENTRY])
+    expect(values.timingRequests?.[0]?.inEffect).toEqual([
+      { on: '2026-12-05', cents: 2300, paid: false },
+      { on: '2026-12-15', cents: 3700, paid: false },
+    ])
+    const again = expectRoundTrip(session)
+    expect(costOf(again, FAMILY).stillOwed).toEqual([ENTRY])
+  })
+
+  it('PV5 an entry that does not fit its line is an error on that line, with no session', () => {
+    const values = requireValues(pv2())
+    const family = (entry: StillOwed) => withEntries(values, FAMILY, [entry])
+    expect(failures(family({ date: '2026-12-08', on: '2026-12-09' }))).toEqual([
+      { line: 11, rejection: { kind: 'notPastOccurrence' } },
+    ])
+    expect(failures(family({ date: '2026-12-07', on: '2026-12-09' }))).toEqual([
+      { line: 11, rejection: { kind: 'notPastOccurrence' } },
+    ])
+    expect(failures(family({ date: '2026-12-05', on: '2026-12-06' }))).toEqual([
+      { line: 11, rejection: { kind: 'stillOwedBeforeCount' } },
+    ])
+    expect(failures(withEntries(values, 'Food', [ENTRY]))).toEqual([
+      { line: 9, rejection: { kind: 'notPastOccurrence' } },
+    ])
+    const loose: ReturnValues = {
+      ...values,
+      costs: [...values.costs, { ...costLine(12, 'Loose'), stillOwed: [ENTRY] }],
+    }
+    expect(failures(loose)).toEqual([{ line: 12, rejection: { kind: 'notPastOccurrence' } }])
+  })
+
+  it('PV6 an expired carry prints nothing and rebuilds as unanswered', () => {
+    const session = run(
+      pv2(),
+      { type: 'markPaid', costId: 'c1', on: '2026-12-07' },
+      { type: 'markPaid', costId: 'c2', on: '2026-12-07' },
+      {
+        type: 'updateFromToday',
+        asOf: '2026-12-09',
+        snapshot: { time: null, cash: known(0), card: { amount: known(0), access: 'available' } },
+        withdrawals: [],
+        past: [],
+      },
+      { type: 'markPaid', costId: 'c1', on: '2026-12-09' },
+      { type: 'markPaid', costId: 'c2', on: '2026-12-09' },
+    )
+    expect(costOf(session, FAMILY).stillOwed).toEqual([ENTRY])
+    const values = requireValues(session)
+    expect('stillOwed' in lineOf(values, FAMILY)).toBe(false)
+    const again = expectRoundTrip(session)
+    expect('stillOwed' in costOf(again, FAMILY)).toBe(false)
+    const result = forecastOf(again)
+    const last = result.days.at(-1)
+    expect(last?.combined.kind).toBe('partial')
+    if (last?.combined.kind === 'partial')
+      expect(last.combined.missing).toEqual([{ reason: 'pastCostUnanswered', costId: costOf(again, FAMILY).id }])
+  })
+
+  it('PV7 a later answer replaces the paid mark of the request block', () => {
+    const values = requireValues(pv4())
+    const first = values.timingRequests?.[0]
+    if (first === undefined) throw new Error('no block')
+    const marked: ReturnValues = {
+      ...values,
+      timingRequests: [{ ...first, inEffect: first.inEffect.map((i, n) => (n === 0 ? { ...i, paid: true } : i)) }],
+    }
+    const result = fromReturnValues(marked)
+    if (!result.ok) throw new Error('not ok: ' + JSON.stringify(result.errors))
+    expect(costOf(result.session, FAMILY).stillOwed).toEqual([ENTRY])
+    expect(costOf(result.session, FAMILY).paid).toEqual([])
+  })
+
+  it('PV8 a line with no entry is rebuilt as unanswered', () => {
+    const values = requireValues(pv2())
+    const bare: ReturnValues = {
+      ...values,
+      costs: values.costs.map((c) => {
+        const { stillOwed: _dropped, ...rest } = c
+        return rest
+      }),
+    }
+    const result = fromReturnValues(bare)
+    if (!result.ok) throw new Error('not ok')
+    const last = forecastOf(result.session).days.at(-1)
+    expect(last?.combined.kind).toBe('partial')
+    if (last?.combined.kind === 'partial')
+      expect(last.combined.missing).toEqual([
+        { reason: 'pastCostUnanswered', costId: costOf(result.session, FAMILY).id },
+      ])
+  })
+
+  it('PV9 a rejected cost line gives one error and none for its entry', () => {
+    const values = requireValues(pv2())
+    const bad: ReturnValues = {
+      ...values,
+      costs: values.costs.map((c) => (c.label === FAMILY ? { ...c, label: '' } : c)),
+    }
+    expect(failures(bad)).toEqual([{ line: 11, rejection: { kind: 'labelEmpty' } }])
+  })
+
+  it('PV10 the later of two entries for one date replaces the earlier one', () => {
+    const values = withEntries(requireValues(pv2()), FAMILY, [ENTRY, { date: '2026-12-05', on: '2026-12-09' }])
+    const result = fromReturnValues(values)
+    if (!result.ok) throw new Error('not ok: ' + JSON.stringify(result.errors))
+    expect(costOf(result.session, FAMILY).stillOwed).toEqual([{ date: '2026-12-05', on: '2026-12-09' }])
+  })
+
+  it('PV11 a count that cannot be placed gives its own error and no false error for an entry', () => {
+    const values: ReturnValues = { ...requireValues(pv2()), countedOn: '2026-12-31' }
+    expect(failures(values)).toEqual([{ line: 3, rejection: { kind: 'asOfOutsidePlan' } }])
   })
 })

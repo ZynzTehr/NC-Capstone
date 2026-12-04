@@ -115,6 +115,49 @@ describe('describeCost', () => {
   })
 })
 
+describe('describeCost of ticket 26: still owed', () => {
+  const family: Body = {
+    amount: { kind: 'known', cents: 6000 },
+    schedule: { kind: 'once', on: '2026-12-05' },
+    permitted: 'cash',
+    assigned: 'cash',
+    kind: 'voluntaryHousehold',
+    issuer: 'notApplicable',
+  }
+  const BASE =
+    '$60; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Household payment I choose to make'
+  test('G3 a still owed entry adds one part for each entry', () => {
+    expect(describeCost({ ...family, stillOwed: [{ date: '2026-12-05', on: '2026-12-07' }] }, plan)).toBe(
+      `${BASE}; Still owed: Day 5, Sat Dec 5, counts on Day 7, Mon Dec 7`,
+    )
+    expect(
+      describeCost(
+        {
+          ...family,
+          stillOwed: [
+            { date: '2026-12-05', on: '2026-12-07' },
+            { date: '2026-12-06', on: '2026-12-08' },
+          ],
+        },
+        plan,
+      ),
+    ).toBe(
+      `${BASE}; Still owed: Day 5, Sat Dec 5, counts on Day 7, Mon Dec 7; Still owed: Day 6, Sun Dec 6, counts on Day 8, Tue Dec 8`,
+    )
+    expect(describeCost({ ...family, stillOwed: [{ date: '2026-12-05', on: '2026-12-20' }] }, plan)).toBe(
+      `${BASE}; Still owed: Day 5, Sat Dec 5, counts on Sun Dec 20, 2026`,
+    )
+    expect(describeCost(family, plan)).toBe(BASE)
+  })
+
+  test('G3 the entry follows the bill from part', () => {
+    const minimum: Body = { ...family, kind: 'currentCardMinimum', issuer: 'original' }
+    expect(describeCost({ ...minimum, stillOwed: [{ date: '2026-12-05', on: '2026-12-07' }] }, plan)).toBe(
+      "$60; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Credit card minimum; Bill from: The card's issuer; Still owed: Day 5, Sat Dec 5, counts on Day 7, Mon Dec 7",
+    )
+  })
+})
+
 describe('the word maps', () => {
   test('D7 each map has exactly the keys of its type and the strings of the Words section', () => {
     expect(permittedWords).toEqual({

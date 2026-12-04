@@ -3,7 +3,9 @@ import { dayOf } from './plan-window'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import { emptySession } from './session'
 import { assertNever } from './assert-never'
+import { dropForbidden, onceOccurrences } from './return-update'
 import {
+  effectiveInstallmentsOf,
   findTimingRequest,
   installmentsInEffect,
   sameInstallments,
@@ -25,12 +27,16 @@ import type {
   Installment,
   LocalDate,
   MoneySnapshot,
+  PastAnswer,
+  PastAnswerInput,
   PlanWindow,
   Rejection,
   Session,
-  SnapshotInput,
+  StillOwed,
   TimingRequest,
+  UpdateSnapshotInput,
   Withdrawal,
+  WithdrawalAnswer,
   WithdrawalInput,
 } from './types'
 
@@ -89,7 +95,9 @@ function checkTime(time: string | null): string | null {
   return trimmed === '' ? null : trimmed
 }
 
-function checkSnapshot(input: SnapshotInput): { time: string | null } {
+function checkSnapshot(input: { time: string | null; cash: Amount; card: { amount: Amount } }): {
+  time: string | null
+} {
   const time = checkTime(input.time)
   checkAmount(input.cash, 'cash')
   if (!isValidAmount(input.card.amount)) fail({ kind: 'amountInvalid', field: 'card' })
@@ -215,8 +223,128 @@ function storeRequest(session: Session, old: TimingRequest, next: TimingRequest 
       : session.timingRequests.map((r) => (r.costId === old.costId ? next : r))
   const costs = sameInstallments(before, after)
     ? session.costs
-    : session.costs.map((c) => (c.id === old.costId ? { ...c, paid: [] } : c))
+    : session.costs.map((c) => (c.id === old.costId ? { ...withoutStillOwed(c), paid: [] } : c))
   return { ...session, timingRequests, costs }
+}
+
+/** The cost with its stillOwed key removed. */
+function withoutStillOwed(cost: DatedCost): DatedCost {
+  const copy: DatedCost = { ...cost }
+  delete copy.stillOwed
+  return copy
+}
+
+/** The cost with the given still owed list, in date order, and no key when the list is empty. */
+function withStillOwed(cost: DatedCost, list: readonly StillOwed[]): DatedCost {
+  const base = withoutStillOwed(cost)
+  if (list.length === 0) return base
+  const sorted = list.map((s) => ({ date: s.date, on: s.on })).toSorted((a, b) => a.date.localeCompare(b.date))
+  return { ...base, stillOwed: sorted }
+}
+
+/** The still owed entries a cost keeps after an accepted edit. */
+function keptStillOwed(session: Session, existing: DatedCost, stored: DatedCost): StillOwed[] {
+  const entries = existing.stillOwed ?? []
+  if (stored.schedule.kind === 'daily') return []
+  if (findTimingRequest(session, existing.id) !== undefined || session.hardshipRequest?.costId === existing.id)
+    return entries
+  const { schedule } = stored
+  if (schedule.kind !== 'once' || schedule.on.kind !== 'known') return []
+  const date = schedule.on.date
+  return entries.filter((e) => e.date === date)
+}
+
+function setCost(session: Session, cost: DatedCost): Session {
+  return { ...session, costs: session.costs.map((c) => (c.id === cost.id ? cost : c)) }
+}
+
+/** The answer to one past occurrence. It reads the count day from the stored snapshot. */
+function answerPast(session: Session, costId: CostId, date: LocalDate, answer: PastAnswer): Session {
+  const { plan, snapshot } = session
+  if (plan === null) fail({ kind: 'noPlan' })
+  if (snapshot === null) fail({ kind: 'noSnapshot' })
+  const existing = findCost(session, costId)
+  checkDate(date, 'on')
+  const count = snapshot.asOf
+  const occurrences = onceOccurrences([existing], effectiveInstallmentsOf(session))
+  if (!occurrences.some((o) => o.date === date) || date >= count) fail({ kind: 'notPastOccurrence' })
+  let on = count
+  if (answer.kind === 'stillOwed') {
+    if (answer.on !== null) {
+      checkDate(answer.on, 'on')
+      on = answer.on
+    }
+    if (on < count) fail({ kind: 'stillOwedBeforeCount' })
+  } else if (answer.kind === 'drop') {
+    if (dropForbidden(session, costId)) fail({ kind: 'dropNotAllowed' })
+  }
+  const entries = (existing.stillOwed ?? []).filter((e) => e.date !== date)
+  switch (answer.kind) {
+    case 'paid': {
+      const paid = [...new Set([...existing.paid, date])].toSorted()
+      return setCost(session, withStillOwed({ ...existing, paid }, entries))
+    }
+    case 'stillOwed': {
+      const paid = existing.paid.filter((d) => d !== date)
+      return setCost(session, withStillOwed({ ...existing, paid }, [...entries, { date, on }]))
+    }
+    case 'drop':
+      return { ...session, costs: session.costs.filter((c) => c.id !== existing.id) }
+    default:
+      return assertNever(answer)
+  }
+}
+
+/** One new count: it replaces the starting point, answers the saved withdrawals and the past costs, all or nothing. */
+function updateFromToday(
+  session: Session,
+  asOf: LocalDate,
+  input: UpdateSnapshotInput,
+  withdrawals: readonly WithdrawalAnswer[],
+  past: readonly PastAnswerInput[],
+): Session {
+  const { plan, snapshot: current } = session
+  if (plan === null) fail({ kind: 'noPlan' })
+  if (current === null) fail({ kind: 'noSnapshot' })
+  checkDate(asOf, 'asOf')
+  if (dayOf(plan, asOf) === null) fail({ kind: 'asOfOutsidePlan' })
+  if (asOf < current.asOf) fail({ kind: 'asOfBeforePrevious' })
+  const { time } = checkSnapshot(input)
+  const card: MoneySnapshot['card'] =
+    input.card.amount.kind === 'notApplicable'
+      ? { amount: deepCopy(input.card.amount), access: 'unknown' }
+      : { amount: deepCopy(input.card.amount), access: input.card.access ?? 'unknown' }
+  const answers = new Map<string, boolean>()
+  for (const entry of withdrawals) {
+    const stored = findWithdrawal(session, entry.id)
+    if (answers.has(entry.id)) fail({ kind: 'answerRepeated' })
+    answers.set(entry.id, entry.reflected)
+    if (stored.on !== asOf) fail({ kind: 'reflectedFixedByDate' })
+    if (!entry.reflected) {
+      if (card.amount.kind === 'notApplicable') fail({ kind: 'withdrawalNoCard' })
+      if (card.access !== 'available') fail({ kind: 'withdrawalCardNotUsable' })
+    }
+  }
+  for (const w of session.withdrawals) {
+    if (w.on === asOf && !answers.has(w.id)) fail({ kind: 'reflectedNotAnswered' })
+  }
+  let working: Session = {
+    ...session,
+    snapshot: { asOf, time, cash: deepCopy(input.cash), card },
+    withdrawals: session.withdrawals.map((w) => {
+      if (w.on < asOf) return { ...w, reflected: true }
+      if (w.on === asOf) return { ...w, reflected: answers.get(w.id) ?? w.reflected }
+      return w
+    }),
+  }
+  const seen = new Set<string>()
+  for (const entry of past) {
+    const key = JSON.stringify([entry.costId, entry.date])
+    if (seen.has(key)) fail({ kind: 'answerRepeated' })
+    seen.add(key)
+    working = answerPast(working, entry.costId, entry.date, entry.answer)
+  }
+  return working
 }
 
 const ROUTE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -329,7 +457,7 @@ function run(session: Session, command: Command): { session: Session; createdId:
         paid: hasRequest ? existing.paid : existing.paid.filter((d) => dates.has(d)),
       }
       return {
-        session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? edited : c)) },
+        session: setCost(session, withStillOwed(edited, keptStillOwed(session, existing, edited))),
         createdId: null,
       }
     }
@@ -346,10 +474,8 @@ function run(session: Session, command: Command): { session: Session; createdId:
         request === undefined ? occurrenceDates(existing, session.plan) : installmentsInEffect(request).map((i) => i.on)
       if (!markable.includes(command.on)) fail({ kind: 'notAnOccurrence' })
       const paid = [...new Set([...existing.paid, command.on])].toSorted()
-      return {
-        session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? { ...c, paid } : c)) },
-        createdId: null,
-      }
+      const entries = (existing.stillOwed ?? []).filter((e) => e.date !== command.on)
+      return { session: setCost(session, withStillOwed({ ...existing, paid }, entries)), createdId: null }
     }
     case 'unmarkPaid': {
       const existing = findCost(session, command.costId)
@@ -442,6 +568,19 @@ function run(session: Session, command: Command): { session: Session; createdId:
         session: { ...session, actionRecords: session.actionRecords.filter((r) => r.id !== command.id) },
         createdId: null,
       }
+    }
+    case 'updateFromToday':
+      return {
+        session: updateFromToday(session, command.asOf, command.snapshot, command.withdrawals, command.past),
+        createdId: null,
+      }
+    case 'answerPast':
+      return { session: answerPast(session, command.costId, command.date, command.answer), createdId: null }
+    case 'extendPlan': {
+      const { plan } = session
+      if (plan === null) fail({ kind: 'noPlan' })
+      if (plan.lengthDays === 21) fail({ kind: 'planAlreadyLong' })
+      return { session: { ...session, plan: { start: plan.start, lengthDays: 21 } }, createdId: null }
     }
     case 'loadExample':
       return {

@@ -24,6 +24,7 @@ import type {
   ReportedFact,
   ResponseKind,
   Session,
+  StillOwed,
   TimingStatus,
   Tri,
 } from './types'
@@ -46,6 +47,7 @@ export type ReturnCost = {
   assigned: AssignedPocket
   kind: CostKind
   issuer: IssuerRelation
+  stillOwed?: StillOwed[] // absent when none
 }
 
 export type ReturnInstallment = { on: LocalDate; cents: Cents; paid: boolean }
@@ -133,7 +135,14 @@ function costLines(
   if (schedule.kind === 'once') {
     if (schedule.on.kind === 'unknown') return [{ ...common, schedule: { kind: 'noDate' } }]
     if (!keepLine && cost.paid.includes(schedule.on.date)) return []
-    return [{ ...common, schedule: { kind: 'once', on: schedule.on.date } }]
+    const inForce = (cost.stillOwed ?? []).filter((e) => e.date < asOf && !cost.paid.includes(e.date) && e.on >= asOf)
+    return [
+      {
+        ...common,
+        schedule: { kind: 'once', on: schedule.on.date },
+        ...(inForce.length > 0 ? { stillOwed: inForce.map((e) => ({ date: e.date, on: e.on })) } : {}),
+      },
+    ]
   }
   const lastDay = schedule.last.kind === 'date' ? schedule.last.date : planEnd
   const runs: { first: LocalDate; end: LocalDate }[] = []
@@ -294,9 +303,13 @@ export function fromReturnValues(values: ReturnValues): FromReturnResult {
     errors.push({ line: onCard ? 5 : 4, rejection })
     return failed()
   }
+  let countPlaced = true
   if (values.countedOn !== values.planStart) {
     const moved = send({ type: 'replaceSnapshot', asOf: values.countedOn, snapshot })
-    if (!moved.ok) errors.push({ line: 3, rejection: moved.rejection })
+    if (!moved.ok) {
+      errors.push({ line: 3, rejection: moved.rejection })
+      countPlaced = false
+    }
   }
   const idOfLine = new Map<number, string>()
   const rejectedLines = new Set<number>()
@@ -334,6 +347,23 @@ export function fromReturnValues(values: ReturnValues): FromReturnResult {
     }
     const rejection = sendTimingBlock(block, costId, send, () => session)
     if (rejection !== null) errors.push({ line: block.line, rejection })
+  }
+  for (const cost of values.costs.toSorted((a, b) => a.line - b.line)) {
+    if (!countPlaced || rejectedLines.has(cost.line)) continue
+    const costId = idOfLine.get(cost.line)
+    if (costId === undefined) continue
+    for (const entry of cost.stillOwed ?? []) {
+      const answered = send({
+        type: 'answerPast',
+        costId,
+        date: entry.date,
+        answer: { kind: 'stillOwed', on: entry.on },
+      })
+      if (!answered.ok) {
+        errors.push({ line: cost.line, rejection: answered.rejection })
+        break
+      }
+    }
   }
   for (const w of values.withdrawals) {
     const added = send({

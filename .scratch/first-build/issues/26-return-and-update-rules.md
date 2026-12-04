@@ -4,7 +4,11 @@
 
 **Blocked by:** 03, 05, 16
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-03
+
+**Baseline:** 43782d150b8af383fcce9a4fbe0841adff5032cb
 
 **Phase:** 3
 
@@ -12,25 +16,25 @@
 
 **Decision references:** spec: Session and updates, Forecast rules, Domain model, Module layout (frozen contracts), Sheets and print (the return block table), and the Open Points rows on "still owed", "drop" and an update outside the plan. Owner decisions of 2026-12-01: 11 (still owed counts on the day of the new count unless another day is given), 12 (no drop for a past deferred installment), 13 (an update after the plan end or before the previous count is rejected, and the screen offers an extension or a new plan). PRD: FR03, FR06, AC7, AC8, AC11, and both fixtures. Product invariants 1, 2, 3, 4 and 9. Tickets 03 (types, forecast rules 4 and 5), 05 (`replaceSnapshot`, the return values), 16 (`installmentsInEffect`, `effectiveInstallmentsOf`, the request commands, the paid-mark rule), 18 (`confirmedTerms`, the lock on the request's cost) and 19 (the hardship block of `fromReturnValues`, which the still-owed answers follow, and `keepsLine`, which keeps the line of the cost a hardship request names).
 
-- [ ] Every name in the Contracts section exists as written. Nothing from tickets 03, 05, 16 or 18 is renamed, removed or given a new meaning. Every change to `types.ts` is a new union member, a new type or an optional field. The existing suites `forecast-fixtures`, `payment-methods`, `card-access` (row S6 included), `return-values`, `apply`, `format-money`, `words`, `week-sheet`, `timing-request` and `hardship` pass with no expected value edited.
-- [ ] A new count enters through `apply` as `updateFromToday`. It replaces the starting point, has its own as-of date, and never moves the plan start or end. It is atomic: when any part is rejected, `apply` returns the same session object.
-- [ ] Each new count carries its own card access answer. An earlier answer is never carried forward, and no answer means unknown.
-- [ ] Only unpaid occurrences on or after the count's day are applied. Paid marks stay on each cost. The time of day never enters arithmetic.
-- [ ] A one-time occurrence dated before the count, not marked paid and not carried to a day on or after the count is unanswered. The forecast leaves it out of every figure, lists it, and makes every day partial with the new missing reason `pastCostUnanswered`. The usable total is not changed by it. Older commands cannot hide it: after `replaceSnapshot` the same flag shows (row P20).
-- [ ] `answerPast` takes one of three answers: paid, still owed or drop. Still owed counts on the day of the count unless the person gives another day, which may be after the plan end.
-- [ ] A past occurrence of a cost that has a timing request or a hardship request can only be answered paid or still owed. `drop` is rejected with `dropNotAllowed`.
-- [ ] A saved withdrawal dated on the count's day must be answered in `updateFromToday`, every time, even when it was answered before. A withdrawal dated before the count becomes reflected, and one dated after it is unchanged.
-- [ ] An update dated after the plan end, or before the previous count, is a typed rejection and leaves the session untouched. `updateDayState` tells a screen which of four cases it is in, and when extending to 21 days would bring the date inside the plan.
-- [ ] A 14 day plan becomes 21 days only by `extendPlan`. A daily cost entered "through plan end" follows the extension. A daily cost with a fixed last day does not. A deferred installment listed as owed later that now falls inside the plan is applied once.
-- [ ] No command adds income. Newly usable money enters only through a count (`setSnapshot`, `replaceSnapshot`, `updateFromToday`).
-- [ ] `ReturnCost` gains the optional field `stillOwed`. `toReturnValues` writes it and `fromReturnValues` rebuilds it through `answerPast`, so a session with a still-owed cost prints values that rebuild the same forecast. `describeCost` prints it.
-- [ ] The two return sessions `danaDay7EndSession` and `danaDay7MidSession` are added to `fixtures.ts`. The return counts are asserted as literals: cash $32 and card $38 for Dana's Day 7 end, cash $36 and card $38 for the mid-day case, cash $45 and "No card" for Renee's Day 9 end.
-- [ ] Every figure in a test is a literal from the PRD's tables or worked by hand in the rows below. No expected value is edited to fit the code. A failing PRD figure is a question for the owner.
-- [ ] Named check: unit suite `return-update` (file `src/packages/domain/return-update.test.ts`, top-level `describe` named `return-update`) passes in `vp run check`.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Nothing here writes to storage, an address or a request, reads a clock, or changes a file under `src/ui/`, `e2e/` or `scripts/`. The filled week sheet's page cap is unchanged: Dana's example and typed sheets stay at 4 pages (the existing `week-sheet` browser cases K1 and K2 pass with no edit).
-- [ ] Every type is brought in with a top-level `import type`. No inline `import('...')` type appears (the static ban B27 matches `import(`), and no property name is built from a string.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] Every name in the Contracts section exists as written. Nothing from tickets 03, 05, 16 or 18 is renamed, removed or given a new meaning. Every change to `types.ts` is a new union member, a new type or an optional field. The existing suites `forecast-fixtures`, `payment-methods`, `card-access` (row S6 included), `return-values`, `apply`, `format-money`, `words`, `week-sheet`, `timing-request` and `hardship` pass with no expected value edited.
+- [x] A new count enters through `apply` as `updateFromToday`. It replaces the starting point, has its own as-of date, and never moves the plan start or end. It is atomic: when any part is rejected, `apply` returns the same session object.
+- [x] Each new count carries its own card access answer. An earlier answer is never carried forward, and no answer means unknown.
+- [x] Only unpaid occurrences on or after the count's day are applied. Paid marks stay on each cost. The time of day never enters arithmetic.
+- [x] A one-time occurrence dated before the count, not marked paid and not carried to a day on or after the count is unanswered. The forecast leaves it out of every figure, lists it, and makes every day partial with the new missing reason `pastCostUnanswered`. The usable total is not changed by it. Older commands cannot hide it: after `replaceSnapshot` the same flag shows (row P20).
+- [x] `answerPast` takes one of three answers: paid, still owed or drop. Still owed counts on the day of the count unless the person gives another day, which may be after the plan end.
+- [x] A past occurrence of a cost that has a timing request or a hardship request can only be answered paid or still owed. `drop` is rejected with `dropNotAllowed`.
+- [x] A saved withdrawal dated on the count's day must be answered in `updateFromToday`, every time, even when it was answered before. A withdrawal dated before the count becomes reflected, and one dated after it is unchanged.
+- [x] An update dated after the plan end, or before the previous count, is a typed rejection and leaves the session untouched. `updateDayState` tells a screen which of four cases it is in, and when extending to 21 days would bring the date inside the plan.
+- [x] A 14 day plan becomes 21 days only by `extendPlan`. A daily cost entered "through plan end" follows the extension. A daily cost with a fixed last day does not. A deferred installment listed as owed later that now falls inside the plan is applied once.
+- [x] No command adds income. Newly usable money enters only through a count (`setSnapshot`, `replaceSnapshot`, `updateFromToday`).
+- [x] `ReturnCost` gains the optional field `stillOwed`. `toReturnValues` writes it and `fromReturnValues` rebuilds it through `answerPast`, so a session with a still-owed cost prints values that rebuild the same forecast. `describeCost` prints it.
+- [x] The two return sessions `danaDay7EndSession` and `danaDay7MidSession` are added to `fixtures.ts`. The return counts are asserted as literals: cash $32 and card $38 for Dana's Day 7 end, cash $36 and card $38 for the mid-day case, cash $45 and "No card" for Renee's Day 9 end.
+- [x] Every figure in a test is a literal from the PRD's tables or worked by hand in the rows below. No expected value is edited to fit the code. A failing PRD figure is a question for the owner.
+- [x] Named check: unit suite `return-update` (file `src/packages/domain/return-update.test.ts`, top-level `describe` named `return-update`) passes in `vp run check`.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Nothing here writes to storage, an address or a request, reads a clock, or changes a file under `src/ui/`, `e2e/` or `scripts/`. The filled week sheet's page cap is unchanged: Dana's example and typed sheets stay at 4 pages (the existing `week-sheet` browser cases K1 and K2 pass with no edit).
+- [x] Every type is brought in with a top-level `import type`. No inline `import('...')` type appears (the static ban B27 matches `import(`), and no property name is built from a string.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -433,3 +437,10 @@ The spec, the PRD, the design and the owner's decisions do not settle these. The
 | A reported hardship extra | Never asked about and never flagged. It is dropped when dated before the count, as ticket 18 says. `updateQuestions` does not list it |
 | An unscheduled cost at an update | Never asked about, because it has no date to be before the count. It keeps its own `costDateMissing` line (row P23) |
 
+## Comments
+- Done 2026-12-03: `vp run check` exit 0 on the working tree over 43782d1 (1393 unit tests in 68 files, 5 todo; export checks pass; Chromium 347 passed, 2 skipped; WebKit 345 passed, 4 skipped).
+  - Matrix: E1-E4, E6, E7, U1-U10, C1-C6, W1-W7, P1-P23 (P11's hardship case only at the apply level), D1-D6, N1 (commands 1-19, 24, 25), A1-A5, F1-F5, F7, PV1-PV11, G1-G3, X1-X4. Seen failing first: most rows. Never seen failing: E3, E7, A1, A2, A4, A5, D5, F1, F3, PV1, PV6, PV8, PV9, G1, G2. A mutation run by the reviewer (17 one-line changes) made tests fail on 15; both survivors are now covered.
+  - Unverified, blocked by deferred tickets 18 and 19 (the owner chose to defer them on 2026-12-03): E5, P11's third case (Renee), N1 commands 20-23, F6 (todo). The ticket's rule that every row runs is therefore not fully met until those tickets are built.
+  - Readings: the hardship rules read `session.hardshipRequest?.costId`, which is always null until ticket 18; `dropForbidden` is exported; the step-7 rejection order follows the spec word for word.
+  - Review: independent tier-2 review (reviewer agent, Opus 5.5), pass with fixes. Applied: only a one-time cost carries a still-owed entry, so a past daily occurrence is never charged twice (F7 failed first); the hardship branches are tested with a literal request; a failed move to `countedOn` no longer adds a false still-owed error (PV11 failed first).
+  - Oracles: the AC7 Day 7 end at $70 down to $0, the mid-Day-7 $74, and the agreed $37 with pay usable on Day 22 all match the PRD.

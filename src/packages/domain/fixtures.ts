@@ -298,3 +298,22 @@ export const danaAgreed20Session: Session = withTimingRequest(split20(), null, '
 export const danaAgreed37Session: Session = withTimingRequest(split37(), null, 'agreedInFull')
 export const danaMovedAllSession: Session = withTimingRequest(moveAll(), null, 'agreedInFull')
 export const danaPartAgreed20Session: Session = withTimingRequest(split37(), split20(), 'agreedInPart')
+
+// Return sessions: Dana's count on Day 7 after the update, with the paid marks the update screen sends.
+const day7Snapshot = (cash: Cents) =>
+  ({ asOf: '2026-12-07', time: null, cash: known(cash), card: { amount: known(3800), access: 'available' } }) as const
+export const danaDay7EndSession: Session = {
+  ...danaAgreed37Session,
+  snapshot: day7Snapshot(3200),
+  costs: [
+    { ...food, paid: ['2026-12-07'] },
+    { ...bus, paid: ['2026-12-07'] },
+    { ...contact, paid: ['2026-12-01'] },
+    contributionPaid,
+  ],
+}
+export const danaDay7MidSession: Session = {
+  ...danaAgreed37Session,
+  snapshot: day7Snapshot(3600),
+  costs: [{ ...food, paid: ['2026-12-07'] }, bus, { ...contact, paid: ['2026-12-01'] }, contributionPaid],
+}
