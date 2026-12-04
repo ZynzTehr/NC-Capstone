@@ -6,6 +6,8 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { DAY_1, addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
+import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
+import { chooseAnswer, openRequest, typeSplit } from './support/typed-request.ts'
 import type { CostSpec } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -41,12 +43,18 @@ async function loadExample(page: Page, who: 'Dana' | 'Renee'): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
-/** $100 cash and $200 on a card whose access is "I don't know", then the costs, then the money picture. */
-async function typeUnknownCard(page: Page, costs: CostSpec[]): Promise<void> {
+/** $100 cash and $200 on a card whose access is "I don't know", then the costs, then the money picture. The plan length
+ *  stays at 14 days unless `length` names another choice of the radio. */
+async function typeUnknownCard(page: Page, costs: CostSpec[], length: string | null = null): Promise<void> {
   await openStart(page)
   await press(page, 'Work on my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
+  if (length !== null)
+    await page
+      .getByRole('radiogroup', { name: 'How long is this plan?' })
+      .getByRole('radio', { name: length, exact: true })
+      .check()
   await counter.fill(amountIn(page, 'Cash'), '100')
   await counter.fill(amountIn(page, 'Money on my release card'), '200')
   await counter.check(
@@ -210,7 +218,9 @@ test('CB6 session Y: the legend above the table, the double border, the note and
   await expect(page.locator('main [data-legend]')).toHaveCount(2)
   await expect(legend).toContainText(CARD_LINE)
   expect(await legend.evaluate((element) => element.nextElementSibling?.querySelector('table') !== null)).toBe(true)
-  await expect(day(page, 'Thu Dec 17, 2026')).toHaveAccessibleName(/first short day, after the plan ends$/)
+  // Session Y stays at 14 days, so Dec 17 is past the plan: no day is drawn there and nothing carries the mark.
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
   const how = page.getByRole('region', { name: 'How long it lasts', exact: true })
   await expect(how).toContainText('These figures leave something out.')
   await expect(how).toContainText('Covers your listed costs for 16 days.')
@@ -360,7 +370,10 @@ test('CB12 Enter holds no instruction paragraph and no nothing-is-saved line, an
   await expect(page.getByText('A daily cost I entered through the plan end keeps going')).toBeVisible()
 })
 
-test('CB13 the states: unresolved, filled, partial, empty and short after the plan', async ({ page, a11y }) => {
+test('CB13 the states: unresolved, filled, partial, empty and short after the plan stays out of the calendar', async ({
+  page,
+  a11y,
+}) => {
   // Dana: unresolved, and no dagger on any cell because her combined figures are complete.
   await loadExample(page, 'Dana')
   for (const button of await calendar(page).getByRole('button').all()) await expect(button).not.toContainText('†')
@@ -378,7 +391,8 @@ test('CB13 the states: unresolved, filled, partial, empty and short after the pl
   await typeUnknownCard(page, [FOOD6])
   for (const button of await calendar(page).getByRole('button').all()) await expect(button).toContainText('†')
   await expect(page.locator('[data-legend]').first()).toContainText(CARD_LINE)
-  await expect(day(page, 'Thu Dec 17, 2026')).toHaveAccessibleName(/first short day, after the plan ends$/)
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
   await a11y.check('picture/partial')
 
   // Session X: empty. No calendar, and the lead says it cannot tell.
@@ -474,4 +488,234 @@ test('CB17 switching days and back shows each day its own debit lines, with no c
   await expect(items).toHaveCount(3)
   await expect(open.locator('dl dd')).toHaveText(['$123', `${MINUS}$70`, '$53'])
   expect(problems).toEqual([])
+})
+
+const UNSURE = "I'm not sure. Show me how long my money will last"
+const ENDS = /plan ends|after the plan/i
+
+test('CB18 plan chosen, money short on Day 17: 14 days drawn, the list holds 14, and the tray still says Dec 17', async ({
+  page,
+  a11y,
+}) => {
+  await typeUnknownCard(page, [FOOD6], '14 days')
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  await expect(calendar(page).getByRole('button').last()).toHaveAccessibleName(/^Day 14, Mon Dec 14/)
+  await expect(page.getByRole('button', { name: /Dec 1[5-9]/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
+  await expect(page.getByText('First short day:')).toHaveCount(0)
+  // The key no longer has an entry for days after the plan, because none is drawn.
+  await expect(page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')).toHaveText([
+    'First short day',
+    'Short',
+    'Pay expected, not counted',
+    'One-off cost',
+  ])
+  const how = page.getByRole('region', { name: 'How long it lasts', exact: true })
+  await expect(how).toContainText('Covers your listed costs for 16 days.')
+  await expect(how).toContainText('(Money runs short Thu Dec 17)')
+  // The day the calendar leaves out is told here, with its figure and its dagger.
+  await expect(how).toContainText('First short day after the plan: Thu Dec 17, 2026')
+  await expect(how).toContainText(`${MINUS}$2 short`)
+  await expect(how).toContainText(CARD_LINE.slice(2))
+  await page.getByRole('button', { name: 'Show as a list' }).click()
+  const rows = list(page).locator('tbody tr')
+  await expect(rows).toHaveCount(14)
+  await expect(rows.last()).toContainText('Day 14, Mon Dec 14')
+  await expect(list(page)).not.toContainText('Dec 17')
+  await a11y.check('picture/partial')
+})
+
+test('CB19 plan chosen as 21 days: 21 days drawn and no more', async ({ page, a11y }) => {
+  await typeUnknownCard(page, [FOOD6], '21 days')
+  await expect(calendar(page).getByRole('button')).toHaveCount(21)
+  // Dec 17 is Day 17 of this plan, so the first short day is inside it and is marked as ever.
+  await expect(day(page, 'Day 17, Thu Dec 17')).toHaveAccessibleName(/first short day$/)
+  await expect(page.getByRole('button', { name: /Dec 2[2-9]/ })).toHaveCount(0)
+  await a11y.check('picture/partial')
+})
+
+test('CB20 not sure: Day 1 to the first short day, Dec 17, and nothing marks a plan end', async ({ page, a11y }) => {
+  await typeUnknownCard(page, [FOOD6], UNSURE)
+  const table = calendar(page)
+  await expect(table.getByRole('button')).toHaveCount(17)
+  // Every drawn day keeps its number past Day 14.
+  for (const button of await table.getByRole('button').all()) await expect(button).toHaveAccessibleName(/^Day \d+, /)
+  await expect(day(page, 'Day 17, Thu Dec 17')).toHaveAccessibleName(/first short day$/)
+  await expect(page.getByRole('button', { name: ENDS })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')).toHaveText([
+    'First short day',
+    'Short',
+    'Pay expected, not counted',
+    'One-off cost',
+  ])
+  // The lead stays: it is the end of Day 14.
+  await expect(rowOf(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$16')
+  await expect(panel(page).getByRole('heading', { name: 'Day 17, Thu Dec 17' })).toBeVisible()
+  await expect(panel(page)).not.toContainText(ENDS)
+  await day(page, 'Day 14, Mon Dec 14').click()
+  await expect(panel(page).getByRole('heading', { name: 'Day 14, Mon Dec 14' })).toBeVisible()
+  await expect(panel(page)).not.toContainText(ENDS)
+  await page.getByRole('button', { name: 'Show as a list' }).click()
+  const rows = list(page).locator('tbody tr')
+  await expect(rows).toHaveCount(17)
+  await expect(rows.last()).toContainText('Day 17, Thu Dec 17')
+  await expect(rows.last()).toContainText(`${MINUS}$2 short`)
+  await expect(list(page)).not.toContainText(ENDS)
+  await a11y.check('picture/partial')
+})
+
+test('CB21 not sure with no short day in 180 days: the default 14 days', async ({ page, a11y }) => {
+  await typeUnknownCard(page, [{ label: 'Phone', amount: '20', day: DAY_1, permitted: 'Cash only' }], UNSURE)
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: ENDS })).toHaveCount(0)
+  await a11y.check('picture/partial')
+})
+
+test('CB22 not sure stays through a second Review, and a Review with 14 days ends it', async ({ page, a11y }) => {
+  a11y.notApplicable('CB22 walks screens that CB18 to CB21 check')
+  await typeUnknownCard(page, [FOOD6], UNSURE)
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await press(page, 'Change my money and costs')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(page.getByRole('radio', { name: UNSURE, exact: true })).toBeChecked()
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await press(page, 'Change my money and costs')
+  await page
+    .getByRole('radiogroup', { name: 'How long is this plan?' })
+    .getByRole('radio', { name: '14 days', exact: true })
+    .check()
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+})
+
+test('CB23 the week sheet draws the plan days only, even when the picture ran on after "not sure"', async ({
+  page,
+  a11y,
+}) => {
+  await typeUnknownCard(page, [FOOD6], UNSURE)
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
+  const table = page.getByRole('table', { name: new RegExp(`^${CAPTION}`) })
+  await expect(table).toBeVisible()
+  // The sheet knows no flag. Its calendar holds Day 1 to Day 14, so the $16 of Dec 14 is its last figure and Dec 17 is blank.
+  await expect(table.locator('td', { hasText: 'Actual:' })).toHaveCount(14)
+  await expect(table.locator('td', { hasText: `${MINUS}$2 short` })).toHaveCount(0)
+  await expect(table).not.toContainText(ENDS)
+  await a11y.check('sheet/partial')
+})
+
+test('CB24 not sure survives printing the week sheet: back on the picture the calendar still runs to Dec 17', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB24 walks screens that CB20 and CB23 check')
+  await typeUnknownCard(page, [FOOD6], UNSURE)
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
+  expect(await page.evaluate(() => Reflect.get(window, 'printCalls'))).toBe(1)
+  await page.goBack()
+  await page.goBack()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await expect(day(page, 'Day 17, Thu Dec 17')).toHaveAccessibleName(/first short day$/)
+  await expect(page.getByRole('button', { name: ENDS })).toHaveCount(0)
+})
+
+test('CB22b not sure does not follow an example load: Renee loaded over a "not sure" Dana is a chosen plan', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB22b walks screens that CB1 and CB20 check')
+  await loadExample(page, 'Dana')
+  await press(page, 'Change my money and costs')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await page.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  // Dana is short on Dec 11, and under "not sure" the calendar stops there.
+  await expect(calendar(page).getByRole('button')).toHaveCount(11)
+  await press(page, 'Back to start')
+  await press(page, 'Try a fictional example')
+  await press(page, "Load Renee's example")
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  // Renee is short on Dec 12. A chosen plan of 14 days draws all 14.
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  await press(page, 'Change my money and costs')
+  await expect(page.getByRole('radio', { name: '14 days', exact: true })).toBeChecked()
+  await expect(page.getByRole('radio', { name: UNSURE, exact: true })).not.toBeChecked()
+})
+
+test('CB25 not sure survives print, then an edit, then Review: the calendar still runs to the first short day', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB25 walks screens that CB20 and CB24 check')
+  await typeUnknownCard(page, [FOOD6], UNSURE)
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
+  await page.goBack()
+  await page.goBack()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'Change my money and costs')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  // The print fixed the plan dates, so Enter shows no plan choice. The session keeps "not sure" all the same.
+  await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
+  await amountIn(page, 'Cash').fill('90')
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  // $90 less $6 a day is short on Day 16.
+  await expect(calendar(page).getByRole('button')).toHaveCount(16)
+  await expect(day(page, 'Day 16, Wed Dec 16')).toHaveAccessibleName(/first short day$/)
+})
+
+test('CB26 not sure survives saving a record: back on the picture the calendar still runs to Dec 17', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB26 walks screens that CB20 and the record suite check')
+  await typeUnknownCard(page, [FOOD6], UNSURE)
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await press(page, 'Record what happened')
+  await expect(heading(page, 'Record what happened')).toBeFocused()
+  await saveRecord(page, HELP_RECORD, 1)
+  await press(page, 'Back to my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(calendar(page).getByRole('button')).toHaveCount(17)
+  await expect(day(page, 'Day 17, Thu Dec 17')).toHaveAccessibleName(/first short day$/)
+})
+
+test('CB27 not sure survives saving a request: back on the picture the calendar still runs to Dec 16', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB27 walks screens that CB20 and the timing suite check')
+  const family: CostSpec = {
+    label: 'Family contribution',
+    amount: '10',
+    day: DAY_1,
+    permitted: 'Cash only',
+    kind: 'Household payment I choose to make',
+  }
+  await typeUnknownCard(page, [FOOD6, family], UNSURE)
+  // $100 less $10 and $6 a day is $0 on Day 15 and short on Day 16.
+  await expect(calendar(page).getByRole('button')).toHaveCount(16)
+  await openRequest(page, 'Family contribution')
+  await typeSplit(page, { role: 'A family member', first: '4', laterDate: '2026-12-20' })
+  await chooseAnswer(page, 'I asked and have no answer yet')
+  await press(page, 'Save without printing')
+  await expect(page.locator('main output')).toHaveText('Saved.')
+  await press(page, 'Back to my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(calendar(page).getByRole('button')).toHaveCount(16)
+  await expect(day(page, 'Day 16, Wed Dec 16')).toHaveAccessibleName(/first short day$/)
 })

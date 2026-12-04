@@ -325,7 +325,6 @@ function calendarCells(grid: CalendarGrid): CalendarCell[][] {
       if (cell.kind === 'before') return { date: null, figure: null, tags: [], actualLine: false }
       const tags: string[] = []
       if (cell.firstShort) tags.push('First short day')
-      if (cell.afterPlan) tags.push('After the plan ends')
       if (cell.payExpected) tags.push(PAY_TAG)
       tags.push(...cell.oneOff)
       return {

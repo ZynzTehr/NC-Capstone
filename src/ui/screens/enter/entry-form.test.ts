@@ -28,7 +28,6 @@ import {
   setCostKind,
   setCostPermitted,
   chooseDraftLength,
-  keepUnsure,
   lockedByRequest,
   setDraftPlan,
   setWithdrawalDay,
@@ -320,13 +319,19 @@ describe('the unsure choice of plan length', () => {
     expect(chosen.lengthDays).toBe(14)
     expect(chosen.unsure).toBe(true)
   })
-  test('U2 for a new plan it gives the same commands as choosing 14 days', () => {
+  test('U2 for a new plan it gives the commands of choosing 14 days, with the plan command carrying the flag', () => {
     const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
     const fourteen = chooseDraftLength(typedNew, typedNew.start, '14')
-    expect(commandsOf(unsure, emptySession)).toEqual(commandsOf(fourteen, emptySession))
-    expect(commandsOf(unsure, emptySession)[0]).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14 })
+    expect(commandsOf(unsure, emptySession).slice(1)).toEqual(commandsOf(fourteen, emptySession).slice(1))
+    expect(commandsOf(unsure, emptySession)[0]).toEqual({
+      type: 'setPlan',
+      start: '2026-12-01',
+      lengthDays: 14,
+      unsure: true,
+    })
+    expect(commandsOf(fourteen, emptySession)[0]).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14 })
   })
-  test('U3 for a saved plan it sets a 14-day plan the way choosing 14 days does', () => {
+  test('U3 for a saved plan it adds only the plan command that sets the flag to the commands of choosing 14 days', () => {
     const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
     const long = chooseDraftLength(saved, saved.start, '21', danaPreWithdrawalSession)
     expect(long.unsure).toBe(false)
@@ -335,7 +340,10 @@ describe('the unsure choice of plan length', () => {
     expect(unsure.lengthDays).toBe(14)
     const a = submitEntry(unsure, danaPreWithdrawalSession)
     const b = submitEntry(fourteen, danaPreWithdrawalSession)
-    expect(a).toEqual(b)
+    if (!a.ok || !b.ok) throw new Error('both should be accepted')
+    // The saved plan is already 14 days, so only the flag needs a plan command.
+    expect(a.commands[0]).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14, unsure: true })
+    expect(a.commands.slice(1)).toEqual(b.commands)
   })
   test('U4 choosing 21 or 14 after it clears the flag', () => {
     const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
@@ -346,10 +354,11 @@ describe('the unsure choice of plan length', () => {
     expect(short.lengthDays).toBe(14)
     expect(short.unsure).toBe(false)
   })
-  test('U5 a draft rebuilt from a saved session has the flag false', () => {
+  test('U5 a draft rebuilt from a saved session has the flag the session holds', () => {
     expect(toEntryDraft(danaExampleSession, '2026-12-01').unsure).toBe(false)
     expect(toEntryDraft(danaPreWithdrawalSession, '2026-12-01').unsure).toBe(false)
     expect(toEntryDraft(emptySession, '2026-12-01').unsure).toBe(false)
+    expect(toEntryDraft({ ...danaPreWithdrawalSession, planLengthUnsure: true }, '2026-12-01').unsure).toBe(true)
   })
   test('U6 the flag survives a change of Day 1', () => {
     const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
@@ -361,22 +370,24 @@ describe('the unsure choice of plan length', () => {
 })
 
 describe('the unsure choice after Review', () => {
-  const held = chooseDraftLength({ ...f1, cash: typed('1000') }, '2026-12-01', 'unsure')
-  const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
-  test('U7 the session the own Review produced keeps the third choice checked', () => {
-    expect(keepUnsure(saved, held, true).unsure).toBe(true)
-    expect(keepUnsure(saved, held, true).lengthDays).toBe(14)
+  const held = { ...danaPreWithdrawalSession, planLengthUnsure: true }
+  test('U7 a saved session that holds the flag keeps the third choice checked, locked or not', () => {
+    const draft = toEntryDraft(held, '2026-12-01')
+    expect(draft.unsure).toBe(true)
+    expect(draft.lengthDays).toBe(14)
+    expect(toEntryDraft({ ...held, dayOneLocked: true }, '2026-12-01').unsure).toBe(true)
   })
-  test('U8 it is not kept for another Day 1, a 21-day plan, a locked plan or a held draft without it', () => {
-    expect(keepUnsure({ ...saved, start: '2026-12-02' }, held, true).unsure).toBe(false)
-    expect(keepUnsure({ ...saved, lengthDays: 21 }, held, true).unsure).toBe(false)
-    expect(keepUnsure({ ...saved, planLocked: true }, held, true).unsure).toBe(false)
-    expect(keepUnsure(saved, chooseDraftLength(f1, '2026-12-01', '14'), true).unsure).toBe(false)
+  test('U8 a Review that changes only the plan length choice sends the plan command, and one that changes nothing does not', () => {
+    const draft = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
+    const chosen = commandsOf({ ...draft, unsure: true }, danaPreWithdrawalSession)
+    expect(chosen[0]).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14, unsure: true })
+    expect(commandsOf(toEntryDraft(held, '2026-12-01'), held).some((c) => c.type === 'setPlan')).toBe(false)
+    // Back to 14 days: the command goes without the flag, which ends it.
+    expect(commandsOf(draft, held)[0]).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14 })
   })
-  test('U9 a session that an example load put there does not keep it', () => {
-    const dana = toEntryDraft(danaExampleSession, '2026-12-01')
-    expect(dana.lengthDays).toBe(14)
-    expect(keepUnsure(dana, held, false).unsure).toBe(false)
+  test('U9 a locked plan sends no plan command, so the flag the session holds is untouched', () => {
+    const locked = { ...held, dayOneLocked: true }
+    expect(commandsOf(toEntryDraft(locked, '2026-12-01'), locked).some((c) => c.type === 'setPlan')).toBe(false)
   })
 })
 

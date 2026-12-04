@@ -76,12 +76,13 @@ describe('calendarDays', () => {
     expect(days.filter((d) => d.oneOff.length > 0).map((d) => d.day)).toEqual([1, 5])
   })
 
-  test('CD2 session Y: 17 entries, stopping at the first short day after the plan', () => {
+  test('CD2 session Y, plan length chosen: the 14 plan days only, although the money runs short on Day 17', () => {
     const days = need(calendarDays(sessionY))
-    expect(days).toHaveLength(17)
+    expect(days).toHaveLength(14)
+    expect(days.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
     const f = figures(sessionY)
-    expect(f.slice(13)).toEqual(['$16', '$10', '$4', '−$2 short'])
-    expect(formatMoney(need(days[16] ?? null).combined, labelOf(sessionY)).lines).toEqual([CARD_LINE])
+    expect(f.slice(10)).toEqual(['$34', '$28', '$22', '$16'])
+    expect(formatMoney(need(days[13] ?? null).combined, labelOf(sessionY)).lines).toEqual([CARD_LINE])
   })
 
   test('CD3 session N: the plan days only, although the 180-day count ran on', () => {
@@ -113,9 +114,10 @@ describe('calendarDays', () => {
     const f = figures(danaReturnDay7End)
     expect(f.slice(0, 8)).toEqual(['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
     expect(days[7]?.day).toBe(14)
-    // The agreed installment of $37 on Day 15 makes Day 15 the first short day after the plan, so the list runs to it.
-    expect(f).toHaveLength(9)
-    expect(f[8]).toBe('−$47 short')
+    // The agreed installment of $37 on Day 15 makes Day 15 the first short day after the plan. The plan's own days stop
+    // on Day 14, so the list stops there; "How long it lasts" names Day 15.
+    expect(f).toHaveLength(8)
+    expect(f[7]).toBe('$0')
   })
 
   test('the entry carries the cash and card figures of the same step', () => {
@@ -142,5 +144,41 @@ describe('calendarDays', () => {
     }
     expect(days[4]?.debits.map((d) => d.costId)).toEqual(['c1', 'c2', 'c4'])
     expect(days[10]?.debits.map((d) => d.costId)).toEqual(['c1', 'c2'])
+  })
+
+  test('CD7 session Y, not sure: Day 1 to the first short day, Day 17, and no later day', () => {
+    const days = need(calendarDays(sessionY, 'firstShort'))
+    expect(days).toHaveLength(17)
+    expect(days.map((d) => d.day).at(-1)).toBe(17)
+    const f = need(calendarDays(sessionY, 'firstShort')).map((d) => formatMoney(d.combined, labelOf(sessionY)).figure)
+    expect(f.slice(13)).toEqual(['$16', '$10', '$4', '−$2 short'])
+    expect(formatMoney(need(days[16] ?? null).combined, labelOf(sessionY)).lines).toEqual([CARD_LINE])
+  })
+
+  test('CD8 Dana, not sure: the run stops on the first short day, Day 11, even inside the plan', () => {
+    const days = need(calendarDays(danaOriginal, 'firstShort'))
+    expect(days.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    expect(formatMoney(need(days[10] ?? null).combined, labelOf(danaOriginal)).figure).toBe('−$7 short')
+  })
+
+  test('CD9 session N, not sure, no short day in the 180: the default 14 days', () => {
+    const input = plain({ cash: cashOf(10000), costs: [phone] })
+    const days = need(calendarDays(input, 'firstShort'))
+    expect(days.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+  })
+
+  test('CD10 not sure, short late: $1,000 and Food $10 a day runs short on Day 101 and the run stops there', () => {
+    const input = plain({ cash: cashOf(100000), costs: [food(1000)] })
+    const days = need(calendarDays(input, 'firstShort'))
+    expect(days).toHaveLength(101)
+    expect(formatMoney(need(days[99] ?? null).combined, labelOf(input)).figure).toBe('$0')
+    expect(formatMoney(need(days[100] ?? null).combined, labelOf(input)).figure).toBe('−$10 short')
+    // Chosen as 14 days, the same session stops on Day 14.
+    expect(need(calendarDays(input))).toHaveLength(14)
+  })
+
+  test('CD11 not sure, no short day within the 180 days: the default 14 days, not 180', () => {
+    const input = plain({ cash: cashOf(200000), costs: [food(1000)] })
+    expect(need(calendarDays(input, 'firstShort'))).toHaveLength(14)
   })
 })

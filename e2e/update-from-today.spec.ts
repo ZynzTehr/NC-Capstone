@@ -28,8 +28,9 @@ const END_14 = `Money left at the end of ${DAY_14}`
 const END_21 = `Money left at the end of ${DAY_21}`
 const NO_SHORT_DAY = 'No short day in this plan for the costs listed.'
 const FAMILY_37_OWED = 'Family contribution: $37 on Tue Dec 15, 2026. Owed later, and not in the end figure.'
-/** The one row after the plan end of Dana's agreed case: the day the $37 owed later falls on. */
-const AFTER_14 = [`Tue Dec 15, 2026 ${MINUS}$47 short`]
+/** Dana's agreed case runs short on Tue Dec 15, the day the $37 owed later falls on. The list stops at the plan end, so
+ *  only the tray's "How long it lasts" block names that day, in its line and in its figure row. */
+const RUNS_SHORT_DEC_15 = '(Money runs short Tue Dec 15)'
 const WEEKDAYS = ['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon']
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -64,10 +65,10 @@ const figureOf = (row: string): string => row.replace(/ does not include:.*$/, '
 const expectedRows = (first: number, figures: string[]): string[] =>
   figures.map((figure, index) => `${dayText(first + index)} ${figure}`)
 
-/** Every row of the list: the plan days from `first`, then the rows after the plan end that `after` names. */
-async function expectDays(page: Page, first: number, figures: string[], after: string[] = []): Promise<void> {
+/** Every row of the list: the plan days from `first` to the plan end, and no row after it. */
+async function expectDays(page: Page, first: number, figures: string[]): Promise<void> {
   const rows = await dayRows(page)
-  expect(rows.map(figureOf)).toEqual([...expectedRows(first, figures), ...after])
+  expect(rows.map(figureOf)).toEqual(expectedRows(first, figures))
 }
 
 async function stubPrint(page: Page): Promise<void> {
@@ -258,7 +259,11 @@ test('V1 Dana agreed $37: $70 on Day 7 reaches $0 on Day 14, with the plan end u
   await expectEnd(page, END_14, '$0')
   await expect(page.getByText(NO_SHORT_DAY, { exact: true })).toBeVisible()
   await expect(page.getByText(FAMILY_37_OWED, { exact: true })).toBeVisible()
-  await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'], AFTER_14)
+  await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
+  await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(RUNS_SHORT_DEC_15)
+  await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(
+    `First short day after the plan: Tue Dec 15, 2026${MINUS}$47 short`,
+  )
   await expect(page.getByText(timingRequestWords.zeroInEffect, { exact: true })).toBeVisible()
   await expect(main(page).getByText('Fictional example, counted after')).toHaveCount(0)
   // The second visit opens blank, with the stored marks ticked.
@@ -283,7 +288,7 @@ test('V2 mid Day 7: $74 with the bus unpaid, and $4 less at the end of the day',
   await fillDay7(page, { cash: '36', family: FAMILY_23, costs: ['Food, $6'] })
   await pressUpdate(page)
   await expect(usableRow(page)).toContainText('$74')
-  await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'], AFTER_14)
+  await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
   await expectEnd(page, END_14, '$0')
 })
 
@@ -359,7 +364,7 @@ test('V4 declining the extension keeps the plan end and lists the $37 as owed la
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_14}.`, { exact: true })).toBeVisible()
   await expectEnd(page, END_14, '$0')
   await expect(page.getByText(FAMILY_37_OWED, { exact: true })).toBeVisible()
-  await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'], AFTER_14)
+  await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
 })
 
 test('V5 $0 with $50 on an unavailable card, then $50 once a count replaces it', async ({ page, a11y }) => {
@@ -401,12 +406,16 @@ test('V6 card access left unanswered leaves the card out and says so', async ({ 
   await pressUpdate(page)
   await expect(usableRow(page)).toContainText('$32')
   await expect(tray(page)).toContainText('does not include: card money, access not confirmed')
-  await expectDays(
-    page,
-    7,
-    ['$32', '$22', '$12', '$2', `${MINUS}$8 short`, `${MINUS}$18 short`, `${MINUS}$28 short`, `${MINUS}$38 short`],
-    [],
-  )
+  await expectDays(page, 7, [
+    '$32',
+    '$22',
+    '$12',
+    '$2',
+    `${MINUS}$8 short`,
+    `${MINUS}$18 short`,
+    `${MINUS}$28 short`,
+    `${MINUS}$38 short`,
+  ])
   await expectEnd(page, END_14, `${MINUS}$38 short`)
   await expect(rowOf(page, END_14)).toContainText('does not include: card money, access not confirmed')
   await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText(`${MINUS}$8 short`)
@@ -442,7 +451,7 @@ test('V8 a still-owed cost counts on the day of the count', async ({ page, a11y 
   await expect(radio(page, 'When does Family contribution count?', `On the day of this count, ${DAY_7}`)).toBeChecked()
   await tick(page, ['Food, $6', 'Bus, $4'])
   await pressUpdate(page)
-  await expectDays(page, 7, ['$10', '$0', ...[10, 20, 30, 40, 50, 60].map((n) => `${MINUS}$${n} short`)], [])
+  await expectDays(page, 7, ['$10', '$0', ...[10, 20, 30, 40, 50, 60].map((n) => `${MINUS}$${n} short`)])
   await expect(rowOf(page, `First short day: ${dayText(9)}`)).toContainText(`${MINUS}$10 short`)
   await expect(tray(page)).not.toContainText('does not include')
 })
@@ -485,12 +494,8 @@ test('V10 a still-owed cost counts on a day after the plan ends', async ({ page,
   await page.getByLabel('Date it counts for Family contribution', { exact: true }).fill('2026-12-20')
   await tick(page, ['Food, $6', 'Bus, $4'])
   await pressUpdate(page)
-  await expectDays(
-    page,
-    7,
-    ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'],
-    [`Tue Dec 15, 2026 ${MINUS}$10 short`],
-  )
+  await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
+  await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(RUNS_SHORT_DEC_15)
   await expect(
     page.getByText('Family contribution: $60 on Sun Dec 20, 2026. Owed later, and not in the end figure.', {
       exact: true,
@@ -661,7 +666,10 @@ test('V14 a day outside the plan: before the last count, after the end, and 21 d
   await pressUpdate(page)
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_21}.`, { exact: true })).toBeVisible()
   await expect(tray(page)).toContainText(`Counted on ${dayText(16)}`)
-  await expectDays(page, 16, ['$50', '$40', '$30', '$20', '$10', '$0'], [`Tue Dec 22, 2026 ${MINUS}$10 short`])
+  await expectDays(page, 16, ['$50', '$40', '$30', '$20', '$10', '$0'])
+  await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(
+    '(Money runs short Tue Dec 22)',
+  )
   await expectEnd(page, END_21, '$0')
   // Another day, past what 21 days reach.
   await press(page, 'Update from today')

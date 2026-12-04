@@ -384,7 +384,7 @@ function checkAction(input: ActionInput): ActionInput {
   return { ...deepCopy(input), note: note === '' ? null : note }
 }
 
-function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21): Session {
+function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21, unsure: boolean): Session {
   checkDate(start, 'start')
   if (session.dayOneLocked) fail({ kind: 'dayOneLocked' })
   const current = session.plan
@@ -416,13 +416,13 @@ function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21): Sessi
   }
   const snapshot: MoneySnapshot | null =
     startChanged && session.snapshot !== null ? { ...session.snapshot, asOf: start } : session.snapshot
-  return { ...session, plan: { start, lengthDays }, snapshot }
+  return { ...session, plan: { start, lengthDays }, planLengthUnsure: unsure && lengthDays === 14, snapshot }
 }
 
 function run(session: Session, command: Command): { session: Session; createdId: string | null } {
   switch (command.type) {
     case 'setPlan':
-      return { session: setPlan(session, command.start, command.lengthDays), createdId: null }
+      return { session: setPlan(session, command.start, command.lengthDays, command.unsure === true), createdId: null }
     case 'lockDayOne':
       if (session.plan === null) fail({ kind: 'noPlan' })
       return { session: { ...session, dayOneLocked: true }, createdId: null }
@@ -580,7 +580,10 @@ function run(session: Session, command: Command): { session: Session; createdId:
       const { plan } = session
       if (plan === null) fail({ kind: 'noPlan' })
       if (plan.lengthDays === 21) fail({ kind: 'planAlreadyLong' })
-      return { session: { ...session, plan: { start: plan.start, lengthDays: 21 } }, createdId: null }
+      return {
+        session: { ...session, plan: { start: plan.start, lengthDays: 21 }, planLengthUnsure: false },
+        createdId: null,
+      }
     }
     case 'loadExample':
       return {

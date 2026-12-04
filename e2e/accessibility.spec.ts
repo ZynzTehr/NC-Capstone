@@ -387,13 +387,15 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   await expect(figureRow(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$0')
   await checked(page, a11y, 'picture/filled')
   await page.getByRole('button', { name: 'Show as a list' }).click()
-  // The eight days of the plan that remain, $70 down to $0. The table's last row is the day after the plan, which the
-  // owed $37 of the request falls on, so the ticket's "8 rows" is read as the eight rows of the plan.
+  // The eight days of the plan that remain, $70 down to $0, and no row after the plan end. The owed $37 of the request
+  // falls on Tue Dec 15, which only the "How long it lasts" line names.
   const rows = page.getByRole('table', { name: 'Money left at the end of each day' }).getByRole('row')
-  await expect(rows).toHaveCount(10)
+  await expect(rows).toHaveCount(9)
   const figures = (await rows.allInnerTexts()).slice(1, 9).map((row) => row.split('\n').at(-1))
   expect(figures).toEqual(['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
-  expect((await rows.last().innerText()).replaceAll(/\s+/g, ' ')).toBe('Tue Dec 15, 2026 −$47 short')
+  await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(
+    '(Money runs short Tue Dec 15)',
+  )
 })
 
 test('K1 the entry screen with one withdrawal has its 23 stops in order, each with a ring', async ({ page, a11y }) => {

@@ -68,6 +68,7 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
           <p className={styles.covers}>{how.covers}</p>
           {how.runsShort === null ? null : <p className={styles.runs}>{how.runsShort}</p>}
           {how.carryClause === null ? null : <p>{how.carryClause}</p>}
+          {picture.firstShortAfterPlan === null ? null : <FigureRow figure={picture.firstShortAfterPlan} />}
           {how.pocketAfterPlan === null ? null : (
             <FigureRow
               figure={{

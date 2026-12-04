@@ -4,6 +4,7 @@ export const emptySession: Session = {
   fictional: null,
   plan: null,
   dayOneLocked: false,
+  planLengthUnsure: false,
   snapshot: null,
   costs: [],
   withdrawals: [],

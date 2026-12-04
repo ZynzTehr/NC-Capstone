@@ -21,6 +21,12 @@ export function dateOf(plan: PlanWindow, day: number): LocalDate {
   return addDays(plan.start, day - 1)
 }
 
+/** `Day 15, Tue Dec 15` for any date from Day 1 on, past the plan end too. Used by a calendar that runs on past the
+ *  plan, where every day it draws keeps its number. */
+export function numberedDayLabel(plan: PlanWindow, date: LocalDate): string {
+  return `Day ${daysBetween(plan.start, date) + 1}, ${formatDate(date)}`
+}
+
 export function dayLabel(plan: PlanWindow, date: LocalDate): string {
   const day = dayOf(plan, date)
   return day === null ? `${formatDate(date)}, ${date.slice(0, 4)}` : `Day ${day}, ${formatDate(date)}`

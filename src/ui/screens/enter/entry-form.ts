@@ -64,7 +64,7 @@ export type EntryDraft = {
   planLocked: boolean
   start: string // the DateField value. '' while empty
   lengthDays: 14 | 21
-  unsure: boolean // only records that the third radio is checked; the plan is 14 days
+  unsure: boolean // the third radio is checked; the plan is 14 days. A saved session says so in `planLengthUnsure`
   time: string
   asOf: LocalDate | null // the stored snapshot's as-of date, or null when there is no snapshot
   cash: MoneyDraft
@@ -194,7 +194,7 @@ export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
     planLocked: plan === null ? false : session.dayOneLocked,
     start: plan === null ? today : plan.start,
     lengthDays: plan === null ? 14 : plan.lengthDays,
-    unsure: false,
+    unsure: session.planLengthUnsure,
     time: snapshot === null ? '' : (snapshot.time ?? ''),
     asOf,
     cash: snapshot === null ? { ...BLANK } : draftOfAmount(snapshot.cash),
@@ -250,15 +250,6 @@ export function chooseDraftLength(
   session?: Session,
 ): EntryDraft {
   return { ...setDraftPlan(draft, start, choice === '21' ? 21 : 14, session), unsure: choice === 'unsure' }
-}
-
-/** A draft rebuilt from a saved session shows 14 or 21 days as saved. The third choice stays checked only when
- *  `belongs` says the saved session is the one this screen's own accepted Review produced with it checked, and the
- *  saved plan is the 14 days it set, with the same Day 1 and not locked. */
-export function keepUnsure(rebuilt: EntryDraft, held: EntryDraft, belongs: boolean): EntryDraft {
-  const same =
-    belongs && held.unsure && !rebuilt.planLocked && rebuilt.lengthDays === 14 && rebuilt.start === held.start
-  return same ? { ...rebuilt, unsure: true } : rebuilt
 }
 
 /** Pass the session the draft was built from, so a change of Day 1 that moves the as-of date can clear the
@@ -541,8 +532,19 @@ function buildCommands(draft: EntryDraft, session: Session): { commands: Command
   }
 
   const { plan } = session
-  if (!draft.planLocked && (plan === null || plan.start !== draft.start || plan.lengthDays !== draft.lengthDays)) {
-    add({ type: 'setPlan', start: draft.start, lengthDays: draft.lengthDays }, { part: 'plan' })
+  if (
+    !draft.planLocked &&
+    (plan === null ||
+      plan.start !== draft.start ||
+      plan.lengthDays !== draft.lengthDays ||
+      session.planLengthUnsure !== draft.unsure)
+  ) {
+    add(
+      draft.unsure
+        ? { type: 'setPlan', start: draft.start, lengthDays: draft.lengthDays, unsure: true }
+        : { type: 'setPlan', start: draft.start, lengthDays: draft.lengthDays },
+      { part: 'plan' },
+    )
   }
 
   const cash = amountOf(draft.cash)

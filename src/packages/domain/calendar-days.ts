@@ -40,13 +40,19 @@ function oneOffDates(input: ForecastInput, cost: DatedCost): LocalDate[] {
   return dates.filter((date) => !cost.paid.includes(date) && date >= input.snapshot.asOf)
 }
 
-/** One entry per day from the day the money was counted through the later of the plan end and the first combined
- *  short day, never past Day 180. Null when the combined starting figure is unavailable, as in howLong. */
-export function calendarDays(input: ForecastInput): CalendarDays | null {
+/** Which days a calendar draws. 'plan' is a plan length the person chose, 14 or 21 days: the plan's own days and no
+ *  more. 'firstShort' is "I'm not sure": every day to the first combined short day, never past Day 180, or the plan's
+ *  own days when no day is short within the 180. */
+export type CalendarThrough = 'plan' | 'firstShort'
+
+/** One entry per day from the day the money was counted through the last day `through` names. Null when the combined
+ *  starting figure is unavailable, as in howLong. */
+export function calendarDays(input: ForecastInput, through: CalendarThrough = 'plan'): CalendarDays | null {
   const run = stepLedgers(input, LOOK_AHEAD_DAYS)
   if (run.usableTotal.kind === 'unavailable') return null
   const short = scanShortfalls(run.days).firstShortDay
-  const lastDay = Math.min(LOOK_AHEAD_DAYS, Math.max(input.window.lengthDays, short?.day ?? 0))
+  const lastDay =
+    through === 'firstShort' && short !== null ? Math.min(LOOK_AHEAD_DAYS, short.day) : input.window.lengthDays
   return run.days
     .filter((d) => d.day <= lastDay)
     .map((d) => {

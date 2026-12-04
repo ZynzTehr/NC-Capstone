@@ -25,7 +25,6 @@ export function DayPanelView(props: {
             <h2 id="money-day-heading" className={styles.heading}>
               {panel.heading}
             </h2>
-            {panel.afterPlan === null ? null : <p className={styles.after}>{panel.afterPlan}</p>}
             <h3 className={styles.subHeading}>Money left</h3>
             <dl className={styles.money}>
               <div className={styles.moneyRow}>

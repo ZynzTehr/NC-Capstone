@@ -64,10 +64,6 @@
   border: 5px double var(--ink);
 }
 
-.after {
-  background-color: var(--paper);
-}
-
 .selected .date {
   text-decoration: underline;
   text-decoration-thickness: 3px;
@@ -196,10 +192,6 @@
 .swatch.pay {
   border: 0;
   border-top: 2px dashed var(--ink);
-}
-
-.swatch.after {
-  background: var(--paper);
 }
 
 .swatch.oneOff {

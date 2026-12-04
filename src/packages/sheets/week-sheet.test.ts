@@ -773,15 +773,17 @@ describe('weekSheet, the calendar of ticket 42', () => {
     expect(dayCell(model, 11).actualLine).toBe(true)
   })
 
-  test('CS2 session Y: the legend once under the caption, and the dagger on Dec 15 to Dec 17', () => {
+  test('CS2 session Y: the legend once under the caption, the dagger on Dec 14, and no day after the plan', () => {
     const model = build(sessionY)
     expect(calendar(model).legend).toEqual(['† does not include: card money, access not confirmed'])
-    const figure = (n: number) => dayCell(model, n).figure
-    for (const n of [15, 16, 17]) {
-      const f = figure(n)
-      expect(f?.kind === 'money' ? f.lines : []).toEqual(['does not include: card money, access not confirmed'])
-    }
-    expect(dayCell(model, 17).tags).toEqual(['First short day', 'After the plan ends'])
+    const dec14 = dayCell(model, 14).figure
+    expect(dec14?.kind === 'money' ? dec14.lines : []).toEqual(['does not include: card money, access not confirmed'])
+    // Money runs short on Dec 17, after the plan. The paper draws the plan's days only, so Dec 15 to Dec 17 have no figure.
+    const cells = calendar(model).weeks.flat()
+    expect(cells.filter((cell) => cell.figure !== null)).toHaveLength(14)
+    expect(cells.some((cell) => cell.tags.includes('First short day'))).toBe(false)
+    expect(cells.some((cell) => cell.tags.includes('After the plan ends'))).toBe(false)
+    for (const n of [15, 16, 17]) expect(() => dayCell(model, n)).toThrow(`no cell ${n}`)
   })
 
   test("CS3 Dana: the return lines and the Check line are today's", () => {

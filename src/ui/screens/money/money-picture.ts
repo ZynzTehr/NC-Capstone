@@ -7,6 +7,8 @@ import {
   debitLine,
   feeLine,
   dayLabel,
+  dayOf,
+  numberedDayLabel,
   describeHowLong,
   forecast,
   formatAmount,
@@ -26,6 +28,7 @@ import {
   type CalendarDebit,
   type CalendarFee,
   type CalendarGrid,
+  type CalendarThrough,
   type CostId,
   type DatedCost,
   type DebitLine,
@@ -75,8 +78,6 @@ export type DayPanel = {
   debitsTotal: MoneyText
   /** The combined money at the end of the day. */
   moneyLeft: MoneyText
-  /** W23 on a day after the plan, else null. */
-  afterPlan: string | null
   /** W20 when no cost is due, else null. */
   noCosts: string | null
   debits: PanelDebit[]
@@ -110,6 +111,9 @@ export type MoneyPicture = {
   /** Set only when firstShort is null. */
   noShortLine: string | null
   pocketShort: PictureFigure | null
+  /** The first short day when it falls after the plan end, under "How long it lasts": its day, its figure and the lines
+   *  that figure carries. Null when no day is short, or the first short day is inside the plan, where the lead holds it. */
+  firstShortAfterPlan: PictureFigure | null
   /** How long my money lasts, in the words the week sheet prints too. */
   howLong: HowLongText
   unresolved: string[]
@@ -195,7 +199,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 /** The example's note shows only while the session still equals the example that was loaded. */
 function notePart(session: Session): string | null {
   // Printing a sheet locks Day 1, which changes no figure, so the lock is not an edit.
-  const unlocked: Session = { ...session, dayOneLocked: false }
+  const unlocked: Session = { ...session, dayOneLocked: false, planLengthUnsure: false }
   if (session.fictional === 'dana') return sameValue(unlocked, danaExampleSession) ? DANA_NOTE : null
   if (session.fictional === 'renee') return sameValue(unlocked, reneeExampleSession) ? RENEE_NOTE : null
   return null
@@ -219,8 +223,8 @@ export const COVERS_ONLY = 'Covers the costs you listed only.'
 export const NOT_ALL_CLEAR = 'Not an all-clear.'
 export const CALENDAR_HEADING = 'Money left at the end of each day'
 export const NO_COSTS_THIS_DAY = 'No costs this day.'
-export const AFTER_THE_PLAN = 'After the plan ends'
 export const PAY_EXPECTED_TAG = 'Pay expected, not counted'
+export const FIRST_SHORT_AFTER_PLAN = 'First short day after the plan'
 
 function noShortFor(result: ForecastResult): string {
   switch (result.endBalance.kind) {
@@ -260,8 +264,11 @@ function zeroInEffect(session: Session, end: Projected): string | null {
   return agreed && zero ? timingRequestWords.zeroInEffect : null
 }
 
-/** Null when the session has no plan or no snapshot. */
+/** Null when the session has no plan or no snapshot. When the plan length came from "I'm not sure" on Enter
+ *  (`planLengthUnsure`), the calendar and the list run to the first short day, with no mark of a plan end. Otherwise
+ *  they show the plan's own days. */
 export function moneyPicture(session: Session): MoneyPicture | null {
+  const through: CalendarThrough = session.planLengthUnsure ? 'firstShort' : 'plan'
   const input = toForecastInput(session)
   if (input === null) return null
   const result = forecast(input)
@@ -270,6 +277,8 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   const label = (id: CostId): string => session.costs.find((cost) => cost.id === id)?.label ?? id
   const money = (value: Projected): MoneyText => formatMoney(value, label)
   const at = (date: string): string => dayLabel(plan, date)
+  // The days the calendar draws keep their number past the plan end, under "I'm not sure".
+  const drawnAt = (date: string): string => (through === 'firstShort' ? numberedDayLabel(plan, date) : at(date))
   const dayEntry = (date: string) => result.days.find((entry) => entry.date === date)
   const snapshot = input.snapshot
   const time = session.snapshot?.time ?? null
@@ -319,7 +328,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
         ]
 
   const fore = howLong(input)
-  const daysList = calendarDays(input)
+  const daysList = calendarDays(input, through)
   const cashKnown = snapshot.cash.kind === 'known'
   // What the lead can say. No figure with no cash, or no cost and no short day, is "I can't tell yet."
   let noShortLine = firstShort === null ? noShortFor(result) : null
@@ -341,8 +350,21 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   }
   const payOn =
     session.income !== null && session.income.expectedOn.kind === 'known' ? session.income.expectedOn.date : null
-  const calendar = draw ? calendarGrid(input, payOn, label) : null
+  const calendar = draw ? calendarGrid(input, payOn, label, through) : null
   const how = describeHowLong(fore, plan, label, session.costs.length)
+  // The lead's figure stops at the plan end. A first short day after it is told here, in the figure the count found.
+  let firstShortAfterPlan: PictureFigure | null = null
+  if (
+    !session.planLengthUnsure &&
+    fore !== null &&
+    fore.outcome.kind === 'short' &&
+    dayOf(plan, fore.outcome.firstShort.date) === null
+  ) {
+    firstShortAfterPlan = {
+      label: `${FIRST_SHORT_AFTER_PLAN}: ${at(fore.outcome.firstShort.date)}`,
+      money: money(fore.outcome.projected),
+    }
+  }
   const payLines = pay
   const panels: DayPanel[] = []
   if (calendar !== null && daysList !== null) {
@@ -352,11 +374,10 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       if (entry === undefined) continue
       panels.push({
         date: cell.date,
-        heading: at(cell.date),
+        heading: drawnAt(cell.date),
         moneyAvailable: money(entry.available),
         debitsTotal: formatDebits(entry.debitTotal, label),
         moneyLeft: cell.figure,
-        afterPlan: cell.afterPlan ? AFTER_THE_PLAN : null,
         noCosts: entry.debits.length === 0 && entry.fees.length === 0 ? NO_COSTS_THIS_DAY : null,
         debits: panelDebits(cell.date, entry.fees, entry.debits, input),
         pay: cell.payExpected ? payLines : null,
@@ -378,6 +399,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     firstShort,
     noShortLine,
     pocketShort,
+    firstShortAfterPlan,
     howLong: how,
     unresolved: result.unresolved.map((entry) => `${label(entry.costId)}: ${unresolvedWords[entry.why]}.`),
     countedLabel: `Counted on ${at(snapshot.asOf)}${time === null ? '' : `, ${time}`}`,
@@ -399,7 +421,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     listDays:
       calendar === null || daysList === null
         ? []
-        : daysList.map((entry) => ({ label: at(entry.date), money: money(entry.combined) })),
+        : daysList.map((entry) => ({ label: drawnAt(entry.date), money: money(entry.combined) })),
     panels,
     defaultDay: firstShortCell?.date ?? firstDayCell?.date ?? null,
     tray: {

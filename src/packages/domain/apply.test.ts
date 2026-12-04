@@ -101,6 +101,26 @@ describe('plan and snapshot', () => {
     expect(rejected(emptySession, { type: 'lockDayOne' })).toEqual({ kind: 'noPlan' })
   })
 
+  it('E46b the unsure plan length: set by the plan command, carried by the others, ended by a new plan', () => {
+    const unsure = ok(emptySession, { type: 'setPlan', start: '2026-12-01', lengthDays: 14, unsure: true }).session
+    expect(emptySession.planLengthUnsure).toBe(false)
+    expect(unsure.planLengthUnsure).toBe(true)
+    // Locking Day 1, a snapshot and a cost carry it along.
+    const carried = withCost(
+      ok(ok(unsure, { type: 'setSnapshot', snapshot: snap() }).session, { type: 'lockDayOne' }).session,
+      cost(),
+    )
+    expect(carried.planLengthUnsure).toBe(true)
+    // A plan command without the flag, a 21 day plan, an extension, an example and a clear end it.
+    expect(ok(unsure, { type: 'setPlan', start: '2026-12-01', lengthDays: 14 }).session.planLengthUnsure).toBe(false)
+    expect(
+      ok(unsure, { type: 'setPlan', start: '2026-12-01', lengthDays: 21, unsure: true }).session.planLengthUnsure,
+    ).toBe(false)
+    expect(ok(unsure, { type: 'extendPlan' }).session.planLengthUnsure).toBe(false)
+    expect(ok(unsure, { type: 'loadExample', example: 'dana' }).session.planLengthUnsure).toBe(false)
+    expect(ok(unsure, { type: 'clear' }).session.planLengthUnsure).toBe(false)
+  })
+
   it('E47 start in use', () => {
     const session = withCost(planned(), cost({ schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-09' } } }))
     expect(rejected(session, { type: 'setPlan', start: '2026-12-02', lengthDays: 14 })).toEqual({

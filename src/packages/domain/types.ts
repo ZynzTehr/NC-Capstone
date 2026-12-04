@@ -163,6 +163,10 @@ export type Session = {
   fictional: ExampleId | null
   plan: PlanWindow | null
   dayOneLocked: boolean
+  /** True when the plan length came from "I'm not sure" on Enter: a 14 day plan whose calendar runs to the first short
+   *  day. It is memory only and is carried by every command except `setPlan`, which sets it, `extendPlan`, `loadExample`
+   *  and `clear`, which end it. Paper does not carry it, so a session rebuilt from paper has it false. */
+  planLengthUnsure: boolean
   snapshot: MoneySnapshot | null
   costs: DatedCost[]
   withdrawals: Withdrawal[]
@@ -199,7 +203,7 @@ export type PastAnswerInput = { costId: CostId; date: LocalDate; answer: PastAns
 export type WithdrawalAnswer = { id: WithdrawalId; reflected: boolean }
 
 export type Command =
-  | { type: 'setPlan'; start: LocalDate; lengthDays: 14 | 21 }
+  | { type: 'setPlan'; start: LocalDate; lengthDays: 14 | 21; unsure?: boolean }
   | { type: 'lockDayOne' }
   | { type: 'setSnapshot'; snapshot: SnapshotInput }
   | { type: 'replaceSnapshot'; asOf: LocalDate; snapshot: SnapshotInput } // built in ticket 05

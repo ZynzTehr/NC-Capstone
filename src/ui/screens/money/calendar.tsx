@@ -19,8 +19,8 @@ const WEEKDAYS = [
   ['Sat', 'Saturday'],
 ] as const
 
-const KEY: string[] = ['First short day', 'Short', 'Pay expected, not counted', 'After the plan ends', 'One-off cost']
-const KEY_MARKS = ['firstShort', 'short', 'pay', 'after', 'oneOff'] as const
+const KEY: string[] = ['First short day', 'Short', 'Pay expected, not counted', 'One-off cost']
+const KEY_MARKS = ['firstShort', 'short', 'pay', 'oneOff'] as const
 
 export function CalendarKey(): ReactElement {
   return (
@@ -40,7 +40,6 @@ function cellClass(cell: GridCell, selected: boolean): string {
   if (cell.kind !== 'day') parts.push(styles.muted)
   if (cell.short) parts.push(styles.short)
   if (cell.firstShort) parts.push(styles.firstShort)
-  if (cell.afterPlan) parts.push(styles.after)
   if (selected) parts.push(styles.selected)
   return parts.join(' ')
 }

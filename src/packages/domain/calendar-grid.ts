@@ -1,16 +1,22 @@
 // src/packages/domain/calendar-grid.ts
 // The month grid of the money picture and of the week sheet, built once from calendarDays so that the screen and
 // the paper cannot disagree. Weeks start on Sunday.
-import { calendarDays, type CalendarDay, type CalendarDebit, type CalendarFee } from './calendar-days'
+import {
+  calendarDays,
+  type CalendarDay,
+  type CalendarDebit,
+  type CalendarFee,
+  type CalendarThrough,
+} from './calendar-days'
 import { addDays, formatDate, monthName, weekdayOf } from './dates'
 import { formatAmount, formatMoney } from './format-money'
-import { dayLabel, dayOf } from './plan-window'
+import { dayLabel, dayOf, numberedDayLabel } from './plan-window'
 import type { CostId, DatedCost, ForecastInput, LocalDate, MoneyText, Projected, UnresolvedWhy } from './types'
 import { unresolvedWords } from './words'
 
 export type GridCell = {
   date: LocalDate
-  /** before: earlier than the day the money was counted. after: later than the last figure. day: has a figure. */
+  /** before: earlier than the day the money was counted. after: later than the last day drawn. day: has a figure. */
   kind: 'before' | 'day' | 'after'
   /** The date as a cell shows it: '11', or 'Dec 1' on the first of a month (and the last of one when the grid crosses). */
   dateText: string
@@ -20,8 +26,8 @@ export type GridCell = {
   /** The combined figure is below zero. A cell that holds exactly $0 is not short. */
   short: boolean
   firstShort: boolean
+  /** The plan's last day. Always false when the grid runs to the first short day. */
   planEnd: boolean
-  afterPlan: boolean
   payExpected: boolean
   /** One-off costs of the day, written 'Contact −$15'. */
   oneOff: string[]
@@ -119,13 +125,15 @@ const MONTHS_FULL = [
   'December',
 ]
 
-/** Null when there is no figure to draw. `payOn` is the day expected pay is noted for, or null. */
+/** Null when there is no figure to draw. `payOn` is the day expected pay is noted for, or null. `through` says which
+ *  days are drawn: the plan's days, or "I'm not sure" with its run to the first short day and no mark of a plan end. */
 export function calendarGrid(
   input: ForecastInput,
   payOn: LocalDate | null,
   labelOf: (costId: CostId) => string,
+  through: CalendarThrough = 'plan',
 ): CalendarGrid | null {
-  const days = calendarDays(input)
+  const days = calendarDays(input, through)
   if (days === null) return null
   const firstDay = days[0]
   const lastDay = days[days.length - 1]
@@ -159,18 +167,22 @@ export function calendarGrid(
       const dom = Number(date.slice(8))
       const dateText = dom === 1 || (crosses && lastOfMonth(date)) ? `${monthName(date)} ${dom}` : String(dom)
       const payExpected = payOn === date
-      const afterPlan = kind === 'day' && date > planEndDate
       const first = date === shortDate
       const figure = entry === undefined ? null : formatMoney(entry.combined, labelOf)
       const cents = entry === undefined ? null : centsOf(entry.combined)
       const oneOff = entry === undefined ? [] : oneOffTexts(input, entry)
-      const label = dayOf(plan, date) === null ? `${formatDate(date)}, ${date.slice(0, 4)}` : dayLabel(plan, date)
+      // A calendar that runs on past the plan numbers every day it draws.
+      const label =
+        through === 'firstShort' && entry !== undefined
+          ? numberedDayLabel(plan, date)
+          : dayOf(plan, date) === null
+            ? `${formatDate(date)}, ${date.slice(0, 4)}`
+            : dayLabel(plan, date)
       let name = label
       if (figure !== null) {
         name += `, money left ${figure.figure}`
         if (figure.lines.length > 0) name += ', leaves something out'
         if (first) name += ', first short day'
-        if (afterPlan) name += ', after the plan ends'
       }
       if (payExpected) name += ', pay expected, not counted'
       if (oneOff.length > 0) name += `, one-off cost: ${oneOff.join('; ')}`
@@ -183,8 +195,7 @@ export function calendarGrid(
         figure,
         short: cents !== null && cents < 0,
         firstShort: first,
-        planEnd: date === planEndDate,
-        afterPlan,
+        planEnd: through === 'plan' && date === planEndDate,
         payExpected,
         oneOff,
         name,

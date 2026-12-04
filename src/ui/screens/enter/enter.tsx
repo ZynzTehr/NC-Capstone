@@ -15,7 +15,6 @@ import {
   toForecastInput,
   type CardAccess,
   type PlanWindow,
-  type Session,
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
@@ -37,7 +36,6 @@ import {
   asksReflected,
   chooseDraftLength,
   formAsOf,
-  keepUnsure,
   lockedByRequest,
   newCostDraft,
   newIncomeDraft,
@@ -99,12 +97,7 @@ export function Enter(): ReactElement {
     let base: EntryDraftSlot
     if (saved !== null && saved.session === session) base = saved
     else {
-      const rebuilt = toEntryDraft(session, todayLocal())
-      base = {
-        draft: saved === null ? rebuilt : keepUnsure(rebuilt, saved.draft, saved.unsureFor === session),
-        session,
-        added: 0,
-      }
+      base = { draft: toEntryDraft(session, todayLocal()), session, added: 0 }
     }
     if (named !== 'new') return base
     const key = nextCostKey(base.draft.costs)
@@ -220,17 +213,13 @@ export function Enter(): ReactElement {
       }
       return
     }
-    let produced: Session = session
     for (const command of result.commands) {
       const done = dispatch(command)
       if (!done.ok) {
         setSummary('This could not be saved. Check the form and try again.')
         return
       }
-      produced = done.session
     }
-    // Only the session this Review produced may keep the third choice checked when the form comes back.
-    entry.write({ ...slot, unsureFor: draft.unsure ? produced : null })
     navigate('picture')
   }
 

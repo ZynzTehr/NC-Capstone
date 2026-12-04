@@ -32,9 +32,9 @@ import {
 } from '../../../packages/domain'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
 import {
-  AFTER_THE_PLAN,
   CALENDAR_HEADING,
   CANT_TELL,
+  FIRST_SHORT_AFTER_PLAN,
   CANT_TELL_CASH,
   CANT_TELL_COST,
   COVERS_ONLY,
@@ -790,24 +790,18 @@ describe('moneyPicture, the calendar', () => {
     expect(picture.defaultDay).toBe('2026-12-11')
   })
 
-  test('CM3 session Y: 3 weeks, the dagger on each figure, one legend line', () => {
+  test('CM3 session Y: 2 weeks to Day 14, the dagger on each figure, one legend line, no day after the plan', () => {
     const picture = need(sessionY)
     expect(picture.calendar?.weeks).toHaveLength(3)
     expect(cellOf(picture, '2026-12-14').figure).toEqual({ figure: '$16', lines: [CARD_LINE] })
-    expect(cellOf(picture, '2026-12-14').afterPlan).toBe(false)
-    expect(cellOf(picture, '2026-12-15').figure?.figure).toBe('$10')
-    expect(cellOf(picture, '2026-12-15').afterPlan).toBe(true)
-    expect(cellOf(picture, '2026-12-16').figure?.figure).toBe('$4')
-    expect(cellOf(picture, '2026-12-16').name).toBe(
-      'Wed Dec 16, 2026, money left $4, leaves something out, after the plan ends',
-    )
-    const dec17 = cellOf(picture, '2026-12-17')
-    expect(dec17.figure?.figure).toBe('−$2 short')
-    expect(dec17.firstShort).toBe(true)
-    expect(dec17.afterPlan).toBe(true)
-    expect(dec17.name.endsWith('first short day, after the plan ends')).toBe(true)
+    for (const date of ['2026-12-15', '2026-12-16', '2026-12-17']) {
+      expect(cellOf(picture, date).kind).toBe('after')
+      expect(cellOf(picture, date).figure).toBeNull()
+      expect(cellOf(picture, date).firstShort).toBe(false)
+    }
+    expect(cellOf(picture, '2026-12-16').name).toBe('Wed Dec 16, 2026')
     expect(picture.legend).toEqual(['† does not include: card money, access not confirmed'])
-    expect(picture.defaultDay).toBe('2026-12-17')
+    expect(picture.defaultDay).toBe('2026-12-01')
   })
 
   test('CM4 session X: no calendar, I cannot tell yet, and Assets with the dagger', () => {
@@ -1036,7 +1030,6 @@ describe('moneyPicture, the calendar', () => {
       'Short',
       'First short day',
       'Pay expected, not counted',
-      'After the plan ends',
       'One-off cost',
       '† does not include: card money, access not confirmed',
       'Showing as a list because the calendar does not fit at this text size.',
@@ -1045,7 +1038,6 @@ describe('moneyPicture, the calendar', () => {
       '(Money leaving on this day)',
       NO_COSTS_THIS_DAY,
       'Choose cash or card',
-      AFTER_THE_PLAN,
       PAY_EXPECTED_TAG,
       'Expected pay is not in any figure on this page.',
       'Assets',
@@ -1289,7 +1281,17 @@ describe('the day panel money lines', () => {
     }
     // Dana, Renee and session Y draw a calendar, so each of those has a panel on every day with a figure.
     expect(need(danaExampleSession).panels).toHaveLength(14)
-    expect(need(sessionY).panels.length).toBeGreaterThan(14)
+    expect(need(sessionY).panels).toHaveLength(14)
+    // Not sure runs session Y to its first short day, Day 17, and its panels add up the same way.
+    const unsure = needUnsure(sessionY)
+    expect(unsure.panels).toHaveLength(17)
+    for (const panel of unsure.panels) {
+      const shown =
+        centsOfFigure(panel.moneyAvailable.figure) +
+        centsOfFigure(panel.debitsTotal.figure) -
+        centsOfFigure(panel.moneyLeft.figure)
+      expect(shown, `unsure ${panel.heading}`).toBe(0)
+    }
   })
 
   test('PD3 the first panel of a returned session starts from the counted money', () => {
@@ -1530,5 +1532,185 @@ describe('the day panel money lines', () => {
   test('PD9 the new labels pass the banned-phrase check', () => {
     for (const text of ['Money available', 'Debits', 'Money leftover'])
       expect(findBannedPhrases(text), text).toEqual([])
+  })
+})
+
+// Rows PL1 to PL9: which days the calendar and the list draw. A plan chosen as 14 or 21 days draws the plan's days only.
+// "I'm not sure" (the session's `planLengthUnsure`, set by the plan command from Enter's radio) draws Day 1 to the first short day.
+const DASH = '−'
+/** The picture with the fields that follow the days drawn set aside. */
+const withoutDays = (picture: MoneyPicture): unknown => ({
+  ...picture,
+  calendar: null,
+  listDays: [],
+  panels: [],
+  legend: [],
+  defaultDay: null,
+  firstShortAfterPlan: null,
+})
+const needUnsure = (session: Session): MoneyPicture => need({ ...session, planLengthUnsure: true })
+const drawnDates = (picture: MoneyPicture): string[] =>
+  picture.calendar?.weeks
+    .flat()
+    .filter((cell) => cell.kind === 'day')
+    .map((cell) => cell.date) ?? []
+const DEC_1_TO_14 = Array.from({ length: 14 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+
+describe('moneyPicture, the days drawn', () => {
+  test('PL1 plan chosen, money short on Day 17: the calendar, the list and the panels stop on Day 14', () => {
+    const picture = need(sessionY)
+    expect(drawnDates(picture)).toEqual(DEC_1_TO_14)
+    expect(picture.listDays).toHaveLength(14)
+    expect(picture.listDays.at(-1)).toEqual({
+      label: 'Day 14, Mon Dec 14',
+      money: { figure: '$16', lines: [CARD_LINE] },
+    })
+    expect(picture.panels.map((panel) => panel.date)).toEqual(DEC_1_TO_14)
+    expect(cellOf(picture, '2026-12-15').kind).toBe('after')
+    expect(cellOf(picture, '2026-12-15').figure).toBeNull()
+    expect(cellOf(picture, '2026-12-17').figure).toBeNull()
+    expect(cellOf(picture, '2026-12-17').name).toBe('Thu Dec 17, 2026')
+  })
+
+  test('PL2 plan chosen, first short day after the plan: no cell carries the mark, and the tray line still names the day', () => {
+    const picture = need(sessionY)
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.firstShort)).toBe(false)
+    expect(picture.defaultDay).toBe('2026-12-01')
+    expect(picture.howLong.covers).toBe('Covers your listed costs for 16 days.')
+    expect(picture.howLong.runsShort).toBe('(Money runs short Thu Dec 17)')
+    expect(picture.legend).toEqual(['† does not include: card money, access not confirmed'])
+  })
+
+  test('PL3 plan chosen, money lasts longer than the plan: the plan days only, and the tray line is as before', () => {
+    const picture = need(typed(30000, food10))
+    expect(drawnDates(picture)).toEqual(DEC_1_TO_14)
+    expect(picture.listDays).toHaveLength(14)
+    expect(picture.howLong).toEqual(V4)
+    expect(picture.firstShort).toBeNull()
+  })
+
+  test('PL4 plan chosen as 21 days: Day 1 to Day 21 and no later day', () => {
+    const session = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 21 },
+      { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'known', cents: 30000 }, card: noCard } },
+      food10,
+    )
+    const picture = need(session)
+    expect(drawnDates(picture).at(-1)).toBe('2026-12-21')
+    expect(picture.listDays).toHaveLength(21)
+    expect(picture.howLong.runsShort).toBe('(Money runs short Thu Dec 31)')
+  })
+
+  test('PL5 plan chosen, short inside the plan: the first short day is marked as before', () => {
+    const picture = need(danaExampleSession)
+    expect(cellOf(picture, '2026-12-11').firstShort).toBe(true)
+    expect(picture.listDays).toHaveLength(14)
+  })
+
+  test('PL6 not sure, short on Day 17: Day 1 to Day 17, the first short day marked, and nothing marks the plan end', () => {
+    const picture = needUnsure(sessionY)
+    expect(drawnDates(picture)).toEqual([...DEC_1_TO_14, '2026-12-15', '2026-12-16', '2026-12-17'])
+    expect(picture.listDays).toHaveLength(17)
+    expect(picture.listDays.at(-1)?.money.figure).toBe(`${DASH}$2 short`)
+    expect(picture.panels).toHaveLength(17)
+    const dec17 = cellOf(picture, '2026-12-17')
+    expect(dec17.firstShort).toBe(true)
+    expect(dec17.name).toBe('Day 17, Thu Dec 17, money left −$2 short, leaves something out, first short day')
+    expect(picture.defaultDay).toBe('2026-12-17')
+    // Every drawn day keeps its number past Day 14, in the cells, the list and the panel headings.
+    expect(picture.listDays.map((day) => day.label).slice(13)).toEqual([
+      'Day 14, Mon Dec 14',
+      'Day 15, Tue Dec 15',
+      'Day 16, Wed Dec 16',
+      'Day 17, Thu Dec 17',
+    ])
+    expect(picture.panels.map((panel) => panel.heading).slice(14)).toEqual([
+      'Day 15, Tue Dec 15',
+      'Day 16, Wed Dec 16',
+      'Day 17, Thu Dec 17',
+    ])
+    expect(cellOf(picture, '2026-12-15').name).toMatch(/^Day 15, Tue Dec 15, money left \$10/)
+    for (const cell of picture.calendar?.weeks.flat() ?? []) {
+      expect(cell.planEnd, cell.date).toBe(false)
+      expect(cell.name.toLowerCase(), cell.date).not.toContain('plan end')
+      expect(cell.name.toLowerCase(), cell.date).not.toContain('after the plan')
+    }
+    for (const panel of picture.panels)
+      expect(JSON.stringify(panel).toLowerCase(), panel.date).not.toContain('plan ends')
+  })
+
+  test('PL7 not sure, no short day within 180 days: the default 14 days', () => {
+    const picture = needUnsure(typed(180000, food10))
+    expect(drawnDates(picture)).toEqual(DEC_1_TO_14)
+    expect(picture.listDays).toHaveLength(14)
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.firstShort)).toBe(false)
+  })
+
+  test('PL8 not sure, short late: the run reaches Day 31 and stops, with no figure changed', () => {
+    const picture = needUnsure(typed(30000, food10))
+    expect(picture.listDays).toHaveLength(31)
+    expect(picture.listDays.at(-1)).toEqual({
+      label: 'Day 31, Thu Dec 31',
+      money: { figure: `${DASH}$10 short`, lines: [] },
+    })
+    expect(cellOf(picture, '2026-12-31').firstShort).toBe(true)
+    expect(picture.calendar?.caption).toBe('December 2026')
+    // The lead is the plan's: the end of Day 14.
+    expect(picture.end).toEqual(need(typed(30000, food10)).end)
+    expect(picture.howLong).toEqual(V4)
+  })
+
+  test('PL9 not sure changes only which days are drawn: every other field equals the chosen plan', () => {
+    for (const session of [sessionY, danaExampleSession, reneeExampleSession, typed(30000, food10)]) {
+      expect(withoutDays(needUnsure(session))).toEqual(withoutDays(need(session)))
+    }
+  })
+})
+
+// Rows FS1 to FS5: the first short day after the plan end is told under "How long it lasts", in its own figure row.
+describe('moneyPicture, a first short day after the plan', () => {
+  // $150 cash and Food $10 a day through the plan, and a Phone with no amount on Tue Dec 15, after the plan end.
+  const phoneAfter = typed(
+    15000,
+    food10,
+    phone({ amount: { kind: 'unknown' }, schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-15' } } }),
+  )
+
+  test('FS1 partial: the figure, its day and the line its figure carries', () => {
+    const picture = need(phoneAfter)
+    expect(picture.firstShortAfterPlan).toEqual({
+      label: 'First short day after the plan: Wed Dec 16, 2026',
+      money: { figure: `${DASH}$10 short`, lines: ['does not include: Phone, amount not known'] },
+    })
+    expect(picture.firstShort).toBeNull()
+    expect(picture.howLong.runsShort).toBe('(Money runs short Wed Dec 16)')
+  })
+
+  test("FS2 Dana's agreed $37 case: $0 at the plan end, then Tue Dec 15 at −$47", () => {
+    const picture = need(danaAgreed37Session)
+    expect(picture.end.money).toEqual({ figure: '$0', lines: [] })
+    expect(picture.firstShort).toBeNull()
+    expect(picture.firstShortAfterPlan).toEqual({
+      label: 'First short day after the plan: Tue Dec 15, 2026',
+      money: { figure: `${DASH}$47 short`, lines: [] },
+    })
+  })
+
+  test('FS3 a first short day inside the plan, no short day, and a short day under "not sure" have no such row', () => {
+    expect(need(danaExampleSession).firstShortAfterPlan).toBeNull()
+    expect(need(typed(180000, food10)).firstShortAfterPlan).toBeNull()
+    expect(needUnsure(phoneAfter).firstShortAfterPlan).toBeNull()
+  })
+
+  test('FS4 the row changes no other figure: the lead, the days and the tray line are the same', () => {
+    const picture = need(phoneAfter)
+    expect(picture.end.money).toEqual({ figure: '$10', lines: [] })
+    expect(picture.listDays).toHaveLength(14)
+    expect(picture.howLong.partialNote).toBe(howLongPartial)
+  })
+
+  test('FS5 the new label passes the banned phrases', () => {
+    expect(findBannedPhrases(FIRST_SHORT_AFTER_PLAN)).toEqual([])
   })
 })

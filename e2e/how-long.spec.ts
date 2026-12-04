@@ -12,7 +12,6 @@ import type { CostSpec } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
-const MINUS = '−'
 const HEADING = 'How long it lasts'
 const V1 = 'Covers your listed costs for 10 days.'
 const RUNS1 = '(Money runs short Fri Dec 11)'
@@ -357,7 +356,9 @@ test('EU15 partial and short after the plan: the note opens the section and the 
   await typeUnknownCard(page, [{ label: 'Food', amount: '6', when: 'Every day', first: DAY_1, permitted: 'Cash only' }])
   const how = region(page)
   await expect(how.locator('p')).toHaveText([PARTIAL, EU2, '(Money runs short Thu Dec 17)', CARRY])
-  await expect(page.getByRole('button', { name: /^Thu Dec 17, 2026/ })).toContainText(`${MINUS}$2 short`)
+  // The plan is 14 days, so the calendar stops there. "How long it lasts" is the one place that names Dec 17.
+  await expect(page.getByRole('button', { name: /^Day 14, Mon Dec 14/ })).toContainText('$16')
+  await expect(page.getByRole('button', { name: /^Thu Dec 17, 2026/ })).toHaveCount(0)
   await a11y.check('picture/partial')
   const { row } = await sheetRow(page)
   await expect(row).toContainText(`${PARTIAL} ${EU2} (Money runs short Thu Dec 17) ${CARRY}`)

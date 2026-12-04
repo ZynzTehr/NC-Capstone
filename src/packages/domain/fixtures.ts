@@ -225,6 +225,7 @@ const base: Session = {
   fictional: null,
   plan: { start: START, lengthDays: 14 },
   dayOneLocked: false,
+  planLengthUnsure: false,
   snapshot: null,
   costs: [],
   withdrawals: [],
