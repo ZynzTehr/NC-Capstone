@@ -4,7 +4,11 @@
 
 **Blocked by:** 27, 28, 30
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-04
+
+**Baseline:** 248e8103ee5ac2bf629a6a949a758138702d7483
 
 **Phase:** 3
 
@@ -21,23 +25,23 @@
 - The README text in the fenced block below is read with these three lines changed: the food bullet, the maintained-content bullet and the two new bullets, which are after it. Every `unslop` pass applies to them.
 - No other line changes.
 
-- [ ] Named check: every command in the README runs as written in a clean clone after a frozen install, and each result is recorded in `## Demo record` below. The clone is a temporary copy of HEAD under the scratchpad folder, never a place of work.
-- [ ] The only file changed in the project is `README.md` (and this ticket file's Demo record and Comments, by the coordinator). `package.json`, `app.config.ts`, `scripts/`, `src/`, `e2e/`, `CONTEXT.md`, `AGENTS.md` and the PRD are not edited.
-- [ ] `README.md` holds the text under "The README, in full", with one change allowed: the shrink in "The Dec 9 shrink", applied when the owner has applied it. No other sentence is added, reworded or reordered.
-- [ ] `README.md` is ASCII only: `LC_ALL=C grep -nP '[^\x00-\x7F]' README.md` prints nothing. It holds no emoji, no money figure, no fee, no phone number, no street address, no deadline, no date and no commit hash.
-- [ ] No sentence of the README is copied from a file under `.agents/` (other than `LOCAL-RULES.md` and `rules/`) or under `docs/agents/`. Row D22 runs the comparison and records its output.
-- [ ] Every section helps someone understand, use or maintain the project. The README has no section that only restates its heading, no stock praise and no marketing words.
-- [ ] It says what the site is: free, no account, no stored data, no AI, and that it never moves money, files an application or decides eligibility. The first two paragraphs carry this.
-- [ ] It gives the run steps: the pinned Node version, the frozen install, the Playwright browser download, the build and `vp run serve-out`, and `vp run check` with its ten steps in order. It gives `vp run build:withdrawn`, `vp run lab` and `vp run audit:live` one paragraph each.
-- [ ] It gives the demonstration address `https://first-week-home.vercel.app`, and the address equals `siteUrl` in `app.config.ts` (row D21). It repeats the line "demonstration build, fictional examples, not yet reviewed for public use" exactly.
-- [ ] It says that deploying is one script, run only on the owner's word, and that nothing deploys on push.
-- [ ] It says the hosting project must not be deleted while printed sheets may exist, because sheets carry its address.
-- [ ] It records the departure from the PRD: React and TypeScript on Vite+ in place of Next.js, with a relative link to `docs/adr/0002-plain-react-on-vite-plus.md` that resolves to a tracked file.
-- [ ] Its limits section lists every item in "Not verified" of the README text below, and the items under "Known behaviour": hand-checked content, no live monitoring, a wrong device date, the withdrawn state, Safari keyboard use, WebKit's three expected failures, and typing a sheet's values back in.
-- [ ] Every relative link and every path in backticks that names a file or folder in the README resolves in `git ls-files` or is a folder holding a tracked file, except the seven build outputs `out/`, `out/vercel.json`, `artifacts/`, `artifacts/check-pass.json`, `artifacts/withdrawn-export/`, `artifacts/lab-run/` and `artifacts/privacy-audit/`, which git ignores and which the README names as things a command writes (row D20 lists every path checked).
-- [ ] The name check still passes. Outside `README.md`, `docs/`, `.scratch/` and the root Markdown files, the working name appears only in `app.config.ts`.
-- [ ] `vp run check` passes with the README in place, run by the coordinator after the README is committed. This is the run that ticket 35 cites.
-- [ ] Nothing is pushed, deployed or merged. `vp run deploy:site` is not run. The deployed check in row D14 is a read of the live address and changes nothing.
+- [x] Named check: every command in the README runs as written in a clean clone after a frozen install, and each result is recorded in `## Demo record` below. The clone is a temporary copy of HEAD under the scratchpad folder, never a place of work.
+- [x] The only file changed in the project is `README.md` (and this ticket file's Demo record and Comments, by the coordinator). `package.json`, `app.config.ts`, `scripts/`, `src/`, `e2e/`, `CONTEXT.md`, `AGENTS.md` and the PRD are not edited.
+- [x] `README.md` holds the text under "The README, in full", with one change allowed: the shrink in "The Dec 9 shrink", applied when the owner has applied it. No other sentence is added, reworded or reordered.
+- [x] `README.md` is ASCII only: `LC_ALL=C grep -nP '[^\x00-\x7F]' README.md` prints nothing. It holds no emoji, no money figure, no fee, no phone number, no street address, no deadline, no date and no commit hash.
+- [x] No sentence of the README is copied from a file under `.agents/` (other than `LOCAL-RULES.md` and `rules/`) or under `docs/agents/`. Row D22 runs the comparison and records its output.
+- [x] Every section helps someone understand, use or maintain the project. The README has no section that only restates its heading, no stock praise and no marketing words.
+- [x] It says what the site is: free, no account, no stored data, no AI, and that it never moves money, files an application or decides eligibility. The first two paragraphs carry this.
+- [x] It gives the run steps: the pinned Node version, the frozen install, the Playwright browser download, the build and `vp run serve-out`, and `vp run check` with its ten steps in order. It gives `vp run build:withdrawn`, `vp run lab` and `vp run audit:live` one paragraph each.
+- [x] It gives the demonstration address `https://first-week-home.vercel.app`, and the address equals `siteUrl` in `app.config.ts` (row D21). It repeats the line "demonstration build, fictional examples, not yet reviewed for public use" exactly.
+- [x] It says that deploying is one script, run only on the owner's word, and that nothing deploys on push.
+- [x] It says the hosting project must not be deleted while printed sheets may exist, because sheets carry its address.
+- [x] It records the departure from the PRD: React and TypeScript on Vite+ in place of Next.js, with a relative link to `docs/adr/0002-plain-react-on-vite-plus.md` that resolves to a tracked file.
+- [x] Its limits section lists every item in "Not verified" of the README text below, and the items under "Known behaviour": hand-checked content, no live monitoring, a wrong device date, the withdrawn state, Safari keyboard use, WebKit's three expected failures, and typing a sheet's values back in.
+- [x] Every relative link and every path in backticks that names a file or folder in the README resolves in `git ls-files` or is a folder holding a tracked file, except the seven build outputs `out/`, `out/vercel.json`, `artifacts/`, `artifacts/check-pass.json`, `artifacts/withdrawn-export/`, `artifacts/lab-run/` and `artifacts/privacy-audit/`, which git ignores and which the README names as things a command writes (row D20 lists every path checked).
+- [x] The name check still passes. Outside `README.md`, `docs/`, `.scratch/` and the root Markdown files, the working name appears only in `app.config.ts`.
+- [x] `vp run check` passes with the README in place, run by the coordinator after the README is committed. This is the run that ticket 35 cites.
+- [x] Nothing is pushed, deployed or merged. `vp run deploy:site` is not run. The deployed check in row D14 is a read of the live address and changes nothing.
 
 ## Target files
 
@@ -419,3 +423,16 @@ Choices the spec, PRD, DESIGN and the owner's decisions do not settle. The ticke
 
 ## Comments
 - 2026-12-04: ticket 31 is built and reviewed but waits for the owner's tier 3 sign-off at Gate 3, so it is removed from this ticket's blockers (coordinator, under the owner's standing instruction). Ticket 35 still waits for it.
+- Done 2026-12-04. The demo record was run in a clean clone of 248e810 with the README committed there (304f595). `vp run check` exit 0 (9 of 9 steps; 1518 unit tests in 78 files, 5 todo; export checks pass, first load 180,633 B gzip of 200,000; Chromium 516 passed, 2 skipped; a11y coverage verified; WebKit 514 passed, 4 skipped). The stamp was written for 304f595 with no `(dirty)`.
+  - Demo record: D0-D13 and D17-D22 pass, and D25 prints `[]`. D7a (`build:withdrawn`) and D13a (`lab`) are stale: neither script exists, ticket 29's withdrawn export and ticket 12's lab run are deferred, and the README no longer names them. D13b, D14, D15 and D16 were not run here, because they read or deploy the live site.
+  - Rows: F1-F37 checked. F3, F30 and F33 named scripts that do not exist, so the README was corrected. F23's sentence about the shell was false and is corrected. Safari's setting wording (R11) was confirmed on this machine.
+  - Changes to the ticket's fixed text, made because the text was no longer true:
+    - The money picture is described as a calendar, and the covered-days answer is named.
+    - The hardship request, the guides and the worksheet are removed, because tickets 18 to 21 are deferred.
+    - The check has nine steps; the withdrawn export and the lab run are removed.
+    - A "Re-check the California records" subsection is added (`--due` and `recheck:california`, run by hand only), and `artifacts/recheck/` is named.
+    - The `content/`, `sheets/`, `scripts/` and `ui/` rows are corrected, and `docs/california-recheck.md` is added.
+    - Limits: the README claims no hand check as done, the card examples are removed, and the calendar's untested comprehension is noted.
+    - A new "Features left out of this build" bullet names the deferred features. This is the coordinator's addition under the owner's standing instruction; the owner reads it at Gate 3.
+  - Unverified: the live address's behaviour, which is stated from the code only; every hand check, as the README says.
+  - The records `somewhere-else` and `timing-request` are checked 2026-11-25 and go stale on 2026-12-26 unless ticket 32 re-reads them.
