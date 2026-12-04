@@ -5,7 +5,7 @@ import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
-import { DAY_1, addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
+import { DANA_COSTS, DAY_1, addCost, amountIn, press, typeBalances, typePay } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
 import { chooseAnswer, openRequest, typeSplit } from './support/typed-request.ts'
 import type { CostSpec } from './support/typed-dana.ts'
@@ -564,12 +564,111 @@ test('CB20 not sure: Day 1 to the first short day, Dec 17, and nothing marks a p
   await a11y.check('picture/partial')
 })
 
-test('CB21 not sure with no short day in 180 days: the default 14 days', async ({ page, a11y }) => {
+test('CB21 not sure with no short day in 180 days: all 180 days, Day 1 to Day 180', async ({ page, a11y }) => {
   await typeUnknownCard(page, [{ label: 'Phone', amount: '20', day: DAY_1, permitted: 'Cash only' }], UNSURE)
-  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  const table = page.getByRole('table', { name: `${CAPTION}, December 2026 to May 2027`, exact: true })
+  await expect(table.getByRole('button')).toHaveCount(180)
+  await expect(table.getByRole('button').first()).toHaveAccessibleName(/^Day 1, Tue Dec 1/)
+  await expect(table.getByRole('button').last()).toHaveAccessibleName(/^Day 180, Sat May 29/)
   await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: ENDS })).toHaveCount(0)
   await a11y.check('picture/partial')
+})
+
+test('CB21b 180 days drawn: no sideways scroll at 320 wide in the calendar or the list, and the list holds 180 rows', async ({
+  page,
+  a11y,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await typeUnknownCard(page, [{ label: 'Phone', amount: '20', day: DAY_1, permitted: 'Cash only' }], UNSURE)
+  const sideways = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  // With the dagger in every figure the cells may not hold them at 320, and then the list stands in. Either way, 180 days.
+  const asCalendar = page.getByRole('table', { name: `${CAPTION}, December 2026 to May 2027`, exact: true })
+  await expect(asCalendar.or(list(page))).toBeVisible()
+  expect(await sideways()).toBe(0)
+  if (await asCalendar.isVisible()) {
+    await expect(asCalendar.getByRole('button')).toHaveCount(180)
+    await page.getByRole('button', { name: 'Show as a list' }).click()
+  }
+  const rows = list(page).locator('tbody tr')
+  await expect(rows).toHaveCount(180)
+  await expect(rows.first()).toContainText('Day 1, Tue Dec 1')
+  await expect(rows.last()).toContainText('Day 180, Sat May 29')
+  expect(await sideways()).toBe(0)
+  // The axe fixture runs this picture at 320, 1280 and 640 with 200 percent text, with a label from the closed list.
+  await a11y.check('picture/partial')
+})
+
+test('CB21c 180 days drawn with no dagger: at 320 the calendar or the list holds all 180, and nothing scrolls sideways', async ({
+  page,
+  a11y,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const counter = entryCounter()
+  await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
+  await typeBalances(page, counter, '2000', null)
+  await addCost(page, counter, { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  const sideways = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const asCalendar = page.getByRole('table', { name: `${CAPTION}, December 2026 to May 2027`, exact: true })
+  await expect(asCalendar.or(list(page))).toBeVisible()
+  expect(await sideways()).toBe(0)
+  if (await asCalendar.isVisible()) {
+    await expect(asCalendar.getByRole('button')).toHaveCount(180)
+    await expect(asCalendar.getByRole('button').last()).toHaveAccessibleName(/^Day 180, Sat May 29, money left \$200/)
+    const crowded = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('[data-cell-inner]')].filter(
+          (element) => element.scrollWidth > element.clientWidth + 1,
+        ).length,
+    )
+    expect(crowded).toBe(0)
+    await page.getByRole('button', { name: 'Show as a list' }).click()
+  }
+  await expect(list(page).locator('tbody tr')).toHaveCount(180)
+  expect(await sideways()).toBe(0)
+  await a11y.check('picture/filled')
+})
+
+test('CB28 pay expected after the last drawn day: no pay cell, no extra row, the grid does not grow, the pay stays listed', async ({
+  page,
+  a11y,
+}) => {
+  await loadExample(page, 'Dana')
+  // Dana's pay is expected on Tue Dec 15. Her plan ends on Mon Dec 14.
+  const table = calendar(page)
+  await expect(table.locator('tbody td')).toHaveCount(21)
+  await expect(table.getByRole('button')).toHaveCount(14)
+  await expect(table.getByText(/^Pay/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /pay expected/i })).toHaveCount(0)
+  await expect(page.getByText('Expected on: Tue Dec 15, 2026', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Show as a list' }).click()
+  await expect(list(page).locator('tbody tr')).toHaveCount(14)
+  await expect(list(page)).not.toContainText(/Dec 15|pay/i)
+  await a11y.check('picture/filled')
+})
+
+test('CB29 pay expected on a drawn day is marked on that day only', async ({ page, a11y }) => {
+  await openStart(page)
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const counter = entryCounter()
+  await typeBalances(page, counter, '140', '38')
+  await typePay(page, counter, '2026-12-09')
+  for (const spec of DANA_COSTS) await addCost(page, counter, spec)
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  await expect(calendar(page).getByText(/^Pay/)).toHaveCount(1)
+  await expect(day(page, 'Day 9, Wed Dec 9')).toHaveAccessibleName(/pay expected, not counted$/)
+  await expect(page.getByRole('button', { name: /pay expected/i })).toHaveCount(1)
+  await a11y.check('picture/filled')
 })
 
 test('CB22 not sure stays through a second Review, and a Review with 14 days ends it', async ({ page, a11y }) => {

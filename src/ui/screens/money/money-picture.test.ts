@@ -778,7 +778,9 @@ describe('moneyPicture, the calendar', () => {
     expect(dec14.planEnd).toBe(true)
     const dec15 = cellOf(picture, '2026-12-15')
     expect(dec15.kind).toBe('after')
-    expect(dec15.payExpected).toBe(true)
+    // Dec 15 is the day pay is expected, but the plan has 14 days: a cell that is not a drawn day carries no mark.
+    expect(dec15.payExpected).toBe(false)
+    expect(dec15.name).toBe('Tue Dec 15, 2026')
     expect(dec15.figure).toBeNull()
     for (const date of ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']) {
       expect(cellOf(picture, date).kind).toBe('after')
@@ -1640,11 +1642,41 @@ describe('moneyPicture, the days drawn', () => {
       expect(JSON.stringify(panel).toLowerCase(), panel.date).not.toContain('plan ends')
   })
 
-  test('PL7 not sure, no short day within 180 days: the default 14 days', () => {
+  test('PL7 not sure, no short day within 180 days: all 180 days, Day 1 to Day 180', () => {
     const picture = needUnsure(typed(180000, food10))
-    expect(drawnDates(picture)).toEqual(DEC_1_TO_14)
-    expect(picture.listDays).toHaveLength(14)
+    const dates = drawnDates(picture)
+    expect(dates).toHaveLength(180)
+    expect(dates[0]).toBe('2026-12-01')
+    expect(dates.at(-1)).toBe('2027-05-29')
+    expect(picture.listDays).toHaveLength(180)
+    expect(picture.listDays.at(-1)?.label).toBe('Day 180, Sat May 29')
+    expect(picture.panels).toHaveLength(180)
+    expect(picture.calendar?.caption).toBe('December 2026 to May 2027')
     expect(picture.calendar?.weeks.flat().some((cell) => cell.firstShort)).toBe(false)
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.planEnd)).toBe(false)
+  })
+
+  test('PL10 pay expected after the drawn days: no pay cell, the grid ends on the last drawn day, the pay stays in its section', () => {
+    // Dana's plan is Dec 1 to Dec 14. Pay on Tue Dec 15 is the next day, in the last week of the grid.
+    const picture = need(withPay(danaExampleSession, '2026-12-15'))
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.payExpected)).toBe(false)
+    expect(picture.calendar?.weeks.flat().some((cell) => cell.name.includes('pay expected'))).toBe(false)
+    expect(picture.panels.every((panel) => panel.pay === null)).toBe(true)
+    expect(picture.listDays.map((day) => day.label)).toEqual(need(danaExampleSession).listDays.map((day) => day.label))
+    expect(picture.pay[0]).toBe('Expected on: Tue Dec 15, 2026')
+    // The pay marker does not move the grid: the same weeks as with no pay at all.
+    expect(picture.calendar?.weeks.map((week) => week.map((cell) => cell.date))).toEqual(
+      need(danaExampleSession).calendar?.weeks.map((week) => week.map((cell) => cell.date)),
+    )
+  })
+
+  test('PL11 not sure with pay on a drawn day marks it, and pay after the last drawn day marks nothing', () => {
+    // Dana is short on Day 11 (Dec 11), where "not sure" stops.
+    const on = needUnsure(withPay(danaExampleSession, '2026-12-09'))
+    expect(cellOf(on, '2026-12-09').payExpected).toBe(true)
+    const after = needUnsure(withPay(danaExampleSession, '2026-12-12'))
+    expect(after.calendar?.weeks.flat().some((cell) => cell.payExpected)).toBe(false)
+    expect(drawnDates(after).at(-1)).toBe('2026-12-11')
   })
 
   test('PL8 not sure, short late: the run reaches Day 31 and stops, with no figure changed', () => {

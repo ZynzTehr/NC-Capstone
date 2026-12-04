@@ -329,9 +329,11 @@ describe('weekSheet', () => {
     const [first, second] = block.weeks[0] ?? []
     expect(first).toEqual({ date: null, figure: null, tags: [], actualLine: false })
     expect(second).toEqual({ date: null, figure: null, tags: [], actualLine: false })
-    // Dec 15 is the day pay is expected, after the last figure: a tag and no write-in line.
+    // Dec 15 is the day pay is expected, after the last figure. It is not a drawn day, so it carries no tag and no
+    // write-in line. The pay stays in the Assets section.
     const trailing = block.weeks[2]?.[2]
-    expect(trailing).toEqual({ date: '15', figure: null, tags: ['Pay expected, not counted'], actualLine: false })
+    expect(trailing).toEqual({ date: '15', figure: null, tags: [], actualLine: false })
+    expect(block.weeks.flat().some((cell) => cell.tags.includes('Pay expected, not counted'))).toBe(false)
     expect(dayCell(dana, 1).tags).toEqual(['Contact −$15'])
   })
 

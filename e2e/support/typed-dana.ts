@@ -46,11 +46,11 @@ export async function typeBalances(page: Page, c: EntryCounter, cash: string, ca
   }
 }
 
-export async function typePay(page: Page, c: EntryCounter): Promise<void> {
+export async function typePay(page: Page, c: EntryCounter, date = '2026-12-15'): Promise<void> {
   await press(page, 'Add pay I expect')
   const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
   await c.select(page.getByLabel('Day I expect it', { exact: true }), 'Another date')
-  await c.fill(page.getByLabel('Date I expect it', { exact: true }), '2026-12-15')
+  await c.fill(page.getByLabel('Date I expect it', { exact: true }), date)
   await c.check(pay.getByRole('group', { name: 'Amount', exact: true }).getByRole('checkbox', { name: "I don't know" }))
   await c.select(page.getByLabel('Day I can use it', { exact: true }), "I don't know")
   await c.check(

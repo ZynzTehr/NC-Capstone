@@ -161,10 +161,13 @@ describe('calendarDays', () => {
     expect(formatMoney(need(days[10] ?? null).combined, labelOf(danaOriginal)).figure).toBe('−$7 short')
   })
 
-  test('CD9 session N, not sure, no short day in the 180: the default 14 days', () => {
+  test('CD9 session N, not sure, no short day in the 180: all 180 days, Day 1 to Day 180', () => {
     const input = plain({ cash: cashOf(10000), costs: [phone] })
     const days = need(calendarDays(input, 'firstShort'))
-    expect(days.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+    expect(days).toHaveLength(180)
+    expect(days.map((d) => d.day)).toEqual(Array.from({ length: 180 }, (_, i) => i + 1))
+    expect(days[0]?.date).toBe('2026-12-01')
+    expect(days[179]?.date).toBe('2027-05-29')
   })
 
   test('CD10 not sure, short late: $1,000 and Food $10 a day runs short on Day 101 and the run stops there', () => {
@@ -177,8 +180,19 @@ describe('calendarDays', () => {
     expect(need(calendarDays(input))).toHaveLength(14)
   })
 
-  test('CD11 not sure, no short day within the 180 days: the default 14 days, not 180', () => {
+  test('CD11 not sure, no short day within the 180 days: 180 days, and the chosen 14 stays 14', () => {
     const input = plain({ cash: cashOf(200000), costs: [food(1000)] })
-    expect(need(calendarDays(input, 'firstShort'))).toHaveLength(14)
+    const days = need(calendarDays(input, 'firstShort'))
+    expect(days).toHaveLength(180)
+    expect(days.at(-1)?.day).toBe(180)
+    expect(formatMoney(need(days[179] ?? null).combined, labelOf(input)).figure).toBe('$200')
+    expect(need(calendarDays(input))).toHaveLength(14)
+  })
+
+  test('CD12 not sure, money runs short on Day 181: no short day in the 180 counted, so 180 days and none past it', () => {
+    const input = plain({ cash: cashOf(180000), costs: [food(1000)] })
+    const days = need(calendarDays(input, 'firstShort'))
+    expect(days).toHaveLength(180)
+    expect(formatMoney(need(days[179] ?? null).combined, labelOf(input)).figure).toBe('$0')
   })
 })

@@ -166,7 +166,8 @@ export function calendarGrid(
       const kind: GridCell['kind'] = entry !== undefined ? 'day' : date < firstDay.date ? 'before' : 'after'
       const dom = Number(date.slice(8))
       const dateText = dom === 1 || (crosses && lastOfMonth(date)) ? `${monthName(date)} ${dom}` : String(dom)
-      const payExpected = payOn === date
+      // Pay is marked only on a day the calendar draws. The grid never runs on to reach it.
+      const payExpected = entry !== undefined && payOn === date
       const first = date === shortDate
       const figure = entry === undefined ? null : formatMoney(entry.combined, labelOf)
       const cents = entry === undefined ? null : centsOf(entry.combined)

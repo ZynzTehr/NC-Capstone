@@ -41,8 +41,8 @@ function oneOffDates(input: ForecastInput, cost: DatedCost): LocalDate[] {
 }
 
 /** Which days a calendar draws. 'plan' is a plan length the person chose, 14 or 21 days: the plan's own days and no
- *  more. 'firstShort' is "I'm not sure": every day to the first combined short day, never past Day 180, or the plan's
- *  own days when no day is short within the 180. */
+ *  more. 'firstShort' is "I'm not sure": every day to the first combined short day, or every one of the 180 days
+ *  counted when no day is short within them. */
 export type CalendarThrough = 'plan' | 'firstShort'
 
 /** One entry per day from the day the money was counted through the last day `through` names. Null when the combined
@@ -52,7 +52,11 @@ export function calendarDays(input: ForecastInput, through: CalendarThrough = 'p
   if (run.usableTotal.kind === 'unavailable') return null
   const short = scanShortfalls(run.days).firstShortDay
   const lastDay =
-    through === 'firstShort' && short !== null ? Math.min(LOOK_AHEAD_DAYS, short.day) : input.window.lengthDays
+    through === 'plan'
+      ? input.window.lengthDays
+      : short !== null
+        ? Math.min(LOOK_AHEAD_DAYS, short.day)
+        : LOOK_AHEAD_DAYS
   return run.days
     .filter((d) => d.day <= lastDay)
     .map((d) => {
