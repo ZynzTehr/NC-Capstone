@@ -19,7 +19,7 @@ export const STATES = [
   'outside-link',
 ] as const
 
-const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm'] as const
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n'] as const
 const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   a: 'The screen has no field or action that can fail.',
   b: 'The screen shows no money figure.',
@@ -32,6 +32,7 @@ const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   j: 'This page has one state, its outside link.',
   k: 'With no work held, the error screen is the state error.',
   m: 'Its ticket is deferred: the screen or the export it needs is not built.',
+  n: 'The screen opens only when the session is empty, so it has no fictional state.',
 }
 export const REASONS: Record<string, string> = REASON_TEXT
 
@@ -64,6 +65,7 @@ const ROWS: Record<string, string> = {
   clear: 'v v b c a v d d e f',
   about: 'v v b c a v d d e f',
   examples: 'v v b c a v d d e f',
+  guided: 'v v v v v n d d e f',
   'error-screen': 'k v b c v v d d e f',
   fallback: 'j j j j j j j j j v',
 }

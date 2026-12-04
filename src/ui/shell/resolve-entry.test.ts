@@ -57,7 +57,7 @@ describe('H1 to H10 resolveEntry', () => {
 })
 
 describe('the closed screen list', () => {
-  test('lists the 17 ids of the table, in order, then the one this build adds', () => {
+  test('lists the 17 ids of the table, in order, then the two this build adds', () => {
     expect([...SCREEN_IDS]).toEqual([
       'start',
       'enter',
@@ -77,6 +77,7 @@ describe('the closed screen list', () => {
       'clear',
       'about',
       'examples',
+      'guided',
     ])
   })
   test('isScreenId accepts the ids and nothing else', () => {
@@ -84,7 +85,7 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, about, enter, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update and week-sheet', () => {
+  test('this build registers start, about, enter, guided, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update and week-sheet', () => {
     expect(Object.keys(screens).toSorted()).toEqual([
       'about',
       'clear',
@@ -93,6 +94,7 @@ describe('the closed screen list', () => {
       'enter',
       'examples',
       'food',
+      'guided',
       'picture',
       'record',
       'request',
@@ -129,6 +131,28 @@ describe('the closed screen list', () => {
     expect(screens.start?.title).toBe('Start')
     expect(screens.about?.title).toBe('About and limits')
     expect(screens.record?.title).toBe('Record what happened')
+  })
+})
+
+const show = (session: typeof emptySession) => screens.guided?.canShow({ subject: emptySubject, session })
+
+describe('the guided start, rows GL3 to GL5 of ticket 43', () => {
+  const state = { app: true, screen: 'guided', load: 'L1' }
+  const held = {
+    subject: emptySubject,
+    session: { ...emptySession, plan: { start: '2026-12-01', lengthDays: 14 } as const },
+  }
+  test('GL3 a guided entry with an empty session is shown, and with work in the session opens Start', () => {
+    expect(resolveEntry(state, 'L1', memory, screens)).toEqual({ screen: 'guided', replace: false })
+    expect(resolveEntry(state, 'L1', held, screens)).toEqual({ screen: 'start', replace: true })
+  })
+  test('GL4 canShow is true for the empty session and false for a plan, an example and a cost', () => {
+    expect(show(emptySession)).toBe(true)
+    expect(show(held.session)).toBe(false)
+    expect(show(danaExampleSession)).toBe(false)
+    expect(show(reneeExampleSession)).toBe(false)
+    expect(show({ ...emptySession, costs: danaExampleSession.costs.slice(0, 1) })).toBe(false)
+    expect(screens.guided?.title).toBe('A few questions first')
   })
 })
 

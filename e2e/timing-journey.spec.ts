@@ -12,6 +12,7 @@ import { entryCounter } from './support/entry-count.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { addCost, press } from './support/typed-dana.ts'
 import { DANA_ORIGINAL_LINE, brokenWords, chooseAnswer, openRequest, typeSplit } from './support/typed-request.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -578,7 +579,7 @@ test('J14 My week sheet offers the Requests box and prints the request lines', a
   )
   await press(page, 'Print this sheet')
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(page.getByText(FIXED, { exact: true })).toBeVisible()
 })
 

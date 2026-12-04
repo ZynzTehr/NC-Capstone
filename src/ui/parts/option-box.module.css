@@ -1,0 +1,52 @@
+/* src/ui/parts/option-box.module.css */
+.item {
+  margin: 0 0 var(--space-3);
+}
+
+/* A full-width boxed row, like Enter's boxed fields: the Field fill and Field border. No shadow, icon, image or motion. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control);
+  padding: var(--space-3) var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Chosen: a 3 pixel Ink border and the word Selected, so the state is not colour alone. The thicker border takes 2
+   pixels from the padding, so the row keeps its size. */
+.chosen {
+  padding: calc(var(--space-3) - 2px) calc(var(--space-4) - 2px);
+  border: 3px solid var(--ink);
+}
+
+.box {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.selected {
+  flex: none;
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+.fields {
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-2);
+}

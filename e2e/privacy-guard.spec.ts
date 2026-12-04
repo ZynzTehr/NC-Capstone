@@ -231,6 +231,7 @@ test.describe('self-tests', () => {
       ['158.36', 'MTU4LjM2', '15836'],
       ['352.64', 'MzUyLjY0', '35264'],
       ['149.82', 'MTQ5Ljgy', '14982'],
+      ['412.77', 'NDEyLjc3', '41277'],
       ['SEED-TIME-U9', 'U0VFRC1USU1FLVU5'],
       ['94401', 'OTQ0MDE='],
     ])

@@ -4,6 +4,7 @@
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { openEnter } from './support/open-enter.ts'
 
 const ORIGIN = 'http://127.0.0.1:4173/'
 const END_LABEL = 'Money left at the end of Day 14, Mon Dec 14'
@@ -22,7 +23,7 @@ async function openEntry(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await page.goto('/')
   await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 }
 
@@ -209,6 +210,9 @@ test.describe('at 360 pixels wide', () => {
     }
     await tabTo('Work on my money')
     await page.keyboard.press('Enter')
+    await expect(heading(page, 'A few questions first')).toBeFocused()
+    await tabTo('Skip to entering my money')
+    await page.keyboard.press('Enter')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
 
     // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these.
@@ -357,7 +361,7 @@ test('B18 leaving the page drops a draft that was not reviewed', async ({ page, 
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
   })
   await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await expect(amount(page, 'Cash')).toHaveValue('')
   await expect(page.getByLabel('Day 1: the day I counted this money', { exact: true })).toHaveValue('2026-12-01')
@@ -368,13 +372,14 @@ test('B19 a clear drops a draft that was not reviewed', async ({ page, a11y }) =
   await openEntry(page)
   await amount(page, 'Cash').fill('140')
   await page.goBack()
+  await page.goBack()
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   await press(page, 'Try a fictional example')
   await press(page, "Load Dana's example")
   await press(page, 'Clear my work')
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await expect(amount(page, 'Cash')).toHaveValue('')
   await expect(amount(page, 'Money on my release card')).toHaveValue('')

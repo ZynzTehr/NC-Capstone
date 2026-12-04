@@ -59,6 +59,22 @@
   border: 2px dashed var(--ink);
 }
 
+/* Back on track if my income arrives: the date number is circled, as on a paper calendar. A round 3 pixel ring in the
+   Action colour around the number alone, never a fill. The figure stays clear of it, and the top margin keeps the cell's
+   height. The key and the cell's name say the same in words. */
+.hasRing .date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -3px;
+  padding: 0 2px;
+  border: 3px solid var(--action);
+  border-radius: 999px;
+}
+
 /* A short day: a hatch of Ink lines on Field, a 3 pixel Ink border, the minus sign and the word short. */
 .short {
   background: repeating-linear-gradient(135deg, var(--ink) 0 1px, var(--field) 1px 7px);
@@ -228,6 +244,22 @@
 
 .swatch.pay {
   border: 2px dashed var(--ink);
+}
+
+/* The key's ring: the same round 3 pixel ring, on a plain Field square. */
+.swatch.backOnTrack {
+  border: 0;
+  background: none;
+  position: relative;
+}
+
+.swatch.backOnTrack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 3px solid var(--action);
+  border-radius: 50%;
 }
 
 /* A label, a line, then a figure: a short bar over a full line over a longer bar. */

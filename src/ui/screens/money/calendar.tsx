@@ -6,6 +6,7 @@ import { addDays, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
+import { keyEntries } from './calendar-key'
 import { DEBITS, MONEY_AVAILABLE, MONEY_LEFTOVER } from './day-panel'
 import type { MoneyPicture, MonthSummary, PictureMonth } from './money-picture'
 
@@ -21,18 +22,12 @@ const WEEKDAYS = [
   ['Sat', 'Saturday'],
 ] as const
 
-const KEY = [
-  { word: 'First short day', mark: 'firstShort' },
-  { word: 'Short', mark: 'short' },
-  { word: 'Pay expected, not counted', mark: 'pay' },
-  { word: 'One-off cost', mark: 'oneOff' },
-] as const
-
-/** `pay` is true when a day the calendar draws has expected pay, the only time the key has a line about it. */
-export function CalendarKey(props: { pay: boolean }): ReactElement {
+/** `pay` is true when a day the calendar draws has expected pay, and `backOnTrack` when one carries the what-if ring:
+ *  the only times the key has a line about them. */
+export function CalendarKey(props: { pay: boolean; backOnTrack: boolean }): ReactElement {
   return (
     <ul className={styles.key} aria-label="Key to the calendar">
-      {KEY.filter((entry) => entry.mark !== 'pay' || props.pay).map(({ word, mark }) => (
+      {keyEntries(props).map(({ word, mark }) => (
         <li key={word}>
           <span className={`${styles.swatch} ${styles[mark]}`} aria-hidden="true" />
           {word}
@@ -48,6 +43,7 @@ function cellClass(cell: GridCell, selected: boolean): string {
   if (cell.short) parts.push(styles.short)
   if (cell.firstShort) parts.push(styles.firstShort)
   if (cell.payExpected) parts.push(styles.pay)
+  if (cell.backOnTrack) parts.push(styles.hasRing)
   if (selected) parts.push(styles.selected)
   return parts.join(' ')
 }

@@ -9,6 +9,7 @@ import { DANA_COSTS, DAY_1, addCost, amountIn, press, typeBalances, typePay } fr
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
 import { chooseAnswer, openRequest, typeSplit } from './support/typed-request.ts'
 import type { CostSpec } from './support/typed-dana.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -72,7 +73,7 @@ async function loadExample(page: Page, who: 'Dana' | 'Renee'): Promise<void> {
  *  stays at 14 days unless `length` names another choice of the radio. */
 async function typeUnknownCard(page: Page, costs: CostSpec[], length: string | null = null): Promise<void> {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   if (length !== null)
@@ -105,7 +106,7 @@ const FOOD6: CostSpec = {
  *  three digits so that the calendar fits at 360 wide and does not give way to the list. */
 async function typeNotSure(page: Page, cash: string, permitted = 'Cash only'): Promise<void> {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
@@ -300,7 +301,7 @@ test('CB8 Enter at 320 wide: the strip is one line, opens, and does not cover a 
   a11y,
 }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await page.setViewportSize({ width: 320, height: 640 })
   const counter = entryCounter()
@@ -378,7 +379,7 @@ test('CB10 the day and the cost to open stay out of the address, the history sta
 test('CB11 a long figure never overflows a cell: the figures fit or the list shows', async ({ page, a11y }) => {
   a11y.notApplicable('CB11 measures overflow itself at 320 wide')
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await typeBalances(page, counter, '9999.99', null)
@@ -731,7 +732,7 @@ test('CB28 pay expected after the last drawn day: no pay cell, no extra row, the
 
 test('CB29 pay expected on a drawn day is marked on that day only', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await typeBalances(page, counter, '140', '38')
@@ -1346,7 +1347,7 @@ test('CB40 a later month that begins already short is a grid with no summary and
   })
   await page.goto('/')
   await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await page
@@ -1404,7 +1405,7 @@ test('CB43 opening or choosing a month whose figures carry a dagger does not cha
   a11y,
 }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
@@ -1533,7 +1534,7 @@ test('CB48 expected pay on a drawn day: a dashed border, the Pay tag, the name s
   a11y,
 }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await typeBalances(page, counter, '140', '38')

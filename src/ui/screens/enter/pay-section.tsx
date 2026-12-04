@@ -10,7 +10,7 @@ import type { IncomeDraft } from './entry-form'
 import styles from './enter.module.css'
 
 export const ADD_PAY_ID = 'add-pay'
-const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
+export const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
 const TRI_ORDER: Tri[] = ['yes', 'no', 'unknown']
 
 function pick<T extends string>(order: T[], value: string): T | null {

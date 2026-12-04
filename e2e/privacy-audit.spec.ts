@@ -13,6 +13,7 @@ import { watchAudit, type Audit } from './support/audit-watch.ts'
 import { MODEL_HOSTS } from './support/model-hosts.ts'
 import { seededJourney } from './support/seeded-journey.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import { openEnter as openFromStart } from './support/open-enter.ts'
 import { amountIn, press } from './support/typed-dana.ts'
 
 const FIXED_CLOCK = new Date('2026-12-01T12:00:00')
@@ -57,7 +58,7 @@ async function typeSeed(field: Field, value: string): Promise<void> {
 async function openEnter(page: Page): Promise<void> {
   await page.goto('/')
   await expect(heading(page, START_HEADING)).toBeVisible()
-  await press(page, 'Work on my money')
+  await openFromStart(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 }
 
@@ -249,7 +250,7 @@ test('W2 a run that opens only Enter names every other screen as missing', async
   await openEnter(page)
   await expect
     .poll(() => audit.missingScreens(), { timeout: 5_000 })
-    .toEqual(SCREEN_IDS.filter((id) => id !== 'start' && id !== 'enter'))
+    .toEqual(SCREEN_IDS.filter((id) => id !== 'start' && id !== 'guided' && id !== 'enter'))
 })
 
 // Row J7 is stopped in part. The ticket expects the seed in no text of the page, but the card `Assets so far` shows
@@ -267,12 +268,42 @@ test('J7 a seed typed into a money box shows an error and no message holds it', 
   expect(audit.attempts).toEqual([])
 })
 
+const incomeAmount = (page: Page) =>
+  page
+    .getByRole('group', { name: 'Pay from a job', exact: true })
+    .getByRole('group', { name: 'Amount', exact: true })
+    .getByLabel('Amount in dollars')
+
+/** Start, the guided start, and a seed typed into its income step, three steps from the first. */
+async function typeGuidedIncome(page: Page): Promise<void> {
+  await page.goto('/')
+  await expect(heading(page, START_HEADING)).toBeVisible()
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'A few questions first')).toBeFocused()
+  for (let step = 1; step < 5; step += 1) await press(page, 'Next')
+  await expect(page.getByRole('heading', { level: 2, name: 'Income' })).toBeFocused()
+  await page.getByRole('checkbox', { name: 'Pay from a job', exact: true }).check()
+  await typeSeed(incomeAmount(page), '412.77')
+}
+/** The guided start opened again, with the income step shown: its box is empty, and no seed is on the page. */
+async function expectEmptyGuided(page: Page): Promise<void> {
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'A few questions first')).toBeFocused()
+  for (let step = 1; step < 5; step += 1) await press(page, 'Next')
+  await expect(page.getByRole('checkbox', { name: 'Pay from a job', exact: true })).not.toBeChecked()
+  await page.getByRole('checkbox', { name: 'Pay from a job', exact: true }).check()
+  await expect(incomeAmount(page)).toHaveValue('')
+  expect(await seedsOnPage(page)).toEqual([])
+}
+
 test.describe('the leave rules and the draft slot', () => {
   test('D1 unreviewed typing survives Back and Forward', async ({ page }) => {
     await openEnter(page)
     await typeCashAndCard(page)
     await page.goBack()
+    await page.goBack()
     await expect(heading(page, START_HEADING)).toBeVisible()
+    await page.goForward()
     await page.goForward()
     await expect(heading(page, 'Enter money and costs')).toBeVisible()
     await expect(amountIn(page, 'Cash')).toHaveValue('731.19')
@@ -291,7 +322,7 @@ test.describe('the leave rules and the draft slot', () => {
     await page.reload()
     await expect(heading(page, START_HEADING)).toBeVisible()
     expect(dialogs).toEqual([])
-    await press(page, 'Work on my money')
+    await openFromStart(page)
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     await typeCashAndCard(page)
@@ -312,10 +343,34 @@ test.describe('the leave rules and the draft slot', () => {
     await expect(heading(page, START_HEADING)).toBeFocused()
     await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toHaveCount(0)
     expect(await seedsOnPage(page)).toEqual([])
-    await press(page, 'Work on my money')
+    await openFromStart(page)
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
+  })
+
+  test('D7 an accepted Clear my work drops the guided answers', async ({ page }) => {
+    await typeGuidedIncome(page)
+    // The answers are held while the person skips to Enter and builds a session there, so Clear my work has them to drop.
+    for (let step = 5; step > 1; step -= 1) await press(page, 'Back')
+    await press(page, 'Skip to entering my money')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await typeSeed(amountIn(page, 'Cash'), '731.19')
+    await review(page)
+    await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
+    await press(page, 'Clear my work now')
+    await expect(heading(page, 'No work is held on this page')).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Back to start')
+    await expectEmptyGuided(page)
+  })
+
+  test('D8 pagehide and a restoring pageshow drop the guided answers', async ({ page }) => {
+    await typeGuidedIncome(page)
+    await leaveAndReturn(page)
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await expectEmptyGuided(page)
   })
 
   test('D4 an accepted Clear my work drops the draft', async ({ page }) => {
@@ -329,7 +384,7 @@ test.describe('the leave rules and the draft slot', () => {
     await expect(heading(page, 'No work is held on this page')).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])
     await press(page, 'Back to start')
-    await press(page, 'Work on my money')
+    await openFromStart(page)
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
@@ -479,7 +534,7 @@ test.describe('a typed ZIP code', () => {
     await page.reload()
     await expect(heading(page, START_HEADING)).toBeVisible()
     expect(dialogs).toEqual([])
-    await press(page, 'Work on my money')
+    await openFromStart(page)
     await typeCashAndCard(page)
     await review(page)
     await press(page, 'Back to start')
@@ -619,7 +674,7 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     expect(page.url()).toBe(origin)
     const state = await page.evaluate(() => history.state as unknown)
     expect(state).toEqual({ app: true, screen: 'start', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
-    await press(page, 'Work on my money')
+    await openFromStart(page)
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     expect(await seedsOnPage(page)).toEqual([])

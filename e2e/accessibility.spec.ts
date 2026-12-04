@@ -25,6 +25,7 @@ import {
 import { chooseRadio, domStops, enterTo, pressBack, stopOf, tabTo, typeAt, walkStops } from './support/keyboard.ts'
 import { press } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -253,6 +254,8 @@ const figureRow = (page: Page, label: string) => page.getByText(label, { exact: 
 test('J2 typed Dana, a request and its answer, to a printed week sheet', async ({ page, a11y }) => {
   await openAt(page, '2026-12-01')
   await tabTo(page, 'Work on my money')
+  await enterTo(page, 'A few questions first', 'A few questions first')
+  await tabTo(page, 'Skip to entering my money')
   await enterTo(page, 'Enter money and costs', 'Enter money and costs')
   await checked(page, a11y, 'enter/empty')
   await typeAt(page, 'Amount in dollars', '140')
@@ -401,7 +404,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
 test('K1 the entry screen with one withdrawal has its 23 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
   const stops = await walkStops(page)
@@ -714,7 +717,9 @@ test('T-I the entry screen after a sheet was printed', async ({ page, a11y, guar
   await press(page, 'Print this sheet')
   expect(await printCalls(page)).toBe(1)
   await startOf(page)
-  await go(page, 'Work on my money', 'Enter money and costs', 'Enter money and costs')
+  await openEnter(page)
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(page).toHaveTitle(titleOf('Enter money and costs'))
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
   await visit(page, a11y, guard, 'enter/after-print')
 })
@@ -722,7 +727,9 @@ test('T-I the entry screen after a sheet was printed', async ({ page, a11y, guar
 test('T-J the entry screen with a withdrawal whose fee is not known', async ({ page, a11y, guard }) => {
   test.slow()
   await z6(page)
-  await go(page, 'Work on my money', 'Enter money and costs', 'Enter money and costs')
+  await openEnter(page)
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(page).toHaveTitle(titleOf('Enter money and costs'))
   await page.getByRole('group', { name: 'Cash', exact: true }).getByLabel('Amount in dollars').fill('20')
   await page
     .getByRole('group', { name: 'Money on my release card', exact: true })
@@ -780,7 +787,7 @@ test('T-O a stale request wording keeps its words and shows the warning', async 
 test('N1 a money box and its box to tick say which field they belong to', async ({ page, a11y }) => {
   a11y.notApplicable('N1 repeats the entry screen, which J2 and the sweeps check')
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(page.getByRole('textbox', { name: 'Cash: Amount in dollars', exact: true })).toHaveCount(1)
   await expect(
     page.getByRole('textbox', { name: 'Money on my release card: Amount in dollars', exact: true }),
@@ -797,7 +804,7 @@ test('N1 a money box and its box to tick say which field they belong to', async 
 
 test('N2 two closed rows with one name are told apart, and a unique name is left alone', async ({ page, a11y }) => {
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   for (let row = 0; row < 2; row += 1) {
     await press(page, 'Add a cost')
     await press(page, 'Close this cost')
@@ -821,7 +828,7 @@ test('N2 two closed rows with one name are told apart, and a unique name is left
 test('N3 two withdrawals are told apart, and one is left alone', async ({ page, a11y }) => {
   a11y.notApplicable('N3 repeats the entry screen, which J2 and the sweeps check')
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await press(page, 'Add a withdrawal')
   await expect(page.getByRole('group', { name: 'Withdrawal', exact: true })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Remove this withdrawal', exact: true })).toHaveCount(1)
@@ -836,7 +843,7 @@ test('N3 two withdrawals are told apart, and one is left alone', async ({ page, 
 
 test('N4 two open cost rows are told apart, and one is left alone', async ({ page, a11y }) => {
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await press(page, 'Add a cost')
   await expect(page.getByRole('group', { name: 'Cost', exact: true })).toHaveCount(1)
   await press(page, 'Add a cost')
@@ -901,7 +908,7 @@ test('R2 a list of boxes in error is read when focus lands on one of its boxes',
 test('R3 a choice group with no error leaves its radios without a description', async ({ page, a11y }) => {
   a11y.notApplicable('R3 repeats the entry screen, which J2 and the sweeps check')
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await press(page, 'Add a cost')
   const described = await page
     .getByRole('radiogroup', { name: 'Can be paid by' })
@@ -926,7 +933,7 @@ const sameStatus = (page: Page) =>
  *  can show. Row L1 and row R1 use it (reading 20 of the ticket). */
 async function enterWithOpenQuestion(page: Page): Promise<void> {
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await page.getByRole('group', { name: 'Cash', exact: true }).getByLabel('Amount in dollars').fill('140')
   await page
     .getByRole('group', { name: 'Money on my release card', exact: true })
@@ -1103,7 +1110,7 @@ test('N8b outside links each have a print-first button, and the repeats are numb
 
 test('N9 the boxes to tick of a money box in error are read with the error', async ({ page, a11y }) => {
   await z6(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await page.getByRole('group', { name: 'Cash', exact: true }).getByLabel('Amount in dollars').fill('abc')
   await page
     .getByRole('group', { name: 'Money on my release card', exact: true })

@@ -80,6 +80,14 @@ export const unresolvedWords: Record<UnresolvedWhy, string> = {
   cardNotUsable: 'set to card, and no card can be used',
 }
 
+/** G40 and G41 of ticket 43: the words of the calendar's what-if mark. The mark is a ring beside the figures. It never
+ *  says the money is safe, and no figure counts the income. */
+export const backOnTrackWords = {
+  key: 'Back on track if my income arrives',
+  nameSuffix: ', back on track if my income arrives',
+  panelLabel: 'If my income arrives:',
+} as const
+
 function scheduleWords(schedule: ReturnCost['schedule'], plan: PlanWindow): string {
   switch (schedule.kind) {
     case 'once':

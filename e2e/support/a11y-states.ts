@@ -8,6 +8,7 @@ import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
 import { entryCounter } from './entry-count.ts'
 import { addCost, DANA_COSTS, press, typeBalances, typeDana } from './typed-dana.ts'
+import { openEnter } from './open-enter.ts'
 
 export const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 export const printCalls = (page: Page) => page.evaluate(() => Number(Reflect.get(window, 'printCalls')))
@@ -49,7 +50,7 @@ export const z0 = (page: Page) => openAt(page, FOOD_DAY)
  *  `picture/unresolved`. */
 export async function z1(page: Page): Promise<void> {
   await openAt(page, '2026-12-01')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await typeDana(page, entryCounter())
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
@@ -59,7 +60,7 @@ export async function z1(page: Page): Promise<void> {
 /** Z2: $140 cash, $38 on an available card, Family contribution and a Phone cost whose amount is not known. */
 export async function z2(page: Page): Promise<void> {
   await openAt(page, '2026-12-01')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   const c = entryCounter()
   await typeBalances(page, c, '140', '38')
   const family = DANA_COSTS[3]
@@ -77,7 +78,7 @@ export async function z2(page: Page): Promise<void> {
 /** Z3: $100 cash, no card, one Rent cost on Day 3 that needs a bank or another way. */
 export async function z3(page: Page): Promise<void> {
   await openAt(page, '2026-12-01')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   const c = entryCounter()
   await typeBalances(page, c, '100', null)
   await addCost(page, c, {

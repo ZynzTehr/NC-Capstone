@@ -18,6 +18,7 @@ import {
   saveRecord,
   typeRecord,
 } from './support/typed-record.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -103,7 +104,7 @@ async function typeMoney(page: Page, cash: string, card: string, access: string)
 
 async function enterMoney(page: Page, cash: string, card: string, access: string): Promise<void> {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await typeMoney(page, cash, card, access)
 }

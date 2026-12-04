@@ -4,6 +4,7 @@ import type { Session } from '../../packages/domain'
 import type { SheetKind, WeekSheetOptions } from '../../packages/sheets/index'
 import { createContinueHolder, type ContinueDraftHolder } from './continue-slot'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
+import { createGuidedHolder, type GuidedHolder } from './guided-slot'
 import { createRequestHolder, type RequestDraftHolder } from './request-slot'
 import { useLatestSession, useSession } from './session-store'
 import { createUpdateHolder, type UpdateDraftHolder } from './update-slot'
@@ -31,6 +32,7 @@ export type { EntryDraftSlot } from './entry-slot'
 export type { RequestDraftSlot } from './request-slot'
 export type { ContinueDraftSlot } from './continue-slot'
 export type { UpdateDraftSlot } from './update-slot'
+export type { GuidedSlot } from './guided-slot'
 
 /** Every holder of unreviewed typing. A ticket that adds a holder adds one member here and one line to dropWork. */
 export type WorkHolders = {
@@ -38,6 +40,7 @@ export type WorkHolders = {
   request: RequestDraftHolder
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
+  guided: GuidedHolder
 }
 
 /** Empties every holder. The leave rules and the Clear screen reach it through useDropEntryDraft. */
@@ -46,6 +49,7 @@ export function dropWork(holders: WorkHolders): void {
   holders.request.drop()
   holders.continueDraft.drop()
   holders.update.drop()
+  holders.guided.drop()
 }
 
 type Holder = {
@@ -55,6 +59,7 @@ type Holder = {
   request: RequestDraftHolder
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
+  guided: GuidedHolder
   drop: () => void
 }
 
@@ -86,12 +91,13 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   const [request] = useState(createRequestHolder)
   const [continueDraft] = useState(createContinueHolder)
   const [update] = useState(createUpdateHolder)
+  const [guided] = useState(createGuidedHolder)
   const drop = useCallback(() => {
-    dropWork({ entry, request, continueDraft, update })
-  }, [entry, request, continueDraft, update])
+    dropWork({ entry, request, continueDraft, update, guided })
+  }, [entry, request, continueDraft, update, guided])
   const holder = useMemo(
-    () => ({ memory, merge, entry, request, continueDraft, update, drop }),
-    [memory, merge, entry, request, continueDraft, update, drop],
+    () => ({ memory, merge, entry, request, continueDraft, update, guided, drop }),
+    [memory, merge, entry, request, continueDraft, update, guided, drop],
   )
   return <HolderContext value={holder}>{props.children}</HolderContext>
 }
@@ -123,6 +129,11 @@ export function useContinueDraft(): ContinueDraftHolder {
 /** The draft slot of the Update from today screen. */
 export function useUpdateDraft(): UpdateDraftHolder {
   return useHolder().update
+}
+
+/** The holder of the guided start's answers and step. */
+export function useGuidedDraft(): GuidedHolder {
+  return useHolder().guided
 }
 
 /** Drops every holder of unreviewed typing. A draft that was not reviewed is dropped with the document, with a restored

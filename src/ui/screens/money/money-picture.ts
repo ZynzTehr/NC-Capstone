@@ -2,6 +2,8 @@
 // The model of the Will my money last? screen. It imports the domain, reads no clock and changes no session.
 import { timingRequestWords } from '../../../packages/content/index'
 import {
+  backOnTrackOf,
+  backOnTrackWords,
   calendarDays,
   calendarGrid,
   gridMonths,
@@ -85,6 +87,9 @@ export type DayPanel = {
   debits: PanelDebit[]
   /** The pay lines of the screen, set on the day expected pay is noted for, else null. */
   pay: string[] | null
+  /** The what-if of the one back-on-track day: its money left with the expected income added once. Null on every other
+   *  day. It is a line beside the figures and never in them. */
+  ifIncome: { label: string; money: MoneyText } | null
 }
 
 /** The three lines of a month shown as a summary, in the day panel's labels: the money at the start of the month's first
@@ -235,7 +240,14 @@ function notePart(session: Session): string | null {
 function legendOf(calendarLines: string[], panels: DayPanel[], months: PictureMonth[]): string[] {
   const lines = [...calendarLines]
   const summaries = months.flatMap((month) => (month.summary === null ? [] : Object.values(month.summary)))
-  const figures = [...panels.flatMap((panel) => [panel.moneyAvailable, panel.debitsTotal]), ...summaries]
+  const figures = [
+    ...panels.flatMap((panel) => [
+      panel.moneyAvailable,
+      panel.debitsTotal,
+      ...(panel.ifIncome === null ? [] : [panel.ifIncome.money]),
+    ]),
+    ...summaries,
+  ]
   for (const figure of figures) for (const line of figure.lines) if (!lines.includes(line)) lines.push(line)
   return lines.map((line) => `† ${line}`)
 }
@@ -354,7 +366,10 @@ export function moneyPicture(session: Session): MoneyPicture | null {
         ]
 
   const fore = howLong(input)
-  const daysList = calendarDays(input, through)
+  // The what-if mark. Under "I'm not sure" the days run on through the marked day. No figure reads the income.
+  const mark = backOnTrackOf(input, through, session.income)
+  const markedOn = mark === null ? null : mark.date
+  const daysList = calendarDays(input, through, markedOn)
   const cashKnown = snapshot.cash.kind === 'known'
   // What the lead can say. No figure with no cash, or no cost and no short day, is "I can't tell yet."
   let noShortLine = firstShort === null ? noShortFor(result) : null
@@ -376,7 +391,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   }
   const payOn =
     session.income !== null && session.income.expectedOn.kind === 'known' ? session.income.expectedOn.date : null
-  const calendar = draw ? calendarGrid(input, payOn, label, through) : null
+  const calendar = draw ? calendarGrid(input, payOn, label, through, markedOn) : null
   const how = describeHowLong(fore, plan, label, session.costs.length)
   // The lead's figure stops at the plan end. A first short day after it is told here, in the figure the count found.
   let firstShortAfterPlan: PictureFigure | null = null
@@ -407,6 +422,8 @@ export function moneyPicture(session: Session): MoneyPicture | null {
         noCosts: entry.debits.length === 0 && entry.fees.length === 0 ? NO_COSTS_THIS_DAY : null,
         debits: panelDebits(cell.date, entry.fees, entry.debits, input),
         pay: cell.payExpected ? payLines : null,
+        ifIncome:
+          cell.backOnTrack && mark !== null ? { label: backOnTrackWords.panelLabel, money: money(mark.whatIf) } : null,
       })
     }
   }

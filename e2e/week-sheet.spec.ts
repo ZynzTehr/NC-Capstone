@@ -9,6 +9,7 @@ import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { addCost, press, typeBalances, typeDana } from './support/typed-dana.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -231,7 +232,7 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   await page.locator('footer').getByRole('button', { name: 'Clear my work' }).click()
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await typeDana(page, entryCounter())
   await press(page, 'Review my money picture')
@@ -259,7 +260,7 @@ test('K3 the first print fixes the plan dates and a print call leaves the work i
   expect(await printCalls(page)).toBe(1)
   await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
   await page.getByRole('button', { name: 'Back to start' }).click()
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
   await expect(page.getByLabel('Day 1: the day I counted this money')).toHaveCount(0)
@@ -332,7 +333,7 @@ test('K6 with nothing ticked the screen stays and says so beside the list', asyn
 
 test('K7 a cost with no known amount keeps its line in the check line and the plain text', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   const c = entryCounter()
   await typeBalances(page, c, '100', null)
   await addCost(page, c, {
@@ -487,7 +488,7 @@ test('K10b with no return values the error screen says so', async ({ page, a11y 
 test('K10c a typed session keeps the plain first line on the error screen', async ({ page, a11y }) => {
   a11y.notApplicable('K10c repeats the error screen, which K10 checks')
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await typeBalances(page, entryCounter(), '100', null)
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()

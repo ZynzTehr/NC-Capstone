@@ -98,6 +98,12 @@ function DayView(props: {
           </dd>
         </div>
       </dl>
+      {panel.ifIncome === null ? null : (
+        <p className={styles.ifIncome}>
+          {`${panel.ifIncome.label} `}
+          <DaggerFigure money={panel.ifIncome.money} className={styles.lineFigure} />
+        </p>
+      )}
       <h3 className={styles.subHeading}>Debits</h3>
       <p className={styles.gloss}>(Money leaving on this day)</p>
       {panel.noCosts === null ? (

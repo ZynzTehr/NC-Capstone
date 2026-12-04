@@ -14,7 +14,7 @@ const everyVisited = (): Set<string> =>
 describe('the table, rows T1 and T2', () => {
   test('T1 SCREENS is the shell ids then error-screen and fallback, each with its ten states in order', () => {
     expect(SCREENS).toEqual([...SCREEN_IDS, 'error-screen', 'fallback'])
-    expect(SCREENS).toHaveLength(20)
+    expect(SCREENS).toHaveLength(21)
     for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
     expect(Object.keys(TABLE)).toEqual(SCREENS)
   })
@@ -39,6 +39,7 @@ describe('the table, rows T1 and T2', () => {
       j: 'This page has one state, its outside link.',
       k: 'With no work held, the error screen is the state error.',
       m: 'Its ticket is deferred: the screen or the export it needs is not built.',
+      n: 'The screen opens only when the session is empty, so it has no fictional state.',
     })
   })
 })

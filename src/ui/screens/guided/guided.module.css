@@ -1,0 +1,72 @@
+/* src/ui/screens/guided/guided.module.css */
+.progress {
+  display: block;
+  margin: 0 0 var(--space-3);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.stepHeading {
+  margin-top: 0;
+}
+
+.boxes {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.boxesLegend {
+  padding: 0;
+  margin-bottom: var(--space-3);
+  font-weight: 700;
+}
+
+/* The fields a chosen box opens, in a box of Enter's own: Field border and radius, no shadow. */
+.fields {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+}
+
+.fieldsLegend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+}
+
+/* The release card note: plain paragraphs in a bordered block, with no link and no number. */
+.note {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+}
+
+.note p:last-child {
+  margin-bottom: 0;
+}
+
+.summary {
+  display: block;
+  margin: 0 0 var(--space-4);
+  font-weight: 700;
+}
+
+.summaryLine {
+  display: block;
+}
+
+.summaryList {
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}

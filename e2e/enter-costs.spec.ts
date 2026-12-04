@@ -6,6 +6,7 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter, writeEntryCount } from './support/entry-count.ts'
 import { amountIn, costBox, DAY_1, press, typeBalances, typeDana, addCost } from './support/typed-dana.ts'
+import { openEnter } from './support/open-enter.ts'
 
 const END_LABEL = 'Money left at the end of Day 14, Mon Dec 14'
 const FOOD_WORDS =
@@ -23,7 +24,7 @@ async function openEntry(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await page.goto('/')
   await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 }
 
@@ -60,7 +61,7 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 
   const counter = entryCounter()
@@ -415,6 +416,9 @@ test.describe('at 360 pixels wide', () => {
     }
 
     await tabTo('Work on my money')
+    await page.keyboard.press('Enter')
+    await expect(heading(page, 'A few questions first')).toBeFocused()
+    await tabTo('Skip to entering my money')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
 

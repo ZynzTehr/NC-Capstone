@@ -66,6 +66,13 @@ describe('the edge of the primary button, ticket 30', () => {
   })
 })
 
+describe('the back-on-track ring of ticket 43', () => {
+  test('CK9 the ring is Action on Field and on Paper, at least 3 to 1 against each', () => {
+    expect(contrast(token('--action'), token('--field'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--action'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  })
+})
+
 describe('the tokens as written', () => {
   test('T7 the eight colours equal the values in DESIGN.md', () => {
     const expected: [string, string][] = [

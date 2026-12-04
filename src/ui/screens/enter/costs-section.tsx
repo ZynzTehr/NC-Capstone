@@ -24,7 +24,7 @@ import styles from './enter.module.css'
 
 /** The id of the Add a cost button. Focus returns to it when a row is removed. */
 export const ADD_ID = 'add-cost'
-const PERMITTED_ORDER: PermittedMethod[] = ['cash', 'card', 'either', 'otherOrBank', 'unknown']
+export const PERMITTED_ORDER: PermittedMethod[] = ['cash', 'card', 'either', 'otherOrBank', 'unknown']
 const ASSIGNED_ORDER: AssignedPocket[] = ['cash', 'card', 'unassigned']
 const KIND_ORDER: CostKind[] = [
   'everyday',
@@ -37,8 +37,12 @@ const KIND_ORDER: CostKind[] = [
   'uncertain',
 ]
 const ISSUER_ORDER: ('original' | 'other' | 'unknown')[] = ['original', 'other', 'unknown']
-const WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'noDate']
-const WHEN_WORDS: Record<CostDraft['when'], string> = { once: 'One day', daily: 'Every day', noDate: 'No date yet' }
+export const WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'noDate']
+export const WHEN_WORDS: Record<CostDraft['when'], string> = {
+  once: 'One day',
+  daily: 'Every day',
+  noDate: 'No date yet',
+}
 /** What a locked cost says and which button it offers, for each kind of request that locks a cost. */
 const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (label: string) => string }> = {
   timing: {
@@ -50,7 +54,7 @@ const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
 const CARD_NOT_COUNTED = 'Card is not counted, so it cannot pay this yet.'
 
-function pick<T extends string>(order: T[], value: string): T | null {
+export function pick<T extends string>(order: T[], value: string): T | null {
   return order.find((entry) => entry === value) ?? null
 }
 

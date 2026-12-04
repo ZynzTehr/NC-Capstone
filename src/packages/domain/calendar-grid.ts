@@ -12,7 +12,7 @@ import { addDays, formatDate, monthName, weekdayOf } from './dates'
 import { formatAmount, formatMoney } from './format-money'
 import { dayLabel, dayOf, numberedDayLabel } from './plan-window'
 import type { CostId, DatedCost, ForecastInput, LocalDate, MoneyText, Projected, UnresolvedWhy } from './types'
-import { unresolvedWords } from './words'
+import { backOnTrackWords, unresolvedWords } from './words'
 
 export type GridCell = {
   date: LocalDate
@@ -29,6 +29,9 @@ export type GridCell = {
   /** The plan's last day. Always false when the grid runs to the first short day. */
   planEnd: boolean
   payExpected: boolean
+  /** The one day expected income, if it arrived, would carry the money back to zero or above for every drawn day that
+   *  follows. A what-if beside the figures: no figure counts the income. */
+  backOnTrack: boolean
   /** One-off costs of the day, written 'Contact −$15'. */
   oneOff: string[]
   /** The cell's accessible name, or the date alone for a cell that is not a button. */
@@ -151,6 +154,7 @@ function blankCell(cell: GridCell, month: string): GridCell {
     firstShort: false,
     planEnd: false,
     payExpected: false,
+    backOnTrack: false,
     oneOff: [],
     name: cell.name.split(', money left')[0] ?? cell.name,
   }
@@ -196,14 +200,16 @@ const MONTHS_FULL = [
 ]
 
 /** Null when there is no figure to draw. `payOn` is the day expected pay is noted for, or null. `through` says which
- *  days are drawn: the plan's days, or "I'm not sure" with its run to the first short day and no mark of a plan end. */
+ *  days are drawn: the plan's days, or "I'm not sure" with its run to the first short day and no mark of a plan end.
+ *  `markedOn` is the back-on-track day, or null. Under "I'm not sure" the days run on through it. */
 export function calendarGrid(
   input: ForecastInput,
   payOn: LocalDate | null,
   labelOf: (costId: CostId) => string,
   through: CalendarThrough = 'plan',
+  markedOn: LocalDate | null = null,
 ): CalendarGrid | null {
-  const days = calendarDays(input, through)
+  const days = calendarDays(input, through, markedOn)
   if (days === null) return null
   const firstDay = days[0]
   const lastDay = days[days.length - 1]
@@ -239,6 +245,7 @@ export function calendarGrid(
       // Pay is marked only on a day the calendar draws. The grid never runs on to reach it.
       const payExpected = entry !== undefined && payOn === date
       const first = date === shortDate
+      const backOnTrack = entry !== undefined && markedOn === date
       const figure = entry === undefined ? null : formatMoney(entry.combined, labelOf)
       const cents = entry === undefined ? null : centsOf(entry.combined)
       const oneOff = entry === undefined ? [] : oneOffTexts(input, entry)
@@ -256,6 +263,7 @@ export function calendarGrid(
         if (first) name += ', first short day'
       }
       if (payExpected) name += ', pay expected, not counted'
+      if (backOnTrack) name += backOnTrackWords.nameSuffix
       if (oneOff.length > 0) name += `, one-off cost: ${oneOff.join('; ')}`
       if (figure !== null) for (const line of figure.lines) if (!legend.includes(line)) legend.push(line)
       week.push({
@@ -268,6 +276,7 @@ export function calendarGrid(
         firstShort: first,
         planEnd: through === 'plan' && date === planEndDate,
         payExpected,
+        backOnTrack,
         oneOff,
         name,
       })

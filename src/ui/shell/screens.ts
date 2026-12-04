@@ -8,6 +8,8 @@ import { Enter } from '../screens/enter/enter'
 import { Examples } from '../screens/examples/examples'
 import { Food } from '../screens/food/food'
 import { foodCanShow } from '../screens/food/can-show'
+import { Guided } from '../screens/guided/guided'
+import { SCREEN_HEADING } from '../screens/guided/guided-words'
 import { Money } from '../screens/money/money'
 import { Preview } from '../screens/preview/preview'
 import { copyCanShow, sheetCanShow } from '../screens/preview/build-sheet'
@@ -18,7 +20,7 @@ import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
 import { Update } from '../screens/update/update'
 import { WeekSheetScreen } from '../screens/week-sheet/week-sheet'
-import { toForecastInput, toReturnValues } from '../../packages/domain'
+import { isEmptySession, toForecastInput, toReturnValues } from '../../packages/domain'
 import type { Memory } from './memory'
 import { SCREEN_IDS, type ScreenId } from './screen-ids'
 
@@ -43,6 +45,12 @@ export type Registry = Partial<Record<ScreenId, ScreenDef>>
 export const screens: Registry = {
   start: { id: 'start', title: 'Start', canShow: () => true, Component: Start },
   enter: { id: 'enter', title: 'Enter money and costs', canShow: () => true, Component: Enter },
+  guided: {
+    id: 'guided',
+    title: SCREEN_HEADING,
+    canShow: (memory) => isEmptySession(memory.session),
+    Component: Guided,
+  },
   routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes },
   food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
   'week-sheet': {

@@ -9,6 +9,7 @@ import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { DAY_1, addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
 import type { CostSpec } from './support/typed-dana.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -52,7 +53,7 @@ async function openStart(page: Page): Promise<void> {
 /** $cash with no card and one daily cost, Food $10 each day from Day 1, Cash only, then the money picture. */
 async function typeFood(page: Page, cash: string, label = 'Food', card: string | null = null): Promise<void> {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await typeBalances(page, counter, cash, card)
@@ -64,7 +65,7 @@ async function typeFood(page: Page, cash: string, label = 'Food', card: string |
 /** $100 cash and $200 on a card whose access is "I don't know", so only the $100 counts. Then the costs, then the money picture. */
 async function typeUnknownCard(page: Page, costs: CostSpec[]): Promise<void> {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await counter.fill(amountIn(page, 'Cash'), '100')
@@ -187,7 +188,7 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
 
 test('L7 the plan length hint is its accessible description', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
   await expect(group).toHaveAccessibleDescription(HINT)
@@ -218,7 +219,7 @@ test('L8 Back from the week sheet shows the same region', async ({ page, a11y })
 
 test('L9 no figure yet: the lead says so and no how-long block shows', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
   await counter.check(
@@ -257,7 +258,7 @@ test('L10 cash runs short first: the lead says so, and the section gives the ans
 
 test('L11 the third choice is in the group and reachable by arrow keys', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
   await expect(group.getByRole('radio', { name: '14 days', exact: true })).toBeChecked()
@@ -279,7 +280,7 @@ test('L11 the third choice is in the group and reachable by arrow keys', async (
 
 test('L12 the third choice shows its line, the 14-day end and the answer in days', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
   await group.getByRole('radio', { name: UNSURE, exact: true }).check()
@@ -302,7 +303,7 @@ test('L12 the third choice shows its line, the 14-day end and the answer in days
 
 test('L13 the line is part of the description of the group, and only while it shows', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
   await expect(group).toHaveAccessibleDescription(HINT)
@@ -315,10 +316,11 @@ test('L13 the line is part of the description of the group, and only while it sh
 
 test('L14 the third choice does not follow an example load', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
   await group.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await page.goBack()
   await page.goBack()
   await press(page, 'Try a fictional example')
   await press(page, "Load Dana's example")

@@ -9,6 +9,7 @@ import type { Page } from './privacy-guard.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { press } from './support/typed-dana.ts'
 import { agreeDana37, count, openDana, openUpdate, pressUpdate, setDay } from './support/update-dana.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -98,7 +99,7 @@ async function loadRenee(page: Page, day: string): Promise<void> {
 
 /** Start, Work on my money, cash, card and access on the entry screen, and Review. */
 async function enterBalances(page: Page, cash: string, card: string, access: string): Promise<void> {
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await amountIn(page, 'Cash').fill(cash)
   await amountIn(page, 'Money on my release card').fill(card)

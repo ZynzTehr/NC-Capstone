@@ -2,7 +2,14 @@
 import { useEffect, useRef, type ReactElement } from 'react'
 import { name } from '../../../../app.config'
 import controls from '../../parts/controls.module.css'
-import { useContinueDraft, useDropEntryDraft, useEntryDraft, useRequestDraft, useUpdateDraft } from '../../shell/memory'
+import {
+  useContinueDraft,
+  useDropEntryDraft,
+  useEntryDraft,
+  useGuidedDraft,
+  useRequestDraft,
+  useUpdateDraft,
+} from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
@@ -20,7 +27,12 @@ export function Clear(): ReactElement {
   const request = useRequestDraft()
   const continueDraft = useContinueDraft()
   const update = useUpdateDraft()
-  const empty = !holdsWork(session, entry.read(), request.holds() || continueDraft.holds() || update.holds())
+  const guided = useGuidedDraft()
+  const empty = !holdsWork(
+    session,
+    entry.read(),
+    request.holds() || continueDraft.holds() || update.holds() || guided.holds(),
+  )
   const wasEmpty = useRef(empty)
 
   // After a clear the person's button is gone, so focus goes to the new heading.

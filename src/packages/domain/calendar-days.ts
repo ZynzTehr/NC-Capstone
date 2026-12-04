@@ -45,18 +45,17 @@ function oneOffDates(input: ForecastInput, cost: DatedCost): LocalDate[] {
  *  counted when no day is short within them. */
 export type CalendarThrough = 'plan' | 'firstShort'
 
-/** One entry per day from the day the money was counted through the last day `through` names. Null when the combined
- *  starting figure is unavailable, as in howLong. */
-export function calendarDays(input: ForecastInput, through: CalendarThrough = 'plan'): CalendarDays | null {
+/** The days drawn after a back-on-track day under "I'm not sure". It equals AFTER_PAY_DAYS in back-on-track.ts. */
+const AFTER_MARK_DAYS = 7
+
+type Run = NonNullable<ReturnType<typeof counted>>
+
+function counted(input: ForecastInput) {
   const run = stepLedgers(input, LOOK_AHEAD_DAYS)
-  if (run.usableTotal.kind === 'unavailable') return null
-  const short = scanShortfalls(run.days).firstShortDay
-  const lastDay =
-    through === 'plan'
-      ? input.window.lengthDays
-      : short !== null
-        ? Math.min(LOOK_AHEAD_DAYS, short.day)
-        : LOOK_AHEAD_DAYS
+  return run.usableTotal.kind === 'unavailable' ? null : run
+}
+
+function daysThrough(input: ForecastInput, run: Run, lastDay: number): CalendarDays {
   return run.days
     .filter((d) => d.day <= lastDay)
     .map((d) => {
@@ -75,6 +74,38 @@ export function calendarDays(input: ForecastInput, through: CalendarThrough = 'p
         fees: flow.fees,
       }
     })
+}
+
+/** One entry per day from the day the money was counted through the last day `through` names. Null when the combined
+ *  starting figure is unavailable, as in howLong. Under "I'm not sure", `markedDate` is a back-on-track day: the days run
+ *  on past the first short day through the seven days after it, and never past the 180 days counted. A plan length the person chose draws
+ *  its own days and no more, whatever `markedDate` is. */
+export function calendarDays(
+  input: ForecastInput,
+  through: CalendarThrough = 'plan',
+  markedDate: LocalDate | null = null,
+): CalendarDays | null {
+  const run = counted(input)
+  if (run === null) return null
+  const short = scanShortfalls(run.days).firstShortDay
+  let lastDay =
+    through === 'plan'
+      ? input.window.lengthDays
+      : short !== null
+        ? Math.min(LOOK_AHEAD_DAYS, short.day)
+        : LOOK_AHEAD_DAYS
+  if (through === 'firstShort' && markedDate !== null) {
+    const marked = run.days.find((d) => d.date === markedDate)
+    // The days that justify the ring are drawn with it: seven days after the marked day, at most the 180 counted.
+    if (marked !== undefined) lastDay = Math.max(lastDay, Math.min(LOOK_AHEAD_DAYS, marked.day + AFTER_MARK_DAYS))
+  }
+  return daysThrough(input, run, lastDay)
+}
+
+/** Every day of the 180 counted, whatever the plan length. Read only to find a back-on-track day under "I'm not sure". */
+export function lookAheadDays(input: ForecastInput): CalendarDays | null {
+  const run = counted(input)
+  return run === null ? null : daysThrough(input, run, LOOK_AHEAD_DAYS)
 }
 
 /** One calendar month of drawn days, in three figures: the money at the start of the month's first drawn day, what the

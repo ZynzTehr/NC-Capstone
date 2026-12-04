@@ -7,6 +7,8 @@ import { draftOfSession } from '../screens/request/request-form'
 import { newContinueDraft } from '../screens/continue/continue-form'
 import { createContinueHolder } from './continue-slot'
 import { createEntryHolder } from './entry-slot'
+import { createGuidedHolder } from './guided-slot'
+import { emptyAnswers } from '../screens/guided/guided-form'
 import { leaveHandlers } from './leave-rules'
 import { dropWork } from './memory'
 import { createRequestHolder } from './request-slot'
@@ -18,11 +20,20 @@ function written() {
   const request = createRequestHolder()
   const continueDraft = createContinueHolder()
   const update = createUpdateHolder()
+  const guided = createGuidedHolder()
+  guided.write({ answers: emptyAnswers(), step: 3 })
   continueDraft.write({ draft: newContinueDraft(), stored: null })
   update.write({ draft: newUpdateDraft(danaExampleSession, '2026-12-07'), session: danaExampleSession })
   entry.write({ draft: toEntryDraft(emptySession, '2026-12-01'), session: emptySession, added: 0 })
   request.write('c4', { draft: draftOfSession(danaExampleSession, 'c4'), session: danaExampleSession })
-  return { entry, request, continueDraft, update, drop: () => dropWork({ entry, request, continueDraft, update }) }
+  return {
+    entry,
+    request,
+    continueDraft,
+    update,
+    guided,
+    drop: () => dropWork({ entry, request, continueDraft, update, guided }),
+  }
 }
 
 const dispatch = (command: Command): ApplyResult => apply(emptySession, command)
@@ -94,5 +105,24 @@ describe('dropWork', () => {
     const rejected = written()
     clearWork(refuse, rejected.drop)
     expect(rejected.update.holds()).toBe(true)
+  })
+
+  test('GL6 dropWork empties the guided holder, and the leave rules and Clear reach it', () => {
+    const { guided, drop } = written()
+    expect(guided.holds()).toBe(true)
+    drop()
+    expect(guided.read()).toBeNull()
+
+    const leaving = written()
+    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
+    expect(leaving.guided.read()).toBeNull()
+
+    const accepted = written()
+    clearWork(dispatch, accepted.drop)
+    expect(accepted.guided.read()).toBeNull()
+
+    const rejected = written()
+    clearWork(refuse, rejected.drop)
+    expect(rejected.guided.holds()).toBe(true)
   })
 })

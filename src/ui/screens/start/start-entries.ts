@@ -1,4 +1,5 @@
 // src/ui/screens/start/start-entries.ts
+import { isEmptySession, type Session } from '../../../packages/domain'
 import type { Subject } from '../../shell/memory'
 import type { Registry, ScreenId } from '../../shell/screens'
 
@@ -54,4 +55,12 @@ export const startEntries: StartEntry[] = [
 /** The entries whose screen is registered, in list order. A dead button is never shown. */
 export function visibleEntries(entries: StartEntry[], registry: Registry): StartEntry[] {
   return entries.filter((entry) => registry[entry.to] !== undefined)
+}
+
+/** Where an entry opens. "Work on my money" opens the guided start while the session is empty, no Enter draft is held
+ *  and the screen is registered, and Enter otherwise, so the guided start never sits over work already typed. */
+export function targetOf(entry: StartEntry, session: Session, registry: Registry, enterDraftHeld: boolean): ScreenId {
+  return entry.id === 'money' && isEmptySession(session) && !enterDraftHeld && registry.guided !== undefined
+    ? 'guided'
+    : entry.to
 }

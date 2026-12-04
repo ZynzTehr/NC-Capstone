@@ -338,7 +338,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'About and limits',
   ])
   for (const [label, title] of [
-    ['Work on my money', 'Enter money and costs'],
+    ['Work on my money', 'A few questions first'],
     ['Start food assistance', 'Choose my assistance route'],
     ['Continue my work', 'Continue my work'],
     ['Try a fictional example', 'Try a fictional example'],

@@ -6,6 +6,7 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
+import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -33,7 +34,7 @@ async function openStart(page: Page): Promise<void> {
 
 async function openEntry(page: Page): Promise<void> {
   await openStart(page)
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 }
 
@@ -85,13 +86,15 @@ test('R2 Clear my work offers to clear an unreviewed draft after the work was cl
   await press(page, 'Clear my work now')
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await amountIn(page, 'Cash').fill('731.19')
+  await page.goBack()
   await page.goBack()
   await page.goBack()
   await expect(heading(page, 'Clear my work')).toBeVisible()
   await press(page, 'Clear my work now')
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
+  await page.goForward()
   await page.goForward()
   await page.goForward()
   await expect(heading(page, 'Enter money and costs')).toBeVisible()
@@ -134,7 +137,7 @@ test('R4a printing from the browser menu fixes the plan dates of a filled week s
   await expect(page).toHaveTitle(`Sheet preview - ${name}`)
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
 })
 
@@ -146,7 +149,7 @@ test('R4b printing a blank week sheet from the browser menu fixes nothing', asyn
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
+  await openEnter(page)
   await expect(page.getByLabel('Day 1: the day I counted this money', { exact: true })).toBeVisible()
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toHaveCount(0)
 })
