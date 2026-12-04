@@ -21,6 +21,10 @@ const calendar = (page: Page) => page.getByRole('table', { name: `${CAPTION}, De
 const list = (page: Page) => page.getByRole('table', { name: CAPTION, exact: true })
 const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
 const panel = (page: Page) => page.locator('[data-day-panel]')
+const HOW_LONG = 'How long it lasts'
+const BACK = 'Back to how long it lasts'
+const CHOOSE_A_DAY = 'Choose a day on the calendar to see its money and costs.'
+const howLong = (page: Page) => page.getByRole('region', { name: HOW_LONG, exact: true })
 const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
 
@@ -73,7 +77,10 @@ const FOOD6: CostSpec = {
   permitted: 'Cash only',
 }
 
-test('CB1 Dana: one table of 21 cells, the lead, and the panel open on the first short day', async ({ page, a11y }) => {
+test('CB1 Dana: one table of 21 cells, the lead, How long it lasts first, and the panel on the first short day once chosen', async ({
+  page,
+  a11y,
+}) => {
   await loadExample(page, 'Dana')
   const table = calendar(page)
   await expect(table).toBeVisible()
@@ -81,6 +88,10 @@ test('CB1 Dana: one table of 21 cells, the lead, and the panel open on the first
   await expect(table.getByRole('button')).toHaveCount(14)
   await expect(rowOf(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText(`${MINUS}$37 short`)
   await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText(`${MINUS}$7 short`)
+  // No day is chosen when the picture opens, so the area shows How long it lasts and no day's panel.
+  await expect(howLong(page)).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+  await day(page, 'Day 11, Fri Dec 11').click()
   const open = panel(page)
   await expect(open.getByRole('heading', { name: 'Day 11, Fri Dec 11' })).toBeVisible()
   await expect(open.getByRole('heading', { name: 'Money left' })).toBeVisible()
@@ -158,6 +169,7 @@ test('CB4 Choose cash or card opens that cost, and the way back keeps the day an
 }) => {
   a11y.notApplicable('CB4 walks screens that CB1, CB6 and CB8 check')
   await loadExample(page, 'Dana')
+  await day(page, 'Day 11, Fri Dec 11').click()
   await panel(page)
     .getByRole('button', { name: /Choose cash or card/ })
     .click()
@@ -183,6 +195,8 @@ test('CB4 Choose cash or card opens that cost, and the way back keeps the day an
   await press(page, 'Change my money and costs')
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
+  // This way opens on How long it lasts, so the same day is chosen again to compare the same screen.
+  await day(page, 'Day 11, Fri Dec 11').click()
   expect(await page.locator('main').innerText()).toBe(lead)
 })
 
@@ -402,7 +416,7 @@ test('CB13 the states: unresolved, filled, partial, empty and short after the pl
   await a11y.check('picture/empty')
 })
 
-test('CB14 a day chosen for one trip does not follow a later one: the picture opens on the new first short day', async ({
+test('CB14 a day chosen for one trip does not follow a later one: the picture opens on How long it lasts with no day chosen', async ({
   page,
   a11y,
 }) => {
@@ -427,7 +441,8 @@ test('CB14 a day chosen for one trip does not follow a later one: the picture op
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   // Bus at $10 a day makes Day 7 the first short day.
   await expect(rowOf(page, 'First short day: Day 7, Mon Dec 7')).toBeVisible()
-  await expect(panel(page).getByRole('heading', { name: 'Day 7, Mon Dec 7' })).toBeVisible()
+  await expect(howLong(page)).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
 })
 
 test('CB15 one Tab stop after arrows and a click, and no day is marked as the current date', async ({ page, a11y }) => {
@@ -493,7 +508,7 @@ test('CB17 switching days and back shows each day its own debit lines, with no c
 const UNSURE = "I'm not sure. Show me how long my money will last"
 const ENDS = /plan ends|after the plan/i
 
-test('CB18 plan chosen, money short on Day 17: 14 days drawn, the list holds 14, and the tray still says Dec 17', async ({
+test('CB18 plan chosen, money short on Day 17: 14 days drawn, the list holds 14, and How long it lasts still says Dec 17', async ({
   page,
   a11y,
 }) => {
@@ -550,6 +565,8 @@ test('CB20 not sure: Day 1 to the first short day, Dec 17, and nothing marks a p
   ])
   // The lead stays: it is the end of Day 14.
   await expect(rowOf(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$16')
+  await expect(panel(page)).toHaveCount(0)
+  await day(page, 'Day 17, Thu Dec 17').click()
   await expect(panel(page).getByRole('heading', { name: 'Day 17, Thu Dec 17' })).toBeVisible()
   await expect(panel(page)).not.toContainText(ENDS)
   await day(page, 'Day 14, Mon Dec 14').click()
@@ -764,6 +781,103 @@ for (const [width, height] of [
     await a11y.check('picture/filled')
   })
 }
+
+test('CB32 Dana on open: no day is chosen, How long it lasts and the line to choose a day show, and the tray has no How long', async ({
+  page,
+  a11y,
+}) => {
+  await loadExample(page, 'Dana')
+  await expect(calendar(page).getByRole('button')).toHaveCount(14)
+  // No day's panel, and no day's heading.
+  await expect(panel(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^Day \d+, / })).toHaveCount(0)
+  // The panel area has a heading and holds the answer, which is in one place only.
+  const how = howLong(page)
+  await expect(how).toHaveCount(1)
+  await expect(how.getByRole('heading', { level: 2, name: HOW_LONG, exact: true })).toBeVisible()
+  await expect(how.locator('p')).toHaveText(['Covers your listed costs for 10 days.', '(Money runs short Fri Dec 11)'])
+  // The line that asks for a day is muted text, in the colour of Muted ink, and it is the only one on the screen.
+  const ask = page.getByText(CHOOSE_A_DAY, { exact: true })
+  await expect(ask).toHaveCount(1)
+  await expect(ask).toBeVisible()
+  await expect(ask).toHaveCSS('color', 'rgb(83, 99, 90)')
+  const tray = page.getByRole('region', { name: 'Assets', exact: true })
+  await expect(tray).toBeVisible()
+  await expect(tray.getByText(HOW_LONG)).toHaveCount(0)
+  await expect(tray.getByText('Covers your listed costs')).toHaveCount(0)
+  await expect(tray.getByText('Total costs (', { exact: false })).toBeVisible()
+  // One Tab stop sits on the first short day, which is a place to start and not a chosen day.
+  await expect(calendar(page).locator('button[tabindex="0"]')).toHaveCount(1)
+  await expect(day(page, 'Day 11, Fri Dec 11')).toHaveAttribute('tabindex', '0')
+  await a11y.check('picture/fictional')
+})
+
+test('CB33 choosing a day shows its panel, and Back to how long it lasts returns with focus on the heading', async ({
+  page,
+  a11y,
+}) => {
+  await loadExample(page, 'Dana')
+  await day(page, 'Day 5, Sat Dec 5').click()
+  const open = panel(page)
+  await expect(open.getByRole('heading', { level: 2, name: 'Day 5, Sat Dec 5' })).toBeVisible()
+  await expect(open.locator('dl dd')).toHaveText(['$123', `${MINUS}$70`, '$53'])
+  // The way back is the first thing in the panel, and the answer and the line to choose a day are gone.
+  await expect(open.getByRole('button').first()).toHaveText(BACK)
+  await expect(howLong(page)).toHaveCount(0)
+  await expect(page.getByText(CHOOSE_A_DAY, { exact: true })).toHaveCount(0)
+  // Choosing the same day again changes nothing.
+  const before = await open.innerText()
+  await day(page, 'Day 5, Sat Dec 5').click()
+  expect(await open.innerText()).toBe(before)
+  await a11y.check('picture/filled')
+  // Enter and Space choose a day from the keyboard.
+  await day(page, 'Day 7, Mon Dec 7').focus()
+  await page.keyboard.press('Enter')
+  await expect(open.getByRole('heading', { name: 'Day 7, Mon Dec 7' })).toBeVisible()
+  await day(page, 'Day 8, Tue Dec 8').focus()
+  await page.keyboard.press('Space')
+  await expect(open.getByRole('heading', { name: 'Day 8, Tue Dec 8' })).toBeVisible()
+  // The way back clears the choice, and focus goes to the heading of the answer.
+  await open.getByRole('button', { name: BACK, exact: true }).click()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(howLong(page).getByRole('heading', { name: HOW_LONG, exact: true })).toBeFocused()
+  await expect(page.getByText(CHOOSE_A_DAY, { exact: true })).toBeVisible()
+  // The same day can be chosen again after the way back.
+  await day(page, 'Day 5, Sat Dec 5').click()
+  await expect(panel(page).getByRole('heading', { name: 'Day 5, Sat Dec 5' })).toBeVisible()
+})
+
+test('CB34 Choose cash or card from Dec 5 and Back to my money picture restores Dec 5, and a changed plan opens on How long it lasts', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('CB34 walks screens that CB1, CB32 and CB33 check')
+  await loadExample(page, 'Dana')
+  await day(page, 'Day 5, Sat Dec 5').click()
+  await panel(page)
+    .getByRole('button', { name: /Choose cash or card/ })
+    .click()
+  await expect(page.getByText('Editing Food.')).toBeVisible()
+  await press(page, 'Back to my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(panel(page).getByRole('heading', { name: 'Day 5, Sat Dec 5' })).toBeVisible()
+  await expect(howLong(page)).toHaveCount(0)
+  // The way back from that day shows the answer again.
+  await panel(page).getByRole('button', { name: BACK, exact: true }).click()
+  await expect(howLong(page)).toBeVisible()
+  // A day held for one trip does not outlive it: a visit to Enter and back opens on the answer.
+  await day(page, 'Day 5, Sat Dec 5').click()
+  await panel(page)
+    .getByRole('button', { name: /Choose cash or card/ })
+    .click()
+  await press(page, 'Back to my money picture')
+  await expect(panel(page).getByRole('heading', { name: 'Day 5, Sat Dec 5' })).toBeVisible()
+  await press(page, 'Change my money and costs')
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(howLong(page)).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+})
 
 test('CB22 not sure stays through a second Review, and a Review with 14 days ends it', async ({ page, a11y }) => {
   a11y.notApplicable('CB22 walks screens that CB18 to CB21 check')

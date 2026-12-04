@@ -1,10 +1,10 @@
 // src/ui/screens/money/tray.tsx
-// Assets: the money counted, how long it lasts and the costs, in one block.
+// Assets: the money counted and the costs, in one block. How long it lasts is in the panel area beside the calendar.
 import type { ReactElement } from 'react'
 import { howLongCarriedHeading } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import styles from './tray.module.css'
-import type { MoneyPicture, PictureFigure } from './money-picture'
+import type { MoneyPicture } from './money-picture'
 
 export const TRAY_LEGEND_ID = 'money-assets-legend'
 
@@ -24,15 +24,6 @@ function Lines(props: { items: string[] }): ReactElement {
         <li key={`${index}-${item}`}>{item}</li>
       ))}
     </ul>
-  )
-}
-
-function FigureRow(props: { figure: PictureFigure }): ReactElement {
-  return (
-    <div className={styles.row}>
-      <span className={styles.label}>{props.figure.label}</span>
-      <ProjectedAmount money={props.figure.money} />
-    </div>
   )
 }
 
@@ -58,27 +49,6 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
         )}
       </div>
       <Legend id={TRAY_LEGEND_ID} lines={tray.legend} />
-
-      {tray.showHowLong ? (
-        <section aria-labelledby="money-howlong" className={styles.block}>
-          <h3 id="money-howlong" className={styles.subHeading}>
-            {tray.howLongHeading}
-          </h3>
-          {how.partialNote === null ? null : <p>{how.partialNote}</p>}
-          <p className={styles.covers}>{how.covers}</p>
-          {how.runsShort === null ? null : <p className={styles.runs}>{how.runsShort}</p>}
-          {how.carryClause === null ? null : <p>{how.carryClause}</p>}
-          {picture.firstShortAfterPlan === null ? null : <FigureRow figure={picture.firstShortAfterPlan} />}
-          {how.pocketAfterPlan === null ? null : (
-            <FigureRow
-              figure={{
-                label: `${how.pocketAfterPlan.label}: ${how.pocketAfterPlan.date}`,
-                money: how.pocketAfterPlan.money,
-              }}
-            />
-          )}
-        </section>
-      ) : null}
 
       <details className={styles.costs}>
         <summary className={styles.summary}>{tray.costsSummary}</summary>

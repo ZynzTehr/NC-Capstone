@@ -15,7 +15,6 @@ import {
   formatDebits,
   formatMoney,
   howLong,
-  howLongHeading,
   howLongPartial,
   type HowLongText,
   findTimingRequest,
@@ -87,13 +86,12 @@ export type DayPanel = {
 
 export type Tray = {
   heading: string
-  /** The heading of the how-long block. It shows only when `showHowLong` is true. */
-  howLongHeading: string
+  /** True when the calendar shows, so the costs carried past the plan end are listed under the total costs. */
   showHowLong: boolean
   /** The usable total carries a dagger, and its lines are in `legend`. False when it has no figure. */
   usableDagger: boolean
   costsSummary: string
-  /** The lines the usable total and the how-long answer leave out, each once. */
+  /** The lines the usable total leaves out, each once. */
   legend: string[]
 }
 
@@ -116,6 +114,8 @@ export type MoneyPicture = {
   firstShortAfterPlan: PictureFigure | null
   /** How long my money lasts, in the words the week sheet prints too. */
   howLong: HowLongText
+  /** The lines the how-long answer leaves out, each starting with the dagger. Empty when no calendar shows. */
+  howLongLegend: string[]
   unresolved: string[]
   countedLabel: string
   cash: string
@@ -141,8 +141,9 @@ export type MoneyPicture = {
   /** The calendar as one row a day, the list a screen reader gets and the person can ask for. */
   listDays: PictureFigure[]
   panels: DayPanel[]
-  /** The day the panel opens on: the first short day, or Day 1. */
-  defaultDay: string | null
+  /** The day the calendar's one Tab stop sits on until a day is chosen: the first short day, or Day 1. It is not a
+   *  chosen day: the panel area opens on "How long it lasts". */
+  tabStop: string | null
   tray: Tray
   owedLater: string[]
   unscheduled: string[]
@@ -385,10 +386,9 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     }
   }
   const usable = money(result.usableTotal)
-  const trayLegend: string[] = []
   const usableDagger = result.usableTotal.kind === 'partial'
-  for (const line of [...(usableDagger ? usable.lines : []), ...(calendar === null ? [] : how.leftOut)])
-    if (!trayLegend.includes(line)) trayLegend.push(line)
+  const trayLegend = [...new Set(usableDagger ? usable.lines : [])]
+  const howLongLegend = calendar === null ? [] : [...new Set(how.leftOut)]
   const firstShortCell = calendar?.weeks.flat().find((cell) => cell.firstShort)
   const firstDayCell = calendar?.weeks.flat().find((cell) => cell.kind === 'day')
 
@@ -401,6 +401,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     pocketShort,
     firstShortAfterPlan,
     howLong: how,
+    howLongLegend: howLongLegend.map((line) => `† ${line}`),
     unresolved: result.unresolved.map((entry) => `${label(entry.costId)}: ${unresolvedWords[entry.why]}.`),
     countedLabel: `Counted on ${at(snapshot.asOf)}${time === null ? '' : `, ${time}`}`,
     cash: formatAmount(snapshot.cash),
@@ -423,10 +424,9 @@ export function moneyPicture(session: Session): MoneyPicture | null {
         ? []
         : daysList.map((entry) => ({ label: drawnAt(entry.date), money: money(entry.combined) })),
     panels,
-    defaultDay: firstShortCell?.date ?? firstDayCell?.date ?? null,
+    tabStop: firstShortCell?.date ?? firstDayCell?.date ?? null,
     tray: {
       heading: 'Assets',
-      howLongHeading,
       showHowLong: calendar !== null,
       usableDagger,
       costsSummary: `Total costs (${session.costs.length})`,

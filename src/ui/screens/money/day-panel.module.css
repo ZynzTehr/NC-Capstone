@@ -91,3 +91,37 @@
   margin: 0 0 var(--space-2);
   font-weight: 700;
 }
+
+.back {
+  margin-top: 0;
+}
+
+.covers {
+  margin: 0 0 var(--space-1);
+  font-weight: 700;
+}
+
+.runs {
+  margin: 0 0 var(--space-3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.label {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.ask {
+  margin: 0 0 var(--space-3);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}

@@ -789,7 +789,7 @@ describe('moneyPicture, the calendar', () => {
     // Dana's combined figures are complete, so no cell carries a dagger and there is no legend.
     for (const cell of calendar.weeks.flat()) expect(cell.figure?.lines ?? []).toEqual([])
     expect(picture.legend).toEqual([])
-    expect(picture.defaultDay).toBe('2026-12-11')
+    expect(picture.tabStop).toBe('2026-12-11')
   })
 
   test('CM3 session Y: 2 weeks to Day 14, the dagger on each figure, one legend line, no day after the plan', () => {
@@ -803,7 +803,7 @@ describe('moneyPicture, the calendar', () => {
     }
     expect(cellOf(picture, '2026-12-16').name).toBe('Wed Dec 16, 2026')
     expect(picture.legend).toEqual(['† does not include: card money, access not confirmed'])
-    expect(picture.defaultDay).toBe('2026-12-01')
+    expect(picture.tabStop).toBe('2026-12-01')
   })
 
   test('CM4 session X: no calendar, I cannot tell yet, and Assets with the dagger', () => {
@@ -821,6 +821,22 @@ describe('moneyPicture, the calendar', () => {
     expect(picture.tray.legend).toEqual(['† does not include: card money, access not confirmed'])
     expect(picture.tray.showHowLong).toBe(false)
     expect(picture.panels).toEqual([])
+  })
+
+  test('CM16 how long it lasts has its own legend lines, and the tray legend holds the usable total only', () => {
+    // Session Y leaves the card out of the usable total. Its how-long answer opens with the partial note and lists nothing.
+    const y = need(sessionY)
+    expect(y.howLongLegend).toEqual([])
+    expect(y.tray.legend).toEqual(['† does not include: card money, access not confirmed'])
+    // Phone has no amount and falls after the plan: the usable total is complete, so the tray has no legend, and the
+    // how-long answer says what it leaves out.
+    const later = need(phoneLater)
+    expect(later.tray.legend).toEqual([])
+    expect(later.howLongLegend).toEqual(['† does not include: Phone, amount not known'])
+    // No calendar, no how-long block, so no legend for it.
+    expect(need(phoneOnly).howLongLegend).toEqual(['† does not include: Phone, no date'])
+    expect(need(sessionX).howLongLegend).toEqual([])
+    expect(need(danaExampleSession).howLongLegend).toEqual([])
   })
 
   test('CM5 no cash figure: I cannot tell yet, the cash line, the button and the placeholder', () => {
@@ -1547,7 +1563,7 @@ const withoutDays = (picture: MoneyPicture): unknown => ({
   listDays: [],
   panels: [],
   legend: [],
-  defaultDay: null,
+  tabStop: null,
   firstShortAfterPlan: null,
 })
 const needUnsure = (session: Session): MoneyPicture => need({ ...session, planLengthUnsure: true })
@@ -1574,16 +1590,16 @@ describe('moneyPicture, the days drawn', () => {
     expect(cellOf(picture, '2026-12-17').name).toBe('Thu Dec 17, 2026')
   })
 
-  test('PL2 plan chosen, first short day after the plan: no cell carries the mark, and the tray line still names the day', () => {
+  test('PL2 plan chosen, first short day after the plan: no cell carries the mark, and the how-long line still names the day', () => {
     const picture = need(sessionY)
     expect(picture.calendar?.weeks.flat().some((cell) => cell.firstShort)).toBe(false)
-    expect(picture.defaultDay).toBe('2026-12-01')
+    expect(picture.tabStop).toBe('2026-12-01')
     expect(picture.howLong.covers).toBe('Covers your listed costs for 16 days.')
     expect(picture.howLong.runsShort).toBe('(Money runs short Thu Dec 17)')
     expect(picture.legend).toEqual(['† does not include: card money, access not confirmed'])
   })
 
-  test('PL3 plan chosen, money lasts longer than the plan: the plan days only, and the tray line is as before', () => {
+  test('PL3 plan chosen, money lasts longer than the plan: the plan days only, and the how-long line is as before', () => {
     const picture = need(typed(30000, food10))
     expect(drawnDates(picture)).toEqual(DEC_1_TO_14)
     expect(picture.listDays).toHaveLength(14)
@@ -1619,7 +1635,7 @@ describe('moneyPicture, the days drawn', () => {
     const dec17 = cellOf(picture, '2026-12-17')
     expect(dec17.firstShort).toBe(true)
     expect(dec17.name).toBe('Day 17, Thu Dec 17, money left −$2 short, leaves something out, first short day')
-    expect(picture.defaultDay).toBe('2026-12-17')
+    expect(picture.tabStop).toBe('2026-12-17')
     // Every drawn day keeps its number past Day 14, in the cells, the list and the panel headings.
     expect(picture.listDays.map((day) => day.label).slice(13)).toEqual([
       'Day 14, Mon Dec 14',

@@ -1,6 +1,6 @@
 // src/ui/screens/money/money.tsx
 // The Will my money last? screen. It has no field. The calendar is a month grid of money left at the end of each day.
-import { useCallback, useState, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { timingRequestWords } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
@@ -88,22 +88,34 @@ function RequestsSection(props: { picture: MoneyPicture }): ReactElement | null 
   )
 }
 
-/** The part of the screen that depends on the calendar: it holds the selected day and the way it is shown. */
+/** The part of the screen that depends on the calendar: it holds the chosen day and the way it is shown. No day is
+ *  chosen when the picture opens, so the panel area opens on "How long it lasts". */
 function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string }): ReactElement {
   const { picture, labelOf } = props
   const navigate = useNavigate()
   const memory = useMemory()
   const held = memory.subject.day
   const [selected, setSelected] = useState<string | null>(() =>
-    held !== null && picture.panels.some((panel) => panel.date === held) ? held : picture.defaultDay,
+    held !== null && picture.panels.some((panel) => panel.date === held) ? held : null,
   )
   const [asList, setAsList] = useState(false)
   const [fits, setFits] = useState(true)
   const onFit = useCallback((next: boolean) => setFits(next), [])
+  // A day that no longer has a panel is no choice: the area is back on "How long it lasts".
   const panel = picture.panels.find((entry) => entry.date === selected) ?? null
   const showList = asList || !fits
+  const howHeading = useRef<HTMLHeadingElement>(null)
+  const backToHeading = useRef(false)
 
-  if (picture.calendar === null || selected === null) {
+  // After the way back, focus goes to the heading that replaced the day's panel.
+  useEffect(() => {
+    if (backToHeading.current && panel === null) {
+      backToHeading.current = false
+      howHeading.current?.focus()
+    }
+  })
+
+  if (picture.calendar === null) {
     return (
       <Section id="calendar" heading={picture.calendarHeading}>
         {picture.placeholder === null ? null : <p>{picture.placeholder}</p>}
@@ -121,13 +133,26 @@ function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string })
           <p>{DOES_NOT_FIT}</p>
         )}
         {showList ? null : <Legend id={LEGEND_ID} lines={picture.legend} />}
-        <Calendar picture={picture} selected={selected} onSelect={setSelected} onFit={onFit} hidden={showList} />
+        <Calendar
+          picture={picture}
+          selected={panel?.date ?? null}
+          onSelect={setSelected}
+          onFit={onFit}
+          hidden={showList}
+        />
         {showList ? <DayList picture={picture} /> : <CalendarKey />}
       </Section>
       <DayPanelView
         panel={panel}
+        picture={picture}
+        headingRef={howHeading}
+        asksForDay={!showList}
         labelOf={labelOf}
-        onChoose={(costId) => navigate('enter', { day: selected, editCost: costId })}
+        onChoose={(costId) => navigate('enter', { day: panel?.date ?? null, editCost: costId })}
+        onBack={() => {
+          backToHeading.current = true
+          setSelected(null)
+        }}
       />
     </>
   )

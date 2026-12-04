@@ -115,7 +115,8 @@ export function moveTo(weeks: GridCell[][], from: string, key: string): string |
 
 export function Calendar(props: {
   picture: MoneyPicture
-  selected: string
+  /** The chosen day, or null while none is chosen. */
+  selected: string | null
   onSelect: (date: string) => void
   /** Called with true when a cell cannot hold its figure, and false when all of them can. */
   onFit: (fits: boolean) => void
@@ -125,9 +126,10 @@ export function Calendar(props: {
   const grid = picture.calendar
   const wrapper = useRef<HTMLDivElement>(null)
   const table = useRef<HTMLTableElement>(null)
-  // The tab stop is the selected day. It follows the arrow keys while focus is inside the calendar.
+  // The tab stop is the chosen day, or the picture's first stop while none is chosen. It follows the arrow keys while
+  // focus is inside the calendar.
   const [moved, setMoved] = useState<string | null>(null)
-  const active = moved ?? selected
+  const active = moved ?? selected ?? picture.tabStop
   const refs = useRef(new Map<string, HTMLButtonElement>())
 
   const measure = useCallback(() => {

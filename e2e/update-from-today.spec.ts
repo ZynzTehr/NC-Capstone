@@ -29,7 +29,7 @@ const END_21 = `Money left at the end of ${DAY_21}`
 const NO_SHORT_DAY = 'No short day in this plan for the costs listed.'
 const FAMILY_37_OWED = 'Family contribution: $37 on Tue Dec 15, 2026. Owed later, and not in the end figure.'
 /** Dana's agreed case runs short on Tue Dec 15, the day the $37 owed later falls on. The list stops at the plan end, so
- *  only the tray's "How long it lasts" block names that day, in its line and in its figure row. */
+ *  only the "How long it lasts" block beside the calendar names that day, in its line and in its figure row. */
 const RUNS_SHORT_DEC_15 = '(Money runs short Tue Dec 15)'
 const WEEKDAYS = ['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon']
 
