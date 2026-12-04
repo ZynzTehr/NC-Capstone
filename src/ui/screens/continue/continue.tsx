@@ -1,0 +1,586 @@
+// src/ui/screens/continue/continue.tsx
+// The Continue my work screen. A person types the numbered values of a printed sheet, one box at a time. Nothing is
+// parsed, stored or loaded from a file, and nothing typed reaches the session until Rebuild my figures is pressed and
+// every check passes.
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  cardAccessWords,
+  dayLabel,
+  MAX_ACTIONS,
+  planLengthWords,
+  planWindow,
+  type CardAccess,
+  type PastOccurrence,
+  type PlanWindow,
+  type ReturnReplay,
+  type ReturnValues,
+  type Session,
+} from '../../../packages/domain'
+import controls from '../../parts/controls.module.css'
+import { DateField } from '../../parts/date-field'
+import { DayPicker } from '../../parts/day-picker'
+import { focusField } from '../../parts/focus-field'
+import { MoneyField } from '../../parts/money-field'
+import { StatusChoice } from '../../parts/status-choice'
+import { useContinueDraft } from '../../shell/memory'
+import { ScreenHeading } from '../../shell/screen-heading'
+import { useSession } from '../../shell/session-store'
+import { useNavigate } from '../../shell/shell'
+import { todayLocal } from '../../shell/today'
+import { ADD_ID, CostsSection } from '../enter/costs-section'
+import { COSTS_LINE } from '../enter/enter'
+import enter from '../enter/enter.module.css'
+import {
+  errorSummary,
+  newCostDraft,
+  newIncomeDraft,
+  nextCostKey,
+  type CostDraft,
+  type FieldError,
+} from '../enter/entry-form'
+import { PaySection } from '../enter/pay-section'
+import { ActionBlockView, OwedBlock, TimingBlockView, WithdrawalBlock } from './blocks'
+import { canContinue } from './can-continue'
+import {
+  changeCostRow,
+  commandsFor,
+  eligibleOwed,
+  eligibleTiming,
+  newActionBlock,
+  newContinueDraft,
+  newTimingBlock,
+  nextKey,
+  planOf,
+  questionsWithoutRequest,
+  rebuild,
+  removeCostRow,
+  setContinuePlan,
+  type AnswerKey,
+  type ContinueDraft,
+  type PastAnswerDraft,
+} from './continue-form'
+import { continueWords } from './continue-words'
+import { RESULT_ID, ResultView } from './result'
+
+const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
+const ADD_WITHDRAWAL_ID = 'add-withdrawal'
+const ADD_OWED_ID = 's:add'
+const ADD_TIMING_ID = 't:add'
+const ADD_ACTION_ID = 'act:add'
+const BLANK = { text: '', choice: 'typed' } as const
+
+type Shown = {
+  values: ReturnValues
+  replay: ReturnReplay
+  questions: PastOccurrence[]
+  answers: ReadonlyMap<AnswerKey, PastAnswerDraft>
+}
+
+function Section(props: { id: string; heading: string; line?: string; children: ReactNode }): ReactElement {
+  return (
+    <section aria-labelledby={`continue-${props.id}`} className={enter.section}>
+      <h2 id={`continue-${props.id}`} className={enter.sectionHeading}>
+        {props.heading}
+      </h2>
+      {props.line === undefined ? null : <p>{props.line}</p>}
+      {props.children}
+    </section>
+  )
+}
+
+function Blocked(): ReactElement {
+  const navigate = useNavigate()
+  return (
+    <>
+      <ScreenHeading>{continueWords.heading}</ScreenHeading>
+      <p>{continueWords.blocked}</p>
+      <button type="button" className={controls.plain} onClick={() => navigate('clear')}>
+        {continueWords.clearWork}
+      </button>
+      <button type="button" className={controls.plain} onClick={() => navigate('start')}>
+        {continueWords.backToStart}
+      </button>
+    </>
+  )
+}
+
+function ContinueForm(): ReactElement {
+  const navigate = useNavigate()
+  const { session, dispatch } = useSession()
+  const holder = useContinueDraft()
+  // Read once, while rendering, so every place list is judged on the same day.
+  const [today] = useState(todayLocal)
+  const [draft, setDraft] = useState<ContinueDraft>(() => holder.read()?.draft ?? newContinueDraft())
+  const stored = useRef<Session | null>(holder.read()?.stored ?? null)
+  const [errors, setErrors] = useState<ReadonlyMap<string, string>>(() => new Map())
+  const [summary, setSummary] = useState('')
+  const [openCost, setOpenCost] = useState<string[]>([])
+  const [shown, setShown] = useState<Shown | null>(null)
+  const [addErrors, setAddErrors] = useState<{ timing: boolean; owed: boolean }>({ timing: false, owed: false })
+  const pendingFocus = useRef<string | null>(null)
+
+  useEffect(() => {
+    const key = pendingFocus.current
+    if (key === null) return
+    pendingFocus.current = null
+    focusField(key)
+  })
+
+  const plan: PlanWindow | null = planOf(draft)
+  const asOf = draft.asOf.kind === 'day' ? draft.asOf.date : undefined
+  const end = plan === null ? null : planWindow(plan).end
+  const cardUsable = draft.card.choice !== 'noCard' && draft.cardAccess === 'available'
+
+  const keep = (next: ContinueDraft): void => {
+    setDraft(next)
+    holder.write({ draft: next, stored: stored.current })
+  }
+  const clear = (fields: readonly string[]): void => {
+    if (!fields.some((field) => errors.has(field))) return
+    const rest = new Map(errors)
+    for (const field of fields) rest.delete(field)
+    setErrors(rest)
+    if (rest.size === 0) setSummary('')
+  }
+  const change = (next: ContinueDraft, fields: readonly string[] = []): void => {
+    keep(next)
+    clear(fields)
+  }
+
+  // ---- costs
+  const changeCost = (next: CostDraft, fields: string[]): void => change(changeCostRow(draft, next), fields)
+  const removeCost = (key: string): void => {
+    const prefix = `c:${key}:`
+    const rest = new Map([...errors].filter(([field]) => !field.startsWith(prefix)))
+    keep(removeCostRow(draft, key))
+    setErrors(rest)
+    if (rest.size === 0) setSummary('')
+    setOpenCost(openCost.filter((other) => other !== key))
+    pendingFocus.current = ADD_ID
+  }
+  const addCost = (): void => {
+    const key = nextCostKey(draft.costs)
+    keep({ ...draft, costs: [...draft.costs, newCostDraft(key)] })
+    setOpenCost([key])
+    pendingFocus.current = `c:${key}:label`
+  }
+
+  // ---- blocks
+  const addWithdrawal = (): void => {
+    const key = nextKey(
+      'w',
+      draft.withdrawals.map((w) => w.key),
+    )
+    keep({
+      ...draft,
+      withdrawals: [...draft.withdrawals, { key, on: { kind: 'none' }, cashReceived: { ...BLANK }, fee: { ...BLANK } }],
+    })
+    pendingFocus.current = `w:${key}:on`
+  }
+  const addOwed = (): void => {
+    if (eligibleOwed(draft).length === 0) {
+      setAddErrors({ ...addErrors, owed: true })
+      pendingFocus.current = 's:add-error'
+      return
+    }
+    setAddErrors({ ...addErrors, owed: false })
+    const key = nextKey(
+      's',
+      draft.stillOwed.map((s) => s.key),
+    )
+    keep({
+      ...draft,
+      stillOwed: [...draft.stillOwed, { key, costKey: null, due: { kind: 'none' }, on: { kind: 'none' } }],
+    })
+    pendingFocus.current = `s:${key}:cost`
+  }
+  const addTiming = (): void => {
+    if (eligibleTiming(draft, null).length === 0) {
+      setAddErrors({ ...addErrors, timing: true })
+      pendingFocus.current = 't:add-error'
+      return
+    }
+    setAddErrors({ ...addErrors, timing: false })
+    const key = nextKey(
+      't',
+      draft.timing.map((t) => t.key),
+    )
+    keep({ ...draft, timing: [...draft.timing, newTimingBlock(key)] })
+    pendingFocus.current = `t:${key}:cost`
+  }
+  const addAction = (): void => {
+    const key = nextKey(
+      'a',
+      draft.actions.map((a) => a.key),
+    )
+    keep({ ...draft, actions: [...draft.actions, newActionBlock(key)] })
+    pendingFocus.current = `act:${key}:subject`
+  }
+  const dropFields = (prefix: string): void => {
+    const rest = new Map([...errors].filter(([field]) => !field.startsWith(prefix)))
+    if (rest.size !== errors.size) {
+      setErrors(rest)
+      if (rest.size === 0) setSummary('')
+    }
+  }
+
+  // ---- the rebuild
+  const send = (commands: ReturnType<typeof commandsFor>): Session | null => {
+    let last: Session | null = null
+    for (const command of commands) {
+      const done = dispatch(command)
+      if (!done.ok) {
+        dispatch({ type: 'clear' })
+        return null
+      }
+      last = done.session
+    }
+    return last
+  }
+  const failSave = (): void => {
+    stored.current = null
+    holder.write({ draft, stored: null })
+    setShown(null)
+    setSummary(continueWords.saveFailed)
+  }
+  const press = (): void => {
+    const built = rebuild(draft)
+    if (!built.ok) {
+      showErrors(built.errors)
+      return
+    }
+    const answers: ReadonlyMap<AnswerKey, PastAnswerDraft> = new Map()
+    const last = send(commandsFor(built.replay.commands, built.questions, answers))
+    if (last === null) {
+      failSave()
+      return
+    }
+    stored.current = last
+    holder.write({ draft, stored: last })
+    setErrors(new Map())
+    setShown({ values: built.values, replay: built.replay, questions: built.questions, answers })
+    setSummary(continueWords.rebuilt)
+    pendingFocus.current = RESULT_ID
+  }
+  const showErrors = (list: FieldError[]): void => {
+    setErrors(new Map(list.map((error) => [error.field, error.message])))
+    setSummary(errorSummary(list.length))
+    const first = list[0]
+    if (first === undefined) return
+    const owners = list.flatMap((error) => {
+      const owner = /^c:([^:]+):/.exec(error.field)?.[1]
+      return owner === undefined ? [] : [owner]
+    })
+    if (owners.length > 0) setOpenCost([...new Set(owners)])
+    const block = /^t:([^:]+):cost$/.exec(first.field)?.[1]
+    const noOption = block !== undefined && eligibleTiming(draft, block).length === 0
+    pendingFocus.current = noOption ? `t:${block}:remove` : first.field
+  }
+  const answer = (key: AnswerKey, given: PastAnswerDraft): void => {
+    if (shown === null) return
+    const answers = new Map(shown.answers).set(key, given)
+    const last = send(commandsFor(shown.replay.commands, shown.questions, answers))
+    if (last === null) {
+      failSave()
+      return
+    }
+    stored.current = last
+    holder.write({ draft, stored: last })
+    setShown({ ...shown, answers })
+    setSummary(continueWords.updated)
+  }
+
+  if (shown !== null && plan !== null) {
+    const base = shown.replay.result.ok ? shown.replay.result.session : null
+    const notes = new Map<string, string>()
+    if (base !== null) {
+      for (const [costId, found] of questionsWithoutRequest(draft, base, shown.questions))
+        notes.set(costId, continueWords.noRequestNote(found.line, found.label))
+    }
+    return (
+      <>
+        <ScreenHeading>{continueWords.heading}</ScreenHeading>
+        <ResultView
+          session={session}
+          rebuilt={base ?? session}
+          plan={plan}
+          countedOn={shown.values.countedOn}
+          questions={shown.questions}
+          answers={shown.answers}
+          requestNotes={notes}
+          onAnswer={answer}
+        />
+        <output className={enter.summary}>{summary}</output>
+        <button type="button" className={controls.primary} onClick={() => navigate('picture')}>
+          {continueWords.showPicture}
+        </button>
+        <button
+          type="button"
+          className={controls.plain}
+          onClick={() => {
+            setShown(null)
+            setSummary('')
+            pendingFocus.current = 'start'
+          }}
+        >
+          {continueWords.change}
+        </button>
+      </>
+    )
+  }
+
+  const noCard = draft.card.choice === 'noCard'
+  return (
+    <>
+      <ScreenHeading>{continueWords.heading}</ScreenHeading>
+      <p>{continueWords.intro1}</p>
+      <p>{continueWords.intro2}</p>
+      <p>{continueWords.intro3}</p>
+
+      <Section id="plan" heading={continueWords.planHeading}>
+        <DateField
+          id="start"
+          label={continueWords.line1}
+          value={draft.start}
+          onChange={(value) => change(setContinuePlan(draft, value, draft.lengthDays), ['start', 'asOf'])}
+          error={errors.get('start')}
+        />
+        <StatusChoice
+          id="lengthDays"
+          legend={continueWords.line2}
+          options={[
+            { value: '14', label: planLengthWords[14] },
+            { value: '21', label: planLengthWords[21] },
+          ]}
+          value={String(draft.lengthDays)}
+          onChange={(value) => change(setContinuePlan(draft, draft.start, value === '21' ? 21 : 14), ['asOf'])}
+          error={errors.get('lengthDays')}
+        />
+        {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
+        <DayPicker
+          id="asOf"
+          label={continueWords.line3}
+          hint={continueWords.line3Hint}
+          plan={plan}
+          value={draft.asOf}
+          onChange={(value) => change({ ...draft, asOf: value }, ['asOf'])}
+          error={errors.get('asOf')}
+        />
+      </Section>
+
+      <Section id="money" heading={continueWords.moneyHeading}>
+        <MoneyField
+          id="cash"
+          label={continueWords.line4}
+          value={draft.cash}
+          allowUnknown
+          onChange={(value) => change({ ...draft, cash: value }, ['cash'])}
+          error={errors.get('cash')}
+        />
+        <MoneyField
+          id="card"
+          label={continueWords.line5}
+          value={draft.card}
+          allowUnknown
+          allowNoCard
+          onChange={(value) => change({ ...draft, card: value }, ['card', 'cardAccess'])}
+          error={errors.get('card')}
+        />
+        {noCard ? null : (
+          <StatusChoice
+            id="cardAccess"
+            legend={continueWords.line6}
+            options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
+            value={draft.cardAccess}
+            onChange={(value) =>
+              change({ ...draft, cardAccess: ACCESS_ORDER.find((entry) => entry === value) ?? null }, ['cardAccess'])
+            }
+            error={errors.get('cardAccess')}
+          />
+        )}
+      </Section>
+
+      <Section id="withdrawals" heading={continueWords.withdrawalsHeading} line={continueWords.withdrawalsIntro}>
+        {draft.withdrawals.map((row) => (
+          <WithdrawalBlock
+            key={row.key}
+            row={row}
+            plan={plan}
+            asOf={asOf}
+            errors={errors}
+            onChange={(patch, field) =>
+              change(
+                { ...draft, withdrawals: draft.withdrawals.map((w) => (w.key === row.key ? { ...w, ...patch } : w)) },
+                [field],
+              )
+            }
+            onRemove={() => {
+              keep({ ...draft, withdrawals: draft.withdrawals.filter((w) => w.key !== row.key) })
+              dropFields(`w:${row.key}:`)
+              pendingFocus.current = ADD_WITHDRAWAL_ID
+            }}
+          />
+        ))}
+        <button type="button" id={ADD_WITHDRAWAL_ID} className={controls.plain} onClick={addWithdrawal}>
+          {continueWords.addWithdrawal}
+        </button>
+      </Section>
+
+      <Section id="pay" heading={continueWords.payHeading} line={continueWords.payIntro}>
+        <PaySection
+          income={draft.income}
+          plan={plan}
+          errors={errors}
+          onAdd={() => {
+            keep({ ...draft, income: newIncomeDraft() })
+            pendingFocus.current = 'pay:expectedOn'
+          }}
+          onRemove={() => {
+            keep({ ...draft, income: null })
+            dropFields('pay:')
+            pendingFocus.current = 'add-pay'
+          }}
+          onChange={(patch, field) =>
+            change({ ...draft, income: draft.income === null ? null : { ...draft.income, ...patch } }, [field])
+          }
+        />
+      </Section>
+
+      <Section id="costs" heading={continueWords.costsHeading} line={continueWords.costsIntro}>
+        <p>{COSTS_LINE}</p>
+        <CostsSection
+          costs={draft.costs}
+          plan={plan}
+          errors={new Map(errors)}
+          open={openCost}
+          onOpen={(key) => {
+            setOpenCost([key])
+            pendingFocus.current = `c:${key}:label`
+          }}
+          onClose={(key) => {
+            setOpenCost(openCost.filter((other) => other !== key))
+            pendingFocus.current = `c:${key}:change`
+          }}
+          onChange={changeCost}
+          onRemove={removeCost}
+          onAdd={addCost}
+          cardUsable={cardUsable}
+          locked={new Map()}
+          onOpenRequest={() => undefined}
+          firstLine={9}
+        />
+      </Section>
+
+      <Section id="owed" heading={continueWords.owedHeading} line={continueWords.owedIntro}>
+        {draft.stillOwed.map((row) => (
+          <OwedBlock
+            key={row.key}
+            row={row}
+            draft={draft}
+            plan={plan}
+            asOf={asOf}
+            errors={errors}
+            onChange={(patch, field) =>
+              change(
+                { ...draft, stillOwed: draft.stillOwed.map((s) => (s.key === row.key ? { ...s, ...patch } : s)) },
+                [field],
+              )
+            }
+            onRemove={() => {
+              keep({ ...draft, stillOwed: draft.stillOwed.filter((s) => s.key !== row.key) })
+              dropFields(`s:${row.key}:`)
+              pendingFocus.current = ADD_OWED_ID
+            }}
+          />
+        ))}
+        <button type="button" id={ADD_OWED_ID} className={controls.plain} onClick={addOwed}>
+          {continueWords.addOwed}
+        </button>
+        {addErrors.owed ? (
+          <p id="s:add-error" tabIndex={-1}>
+            {continueWords.noOwedCost}
+          </p>
+        ) : null}
+      </Section>
+
+      <Section id="requests" heading={continueWords.requestsHeading} line={continueWords.requestsIntro}>
+        {draft.timing.map((block) => (
+          <TimingBlockView
+            key={block.key}
+            block={block}
+            draft={draft}
+            plan={plan}
+            errors={errors}
+            onChange={(patch, fields) =>
+              change(
+                { ...draft, timing: draft.timing.map((t) => (t.key === block.key ? { ...t, ...patch } : t)) },
+                fields,
+              )
+            }
+            onRemove={() => {
+              keep({ ...draft, timing: draft.timing.filter((t) => t.key !== block.key) })
+              dropFields(`t:${block.key}:`)
+              pendingFocus.current = ADD_TIMING_ID
+            }}
+          />
+        ))}
+        <button type="button" id={ADD_TIMING_ID} className={controls.plain} onClick={addTiming}>
+          {continueWords.addTiming}
+        </button>
+        {addErrors.timing ? (
+          <p id="t:add-error" tabIndex={-1}>
+            {continueWords.noTimingCost}
+          </p>
+        ) : null}
+      </Section>
+
+      <Section id="actions" heading={continueWords.actionsHeading} line={continueWords.actionsIntro}>
+        {draft.actions.map((block) => (
+          <ActionBlockView
+            key={block.key}
+            block={block}
+            today={today}
+            plan={plan}
+            errors={errors}
+            onChange={(record, field) =>
+              change(
+                { ...draft, actions: draft.actions.map((a) => (a.key === block.key ? { ...a, record } : a)) },
+                field === `act:${block.key}:subject`
+                  ? [field, `act:${block.key}:route`, `act:${block.key}:channel`]
+                  : field === `act:${block.key}:route`
+                    ? [field, `act:${block.key}:channel`]
+                    : [field],
+              )
+            }
+            onRemove={() => {
+              keep({ ...draft, actions: draft.actions.filter((a) => a.key !== block.key) })
+              dropFields(`act:${block.key}:`)
+              pendingFocus.current = ADD_ACTION_ID
+            }}
+          />
+        ))}
+        {draft.actions.length >= MAX_ACTIONS ? (
+          <p>{continueWords.actionsFull}</p>
+        ) : (
+          <button type="button" id={ADD_ACTION_ID} className={controls.plain} onClick={addAction}>
+            {continueWords.addAction}
+          </button>
+        )}
+      </Section>
+
+      <output className={enter.summary}>{summary}</output>
+      <button type="button" className={controls.primary} onClick={press}>
+        {continueWords.rebuild}
+      </button>
+      <button type="button" className={controls.plain} onClick={() => navigate('start')}>
+        {continueWords.backToStart}
+      </button>
+    </>
+  )
+}
+
+export function ContinueScreen(): ReactElement {
+  const { session } = useSession()
+  const holder = useContinueDraft()
+  return canContinue(session, holder.read()) ? <ContinueForm /> : <Blocked />
+}

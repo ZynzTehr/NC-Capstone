@@ -14,7 +14,7 @@ import {
   reneeExampleSession,
 } from './fixtures'
 import { forecast } from './forecast'
-import { fromReturnValues, returnLineNumbers, toReturnValues } from './return-values'
+import { fromReturnValues, replayReturnValues, returnLineNumbers, toReturnValues } from './return-values'
 import type { ReturnValues } from './return-values'
 import { emptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
@@ -1241,5 +1241,96 @@ describe('still owed on paper (rows PV of ticket 26)', () => {
   it('PV11 a count that cannot be placed gives its own error and no false error for an entry', () => {
     const values: ReturnValues = { ...requireValues(pv2()), countedOn: '2026-12-31' }
     expect(failures(values)).toEqual([{ line: 3, rejection: { kind: 'asOfOutsidePlan' } }])
+  })
+})
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    for (const inner of Object.values(value)) deepFreeze(inner)
+    Object.freeze(value)
+  }
+  return value
+}
+
+describe('the recording twin (rows M of ticket 27)', () => {
+  const Q3_AC3: PastAnswerInput = { costId: 'c3', date: '2026-12-01', answer: { kind: 'paid' } }
+  const Q3_AC4: PastAnswerInput = { costId: 'c4', date: '2026-12-05', answer: { kind: 'stillOwed', on: null } }
+  const stillOwedSession = (): Session => run(danaExampleSession, UPD7([Q3_AC3, Q3_AC4]))
+  const fixtures: Session[] = [
+    danaDay7EndSession,
+    danaExampleSession,
+    danaAgreed37Session,
+    danaAsked37Session,
+    danaMovedAllSession,
+    danaPartAgreed20Session,
+    danaPreWithdrawalSession,
+    reneeExampleSession,
+  ]
+  const actionInput: ActionInput = {
+    subject: 'cardBalanceReturn',
+    routeId: null,
+    channel: null,
+    started: { reported: true, on: { kind: 'known', date: '2026-12-02' } },
+    submitted: { reported: false, on: { kind: 'unknown' } },
+    evidenceHeld: false,
+    verificationRequested: { reported: false, on: { kind: 'unknown' } },
+    response: { reported: false, on: { kind: 'unknown' } },
+    issued: 'unknown',
+    usable: 'unknown',
+    access: 'unknown',
+    note: null,
+  }
+
+  it('M1 the result equals fromReturnValues for every fixture session and the Q3 values', () => {
+    const all = [...fixtures, stillOwedSession()].map(requireValues)
+    for (const values of all) expect(replayReturnValues(values).result).toEqual(fromReturnValues(values))
+  })
+
+  it('M2 the commands replay from the empty session to the same session', () => {
+    const all = [...fixtures, stillOwedSession()].map(requireValues)
+    for (const values of all) {
+      const replay = replayReturnValues(values)
+      if (!replay.result.ok) throw new Error('not ok')
+      let session: Session = emptySession
+      for (const command of replay.commands) {
+        const next = apply(session, command)
+        expect(next.ok).toBe(true)
+        if (next.ok) session = next.session
+      }
+      expect(session).toEqual(replay.result.session)
+      expect(replay.commands[0]?.type).toBe('setPlan')
+      expect(replay.commands.at(-1)?.type).toBe('lockDayOne')
+    }
+  })
+
+  it('M3 a rejected line gives no commands', () => {
+    const values = returnValues({ costs: [{ ...costLine(9, ''), label: '' }] })
+    const replay = replayReturnValues(values)
+    expect(replay.result.ok).toBe(false)
+    if (!replay.result.ok) expect(replay.result.errors.map((e) => e.line)).toEqual([9])
+    expect(replay.commands).toEqual([])
+  })
+
+  it('M4 frozen values do not throw and do not change', () => {
+    const values = deepFreeze(structuredClone(requireValues(danaAgreed37Session)))
+    const before = JSON.stringify(values)
+    expect(() => replayReturnValues(values)).not.toThrow()
+    expect(JSON.stringify(values)).toBe(before)
+  })
+
+  it('M5 the recorded list holds the answerPast and addAction commands in the order sent', () => {
+    const values = requireValues(stillOwedSession())
+    const owed = replayReturnValues(values).commands.map((c) => c.type)
+    expect(owed).toContain('answerPast')
+    expect(owed.at(-1)).toBe('lockDayOne')
+    const { note: _note, ...fields } = actionInput
+    const replay = replayReturnValues({
+      ...requireValues(danaDay7EndSession),
+      actionSummaries: [{ line: 12, ...fields }],
+    })
+    const types = replay.commands.map((c) => c.type)
+    expect(types.indexOf('addAction')).toBeGreaterThan(-1)
+    expect(types.at(-1)).toBe('lockDayOne')
+    expect(types.indexOf('addAction')).toBeLessThan(types.length - 1)
   })
 })

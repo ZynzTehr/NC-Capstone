@@ -114,6 +114,17 @@ export function newCostDraft(key: string): CostDraft {
   }
 }
 
+/** A fresh Pay I expect box, as Add pay I expect starts it. */
+export function newIncomeDraft(): IncomeDraft {
+  return {
+    expectedOn: { kind: 'none' },
+    amount: { text: '', choice: 'typed' },
+    usableOn: { kind: 'none' },
+    method: 'unknown',
+    confirmed: 'unknown',
+  }
+}
+
 /** The key the next unsaved cost takes: 'newc1', then 'newc2' and so on, never one already in the draft. */
 export function nextCostKey(costs: CostDraft[]): string {
   let highest = 0

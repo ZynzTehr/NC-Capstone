@@ -84,10 +84,11 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, about, enter, routes, food, sheet, copy, examples, picture, request, record, clear and week-sheet', () => {
+  test('this build registers start, about, enter, routes, food, sheet, copy, examples, picture, request, record, clear, continue and week-sheet', () => {
     expect(Object.keys(screens).toSorted()).toEqual([
       'about',
       'clear',
+      'continue',
       'copy',
       'enter',
       'examples',

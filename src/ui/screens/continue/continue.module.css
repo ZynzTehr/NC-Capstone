@@ -1,0 +1,23 @@
+/* src/ui/screens/continue/continue.module.css */
+.rows {
+  margin: 0 0 var(--space-4);
+}
+
+.row {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: var(--edge) solid var(--ink);
+}
+
+.rowLabel {
+  font-weight: 700;
+}
+
+.rowValue {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.stacked {
+  display: flex;
+}

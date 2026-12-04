@@ -80,6 +80,8 @@ export type CostsSectionProps = {
   locked: ReadonlyMap<CostId, CostLockKind>
   /** Opens the request that locks a cost. */
   onOpenRequest: (costId: CostId) => void
+  /** When set, a closed row's name reads `Line <n>: <name>`, counting from this number. */
+  firstLine?: number
 }
 
 function OpenCost(props: {
@@ -239,11 +241,12 @@ function OpenCost(props: {
 export function CostsSection(props: CostsSectionProps): ReactElement {
   const { costs, plan, errors, open, onOpen, onClose, onChange, onRemove, onAdd, cardUsable, locked, onOpenRequest } =
     props
+  const { firstLine } = props
   return (
     <>
       {costs.length === 0 ? null : (
         <ul className={styles.costList}>
-          {costs.map((cost) => {
+          {costs.map((cost, index) => {
             const lock = lockOf(cost, locked)
             return (
               <li key={cost.key} className={styles.costItem}>
@@ -260,7 +263,9 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                   />
                 ) : (
                   <>
-                    <strong className={styles.costName}>{nameOf(cost)}</strong>
+                    <strong className={styles.costName}>
+                      {firstLine === undefined ? nameOf(cost) : `Line ${firstLine + index}: ${nameOf(cost)}`}
+                    </strong>
                     <p className={styles.costWords}>{costSummary(cost, plan)}</p>
                     {lock === null ? null : <p className={styles.costWords}>{LOCK_WORDS[lock].note}</p>}
                     <div className={styles.costActions}>

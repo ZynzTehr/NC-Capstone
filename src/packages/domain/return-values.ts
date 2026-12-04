@@ -271,16 +271,25 @@ function sendTimingBlock(
   return null
 }
 
-/** Builds a session by sending commands through apply. No session is returned when any line is rejected. */
-export function fromReturnValues(values: ReturnValues): FromReturnResult {
+export type ReturnReplay = { result: FromReturnResult; commands: Command[] }
+
+/** fromReturnValues, plus the commands it sent and apply accepted, in the order sent. `commands` is empty when a line was rejected. */
+export function replayReturnValues(values: ReturnValues): ReturnReplay {
   const errors: ReturnError[] = []
+  const recorded: Command[] = []
   let session: Session = copy(emptySession)
   const send = (command: Command): ApplyResult => {
     const result = apply(session, command)
-    if (result.ok) session = result.session
+    if (result.ok) {
+      session = result.session
+      recorded.push(command)
+    }
     return result
   }
-  const failed = (): FromReturnResult => ({ ok: false, errors: errors.toSorted((a, b) => a.line - b.line) })
+  const failed = (): ReturnReplay => ({
+    result: { ok: false, errors: errors.toSorted((a, b) => a.line - b.line) },
+    commands: [],
+  })
 
   const plan = send({ type: 'setPlan', start: values.planStart, lengthDays: values.planLength })
   if (!plan.ok) {
@@ -383,5 +392,10 @@ export function fromReturnValues(values: ReturnValues): FromReturnResult {
   }
   if (errors.length > 0) return failed()
   send({ type: 'lockDayOne' })
-  return { ok: true, session }
+  return { result: { ok: true, session }, commands: recorded }
+}
+
+/** Builds a session by sending commands through apply. No session is returned when any line is rejected. */
+export function fromReturnValues(values: ReturnValues): FromReturnResult {
+  return replayReturnValues(values).result
 }

@@ -21,6 +21,7 @@ export type CostSpec = {
   permitted: string
   from?: 'Cash' | 'Card'
   kind?: string
+  issuer?: string // the option of Who the bill is from, for kind Credit card minimum
 }
 
 export const DANA_COSTS: CostSpec[] = [
@@ -95,6 +96,13 @@ export async function addCost(page: Page, c: EntryCounter, spec: CostSpec): Prom
       box
         .getByRole('radiogroup', { name: 'What kind of cost', exact: true })
         .getByRole('radio', { name: spec.kind, exact: true }),
+    )
+  }
+  if (spec.issuer !== undefined) {
+    await c.check(
+      box
+        .getByRole('radiogroup', { name: 'Who the bill is from', exact: true })
+        .getByRole('radio', { name: spec.issuer, exact: true }),
     )
   }
 }

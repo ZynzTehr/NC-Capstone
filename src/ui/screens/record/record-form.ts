@@ -188,7 +188,7 @@ function factOf(draft: FactDraft): ReportedFact {
 }
 
 /** The input a valid draft builds. */
-function inputOf(draft: RecordDraft): ActionInput {
+export function actionInputOf(draft: RecordDraft): ActionInput {
   const assistance = draft.subject === 'assistance'
   const subject = assistance ? 'assistance' : 'cardBalanceReturn'
   return {
@@ -235,7 +235,7 @@ const rejected: RecordSubmit = { ok: false, errors: [{ field: FORM_FIELD, messag
 export function submitRecord(draft: RecordDraft, session: Session): RecordSubmit {
   const errors = recordErrors(draft, session.plan !== null)
   if (errors.length > 0) return { ok: false, errors }
-  const input = inputOf(draft)
+  const input = actionInputOf(draft)
   const command: Command =
     draft.id === null ? { type: 'addAction', action: input } : { type: 'editAction', id: draft.id, action: input }
   if (draft.id !== null) {

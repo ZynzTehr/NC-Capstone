@@ -6,7 +6,6 @@ import {
   dayLabel,
   forecast,
   isLocalDate,
-  payMethodWords,
   planLengthHint,
   planLengthUnsureLabel,
   planLengthUnsureNote,
@@ -14,12 +13,9 @@ import {
   planWindow,
   reflectedWords,
   toForecastInput,
-  triWords,
   type CardAccess,
-  type PayMethod,
   type PlanWindow,
   type Session,
-  type Tri,
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
@@ -44,6 +40,7 @@ import {
   keepUnsure,
   lockedByRequest,
   newCostDraft,
+  newIncomeDraft,
   nextCostKey,
   setDraftPlan,
   setWithdrawalDay,
@@ -57,28 +54,19 @@ import {
 import { assetsSoFar } from './assets-so-far'
 import { AssetsSoFarView } from './assets-so-far-card'
 import { ADD_ID, CostsSection } from './costs-section'
+import { ADD_PAY_ID, PaySection } from './pay-section'
 import styles from './enter.module.css'
 import { transferOf } from './transfer'
 
 const INTRO = "What you have now and what you must pay. Not sure? Choose I don't know."
 const PLAN_LINE = 'Which days the calendar covers.'
 const MONEY_LINE = 'Cash and card are kept apart.'
-const COSTS_LINE = 'What must be paid in the plan.'
+export const COSTS_LINE = 'What must be paid in the plan.'
 const BACK_TO_PICTURE = 'Back to my money picture'
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
-const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
-const TRI_ORDER: Tri[] = ['yes', 'no', 'unknown']
 const UNSURE_NOTE_ID = 'lengthDays-unsure-note'
 const ADD_WITHDRAWAL_ID = 'add-withdrawal'
-const ADD_PAY_ID = 'add-pay'
 const BLANK_MONEY: MoneyDraft = { text: '', choice: 'typed' }
-const NEW_INCOME: IncomeDraft = {
-  expectedOn: { kind: 'none' },
-  amount: BLANK_MONEY,
-  usableOn: { kind: 'none' },
-  method: 'unknown',
-  confirmed: 'unknown',
-}
 
 const nameOfCost = (label: string): string => (label.trim() === '' ? 'New cost' : label)
 
@@ -250,7 +238,7 @@ export function Enter(): ReactElement {
     pendingFocus.current = ADD_WITHDRAWAL_ID
   }
   const addPay = (): void => {
-    change({ ...draft, income: NEW_INCOME })
+    change({ ...draft, income: newIncomeDraft() })
     pendingFocus.current = 'pay:expectedOn'
   }
   const removePay = (): void => {
@@ -447,62 +435,14 @@ export function Enter(): ReactElement {
 
       <Section id="pay" heading="Pay I expect">
         <p>Expected pay is written down and not counted. The plan uses only money I have received.</p>
-        {draft.income === null ? (
-          <button type="button" id={ADD_PAY_ID} className={controls.plain} onClick={addPay}>
-            Add pay I expect
-          </button>
-        ) : (
-          <fieldset className={styles.box}>
-            <legend className={styles.boxLegend}>Pay I expect</legend>
-            <DayPicker
-              id="pay:expectedOn"
-              label="Day I expect it"
-              plan={plan}
-              value={draft.income.expectedOn}
-              onChange={(value) => changeIncome({ expectedOn: value }, 'pay:expectedOn')}
-              otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I expect it' }}
-              unknownLabel="I don't know"
-              error={errors.get('pay:expectedOn')}
-            />
-            <MoneyField
-              id="pay:amount"
-              label="Amount"
-              value={draft.income.amount}
-              allowUnknown
-              onChange={(value) => changeIncome({ amount: value }, 'pay:amount')}
-              error={errors.get('pay:amount')}
-            />
-            <DayPicker
-              id="pay:usableOn"
-              label="Day I can use it"
-              plan={plan}
-              value={draft.income.usableOn}
-              onChange={(value) => changeIncome({ usableOn: value }, 'pay:usableOn')}
-              otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I can use it' }}
-              unknownLabel="I don't know"
-              error={errors.get('pay:usableOn')}
-            />
-            <StatusChoice
-              id="pay:method"
-              legend="How it will be paid"
-              options={METHOD_ORDER.map((value) => ({ value, label: payMethodWords[value] }))}
-              value={draft.income.method}
-              onChange={(value) => changeIncome({ method: pick(METHOD_ORDER, value) ?? 'unknown' }, 'pay:method')}
-              error={errors.get('pay:method')}
-            />
-            <StatusChoice
-              id="pay:confirmed"
-              legend="Has the employer confirmed it?"
-              options={TRI_ORDER.map((value) => ({ value, label: triWords[value] }))}
-              value={draft.income.confirmed}
-              onChange={(value) => changeIncome({ confirmed: pick(TRI_ORDER, value) ?? 'unknown' }, 'pay:confirmed')}
-              error={errors.get('pay:confirmed')}
-            />
-            <button type="button" className={controls.plain} onClick={removePay}>
-              Remove expected pay
-            </button>
-          </fieldset>
-        )}
+        <PaySection
+          income={draft.income}
+          plan={plan}
+          errors={errors}
+          onAdd={addPay}
+          onRemove={removePay}
+          onChange={changeIncome}
+        />
       </Section>
 
       <Section id="costs" heading="Costs I need to cover" line={COSTS_LINE}>

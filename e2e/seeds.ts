@@ -15,6 +15,16 @@ export const seeds: Seed[] = [
   { kind: 'amount', typed: '141.76' },
   { kind: 'text', typed: 'SEED-WORDS-V2' },
   { kind: 'text', typed: 'SEED-NOTE-W9' },
+  { kind: 'amount', typed: '905.31' },
+  { kind: 'amount', typed: '614.28' },
+  { kind: 'amount', typed: '473.19' },
+  { kind: 'amount', typed: '106.43' },
+  { kind: 'amount', typed: '781.56' },
+  { kind: 'text', typed: 'SEED-LABEL-ZM3' },
+  { kind: 'amount', typed: '429.74' },
+  { kind: 'text', typed: 'SEED-LABEL-ZN8' },
+  { kind: 'amount', typed: '345.67' },
+  { kind: 'amount', typed: '158.36' },
 ]
 
 /** The forms searched for: as typed, percent-encoded, base64 of its UTF-8 bytes, and for an amount its integer cents. */

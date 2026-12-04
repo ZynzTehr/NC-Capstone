@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react'
 import { About } from '../screens/about/about'
 import { Clear } from '../screens/clear/clear'
+import { ContinueScreen } from '../screens/continue/continue'
 import { Copy } from '../screens/copy/copy'
 import { Enter } from '../screens/enter/enter'
 import { Examples } from '../screens/examples/examples'
@@ -60,6 +61,7 @@ export const screens: Registry = {
   },
   record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
   request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },
+  continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
   about: { id: 'about', title: 'About and limits', canShow: () => true, Component: About },
 }

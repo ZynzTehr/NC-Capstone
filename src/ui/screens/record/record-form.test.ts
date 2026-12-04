@@ -16,6 +16,7 @@ import {
 } from '../../../packages/domain'
 import { recordWords } from './record-words'
 import {
+  actionInputOf,
   canAdd,
   channelOptions,
   draftOfRecord,
@@ -371,5 +372,37 @@ describe('the choices and the rows', () => {
     strings.push(describeAction(help, PLAN), describeAction(recordOf(withRecord(cardInput())), PLAN))
     expect(strings.length).toBeGreaterThan(50)
     expect(strings.flatMap((text) => findBannedPhrases(text))).toEqual([])
+  })
+})
+
+const planned = (note: string): RecordDraft => ({
+  ...newRecordDraft(),
+  subject: 'assistance',
+  routeId: 'california',
+  channel: { kind: 'channel', id: 'online' },
+  started: { reported: true, on: { kind: 'day', date: '2026-12-02' } },
+  submitted: { reported: true, on: { kind: 'unknown' } },
+  note,
+})
+const planSession = (): Session => {
+  const result = apply(emptySession, { type: 'setPlan', start: '2026-12-01', lengthDays: 14 })
+  if (!result.ok) throw new Error('plan rejected')
+  return result.session
+}
+
+describe('actionInputOf, rows J1 and J2 of ticket 27', () => {
+  test('J1 the input equals the action submitRecord puts in its command', () => {
+    const draft = planned('  typed note  ')
+    const submitted = submitRecord(draft, planSession())
+    if (!submitted.ok) throw new Error('not ok')
+    const command = submitted.commands[0]
+    if (command?.type !== 'addAction') throw new Error('no addAction')
+    expect(actionInputOf(draft)).toEqual(command.action)
+    expect(command.action.note).toBe('  typed note  ')
+  })
+
+  test('J2 a typed note is in the input, and no note is null', () => {
+    expect(actionInputOf(planned('a note')).note).toBe('a note')
+    expect(actionInputOf(planned('')).note).toBeNull()
   })
 })

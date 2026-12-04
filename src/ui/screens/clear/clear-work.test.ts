@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { apply, danaExampleSession, emptySession, type Command } from '../../../packages/domain'
 import { createEntryHolder } from '../../shell/entry-slot'
+import { createContinueHolder } from '../../shell/continue-slot'
 import { createRequestHolder } from '../../shell/request-slot'
 import { draftOfSession } from '../request/request-form'
 import { toEntryDraft } from '../enter/entry-form'
@@ -42,5 +43,14 @@ describe('holdsWork, the third argument, rows CW1 and CW2 of ticket 17', () => {
     expect(holdsWork(emptySession, null, holder.holds())).toBe(false)
     holder.write('c4', { draft: draftOfSession(danaExampleSession, 'c4'), session: danaExampleSession })
     expect(holdsWork(emptySession, null, holder.holds())).toBe(true)
+  })
+})
+
+describe('holdsWork, the continue holder, row H3 of ticket 27', () => {
+  test('H3 the continue holder counts once it is written', () => {
+    const holder = createContinueHolder()
+    expect(holdsWork(emptySession, null, holder.holds())).toBe(false)
+    expect(holdsWork(emptySession, null, true)).toBe(true)
+    expect(holdsWork(emptySession, null, false)).toBe(false)
   })
 })

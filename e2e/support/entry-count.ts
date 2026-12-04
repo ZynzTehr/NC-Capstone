@@ -48,3 +48,12 @@ export function writeEntryCount(counter: EntryCounter): void {
   mkdirSync('artifacts', { recursive: true })
   writeFileSync('artifacts/entry-count.txt', `Dana original, first entry: ${counter.count} field entries\n`)
 }
+
+/** Writes the one line ticket 27 records. The directory is git-ignored. */
+export function writeReturnCount(counter: EntryCounter): void {
+  mkdirSync('artifacts', { recursive: true })
+  writeFileSync(
+    'artifacts/return-entry-count.txt',
+    `Dana agreed $37 return, Continue my work: ${counter.count} field entries\n`,
+  )
+}
