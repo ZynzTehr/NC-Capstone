@@ -19,6 +19,8 @@ export type StatusChoiceProps = {
 export function StatusChoice(props: StatusChoiceProps): ReactElement {
   const { id, legend, hint, options, value, onChange, error, describedByIds = [] } = props
   const described = [describedBy(id, hint, error), ...describedByIds].filter((x) => x !== undefined).join(' ')
+  /** The group's hint and error, repeated on each option while the group is in error. */
+  const inError = error === undefined ? undefined : describedBy(id, hint, error)
   return (
     <fieldset
       id={id}
@@ -43,7 +45,11 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
               value={option.value}
               checked={value === option.value}
               disabled={option.disabled === true}
-              aria-describedby={option.note === undefined ? undefined : `${id}-${option.value}-note`}
+              aria-describedby={
+                [option.note === undefined ? undefined : `${id}-${option.value}-note`, inError]
+                  .filter((entry) => entry !== undefined)
+                  .join(' ') || undefined
+              }
               onChange={() => onChange(option.value)}
             />
             {option.label}

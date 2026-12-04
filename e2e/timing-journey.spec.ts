@@ -47,7 +47,7 @@ const answers = (page: Page) => page.getByRole('radiogroup', { name: 'What answe
 const summary = (page: Page) => page.locator('main output')
 const roleRadio = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true })
 const amountOf = (page: Page, legend: string) =>
-  page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars', { exact: true })
+  page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
 
 async function openStart(page: Page, clock = '2026-12-01T12:00:00'): Promise<void> {
   await page.clock.setFixedTime(new Date(clock))

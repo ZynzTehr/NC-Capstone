@@ -1,5 +1,5 @@
 // src/ui/styles/tokens.test.ts
-// Unit suite design-tokens: rows T1 to T8.
+// Unit suite design-tokens: rows T1 to T10. Row T10 is row T9 of ticket 30, renamed because ticket 42 already has a T9.
 import { describe, expect, test } from 'vite-plus/test'
 import baseCss from './base.css?raw'
 import tokensCss from './tokens.css?raw'
@@ -57,6 +57,12 @@ describe('the calendar marks of ticket 42', () => {
   test('T9 a figure sits on a Field chip over the hatch, and the heavy borders are Ink on Paper', () => {
     expect(contrast(token('--ink'), token('--field'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('--ink'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('the edge of the primary button, ticket 30', () => {
+  test('T10 action on paper is at least 3 to 1', () => {
+    expect(contrast(token('--action'), token('--paper'))).toBeGreaterThanOrEqual(3)
   })
 })
 

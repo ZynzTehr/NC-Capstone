@@ -53,6 +53,7 @@ import {
 } from './entry-form'
 import { assetsSoFar } from './assets-so-far'
 import { AssetsSoFarView } from './assets-so-far-card'
+import { distinctNames } from '../../parts/distinct-names'
 import { ADD_ID, CostsSection } from './costs-section'
 import { ADD_PAY_ID, PaySection } from './pay-section'
 import styles from './enter.module.css'
@@ -246,6 +247,8 @@ export function Enter(): ReactElement {
     pendingFocus.current = ADD_PAY_ID
   }
 
+  const boxNames = distinctNames(draft.withdrawals.map(() => 'Withdrawal'))
+  const removeNames = distinctNames(draft.withdrawals.map(() => 'Remove this withdrawal'))
   const addWithdrawal = (): void => {
     const added = slot.added + 1
     const fresh: WithdrawalDraft = {
@@ -362,11 +365,13 @@ export function Enter(): ReactElement {
 
       <Section id="withdrawals" heading="Cash I took out of the card">
         <p>A withdrawal moves money from the card to cash. Only the fee is lost.</p>
-        {draft.withdrawals.map((w) => {
+        {draft.withdrawals.map((w, index) => {
           const transfer = transferOf(draft, w.key)
           const base = `w:${w.key}`
+          const boxName = boxNames[index]
+          const removeName = removeNames[index]
           return (
-            <fieldset key={w.key} className={styles.box}>
+            <fieldset key={w.key} className={styles.box} aria-label={boxName === 'Withdrawal' ? undefined : boxName}>
               <legend className={styles.boxLegend}>Withdrawal</legend>
               <DayPicker
                 id={`${base}:on`}
@@ -422,7 +427,12 @@ export function Enter(): ReactElement {
               {w.id !== null && notCounted.has(w.id) && stillSaved(draft, savedDraft, w.key) ? (
                 <p>{notCounted.get(w.id)}</p>
               ) : null}
-              <button type="button" className={controls.plain} onClick={() => removeWithdrawal(w.key)}>
+              <button
+                type="button"
+                className={controls.plain}
+                aria-label={removeName === 'Remove this withdrawal' ? undefined : removeName}
+                onClick={() => removeWithdrawal(w.key)}
+              >
                 Remove this withdrawal
               </button>
             </fieldset>

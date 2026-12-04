@@ -12,7 +12,7 @@ const DAY_ONE = 'Day 1, Tue Dec 1'
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const press = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true }).click()
 const amount = (page: Page, legend: string) =>
-  page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars', { exact: true })
+  page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
 const choose = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true }).check()
 const endFigure = (page: Page) => page.getByText(END_LABEL, { exact: true }).locator('..')
 const counted = (page: Page) => page.getByRole('region', { name: 'Assets', exact: true })

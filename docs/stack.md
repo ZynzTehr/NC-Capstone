@@ -36,6 +36,10 @@ For deploying:
 - Vercel logs each request's path, query string and user agent, and collects the IP address. The app is one document, so those logs show `/` and asset paths only.
 - The free plan's terms allow deployed content to be used for AI model training unless the account opts out under Team Settings, Data Preferences. That setting is the owner's.
 
+For accessibility checks:
+
+- The shared accessibility fixture also checks, in every cell it visits, that no control name repeats inside one group, that an aria-label contains its visible text, that each error is tied to and beside its field, that nothing is fixed or sticky, that no text is clipped and that no live region is assertive. e2e/support/a11y-table.ts lists every screen by state, and scripts/a11y-coverage.ts fails when a cell is not visited.
+
 ## Experiments
 
 A failed experiment 1 or 3 stops its ticket, which asks the owner with the last column as the recommendation. A failed experiment 2 or 4 takes its fallback and reports it in the ticket.

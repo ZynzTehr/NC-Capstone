@@ -1,0 +1,97 @@
+// e2e/support/a11y-table.ts
+// The table of screens by states. The shared accessibility fixture reads SCREENS and STATES from here, so there is one
+// source, and `scripts/a11y-coverage.ts` compares the cells marked visited with the labels the fixture recorded.
+import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
+
+/** The closed list of screen ids, read from the shell, with the two screens that are not in it. */
+export const SCREENS: string[] = [...SCREEN_IDS, 'error-screen', 'fallback']
+/** The States section of DESIGN.md. */
+export const STATES = [
+  'empty',
+  'filled',
+  'partial',
+  'unresolved',
+  'error',
+  'fictional',
+  'stale',
+  'withdrawn',
+  'after-print',
+  'outside-link',
+] as const
+
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm'] as const
+const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
+  a: 'The screen has no field or action that can fail.',
+  b: 'The screen shows no money figure.',
+  c: 'The screen lists no costs and no unresolved heading.',
+  d: "The screen's text does not change with the age of a record or with a withdrawn record.",
+  e: 'The after-print line is shown by the sheet preview only.',
+  f: 'The screen has no outside link.',
+  g: 'The screen opens only when the session holds a plan and a count, so it has no empty state.',
+  h: 'No control opens this state in a browser. It is proved at the package level.',
+  j: 'This page has one state, its outside link.',
+  k: 'With no work held, the error screen is the state error.',
+  m: 'Its ticket is deferred: the screen or the export it needs is not built.',
+}
+export const REASONS: Record<string, string> = REASON_TEXT
+
+/** `v` is visited. A reason letter is a cell that cannot occur. */
+export type Cell = 'v' | keyof typeof REASON_TEXT
+export type State = (typeof STATES)[number]
+
+// The rows are read as ten letters, in the order of STATES.
+//
+// Deferred, not built: tickets 18, 19, 20, 21 and 29 are deferred (spec, Revised Plan, 2026-12-03, "The cut to Dec 10").
+// The screens `card-bill`, `card-guide` and `bank` are in the shell's closed list and have no component, and the cells
+// `routes/withdrawn` and `sheet/withdrawn` need the second export of ticket 29. Each of those cells carries the letter
+// `m`. A cell goes back to `v` when the ticket that builds it lands.
+const ROWS: Record<string, string> = {
+  start: 'v v b c a v d d e f',
+  enter: 'v v v v v v d d v f',
+  picture: 'v v v v a v d d e f',
+  request: 'v v v c v v v h e f',
+  'card-bill': 'm m m c m m m m e m',
+  routes: 'v v b c a v d m e f',
+  food: 'v v b c a v v h e v',
+  record: 'v v v c v v d h e f',
+  'week-sheet': 'g v v c v v d d e f',
+  sheet: 'v v v v a v v m v f',
+  copy: 'v v v c a v d d e f',
+  update: 'g v v c v v d d e f',
+  continue: 'v v v c v v d d e f',
+  'card-guide': 'm m b c a m m m e m',
+  bank: 'm m b c a m m h e m',
+  clear: 'v v b c a v d d e f',
+  about: 'v v b c a v d d e f',
+  examples: 'v v b c a v d d e f',
+  'error-screen': 'k v b c v v d d e f',
+  fallback: 'j j j j j j j j j v',
+}
+
+function cellOf(letter: string | undefined, where: string): Cell {
+  if (letter === 'v') return letter
+  const reason = LETTERS.find((key) => key === letter)
+  if (reason === undefined) throw new Error(`the table has no valid letter for ${where}`)
+  return reason
+}
+
+function rowOf(screen: string): Record<State, Cell> {
+  const letters = (ROWS[screen] ?? '').split(' ')
+  const at = (index: number): Cell => cellOf(letters[index], `${screen}/${STATES[index]}`)
+  return {
+    empty: at(0),
+    filled: at(1),
+    partial: at(2),
+    unresolved: at(3),
+    error: at(4),
+    fictional: at(5),
+    stale: at(6),
+    withdrawn: at(7),
+    'after-print': at(8),
+    'outside-link': at(9),
+  }
+}
+
+export const TABLE: Record<string, Record<State, Cell>> = Object.fromEntries(
+  SCREENS.map((screen) => [screen, rowOf(screen)]),
+)

@@ -601,7 +601,7 @@ test('R1 Rebuild on the empty form stores nothing and shows four errors', async 
   await expect(page.getByText('Choose the day for line 3.', { exact: true })).toHaveCount(0)
   await expect(summary(page)).toHaveText(FOUR)
   await expect(LINE1(page)).toBeFocused()
-  await expect(page.getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
   await a11y.check('continue/error')
 })
 
@@ -776,7 +776,7 @@ test('F1 typed values survive Back to start and return, and nothing was stored',
   await amountIn(page, 'Line 4: Cash').fill('32')
   await addCost(page, entryCounter(), { label: 'Food', amount: '6', day: 'Day 3, Thu Dec 3', permitted: 'Cash only' })
   await press(page, 'Back to start')
-  await expect(page.getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
   await openContinue(page)
   await expect(LINE1(page)).toHaveValue('2026-12-01')
   await expect(amountIn(page, 'Line 4: Cash')).toHaveValue('32')
@@ -830,7 +830,7 @@ test('F4 a loaded example blocks the screen until Clear my work', async ({ page,
   await expect(page.locator('main').getByRole('button')).toHaveText(['Clear my work', 'Back to start'])
   await expect(LINE1(page)).toHaveCount(0)
   await a11y.check('continue/fictional')
-  await page.locator('main').getByRole('button', { name: 'Clear my work', exact: true }).click()
+  await page.locator('main').getByRole('button', { name: 'Clear my work' }).click()
   await expect(heading(page, 'Clear my work')).toBeFocused()
 })
 

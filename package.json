@@ -18,7 +18,7 @@
     "check:export": "node scripts/check-export.ts",
     "test:e2e": "playwright test --project=chromium",
     "serve-out": "node scripts/serve-out.ts",
-    "check": "vp check src e2e scripts app.config.ts vite.config.ts playwright.config.ts && vp test run && vp build && node scripts/check-export.ts && playwright test --project=chromium && playwright test --project=webkit && node scripts/stamp-check.ts",
+    "check": "vp check src e2e scripts app.config.ts vite.config.ts playwright.config.ts && vp test run && vp build && node scripts/check-export.ts && node scripts/a11y-coverage.ts reset && playwright test --project=chromium && node scripts/a11y-coverage.ts verify && playwright test --project=webkit && node scripts/stamp-check.ts",
     "test:webkit": "playwright test --project=webkit",
     "check:deployed": "node scripts/check-deployed.ts",
     "deploy:site": "node scripts/deploy.ts"

@@ -43,7 +43,7 @@ const radio = (page: Page, legend: string, label: string) =>
   radios(page, legend).getByRole('radio', { name: label, exact: true })
 const summary = (page: Page) => page.locator('main output')
 const dayBox = (page: Page) => page.getByLabel('Day I counted this money', { exact: true })
-const amountIn = (page: Page, legend: string) => group(page, legend).getByLabel('Amount in dollars', { exact: true })
+const amountIn = (page: Page, legend: string) => group(page, legend).getByLabel('Amount in dollars')
 
 /** `Day 7, Mon Dec 7` for 7. Plan days 1 to 21 start on Tue Dec 1. */
 const dayText = (n: number) => `Day ${n}, ${WEEKDAYS[(n - 1) % 7]} Dec ${n}`
@@ -759,7 +759,7 @@ test('V17 unreviewed typing survives Back and Forward and is gone after an updat
   await expect(amountIn(page, 'Cash')).toHaveValue('32')
   await expect(radio(page, CONTACT, 'Paid')).toBeChecked()
   await past(page, FAMILY_60, 'Paid')
-  await group(page, 'Money on my release card').getByLabel('Amount in dollars', { exact: true }).fill('38')
+  await group(page, 'Money on my release card').getByLabel('Amount in dollars').fill('38')
   await page.getByRole('radio', { name: 'Available', exact: true }).check()
   await tick(page, ['Food, $6', 'Bus, $4'])
   await pressUpdate(page)

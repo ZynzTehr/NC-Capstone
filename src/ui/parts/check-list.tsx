@@ -30,6 +30,7 @@ export function CheckList(props: CheckListProps): ReactElement {
             className={styles.box}
             name={id}
             value={option.value}
+            aria-describedby={error === undefined ? undefined : describedBy(id, hint, error)}
             checked={values.includes(option.value)}
             onChange={(event) => toggle(option.value, event.currentTarget.checked)}
           />

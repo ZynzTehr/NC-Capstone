@@ -15,6 +15,7 @@ import {
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DayPicker } from '../../parts/day-picker'
+import { distinctNames } from '../../parts/distinct-names'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
@@ -93,13 +94,16 @@ function OpenCost(props: {
   cardUsable: boolean
   lock: CostLockKind | null
   onOpenRequest: () => void
+  /** The name of the row when it is not the legend's own word, and the name of the button that opens its request. */
+  boxName: string
+  openName: string
 }): ReactElement {
-  const { cost, plan, errors, onChange, onClose, cardUsable, lock, onOpenRequest } = props
+  const { cost, plan, errors, onChange, onClose, cardUsable, lock, onOpenRequest, boxName, openName } = props
   const base = `c:${cost.key}`
   const field = (name: string): string => `${base}:${name}`
   const set = (patch: Partial<CostDraft>, ...clear: string[]): void => onChange({ ...cost, ...patch }, clear.map(field))
   return (
-    <fieldset className={styles.box}>
+    <fieldset className={styles.box} aria-label={boxName === 'Cost' ? undefined : boxName}>
       <legend className={styles.boxLegend}>Cost</legend>
       <TextField
         id={field('label')}
@@ -113,12 +117,7 @@ function OpenCost(props: {
       {lock === null ? null : (
         <>
           <p>{LOCK_WORDS[lock].note}</p>
-          <button
-            type="button"
-            className={controls.plain}
-            aria-label={LOCK_WORDS[lock].openName(nameOf(cost))}
-            onClick={onOpenRequest}
-          >
+          <button type="button" className={controls.plain} aria-label={openName} onClick={onOpenRequest}>
             {LOCK_WORDS[lock].open}
           </button>
         </>
@@ -242,15 +241,21 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
   const { costs, plan, errors, open, onOpen, onClose, onChange, onRemove, onAdd, cardUsable, locked, onOpenRequest } =
     props
   const { firstLine } = props
+  const rows = distinctNames(costs.map(nameOf))
+  const openRows = distinctNames(costs.filter((cost) => open.includes(cost.key)).map(() => 'Cost'))
+  let openIndex = 0
   return (
     <>
       {costs.length === 0 ? null : (
         <ul className={styles.costList}>
           {costs.map((cost, index) => {
             const lock = lockOf(cost, locked)
+            const rowName = rows[index] ?? nameOf(cost)
+            const isOpen = open.includes(cost.key)
+            const boxName = isOpen ? (openRows[openIndex++] ?? 'Cost') : 'Cost'
             return (
               <li key={cost.key} className={styles.costItem}>
-                {open.includes(cost.key) ? (
+                {isOpen ? (
                   <OpenCost
                     cost={cost}
                     plan={plan}
@@ -260,6 +265,8 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                     cardUsable={cardUsable}
                     lock={lockOf(cost, locked)}
                     onOpenRequest={() => cost.id !== null && onOpenRequest(cost.id)}
+                    boxName={boxName}
+                    openName={lock === null ? '' : LOCK_WORDS[lock].openName(rowName)}
                   />
                 ) : (
                   <>
@@ -273,7 +280,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                         type="button"
                         id={`c:${cost.key}:change`}
                         className={controls.plain}
-                        aria-label={`Change ${nameOf(cost)}`}
+                        aria-label={`Change ${rowName}`}
                         onClick={() => onOpen(cost.key)}
                       >
                         Change
@@ -282,7 +289,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                         <button
                           type="button"
                           className={controls.plain}
-                          aria-label={`Remove ${nameOf(cost)}`}
+                          aria-label={`Remove ${rowName}`}
                           onClick={() => onRemove(cost.key)}
                         >
                           Remove
@@ -291,7 +298,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                         <button
                           type="button"
                           className={controls.plain}
-                          aria-label={LOCK_WORDS[lock].openName(nameOf(cost))}
+                          aria-label={LOCK_WORDS[lock].openName(rowName)}
                           onClick={() => cost.id !== null && onOpenRequest(cost.id)}
                         >
                           {LOCK_WORDS[lock].open}

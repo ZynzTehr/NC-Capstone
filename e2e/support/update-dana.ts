@@ -50,9 +50,9 @@ export type Count = {
 /** Fills cash, and card or `No card`, and chooses the access radio named by `access` when it is not null. */
 export async function count(page: Page, input: Count): Promise<void> {
   const group = (name: string) => page.getByRole('group', { name, exact: true })
-  await group('Cash').getByLabel('Amount in dollars', { exact: true }).fill(input.cash)
+  await group('Cash').getByLabel('Amount in dollars').fill(input.cash)
   if (input.card === null) await group('Money on my release card').getByRole('checkbox', { name: 'No card' }).check()
-  else await group('Money on my release card').getByLabel('Amount in dollars', { exact: true }).fill(input.card)
+  else await group('Money on my release card').getByLabel('Amount in dollars').fill(input.card)
   if (input.access !== null) await page.getByRole('radio', { name: input.access, exact: true }).check()
 }
 

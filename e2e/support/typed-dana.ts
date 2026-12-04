@@ -6,9 +6,9 @@ import type { EntryCounter } from './entry-count.ts'
 
 export const DAY_1 = 'Day 1, Tue Dec 1'
 export const press = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true }).click()
-export const costBox = (page: Page) => page.getByRole('group', { name: 'Cost', exact: true })
+export const costBox = (page: Page) => page.getByRole('group', { name: /^Cost(, \d+ of \d+)?$/ })
 export const amountIn = (page: Page, legend: string) =>
-  page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars', { exact: true })
+  page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
 
 export type CostSpec = {
   label: string
@@ -68,7 +68,7 @@ export async function addCost(page: Page, c: EntryCounter, spec: CostSpec): Prom
   await c.fill(box.getByLabel('What it is', { exact: true }), spec.label)
   const money = box.getByRole('group', { name: /^Amount( each day)?$/ })
   if (spec.amount === 'unknown') await c.check(money.getByRole('checkbox', { name: "I don't know" }))
-  else await c.fill(money.getByLabel('Amount in dollars', { exact: true }), spec.amount)
+  else await c.fill(money.getByLabel('Amount in dollars'), spec.amount)
   if (spec.when !== undefined) {
     await c.check(box.getByRole('radiogroup', { name: 'When', exact: true }).getByRole('radio', { name: spec.when }))
   }

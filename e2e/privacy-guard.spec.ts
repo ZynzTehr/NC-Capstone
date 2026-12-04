@@ -196,7 +196,7 @@ test('seeded journey', async ({ page, guard, a11y }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Continue my work' })).toBeFocused()
   })
   const amountIn = (legend: string) =>
-    page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars', { exact: true })
+    page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
   await guard.step('type the balances', async () => {
     await page.getByLabel('Line 1: Plan start, Day 1', { exact: true }).fill('2026-12-01')
     await page.getByLabel('Line 3: Balances counted on', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })

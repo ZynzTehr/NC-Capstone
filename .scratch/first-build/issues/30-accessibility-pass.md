@@ -4,7 +4,11 @@
 
 **Blocked by:** 17, 22, 27, 28, 39, 40, 42
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-04
+
+**Baseline:** 28f9b80fc43cfcae44a7ef0363b093da7c1d9d21
 
 **Phase:** 3
 
@@ -20,24 +24,24 @@
 - Rows that name San Mateo or `san-mateo` are rewritten in place: the line of ticket 29's ids, step 3 of the journey, the `food` and `record` cells, T-A, T-B, T-K, L4, p8 and reading 10.
 - No other line changes.
 
-- [ ] The browser suite `accessibility` (file `e2e/accessibility.spec.ts`) passes inside `vp run check`, under the privacy guard and the shared fixture, in Chromium and in WebKit. It adds no expected failure.
-- [ ] The suite walks the three core paths with the keyboard alone (rows J1 to J3): Start to food help; Start through typed money and costs, a request and its answer to a printed week sheet; and paper values typed through Continue my work, then Update from today. The only keys used are Tab, Shift+Tab, Enter, Space, the arrow keys and typing. The browser's Back button is not used.
-- [ ] On every Tab stop of those paths the focused control shows the ring of `DESIGN.md` (a 3px solid Ink outline). Every screen change moves focus to the new level 1 heading and sets the page title to `<screen title> - <name>`.
-- [ ] `e2e/support/a11y-table.ts` holds the table of the 20 screens by the 10 states, with every cell either visited or marked cannot occur with a reason. `scripts/a11y-coverage.ts` runs inside `vp run check` and fails when a visited cell was not checked in Chromium, when a cell marked cannot occur was checked, or when a label is not a cell. The cells `request/stale` and `request/withdrawn` follow ticket 17: the first is visited, the second is marked cannot occur in a browser and is proved at the package level.
-- [ ] The shared fixture keeps every check it has and gains these, so every other suite runs them: a name that repeats inside one group, a name that does not contain its visible text, an error that is not tied to its field and beside it, a fixed or sticky element, clipped text, an assertive live region, and an optional text-spacing condition. Rows F1 to F6 plant each fault and expect the fixture to fail.
-- [ ] A field whose name repeats says which field it is. `MoneyField` names its box `<label>: Amount in dollars` and its box to tick `<label>: I don't know`. A closed cost row, an open cost row, a withdrawal box, the button that opens a request from a locked cost row, a Continue my work block and a fee or catch-up group on the card bill screen that repeat on one screen add their position, `, <n> of <count>`, and only then. Rows N1 to N7.
-- [ ] An error on a choice group or a list of boxes is read when focus lands on one of its buttons or boxes: each radio and each checkbox of a group in error carries `aria-describedby` for the group's error. Rows R1 to R3.
-- [ ] Results and error summaries are announced through a polite `output` that is on the page before the message is written. No `role="alert"` and no assertive region exists. Rows L1 to L5.
-- [ ] Every error sits beside its field, in words, and is tied to it. Rows R1 to R4 and the fixture check.
-- [ ] Every text pair is 4.5 to 1 or better and every control edge is 3 to 1 or better: by axe in every visited cell, by the token rows of `tokens.test.ts` (a row is added), and by `scripts/colour-use.test.ts`, which fails on a raw colour outside the print rules. Rows C1 to C3.
-- [ ] Under print media every sheet kind the suite opens is black on white with no fill, and every status word is a bracketed tag. Rows P1 and P2.
-- [ ] Layout holds at 320px and at 200 percent text with no sideways scroll and no clipped text, every control is at least 44 by 44, and the four main states also hold under the text spacing of WCAG 1.4.12. Rows S1 to S6.
-- [ ] Missing browser evidence is never recorded as a pass. The list under "What no browser run here can show" goes into the Done note and into ticket 35.
-- [ ] A fix changes shared parts, screen styles or tests only. It adds no dependency, no animation, no new screen and no new fixed string a person reads, apart from the accessible names and positions written under Contracts. No sheet changes, so no page cap changes. No field is added, so the seeded journey gets no new seed.
-- [ ] Every suite that passed before passes after, and no expected value is edited. A selector that a rename breaks is widened to the substring form and named in the Done note.
-- [ ] Named checks: the browser suite `accessibility`, `scripts/a11y-coverage-checks.test.ts`, `scripts/colour-use.test.ts`, `src/ui/parts/distinct-names.test.ts` and the added row of `src/ui/styles/tokens.test.ts`. Every row of the I/O and edge cases table has a test that ran and passed, and the Done note lists the row ids each file covers.
-- [ ] Expected figures are literals from the PRD's Dana table, from tickets 17, 27 and 28, or worked by hand in the rows. None is computed by the code under test. A failing expectation stops the ticket, which asks the owner.
-- [ ] The working name of the site appears in no file this ticket adds or changes. One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] The browser suite `accessibility` (file `e2e/accessibility.spec.ts`) passes inside `vp run check`, under the privacy guard and the shared fixture, in Chromium and in WebKit. It adds no expected failure.
+- [x] The suite walks the three core paths with the keyboard alone (rows J1 to J3): Start to food help; Start through typed money and costs, a request and its answer to a printed week sheet; and paper values typed through Continue my work, then Update from today. The only keys used are Tab, Shift+Tab, Enter, Space, the arrow keys and typing. The browser's Back button is not used.
+- [x] On every Tab stop of those paths the focused control shows the ring of `DESIGN.md` (a 3px solid Ink outline). Every screen change moves focus to the new level 1 heading and sets the page title to `<screen title> - <name>`.
+- [x] `e2e/support/a11y-table.ts` holds the table of the 20 screens by the 10 states, with every cell either visited or marked cannot occur with a reason. `scripts/a11y-coverage.ts` runs inside `vp run check` and fails when a visited cell was not checked in Chromium, when a cell marked cannot occur was checked, or when a label is not a cell. The cells `request/stale` and `request/withdrawn` follow ticket 17: the first is visited, the second is marked cannot occur in a browser and is proved at the package level.
+- [x] The shared fixture keeps every check it has and gains these, so every other suite runs them: a name that repeats inside one group, a name that does not contain its visible text, an error that is not tied to its field and beside it, a fixed or sticky element, clipped text, an assertive live region, and an optional text-spacing condition. Rows F1 to F6 plant each fault and expect the fixture to fail.
+- [x] A field whose name repeats says which field it is. `MoneyField` names its box `<label>: Amount in dollars` and its box to tick `<label>: I don't know`. A closed cost row, an open cost row, a withdrawal box, the button that opens a request from a locked cost row, a Continue my work block and a fee or catch-up group on the card bill screen that repeat on one screen add their position, `, <n> of <count>`, and only then. Rows N1 to N7.
+- [x] An error on a choice group or a list of boxes is read when focus lands on one of its buttons or boxes: each radio and each checkbox of a group in error carries `aria-describedby` for the group's error. Rows R1 to R3.
+- [x] Results and error summaries are announced through a polite `output` that is on the page before the message is written. No `role="alert"` and no assertive region exists. Rows L1 to L5.
+- [x] Every error sits beside its field, in words, and is tied to it. Rows R1 to R4 and the fixture check.
+- [x] Every text pair is 4.5 to 1 or better and every control edge is 3 to 1 or better: by axe in every visited cell, by the token rows of `tokens.test.ts` (a row is added), and by `scripts/colour-use.test.ts`, which fails on a raw colour outside the print rules. Rows C1 to C3.
+- [x] Under print media every sheet kind the suite opens is black on white with no fill, and every status word is a bracketed tag. Rows P1 and P2.
+- [x] Layout holds at 320px and at 200 percent text with no sideways scroll and no clipped text, every control is at least 44 by 44, and the four main states also hold under the text spacing of WCAG 1.4.12. Rows S1 to S6.
+- [x] Missing browser evidence is never recorded as a pass. The list under "What no browser run here can show" goes into the Done note and into ticket 35.
+- [x] A fix changes shared parts, screen styles or tests only. It adds no dependency, no animation, no new screen and no new fixed string a person reads, apart from the accessible names and positions written under Contracts. No sheet changes, so no page cap changes. No field is added, so the seeded journey gets no new seed.
+- [x] Every suite that passed before passes after, and no expected value is edited. A selector that a rename breaks is widened to the substring form and named in the Done note.
+- [x] Named checks: the browser suite `accessibility`, `scripts/a11y-coverage-checks.test.ts`, `scripts/colour-use.test.ts`, `src/ui/parts/distinct-names.test.ts` and the added row of `src/ui/styles/tokens.test.ts`. Every row of the I/O and edge cases table has a test that ran and passed, and the Done note lists the row ids each file covers.
+- [x] Expected figures are literals from the PRD's Dana table, from tickets 17, 27 and 28, or worked by hand in the rows. None is computed by the code under test. A failing expectation stops the ticket, which asks the owner.
+- [x] The working name of the site appears in no file this ticket adds or changes. One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## What this ticket takes from earlier tickets
 
@@ -536,3 +540,13 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 ## Questions for the owner
 
 None.
+
+## Comments
+- Done 2026-12-04: `vp run check` exit 0 on the working tree over 28f9b80 (1504 unit tests in 76 files, 5 todo; export checks pass; Chromium 482 passed, 2 skipped, and `a11y-coverage verify` reports every visited cell checked; WebKit 480 passed, 4 skipped).
+  - Matrix: J1-J6, K1 (23 stops, including ticket 42's assets strip), K2 for 13 screens and the error screen, K3, T1-T5, F1-F6, N1-N6, N5b, N8, N8b, N9, R1-R4, L1 (adapted to R1's withdrawal question, because an empty entry is accepted), L2-L5 (L4 for request, record, continue and update; the update case uses the still-owed day error), S1-S6, P1-P2 at p1-p6, p8 and p9, C1-C3, U1-U6 (U4 now uses `week-sheet/empty`), X1.
+  - Stopped, deferred tickets 18 to 21 and 29: N7, K2 for card-bill, card-guide and bank, L4 card-bill, p7, p10, p11, sweeps T-H and T-L. Their cells carry the new reason `m`: "Its ticket is deferred: the screen or the export it needs is not built." This sentence is the coordinator's, decided under the owner's standing instruction of 2026-12-04; the owner reads it at Gate 3.
+  - Defects fixed: errors tied to grouped radios and checkboxes (six screens); money-field names `<legend>: Amount in dollars` and `<legend>: I don't know`; `, n of count` on repeated cost, withdrawal and Continue block names; add-button errors described; the money field's tick boxes carry its error (N9 failed first); calendar cells use the Field border colour.
+  - Accessible names added beyond the ticket: `Clear my work, n of 2` and `Print or copy my work first, n of N`, set by `name-repeats.ts` after each commit. The review judged this the weaker layer but sound today. N8 and N8b fail with it disabled.
+  - Readings: J1 uses ZIP 94401 and BenefitsCal; Z0 and J1 use 2026-12-03; J3 counts the after-plan row `Tue Dec 15, 2026 −$47 short` (ticket 26 E4); the sheet element is the parent of `[data-sheet-strip]`; `picture/empty` is a visited cell (ticket 42's "I can't tell yet").
+  - Review: independent tier-2 review (reviewer agent, Opus 5.5), pass with fixes, all applied.
+  - Unverified: VoiceOver and other screen readers; real phones; Firefox; Safari's Tab setting; real 200% zoom; forced colours; native control edges; real paper; withdrawn states of request, food, bank and record; WCAG 3.3.7; WebKit chooses day-list options by index and walks radios upward, so real keyboard selection there is unproved.

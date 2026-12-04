@@ -324,7 +324,7 @@ test('C14 two mistakes in two closed rows open both rows and show both messages'
     .filter({ has: page.getByLabel('What it is', { exact: true }) })
     .nth(0)
   await expect(food.getByLabel('What it is', { exact: true })).toHaveValue('Food')
-  await expect(food.getByLabel('Amount in dollars', { exact: true })).toBeFocused()
+  await expect(food.getByLabel('Amount in dollars')).toBeFocused()
 })
 
 test('C15 shortening a plan under a saved cost asks the day, then the plan length is refused', async ({

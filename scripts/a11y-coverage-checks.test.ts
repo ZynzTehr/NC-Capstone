@@ -1,0 +1,90 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, test } from 'vite-plus/test'
+import { REASONS, SCREENS, STATES, TABLE } from '../e2e/support/a11y-table.ts'
+import { SCREEN_IDS } from '../src/ui/shell/screen-ids.ts'
+import { coverageProblems, parseVisited } from './a11y-coverage-checks.ts'
+
+const everyVisited = (): Set<string> =>
+  new Set(
+    Object.entries(TABLE).flatMap(([screen, row]) =>
+      STATES.filter((state) => row[state] === 'v').map((state) => `${screen}/${state}`),
+    ),
+  )
+
+describe('the table, rows T1 and T2', () => {
+  test('T1 SCREENS is the shell ids then error-screen and fallback, each with its ten states in order', () => {
+    expect(SCREENS).toEqual([...SCREEN_IDS, 'error-screen', 'fallback'])
+    expect(SCREENS).toHaveLength(20)
+    for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
+    expect(Object.keys(TABLE)).toEqual(SCREENS)
+  })
+  test('T2 every cell is v or a reason, every reason is used, and the sentences are the written ones', () => {
+    const letters = new Set<string>()
+    for (const row of Object.values(TABLE)) {
+      for (const cell of Object.values(row)) {
+        expect(cell === 'v' || cell in REASONS).toBe(true)
+        letters.add(cell)
+      }
+    }
+    for (const letter of Object.keys(REASONS)) expect(letters.has(letter)).toBe(true)
+    expect(REASONS).toEqual({
+      a: 'The screen has no field or action that can fail.',
+      b: 'The screen shows no money figure.',
+      c: 'The screen lists no costs and no unresolved heading.',
+      d: "The screen's text does not change with the age of a record or with a withdrawn record.",
+      e: 'The after-print line is shown by the sheet preview only.',
+      f: 'The screen has no outside link.',
+      g: 'The screen opens only when the session holds a plan and a count, so it has no empty state.',
+      h: 'No control opens this state in a browser. It is proved at the package level.',
+      j: 'This page has one state, its outside link.',
+      k: 'With no work held, the error screen is the state error.',
+      m: 'Its ticket is deferred: the screen or the export it needs is not built.',
+    })
+  })
+})
+
+describe('parseVisited and coverageProblems, rows U1 to U6', () => {
+  test('U1 reads one label per non-empty line, trimmed', () => {
+    expect(parseVisited('a/b\n\n c/d \n')).toEqual(new Set(['a/b', 'c/d']))
+  })
+  test('U2 every visited cell and nothing else gives no problem', () => {
+    expect(coverageProblems(everyVisited())).toEqual([])
+  })
+  test('U3 a cell marked visited and not checked is the one problem', () => {
+    const visited = everyVisited()
+    visited.delete('start/filled')
+    expect(coverageProblems(visited)).toEqual(['cell start/filled is marked visited and was not checked'])
+  })
+  test('U4 a cell marked cannot occur and checked gives its reason', () => {
+    const visited = everyVisited().add('week-sheet/empty')
+    expect(coverageProblems(visited)).toEqual([
+      'cell week-sheet/empty was checked and is marked cannot occur: The screen opens only when the session holds a plan and a count, so it has no empty state.',
+    ])
+  })
+  test('a deferred cell is reported with its reason when it is checked, and is not asked for when it is not', () => {
+    expect(coverageProblems(everyVisited())).toEqual([])
+    const visited = everyVisited().add('card-bill/empty')
+    expect(coverageProblems(visited)).toEqual([
+      'cell card-bill/empty was checked and is marked cannot occur: Its ticket is deferred: the screen or the export it needs is not built.',
+    ])
+  })
+  test('U5 a label that names no cell is a problem', () => {
+    const visited = everyVisited().add('nowhere/empty')
+    expect(coverageProblems(visited)).toEqual(['label nowhere/empty is not a cell'])
+  })
+  test('U6 a cell whose letter is not a reason has no reason', () => {
+    const table = structuredClone(TABLE)
+    Reflect.set(table['start'] ?? {}, 'partial', 'z')
+    expect(coverageProblems(everyVisited(), table)).toEqual(['cell start/partial has no reason'])
+  })
+})
+
+describe('the script check, row T4', () => {
+  test('T4 resets the record, runs Chromium, verifies, then runs WebKit, with nothing between the steps', () => {
+    const scripts: unknown = JSON.parse(readFileSync('package.json', 'utf8')).scripts
+    const check = typeof scripts === 'object' && scripts !== null ? Reflect.get(scripts, 'check') : undefined
+    expect(check).toContain(
+      'node scripts/a11y-coverage.ts reset && playwright test --project=chromium && node scripts/a11y-coverage.ts verify && playwright test --project=webkit',
+    )
+  })
+})

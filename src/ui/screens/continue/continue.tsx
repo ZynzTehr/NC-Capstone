@@ -39,6 +39,7 @@ import {
   type FieldError,
 } from '../enter/entry-form'
 import { PaySection } from '../enter/pay-section'
+import { distinctNames } from '../../parts/distinct-names'
 import { ActionBlockView, OwedBlock, TimingBlockView, WithdrawalBlock } from './blocks'
 import { canContinue } from './can-continue'
 import {
@@ -330,6 +331,18 @@ function ContinueForm(): ReactElement {
   }
 
   const noCard = draft.card.choice === 'noCard'
+  const boxNames = {
+    withdrawal: distinctNames(draft.withdrawals.map(() => continueWords.withdrawalLegend)),
+    owed: distinctNames(draft.stillOwed.map(() => continueWords.owedLegend)),
+    timing: distinctNames(draft.timing.map(() => continueWords.timingLegend)),
+    actions: distinctNames(draft.actions.map(() => continueWords.actionLegend)),
+  }
+  const removeNames = {
+    withdrawal: distinctNames(draft.withdrawals.map(() => continueWords.removeWithdrawal)),
+    owed: distinctNames(draft.stillOwed.map(() => continueWords.removeOwed)),
+    timing: distinctNames(draft.timing.map(() => continueWords.removeTiming)),
+    actions: distinctNames(draft.actions.map(() => continueWords.removeAction)),
+  }
   return (
     <>
       <ScreenHeading>{continueWords.heading}</ScreenHeading>
@@ -401,9 +414,10 @@ function ContinueForm(): ReactElement {
       </Section>
 
       <Section id="withdrawals" heading={continueWords.withdrawalsHeading} line={continueWords.withdrawalsIntro}>
-        {draft.withdrawals.map((row) => (
+        {draft.withdrawals.map((row, index) => (
           <WithdrawalBlock
             key={row.key}
+            names={{ box: boxNames.withdrawal[index], remove: removeNames.withdrawal[index] }}
             row={row}
             plan={plan}
             asOf={asOf}
@@ -472,9 +486,10 @@ function ContinueForm(): ReactElement {
       </Section>
 
       <Section id="owed" heading={continueWords.owedHeading} line={continueWords.owedIntro}>
-        {draft.stillOwed.map((row) => (
+        {draft.stillOwed.map((row, index) => (
           <OwedBlock
             key={row.key}
+            names={{ box: boxNames.owed[index], remove: removeNames.owed[index] }}
             row={row}
             draft={draft}
             plan={plan}
@@ -493,7 +508,13 @@ function ContinueForm(): ReactElement {
             }}
           />
         ))}
-        <button type="button" id={ADD_OWED_ID} className={controls.plain} onClick={addOwed}>
+        <button
+          type="button"
+          id={ADD_OWED_ID}
+          className={controls.plain}
+          aria-describedby={addErrors.owed ? 's:add-error' : undefined}
+          onClick={addOwed}
+        >
           {continueWords.addOwed}
         </button>
         {addErrors.owed ? (
@@ -504,9 +525,10 @@ function ContinueForm(): ReactElement {
       </Section>
 
       <Section id="requests" heading={continueWords.requestsHeading} line={continueWords.requestsIntro}>
-        {draft.timing.map((block) => (
+        {draft.timing.map((block, index) => (
           <TimingBlockView
             key={block.key}
+            names={{ box: boxNames.timing[index], remove: removeNames.timing[index] }}
             block={block}
             draft={draft}
             plan={plan}
@@ -524,7 +546,13 @@ function ContinueForm(): ReactElement {
             }}
           />
         ))}
-        <button type="button" id={ADD_TIMING_ID} className={controls.plain} onClick={addTiming}>
+        <button
+          type="button"
+          id={ADD_TIMING_ID}
+          className={controls.plain}
+          aria-describedby={addErrors.timing ? 't:add-error' : undefined}
+          onClick={addTiming}
+        >
           {continueWords.addTiming}
         </button>
         {addErrors.timing ? (
@@ -535,9 +563,10 @@ function ContinueForm(): ReactElement {
       </Section>
 
       <Section id="actions" heading={continueWords.actionsHeading} line={continueWords.actionsIntro}>
-        {draft.actions.map((block) => (
+        {draft.actions.map((block, index) => (
           <ActionBlockView
             key={block.key}
+            names={{ box: boxNames.actions[index], remove: removeNames.actions[index] }}
             block={block}
             today={today}
             plan={plan}

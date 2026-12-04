@@ -22,7 +22,7 @@ export async function typeSplit(page: Page, input: { role: string; first: string
   await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
   await page
     .getByRole('group', { name: 'Part I can pay on the original day', exact: true })
-    .getByLabel('Amount in dollars', { exact: true })
+    .getByLabel('Amount in dollars')
     .fill(input.first)
   await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ label: 'A date after the plan ends' })
   await page.getByLabel('Date I can pay', { exact: true }).fill(input.laterDate)

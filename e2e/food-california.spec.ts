@@ -785,6 +785,7 @@ test('K18 on day 31 a county and the state show their warnings in place of their
   const text = (await sheetOf(page).textContent()) ?? ''
   for (const absent of ['Ways to apply', 'Phone', 'Fax', 'If the county asks for proof'])
     expect(text).not.toContain(absent)
+  await a11y.check('sheet/stale')
 })
 
 test('K19 day 30 shows the steps, and the clock is read again each time the screen opens', async ({ page, a11y }) => {

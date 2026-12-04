@@ -34,6 +34,11 @@ import {
 } from './continue-form'
 
 type Errors = ReadonlyMap<string, string>
+/** The accessible names of a repeated block and of its remove button, when they differ from the words shown. */
+export type BlockNames = { box?: string; remove?: string }
+
+const nameFor = (name: string | undefined, shown: string): string | undefined =>
+  name === undefined || name === shown ? undefined : name
 
 const STATUS_ORDER: TimingStatus[] = ['drafted', 'asked', 'agreedInFull', 'agreedInPart', 'refused', 'noAnswer']
 const NO_COST_NAME = 'New cost'
@@ -49,11 +54,12 @@ export function WithdrawalBlock(props: {
   errors: Errors
   onChange: (patch: Partial<WithdrawalRow>, field: string) => void
   onRemove: () => void
+  names?: BlockNames
 }): ReactElement {
-  const { row, plan, asOf, errors, onChange, onRemove } = props
+  const { row, plan, asOf, errors, onChange, onRemove, names } = props
   const base = `w:${row.key}`
   return (
-    <fieldset className={styles.box}>
+    <fieldset className={styles.box} aria-label={nameFor(names?.box, continueWords.withdrawalLegend)}>
       <legend className={styles.boxLegend}>{continueWords.withdrawalLegend}</legend>
       <DayPicker
         id={`${base}:on`}
@@ -80,7 +86,13 @@ export function WithdrawalBlock(props: {
         onChange={(fee) => onChange({ fee }, `${base}:fee`)}
         error={errors.get(`${base}:fee`)}
       />
-      <button type="button" id={`${base}:remove`} className={controls.plain} onClick={onRemove}>
+      <button
+        type="button"
+        id={`${base}:remove`}
+        className={controls.plain}
+        onClick={onRemove}
+        aria-label={nameFor(names?.remove, continueWords.removeWithdrawal)}
+      >
         {continueWords.removeWithdrawal}
       </button>
     </fieldset>
@@ -95,11 +107,12 @@ export function OwedBlock(props: {
   errors: Errors
   onChange: (patch: Partial<StillOwedRow>, field: string) => void
   onRemove: () => void
+  names?: BlockNames
 }): ReactElement {
-  const { row, draft, plan, asOf, errors, onChange, onRemove } = props
+  const { row, draft, plan, asOf, errors, onChange, onRemove, names } = props
   const base = `s:${row.key}`
   return (
-    <fieldset className={styles.box}>
+    <fieldset className={styles.box} aria-label={nameFor(names?.box, continueWords.owedLegend)}>
       <legend className={styles.boxLegend}>{continueWords.owedLegend}</legend>
       <StatusChoice
         id={`${base}:cost`}
@@ -130,7 +143,13 @@ export function OwedBlock(props: {
         otherDate={{ optionLabel: continueWords.owedOtherOption, fieldLabel: continueWords.owedOtherField }}
         error={errors.get(`${base}:on`)}
       />
-      <button type="button" id={`${base}:remove`} className={controls.plain} onClick={onRemove}>
+      <button
+        type="button"
+        id={`${base}:remove`}
+        className={controls.plain}
+        onClick={onRemove}
+        aria-label={nameFor(names?.remove, continueWords.removeOwed)}
+      >
         {continueWords.removeOwed}
       </button>
     </fieldset>
@@ -160,8 +179,9 @@ export function TimingBlockView(props: {
   errors: Errors
   onChange: (patch: Partial<TimingBlock>, fields: string[]) => void
   onRemove: () => void
+  names?: BlockNames
 }): ReactElement {
-  const { block, draft, plan, errors, onChange, onRemove } = props
+  const { block, draft, plan, errors, onChange, onRemove, names } = props
   const base = `t:${block.key}`
   const options = eligibleTiming(draft, block.key)
   const found = timingInstallments(draft, block)
@@ -220,7 +240,7 @@ export function TimingBlockView(props: {
   }
   const effect = block.status === null || found === null ? null : found.inEffect
   return (
-    <fieldset className={styles.box}>
+    <fieldset className={styles.box} aria-label={nameFor(names?.box, continueWords.timingLegend)}>
       <legend className={styles.boxLegend}>{continueWords.timingLegend}</legend>
       <StatusChoice
         id={`${base}:cost`}
@@ -313,7 +333,13 @@ export function TimingBlockView(props: {
               ))}
         </>
       )}
-      <button type="button" id={`${base}:remove`} className={controls.plain} onClick={onRemove}>
+      <button
+        type="button"
+        id={`${base}:remove`}
+        className={controls.plain}
+        onClick={onRemove}
+        aria-label={nameFor(names?.remove, continueWords.removeTiming)}
+      >
         {continueWords.removeTiming}
       </button>
     </fieldset>
@@ -327,11 +353,12 @@ export function ActionBlockView(props: {
   errors: Errors
   onChange: (record: RecordDraft, field: string) => void
   onRemove: () => void
+  names?: BlockNames
 }): ReactElement {
-  const { block, today, plan, errors, onChange, onRemove } = props
+  const { block, today, plan, errors, onChange, onRemove, names } = props
   const prefix = `act:${block.key}`
   return (
-    <fieldset className={styles.box}>
+    <fieldset className={styles.box} aria-label={nameFor(names?.box, continueWords.actionLegend)}>
       <legend className={styles.boxLegend}>{continueWords.actionLegend}</legend>
       <ActionFields
         prefix={prefix}
@@ -342,7 +369,13 @@ export function ActionBlockView(props: {
         withNote={false}
         onChange={onChange}
       />
-      <button type="button" id={`${prefix}:remove`} className={controls.plain} onClick={onRemove}>
+      <button
+        type="button"
+        id={`${prefix}:remove`}
+        className={controls.plain}
+        onClick={onRemove}
+        aria-label={nameFor(names?.remove, continueWords.removeAction)}
+      >
         {continueWords.removeAction}
       </button>
     </fieldset>

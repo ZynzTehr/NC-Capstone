@@ -40,6 +40,7 @@ export function MoneyField(props: MoneyFieldProps): ReactElement {
         disabled={value.choice !== 'typed'}
         autoComplete="off"
         spellCheck={false}
+        aria-label={`${label}: Amount in dollars`}
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={describedBy(id, hint, error)}
         onChange={(event) => onChange({ text: event.target.value, choice: 'typed' })}
@@ -49,6 +50,8 @@ export function MoneyField(props: MoneyFieldProps): ReactElement {
           <input
             type="checkbox"
             className={styles.box}
+            aria-label={`${label}: ${unknownAmountWord}`}
+            aria-describedby={error === undefined ? undefined : describedBy(id, hint, error)}
             checked={value.choice === 'unknown'}
             onChange={(event) => toggle('unknown')(event.target.checked)}
           />
@@ -60,6 +63,7 @@ export function MoneyField(props: MoneyFieldProps): ReactElement {
           <input
             type="checkbox"
             className={styles.box}
+            aria-describedby={error === undefined ? undefined : describedBy(id, hint, error)}
             checked={value.choice === 'noCard'}
             onChange={(event) => toggle('noCard')(event.target.checked)}
           />

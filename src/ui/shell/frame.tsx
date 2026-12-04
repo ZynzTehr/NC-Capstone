@@ -1,8 +1,9 @@
 // src/ui/shell/frame.tsx
-import type { ReactElement, ReactNode } from 'react'
+import { useLayoutEffect, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
 import controls from '../parts/controls.module.css'
+import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
 import { useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
@@ -29,6 +30,8 @@ export function Frame(props: { children: ReactNode; foot: boolean }): ReactEleme
   const navigate = useNavigate()
   const screen = useScreen()
   const actions = props.foot ? footActions.filter((action) => shown(action, memory)) : []
+  // A blocked screen offers Clear my work too, so the two buttons take their positions.
+  useLayoutEffect(() => nameRepeats('Clear my work'))
   return (
     <div className={styles.column}>
       <header className={`${styles.strip} screen-only`}>
