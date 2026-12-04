@@ -27,6 +27,19 @@ The owner's words: "approved, the cut and record leave as unverified for now. we
   At Gate 3 these acceptance checks read unverified, never pass. The owner returns to them after the kept tickets are done.
 - **Blockers changed:** the deferred tickets are removed from the Blocked by lines of the kept tickets. If a kept ticket's row needs something only a deferred ticket builds (for example hardship terms on the printed sheet), the builder stops that row and asks; it does not build the deferred feature.
 - **The owner's own list of changes** comes next and is planned as it arrives.
+- **The owner's later list**, gathered on 2026-12-03 from the owner's answers and the reviews. Nothing here is planned yet.
+  - **Printed sheet length.**
+    - Dana's week sheet is 4 pages, and 5 with a request.
+    - The Day 7 reprint is 6 pages with requests and 5 without.
+    - The longest county cards are 5 pages.
+    - Most of the length is the return block and the full Official sources lists.
+  - **Food page sources.** The long "Official sources" list on the California food screen repeats every address.
+  - **Phone calendar.** On a phone, the calendar's "−$27 short" cells are tight against their borders.
+  - **Food button.** DESIGN.md UX4's always-visible "Start food assistance" button on the money picture.
+  - **The Check line on paper.** It leaves out amounts owed after the plan ends. A mistyped request status on re-entry could therefore lose a deferred amount, for example Dana's $37, with the Check line unchanged.
+  - **Hand checks.** No person has yet done these: a look by eye, a real phone, VoiceOver, a real printer, and the five-person comprehension test of the calendar.
+  - **Lassen County.** Its hand read; ticket 32 covers it.
+  - **Deferred tickets.** 18, 19, 20, 21, 29, 37, 12 and 24.
 
 ### 2026-12-03: The project ends Thu Dec 10
 
