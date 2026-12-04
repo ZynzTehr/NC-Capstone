@@ -98,6 +98,8 @@ export type PictureMonth = {
   key: string
   /** 'January 2027'. */
   heading: string
+  /** 'Jan 2027', for the month button. */
+  label: string
   weeks: GridCell[][]
   /** The drawn days of the month, in order. */
   dates: string[]
@@ -420,6 +422,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
           return {
             key: month.key,
             heading: month.heading,
+            label: month.label,
             weeks: month.weeks,
             dates: month.dates,
             summary:

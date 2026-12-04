@@ -1953,4 +1953,16 @@ describe('moneyPicture, the months', () => {
     )
     expect(summariesOf(clear)).toEqual([null, ['$230', `${DASH}$90`, '$140']])
   })
+
+  test('MB9 each month carries the short label of its button', () => {
+    expect(all180.months.map((month) => month.label)).toEqual([
+      'Dec 2026',
+      'Jan 2027',
+      'Feb 2027',
+      'Mar 2027',
+      'Apr 2027',
+      'May 2027',
+    ])
+    expect(need(danaExampleSession).months.map((month) => month.label)).toEqual(['Dec 2026'])
+  })
 })

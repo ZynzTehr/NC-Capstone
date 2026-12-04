@@ -125,6 +125,8 @@ export type GridMonth = {
   key: string
   /** 'January 2027'. */
   heading: string
+  /** 'Jan 2027', for a button. */
+  label: string
   weeks: GridCell[][]
   /** The drawn days of the month, in order. */
   dates: LocalDate[]
@@ -164,6 +166,7 @@ export function gridMonths(grid: CalendarGrid): GridMonth[] {
     return {
       key,
       heading: full(first?.date ?? `${key}-01`),
+      label: `${monthName(first?.date ?? `${key}-01`)} ${key.slice(0, 4)}`,
       weeks: grid.weeks
         .filter((week) => week.some((cell) => cell.kind === 'day' && cell.date.slice(0, 7) === key))
         .map((week) =>

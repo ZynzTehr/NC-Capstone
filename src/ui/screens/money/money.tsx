@@ -156,7 +156,11 @@ function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string })
           onFit={onFit}
           hidden={showList}
         />
-        {showList ? <DayList picture={picture} /> : <CalendarKey />}
+        {showList ? (
+          <DayList picture={picture} />
+        ) : (
+          <CalendarKey pay={picture.calendar?.weeks.flat().some((cell) => cell.payExpected) ?? false} />
+        )}
       </Section>
       <DayPanelView
         panel={panel}

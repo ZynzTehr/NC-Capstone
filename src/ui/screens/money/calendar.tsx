@@ -21,15 +21,20 @@ const WEEKDAYS = [
   ['Sat', 'Saturday'],
 ] as const
 
-const KEY: string[] = ['First short day', 'Short', 'Pay expected, not counted', 'One-off cost']
-const KEY_MARKS = ['firstShort', 'short', 'pay', 'oneOff'] as const
+const KEY = [
+  { word: 'First short day', mark: 'firstShort' },
+  { word: 'Short', mark: 'short' },
+  { word: 'Pay expected, not counted', mark: 'pay' },
+  { word: 'One-off cost', mark: 'oneOff' },
+] as const
 
-export function CalendarKey(): ReactElement {
+/** `pay` is true when a day the calendar draws has expected pay, the only time the key has a line about it. */
+export function CalendarKey(props: { pay: boolean }): ReactElement {
   return (
     <ul className={styles.key} aria-label="Key to the calendar">
-      {KEY.map((word, index) => (
+      {KEY.filter((entry) => entry.mark !== 'pay' || props.pay).map(({ word, mark }) => (
         <li key={word}>
-          <span className={`${styles.swatch} ${styles[KEY_MARKS[index] ?? 'short']}`} aria-hidden="true" />
+          <span className={`${styles.swatch} ${styles[mark]}`} aria-hidden="true" />
           {word}
         </li>
       ))}
@@ -42,6 +47,7 @@ function cellClass(cell: GridCell, selected: boolean): string {
   if (cell.kind !== 'day') parts.push(styles.muted)
   if (cell.short) parts.push(styles.short)
   if (cell.firstShort) parts.push(styles.firstShort)
+  if (cell.payExpected) parts.push(styles.pay)
   if (selected) parts.push(styles.selected)
   return parts.join(' ')
 }
@@ -117,6 +123,8 @@ export function moveTo(weeks: GridCell[][], from: string, key: string): string |
 
 export const MORE_INFO = 'More info'
 export const LESS_INFO = 'Less info'
+export const RANGE_WORDS = 'Assets can cover'
+export const MONTH_BAR = 'Months the calendar covers'
 
 /** The month a date is in, as 'YYYY-MM'. */
 const monthOfDate = (date: string | null): string | null => (date === null ? null : date.slice(0, 7))
@@ -172,9 +180,13 @@ export function Calendar(props: {
   const [opened, setOpened] = useState<ReadonlySet<string>>(
     () => new Set(selectedMonth === null ? [] : [selectedMonth]),
   )
+  // The month shown below the month bar: the month of a chosen day when there is one, else the first.
+  const [chosen, setChosen] = useState(() => selectedMonth ?? months[0]?.key ?? '')
   const [seen, setSeen] = useState(selected)
   if (seen !== selected) {
     setSeen(selected)
+    // A day chosen or restored in another month brings that month up, opened into its grid.
+    if (selectedMonth !== null && selectedMonth !== chosen) setChosen(selectedMonth)
     if (selectedMonth !== null && !opened.has(selectedMonth)) setOpened(new Set([...opened, selectedMonth]))
   }
   const refs = useRef(new Map<string, HTMLButtonElement>())
@@ -299,22 +311,29 @@ export function Calendar(props: {
   }
 
   const multi = ends.last !== null
-  const monthBlock = (month: PictureMonth, isFirst: boolean): ReactElement => {
-    const open = isFirst || month.summary === null || opened.has(month.key)
+  const shown = months.find((month) => month.key === chosen) ?? first
+
+  // A different month: a chosen day in the month left behind is no longer in view, so the choice is cleared and the panel
+  // area returns to How long it lasts.
+  const choose = (key: string): void => {
+    setChosen(key)
+    if (selectedMonth !== null && selectedMonth !== key) {
+      setMoved(null)
+      onClear()
+    }
+  }
+
+  const monthBlock = (month: PictureMonth): ReactElement => {
+    const open = month.summary === null || opened.has(month.key)
     const headingId = `money-month-${month.key}`
     const bodyId = `money-month-body-${month.key}`
     return (
-      <div
-        key={month.key}
-        className={styles.month}
-        data-month={isFirst ? undefined : month.key}
-        data-month-first={isFirst ? month.key : undefined}
-      >
+      <div key={month.key} className={styles.month} data-month={month.key}>
         <div className={styles.monthHead}>
           <h3 id={headingId} className={styles.monthHeading}>
             {month.heading}
           </h3>
-          {isFirst || month.summary === null ? null : (
+          {month.summary === null ? null : (
             <button
               type="button"
               className={`${controls.plain} ${styles.more}`}
@@ -343,8 +362,10 @@ export function Calendar(props: {
     )
   }
 
-  // The months shown as a summary, laid out as grids off screen, so that the fit is read for them too.
-  const collapsed = months.filter((month, index) => index > 0 && month.summary !== null && !opened.has(month.key))
+  // The grid on screen, if any. Every other month is laid out as a grid off screen, so that the fit is read for all of
+  // them, whichever month is shown.
+  const gridKey = multi ? (shown.summary === null || opened.has(shown.key) ? shown.key : null) : first.key
+  const measured = months.filter((month) => month.key !== gridKey)
 
   return (
     <div
@@ -355,19 +376,35 @@ export function Calendar(props: {
       {multi ? (
         // The range of the months drawn, above them. A screen reader hears to, and the page shows the arrow.
         <p className={styles.range} data-range="">
-          {ends.first}
+          {`${RANGE_WORDS} ${ends.first}`}
           <span aria-hidden="true">{' \u2192 '}</span>
           <span className={styles.sr}> to </span>
           {ends.last}
         </p>
       ) : null}
+      {multi ? (
+        <fieldset className={styles.bar} data-month-bar="">
+          <legend className={styles.sr}>{MONTH_BAR}</legend>
+          {months.map((month) => (
+            <button
+              key={month.key}
+              type="button"
+              className={styles.monthButton}
+              aria-pressed={month.key === shown.key}
+              tabIndex={hidden ? -1 : undefined}
+              onClick={() => choose(month.key)}
+            >
+              {month.label}
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
       {multi
-        ? monthBlock(first, true)
+        ? monthBlock(shown)
         : grid(first, <caption className={styles.caption}>{`${picture.calendarHeading}, ${ends.first}`}</caption>)}
-      {months.slice(1).map((month) => monthBlock(month, false))}
-      {collapsed.length === 0 ? null : (
+      {measured.length === 0 ? null : (
         <div className={styles.measureOnly} aria-hidden="true">
-          {collapsed.map((month) => (
+          {measured.map((month) => (
             <table key={month.key} className={styles.table} data-measure-grid={month.key}>
               <tbody>
                 {month.weeks.map((week) => (
