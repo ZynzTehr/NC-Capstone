@@ -1,0 +1,667 @@
+// e2e/privacy-audit.spec.ts
+// Browser suite privacy-audit: ticket 31. The seeded journey over every built screen with the model hosts blocked and
+// counted, then the leave rules and the other rows of the audit. Run by `vp run check` against the built export, and by
+// `vp run audit:live` against the live address, which is why a test here reads only the page.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { expect, test } from './accessibility-fixture.ts'
+import { seedFormsIn, type Page } from './privacy-guard.ts'
+import { seeds } from './seeds.ts'
+import { SCREEN_IDS } from '../src/ui/shell/screen-ids.ts'
+import { californiaRecord as california } from '../src/packages/content/records/california.ts'
+import { register } from '../src/packages/content/register.ts'
+import { watchAudit, type Audit } from './support/audit-watch.ts'
+import { MODEL_HOSTS } from './support/model-hosts.ts'
+import { seededJourney } from './support/seeded-journey.ts'
+import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import { amountIn, press } from './support/typed-dana.ts'
+
+const FIXED_CLOCK = new Date('2026-12-01T12:00:00')
+const START_HEADING = 'What do you need today?'
+const RELOAD_LINE = 'Closing or reloading this page loses your work, so print or copy what you need before you leave.'
+const CLEAR_REACH =
+  'Printed copies, pages waiting in a printer queue, downloads and browser history are outside this page. Clearing does not reach them.'
+const BEFORE_LINK = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
+const CA_APPLY = california.links.find((link) => link.id === 'benefitscal')?.url ?? ''
+// The browser writes an address that is a bare origin with a closing slash, so a request to it is read as `href`.
+const CA_APPLY_HREF = new URL(CA_APPLY).href
+const CA_PLACE = 'California · CalFresh'
+const CA_ZIP = '94401'
+const target = process.env['PRIVACY_AUDIT_URL'] === undefined ? 'export' : 'live'
+
+/** Screens of the closed list whose tickets are deferred (18 to 21 and 29): the screen is not built, so the journey
+ *  cannot reach it. The test J1 fails when any other id is missing. */
+const DEFERRED_SCREENS = ['card-bill', 'card-guide', 'bank']
+
+type Field = ReturnType<Page['locator']>
+
+test.beforeEach(async ({ page, a11y }) => {
+  a11y.notApplicable('the accessibility suite and privacy-guard check these states')
+  await page.clock.setFixedTime(FIXED_CLOCK)
+  await page.addInitScript(() => {
+    window.print = () => undefined
+  })
+})
+
+const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
+const foot = (page: Page) => page.locator('footer')
+
+/** Every amount and text value this file types goes through here, so a value that is not a seed is named. */
+async function typeSeed(field: Field, value: string): Promise<void> {
+  expect(
+    seeds.some((seed) => seed.typed === value),
+    `${value} is not the typed form of a seed in e2e/seeds.ts`,
+  ).toBe(true)
+  await field.fill(value)
+}
+
+async function openEnter(page: Page): Promise<void> {
+  await page.goto('/')
+  await expect(heading(page, START_HEADING)).toBeVisible()
+  await press(page, 'Work on my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+}
+
+async function typeCashAndCard(page: Page): Promise<void> {
+  await typeSeed(amountIn(page, 'Cash'), '731.19')
+  await typeSeed(amountIn(page, 'Money on my release card'), '268.43')
+  await page.getByRole('radio', { name: 'Available', exact: true }).check()
+}
+
+async function review(page: Page): Promise<void> {
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+/** The text a person or a screen reader meets: the text of the page, the `aria-label` and `title` of every element and the
+ *  title of the document. With `boxes`, the value of every box too. With `skipCard`, the card `Assets so far` is left out. */
+async function pageText(page: Page, options: { boxes: boolean; skipCard: boolean }): Promise<string> {
+  return page.evaluate((chosen) => {
+    const root = document.body.cloneNode(true)
+    if (!(root instanceof HTMLElement)) return ''
+    if (chosen.skipCard) {
+      for (const title of root.querySelectorAll('h2')) {
+        if (title.textContent === 'Assets so far') title.closest('section, [role="region"]')?.remove()
+      }
+    }
+    const attributes = [...root.querySelectorAll('[aria-label], [title]')].flatMap((element) => [
+      element.getAttribute('aria-label') ?? '',
+      element.getAttribute('title') ?? '',
+    ])
+    const values = chosen.boxes
+      ? [...document.querySelectorAll('input, textarea, select')].map((element) =>
+          element instanceof HTMLInputElement ||
+          element instanceof HTMLTextAreaElement ||
+          element instanceof HTMLSelectElement
+            ? element.value
+            : '',
+        )
+      : []
+    return [root.textContent ?? '', ...attributes, ...values, document.title].join('\n')
+  }, options)
+}
+
+const seedsIn = (text: string): string[] => seeds.filter((seed) => text.includes(seed.typed)).map((seed) => seed.typed)
+
+/** The typed value of each seed that the text of the page, its attributes, its boxes or its title holds, in file order. */
+const seedsOnPage = async (page: Page): Promise<string[]> =>
+  seedsIn(await pageText(page, { boxes: true, skipCard: false }))
+
+/** The same, without the boxes, so a value typed into a box does not count. */
+const seedsInText = async (page: Page, skipCard = false): Promise<string[]> =>
+  seedsIn(await pageText(page, { boxes: false, skipCard }))
+
+async function browserIdentity(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const brandsOf = JSON.stringify(Reflect.get(Object(Reflect.get(navigator, 'userAgentData')), 'brands') ?? [])
+    return JSON.stringify({
+      userAgent: navigator.userAgent,
+      appVersion: navigator.appVersion,
+      language: navigator.language,
+      languages: navigator.languages,
+      brands: brandsOf,
+    })
+  })
+}
+
+/** Presses an outside link and returns what the one request and the new tab showed. */
+async function handoff(page: Page, address: string) {
+  const context = page.context()
+  const seen: { url: string; method: string; referer: string | undefined }[] = []
+  const pending: Promise<void>[] = []
+  context.on('request', (request) => {
+    if (request.url().split('?')[0] !== new URL(address).href.split('?')[0]) return
+    pending.push(
+      request.allHeaders().then((headers) => {
+        seen.push({ url: request.url(), method: request.method(), referer: headers['referer'] })
+      }),
+    )
+  })
+  const opened = context.waitForEvent('page')
+  await page.locator('main').locator(`a[href="${address}"]`).first().click()
+  const popup = await opened
+  await expect.poll(() => seen.length).toBeGreaterThan(0)
+  await Promise.all(pending)
+  const opener = await popup.evaluate(() => window.opener as unknown)
+  await popup.close()
+  await page.bringToFront()
+  return { seen, opener }
+}
+
+async function writeEvidence(page: Page, audit: Audit, browserName: string, origin: string): Promise<void> {
+  mkdirSync('artifacts/privacy-audit', { recursive: true })
+  const record = {
+    target,
+    browser: browserName,
+    origin,
+    buildCommit: await page.locator('meta[name="build-commit"]').getAttribute('content'),
+    time: new Date().toISOString(),
+    screens: audit.screens,
+    typed: [...new Set(audit.typed)].toSorted(),
+    requestCount: audit.requests.length,
+    requests: audit.requests,
+    modelHostAttempts: audit.attempts,
+  }
+  writeFileSync(`artifacts/privacy-audit/${target}-${browserName}.json`, JSON.stringify(record, null, 2))
+}
+
+/** The next write to document.title throws once. The title effect then throws inside the boundary. */
+const armTitleThrow = (page: Page) =>
+  page.evaluate(() => {
+    const original = Object.getOwnPropertyDescriptor(Document.prototype, 'title')
+    let armed = true
+    Object.defineProperty(document, 'title', {
+      configurable: true,
+      get: () => String(original?.get?.call(document)),
+      set: (value: string) => {
+        if (armed) {
+          armed = false
+          throw new Error('planted title failure')
+        }
+        original?.set?.call(document, value)
+      },
+    })
+  })
+
+/** The pagehide and the restoring pageshow of a page that is shown again from the browser's stored copy. */
+const leaveAndReturn = (page: Page) =>
+  page.evaluate(() => {
+    window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+  })
+
+/** Start, the food chooser, California, the ZIP box typed, and the card it shows. */
+async function openCaliforniaWithZip(page: Page): Promise<void> {
+  await press(page, 'Start food assistance')
+  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await press(page, CA_PLACE)
+  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
+  await press(page, 'Show the ways to apply')
+  await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
+}
+
+/** Every place a typed ZIP could be, read from the page. Each value is text, so one search covers it. */
+async function placesOfTheZip(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(async () => {
+    let databases = '[]'
+    if ('databases' in indexedDB) databases = JSON.stringify(await indexedDB.databases())
+    return {
+      href: location.href,
+      state: JSON.stringify(history.state),
+      title: document.title,
+      cookie: document.cookie,
+      local: JSON.stringify(Object.entries(localStorage)),
+      session: JSON.stringify(Object.entries(sessionStorage)),
+      databases,
+    }
+  })
+}
+
+test('K1 the model hosts are the eight of the ticket, in order', () => {
+  expect([...MODEL_HOSTS]).toEqual([
+    'api.openai.com',
+    'api.anthropic.com',
+    'generativelanguage.googleapis.com',
+    'api.mistral.ai',
+    'api.cohere.com',
+    'api.groq.com',
+    'openrouter.ai',
+    'api-inference.huggingface.co',
+  ])
+})
+
+test('U1 a browser build number holds no seed form, and one that does would be seen', async ({ page }) => {
+  await page.goto('/')
+  expect(seedFormsIn(await browserIdentity(page))).toEqual([])
+  expect(seedFormsIn('Chrome/147.0.11361.5').length).toBeGreaterThan(0)
+})
+
+test('W1 a typed value that is not a seed is named, and every seed is untyped', async ({ page }) => {
+  const audit = await watchAudit(page)
+  await openEnter(page)
+  await amountIn(page, 'Cash').fill('12345')
+  await expect.poll(() => audit.unknownTyped(), { timeout: 5_000 }).toEqual(['12345'])
+  expect(audit.untypedSeeds()).toHaveLength(seeds.length)
+})
+
+test('W2 a run that opens only Enter names every other screen as missing', async ({ page }) => {
+  const audit = await watchAudit(page)
+  await openEnter(page)
+  await expect
+    .poll(() => audit.missingScreens(), { timeout: 5_000 })
+    .toEqual(SCREEN_IDS.filter((id) => id !== 'start' && id !== 'enter'))
+})
+
+// Row J7 is stopped in part. The ticket expects the seed in no text of the page, but the card `Assets so far` shows
+// exactly what was typed when it is not an amount (`assetsSoFar`, `holds`). The seed is on the page in that card
+// alone: not in an error, a heading, a label, the summary or the title, and in no request, address, storage or log.
+test('J7 a seed typed into a money box shows an error and no message holds it', async ({ page, guard }) => {
+  const audit = await watchAudit(page)
+  await openEnter(page)
+  await typeSeed(amountIn(page, 'Cash'), 'SEED-LABEL-KQ7')
+  await press(page, 'Review my money picture')
+  await expect(page.getByText(/^\d+ things? to fix\. Nothing was saved yet\.$/)).toBeVisible()
+  expect(await seedsInText(page, true)).toEqual([])
+  expect(await seedsInText(page)).toEqual(['SEED-LABEL-KQ7'])
+  expect(await guard.problems()).toEqual([])
+  expect(audit.attempts).toEqual([])
+})
+
+test.describe('the leave rules and the draft slot', () => {
+  test('D1 unreviewed typing survives Back and Forward', async ({ page }) => {
+    await openEnter(page)
+    await typeCashAndCard(page)
+    await page.goBack()
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    await page.goForward()
+    await expect(heading(page, 'Enter money and costs')).toBeVisible()
+    await expect(amountIn(page, 'Cash')).toHaveValue('731.19')
+    await expect(amountIn(page, 'Money on my release card')).toHaveValue('268.43')
+    await expect(page.getByRole('radio', { name: 'Available', exact: true })).toBeChecked()
+  })
+
+  test('D2 a reload does not ask about an unreviewed draft and does ask about reviewed work', async ({ page }) => {
+    const dialogs: string[] = []
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.type())
+      void dialog.accept()
+    })
+    await openEnter(page)
+    await typeCashAndCard(page)
+    await page.reload()
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    expect(dialogs).toEqual([])
+    await press(page, 'Work on my money')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(amountIn(page, 'Cash')).toHaveValue('')
+    await typeCashAndCard(page)
+    await review(page)
+    await page.reload()
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    expect(dialogs).toEqual(['beforeunload'])
+  })
+
+  test('D3 pagehide and a restoring pageshow drop the session and the draft', async ({ page }) => {
+    await openEnter(page)
+    await typeCashAndCard(page)
+    await review(page)
+    await press(page, 'Change my money and costs')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await typeSeed(amountIn(page, 'Cash'), '417.07')
+    await leaveAndReturn(page)
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toHaveCount(0)
+    expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Work on my money')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(amountIn(page, 'Cash')).toHaveValue('')
+    await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
+  })
+
+  test('D4 an accepted Clear my work drops the draft', async ({ page }) => {
+    await openEnter(page)
+    await typeCashAndCard(page)
+    await review(page)
+    await press(page, 'Change my money and costs')
+    await typeSeed(amountIn(page, 'Cash'), '417.07')
+    await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
+    await press(page, 'Clear my work now')
+    await expect(heading(page, 'No work is held on this page')).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Back to start')
+    await press(page, 'Work on my money')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(amountIn(page, 'Cash')).toHaveValue('')
+    await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
+  })
+
+  // D5 is deferred with ticket 20: the screen `Check release-card terms` and its field `My question for my card company`
+  // do not exist. D5b proves the same leave rule for the one other holder of typed lines that is built, Continue my work.
+  test('D5b typed lines on Continue my work are dropped by the same leave rule', async ({ page }) => {
+    await page.goto('/')
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Check release-card terms', exact: true })).toHaveCount(0)
+    await press(page, 'Continue my work')
+    await expect(heading(page, 'Continue my work')).toBeFocused()
+    await typeSeed(amountIn(page, 'Line 4: Cash'), '905.31')
+    await leaveAndReturn(page)
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Continue my work')
+    await expect(heading(page, 'Continue my work')).toBeFocused()
+    await expect(amountIn(page, 'Line 4: Cash')).toHaveValue('')
+  })
+})
+
+test.describe('more holders of typed text', () => {
+  test('D6 a typed note on Record what happened is dropped by the same leave rule', async ({ page }) => {
+    await openEnter(page)
+    await typeCashAndCard(page)
+    await review(page)
+    await press(page, 'Record what happened')
+    await expect(heading(page, 'Record what happened')).toBeFocused()
+    const choose = (legend: string, label: string) =>
+      page
+        .getByRole('radiogroup', { name: legend, exact: true })
+        .getByRole('radio', { name: label, exact: true })
+        .check()
+    await choose('What is this about?', 'Applying for help from an agency')
+    await choose('Which place?', 'Somewhere else')
+    await choose('How did I do it?', "Find my state's agency")
+    await typeSeed(page.getByLabel('Note (optional)', { exact: true }), 'SEED-NOTE-W9')
+    expect(await seedsOnPage(page)).toEqual(['SEED-NOTE-W9'])
+    await leaveAndReturn(page)
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+  })
+
+  test('D7 a typed ZIP code is dropped by the same leave rule', async ({ page }) => {
+    await page.goto('/')
+    await press(page, 'Start food assistance')
+    await press(page, CA_PLACE)
+    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
+    expect(await seedsOnPage(page)).toEqual([CA_ZIP])
+    await leaveAndReturn(page)
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Start food assistance')
+    await press(page, CA_PLACE)
+    await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue('')
+  })
+})
+
+test('W3 a write that is undone within one tick is still seen', async ({ page }) => {
+  const audit = await watchAudit(page)
+  await page.goto('/')
+  await expect(heading(page, START_HEADING)).toBeVisible()
+  await page.evaluate(async () => {
+    const kept = document.title
+    document.title = '731.19'
+    document.title = kept
+    sessionStorage.setItem('k', '731.19')
+    sessionStorage.removeItem('k')
+    localStorage.setItem('k', '731.19')
+    localStorage.removeItem('k')
+    document.cookie = 'k=731.19'
+    document.cookie = 'k=; Max-Age=0'
+    window.name = '731.19'
+    window.name = ''
+    await new Promise<void>((done) => {
+      const request = indexedDB.open('731.19')
+      request.addEventListener('success', () => {
+        request.result.close()
+        indexedDB.deleteDatabase('731.19').addEventListener('success', () => done())
+      })
+      request.addEventListener('error', () => done())
+    })
+    await caches.open('731.19')
+    await caches.delete('731.19')
+  })
+  for (const surface of ['title', 'storage', 'cookie', 'window.name', 'indexedDB', 'cache']) {
+    await expect
+      .poll(() => audit.writes.some((write) => write.startsWith(`${surface}: `) && write.includes('731.19')), {
+        message: `${surface} write seen`,
+        timeout: 5_000,
+      })
+      .toBe(true)
+  }
+  expect(seedFormsIn(audit.writes.join('\n')).length).toBeGreaterThan(0)
+})
+
+test.describe('a typed ZIP code', () => {
+  test('ZS1 is in no address, state, title, cookie, storage, message or request', async ({ page, guard }) => {
+    const audit = await watchAudit(page)
+    const messages: string[] = []
+    page.on('console', (message) => messages.push(message.text()))
+    await page.goto('/')
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    await openCaliforniaWithZip(page)
+    const places = await placesOfTheZip(page)
+    expect(places['href']).toBe(new URL(page.url()).origin + '/')
+    for (const [name, value] of Object.entries(places)) expect(value, name).not.toContain(CA_ZIP)
+    expect(places['local']).toBe('[]')
+    expect(places['session']).toBe('[]')
+    expect(messages.join('\n')).not.toContain(CA_ZIP)
+    for (const request of audit.requests) {
+      expect(request.url, request.url).not.toContain(CA_ZIP)
+      expect(new URL(request.url).search, request.url).toBe('')
+    }
+    expect(await guard.problems()).toEqual([])
+  })
+
+  test('ZS2 is on no sheet, no copy text and no PDF of the county card', async ({ page, browserName }) => {
+    await page.goto('/')
+    await openCaliforniaWithZip(page)
+    await press(page, 'Print this route card')
+    await expect(heading(page, 'Food assistance route: San Mateo County, California · CalFresh')).toBeFocused()
+    expect((await page.locator('main').textContent()) ?? '').not.toContain(CA_ZIP)
+    expect((await page.locator('[data-sheet-strip]').locator('..').textContent()) ?? '').not.toContain(CA_ZIP)
+    // The county card has no copy-by-hand text: a route sheet has no section that is copied by hand.
+    await expect(page.getByRole('button', { name: 'Copy by hand instead', exact: true })).toHaveCount(0)
+    if (browserName === 'chromium') {
+      const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
+      const text = squash(pdfPageTexts(pdf).join(' '))
+      expect(text.length).toBeGreaterThan(0)
+      expect(text).not.toContain(CA_ZIP)
+    }
+  })
+
+  test('ZS3 is gone after Clear my work, and it arms no leave-page prompt', async ({ page, guard }) => {
+    const dialogs: string[] = []
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.type())
+      void dialog.accept()
+    })
+    await page.goto('/')
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    await openCaliforniaWithZip(page)
+    await page.reload()
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    expect(dialogs).toEqual([])
+    await press(page, 'Work on my money')
+    await typeCashAndCard(page)
+    await review(page)
+    await press(page, 'Back to start')
+    await openCaliforniaWithZip(page)
+    await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
+    await press(page, 'Clear my work now')
+    await expect(heading(page, 'No work is held on this page')).toBeFocused()
+    await press(page, 'Back to start')
+    await press(page, 'Start food assistance')
+    await press(page, CA_PLACE)
+    await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue('')
+    const places = await placesOfTheZip(page)
+    for (const [name, value] of Object.entries(places)) expect(value, name).not.toContain(CA_ZIP)
+    expect(await guard.problems()).toEqual([])
+  })
+
+  test('ZS4 is in no record of the register', () => {
+    // The page body is not searched for the ZIP, because a county's own text may hold five digits that equal it.
+    // No record holds it, so a hit anywhere else is the typed ZIP.
+    expect(JSON.stringify(register).includes(CA_ZIP)).toBe(false)
+    expect(JSON.stringify(california).includes(CA_ZIP)).toBe(false)
+  })
+})
+
+test('J1 the seeded journey over every built screen, then the steps that leave and reload', async ({
+  page,
+  guard,
+  baseURL,
+  browserName,
+}) => {
+  test.setTimeout(180_000)
+  const audit = await watchAudit(page)
+  const dialogs: string[] = []
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.type())
+    void dialog.accept()
+  })
+  const origin = `${new URL(baseURL ?? 'http://127.0.0.1:4173').origin}/`
+
+  await seededJourney(page, guard, { check: async () => undefined }, origin)
+
+  await guard.step('the journey left work in memory', async () => {
+    await expect(foot(page).getByRole('button', { name: 'Clear my work', exact: true })).toBeVisible()
+  })
+
+  await guard.step('clear the work', async () => {
+    await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
+    await expect(heading(page, 'Clear my work')).toBeFocused()
+    await press(page, 'Clear my work now')
+    await expect(heading(page, 'No work is held on this page')).toBeFocused()
+    await expect(page.getByText(CLEAR_REACH)).toBeVisible()
+    expect(await seedsOnPage(page)).toEqual([])
+    await expect(foot(page).getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(0)
+    await press(page, 'Back to start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    // The holders of tickets 19 and 20 are deferred. Their buttons are not on Start, and Continue my work is.
+    await expect(page.getByRole('button', { name: 'Ask about a card bill', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Check release-card terms', exact: true })).toHaveCount(0)
+    await press(page, 'Continue my work')
+    await expect(heading(page, 'Continue my work')).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Back to start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+  })
+
+  await guard.step('open About and limits', async () => {
+    await foot(page).getByRole('button', { name: 'About and limits', exact: true }).click()
+    await expect(heading(page, 'About and limits')).toBeFocused()
+    await press(page, 'Back to start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+  })
+
+  await guard.step('type seeded work again', async () => {
+    await openEnter(page)
+    await typeCashAndCard(page)
+    await review(page)
+  })
+
+  await guard.step('an unexpected error keeps the session', async () => {
+    await armTitleThrow(page)
+    await foot(page).getByRole('button', { name: 'About and limits', exact: true }).click()
+    await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
+    await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
+    expect(seedFormsIn(await page.title())).toEqual([])
+    await press(page, 'Go back to Start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toBeVisible()
+  })
+
+  await guard.step('the examples screen offers no load over work', async () => {
+    await press(page, 'Try a fictional example')
+    await expect(heading(page, 'Try a fictional example')).toBeFocused()
+    await expect(
+      page.getByText('Loading an example replaces the work on this page. Clear my work first.'),
+    ).toBeVisible()
+    await press(page, 'Back to start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+  })
+
+  // Step 7 of the ticket opens the release-card guide and the bank screen. Both are deferred with ticket 20.
+
+  let handed: Awaited<ReturnType<typeof handoff>> | undefined
+  await guard.step('open an outside link from seeded work', async () => {
+    await press(page, 'Start food assistance')
+    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await press(page, CA_PLACE)
+    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
+    await press(page, 'Show the ways to apply')
+    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
+    const link = page.locator('main').locator(`a[href="${CA_APPLY}"]`).first()
+    await expect(link.locator('xpath=preceding-sibling::p[1]')).toHaveText(BEFORE_LINK)
+    await expect(link.locator('xpath=preceding-sibling::button[1]')).toHaveText('Print or copy my work first')
+    await expect(link).toHaveAttribute('target', '_blank')
+    expect(((await link.getAttribute('rel')) ?? '').split(/\s+/).toSorted()).toEqual(['noopener', 'noreferrer'])
+    handed = await handoff(page, CA_APPLY)
+    await expect(heading(page, 'Start food assistance')).toBeVisible()
+  })
+  expect(handed?.seen).toHaveLength(1)
+  expect(handed?.seen[0]?.url).toBe(CA_APPLY_HREF)
+  expect(handed?.seen[0]?.method).toBe('GET')
+  expect(handed?.seen[0]?.referer).toBeUndefined()
+  expect(handed?.opener).toBeNull()
+
+  await guard.step('no record was made', async () => {
+    await press(page, 'Record what happened')
+    await expect(heading(page, 'Record what happened')).toBeFocused()
+    await expect(page.getByText('None yet.', { exact: true })).toBeVisible()
+  })
+
+  const before = dialogs.length
+  await guard.step('reload with work in memory', async () => {
+    await page.reload()
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    await expect(page.getByText(RELOAD_LINE)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toHaveCount(0)
+    expect(page.url()).toBe(origin)
+    const state = await page.evaluate(() => history.state as unknown)
+    expect(state).toEqual({ app: true, screen: 'start', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
+    await press(page, 'Work on my money')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(amountIn(page, 'Cash')).toHaveValue('')
+    expect(await seedsOnPage(page)).toEqual([])
+  })
+  expect(dialogs.slice(before)).toEqual(['beforeunload'])
+
+  expect(await guard.problems()).toEqual([])
+  expect(audit.attempts, 'a model host was reached').toEqual([])
+  expect(
+    audit.missingScreens(),
+    'a screen of the closed list was never visited. Only the deferred ones may be missing',
+  ).toEqual(DEFERRED_SCREENS)
+  expect(seedFormsIn(audit.writes.join('\n')), 'a seed in a write to a title, storage, cookie or name').toEqual([])
+  expect(audit.unknownTyped(), 'a typed value that is not a seed').toEqual([])
+  expect(audit.untypedSeeds(), 'a seed that was never typed').toEqual([])
+  for (const request of audit.requests) {
+    expect(request.method, request.url).toBe('GET')
+    const address = new URL(request.url)
+    if (address.origin === new URL(origin).origin) expect(address.search, request.url).toBe('')
+  }
+  expect(
+    audit.requests.filter((request) => new URL(request.url).origin !== new URL(origin).origin),
+    'J4: the only request outside the site',
+  ).toEqual([{ method: 'GET', url: CA_APPLY_HREF }])
+
+  await writeEvidence(page, audit, browserName, origin)
+  const written: unknown = JSON.parse(readFileSync(`artifacts/privacy-audit/${target}-${browserName}.json`, 'utf8'))
+  expect(Object.keys(Object(written))).toEqual([
+    'target',
+    'browser',
+    'origin',
+    'buildCommit',
+    'time',
+    'screens',
+    'typed',
+    'requestCount',
+    'requests',
+    'modelHostAttempts',
+  ])
+  expect(Reflect.get(Object(written), 'screens')).toEqual(audit.screens)
+  expect(audit.screens).toHaveLength(SCREEN_IDS.length - DEFERRED_SCREENS.length)
+  expect(Reflect.get(Object(written), 'modelHostAttempts')).toEqual([])
+  const listed: unknown = Reflect.get(Object(written), 'requests')
+  expect(Reflect.get(Object(written), 'requestCount')).toBe(Array.isArray(listed) ? listed.length : -1)
+})

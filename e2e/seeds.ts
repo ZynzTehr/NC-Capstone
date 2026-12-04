@@ -1,5 +1,5 @@
 // e2e/seeds.ts
-export type Seed = { kind: 'amount' | 'text'; typed: string }
+export type Seed = { kind: 'amount' | 'text' | 'zip'; typed: string }
 
 /** Values no page would contain. Every amount and free-text value a browser test types is listed here. */
 export const seeds: Seed[] = [
@@ -8,7 +8,7 @@ export const seeds: Seed[] = [
   { kind: 'text', typed: 'SEED-LABEL-KQ7' },
   { kind: 'text', typed: 'SEED-TIME-R4' },
   { kind: 'amount', typed: '417.07' },
-  { kind: 'amount', typed: '3.61' },
+  { kind: 'amount', typed: '113.61' },
   { kind: 'amount', typed: '592.83' },
   { kind: 'amount', typed: '186.57' },
   { kind: 'amount', typed: '129.38' },
@@ -28,6 +28,7 @@ export const seeds: Seed[] = [
   { kind: 'amount', typed: '352.64' },
   { kind: 'amount', typed: '149.82' },
   { kind: 'text', typed: 'SEED-TIME-U9' },
+  { kind: 'zip', typed: '94401' },
 ]
 
 /** The forms searched for: as typed, percent-encoded, base64 of its UTF-8 bytes, and for an amount its integer cents. */

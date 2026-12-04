@@ -4,7 +4,11 @@
 
 **Blocked by:** 16, 17, 22, 26, 27, 28, 30, 39, 40, 42
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-04
+
+**Baseline:** 8a4f75bce66f0d960d938d7e393909337e3b90ef
 
 **Phase:** 3
 
@@ -569,3 +573,29 @@ None stop the ticket. Every default above stands unless the owner says otherwise
 ## Comments
 
 Left empty until the ticket is built. The Done note lists: the row ids each test file covers; the output of `vp run check`; the nine audit lines and the address line; the evidence files written; each review finding with its outcome; and the owner's sign-off.
+- Built and reviewed 2026-12-04, awaiting the owner's sign-off at Gate 3 (tier 3). `vp run check` exit 0 on a quiet working tree over 8a4f75b (1518 unit tests in 78 files, 5 todo; export checks pass; Chromium 516 passed, 2 skipped; WebKit 514 passed, 4 skipped). No leak was found.
+  - Rows passing: K1, U1, W1-W3, D1-D4, D5b, D6, D7, ZS1-ZS4, V1, G50, G51, S1-S7, L1-L7, X1-X5, and J1 covering E1-E7 and J1-J6. The seeded journey reached 15 screens: start, enter, picture, request, sheet, update, week-sheet, copy, record, clear, continue, about, examples, routes, food. The only outside request is a GET to https://benefitscal.com/, and no model host was contacted.
+  - Deviations, decided by the coordinator under the owner's standing instruction of 2026-12-04, for the owner's read at Gate 3:
+    - J7 stops in part. The typed seed appears only inside the "Assets so far" card, which echoes what was typed, and nowhere else (error, heading, label, summary, title, request, storage). This is not a leak, because it stays on the person's own screen.
+    - D5 is replaced by D5b (the Continue my work draft). D6 and D7 add the Record note and the ZIP box.
+    - The deferred screens card-bill, card-guide and bank are asserted missing, and J5 expects 15 screens. Step 7 and the card bill and card guide presses in step 2 are skipped.
+    - There are 26 seeds, not 34, because ticket 27's three card-bill seeds are deferred.
+    - Seed kind `'zip'`, exactly five digits.
+    - E7 and J4 compare against `new URL(CA_APPLY).href`.
+    - One commit, not two.
+  - Audit lines (baseline 8a4f75b, working tree):
+    - I1 Money is an Amount: holds. The Number/parseFloat hits parse date parts, line numbers, id numbers and a font size (`calendar.tsx:126`), none of them money. `* 100` and `/ 100` appear only in `format-money.ts` and `parse-money.ts`.
+    - I2 Cash and card stay separate: holds. Code read by the lens B reviewer: `forecast.ts:218-219` sets `cardUsable` only when access is available; unavailable or unknown access leaves the card out of the combined figure; a card cost with an unusable card is unresolved. The suites pass.
+    - I3 Original, proposed and effective terms: holds for timing requests. Read by lens B: `to-forecast-input.ts` sets effective installments only from `effectiveInstallmentsOf`, and each cost appears once. The hardship half (ticket 18) is deferred and not verified.
+    - I4 Dana and Renee tables are oracles: holds. Lens B diffed the fixtures against 34a196a; no PRD money figure was removed or changed, and every change maps to tickets 16, 26, 40 or 42.
+    - I5 Nothing entered leaves the page: holds. The only hits are `history.ts`, `reload-warning.ts`, `getDerivedStateFromError` and `crypto.getRandomValues`. No `preconnect`, `prefetchDNS`, `preload` or `preinit` call is in `src`; react-dom's own definitions are in the bundle, but nothing of ours calls them.
+    - I6 No model SDK, AI client or credential: holds. `no-model-sdk` passes; there is no env read or `.env` file and no model host in `out/`. The runtime dependencies are react and react-dom only.
+    - I7 External links go through one component: holds. They appear only in `external-link.tsx`, which uses `noopener noreferrer` and `no-referrer`.
+    - I8 Product name: holds, at `app.config.ts:4` only.
+    - I9 Dates are local calendar dates: holds. `calendar.tsx` now uses `addDays`.
+    - Outside addresses: holds. There are 122 in `out/`; each is a register link, `siteUrl`, a w3.org namespace or react.dev/errors. The Census ZIP-table link in `california-zips.ts` is the exception the 2026-12-03 note allows.
+  - Reviews:
+    - Tier 3, two independent reviewers on different models (lens A adversarial privacy on Opus 5.5, lens B completeness on Sonnet). Both said pass with fixes, and every fix was applied.
+    - Lens A planted faults: sessionStorage writes, title writes, the ZIP in the hash and a model-host fetch were caught. One-tick writes and CSP-blocked contacts were missed at first and are now caught (W3, G51). Preconnect is not observable.
+  - Proposal for the owner: a source ban on react-dom's `preconnect`, `prefetchDNS`, `preload` and `preinit` in `src/`, with a planted-violation case. The ban list is frozen for this ticket.
+  - Unverified: the live run against the deployed site (`vp run audit:live`) and the owner's host-log read, both at Gate 3; real browsers outside Playwright.

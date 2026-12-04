@@ -2,7 +2,7 @@
 // The month calendar of the money picture: a real table, one button a day, one Tab stop and the arrow keys. When its
 // cells cannot hold their figures at the width or text size in use, the screen shows the list instead.
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
-import type { GridCell } from '../../../packages/domain'
+import { addDays, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import styles from './calendar.module.css'
 import type { MoneyPicture } from './money-picture'
@@ -71,9 +71,7 @@ export function moveTo(weeks: GridCell[][], from: string, key: string): string |
   const at = flat.findIndex((cell) => cell.date === from)
   if (at < 0) return null
   const step = (days: number): string => {
-    const wanted = new Date(`${from}T00:00:00Z`)
-    wanted.setUTCDate(wanted.getUTCDate() + days)
-    const date = wanted.toISOString().slice(0, 10)
+    const date = addDays(from, days)
     const found = flat.find((cell) => cell.date === date)
     if (found !== undefined) return found.date
     // Past either end of the days that have figures, stop on the last or first of them.
