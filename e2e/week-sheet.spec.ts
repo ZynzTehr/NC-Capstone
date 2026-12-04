@@ -182,6 +182,21 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
   await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My week sheet · FICTIONAL`)
   await expect(page.getByText('This is what the printer gets.', { exact: true })).toBeVisible()
   await expectFilledSheet(page)
+  // A one-off cost prints under the date, with a line between its label and the figure.
+  const dec1 = page.locator('[data-cal-one-off]', { hasText: 'Contact −$15' }).locator('xpath=..')
+  const box = async (locator: ReturnType<typeof dec1.locator>) => {
+    const found = await locator.boundingBox()
+    if (found === null) throw new Error('a part of the printed cell is not on the page')
+    return found
+  }
+  const date = await box(dec1.getByText('Dec 1', { exact: true }))
+  const text = await box(dec1.getByText('Contact −$15', { exact: true }))
+  const one = await box(dec1.locator('[data-cal-one-off]'))
+  const figure = await box(dec1.getByText('$153', { exact: true }))
+  expect(date.y + date.height).toBeLessThanOrEqual(text.y)
+  // The line is the bottom edge of the one-off block, which holds the label and ends above the figure.
+  expect(text.y + text.height).toBeLessThanOrEqual(one.y + one.height)
+  expect(one.y + one.height).toBeLessThanOrEqual(figure.y)
   const pages = await writePdf(page, 'artifacts/week-sheet/k1-dana-example.pdf')
   if (pages !== null) {
     // The calendar's caption stays with its first week, and every day has its write-in line.

@@ -115,6 +115,22 @@ export const test = guarded.extend<{ a11y: A11y }>({
             if (text === '' || tag === 'input' || tag === 'select' || tag === 'textarea') continue
             if (!['hidden', 'clip'].includes(style.overflowX) && !['hidden', 'clip'].includes(style.overflowY)) continue
             if (style.clipPath !== 'none') continue
+            // Text cut short with an ellipsis loses nothing when the control's own name carries all of it. A control's
+            // name is its aria-label, or its text outside aria-hidden.
+            if (style.textOverflow === 'ellipsis') {
+              const control = element.closest('button, [aria-label]')
+              let named = control?.getAttribute('aria-label') ?? ''
+              if (control !== null && named === '') {
+                const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT, {
+                  acceptNode: (node) =>
+                    node.parentElement?.closest('[aria-hidden="true"]') == null
+                      ? NodeFilter.FILTER_ACCEPT
+                      : NodeFilter.FILTER_REJECT,
+                })
+                while (walker.nextNode()) named += ` ${walker.currentNode.textContent ?? ''}`
+              }
+              if (named.replaceAll(/\s+/g, ' ').includes(text.replaceAll(/\s+/g, ' '))) continue
+            }
             if (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1) {
               clipped.push(`${tag} '${text.slice(0, 30)}'`)
             }

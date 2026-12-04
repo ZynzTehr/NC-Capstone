@@ -671,6 +671,100 @@ test('CB29 pay expected on a drawn day is marked on that day only', async ({ pag
   await a11y.check('picture/filled')
 })
 
+/** The vertical order of a day cell: the date, each one-off label, the line, then the money figure. */
+async function oneOffOrder(
+  page: Page,
+  dayName: string,
+  label: string,
+  figure: string,
+): Promise<{ date: number; label: number; rule: number; figure: number; height: number; clipped: boolean }> {
+  const button = day(page, dayName)
+  const box = async (locator: ReturnType<typeof button.locator>) => {
+    const found = await locator.boundingBox()
+    if (found === null) throw new Error('a part of the cell is not on the page')
+    return found
+  }
+  const inner = button.locator('[data-cell-inner]')
+  const date = await box(inner.locator('[data-cell-date]'))
+  const text = await box(inner.getByText(label, { exact: true }))
+  const rule = await box(inner.locator('[data-one-off-rule]'))
+  const money = await box(inner.getByText(figure, { exact: true }))
+  const cell = await box(button)
+  const clipped = await inner.evaluate(
+    (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+  )
+  return { date: date.y, label: text.y, rule: rule.y, figure: money.y, height: cell.height, clipped }
+}
+
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+  [360, 740],
+] as const) {
+  test(`CB30 Dana at ${width}: a one-off label sits under the date, then the line, then the figure, and cells keep their size`, async ({
+    page,
+    a11y,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await loadExample(page, 'Dana')
+    await expect(calendar(page)).toBeVisible()
+    for (const [dayName, label, figure] of [
+      ['Day 1, Tue Dec 1', 'Contact −$15', '$153'],
+      ['Day 5, Sat Dec 5', 'Family contribution −$60', '$53'],
+    ] as const) {
+      const at = await oneOffOrder(page, dayName, label, figure)
+      expect(at.date).toBeLessThan(at.label)
+      expect(at.label).toBeLessThan(at.rule)
+      expect(at.rule).toBeLessThan(at.figure)
+      expect(at.clipped).toBe(false)
+      // The full text is in the button's name, so a label cut short with an ellipsis loses nothing.
+      await expect(day(page, dayName)).toHaveAccessibleName(new RegExp(`one-off cost: ${label.replace('$', '\\$')}$`))
+    }
+    // Every day's body has one height: a one-off label adds none. A row is taller only by a short cell's heavier border.
+    const sizes = await calendar(page)
+      .locator('[data-cell-inner]')
+      .evaluateAll((bodies) => bodies.map((body) => Math.round(body.getBoundingClientRect().height)))
+    expect(sizes).toHaveLength(21)
+    expect(new Set(sizes).size).toBe(1)
+    await expect(calendar(page).locator('[data-one-off-rule]')).toHaveCount(2)
+    await a11y.check('picture/filled')
+  })
+}
+
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+  [360, 740],
+] as const) {
+  test(`CB31 Dana at ${width}: a plain day (no one-off, not short) centers its figure under the date row`, async ({
+    page,
+    a11y,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await loadExample(page, 'Dana')
+    await expect(calendar(page)).toBeVisible()
+    for (const [dayName, figure] of [
+      ['Day 2, Wed Dec 2', '$143'],
+      ['Day 3, Thu Dec 3', '$133'],
+      ['Day 4, Fri Dec 4', '$123'],
+      ['Day 7, Mon Dec 7', '$33'],
+      ['Day 10, Thu Dec 10', '$3'],
+    ] as const) {
+      const button = day(page, dayName)
+      const inner = button.locator('[data-cell-inner]')
+      const date = await inner.locator('[data-cell-date]').boundingBox()
+      const money = await inner.getByText(figure, { exact: true }).boundingBox()
+      const body = await inner.boundingBox()
+      if (date === null || money === null || body === null) throw new Error('a part of the cell is not on the page')
+      // The space under the date row runs from the date's bottom edge to the cell's bottom edge.
+      const bodyMiddle = (date.y + date.height + body.y + body.height) / 2
+      expect(Math.abs(money.y + money.height / 2 - bodyMiddle)).toBeLessThanOrEqual(4)
+      expect(Math.abs(money.x + money.width / 2 - (body.x + body.width / 2))).toBeLessThanOrEqual(3)
+    }
+    await a11y.check('picture/filled')
+  })
+}
+
 test('CB22 not sure stays through a second Review, and a Review with 14 days ends it', async ({ page, a11y }) => {
   a11y.notApplicable('CB22 walks screens that CB18 to CB21 check')
   await typeUnknownCard(page, [FOOD6], UNSURE)

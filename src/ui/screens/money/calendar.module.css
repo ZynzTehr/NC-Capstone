@@ -97,7 +97,8 @@
   padding: var(--space-1) 0;
   overflow: hidden;
   font-size: var(--text-label);
-  line-height: 1.25;
+  /* Date, a one-off label, a line and the figure fill a 4rem cell at this line height. */
+  line-height: 1.1;
 }
 
 .date {
@@ -109,6 +110,20 @@
 
 .muted .date {
   background: transparent;
+}
+
+.middle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+/* A plain day: the figure sits in the middle of the space under the date, across and down. */
+.centered {
+  flex: 1;
+  justify-content: center;
 }
 
 .figure {
@@ -134,11 +149,28 @@
   font-weight: 700;
 }
 
-.bar {
+/* A one-off cost under the date: its label on one line, cut short with an ellipsis when the cell is narrow. */
+.oneOff {
   display: block;
-  width: 70%;
-  height: 0.25rem;
-  margin-top: 2px;
+  max-width: 100%;
+  font-weight: 700;
+}
+
+.oneOffText {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--field);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The line between the label and the figure. */
+.rule {
+  display: block;
+  width: 100%;
+  height: 2px;
   background: var(--ink);
 }
 
@@ -194,10 +226,13 @@
   border-top: 2px dashed var(--ink);
 }
 
+/* A label, a line, then a figure: a short bar over a full line over a longer bar. */
 .swatch.oneOff {
-  height: 0.25rem;
-  background: var(--ink);
-  border: 0;
+  background:
+    linear-gradient(var(--ink), var(--ink)) center 0.125rem / 55% 0.1875rem no-repeat,
+    linear-gradient(var(--ink), var(--ink)) center 0.5rem / 100% 2px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) center 0.75rem / 75% 0.25rem no-repeat,
+    var(--field);
 }
 
 .list {

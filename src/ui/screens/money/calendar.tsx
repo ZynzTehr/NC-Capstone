@@ -46,20 +46,38 @@ function cellClass(cell: GridCell, selected: boolean): string {
 
 function CellBody(props: { cell: GridCell }): ReactElement {
   const { cell } = props
+  // A plain day, with no one-off cost and not short, centers its figure in the space under the date.
+  const plain = cell.kind === 'day' && cell.oneOff.length === 0 && !cell.short
   return (
     <span className={styles.inner} data-cell-inner="" aria-hidden={cell.kind === 'day' ? true : undefined}>
-      <span className={styles.date}>{cell.dateText}</span>
-      {cell.figure === null ? null : (
-        <span className={styles.figure}>
-          <DaggerFigure money={cell.figure} className={styles.figureText} />
-        </span>
-      )}
-      {cell.payExpected ? (
-        <span className={styles.tag}>
-          Pay<span className={styles.sr}> expected, not counted</span>
-        </span>
+      <span className={styles.date} data-cell-date="">
+        {cell.dateText}
+      </span>
+      {cell.oneOff.length > 0 ? (
+        // Under the date, with a line between the label and the figure. The button's name already says the same words.
+        <>
+          <span className={styles.oneOff}>
+            {cell.oneOff.map((text) => (
+              <span key={text} className={styles.oneOffText}>
+                {text}
+              </span>
+            ))}
+          </span>
+          <span className={styles.rule} data-one-off-rule="" />
+        </>
       ) : null}
-      {cell.oneOff.length > 0 ? <span className={styles.bar} aria-hidden="true" /> : null}
+      <span className={plain ? `${styles.middle} ${styles.centered}` : styles.middle} data-cell-middle="">
+        {cell.figure === null ? null : (
+          <span className={styles.figure}>
+            <DaggerFigure money={cell.figure} className={styles.figureText} />
+          </span>
+        )}
+        {cell.payExpected ? (
+          <span className={styles.tag}>
+            Pay<span className={styles.sr}> expected, not counted</span>
+          </span>
+        ) : null}
+      </span>
     </span>
   )
 }
@@ -115,12 +133,14 @@ export function Calendar(props: {
   const measure = useCallback(() => {
     const root = wrapper.current
     if (root === null) return
-    // A cell that needs more room than it has: its content is wider than the cell.
+    const rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+    // A cell that needs more room than it has: its content is wider than the cell. A one-off label is one line cut short
+    // with an ellipsis, so it counts here but never widens the cell.
     const crowded = [...root.querySelectorAll<HTMLElement>('[data-cell-inner]')].some(
       (element) => element.scrollWidth > element.clientWidth + 1,
     )
     // At 150 percent text or more a cell would hold a figure only in a few lines of very large type: the list reads better.
-    const large = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) >= LARGE_TEXT_PX
+    const large = rootPx >= LARGE_TEXT_PX
     onFit(!crowded && !large)
   }, [onFit])
 

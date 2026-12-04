@@ -209,6 +209,15 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
                         className={`${styles.calCell} ${short ? styles.calShort : ''} ${first ? styles.calFirst : ''}`}
                       >
                         {day.date === null ? null : <span className={styles.calDate}>{day.date}</span>}
+                        {day.oneOff.length === 0 ? null : (
+                          <span className={styles.calOneOff} data-cal-one-off="">
+                            {day.oneOff.map((tag) => (
+                              <span key={tag} className={styles.calTag}>
+                                <TagText tag={tag} />
+                              </span>
+                            ))}
+                          </span>
+                        )}
                         {day.figure === null ? null : day.figure.kind === 'money' ? (
                           <DaggerFigure money={{ figure: day.figure.figure, lines: day.figure.lines }} />
                         ) : (

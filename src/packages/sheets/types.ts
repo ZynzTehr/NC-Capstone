@@ -24,7 +24,14 @@ export type Cell =
 
 /** One day of the calendar block. date is null for a cell before the day the money was counted. figure is null for a
  *  day with no figure. tags are printed after the figure, in order. actualLine is a write-in line for the real figure. */
-export type CalendarCell = { date: string | null; figure: Cell | null; tags: string[]; actualLine: boolean }
+export type CalendarCell = {
+  date: string | null
+  figure: Cell | null
+  tags: string[]
+  /** One-off costs of the day, written 'Contact −$15'. They print under the date, above a line and the figure. */
+  oneOff: string[]
+  actualLine: boolean
+}
 
 export type FieldRow = { label: string; hint: string | null; cell: Cell }
 export type LineValue = { label: string | null; cell: Cell }

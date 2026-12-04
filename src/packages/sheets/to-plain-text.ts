@@ -56,7 +56,7 @@ function blockLines(block: Block): string[] {
         ...block.weeks.map((week) =>
           week
             .map((day) =>
-              [day.date ?? '', day.figure === null ? '' : cellText(day.figure), ...day.tags]
+              [day.date ?? '', ...day.oneOff, day.figure === null ? '' : cellText(day.figure), ...day.tags]
                 .filter((part) => part !== '')
                 .join(' '),
             )

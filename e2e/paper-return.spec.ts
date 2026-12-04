@@ -374,7 +374,10 @@ test('E12 a Food line split at a paid day is partial and the note says so', asyn
 // without the card bill block. E3, E5 and R7 need the block and stay with the card bill ticket.
 async function expectDayFigures(page: Page, days: [number, string][]): Promise<void> {
   const costs = await page.locator('[data-sheet-section]', { hasText: 'Money left at the end of each day' }).innerText()
-  for (const [dayNumber, figure] of days) expect(costs).toMatch(new RegExp(`(^|\\n)${dayNumber}\\n${figure}\\n`))
+  // A day's cell reads its date, then any one-off costs of the day (a label and an amount, a line each), then the figure.
+  const oneOffs = `(?:[^\\n]+ ${MINUS}\\$[\\d,.]+\\n)*`
+  for (const [dayNumber, figure] of days)
+    expect(costs).toMatch(new RegExp(`(^|\\n)${dayNumber}\\n${oneOffs}${figure}\\n`))
 }
 
 test('E4 Renee pending sheet typed from Day 1, cost lines only', async ({ page, a11y }) => {

@@ -322,19 +322,22 @@ describe('weekSheet', () => {
       date: '11',
       figure: { kind: 'money', figure: `${MINUS}$7 short`, lines: [] },
       tags: ['First short day'],
+      oneOff: [],
       actualLine: true,
     })
     expect(dayCell(dana, 7).figure).toEqual({ kind: 'money', figure: '$33', lines: [] })
     expect(dayCell(dana, 14).figure).toEqual({ kind: 'money', figure: `${MINUS}$37 short`, lines: [] })
     const [first, second] = block.weeks[0] ?? []
-    expect(first).toEqual({ date: null, figure: null, tags: [], actualLine: false })
-    expect(second).toEqual({ date: null, figure: null, tags: [], actualLine: false })
+    expect(first).toEqual({ date: null, figure: null, tags: [], oneOff: [], actualLine: false })
+    expect(second).toEqual({ date: null, figure: null, tags: [], oneOff: [], actualLine: false })
     // Dec 15 is the day pay is expected, after the last figure. It is not a drawn day, so it carries no tag and no
     // write-in line. The pay stays in the Assets section.
     const trailing = block.weeks[2]?.[2]
-    expect(trailing).toEqual({ date: '15', figure: null, tags: [], actualLine: false })
+    expect(trailing).toEqual({ date: '15', figure: null, tags: [], oneOff: [], actualLine: false })
     expect(block.weeks.flat().some((cell) => cell.tags.includes('Pay expected, not counted'))).toBe(false)
-    expect(dayCell(dana, 1).tags).toEqual(['Contact −$15'])
+    // A one-off cost is its own list, printed under the date and above the figure, not a tag after the figure.
+    expect(dayCell(dana, 1).oneOff).toEqual(['Contact −$15'])
+    expect(dayCell(dana, 1).tags).toEqual([])
   })
 
   test('S14 the first gap section', () => {

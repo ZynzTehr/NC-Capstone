@@ -258,6 +258,14 @@
   white-space: nowrap;
 }
 
+/* The one-off costs of a day sit under the date, with a line between them and the figure. */
+.calOneOff {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--edge) solid var(--ink);
+}
+
 .calLegend {
   display: block;
   font-weight: 400;
@@ -458,6 +466,12 @@
   }
 
   .calLine {
+    border-bottom: 1px solid #000;
+  }
+
+  .calOneOff {
+    margin-bottom: 0.5mm;
+    padding-bottom: 0.5mm;
     border-bottom: 1px solid #000;
   }
 

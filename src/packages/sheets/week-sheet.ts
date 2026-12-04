@@ -322,15 +322,15 @@ function balancesSection(facts: Facts, session: Session): SheetSection {
 function calendarCells(grid: CalendarGrid): CalendarCell[][] {
   return grid.weeks.map((week) =>
     week.map((cell): CalendarCell => {
-      if (cell.kind === 'before') return { date: null, figure: null, tags: [], actualLine: false }
+      if (cell.kind === 'before') return { date: null, figure: null, tags: [], oneOff: [], actualLine: false }
       const tags: string[] = []
       if (cell.firstShort) tags.push('First short day')
       if (cell.payExpected) tags.push(PAY_TAG)
-      tags.push(...cell.oneOff)
       return {
         date: cell.dateText,
         figure: cell.figure === null ? null : { kind: 'money', figure: cell.figure.figure, lines: cell.figure.lines },
         tags,
+        oneOff: cell.oneOff,
         actualLine: cell.kind === 'day',
       }
     }),
