@@ -26,7 +26,9 @@ const S16 =
  *  out under src/ outside the content package, so these rows cannot hold literals. The same addresses are written as
  *  literals in scripts/county-card-addresses.test.ts. */
 function address(recordId: string, linkId: string): string {
-  const found = register.find((record) => record.id === recordId)?.links.find((link) => link.id === linkId)
+  const found = register
+    .flatMap((record) => ('links' in record && record.id === recordId ? record.links : []))
+    .find((link) => link.id === linkId)
   if (found === undefined) throw new Error(`no link ${linkId} in ${recordId}`)
   return found.url
 }

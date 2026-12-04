@@ -2,10 +2,17 @@
 // Rows for sheetCanShow and copyCanShow, row EU16 of ticket 38 for wayBack, and rows U3 to U6 of ticket 40.
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
-import { danaExampleSession, emptySession } from '../../../packages/domain'
+import {
+  apply,
+  danaAsked37Session,
+  danaExampleSession,
+  emptySession,
+  type Command,
+  type Session,
+} from '../../../packages/domain'
 import { emptySubject, type Memory, type SheetSubject } from '../../shell/memory'
 import { toPlainText } from '../../../packages/sheets/index'
-import { buildSheet, copyCanShow, sheetCanShow, wayBack } from './build-sheet'
+import { buildSheet, copyCanShow, noHeld, sheetCanShow, wayBack } from './build-sheet'
 
 const memoryFor = (sheet: SheetSubject | null): Memory => ({
   subject: { ...emptySubject, sheet },
@@ -157,5 +164,112 @@ describe('wayBack', () => {
     ].map((back) => back?.label)
     expect(labels).toEqual(['Change what prints', 'Back to food assistance'])
     for (const label of labels) expect(findBannedPhrases(label ?? '')).toEqual([])
+  })
+})
+
+const subject = (ref: string | null): SheetSubject => ({ kind: 'timingRequest', ref })
+const memory = (ref: string | null, session: Session): Memory => ({
+  subject: { ...emptySubject, sheet: subject(ref) },
+  session,
+})
+const ids = (session: Session, ref: string, held = noHeld) =>
+  buildSheet(subject(ref), session, false, held).sections.map((section) => section.id)
+const rowText = (session: Session, ref: string, label: string): string => {
+  const sheet = buildSheet(subject(ref), session)
+  for (const section of sheet.sections) {
+    for (const block of section.blocks) {
+      if (block.kind !== 'fields') continue
+      const found = block.rows.find((row) => row.label === label)
+      if (found !== undefined && found.cell.kind === 'text') return found.cell.text
+    }
+  }
+  throw new Error(`no row ${label}`)
+}
+const run = (session: Session, ...commands: Command[]): Session => {
+  let current = session
+  for (const command of commands) {
+    const result = apply(current, command)
+    if (!result.ok) throw new Error(`rejected ${result.rejection.kind}`)
+    current = result.session
+  }
+  return current
+}
+
+describe('the request sheet, rows B1 to B6 of ticket 17', () => {
+  test('B1 the sheet of a saved request, and when it can show', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(ids(danaAsked37Session, 'c4')).toEqual(['payment', 'wording', 'changes', 'answer'])
+    expect(buildSheet(subject('c4'), danaAsked37Session).kind).toBe('timingRequest')
+    expect(sheetCanShow(memory('c4', danaAsked37Session))).toBe(true)
+    expect(sheetCanShow(memory('c4', danaExampleSession))).toBe(false)
+  })
+
+  test('B2 a sheet that cannot be built throws', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(() => buildSheet(subject(null), danaAsked37Session)).toThrow('this sheet cannot be built')
+    expect(() => buildSheet(subject('c9'), danaAsked37Session)).toThrow('this sheet cannot be built')
+    expect(() => buildSheet(subject('c4'), danaExampleSession)).toThrow('this sheet cannot be built')
+  })
+
+  test('B3 the role and the wording held for the sheet', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const held = { requestRole: 'friend', requestWording: 'My words here' } as const
+    const sheet = buildSheet(subject('c4'), danaAsked37Session, false, held)
+    const text = JSON.stringify(sheet.sections)
+    expect(text).toContain('"A friend"')
+    expect(sheet.sections.find((section) => section.id === 'wording')?.blocks).toEqual([
+      { kind: 'paragraph', text: 'My words here' },
+    ])
+  })
+
+  test('B4 each sheet shows its own cost, whichever was built last', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const two = run(
+      danaAsked37Session,
+      {
+        type: 'addCost',
+        cost: {
+          label: 'Help',
+          amount: { kind: 'known', cents: 3000 },
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-06' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'voluntaryHousehold',
+          issuer: 'notApplicable',
+        },
+      },
+      {
+        type: 'addTimingRequest',
+        costId: 'c5',
+        proposed: [
+          { on: '2026-12-06', cents: 1500 },
+          { on: '2026-12-16', cents: 1500 },
+        ],
+      },
+    )
+    expect(rowText(two, 'c4', 'Original')).toBe('$60 on Sat Dec 5, 2026')
+    expect(rowText(two, 'c5', 'Original')).toBe('$30 on Sun Dec 6, 2026')
+    expect(rowText(two, 'c4', 'Original')).toBe('$60 on Sat Dec 5, 2026')
+  })
+
+  test('B5 the copy view is never offered for a request sheet', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(copyCanShow(memory('c4', danaAsked37Session))).toBe(false)
+  })
+
+  test('B6 the versions in the footers', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(buildSheet(subject('c4'), danaAsked37Session).footer.versions).toEqual([
+      { id: 'timing-request', version: 1 },
+    ])
+    const week = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['balances', 'requests'], applicationFacts: [] },
+      },
+      danaAsked37Session,
+    )
+    expect(week.footer.versions).toEqual([])
   })
 })

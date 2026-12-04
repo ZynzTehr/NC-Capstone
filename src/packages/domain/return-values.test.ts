@@ -13,7 +13,7 @@ import {
   reneeExampleSession,
 } from './fixtures'
 import { forecast } from './forecast'
-import { fromReturnValues, toReturnValues } from './return-values'
+import { fromReturnValues, returnLineNumbers, toReturnValues } from './return-values'
 import type { ReturnValues } from './return-values'
 import { emptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
@@ -840,5 +840,36 @@ describe('requests on paper (rows T)', () => {
       if (!result.ok) throw new Error('not ok')
       expect(result.session.timingRequests).toEqual([])
     }
+  })
+})
+
+describe('returnLineNumbers', () => {
+  it('LN1 Dana with no request', () => {
+    const values = toReturnValues(danaExampleSession)
+    if (values === null) throw new Error('no values')
+    const { timing, next } = returnLineNumbers(values)
+    expect(timing).toEqual([])
+    expect(next).toBe(13)
+  })
+
+  it('LN2 Dana asked $37 after the original date is paid', () => {
+    const marked = run(danaAsked37Session, { type: 'markPaid', costId: 'c4', on: '2026-12-05' })
+    const values = toReturnValues(marked)
+    if (values === null) throw new Error('no values')
+    expect(values.costs.map((cost) => cost.line)).toEqual([9, 10, 11, 12])
+    const { timing, next } = returnLineNumbers(values)
+    expect(timing).toEqual([13])
+    expect(next).toBe(14)
+  })
+
+  it('LN3 an absent and an empty timingRequests give the same numbers', () => {
+    const values = toReturnValues(danaExampleSession)
+    if (values === null) throw new Error('no values')
+    const absent = returnLineNumbers({ costs: values.costs })
+    const empty = returnLineNumbers({ costs: values.costs, timingRequests: [] })
+    expect(absent.timing).toEqual([])
+    expect(absent.next).toBe(13)
+    expect(empty.timing).toEqual([])
+    expect(empty.next).toBe(13)
   })
 })

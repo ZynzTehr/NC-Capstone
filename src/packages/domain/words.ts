@@ -5,7 +5,7 @@ import { formatDate } from './dates'
 import { formatAmount, formatMoney } from './format-money'
 import type { HowLong } from './how-long'
 import { dayLabel, dayOf } from './plan-window'
-import type { ReturnCost } from './return-values'
+import type { ReturnCost, ReturnTimingRequest } from './return-values'
 import type {
   AssignedPocket,
   CardAccess,
@@ -13,11 +13,14 @@ import type {
   CostKind,
   DateValue,
   IncomeExpectation,
+  Installment,
   IssuerRelation,
+  LocalDate,
   MoneyText,
   PayMethod,
   PermittedMethod,
   PlanWindow,
+  TimingStatus,
   Tri,
   UnresolvedWhy,
 } from './types'
@@ -220,4 +223,57 @@ export function describeHowLong(
     default:
       return assertNever(outcome)
   }
+}
+
+/** The word in the brackets of a request's status tag. The screen, the money picture and the sheets all use it. */
+export const timingStatusWords: Record<TimingStatus, string> = {
+  drafted: 'DRAFTED',
+  asked: 'PENDING',
+  agreedInFull: 'AGREED IN FULL',
+  agreedInPart: 'AGREED IN PART',
+  refused: 'REFUSED',
+  noAnswer: 'NO ANSWER',
+}
+/** The answer choices on the request screen. The list shows them in the order drafted, asked, agreedInFull, agreedInPart, refused, noAnswer. */
+export const timingAnswerWords: Record<TimingStatus, string> = {
+  drafted: 'I have not asked yet',
+  asked: 'I asked and have no answer yet',
+  agreedInFull: 'They agreed to what I asked',
+  agreedInPart: 'They agreed to part of it',
+  refused: 'They said no',
+  noAnswer: 'I have stopped waiting for an answer',
+}
+
+const paidWords = (paid: boolean): string => (paid ? ' (paid)' : ' (not paid)')
+const fullDate = (date: LocalDate): string => `${formatDate(date)}, ${date.slice(0, 4)}`
+
+/** Each installment as its amount, ` on ` and the plan's label for its day, joined with `; `. */
+export function describeInstallments(list: readonly Installment[], plan: PlanWindow): string {
+  return list.map((i) => `${formatAmount({ kind: 'known', cents: i.cents })} on ${dayLabel(plan, i.on)}`).join('; ')
+}
+
+export function describePaidInstallments(list: readonly (Installment & { paid: boolean })[], plan: PlanWindow): string {
+  return list
+    .map((i) => `${formatAmount({ kind: 'known', cents: i.cents })} on ${dayLabel(plan, i.on)}${paidWords(i.paid)}`)
+    .join('; ')
+}
+
+/** The same with a full date for every day and no day number, for a sheet that fixes no plan date. */
+export function describeInstallmentDates(list: readonly Installment[]): string {
+  return list.map((i) => `${formatAmount({ kind: 'known', cents: i.cents })} on ${fullDate(i.on)}`).join('; ')
+}
+
+export function describePaidInstallmentDates(list: readonly (Installment & { paid: boolean })[]): string {
+  return list
+    .map((i) => `${formatAmount({ kind: 'known', cents: i.cents })} on ${fullDate(i.on)}${paidWords(i.paid)}`)
+    .join('; ')
+}
+
+/** The value of one request line on the return block. */
+export function describeTimingRequest(block: ReturnTimingRequest, plan: PlanWindow): string {
+  return [
+    `Status: [${timingStatusWords[block.status]}]`,
+    `Proposed: ${describeInstallments(block.proposed, plan)}`,
+    `In effect: ${describePaidInstallments(block.inEffect, plan)}`,
+  ].join('; ')
 }

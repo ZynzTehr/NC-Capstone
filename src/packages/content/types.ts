@@ -21,22 +21,26 @@ export type Applicability = {
 export type OfficialLink = { id: string; label: string; url: string }
 
 /** The fields every record has. */
-export type RecordMeta = {
+export type RecordCore = {
   /** Short lowercase words joined by hyphens. */
   id: string
   /** A whole number from 1. It rises with each change to the record's wording or source. */
   version: number
   owner: string
-  /** The id of one entry in links. */
-  primarySource: string
-  /** Every official address the record uses. The source index is built from this list. */
-  links: OfficialLink[]
   checked: ContentDate
   status: ReviewStatus
   applicability: Applicability
   tier: Tier
   /** Set by the owner with an edit and a redeploy. A withdrawn route is not offered for new use. */
   withdrawn: boolean
+}
+
+/** A record whose source is one or more official pages. The same fields as before, written as two parts. */
+export type RecordMeta = RecordCore & {
+  /** The id of one entry in links. */
+  primarySource: string
+  /** Every official address the record uses. The source index is built from this list. */
+  links: OfficialLink[]
 }
 
 export type ChannelKind = 'online' | 'mail' | 'phone' | 'fax' | 'inPerson' | 'paperForm' | 'directory'
@@ -107,7 +111,22 @@ export type CountyRecord = RecordMeta & {
   readNote: string | null
 }
 
-export type ContentRecord = RouteRecord | CountyRecord
+export type RequestRoleId = 'family' | 'household' | 'friend' | 'other'
+export type TimingRole = { id: RequestRoleId; label: string }
+/** The two suggested texts. {total}, {original}, {first}, {rest} and {later} are filled by `defaultRequestWording`. */
+export type TimingWording = { split: string; move: string }
+/** A source that is words written by the site owner, for a text that no official page states. */
+export type AuthoredSource = { kind: 'authored'; statement: string }
+
+export type TimingTemplateRecord = RecordCore & {
+  kind: 'timingTemplate'
+  source: AuthoredSource
+  /** The four roles, in screen order. */
+  roles: TimingRole[]
+  wording: TimingWording
+}
+
+export type ContentRecord = RouteRecord | CountyRecord | TimingTemplateRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -188,6 +207,22 @@ export type CountyView =
     }
   | { view: 'staleFallback'; head: RouteHead; warning: string; sourceIndex: OfficialLink[] }
   | { view: 'withdrawn'; head: RouteHead; notice: string; sourceIndex: OfficialLink[] }
+
+/** Used by every template view. */
+export type TemplateHead = { id: string; version: number; checked: ContentDate; checkedLine: string }
+export type TimingTemplateView =
+  | {
+      view: 'ready'
+      head: TemplateHead
+      /** The stale warning, or null. A stale template keeps its text and adds the warning. */
+      warning: string | null
+      roles: TimingRole[]
+      wording: TimingWording
+      /** The record's `source.statement`. */
+      sourceNote: string
+    }
+  | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceNote: string }
+export type ReadyTimingTemplate = Extract<TimingTemplateView, { view: 'ready' }>
 
 export type ZipLookup =
   | { kind: 'incomplete' }

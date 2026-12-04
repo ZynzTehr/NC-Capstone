@@ -1,12 +1,14 @@
 // src/ui/screens/enter/costs-section.tsx
 // The costs part of the Enter money and costs screen. It holds no state: the screen owns the draft and which row is open.
 import type { ReactElement } from 'react'
+import { timingRequestWords } from '../../../packages/content/index'
 import {
   assignedWords,
   costKindWords,
   issuerWords,
   permittedWords,
   type AssignedPocket,
+  type CostId,
   type CostKind,
   type PermittedMethod,
   type PlanWindow,
@@ -16,7 +18,7 @@ import { DayPicker } from '../../parts/day-picker'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
-import { costSummary, setCostKind, setCostPermitted, type CostDraft } from './entry-form'
+import { costSummary, setCostKind, setCostPermitted, type CostDraft, type CostLockKind } from './entry-form'
 import styles from './enter.module.css'
 
 /** The id of the Add a cost button. Focus returns to it when a row is removed. */
@@ -36,11 +38,24 @@ const KIND_ORDER: CostKind[] = [
 const ISSUER_ORDER: ('original' | 'other' | 'unknown')[] = ['original', 'other', 'unknown']
 const WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'noDate']
 const WHEN_WORDS: Record<CostDraft['when'], string> = { once: 'One day', daily: 'Every day', noDate: 'No date yet' }
+/** What a locked cost says and which button it offers, for each kind of request that locks a cost. */
+const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (label: string) => string }> = {
+  timing: {
+    note: timingRequestWords.lockedCost,
+    open: timingRequestWords.openShort,
+    openName: (label) => timingRequestWords.open.replaceAll('{label}', label),
+  },
+}
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
 const CARD_NOT_COUNTED = 'Card is not counted, so it cannot pay this yet.'
 
 function pick<T extends string>(order: T[], value: string): T | null {
   return order.find((entry) => entry === value) ?? null
+}
+
+/** The kind of lock of a cost that has a request. An unsaved cost is never locked. */
+function lockOf(cost: CostDraft, locked: ReadonlyMap<CostId, CostLockKind>): CostLockKind | null {
+  return cost.id === null ? null : (locked.get(cost.id) ?? null)
 }
 
 /** What a row is called when its label is still empty. */
@@ -61,6 +76,10 @@ export type CostsSectionProps = {
   onAdd: () => void
   /** True when a card is counted, so it can pay a cost. Otherwise Card is disabled beside its reason. */
   cardUsable: boolean
+  /** The costs that cannot change their amount, day or kind, each with the kind of lock. */
+  locked: ReadonlyMap<CostId, CostLockKind>
+  /** Opens the request that locks a cost. */
+  onOpenRequest: (costId: CostId) => void
 }
 
 function OpenCost(props: {
@@ -70,8 +89,10 @@ function OpenCost(props: {
   onChange: (cost: CostDraft, clear: string[]) => void
   onClose: () => void
   cardUsable: boolean
+  lock: CostLockKind | null
+  onOpenRequest: () => void
 }): ReactElement {
-  const { cost, plan, errors, onChange, onClose, cardUsable } = props
+  const { cost, plan, errors, onChange, onClose, cardUsable, lock, onOpenRequest } = props
   const base = `c:${cost.key}`
   const field = (name: string): string => `${base}:${name}`
   const set = (patch: Partial<CostDraft>, ...clear: string[]): void => onChange({ ...cost, ...patch }, clear.map(field))
@@ -87,52 +108,69 @@ function OpenCost(props: {
         onChange={(label) => set({ label }, 'label')}
         error={errors.get(field('label'))}
       />
-      <MoneyField
-        id={field('amount')}
-        label={cost.when === 'daily' ? 'Amount each day' : 'Amount'}
-        value={cost.amount}
-        allowUnknown
-        onChange={(amount) => set({ amount }, 'amount')}
-        error={errors.get(field('amount'))}
-      />
-      <StatusChoice
-        id={field('when')}
-        legend="When"
-        options={WHEN_ORDER.map((value) => ({ value, label: WHEN_WORDS[value] }))}
-        value={cost.when}
-        onChange={(value) => set({ when: pick(WHEN_ORDER, value) ?? cost.when }, 'when', 'on', 'first', 'last')}
-        error={errors.get(field('when'))}
-      />
-      {cost.when === 'once' ? (
-        <DayPicker
-          id={field('on')}
-          label="Day"
-          plan={plan}
-          value={cost.on}
-          onChange={(on) => set({ on }, 'on')}
-          otherDate={{ optionLabel: 'A date after the plan ends', fieldLabel: 'Date' }}
-          error={errors.get(field('on'))}
-        />
-      ) : null}
-      {cost.when === 'daily' ? (
+      {lock === null ? null : (
         <>
-          <DayPicker
-            id={field('first')}
-            label="First day"
-            plan={plan}
-            value={cost.first}
-            onChange={(first) => set({ first }, 'first', 'last')}
-            error={errors.get(field('first'))}
+          <p>{LOCK_WORDS[lock].note}</p>
+          <button
+            type="button"
+            className={controls.plain}
+            aria-label={LOCK_WORDS[lock].openName(nameOf(cost))}
+            onClick={onOpenRequest}
+          >
+            {LOCK_WORDS[lock].open}
+          </button>
+        </>
+      )}
+      {lock === null ? (
+        <>
+          <MoneyField
+            id={field('amount')}
+            label={cost.when === 'daily' ? 'Amount each day' : 'Amount'}
+            value={cost.amount}
+            allowUnknown
+            onChange={(amount) => set({ amount }, 'amount')}
+            error={errors.get(field('amount'))}
           />
-          <DayPicker
-            id={field('last')}
-            label="Last day"
-            plan={plan}
-            value={cost.last}
-            onChange={(last) => set({ last }, 'last')}
-            planEndLabel="Through plan end"
-            error={errors.get(field('last'))}
+          <StatusChoice
+            id={field('when')}
+            legend="When"
+            options={WHEN_ORDER.map((value) => ({ value, label: WHEN_WORDS[value] }))}
+            value={cost.when}
+            onChange={(value) => set({ when: pick(WHEN_ORDER, value) ?? cost.when }, 'when', 'on', 'first', 'last')}
+            error={errors.get(field('when'))}
           />
+          {cost.when === 'once' ? (
+            <DayPicker
+              id={field('on')}
+              label="Day"
+              plan={plan}
+              value={cost.on}
+              onChange={(on) => set({ on }, 'on')}
+              otherDate={{ optionLabel: 'A date after the plan ends', fieldLabel: 'Date' }}
+              error={errors.get(field('on'))}
+            />
+          ) : null}
+          {cost.when === 'daily' ? (
+            <>
+              <DayPicker
+                id={field('first')}
+                label="First day"
+                plan={plan}
+                value={cost.first}
+                onChange={(first) => set({ first }, 'first', 'last')}
+                error={errors.get(field('first'))}
+              />
+              <DayPicker
+                id={field('last')}
+                label="Last day"
+                plan={plan}
+                value={cost.last}
+                onChange={(last) => set({ last }, 'last')}
+                planEndLabel="Through plan end"
+                error={errors.get(field('last'))}
+              />
+            </>
+          ) : null}
         </>
       ) : null}
       <StatusChoice
@@ -166,26 +204,30 @@ function OpenCost(props: {
           error={errors.get(field('assigned'))}
         />
       ) : null}
-      <StatusChoice
-        id={field('kind')}
-        legend="What kind of cost"
-        options={KIND_ORDER.map((value) => ({ value, label: costKindWords[value] }))}
-        value={cost.kind}
-        onChange={(value) => {
-          const kind = pick(KIND_ORDER, value)
-          if (kind !== null) onChange(setCostKind(cost, kind), [field('kind'), field('issuer')])
-        }}
-        error={errors.get(field('kind'))}
-      />
-      {cost.kind === 'currentCardMinimum' ? (
-        <StatusChoice
-          id={field('issuer')}
-          legend="Who the bill is from"
-          options={ISSUER_ORDER.map((value) => ({ value, label: issuerWords[value] }))}
-          value={cost.issuer}
-          onChange={(value) => set({ issuer: pick(ISSUER_ORDER, value) }, 'issuer')}
-          error={errors.get(field('issuer'))}
-        />
+      {lock === null ? (
+        <>
+          <StatusChoice
+            id={field('kind')}
+            legend="What kind of cost"
+            options={KIND_ORDER.map((value) => ({ value, label: costKindWords[value] }))}
+            value={cost.kind}
+            onChange={(value) => {
+              const kind = pick(KIND_ORDER, value)
+              if (kind !== null) onChange(setCostKind(cost, kind), [field('kind'), field('issuer')])
+            }}
+            error={errors.get(field('kind'))}
+          />
+          {cost.kind === 'currentCardMinimum' ? (
+            <StatusChoice
+              id={field('issuer')}
+              legend="Who the bill is from"
+              options={ISSUER_ORDER.map((value) => ({ value, label: issuerWords[value] }))}
+              value={cost.issuer}
+              onChange={(value) => set({ issuer: pick(ISSUER_ORDER, value) }, 'issuer')}
+              error={errors.get(field('issuer'))}
+            />
+          ) : null}
+        </>
       ) : null}
       <button type="button" className={controls.plain} onClick={onClose}>
         Close this cost
@@ -195,49 +237,67 @@ function OpenCost(props: {
 }
 
 export function CostsSection(props: CostsSectionProps): ReactElement {
-  const { costs, plan, errors, open, onOpen, onClose, onChange, onRemove, onAdd, cardUsable } = props
+  const { costs, plan, errors, open, onOpen, onClose, onChange, onRemove, onAdd, cardUsable, locked, onOpenRequest } =
+    props
   return (
     <>
       {costs.length === 0 ? null : (
         <ul className={styles.costList}>
-          {costs.map((cost) => (
-            <li key={cost.key} className={styles.costItem}>
-              {open.includes(cost.key) ? (
-                <OpenCost
-                  cost={cost}
-                  plan={plan}
-                  errors={errors}
-                  onChange={onChange}
-                  onClose={() => onClose(cost.key)}
-                  cardUsable={cardUsable}
-                />
-              ) : (
-                <>
-                  <strong className={styles.costName}>{nameOf(cost)}</strong>
-                  <p className={styles.costWords}>{costSummary(cost, plan)}</p>
-                  <div className={styles.costActions}>
-                    <button
-                      type="button"
-                      id={`c:${cost.key}:change`}
-                      className={controls.plain}
-                      aria-label={`Change ${nameOf(cost)}`}
-                      onClick={() => onOpen(cost.key)}
-                    >
-                      Change
-                    </button>
-                    <button
-                      type="button"
-                      className={controls.plain}
-                      aria-label={`Remove ${nameOf(cost)}`}
-                      onClick={() => onRemove(cost.key)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </>
-              )}
-            </li>
-          ))}
+          {costs.map((cost) => {
+            const lock = lockOf(cost, locked)
+            return (
+              <li key={cost.key} className={styles.costItem}>
+                {open.includes(cost.key) ? (
+                  <OpenCost
+                    cost={cost}
+                    plan={plan}
+                    errors={errors}
+                    onChange={onChange}
+                    onClose={() => onClose(cost.key)}
+                    cardUsable={cardUsable}
+                    lock={lockOf(cost, locked)}
+                    onOpenRequest={() => cost.id !== null && onOpenRequest(cost.id)}
+                  />
+                ) : (
+                  <>
+                    <strong className={styles.costName}>{nameOf(cost)}</strong>
+                    <p className={styles.costWords}>{costSummary(cost, plan)}</p>
+                    {lock === null ? null : <p className={styles.costWords}>{LOCK_WORDS[lock].note}</p>}
+                    <div className={styles.costActions}>
+                      <button
+                        type="button"
+                        id={`c:${cost.key}:change`}
+                        className={controls.plain}
+                        aria-label={`Change ${nameOf(cost)}`}
+                        onClick={() => onOpen(cost.key)}
+                      >
+                        Change
+                      </button>
+                      {lock === null ? (
+                        <button
+                          type="button"
+                          className={controls.plain}
+                          aria-label={`Remove ${nameOf(cost)}`}
+                          onClick={() => onRemove(cost.key)}
+                        >
+                          Remove
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={controls.plain}
+                          aria-label={LOCK_WORDS[lock].openName(nameOf(cost))}
+                          onClick={() => cost.id !== null && onOpenRequest(cost.id)}
+                        >
+                          {LOCK_WORDS[lock].open}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       <button type="button" id={ADD_ID} className={controls.plain} onClick={onAdd}>

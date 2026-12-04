@@ -1,6 +1,6 @@
 // src/ui/screens/preview/build-sheet.ts
 import { siteUrl } from '../../../../app.config'
-import { countyChoices, countyView, route } from '../../../packages/content/index'
+import { countyChoices, countyView, route, timingTemplate, type RequestRoleId } from '../../../packages/content/index'
 import { toReturnValues, type Session } from '../../../packages/domain'
 import {
   blankWeekSheet,
@@ -8,6 +8,7 @@ import {
   describeUnhandled,
   foodChecklistSheet,
   routeCardSheet,
+  timingRequestSheet,
   weekSheet,
   type SheetModel,
   type WeekSheetOptions,
@@ -21,9 +22,15 @@ function isCountyId(ref: string): boolean {
   return countyChoices().some((choice) => choice.id === ref)
 }
 
+/** The typed inputs a sheet needs that no subject and no session holds. Later tickets add optional fields, never a
+ *  positional parameter to `buildSheet`. */
+export type HeldInputs = { requestRole: RequestRoleId | null; requestWording: string | null }
+/** Nothing held. Never changed. */
+export const noHeld: HeldInputs = { requestRole: null, requestWording: null }
+
 /** The one model that feeds both the screen and the paper, or null when the subject names no sheet this screen builds.
  *  Reads the device date once, while rendering. */
-function build(subject: SheetSubject | null, session: Session, copy: boolean): SheetModel | null {
+function build(subject: SheetSubject | null, session: Session, copy: boolean, held: HeldInputs): SheetModel | null {
   if (subject === null) return null
   const input = { siteUrl, printDate: todayLocal() }
   if (subject.kind === 'blankWeekSheet') return blankWeekSheet(input)
@@ -32,6 +39,22 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean): S
     // The copy view is for the person, so it holds the return block whatever was ticked for the printer.
     const options: WeekSheetOptions = copy ? { sections: ['returnBlock'], applicationFacts: [] } : subject.options
     return weekSheet(session, options, { siteUrl: input.siteUrl, printDate: input.printDate, versions: [] })
+  }
+  if (subject.kind === 'timingRequest') {
+    if (subject.ref === null) return null
+    const template = timingTemplate(input.printDate)
+    if (template === null || !('roles' in template)) return null
+    return timingRequestSheet(
+      session,
+      subject.ref,
+      { role: held.requestRole, wording: held.requestWording },
+      template,
+      {
+        siteUrl: input.siteUrl,
+        printDate: todayLocal(),
+        versions: [{ id: template.head.id, version: template.head.version }],
+      },
+    )
   }
   if (subject.kind !== 'routeCard' && subject.kind !== 'foodNowChecklist') return null
   if (subject.ref === null) return null
@@ -54,7 +77,7 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean): S
  *  renders and the error boundary handles the fault. */
 function canBuild(memory: Memory, copy: boolean, wanted: (sheet: SheetModel) => boolean): boolean {
   try {
-    const sheet = build(memory.subject.sheet, memory.session, copy)
+    const sheet = build(memory.subject.sheet, memory.session, copy, noHeld)
     return sheet !== null && wanted(sheet)
   } catch {
     return true
@@ -72,8 +95,13 @@ export function copyCanShow(memory: Memory): boolean {
 }
 
 /** The sheet the printer gets, or, with `copy`, the sheet whose plain text the copy-by-hand screen shows. */
-export function buildSheet(subject: SheetSubject | null, session: Session, copy = false): SheetModel {
-  const sheet = build(subject, session, copy)
+export function buildSheet(
+  subject: SheetSubject | null,
+  session: Session,
+  copy = false,
+  held: HeldInputs = noHeld,
+): SheetModel {
+  const sheet = build(subject, session, copy, held)
   if (sheet === null) throw new Error('this sheet cannot be built')
   return sheet
 }

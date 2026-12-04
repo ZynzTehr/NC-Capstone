@@ -178,6 +178,16 @@ export function toReturnValues(session: Session): ReturnValues | null {
   }
 }
 
+export type ReturnLineNumbers = { timing: number[]; next: number }
+
+/** The numbers the return block prints after the cost lines. `timing[i]` is the number of `values.timingRequests[i]`.
+ *  `next` is the first number no line uses yet. */
+export function returnLineNumbers(values: Pick<ReturnValues, 'costs' | 'timingRequests'>): ReturnLineNumbers {
+  const first = FIRST_COST_LINE + values.costs.length
+  const timing = (values.timingRequests ?? []).map((_, index) => first + index)
+  return { timing, next: first + timing.length }
+}
+
 /** Sends one request block. Returns the first rejection, or null when the block was rebuilt. */
 function sendTimingBlock(
   block: ReturnTimingRequest,

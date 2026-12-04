@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import * as content from './index.ts'
 import {
+  californiaRecords,
   checkContent,
   countyView,
   daysFrom,
@@ -13,7 +14,7 @@ import {
   routes,
   validateRegister,
 } from './index.ts'
-import type { Channel, CountyRecord, RouteRecord } from './index.ts'
+import type { Channel, CountyRecord, Register, RouteRecord } from './index.ts'
 
 const ADDRESS_DIRECTORY = 'https://www.usa.gov/state-social-services'
 const ADDRESS_FOOD = 'https://www.usa.gov/emergency-food-assistance'
@@ -51,7 +52,7 @@ const testPlace: RouteRecord = {
 const testRegister = [testPlace]
 const planted = (change: Partial<RouteRecord>): RouteRecord => ({ ...testPlace, ...change })
 const recordText = (id: string) => JSON.stringify(register.find((record) => record.id === id)).toLowerCase()
-const kinds = (list: RouteRecord[]) => validateRegister(list).map((problem) => problem.kind)
+const kinds = (list: Register) => validateRegister(list).map((problem) => problem.kind)
 
 const COUNTY_IDS = [
   'ca-alameda',
@@ -131,8 +132,19 @@ describe('the shipped register', () => {
   test('RG1 the ids, in order', () => {
     const ids = register.map((record) => record.id)
     expect(COUNTY_IDS).toHaveLength(58)
-    expect(ids).toEqual(['california', ...COUNTY_IDS, 'somewhere-else'])
-    expect(ids).toHaveLength(60)
+    expect(ids).toEqual(['california', ...COUNTY_IDS, 'somewhere-else', 'timing-request'])
+    expect(ids).toHaveLength(61)
+    for (const record of register) {
+      const entryOnly = record.id === 'somewhere-else' || record.id === 'timing-request'
+      expect(record.tier, record.id).toBe(entryOnly ? 'entryOnly' : 'maintainedGuide')
+      expect(record.status, record.id).toBe(entryOnly ? 'directoryEntry' : 'currentGuidance')
+    }
+    expect(californiaRecords).toHaveLength(59)
+    const sources = register.flatMap((record) => ('primarySource' in record ? [record.primarySource] : []))
+    expect(sources).toEqual([
+      ...californiaRecords.map((record) => ('primarySource' in record ? record.primarySource : '')),
+      'state-directory',
+    ])
   })
 
   test('C1 and RG7 validateRegister and checkContent find nothing on the shipped register', () => {
@@ -406,20 +418,28 @@ describe('checkContent', () => {
     expect(checkContent('2026-12-25')).toEqual([])
     expect(checkContent('2026-12-26')).toEqual([
       { kind: 'stale', id: 'somewhere-else', checked: '2026-11-25', daysOld: 31 },
+      { kind: 'stale', id: 'timing-request', checked: '2026-11-25', daysOld: 31 },
     ])
     expect(checkContent('2027-01-02')).toEqual([
       { kind: 'stale', id: 'somewhere-else', checked: '2026-11-25', daysOld: 38 },
+      { kind: 'stale', id: 'timing-request', checked: '2026-11-25', daysOld: 38 },
     ])
     const stale = checkContent('2027-01-03')
-    expect(stale).toHaveLength(60)
+    expect(stale).toHaveLength(61)
     expect(stale.every((problem) => problem.kind === 'stale')).toBe(true)
-    expect(stale.map((problem) => problem.id)).toEqual(['california', ...COUNTY_IDS, 'somewhere-else'])
+    expect(stale.map((problem) => problem.id)).toEqual([
+      'california',
+      ...COUNTY_IDS,
+      'somewhere-else',
+      'timing-request',
+    ])
     expect(stale.map((problem) => ('daysOld' in problem ? problem.daysOld : -1))).toEqual([
       ...Array.from({ length: 59 }, () => 31),
       39,
+      39,
     ])
     const early = checkContent('2026-11-20')
-    expect(early).toHaveLength(60)
+    expect(early).toHaveLength(61)
     expect(early.every((problem) => problem.kind === 'checkedAfterToday')).toBe(true)
     expect(checkContent('2026-12-26', [planted({ withdrawn: true })])).toEqual([])
   })

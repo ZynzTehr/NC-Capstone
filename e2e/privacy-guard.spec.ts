@@ -41,9 +41,10 @@ test('seeded journey', async ({ page, guard, a11y }) => {
     await page.getByRole('button', { name: 'Add a cost', exact: true }).click()
     const cost = page.getByRole('group', { name: 'Cost', exact: true })
     await cost.getByLabel('What it is', { exact: true }).fill('SEED-LABEL-KQ7')
-    await cost.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill('86.57')
+    await cost.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill('186.57')
     await cost.getByLabel('Day', { exact: true }).selectOption({ index: 1 })
     await cost.getByRole('radio', { name: 'Cash only', exact: true }).check()
+    await cost.getByRole('radio', { name: 'Household payment I choose to make', exact: true }).check()
   })
   await a11y.check('enter/filled')
   await guard.step('review the money picture', async () => {
@@ -53,6 +54,38 @@ test('seeded journey', async ({ page, guard, a11y }) => {
   expect(page.url()).toBe('http://127.0.0.1:4173/')
   expect(await guard.problems()).toEqual([])
   await a11y.check('picture/filled')
+
+  await guard.step('prepare, save and print a request', async () => {
+    await page.evaluate(() => {
+      window.print = () => undefined
+    })
+    await page.getByRole('button', { name: 'Prepare a request for SEED-LABEL-KQ7', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Prepare my request' })).toBeFocused()
+    await page.getByRole('radio', { name: 'A family member', exact: true }).check()
+    await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
+    await page
+      .getByRole('group', { name: 'Part I can pay on the original day', exact: true })
+      .getByLabel('Amount in dollars')
+      .fill('129.38')
+    await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ index: 1 })
+    await page.getByLabel('My request, in my own words', { exact: true }).fill('SEED-WORDS-V2')
+    await page.getByRole('radio', { name: 'They agreed to part of it', exact: true }).check()
+    await page.getByRole('radio', { name: 'They agreed to part now and the rest on a later day', exact: true }).check()
+    await page
+      .getByRole('group', { name: 'Part they agreed to on the original day', exact: true })
+      .getByLabel('Amount in dollars')
+      .fill('141.76')
+    await page.getByLabel('Day they agreed to for the rest', { exact: true }).selectOption({ index: 1 })
+    await page.getByRole('button', { name: 'Save without printing', exact: true }).click()
+    await expect(page.locator('main output')).toHaveText('Saved.')
+    await a11y.check('request/filled')
+    await page.getByRole('button', { name: 'Print my request', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'My request' })).toBeFocused()
+    await page.getByRole('button', { name: 'Print this sheet', exact: true }).click()
+    await page.getByRole('button', { name: 'Back to my request', exact: true }).click()
+    await page.getByRole('button', { name: 'Back to my money picture', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+  })
 
   await guard.step('open my week sheet', async () => {
     await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
@@ -281,7 +314,10 @@ test.describe('self-tests', () => {
       ['417.07', 'NDE3LjA3', '41707'],
       ['3.61', 'My42MQ==', '361'],
       ['592.83', 'NTkyLjgz', '59283'],
-      ['86.57', 'ODYuNTc=', '8657'],
+      ['186.57', 'MTg2LjU3', '18657'],
+      ['129.38', 'MTI5LjM4', '12938'],
+      ['141.76', 'MTQxLjc2', '14176'],
+      ['SEED-WORDS-V2', 'U0VFRC1XT1JEUy1WMg=='],
     ])
   })
 })

@@ -3,11 +3,12 @@ import { useState, type ReactElement } from 'react'
 import controls from '../../parts/controls.module.css'
 import { SheetView } from '../../parts/sheet-view'
 import { useLockOnPrint } from '../../shell/lock-on-print'
-import { useMemory } from '../../shell/memory'
+import { timingRequestWords } from '../../../packages/content/index'
+import { useMemory, useRequestDraft } from '../../shell/memory'
 import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
-import { buildSheet, wayBack } from './build-sheet'
+import { buildSheet, noHeld, wayBack, type HeldInputs } from './build-sheet'
 import { printSheet } from './print-sheet'
 import styles from './preview.module.css'
 
@@ -18,7 +19,17 @@ export function Preview(): ReactElement {
   const navigate = useNavigate()
   const subject = useMemory().subject.sheet
   const { session, dispatch } = useSession()
-  const [sheet] = useState(() => buildSheet(subject, session))
+  const request = useRequestDraft()
+  const [sheet] = useState(() => {
+    // The role and the wording of a request sheet are typed words, held for the cost the sheet was built for.
+    const slot =
+      subject !== null && subject.kind === 'timingRequest' && subject.ref !== null ? request.read(subject.ref) : null
+    const held: HeldInputs =
+      slot === null
+        ? noHeld
+        : { requestRole: slot.draft.role, requestWording: slot.draft.wording.edited ? slot.draft.wording.text : null }
+    return buildSheet(subject, session, false, held)
+  })
   // Read with the sheet and from the same subject, so the button always belongs to the sheet on screen.
   const [back] = useState(() => wayBack(subject))
   const [asked, setAsked] = useState(false)
@@ -45,6 +56,15 @@ export function Preview(): ReactElement {
         {copyable ? (
           <button type="button" className={controls.plain} onClick={() => navigate('copy')}>
             Copy by hand instead
+          </button>
+        ) : null}
+        {sheet.kind === 'timingRequest' && subject !== null && subject.ref !== null ? (
+          <button
+            type="button"
+            className={`${controls.plain} ${styles.stacked}`}
+            onClick={() => navigate('request', { costId: subject.ref })}
+          >
+            {timingRequestWords.backToRequest}
           </button>
         ) : null}
         {back === null ? null : (

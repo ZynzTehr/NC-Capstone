@@ -1,5 +1,6 @@
 // src/ui/screens/enter/entry-form.ts
 // The draft behind the Enter money and costs screen and the pure functions that turn it into session commands.
+import { timingRejectionWords } from '../../../packages/content/index'
 import {
   addDays,
   apply,
@@ -72,6 +73,14 @@ export type EntryDraft = {
   withdrawals: WithdrawalDraft[]
   income: IncomeDraft | null
   costs: CostDraft[]
+}
+
+/** The kinds of request that lock a cost. A later ticket adds its own kind here. */
+export type CostLockKind = 'timing'
+
+/** The costs that cannot change their amount, day or kind, each with the kind of lock. A cost is a key exactly when it has a request. */
+export function lockedByRequest(session: Session): ReadonlyMap<CostId, CostLockKind> {
+  return new Map(session.timingRequests.map((request): [CostId, CostLockKind] => [request.costId, 'timing']))
 }
 
 export type FieldKey = string
@@ -317,7 +326,7 @@ const MESSAGE_START_IN_USE =
 const MESSAGE_REFLECTED = 'Say whether the balances already include this withdrawal.'
 const MESSAGE_GENERIC = 'This could not be saved. Check this part and try again.'
 
-function parseMessage(error: 'notANumber' | 'negative' | 'tooManyDecimals' | 'tooLarge'): string {
+export function parseMessage(error: 'notANumber' | 'negative' | 'tooManyDecimals' | 'tooLarge'): string {
   switch (error) {
     case 'notANumber':
       return MESSAGE_NOT_A_NUMBER
@@ -704,6 +713,11 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
       )
     case 'reflectedNotAnswered':
       return at(withdrawalField('reflected'), MESSAGE_REFLECTED)
+    case 'costHasRequest':
+      return at(
+        origin.part === 'cost' ? `c:${origin.key}:label` : firstField(origin),
+        timingRejectionWords.costHasRequest,
+      )
     case 'labelEmpty':
       return at(firstField(origin), 'Write what this cost is.')
     case 'labelTooLong':

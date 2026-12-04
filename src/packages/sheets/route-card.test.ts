@@ -16,7 +16,7 @@ const CHECK_ROWS = [
 const input = { siteUrl: 'site.invalid', printDate: '2026-12-03' }
 
 function address(linkId: string): string {
-  const found = register.flatMap((record) => record.links).find((link) => link.id === linkId)
+  const found = register.flatMap((record) => ('links' in record ? record.links : [])).find((link) => link.id === linkId)
   if (found === undefined) throw new Error(`no link ${linkId}`)
   return found.url
 }

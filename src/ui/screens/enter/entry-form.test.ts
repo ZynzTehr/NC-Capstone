@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
+  danaAsked37Session,
   danaExampleSession,
   danaPostWithdrawalReflected,
   danaOriginal,
@@ -28,6 +29,7 @@ import {
   setCostPermitted,
   chooseDraftLength,
   keepUnsure,
+  lockedByRequest,
   setDraftPlan,
   setWithdrawalDay,
   submitEntry,
@@ -810,5 +812,66 @@ describe('tryReview, row CE2 of ticket 42', () => {
   test('it returns null for a form that submitEntry would not accept', () => {
     const draft = toEntryDraft(danaExampleSession, '2026-12-01')
     expect(tryReview({ ...draft, cash: typed('12x') }, danaExampleSession)).toBeNull()
+  })
+})
+
+const draftOf = (session: Session, change: (entry: CostDraft) => CostDraft | null): EntryDraft => {
+  const draft = toEntryDraft(session, '2026-12-01')
+  return {
+    ...draft,
+    costs: draft.costs.flatMap((entry) => {
+      if (entry.id !== 'c4') return [entry]
+      const changed = change(entry)
+      return changed === null ? [] : [changed]
+    }),
+  }
+}
+
+describe('a cost that has a request, rows L1 to L5 of ticket 17', () => {
+  const MESSAGE = 'This cost has a request. Remove the request first to change its amount, day or kind.'
+
+  test('L1 the locked costs', () => {
+    expect([...lockedByRequest(danaAsked37Session)]).toEqual([['c4', 'timing']])
+    expect(lockedByRequest(danaExampleSession).size).toBe(0)
+  })
+
+  test('L2 an unchanged draft changes nothing', () => {
+    const result = submitEntry(toEntryDraft(danaAsked37Session, '2026-12-01'), danaAsked37Session)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.commands).toEqual([])
+    expect(result.session).toBe(danaAsked37Session)
+  })
+
+  test('L3 a new label is still allowed', () => {
+    const result = submitEntry(
+      draftOf(danaAsked37Session, (entry) => ({ ...entry, label: 'Family help' })),
+      danaAsked37Session,
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.commands.map((command) => command.type)).toEqual(['editCost'])
+    expect(result.commands[0]).toMatchObject({ type: 'editCost', id: 'c4' })
+    expect(result.session.timingRequests).toHaveLength(1)
+    expect(result.session.costs.find((entry) => entry.id === 'c4')?.label).toBe('Family help')
+  })
+
+  test('L4 a new amount or a removed cost gives the request message on the label', () => {
+    for (const change of [(entry: CostDraft): CostDraft => ({ ...entry, amount: typed('70') }), () => null]) {
+      const result = submitEntry(draftOf(danaAsked37Session, change), danaAsked37Session)
+      expect(result.ok).toBe(false)
+      if (result.ok) return
+      expect(result.errors).toEqual([{ field: 'c:c4:label', message: MESSAGE }])
+    }
+  })
+
+  test('L5 a cleared label meets the label check first', () => {
+    const result = submitEntry(
+      draftOf(danaAsked37Session, (entry) => ({ ...entry, label: '' })),
+      danaAsked37Session,
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toEqual([{ field: 'c:c4:label', message: 'Write what this cost is.' }])
   })
 })

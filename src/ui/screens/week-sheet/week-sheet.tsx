@@ -1,34 +1,21 @@
 // src/ui/screens/week-sheet/week-sheet.tsx
 // My week sheet: the person chooses which parts print. This screen builds no sheet and reads no clock.
 import { useEffect, useState, type ReactElement } from 'react'
-import {
-  weekSheetFigures,
-  type ApplicationFact,
-  type WeekSheetOptions,
-  type WeekSheetSection,
-} from '../../../packages/sheets/index'
+import { weekSheetFigures, type ApplicationFact, type WeekSheetOptions } from '../../../packages/sheets/index'
 import { CheckList } from '../../parts/check-list'
 import controls from '../../parts/controls.module.css'
 import { ProjectedAmount } from '../../parts/projected-amount'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
+import { sectionOptionsFor, startSectionsFor } from './section-options'
 import styles from './week-sheet.module.css'
 
-const SECTION_OPTIONS: { value: WeekSheetSection; label: string }[] = [
-  { value: 'balances', label: 'Assets' },
-  { value: 'costs', label: 'Costs and the calendar' },
-  { value: 'firstGap', label: 'First gap and payment restrictions' },
-  { value: 'returnBlock', label: 'Return values, to continue on the website' },
-  { value: 'handwriting', label: 'Handwriting space' },
-  { value: 'applicationSummary', label: 'Facts for an official application (money on hand, not income)' },
-]
 const FACT_OPTIONS: { value: ApplicationFact; label: string }[] = [
   { value: 'cash', label: 'Cash on hand' },
   { value: 'card', label: 'Card money, with access and the day counted' },
   { value: 'expectedPay', label: 'Expected pay, marked not received' },
 ]
-const START_SECTIONS: WeekSheetSection[] = ['balances', 'costs', 'firstGap', 'returnBlock', 'handwriting']
 const NOTHING_CHOSEN = 'Choose at least one part to print.'
 const SECTIONS_ID = 'sections'
 
@@ -45,8 +32,12 @@ export function WeekSheetScreen(): ReactElement | null {
   const navigate = useNavigate()
   const memory = useMemory()
   const held = memory.subject.sheet
+  const options = sectionOptionsFor(memory.session)
+  // A held choice is read through the boxes shown now, so a tick for a box that is not shown is ignored.
   const [sections, setSections] = useState<string[]>(() =>
-    held !== null && held.kind === 'weekSheet' && held.options !== undefined ? held.options.sections : START_SECTIONS,
+    held !== null && held.kind === 'weekSheet' && held.options !== undefined
+      ? held.options.sections.filter((value) => options.some((option) => option.value === value))
+      : startSectionsFor(memory.session),
   )
   const [facts, setFacts] = useState<string[]>(() =>
     held !== null && held.kind === 'weekSheet' && held.options !== undefined ? held.options.applicationFacts : [],
@@ -62,18 +53,18 @@ export function WeekSheetScreen(): ReactElement | null {
   if (figures === null) return null
 
   const preview = (): void => {
-    const chosen = SECTION_OPTIONS.filter((option) => sections.includes(option.value)).map((option) => option.value)
+    const chosen = options.filter((option) => sections.includes(option.value)).map((option) => option.value)
     if (chosen.length === 0) {
       setError(NOTHING_CHOSEN)
       return
     }
-    const options: WeekSheetOptions = {
+    const printed: WeekSheetOptions = {
       sections: chosen,
       applicationFacts: chosen.includes('applicationSummary')
         ? FACT_OPTIONS.filter((option) => facts.includes(option.value)).map((option) => option.value)
         : [],
     }
-    navigate('sheet', { sheet: { kind: 'weekSheet', ref: null, options } })
+    navigate('sheet', { sheet: { kind: 'weekSheet', ref: null, options: printed } })
   }
 
   return (
@@ -92,7 +83,7 @@ export function WeekSheetScreen(): ReactElement | null {
         id={SECTIONS_ID}
         legend="What prints on my sheet"
         hint="Leave the return values off a sheet meant for a helper."
-        options={SECTION_OPTIONS}
+        options={options}
         values={sections}
         onChange={(next) => {
           setSections(next)

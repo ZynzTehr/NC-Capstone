@@ -1,15 +1,28 @@
 // Unit suite words: rows D1 to D8, then the rows of "How long my money lasts" from tickets 36 and 38. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaExampleSession, danaOriginal, reneeExampleSession, reneeOriginal } from './fixtures'
+import {
+  danaAsked37Session,
+  danaDrafted20Session,
+  danaExampleSession,
+  danaOriginal,
+  reneeExampleSession,
+  reneeOriginal,
+} from './fixtures'
 import { howLong } from './how-long'
 import type { HowLong } from './how-long'
-import type { ReturnCost } from './return-values'
+import { toReturnValues } from './return-values'
+import type { ReturnCost, ReturnTimingRequest } from './return-values'
 import {
   assignedWords,
   costKindWords,
   describeCost,
   describeHowLong,
+  describeInstallmentDates,
+  describeInstallments,
+  describePaidInstallmentDates,
+  describePaidInstallments,
   describePay,
+  describeTimingRequest,
   howLongCarryClause,
   howLongCounting,
   howLongHeading,
@@ -17,6 +30,8 @@ import {
   howLongNoFigureSheet,
   issuerWords,
   permittedWords,
+  timingAnswerWords,
+  timingStatusWords,
   unresolvedWords,
 } from './words'
 import type { Amount, DatedCost, ForecastInput, LocalDate, PlanWindow, Session } from './types'
@@ -670,5 +685,84 @@ describe('the sheet and screen words of ticket 42', () => {
     expect(howLongNoCostsSheet).toBe("Can't tell yet. No costs listed.")
     expect(howLongNoFigureSheet).toBe("Can't tell yet. No cash figure yet.")
     expect(howLongCarryClause).toBe('Daily costs carry on past the plan end.')
+  })
+})
+
+describe('the words of a timing request', () => {
+  const split37 = [
+    { on: '2026-12-05', cents: 2300 },
+    { on: '2026-12-15', cents: 3700 },
+  ]
+  const firstPaid = [
+    { on: '2026-12-05', cents: 2300, paid: true },
+    { on: '2026-12-15', cents: 3700, paid: false },
+  ]
+  const window14 = { start: '2026-12-01', lengthDays: 14 } as const
+
+  test('TD1 the status words', () => {
+    expect(timingStatusWords).toEqual({
+      drafted: 'DRAFTED',
+      asked: 'PENDING',
+      refused: 'REFUSED',
+      noAnswer: 'NO ANSWER',
+      agreedInFull: 'AGREED IN FULL',
+      agreedInPart: 'AGREED IN PART',
+    })
+  })
+
+  test('TD2 the answer words', () => {
+    expect(timingAnswerWords).toEqual({
+      drafted: 'I have not asked yet',
+      asked: 'I asked and have no answer yet',
+      agreedInFull: 'They agreed to what I asked',
+      agreedInPart: 'They agreed to part of it',
+      refused: 'They said no',
+      noAnswer: 'I have stopped waiting for an answer',
+    })
+  })
+
+  test('TD3 installments on the plan', () => {
+    expect(describeInstallments(split37, window14)).toBe('$23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026')
+  })
+
+  test('TD4 paid installments', () => {
+    expect(describePaidInstallments(firstPaid, window14)).toBe(
+      '$23 on Day 5, Sat Dec 5 (paid); $37 on Tue Dec 15, 2026 (not paid)',
+    )
+  })
+
+  test('TD5 the block of ticket 16 row T1', () => {
+    const block: ReturnTimingRequest = { line: 11, status: 'agreedInFull', proposed: split37, inEffect: firstPaid }
+    expect(describeTimingRequest(block, window14)).toBe(
+      'Status: [AGREED IN FULL]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $23 on Day 5, Sat Dec 5 (paid); $37 on Tue Dec 15, 2026 (not paid)',
+    )
+  })
+
+  test('TD6 the block of the asked $37 session', () => {
+    const block = toReturnValues(danaAsked37Session)?.timingRequests?.[0]
+    if (block === undefined) throw new Error('no block')
+    expect(describeTimingRequest(block, window14)).toBe(
+      'Status: [PENDING]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)',
+    )
+  })
+
+  test('TD7 the drafted $20 block with move all', () => {
+    const block = toReturnValues(danaDrafted20Session)?.timingRequests?.[0]
+    if (block === undefined) throw new Error('no block')
+    expect(describeTimingRequest({ ...block, proposed: [{ on: '2026-12-15', cents: 6000 }] }, window14)).toBe(
+      'Status: [DRAFTED]; Proposed: $60 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)',
+    )
+  })
+
+  test('TD8 installment dates carry no day number', () => {
+    const text = describeInstallmentDates(split37)
+    expect(text).toBe('$23 on Sat Dec 5, 2026; $37 on Tue Dec 15, 2026')
+    expect(text).not.toMatch(/Day \d/)
+  })
+
+  test('TD9 paid installment dates', () => {
+    expect(describePaidInstallmentDates(firstPaid)).toBe(
+      '$23 on Sat Dec 5, 2026 (paid); $37 on Tue Dec 15, 2026 (not paid)',
+    )
   })
 })

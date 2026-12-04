@@ -22,7 +22,7 @@ describe('the older-browser notice', () => {
     const anchors = [...notice.matchAll(/<a\s([^>]*)>/g)].map((match) => match[1] ?? '')
     expect(anchors).toHaveLength(2)
     const hrefs = anchors.map((attrs) => /href="([^"]*)"/.exec(attrs)?.[1])
-    expect(hrefs).toEqual((record?.links ?? []).map((link) => link.url))
+    expect(hrefs).toEqual((record !== undefined && 'links' in record ? record.links : []).map((link) => link.url))
     for (const attrs of anchors) {
       expect(attrs).toContain('target="_blank"')
       expect(attrs).toContain('rel="noopener noreferrer"')

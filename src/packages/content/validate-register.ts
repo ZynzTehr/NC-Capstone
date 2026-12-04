@@ -1,7 +1,16 @@
 // src/packages/content/validate-register.ts
 import { isContentDate } from './dates.ts'
 import { register } from './register.ts'
-import type { ContentRecord, CountyRecord, CountyWay, Problem, Register, RouteRecord } from './types.ts'
+import type {
+  CountyRecord,
+  CountyWay,
+  Problem,
+  RecordCore,
+  RecordMeta,
+  Register,
+  RouteRecord,
+  TimingTemplateRecord,
+} from './types.ts'
 
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -67,13 +76,25 @@ function countyNamedLinks(record: CountyRecord): string[] {
   return named
 }
 
-/** The rules every record has: rule 1 fields, the address form of each link, the primary source and the tier. */
-function checkMeta(record: ContentRecord, named: string[], problems: Problem[]): void {
+/** The rules every record has: rule 1 fields. */
+function checkCore(record: RecordCore, problems: Problem[]): void {
   const { id } = record
   if (!ID_PATTERN.test(id)) problems.push({ kind: 'badId', id })
   if (!Number.isInteger(record.version) || record.version < 1) problems.push({ kind: 'badVersion', id })
   if (blank(record.owner)) problems.push({ kind: 'ownerEmpty', id })
   if (!isContentDate(record.checked)) problems.push({ kind: 'badCheckedDate', id })
+}
+
+/** True when the status differs from the one the tier requires. */
+function tierStatusMismatch(record: RecordCore): boolean {
+  const wanted = record.tier === 'maintainedGuide' ? 'currentGuidance' : 'directoryEntry'
+  return record.status !== wanted
+}
+
+/** The rules of a record with official pages: the core rules, the address form of each link, the primary source and the tier. */
+function checkMeta(record: RecordMeta, named: string[], problems: Problem[]): void {
+  const { id } = record
+  checkCore(record, problems)
   const linkIds = new Set<string>()
   for (const link of record.links) {
     if (urlBad(link.url)) problems.push({ kind: 'badUrl', id, linkId: link.id })
@@ -84,8 +105,22 @@ function checkMeta(record: ContentRecord, named: string[], problems: Problem[]):
   for (const linkId of new Set(named)) {
     if (!linkIds.has(linkId)) problems.push({ kind: 'linkMissing', id, linkId })
   }
-  const wanted = record.tier === 'maintainedGuide' ? 'currentGuidance' : 'directoryEntry'
-  if (record.status !== wanted) problems.push({ kind: 'tierStatusMismatch', id })
+  if (tierStatusMismatch(record)) problems.push({ kind: 'tierStatusMismatch', id })
+}
+
+function hasEmptyTimingText(record: TimingTemplateRecord): boolean {
+  return (
+    record.roles.length === 0 ||
+    record.roles.some((role) => blank(role.label)) ||
+    blank(record.wording.split) ||
+    blank(record.wording.move) ||
+    blank(record.source.statement)
+  )
+}
+
+/** A kind without a case above is a compile error here. */
+function unknownKind(record: never): never {
+  throw new Error(`validateRegister: no case for the record ${JSON.stringify(record)}`)
 }
 
 /** One problem for each rule a record breaks, in register order. */
@@ -117,6 +152,14 @@ export function validateRegister(from: Register = register): Problem[] {
         if (hasEmptyCountyText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
+      case 'timingTemplate': {
+        checkCore(record, problems)
+        if (tierStatusMismatch(record)) problems.push({ kind: 'tierStatusMismatch', id })
+        if (hasEmptyTimingText(record)) problems.push({ kind: 'emptyText', id })
+        break
+      }
+      default:
+        return unknownKind(record)
     }
   }
   return problems

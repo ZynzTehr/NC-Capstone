@@ -10,7 +10,10 @@ export const seeds: Seed[] = [
   { kind: 'amount', typed: '417.07' },
   { kind: 'amount', typed: '3.61' },
   { kind: 'amount', typed: '592.83' },
-  { kind: 'amount', typed: '86.57' },
+  { kind: 'amount', typed: '186.57' },
+  { kind: 'amount', typed: '129.38' },
+  { kind: 'amount', typed: '141.76' },
+  { kind: 'text', typed: 'SEED-WORDS-V2' },
 ]
 
 /** The forms searched for: as typed, percent-encoded, base64 of its UTF-8 bytes, and for an amount its integer cents. */

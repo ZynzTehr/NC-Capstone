@@ -24,6 +24,7 @@ import {
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
+import { focusField } from '../../parts/focus-field'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
 import { notCountedLines, stillSaved } from '../../parts/not-counted'
 import { MoneyField } from '../../parts/money-field'
@@ -41,6 +42,7 @@ import {
   chooseDraftLength,
   formAsOf,
   keepUnsure,
+  lockedByRequest,
   newCostDraft,
   nextCostKey,
   setDraftPlan,
@@ -82,13 +84,6 @@ const nameOfCost = (label: string): string => (label.trim() === '' ? 'New cost' 
 
 function pick<T extends string>(order: T[], value: string): T | null {
   return order.find((entry) => entry === value) ?? null
-}
-
-/** Moves focus to the control of a field. A group of radio buttons takes focus on its first button. */
-function focusField(key: string): void {
-  const element = document.getElementById(key)
-  if (element instanceof HTMLFieldSetElement) element.querySelector('input')?.focus()
-  else if (element instanceof HTMLElement) element.focus()
 }
 
 function Section(props: { id: string; heading: string; line?: string; children: ReactNode }): ReactElement {
@@ -522,6 +517,8 @@ export function Enter(): ReactElement {
           onRemove={removeCost}
           onAdd={addCost}
           cardUsable={cardUsable}
+          locked={lockedByRequest(session)}
+          onOpenRequest={(costId) => navigate('request', { costId })}
         />
         {choosing ? (
           <>

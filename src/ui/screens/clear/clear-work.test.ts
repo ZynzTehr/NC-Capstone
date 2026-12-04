@@ -2,6 +2,8 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { apply, danaExampleSession, emptySession, type Command } from '../../../packages/domain'
 import { createEntryHolder } from '../../shell/entry-slot'
+import { createRequestHolder } from '../../shell/request-slot'
+import { draftOfSession } from '../request/request-form'
 import { toEntryDraft } from '../enter/entry-form'
 import { clearWork, holdsWork } from './clear-work'
 
@@ -25,5 +27,20 @@ describe('clearWork', () => {
     holder.write(slot)
     clearWork(accept, holder.drop)
     expect(holder.read()).toBeNull()
+  })
+})
+
+describe('holdsWork, the third argument, rows CW1 and CW2 of ticket 17', () => {
+  test('CW1 another holder that holds typing counts as work', () => {
+    expect(holdsWork(emptySession, null)).toBe(false)
+    expect(holdsWork(emptySession, null, true)).toBe(true)
+    expect(holdsWork(danaExampleSession, null, false)).toBe(true)
+  })
+
+  test('CW2 the request holder counts once it is written', () => {
+    const holder = createRequestHolder()
+    expect(holdsWork(emptySession, null, holder.holds())).toBe(false)
+    holder.write('c4', { draft: draftOfSession(danaExampleSession, 'c4'), session: danaExampleSession })
+    expect(holdsWork(emptySession, null, holder.holds())).toBe(true)
   })
 })

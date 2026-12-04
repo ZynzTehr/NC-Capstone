@@ -1,11 +1,15 @@
 // src/packages/sheets/week-sheet.ts
 // The filled week sheet. It is built from the session alone, reads no clock and changes nothing.
+import { timingRequestWords } from '../content/index'
 import {
   cardAccessWords,
   dayLabel,
   describeCost,
   describeHowLong,
+  describeInstallments,
+  describePaidInstallments,
   describePay,
+  findTimingRequest,
   forecast,
   calendarGrid,
   formatAmount,
@@ -15,7 +19,11 @@ import {
   howLongCarriedHeading,
   howLongHeading,
   howLongNoFigureSheet,
+  installmentsInEffect,
   planLengthWords,
+  returnLineNumbers,
+  timingStatusWords,
+  describeTimingRequest,
   toForecastInput,
   toReturnValues,
   unresolvedWords,
@@ -24,6 +32,7 @@ import {
   type CalendarGrid,
   type ForecastResult,
   type HowLongText,
+  type Installment,
   type LocalDate,
   type MoneyText,
   type PlanWindow,
@@ -35,7 +44,14 @@ import { handwritingSection } from './blank-week-sheet'
 import { describeUnhandled } from './describe-unhandled'
 import type { Block, CalendarCell, Cell, FieldRow, NumberedLine, SheetFooter, SheetModel, SheetSection } from './types'
 
-export type WeekSheetSection = 'balances' | 'costs' | 'firstGap' | 'returnBlock' | 'handwriting' | 'applicationSummary'
+export type WeekSheetSection =
+  | 'balances'
+  | 'costs'
+  | 'firstGap'
+  | 'requests'
+  | 'returnBlock'
+  | 'handwriting'
+  | 'applicationSummary'
 export type ApplicationFact = 'cash' | 'card' | 'expectedPay'
 export type WeekSheetOptions = {
   /** The parts that print. */
@@ -61,6 +77,7 @@ const PAY_TAG = 'Pay expected, not counted'
 
 /** Everything the three functions read, computed once for a call. */
 type Facts = {
+  session: Session
   values: ReturnValues
   plan: PlanWindow
   result: ForecastResult
@@ -71,7 +88,8 @@ type Facts = {
   labelOf: (costId: CostId) => string
 }
 
-function factsOf(session: Session): Facts | null {
+/** The facts for the session with the given forecast result, or null when there are no return values. */
+function factsWith(session: Session, result: ForecastResult): Facts | null {
   const values = toReturnValues(session)
   const input = toForecastInput(session)
   if (values === null || input === null) return null
@@ -80,9 +98,10 @@ function factsOf(session: Session): Facts | null {
   const payOn =
     session.income !== null && session.income.expectedOn.kind === 'known' ? session.income.expectedOn.date : null
   return {
+    session,
     values,
     plan: { start: values.planStart, lengthDays: values.planLength },
-    result: forecast(input),
+    result,
     howLong: describeHowLong(
       how,
       { start: values.planStart, lengthDays: values.planLength },
@@ -93,6 +112,11 @@ function factsOf(session: Session): Facts | null {
     grid: calendarGrid(input, payOn, labelOf),
     labelOf,
   }
+}
+
+function factsOf(session: Session): Facts | null {
+  const input = toForecastInput(session)
+  return input === null ? null : factsWith(session, forecast(input))
 }
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
@@ -120,13 +144,14 @@ function dayEntry(facts: Facts, date: LocalDate) {
 }
 
 /** What the sheet prints for First short day, and what the check line repeats. */
-function firstShortText(facts: Facts): string {
+function firstShortText(facts: Facts, dated = false): string {
   const { result, plan, labelOf } = facts
   const short = result.firstShortDay
   if (short !== null) {
     const entry = dayEntry(facts, short.date)
     const projected: Projected = entry === undefined ? { kind: 'complete', cents: short.cents } : entry.combined
-    return `${dayLabel(plan, short.date)}, ${figureText(formatMoney(projected, labelOf))}`
+    const day = dated ? withYear(short.date) : dayLabel(plan, short.date)
+    return `${day}, ${figureText(formatMoney(projected, labelOf))}`
   }
   switch (result.endBalance.kind) {
     case 'complete':
@@ -141,11 +166,13 @@ function firstShortText(facts: Facts): string {
   }
 }
 
-const endLabel = (facts: Facts): string => `End of plan, ${dayLabel(facts.plan, facts.result.window.end)}`
+const endLabel = (facts: Facts, dated = false): string =>
+  `End of plan, ${dated ? withYear(facts.result.window.end) : dayLabel(facts.plan, facts.result.window.end)}`
 
-function checkText(facts: Facts): string {
+/** With `dated` true each day is written as a full date, `Mon Dec 14, 2026`, in place of its plan label. */
+function checkText(facts: Facts, dated = false): string {
   const end = figureText(formatMoney(facts.result.endBalance, facts.labelOf))
-  return `${endLabel(facts)}: ${end}. First short day: ${firstShortText(facts)}.`
+  return `${endLabel(facts, dated)}: ${end}. First short day: ${firstShortText(facts, dated)}.`
 }
 
 function linesOf(facts: Facts): ReturnLine[] {
@@ -179,6 +206,15 @@ function linesOf(facts: Facts): ReturnLine[] {
   for (const cost of values.costs) {
     lines.push({ number: String(cost.line), label: cost.label, value: describeCost(cost, plan) })
   }
+  const numbers = returnLineNumbers(values)
+  values.timingRequests?.forEach((block, index) => {
+    const cost = values.costs.find((candidate) => candidate.line === block.line)
+    lines.push({
+      number: String(numbers.timing[index]),
+      label: `Request for line ${block.line}, ${cost?.label ?? ''}`,
+      value: describeTimingRequest(block, plan),
+    })
+  })
   lines.push({ number: '', label: 'Source versions', value: 'None used on this sheet' })
   lines.push({ number: '', label: 'Check', value: checkText(facts) })
   return lines
@@ -425,6 +461,92 @@ function applicationSection(facts: Facts, chosen: ApplicationFact[]): SheetSecti
   ])
 }
 
+/** True when the session holds a timing request or the card bill request. */
+export function hasRequest(session: Session): boolean {
+  return session.timingRequests.length > 0 || session.hardshipRequest !== null
+}
+
+export type RequestBranches = {
+  /** The check text of the plan with no effective terms for this cost. */
+  original: string
+  /** The check text of the plan with the proposed terms in effect. */
+  proposed: string
+  /** The same text as `original`, with every day written as a full date. */
+  originalDates: string
+  /** The same text as `proposed`, with every day written as a full date. */
+  proposedDates: string
+  zeroLine: string | null
+}
+
+const isZeroBuffer = (figure: Projected): boolean =>
+  (figure.kind === 'complete' || figure.kind === 'partial') && figure.cents === 0
+
+/** What the plan would read with the proposed terms in effect for one cost, and what it reads without them.
+ *  Null when the session has no figures or no cost has that id. The session is not changed. */
+export function requestBranches(
+  session: Session,
+  costId: CostId,
+  proposed: readonly Installment[],
+): RequestBranches | null {
+  const input = toForecastInput(session)
+  if (input === null || !session.costs.some((cost) => cost.id === costId)) return null
+  const others = input.effectiveInstallments.filter((entry) => entry.costId !== costId)
+  const copies = proposed.map((item) => ({ on: item.on, cents: item.cents }))
+  const without = factsWith(session, forecast({ ...input, effectiveInstallments: others }))
+  const proposedResult = forecast({
+    ...input,
+    effectiveInstallments: [...others, { costId, installments: copies }],
+  })
+  const withProposed = factsWith(session, proposedResult)
+  if (without === null || withProposed === null) return null
+  const saved = findTimingRequest(session, costId)
+  const inEffect = saved !== undefined && (saved.status === 'agreedInFull' || saved.status === 'agreedInPart')
+  const zeroFigure = inEffect ? forecast(input).endBalance : proposedResult.endBalance
+  const zeroText = inEffect ? timingRequestWords.zeroInEffect : timingRequestWords.zeroIfAgreed
+  return {
+    original: checkText(without),
+    proposed: checkText(withProposed),
+    originalDates: checkText(without, true),
+    proposedDates: checkText(withProposed, true),
+    zeroLine: isZeroBuffer(zeroFigure) ? zeroText : null,
+  }
+}
+
+/** One block for each timing request, in session order, then the closing line. Null when there is none. */
+function requestsSection(facts: Facts): SheetSection {
+  const { session, plan } = facts
+  const blocks: Block[] = []
+  for (const request of session.timingRequests) {
+    const cost = session.costs.find((candidate) => candidate.id === request.costId)
+    const paid = (list: Installment[]) => list.map((item) => ({ ...item, paid: cost?.paid.includes(item.on) ?? false }))
+    const asked = request.status === 'drafted' || request.status === 'asked'
+    const list: FieldRow[] = [
+      row(timingRequestWords.sheetOriginal, text(describeInstallments([request.original], plan))),
+    ]
+    list.push(row(timingRequestWords.weekProposed, text(describeInstallments(request.proposed, plan))))
+    if (request.status === 'agreedInPart' && request.agreedInPart !== null) {
+      list.push(row(timingRequestWords.weekAgreed, text(describeInstallments(request.agreedInPart, plan))))
+    }
+    list.push(
+      row(timingRequestWords.weekInEffect, text(describePaidInstallments(paid(installmentsInEffect(request)), plan))),
+    )
+    list.push(row(timingRequestWords.sheetStatus, { kind: 'tag', word: timingStatusWords[request.status] }))
+    const branches = requestBranches(session, request.costId, request.proposed)
+    if (asked && branches !== null) {
+      list.push(row(timingRequestWords.ifNothing, text(branches.original)))
+      list.push(row(timingRequestWords.ifAgreed, text(branches.proposed)))
+    }
+    blocks.push({ kind: 'fields', heading: facts.labelOf(request.costId), rows: list })
+    if (asked || request.status === 'agreedInFull' || request.status === 'agreedInPart') {
+      if (branches !== null && branches.zeroLine !== null) blocks.push(paragraph(branches.zeroLine))
+    } else {
+      blocks.push(paragraph(timingRequestWords.weekKept))
+    }
+  }
+  if (session.timingRequests.length > 0) blocks.push(paragraph(timingRequestWords.weekClosing))
+  return section('requests', timingRequestWords.weekHeading, blocks)
+}
+
 /** The filled week sheet, or null when there are no return values. `footer` is put in the model unchanged. */
 export function weekSheet(session: Session, options: WeekSheetOptions, footer: SheetFooter): SheetModel | null {
   const facts = factsOf(session)
@@ -434,6 +556,7 @@ export function weekSheet(session: Session, options: WeekSheetOptions, footer: S
   if (wanted('balances')) sections.push(balancesSection(facts, session))
   if (wanted('costs')) sections.push(costsSection(facts))
   if (wanted('firstGap')) sections.push(firstGapSection(facts))
+  if (wanted('requests') && hasRequest(session)) sections.push(requestsSection(facts))
   if (wanted('applicationSummary')) sections.push(applicationSection(facts, options.applicationFacts))
   if (wanted('returnBlock')) sections.push(returnBlockSection(linesOf(facts)))
   if (wanted('handwriting')) sections.push(handwritingSection())

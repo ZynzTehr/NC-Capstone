@@ -2,6 +2,12 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
+  danaAgreed20Session,
+  danaAgreed37Session,
+  danaAsked37Session,
+  danaDrafted20Session,
+  danaNoAnswer37Session,
+  danaRefused37Session,
   danaExampleSession,
   danaPreWithdrawalCardFoodSession,
   emptySession,
@@ -1080,5 +1086,115 @@ describe('moneyPicture, the calendar', () => {
     ]
     expect(strings.length).toBeGreaterThan(60)
     for (const text of strings) expect(findBannedPhrases(text)).toEqual([])
+  })
+})
+
+describe('the requests of the picture, rows RM1 to RM8 of ticket 17', () => {
+  const MINUS = '−'
+  const FIGURES_OF_EXAMPLE = need(danaExampleSession)
+
+  test('RM1 Dana with no request', () => {
+    const picture = need(danaExampleSession)
+    expect(picture.requests).toEqual([{ costId: 'c4', label: 'Family contribution', tag: null }])
+    expect(picture.courtNote).toBe(false)
+    expect(picture.requestZero).toBeNull()
+    expect(picture.foodHelp).toBe(false)
+  })
+
+  test('RM2 an asked and a drafted request change no figure', () => {
+    for (const [session, tag] of [
+      [danaAsked37Session, '[PENDING]'],
+      [danaDrafted20Session, '[DRAFTED]'],
+    ] as const) {
+      const picture = need(session)
+      expect(picture.requests).toEqual([{ costId: 'c4', label: 'Family contribution', tag }])
+      expect(picture.end).toEqual(FIGURES_OF_EXAMPLE.end)
+      expect(picture.firstShort).toEqual(FIGURES_OF_EXAMPLE.firstShort)
+      expect(picture.days).toEqual(FIGURES_OF_EXAMPLE.days)
+      expect(picture.owedLater).toEqual([])
+    }
+  })
+
+  test('RM3 agreed $37 leaves $0 and says so', () => {
+    const picture = need(danaAgreed37Session)
+    expect(picture.requests).toEqual([{ costId: 'c4', label: 'Family contribution', tag: '[AGREED IN FULL]' }])
+    expect(picture.requestZero).toBe(
+      'The agreed terms leave $0 at the end of the plan. That leaves no room for a cost that is not on my list, and the money moved to a later day is still owed.',
+    )
+    expect(picture.end.money.figure).toBe('$0')
+    expect(picture.noShortLine).toBe('No short day in this plan for the costs listed.')
+    expect(picture.owedLater).toEqual([
+      'Family contribution: $37 on Tue Dec 15, 2026. Owed later, and not in the end figure.',
+    ])
+    expect(picture.fictionalNote).toBeNull()
+  })
+
+  test('RM4 agreed $20 leaves a gap and no zero line', () => {
+    const picture = need(danaAgreed20Session)
+    expect(picture.requests[0]?.tag).toBe('[AGREED IN FULL]')
+    expect(picture.requestZero).toBeNull()
+    expect(picture.end.money.figure).toBe(`${MINUS}$17 short`)
+    expect(picture.firstShort).toEqual({
+      label: 'First short day: Day 13, Sun Dec 13',
+      money: { figure: `${MINUS}$7 short`, lines: [] },
+    })
+  })
+
+  test('RM5 a refusal and no answer keep the figures and offer food help', () => {
+    const wanted: [Session, boolean][] = [
+      [danaRefused37Session, true],
+      [danaNoAnswer37Session, true],
+      [danaAsked37Session, false],
+    ]
+    for (const [session, offered] of wanted) {
+      const picture = need(session)
+      expect(picture.foodHelp).toBe(offered)
+      expect(picture.end.money.figure).toBe(`${MINUS}$37 short`)
+    }
+  })
+
+  test('RM6 Renee has no request section', () => {
+    const picture = need(reneeExampleSession)
+    expect(picture.requests).toEqual([])
+    expect(picture.courtNote).toBe(false)
+  })
+
+  test('RM7 a court-ordered cost has no request and gives the note', () => {
+    const withFine = run(
+      danaExampleSession,
+      phone({
+        label: 'Fine',
+        amount: { kind: 'known', cents: 6000 },
+        kind: 'courtOrdered',
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-05' } },
+      }),
+    )
+    const picture = need(withFine)
+    expect(picture.requests.map((entry) => entry.costId)).toEqual(['c4'])
+    expect(picture.courtNote).toBe(true)
+  })
+
+  test('RM8 a session whose only listed cost is the fine', () => {
+    const fineOnly = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+      {
+        type: 'setSnapshot',
+        snapshot: {
+          time: null,
+          cash: { kind: 'known', cents: 10000 },
+          card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+        },
+      },
+      phone({
+        label: 'Fine',
+        amount: { kind: 'known', cents: 6000 },
+        kind: 'courtOrdered',
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-05' } },
+      }),
+    )
+    const picture = need(fineOnly)
+    expect(picture.requests).toEqual([])
+    expect(picture.courtNote).toBe(true)
   })
 })

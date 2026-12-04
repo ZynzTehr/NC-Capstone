@@ -1,6 +1,7 @@
 // src/ui/screens/money/money.tsx
 // The Will my money last? screen. It has no field. The calendar is a month grid of money left at the end of each day.
 import { useCallback, useState, type ReactElement, type ReactNode } from 'react'
+import { timingRequestWords } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { useMemory } from '../../shell/memory'
@@ -26,9 +27,12 @@ function FigureRow(props: { figure: PictureFigure }): ReactElement {
   )
 }
 
-function Section(props: { id: string; heading: string; children: ReactNode }): ReactElement {
+function Section(props: { id: string; heading: string; screenOnly?: boolean; children: ReactNode }): ReactElement {
   return (
-    <section aria-labelledby={`money-${props.id}`} className={styles.section}>
+    <section
+      aria-labelledby={`money-${props.id}`}
+      className={props.screenOnly === true ? `${styles.section} screen-only` : styles.section}
+    >
       <h2 id={`money-${props.id}`} className={styles.sectionHeading}>
         {props.heading}
       </h2>
@@ -44,6 +48,43 @@ function Lines(props: { items: string[] }): ReactElement {
         <li key={`${index}-${item}`}>{item}</li>
       ))}
     </ul>
+  )
+}
+
+/** The way to ask to move or split a household payment, and the food help that follows a refusal. Not printed. */
+function RequestsSection(props: { picture: MoneyPicture }): ReactElement | null {
+  const { picture } = props
+  const navigate = useNavigate()
+  if (picture.requests.length === 0) return null
+  return (
+    <Section id="requests" heading={timingRequestWords.pictureHeading} screenOnly>
+      <p>{timingRequestWords.pictureIntro}</p>
+      {picture.requests.map((request) => (
+        <div key={request.costId} className={styles.row}>
+          <span className={styles.label}>
+            {request.label}
+            {request.tag === null ? null : ` ${request.tag}`}
+          </span>
+          <button
+            type="button"
+            className={controls.plain}
+            onClick={() => navigate('request', { costId: request.costId })}
+          >
+            {(request.tag === null ? timingRequestWords.prepare : timingRequestWords.open).replaceAll(
+              '{label}',
+              request.label,
+            )}
+          </button>
+        </div>
+      ))}
+      {picture.requestZero === null ? null : <p>{picture.requestZero}</p>}
+      {picture.courtNote ? <p>{timingRequestWords.courtNote}</p> : null}
+      {picture.foodHelp ? (
+        <button type="button" className={controls.plain} onClick={() => navigate('routes')}>
+          {timingRequestWords.food}
+        </button>
+      ) : null}
+    </Section>
   )
 }
 
@@ -164,6 +205,8 @@ export function Money(): ReactElement | null {
           <Lines items={picture.unscheduled} />
         </Section>
       ) : null}
+
+      <RequestsSection picture={picture} />
 
       <Section id="pay" heading="Expected pay, not counted">
         <Lines items={picture.pay} />

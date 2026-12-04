@@ -24,12 +24,13 @@ import type {
   CountyWay,
   OfficialLink,
   Register,
+  RouteRecord,
   WayRow,
   ZipLookup,
 } from './types.ts'
 
 /** The statewide record, then the 58 counties in name order. */
-export const californiaRecords: Register = [californiaRecord, ...californiaCounties]
+export const californiaRecords: readonly (RouteRecord | CountyRecord)[] = [californiaRecord, ...californiaCounties]
 
 /** The ids of californiaRecords, in that order. The pure mark lets the build drop the records while nothing imports them. */
 export const californiaIds: string[] = /* @__PURE__ */ californiaRecords.map((record) => record.id)

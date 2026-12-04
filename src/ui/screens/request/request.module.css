@@ -1,0 +1,40 @@
+/* src/ui/screens/request/request.module.css */
+.section {
+  margin: 0 0 var(--space-5);
+}
+
+.sectionHeading {
+  margin-top: var(--space-5);
+}
+
+.subheading {
+  margin-top: var(--space-4);
+}
+
+.warning {
+  font-weight: 700;
+}
+
+.stacked {
+  display: flex;
+}
+
+.status {
+  display: block;
+  min-height: var(--space-5);
+  margin: var(--space-2) 0 0;
+  font-weight: 700;
+}
+
+.branch {
+  margin: 0 0 var(--space-3);
+}
+
+.branch p {
+  margin: var(--space-1) 0 0;
+}
+
+.branchLabel {
+  display: block;
+  font-weight: 700;
+}

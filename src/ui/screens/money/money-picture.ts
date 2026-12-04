@@ -1,5 +1,6 @@
 // src/ui/screens/money/money-picture.ts
 // The model of the Will my money last? screen. It imports the domain, reads no clock and changes no session.
+import { timingRequestWords } from '../../../packages/content/index'
 import {
   calendarDays,
   calendarGrid,
@@ -13,6 +14,8 @@ import {
   howLongHeading,
   howLongPartial,
   type HowLongText,
+  findTimingRequest,
+  timingStatusWords,
   toForecastInput,
   assignedWords,
   danaExampleSession,
@@ -64,6 +67,9 @@ export type Tray = {
   legend: string[]
 }
 
+/** One household payment that can have a request. `tag` is the bracketed status word of its request, or null. */
+export type PictureRequest = { costId: string; label: string; tag: string | null }
+
 export type LeadAction = { label: string; goes: 'cost' | 'cash' }
 
 export type MoneyPicture = {
@@ -110,6 +116,14 @@ export type MoneyPicture = {
   /** One line per saved withdrawal the forecast does not count, in the sheet's wording. */
   withdrawalsNotCounted: string[]
   pay: string[]
+  /** One for each household payment, in session order. */
+  requests: PictureRequest[]
+  /** True when a court-ordered or uncertain cost is listed. */
+  courtNote: boolean
+  /** The zero line, when an agreed request leaves exactly $0 at the end of the plan. Otherwise null. */
+  requestZero: string | null
+  /** True when a request is refused or has no answer. */
+  foodHelp: boolean
 }
 
 const DANA_NOTE =
@@ -184,6 +198,28 @@ function noShortFor(result: ForecastResult): string {
     default:
       throw new Error('unhandled projected kind')
   }
+}
+
+function requestsOf(session: Session): PictureRequest[] {
+  return session.costs
+    .filter((cost) => cost.kind === 'voluntaryHousehold')
+    .map((cost) => {
+      const request = findTimingRequest(session, cost.id)
+      return {
+        costId: cost.id,
+        label: cost.label,
+        tag: request === undefined ? null : `[${timingStatusWords[request.status]}]`,
+      }
+    })
+}
+
+/** The zero line when a request is agreed and the end of plan figure is exactly $0. */
+function zeroInEffect(session: Session, end: Projected): string | null {
+  const agreed = session.timingRequests.some(
+    (request) => request.status === 'agreedInFull' || request.status === 'agreedInPart',
+  )
+  const zero = (end.kind === 'complete' || end.kind === 'partial') && end.cents === 0
+  return agreed && zero ? timingRequestWords.zeroInEffect : null
 }
 
 /** Null when the session has no plan or no snapshot. */
@@ -343,5 +379,9 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     ),
     withdrawalsNotCounted: [...notCountedLines(session, plan, result.withdrawalsNotApplied).values()],
     pay,
+    requests: requestsOf(session),
+    courtNote: session.costs.some((cost) => cost.kind === 'courtOrdered' || cost.kind === 'uncertain'),
+    requestZero: zeroInEffect(session, result.endBalance),
+    foodHelp: session.timingRequests.some((request) => request.status === 'refused' || request.status === 'noAnswer'),
   }
 }
