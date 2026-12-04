@@ -37,7 +37,10 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
   if (subject.kind === 'weekSheet') {
     if (subject.options === undefined || toReturnValues(session) === null) return null
     // The copy view is for the person, so it holds the return block whatever was ticked for the printer.
-    const options: WeekSheetOptions = copy ? { sections: ['returnBlock'], applicationFacts: [] } : subject.options
+    // The action lines of the chosen records are return values, so the copy holds the ones the preview holds.
+    const options: WeekSheetOptions = copy
+      ? { sections: ['returnBlock'], applicationFacts: [], actionIds: subject.options.actionIds ?? [] }
+      : subject.options
     return weekSheet(session, options, { siteUrl: input.siteUrl, printDate: input.printDate, versions: [] })
   }
   if (subject.kind === 'timingRequest') {

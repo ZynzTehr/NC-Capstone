@@ -126,6 +126,10 @@ export type HardshipRequest = {
 }
 
 export type ReportedFact = { reported: boolean; on: DateValue }
+export const MAX_ACTIONS = 6
+export const MAX_NOTE_LENGTH = 200
+/** What the person reports the answer said. Absent means not written down. */
+export type ResponseKind = 'approved' | 'notApproved' | 'other'
 /** Seven independent facts. None changes another and none changes a balance.
  *  It is not part of ForecastInput. Ticket 22 owns the commands and may add optional fields. */
 export type ActionRecord = {
@@ -138,11 +142,14 @@ export type ActionRecord = {
   evidenceHeld: boolean
   verificationRequested: ReportedFact
   response: ReportedFact
+  /** Only when response.reported is true. The key is absent otherwise. */
+  responseKind?: ResponseKind
   issued: Tri
   usable: Tri
   access: CardAccess | 'notApplicable'
   note: string | null // printed only when selected, never re-entered
 }
+export type ActionInput = Omit<ActionRecord, 'id'>
 
 export type ExampleId = 'dana' | 'renee'
 
@@ -197,6 +204,9 @@ export type Command =
   | { type: 'removeTimingRequest'; costId: CostId }
   | { type: 'setIncome'; income: IncomeExpectation }
   | { type: 'clearIncome' }
+  | { type: 'addAction'; action: ActionInput }
+  | { type: 'editAction'; id: ActionId; action: ActionInput }
+  | { type: 'removeAction'; id: ActionId }
   | { type: 'loadExample'; example: ExampleId }
   | { type: 'clear' }
 
@@ -214,6 +224,10 @@ export type FieldName =
   | 'cashReceived'
   | 'expectedOn'
   | 'usableOn'
+  | 'started'
+  | 'submitted'
+  | 'verificationRequested'
+  | 'response'
 
 export type Rejection =
   | { kind: 'noPlan' }
@@ -254,6 +268,14 @@ export type Rejection =
   | { kind: 'timingAgreedMissing' }
   | { kind: 'timingRequestAgreed' }
   | { kind: 'costHasRequest' }
+  | { kind: 'unknownAction' }
+  | { kind: 'tooManyActions' }
+  | { kind: 'actionRouteInvalid' }
+  | { kind: 'actionRouteNotAllowed' }
+  | { kind: 'actionAccessMismatch' }
+  | { kind: 'dateWithoutReport'; field: FieldName }
+  | { kind: 'responseKindWithoutResponse' }
+  | { kind: 'noteTooLong' }
 
 export type ApplyResult =
   | { ok: true; session: Session; createdId: string | null }

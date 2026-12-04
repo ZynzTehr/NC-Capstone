@@ -5,8 +5,9 @@ import { formatDate } from './dates'
 import { formatAmount, formatMoney } from './format-money'
 import type { HowLong } from './how-long'
 import { dayLabel, dayOf } from './plan-window'
-import type { ReturnCost, ReturnTimingRequest } from './return-values'
+import type { ReturnAction, ReturnCost, ReturnTimingRequest } from './return-values'
 import type {
+  ActionRecord,
   AssignedPocket,
   CardAccess,
   CostId,
@@ -20,6 +21,8 @@ import type {
   PayMethod,
   PermittedMethod,
   PlanWindow,
+  ReportedFact,
+  ResponseKind,
   TimingStatus,
   Tri,
   UnresolvedWhy,
@@ -276,4 +279,38 @@ export function describeTimingRequest(block: ReturnTimingRequest, plan: PlanWind
     `Proposed: ${describeInstallments(block.proposed, plan)}`,
     `In effect: ${describePaidInstallments(block.inEffect, plan)}`,
   ].join('; ')
+}
+
+export const actionSubjectWords: Record<ActionRecord['subject'], string> = {
+  assistance: 'Applying for help from an agency',
+  cardBalanceReturn: 'Getting my release card balance back',
+}
+export const responseKindWords: Record<ResponseKind, string> = {
+  approved: 'Approved, as told to me',
+  notApproved: 'Not approved, as told to me',
+  other: 'Another answer',
+}
+
+/** One reported fact in words: No, Yes with the date not known, or Yes with the day. A date outside the plan never reads Day N. */
+export function describeFact(fact: ReportedFact, plan: PlanWindow | null): string {
+  if (!fact.reported) return 'No'
+  if (fact.on.kind === 'unknown') return 'Yes, date not known'
+  return `Yes, ${plan === null ? fullDate(fact.on.date) : dayLabel(plan, fact.on.date)}`
+}
+
+/** The value of one action line on the return block. It takes no id and no note, so no note reaches paper through it. */
+export function describeAction(action: Omit<ReturnAction, 'line'>, plan: PlanWindow | null): string {
+  const parts = [
+    `Started: ${describeFact(action.started, plan)}`,
+    `Reported submitted: ${describeFact(action.submitted, plan)}`,
+    `Evidence held: ${action.evidenceHeld ? 'Yes' : 'No'}`,
+    `Verification requested: ${describeFact(action.verificationRequested, plan)}`,
+    `Response: ${describeFact(action.response, plan)}`,
+  ]
+  if (action.responseKind !== undefined) parts.push(`Response said: ${responseKindWords[action.responseKind]}`)
+  parts.push(`Issued: ${triWords[action.issued]}`, `Usable: ${triWords[action.usable]}`)
+  if (action.subject === 'cardBalanceReturn') {
+    parts.push(`Card access: ${cardAccessWords[action.access === 'notApplicable' ? 'unknown' : action.access]}`)
+  }
+  return parts.join('; ')
 }

@@ -11,10 +11,12 @@ import {
 import { howLong } from './how-long'
 import type { HowLong } from './how-long'
 import { toReturnValues } from './return-values'
-import type { ReturnCost, ReturnTimingRequest } from './return-values'
+import type { ReturnAction, ReturnCost, ReturnTimingRequest } from './return-values'
 import {
+  actionSubjectWords,
   assignedWords,
   costKindWords,
+  describeAction,
   describeCost,
   describeHowLong,
   describeInstallmentDates,
@@ -30,6 +32,7 @@ import {
   howLongNoFigureSheet,
   issuerWords,
   permittedWords,
+  responseKindWords,
   timingAnswerWords,
   timingStatusWords,
   unresolvedWords,
@@ -764,5 +767,86 @@ describe('the words of a timing request', () => {
     expect(describePaidInstallmentDates(firstPaid)).toBe(
       '$23 on Sat Dec 5, 2026 (paid); $37 on Tue Dec 15, 2026 (not paid)',
     )
+  })
+})
+
+const day = (date: string) => ({ reported: true, on: { kind: 'known' as const, date } })
+
+describe('rows T1 to T7 of ticket 22: describeAction', () => {
+  const notDone = { reported: false, on: { kind: 'unknown' as const } }
+  const unknownDay = { reported: true, on: { kind: 'unknown' as const } }
+  const help = (over: Partial<Omit<ReturnAction, 'line'>> = {}): Omit<ReturnAction, 'line'> => ({
+    subject: 'assistance',
+    routeId: 'california',
+    channel: 'online',
+    started: day('2026-12-02'),
+    submitted: unknownDay,
+    evidenceHeld: false,
+    verificationRequested: notDone,
+    response: notDone,
+    issued: 'unknown',
+    usable: 'unknown',
+    access: 'notApplicable',
+    ...over,
+  })
+  const card = (over: Partial<Omit<ReturnAction, 'line'>> = {}): Omit<ReturnAction, 'line'> => ({
+    subject: 'cardBalanceReturn',
+    routeId: null,
+    channel: null,
+    started: notDone,
+    submitted: unknownDay,
+    evidenceHeld: false,
+    verificationRequested: notDone,
+    response: notDone,
+    issued: 'unknown',
+    usable: 'no',
+    access: 'unavailable',
+    ...over,
+  })
+  const T1 =
+    "Started: Yes, Day 2, Wed Dec 2; Reported submitted: Yes, date not known; Evidence held: No; Verification requested: No; Response: No; Issued: I don't know; Usable: I don't know"
+
+  test('T1 the help record on Base', () => {
+    expect(describeAction(help(), plan)).toBe(T1)
+  })
+
+  test('T2 the card record on Base', () => {
+    expect(describeAction(card(), plan)).toBe(
+      "Started: No; Reported submitted: Yes, date not known; Evidence held: No; Verification requested: No; Response: No; Issued: I don't know; Usable: No; Card access: Not available",
+    )
+  })
+
+  test('T3 a date outside the plan never reads Day N', () => {
+    expect(describeAction(help({ started: day('2026-11-28'), verificationRequested: day('2026-12-20') }), plan)).toBe(
+      "Started: Yes, Sat Nov 28, 2026; Reported submitted: Yes, date not known; Evidence held: No; Verification requested: Yes, Sun Dec 20, 2026; Response: No; Issued: I don't know; Usable: I don't know",
+    )
+  })
+
+  test('T4 with a null plan the date reads in full', () => {
+    expect(describeAction(help(), null)).toBe(T1.replace('Yes, Day 2, Wed Dec 2', 'Yes, Wed Dec 2, 2026'))
+  })
+
+  test('T5 evidence, an answer and its kind sit between verification and issued', () => {
+    expect(
+      describeAction(help({ evidenceHeld: true, response: day('2026-12-05'), responseKind: 'approved' }), plan),
+    ).toBe(
+      "Started: Yes, Day 2, Wed Dec 2; Reported submitted: Yes, date not known; Evidence held: Yes; Verification requested: No; Response: Yes, Day 5, Sat Dec 5; Response said: Approved, as told to me; Issued: I don't know; Usable: I don't know",
+    )
+  })
+
+  test('T6 the two word maps', () => {
+    expect(actionSubjectWords).toEqual({
+      assistance: 'Applying for help from an agency',
+      cardBalanceReturn: 'Getting my release card balance back',
+    })
+    expect(responseKindWords).toEqual({
+      approved: 'Approved, as told to me',
+      notApproved: 'Not approved, as told to me',
+      other: 'Another answer',
+    })
+  })
+
+  test('T7 a card record whose access is not applicable reads as I do not know', () => {
+    expect(describeAction(card({ access: 'notApplicable' }), plan).endsWith("Card access: I don't know")).toBe(true)
   })
 })

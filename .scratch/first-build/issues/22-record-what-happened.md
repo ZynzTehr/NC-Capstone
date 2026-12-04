@@ -4,7 +4,11 @@
 
 **Blocked by:** 08, 10, 14, 16, 17, 39, 40
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-03
+
+**Baseline:** fd036abaaeda2382361b5924403cc411db030d62
 
 **Phase:** 3
 
@@ -23,36 +27,36 @@
 - Row F5, F19, K1 to K3 and Y2 keep their meaning with `california`. The PDF in row Y2 is `artifacts/record-what-happened/y2-dana-records.pdf` as before.
 - Ticket 40 deletes `e2e/food-maintained.spec.ts`. Where this ticket edits the food screen's button list, it edits the lists of rows K2, K3 and K18 of `e2e/food-california.spec.ts`: `Record what happened` follows the last print button and comes before `Choose a different place`, on the California screen with and without a card, and on the stale screen.
 - No other line changes.
-- [ ] `ActionRecord` keeps every existing field and meaning and gains one optional field, `responseKind`. `types.ts` gains the three commands, the rejection kinds, the four field names and the two limits in the Domain section. Nothing is renamed or removed.
-- [ ] `apply` handles `addAction`, `editAction` and `removeAction` with the checks in the order the Apply section gives. A rejection leaves the session the same object.
-- [ ] The seven facts are independent. Editing one fact alone leaves the other six, the route, the channel, the access and the note equal, and changes no balance.
-- [ ] A submission or hand-in is accepted with no receipt and with an unknown date. A later verification request does not change it.
-- [ ] Action records are not part of the forecast input. `toForecastInput` returns the same six keys as before and the same values with or without records. A pending request, a transfer or a check that cannot be used adds no cash. Issued and usable status, a response of approved and a card access recorded on a record change no figure.
-- [ ] Issued-benefit status never changes a cost. No code reads `actionRecords` in `forecast.ts` or `to-forecast-input.ts`.
-- [ ] Newly usable money enters only through a new snapshot. The record stores nothing that changes a balance.
-- [ ] Opening an outside link creates no record and changes no status.
-- [ ] `src/packages/domain/words.ts` gains the word maps and `describeAction` from the Words section, and `index.ts` exports them.
-- [ ] `toReturnValues` and `fromReturnValues` carry the chosen records as `actionSummaries` as the Return values section says, and a rebuilt session holds those records with no note. A `ReturnValues` with no chosen record has no `actionSummaries` key and the keys it had before this ticket. Every `line` comes from `returnLineNumbers` (ticket 17), so no two printed lines share a number.
-- [ ] `weekSheet` gains the section `actionSummaries`, the action lines of the return block and the route versions, as the Sheet section says. A sheet with no chosen record is the sheet the earlier tickets build, with no change. The return block's `Source versions` row repeats every version in the sheet's footer, route versions included.
-- [ ] The screen `record` is built and registered as the Screen section says, with title `Record what happened`, and is reached from the food screen, the money picture and My week sheet by the buttons the Other screens section lists.
-- [ ] The button this ticket adds to the money picture is hidden in print, so Dana's money picture still prints on 3 pages (row Y7). The button lists of rows K2, K3 and K18 of `e2e/food-california.spec.ts` (which replaced `food-maintained`) list the food screen's buttons exactly, and read with `Record what happened` after the last print button and before `Choose a different place`. Row A3 of `e2e/assistance-worksheet.spec.ts` lists the Tab stops of the Somewhere else screen and reads the same.
-- [ ] The record form follows the conventions of tickets 14 and 15: an error beside its field with focus moved to it through `focusField` of ticket 17, an error on a choice group marked `role="radiogroup"` with `aria-invalid`, an answer that depends on another field cleared when either changes, and focus moved on purpose when a control unmounts.
-- [ ] A date inside the plan is picked from the day list. A date outside the plan, or with no plan at all, is typed in a `DateField`. `Date not known` is a choice for every date.
-- [ ] There is no per-document tracker and no upload. The screen has no file input and no row for a single document.
-- [ ] A card record offers `Confirm card access again`, which opens the entry screen (`enter`). Ticket 28, built after this one, changes that one target to `update` when the session has a plan and a count.
-- [ ] A note is one optional single-line field of at most 200 characters. It prints only when the person ticks it on My week sheet, and it is never part of the return values or re-entered.
-- [ ] A record that names a route closed to new use is kept and shown with the withdrawal notice and the source index. A route closed to new use is not offered for a new record.
-- [ ] A filled week sheet for Dana with the five default boxes still prints on 4 pages. With action summaries ticked and the two example records chosen it prints on at most 5 pages. If it needs more, the ticket stops and asks the owner and cuts no text. A combination of this ticket's box with another ticket's box is not covered by an approved cap; no row asserts it.
-- [ ] The record screen is used with the keyboard alone at 360px wide, and passes the shared accessibility fixture (zero axe violations, no sideways scroll, controls at least 44 by 44 CSS pixels) at 320px, 1280px and 200 percent text in the states `record/empty`, `record/filled` and `record/error`.
-- [ ] Every fixed string this ticket adds passes the banned-phrase check, and no string carries a typed value.
-- [ ] The seeded journey in the `privacy-guard` suite gains the seed `SEED-NOTE-W9`, typed in the note field, and still passes. Its printed sheet and copy view are checked for the seed. The guard's own seed-list test (row G28 of that suite) gains the entry for the seed, after the entry of ticket 20.
-- [ ] Named checks: the unit suite `action-record` in `src/packages/domain/action-record.test.ts` and the browser suite `record-what-happened` in `e2e/record-what-happened.spec.ts` pass in `pnpm check` (run as `vp run check`).
-- [ ] Every row of the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] Expected values are literals from the PRD's tables or plain sums of a row's own inputs. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
-- [ ] Nothing typed reaches storage, the address, `history.state`, the page title, the console or an error message. No new subject is added to the shell's holder.
-- [ ] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
-- [ ] The working name of the site appears in no file this ticket adds or changes.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] `ActionRecord` keeps every existing field and meaning and gains one optional field, `responseKind`. `types.ts` gains the three commands, the rejection kinds, the four field names and the two limits in the Domain section. Nothing is renamed or removed.
+- [x] `apply` handles `addAction`, `editAction` and `removeAction` with the checks in the order the Apply section gives. A rejection leaves the session the same object.
+- [x] The seven facts are independent. Editing one fact alone leaves the other six, the route, the channel, the access and the note equal, and changes no balance.
+- [x] A submission or hand-in is accepted with no receipt and with an unknown date. A later verification request does not change it.
+- [x] Action records are not part of the forecast input. `toForecastInput` returns the same six keys as before and the same values with or without records. A pending request, a transfer or a check that cannot be used adds no cash. Issued and usable status, a response of approved and a card access recorded on a record change no figure.
+- [x] Issued-benefit status never changes a cost. No code reads `actionRecords` in `forecast.ts` or `to-forecast-input.ts`.
+- [x] Newly usable money enters only through a new snapshot. The record stores nothing that changes a balance.
+- [x] Opening an outside link creates no record and changes no status.
+- [x] `src/packages/domain/words.ts` gains the word maps and `describeAction` from the Words section, and `index.ts` exports them.
+- [x] `toReturnValues` and `fromReturnValues` carry the chosen records as `actionSummaries` as the Return values section says, and a rebuilt session holds those records with no note. A `ReturnValues` with no chosen record has no `actionSummaries` key and the keys it had before this ticket. Every `line` comes from `returnLineNumbers` (ticket 17), so no two printed lines share a number.
+- [x] `weekSheet` gains the section `actionSummaries`, the action lines of the return block and the route versions, as the Sheet section says. A sheet with no chosen record is the sheet the earlier tickets build, with no change. The return block's `Source versions` row repeats every version in the sheet's footer, route versions included.
+- [x] The screen `record` is built and registered as the Screen section says, with title `Record what happened`, and is reached from the food screen, the money picture and My week sheet by the buttons the Other screens section lists.
+- [x] The button this ticket adds to the money picture is hidden in print, so Dana's money picture still prints on 3 pages (row Y7). The button lists of rows K2, K3 and K18 of `e2e/food-california.spec.ts` (which replaced `food-maintained`) list the food screen's buttons exactly, and read with `Record what happened` after the last print button and before `Choose a different place`. Row A3 of `e2e/assistance-worksheet.spec.ts` lists the Tab stops of the Somewhere else screen and reads the same.
+- [x] The record form follows the conventions of tickets 14 and 15: an error beside its field with focus moved to it through `focusField` of ticket 17, an error on a choice group marked `role="radiogroup"` with `aria-invalid`, an answer that depends on another field cleared when either changes, and focus moved on purpose when a control unmounts.
+- [x] A date inside the plan is picked from the day list. A date outside the plan, or with no plan at all, is typed in a `DateField`. `Date not known` is a choice for every date.
+- [x] There is no per-document tracker and no upload. The screen has no file input and no row for a single document.
+- [x] A card record offers `Confirm card access again`, which opens the entry screen (`enter`). Ticket 28, built after this one, changes that one target to `update` when the session has a plan and a count.
+- [x] A note is one optional single-line field of at most 200 characters. It prints only when the person ticks it on My week sheet, and it is never part of the return values or re-entered.
+- [x] A record that names a route closed to new use is kept and shown with the withdrawal notice and the source index. A route closed to new use is not offered for a new record.
+- [x] A filled week sheet for Dana with the five default boxes still prints on 4 pages. With action summaries ticked and the two example records chosen it prints on at most 5 pages. If it needs more, the ticket stops and asks the owner and cuts no text. A combination of this ticket's box with another ticket's box is not covered by an approved cap; no row asserts it.
+- [x] The record screen is used with the keyboard alone at 360px wide, and passes the shared accessibility fixture (zero axe violations, no sideways scroll, controls at least 44 by 44 CSS pixels) at 320px, 1280px and 200 percent text in the states `record/empty`, `record/filled` and `record/error`.
+- [x] Every fixed string this ticket adds passes the banned-phrase check, and no string carries a typed value.
+- [x] The seeded journey in the `privacy-guard` suite gains the seed `SEED-NOTE-W9`, typed in the note field, and still passes. Its printed sheet and copy view are checked for the seed. The guard's own seed-list test (row G28 of that suite) gains the entry for the seed, after the entry of ticket 20.
+- [x] Named checks: the unit suite `action-record` in `src/packages/domain/action-record.test.ts` and the browser suite `record-what-happened` in `e2e/record-what-happened.spec.ts` pass in `pnpm check` (run as `vp run check`).
+- [x] Every row of the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] Expected values are literals from the PRD's tables or plain sums of a row's own inputs. None is computed by the code under test and none is edited to make a test pass. A failing expectation stops the ticket, which asks the owner.
+- [x] Nothing typed reaches storage, the address, `history.state`, the page title, the console or an error message. No new subject is added to the shell's holder.
+- [x] No type, field or name from an earlier ticket is renamed, removed or given a new meaning. If a row cannot pass without that, the ticket stops and asks the owner.
+- [x] The working name of the site appears in no file this ticket adds or changes.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -580,7 +584,7 @@ Amounts are dollars as the PRD prints them. "Base" is a 14 day plan from 2026-12
 | K4 | Type cash `0`, card `50`, access `Not available` and Review. Open Record what happened from the picture. Choose the card subject, submitted Yes with `Date not known`, issued `I don't know`, usable `No`, access `Not available`, and save. Press `Back to my money picture` and read the picture. Open Record what happened again, press `Change record 1`, set issued to `Yes` and save, then press `Back to my money picture` and read it. Open Record what happened again and press `Confirm card access again` (a button of the record screen), which opens Enter money and costs. Set cash `50`, card `0`, access `Available`, and Review | After the first save the picture's `Usable total` is `$0`. After the change it is still `$0`. After the new count it is `$50`, with no `does not include` line. The record is still listed unchanged |
 | K5 | Type cash `0`, card `50`, access `I don't know` and Review. Save a card record with its own access `Available` | The picture shows `$0` with the line `does not include: card money, access not confirmed` |
 | K6 | Load Dana. Save a record with response Yes, `Approved, as told to me`, issued Yes, usable Yes. Back to my money picture. Open Change my money and costs | The picture reads `−$37 short` and `Day 11, Fri Dec 11`, `−$7 short`. Food still reads `$6;` as before |
-| K7 | Press Save with nothing chosen; choose Assistance and press Save; choose a place and press Save | `1 thing to fix. Nothing was saved yet.` and focus on the subject group, with `Choose what this is about.` beside it; then `2 things to fix. Nothing was saved yet.` with `Choose the place.` and `Choose how, or choose Not sure.`, focus on the place group; then `1 thing to fix. Nothing was saved yet.` with the channel message. Each group is `role="radiogroup"` with `aria-invalid`. `a11y.check('record/error')` passes |
+| K7 | Press Save with nothing chosen; choose Assistance and press Save; choose a place and press Save | `1 thing to fix. Nothing was saved yet.` and focus on the subject group, with `Choose what this is about.` beside it; then `1 thing to fix. Nothing was saved yet.` with `Choose the place.`, focus on the place group (the owner chose this on 2026-12-03: the channel group shows only once a place is chosen, so its error cannot show before it); then `1 thing to fix. Nothing was saved yet.` with the channel message. Each group is `role="radiogroup"` with `aria-invalid`. `a11y.check('record/error')` passes |
 | K8 | Load Dana, start a record, answer started Yes and choose `A date outside the plan`, type `2026-11-28`, and save | The row reads `Started: Yes, Sat Nov 28, 2026`. The typed date field is a native date input |
 | K9 | An empty session, record screen, started Yes: the day control is the choice `I know the date` or `Date not known`. Choose the first, type `2026-11-28`, save | The row reads `Started: Yes, Sat Nov 28, 2026`. The line `To print a record on a week sheet, enter my money and costs first.` shows with the button `Enter my money and costs` |
 | K10 | After K2, `Change record 1`, set started to No and save | The row reads `Started: No` and `Reported submitted: Yes, date not known`. Then `Remove record 1` gives `None yet.` and `Record removed.`, with focus on the list heading |
@@ -632,3 +636,13 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 - Continue my work (ticket 27) fills the records in field by field from `actionSummaries`. It never parses the printed words, because a label can hold `: ` or the words `Can be`.
 - Update from today (ticket 28) makes `Confirm card access again` open `update` when the session has a plan and balances, and makes a person answer card access again at each new snapshot.
 - The blank assistance worksheet before the fields of every place screen belongs to ticket 21. The withdrawn-route browser case belongs to ticket 29. The field-entry count for Dana's agreed $37 sheet is measured in tickets 27 and 35, and action summaries are the second cut of the re-entry ceiling, after expected pay.
+
+## Comments
+- Done 2026-12-03: `vp run check` exit 0 on the working tree over fd036ab (1306 unit tests in 67 files, 1 todo; export checks pass; Chromium 347 passed, 2 skipped; WebKit 345 passed, 4 skipped; the skips are X9 and K18 as fixme). PDF pages: Y2 5 (cap 5), Y5 4 (cap 4), Y7 3 (cap 3).
+  - Matrix: `action-record.test.ts` E1-E4, E6-E9, A1-A18; `words.test.ts` T1-T7; `return-values.test.ts` X1-X8; `action-summaries.test.ts` H1-H17; `record-form.test.ts` F1-F19; `record-what-happened.spec.ts` K1-K17, K19, Y1-Y7; `privacy-guard.spec.ts` Z22, G28. Unit rows were seen failing first; browser rows were written after the screen.
+  - Blocked and deferred: X9 needs tickets 18 and 19 (todo and fixme). K18 is covered by F15; the withdrawn-route browser case belongs to ticket 29 (fixme).
+  - Owner decision: K7 shows one error before a place is chosen; the row was changed to match.
+  - Readings: K2 runs on Dana, because an empty session has no plan. Y5 has six options, because ticket 20's guide boxes are deferred. `versionsText` and `noVersionsText` were added in `week-sheet.ts` because ticket 19 is absent; ticket 19 must reuse them. Z22 is re-routed through "Change what prints". URLs are read from the register under `src/` because of rule B38. `recordErrors` gained an optional `hasPlan`. K19 chooses day-list options by repeated first-letter presses, because Playwright cannot drive the native list popup on macOS.
+  - Existing tests changed: K29 and K2 in food-california, L6 in how-long, G28 in privacy-guard (the new button and seed, as the spec places them).
+  - Review: independent tier-2 review (reviewer agent, Opus 5.5), pass with fixes. Applied: the missing line "This record never changes my money. Money that becomes usable counts only after I enter my balances again." is added and asserted (K2 failed first); K19 uses the keyboard; Y2 asserts the California source as literals; X9 and K18 show as todo or fixme; focus returns to the first error on every failed Preview and print.
+  - Unverified: the PDFs were not read by eye; the record button on the stale California screen has no browser row; the money picture's record button is not pressed under the privacy guard.

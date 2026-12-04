@@ -5,12 +5,25 @@ export { countyCardSheet } from './county-card'
 export { routeCardSheet } from './route-card'
 export { foodChecklistSheet } from './food-checklist'
 export { describeUnhandled } from './describe-unhandled'
+export {
+  actionLabel,
+  actionSummariesSection,
+  routeVersions,
+  actionSummariesHeading,
+  actionSummariesIntro,
+  actionSummariesClosing,
+  cardReturnLabel,
+  unlistedPlaceLabel,
+  nextStepHeadingPrefix,
+} from './action-summaries'
 export { defaultRequestWording, timingRequestSheet } from './timing-request-sheet'
 export {
   checkLine,
   hasRequest,
   requestBranches,
   returnLines,
+  noVersionsText,
+  versionsText,
   weekSheet,
   weekSheetFigures,
   withdrawalNotCounted,

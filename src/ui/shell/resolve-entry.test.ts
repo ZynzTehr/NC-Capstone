@@ -84,7 +84,7 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, about, enter, routes, food, sheet, copy, examples, picture, request, clear and week-sheet', () => {
+  test('this build registers start, about, enter, routes, food, sheet, copy, examples, picture, request, record, clear and week-sheet', () => {
     expect(Object.keys(screens).toSorted()).toEqual([
       'about',
       'clear',
@@ -93,6 +93,7 @@ describe('the closed screen list', () => {
       'examples',
       'food',
       'picture',
+      'record',
       'request',
       'routes',
       'sheet',
@@ -102,6 +103,7 @@ describe('the closed screen list', () => {
     expect(screens.start?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
     expect(screens.about?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
     expect(screens.routes?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(screens.record?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
     expect(screens.food?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
     expect(screens.sheet?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
     expect(screens.copy?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
@@ -113,6 +115,7 @@ describe('the closed screen list', () => {
     expect(screens.copy?.canShow(blank)).toBe(true)
     expect(screens.start?.title).toBe('Start')
     expect(screens.about?.title).toBe('About and limits')
+    expect(screens.record?.title).toBe('Record what happened')
   })
 })
 

@@ -343,6 +343,7 @@ test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
       countyList(page),
       page.getByRole('heading', { level: 2, name: 'Food needed before benefits arrive' }),
       page.getByRole('button', { name: 'Print the food checklist', exact: true }),
+      page.getByRole('button', { name: 'Record what happened', exact: true }),
       page.getByRole('heading', { level: 2, name: 'Official sources' }),
       page.getByRole('button', { name: 'Choose a different place', exact: true }),
     ].map(async (locator) => (await locator.boundingBox())?.y ?? -1),
@@ -993,6 +994,7 @@ test('K29 Somewhere else is as before, with its new chooser line and nothing of 
   await expect(main(page).locator('button')).toHaveText([
     'Print this route card',
     'Print the food checklist',
+    'Record what happened',
     'Choose a different place',
   ])
   await expect(

@@ -10,6 +10,7 @@ import { foodCanShow } from '../screens/food/can-show'
 import { Money } from '../screens/money/money'
 import { Preview } from '../screens/preview/preview'
 import { copyCanShow, sheetCanShow } from '../screens/preview/build-sheet'
+import { RecordScreen } from '../screens/record/record'
 import { RequestScreen } from '../screens/request/request'
 import { requestCanShow } from '../screens/request/request-form'
 import { Routes } from '../screens/routes/routes'
@@ -57,6 +58,7 @@ export const screens: Registry = {
     canShow: (memory) => toForecastInput(memory.session) !== null,
     Component: Money,
   },
+  record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
   request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
   about: { id: 'about', title: 'About and limits', canShow: () => true, Component: About },

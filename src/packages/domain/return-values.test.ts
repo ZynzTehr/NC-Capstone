@@ -18,6 +18,7 @@ import type { ReturnValues } from './return-values'
 import { emptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
 import type {
+  ActionInput,
   Amount,
   CardAccess,
   Command,
@@ -871,5 +872,147 @@ describe('returnLineNumbers', () => {
     expect(absent.next).toBe(13)
     expect(empty.timing).toEqual([])
     expect(empty.next).toBe(13)
+  })
+})
+
+const withoutIdAndNote = (record: Session['actionRecords'][number]) => {
+  const { id: _id, note: _note, ...rest } = record
+  return rest
+}
+
+describe('rows X1 to X8 of ticket 22: action records in the return values', () => {
+  const unknownDay = { kind: 'unknown' } as const
+  const none = { reported: false, on: unknownDay } as const
+  const help = (over: Partial<ActionInput> = {}): ActionInput => ({
+    subject: 'assistance',
+    routeId: 'california',
+    channel: 'online',
+    started: { reported: true, on: { kind: 'known', date: '2026-12-02' } },
+    submitted: { reported: true, on: unknownDay },
+    evidenceHeld: false,
+    verificationRequested: none,
+    response: none,
+    issued: 'unknown',
+    usable: 'unknown',
+    access: 'notApplicable',
+    note: null,
+    ...over,
+  })
+  const card = (): ActionInput => ({
+    subject: 'cardBalanceReturn',
+    routeId: null,
+    channel: null,
+    started: none,
+    submitted: { reported: true, on: unknownDay },
+    evidenceHeld: false,
+    verificationRequested: none,
+    response: none,
+    issued: 'unknown',
+    usable: 'no',
+    access: 'unavailable',
+    note: null,
+  })
+  const withBoth = (): Session =>
+    run(danaExampleSession, { type: 'addAction', action: help() }, { type: 'addAction', action: card() })
+  const TEN_KEYS = [
+    'card',
+    'cardAccess',
+    'cash',
+    'costs',
+    'countedOn',
+    'countedTime',
+    'income',
+    'planLength',
+    'planStart',
+    'withdrawals',
+  ]
+
+  it('X1 two chosen records are lines 13 and 14', () => {
+    const session = withBoth()
+    const values = toReturnValues(session, { actionIds: ['a5', 'a6'] })
+    const entries = values?.actionSummaries
+    expect(entries).toHaveLength(2)
+    expect(entries?.map((e) => e.line)).toEqual([13, 14])
+    const [first, second] = session.actionRecords
+    expect(entries?.[0]).toEqual({ line: 13, ...withoutIdAndNote(first!) })
+    expect(entries?.[1]).toEqual({ line: 14, ...withoutIdAndNote(second!) })
+  })
+
+  it('X2 no chosen record means no actionSummaries key', () => {
+    const session = withBoth()
+    expect(Object.keys(toReturnValues(session) ?? {}).toSorted()).toEqual(TEN_KEYS)
+    expect(Object.keys(toReturnValues(session, { actionIds: [] }) ?? {}).toSorted()).toEqual(TEN_KEYS)
+    expect(Object.keys(toReturnValues(session, {}) ?? {}).toSorted()).toEqual(TEN_KEYS)
+  })
+
+  it('X3 chosen records come in session order and an unknown id is ignored', () => {
+    const entries = toReturnValues(withBoth(), { actionIds: ['a6', 'a9', 'a5'] })?.actionSummaries
+    expect(entries?.map((e) => [e.line, e.subject])).toEqual([
+      [13, 'assistance'],
+      [14, 'cardBalanceReturn'],
+    ])
+  })
+
+  it('X4 the values rebuild the two records and the same forecast', () => {
+    const values = toReturnValues(withBoth(), { actionIds: ['a5', 'a6'] })
+    if (values === null) throw new Error('no values')
+    const again = fromReturnValues(values)
+    if (!again.ok) throw new Error('rebuild rejected')
+    const [first, second] = withBoth().actionRecords
+    expect(again.session.actionRecords).toEqual([
+      { ...first!, note: null },
+      { ...second!, note: null },
+    ])
+    expect(again.session.actionRecords.map((r) => r.id)).toEqual(['a5', 'a6'])
+    const result = forecastOf(again.session)
+    expect(day(result, 7).combined).toEqual({ kind: 'complete', cents: 3300 })
+    expect(day(result, 11).combined).toEqual({ kind: 'complete', cents: -700 })
+    expect(day(result, 14).combined).toEqual({ kind: 'complete', cents: -3700 })
+    expect(again.session.dayOneLocked).toBe(true)
+  })
+
+  it('X5 a note never reaches the values and is not rebuilt', () => {
+    const session = run(danaExampleSession, {
+      type: 'addAction',
+      action: help({ note: 'Ask about the paper form' }),
+    })
+    const values = toReturnValues(session, { actionIds: ['a5'] })
+    if (values === null) throw new Error('no values')
+    expect(JSON.stringify(values)).not.toContain('Ask about the paper form')
+    const again = fromReturnValues(values)
+    if (!again.ok) throw new Error('rebuild rejected')
+    expect(again.session.actionRecords[0]?.note).toBeNull()
+  })
+
+  it('X6 an entry with no route is rejected on its own line', () => {
+    const values = toReturnValues(run(danaExampleSession, { type: 'addAction', action: help() }), {
+      actionIds: ['a5'],
+    })
+    if (values === null || values.actionSummaries === undefined) throw new Error('no values')
+    const [entry] = values.actionSummaries
+    const broken: ReturnValues = { ...values, actionSummaries: [{ ...entry!, routeId: null }] }
+    expect(fromReturnValues(broken)).toEqual({
+      ok: false,
+      errors: [{ line: 13, rejection: { kind: 'actionRouteInvalid' } }],
+    })
+  })
+
+  it('X7 a session with records and no plan has no values', () => {
+    const session = run(emptySession, { type: 'addAction', action: help() })
+    expect(toReturnValues(session, { actionIds: ['a1'] })).toBeNull()
+  })
+
+  it.todo(
+    'X9 reneeConfirmedSession plus a card record: the hardship block is line 11 and the first action line is 12 (blocked by the deferred tickets 18 and 19)',
+  )
+
+  it('X8 a timing request takes line 13 and the first action is 14', () => {
+    const session = run(danaAsked37Session, { type: 'addAction', action: help() })
+    const values = toReturnValues(session, { actionIds: ['a5'] })
+    expect(values?.costs.map((c) => c.line)).toEqual([9, 10, 11, 12])
+    expect(values?.timingRequests).toHaveLength(1)
+    expect(values?.timingRequests?.[0]?.line).toBe(12)
+    expect(returnLineNumbers(values!).timing).toEqual([13])
+    expect(values?.actionSummaries?.[0]?.line).toBe(14)
   })
 })

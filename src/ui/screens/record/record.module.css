@@ -1,0 +1,40 @@
+/* src/ui/screens/record/record.module.css */
+.list {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: var(--edge) solid var(--ink);
+}
+
+.item p {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.itemLabel {
+  font-weight: 700;
+}
+
+.notice {
+  font-weight: 700;
+}
+
+.sectionHeading {
+  margin-top: var(--space-5);
+}
+
+.stacked {
+  display: flex;
+}
+
+.status {
+  display: block;
+  min-height: var(--space-5);
+  margin: var(--space-2) 0 0;
+  font-weight: 700;
+}

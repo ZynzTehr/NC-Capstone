@@ -112,6 +112,49 @@ test('seeded journey', async ({ page, guard, a11y }) => {
     await page.goBack()
     await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
   })
+
+  await guard.step('record a note', async () => {
+    await page.getByRole('button', { name: 'Change what prints', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
+    await page.getByRole('button', { name: 'Record what happened', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Record what happened' })).toBeFocused()
+    const choose = (legend: string, label: string) =>
+      page
+        .getByRole('radiogroup', { name: legend, exact: true })
+        .getByRole('radio', { name: label, exact: true })
+        .check()
+    await choose('What is this about?', 'Applying for help from an agency')
+    await choose('Which place?', 'Somewhere else')
+    await choose('How did I do it?', "Find my state's agency")
+    await page.getByLabel('Note (optional)', { exact: true }).fill('SEED-NOTE-W9')
+    await page.getByRole('button', { name: 'Save this record', exact: true }).click()
+    await expect(page.locator('main output')).toHaveText('Record 1 saved.')
+  })
+  await a11y.check('record/filled')
+  await guard.step('choose the record and its note', async () => {
+    await page.getByRole('button', { name: 'Choose records to print on My week sheet', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
+    const boxes = page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox')
+    const total = await boxes.count()
+    for (let index = 0; index < total; index += 1) await boxes.nth(index).check()
+    await page
+      .getByRole('group', { name: 'Which records print', exact: true })
+      .getByRole('checkbox', { name: "Record 1: Somewhere else, Find my state's agency", exact: true })
+      .check()
+    await page
+      .getByRole('group', { name: 'Which notes print', exact: true })
+      .getByRole('checkbox', { name: 'Note for record 1', exact: true })
+      .check()
+    await page.getByRole('button', { name: 'Preview and print', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
+    await expect(page.getByText('SEED-NOTE-W9', { exact: true })).toBeVisible()
+  })
+  await guard.step('print and copy the record', async () => {
+    await page.getByRole('button', { name: 'Print this sheet', exact: true }).click()
+    await page.getByRole('button', { name: 'Copy by hand instead', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Copy by hand' })).toBeVisible()
+    await expect(page.locator('main')).not.toContainText('SEED-NOTE-W9')
+  })
   expect(page.url()).toBe('http://127.0.0.1:4173/')
 })
 
@@ -318,6 +361,7 @@ test.describe('self-tests', () => {
       ['129.38', 'MTI5LjM4', '12938'],
       ['141.76', 'MTQxLjc2', '14176'],
       ['SEED-WORDS-V2', 'U0VFRC1XT1JEUy1WMg=='],
+      ['SEED-NOTE-W9', 'U0VFRC1OT1RFLVc5'],
     ])
   })
 })

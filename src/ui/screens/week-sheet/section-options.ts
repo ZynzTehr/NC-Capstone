@@ -16,15 +16,25 @@ export const SECTION_OPTIONS: SectionOption[] = [
 ]
 export const START_SECTIONS: WeekSheetSection[] = ['balances', 'costs', 'firstGap', 'returnBlock', 'handwriting']
 
-/** The boxes shown for the session. The box for requests comes directly after First gap, when there is a request. */
+export const ACTION_OPTION: SectionOption = {
+  value: 'actionSummaries',
+  label: 'Action summaries (what I wrote down on Record what happened)',
+}
+
+/** The boxes shown for the session. The box for requests comes directly after First gap, when there is a request.
+ *  The box for action summaries is last, when the session holds a record. */
 export function sectionOptionsFor(session: Session): SectionOption[] {
-  if (!hasRequest(session)) return SECTION_OPTIONS
-  const at = SECTION_OPTIONS.findIndex((option) => option.value === 'firstGap') + 1
-  return [
-    ...SECTION_OPTIONS.slice(0, at),
-    { value: 'requests', label: timingRequestWords.weekOption },
-    ...SECTION_OPTIONS.slice(at),
-  ]
+  const base = SECTION_OPTIONS
+  const withRequest = (() => {
+    if (!hasRequest(session)) return base
+    const at = base.findIndex((option) => option.value === 'firstGap') + 1
+    return [
+      ...base.slice(0, at),
+      { value: 'requests' as const, label: timingRequestWords.weekOption },
+      ...base.slice(at),
+    ]
+  })()
+  return session.actionRecords.length > 0 ? [...withRequest, ACTION_OPTION] : withRequest
 }
 
 /** The boxes ticked when no choice is held. */

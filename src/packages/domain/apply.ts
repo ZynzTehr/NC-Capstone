@@ -10,8 +10,10 @@ import {
   timingInstallmentsRejection,
   timingOriginal,
 } from './timing-request'
-import { MAX_CENTS } from './types'
+import { MAX_ACTIONS, MAX_CENTS, MAX_NOTE_LENGTH } from './types'
 import type {
+  ActionInput,
+  ActionRecord,
   Amount,
   ApplyResult,
   AssignedPocket,
@@ -217,6 +219,43 @@ function storeRequest(session: Session, old: TimingRequest, next: TimingRequest 
   return { ...session, timingRequests, costs }
 }
 
+const ROUTE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const MAX_ROUTE_ID = 40
+
+function validRouteId(value: string): boolean {
+  return value.length <= MAX_ROUTE_ID && ROUTE_ID.test(value)
+}
+
+function findAction(session: Session, id: string): ActionRecord {
+  const found = session.actionRecords.find((record) => record.id === id)
+  if (found === undefined) fail({ kind: 'unknownAction' })
+  return found
+}
+
+const ACTION_DATES = ['started', 'submitted', 'verificationRequested', 'response'] as const
+
+/** Runs the action checks in order and returns the record fields to store. */
+function checkAction(input: ActionInput): ActionInput {
+  if (input.subject === 'assistance') {
+    const { routeId, channel } = input
+    if (routeId === null || !validRouteId(routeId) || (channel !== null && !validRouteId(channel)))
+      fail({ kind: 'actionRouteInvalid' })
+    if (input.access !== 'notApplicable') fail({ kind: 'actionAccessMismatch' })
+  } else {
+    if (input.routeId !== null || input.channel !== null) fail({ kind: 'actionRouteNotAllowed' })
+    if (input.access === 'notApplicable') fail({ kind: 'actionAccessMismatch' })
+  }
+  for (const field of ACTION_DATES) {
+    const fact = input[field]
+    if (!fact.reported && fact.on.kind === 'known') fail({ kind: 'dateWithoutReport', field })
+    if (fact.on.kind === 'known') checkDate(fact.on.date, field)
+  }
+  if (input.responseKind !== undefined && !input.response.reported) fail({ kind: 'responseKindWithoutResponse' })
+  const note = input.note === null ? '' : input.note.trim()
+  if (note.length > MAX_NOTE_LENGTH) fail({ kind: 'noteTooLong' })
+  return { ...deepCopy(input), note: note === '' ? null : note }
+}
+
 function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21): Session {
   checkDate(start, 'start')
   if (session.dayOneLocked) fail({ kind: 'dayOneLocked' })
@@ -373,6 +412,37 @@ function run(session: Session, command: Command): { session: Session; createdId:
     }
     case 'clearIncome':
       return { session: { ...session, income: null }, createdId: null }
+    case 'addAction': {
+      if (session.actionRecords.length >= MAX_ACTIONS) fail({ kind: 'tooManyActions' })
+      const stored = checkAction(command.action)
+      const id = 'a' + session.nextId
+      return {
+        session: {
+          ...session,
+          actionRecords: [...session.actionRecords, { ...stored, id }],
+          nextId: session.nextId + 1,
+        },
+        createdId: id,
+      }
+    }
+    case 'editAction': {
+      const existing = findAction(session, command.id)
+      const stored = checkAction(command.action)
+      return {
+        session: {
+          ...session,
+          actionRecords: session.actionRecords.map((r) => (r.id === existing.id ? { ...stored, id: existing.id } : r)),
+        },
+        createdId: null,
+      }
+    }
+    case 'removeAction': {
+      findAction(session, command.id)
+      return {
+        session: { ...session, actionRecords: session.actionRecords.filter((r) => r.id !== command.id) },
+        createdId: null,
+      }
+    }
     case 'loadExample':
       return {
         session: deepCopy(command.example === 'dana' ? danaExampleSession : reneeExampleSession),

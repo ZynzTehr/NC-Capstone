@@ -23,6 +23,7 @@ import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
+import { recordWords } from '../record/record-words'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import styles from './california-food.module.css'
@@ -168,6 +169,9 @@ export function CaliforniaFood(): ReactElement {
           {printFoodChecklist}
         </button>
       ) : null}
+      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('record')}>
+        {recordWords.title}
+      </button>
       <SourceIndex
         links={onceEach([...(view === null ? [] : view.sourceIndex), ...state.sourceIndex, zipTableSource.link])}
       />

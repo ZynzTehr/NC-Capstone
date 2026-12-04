@@ -4,6 +4,8 @@ import { addDays } from './dates'
 import { emptySession } from './session'
 import { findTimingRequest, installmentsInEffect, sameInstallments } from './timing-request'
 import type {
+  ActionId,
+  ActionRecord,
   Amount,
   ApplyResult,
   AssignedPocket,
@@ -19,8 +21,11 @@ import type {
   LocalDate,
   PermittedMethod,
   Rejection,
+  ReportedFact,
+  ResponseKind,
   Session,
   TimingStatus,
+  Tri,
 } from './types'
 
 export type ReturnSchedule =
@@ -55,6 +60,26 @@ export type ReturnTimingRequest = {
   inEffect: ReturnInstallment[]
 }
 
+/** One chosen action record on the return block. `line` is this entry's own printed number. It is not a cost line.
+ *  It has no id and no note. */
+export type ReturnAction = {
+  line: number
+  subject: ActionRecord['subject']
+  routeId: string | null
+  channel: string | null
+  started: ReportedFact
+  submitted: ReportedFact
+  evidenceHeld: boolean
+  verificationRequested: ReportedFact
+  response: ReportedFact
+  responseKind?: ResponseKind
+  issued: Tri
+  usable: Tri
+  access: CardAccess | 'notApplicable'
+}
+/** The parts the person chose to print. */
+export type ChosenParts = { actionIds?: readonly ActionId[] }
+
 export type ReturnValues = {
   planStart: LocalDate // line 1
   planLength: 14 | 21 // line 2
@@ -67,6 +92,7 @@ export type ReturnValues = {
   income: IncomeExpectation | null // line 8
   costs: ReturnCost[] // lines 9 and on, numbered from 9
   timingRequests?: ReturnTimingRequest[] // absent when the session has no request
+  actionSummaries?: ReturnAction[] // absent when no record is chosen
 }
 
 export type ReturnError = { line: number; rejection: Rejection }
@@ -128,8 +154,26 @@ function costLines(
   }))
 }
 
-/** Null when the session has no plan or no snapshot. */
-export function toReturnValues(session: Session): ReturnValues | null {
+function actionEntry(record: ActionRecord, line: number): ReturnAction {
+  return {
+    line,
+    subject: record.subject,
+    routeId: record.routeId,
+    channel: record.channel,
+    started: copy(record.started),
+    submitted: copy(record.submitted),
+    evidenceHeld: record.evidenceHeld,
+    verificationRequested: copy(record.verificationRequested),
+    response: copy(record.response),
+    ...(record.responseKind === undefined ? {} : { responseKind: record.responseKind }),
+    issued: record.issued,
+    usable: record.usable,
+    access: record.access,
+  }
+}
+
+/** Null when the session has no plan or no snapshot. `chosen` names the action records that print. */
+export function toReturnValues(session: Session, chosen: ChosenParts = {}): ReturnValues | null {
   const { plan, snapshot } = session
   if (plan === null || snapshot === null) return null
   const hasCard = snapshot.card.amount.kind !== 'notApplicable'
@@ -163,7 +207,7 @@ export function toReturnValues(session: Session): ReturnValues | null {
     })
   }
   timingRequests.sort((a, b) => a.line - b.line)
-  return {
+  const values: ReturnValues = {
     planStart: plan.start,
     planLength: plan.lengthDays,
     countedOn: snapshot.asOf,
@@ -176,6 +220,10 @@ export function toReturnValues(session: Session): ReturnValues | null {
     costs: copy(costs),
     ...(timingRequests.length > 0 ? { timingRequests: copy(timingRequests) } : {}),
   }
+  const picked = session.actionRecords.filter((record) => (chosen.actionIds ?? []).includes(record.id))
+  if (picked.length === 0) return values
+  const first = returnLineNumbers(values).next
+  return { ...values, actionSummaries: picked.map((record, index) => actionEntry(record, first + index)) }
 }
 
 export type ReturnLineNumbers = { timing: number[]; next: number }
@@ -297,6 +345,11 @@ export function fromReturnValues(values: ReturnValues): FromReturnResult {
   if (values.income !== null) {
     const set = send({ type: 'setIncome', income: copy(values.income) })
     if (!set.ok) errors.push({ line: 8, rejection: set.rejection })
+  }
+  for (const entry of (values.actionSummaries ?? []).toSorted((a, b) => a.line - b.line)) {
+    const { line, ...fields } = entry
+    const added = send({ type: 'addAction', action: { ...copy(fields), note: null } })
+    if (!added.ok) errors.push({ line, rejection: added.rejection })
   }
   if (errors.length > 0) return failed()
   send({ type: 'lockDayOne' })

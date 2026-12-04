@@ -1,9 +1,10 @@
 // src/packages/sheets/week-sheet.ts
 // The filled week sheet. It is built from the session alone, reads no clock and changes nothing.
-import { timingRequestWords } from '../content/index'
+import { register, timingRequestWords, type Register } from '../content/index'
 import {
   cardAccessWords,
   dayLabel,
+  describeAction,
   describeCost,
   describeHowLong,
   describeInstallments,
@@ -27,7 +28,10 @@ import {
   toForecastInput,
   toReturnValues,
   unresolvedWords,
+  type ActionId,
+  type ActionRecord,
   type Amount,
+  type ChosenParts,
   type CostId,
   type CalendarGrid,
   type ForecastResult,
@@ -40,15 +44,27 @@ import {
   type ReturnValues,
   type Session,
 } from '../domain'
+import { actionLabel, actionSummariesSection, routeVersions } from './action-summaries'
 import { handwritingSection } from './blank-week-sheet'
 import { describeUnhandled } from './describe-unhandled'
-import type { Block, CalendarCell, Cell, FieldRow, NumberedLine, SheetFooter, SheetModel, SheetSection } from './types'
+import type {
+  Block,
+  CalendarCell,
+  Cell,
+  ContentVersion,
+  FieldRow,
+  NumberedLine,
+  SheetFooter,
+  SheetModel,
+  SheetSection,
+} from './types'
 
 export type WeekSheetSection =
   | 'balances'
   | 'costs'
   | 'firstGap'
   | 'requests'
+  | 'actionSummaries'
   | 'returnBlock'
   | 'handwriting'
   | 'applicationSummary'
@@ -58,9 +74,21 @@ export type WeekSheetOptions = {
   sections: WeekSheetSection[]
   /** Read only when 'applicationSummary' is in sections. */
   applicationFacts: ApplicationFact[]
+  /** The action records the person chose to print. Read only when 'actionSummaries' is in sections and for the return block. */
+  actionIds?: ActionId[]
+  /** The chosen records whose notes print. */
+  noteIds?: ActionId[]
 }
 /** number is '' for a line that is not numbered. */
 export type ReturnLine = { number: string; label: string; value: string }
+
+export const noVersionsText = 'None used on this sheet'
+/** Each version as `<id>, version <n>`, joined by `; `. With none, `noVersionsText`. */
+export function versionsText(versions: readonly ContentVersion[]): string {
+  return versions.length === 0
+    ? noVersionsText
+    : versions.map((entry) => `${entry.id}, version ${entry.version}`).join('; ')
+}
 
 /** A kind this file does not handle is a compile error here, and an error at run time. */
 function unreachable(value: never): never {
@@ -89,8 +117,8 @@ type Facts = {
 }
 
 /** The facts for the session with the given forecast result, or null when there are no return values. */
-function factsWith(session: Session, result: ForecastResult): Facts | null {
-  const values = toReturnValues(session)
+function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts = {}): Facts | null {
+  const values = toReturnValues(session, chosen)
   const input = toForecastInput(session)
   if (values === null || input === null) return null
   const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
@@ -114,9 +142,9 @@ function factsWith(session: Session, result: ForecastResult): Facts | null {
   }
 }
 
-function factsOf(session: Session): Facts | null {
+function factsOf(session: Session, chosen: ChosenParts = {}): Facts | null {
   const input = toForecastInput(session)
-  return input === null ? null : factsWith(session, forecast(input))
+  return input === null ? null : factsWith(session, forecast(input), chosen)
 }
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
@@ -175,7 +203,7 @@ function checkText(facts: Facts, dated = false): string {
   return `${endLabel(facts, dated)}: ${end}. First short day: ${firstShortText(facts, dated)}.`
 }
 
-function linesOf(facts: Facts): ReturnLine[] {
+function linesOf(facts: Facts, versions: readonly ContentVersion[], from: Register): ReturnLine[] {
   const { values, plan } = facts
   const lines: ReturnLine[] = [
     { number: '1', label: 'Plan start, Day 1', value: withYear(values.planStart) },
@@ -215,15 +243,24 @@ function linesOf(facts: Facts): ReturnLine[] {
       value: describeTimingRequest(block, plan),
     })
   })
-  lines.push({ number: '', label: 'Source versions', value: 'None used on this sheet' })
+  values.actionSummaries?.forEach((entry) => {
+    lines.push({ number: String(entry.line), label: actionLabel(entry, from), value: describeAction(entry, plan) })
+  })
+  lines.push({ number: '', label: 'Source versions', value: versionsText(versions) })
   lines.push({ number: '', label: 'Check', value: checkText(facts) })
   return lines
 }
 
-/** The numbered and unnumbered lines of the return block, or null when there are no return values. */
-export function returnLines(session: Session): ReturnLine[] | null {
-  const facts = factsOf(session)
-  return facts === null ? null : linesOf(facts)
+/** The numbered and unnumbered lines of the return block, or null when there are no return values. `versions` is the
+ *  footer's final list, `chosen` the parts the person chose and `from` the register the place labels come from. */
+export function returnLines(
+  session: Session,
+  versions: readonly ContentVersion[] = [],
+  chosen: ChosenParts = {},
+  from: Register = register,
+): ReturnLine[] | null {
+  const facts = factsOf(session, chosen)
+  return facts === null ? null : linesOf(facts, versions, from)
 }
 
 /** The sentence pair that lets a later re-entry be compared with this sheet, or null. */
@@ -547,24 +584,43 @@ function requestsSection(facts: Facts): SheetSection {
   return section('requests', timingRequestWords.weekHeading, blocks)
 }
 
-/** The filled week sheet, or null when there are no return values. `footer` is put in the model unchanged. */
-export function weekSheet(session: Session, options: WeekSheetOptions, footer: SheetFooter): SheetModel | null {
-  const facts = factsOf(session)
+/** The versions of the footer with the route versions of the chosen records after them. The footer passed in is returned
+ *  as it is when nothing is added. */
+function footerWith(footer: SheetFooter, chosen: readonly ActionRecord[], from: Register): SheetFooter {
+  const added = routeVersions(chosen, from).filter((entry) => !footer.versions.some((held) => held.id === entry.id))
+  return added.length === 0 ? footer : { ...footer, versions: [...footer.versions, ...added] }
+}
+
+/** The filled week sheet, or null when there are no return values. `footer` is put in the model with the route versions
+ *  of the chosen records after its own. `from` is the register the places and their next steps come from. */
+export function weekSheet(
+  session: Session,
+  options: WeekSheetOptions,
+  footer: SheetFooter,
+  from: Register = register,
+): SheetModel | null {
+  const actionIds = options.actionIds ?? []
+  const facts = factsOf(session, { actionIds })
   if (facts === null) return null
+  const chosen = session.actionRecords.filter((record) => actionIds.includes(record.id))
+  const finalFooter = footerWith(footer, chosen, from)
   const wanted = (id: WeekSheetSection): boolean => options.sections.includes(id)
   const sections: SheetSection[] = [planSection(facts)]
   if (wanted('balances')) sections.push(balancesSection(facts, session))
   if (wanted('costs')) sections.push(costsSection(facts))
   if (wanted('firstGap')) sections.push(firstGapSection(facts))
   if (wanted('requests') && hasRequest(session)) sections.push(requestsSection(facts))
+  if (wanted('actionSummaries') && chosen.length > 0) {
+    sections.push(actionSummariesSection(chosen, facts.plan, options.noteIds ?? [], footer.printDate, from))
+  }
   if (wanted('applicationSummary')) sections.push(applicationSection(facts, options.applicationFacts))
-  if (wanted('returnBlock')) sections.push(returnBlockSection(linesOf(facts)))
+  if (wanted('returnBlock')) sections.push(returnBlockSection(linesOf(facts, finalFooter.versions, from)))
   if (wanted('handwriting')) sections.push(handwritingSection())
   return {
     kind: 'weekSheet',
     title: 'My week sheet',
     fictional: session.fictional !== null,
-    footer,
+    footer: finalFooter,
     pages: null,
     sections,
   }

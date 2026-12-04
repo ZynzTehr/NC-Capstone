@@ -20,6 +20,7 @@ import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
+import { recordWords } from '../record/record-words'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import { CaliforniaFood } from './california-food'
@@ -144,6 +145,9 @@ export function Food(): ReactElement {
               {printFoodChecklist}
             </button>
           ) : null}
+          <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('record')}>
+            {recordWords.title}
+          </button>
         </>
       )}
       {result === null ? null : <SourceIndex links={result.sourceIndex} />}
