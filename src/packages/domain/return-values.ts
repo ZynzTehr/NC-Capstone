@@ -2,6 +2,7 @@
 import { apply } from './apply'
 import { addDays } from './dates'
 import { emptySession } from './session'
+import { findTimingRequest, installmentsInEffect, sameInstallments } from './timing-request'
 import type {
   Amount,
   ApplyResult,
@@ -13,11 +14,13 @@ import type {
   DailyLast,
   DatedCost,
   IncomeExpectation,
+  Installment,
   IssuerRelation,
   LocalDate,
   PermittedMethod,
   Rejection,
   Session,
+  TimingStatus,
 } from './types'
 
 export type ReturnSchedule =
@@ -40,6 +43,18 @@ export type ReturnCost = {
   issuer: IssuerRelation
 }
 
+export type ReturnInstallment = { on: LocalDate; cents: Cents; paid: boolean }
+
+/** One block for each request, on the cost's line. */
+export type ReturnTimingRequest = {
+  line: number // the line of the COST the request names. Not the number the block prints on the sheet; ticket 17's returnLineNumbers gives that
+  status: TimingStatus
+  proposed: Installment[] // one or two
+  /** The installments in effect for the status, each with its paid mark: the original for drafted, asked,
+   *  refused and noAnswer, the proposed ones for agreedInFull, the agreed ones for agreedInPart. */
+  inEffect: ReturnInstallment[]
+}
+
 export type ReturnValues = {
   planStart: LocalDate // line 1
   planLength: 14 | 21 // line 2
@@ -51,6 +66,7 @@ export type ReturnValues = {
   withdrawals: ReturnWithdrawal[] // line 7: empty when no withdrawal has a line
   income: IncomeExpectation | null // line 8
   costs: ReturnCost[] // lines 9 and on, numbered from 9
+  timingRequests?: ReturnTimingRequest[] // absent when the session has no request
 }
 
 export type ReturnError = { line: number; rejection: Rejection }
@@ -68,7 +84,17 @@ function copy<T>(value: T): T {
   return result
 }
 
-function costLines(cost: DatedCost, asOf: LocalDate, planEnd: LocalDate): Omit<ReturnCost, 'line'>[] {
+/** True when a request names the cost, so its line stays on paper even when its date is marked paid. */
+function keepsLine(session: Session, costId: string): boolean {
+  return findTimingRequest(session, costId) !== undefined
+}
+
+function costLines(
+  cost: DatedCost,
+  asOf: LocalDate,
+  planEnd: LocalDate,
+  keepLine: boolean,
+): Omit<ReturnCost, 'line'>[] {
   const common = {
     label: cost.label,
     amount: onPaper(cost.amount),
@@ -80,7 +106,7 @@ function costLines(cost: DatedCost, asOf: LocalDate, planEnd: LocalDate): Omit<R
   const { schedule } = cost
   if (schedule.kind === 'once') {
     if (schedule.on.kind === 'unknown') return [{ ...common, schedule: { kind: 'noDate' } }]
-    if (cost.paid.includes(schedule.on.date)) return []
+    if (!keepLine && cost.paid.includes(schedule.on.date)) return []
     return [{ ...common, schedule: { kind: 'once', on: schedule.on.date } }]
   }
   const lastDay = schedule.last.kind === 'date' ? schedule.last.date : planEnd
@@ -114,9 +140,29 @@ export function toReturnValues(session: Session): ReturnValues | null {
           .filter((w) => !w.reflected && w.on >= snapshot.asOf)
           .map((w) => ({ on: w.on, cashReceived: w.cashReceived, fee: onPaper(w.fee) }))
       : []
-  const costs: ReturnCost[] = session.costs
-    .flatMap((cost) => costLines(cost, snapshot.asOf, planEnd))
-    .map((cost, index) => ({ ...cost, line: FIRST_COST_LINE + index }))
+  const costs: ReturnCost[] = []
+  const lineOfCost = new Map<string, number>()
+  for (const cost of session.costs) {
+    for (const entry of costLines(cost, snapshot.asOf, planEnd, keepsLine(session, cost.id))) {
+      const line = FIRST_COST_LINE + costs.length
+      costs.push({ ...entry, line })
+      lineOfCost.set(cost.id, line)
+    }
+  }
+  const timingRequests: ReturnTimingRequest[] = []
+  for (const request of session.timingRequests) {
+    const line = lineOfCost.get(request.costId)
+    const cost = session.costs.find((c) => c.id === request.costId)
+    if (line === undefined || cost === undefined)
+      throw new RangeError('toReturnValues: the request for ' + request.costId + ' names a cost with no line on paper')
+    timingRequests.push({
+      line,
+      status: request.status,
+      proposed: request.proposed.map((i) => ({ on: i.on, cents: i.cents })),
+      inEffect: installmentsInEffect(request).map((i) => ({ ...i, paid: cost.paid.includes(i.on) })),
+    })
+  }
+  timingRequests.sort((a, b) => a.line - b.line)
   return {
     planStart: plan.start,
     planLength: plan.lengthDays,
@@ -128,7 +174,34 @@ export function toReturnValues(session: Session): ReturnValues | null {
     withdrawals: copy(withdrawals),
     income: copy(session.income),
     costs: copy(costs),
+    ...(timingRequests.length > 0 ? { timingRequests: copy(timingRequests) } : {}),
   }
+}
+
+/** Sends one request block. Returns the first rejection, or null when the block was rebuilt. */
+function sendTimingBlock(
+  block: ReturnTimingRequest,
+  costId: string,
+  send: (command: Command) => ApplyResult,
+  stored: () => Session,
+): Rejection | null {
+  const asInstallments = block.inEffect.map((i) => ({ on: i.on, cents: i.cents }))
+  const commands: Command[] = [{ type: 'addTimingRequest', costId, proposed: copy(block.proposed) }]
+  if (block.status === 'agreedInPart') commands.push({ type: 'setTimingAgreedInPart', costId, agreed: asInstallments })
+  else if (block.status !== 'drafted') commands.push({ type: 'setTimingStatus', costId, status: block.status })
+  for (const command of commands) {
+    const sent = send(command)
+    if (!sent.ok) return sent.rejection
+  }
+  const request = findTimingRequest(stored(), costId)
+  if (request === undefined || !sameInstallments(installmentsInEffect(request), asInstallments))
+    return { kind: 'timingInstallmentShape' }
+  for (const entry of block.inEffect) {
+    if (!entry.paid) continue
+    const marked = send({ type: 'markPaid', costId, on: entry.on })
+    if (!marked.ok) return marked.rejection
+  }
+  return null
 }
 
 /** Builds a session by sending commands through apply. No session is returned when any line is rejected. */
@@ -167,6 +240,8 @@ export function fromReturnValues(values: ReturnValues): FromReturnResult {
     const moved = send({ type: 'replaceSnapshot', asOf: values.countedOn, snapshot })
     if (!moved.ok) errors.push({ line: 3, rejection: moved.rejection })
   }
+  const idOfLine = new Map<number, string>()
+  const rejectedLines = new Set<number>()
   for (const cost of values.costs.toSorted((a, b) => a.line - b.line)) {
     const schedule: Session['costs'][number]['schedule'] =
       cost.schedule.kind === 'daily'
@@ -187,7 +262,20 @@ export function fromReturnValues(values: ReturnValues): FromReturnResult {
         issuer: cost.issuer,
       },
     })
-    if (!added.ok) errors.push({ line: cost.line, rejection: added.rejection })
+    if (!added.ok) {
+      errors.push({ line: cost.line, rejection: added.rejection })
+      rejectedLines.add(cost.line)
+    } else if (added.createdId !== null) idOfLine.set(cost.line, added.createdId)
+  }
+  for (const block of values.timingRequests ?? []) {
+    if (rejectedLines.has(block.line)) continue
+    const costId = idOfLine.get(block.line)
+    if (costId === undefined) {
+      errors.push({ line: block.line, rejection: { kind: 'unknownCost' } })
+      continue
+    }
+    const rejection = sendTimingBlock(block, costId, send, () => session)
+    if (rejection !== null) errors.push({ line: block.line, rejection })
   }
   for (const w of values.withdrawals) {
     const added = send({

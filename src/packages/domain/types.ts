@@ -190,6 +190,11 @@ export type Command =
   | { type: 'editWithdrawal'; id: WithdrawalId; withdrawal: WithdrawalInput } // built in ticket 05
   | { type: 'removeWithdrawal'; id: WithdrawalId } // built in ticket 05
   | { type: 'setWithdrawalReflected'; id: WithdrawalId; reflected: boolean } // built in ticket 05
+  | { type: 'addTimingRequest'; costId: CostId; proposed: Installment[] }
+  | { type: 'editTimingRequest'; costId: CostId; proposed: Installment[] }
+  | { type: 'setTimingStatus'; costId: CostId; status: TimingStatus }
+  | { type: 'setTimingAgreedInPart'; costId: CostId; agreed: Installment[] }
+  | { type: 'removeTimingRequest'; costId: CostId }
   | { type: 'setIncome'; income: IncomeExpectation }
   | { type: 'clearIncome' }
   | { type: 'loadExample'; example: ExampleId }
@@ -237,6 +242,18 @@ export type Rejection =
   | { kind: 'withdrawalCardNotUsable' } // used from ticket 05
   | { kind: 'reflectedNotAnswered' } // used from ticket 05
   | { kind: 'reflectedFixedByDate' } // used from ticket 05
+  | { kind: 'timingKindNotAllowed' }
+  | { kind: 'timingCostDaily' }
+  | { kind: 'timingAmountUnknown' }
+  | { kind: 'timingDateUnknown' }
+  | { kind: 'timingRequestExists' }
+  | { kind: 'unknownTimingRequest' }
+  | { kind: 'timingInstallmentShape' }
+  | { kind: 'timingLaterNotAfter' }
+  | { kind: 'timingTotalMismatch' }
+  | { kind: 'timingAgreedMissing' }
+  | { kind: 'timingRequestAgreed' }
+  | { kind: 'costHasRequest' }
 
 export type ApplyResult =
   | { ok: true; session: Session; createdId: string | null }

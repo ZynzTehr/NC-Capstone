@@ -3,21 +3,31 @@ import { dayOf } from './plan-window'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import { emptySession } from './session'
 import { assertNever } from './assert-never'
+import {
+  findTimingRequest,
+  installmentsInEffect,
+  sameInstallments,
+  timingInstallmentsRejection,
+  timingOriginal,
+} from './timing-request'
 import { MAX_CENTS } from './types'
 import type {
   Amount,
   ApplyResult,
   AssignedPocket,
   Command,
+  CostId,
   CostInput,
   DatedCost,
   FieldName,
+  Installment,
   LocalDate,
   MoneySnapshot,
   PlanWindow,
   Rejection,
   Session,
   SnapshotInput,
+  TimingRequest,
   Withdrawal,
   WithdrawalInput,
 } from './types'
@@ -170,6 +180,43 @@ function checkWithdrawal(session: Session, input: WithdrawalInput): Omit<Withdra
   return { on: input.on, cashReceived: input.cashReceived, fee: deepCopy(input.fee), reflected }
 }
 
+function findRequest(session: Session, costId: CostId): TimingRequest {
+  const found = findTimingRequest(session, costId)
+  if (found === undefined) fail({ kind: 'unknownTimingRequest' })
+  return found
+}
+
+function copyInstallments(list: readonly Installment[]): Installment[] {
+  return list.map((i) => ({ on: i.on, cents: i.cents }))
+}
+
+/** True when the edit changes the amount, the date or the kind of a cost that has a request. */
+function changesTimedTerms(existing: DatedCost, input: CostInput): boolean {
+  const sameAmount =
+    input.amount.kind === 'known' && existing.amount.kind === 'known' && input.amount.cents === existing.amount.cents
+  const sameDate =
+    input.schedule.kind === 'once' &&
+    input.schedule.on.kind === 'known' &&
+    existing.schedule.kind === 'once' &&
+    existing.schedule.on.kind === 'known' &&
+    input.schedule.on.date === existing.schedule.on.date
+  return !(sameAmount && sameDate && input.kind === 'voluntaryHousehold')
+}
+
+/** Replaces or removes one request. The cost's paid marks are cleared when the installments in effect change. */
+function storeRequest(session: Session, old: TimingRequest, next: TimingRequest | null): Session {
+  const before = installmentsInEffect(old)
+  const after = next === null ? [{ on: old.original.on, cents: old.original.cents }] : installmentsInEffect(next)
+  const timingRequests =
+    next === null
+      ? session.timingRequests.filter((r) => r.costId !== old.costId)
+      : session.timingRequests.map((r) => (r.costId === old.costId ? next : r))
+  const costs = sameInstallments(before, after)
+    ? session.costs
+    : session.costs.map((c) => (c.id === old.costId ? { ...c, paid: [] } : c))
+  return { ...session, timingRequests, costs }
+}
+
 function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21): Session {
   checkDate(start, 'start')
   if (session.dayOneLocked) fail({ kind: 'dayOneLocked' })
@@ -233,9 +280,15 @@ function run(session: Session, command: Command): { session: Session; createdId:
     }
     case 'editCost': {
       const existing = findCost(session, command.id)
+      const hasRequest = findTimingRequest(session, existing.id) !== undefined
+      if (hasRequest && changesTimedTerms(existing, command.cost)) fail({ kind: 'costHasRequest' })
       const stored = checkCost(session, command.cost)
       const dates = new Set(occurrenceDates(stored, session.plan))
-      const edited: DatedCost = { ...stored, id: existing.id, paid: existing.paid.filter((d) => dates.has(d)) }
+      const edited: DatedCost = {
+        ...stored,
+        id: existing.id,
+        paid: hasRequest ? existing.paid : existing.paid.filter((d) => dates.has(d)),
+      }
       return {
         session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? edited : c)) },
         createdId: null,
@@ -243,12 +296,16 @@ function run(session: Session, command: Command): { session: Session; createdId:
     }
     case 'removeCost': {
       findCost(session, command.id)
+      if (findTimingRequest(session, command.id) !== undefined) fail({ kind: 'costHasRequest' })
       return { session: { ...session, costs: session.costs.filter((c) => c.id !== command.id) }, createdId: null }
     }
     case 'markPaid': {
       const existing = findCost(session, command.costId)
       checkDate(command.on, 'on')
-      if (!occurrenceDates(existing, session.plan).includes(command.on)) fail({ kind: 'notAnOccurrence' })
+      const request = findTimingRequest(session, existing.id)
+      const markable =
+        request === undefined ? occurrenceDates(existing, session.plan) : installmentsInEffect(request).map((i) => i.on)
+      if (!markable.includes(command.on)) fail({ kind: 'notAnOccurrence' })
       const paid = [...new Set([...existing.paid, command.on])].toSorted()
       return {
         session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? { ...c, paid } : c)) },
@@ -262,6 +319,50 @@ function run(session: Session, command: Command): { session: Session; createdId:
         session: { ...session, costs: session.costs.map((c) => (c.id === existing.id ? { ...c, paid } : c)) },
         createdId: null,
       }
+    }
+    case 'addTimingRequest': {
+      const cost = findCost(session, command.costId)
+      const original = timingOriginal(cost)
+      if (!original.ok) fail(original.rejection)
+      if (findTimingRequest(session, cost.id) !== undefined) fail({ kind: 'timingRequestExists' })
+      const rejection = timingInstallmentsRejection(original.original, command.proposed)
+      if (rejection !== null) fail(rejection)
+      const request: TimingRequest = {
+        costId: cost.id,
+        original: original.original,
+        proposed: copyInstallments(command.proposed),
+        agreedInPart: null,
+        status: 'drafted',
+      }
+      return { session: { ...session, timingRequests: [...session.timingRequests, request] }, createdId: null }
+    }
+    case 'editTimingRequest': {
+      const existing = findRequest(session, command.costId)
+      if (existing.status === 'agreedInFull') fail({ kind: 'timingRequestAgreed' })
+      const rejection = timingInstallmentsRejection(existing.original, command.proposed)
+      if (rejection !== null) fail(rejection)
+      const next: TimingRequest = { ...existing, proposed: copyInstallments(command.proposed) }
+      return { session: storeRequest(session, existing, next), createdId: null }
+    }
+    case 'setTimingStatus': {
+      const existing = findRequest(session, command.costId)
+      if (command.status === 'agreedInPart' && existing.agreedInPart === null) fail({ kind: 'timingAgreedMissing' })
+      return { session: storeRequest(session, existing, { ...existing, status: command.status }), createdId: null }
+    }
+    case 'setTimingAgreedInPart': {
+      const existing = findRequest(session, command.costId)
+      const rejection = timingInstallmentsRejection(existing.original, command.agreed)
+      if (rejection !== null) fail(rejection)
+      const next: TimingRequest = {
+        ...existing,
+        agreedInPart: copyInstallments(command.agreed),
+        status: 'agreedInPart',
+      }
+      return { session: storeRequest(session, existing, next), createdId: null }
+    }
+    case 'removeTimingRequest': {
+      const existing = findRequest(session, command.costId)
+      return { session: storeRequest(session, existing, null), createdId: null }
     }
     case 'setIncome': {
       const { income } = command

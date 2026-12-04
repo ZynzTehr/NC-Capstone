@@ -1,5 +1,15 @@
 // src/packages/domain/fixtures.ts
-import type { Amount, DateValue, DatedCost, ForecastInput, LocalDate, Session, Cents } from './types'
+import type {
+  Amount,
+  Cents,
+  DateValue,
+  DatedCost,
+  ForecastInput,
+  Installment,
+  LocalDate,
+  Session,
+  TimingStatus,
+} from './types'
 
 const known = (cents: Cents): Amount => ({ kind: 'known', cents })
 const on = (date: LocalDate): DateValue => ({ kind: 'known', date })
@@ -210,7 +220,7 @@ export const reneeReturnDay9End: ForecastInput = {
   confirmedTerms: confirmed15,
 }
 
-// Sessions, for the scenarios that need no request. Tickets 16 and 18 add the request scenarios.
+// Sessions, for the scenarios that need no request. The timing request scenarios are at the end of the file; ticket 18 adds the hardship ones.
 const base: Session = {
   fictional: null,
   plan: { start: START, lengthDays: 14 },
@@ -261,3 +271,30 @@ export const danaPreWithdrawalCardFoodSession: Session = {
   costs: [{ ...food, assigned: 'card' }, bus, { ...contact, assigned: 'card' }, contribution],
   nextId: 5,
 }
+
+const withTimingRequest = (
+  proposed: Installment[],
+  agreedInPart: Installment[] | null,
+  status: TimingStatus,
+): Session => ({
+  ...danaExampleSession,
+  timingRequests: [{ costId: 'c4', original: { on: '2026-12-05', cents: 6000 }, proposed, agreedInPart, status }],
+})
+const split20 = (): Installment[] => [
+  { on: '2026-12-05', cents: 4000 },
+  { on: '2026-12-15', cents: 2000 },
+]
+const split37 = (): Installment[] => [
+  { on: '2026-12-05', cents: 2300 },
+  { on: '2026-12-15', cents: 3700 },
+]
+const moveAll = (): Installment[] => [{ on: '2026-12-15', cents: 6000 }]
+
+export const danaDrafted20Session: Session = withTimingRequest(split20(), null, 'drafted')
+export const danaAsked37Session: Session = withTimingRequest(split37(), null, 'asked')
+export const danaRefused37Session: Session = withTimingRequest(split37(), null, 'refused')
+export const danaNoAnswer37Session: Session = withTimingRequest(split37(), null, 'noAnswer')
+export const danaAgreed20Session: Session = withTimingRequest(split20(), null, 'agreedInFull')
+export const danaAgreed37Session: Session = withTimingRequest(split37(), null, 'agreedInFull')
+export const danaMovedAllSession: Session = withTimingRequest(moveAll(), null, 'agreedInFull')
+export const danaPartAgreed20Session: Session = withTimingRequest(split37(), split20(), 'agreedInPart')

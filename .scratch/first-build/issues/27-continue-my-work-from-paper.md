@@ -677,3 +677,6 @@ The spec, the PRD, `DESIGN.md` and the owner's decisions do not settle these. Th
 ## Questions for the owner
 
 None stop the ticket. Every default above stands unless the owner says otherwise.
+
+## Comments
+- Note 2026-12-03 from the ticket 16 review: if a timing-request block is left off the paper, the kept once-cost line comes back as a plain past cost and the forecast drops it (for Dana, the $37 owed on 12-15 would be lost silently). The domain cannot detect a missing block, so this form should make a missing block visible to the person, for example by asking whether the line had a request.

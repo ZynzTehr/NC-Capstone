@@ -1,6 +1,7 @@
+import { effectiveInstallmentsOf } from './timing-request'
 import type { ForecastInput, Session } from './types'
 
-/** Null when there is no plan or no snapshot. Income, action records and requests never reach the result. */
+/** Null when there is no plan or no snapshot. Income and action records never reach the result. */
 export function toForecastInput(session: Session): ForecastInput | null {
   const { plan, snapshot } = session
   if (plan === null || snapshot === null) return null
@@ -9,7 +10,7 @@ export function toForecastInput(session: Session): ForecastInput | null {
     snapshot: { asOf: snapshot.asOf, cash: snapshot.cash, card: snapshot.card },
     costs: session.costs,
     withdrawals: session.withdrawals,
-    effectiveInstallments: [],
+    effectiveInstallments: effectiveInstallmentsOf(session),
     confirmedTerms: [],
   }
 }

@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { apply } from './apply'
 import {
+  danaAgreed37Session,
+  danaAsked37Session,
   danaExampleSession,
+  danaMovedAllSession,
+  danaPartAgreed20Session,
   danaPreWithdrawalCardFoodSession,
   danaPreWithdrawalSession,
+  danaReturnDay7End,
+  danaReturnDay7Mid,
   reneeExampleSession,
 } from './fixtures'
 import { forecast } from './forecast'
@@ -11,7 +17,16 @@ import { fromReturnValues, toReturnValues } from './return-values'
 import type { ReturnValues } from './return-values'
 import { emptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
-import type { Amount, CardAccess, Command, CostInput, ForecastResult, Session, SnapshotInput } from './types'
+import type {
+  Amount,
+  CardAccess,
+  Command,
+  CostInput,
+  ForecastInput,
+  ForecastResult,
+  Session,
+  SnapshotInput,
+} from './types'
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
 const START = '2026-12-01'
@@ -588,6 +603,242 @@ describe('return values', () => {
     ]
     for (const s of [danaExampleSession, reneeExampleSession]) {
       expect(Object.keys(requireValues(s)).toSorted()).toEqual(keys)
+    }
+  })
+})
+
+const split37 = [
+  { on: '2026-12-05', cents: 2300 },
+  { on: '2026-12-15', cents: 3700 },
+]
+const day7End = (): Session =>
+  run(
+    danaAgreed37Session,
+    { type: 'replaceSnapshot', asOf: '2026-12-07', snapshot: snap(known(3200), known(3800)) },
+    { type: 'markPaid', costId: 'c1', on: '2026-12-07' },
+    { type: 'markPaid', costId: 'c2', on: '2026-12-07' },
+    { type: 'markPaid', costId: 'c3', on: START },
+    { type: 'markPaid', costId: 'c4', on: '2026-12-05' },
+  )
+const day7Mid = (): Session =>
+  run(
+    danaAgreed37Session,
+    { type: 'replaceSnapshot', asOf: '2026-12-07', snapshot: snap(known(3600), known(3800)) },
+    { type: 'markPaid', costId: 'c1', on: '2026-12-07' },
+    { type: 'markPaid', costId: 'c3', on: START },
+    { type: 'markPaid', costId: 'c4', on: '2026-12-05' },
+  )
+/** The same rule as normalize, for a forecast input that is not a session. */
+const normalizeInput = (input: ForecastInput, result: ForecastResult): unknown =>
+  normalize(
+    {
+      ...danaExampleSession,
+      snapshot: { ...input.snapshot, time: null },
+      costs: input.costs,
+      withdrawals: input.withdrawals,
+    },
+    result,
+  )
+const failures = (values: ReturnValues) => {
+  const result = fromReturnValues(values)
+  if (result.ok) throw new Error('expected errors')
+  return result.errors
+}
+const block = (values: ReturnValues) => {
+  const found = values.timingRequests?.[0]
+  if (found === undefined) throw new Error('no block')
+  return found
+}
+const withBlock = (over: Partial<NonNullable<ReturnValues['timingRequests']>[number]>): ReturnValues => {
+  const values = requireValues(day7End())
+  return { ...values, timingRequests: [{ ...block(values), ...over }] }
+}
+
+describe('requests on paper (rows T)', () => {
+  it('T1 Day 7 end with an agreed $37 deferral', () => {
+    const v = requireValues(day7End())
+    expect(v.countedOn).toBe('2026-12-07')
+    expect(v.costs).toMatchObject([
+      { line: 9, label: 'Food', schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } } },
+      { line: 10, label: 'Bus', schedule: { kind: 'daily', first: '2026-12-08', last: { kind: 'planEnd' } } },
+      { line: 11, label: 'Family contribution', amount: known(6000), schedule: { kind: 'once', on: '2026-12-05' } },
+    ])
+    expect(v.timingRequests).toEqual([
+      {
+        line: 11,
+        status: 'agreedInFull',
+        proposed: split37,
+        inEffect: [
+          { on: '2026-12-05', cents: 2300, paid: true },
+          { on: '2026-12-15', cents: 3700, paid: false },
+        ],
+      },
+    ])
+  })
+
+  it('T2 Day 7 end round trips to the printed return state', () => {
+    const session = day7End()
+    const again = expectRoundTrip(session)
+    const r = forecastOf(again)
+    expect(r.usableTotal).toEqual({ kind: 'complete', cents: 7000 })
+    expect(day(r, 7).combined).toEqual({ kind: 'complete', cents: 7000 })
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: 0 })
+    expect(r.firstShortDay).toBeNull()
+    expect(r.owedLater).toEqual([{ costId: 'c3', on: '2026-12-15', amount: known(3700) }])
+    expect(normalize(again, r)).toEqual(normalizeInput(danaReturnDay7End, forecast(danaReturnDay7End)))
+  })
+
+  it('T3 mid-day Day 7 round trips to the printed return state', () => {
+    const session = day7Mid()
+    expect(requireValues(session).costs[1]).toMatchObject({
+      label: 'Bus',
+      schedule: { kind: 'daily', first: '2026-12-07', last: { kind: 'planEnd' } },
+    })
+    const again = expectRoundTrip(session)
+    const r = forecastOf(again)
+    expect(r.usableTotal).toEqual({ kind: 'complete', cents: 7400 })
+    expect(day(r, 7).combined).toEqual({ kind: 'complete', cents: 7000 })
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: 0 })
+    expect(r.owedLater).toEqual([{ costId: 'c3', on: '2026-12-15', amount: known(3700) }])
+    expect(normalize(again, r)).toEqual(normalizeInput(danaReturnDay7Mid, forecast(danaReturnDay7Mid)))
+  })
+
+  it('T4 a refused or asked request keeps the line of a paid original', () => {
+    const session = run(danaAsked37Session, { type: 'markPaid', costId: 'c4', on: '2026-12-05' })
+    const v = requireValues(session)
+    expect(v.costs.map((c) => [c.line, c.label])).toEqual([
+      [9, 'Food'],
+      [10, 'Bus'],
+      [11, 'Contact'],
+      [12, 'Family contribution'],
+    ])
+    expect(v.timingRequests).toEqual([
+      { line: 12, status: 'asked', proposed: split37, inEffect: [{ on: '2026-12-05', cents: 6000, paid: true }] },
+    ])
+    const r = forecastOf(expectRoundTrip(session))
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: 2300 })
+    expect(r.owedLater).toEqual([])
+  })
+
+  it('T5 a full move', () => {
+    const v = requireValues(danaMovedAllSession)
+    expect(v.timingRequests).toEqual([
+      {
+        line: 12,
+        status: 'agreedInFull',
+        proposed: [{ on: '2026-12-15', cents: 6000 }],
+        inEffect: [{ on: '2026-12-15', cents: 6000, paid: false }],
+      },
+    ])
+    const r = forecastOf(expectRoundTrip(danaMovedAllSession))
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: 2300 })
+    expect(r.owedLater).toEqual([{ costId: 'c4', on: '2026-12-15', amount: known(6000) }])
+  })
+
+  it('T6 an agreed part round trips, and a refusal loses the kept part on paper', () => {
+    const v = requireValues(danaPartAgreed20Session)
+    expect(block(v).inEffect).toEqual([
+      { on: '2026-12-05', cents: 4000, paid: false },
+      { on: '2026-12-15', cents: 2000, paid: false },
+    ])
+    const part = forecastOf(expectRoundTrip(danaPartAgreed20Session))
+    expect(day(part, 14).combined).toEqual({ kind: 'complete', cents: -1700 })
+    expect(part.firstShortDay).toEqual({ day: 13, date: '2026-12-13', cents: -700 })
+    expect(part.owedLater).toEqual([{ costId: 'c4', on: '2026-12-15', amount: known(2000) }])
+
+    const refused = run(danaPartAgreed20Session, { type: 'setTimingStatus', costId: 'c4', status: 'refused' })
+    expect(block(requireValues(refused)).inEffect).toEqual([{ on: '2026-12-05', cents: 6000, paid: false }])
+    const again = expectRoundTrip(refused)
+    expect(again.timingRequests[0]?.agreedInPart).toBeNull()
+    expect(refused.timingRequests[0]?.agreedInPart).not.toBeNull()
+    expect(again.timingRequests).not.toEqual(refused.timingRequests)
+    const r = forecastOf(again)
+    expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: -3700 })
+    expect(r.firstShortDay).toEqual({ day: 11, date: '2026-12-11', cents: -700 })
+  })
+
+  it('T6b a request that names a cost with no line stops the print instead of vanishing', () => {
+    const orphan: Session = {
+      ...danaAsked37Session,
+      timingRequests: [{ ...danaAsked37Session.timingRequests[0]!, costId: 'c99' }],
+    }
+    expect(() => toReturnValues(orphan)).toThrow(RangeError)
+    expect(() => toReturnValues(orphan)).toThrow(/c99/)
+  })
+
+  it('T7 a session with no request has no timingRequests key', () => {
+    for (const s of [
+      danaExampleSession,
+      reneeExampleSession,
+      danaPreWithdrawalSession,
+      danaPreWithdrawalCardFoodSession,
+    ]) {
+      expect('timingRequests' in requireValues(s)).toBe(false)
+    }
+  })
+
+  it('T8 a block that names a daily cost', () => {
+    expect(failures(withBlock({ line: 9 }))).toEqual([{ line: 9, rejection: { kind: 'timingKindNotAllowed' } }])
+  })
+
+  it('T9 a block on a line with no cost, and two blocks on one line', () => {
+    expect(failures(withBlock({ line: 99 }))).toEqual([{ line: 99, rejection: { kind: 'unknownCost' } }])
+    const values = requireValues(day7End())
+    const twice = { ...values, timingRequests: [block(values), block(values)] }
+    expect(failures(twice)).toEqual([{ line: 11, rejection: { kind: 'timingRequestExists' } }])
+    const mixed = { ...values, timingRequests: [{ ...block(values), line: 99 }, block(values), block(values)] }
+    expect(failures(mixed)).toEqual([
+      { line: 11, rejection: { kind: 'timingRequestExists' } },
+      { line: 99, rejection: { kind: 'unknownCost' } },
+    ])
+  })
+
+  it('T10 a proposed list that does not total, and installments in effect that do not fit the status', () => {
+    expect(
+      failures(
+        withBlock({
+          proposed: [
+            { on: '2026-12-05', cents: 2300 },
+            { on: '2026-12-15', cents: 3600 },
+          ],
+        }),
+      ),
+    ).toEqual([{ line: 11, rejection: { kind: 'timingTotalMismatch' } }])
+    expect(failures(withBlock({ inEffect: [{ on: '2026-12-05', cents: 6000, paid: true }] }))).toEqual([
+      { line: 11, rejection: { kind: 'timingInstallmentShape' } },
+    ])
+  })
+
+  it('T11 a cost line that addCost rejected adds no error for its block', () => {
+    const values = requireValues(day7End())
+    const costs = values.costs.map((c) => (c.line === 11 ? { ...c, label: '' } : c))
+    expect(failures({ ...values, costs })).toEqual([{ line: 11, rejection: { kind: 'labelEmpty' } }])
+  })
+
+  it('T12 an agreed part that does not total, and installments in effect that do not fit the status', () => {
+    const wrongPart = [
+      { on: '2026-12-05', cents: 4000, paid: false },
+      { on: '2026-12-15', cents: 1900, paid: false },
+    ]
+    const asProposed = split37.map((i) => ({ ...i, paid: false }))
+    expect(failures(withBlock({ status: 'agreedInPart', inEffect: wrongPart }))).toEqual([
+      { line: 11, rejection: { kind: 'timingTotalMismatch' } },
+    ])
+    expect(failures(withBlock({ status: 'asked', inEffect: asProposed }))).toEqual([
+      { line: 11, rejection: { kind: 'timingInstallmentShape' } },
+    ])
+    expect(failures(withBlock({ status: 'drafted', inEffect: asProposed }))).toEqual([
+      { line: 11, rejection: { kind: 'timingInstallmentShape' } },
+    ])
+  })
+
+  it('T13 an empty or missing list of requests rebuilds none', () => {
+    const values = requireValues(day7End())
+    const { timingRequests: _dropped, ...without } = values
+    for (const v of [{ ...values, timingRequests: [] }, without]) {
+      const result = fromReturnValues(v)
+      if (!result.ok) throw new Error('not ok')
+      expect(result.session.timingRequests).toEqual([])
     }
   })
 })

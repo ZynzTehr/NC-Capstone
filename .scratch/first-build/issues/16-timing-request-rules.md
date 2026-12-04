@@ -4,7 +4,11 @@
 
 **Blocked by:** 03, 05
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-03
+
+**Baseline:** 6cf2c1dc5f7c954dfaf2a75742b5e1b120ca1be4
 
 **Phase:** 3
 
@@ -12,25 +16,25 @@
 
 **Decision references:** spec Requests (timing request), Forecast rules, Domain model, Module layout (frozen contracts), Sheets and print (the return block table, the request block row), Open Points (a cost that has a request; one-time costs only; a past deferred installment); PRD FR04a, FR06, AC4, AC7, the Dana fixture; product invariants 1, 3 and 4; review finding F109; owner decision 9 of 2026-12-01 (requests join the return values).
 
-- [ ] `apply` accepts five new commands: `addTimingRequest`, `editTimingRequest`, `setTimingStatus`, `setTimingAgreedInPart` and `removeTimingRequest`, with the checks and effects written under Commands. Every rejection is a typed kind from the list under Types added to `types.ts`, and a rejection returns the same session object.
-- [ ] A request is accepted only for a one-time `voluntaryHousehold` cost with a known amount of at least $1 and a known date. A daily cost, any other kind, an unknown or not-entered amount, a $0 amount and an unknown date are each a typed rejection with the session untouched.
-- [ ] A `courtOrdered` or `uncertain` cost is rejected with `timingKindNotAllowed` and keeps its date and amount.
-- [ ] There is one request per cost. A second `addTimingRequest` on the same cost is rejected with `timingRequestExists`.
-- [ ] A split is two installments: the first on the original date and the second on one later date. A full move is one installment on a later date. In both, each installment is at least $1, the later date is after the original date, and the installments total the original amount, or the command is rejected.
-- [ ] Original, proposed and effective installments are separate. While the status is `drafted`, `asked`, `refused` or `noAnswer` the original terms are in effect and `toForecastInput` adds nothing for the cost.
-- [ ] `agreedInFull` makes the proposed installments effective. `agreedInPart` makes the agreed installments the person enters effective, under the same shape and total rules.
-- [ ] Any status can follow any other. The proposed installments and the agreed-in-part installments are kept when the status moves away and back.
-- [ ] `effectiveInstallmentsOf(session)` in `timing-request.ts` builds the list and `toForecastInput` fills `effectiveInstallments` with it: one entry for each request whose status is `agreedInFull` or `agreedInPart`. The forecast replaces the cost's own occurrence with them once, so the later payment is never charged in addition to the full original.
-- [ ] An installment after the plan end is listed as owed later and stays out of the end balance.
-- [ ] While a cost has a request, `apply` rejects `editCost` that changes its amount, date or kind, and rejects `removeCost`, with `costHasRequest`, until the request is removed. Other edits to the cost are accepted and keep its paid marks.
-- [ ] A paid mark on a cost that has a request must fall on an installment in effect. The marks are cleared whenever the installments in effect change, so a mark never changes meaning.
-- [ ] `ReturnValues` gains the optional field `timingRequests`. `toReturnValues` keeps the line of a one-time cost that a request names even when its date is marked paid, and writes one request block for each request. `fromReturnValues` rebuilds the requests through `apply`. The round trip holds for every request scenario below, including Dana's Day 7 end and mid-day returns.
-- [ ] The request scenarios are added to the fixtures as sessions. Every expected value in a test is a literal from the PRD's Dana table, or worked by hand in this ticket, and is never edited to fit the code.
-- [ ] Anything added to a contract frozen in ticket 03 or 05 is an addition. A rename, a removal or a change of meaning stops the ticket, which asks the owner.
-- [ ] A request is named by its cost id alone, and the rule under Which request a screen shows holds: no domain value says which request is current, so the answer after Back and Forward depends on the session and the cost id only. Rows N1 and N2 pass.
-- [ ] Nothing here writes to storage, an address or a request, and no person-facing word is added. The existing suites `apply`, `forecast-fixtures`, `payment-methods`, `card-access`, `return-values` and `week-sheet` pass with no expected value changed.
-- [ ] Named check: unit `timing-request` passes in `vp run check`, with a row for a full move (E8, E9) and a row for a split (E3, E4).
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] `apply` accepts five new commands: `addTimingRequest`, `editTimingRequest`, `setTimingStatus`, `setTimingAgreedInPart` and `removeTimingRequest`, with the checks and effects written under Commands. Every rejection is a typed kind from the list under Types added to `types.ts`, and a rejection returns the same session object.
+- [x] A request is accepted only for a one-time `voluntaryHousehold` cost with a known amount of at least $1 and a known date. A daily cost, any other kind, an unknown or not-entered amount, a $0 amount and an unknown date are each a typed rejection with the session untouched.
+- [x] A `courtOrdered` or `uncertain` cost is rejected with `timingKindNotAllowed` and keeps its date and amount.
+- [x] There is one request per cost. A second `addTimingRequest` on the same cost is rejected with `timingRequestExists`.
+- [x] A split is two installments: the first on the original date and the second on one later date. A full move is one installment on a later date. In both, each installment is at least $1, the later date is after the original date, and the installments total the original amount, or the command is rejected.
+- [x] Original, proposed and effective installments are separate. While the status is `drafted`, `asked`, `refused` or `noAnswer` the original terms are in effect and `toForecastInput` adds nothing for the cost.
+- [x] `agreedInFull` makes the proposed installments effective. `agreedInPart` makes the agreed installments the person enters effective, under the same shape and total rules.
+- [x] Any status can follow any other. The proposed installments and the agreed-in-part installments are kept when the status moves away and back.
+- [x] `effectiveInstallmentsOf(session)` in `timing-request.ts` builds the list and `toForecastInput` fills `effectiveInstallments` with it: one entry for each request whose status is `agreedInFull` or `agreedInPart`. The forecast replaces the cost's own occurrence with them once, so the later payment is never charged in addition to the full original.
+- [x] An installment after the plan end is listed as owed later and stays out of the end balance.
+- [x] While a cost has a request, `apply` rejects `editCost` that changes its amount, date or kind, and rejects `removeCost`, with `costHasRequest`, until the request is removed. Other edits to the cost are accepted and keep its paid marks.
+- [x] A paid mark on a cost that has a request must fall on an installment in effect. The marks are cleared whenever the installments in effect change, so a mark never changes meaning.
+- [x] `ReturnValues` gains the optional field `timingRequests`. `toReturnValues` keeps the line of a one-time cost that a request names even when its date is marked paid, and writes one request block for each request. `fromReturnValues` rebuilds the requests through `apply`. The round trip holds for every request scenario below, including Dana's Day 7 end and mid-day returns.
+- [x] The request scenarios are added to the fixtures as sessions. Every expected value in a test is a literal from the PRD's Dana table, or worked by hand in this ticket, and is never edited to fit the code.
+- [x] Anything added to a contract frozen in ticket 03 or 05 is an addition. A rename, a removal or a change of meaning stops the ticket, which asks the owner.
+- [x] A request is named by its cost id alone, and the rule under Which request a screen shows holds: no domain value says which request is current, so the answer after Back and Forward depends on the session and the cost id only. Rows N1 and N2 pass.
+- [x] Nothing here writes to storage, an address or a request, and no person-facing word is added. The existing suites `apply`, `forecast-fixtures`, `payment-methods`, `card-access`, `return-values` and `week-sheet` pass with no expected value changed.
+- [x] Named check: unit `timing-request` passes in `vp run check`, with a row for a full move (E8, E9) and a row for a split (E3, E4).
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
 
 ## Target files
 
@@ -329,3 +333,6 @@ The by-hand base: the daily costs are $10 a day and Contact is $15 on Day 1, so 
 | Where the list of effective installments is built | In `effectiveInstallmentsOf(session)` in `timing-request.ts`. `toForecastInput` calls it and ticket 26 imports it | One builder means the forecast and the update rules can never disagree. Row F7 proves it matches `toForecastInput` |
 | Where the keep-line rule for a request sits | In `costLines(cost, asOf, planEnd, keepLine)` and the private `keepsLine(session, costId)` in `return-values.ts`. Ticket 19 adds the hardship request to `keepsLine` | Two tickets change the same drop of a paid one-time cost's line, so there is one place to join their conditions |
 | What `line` means on a request block | The line of the cost the request names, not the number the block prints. Ticket 17's `returnLineNumbers` gives the printed number | The block names its cost by line, and `fromReturnValues` reports errors on that line |
+
+## Comments
+- Done 2026-12-03: `vp run check` exit 0 on the working tree over 6cf2c1d (1091 unit tests in 56 files; export checks pass; Chromium 276 passed; WebKit 274 passed, 2 skipped); matrix: `timing-request.test.ts` covers E1-E13, A1-A14, S1-S8, G1-G7, P1-P9, F1-F7 and N1-N2; `return-values.test.ts` covers T1-T13 and T6b; X1 is the check itself. 55 of 60 timing-request tests and 11 of 13 new return-values tests were seen failing first against a stub. E1, G4, G7, P3, F6, T7 and T13 passed before the code because they test existing behaviour. No row was stopped and none needed the deferred tickets 18 to 21 or 29; review: independent tier-2 review (reviewer agent, Opus 5.5), pass. The reviewer recomputed E8-E13 by hand and all match the ticket. Fixes applied: a request whose cost has no paper line now throws instead of being dropped; E5 and E12 assert expected pay changes no figure; E2, S3 and S5 assert the full E3 set; T2/T3 use the input's own snapshot; unverified: no screen yet (ticket 17), so the person-facing wording for the new rejection kinds is not exercised; a timing block left off paper loses the deferred amount, which is noted for ticket 27.
