@@ -1,7 +1,7 @@
 // src/ui/parts/option-row.tsx
-// A row of option buttons that open their fields below the row, one at a time. An option that holds information is green
+// A row of option buttons that open their fields below the whole row, one at a time, so the row never breaks. An option that holds information is green
 // with a check mark and the hidden words "has answers". It holds no state: the screen owns which option is open.
-import { Fragment, type ReactElement, type ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { CHECK_MARK, HAS_ANSWERS, NEEDS_CHANGE } from '../screens/guided/guided-words'
 import styles from './option-row.module.css'
 
@@ -34,6 +34,7 @@ export const optionPanelId = (id: string): string => `g:panel:${id}`
 
 export function OptionRow(props: OptionRowProps): ReactElement {
   const { legend, options, open, onOpen } = props
+  const openOption = options.find((option) => option.id === open)
   return (
     <fieldset className={styles.group}>
       <legend className={styles.legend}>{legend}</legend>
@@ -42,35 +43,34 @@ export function OptionRow(props: OptionRowProps): ReactElement {
           const classes = option.answered ? `${styles.option} ${styles.answered}` : styles.option
           const isOpen = option.id === open
           return (
-            <Fragment key={option.id}>
-              <button
-                type="button"
-                id={optionButtonId(option.id)}
-                className={classes}
-                aria-expanded={isOpen}
-                aria-controls={isOpen ? optionPanelId(option.id) : undefined}
-                onClick={() => onOpen(nextOpen(open, option.id))}
-              >
-                {option.label}
-                {option.answered ? (
-                  <>
-                    <span className={styles.check} aria-hidden="true">
-                      {CHECK_MARK}
-                    </span>
-                    <span className={styles.hidden}> {HAS_ANSWERS}</span>
-                  </>
-                ) : null}
-                {option.error === true ? <span className={styles.flag}> {NEEDS_CHANGE}</span> : null}
-              </button>
-              {isOpen ? (
-                <fieldset id={optionPanelId(option.id)} className={styles.panel} aria-label={option.label}>
-                  {option.panel}
-                </fieldset>
+            <button
+              key={option.id}
+              type="button"
+              id={optionButtonId(option.id)}
+              className={classes}
+              aria-expanded={isOpen}
+              aria-controls={isOpen ? optionPanelId(option.id) : undefined}
+              onClick={() => onOpen(nextOpen(open, option.id))}
+            >
+              {option.label}
+              {option.answered ? (
+                <>
+                  <span className={styles.check} aria-hidden="true">
+                    {CHECK_MARK}
+                  </span>
+                  <span className={styles.hidden}> {HAS_ANSWERS}</span>
+                </>
               ) : null}
-            </Fragment>
+              {option.error === true ? <span className={styles.flag}> {NEEDS_CHANGE}</span> : null}
+            </button>
           )
         })}
       </div>
+      {openOption === undefined ? null : (
+        <fieldset id={optionPanelId(openOption.id)} className={styles.panel} aria-label={openOption.label}>
+          {openOption.panel}
+        </fieldset>
+      )}
     </fieldset>
   )
 }

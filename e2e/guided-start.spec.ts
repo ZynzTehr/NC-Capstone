@@ -747,7 +747,19 @@ test('QB12 by keyboard alone: an option opens with Space, the fields can be type
   await page.keyboard.press('Space')
   await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
   await expect(option(page, 'Release card')).toBeFocused()
-  // The panel follows its button in the page, so one Tab goes from the open button into its first field.
+  // The panel opens below the whole row, so no option is pushed under it: Tab passes the other options, then enters it.
+  const bottoms = await Promise.all(
+    ['Release card', 'Cash', 'Bank account'].map(async (label) => {
+      const box = await option(page, label).boundingBox()
+      return box === null ? Number.POSITIVE_INFINITY : box.y + box.height
+    }),
+  )
+  const panelTop = (await panel(page, 'Release card').boundingBox())?.y ?? 0
+  expect(Math.max(...bottoms)).toBeLessThanOrEqual(panelTop)
+  await pressTab(page)
+  await expect(option(page, 'Cash')).toBeFocused()
+  await pressTab(page)
+  await expect(option(page, 'Bank account')).toBeFocused()
   await pressTab(page)
   await expect(amount(page, 'Money on my release card')).toBeFocused()
   await page.keyboard.type('140')

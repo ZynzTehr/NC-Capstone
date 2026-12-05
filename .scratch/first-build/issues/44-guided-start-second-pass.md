@@ -454,3 +454,5 @@ Proposed, not made. The coordinator edits both.
   - DESIGN.md's date line is widened to name the guided start's date fields.
   - New words: Q24 `Needs a change`, and Q25 `Cost`, `Bill` and `Release card fee` as group names.
   - Unverified: real devices, screen readers, touch hover, and native date pickers.
+
+- 2026-12-05, after Done: the owner saw an open option's fields push the later options below them ("that shouldn't happen"). Decision 3 asked for both "opens its panel below the row" and "Tab goes into the panel", which cannot both hold once a row has options after the open one. The coordinator chose the row, under the owner's standing instruction: the open panel now renders after the whole row of options (`src/ui/parts/option-row.tsx`, and the mockup), focus still stays on the pressed option, and Tab passes the remaining options before it enters the panel. Visual order and Tab order stay the same. QB12 now asserts the panel starts below every option and Tabs through Cash and Bank account into the panel. For the owner at Gate 3.

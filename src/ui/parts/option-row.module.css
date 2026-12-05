@@ -89,12 +89,11 @@
   text-decoration: underline;
 }
 
-/* The fields an option opens, in a box of Enter's own: Field border and radius, no shadow. The panel follows its button
-   in the page, so Tab goes straight into it, and it takes a whole line so it wraps under that button. */
+/* The fields an option opens, in a box of Enter's own: Field border and radius, no shadow. It sits below the whole row
+   of options, so the row stays together; focus stays on the option, and Tab reaches the panel after the row. */
 .panel {
-  flex: 0 0 100%;
   min-width: 0;
-  margin: 0;
+  margin: var(--space-3) 0 0;
   padding: var(--space-4);
   border: var(--edge) solid var(--field-border);
   border-radius: var(--radius);
