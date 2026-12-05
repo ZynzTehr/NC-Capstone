@@ -38,9 +38,13 @@
   font-weight: 700;
 }
 
+.wrap {
+  margin: 0 0 var(--space-4);
+}
+
 .group {
   min-width: 0;
-  margin: 0 0 var(--space-4);
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -65,4 +69,24 @@
   width: 1.5rem;
   height: 1.5rem;
   margin: 0;
+}
+
+/* On a wide screen the box and its ticks sit on one line, and wrap if the room is short. The unit is em, so 200 percent
+   text returns to the stacked layout. */
+@media (min-width: 64em) {
+  .entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  .entry .input {
+    flex: none;
+    width: 10rem;
+  }
+
+  .entry .error {
+    flex-basis: 100%;
+  }
 }

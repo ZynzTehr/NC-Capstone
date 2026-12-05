@@ -56,6 +56,7 @@ export function PermittedChoice(props: {
     <StatusChoice
       id={props.id}
       legend="Can be paid by"
+      across
       options={PERMITTED_ORDER.filter((value) => value !== 'bank' || props.bank || props.value === 'bank').map(
         (value) => ({ value, label: permittedWords[value] }),
       )}
@@ -90,48 +91,58 @@ export function CostFields(props: CostFieldsProps): ReactElement {
   const field = (name: string): string => `${id}:${name}`
   const set = (patch: Partial<CostAnswer>, ...clear: string[]): void =>
     onChange({ ...answer, ...patch }, clear.map(field))
+  const dateTick = (
+    <UnknownDateTick
+      id={field('dateUnknown')}
+      checked={answer.dateUnknown}
+      onChange={(dateUnknown) => set({ dateUnknown }, 'date')}
+    />
+  )
   const fields = (
     <>
-      {named === true ? (
-        <TextField
-          id={field('name')}
-          label={NAME_LABEL}
-          hint={NAME_HINT}
-          value={answer.name}
-          maxLength={60}
-          onChange={(name) => set({ name }, 'name')}
-          error={errors.get(field('name'))}
+      <div className={`${styles.cols} ${named === true ? styles.costNamed : styles.cost}`}>
+        {named === true ? (
+          <TextField
+            id={field('name')}
+            label={NAME_LABEL}
+            hint={NAME_HINT}
+            value={answer.name}
+            maxLength={60}
+            onChange={(name) => set({ name }, 'name')}
+            error={errors.get(field('name'))}
+          />
+        ) : null}
+        <MoneyField
+          id={field('amount')}
+          label={AMOUNT_LABEL}
+          value={answer.amount}
+          allowUnknown
+          onChange={(amount) => set({ amount }, 'amount')}
+          error={errors.get(field('amount'))}
         />
-      ) : null}
-      <MoneyField
-        id={field('amount')}
-        label={AMOUNT_LABEL}
-        value={answer.amount}
-        allowUnknown
-        onChange={(amount) => set({ amount }, 'amount')}
-        error={errors.get(field('amount'))}
-      />
-      <StatusChoice
-        id={field('when')}
-        legend={HOW_OFTEN}
-        options={HOW_OFTEN_ORDER.map((value) => ({ value, label: HOW_OFTEN_OPTIONS[value] }))}
-        value={answer.when}
-        onChange={(value) => set({ when: pick(HOW_OFTEN_ORDER, value) }, 'when', 'first', 'date')}
-        error={errors.get(field('when'))}
-      />
-      {answer.when === 'daily' ? (
-        <DayPicker
-          id={field('first')}
-          label={DATE_LABELS.daily}
-          plan={plan}
-          value={answer.first}
-          onChange={(first) => set({ first }, 'first')}
-          error={errors.get(field('first'))}
+        <StatusChoice
+          id={field('when')}
+          legend={HOW_OFTEN}
+          across
+          options={HOW_OFTEN_ORDER.map((value) => ({ value, label: HOW_OFTEN_OPTIONS[value] }))}
+          value={answer.when}
+          onChange={(value) => set({ when: pick(HOW_OFTEN_ORDER, value) }, 'when', 'first', 'date')}
+          error={errors.get(field('when'))}
         />
-      ) : null}
-      {answer.when === 'monthly' || answer.when === 'once' ? (
-        <>
-          {answer.dateUnknown ? null : (
+        {answer.when === 'daily' ? (
+          <DayPicker
+            id={field('first')}
+            label={DATE_LABELS.daily}
+            plan={plan}
+            value={answer.first}
+            onChange={(first) => set({ first }, 'first')}
+            error={errors.get(field('first'))}
+          />
+        ) : null}
+        {answer.when === 'monthly' || answer.when === 'once' ? (
+          answer.dateUnknown ? (
+            <div>{dateTick}</div>
+          ) : (
             <DateField
               id={field('date')}
               label={DATE_LABELS[answer.when]}
@@ -139,25 +150,24 @@ export function CostFields(props: CostFieldsProps): ReactElement {
               value={answer.date}
               onChange={(date) => set({ date }, 'date')}
               error={errors.get(field('date'))}
-            />
-          )}
-          <UnknownDateTick
-            id={field('dateUnknown')}
-            checked={answer.dateUnknown}
-            onChange={(dateUnknown) => set({ dateUnknown }, 'date')}
+            >
+              {dateTick}
+            </DateField>
+          )
+        ) : null}
+      </div>
+      <div className={styles.foot}>
+        {noWay === true ? null : (
+          <PermittedChoice
+            id={field('permitted')}
+            value={answer.permitted}
+            bank={bank}
+            error={errors.get(field('permitted'))}
+            onChange={(permitted) => set({ permitted }, 'permitted')}
           />
-        </>
-      ) : null}
-      {noWay === true ? null : (
-        <PermittedChoice
-          id={field('permitted')}
-          value={answer.permitted}
-          bank={bank}
-          error={errors.get(field('permitted'))}
-          onChange={(permitted) => set({ permitted }, 'permitted')}
-        />
-      )}
-      {children}
+        )}
+        {children}
+      </div>
     </>
   )
   return legend === undefined ? (

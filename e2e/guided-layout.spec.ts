@@ -1,0 +1,628 @@
+// e2e/guided-layout.spec.ts
+// Browser suite guided-layout: ticket 48. From a width of 64em the guided start uses the room it has: a wider box, every
+// step's options on one line at equal widths, an open option's fields in columns in page order, and a highlight on a
+// field in error. Below 64em nothing changes. The clock is 2026-12-01 noon. Every row runs under the privacy guard.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { expect, test } from './accessibility-fixture.ts'
+import type { Page } from './privacy-guard.ts'
+import { openEnter } from './support/open-enter.ts'
+import {
+  amount,
+  back,
+  fillBill,
+  fillCost,
+  fillIncome,
+  next,
+  openGuided,
+  openOption,
+  option,
+  panel,
+  stepHeading,
+  toStep,
+  typeAmount,
+} from './support/typed-guided.ts'
+import { press } from './support/typed-dana.ts'
+
+const SIZES = [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+] as const
+
+test.use({ viewport: { width: 1280, height: 800 } })
+
+/** The labels of the options of each step, in page order. */
+const STEP_OPTIONS: Record<number, string[]> = {
+  2: ['Release card', 'Cash', 'Bank account'],
+  3: ['Food', 'Bus or transport', 'Add another cost'],
+  4: ['Rent or housing', 'Phone', 'Child support', 'Collection payment', 'Credit card bill', 'Add another bill'],
+  5: ['Pay from a job', 'Social Security or disability', 'Unemployment', 'Other income'],
+}
+
+type Box = { x: number; y: number; width: number; height: number }
+async function boxOf(locator: ReturnType<Page['locator']>): Promise<Box> {
+  const found = await locator.boundingBox()
+  if (found === null) throw new Error('the element has no box')
+  return found
+}
+
+/** The bottom of the primary button of the footer, from the top of the page. */
+async function heightToNext(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const buttons = [...document.querySelectorAll('main button')].filter((b) =>
+      /^(Next|See my money picture|Skip to entering my money)/.test(b.textContent ?? ''),
+    )
+    const button = buttons.at(-1)
+    if (button === undefined) throw new Error('no primary button')
+    return Math.round(button.getBoundingClientRect().bottom + window.scrollY)
+  })
+}
+
+/** Every option of a step is on one row: the same top and height, equal widths to within a pixel, left to right. */
+async function expectOneRowOfEqualOptions(page: Page, labels: string[], where: string): Promise<void> {
+  const boxes = await Promise.all(labels.map((label) => boxOf(option(page, label))))
+  const first = boxes[0]
+  if (first === undefined) throw new Error('no options')
+  for (const [index, box] of boxes.entries()) {
+    expect(Math.abs(box.y - first.y), `${where}: ${labels[index]} top`).toBeLessThanOrEqual(1)
+    expect(Math.abs(box.width - first.width), `${where}: ${labels[index]} width`).toBeLessThanOrEqual(1)
+    expect(Math.abs(box.height - first.height), `${where}: ${labels[index]} height`).toBeLessThanOrEqual(1)
+  }
+  for (let at = 1; at < boxes.length; at += 1) {
+    const before = boxes[at - 1]
+    const here = boxes[at]
+    if (before === undefined || here === undefined) continue
+    expect(here.x, `${where}: ${labels[at]} sits to the right`).toBeGreaterThan(before.x + before.width - 1)
+  }
+}
+
+test('GL1 the options of every step sit on one line at equal widths at 1024, 1280 and 1440 wide', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  for (const step of [2, 3, 4, 5]) {
+    await next(page)
+    for (const size of SIZES) {
+      await page.setViewportSize(size)
+      await expectOneRowOfEqualOptions(page, STEP_OPTIONS[step] ?? [], `${size.width} wide, step ${step}`)
+    }
+  }
+  // The row stays one row with a panel open.
+  await openOption(page, 'Pay from a job')
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    await expectOneRowOfEqualOptions(page, STEP_OPTIONS[5] ?? [], `${size.width} wide, step 5 open`)
+  }
+})
+
+/** One measured case. `fits` is what decision 7 of ticket 48 asks of it: the window at both sizes ('both'), or no limit
+ *  ('none') for several fees, items or bills and for the error state. */
+type Fit = 'both' | 'none'
+type Row = { step: number; what: string; heights: Record<string, number>; fits: Fit }
+
+test('GL2 page heights to the Next button, every step and option, at 1280 by 800 and 1440 by 900', async ({
+  page,
+  a11y,
+}, testInfo) => {
+  test.slow()
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  const rows: Row[] = []
+  const take = async (step: number, what: string, fits: Fit = 'both'): Promise<void> => {
+    const heights: Record<string, number> = {}
+    for (const size of [
+      { width: 1280, height: 800 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(size)
+      heights[`${size.width}x${size.height}`] = await heightToNext(page)
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    rows.push({ step, what, heights, fits })
+  }
+  const scope = (label: string) => panel(page, label)
+
+  await take(1, 'Taking stock')
+  await next(page)
+  await take(2, 'no option open')
+  await openOption(page, 'Release card')
+  await take(2, 'Release card')
+  await openOption(page, 'Cash')
+  await take(2, 'Cash')
+  await openOption(page, 'Bank account')
+  await take(2, 'Bank account')
+  await openOption(page, 'Release card')
+  await press(page, 'Add a card fee')
+  await take(2, 'Release card, one fee', 'none')
+  await press(page, 'Add a card fee')
+  await take(2, 'Release card, two fees', 'none')
+  await press(page, 'Remove Release card')
+
+  await next(page)
+  await take(3, 'no option open')
+  await openOption(page, 'Food')
+  await take(3, 'Food')
+  await fillCost(scope('Food'), { often: 'Every day' })
+  await take(3, 'Food, Every day')
+  await fillCost(scope('Food'), { often: 'Every month' })
+  await take(3, 'Food, Every month')
+  await press(page, 'Remove Food')
+  await openOption(page, 'Bus or transport')
+  await take(3, 'Bus or transport')
+  await openOption(page, 'Add another cost')
+  await take(3, 'Add another cost')
+  await press(page, 'Add one more cost')
+  await take(3, 'Add another cost, two', 'none')
+
+  await next(page)
+  await take(4, 'no option open')
+  for (const label of STEP_OPTIONS[4] ?? []) {
+    await openOption(page, label)
+    await take(4, label)
+  }
+  await press(page, 'Add one more bill')
+  await take(4, 'Add another bill, two', 'none')
+  await openOption(page, 'Rent or housing')
+  await fillBill(scope('Rent or housing'), { amount: '600' })
+  await next(page)
+  await expect(page.getByText(/things? to fix/)).toBeVisible()
+  // An exception: the refusal adds its summary line and a message under each marked field, so this state is taller than the
+  // window by design. Several fees, items or bills are exceptions for the same reason: each adds a row.
+  await take(4, 'Rent or housing with its errors', 'none')
+  await fillBill(scope('Rent or housing'), { due: '2026-12-05', way: 'Cash only' })
+  await next(page)
+  await expect(stepHeading(page, 'Income')).toBeFocused()
+
+  await take(5, 'no option open')
+  for (const label of STEP_OPTIONS[5] ?? []) {
+    await openOption(page, label)
+    await take(5, label)
+  }
+  await next(page)
+  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
+  await take(6, 'Ready to check')
+
+  mkdirSync('artifacts', { recursive: true })
+  writeFileSync(`artifacts/guided-heights-${testInfo.project.name}.json`, `${JSON.stringify(rows, null, 2)}\n`)
+  for (const row of rows) {
+    if (row.fits === 'none') continue
+    for (const [size, height] of Object.entries(row.heights)) {
+      const windowHeight = Number(size.split('x')[1])
+      expect(height, `step ${row.step}, ${row.what}, ${size}`).toBeLessThanOrEqual(windowHeight)
+    }
+  }
+})
+
+const INK = 'rgb(25, 36, 31)'
+const RULE = 'rgb(203, 211, 204)'
+const FIELD_BORDER = 'rgb(111, 123, 115)'
+const FIELD = 'rgb(255, 255, 255)'
+
+/** The focusable controls of an open panel in page order, with their boxes. */
+async function panelStops(page: Page, label: string): Promise<{ name: string; box: Box }[]> {
+  const id = await option(page, label).getAttribute('aria-controls')
+  return page.evaluate((panelId) => {
+    const root = document.getElementById(panelId ?? '')
+    if (root === null) throw new Error('the panel is not on the page')
+    return [...root.querySelectorAll('input, select, button')]
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => {
+        const target =
+          element instanceof HTMLInputElement && (element.type === 'checkbox' || element.type === 'radio')
+            ? (element.labels?.[0] ?? element)
+            : element
+        const rect = target.getBoundingClientRect()
+        return {
+          name: element.getAttribute('aria-label') ?? element.id ?? element.tagName,
+          box: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+        }
+      })
+  }, id)
+}
+
+/** Reading order and screen order agree: from one control to the next, the page never moves left without moving down to
+ *  a new row, and never moves up without moving right to a new column. */
+async function expectPageOrderIsScreenOrder(page: Page, label: string): Promise<void> {
+  const stops = await panelStops(page, label)
+  expect(stops.length, `${label}: controls found`).toBeGreaterThan(2)
+  for (let at = 1; at < stops.length; at += 1) {
+    const a = stops[at - 1]
+    const b = stops[at]
+    if (a === undefined || b === undefined) continue
+    const where = `${label}: ${a.name} then ${b.name}`
+    if (b.box.x < a.box.x - 2)
+      expect(b.box.y, `${where} moves left, so down a row`).toBeGreaterThanOrEqual(a.box.y + a.box.height - 2)
+    if (b.box.y < a.box.y - 2) expect(b.box.x, `${where} moves up, so right a column`).toBeGreaterThan(a.box.x + 2)
+  }
+}
+
+test('GL3 an open bill lays its fields in columns in page order, with Can be paid by below', async ({ page, a11y }) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  await toStep(page, 4, 'Payments I owe')
+  await openOption(page, 'Rent or housing')
+  const rent = panel(page, 'Rent or housing')
+  const amountBox = await boxOf(rent.getByRole('group', { name: 'Amount', exact: true }))
+  const due = await boxOf(rent.getByLabel('Due date', { exact: true }))
+  const often = await boxOf(rent.getByRole('radiogroup', { name: 'How often', exact: true }))
+  const way = await boxOf(rent.getByRole('radiogroup', { name: 'Can be paid by', exact: true }))
+  expect(due.x, 'Due date is right of Amount').toBeGreaterThan(amountBox.x + amountBox.width - 1)
+  expect(often.x, 'How often is right of Due date').toBeGreaterThan(due.x + due.width - 1)
+  expect(Math.abs(often.y - amountBox.y), 'Amount and How often start on one row').toBeLessThan(40)
+  expect(way.y, 'Can be paid by is below the row').toBeGreaterThan(amountBox.y + amountBox.height - 1)
+  expect(way.x, 'Can be paid by starts at the left').toBeLessThan(amountBox.x + 2)
+  // Can be paid by is a horizontal group: its radios sit on one line at this width.
+  const radios = await Promise.all(
+    ['Cash only', 'Card only', 'Cash or card'].map((name) =>
+      boxOf(
+        rent.getByRole('radiogroup', { name: 'Can be paid by', exact: true }).getByRole('radio', { name, exact: true }),
+      ),
+    ),
+  )
+  expect(new Set(radios.map((box) => Math.round(box.y))).size).toBe(1)
+  await expectPageOrderIsScreenOrder(page, 'Rent or housing')
+  await openOption(page, 'Add another bill')
+  await expectPageOrderIsScreenOrder(page, 'Add another bill')
+  await next(page)
+})
+
+test('GL4 the income option puts three fields in one row, and every option keeps page order', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  await toStep(page, 5, 'Income')
+  await openOption(page, 'Pay from a job')
+  const job = panel(page, 'Pay from a job')
+  const expected = await boxOf(job.getByLabel('Day I expect it', { exact: true }))
+  const pay = await boxOf(job.getByRole('group', { name: 'Amount', exact: true }))
+  const usable = await boxOf(job.getByLabel('Day I can use it', { exact: true }))
+  const how = await boxOf(job.getByRole('radiogroup', { name: 'How it will be paid', exact: true }))
+  expect(pay.x).toBeGreaterThan(expected.x + expected.width - 1)
+  expect(usable.x).toBeGreaterThan(pay.x + pay.width - 1)
+  expect(Math.abs(pay.y - expected.y)).toBeLessThan(40)
+  expect(Math.abs(usable.y - expected.y)).toBeLessThan(40)
+  expect(how.y).toBeGreaterThan(expected.y + expected.height - 1)
+  await expectPageOrderIsScreenOrder(page, 'Pay from a job')
+  for (const label of STEP_OPTIONS[5] ?? []) {
+    await openOption(page, label)
+    await expectPageOrderIsScreenOrder(page, label)
+  }
+  await back(page)
+  await back(page)
+  await back(page)
+  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  for (const label of STEP_OPTIONS[2] ?? []) {
+    await openOption(page, label)
+    await expectPageOrderIsScreenOrder(page, label)
+  }
+  // Checking and Savings side by side, and the plan question side by side.
+  await openOption(page, 'Bank account')
+  const checking = await boxOf(amount(page, 'Checking'))
+  const savings = await boxOf(amount(page, 'Savings'))
+  expect(savings.x).toBeGreaterThan(checking.x + checking.width - 1)
+  expect(Math.abs(savings.y - checking.y)).toBeLessThan(2)
+  const lead = await boxOf(page.getByText('Day 1 is today, the day you count this money.', { exact: true }))
+  const end = await boxOf(page.getByLabel('When does this plan end?', { exact: true }))
+  expect(end.x).toBeGreaterThan(lead.x + lead.width - 1)
+  await back(page)
+  await expect(stepHeading(page, 'Taking stock')).toBeFocused()
+})
+
+/** The look of a field in error: a 4 pixel Ink bar on its left and a Rule tint, and no shadow. */
+async function look(
+  page: Page,
+  selector: string,
+): Promise<{ bar: string; barColour: string; tint: string; shadow: string }[]> {
+  return page.locator(selector).evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element)
+      return {
+        bar: style.borderLeftWidth,
+        barColour: style.borderLeftColor,
+        tint: style.backgroundColor,
+        shadow: style.boxShadow,
+      }
+    }),
+  )
+}
+
+for (const size of [
+  { width: 1280, height: 500 },
+  { width: 360, height: 400 },
+]) {
+  test(`GL5 a field in error has the bar and the tint, and reopening a Needs a change option shows them with focus on the option, at ${size.width} wide`, async ({
+    page,
+    a11y,
+  }) => {
+    await page.setViewportSize(size)
+    await openGuided(page)
+    await toStep(page, 4, 'Payments I owe')
+    await openOption(page, 'Rent or housing')
+    await fillBill(panel(page, 'Rent or housing'), { amount: '600' })
+    await next(page)
+    await expect(page.getByText('2 things to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+    const marked = '[data-needs-change]'
+    await expect(page.locator(marked)).toHaveCount(2)
+    for (const found of await look(page, marked)) {
+      expect(found.bar).toBe('4px')
+      expect(found.barColour).toBe(INK)
+      expect(found.tint).toBe(RULE)
+      expect(found.shadow).toBe('none')
+    }
+    // Every control edge in a marked block is at least 3 to 1 against what is next to it: a box has an Ink edge, and a radio
+    // or a tick has a Field ring, so its edge sits between Field white and Field white (WCAG 1.4.11).
+    const rent = panel(page, 'Rent or housing')
+    expect(await rent.getByLabel('Due date', { exact: true }).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(
+      INK,
+    )
+    for (const control of [
+      rent.getByRole('radiogroup', { name: 'Can be paid by', exact: true }).getByRole('radio').first(),
+      rent.getByRole('checkbox', { name: "I don't know the date" }),
+    ]) {
+      const ring = await control.evaluate((e) => {
+        const style = getComputedStyle(e)
+        return { width: style.outlineWidth, style: style.outlineStyle, colour: style.outlineColor }
+      })
+      expect(ring).toEqual({ width: '2px', style: 'solid', colour: FIELD })
+    }
+    // "I don't know the date" belongs to Due date: it is inside the same marked block, directly under the date field.
+    const tick = rent.getByRole('checkbox', { name: "I don't know the date" })
+    expect(
+      await tick.evaluate((e) => e.closest('[data-needs-change]')?.querySelector('input[type="date"]') !== null),
+    ).toBe(true)
+    const dateBox = await boxOf(rent.getByLabel('Due date', { exact: true }))
+    const tickBox = await boxOf(tick.locator('xpath=..'))
+    expect(Math.abs(tickBox.x - dateBox.x), 'the tick is under the date field').toBeLessThanOrEqual(24)
+    expect(tickBox.y).toBeGreaterThan(dateBox.y + dateBox.height - 1)
+    // The field that is not in error has neither.
+    const fine = await panel(page, 'Rent or housing')
+      .getByRole('group', { name: 'Amount', exact: true })
+      .locator('xpath=..')
+      .evaluate((element) => getComputedStyle(element).borderLeftWidth)
+    expect(fine).toBe('0px')
+    // The words are there too, and no colour but Ink and Rule is used for the mark.
+    await expect(page.getByText('Choose the due date.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Choose how this can be paid.', { exact: true })).toBeVisible()
+    await a11y.check('guided/error')
+    // Close the option, scroll to the top, and press it again: the panel opens with the fields marked, the first of them is
+    // in the window, and focus stays on the option.
+    await option(page, 'Rent or housing').focus()
+    await page.keyboard.press('Enter')
+    await expect(option(page, 'Rent or housing')).toHaveAttribute('aria-expanded', 'false')
+    await expect(option(page, 'Rent or housing')).toContainText('Needs a change')
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.keyboard.press('Enter')
+    await expect(option(page, 'Rent or housing')).toHaveAttribute('aria-expanded', 'true')
+    await expect(option(page, 'Rent or housing')).toBeFocused()
+    await expect(page.locator(marked)).toHaveCount(2)
+    for (const found of await look(page, marked)) {
+      expect(found.bar).toBe('4px')
+      expect(found.tint).toBe(RULE)
+    }
+    const first = await boxOf(page.locator(marked).first())
+    expect(first.y + first.height, 'the first marked field is in the window').toBeLessThanOrEqual(size.height + 1)
+    expect(first.y, 'the first marked field is not above the window').toBeGreaterThanOrEqual(-1)
+    // Fixing a field clears its mark.
+    await fillBill(panel(page, 'Rent or housing'), { due: '2026-12-05' })
+    await expect(page.locator(marked)).toHaveCount(1)
+    await fillBill(panel(page, 'Rent or housing'), { way: 'Cash only' })
+    await expect(page.locator(marked)).toHaveCount(0)
+    await expect(option(page, 'Rent or housing')).not.toContainText('Needs a change')
+  })
+}
+
+test('GL6 Enter marks a field in error the same way', async ({ page, a11y }) => {
+  a11y.notApplicable('the Enter screen is checked by its own suites')
+  await page.goto('/')
+  await openEnter(page)
+  await amount(page, 'Cash').fill('abc')
+  await press(page, 'Review my money picture')
+  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  const found = await look(page, '[data-needs-change]')
+  expect(found.length).toBe(1)
+  expect(found[0]?.bar).toBe('4px')
+  expect(found[0]?.barColour).toBe(INK)
+  expect(found[0]?.tint).toBe(RULE)
+})
+
+test('GL7 at 200 percent text and 640 wide the narrow layout is used', async ({ page, a11y }) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  await toStep(page, 4, 'Payments I owe')
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  for (const size of [{ width: 640, height: 800 }]) {
+    await page.setViewportSize(size)
+    const labels = STEP_OPTIONS[4] ?? []
+    const tops = await Promise.all(labels.map(async (label) => Math.round((await boxOf(option(page, label))).y)))
+    expect(new Set(tops).size, `${size.width} wide: the options wrap`).toBeGreaterThan(1)
+    await openOption(page, 'Rent or housing')
+    const rent = panel(page, 'Rent or housing')
+    const amountBox = await boxOf(rent.getByRole('group', { name: 'Amount', exact: true }))
+    const due = await boxOf(rent.getByLabel('Due date', { exact: true }))
+    expect(due.y, `${size.width} wide: Due date is below Amount`).toBeGreaterThan(amountBox.y + amountBox.height - 1)
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(sideways).toBeLessThanOrEqual(0)
+  }
+})
+
+test('GL8 below 64em nothing changes: 1023 wide keeps the wrapping row and one column', async ({ page, a11y }) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  await toStep(page, 4, 'Payments I owe')
+  for (const size of [
+    { width: 1023, height: 800 },
+    { width: 768, height: 800 },
+    { width: 360, height: 740 },
+  ]) {
+    await page.setViewportSize(size)
+    const labels = STEP_OPTIONS[4] ?? []
+    const widths = await Promise.all(labels.map(async (label) => Math.round((await boxOf(option(page, label))).width)))
+    expect(new Set(widths).size, `${size.width} wide: the options are not equal`).toBeGreaterThan(1)
+    await openOption(page, 'Rent or housing')
+    const rent = panel(page, 'Rent or housing')
+    const amountBox = await boxOf(rent.getByRole('group', { name: 'Amount', exact: true }))
+    const due = await boxOf(rent.getByLabel('Due date', { exact: true }))
+    expect(due.y).toBeGreaterThan(amountBox.y + amountBox.height - 1)
+    const column = await boxOf(page.locator('main'))
+    expect(column.width, `${size.width} wide: the column keeps its measure`).toBeLessThanOrEqual(36 * 16)
+  }
+})
+
+test('GL9 from 64em the guided column is up to 72rem wide and centred, and Enter keeps its width', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const main = await boxOf(page.locator('main'))
+    const expected = Math.min(size.width, 72 * 16) - 32 // the column is up to 72rem with 1rem of padding on each side
+    expect(Math.abs(main.width - expected), `${size.width} wide`).toBeLessThanOrEqual(1)
+    expect(Math.abs(main.x + main.width / 2 - size.width / 2), `${size.width} wide: centred`).toBeLessThanOrEqual(1)
+    const foot = await boxOf(page.getByRole('button', { name: 'Blank sheet to print', exact: true }))
+    expect(foot.x, 'the foot links start at the left of the column').toBeLessThanOrEqual(main.x + 2)
+  }
+  // The demonstration line starts where the links above it start.
+  const notice = await boxOf(page.locator('#demonstration-notice'))
+  expect(Math.abs(notice.x + 16 - (await boxOf(page.locator('main'))).x)).toBeLessThanOrEqual(1)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await press(page, 'Skip to entering my money')
+  await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
+  expect((await boxOf(page.locator('main'))).width).toBeLessThanOrEqual(36 * 16)
+  const enterNotice = await boxOf(page.locator('#demonstration-notice'))
+  expect(Math.abs(enterNotice.x + 16 - (await boxOf(page.locator('main'))).x)).toBeLessThanOrEqual(1)
+})
+
+test('GL12 a flagged and answered option keeps its label and check together and "Needs a change" whole on its own line', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  await toStep(page, 4, 'Payments I owe')
+  await openOption(page, 'Rent or housing')
+  await fillBill(panel(page, 'Rent or housing'), { amount: '600' })
+  await next(page)
+  await expect(option(page, 'Rent or housing')).toContainText('Needs a change')
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const button = option(page, 'Rent or housing')
+    const parts = await button.evaluate((element) => {
+      const [main, flag] = [...element.children].map((child) => child.getBoundingClientRect())
+      const check = element.querySelector('[aria-hidden="true"]')?.getBoundingClientRect()
+      const own = element.getBoundingClientRect()
+      return {
+        mainBottom: main?.bottom ?? 0,
+        flagTop: flag?.top ?? 0,
+        flagLines: Math.round((flag?.height ?? 0) / 28),
+        checkTop: check?.top ?? 0,
+        checkBottom: check?.bottom ?? 0,
+        mainTop: main?.top ?? 0,
+        mainHeight: main?.height ?? 0,
+        buttonHeight: own.height,
+      }
+    })
+    expect(parts.flagLines, `${size.width} wide: the flag is one line`).toBe(1)
+    expect(parts.flagTop, `${size.width} wide: the flag is below the label`).toBeGreaterThanOrEqual(
+      parts.mainBottom - 1,
+    )
+    expect(parts.checkBottom, `${size.width} wide: the check mark is inside the label block`).toBeLessThanOrEqual(
+      parts.mainBottom + 1,
+    )
+    expect(parts.checkTop, `${size.width} wide: the check mark is on the label's last line`).toBeGreaterThan(
+      parts.mainBottom - 36,
+    )
+    expect(parts.buttonHeight, `${size.width} wide: the button is at most four lines tall`).toBeLessThanOrEqual(
+      4 * 29 + 24,
+    )
+  }
+})
+
+test('GL10 the guided start passes axe at desktop width, empty, filled and in error', async ({ page, a11y }) => {
+  test.slow()
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Release card')
+  await a11y.check('guided/empty')
+  await typeAmount(page, 'Money on my release card', '140')
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '40')
+  await next(page)
+  await openOption(page, 'Add another cost')
+  await fillCost(panel(page, 'Add another cost').getByRole('group', { name: 'Cost', exact: true }), {
+    name: 'Laundry',
+    amount: '5',
+    often: 'Every month',
+    date: '2026-12-15',
+    way: 'Cash only',
+  })
+  await a11y.check('guided/filled')
+  await next(page)
+  await openOption(page, 'Rent or housing')
+  await fillBill(panel(page, 'Rent or housing'), { amount: '600' })
+  await next(page)
+  await a11y.check('guided/error')
+  await fillBill(panel(page, 'Rent or housing'), { due: '2026-12-05', way: 'Cash only' })
+  await next(page)
+  await openOption(page, 'Pay from a job')
+  await fillIncome(panel(page, 'Pay from a job'), { amount: '70' })
+  await a11y.check('guided/filled')
+})
+
+for (const size of [
+  { width: 360, height: 740 },
+  { width: 1280, height: 800 },
+]) {
+  test(`GL11 Back is a secondary button at the left of the footer, at ${size.width} wide`, async ({ page, a11y }) => {
+    a11y.notApplicable('GL10 checks the guided start at desktop width')
+    await page.setViewportSize(size)
+    await openGuided(page)
+    await next(page)
+    const button = page.getByRole('button', { name: 'Back', exact: true })
+    await expect(button).toBeVisible()
+    await expect(button.locator('[aria-hidden="true"]')).toHaveText('←')
+    const style = await button.evaluate((element) => {
+      const computed = getComputedStyle(element)
+      return {
+        border: computed.borderTopWidth,
+        style: computed.borderTopStyle,
+        colour: computed.borderTopColor,
+        fill: computed.backgroundColor,
+        ink: computed.color,
+        weight: computed.fontWeight,
+        underline: computed.textDecorationLine,
+        radius: computed.borderTopLeftRadius,
+      }
+    })
+    expect(style.border).toBe('1px')
+    expect(style.style).toBe('solid')
+    expect(style.colour).toBe(FIELD_BORDER)
+    expect(style.fill).toBe(FIELD)
+    expect(style.ink).toBe(INK)
+    expect(style.weight).toBe('700')
+    expect(style.underline).toBe('none')
+    expect(Number.parseFloat(style.radius)).toBeGreaterThan(0)
+    const box = await boxOf(button)
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    const primary = await boxOf(page.getByRole('button', { name: 'Next', exact: true }))
+    expect(box.x, 'Back is left of Next').toBeLessThan(primary.x)
+    // Next stays the one green button.
+    expect(
+      await page
+        .getByRole('button', { name: 'Next', exact: true })
+        .evaluate((e) => getComputedStyle(e).backgroundColor),
+    ).toBe('rgb(49, 94, 72)')
+    // Hover and pressed take Rule.
+    await button.hover()
+    expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(RULE)
+    await page.mouse.down()
+    expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(RULE)
+    await page.mouse.up()
+  })
+}

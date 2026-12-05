@@ -35,68 +35,82 @@ export type BillFieldsProps = {
   /** The credit card bill asks Minimum payment in place of Amount. */
   creditCard?: boolean
   bank: boolean
+  /** The line under the fields, such as the one under Child support. */
+  note?: string
   onChange: (answer: BillAnswer, clear: string[]) => void
   /** Written under the fields, such as the line under Child support or the button that removes a bill. */
   children?: ReactNode
 }
 
 export function BillFields(props: BillFieldsProps): ReactElement {
-  const { id, legend, answer, errors, named, creditCard, bank, onChange, children } = props
+  const { id, legend, answer, errors, named, creditCard, bank, note, onChange, children } = props
   const field = (name: string): string => `${id}:${name}`
   const set = (patch: Partial<BillAnswer>, ...clear: string[]): void =>
     onChange({ ...answer, ...patch }, clear.map(field))
+  const dateTick = (
+    <UnknownDateTick
+      id={field('dueUnknown')}
+      checked={answer.dueUnknown}
+      onChange={(dueUnknown) => set({ dueUnknown }, 'due')}
+    />
+  )
   const fields = (
     <>
-      {named === true ? (
-        <TextField
-          id={field('name')}
-          label={NAME_LABEL}
-          hint={NAME_HINT}
-          value={answer.name}
-          maxLength={60}
-          onChange={(name) => set({ name }, 'name')}
-          error={errors.get(field('name'))}
+      <div className={named === true ? `${styles.cols} ${styles.billNamed}` : `${styles.cols} ${styles.bill}`}>
+        {named === true ? (
+          <TextField
+            id={field('name')}
+            label={NAME_LABEL}
+            hint={NAME_HINT}
+            value={answer.name}
+            maxLength={60}
+            onChange={(name) => set({ name }, 'name')}
+            error={errors.get(field('name'))}
+          />
+        ) : null}
+        <MoneyField
+          id={field('amount')}
+          label={creditCard === true ? CARD_BILL_AMOUNT : AMOUNT_LABEL}
+          value={answer.amount}
+          allowUnknown
+          onChange={(amount) => set({ amount }, 'amount')}
+          error={errors.get(field('amount'))}
         />
-      ) : null}
-      <MoneyField
-        id={field('amount')}
-        label={creditCard === true ? CARD_BILL_AMOUNT : AMOUNT_LABEL}
-        value={answer.amount}
-        allowUnknown
-        onChange={(amount) => set({ amount }, 'amount')}
-        error={errors.get(field('amount'))}
-      />
-      {answer.dueUnknown ? null : (
-        <DateField
-          id={field('due')}
-          label={DATE_LABELS.bill}
-          hint={DUE_HINT}
-          value={answer.due}
-          onChange={(due) => set({ due }, 'due')}
-          error={errors.get(field('due'))}
+        {answer.dueUnknown ? (
+          <div>{dateTick}</div>
+        ) : (
+          <DateField
+            id={field('due')}
+            label={DATE_LABELS.bill}
+            hint={DUE_HINT}
+            value={answer.due}
+            onChange={(due) => set({ due }, 'due')}
+            error={errors.get(field('due'))}
+          >
+            {dateTick}
+          </DateField>
+        )}
+        <StatusChoice
+          id={field('repeats')}
+          legend={HOW_OFTEN}
+          across
+          options={REPEAT_ORDER.map((value) => ({ value, label: REPEAT_OPTIONS[value] }))}
+          value={answer.repeats}
+          onChange={(value) => set({ repeats: pick(REPEAT_ORDER, value) ?? answer.repeats })}
+          error={errors.get(field('repeats'))}
         />
-      )}
-      <UnknownDateTick
-        id={field('dueUnknown')}
-        checked={answer.dueUnknown}
-        onChange={(dueUnknown) => set({ dueUnknown }, 'due')}
-      />
-      <StatusChoice
-        id={field('repeats')}
-        legend={HOW_OFTEN}
-        options={REPEAT_ORDER.map((value) => ({ value, label: REPEAT_OPTIONS[value] }))}
-        value={answer.repeats}
-        onChange={(value) => set({ repeats: pick(REPEAT_ORDER, value) ?? answer.repeats })}
-        error={errors.get(field('repeats'))}
-      />
-      <PermittedChoice
-        id={field('permitted')}
-        value={answer.permitted}
-        bank={bank}
-        error={errors.get(field('permitted'))}
-        onChange={(permitted) => set({ permitted }, 'permitted')}
-      />
-      {children}
+      </div>
+      <div className={note === undefined ? styles.foot : `${styles.foot} ${styles.footNote}`}>
+        <PermittedChoice
+          id={field('permitted')}
+          value={answer.permitted}
+          bank={bank}
+          error={errors.get(field('permitted'))}
+          onChange={(permitted) => set({ permitted }, 'permitted')}
+        />
+        {note === undefined ? null : <p>{note}</p>}
+        {children}
+      </div>
     </>
   )
   return legend === undefined ? (

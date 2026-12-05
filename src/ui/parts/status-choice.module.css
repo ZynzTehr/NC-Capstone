@@ -38,9 +38,13 @@
   font-weight: 700;
 }
 
+.wrap {
+  margin: 0 0 var(--space-4);
+}
+
 .group {
   min-width: 0;
-  margin: 0 0 var(--space-4);
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -78,4 +82,14 @@
   margin: 0;
   color: var(--muted-ink);
   font-size: var(--text-label);
+}
+
+/* On a wide screen a short group lays its choices side by side and wraps them: each keeps a target of 44 by 44. Below
+   64em it stays one choice to a line. The unit is em, so 200 percent text returns to the narrow layout. */
+@media (min-width: 64em) {
+  .across {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+  }
 }

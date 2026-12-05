@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import { capText } from './cap-text'
 import { describedBy } from './describe-ids'
 import type { TextFieldProps } from './text-field'
+import { invalidProps } from './field-error'
 import styles from './text-field.module.css'
 import areaStyles from './text-area.module.css'
 
@@ -12,7 +13,7 @@ export type TextAreaProps = TextFieldProps & { maxLines: number }
 export function TextArea(props: TextAreaProps): ReactElement {
   const { id, label, hint, value, onChange, maxLength, maxLines, error } = props
   return (
-    <div className={styles.field}>
+    <div {...invalidProps(styles.field, error)}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>

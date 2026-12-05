@@ -121,7 +121,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Back on the left, subdued. Next on the right, the one primary button, not full width on this screen. */
+/* Back on the left, a secondary button: the look of an option at rest. Next on the right, the one primary button, not full
+   width on this screen. */
 .footer {
   display: flex;
   flex-wrap: wrap;
@@ -137,12 +138,22 @@
   gap: var(--space-2);
   min-height: var(--control);
   min-width: var(--control);
-  padding: var(--space-2) var(--space-1);
-  border: 0;
-  background: none;
-  color: var(--muted-ink);
+  padding: var(--space-2) var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
   font-weight: 700;
-  text-decoration: underline;
+}
+
+/* Hover and pressed share one colour, Rule, with Ink text, as on an option. Hover applies only where the device can hover. */
+@media (hover: hover) {
+  .back:hover {
+    background: var(--rule);
+  }
+}
+.back:active {
+  background: var(--rule);
 }
 
 .next {
@@ -163,4 +174,147 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-4);
+}
+
+/* The desktop layout. From 64em an open option lays its fields in columns. The columns follow the order of the page, so
+   reading, Tab and the screen agree. The unit is em, so 200 percent text returns to the single column above. Sizes are in
+   rem: a money box 10rem, a day or date 16rem, a name up to 20rem. No text size is reduced. */
+@media (min-width: 64em) {
+  .cols,
+  .pair,
+  .bankPair,
+  .plan {
+    display: grid;
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+  .cols > * {
+    margin-bottom: var(--space-3);
+  }
+
+  /* A cost: name, Amount, How often, the day. A bill: name, Amount, Due date, How often. Income: three fields in a row.
+     The last track of a cost is the day, which is empty until How often is chosen. */
+  .cost {
+    grid-template-columns: 10rem minmax(12rem, 1fr) auto;
+  }
+  .costNamed {
+    grid-template-columns: minmax(10rem, 20rem) 10rem minmax(12rem, 1fr) auto;
+  }
+  .bill {
+    grid-template-columns: 10rem 16rem minmax(14rem, 1fr);
+  }
+  .billNamed {
+    grid-template-columns: minmax(10rem, 20rem) 10rem 16rem minmax(14rem, 1fr);
+  }
+  .income {
+    grid-template-columns: 14rem 20rem 14rem;
+  }
+  .cost > :nth-child(3),
+  .costNamed > :nth-child(4) {
+    width: 16rem;
+  }
+
+  /* Money on my release card beside Card access; Checking beside Savings, with Remove at the right of them; Day 1's line
+     beside the end date. */
+  .pair {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  }
+  .pair > * {
+    margin-bottom: 0;
+  }
+  .bankPair {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .bankPair > button {
+    align-self: end;
+  }
+  .plan {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  }
+  .fields {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* Cash: the amount, and Remove at the right of it. The row under a cost or a bill: Can be paid by, with Remove at the
+     right of it. A bill's own line goes between them on a row of its own, the same order as the page. */
+  .solo,
+  .foot,
+  .planEnd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    column-gap: var(--space-5);
+  }
+  .solo,
+  .foot {
+    justify-content: space-between;
+  }
+  .foot > div:first-child {
+    flex: 1 1 auto;
+  }
+  .footNote > div:first-child {
+    flex-basis: 100%;
+  }
+  .footNote > p {
+    flex: 1 1 0;
+    min-width: 12rem;
+    margin: 0 0 var(--space-3);
+  }
+  .foot > button {
+    margin: 0 0 var(--space-3);
+  }
+  .planEnd > div {
+    margin-bottom: var(--space-3);
+  }
+  .planEnd > div:first-child {
+    flex: 0 0 22rem;
+  }
+  .planEnd > div:nth-child(2) {
+    flex: 1 1 10rem;
+  }
+  .planEnd > p {
+    flex-basis: 100%;
+  }
+
+  /* One row: the step count, the bar and the answered count. The bar is for the eye alone. */
+  .header {
+    flex-wrap: nowrap;
+    margin-bottom: var(--space-3);
+  }
+  .bar {
+    flex: 1 1 auto;
+    order: 2;
+  }
+  .count {
+    order: 3;
+  }
+
+  /* Tighter vertical spacing, so a step fits the window with as little scrolling as it can. */
+  .panel {
+    padding: var(--space-3) var(--space-4);
+  }
+  .footer {
+    margin-top: var(--space-3);
+  }
+  .lead,
+  .plan p,
+  .note p,
+  .stepHeading {
+    margin-bottom: var(--space-2);
+  }
+  .note {
+    margin-bottom: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+  }
+  .note p {
+    max-width: none;
+    line-height: 1.4;
+  }
+  .solo > *,
+  .bankPair > * {
+    margin-bottom: var(--space-2);
+  }
+  button.panelButtons {
+    margin-top: var(--space-1);
+  }
 }

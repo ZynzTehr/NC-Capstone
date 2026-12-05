@@ -21,10 +21,12 @@ export type BankFieldsProps = {
   hint?: boolean
   /** The start of each amount field's id and error key: `g:` on the guided start. */
   idPrefix?: string
+  /** From a width of 64em each amount box and its tick sit on one line, as on the guided start. */
+  inline?: boolean
 }
 
 export function BankFields(props: BankFieldsProps): ReactElement {
-  const { bank, errors, onChange, hint, idPrefix = '' } = props
+  const { bank, errors, onChange, hint, idPrefix = '', inline } = props
   return (
     <>
       {BANK_NAMES.map((name) => {
@@ -38,6 +40,7 @@ export function BankFields(props: BankFieldsProps): ReactElement {
               {...(hint === false ? {} : { hint: leaveBlank(name) })}
               value={account.amount}
               allowUnknown
+              {...(inline === true ? { inline: true } : {})}
               onChange={(amount) => onChange({ ...bank, [name]: { ...account, amount } }, field)}
               error={errors.get(field)}
             />

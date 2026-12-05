@@ -4,6 +4,7 @@ import { dayLabel, planWindow, type LocalDate, type PlanWindow } from '../../pac
 import { DateField } from './date-field'
 import { describedBy } from './describe-ids'
 import type { DayDraft } from './field-values'
+import { invalidProps } from './field-error'
 import styles from './day-picker.module.css'
 
 export type DayPickerProps = {
@@ -56,7 +57,7 @@ export function DayPicker(props: DayPickerProps): ReactElement {
   const hint = plan === null ? 'Enter Day 1 first.' : props.hint
   const days = plan === null ? [] : planWindow(plan).days.filter((entry) => from === undefined || entry.date >= from)
   return (
-    <div className={styles.field}>
+    <div {...invalidProps(styles.field, error)}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>

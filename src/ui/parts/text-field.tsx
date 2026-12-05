@@ -1,6 +1,7 @@
 // src/ui/parts/text-field.tsx
 import type { ReactElement } from 'react'
 import { describedBy } from './describe-ids'
+import { invalidProps } from './field-error'
 import styles from './text-field.module.css'
 
 export type TextFieldProps = {
@@ -18,7 +19,7 @@ export type TextFieldProps = {
 export function TextField(props: TextFieldProps): ReactElement {
   const { id, label, hint, value, onChange, maxLength, error, inputMode } = props
   return (
-    <div className={styles.field}>
+    <div {...invalidProps(styles.field, error)}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>

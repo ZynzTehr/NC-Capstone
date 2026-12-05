@@ -33,7 +33,10 @@ export function Frame(props: { children: ReactNode; foot: boolean }): ReactEleme
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
   return (
-    <div className={styles.column}>
+    <div
+      className={screen === 'guided' ? `${styles.column} ${styles.wide}` : styles.column}
+      data-wide={screen === 'guided' ? '' : undefined}
+    >
       <header className={`${styles.strip} screen-only`}>
         {name}
         {memory.session.fictional === null ? null : ' FICTIONAL'}

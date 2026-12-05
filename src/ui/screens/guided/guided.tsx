@@ -8,7 +8,7 @@ import controls from '../../parts/controls.module.css'
 import { DayPicker } from '../../parts/day-picker'
 import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
-import { OptionRow, optionButtonId, type OptionSpec } from '../../parts/option-row'
+import { OptionRow, optionButtonId, optionPanelId, type OptionSpec } from '../../parts/option-row'
 import { PlanEndField } from '../../parts/plan-end-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { holdGuided } from '../../shell/guided-slot'
@@ -152,7 +152,19 @@ export function Guided(): ReactElement {
   // The control to focus once the next render has put it on the page: a step's heading, or the first control in error.
   const pendingFocus = useRef<string | null>(null)
 
+  // The option just opened, when it holds a field in error: its first such field is scrolled into view once it is on the
+  // page. Focus stays on the option.
+  const pendingScroll = useRef<string | null>(null)
+
   useEffect(() => {
+    const scrollTo = pendingScroll.current
+    if (scrollTo !== null) {
+      pendingScroll.current = null
+      document
+        .getElementById(optionPanelId(scrollTo))
+        ?.querySelector('[data-needs-change]')
+        ?.scrollIntoView({ block: 'nearest' })
+    }
     const target = pendingFocus.current
     if (target === null) return
     pendingFocus.current = null
@@ -187,12 +199,18 @@ export function Guided(): ReactElement {
     keepErrors(rest)
   }
   /** The options that hold a control in error: each says so on its button, whether or not its panel is open. */
-  const flagged = new Set(
+  const flagged = new Set<string>(
     [...errors.keys()].flatMap((field) => {
       const found = optionOfControl(field)
       return found === null ? [] : [found]
     }),
   )
+
+  /** An option is pressed: it opens or closes, and one that holds a field in error is opened with that field in view. */
+  const openOption = (next: string | null): void => {
+    setOpen(next)
+    pendingScroll.current = next !== null && flagged.has(next) ? next : null
+  }
 
   const onNext = (): void => {
     const found = stepErrors(answers, stepId)
@@ -254,7 +272,12 @@ export function Guided(): ReactElement {
     pendingFocus.current = optionButtonId(id)
   }
   const removeButton = (id: OptionId, label: string): ReactElement => (
-    <button type="button" className={controls.plain} aria-label={removeWords(label)} onClick={() => remove(id)}>
+    <button
+      type="button"
+      className={`${controls.plain} ${styles.panelButtons}`}
+      aria-label={removeWords(label)}
+      onClick={() => remove(id)}
+    >
       {REMOVE}
     </button>
   )
@@ -327,7 +350,7 @@ export function Guided(): ReactElement {
         <button
           type="button"
           id="g:extraCosts:add"
-          className={controls.plain}
+          className={`${controls.plain} ${styles.panelButtons}`}
           onClick={() => {
             keep({ ...answers, extraCosts: [...costItems, newCostAnswer()] })
             pendingFocus.current = `g:extraCosts:${costItems.length}:name`
@@ -349,12 +372,12 @@ export function Guided(): ReactElement {
         errors={errors}
         creditCard={box === 'creditCard'}
         bank={bankOffered(answers)}
+        {...(note === undefined ? {} : { note })}
         onChange={(next, cleared) => {
           keep({ ...answers, bills: { ...answers.bills, [box]: next } })
           clear(cleared)
         }}
       >
-        {note === undefined ? null : <p>{note}</p>}
         {removeButton(box, OWED_OPTIONS[box])}
       </BillFields>,
     )
@@ -401,7 +424,7 @@ export function Guided(): ReactElement {
         <button
           type="button"
           id="g:extraBills:add"
-          className={controls.plain}
+          className={`${controls.plain} ${styles.panelButtons}`}
           onClick={() => {
             keep({ ...answers, extraBills: [...billItems, newBillAnswer(BILL_REPEATS.extraBill)] })
             pendingFocus.current = `g:extraBills:${billItems.length}:name`
@@ -423,36 +446,40 @@ export function Guided(): ReactElement {
       box,
       INCOME_BOXES[box],
       <>
-        <DayPicker
-          id={`${id}:expectedOn`}
-          label="Day I expect it"
-          plan={plan}
-          value={answer.expectedOn}
-          onChange={(value) => change({ expectedOn: value }, 'expectedOn')}
-          otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I expect it' }}
-          unknownLabel="I don't know"
-          error={errors.get(`${id}:expectedOn`)}
-        />
-        <MoneyField
-          id={`${id}:amount`}
-          label="Amount"
-          value={answer.amount}
-          allowUnknown
-          onChange={(value) => change({ amount: value }, 'amount')}
-          error={errors.get(`${id}:amount`)}
-        />
-        <DayPicker
-          id={`${id}:usableOn`}
-          label="Day I can use it"
-          plan={plan}
-          value={answer.usableOn}
-          onChange={(value) => change({ usableOn: value }, 'usableOn')}
-          otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I can use it' }}
-          unknownLabel="I don't know"
-          error={errors.get(`${id}:usableOn`)}
-        />
+        <div className={`${styles.cols} ${styles.income}`}>
+          <DayPicker
+            id={`${id}:expectedOn`}
+            label="Day I expect it"
+            plan={plan}
+            value={answer.expectedOn}
+            onChange={(value) => change({ expectedOn: value }, 'expectedOn')}
+            otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I expect it' }}
+            unknownLabel="I don't know"
+            error={errors.get(`${id}:expectedOn`)}
+          />
+          <MoneyField
+            id={`${id}:amount`}
+            label="Amount"
+            inline
+            value={answer.amount}
+            allowUnknown
+            onChange={(value) => change({ amount: value }, 'amount')}
+            error={errors.get(`${id}:amount`)}
+          />
+          <DayPicker
+            id={`${id}:usableOn`}
+            label="Day I can use it"
+            plan={plan}
+            value={answer.usableOn}
+            onChange={(value) => change({ usableOn: value }, 'usableOn')}
+            otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I can use it' }}
+            unknownLabel="I don't know"
+            error={errors.get(`${id}:usableOn`)}
+          />
+        </div>
         <StatusChoice
           id={`${id}:method`}
+          across
           legend="How it will be paid"
           options={METHOD_ORDER.map((value) => ({ value, label: payMethodWords[value] }))}
           value={answer.method}
@@ -484,26 +511,30 @@ export function Guided(): ReactElement {
             <p key={line}>{line}</p>
           ))}
         </div>
-        <MoneyField
-          id="g:card"
-          label="Money on my release card"
-          value={answers.card}
-          allowUnknown
-          onChange={(value) => {
-            keep({ ...answers, card: value })
-            clear(['g:card'])
-          }}
-          error={errors.get('g:card')}
-        />
-        <StatusChoice
-          id="g:cardAccess"
-          legend="Card access"
-          hint="Can the card be used today?"
-          options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
-          value={answers.cardAccess}
-          onChange={(value) => keep({ ...answers, cardAccess: pick(ACCESS_ORDER, value) })}
-          error={errors.get('g:cardAccess')}
-        />
+        <div className={styles.pair}>
+          <MoneyField
+            id="g:card"
+            label="Money on my release card"
+            inline
+            value={answers.card}
+            allowUnknown
+            onChange={(value) => {
+              keep({ ...answers, card: value })
+              clear(['g:card'])
+            }}
+            error={errors.get('g:card')}
+          />
+          <StatusChoice
+            id="g:cardAccess"
+            across
+            legend="Card access"
+            hint="Can the card be used today?"
+            options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
+            value={answers.cardAccess}
+            onChange={(value) => keep({ ...answers, cardAccess: pick(ACCESS_ORDER, value) })}
+            error={errors.get('g:cardAccess')}
+          />
+        </div>
         {answers.cardFees.map((fee, index) => (
           <CostFields
             key={`fee${index}`}
@@ -535,7 +566,7 @@ export function Guided(): ReactElement {
         <button
           type="button"
           id="g:cardFees:add"
-          className={controls.plain}
+          className={`${controls.plain} ${styles.panelButtons}`}
           onClick={() => {
             keep({ ...answers, cardFees: [...answers.cardFees, newCostAnswer()] })
             pendingFocus.current = `g:cardFees:${answers.cardFees.length}:amount`
@@ -552,64 +583,76 @@ export function Guided(): ReactElement {
       <OptionRow
         legend={CHOOSE_ALL}
         open={open}
-        onOpen={setOpen}
+        onOpen={openOption}
         options={[
           releaseCardOption(),
           spec(
             'cash',
             HAVE_OPTIONS.cash,
             <>
-              <MoneyField
-                id="g:cash"
-                label="Cash"
-                value={answers.cash}
-                allowUnknown
-                onChange={(value) => {
-                  keep({ ...answers, cash: value })
-                  clear(['g:cash'])
-                }}
-                error={errors.get('g:cash')}
-              />
-              {removeButton('cash', HAVE_OPTIONS.cash)}
+              <div className={styles.solo}>
+                <MoneyField
+                  id="g:cash"
+                  label="Cash"
+                  inline
+                  value={answers.cash}
+                  allowUnknown
+                  onChange={(value) => {
+                    keep({ ...answers, cash: value })
+                    clear(['g:cash'])
+                  }}
+                  error={errors.get('g:cash')}
+                />
+                {removeButton('cash', HAVE_OPTIONS.cash)}
+              </div>
             </>,
           ),
           spec(
             'bank',
             HAVE_OPTIONS.bank,
             <>
-              <p>{BANK_PANEL_LEAD}</p>
-              <BankFields
-                bank={answers.bank}
-                errors={errors}
-                hint={false}
-                idPrefix="g:"
-                onChange={(bank, field) => {
-                  keep({ ...answers, bank })
-                  clear([field])
-                }}
-              />
-              {removeButton('bank', HAVE_OPTIONS.bank)}
+              <p className={styles.lead}>{BANK_PANEL_LEAD}</p>
+              <div className={styles.bankPair}>
+                <BankFields
+                  bank={answers.bank}
+                  errors={errors}
+                  hint={false}
+                  inline
+                  idPrefix="g:"
+                  onChange={(bank, field) => {
+                    keep({ ...answers, bank })
+                    clear([field])
+                  }}
+                />
+                {removeButton('bank', HAVE_OPTIONS.bank)}
+              </div>
             </>,
           ),
         ]}
       />
-      <p>{PLAN_LEAD}</p>
-      <p className={styles.planHint}>{PLAN_HINT}</p>
-      <PlanEndField
-        id={PLAN_END_ID}
-        start={answers.day1}
-        end={answers.end}
-        unsure={answers.unsure}
-        onEnd={(value) => {
-          keep({ ...answers, end: value, unsure: false })
-          clear([PLAN_END_ID])
-        }}
-        onUnsure={(on) => {
-          keep({ ...answers, unsure: on })
-          clear([PLAN_END_ID])
-        }}
-        error={errors.get(PLAN_END_ID)}
-      />
+      <div className={styles.plan}>
+        <div>
+          <p>{PLAN_LEAD}</p>
+          <p className={styles.planHint}>{PLAN_HINT}</p>
+        </div>
+        <div className={styles.planEnd}>
+          <PlanEndField
+            id={PLAN_END_ID}
+            start={answers.day1}
+            end={answers.end}
+            unsure={answers.unsure}
+            onEnd={(value) => {
+              keep({ ...answers, end: value, unsure: false })
+              clear([PLAN_END_ID])
+            }}
+            onUnsure={(on) => {
+              keep({ ...answers, unsure: on })
+              clear([PLAN_END_ID])
+            }}
+            error={errors.get(PLAN_END_ID)}
+          />
+        </div>
+      </div>
     </>
   )
 
@@ -617,7 +660,7 @@ export function Guided(): ReactElement {
     <OptionRow
       legend={CHOOSE_ALL}
       open={open}
-      onOpen={setOpen}
+      onOpen={openOption}
       options={[...EVERYDAY_ORDER.map(costOption), extraCostOption()]}
     />
   )
@@ -626,7 +669,7 @@ export function Guided(): ReactElement {
     <OptionRow
       legend={CHOOSE_ALL}
       open={open}
-      onOpen={setOpen}
+      onOpen={openOption}
       options={[
         ...BILL_ORDER.map((box) =>
           billOption(
@@ -643,7 +686,7 @@ export function Guided(): ReactElement {
   const income = (
     <>
       <p>{INCOME_LINE}</p>
-      <OptionRow legend={INCOME_LEGEND} open={open} onOpen={setOpen} options={INCOME_ORDER.map(incomeOption)} />
+      <OptionRow legend={INCOME_LEGEND} open={open} onOpen={openOption} options={INCOME_ORDER.map(incomeOption)} />
       {several ? <p>{SEVERAL_INCOMES}</p> : null}
     </>
   )

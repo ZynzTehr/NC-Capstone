@@ -52,15 +52,17 @@ export function OptionRow(props: OptionRowProps): ReactElement {
               aria-controls={isOpen ? optionPanelId(option.id) : undefined}
               onClick={() => onOpen(nextOpen(open, option.id))}
             >
-              {option.label}
-              {option.answered ? (
-                <>
-                  <span className={styles.check} aria-hidden="true">
-                    {CHECK_MARK}
-                  </span>
-                  <span className={styles.hidden}> {HAS_ANSWERS}</span>
-                </>
-              ) : null}
+              <span className={styles.main}>
+                {option.label}
+                {option.answered ? (
+                  <>
+                    <span className={styles.check} aria-hidden="true">
+                      {CHECK_MARK}
+                    </span>
+                    <span className={styles.hidden}> {HAS_ANSWERS}</span>
+                  </>
+                ) : null}
+              </span>
               {option.error === true ? <span className={styles.flag}> {NEEDS_CHANGE}</span> : null}
             </button>
           )

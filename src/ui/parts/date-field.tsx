@@ -1,6 +1,7 @@
 // src/ui/parts/date-field.tsx
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { describedBy } from './describe-ids'
+import { invalidProps } from './field-error'
 import styles from './date-field.module.css'
 
 export type DateFieldProps = {
@@ -14,12 +15,14 @@ export type DateFieldProps = {
   /** The first and last date the browser's picker offers. A typed date outside them is still checked by the screen. */
   min?: string
   max?: string
+  /** Written under the field, inside its highlight when it is in error, such as the tick that goes with a date. */
+  children?: ReactNode
 }
 
 export function DateField(props: DateFieldProps): ReactElement {
-  const { id, label, hint, value, onChange, error, min, max } = props
+  const { id, label, hint, value, onChange, error, min, max, children } = props
   return (
-    <div className={styles.field}>
+    <div {...invalidProps(styles.field, error)}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>
@@ -46,6 +49,7 @@ export function DateField(props: DateFieldProps): ReactElement {
           {error}
         </p>
       )}
+      {children}
     </div>
   )
 }

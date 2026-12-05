@@ -40,7 +40,7 @@ The sketches draw input edges in the light Rule colour, which is 1.4 to 1 agains
 
 The money picture's calendar marks a short day with a hatch of Ink lines on Field, a 3 pixel Ink border, the minus sign and the word "short". The first short day has a second mark that is not colour, motion or an icon: a double border, named in the calendar's key and in the cell's name. Figure text over the hatch is checked at 4.5 to 1 in `tokens.test.ts`, and the borders against Paper at 3 to 1. No cell is filled green, filled red or ticked, and a cell that holds exactly $0 is neutral. One mark is deep green: a round ring 3 pixels wide on the day expected income, if it arrived, would carry the money back to zero or above for every drawn day that follows. It is never a fill, it is named in the key as 'Back on track if my income arrives' and in the cell's name, and it is drawn only when an income has a known amount and a drawn day. It is a what-if beside the figures. No figure counts the income.
 
-Deep green is the only accent. It reads as money without borrowing a bank's blue, and it prints as dark grey. There is no red: a shortfall is shown with a minus sign, bold ink and the word "short". There is no dark theme in this build, and print is always black on white. On the guided start, hover and pressed use Rule as a fill, and an option that holds information is Action with white text, a check mark and the hidden words 'has answers'.
+Deep green is the only accent. It reads as money without borrowing a bank's blue, and it prints as dark grey. There is no red: a shortfall is shown with a minus sign, bold ink and the word "short". There is no dark theme in this build, and print is always black on white. On the guided start, hover and pressed use Rule as a fill, on an option and on Back; a field in error has a Rule tint, and an option that holds information is Action with white text, a check mark and the hidden words 'has answers'.
 
 ### Type
 
@@ -56,7 +56,7 @@ Headings are 1.75rem and 1.25rem bold. No text on screen is smaller than 1rem, a
 
 One column up to 36rem wide, left-aligned, on every screen size. A wide screen gets margins, not a second column. On a phone the calendar may use the page's side gutters so that seven day cells are at least 44 pixels wide. On a phone Enter carries a one-line strip of "Assets so far" that opens a card. The strip is not sticky, because a sticky strip covers fields scrolled beneath it. Spacing follows one scale of 0.25, 0.5, 0.75, 1, 1.5, 2 and 3rem.
 
-Each screen has one primary button, full width and at least 2.75rem tall. Other actions are plain text buttons beneath it. Rows are separated by rules and space. There are no shadows, cards, icons that carry meaning alone, images or animation. The guided start's steps are bordered, rounded panels with Field fill and Field border and no shadow; each shows `Step N of 6`, a segmented bar and `N answered`, a row of option buttons that open their fields below it one at a time, and a footer with `← Back` and `Next →`. Its next button is the one primary button and sits at the right of the footer, not full width.
+Each screen has one primary button, full width and at least 2.75rem tall. Other actions are plain text buttons beneath it. Rows are separated by rules and space. There are no shadows, cards, icons that carry meaning alone, images or animation. The guided start's steps are bordered, rounded panels with Field fill and Field border and no shadow; each shows `Step N of 6`, a segmented bar and `N answered`, a row of option buttons that open their fields below it one at a time, and a footer with a secondary `← Back` button and the primary `Next →`. Its next button is the one primary button and sits at the right of the footer, not full width. From a width of 64em the guided start is up to 72rem wide, its options sit in one row of equal-width buttons, and an open option lays its fields in columns in page order, with short radio groups as horizontal rows. Below 64em it is one column.
 
 A strip at the top of every screen carries the app name from the config value and, when it applies, the word FICTIONAL. A line at the foot of every screen offers printing and clearing, and carries the demonstration notice.
 
@@ -117,7 +117,7 @@ Every screen is designed in each state that can occur on it.
 - Filled. Figures appear in the right-hand column.
 - Partial. An amount, date or payment method is unknown. The figure keeps a line that names what is missing: "does not include" for an amount, a date or card money left out of the sum, and "payment method unresolved" for a cost that is counted but that no pocket can be shown to pay, including a cost set to bank when no bank money is counted ("set to bank, and no bank money is counted"). A starting balance that is unknown produces no figure. A calendar cell, the day panel, the Assets block and the "Assets so far" card mark a figure that leaves something out with a dagger, and one legend line states what is missing, in the same words. The lead and the pocket figures keep their line under them.
 - Unresolved. A cost no pocket can be shown to cover. It is listed under its own heading and counted in the combined gap.
-- Error. The message sits beside the field in words, and nothing else on the screen is cleared.
+- Error. The message sits beside the field in words, and nothing else on the screen is cleared. A field in error has a 4 pixel Ink bar on its left and a Rule tint behind it; inside it, boxes take an Ink edge and radios and ticks a Field-coloured ring, so every control edge stays at 3 to 1 or more.
 - Fictional. The strip reads FICTIONAL on screen and on every printed page.
 - Stale content. More than 30 days since the source was checked. Detailed steps are replaced by the warning and the official source.
 - Withdrawn route. Closed to new use, with the official source index.
@@ -264,7 +264,7 @@ These rules change wording and order that tickets record and tests pin. The main
 
 Budgets for the exported site, measured in a lab run on a throttled mid-range phone profile on a slow 4G connection, with the device and network recorded beside the result.
 
-- First load no larger than 200 KB compressed, with no font or image requests.
+- First load no larger than 205 KB compressed, with no font or image requests. (Raised from 200 KB by the owner on 2026-12-05 for ticket 48.)
 - Largest contentful paint under 2.5 seconds.
 - Interaction to next paint under 200 milliseconds.
 - Cumulative layout shift under 0.1.

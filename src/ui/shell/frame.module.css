@@ -29,6 +29,23 @@
   }
 }
 
+/* The guided start's column, from 64em: its heading, box and foot links up to 72rem wide, centred. Other screens keep the
+   measure. The unit is em, so 200 percent text returns to the narrow column. */
+@media screen and (min-width: 64em) {
+  .wide {
+    max-width: 72rem;
+  }
+  .wide {
+    padding-top: var(--space-2);
+  }
+  .wide .strip {
+    margin-bottom: var(--space-2);
+  }
+  .wide h1 {
+    margin-bottom: var(--space-3);
+  }
+}
+
 @media print {
   .column {
     max-width: none;

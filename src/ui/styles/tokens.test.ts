@@ -2,6 +2,7 @@
 // Unit suite design-tokens: rows T1 to T10. Row T10 is row T9 of ticket 30, renamed because ticket 42 already has a T9.
 import { describe, expect, test } from 'vite-plus/test'
 import guidedCss from '../screens/guided/guided.module.css?raw'
+import fieldErrorCss from '../parts/field-error.module.css?raw'
 import optionCss from '../parts/option-row.module.css?raw'
 import baseCss from './base.css?raw'
 import tokensCss from './tokens.css?raw'
@@ -106,6 +107,28 @@ describe('the guided start option buttons of ticket 44', () => {
   test('QA7 muted ink, the colour of the plan hint, on paper is at least 4.5 to 1', () => {
     expect(contrast(token('--muted-ink'), token('--paper'))).toBeGreaterThanOrEqual(4.5)
     expect(guidedCss).toMatch(/\.planHint\s*{[^}]*color: var\(--muted-ink\)/)
+  })
+})
+
+describe('a field in error, ticket 48', () => {
+  test('FE1 the Ink bar and the Ink edge of a box against the Rule tint are at least 3 to 1, and Ink text is at least 4.5 to 1', () => {
+    expect(contrast(token('--ink'), token('--rule'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--ink'), token('--rule'))).toBeGreaterThanOrEqual(4.5)
+  })
+  test('FE2 the Field border against the Rule tint falls short of 3 to 1, which is why a box in the block takes an Ink edge', () => {
+    expect(contrast(token('--field-border'), token('--rule'))).toBeLessThan(3)
+  })
+  test('FE3 the native edge of a radio or a tick (#767676) against the tint falls short of 3 to 1, and against the Field ring it is at least 3 to 1', () => {
+    expect(contrast('#767676', token('--rule'))).toBeLessThan(3)
+    expect(contrast('#767676', token('--field'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--field-border'), token('--field'))).toBeGreaterThanOrEqual(3)
+  })
+  test('FE4 the stylesheet draws the bar and the box edge in Ink, the tint in Rule and the ring in Field, and no other colour', () => {
+    expect(fieldErrorCss).toContain('border-left: 0.25rem solid var(--ink)')
+    expect(fieldErrorCss).toContain('background: var(--rule)')
+    expect(fieldErrorCss).toContain('border-color: var(--ink)')
+    expect(fieldErrorCss).toContain('outline: var(--focus-inner) solid var(--field)')
+    expect(fieldErrorCss).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/)
   })
 })
 

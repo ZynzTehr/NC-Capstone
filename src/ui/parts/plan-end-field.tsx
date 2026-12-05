@@ -11,6 +11,7 @@ import {
   planLengthUnsureNote,
 } from '../../packages/domain'
 import { DateField } from './date-field'
+import { invalidProps } from './field-error'
 import styles from './plan-end-field.module.css'
 
 export type PlanEndFieldProps = {
@@ -51,7 +52,7 @@ export function PlanEndField(props: PlanEndFieldProps): ReactElement {
           error={error}
         />
       )}
-      <div className={styles.tick}>
+      <div {...invalidProps(styles.tick, unsureError)}>
         <input
           id={`${id}-unsure`}
           type="checkbox"

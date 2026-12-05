@@ -1,6 +1,7 @@
 // src/ui/parts/status-choice.tsx
 import type { ReactElement } from 'react'
 import { describedBy } from './describe-ids'
+import { invalidProps } from './field-error'
 import styles from './status-choice.module.css'
 
 export type StatusChoiceProps = {
@@ -14,58 +15,64 @@ export type StatusChoiceProps = {
   error?: string
   /** Ids of other elements that describe the group, read after its hint and error. */
   describedByIds?: string[]
+  /** From a width of 64em the options sit side by side in a row that wraps, as on the guided start. */
+  across?: boolean
 }
 
 export function StatusChoice(props: StatusChoiceProps): ReactElement {
-  const { id, legend, hint, options, value, onChange, error, describedByIds = [] } = props
+  const { id, legend, hint, options, value, onChange, error, describedByIds = [], across } = props
   const described = [describedBy(id, hint, error), ...describedByIds].filter((x) => x !== undefined).join(' ')
   /** The group's hint and error, repeated on each option while the group is in error. */
   const inError = error === undefined ? undefined : describedBy(id, hint, error)
   return (
-    <fieldset
-      id={id}
-      className={styles.group}
-      role="radiogroup"
-      aria-invalid={error === undefined ? undefined : true}
-      aria-describedby={described === '' ? undefined : described}
-    >
-      <legend className={styles.legend}>{legend}</legend>
-      {hint === undefined ? null : (
-        <p id={`${id}-hint`} className={styles.hint}>
-          {hint}
-        </p>
-      )}
-      {options.map((option) => (
-        <div key={option.value} className={styles.optionRow}>
-          <label className={styles.option}>
-            <input
-              type="radio"
-              className={styles.radio}
-              name={id}
-              value={option.value}
-              checked={value === option.value}
-              disabled={option.disabled === true}
-              aria-describedby={
-                [option.note === undefined ? undefined : `${id}-${option.value}-note`, inError]
-                  .filter((entry) => entry !== undefined)
-                  .join(' ') || undefined
-              }
-              onChange={() => onChange(option.value)}
-            />
-            {option.label}
-          </label>
-          {option.note === undefined ? null : (
-            <p id={`${id}-${option.value}-note`} className={styles.note}>
-              {option.note}
-            </p>
-          )}
+    <div {...invalidProps(styles.wrap, error)}>
+      <fieldset
+        id={id}
+        className={styles.group}
+        role="radiogroup"
+        aria-invalid={error === undefined ? undefined : true}
+        aria-describedby={described === '' ? undefined : described}
+      >
+        <legend className={styles.legend}>{legend}</legend>
+        {hint === undefined ? null : (
+          <p id={`${id}-hint`} className={styles.hint}>
+            {hint}
+          </p>
+        )}
+        <div className={across === true ? styles.across : undefined}>
+          {options.map((option) => (
+            <div key={option.value} className={styles.optionRow}>
+              <label className={styles.option}>
+                <input
+                  type="radio"
+                  className={styles.radio}
+                  name={id}
+                  value={option.value}
+                  checked={value === option.value}
+                  disabled={option.disabled === true}
+                  aria-describedby={
+                    [option.note === undefined ? undefined : `${id}-${option.value}-note`, inError]
+                      .filter((entry) => entry !== undefined)
+                      .join(' ') || undefined
+                  }
+                  onChange={() => onChange(option.value)}
+                />
+                {option.label}
+              </label>
+              {option.note === undefined ? null : (
+                <p id={`${id}-${option.value}-note`} className={styles.note}>
+                  {option.note}
+                </p>
+              )}
+            </div>
+          ))}
         </div>
-      ))}
-      {error === undefined ? null : (
-        <p id={`${id}-error`} className={styles.error}>
-          {error}
-        </p>
-      )}
-    </fieldset>
+        {error === undefined ? null : (
+          <p id={`${id}-error`} className={styles.error}>
+            {error}
+          </p>
+        )}
+      </fieldset>
+    </div>
   )
 }

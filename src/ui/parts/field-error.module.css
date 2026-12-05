@@ -1,0 +1,29 @@
+/* src/ui/parts/field-error.module.css */
+/* A field in error: a 4 pixel Ink bar on its left and a Rule tint behind it, with the message in words under it. No warning
+   colour and no shadow. The words carry the meaning, so the bar and the tint only point at them. Hints turn to Ink here, because
+   the muted ink on the tint falls below 4.5 to 1. */
+div.invalid {
+  padding: var(--space-2) var(--space-3);
+  border-left: 0.25rem solid var(--ink);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--rule);
+}
+
+.invalid p {
+  color: var(--ink);
+}
+
+/* Every control edge in the block stays at 3 to 1 or more against what is next to it (WCAG 1.4.11). The Field border is
+   2.89 to 1 against the Rule tint, so a box in the block takes an Ink edge, and a radio or a tick, whose native edge is
+   2.97 to 1 against the tint, gets a ring in the Field colour: its edge then sits between the Field colour inside and the Field colour outside.
+   The ring is an outline, not a shadow, and it gives way to the focus ring. */
+div.invalid input:not([type='radio']):not([type='checkbox']),
+div.invalid select,
+div.invalid textarea {
+  border-color: var(--ink);
+}
+
+div.invalid input[type='radio']:not(:focus-visible),
+div.invalid input[type='checkbox']:not(:focus-visible) {
+  outline: var(--focus-inner) solid var(--field);
+}

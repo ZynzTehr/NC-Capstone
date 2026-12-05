@@ -78,6 +78,12 @@ dialog::backdrop {
   color: var(--muted-ink);
   font-size: var(--text-label);
 }
+/* On the guided start's wide column (from 64em) the line has the same width, so it starts where the links above it start. */
+@media screen and (min-width: 64em) {
+  body:has([data-wide]) #demonstration-notice {
+    max-width: 72rem;
+  }
+}
 .fallback {
   max-width: var(--measure);
   margin: 0 auto;

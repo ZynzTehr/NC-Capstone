@@ -71,6 +71,11 @@
   font-weight: 700;
 }
 
+/* Below 64em the label, the check mark and the flag are flex items of the button, as they have always been. */
+.main {
+  display: contents;
+}
+
 /* Words for a screen reader and no one else. */
 .hidden {
   position: absolute;
@@ -97,4 +102,47 @@
   padding: var(--space-4);
   border: var(--edge) solid var(--field-border);
   border-radius: var(--radius);
+}
+
+/* From 64em the row never wraps: every button takes an equal share of it, and a label that does not fit wraps inside its
+   button. The unit is em, so 200 percent text returns to the wrapping row above. */
+@media (min-width: 64em) {
+  .row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  /* The label and its check mark stay together, and the flag, "Needs a change", goes to a line of its own and is never
+     broken in the middle of a word. A long label may still wrap. */
+  .option {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+  .option[aria-expanded='true'] {
+    padding: calc(var(--space-2) - 2px) calc(var(--space-3) - 2px);
+  }
+  .main {
+    display: block;
+    min-width: 0;
+  }
+  .check {
+    margin-left: var(--space-2);
+  }
+  .flag {
+    white-space: nowrap;
+  }
+
+  .panel {
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+  }
+  .legend {
+    margin-bottom: var(--space-2);
+  }
+  .group {
+    margin-bottom: var(--space-3);
+  }
 }
