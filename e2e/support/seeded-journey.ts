@@ -38,12 +38,17 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Release card', exact: true })).toBeFocused()
   })
-  await page.getByRole('button', { name: 'Release card', exact: true }).click()
+  // Step 2 arrives with Release card open, so the check sees its fields.
+  await expect(page.getByRole('button', { name: 'Release card', exact: true })).toHaveAttribute('aria-expanded', 'true')
   await a11y.check('guided/empty')
   await guard.step('type a seed into the income step, and go back to the first step', async () => {
     for (let step = 2; step < 5; step += 1) await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toBeFocused()
-    await page.getByRole('button', { name: 'Pay from a job', exact: true }).click()
+    // The income step arrives with Pay from a job open.
+    await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     await page
       .getByRole('group', { name: 'Pay from a job', exact: true })
       .getByRole('group', { name: 'Amount', exact: true })

@@ -119,12 +119,17 @@ test('QB2 the options sit in one row, one panel opens at a time, and the advisor
   expect(new Set(await tops()).size).toBe(1)
   await page.setViewportSize({ width: 320, height: 640 })
   expect(new Set(await tops()).size).toBeGreaterThan(1)
-  for (const label of labels) {
+  // The step arrives with its first option open and the others closed.
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
+  for (const label of ['Cash', 'Bank account']) {
     await expect(option(page, label)).toHaveAttribute('aria-expanded', 'false')
   }
-  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(0)
+  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(1)
   // WebKit does not focus a button on a click, so the button is focused first and pressed with the keyboard.
   await option(page, 'Release card').focus()
+  await page.keyboard.press('Enter')
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(0)
   await page.keyboard.press('Enter')
   await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
   await expect(option(page, 'Release card')).toBeFocused()
@@ -755,6 +760,10 @@ test('QB12 by keyboard alone: an option opens with Space, the fields can be type
     return { style: style.outlineStyle, width: style.outlineWidth }
   })
   expect(ring).toEqual({ style: 'solid', width: '3px' })
+  // The step arrives with Release card open; Space twice closes and opens it again.
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Space')
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.press('Space')
   await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
   await expect(option(page, 'Release card')).toBeFocused()
@@ -921,6 +930,10 @@ test('QB20 Next puts focus on the first option of steps 2 to 5, and on the headi
     await next(page)
     await expect(progress(page)).toHaveText(`Step ${at + 2} of 6`)
     await expect(option(page, first)).toBeFocused()
+    // It arrives open, with its fields showing, and it is not answered until a field holds information.
+    await expect(option(page, first)).toHaveAttribute('aria-expanded', 'true')
+    await expect(panel(page, first)).toBeVisible()
+    await expect(option(page, first)).toHaveAccessibleName(first)
     await expect(stepHeading(page, STEP_TITLES[at] ?? '')).not.toBeFocused()
     // The option is the first stop of its step, so Tab goes on to the second.
     expect(await option(page, first).evaluate((el) => el.closest('fieldset')?.querySelector('button') === el)).toBe(
@@ -1018,7 +1031,7 @@ test('QB22 a refused Next still puts focus on the first field in error, and the 
   for (const [at, name] of names.entries()) {
     const group = page.getByRole('group', { name, exact: true })
     await expect(group).toHaveCount(1)
-    if (at > 0) await expect(group.getByRole('button', { name: FIRST_OPTIONS[at] ?? '' })).toBeFocused()
+    if (at > 0) await expect(group.getByRole('button', { name: FIRST_OPTIONS[at] ?? '', exact: true })).toBeFocused()
     if (at < names.length - 1) await next(page)
   }
 })

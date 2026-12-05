@@ -195,10 +195,12 @@ export function Guided(): ReactElement {
     holdGuided(holder, { answers: next, step: at })
   }
   const goTo = (to: number): void => {
-    setStep(to)
-    setOpen(null)
-    holdGuided(holder, { answers, step: to })
     const first = firstOption(to)
+    setStep(to)
+    // Steps 2 to 5 arrive with their first option open, so its fields show at once (the owner's word of 2026-12-05).
+    // Opening is not answering: an option counts only once a field in it holds information.
+    setOpen(first)
+    holdGuided(holder, { answers, step: to })
     pendingFocus.current = first === null ? STEP_HEADING_ID : optionButtonId(first)
     arrivedAt.current = first === null ? null : optionButtonId(first)
   }
