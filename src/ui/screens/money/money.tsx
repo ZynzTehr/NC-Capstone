@@ -237,7 +237,7 @@ export function Money(): ReactElement | null {
         </Section>
       ) : null}
 
-      <Section id="pockets" heading="Cash and card">
+      <Section id="pockets" heading={picture.pocketsHeading}>
         {picture.pockets.map((pocket) => (
           <FigureRow key={pocket.label} figure={pocket} />
         ))}

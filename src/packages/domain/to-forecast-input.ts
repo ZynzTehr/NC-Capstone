@@ -7,7 +7,12 @@ export function toForecastInput(session: Session): ForecastInput | null {
   if (plan === null || snapshot === null) return null
   return {
     window: plan,
-    snapshot: { asOf: snapshot.asOf, cash: snapshot.cash, card: snapshot.card },
+    snapshot: {
+      asOf: snapshot.asOf,
+      cash: snapshot.cash,
+      card: snapshot.card,
+      ...(snapshot.bank === undefined ? {} : { bank: snapshot.bank }),
+    },
     costs: session.costs,
     withdrawals: session.withdrawals,
     effectiveInstallments: effectiveInstallmentsOf(session),

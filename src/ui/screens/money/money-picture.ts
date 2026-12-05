@@ -28,7 +28,10 @@ import {
   assignedWords,
   danaExampleSession,
   reneeExampleSession,
+  bankAccountLine,
+  bankLinesOf,
   cardAccessWords,
+  pocketName,
   type CalendarDebit,
   type CalendarFee,
   type CalendarGrid,
@@ -154,10 +157,14 @@ export type MoneyPicture = {
   cash: string
   card: string
   cardAccess: string | null
+  /** One line for each bank account the person entered, with its count state. N17. Empty without one. */
+  bank: string[]
   usableTotal: MoneyText
   costs: string[]
-  /** Cash, then card, on the last plan day. */
+  /** Cash, then card, then bank when some bank money is counted, on the last plan day. */
   pockets: PictureFigure[]
+  /** `Cash, card and bank` when a bank pocket is listed, otherwise `Cash and card`. N18. */
+  pocketsHeading: string
   /** One entry per day in the forecast's days, with the combined figure. */
   days: PictureFigure[]
   /** W1 to W9 of the lead: what stands under the lead when nothing can be told, and the line that follows it. */
@@ -347,10 +354,15 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     const shortfall = result.pocketShortfall
     const entry = dayEntry(shortfall.date)
     if (entry !== undefined) {
-      const name = shortfall.pocket === 'cash' ? 'Cash' : 'Card'
+      const figure =
+        shortfall.pocket === 'cash'
+          ? entry.cash
+          : shortfall.pocket === 'card'
+            ? entry.card
+            : (entry.bank ?? { kind: 'unavailable' as const, missing: [] })
       pocketShort = {
-        label: `${name} runs short first: ${at(shortfall.date)}`,
-        money: money(shortfall.pocket === 'cash' ? entry.cash : entry.card),
+        label: `${pocketName[shortfall.pocket]} runs short first: ${at(shortfall.date)}`,
+        money: money(figure),
       }
     }
   }
@@ -361,6 +373,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       : [
           { label: `Cash at the end of ${at(planEnd)}`, money: money(last.cash) },
           { label: `Card at the end of ${at(planEnd)}`, money: money(last.card) },
+          ...(last.bank === undefined ? [] : [{ label: `Bank at the end of ${at(planEnd)}`, money: money(last.bank) }]),
         ]
 
   const income = session.income
@@ -485,9 +498,14 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     card: formatAmount(snapshot.card.amount),
     cardAccess:
       snapshot.card.amount.kind === 'notApplicable' ? null : `Card access: ${cardAccessWords[snapshot.card.access]}`,
+    bank: bankLinesOf(snapshot.bank).flatMap((name) => {
+      const account = snapshot.bank?.[name]
+      return account === undefined ? [] : [bankAccountLine(name, account)]
+    }),
     usableTotal: usable,
     costs: session.costs.map((cost) => costLine(cost, plan, planEnd)),
     pockets,
+    pocketsHeading: last?.bank === undefined ? 'Cash and card' : 'Cash, card and bank',
     days,
     leadHelp,
     leadAction,

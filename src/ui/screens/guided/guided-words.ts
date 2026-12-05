@@ -34,7 +34,6 @@ export const removeWords = (option: string): string => `${REMOVE} ${option}`
 export const HAVE_HEADING = 'What I have'
 export const CHOOSE_ALL = 'Choose everything that applies.'
 export const HAVE_OPTIONS = { releaseCard: 'Release card', cash: 'Cash', bank: 'Bank account' } as const
-export const BANK_TICK = 'I have a bank account'
 /** Q22 and Q23: the plan line of step 2, one sentence to a line. They replace G13. */
 export const PLAN_LEAD = 'Day 1 is today, the day you count this money.'
 export const PLAN_HINT = 'You can change it afterwards with Change my money and costs.'
@@ -48,11 +47,9 @@ export const CARD_NOTE = [
   'If you know of a fee, you can add it as a cost.',
 ] as const
 export const ADD_CARD_FEE = 'Add a card fee'
-/** G20, G21: the bank account lines. */
-export const BANK_NOTE = [
-  "Money in a bank account is not counted in this plan's cash or card.",
-  "If you spend it with a bank debit card, you can enter that card's money on the card line.",
-] as const
+/** N14 and N15 of ticket 46: the Bank account panel's first line and the two legends. */
+export const BANK_PANEL_LEAD = 'Money in a bank account is counted only if you choose to count it.'
+export const BANK_ACCOUNT_LEGENDS = ['Checking', 'Savings'] as const
 /** Q5 and Q6: the options of steps 3 and 4. */
 export const EVERYDAY_OPTIONS = { food: 'Food', transport: 'Bus or transport', extra: 'Add another cost' } as const
 export const OWED_OPTIONS = {
@@ -63,8 +60,6 @@ export const OWED_OPTIONS = {
   creditCard: 'Credit card bill',
   extra: 'Add another bill',
 } as const
-/** G24: the note beside "Needs a bank or another way" while Bank account is ticked. */
-export const BANK_WAY_NOTE = 'Choose this for a bill paid from my bank account.'
 /** G25, G26 and Q8. */
 export const REMOVE_FEE = 'Remove this fee'
 export const CARD_BILL_AMOUNT = 'Minimum payment'
@@ -124,7 +119,6 @@ export const needsChangeLine = (step: number): string =>
   `Step ${step} needs a change before your money picture can show.`
 /** G36 pieces: the lines of the summary. */
 export const summaryWords = {
-  bank: 'Bank account: not counted in cash or card',
   notCounted: (box: string): string => `Not counted: ${box}`,
   unsurePlan: 'not sure, shows how long it lasts',
   notFinished: 'not finished',
@@ -149,9 +143,8 @@ export const guidedStrings = {
   G17: CARD_NOTE[1],
   G18: CARD_NOTE[2],
   G19: ADD_CARD_FEE,
-  G20: BANK_NOTE[0],
-  G21: BANK_NOTE[1],
-  G24: BANK_WAY_NOTE,
+  N14: BANK_PANEL_LEAD,
+  N15: BANK_ACCOUNT_LEGENDS,
   G25: REMOVE_FEE,
   G26: CARD_BILL_AMOUNT,
   G27: CHILD_SUPPORT_LINE,
@@ -173,7 +166,6 @@ export const guidedStrings = {
   Q4: [REMOVE, removeWords('Release card')],
   Q5: Object.values(EVERYDAY_OPTIONS),
   Q6: Object.values(OWED_OPTIONS),
-  Q7: BANK_TICK,
   Q8: [ADD_COST, REMOVE_COST, ADD_BILL, REMOVE_BILL],
   Q9: HOW_OFTEN,
   Q10: Object.values(HOW_OFTEN_OPTIONS),

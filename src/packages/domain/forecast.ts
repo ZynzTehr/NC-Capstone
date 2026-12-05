@@ -27,6 +27,7 @@ import type {
 type Route =
   | { kind: 'cash' }
   | { kind: 'card' }
+  | { kind: 'bank' }
   | { kind: 'either' }
   | { kind: 'unresolved'; why: Exclude<UnresolvedWhy, 'unassigned'> }
 /** `from` is the date a carried occurrence was due, set only when it was carried onto the count day. */
@@ -51,6 +52,8 @@ function checkPreconditions(input: ForecastInput): void {
   need(dayOf(input.window, input.snapshot.asOf) !== null, 'the snapshot date is outside the window')
   needAmount(input.snapshot.cash, 'the cash amount')
   needAmount(input.snapshot.card.amount, 'the card amount')
+  for (const account of [input.snapshot.bank?.checking, input.snapshot.bank?.savings])
+    if (account !== undefined) needAmount(account.amount, 'a bank amount')
   for (const cost of input.costs) {
     needAmount(cost.amount, 'a cost amount')
     const { schedule } = cost
@@ -103,16 +106,32 @@ function checkUnbuilt(input: ForecastInput): void {
   }
 }
 
-function routeOf(cost: DatedCost, cardUsable: boolean): Route {
+/** A cost set to Bank only is paid from the bank pocket when some bank money is counted. Otherwise it stays unresolved
+ *  and is never assigned to cash. "Needs a bank or another way" stays unresolved in every case. */
+function routeOf(cost: DatedCost, cardUsable: boolean, bankCounted: boolean): Route {
   if (cost.permitted === 'otherOrBank') return { kind: 'unresolved', why: 'needsBankOrOther' }
   if (cost.permitted === 'unknown') return { kind: 'unresolved', why: 'methodUnknown' }
-  let pocket: 'cash' | 'card' | 'either'
+  let pocket: 'cash' | 'card' | 'bank' | 'either'
   if (cost.assigned !== 'unassigned') pocket = cost.assigned
   else if (cost.permitted === 'cash') pocket = 'cash'
   else if (cost.permitted === 'card') pocket = 'card'
+  else if (cost.permitted === 'bank') pocket = 'bank'
   else pocket = 'either'
   if (pocket === 'card' && !cardUsable) return { kind: 'unresolved', why: 'cardNotUsable' }
+  if (pocket === 'bank' && !bankCounted) return { kind: 'unresolved', why: 'bankNotCounted' }
   return { kind: pocket }
+}
+
+type CountedBank = { name: 'checking' | 'savings'; cents: Cents | null }
+/** The accounts the person chose to count, in the order checking, savings. cents is null for I don't know. */
+function countedBank(input: ForecastInput): CountedBank[] {
+  const list: CountedBank[] = []
+  for (const name of ['checking', 'savings'] as const) {
+    const account = input.snapshot.bank?.[name]
+    if (account === undefined || !account.counted) continue
+    list.push({ name, cents: account.amount.kind === 'known' ? account.amount.cents : null })
+  }
+  return list
 }
 
 function centsOf(p: Projected): number | null {
@@ -138,6 +157,8 @@ export function orderKey(input: ForecastInput, m: Missing): number[] {
       return [2, 0, 0]
     case 'cardAccessUnconfirmed':
       return [3, 0, 0]
+    case 'bankAmountMissing':
+      return [3, 1, m.account === 'checking' ? 0 : 1]
     case 'costAmountMissing':
     case 'costDateMissing':
     case 'costUnassigned':
@@ -303,6 +324,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   // Starting balances, in the order of rules U1 to U5.
   const cash: Ledger = { state: 'live', cents: 0, missing: [] }
   const cardLedger: Ledger = { state: 'live', cents: 0, missing: [] }
+  const bank: Ledger = { state: 'live', cents: 0, missing: [] }
   const combined: Ledger = { state: 'live', cents: 0, missing: [] }
   const combinedReasons: Missing[] = []
   if (snapshot.cash.kind === 'known') cash.cents = snapshot.cash.cents
@@ -327,6 +349,20 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
     cardLedger.missing.push({ reason: 'cardAmountMissing' })
     if (snapshot.cash.kind === 'known') combinedReasons.push({ reason: 'cardAmountMissing' })
   }
+  // The bank pocket: the counted accounts only. An uncounted account is in no ledger and makes nothing partial.
+  const counted = countedBank(input)
+  const bankMissing: Missing[] = counted
+    .filter((a) => a.cents === null)
+    .map((a) => ({ reason: 'bankAmountMissing', account: a.name }))
+  const bankStart = counted.reduce((sum, a) => sum + (a.cents ?? 0), 0)
+  if (counted.length === 0) bank.state = 'none'
+  else if (bankMissing.length === counted.length) {
+    bank.state = 'unavailable'
+    bank.missing.push(...bankMissing)
+  } else {
+    bank.cents = bankStart
+    for (const m of bankMissing) addMissing(bank, m)
+  }
   const combinedBroken =
     snapshot.cash.kind !== 'known' || (card.access === 'available' && cardStart === null && hasCard)
   if (combinedBroken) {
@@ -335,13 +371,14 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       ...(snapshot.cash.kind === 'known' ? combinedReasons : [{ reason: 'cashAmountMissing' } as const]),
     )
   } else {
-    combined.cents = cash.cents + (cardStart ?? 0)
-    // Access not confirmed: the card is left out, and the total says so.
+    combined.cents = cash.cents + (cardStart ?? 0) + bankStart
+    // Access not confirmed: the card is left out, and the total says so. So is a counted account with no amount.
     for (const m of combinedReasons) addMissing(combined, m)
+    for (const m of bankMissing) addMissing(combined, m)
   }
   const usableTotal = project(input, combined)
 
-  const routes = input.costs.map((cost) => routeOf(cost, cardUsable))
+  const routes = input.costs.map((cost) => routeOf(cost, cardUsable, counted.length > 0))
   const routeOfIndex = (i: number): Route => {
     const route = routes[i]
     if (route === undefined) throw new RangeError('forecast: a cost has no place in the list')
@@ -360,6 +397,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
     addMissing(combined, own)
     if (route.kind === 'cash') addMissing(cash, own)
     else if (route.kind === 'card') addMissing(cardLedger, own)
+    else if (route.kind === 'bank') addMissing(bank, own)
     else if (route.kind === 'either') {
       addMissing(cash, unassigned)
       addMissing(cardLedger, unassigned)
@@ -425,6 +463,8 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
         if (cash.state === 'live') cash.cents -= cents
       } else if (route.kind === 'card') {
         if (cardLedger.state === 'live') cardLedger.cents -= cents
+      } else if (route.kind === 'bank') {
+        if (bank.state === 'live') bank.cents -= cents
       } else if (route.kind === 'either') {
         const unassigned: Missing = { reason: 'costUnassigned', costId: o.cost.id }
         addMissing(cash, unassigned)
@@ -441,6 +481,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       cash: project(input, cash),
       card: project(input, cardLedger),
       combined: combinedToday,
+      ...(bank.state === 'none' ? {} : { bank: project(input, bank) }),
     })
     flows.push({ day, available, debits: project(input, debit), costs: dayCosts, fees: dayFees })
     available = combinedToday
@@ -497,10 +538,13 @@ export function scanShortfalls(days: DayBalances[]): {
     if (pocketShortfall === null) {
       const cashCents = centsOf(d.cash)
       const cardFigure = centsOf(d.card)
+      const bankFigure = d.bank === undefined ? null : centsOf(d.bank)
       if (cashCents !== null && cashCents < 0)
         pocketShortfall = { pocket: 'cash', day: d.day, date: d.date, cents: cashCents }
       else if (cardFigure !== null && cardFigure < 0) {
         pocketShortfall = { pocket: 'card', day: d.day, date: d.date, cents: cardFigure }
+      } else if (bankFigure !== null && bankFigure < 0) {
+        pocketShortfall = { pocket: 'bank', day: d.day, date: d.date, cents: bankFigure }
       }
     }
   }

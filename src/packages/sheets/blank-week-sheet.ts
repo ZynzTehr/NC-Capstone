@@ -89,7 +89,9 @@ export function blankWeekSheet(input: { siteUrl: string; printDate: string }): S
           ['Cash', "an amount, or I don't know"],
           ['Card', "an amount, I don't know, or No card"],
           ['Card access', 'available, unavailable or unknown'],
-          ['Usable total', 'cash, plus card money only when the card can be used'],
+          ['Checking', "an amount or I don't know, and counted or not counted"],
+          ['Savings', "an amount or I don't know, and counted or not counted"],
+          ['Usable total', 'cash, plus counted bank money, plus card money only when the card can be used'],
         ].map(([label = '', hint = '']) => ({ label, hint, cell: blank })),
       },
       paragraph(

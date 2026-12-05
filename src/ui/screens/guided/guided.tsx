@@ -20,10 +20,12 @@ import { todayLocal } from '../../shell/today'
 import { METHOD_ORDER } from '../enter/pay-section'
 import { pick } from '../enter/costs-section'
 import { errorSummary } from '../enter/entry-form'
+import { BankFields } from '../enter/bank-section'
 import { BillFields } from './bill-fields'
 import { CostFields } from './cost-fields'
 import {
   answeredCount,
+  bankOffered,
   BILL_ORDER,
   BILL_REPEATS,
   clearOption,
@@ -64,8 +66,7 @@ import {
   answeredWords,
   BACK,
   BACK_ARROW,
-  BANK_NOTE,
-  BANK_TICK,
+  BANK_PANEL_LEAD,
   BILL_GROUP,
   CARD_NOTE,
   CHILD_SUPPORT_LINE,
@@ -276,7 +277,7 @@ export function Guided(): ReactElement {
         answer={answer}
         plan={plan}
         errors={errors}
-        bank={answers.bank}
+        bank={bankOffered(answers)}
         onChange={(next, cleared) => {
           keep({ ...answers, everyday: { ...answers.everyday, [box]: next } })
           clear(cleared)
@@ -303,7 +304,7 @@ export function Guided(): ReactElement {
             plan={plan}
             errors={errors}
             named
-            bank={answers.bank}
+            bank={bankOffered(answers)}
             onChange={(next, cleared) => {
               keep({ ...answers, extraCosts: costItems.map((entryItem, at) => (at === index ? next : entryItem)) })
               clear(cleared)
@@ -347,7 +348,7 @@ export function Guided(): ReactElement {
         answer={answer}
         errors={errors}
         creditCard={box === 'creditCard'}
-        bank={answers.bank}
+        bank={bankOffered(answers)}
         onChange={(next, cleared) => {
           keep({ ...answers, bills: { ...answers.bills, [box]: next } })
           clear(cleared)
@@ -374,7 +375,7 @@ export function Guided(): ReactElement {
             answer={item}
             errors={errors}
             named
-            bank={answers.bank}
+            bank={bankOffered(answers)}
             onChange={(next, cleared) => {
               keep({ ...answers, extraBills: billItems.map((entryItem, at) => (at === index ? next : entryItem)) })
               clear(cleared)
@@ -576,19 +577,17 @@ export function Guided(): ReactElement {
             'bank',
             HAVE_OPTIONS.bank,
             <>
-              <label className={styles.tick}>
-                <input
-                  id="g:bank"
-                  type="checkbox"
-                  className={styles.tickBox}
-                  checked={answers.bank}
-                  onChange={(event) => keep({ ...answers, bank: event.target.checked })}
-                />
-                {BANK_TICK}
-              </label>
-              {BANK_NOTE.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
+              <p>{BANK_PANEL_LEAD}</p>
+              <BankFields
+                bank={answers.bank}
+                errors={errors}
+                hint={false}
+                idPrefix="g:"
+                onChange={(bank, field) => {
+                  keep({ ...answers, bank })
+                  clear([field])
+                }}
+              />
               {removeButton('bank', HAVE_OPTIONS.bank)}
             </>,
           ),

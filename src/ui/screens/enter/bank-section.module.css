@@ -1,0 +1,25 @@
+/* src/ui/screens/enter/bank-section.module.css */
+.account {
+  margin: 0 0 var(--space-4);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: var(--space-1) 0;
+}
+
+.box {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
+.note {
+  margin: 0 0 var(--space-2);
+  color: var(--muted-ink);
+}

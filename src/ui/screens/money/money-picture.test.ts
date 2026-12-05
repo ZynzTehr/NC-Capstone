@@ -2022,3 +2022,106 @@ describe('moneyPicture, a plan of any length', () => {
     expect(short).toEqual(['2026-12', '2027-03', '2027-04', '2027-05'])
   })
 })
+
+const bankSession = (
+  bank: NonNullable<SnapshotInput['bank']> | undefined,
+  permitted: CostInput['permitted'],
+  cashCents = 4000,
+): Session =>
+  run(
+    emptySession,
+    { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+    {
+      type: 'setSnapshot',
+      snapshot: {
+        time: null,
+        cash: { kind: 'known', cents: cashCents },
+        card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+        ...(bank === undefined ? {} : { bank }),
+      },
+    },
+    {
+      type: 'addCost',
+      cost: {
+        label: 'Food',
+        amount: { kind: 'known', cents: 1000 },
+        schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+        permitted,
+        assigned: 'unassigned',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+    },
+  )
+const both = {
+  checking: { amount: { kind: 'known', cents: 20000 }, counted: true },
+  savings: { amount: { kind: 'known', cents: 50000 }, counted: false },
+} as const
+
+describe('bank accounts in the money picture (ticket 46)', () => {
+  test('KM1 the assets list each account, the pockets list the bank, and the usable total counts only checking', () => {
+    const picture = need(bankSession(both, 'cash'))
+    expect(picture.bank).toEqual(['Checking: $200, counted', 'Savings: $500, not counted'])
+    expect(picture.usableTotal).toEqual({ figure: '$240', lines: [] })
+    expect(picture.pocketsHeading).toBe('Cash, card and bank')
+    expect(picture.pockets.map((pocket) => [pocket.label, pocket.money.figure])).toEqual([
+      ['Cash at the end of Day 14, Mon Dec 14', '−$100 short'],
+      ['Card at the end of Day 14, Mon Dec 14', 'No card'],
+      ['Bank at the end of Day 14, Mon Dec 14', '$200'],
+    ])
+    expect(picture.pocketShort).toEqual({
+      label: 'Cash runs short first: Day 5, Sat Dec 5',
+      money: { figure: '−$10 short', lines: [] },
+    })
+  })
+
+  test('KM2 a session with no bank account reads as before', () => {
+    for (const session of [danaExampleSession, reneeExampleSession]) {
+      const picture = need(session)
+      expect(picture.bank).toEqual([])
+      expect(picture.pocketsHeading).toBe('Cash and card')
+      expect(picture.pockets).toHaveLength(2)
+    }
+  })
+
+  test('KM3 a Bank only cost with no counted bank money is listed as unresolved, and the day panel says so', () => {
+    const picture = need(bankSession({ checking: both.checking, savings: both.savings }, 'bank'))
+    expect(picture.unresolved).toEqual([])
+    const none = need(bankSession({ checking: { ...both.checking, counted: false }, savings: both.savings }, 'bank'))
+    expect(none.unresolved).toEqual(['Food: set to bank, and no bank money is counted.'])
+    expect(none.pocketsHeading).toBe('Cash and card')
+    const panel = none.panels.find((entry) => entry.date === '2026-12-05')
+    expect(panel?.debits[0]?.text).toBe('Food −$10 (set to bank, and no bank money is counted)')
+  })
+
+  test('KM4 the bank pocket can run short first', () => {
+    const picture = need(bankSession({ checking: { amount: { kind: 'known', cents: 2000 }, counted: true } }, 'bank'))
+    expect(picture.pocketShort).toEqual({
+      label: 'Bank runs short first: Day 3, Thu Dec 3',
+      money: { figure: '−$10 short', lines: [] },
+    })
+  })
+
+  test('KM5 a counted account marked I do not know makes the total partial and names the account', () => {
+    const picture = need(bankSession({ checking: { amount: { kind: 'unknown' }, counted: true } }, 'cash'))
+    expect(picture.usableTotal).toEqual({ figure: '$40', lines: ['does not include: the checking amount'] })
+    expect(picture.tray.usableDagger).toBe(true)
+    expect(picture.tray.legend).toEqual(['† does not include: the checking amount'])
+    expect(picture.bank).toEqual(["Checking: I don't know, counted"])
+  })
+
+  test('KM8 the calendar reads the combined figure and a cash debit says cash', () => {
+    const picture = need(bankSession(both, 'cash'))
+    const day5 = picture.panels.find((entry) => entry.date === '2026-12-05')
+    expect(day5?.moneyLeft).toEqual({ figure: '$190', lines: [] })
+    expect(day5?.debits[0]?.text).toBe('Food −$10 (cash)')
+    const bank = need(bankSession(both, 'bank'))
+    expect(bank.panels.find((entry) => entry.date === '2026-12-05')?.debits[0]?.text).toBe('Food −$10 (bank)')
+  })
+
+  test('the bank words trip no banned phrase', () => {
+    const picture = need(bankSession(both, 'bank'))
+    const texts = [...picture.bank, picture.pocketsHeading, ...picture.pockets.map((pocket) => pocket.label)]
+    for (const text of texts) expect(findBannedPhrases(text)).toEqual([])
+  })
+})

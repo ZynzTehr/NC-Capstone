@@ -10,7 +10,6 @@ import {
   type AssignedPocket,
   type CostId,
   type CostKind,
-  type PermittedMethod,
   type PlanWindow,
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
@@ -21,7 +20,9 @@ import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
 import {
+  BANK_COST_NOTE,
   costSummary,
+  PERMITTED_ORDER,
   setCostKind,
   setCostPermitted,
   setCostWhen,
@@ -32,7 +33,7 @@ import styles from './enter.module.css'
 
 /** The id of the Add a cost button. Focus returns to it when a row is removed. */
 export const ADD_ID = 'add-cost'
-export const PERMITTED_ORDER: PermittedMethod[] = ['cash', 'card', 'either', 'otherOrBank', 'unknown']
+export { PERMITTED_ORDER }
 const ASSIGNED_ORDER: AssignedPocket[] = ['cash', 'card', 'unassigned']
 const KIND_ORDER: CostKind[] = [
   'everyday',
@@ -103,6 +104,8 @@ export type CostsSectionProps = {
   onAdd: () => void
   /** True when a card is counted, so it can pay a cost. Otherwise Card is disabled beside its reason. */
   cardUsable: boolean
+  /** True when some bank money is counted, so Bank only can pay a cost. Otherwise the cost says it cannot pay yet. */
+  bankCounted: boolean
   /** The costs that cannot change their amount, day or kind, each with the kind of lock. */
   locked: ReadonlyMap<CostId, CostLockKind>
   /** Opens the request that locks a cost. */
@@ -120,6 +123,7 @@ function OpenCost(props: {
   onChange: (cost: CostDraft, clear: string[]) => void
   onClose: () => void
   cardUsable: boolean
+  bankCounted: boolean
   lock: CostLockKind | null
   onOpenRequest: () => void
   /** The name of the row when it is not the legend's own word, and the name of the button that opens its request. */
@@ -127,7 +131,8 @@ function OpenCost(props: {
   openName: string
   dayOfMonthField: boolean
 }): ReactElement {
-  const { cost, plan, errors, onChange, onClose, cardUsable, lock, onOpenRequest, boxName, openName } = props
+  const { cost, plan, errors, onChange, onClose, cardUsable, bankCounted, lock, onOpenRequest, boxName, openName } =
+    props
   const { dayOfMonthField } = props
   const base = `c:${cost.key}`
   const field = (name: string): string => `${base}:${name}`
@@ -250,6 +255,7 @@ function OpenCost(props: {
         error={errors.get(field('permitted'))}
       />
       {cost.permitted === 'otherOrBank' || cost.permitted === 'unknown' ? <p>{UNRESOLVED_LINE}</p> : null}
+      {cost.permitted === 'bank' && !bankCounted ? <p>{BANK_COST_NOTE}</p> : null}
       {cost.permitted === 'either' ? (
         <StatusChoice
           id={field('assigned')}
@@ -302,8 +308,21 @@ function OpenCost(props: {
 }
 
 export function CostsSection(props: CostsSectionProps): ReactElement {
-  const { costs, plan, errors, open, onOpen, onClose, onChange, onRemove, onAdd, cardUsable, locked, onOpenRequest } =
-    props
+  const {
+    costs,
+    plan,
+    errors,
+    open,
+    onOpen,
+    onClose,
+    onChange,
+    onRemove,
+    onAdd,
+    cardUsable,
+    bankCounted,
+    locked,
+    onOpenRequest,
+  } = props
   const { firstLine } = props
   const rows = distinctNames(costs.map(nameOf))
   const openRows = distinctNames(costs.filter((cost) => open.includes(cost.key)).map(() => 'Cost'))
@@ -327,6 +346,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                     onChange={onChange}
                     onClose={() => onClose(cost.key)}
                     cardUsable={cardUsable}
+                    bankCounted={bankCounted}
                     lock={lockOf(cost, locked)}
                     onOpenRequest={() => cost.id !== null && onOpenRequest(cost.id)}
                     boxName={boxName}

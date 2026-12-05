@@ -1334,3 +1334,111 @@ describe('the recording twin (rows M of ticket 27)', () => {
     expect(types.indexOf('addAction')).toBeLessThan(types.length - 1)
   })
 })
+
+const valuesOf = (session: Session): ReturnValues => {
+  const values = toReturnValues(session)
+  if (values === null) throw new Error('no values')
+  return values
+}
+
+describe('bank accounts on paper (ticket 46)', () => {
+  const bank = {
+    checking: { amount: known(20000), counted: true },
+    savings: { amount: known(50000), counted: false },
+  }
+  const bankSession = (over: Partial<SnapshotInput> = {}, costs: CostInput[] = [costInput()]): Session =>
+    run(
+      emptySession,
+      { type: 'setPlan', start: START, lengthDays: 14 },
+      { type: 'setSnapshot', snapshot: { ...snap(known(4000), { kind: 'notApplicable' }), bank, ...over } },
+      ...costs.map((cost): Command => ({ type: 'addCost', cost })),
+    )
+
+  it('KP1 the values carry both accounts and the replay rebuilds the snapshot', () => {
+    const session = bankSession()
+    const values = valuesOf(session)
+    expect(values.bank).toEqual(bank)
+    expect(fromReturnValues(values)).toMatchObject({ ok: true })
+    const result = fromReturnValues(values)
+    if (!result.ok) throw new Error('not ok')
+    expect(result.session.snapshot).toEqual(session.snapshot)
+    expect(result.session.costs).toEqual(session.costs)
+  })
+
+  it('KP1 an unknown amount and one account alone survive the trip', () => {
+    const session = bankSession({ bank: { savings: { amount: { kind: 'unknown' }, counted: true } } })
+    const values = valuesOf(session)
+    expect(values.bank).toEqual({ savings: { amount: { kind: 'unknown' }, counted: true } })
+    const result = fromReturnValues(values)
+    if (!result.ok) throw new Error('not ok')
+    expect(result.session.snapshot).toEqual(session.snapshot)
+  })
+
+  it('KP2 a session with no bank has no bank key and the same line numbers', () => {
+    for (const session of [danaExampleSession, reneeExampleSession, baseB]) {
+      const values = valuesOf(session)
+      expect('bank' in values).toBe(false)
+      expect(JSON.parse(JSON.stringify(values))).toEqual(values)
+    }
+    const dana = valuesOf(danaExampleSession)
+    expect(dana.costs.map((c) => c.line)).toEqual([9, 10, 11, 12])
+    expect(returnLineNumbers(dana)).toEqual({ timing: [], bank: [], next: 13 })
+  })
+
+  it('KP3 the numbers of the bank lines follow the cost lines and the request lines', () => {
+    const values = valuesOf(bankSession())
+    expect(returnLineNumbers(values)).toEqual({ timing: [], bank: [10, 11], next: 12 })
+    const oneAccount = valuesOf(bankSession({ bank: { savings: bank.savings } }))
+    expect(returnLineNumbers(oneAccount)).toEqual({ timing: [], bank: [10], next: 11 })
+    const base = danaAsked37Session.snapshot
+    if (base === null) throw new Error('no snapshot')
+    const asked = valuesOf({ ...danaAsked37Session, snapshot: { ...base, bank } })
+    expect(returnLineNumbers(asked)).toEqual({ timing: [13], bank: [14, 15], next: 16 })
+  })
+
+  it('KP3 an action summary prints after the bank lines', () => {
+    const session = run(bankSession(), {
+      type: 'addAction',
+      action: {
+        subject: 'cardBalanceReturn',
+        routeId: null,
+        channel: null,
+        started: { reported: true, on: { kind: 'known', date: '2026-12-02' } },
+        submitted: { reported: false, on: { kind: 'unknown' } },
+        evidenceHeld: false,
+        verificationRequested: { reported: false, on: { kind: 'unknown' } },
+        response: { reported: false, on: { kind: 'unknown' } },
+        issued: 'unknown',
+        usable: 'unknown',
+        access: 'unknown',
+        note: null,
+      },
+    })
+    const values = toReturnValues(session, { actionIds: session.actionRecords.map((r) => r.id) })
+    expect(values?.actionSummaries?.map((a) => a.line)).toEqual([12])
+  })
+
+  it('KP5 a cost set to Bank only prints and replays as bank', () => {
+    const session = bankSession({}, [costInput({ permitted: 'bank', assigned: 'unassigned' })])
+    const values = valuesOf(session)
+    expect(values.costs[0]).toMatchObject({ permitted: 'bank', assigned: 'bank' })
+    const result = fromReturnValues(values)
+    if (!result.ok) throw new Error('not ok')
+    expect(result.session.costs[0]).toMatchObject({ permitted: 'bank', assigned: 'bank' })
+  })
+
+  it('KP8 a rejected bank amount is reported at the line of its account', () => {
+    const values = valuesOf(bankSession())
+    const bad = (account: 'checking' | 'savings'): ReturnValues => ({
+      ...values,
+      bank: { ...values.bank, [account]: { amount: { kind: 'notEntered' }, counted: true } },
+    })
+    const savingsFirst = fromReturnValues(bad('savings'))
+    expect(savingsFirst).toMatchObject({ ok: false })
+    if (savingsFirst.ok) throw new Error('expected errors')
+    expect(savingsFirst.errors).toEqual([{ line: 11, rejection: { kind: 'amountInvalid', field: 'bank' } }])
+    const checking = fromReturnValues(bad('checking'))
+    if (checking.ok) throw new Error('expected errors')
+    expect(checking.errors).toEqual([{ line: 10, rejection: { kind: 'amountInvalid', field: 'bank' } }])
+  })
+})

@@ -11,6 +11,7 @@ import type {
   Amount,
   ApplyResult,
   AssignedPocket,
+  BankFunds,
   CardAccess,
   Cents,
   Command,
@@ -101,6 +102,9 @@ export type ReturnValues = {
   income: IncomeExpectation | null // line 8
   costs: ReturnCost[] // lines 9 and on, numbered from 9
   timingRequests?: ReturnTimingRequest[] // absent when the session has no request
+  /** One line for each account that exists, checking first, after the cost and request lines and before the action
+   *  summaries. Absent when the session has no bank account, so every other line number is as it was. */
+  bank?: BankFunds
   actionSummaries?: ReturnAction[] // absent when no record is chosen
 }
 
@@ -290,6 +294,7 @@ export function toReturnValues(session: Session, chosen: ChosenParts = {}): Retu
     income: copy(session.income),
     costs: copy(costs),
     ...(timingRequests.length > 0 ? { timingRequests: copy(timingRequests) } : {}),
+    ...(snapshot.bank === undefined ? {} : { bank: copy(snapshot.bank) }),
   }
   const picked = session.actionRecords.filter((record) => (chosen.actionIds ?? []).includes(record.id))
   if (picked.length === 0) return values
@@ -297,14 +302,21 @@ export function toReturnValues(session: Session, chosen: ChosenParts = {}): Retu
   return { ...values, actionSummaries: picked.map((record, index) => actionEntry(record, first + index)) }
 }
 
-export type ReturnLineNumbers = { timing: number[]; next: number }
+export type ReturnLineNumbers = { timing: number[]; bank: number[]; next: number }
+
+/** The accounts that print, in the order of their lines. */
+export function bankLinesOf(bank: BankFunds | undefined): ('checking' | 'savings')[] {
+  return (['checking', 'savings'] as const).filter((name) => bank?.[name] !== undefined)
+}
 
 /** The numbers the return block prints after the cost lines. `timing[i]` is the number of `values.timingRequests[i]`.
- *  `next` is the first number no line uses yet. */
-export function returnLineNumbers(values: Pick<ReturnValues, 'costs' | 'timingRequests'>): ReturnLineNumbers {
+ *  `bank[i]` is the number of the i-th account of `bankLinesOf(values.bank)`. `next` is the first number no line uses yet. */
+export function returnLineNumbers(values: Pick<ReturnValues, 'costs' | 'timingRequests' | 'bank'>): ReturnLineNumbers {
   const first = FIRST_COST_LINE + values.costs.length
   const timing = (values.timingRequests ?? []).map((_, index) => first + index)
-  return { timing, next: first + timing.length }
+  const afterTiming = first + timing.length
+  const bank = bankLinesOf(values.bank).map((_, index) => afterTiming + index)
+  return { timing, bank, next: afterTiming + bank.length }
 }
 
 /** Sends one request block. Returns the first rejection, or null when the block was rebuilt. */
@@ -354,6 +366,27 @@ function scheduleOfLine(line: ReturnSchedule): Schedule {
   }
 }
 
+/** The line of the first printed account that apply refuses, found by trying each alone. */
+function bankLineOf(session: Session, values: ReturnValues): number {
+  const numbers = returnLineNumbers(values).bank
+  const names = bankLinesOf(values.bank)
+  for (const [index, name] of names.entries()) {
+    const account = values.bank?.[name]
+    if (account === undefined) continue
+    const alone = apply(session, {
+      type: 'setSnapshot',
+      snapshot: {
+        time: null,
+        cash: copy(values.cash),
+        card: { amount: copy(values.card), access: values.cardAccess ?? 'unknown' },
+        bank: { [name]: copy(account) },
+      },
+    })
+    if (!alone.ok) return numbers[index] ?? 4
+  }
+  return numbers[0] ?? 4
+}
+
 export type ReturnReplay = { result: FromReturnResult; commands: Command[] }
 
 /** fromReturnValues, plus the commands it sent and apply accepted, in the order sent. `commands` is empty when a line was rejected. */
@@ -387,12 +420,14 @@ export function replayReturnValues(values: ReturnValues): ReturnReplay {
     time: null,
     cash: copy(values.cash),
     card: { amount: copy(values.card), access: values.cardAccess ?? 'unknown' },
+    ...(values.bank === undefined ? {} : { bank: copy(values.bank) }),
   } as const
   const first = send({ type: 'setSnapshot', snapshot })
   if (!first.ok) {
     const { rejection } = first
-    const onCard = 'field' in rejection && rejection.field === 'card'
-    errors.push({ line: onCard ? 5 : 4, rejection })
+    const field = 'field' in rejection ? rejection.field : null
+    const line = field === 'card' ? 5 : field === 'bank' ? bankLineOf(session, values) : 4
+    errors.push({ line, rejection })
     return failed()
   }
   let countPlaced = true

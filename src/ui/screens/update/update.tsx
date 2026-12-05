@@ -28,6 +28,7 @@ import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import { draftFor, type UpdateDraftSlot } from '../../shell/update-slot'
+import { BankFields } from '../enter/bank-section'
 import { errorSummary } from '../enter/entry-form'
 import {
   extendedLength,
@@ -302,6 +303,16 @@ export function Update(): ReactElement {
             error={errors.get('cardAccess')}
           />
         )}
+      </Section>
+
+      <Section id="bank" heading={updateWords.bankHeading}>
+        <p>{updateWords.bankLine}</p>
+        <BankFields
+          bank={draft.bank}
+          errors={errors}
+          hint={false}
+          onChange={(bank, field) => change({ ...draft, bank }, (key) => key === field)}
+        />
       </Section>
 
       {showLists && (rows.sameDay.length > 0 || rows.future.length > 0) ? (

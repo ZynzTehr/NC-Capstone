@@ -20,6 +20,7 @@ import type {
   Amount,
   ApplyResult,
   AssignedPocket,
+  BankFunds,
   Command,
   CostId,
   CostInput,
@@ -97,13 +98,33 @@ function checkTime(time: string | null): string | null {
   return trimmed === '' ? null : trimmed
 }
 
-function checkSnapshot(input: { time: string | null; cash: Amount; card: { amount: Amount } }): {
+/** The bank accounts to store: a copy of the accounts that exist, or undefined when neither does. An amount is known
+ *  within range or unknown. */
+function checkBank(bank: BankFunds | undefined): BankFunds | undefined {
+  if (bank === undefined) return undefined
+  const stored: BankFunds = {}
+  for (const name of ['checking', 'savings'] as const) {
+    const account = bank[name]
+    if (account === undefined) continue
+    if (account.amount.kind === 'notApplicable') fail({ kind: 'notApplicableNotAllowed', field: 'bank' })
+    if (account.amount.kind === 'notEntered' || !isValidAmount(account.amount) || typeof account.counted !== 'boolean')
+      fail({ kind: 'amountInvalid', field: 'bank' })
+    stored[name] = { amount: deepCopy(account.amount), counted: account.counted }
+  }
+  return stored.checking === undefined && stored.savings === undefined ? undefined : stored
+}
+
+/** The `bank` key of a snapshot: present only when an account exists. */
+const bankKey = (bank: BankFunds | undefined): { bank?: BankFunds } => (bank === undefined ? {} : { bank })
+
+function checkSnapshot(input: { time: string | null; cash: Amount; card: { amount: Amount }; bank?: BankFunds }): {
   time: string | null
+  bank: BankFunds | undefined
 } {
   const time = checkTime(input.time)
   checkAmount(input.cash, 'cash')
   if (!isValidAmount(input.card.amount)) fail({ kind: 'amountInvalid', field: 'card' })
-  return { time }
+  return { time, bank: checkBank(input.bank) }
 }
 
 function pocketOf(permitted: CostInput['permitted'], assigned: AssignedPocket): AssignedPocket {
@@ -111,6 +132,7 @@ function pocketOf(permitted: CostInput['permitted'], assigned: AssignedPocket): 
     cash: ['cash', 'unassigned'],
     card: ['card', 'unassigned'],
     either: ['cash', 'card', 'unassigned'],
+    bank: ['bank', 'unassigned'],
     otherOrBank: ['unassigned'],
     unknown: ['unassigned'],
   }
@@ -118,6 +140,7 @@ function pocketOf(permitted: CostInput['permitted'], assigned: AssignedPocket): 
   if (assigned === 'unassigned') {
     if (permitted === 'cash') return 'cash'
     if (permitted === 'card') return 'card'
+    if (permitted === 'bank') return 'bank'
   }
   return assigned
 }
@@ -323,7 +346,7 @@ function updateFromToday(
   checkDate(asOf, 'asOf')
   if (dayOf(plan, asOf) === null) fail({ kind: 'asOfOutsidePlan' })
   if (asOf < current.asOf) fail({ kind: 'asOfBeforePrevious' })
-  const { time } = checkSnapshot(input)
+  const { time, bank } = checkSnapshot(input)
   const card: MoneySnapshot['card'] =
     input.card.amount.kind === 'notApplicable'
       ? { amount: deepCopy(input.card.amount), access: 'unknown' }
@@ -344,7 +367,7 @@ function updateFromToday(
   }
   let working: Session = {
     ...session,
-    snapshot: { asOf, time, cash: deepCopy(input.cash), card },
+    snapshot: { asOf, time, cash: deepCopy(input.cash), card, ...bankKey(bank) },
     withdrawals: session.withdrawals.map((w) => {
       if (w.on < asOf) return { ...w, reflected: true }
       if (w.on === asOf) return { ...w, reflected: answers.get(w.id) ?? w.reflected }
@@ -445,12 +468,15 @@ function run(session: Session, command: Command): { session: Session; createdId:
       return { session: { ...session, dayOneLocked: true }, createdId: null }
     case 'setSnapshot': {
       if (session.plan === null) fail({ kind: 'noPlan' })
-      const { time } = checkSnapshot(command.snapshot)
+      const { time, bank } = checkSnapshot(command.snapshot)
       const card = deepCopy(command.snapshot.card)
       if (card.amount.kind === 'notApplicable') card.access = 'unknown'
       const asOf = session.snapshot?.asOf ?? session.plan.start
       return {
-        session: { ...session, snapshot: { asOf, time, cash: deepCopy(command.snapshot.cash), card } },
+        session: {
+          ...session,
+          snapshot: { asOf, time, cash: deepCopy(command.snapshot.cash), card, ...bankKey(bank) },
+        },
         createdId: null,
       }
     }
@@ -625,13 +651,13 @@ function run(session: Session, command: Command): { session: Session; createdId:
       checkDate(command.asOf, 'asOf')
       if (dayOf(plan, command.asOf) === null) fail({ kind: 'asOfOutsidePlan' })
       if (command.asOf < current.asOf) fail({ kind: 'asOfBeforePrevious' })
-      const { time } = checkSnapshot(command.snapshot)
+      const { time, bank } = checkSnapshot(command.snapshot)
       const card = deepCopy(command.snapshot.card)
       if (card.amount.kind === 'notApplicable') card.access = 'unknown'
       return {
         session: {
           ...session,
-          snapshot: { asOf: command.asOf, time, cash: deepCopy(command.snapshot.cash), card },
+          snapshot: { asOf: command.asOf, time, cash: deepCopy(command.snapshot.cash), card, ...bankKey(bank) },
           withdrawals: session.withdrawals.map((w) => (w.on < command.asOf ? { ...w, reflected: true } : w)),
         },
         createdId: null,

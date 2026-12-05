@@ -32,7 +32,19 @@ import {
   type TimingStatus,
 } from '../../../packages/domain'
 import { amountOfDraft, type DayDraft, type MoneyDraft } from '../../parts/field-values'
-import { costInputOf, parseMessage, type CostDraft, type FieldError, type IncomeDraft } from '../enter/entry-form'
+import {
+  BANK_NAMES,
+  bankErrors,
+  bankHolds,
+  bankOfDraft,
+  blankBank,
+  costInputOf,
+  parseMessage,
+  type BankDrafts,
+  type CostDraft,
+  type FieldError,
+  type IncomeDraft,
+} from '../enter/entry-form'
 import { actionInputOf, newRecordDraft, recordErrors, type RecordDraft } from '../record/record-form'
 import { continueWords } from './continue-words'
 
@@ -64,6 +76,7 @@ export type ContinueDraft = {
   cash: MoneyDraft
   card: MoneyDraft
   cardAccess: CardAccess | null
+  bank: BankDrafts
   withdrawals: WithdrawalRow[]
   income: IncomeDraft | null
   costs: CostDraft[]
@@ -92,6 +105,7 @@ export function newContinueDraft(): ContinueDraft {
     cash: { text: '', choice: 'typed' },
     card: { text: '', choice: 'typed' },
     cardAccess: null,
+    bank: blankBank(),
     withdrawals: [],
     income: null,
     costs: [],
@@ -489,6 +503,7 @@ export function continueErrors(draft: ContinueDraft): FieldError[] {
   amountChecks('card', draft.card, "Enter the amount for line 5, or choose I don't know or No card.", errors)
   if (draft.card.choice !== 'noCard' && draft.cardAccess === null)
     errors.push({ field: 'cardAccess', message: 'Choose what line 6 says.' })
+  bankErrors(draft.bank, errors)
   withdrawalErrors(draft, errors)
   if (draft.income !== null) payErrors(draft.income, errors)
   costErrors(draft, errors)
@@ -634,7 +649,12 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
     const index = draft.costs.findIndex((c) => c.key === block.costKey)
     return timingValues(draft, block, FIRST_COST_LINE + index)
   })
-  const next = returnLineNumbers({ costs, ...(timingRequests.length > 0 ? { timingRequests } : {}) }).next
+  const bank = bankOfDraft(draft.bank)
+  const next = returnLineNumbers({
+    costs,
+    ...(timingRequests.length > 0 ? { timingRequests } : {}),
+    ...(bank === undefined ? {} : { bank }),
+  }).next
   const actionSummaries: ReturnAction[] = draft.actions.map((block, index) => {
     const { note: _note, ...fields } = actionInputOf(block.record)
     return { line: next + index, ...fields }
@@ -655,6 +675,7 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
     income: draft.income === null ? null : incomeValues(draft.income),
     costs,
     ...(timingRequests.length > 0 ? { timingRequests } : {}),
+    ...(bank === undefined ? {} : { bank }),
     ...(actionSummaries.length > 0 ? { actionSummaries } : {}),
   }
 }
@@ -669,7 +690,13 @@ function ownerOf(kind: Rejection['kind']): 'timing' | 'owed' | 'cost' {
   return 'cost'
 }
 
-function mapRejection(draft: ContinueDraft, line: number, rejection: Rejection, next: number): FieldError {
+function mapRejection(
+  draft: ContinueDraft,
+  line: number,
+  rejection: Rejection,
+  bankFirst: number,
+  next: number,
+): FieldError {
   const RANGE = 'Enter an amount from $0 to $999,999.99.'
   switch (line) {
     case 1:
@@ -704,6 +731,10 @@ function mapRejection(draft: ContinueDraft, line: number, rejection: Rejection, 
       return generic('pay:expectedOn')
     default:
       break
+  }
+  if (line >= bankFirst && line < next) {
+    const name = BANK_NAMES.filter((each) => bankHolds(draft.bank[each]))[line - bankFirst]
+    return { field: `bank:${name ?? 'checking'}`, message: RANGE }
   }
   if (line >= next) {
     const block = draft.actions[line - next]
@@ -772,8 +803,9 @@ function mapRejection(draft: ContinueDraft, line: number, rejection: Rejection, 
 export function mapReturnErrors(draft: ContinueDraft, errors: readonly ReturnError[]): FieldError[] {
   const costs = costValues(draft)
   const timingCount = draft.timing.length
-  const next = FIRST_COST_LINE + costs.length + timingCount
-  const found = errors.map((e) => mapRejection(draft, e.line, e.rejection, next))
+  const bankFirst = FIRST_COST_LINE + costs.length + timingCount
+  const next = bankFirst + BANK_NAMES.filter((name) => bankHolds(draft.bank[name])).length
+  const found = errors.map((e) => mapRejection(draft, e.line, e.rejection, bankFirst, next))
   const seen = new Set<string>()
   return found.filter((e) => (seen.has(e.field) ? false : (seen.add(e.field), true)))
 }

@@ -13,7 +13,6 @@ import styles from './guided.module.css'
 import type { CostAnswer } from './guided-form'
 import {
   AMOUNT_LABEL,
-  BANK_WAY_NOTE,
   DATE_LABELS,
   DATE_UNKNOWN,
   DUE_HINT,
@@ -45,7 +44,7 @@ export function UnknownDateTick(props: {
   )
 }
 
-/** Can be paid by, with the note of G24 beside "Needs a bank or another way" while Bank account is ticked. */
+/** Can be paid by. "Bank only" is offered once the Bank account panel holds an answer, and stays while it is chosen. */
 export function PermittedChoice(props: {
   id: string
   value: PermittedMethod | null
@@ -57,11 +56,9 @@ export function PermittedChoice(props: {
     <StatusChoice
       id={props.id}
       legend="Can be paid by"
-      options={PERMITTED_ORDER.map((value) => ({
-        value,
-        label: permittedWords[value],
-        note: props.bank && value === 'otherOrBank' ? BANK_WAY_NOTE : undefined,
-      }))}
+      options={PERMITTED_ORDER.filter((value) => value !== 'bank' || props.bank || props.value === 'bank').map(
+        (value) => ({ value, label: permittedWords[value] }),
+      )}
       value={props.value}
       onChange={(value) => props.onChange(pick(PERMITTED_ORDER, value))}
       error={props.error}
@@ -81,7 +78,7 @@ export type CostFieldsProps = {
   named?: boolean
   /** The way of paying is fixed, as for a card fee, so it is not asked. */
   noWay?: boolean
-  /** Bank account is ticked: "Needs a bank or another way" carries the note of G24. */
+  /** The Bank account panel holds an answer, so "Bank only" is offered. */
   bank: boolean
   onChange: (answer: CostAnswer, clear: string[]) => void
   /** Written under the fields, such as the button that removes a fee. */

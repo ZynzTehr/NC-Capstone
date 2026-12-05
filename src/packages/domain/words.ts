@@ -10,6 +10,7 @@ import type { ReturnAction, ReturnCost, ReturnTimingRequest } from './return-val
 import type {
   ActionRecord,
   AssignedPocket,
+  BankAccount,
   CardAccess,
   CostId,
   CostKind,
@@ -73,10 +74,16 @@ export const permittedWords: Record<PermittedMethod, string> = {
   cash: 'Cash only',
   card: 'Card only',
   either: 'Cash or card',
+  bank: 'Bank only',
   otherOrBank: 'Needs a bank or another way',
   unknown: "I don't know",
 }
-export const assignedWords: Record<AssignedPocket, string> = { cash: 'Cash', card: 'Card', unassigned: 'Not decided' }
+export const assignedWords: Record<AssignedPocket, string> = {
+  cash: 'Cash',
+  card: 'Card',
+  bank: 'Bank',
+  unassigned: 'Not decided',
+}
 export const costKindWords: Record<CostKind, string> = {
   everyday: 'Everyday (food, transport or contact)',
   voluntaryHousehold: 'Household payment I choose to make',
@@ -97,6 +104,18 @@ export const unresolvedWords: Record<UnresolvedWhy, string> = {
   needsBankOrOther: 'needs a bank or another way to pay',
   methodUnknown: 'way to pay not known',
   cardNotUsable: 'set to card, and no card can be used',
+  bankNotCounted: 'set to bank, and no bank money is counted',
+}
+
+/** N3 of ticket 46: the two account names. Nothing else names an account. */
+export const bankAccountWords = { checking: 'Checking', savings: 'Savings' } as const
+/** N17 of ticket 46 without its name: `$200, counted`, `$500, not counted` or `I don't know, counted`. */
+export function describeBankAccount(account: BankAccount): string {
+  return `${formatAmount(account.amount)}, ${account.counted ? 'counted' : 'not counted'}`
+}
+/** N17 of ticket 46: `Checking: $200, counted`. */
+export function bankAccountLine(name: keyof typeof bankAccountWords, account: BankAccount): string {
+  return `${bankAccountWords[name]}: ${describeBankAccount(account)}`
 }
 
 /** G40 and G41 of ticket 43: the words of the calendar's what-if mark. The mark is a ring beside the figures. It never
@@ -159,6 +178,9 @@ export function describePay(income: IncomeExpectation, plan: PlanWindow): string
     `Confirmed: ${triWords[income.confirmed]}`,
   ].join('; ')
 }
+
+/** The pocket's name where a sentence names the first pocket to run short. */
+export const pocketName = { cash: 'Cash', card: 'Card', bank: 'Bank' } as const
 
 export const howLongHeading = 'How long it lasts'
 export const howLongCarriedHeading = 'Daily costs carried past the plan end'
@@ -267,7 +289,7 @@ export function describeHowLong(
       how.pocketAfterPlan === null
         ? null
         : {
-            label: `${how.pocketAfterPlan.pocket === 'cash' ? 'Cash' : 'Card'} runs short first after the plan`,
+            label: `${pocketName[how.pocketAfterPlan.pocket]} runs short first after the plan`,
             date: dayLabel(plan, how.pocketAfterPlan.date),
             money: formatMoney(how.pocketAfterPlan.projected, labelOf),
           },

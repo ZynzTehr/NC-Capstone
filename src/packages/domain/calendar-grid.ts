@@ -62,6 +62,8 @@ export function debitHow(input: ForecastInput, cost: DatedCost): { how: string; 
   const cardUsable = card.amount.kind !== 'notApplicable' && card.access === 'available'
   if (cost.permitted === 'otherOrBank') return reason('needsBankOrOther')
   if (cost.permitted === 'unknown') return reason('methodUnknown')
+  const bank = input.snapshot.bank
+  const bankCounted = bank?.checking?.counted === true || bank?.savings?.counted === true
   const pocket =
     cost.assigned !== 'unassigned'
       ? cost.assigned
@@ -69,8 +71,11 @@ export function debitHow(input: ForecastInput, cost: DatedCost): { how: string; 
         ? 'cash'
         : cost.permitted === 'card'
           ? 'card'
-          : 'either'
+          : cost.permitted === 'bank'
+            ? 'bank'
+            : 'either'
   if (pocket === 'card' && !cardUsable) return reason('cardNotUsable')
+  if (pocket === 'bank' && !bankCounted) return reason('bankNotCounted')
   if (pocket === 'either') return { how: 'cash or card, not decided', link: true }
   return { how: pocket, link: false }
 }

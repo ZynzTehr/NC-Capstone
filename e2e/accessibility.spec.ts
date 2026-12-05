@@ -401,7 +401,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   )
 })
 
-test('K1 the entry screen with one withdrawal has its 23 stops in order, each with a ring', async ({ page, a11y }) => {
+test('K1 the entry screen with one withdrawal has its 29 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
@@ -421,6 +421,12 @@ test('K1 the entry screen with one withdrawal has its 23 stops in order, each wi
     "I don't know",
     'No card',
     'Available',
+    'Amount in dollars',
+    "I don't know",
+    'Count this money toward my plan',
+    'Amount in dollars',
+    "I don't know",
+    'Count this money toward my plan',
     'Day I took the cash out',
     'Amount in dollars',
     'Amount in dollars',
@@ -799,8 +805,13 @@ test('N1 a money box and its box to tick say which field they belong to', async 
   )
   await expect(page.getByRole('checkbox', { name: 'No card', exact: true })).toHaveCount(1)
   // The words a person sees are the same.
-  await expect(page.locator('label', { hasText: /^Amount in dollars$/ })).toHaveCount(2)
-  await expect(page.locator('label:has(input[type="checkbox"])', { hasText: /^I don't know$/ })).toHaveCount(2)
+  await expect(page.locator('label', { hasText: /^Amount in dollars$/ })).toHaveCount(4)
+  await expect(page.locator('label:has(input[type="checkbox"])', { hasText: /^I don't know$/ })).toHaveCount(4)
+  // The two accounts add a box and a box to tick each, named for the account.
+  await expect(page.getByRole('textbox', { name: 'Checking: Amount in dollars', exact: true })).toHaveCount(1)
+  await expect(page.getByRole('textbox', { name: 'Savings: Amount in dollars', exact: true })).toHaveCount(1)
+  await expect(page.getByRole('checkbox', { name: "Checking: I don't know", exact: true })).toHaveCount(1)
+  await expect(page.getByRole('checkbox', { name: "Savings: I don't know", exact: true })).toHaveCount(1)
 })
 
 test('N2 two closed rows with one name are told apart, and a unique name is left alone', async ({ page, a11y }) => {

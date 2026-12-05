@@ -9,7 +9,7 @@ import {
   toForecastInput,
   type MoneyText,
 } from '../../../packages/domain'
-import { submitEntry, type EntryDraft } from './entry-form'
+import { blankBank, submitEntry, type EntryDraft } from './entry-form'
 
 export type Transfer = { kind: 'moved'; cash: MoneyText; card: MoneyText; fee: string | null } | { kind: 'included' }
 
@@ -23,6 +23,7 @@ export function transferOf(draft: EntryDraft, key: string): Transfer | null {
     ...draft,
     planLocked: false,
     asOf: null,
+    bank: blankBank(),
     income: null,
     withdrawals: [{ ...w, id: null }],
     costs: [],

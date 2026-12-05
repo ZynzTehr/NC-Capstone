@@ -22,8 +22,20 @@ export type CardAccess = 'available' | 'unavailable' | 'unknown'
 /** amount.kind 'notApplicable' is "No card". Access is then stored as 'unknown' and ignored. */
 export type CardFunds = { amount: Amount; access: CardAccess }
 
-/** time is printed and never used in arithmetic. */
-export type MoneySnapshot = { asOf: LocalDate; time: string | null; cash: Amount; card: CardFunds }
+/** One bank account the person typed. The amount is known or unknown, never notEntered or notApplicable.
+ *  `counted` is the person's choice to count the money toward the plan. */
+export type BankAccount = { amount: Amount; counted: boolean }
+/** The accounts that exist. A missing account is an absent key, never null and never undefined. */
+export type BankFunds = { checking?: BankAccount; savings?: BankAccount }
+
+/** time is printed and never used in arithmetic. `bank` is absent when neither account exists. */
+export type MoneySnapshot = {
+  asOf: LocalDate
+  time: string | null
+  cash: Amount
+  card: CardFunds
+  bank?: BankFunds
+}
 
 export type CostId = string // 'c' + number, for example 'c1'
 export type WithdrawalId = string // 'w' + number
@@ -37,8 +49,9 @@ export type Daily = { kind: 'daily'; first: LocalDate; last: DailyLast }
 export type Monthly = { kind: 'monthly'; dayOfMonth: number; first: LocalDate; last?: LocalDate }
 export type Schedule = Once | Daily | Monthly
 
-export type PermittedMethod = 'cash' | 'card' | 'either' | 'otherOrBank' | 'unknown'
-export type AssignedPocket = 'cash' | 'card' | 'unassigned'
+/** 'bank' is "Bank only": paid from the bank pocket. 'otherOrBank' is "Needs a bank or another way" and stays unresolved. */
+export type PermittedMethod = 'cash' | 'card' | 'either' | 'bank' | 'otherOrBank' | 'unknown'
+export type AssignedPocket = 'cash' | 'card' | 'bank' | 'unassigned'
 export type CostKind =
   | 'everyday'
   | 'voluntaryHousehold'
@@ -183,7 +196,7 @@ export type Session = {
 
 // ----- commands -----
 
-export type SnapshotInput = { time: string | null; cash: Amount; card: CardFunds }
+export type SnapshotInput = { time: string | null; cash: Amount; card: CardFunds; bank?: BankFunds }
 export type CostInput = {
   label: string
   amount: Amount
@@ -197,7 +210,7 @@ export type WithdrawalInput = { on: LocalDate; cashReceived: Cents; fee: Amount;
 
 /** The card on a new count. access null means the person did not answer, and is stored as 'unknown'. */
 export type UpdateCardInput = { amount: Amount; access: CardAccess | null }
-export type UpdateSnapshotInput = { time: string | null; cash: Amount; card: UpdateCardInput }
+export type UpdateSnapshotInput = { time: string | null; cash: Amount; card: UpdateCardInput; bank?: BankFunds }
 export type PastAnswer =
   | { kind: 'paid' }
   | { kind: 'stillOwed'; on: LocalDate | null } // null means the day of the count
@@ -248,6 +261,7 @@ export type FieldName =
   | 'time'
   | 'cash'
   | 'card'
+  | 'bank'
   | 'amount'
   | 'on'
   | 'first'
@@ -322,7 +336,7 @@ export type ApplyResult =
 
 // ----- forecast input -----
 
-export type ForecastSnapshot = { asOf: LocalDate; cash: Amount; card: CardFunds }
+export type ForecastSnapshot = { asOf: LocalDate; cash: Amount; card: CardFunds; bank?: BankFunds }
 export type EffectiveInstallments = { costId: CostId; installments: Installment[] }
 export type ConfirmedTerms = {
   costId: CostId
@@ -348,6 +362,7 @@ export type Missing =
   | { reason: 'cardAmountMissing' }
   | { reason: 'cardAccessUnavailable' }
   | { reason: 'cardAccessUnconfirmed' }
+  | { reason: 'bankAmountMissing'; account: 'checking' | 'savings' }
   | { reason: 'costAmountMissing'; costId: CostId }
   | { reason: 'costDateMissing'; costId: CostId }
   | { reason: 'costUnassigned'; costId: CostId } // pocket ledgers only
@@ -359,17 +374,25 @@ export type Missing =
 /** complete: a figure that leaves nothing out.
  *  partial: a figure with a non-empty list of what it leaves out or cannot place.
  *  unavailable: no figure, with a non-empty list of why.
- *  none: the card ledger when there is no card. */
+ *  none: the card ledger when there is no card. A bank ledger with no counted account has no entry at all. */
 export type Projected =
   | { kind: 'complete'; cents: Cents }
   | { kind: 'partial'; cents: Cents; missing: Missing[] }
   | { kind: 'unavailable'; missing: Missing[] }
   | { kind: 'none' }
 
-export type DayBalances = { day: number; date: LocalDate; cash: Projected; card: Projected; combined: Projected }
+/** `bank` is present only on a forecast that has a counted bank account. */
+export type DayBalances = {
+  day: number
+  date: LocalDate
+  cash: Projected
+  card: Projected
+  combined: Projected
+  bank?: Projected
+}
 export type ShortDay = { day: number; date: LocalDate; cents: Cents } // cents is below zero
-export type PocketShortfall = { pocket: 'cash' | 'card'; day: number; date: LocalDate; cents: Cents }
-export type UnresolvedWhy = 'unassigned' | 'needsBankOrOther' | 'methodUnknown' | 'cardNotUsable'
+export type PocketShortfall = { pocket: 'cash' | 'card' | 'bank'; day: number; date: LocalDate; cents: Cents }
+export type UnresolvedWhy = 'unassigned' | 'needsBankOrOther' | 'methodUnknown' | 'cardNotUsable' | 'bankNotCounted'
 export type UnresolvedCost = { costId: CostId; why: UnresolvedWhy }
 export type UnscheduledCost = { costId: CostId; amount: Amount }
 export type OwedLater = { costId: CostId; on: LocalDate; amount: Amount }
@@ -388,7 +411,7 @@ export type ForecastResult = {
   gapCents: Cents | null
   /** The first day whose combined figure is below zero, or null. */
   firstShortDay: ShortDay | null
-  /** The earliest day on which the cash or card figure is below zero, or null. Cash wins a tie. */
+  /** The earliest day on which the cash, card or bank figure is below zero, or null. Cash wins a tie, then card. */
   pocketShortfall: PocketShortfall | null
   unresolved: UnresolvedCost[]
   unscheduled: UnscheduledCost[]

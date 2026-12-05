@@ -2,7 +2,10 @@
 // The filled week sheet. It is built from the session alone, reads no clock and changes nothing.
 import { register, timingRequestWords, type Register } from '../content/index'
 import {
+  bankAccountWords,
+  bankLinesOf,
   cardAccessWords,
+  describeBankAccount,
   dayLabel,
   describeAction,
   describeCost,
@@ -22,6 +25,7 @@ import {
   howLongNoFigureSheet,
   installmentsInEffect,
   planLengthText,
+  pocketName,
   returnLineNumbers,
   timingStatusWords,
   describeTimingRequest,
@@ -243,6 +247,15 @@ function linesOf(facts: Facts, versions: readonly ContentVersion[], from: Regist
       value: describeTimingRequest(block, plan),
     })
   })
+  bankLinesOf(values.bank).forEach((name, index) => {
+    const account = values.bank?.[name]
+    if (account === undefined) return
+    lines.push({
+      number: String(numbers.bank[index]),
+      label: bankAccountWords[name],
+      value: describeBankAccount(account),
+    })
+  })
   values.actionSummaries?.forEach((entry) => {
     lines.push({ number: String(entry.line), label: actionLabel(entry, from), value: describeAction(entry, plan) })
   })
@@ -300,6 +313,10 @@ function balancesSection(facts: Facts, session: Session): SheetSection {
     row('Card', text(formatAmount(values.card))),
   ]
   if (values.cardAccess !== null) list.push(row('Card access', text(cardAccessWords[values.cardAccess])))
+  for (const name of bankLinesOf(values.bank)) {
+    const account = values.bank?.[name]
+    if (account !== undefined) list.push(row(bankAccountWords[name], text(describeBankAccount(account))))
+  }
   list.push(row('Usable total', moneyCell(result.usableTotal, facts)))
   for (const w of values.withdrawals) {
     list.push(
@@ -391,10 +408,12 @@ function firstGapSection(facts: Facts): SheetSection {
         ? { kind: 'complete', cents: pocket.cents }
         : pocket.pocket === 'cash'
           ? entry.cash
-          : entry.card
+          : pocket.pocket === 'bank'
+            ? (entry.bank ?? { kind: 'complete', cents: pocket.cents })
+            : entry.card
     list.push(
       row(
-        pocket.pocket === 'cash' ? 'Cash runs short first' : 'Card runs short first',
+        `${pocketName[pocket.pocket]} runs short first`,
         text(`${dayLabel(plan, pocket.date)}, ${figureText(formatMoney(projected, labelOf))}`),
       ),
     )

@@ -13,6 +13,7 @@ import {
   monthlyFirstFits,
   type Amount,
   type AssignedPocket,
+  type BankFunds,
   type CardAccess,
   type Command,
   type CostId,
@@ -69,6 +70,11 @@ export type CostDraft = {
   kind: CostKind
   issuer: 'original' | 'other' | 'unknown' | null // read when kind is 'currentCardMinimum'
 }
+/** One bank account on the form. It exists when an amount is typed or I don't know is chosen. */
+export type BankDraft = { amount: MoneyDraft; counted: boolean }
+export type BankName = 'checking' | 'savings'
+export const BANK_NAMES: readonly BankName[] = ['checking', 'savings']
+export type BankDrafts = Record<BankName, BankDraft>
 export type EntryDraft = {
   planLocked: boolean
   start: string // the DateField value. '' while empty
@@ -80,6 +86,7 @@ export type EntryDraft = {
   cash: MoneyDraft
   card: MoneyDraft
   cardAccess: CardAccess | null // null means not answered
+  bank: BankDrafts
   withdrawals: WithdrawalDraft[]
   income: IncomeDraft | null
   costs: CostDraft[]
@@ -98,6 +105,84 @@ export type FieldError = { field: FieldKey; message: string }
 export type SubmitResult = { ok: true; session: Session; commands: Command[] } | { ok: false; errors: FieldError[] }
 
 const BLANK: MoneyDraft = { text: '', choice: 'typed' }
+
+/** Both accounts blank and unticked, as a new draft starts. */
+export function blankBank(): BankDrafts {
+  return {
+    checking: { amount: { ...BLANK }, counted: false },
+    savings: { amount: { ...BLANK }, counted: false },
+  }
+}
+
+/** The draft of the accounts a snapshot holds. */
+export function bankDraftOf(bank: BankFunds | undefined): BankDrafts {
+  const drafts = blankBank()
+  for (const name of BANK_NAMES) {
+    const account = bank?.[name]
+    if (account !== undefined) drafts[name] = { amount: draftOfAmount(account.amount), counted: account.counted }
+  }
+  return drafts
+}
+
+/** True when the account has an amount typed or I don't know chosen, so it is an account and not a blank. */
+export function bankHolds(draft: BankDraft): boolean {
+  if (draft.amount.choice === 'unknown') return true
+  const parsed = amountOfDraft(draft.amount)
+  return !parsed.ok || parsed.amount.kind === 'known'
+}
+
+/** True when some account holds an answer and its tick is on: some bank money is counted. */
+export function bankCounted(bank: BankDrafts): boolean {
+  return BANK_NAMES.some((name) => bank[name].counted && bankHolds(bank[name]))
+}
+
+/** N1, N2 and N23 of ticket 46: the Bank accounts heading, its line, and the money line once an account exists. */
+export const BANK_HEADING = 'Bank accounts'
+export const BANK_LINE = 'Each account is kept apart from cash and card. Only an account I count is in my usable money.'
+export const MONEY_LINE_BANK = 'Cash, card and bank are kept apart.'
+export const MESSAGE_BANK_NEEDS_AMOUNT = "Enter an amount for this account, or choose I don't know."
+/** N5. Under an account's tick when it holds an amount, or I don't know, and the tick is off. */
+export const BANK_NOT_COUNTED_NOTE = 'Not counted. This money is listed and is in no figure.'
+/** N11. On a cost set to Bank only while no bank money is counted. */
+export const BANK_COST_NOTE = 'Bank money is not counted, so it cannot pay this yet.'
+
+export function bankNote(draft: EntryDraft, name: BankName): string | null {
+  const account = draft.bank[name]
+  return bankHolds(account) && !account.counted ? BANK_NOT_COUNTED_NOTE : null
+}
+
+/** The accounts the draft holds, or undefined when it holds none. Call it only on a draft that passed its checks. */
+export function bankOfDraft(bank: BankDrafts): BankFunds | undefined {
+  const funds: BankFunds = {}
+  for (const name of BANK_NAMES) {
+    const account = bank[name]
+    if (!bankHolds(account)) continue
+    funds[name] = { amount: amountOf(account.amount), counted: account.counted }
+  }
+  return funds.checking === undefined && funds.savings === undefined ? undefined : funds
+}
+
+function sameBank(stored: BankFunds | undefined, next: BankFunds | undefined): boolean {
+  return BANK_NAMES.every((name) => {
+    const a = stored?.[name]
+    const b = next?.[name]
+    if (a === undefined || b === undefined) return a === b
+    return a.counted === b.counted && sameAmount(a.amount, b.amount)
+  })
+}
+
+/** The words of a bank amount that could not be taken. */
+export function bankErrors(bank: BankDrafts, errors: FieldError[]): void {
+  for (const name of BANK_NAMES) {
+    const account = bank[name]
+    const field = `bank:${name}`
+    amountError(field, account.amount, errors)
+    if (account.counted && !bankHolds(account)) errors.push({ field, message: MESSAGE_BANK_NEEDS_AMOUNT })
+  }
+}
+
+/** The pockets a cost can be paid from, in the order Enter lists them. */
+export const PERMITTED_ORDER: PermittedMethod[] = ['cash', 'card', 'either', 'bank', 'otherOrBank', 'unknown']
 
 function dayDraftOfDate(plan: PlanWindow | null, date: LocalDate): DayDraft {
   return plan !== null && dayOf(plan, date) !== null ? { kind: 'day', date } : { kind: 'other', date }
@@ -233,6 +318,7 @@ export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
     cash: snapshot === null ? { ...BLANK } : draftOfAmount(snapshot.cash),
     card: snapshot === null ? { ...BLANK } : draftOfAmount(snapshot.card.amount),
     cardAccess: snapshot === null || snapshot.card.amount.kind === 'notApplicable' ? null : snapshot.card.access,
+    bank: bankDraftOf(snapshot?.bank),
     withdrawals,
     income:
       income === null
@@ -421,6 +507,7 @@ function formErrors(draft: EntryDraft, session: Session): FieldError[] {
   }
   amountError('cash', draft.cash, errors)
   amountError('card', draft.card, errors)
+  bankErrors(draft.bank, errors)
   for (const w of draft.withdrawals) {
     const base = `w:${w.key}`
     dayError(`${base}:on`, w.on, errors, 'Choose the day of the withdrawal.')
@@ -505,6 +592,7 @@ export function costInputOf(cost: CostDraft): { ok: true; input: CostInput } | {
   let assigned: AssignedPocket = 'unassigned'
   if (cost.permitted === 'cash') assigned = 'cash'
   else if (cost.permitted === 'card') assigned = 'card'
+  else if (cost.permitted === 'bank') assigned = 'bank'
   else if (cost.permitted === 'either') assigned = cost.assigned
   return {
     ok: true,
@@ -638,6 +726,7 @@ function buildCommands(draft: EntryDraft, session: Session): { commands: Command
   const cash = amountOf(draft.cash)
   const cardAmount = amountOf(draft.card)
   const access: CardAccess = draft.cardAccess === null || draft.card.choice === 'noCard' ? 'unknown' : draft.cardAccess
+  const bank = bankOfDraft(draft.bank)
   const time = storedTime(draft.time)
   const { snapshot } = session
   if (
@@ -645,12 +734,18 @@ function buildCommands(draft: EntryDraft, session: Session): { commands: Command
     storedTime(snapshot.time) !== time ||
     !sameAmount(snapshot.cash, cash) ||
     !sameAmount(snapshot.card.amount, cardAmount) ||
-    snapshot.card.access !== access
+    snapshot.card.access !== access ||
+    !sameBank(snapshot.bank, bank)
   ) {
     add(
       {
         type: 'setSnapshot',
-        snapshot: { time: time === null ? null : draft.time, cash, card: { amount: cardAmount, access } },
+        snapshot: {
+          time: time === null ? null : draft.time,
+          cash,
+          card: { amount: cardAmount, access },
+          ...(bank === undefined ? {} : { bank }),
+        },
       },
       { part: 'snapshot' },
     )
@@ -743,6 +838,8 @@ function fieldOfName(origin: Origin, name: string): FieldKey {
       return 'cash'
     case 'card':
       return 'card'
+    case 'bank':
+      return 'bank:checking'
     case 'amount':
       return origin.part === 'cost' ? `c:${origin.key}:amount` : 'pay:amount'
     case 'expectedOn':

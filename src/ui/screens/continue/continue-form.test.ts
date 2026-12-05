@@ -13,7 +13,7 @@ import {
   type Session,
 } from '../../../packages/domain'
 import { weekSheetFigures } from '../../../packages/sheets/index'
-import { newCostDraft, parseMessage, type CostDraft } from '../enter/entry-form'
+import { blankBank, newCostDraft, parseMessage, type CostDraft } from '../enter/entry-form'
 import { newRecordDraft } from '../record/record-form'
 import { recordWords } from '../record/record-words'
 import { continueWords } from './continue-words'
@@ -26,6 +26,7 @@ import {
   eligibleOwed,
   eligibleTiming,
   mapReturnErrors,
+  newActionBlock,
   newContinueDraft,
   newTimingBlock,
   nextKey,
@@ -161,6 +162,7 @@ describe('the draft', () => {
       cash: { text: '', choice: 'typed' },
       card: { text: '', choice: 'typed' },
       cardAccess: null,
+      bank: blankBank(),
       withdrawals: [],
       income: null,
       costs: [],
@@ -1126,5 +1128,109 @@ describe('line 2, the plan length', () => {
     const replay = replayReturnValues(values)
     if (replay.result.ok) throw new Error('accepted')
     expect(mapReturnErrors(e1(), replay.result.errors)).toEqual([{ field: 'lengthDays', message: ERROR }])
+  })
+})
+
+const account = (text: string, counted: boolean) => ({ amount: money(text), counted })
+const bankFood = (): CostDraft => ({
+  ...newCostDraft('newc1'),
+  label: 'Food',
+  amount: money('10'),
+  when: 'daily',
+  first: day(1),
+  last: { kind: 'planEnd' },
+  permitted: 'bank',
+})
+const typedBank = (over: Partial<ContinueDraft> = {}): ContinueDraft => ({
+  ...newContinueDraft(),
+  start: '2026-12-01',
+  asOf: day(1),
+  cash: money('40'),
+  card: { text: '', choice: 'noCard' },
+  bank: { checking: account('200', true), savings: account('500', false) },
+  costs: [bankFood()],
+  ...over,
+})
+
+describe('bank accounts on Continue my work (ticket 46)', () => {
+  test('KP4 the values carry the accounts after the cost line', () => {
+    const values = returnValuesOf(typedBank())
+    expect(values.bank).toEqual({
+      checking: { amount: { kind: 'known', cents: 20000 }, counted: true },
+      savings: { amount: { kind: 'known', cents: 50000 }, counted: false },
+    })
+    expect(values.costs.map((c) => c.line)).toEqual([9])
+    expect('bank' in returnValuesOf({ ...typedBank(), bank: blankBank() })).toBe(false)
+  })
+
+  test('KP5 a cost set to Bank only rebuilds as bank', () => {
+    const { session } = figures(typedBank())
+    expect(session.costs[0]).toMatchObject({ permitted: 'bank', assigned: 'bank' })
+  })
+
+  test('KP6 the typed lines rebuild the session, and the Check line is the sheet', () => {
+    let original: Session = emptySession
+    for (const command of [
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+      {
+        type: 'setSnapshot',
+        snapshot: {
+          time: null,
+          cash: { kind: 'known', cents: 4000 },
+          card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+          bank: {
+            checking: { amount: { kind: 'known', cents: 20000 }, counted: true },
+            savings: { amount: { kind: 'known', cents: 50000 }, counted: false },
+          },
+        },
+      },
+      {
+        type: 'addCost',
+        cost: {
+          label: 'Food',
+          amount: { kind: 'known', cents: 1000 },
+          schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+          permitted: 'bank',
+          assigned: 'unassigned',
+          kind: 'everyday',
+          issuer: 'notApplicable',
+        },
+      },
+    ] as const) {
+      const done = apply(original, command)
+      if (!done.ok) throw new Error(`rejected ${done.rejection.kind}`)
+      original = done.session
+    }
+    const built = figures(typedBank())
+    expect(built.session.snapshot).toEqual({ ...original.snapshot, time: null })
+    expect(built.session.costs).toEqual(original.costs)
+    expect(built.figures).toEqual(weekSheetFigures(original))
+  })
+
+  test('KP7 the tick on with no amount is refused beside that account', () => {
+    expect(continueErrors(typedBank({ bank: { checking: account('', true), savings: account('', false) } }))).toEqual([
+      { field: 'bank:checking', message: "Enter an amount for this account, or choose I don't know." },
+    ])
+  })
+
+  test('KP8 a rejection at a bank line maps to that account, not a generic line', () => {
+    const draft = typedBank()
+    const values = { ...returnValuesOf(draft) }
+    const rejection = { kind: 'amountInvalid', field: 'bank' } as const
+    expect(mapReturnErrors(draft, [{ line: 10, rejection }])).toEqual([
+      { field: 'bank:checking', message: 'Enter an amount from $0 to $999,999.99.' },
+    ])
+    expect(mapReturnErrors(draft, [{ line: 11, rejection }])).toEqual([
+      { field: 'bank:savings', message: 'Enter an amount from $0 to $999,999.99.' },
+    ])
+    const only = typedBank({ bank: { checking: account('', false), savings: account('500', true) } })
+    expect(mapReturnErrors(only, [{ line: 10, rejection }])[0]?.field).toBe('bank:savings')
+    expect(values.bank?.checking?.counted).toBe(true)
+  })
+
+  test('an action summary rejection is still found after the bank lines', () => {
+    const draft = typedBank({ actions: [newActionBlock('a1')] })
+    const rejection = { kind: 'actionRouteInvalid' } as const
+    expect(mapReturnErrors(draft, [{ line: 12, rejection }])[0]?.field).toBe('act:a1:subject')
   })
 })

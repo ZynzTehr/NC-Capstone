@@ -12,6 +12,8 @@ export type ReturnSpec = {
   cash: string // dollars, or 'unknown'
   card: string // dollars, 'unknown' or 'none' for No card
   access?: 'Available' | 'Not available' | "I don't know"
+  /** The accounts typed after line 6: an amount, or 'unknown', and whether the count tick is on. */
+  bank?: { checking?: { amount: string; counted: boolean }; savings?: { amount: string; counted: boolean } }
   pay?: true // typed as typePay types it
   costs: CostSpec[] // the CostSpec of typed-dana.ts
   owed?: { cost: string; due: string; on?: string; after?: string }[]
@@ -25,6 +27,7 @@ export type ReturnSpec = {
   }[]
 }
 
+const COUNT = 'Count this money toward my plan'
 const FAMILY = 'Family contribution'
 const DAY_7 = 'Day 7, Mon Dec 7'
 const FROM_DAY_8 = 'Day 8, Tue Dec 8'
@@ -52,6 +55,13 @@ export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec):
         .getByRole('radiogroup', { name: 'Line 6: Card access', exact: true })
         .getByRole('radio', { name: spec.access, exact: true }),
     )
+  }
+  for (const account of ['checking', 'savings'] as const) {
+    const typed = spec.bank?.[account]
+    if (typed === undefined) continue
+    const legend = account === 'checking' ? 'Checking' : 'Savings'
+    await typeAmount(page, c, legend, typed.amount)
+    if (typed.counted) await c.check(page.getByRole('checkbox', { name: `${COUNT}, ${account}`, exact: true }))
   }
   if (spec.pay === true) await typePay(page, c)
   for (const cost of spec.costs) await addCost(page, c, cost)

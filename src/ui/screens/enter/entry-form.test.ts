@@ -17,14 +17,18 @@ import {
   type Session,
 } from '../../../packages/domain'
 import type { MoneyDraft } from '../../parts/field-values'
+import { assetsSoFar } from './assets-so-far'
 import {
   asksReflected,
+  bankCounted,
+  bankNote,
   costInputOf,
   costSummary,
   errorSummary,
   formAsOf,
   newCostDraft,
   nextCostKey,
+  PERMITTED_ORDER,
   setCostKind,
   setCostPermitted,
   lockedByRequest,
@@ -83,6 +87,10 @@ describe('toEntryDraft', () => {
       cash: { text: '', choice: 'typed' },
       card: { text: '', choice: 'typed' },
       cardAccess: null,
+      bank: {
+        checking: { amount: { text: '', choice: 'typed' }, counted: false },
+        savings: { amount: { text: '', choice: 'typed' }, counted: false },
+      },
       withdrawals: [],
       income: null,
       costs: [],
@@ -1087,5 +1095,120 @@ describe('the plan end date', () => {
     const draft = { ...toEntryDraft(locked, '2026-12-01'), end: '' }
     expect(draft.planLocked).toBe(true)
     expect(failed({ ...draft, cash: typed('x') }, locked).map((e) => e.field)).toEqual(['cash'])
+  })
+})
+
+const account = (text: string, counted: boolean, choice: 'typed' | 'unknown' = 'typed') => ({
+  amount: { text, choice },
+  counted,
+})
+const usableOf = (session: Session) => forecastOf(session).result.usableTotal
+
+describe('bank accounts (ticket 46)', () => {
+  const bankBase: EntryDraft = { ...f1, cash: typed('40'), card: { text: '', choice: 'noCard' } }
+  const bankDraft = (checking = account('', false), savings = account('', false)): EntryDraft => ({
+    ...bankBase,
+    bank: { checking, savings },
+  })
+  const foodAt = (permitted: 'bank' | 'cash'): CostDraft => ({
+    ...newCostDraft('newc1'),
+    label: 'Food',
+    amount: typed('10'),
+    when: 'daily',
+    first: { kind: 'day', date: '2026-12-01' },
+    last: { kind: 'planEnd' },
+    permitted,
+  })
+
+  test('KE1 nothing typed: blank unticked accounts and no bank key on the command', () => {
+    expect(f1.bank).toEqual({ checking: account('', false), savings: account('', false) })
+    const { commands, session } = accepted(bankBase, emptySession)
+    const snapshot = commands.find((c) => c.type === 'setSnapshot')
+    expect(snapshot?.type === 'setSnapshot' && 'bank' in snapshot.snapshot).toBe(false)
+    expect('bank' in (session.snapshot ?? {})).toBe(false)
+  })
+
+  test('KE2 checking ticked and savings unticked store both, and only checking counts', () => {
+    const { commands, session } = accepted(bankDraft(account('200', true), account('500', false)), emptySession)
+    const snapshot = commands.find((c) => c.type === 'setSnapshot')
+    expect(snapshot?.type === 'setSnapshot' ? snapshot.snapshot.bank : null).toEqual({
+      checking: { amount: { kind: 'known', cents: 20000 }, counted: true },
+      savings: { amount: { kind: 'known', cents: 50000 }, counted: false },
+    })
+    expect(usableOf(session)).toEqual({ kind: 'complete', cents: 24000 })
+  })
+
+  test('KE3 an amount with the tick off is listed, noted and in no figure', () => {
+    const draft = bankDraft(account('200', false))
+    expect(bankNote(draft, 'checking')).toBe('Not counted. This money is listed and is in no figure.')
+    expect(bankNote(draft, 'savings')).toBeNull()
+    expect(bankCounted(draft.bank)).toBe(false)
+    expect(assetsSoFar(draft, emptySession).bank).toEqual([{ label: 'Checking', value: '$200, not counted' }])
+    expect(assetsSoFar(draft, emptySession).usable).toEqual({ figure: '$40', lines: [] })
+    expect(bankNote(bankDraft(account('200', true)), 'checking')).toBeNull()
+    expect(bankNote(bankDraft(account('', false)), 'checking')).toBeNull()
+    expect(bankNote(bankDraft(account('', false, 'unknown')), 'checking')).not.toBeNull()
+  })
+
+  test('KE4 I do not know on a counted account is accepted and makes the total partial', () => {
+    const draft = bankDraft(account('', true, 'unknown'))
+    const { session } = accepted(draft, emptySession)
+    expect(session.snapshot?.bank).toEqual({ checking: { amount: { kind: 'unknown' }, counted: true } })
+    const card = assetsSoFar(draft, emptySession)
+    expect(card.dagger).toBe(true)
+    expect(card.legend).toEqual(['† does not include: the checking amount'])
+    expect(card.bank).toEqual([{ label: 'Checking', value: "I don't know, counted" }])
+  })
+
+  test('KE5 the tick on with no amount is refused beside that account', () => {
+    expect(failed(bankDraft(account('', true)), emptySession)).toEqual([
+      { field: 'bank:checking', message: "Enter an amount for this account, or choose I don't know." },
+    ])
+    expect(failed(bankDraft(undefined, account('  ', true)), emptySession)).toEqual([
+      { field: 'bank:savings', message: "Enter an amount for this account, or choose I don't know." },
+    ])
+  })
+
+  test('KE6 a wrong amount gets the amount message beside its account', () => {
+    expect(failed(bankDraft(account('abc', false), account('1000000', true)), emptySession)).toEqual([
+      { field: 'bank:checking', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
+      { field: 'bank:savings', message: 'Enter an amount up to $999,999.99.' },
+    ])
+  })
+
+  test('KE7 a Bank only cost with no counted account is flagged, and with one is not', () => {
+    const none = { ...bankDraft(account('200', false)), costs: [foodAt('bank')] }
+    expect(bankCounted(none.bank)).toBe(false)
+    const session = accepted(none, emptySession).session
+    expect(forecastOf(session).result.unresolved).toEqual([{ costId: 'c1', why: 'bankNotCounted' }])
+    const some = { ...bankDraft(account('200', true)), costs: [foodAt('bank')] }
+    expect(bankCounted(some.bank)).toBe(true)
+    expect(forecastOf(accepted(some, emptySession).session).result.unresolved).toEqual([])
+    expect(accepted(some, emptySession).session.costs[0]).toMatchObject({ permitted: 'bank', assigned: 'bank' })
+  })
+
+  test('KE8 the ways a cost can be paid, in order', () => {
+    expect(PERMITTED_ORDER).toEqual(['cash', 'card', 'either', 'bank', 'otherOrBank', 'unknown'])
+  })
+
+  test('a saved session fills the accounts back into the draft, and a second Review changes nothing', () => {
+    const first = accepted(bankDraft(account('200', true), account('', false, 'unknown')), emptySession).session
+    const again = toEntryDraft(first, '2026-12-01')
+    expect(again.bank.checking).toEqual({ amount: { text: '$200', choice: 'typed' }, counted: true })
+    expect(again.bank.savings).toEqual({ amount: { text: '', choice: 'unknown' }, counted: false })
+    expect(accepted(again, first).commands).toEqual([])
+  })
+
+  test('removing an account from the draft removes it from the count', () => {
+    const first = accepted(bankDraft(account('200', true)), emptySession).session
+    const cleared = accepted({ ...toEntryDraft(first, '2026-12-01'), bank: f1.bank }, first)
+    expect('bank' in (cleared.session.snapshot ?? {})).toBe(false)
+  })
+
+  test('changing only the count choice is a change', () => {
+    const first = accepted(bankDraft(account('200', true)), emptySession).session
+    const flipped = { ...toEntryDraft(first, '2026-12-01'), bank: bankDraft(account('200', false)).bank }
+    expect(accepted(flipped, first).commands.map((c) => c.type)).toEqual(['setSnapshot'])
+    expect(usableOf(accepted(flipped, first).session)).toEqual({ kind: 'complete', cents: 4000 })
   })
 })

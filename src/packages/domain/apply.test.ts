@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { apply } from './apply'
-import { danaExampleSession, danaOriginal } from './fixtures'
+import { danaExampleSession, danaOriginal, reneeExampleSession } from './fixtures'
 import { emptySession, isEmptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
 import { MAX_CENTS } from './types'
@@ -324,5 +324,149 @@ describe('income, examples and the forecast input', () => {
     expect(new Set(keys)).toEqual(
       new Set(['confirmedTerms', 'costs', 'effectiveInstallments', 'snapshot', 'window', 'withdrawals']),
     )
+  })
+})
+
+const bankOf = (checking?: [Amount, boolean], savings?: [Amount, boolean]): NonNullable<SnapshotInput['bank']> => ({
+  ...(checking === undefined ? {} : { checking: { amount: checking[0], counted: checking[1] } }),
+  ...(savings === undefined ? {} : { savings: { amount: savings[0], counted: savings[1] } }),
+})
+const withBank = (bank: SnapshotInput['bank']) => snap(bank === undefined ? {} : { bank })
+
+describe('bank accounts (ticket 46)', () => {
+  it('KA1 setSnapshot stores a checking and a savings account', () => {
+    const bank = bankOf([known(20000), true], [known(50000), false])
+    const result = ok(planned(), { type: 'setSnapshot', snapshot: withBank(bank) })
+    expect(result.session.snapshot?.bank).toEqual({
+      checking: { amount: known(20000), counted: true },
+      savings: { amount: known(50000), counted: false },
+    })
+    expect(result.session.snapshot?.cash).toEqual(known(14000))
+    expect(result.session.snapshot?.card).toEqual({ amount: known(3800), access: 'available' })
+    expect(toForecastInput(result.session)?.snapshot.bank).toEqual(bank)
+  })
+
+  it('KA1 an unknown amount and one account alone are stored; an empty bank is no bank', () => {
+    const one = ok(planned(), { type: 'setSnapshot', snapshot: withBank(bankOf([{ kind: 'unknown' }, true])) })
+    expect(one.session.snapshot?.bank).toEqual({ checking: { amount: { kind: 'unknown' }, counted: true } })
+    expect(Object.keys(one.session.snapshot?.bank ?? {})).toEqual(['checking'])
+    const empty = ok(planned(), { type: 'setSnapshot', snapshot: withBank({}) })
+    expect('bank' in (empty.session.snapshot ?? {})).toBe(false)
+  })
+
+  it('KA2 no bank key without a bank, and the example sessions are unchanged', () => {
+    const result = ok(planned(), { type: 'setSnapshot', snapshot: snap() })
+    expect('bank' in (result.session.snapshot ?? {})).toBe(false)
+    for (const example of [danaExampleSession, reneeExampleSession]) {
+      expect('bank' in (example.snapshot ?? {})).toBe(false)
+      expect(JSON.parse(JSON.stringify(example))).toEqual(example)
+    }
+    const dana = ok(emptySession, { type: 'loadExample', example: 'dana' }).session
+    expect(dana).toEqual(danaExampleSession)
+    const renee = ok(emptySession, { type: 'loadExample', example: 'renee' }).session
+    expect(renee).toEqual(reneeExampleSession)
+    expect(toForecastInput(dana)?.snapshot).toEqual(danaOriginal.snapshot)
+    expect('bank' in (toForecastInput(dana)?.snapshot ?? {})).toBe(false)
+  })
+
+  it('KA3 a bank amount that is not known within range or unknown is refused at bank', () => {
+    const bad: Amount[] = [{ kind: 'notEntered' }, known(MAX_CENTS + 1), known(-1)]
+    for (const amount of bad) {
+      expect(rejected(planned(), { type: 'setSnapshot', snapshot: withBank(bankOf([amount, true])) })).toEqual({
+        kind: 'amountInvalid',
+        field: 'bank',
+      })
+      expect(
+        rejected(planned(), { type: 'setSnapshot', snapshot: withBank(bankOf(undefined, [amount, false])) }),
+      ).toEqual({
+        kind: 'amountInvalid',
+        field: 'bank',
+      })
+    }
+    expect(rejected(planned(), { type: 'setSnapshot', snapshot: withBank(bankOf([known(1.5), true])) })).toEqual({
+      kind: 'amountInvalid',
+      field: 'bank',
+    })
+  })
+
+  it('KA3 the largest amount and zero are accepted', () => {
+    const bank = bankOf([known(MAX_CENTS), true], [known(0), true])
+    expect(ok(planned(), { type: 'setSnapshot', snapshot: withBank(bank) }).session.snapshot?.bank).toEqual(bank)
+  })
+
+  it('KA4 a bank amount that is not applicable is refused', () => {
+    expect(
+      rejected(planned(), {
+        type: 'setSnapshot',
+        snapshot: withBank(bankOf(undefined, [{ kind: 'notApplicable' }, true])),
+      }),
+    ).toEqual({ kind: 'notApplicableNotAllowed', field: 'bank' })
+  })
+
+  it('KA5 a bank cost is stored as assigned bank, and bank is the only pocket it takes', () => {
+    const session = planned()
+    const added = ok(session, { type: 'addCost', cost: cost({ permitted: 'bank', assigned: 'unassigned' }) })
+    expect(added.session.costs[0]?.permitted).toBe('bank')
+    expect(added.session.costs[0]?.assigned).toBe('bank')
+    expect(rejected(session, { type: 'addCost', cost: cost({ permitted: 'bank', assigned: 'cash' }) })).toEqual({
+      kind: 'assignmentNotPermitted',
+    })
+    expect(rejected(session, { type: 'addCost', cost: cost({ permitted: 'either', assigned: 'bank' }) })).toEqual({
+      kind: 'assignmentNotPermitted',
+    })
+    expect(rejected(session, { type: 'addCost', cost: cost({ permitted: 'otherOrBank', assigned: 'bank' }) })).toEqual({
+      kind: 'assignmentNotPermitted',
+    })
+    const id = added.session.costs[0]?.id ?? ''
+    expect(rejected(added.session, { type: 'assignCost', id, assigned: 'cash' })).toEqual({
+      kind: 'assignmentNotPermitted',
+    })
+    expect(ok(added.session, { type: 'assignCost', id, assigned: 'bank' }).session.costs[0]?.assigned).toBe('bank')
+    expect(rejected(withCost(session, cost()), { type: 'assignCost', id: 'c1', assigned: 'bank' })).toEqual({
+      kind: 'assignmentNotPermitted',
+    })
+  })
+
+  it('KA6 replaceSnapshot and updateFromToday replace the bank, and none removes it', () => {
+    const first = ok(planned(), {
+      type: 'setSnapshot',
+      snapshot: withBank(bankOf([known(20000), true], [known(50000), false])),
+    }).session
+    const replaced = ok(first, {
+      type: 'replaceSnapshot',
+      asOf: '2026-12-01',
+      snapshot: withBank(bankOf(undefined, [known(700), true])),
+    }).session
+    expect(replaced.snapshot?.bank).toEqual({ savings: { amount: known(700), counted: true } })
+    const cleared = ok(replaced, { type: 'replaceSnapshot', asOf: '2026-12-01', snapshot: snap() }).session
+    expect('bank' in (cleared.snapshot ?? {})).toBe(false)
+
+    const update = (bank?: SnapshotInput['bank']): Command => ({
+      type: 'updateFromToday',
+      asOf: '2026-12-03',
+      snapshot: {
+        time: null,
+        cash: known(14000),
+        card: { amount: known(3800), access: 'available' },
+        ...(bank === undefined ? {} : { bank }),
+      },
+      withdrawals: [],
+      past: [],
+    })
+    const updated = ok(first, update(bankOf([known(15000), true]))).session
+    expect(updated.snapshot?.bank).toEqual({ checking: { amount: known(15000), counted: true } })
+    expect('bank' in (ok(first, update()).session.snapshot ?? {})).toBe(false)
+    expect(rejected(first, update(bankOf([{ kind: 'notEntered' }, true])))).toEqual({
+      kind: 'amountInvalid',
+      field: 'bank',
+    })
+  })
+
+  it('a stored bank is a copy, and no stored key is undefined', () => {
+    const bank = bankOf([known(20000), true])
+    const result = ok(planned(), { type: 'setSnapshot', snapshot: withBank(bank) })
+    expect(result.session.snapshot?.bank).not.toBe(bank)
+    expect(result.session.snapshot?.bank?.checking).not.toBe(bank.checking)
+    expect(Object.values(result.session.snapshot?.bank ?? {}).every((v) => v !== undefined)).toBe(true)
   })
 })

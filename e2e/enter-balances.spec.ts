@@ -229,6 +229,12 @@ test.describe('at 360 pixels wide', () => {
       "I don't know",
       'No card',
       'Available',
+      'Amount in dollars',
+      "I don't know",
+      'Count this money toward my plan',
+      'Amount in dollars',
+      "I don't know",
+      'Count this money toward my plan',
       'Add a withdrawal',
       'Add pay I expect',
       'Add a cost',
@@ -297,7 +303,7 @@ test('B13 every field turns off autofill and spellcheck', async ({ page, a11y })
     await expect(input).toHaveAttribute('spellcheck', 'false')
   }
   const money = page.locator('main input[inputmode="decimal"]')
-  expect(await money.count()).toBe(5)
+  expect(await money.count()).toBe(7)
   await expect(page.locator('main input[type="text"]:not([inputmode="decimal"])')).toHaveCount(1)
 })
 

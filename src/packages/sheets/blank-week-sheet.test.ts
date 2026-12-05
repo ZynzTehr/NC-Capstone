@@ -181,4 +181,20 @@ describe('blankWeekSheet', () => {
       lines: 8,
     })
   })
+  test('KP9 the balances rows have Checking and Savings and the new usable total hint', () => {
+    const [block] = section(sheet, 'balances').blocks
+    if (block === undefined || block.kind !== 'fields') throw new Error('no rows')
+    expect(block.rows.map((row) => [row.label, row.hint])).toEqual([
+      ['Plan start, Day 1', 'a date'],
+      ['Plan length', 'a number of days, 1 to 180'],
+      ['Plan end', 'the last day of the plan'],
+      ['Balances counted on', 'a day in the plan, and a time if I want'],
+      ['Cash', "an amount, or I don't know"],
+      ['Card', "an amount, I don't know, or No card"],
+      ['Card access', 'available, unavailable or unknown'],
+      ['Checking', "an amount or I don't know, and counted or not counted"],
+      ['Savings', "an amount or I don't know, and counted or not counted"],
+      ['Usable total', 'cash, plus counted bank money, plus card money only when the card can be used'],
+    ])
+  })
 })

@@ -44,6 +44,12 @@ export function AssetsSoFarView(props: { card: AssetsSoFar }): ReactElement {
               <span className={styles.label}>Card</span>
               <span className={styles.value}>{card.card}</span>
             </div>
+            {card.bank.map((line) => (
+              <div className={styles.row} key={line.label}>
+                <span className={styles.label}>{line.label}</span>
+                <span className={styles.value}>{line.value}</span>
+              </div>
+            ))}
             <div className={styles.row}>
               <span className={styles.label}>Usable total</span>
               <span className={styles.value}>

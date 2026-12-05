@@ -31,8 +31,14 @@ import { todayLocal } from '../../shell/today'
 import {
   errorSummary,
   asksReflected,
+  BANK_HEADING,
+  BANK_LINE,
+  BANK_NAMES,
+  bankCounted,
+  bankHolds,
   formAsOf,
   lockedByRequest,
+  MONEY_LINE_BANK,
   newCostDraft,
   newIncomeDraft,
   nextCostKey,
@@ -47,6 +53,7 @@ import {
   type IncomeDraft,
   type WithdrawalDraft,
 } from './entry-form'
+import { BankFields } from './bank-section'
 import { assetsSoFar } from './assets-so-far'
 import { AssetsSoFarView } from './assets-so-far-card'
 import { distinctNames } from '../../parts/distinct-names'
@@ -303,7 +310,11 @@ export function Enter(): ReactElement {
         ) : null}
       </Section>
 
-      <Section id="money" heading="Money I have now" line={MONEY_LINE}>
+      <Section
+        id="money"
+        heading="Money I have now"
+        line={BANK_NAMES.some((name) => bankHolds(draft.bank[name])) ? MONEY_LINE_BANK : MONEY_LINE}
+      >
         <MoneyField
           id="cash"
           label="Cash"
@@ -332,6 +343,10 @@ export function Enter(): ReactElement {
             error={errors.get('cardAccess')}
           />
         )}
+      </Section>
+
+      <Section id="bank" heading={BANK_HEADING} line={BANK_LINE}>
+        <BankFields bank={draft.bank} errors={errors} onChange={(bank, field) => change({ ...draft, bank }, field)} />
       </Section>
 
       <Section id="withdrawals" heading="Cash I took out of the card">
@@ -438,6 +453,7 @@ export function Enter(): ReactElement {
           onRemove={removeCost}
           onAdd={addCost}
           cardUsable={cardUsable}
+          bankCounted={bankCounted(draft.bank)}
           locked={lockedByRequest(session)}
           onOpenRequest={(costId) => navigate('request', { costId })}
         />

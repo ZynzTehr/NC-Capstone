@@ -39,6 +39,9 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
       <Row label="Cash">{picture.cash}</Row>
       <Row label="Card">{picture.card}</Row>
       {picture.cardAccess === null ? null : <p>{picture.cardAccess}</p>}
+      {picture.bank.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
       {picture.withdrawalsNotCounted.length > 0 ? <Lines items={picture.withdrawalsNotCounted} /> : null}
       <div className={styles.row}>
         <span className={styles.label}>Usable total</span>

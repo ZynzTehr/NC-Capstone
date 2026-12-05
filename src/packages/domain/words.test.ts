@@ -166,10 +166,11 @@ describe('the word maps', () => {
       cash: 'Cash only',
       card: 'Card only',
       either: 'Cash or card',
+      bank: 'Bank only',
       otherOrBank: 'Needs a bank or another way',
       unknown: "I don't know",
     })
-    expect(assignedWords).toEqual({ cash: 'Cash', card: 'Card', unassigned: 'Not decided' })
+    expect(assignedWords).toEqual({ cash: 'Cash', card: 'Card', bank: 'Bank', unassigned: 'Not decided' })
     expect(costKindWords).toEqual({
       everyday: 'Everyday (food, transport or contact)',
       voluntaryHousehold: 'Household payment I choose to make',
@@ -186,10 +187,16 @@ describe('the word maps', () => {
       needsBankOrOther: 'needs a bank or another way to pay',
       methodUnknown: 'way to pay not known',
       cardNotUsable: 'set to card, and no card can be used',
+      bankNotCounted: 'set to bank, and no bank money is counted',
     })
   })
+  test('KW1 the bank words', () => {
+    expect(permittedWords.bank).toBe('Bank only')
+    expect(assignedWords.bank).toBe('Bank')
+    expect(unresolvedWords.bankNotCounted).toBe('set to bank, and no bank money is counted')
+  })
   test('D8 the maps the money picture reads equal its earlier literals', () => {
-    expect(Object.keys(permittedWords)).toEqual(['cash', 'card', 'either', 'otherOrBank', 'unknown'])
+    expect(Object.keys(permittedWords)).toEqual(['cash', 'card', 'either', 'bank', 'otherOrBank', 'unknown'])
     expect(permittedWords.cash).toBe('Cash only')
     expect(permittedWords.card).toBe('Card only')
     expect(permittedWords.either).toBe('Cash or card')

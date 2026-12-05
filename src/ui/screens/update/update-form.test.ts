@@ -23,7 +23,7 @@ import {
   type Session,
 } from '../../../packages/domain'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
-import { errorSummary, MESSAGE_GENERIC, MESSAGE_RANGE, parseMessage } from '../enter/entry-form'
+import { blankBank, errorSummary, MESSAGE_GENERIC, MESSAGE_RANGE, parseMessage } from '../enter/entry-form'
 import {
   cardUsable,
   chosenDay,
@@ -67,6 +67,7 @@ const empty: UpdateDraft = {
   cash: BLANK,
   card: BLANK,
   cardAccess: null,
+  bank: blankBank(),
   replace: false,
   extend: false,
   extendEnd: '',
@@ -160,6 +161,7 @@ describe('D: the draft and its rows', () => {
       cash: BLANK,
       card: BLANK,
       cardAccess: null,
+      bank: blankBank(),
       replace: false,
       extend: false,
       extendEnd: '',
@@ -983,5 +985,153 @@ describe('extend my plan to a date', () => {
     expect(updateWords.planLineLongest('Day 1, Tue Dec 1', 'Day 180, Sat May 29')).toBe(
       'Plan: Day 1, Tue Dec 1 to Day 180, Sat May 29. This plan is already 180 days long, the longest a plan can be.',
     )
+  })
+})
+
+const food = (permitted: 'bank' | 'cash'): Command => ({
+  type: 'addCost',
+  cost: {
+    label: 'Food',
+    amount: known(1000),
+    schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+    permitted,
+    assigned: 'unassigned',
+    kind: 'everyday',
+    issuer: 'notApplicable',
+  },
+})
+const counted = (amountCents: number, on = true) => ({ amount: known(amountCents), counted: on })
+const withBank = (bank: NonNullable<Session['snapshot']>['bank'], permitted: 'bank' | 'cash' = 'bank'): Session => {
+  let session: Session = emptySession
+  const commands: Command[] = [
+    { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+    {
+      type: 'setSnapshot',
+      snapshot: {
+        time: null,
+        cash: known(4000),
+        card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+        ...(bank === undefined ? {} : { bank }),
+      },
+    },
+    food(permitted),
+  ]
+  for (const command of commands) {
+    const done = apply(session, command)
+    if (!done.ok) throw new Error(`rejected ${done.rejection.kind}`)
+    session = done.session
+  }
+  return session
+}
+const text = (value: string): MoneyDraft => money(value)
+const upd = (over: Partial<UpdateDraft> = {}): UpdateDraft =>
+  draft({
+    day: day(3),
+    cash: money('40'),
+    card: { text: '', choice: 'noCard' },
+    past: [],
+    ...over,
+  })
+const accept = (d: UpdateDraft, session: Session): Session => {
+  const result = submitUpdate(d, session)
+  if (!result.ok) throw new Error('rejected: ' + JSON.stringify(result.errors))
+  return result.session
+}
+const forecastOfSession = (session: Session) => {
+  const input = toForecastInput(session)
+  if (input === null) throw new Error('no input')
+  return forecast(input)
+}
+const checkingNote = "Enter the checking amount, or choose I don't know."
+
+describe('bank accounts on an update (ticket 46)', () => {
+  test('KU1 a new checking amount replaces the old balance', () => {
+    const stored = withBank({ checking: counted(20000) })
+    const next = accept(
+      upd({
+        past: [],
+        bank: { ...blankBank(), checking: { amount: text('150'), counted: true } },
+      }),
+      stored,
+    )
+    expect(next.snapshot?.bank).toEqual({ checking: counted(15000) })
+    expect(JSON.stringify(next.snapshot)).not.toContain('20000')
+  })
+
+  test('KU2 a stored account left blank is an error beside it, and nothing is saved', () => {
+    const stored = withBank({ checking: counted(20000) })
+    const result = submitUpdate(upd(), stored)
+    expect(result.ok).toBe(false)
+    if (result.ok) throw new Error('accepted')
+    expect(result.errors).toEqual([{ field: 'bank:checking', message: checkingNote }])
+    expect(updateMessages.bankNeedsAmount('savings')).toBe("Enter the savings amount, or choose I don't know.")
+    const both = withBank({ checking: counted(20000), savings: counted(500, false) })
+    const two = submitUpdate(upd(), both)
+    if (two.ok) throw new Error('accepted')
+    expect(two.errors.map((e) => e.field)).toEqual(['bank:checking', 'bank:savings'])
+  })
+
+  test('KU2 I do not know answers a stored account', () => {
+    const stored = withBank({ checking: counted(20000) })
+    const next = accept(
+      upd({ bank: { ...blankBank(), checking: { amount: { text: '', choice: 'unknown' }, counted: true } } }),
+      stored,
+    )
+    expect(next.snapshot?.bank).toEqual({ checking: { amount: { kind: 'unknown' }, counted: true } })
+  })
+
+  test('KU3 a new account that was not in the last count is optional', () => {
+    const stored = withBank(undefined)
+    const next = accept(upd({ bank: { ...blankBank(), savings: { amount: text('300'), counted: false } } }), stored)
+    expect(next.snapshot?.bank).toEqual({ savings: counted(30000, false) })
+  })
+
+  test('KU4 nothing typed and none stored: no bank key', () => {
+    const next = accept(upd(), withBank(undefined))
+    expect('bank' in (next.snapshot ?? {})).toBe(false)
+  })
+
+  test('KU5 I do not know on a counted account makes the picture partial', () => {
+    const next = accept(
+      upd({ bank: { ...blankBank(), checking: { amount: { text: '', choice: 'unknown' }, counted: true } } }),
+      withBank(undefined),
+    )
+    const result = forecastOfSession(next)
+    expect(result.usableTotal.kind).toBe('partial')
+    if (result.usableTotal.kind !== 'partial') throw new Error('not partial')
+    expect(result.usableTotal.missing.map((m) => describeMissing(m, () => ''))).toEqual(['the checking amount'])
+  })
+
+  test('KU5 the tick on with no amount and no stored account is the Enter message', () => {
+    const result = submitUpdate(
+      upd({ bank: { ...blankBank(), savings: { amount: text(''), counted: true } } }),
+      withBank(undefined),
+    )
+    if (result.ok) throw new Error('accepted')
+    expect(result.errors).toEqual([
+      { field: 'bank:savings', message: "Enter an amount for this account, or choose I don't know." },
+    ])
+  })
+
+  test('KU6 a later update starts the bank pocket from the new count and pays the bank cost from it', () => {
+    const stored = withBank({ checking: counted(20000) })
+    const next = accept(
+      upd({ day: day(3), bank: { ...blankBank(), checking: { amount: text('50'), counted: true } } }),
+      stored,
+    )
+    const result = forecastOfSession(next)
+    expect(result.days.find((d) => d.day === 3)?.bank).toEqual({ kind: 'complete', cents: 4000 })
+    expect(result.days.find((d) => d.day === 14)?.bank).toEqual({ kind: 'complete', cents: -7000 })
+    expect(result.pocketShortfall).toEqual({ pocket: 'bank', day: 8, date: '2026-12-08', cents: -1000 })
+  })
+
+  test('KU2 a wrong amount beside a stored account says the amount message, once', () => {
+    const stored = withBank({ checking: counted(20000) })
+    const result = submitUpdate(
+      upd({ bank: { ...blankBank(), checking: { amount: text('abc'), counted: true } } }),
+      stored,
+    )
+    if (result.ok) throw new Error('accepted')
+    expect(result.errors).toEqual([{ field: 'bank:checking', message: parseMessage('notANumber') }])
   })
 })

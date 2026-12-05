@@ -41,6 +41,8 @@ export function describeMissing(missing: Missing, labelOf: (costId: CostId) => s
       return 'card money, card not available'
     case 'cardAccessUnconfirmed':
       return 'card money, access not confirmed'
+    case 'bankAmountMissing':
+      return `the ${missing.account} amount`
     case 'costAmountMissing':
       return `${labelOf(missing.costId)}, amount not known`
     case 'costDateMissing':
@@ -65,7 +67,14 @@ function figureOf(cents: number): string {
 }
 
 function entryKey(missing: Missing): string {
-  const id = 'costId' in missing ? missing.costId : 'withdrawalId' in missing ? missing.withdrawalId : ''
+  const id =
+    'costId' in missing
+      ? missing.costId
+      : 'withdrawalId' in missing
+        ? missing.withdrawalId
+        : 'account' in missing
+          ? missing.account
+          : ''
   return missing.reason + '|' + id
 }
 

@@ -798,7 +798,11 @@ test('QB12b every step fits 320 wide with every option answered, and no control 
   await typeAmount(page, 'Cash', '1')
   await measured('cash')
   await openOption(page, 'Bank account')
-  await scope('Bank account').getByRole('checkbox', { name: 'I have a bank account', exact: true }).check()
+  await typeAmount(page, 'Checking', '1')
+  await scope('Bank account')
+    .getByRole('checkbox', { name: 'Count this money toward my plan, checking', exact: true })
+    .check()
+  await typeAmount(page, 'Savings', '2')
   await measured('bank')
   await next(page)
   await openOption(page, 'Food')
@@ -1131,7 +1135,7 @@ for (const [row, fault, income] of NO_RING) {
   })
 }
 
-test('GB19 a cost that needs a bank is listed on step 6 as unresolved, with the note beside the bank choice', async ({
+test('GB19 a cost that needs a bank or another way is listed on step 6 as unresolved, even with bank money counted', async ({
   page,
   a11y,
 }) => {
@@ -1140,7 +1144,10 @@ test('GB19 a cost that needs a bank is listed on step 6 as unresolved, with the 
   await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '100')
   await openOption(page, 'Bank account')
-  await panel(page, 'Bank account').getByRole('checkbox', { name: 'I have a bank account', exact: true }).check()
+  await typeAmount(page, 'Checking', '200')
+  await panel(page, 'Bank account')
+    .getByRole('checkbox', { name: 'Count this money toward my plan, checking', exact: true })
+    .check()
   await expect(option(page, 'Bank account')).toHaveAccessibleName('Bank account has answers')
   await next(page)
   await next(page)
@@ -1151,13 +1158,11 @@ test('GB19 a cost that needs a bank is listed on step 6 as unresolved, with the 
     repeats: 'Just once',
     way: 'Needs a bank or another way',
   })
-  await expect(page.getByText('Choose this for a bill paid from my bank account.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Bank only', exact: true })).toBeVisible()
   await next(page)
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
-  await expect(
-    page.getByRole('listitem').filter({ hasText: /^Bank account: not counted in cash or card$/ }),
-  ).toHaveCount(1)
+  await expect(page.getByRole('listitem').filter({ hasText: /^Checking: \$200, counted$/ })).toHaveCount(1)
   await expect(
     page.getByRole('listitem').filter({
       hasText: /^Rent or housing: \$20; One day: Day 3, Thu Dec 3; Can be paid by: Needs a bank or another way/,

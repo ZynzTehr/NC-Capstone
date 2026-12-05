@@ -187,3 +187,26 @@ describe('the words of ticket 26', () => {
     })
   })
 })
+
+describe('the bank amounts left out', () => {
+  it('KW2 describeMissing names the account', () => {
+    expect(describeMissing({ reason: 'bankAmountMissing', account: 'checking' }, labelOf)).toBe('the checking amount')
+    expect(describeMissing({ reason: 'bankAmountMissing', account: 'savings' }, labelOf)).toBe('the savings amount')
+    expect(missingGroup({ reason: 'bankAmountMissing', account: 'savings' })).toBe('doesNotInclude')
+  })
+
+  it('two accounts left out are two entries in the one line, checking first', () => {
+    const value: Projected = {
+      kind: 'partial',
+      cents: 4000,
+      missing: [
+        { reason: 'bankAmountMissing', account: 'checking' },
+        { reason: 'bankAmountMissing', account: 'savings' },
+      ],
+    }
+    expect(fmt(value)).toEqual({
+      figure: '$40',
+      lines: ['does not include: the checking amount; the savings amount'],
+    })
+  })
+})

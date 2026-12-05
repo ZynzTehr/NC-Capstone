@@ -25,10 +25,12 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 
 | Term | Meaning |
 | --- | --- |
-| Money snapshot | The cash and card funds a person has right now, with the date they were counted |
-| Pocket | Cash or card. Each is its own balance and neither can pay for the other's costs |
-| Usable total | Money that can be spent today: cash, plus card funds whose access is confirmed |
-| Plan window | The fixed 14 or 21 days a forecast covers, with a printed start and end date |
+| Money snapshot | The cash, card and bank funds a person has right now, with the date they were counted |
+| Pocket | Cash, card or bank. Each is its own balance and none can pay for another's costs |
+| Bank pocket | The sum of the checking and savings balances the person chose to count. It is entered by hand, never linked, and is reduced only by costs set to Bank only |
+| Bank only | A way to pay a cost that draws on the bank pocket. "Needs a bank or another way" is still unresolved |
+| Usable total | Money that can be spent today: cash, plus card funds whose access is confirmed, plus bank money the person chose to count |
+| Plan window | The fixed number of days a forecast covers, from 1 to 180, with a printed start and end date |
 | Dated cost | A necessary cost with an amount, a date or daily range, and the payment methods it accepts |
 | Everyday cost | Food, transport or contact. It is never part of a request |
 | Occurrence | One day's instance of a cost |
@@ -60,16 +62,18 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | The working name lives in one config value | There is no final name yet, so a rename has to be one edit | 2026-11-29 |
 | A card marked not available leaves the usable total complete; its note goes on the card's own line only | The PRD excludes unavailable card money from the usable total, and only unknown access makes a result partial. The owner chose this over a note on the total | 2026-12-04 |
 | The day panel shows Money available, Debits and Money leftover, and the itemized debits add up to Debits | The owner asked for the three lines; the engine reports each day's flows so the list and the total cannot disagree | 2026-12-04 |
-| A chosen 14 or 21 day plan draws only its own days; "I'm not sure" draws to the first short day, or 180 days when never short, with every day numbered and no plan end | The owner found a plan end shown for a plan they did not choose, and days drawn past a plan they did. "Not sure" lives on the session in memory, never on paper | 2026-12-04 |
+| A chosen plan draws only its own days; "I'm not sure" draws to the first short day, or 180 days when never short, with every day numbered and no plan end | The owner found a plan end shown for a plan they did not choose, and days drawn past a plan they did. "Not sure" lives on the session in memory, never on paper | 2026-12-04 |
 | The money picture opens on How long it lasts, not on a day | The owner asked for How long it lasts in the panel until a day is chosen, with a muted line asking the person to choose a day | 2026-12-04 |
 | When the days span several months, months after the first show as summaries unless money runs short in them | The owner asked for a shorter calendar; a month with a short day always shows every day | 2026-12-04 |
 | "Work on my money" opens a guided start of six optional steps that builds the session through Enter's own commands and opens the money picture; Enter stays for changes | The owner asked for an interview that takes load off the person and jumps to the calendar | 2026-12-04 |
 | Expected income is never counted in a figure; a deep green "Back on track if my income arrives" ring marks the what-if day | The owner asked for a green circle on the day pay puts them back on track; the rule file and PRD FR03 keep expected pay out of every figure, so the mark is a labelled what-if. Counting income in figures is an owner question for Gate 3 | 2026-12-04 |
+| A bank balance counts toward the plan only when the person chooses it, and a cost can be set to Bank only | The owner asked for it, in place of the PRD's FR03 sentence on bank-balance engines; it adds a typed starting balance and no linking | 2026-12-04 |
+| A plan can end on any date from Day 1 to Day 180, and Update from today can extend it to any later date up to Day 180 | The owner asked for a calendar to choose an end date, in place of 14 or 21 days | 2026-12-04 |
 | One plan of record with three gated build phases: a first showing on Dec 2, an MVP on Dec 4 and the deadline on Dec 11 | The owner's dates | 2026-11-30 |
 | Tickets are built one at a time in one checkout | The agent toolkit is installed locally and is not part of this repository | 2026-11-29 |
 | Research notes stay untracked until reviewed | They hold links to individuals' public posts and dated claims about named companies | 2026-11-29 |
 | The money picture leads with the combined figure, and the earliest single-pocket shortfall sits directly beneath it | It matches the sketches and the fixture tables without hiding the earlier problem | 2026-11-29 |
-| A cost with a bank-only or unknown payment route counts in the combined gap, never in a pocket, and makes the result partial | The gap has to show the whole need even though neither pocket can pay it | 2026-11-29 |
+| A cost with a bank-only or unknown payment route counts in the combined gap, never in a pocket, and makes the result partial. Amended 2026-12-04: a cost set to Bank only is paid from a counted bank pocket | The gap has to show the whole need even though neither pocket can pay it | 2026-11-29 |
 | One timing request per voluntary household cost, in two installments; one hardship request per session | Covers both fixtures and all eight statuses inside the build window | 2026-11-29 |
 | Day 1 is the first snapshot's date. Time of day never changes arithmetic. A daily cost entered through plan end follows a 14 to 21 day extension | Follows the PRD's wording and reproduces its 21-day fixture row | 2026-11-29 |
 | A cost that accepts cash or card is assigned to one pocket as a whole; the app never splits it | An automatic split would hide an unresolved payment method | 2026-11-29 |

@@ -2,6 +2,8 @@
 // Every fixed string of the Update from today screen. Strings and small functions only, so a test can read them all.
 // No string carries a typed value. A string the Enter screen already owns is read from there.
 
+import { BANK_HEADING, BANK_LINE } from '../enter/entry-form'
+
 export const updateWords = {
   heading: 'Update from today',
   intro:
@@ -40,6 +42,8 @@ export const updateWords = {
   cardLegend: 'Money on my release card',
   accessLegend: 'Card access',
   accessHint: 'Can the card be used today? I answer this each time I count.',
+  bankHeading: BANK_HEADING,
+  bankLine: BANK_LINE,
   withdrawalsHeading: 'Cash I took out of the card',
   sameDayLegend: (amount: string, day: string): string =>
     `Do the balances above already include the withdrawal of ${amount} on ${day}?`,

@@ -2,6 +2,7 @@
 // Every fixed string of the Continue my work screen. Strings and small functions only, so a test can read them all.
 // No string carries a typed value. A string the Enter and Record screens already own is read from there.
 import { describeInstallments, type Installment, type PlanWindow } from '../../../packages/domain'
+import { BANK_HEADING, BANK_LINE } from '../enter/entry-form'
 
 export const continueWords = {
   heading: 'Continue my work',
@@ -12,6 +13,8 @@ export const continueWords = {
   blocked: 'Continuing from paper replaces the work on this page. Clear my work first.',
   planHeading: 'Plan dates',
   moneyHeading: 'Money counted',
+  bankHeading: BANK_HEADING,
+  bankIntro: BANK_LINE,
   withdrawalsHeading: 'Cash I took out of the card',
   payHeading: 'Pay I expect',
   costsHeading: 'Costs I still owe',

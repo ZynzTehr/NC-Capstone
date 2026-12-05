@@ -3,12 +3,13 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../../../../app.config'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
-import { apply, emptySession, type Command, type Session } from '../../../packages/domain'
+import { apply, emptySession, forecast, toForecastInput, type Command, type Session } from '../../../packages/domain'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
-import { newIncomeDraft, submitEntry, toEntryDraft } from '../enter/entry-form'
+import { blankBank, newIncomeDraft, submitEntry, toEntryDraft } from '../enter/entry-form'
 import {
   answeredCount,
   applyGuidedAnswers,
+  bankOffered,
   clearOption,
   emptyAnswers,
   errorsAfterRemoval,
@@ -29,6 +30,7 @@ import {
   progressLine,
   progressSegments,
   STEPS,
+  stepAnswered,
   stepErrors,
   type BillAnswer,
   type CostAnswer,
@@ -126,10 +128,92 @@ describe('applyGuidedAnswers: money and the plan', () => {
     expect(cleared.cardFees).toEqual([])
     expect(applied(cleared)).toEqual(base)
   })
-  test('QM8 I have a bank account: the draft is the base, and the summary has its line', () => {
-    const a = answers({ bank: true })
+  test('KG1 the Bank account panel opened and nothing typed: the base draft, not answered', () => {
+    const a = answers()
+    expect(a.bank).toEqual(blankBank())
     expect(applied(a)).toEqual(base)
-    expect(guidedSummary(a, TODAY).lines).toContain('Bank account: not counted in cash or card')
+    expect(optionAnswered(a, 'bank')).toBe(false)
+    expect(answeredCount(a)).toBe(0)
+  })
+  test('KG1 the tick alone is not an answer, and Next says so when it is on with no amount', () => {
+    const a = answers({ bank: { ...blankBank(), checking: { amount: BLANK, counted: true } } })
+    expect(optionAnswered(a, 'bank')).toBe(false)
+    expect(stepErrors(a, 'have')).toEqual([
+      { field: 'g:bank:checking', message: "Enter an amount for this account, or choose I don't know." },
+    ])
+  })
+  test('KG2 checking 200 ticked: answered, and the draft holds the account', () => {
+    const a = answers({ bank: { ...blankBank(), checking: { amount: typed('200'), counted: true } } })
+    expect(optionAnswered(a, 'bank')).toBe(true)
+    expect(stepAnswered(a, 'have')).toBe(true)
+    expect(applied(a).bank.checking).toEqual({ amount: { text: '200', choice: 'typed' }, counted: true })
+    expect(applied(a).bank.savings).toEqual({ amount: BLANK, counted: false })
+    expect({ ...applied(a), bank: base.bank }).toEqual(base)
+  })
+  test('KG3 savings I do not know, not ticked: answered, and the summary line', () => {
+    const a = answers({ bank: { ...blankBank(), savings: { amount: unknown, counted: false } } })
+    expect(optionAnswered(a, 'bank')).toBe(true)
+    expect(applied(a).bank.savings).toEqual({ amount: { text: '', choice: 'unknown' }, counted: false })
+    expect(guidedSummary(a, TODAY).lines).toContain("Savings: I don't know, not counted")
+  })
+  test('KG4 Remove Bank account clears both accounts, and the draft equals the base', () => {
+    const a = answers({
+      bank: { checking: { amount: typed('200'), counted: true }, savings: { amount: typed('500'), counted: false } },
+    })
+    expect(applied(a)).not.toEqual(base)
+    const cleared = clearOption(a, 'bank')
+    expect(cleared.bank).toEqual(blankBank())
+    expect(optionAnswered(cleared, 'bank')).toBe(false)
+    expect(applied(cleared)).toEqual(base)
+  })
+  test('KG4 Remove Bank account also takes Bank only off a cost that chose it', () => {
+    const a = answers({
+      bank: { ...blankBank(), checking: { amount: typed('200'), counted: true } },
+      everyday: everyday({ food: cost({ amount: typed('10'), when: 'daily', first: day(1), permitted: 'bank' }) }),
+    })
+    expect(clearOption(a, 'bank').everyday.food?.permitted).toBeNull()
+  })
+  test('KG5 checking 200 ticked, savings 500 unticked, cash 40, Food 10 every day by cash: Enter accepts, $240', () => {
+    const a = answers({
+      cash: typed('40'),
+      card: { text: '', choice: 'noCard' },
+      bank: { checking: { amount: typed('200'), counted: true }, savings: { amount: typed('500'), counted: false } },
+      everyday: everyday({ food: cost({ amount: typed('10'), when: 'daily', first: day(1), permitted: 'cash' }) }),
+    })
+    const done = finishGuided(a, TODAY)
+    if (!done.ok) throw new Error('rejected: ' + JSON.stringify(done.errors))
+    const input = toForecastInput(done.session)
+    if (input === null) throw new Error('no input')
+    expect(forecast(input).usableTotal).toEqual({ kind: 'complete', cents: 24000 })
+    expect(done.session.snapshot?.bank).toEqual({
+      checking: { amount: { kind: 'known', cents: 20000 }, counted: true },
+      savings: { amount: { kind: 'known', cents: 50000 }, counted: false },
+    })
+  })
+  test('KG6 Bank only is offered under Can be paid by once an account has an answer, and not before', () => {
+    expect(bankOffered(answers())).toBe(false)
+    expect(bankOffered(answers({ bank: { ...blankBank(), savings: { amount: unknown, counted: false } } }))).toBe(true)
+    expect(bankOffered(answers({ bank: { ...blankBank(), checking: { amount: BLANK, counted: true } } }))).toBe(false)
+  })
+  test('KG5 a Bank only cost with counted checking is paid from the bank pocket', () => {
+    const a = answers({
+      cash: typed('40'),
+      card: { text: '', choice: 'noCard' },
+      bank: { ...blankBank(), checking: { amount: typed('200'), counted: true } },
+      everyday: everyday({ food: cost({ amount: typed('10'), when: 'daily', first: day(1), permitted: 'bank' }) }),
+    })
+    const done = finishGuided(a, TODAY)
+    if (!done.ok) throw new Error('rejected: ' + JSON.stringify(done.errors))
+    expect(done.session.costs[0]).toMatchObject({ permitted: 'bank', assigned: 'bank' })
+  })
+  test('KG7 the summary lines follow the account line, and the retired line is not produced', () => {
+    const a = answers({
+      cash: typed('40'),
+      bank: { checking: { amount: typed('200'), counted: true }, savings: { amount: typed('500'), counted: false } },
+    })
+    const lines = guidedSummary(a, TODAY).lines
+    expect(lines.slice(0, 3)).toEqual(['Cash: $40', 'Checking: $200, counted', 'Savings: $500, not counted'])
+    expect(lines.join('\n')).not.toContain('not counted in cash or card')
   })
   test('EG1 nothing answered: the end is Day 14 and the draft is the base draft', () => {
     expect(answers().end).toBe('2026-12-14')
@@ -990,9 +1074,8 @@ describe('the words', () => {
       G17: 'Ask the card company how you can get your balance out and what each way costs. Asking early gives you time to decide.',
       G18: 'If you know of a fee, you can add it as a cost.',
       G19: 'Add a card fee',
-      G20: "Money in a bank account is not counted in this plan's cash or card.",
-      G21: "If you spend it with a bank debit card, you can enter that card's money on the card line.",
-      G24: 'Choose this for a bill paid from my bank account.',
+      N14: 'Money in a bank account is counted only if you choose to count it.',
+      N15: ['Checking', 'Savings'],
       G25: 'Remove this fee',
       G26: 'Minimum payment',
       G27: 'Child support is listed as a court-ordered payment. This site does not prepare a request to move it.',
@@ -1014,7 +1097,6 @@ describe('the words', () => {
       Q4: ['Remove', 'Remove Release card'],
       Q5: ['Food', 'Bus or transport', 'Add another cost'],
       Q6: ['Rent or housing', 'Phone', 'Child support', 'Collection payment', 'Credit card bill', 'Add another bill'],
-      Q7: 'I have a bank account',
       Q8: ['Add one more cost', 'Remove this cost', 'Add one more bill', 'Remove this bill'],
       Q9: 'How often',
       Q10: ['Every day', 'Every month', 'Once, on a date'],

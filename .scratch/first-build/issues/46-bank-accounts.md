@@ -8,7 +8,11 @@ It reaches every place a pocket is read: Enter (a Bank accounts section and a "B
 
 **Blocked by:** 44, 45
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-04
+
+**Baseline:** 0ccb63e846a1c1120e883d0363646328ecbfa026
 
 **Phase:** 3
 
@@ -351,3 +355,13 @@ Proposed, not made. The coordinator edits them.
 - Could not determine: whether ticket 45's builder changes `stepLedgers`'s occurrence code in a way that moves the lines this ticket adds to (the builder reads the merged file first); how many tests build a `MoneySnapshot`, `UpdateSnapshotInput` or `SnapshotInput` by hand (the new keys are optional, so none should change); whether `calendar-grid.ts`'s `debitHow` is read by any file that switches on its text; whether any spec presses the guided "I have a bank account" box by role.
 - Ticket 44 is amended to name this ticket (its Comments and decision 16), so it builds first without it and this ticket rewrites step 2's Bank account option afterwards.
 - The decisions in "Coordinator's decisions" are the coordinator's by recommendation, for the owner's read at Gate 3.
+
+- 2026-12-04: the owner approved the rule 2 change ("Yes, change it"); `.agents/rules/product-invariants.md` was updated in 98e554d. Ticket 47 is done, so plan lengths are 1 to 180 days.
+- Done 2026-12-05: `vp run check` exit 0 on the working tree over 0ccb63e (2007 unit tests in 104 files, 5 todo; export checks pass; Chromium 623 passed, 2 skipped; WebKit 621 passed, 4 skipped; a11y coverage verified).
+  - Matrix: KA, KF, KW, KE, KG, KM, KP, KU and KB rows; strings N1 to N23 pinned literally in KW3 with the banned-phrase scan. The Dana and Renee oracles are untouched; a session with no bank account prints and returns byte-identical values.
+  - Owner questions 1 to 4 took their defaults: the count tick starts unticked; an uncounted account is listed under Assets only; no "cash or bank" way; one combined bank pocket.
+  - Builder's departures, accepted by the coordinator: the tick's accessible name is an `aria-label` ("Count this money toward my plan, checking"), because a hidden span gave Chromium a stray space; KB8 and KB9 use the `*/filled` a11y labels, because the DESIGN.md state list is closed; `formatMoney`'s missing-entry key now includes the account, so checking and savings no longer collapse into one line.
+  - Review: independent tier-2 review (reviewer agent, Opus 5.5; builder Sonnet 5.5), approve with fixes, no blocker. Fixed: Update no longer shows the N4 "Leave this blank" hint under a stored account it then refuses blank (KB8 asserts it is absent); KU1's name no longer claims a savings drop it does not check. Left as nits: a bank rejection maps to Checking in `fieldOfName` (unreachable today, since form errors catch it first); N15's constant is pinned but the legends render from `bankAccountWords`; the N5 and N11 notes are not tied by `aria-describedby`.
+  - Applied the proposed CONTEXT.md and DESIGN.md changes, together with ticket 47's, which had not been made.
+  - For the owner at Gate 3: Update's count ticks start off, so re-typing a counted account without ticking again uncounts it and its Bank only costs turn unresolved (N5 shows).
+  - Unverified: the 320, 360 and 1280 px renders by eye; WebKit tab order uses Alt+Tab, not a real Safari keyboard.

@@ -2,6 +2,7 @@
 // The "Assets so far" card of the Enter screen. A total shows only when `tryReview` accepts the form, so it is the figure the
 // money picture shows after Review, and it never says a first short day.
 import {
+  bankAccountWords,
   forecast,
   formatAmount,
   formatMoney,
@@ -10,7 +11,7 @@ import {
   type Session,
 } from '../../../packages/domain'
 import { amountOfDraft, type MoneyDraft } from '../../parts/field-values'
-import { tryReview, type EntryDraft } from './entry-form'
+import { BANK_NAMES, bankHolds, tryReview, type EntryDraft } from './entry-form'
 
 export type AssetsSoFar = {
   heading: string
@@ -18,6 +19,8 @@ export type AssetsSoFar = {
   nothing: string | null
   cash: string
   card: string
+  /** One line for each account the draft holds, with its count state. N17. */
+  bank: { label: string; value: string }[]
   /** The usable total, or null when the form would not be accepted. */
   usable: MoneyText | null
   /** The usable total leaves something out: it carries a dagger and `legend` says what. */
@@ -36,8 +39,25 @@ function holds(draft: MoneyDraft): string {
 
 const typed = (value: MoneyDraft): boolean => value.choice !== 'typed' || value.text.trim() !== ''
 
+function bankLines(draft: EntryDraft): AssetsSoFar['bank'] {
+  return BANK_NAMES.flatMap((name) => {
+    const account = draft.bank[name]
+    if (!bankHolds(account)) return []
+    return [
+      {
+        label: bankAccountWords[name],
+        value: `${holds(account.amount)}, ${account.counted ? 'counted' : 'not counted'}`,
+      },
+    ]
+  })
+}
+
 export function assetsSoFar(draft: EntryDraft, session: Session): AssetsSoFar {
-  const nothing = !typed(draft.cash) && !typed(draft.card) && draft.costs.length === 0
+  const nothing =
+    !typed(draft.cash) &&
+    !typed(draft.card) &&
+    !BANK_NAMES.some((name) => bankHolds(draft.bank[name])) &&
+    draft.costs.length === 0
   const count = draft.costs.length
   const costs = count === 0 ? 'Costs listed: none yet' : `Costs listed: ${count}`
   const produced = tryReview(draft, session)
@@ -64,6 +84,7 @@ export function assetsSoFar(draft: EntryDraft, session: Session): AssetsSoFar {
     nothing: nothing ? 'Nothing counted yet.' : null,
     cash: holds(draft.cash),
     card: holds(draft.card),
+    bank: bankLines(draft),
     usable,
     dagger,
     legend,

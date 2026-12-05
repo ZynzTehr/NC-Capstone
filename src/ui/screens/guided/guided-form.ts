@@ -2,6 +2,7 @@
 // The answers of the guided start and the pure functions that turn them into an Enter draft. No React import.
 // The guided start builds no commands of its own: `finishGuided` builds an Enter draft and runs `submitEntry` on it.
 import {
+  bankAccountWords,
   cardAccessWords,
   dayLabel,
   dayOf,
@@ -24,6 +25,10 @@ import {
 import { amountOfDraft, type DayDraft, type MoneyDraft } from '../../parts/field-values'
 import { todayLocal } from '../../shell/today'
 import {
+  BANK_NAMES,
+  bankErrors,
+  bankHolds,
+  blankBank,
   costSummary,
   planEndError,
   setDraftEnd,
@@ -35,6 +40,7 @@ import {
   setCostPermitted,
   submitEntry,
   toEntryDraft,
+  type BankDrafts,
   type CostDraft,
   type EntryDraft,
   type FieldError,
@@ -128,7 +134,7 @@ export type IncomeBox = keyof typeof INCOME_BOXES
 /** The id of every option of steps 2 to 5. */
 export type OptionId = 'releaseCard' | 'cash' | 'bank' | EverydayBox | 'extraCost' | BillBox | 'extraBill' | IncomeBox
 export type GuidedAnswers = {
-  bank: boolean // "I have a bank account"
+  bank: BankDrafts // the Bank account panel: checking and savings, each with an amount and the choice to count it
   cash: MoneyDraft
   card: MoneyDraft
   cardAccess: CardAccess | null
@@ -188,7 +194,7 @@ export const PLAN_END_ID = 'g:end'
 
 export function emptyAnswers(today: LocalDate = todayLocal()): GuidedAnswers {
   return {
-    bank: false,
+    bank: blankBank(),
     cash: { ...BLANK },
     card: { ...BLANK },
     cardAccess: null,
@@ -238,6 +244,16 @@ export function hasInfo(answer: MoneyDraft | CostAnswer | BillAnswer | IncomeAns
   )
 }
 
+/** True when either account has an amount typed or I don't know chosen. A tick alone holds nothing. */
+export function bankAnswered(bank: BankDrafts): boolean {
+  return BANK_NAMES.some((name) => bankHolds(bank[name]))
+}
+
+/** True when "Bank only" is offered under "Can be paid by": an account has an answer. */
+export function bankOffered(answers: GuidedAnswers): boolean {
+  return bankAnswered(answers.bank)
+}
+
 const held = (answer: CostAnswer | BillAnswer | IncomeAnswer | null): boolean => answer !== null && hasInfo(answer)
 
 /** True when the option holds information: it is green, and it counts. */
@@ -248,7 +264,7 @@ export function optionAnswered(answers: GuidedAnswers, id: OptionId): boolean {
     case 'cash':
       return hasInfo(answers.cash)
     case 'bank':
-      return answers.bank
+      return bankAnswered(answers.bank)
     case 'food':
     case 'transport':
       return held(answers.everyday[id])
@@ -317,7 +333,7 @@ export function clearOption(answers: GuidedAnswers, id: OptionId): GuidedAnswers
     case 'cash':
       return { ...answers, cash: { ...BLANK } }
     case 'bank':
-      return { ...answers, bank: false }
+      return withoutBankWay({ ...answers, bank: blankBank() })
     case 'food':
     case 'transport':
       return { ...answers, everyday: { ...answers.everyday, [id]: null } }
@@ -332,6 +348,29 @@ export function clearOption(answers: GuidedAnswers, id: OptionId): GuidedAnswers
       return { ...answers, income: { ...answers.income, [id]: null } }
     default:
       return { ...answers, bills: { ...answers.bills, [id]: null } }
+  }
+}
+
+function unbank<T extends { permitted: PermittedMethod | null }>(answer: T | null): T | null {
+  return answer !== null && answer.permitted === 'bank' ? { ...answer, permitted: null } : answer
+}
+
+/** The answers with "Bank only" taken off every cost and bill that chose it, which a person who removes the Bank account
+ *  panel can no longer choose. */
+function withoutBankWay(answers: GuidedAnswers): GuidedAnswers {
+  return {
+    ...answers,
+    cardFees: answers.cardFees.map((fee) => unbank(fee) ?? fee),
+    everyday: { food: unbank(answers.everyday.food), transport: unbank(answers.everyday.transport) },
+    extraCosts: answers.extraCosts.map((cost) => unbank(cost) ?? cost),
+    bills: {
+      housing: unbank(answers.bills.housing),
+      phone: unbank(answers.bills.phone),
+      childSupport: unbank(answers.bills.childSupport),
+      collection: unbank(answers.bills.collection),
+      creditCard: unbank(answers.bills.creditCard),
+    },
+    extraBills: answers.extraBills.map((bill) => unbank(bill) ?? bill),
   }
 }
 
@@ -363,6 +402,7 @@ export function errorsAfterRemoval(
  *  not in an option. */
 export function optionOfControl(id: string): OptionId | null {
   if (id === 'g:cash') return 'cash'
+  if (id.startsWith('g:bank:')) return 'bank'
   if (id === 'g:card' || id === 'g:cardAccess' || id.startsWith('g:cardFees:')) return 'releaseCard'
   if (id.startsWith('g:extraCosts:')) return 'extraCost'
   if (id.startsWith('g:extraBills:')) return 'extraBill'
@@ -540,6 +580,9 @@ export function applyGuidedAnswers(base: EntryDraft, answers: GuidedAnswers): En
   if (hasInfo(answers.card) || answers.cardAccess !== null) {
     draft = { ...draft, card: answers.card, cardAccess: answers.cardAccess }
   }
+  if (bankAnswered(answers.bank) || BANK_NAMES.some((name) => answers.bank[name].counted)) {
+    draft = { ...draft, bank: answers.bank }
+  }
   const plan = planFor(draft.start, answers)
   const costs: CostDraft[] = [...draft.costs]
   for (const row of rowsOf(answers)) costs.push(costDraftOf(nextCostKey(costs), row, plan))
@@ -592,6 +635,9 @@ export function stepErrors(answers: GuidedAnswers, step: StepId): FieldError[] {
   if (step === 'have') {
     moneyError('g:cash', answers.cash, errors)
     moneyError('g:card', answers.card, errors)
+    const bankProblems: FieldError[] = []
+    bankErrors(answers.bank, bankProblems)
+    errors.push(...bankProblems.map((problem) => ({ field: `g:${problem.field}`, message: problem.message })))
     const end = answers.unsure ? null : planEndError(answers.day1, answers.end)
     if (end !== null) errors.push({ field: PLAN_END_ID, message: end })
   }
@@ -648,6 +694,9 @@ function controlOf(field: string, answers: GuidedAnswers): string {
   switch (field) {
     case 'card':
       return 'g:card'
+    case 'bank:checking':
+    case 'bank:savings':
+      return `g:${field}`
     case 'cardAccess':
       return 'g:cardAccess'
     case 'start':
@@ -705,7 +754,13 @@ export function guidedSummary(answers: GuidedAnswers, today: LocalDate): GuidedS
     const access = answers.cardAccess === null ? '' : `, access ${cardAccessWords[answers.cardAccess]}`
     lines.push(`Release card: ${amountWords(answers.card)}${access}`)
   }
-  if (answers.bank) lines.push(summaryWords.bank)
+  for (const name of BANK_NAMES) {
+    const account = answers.bank[name]
+    if (bankHolds(account))
+      lines.push(
+        `${bankAccountWords[name]}: ${amountWords(account.amount)}, ${account.counted ? 'counted' : 'not counted'}`,
+      )
+  }
   lines.push(`Plan: ${answers.unsure ? summaryWords.unsurePlan : planLengthText(plan.lengthDays)}`)
   const draft = applyGuidedAnswers(toEntryDraft(emptySession, today), answers)
   const rows = rowsOf(answers)

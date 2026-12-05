@@ -2,7 +2,7 @@
 // How long the money lasts: the entered costs carried up to 180 days from Day 1.
 // It runs the same ledger arithmetic as the forecast; see stepLedgers in ./forecast.
 import { scanShortfalls, stepLedgers } from './forecast'
-import type { Amount, CostId, ForecastInput, LocalDate, Projected, ShortDay } from './types'
+import type { Amount, CostId, DayBalances, ForecastInput, LocalDate, Projected, ShortDay } from './types'
 
 export const LOOK_AHEAD_DAYS = 180
 
@@ -10,7 +10,7 @@ export type HowLongDay = { day: number; date: LocalDate }
 /** A daily or monthly cost carried past the plan end. `every` is 'month' for a monthly cost; a daily entry has no key. */
 export type CarriedCost = { costId: CostId; amount: Amount; through: LocalDate; every?: 'month' }
 export type HowLongPocket = {
-  pocket: 'cash' | 'card'
+  pocket: 'cash' | 'card' | 'bank'
   day: number
   date: LocalDate
   projected: Projected
@@ -28,6 +28,13 @@ export type HowLong = {
   pocketFirst: HowLongPocket | null
   pocketAfterPlan: HowLongPocket | null
   carried: CarriedCost[]
+}
+
+function pocketOf(entry: DayBalances, pocket: HowLongPocket['pocket']): Projected {
+  if (pocket === 'cash') return entry.cash
+  if (pocket === 'card') return entry.card
+  if (entry.bank === undefined) throw new RangeError('forecast: the bank pocket has no figure on its short day')
+  return entry.bank
 }
 
 /** Null when the combined starting figure is unavailable, as in the forecast. */
@@ -64,7 +71,7 @@ export function howLong(input: ForecastInput): HowLong | null {
       pocket: pocket.pocket,
       day: pocket.day,
       date: pocket.date,
-      projected: pocket.pocket === 'cash' ? entry.cash : entry.card,
+      projected: pocketOf(entry, pocket.pocket),
     }
   }
   const pocketAfterPlan = pocketFirst !== null && pocketFirst.day > input.window.lengthDays ? pocketFirst : null

@@ -29,7 +29,19 @@ import {
 } from '../../../packages/domain'
 import { withdrawalNotCounted } from '../../../packages/sheets/index'
 import { amountOfDraft, type DayDraft, type MoneyDraft } from '../../parts/field-values'
-import { MESSAGE_GENERIC, MESSAGE_RANGE, MESSAGE_REFLECTED, parseMessage, type FieldError } from '../enter/entry-form'
+import {
+  BANK_NAMES,
+  bankErrors,
+  bankHolds,
+  bankOfDraft,
+  blankBank,
+  MESSAGE_GENERIC,
+  MESSAGE_RANGE,
+  MESSAGE_REFLECTED,
+  parseMessage,
+  type BankDrafts,
+  type FieldError,
+} from '../enter/entry-form'
 import { updateWords } from './update-words'
 
 export type PastChoice = 'paid' | 'stillOwed' | 'drop' // 'Not sure yet' is the absence of an entry
@@ -45,6 +57,7 @@ export type UpdateDraft = {
   cash: MoneyDraft
   card: MoneyDraft
   cardAccess: CardAccess | null // null means not answered
+  bank: BankDrafts // blank at first; a new count replaces the stored accounts with what is entered here
   replace: boolean // the box for a count on the same day as the last one
   extend: boolean // the choice to extend the plan to a later date
   extendEnd: string // the date field of "Extend my plan to". '' while empty
@@ -88,6 +101,8 @@ const extendTooFarMessage = (limit: string): string =>
   `A plan can run up to ${limit}. Choose that day or an earlier one.`
 const extendNotReachMessage = (day: string): string =>
   `The plan must reach the day of this count. Choose ${day} or later.`
+/** N20. An account in the last count needs a new amount, or I don't know. */
+const bankNeedsAmountMessage = (name: string): string => `Enter the ${name} amount, or choose I don't know.`
 const MESSAGE_NO_FUTURE_ANSWER = 'Choose what to do with this withdrawal.'
 const MESSAGE_NO_ON = 'Choose the day it counts.'
 const MESSAGE_ON_BEFORE = 'That day is before the day of this count. Choose that day or a later one.'
@@ -111,6 +126,7 @@ export const updateMessages = {
   extendNotAfter: extendNotAfterMessage,
   extendTooFar: extendTooFarMessage,
   extendNotReach: extendNotReachMessage,
+  bankNeedsAmount: bankNeedsAmountMessage,
   noFutureAnswer: MESSAGE_NO_FUTURE_ANSWER,
   noOn: MESSAGE_NO_ON,
   onBefore: MESSAGE_ON_BEFORE,
@@ -156,6 +172,7 @@ export function newUpdateDraft(session: Session, today: LocalDate): UpdateDraft 
     cash: { ...BLANK },
     card: { ...BLANK },
     cardAccess: null,
+    bank: blankBank(),
     replace: false,
     extend: false,
     extendEnd: '',
@@ -367,6 +384,23 @@ function extendEndError(draft: UpdateDraft, stored: PlanWindow, asOf: LocalDate 
   return null
 }
 
+/** An account in the last count needs a new amount. Any other account is optional, as on Enter. */
+function bankUpdateErrors(draft: UpdateDraft, session: Session): FieldError[] {
+  const errors: FieldError[] = []
+  const stored = session.snapshot?.bank
+  bankErrors(draft.bank, errors)
+  for (const name of BANK_NAMES) {
+    if (stored?.[name] === undefined || bankHolds(draft.bank[name])) continue
+    const field = `bank:${name}`
+    const at = errors.findIndex((error) => error.field === field)
+    const needed: FieldError = { field, message: bankNeedsAmountMessage(name) }
+    if (at === -1) errors.push(needed)
+    else errors[at] = needed
+  }
+  return errors.toSorted((a, b) => BANK_ORDER.indexOf(a.field) - BANK_ORDER.indexOf(b.field))
+}
+const BANK_ORDER = ['bank:checking', 'bank:savings']
+
 /** The errors of the draft in page order, or an empty list. */
 function updateErrors(draft: UpdateDraft, session: Session): FieldError[] {
   const rows = updateRows(draft, session)
@@ -384,6 +418,7 @@ function updateErrors(draft: UpdateDraft, session: Session): FieldError[] {
     const parsed = amountOfDraft(draft[field])
     if (!parsed.ok) errors.push({ field, message: parseMessage(parsed.error) })
   }
+  errors.push(...bankUpdateErrors(draft, session))
   if (rows.asOf === null || rows.state !== 'inside') return errors
   const usable = cardUsable(draft)
   for (const row of rows.sameDay) {
@@ -443,6 +478,7 @@ function commandsOf(draft: UpdateDraft, session: Session, asOf: LocalDate, rows:
       time: draft.time.trim() === '' ? null : draft.time,
       cash: cash.amount,
       card: { amount: card.amount, access: draft.card.choice === 'noCard' ? null : draft.cardAccess },
+      ...(bankOfDraft(draft.bank) === undefined ? {} : { bank: bankOfDraft(draft.bank) }),
     },
     withdrawals: rows.sameDay.flatMap((row) => {
       const answer = draft.sameDay.find((entry) => entry.id === row.id)
@@ -496,6 +532,7 @@ export function updateRejectionError(rejection: Rejection, command: Command, ses
         case 'amountInvalid':
           if (rejection.field === 'cash') return { field: 'cash', message: MESSAGE_RANGE }
           if (rejection.field === 'card') return { field: 'card', message: MESSAGE_RANGE }
+          if (rejection.field === 'bank') return { field: 'bank:checking', message: MESSAGE_RANGE }
           return { field: 'day', message: MESSAGE_GENERIC }
         default:
           return { field: 'day', message: MESSAGE_GENERIC }

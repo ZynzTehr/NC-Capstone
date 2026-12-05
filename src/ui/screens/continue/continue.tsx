@@ -27,6 +27,8 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
+import { BankFields } from '../enter/bank-section'
+import { bankCounted } from '../enter/entry-form'
 import { ADD_ID, CostsSection } from '../enter/costs-section'
 import { COSTS_LINE } from '../enter/enter'
 import enter from '../enter/enter.module.css'
@@ -413,6 +415,14 @@ function ContinueForm(): ReactElement {
         )}
       </Section>
 
+      <Section id="bank" heading={continueWords.bankHeading} line={continueWords.bankIntro}>
+        <BankFields
+          bank={draft.bank}
+          errors={new Map(errors)}
+          onChange={(bank, field) => change({ ...draft, bank }, [field])}
+        />
+      </Section>
+
       <Section id="withdrawals" heading={continueWords.withdrawalsHeading} line={continueWords.withdrawalsIntro}>
         {draft.withdrawals.map((row, index) => (
           <WithdrawalBlock
@@ -479,6 +489,7 @@ function ContinueForm(): ReactElement {
           onRemove={removeCost}
           onAdd={addCost}
           cardUsable={cardUsable}
+          bankCounted={bankCounted(draft.bank)}
           locked={new Map()}
           onOpenRequest={() => undefined}
           firstLine={9}

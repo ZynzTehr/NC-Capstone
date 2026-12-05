@@ -1037,3 +1037,116 @@ describe('weekSheet, requests (ticket 17)', () => {
     expect(requests.blocks).toEqual([])
   })
 })
+
+describe('bank accounts on the week sheet (ticket 46)', () => {
+  const bank = {
+    checking: { amount: known(20000), counted: true },
+    savings: { amount: known(50000), counted: false },
+  }
+  const food = (permitted: CostInput['permitted'] = 'cash'): CostInput =>
+    cost({
+      label: 'Food',
+      amount: known(1000),
+      schedule: { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+      permitted,
+      assigned: permitted === 'bank' ? 'bank' : 'cash',
+    })
+  const withBank = (b: NonNullable<SnapshotInput['bank']>, costs: CostInput[] = [food()], cash = 4000): Session =>
+    run(
+      planned({ time: null, cash: known(cash), card: { amount: noCard, access: 'unknown' }, bank: b }),
+      ...costs.map((input): Command => ({ type: 'addCost', cost: input })),
+    )
+
+  test('KM6 the balances rows list each account before the usable total', () => {
+    const model = build(withBank(bank))
+    const rows = pairs(fieldRows(model, 'balances'))
+    expect(rows).toEqual([
+      ['Counted on', 'Day 1, Tue Dec 1'],
+      ['Cash', '$40'],
+      ['Card', 'No card'],
+      ['Checking', '$200, counted'],
+      ['Savings', '$500, not counted'],
+      ['Usable total', '$240'],
+    ])
+  })
+
+  test('KM6 an account marked I do not know prints its word, and the total leaves it out', () => {
+    const model = build(withBank({ checking: { amount: { kind: 'unknown' }, counted: true } }))
+    const rows = pairs(fieldRows(model, 'balances'))
+    expect(rows).toContainEqual(['Checking', "I don't know, counted"])
+    expect(rows).toContainEqual(['Usable total', '$40 (does not include: the checking amount)'])
+  })
+
+  test('KM2 a session with no bank account prints no bank row', () => {
+    const labels = pairs(fieldRows(build(danaExampleSession), 'balances')).map(([label]) => label)
+    expect(labels).not.toContain('Checking')
+    expect(labels).not.toContain('Savings')
+    expect(returnLines(danaExampleSession)?.map((line) => line.number)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      '10',
+      '11',
+      '12',
+      '',
+      '',
+    ])
+  })
+
+  test('KM7 the return block prints the accounts after the cost line and before an action summary', () => {
+    const session = withBank(bank)
+    const found = lines(session)
+    const numbered = found.filter((line) => line.number !== '')
+    expect(numbered.slice(8)).toEqual([
+      { number: '9', label: 'Food', value: expect.stringContaining('Every day') },
+      { number: '10', label: 'Checking', value: '$200, counted' },
+      { number: '11', label: 'Savings', value: '$500, not counted' },
+    ])
+    const withSummary = run(session, {
+      type: 'addAction',
+      action: {
+        subject: 'cardBalanceReturn',
+        routeId: null,
+        channel: null,
+        started: { reported: true, on: { kind: 'known', date: '2026-12-02' } },
+        submitted: { reported: false, on: { kind: 'unknown' } },
+        evidenceHeld: false,
+        verificationRequested: { reported: false, on: { kind: 'unknown' } },
+        response: { reported: false, on: { kind: 'unknown' } },
+        issued: 'unknown',
+        usable: 'unknown',
+        access: 'unknown',
+        note: null,
+      },
+    })
+    const chosen = { actionIds: withSummary.actionRecords.map((r) => r.id) }
+    const all = returnLines(withSummary, [], chosen) ?? []
+    expect(all.filter((line) => line.number !== '').map((line) => [line.number, line.label])).toContainEqual([
+      '12',
+      expect.any(String),
+    ])
+    expect(all.find((line) => line.number === '11')?.label).toBe('Savings')
+  })
+
+  test('KM4 the bank pocket can run short first', () => {
+    const session = withBank({ checking: { amount: known(2000), counted: true } }, [food('bank')])
+    const model = build(session)
+    expect(pairs(fieldRows(model, 'firstGap'))).toContainEqual([
+      'Bank runs short first',
+      `Day 3, Thu Dec 3, ${MINUS}$10 short`,
+    ])
+  })
+
+  test('KM3 a Bank only cost with no counted bank money is listed as unresolved', () => {
+    const model = build(withBank({ checking: { amount: known(20000), counted: false } }, [food('bank')]))
+    expect(listUnder(model, 'firstGap', 'Payment method unresolved')).toEqual([
+      ['Food', 'set to bank, and no bank money is counted'],
+    ])
+  })
+})
