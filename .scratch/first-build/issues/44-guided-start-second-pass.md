@@ -1,6 +1,6 @@
 # 44: Guided start, second pass
 
-**What to build:** The guided start of ticket 43, redone in the owner's quiz style so that it reaches the calendar faster. Each step is one bordered panel with a header (`Step N of 6`, a segmented progress bar and `N answered`), the question, and a footer with `← Back` on the left and `Next →` on the right. The things a person can answer are buttons in one wrapping row: Release card, Cash and Bank account on step 2; Food, Bus or transport and Add another cost on step 3; Rent or housing, Phone, Child support, Collection payment, Credit card bill and Add another bill on step 4; the four incomes on step 5. Pressing one opens its fields below the row, one at a time; pressing another switches. An option whose fields hold any entered information turns green and stays green, with a check mark and a hidden "has answers", so a person can see what they have filled in. Each open panel has a `Remove` button that clears its answers. The Release card panel opens with the advisory text and then asks for the amount, the card access and any card fees, and "Add a card fee" adds a fee that has an amount (or "I don't know") and a time: one day, every day or every month. Phone and Rent or housing move to Payments I owe, and the bills there ask for a real due date and "Repeats every month" or "Just once", using the monthly schedule of ticket 45. "Add another cost" and "Add another bill" take a name and can be added more than once. The finish still creates the session through Enter's own commands and opens the money picture. The mockup carries the same design and its two defects are fixed.
+**What to build:** The guided start of ticket 43, redone in the owner's quiz style so that it reaches the calendar faster. Each step is one bordered panel with a header (`Step N of 6`, a segmented progress bar and `N answered`), the question, and a footer with `← Back` on the left and `Next →` on the right. The things a person can answer are buttons in one wrapping row: Release card, Cash and Bank account on step 2; Food, Bus or transport and Add another cost on step 3; Rent or housing, Phone, Child support, Collection payment, Credit card bill and Add another bill on step 4; the four incomes on step 5. Pressing one opens its fields below the row, one at a time; pressing another switches. An option whose fields hold any entered information turns green and stays green, with a check mark and a hidden "has answers", so a person can see what they have filled in. Each open panel has a `Remove` button that clears its answers. The Release card panel opens with the advisory text and then asks for the amount, the card access and any card fees, and "Add a card fee" adds a fee that has an amount (or "I don't know") and a time: one day, every day or every month. Phone and Rent or housing move to Payments I owe, and the bills there ask for a real due date and "Repeats every month" or "Just once", using the monthly schedule of ticket 45. "Add another cost" and "Add another bill" take a name and can be added more than once. The finish still creates the session through Enter's own commands and opens the money picture. The mockup carries the same design and its two defects are fixed. On step 2 the line above the plan length question is split in two: "Day 1 is today, the day you count this money." stands as the lead line, and "You can change it afterwards with Change my money and costs." sits under it in muted ink, as a field hint does.
 
 **Blocked by:** 14, 15, 28, 42, 43, 45
 
@@ -30,6 +30,8 @@ Each is the coordinator's, by recommendation, for the owner's read at Gate 3. No
 12. **Add another.** "Add another cost" and "Add another bill" each open a panel with one blank item and "Add one more cost" or "Add one more bill". An item has "What it is" (Enter's label and hint, "A word or two, such as Food or Bus. No names or account numbers.", at most 60 characters), then the fields above. An item with nothing in it makes no cost. An item with anything in it and no name is refused at Next with Enter's "Write what this cost is.".
 13. **Step 5.** Income keeps its fields and mapping. Its four options use the same button row and panel, and "Remove".
 14. **The mockup.** It gets the same design and its two defects fixed (rows MK1 to MK6). It is not shipped.
+15. **The plan line on step 2 (the owner's words of 2026-12-04, after the first plan: "`Day 1 is today, the day you count this money. You can change it afterwards with Change my money and costs.` should be separated like `Day 1 is today, the day you count this money.` and `You can change it afterwards with Change my money and costs.` as a subheading or muted text (what ever looks best) looks like too much text right now").** Ticket 43's one paragraph (G13) becomes two. The first sentence is the lead line, in the body register (`<p>`, Ink). The second sentence is a separate `<p>` directly under it in the muted hint style of a field hint (Muted ink, the size and spacing of `date-field.module.css`'s `.hint`; the guided screen gets its own class with the same tokens, not a new colour). I chose muted text over a subheading because a subheading would compete with the step's heading and with the legend of the plan question, and DESIGN.md allows three registers only. The words are exactly the owner's and are not changed. Both lines stay above the plan length question, in this order, and neither is in a live region. The muted line is read by a screen reader as the next paragraph; it is not `aria-hidden` and is not tied to the question with `aria-describedby`, because it is about Day 1 and not about the plan length. Muted ink on Paper must meet 4.5 to 1, which row QA7 checks.
+16. **Ticket 46 (bank accounts) changes step 2's Bank account option, and ticket 47 (plan end date) replaces the plan length question.** This ticket does not wait for either and does not build any of their fields. Until 46 is built, the Bank account option keeps its note-only behaviour as written above: one tick, "I have a bank account", the note beside "Needs a bank or another way", and one summary line. Until 47 is built, the plan question is the current one, "How long is this plan?" with 14 days, 21 days and "I'm not sure. Show me how long my money will last". The split of decision 15 does not depend on either. When 46 or 47 is built, its ticket names the step 2 rows it rewrites; a builder of this ticket leaves a seam for them (the Bank account panel and the plan question are each one component) but writes no code for fields that do not exist yet. 46 and 47 are built only if this ticket is done with time left before the freeze, so a later reader can find step 2 in either state.
 
 ## Where this conflicts with the rules, and how the ticket handles it
 
@@ -75,6 +77,7 @@ A box is ticked only with a test that ran and passed. The builder starts a row b
 - [ ] Step 5 and step 6 behave as in ticket 43 on the new answers: the income mapping, the several-incomes line and the summary, with one line for each filled item. Rows QM25, QS6, QS7.
 - [ ] Privacy. The answers, including a typed name and every date, live in the one guided holder in memory, are dropped by `dropWork`, and appear in no URL, history state, storage, log or request. `history.state` stays `{ app: true, screen, load }`. Row QB9.
 - [ ] Accessibility. Axe at `guided/empty` (step 2, a panel open, nothing answered), `guided/filled` (step 6 with answers and a step with a green option and an open panel) and `guided/error`; at 320 by 640, 1280 by 800 and 640 by 800 at 200 percent text; no control under 44 by 44 (option buttons, Remove, Add, Back, Next, the date fields); no sideways scroll at 320; keyboard only. The a11y table's row for `guided` is updated. Rows QB10, QB12, QA1 to QA6.
+- [ ] Step 2's plan line is two lines, in this order above the plan question: `Day 1 is today, the day you count this money.` in the body register, then `You can change it afterwards with Change my money and costs.` in muted ink, each its own paragraph and word for word. Rows QS9, QW6, QA7, QB14, MK7.
 - [ ] Wording promises nothing: no string trips `findBannedPhrases`, none names a fee type, an amount or a brand, none says to hurry, none says safe, covered or fine. Rows QW1 to QW6.
 - [ ] Dana's and Renee's figures are unchanged: the journeys of rows QB1 and QB11 reach the PRD's figures, and every row of `forecast-fixtures.test.ts`, `how-long.test.ts`, `calendar-days.test.ts` and `apply.test.ts` passes with no expected value edited. The domain, `submitEntry` and Enter are not edited.
 - [ ] The mockup carries the same design, with a working "Add a card fee", a due date field on bills, and the "Pay expected, not counted" chip kept inside its cell. Rows MK1 to MK6, by the capture script, by eye.
@@ -86,9 +89,9 @@ A box is ticked only with a test that ran and passed. The builder starts a row b
 |---|---|
 | `src/ui/parts/option-row.tsx`, `option-row.module.css`, `option-row.test.ts` | New. The row of option buttons, one panel at a time, the colours of decision 4, the `✓` and the hidden words. Replaces `option-box.tsx` and `option-box.module.css`, which only the guided screen used; they are deleted. Rows QO1 to QO10, QA6 |
 | `src/ui/screens/guided/guided-form.ts`, `guided-form.test.ts` | The new answers (see Build notes), `hasInfo`, `answeredCount`, `rowsOf`, `applyGuidedAnswers`, `stepErrors`, `errorStep`, `controlOf`, `guidedSummary`. Rows QM, QS, QE, QF |
-| `src/ui/screens/guided/guided.tsx`, `guided.module.css` | The panel, the header, the footer, the option rows, the panels, Remove. The finish path is unchanged |
+| `src/ui/screens/guided/guided.tsx`, `guided.module.css` | The panel, the header, the footer, the option rows, the panels, Remove, and the two lines of the plan line (a `<p>` and a muted `<p>` with its own class). The finish path is unchanged |
 | `src/ui/screens/guided/cost-fields.tsx` | The cost fields: Amount, How often, the date, Can be paid by. A new `bill-fields.tsx` for the bill fields (Due date, How often, the tick, Can be paid by) |
-| `src/ui/screens/guided/guided-words.ts` | The strings of this ticket. G12 ("Selected"), G10's use on step 5 and G26's "Due day" are retired. The one place the owner's changes land |
+| `src/ui/screens/guided/guided-words.ts` | The strings of this ticket. G12 ("Selected"), G10's use on step 5 and G26's "Due day" are retired, and `PLAN_LINE` (G13) is replaced by `PLAN_LEAD` and `PLAN_HINT` (Q22 and Q23). The one place the owner's changes land |
 | `src/ui/shell/guided-slot.ts`, `guided-slot.test.ts`, `memory.tsx` | `GuidedState` holds the new answers; nothing else changes. Rows QS8 |
 | `src/ui/tokens.test.ts` (or the file that holds the colour checks) | Rows QA6: Rule against Ink; Action against Paper and Field; white on Action |
 | `e2e/guided-start.spec.ts` | The rows of ticket 43 that choose a box are rewritten for buttons: GB1 to GB6, GB8 to GB10, GB12 to GB18. Rows QB1 to QB12 are new |
@@ -169,7 +172,7 @@ A cost row takes `amount` unchanged and its schedule from the answer. For a `Cos
 
 ## Strings
 
-Every user-facing sentence this ticket adds or changes, word for word, for the owner's read at Gate 3. Strings of ticket 43 not listed here are unchanged: G1 to G6, G7 and G8 (as the names of the buttons), G9, G13 to G25, G27 to G41. Enter's fields, labels and messages are reused.
+Every user-facing sentence this ticket adds or changes, word for word, for the owner's read at Gate 3. Strings of ticket 43 not listed here are unchanged: G1 to G6, G7 and G8 (as the names of the buttons), G9, G14 to G25, G27 to G41. G13 is replaced by Q22 and Q23. Enter's fields, labels and messages are reused.
 
 | Id | Where | Text |
 |---|---|---|
@@ -193,9 +196,11 @@ Every user-facing sentence this ticket adds or changes, word for word, for the o
 | Q18 | Error, a bill's due date is empty | Choose the due date. |
 | Q19 | The name field of an added cost or bill | `What it is`, with Enter's hint `A word or two, such as Food or Bus. No names or account numbers.` |
 | Q20 | The question line | Steps 2 to 4: `Choose everything that applies.` (G10). Step 5: `Money I expect to receive` (G32). Both as before |
+| Q22 | Step 2, above the plan length question, the lead line (replaces the first sentence of G13) | Day 1 is today, the day you count this money. |
+| Q23 | Step 2, directly under Q22, muted (replaces the second sentence of G13) | You can change it afterwards with Change my money and costs. |
 | Q21 | The advisory, the first child of the Release card panel | `A release card can charge fees. Which fees, and how much, depends on the card's own terms.` `Ask the card company how you can get your balance out and what each way costs. Asking early gives you time to decide.` `If you know of a fee, you can add it as a cost.` (G16 to G18, unchanged) |
 
-Retired: G12 `Selected`, the checkboxes' use of G11 and G22, G23's old lists (they are Q5 and Q6), G26's `Due day` (replaced by `Due date`; `Minimum payment` stays). Patterns: in G36's summary a monthly cost reads with ticket 45's words, for example `Rent or housing: $600; Every month on the 5th, from Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Another bill`.
+Retired: G13 as one paragraph (Q22 and Q23 are its two sentences, unchanged, one to a line), G12 `Selected`, the checkboxes' use of G11 and G22, G23's old lists (they are Q5 and Q6), G26's `Due day` (replaced by `Due date`; `Minimum payment` stays). Patterns: in G36's summary a monthly cost reads with ticket 45's words, for example `Rent or housing: $600; Every month on the 5th, from Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Another bill`.
 
 ## I/O and edge cases
 
@@ -243,6 +248,7 @@ Day 1 is Tue 2026-12-01 in every row. The plan is 14 days unless a row says othe
 | QS6 | The summary for QM9 | Lines `Release card fee: I don't know; One day: Day 2, Wed Dec 2; Can be paid by: Card only; Paid from: Card; Kind: Another bill` and `Release card fee: $3; Every month on the 20th, from Sun Dec 20, 2026; Can be paid by: Card only; Paid from: Card; Kind: Another bill` |
 | QS7 | The summary for QM16 and QM18 | `Rent or housing: $600; Every month on the 5th, from Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Another bill`; `Child support: $50; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Court-ordered payment` |
 | QS8 | The holder written with the new answers at step 4 and read back | The same answers and step 4. `dropWork` empties it |
+| QS9 | Step 2 rendered | Two paragraphs sit above the plan length question, in this order: `Day 1 is today, the day you count this money.` and then `You can change it afterwards with Change my money and costs.`. The first is not muted and the second is. Neither is in a live region. Their texts joined by one space equal ticket 43's G13 word for word |
 
 ### The options (`option-row.test.ts`)
 
@@ -293,11 +299,12 @@ Day 1 is Tue 2026-12-01 in every row. The plan is 14 days unless a row says othe
 
 | Row | Input | Expected outcome |
 |---|---|---|
-| QW1 | Every string of Q1 to Q21 and the unchanged strings of 43 | Equals the tables, word for word |
+| QW1 | Every string of Q1 to Q23 and the unchanged strings of 43 | Equals the tables, word for word |
 | QW2 | The same | `findBannedPhrases` finds none |
 | QW3 | The advisory | The first child of the Release card panel, and its three paragraphs joined by one space read exactly as the owner's quoted text |
 | QW4 | G16 to G18, G27, G28 | None contains a number, a dollar sign, a brand, `waive`, `free`, `avoid`, `hurry`, `ASAP`, `must` or `should`, or a fee type (`monthly`, `inactivity`, `maintenance`, `ATM`). `monthly` is allowed in Q10, Q14 and ticket 45's strings and is not in these |
 | QW5 | The strings | None contains the working name of the product |
+| QW6 | Q22 and Q23 | Q22 is exactly `Day 1 is today, the day you count this money.` and Q23 exactly `You can change it afterwards with Change my money and costs.`. Neither contains a digit, a dollar sign, a fee type or any of the banned phrases, and the old one-paragraph G13 string is not exported any more |
 | QW6 | Q1, Q3, Q4 | None contains `safe`, `covered`, `fine`, `all set`, `guaranteed` or `you are` |
 
 ### Accessibility, colour (`tokens.test.ts`)
@@ -310,6 +317,7 @@ Day 1 is Tue 2026-12-01 in every row. The plan is 14 days unless a row says othe
 | QA4 | The Ink 3 pixel border of an open option against Paper | At least 3 to 1 |
 | QA5 | Field border of a plain option against Paper | At least 3 to 1 (4.0 to 1) |
 | QA6 | The pairs of QA1 to QA5 | Read from the tokens file the CSS uses, so a changed token fails the row |
+| QA7 | Muted ink (the colour of Q23) against Paper | At least 4.5 to 1, read from the same tokens file |
 
 ### Browser rows (`e2e/guided-start.spec.ts`, Chromium and WebKit)
 
@@ -329,6 +337,7 @@ The clock is `2026-12-01`. Every row runs under the privacy guard. Dates are typ
 | QB10 | Axe at `guided/empty` (step 2, Release card open, nothing answered), `guided/filled` (step 4 with Rent answered and green and another panel open; and step 6 with answers) and `guided/error` (step 2 after Next with an unfinished fee) | No violation and no duplicate control name at 320 by 640, 1280 by 800 and 640 by 800 at 200 percent text |
 | QB11 | Renee: step 2 Cash `150`; step 3 Food `10` Every day Day 1 Cash only; step 4 Credit card bill, Minimum payment `40`, Due date `2026-12-09`, left on Just once, Cash only; finish; "Change my money and costs", tick "No card", "Review my money picture" | The PRD's Renee figures: Day 9 end $20, Day 13 end −$20, Day 14 end −$30, first unmet need Day 12 at −$10 |
 | QB12 | Keyboard only: Tab to an option, press Space or Enter to open it, Tab into its fields, type, Tab to Next, press Enter. Also at 320 by 640 with every option answered | The panel opens and works; Tab order is the page order; the focus ring is visible; no sideways scroll; no control under 44 by 44 (option buttons, Remove, Add, Back, Next, the date inputs) |
+| QB14 | Step 2 at 320 by 640 and 1280 by 800 | Q22 and Q23 are two separate lines, one under the other, with Q23 in the muted colour and at the size of a field hint. Q22 has the body colour. At 200 percent text neither is clipped and there is no sideways scroll. Axe has no violation at `guided/empty` |
 | QB13 | Rows GB3, GB10, GB11, GB14, GB16, GB17, GB18 of ticket 43, with the new controls. GB13 becomes: step 3, press Food, type `6` and answer nothing else, Next | The same expected values. GB13 now refuses at Next with `Choose how often.` and `Choose how this can be paid.` beside Food's fields, `2 things to fix. Nothing was saved yet.`, and focus on the first; answer them and Next works |
 
 ### Mockup (`index.html`, by the capture script and by eye)
@@ -341,6 +350,7 @@ The clock is `2026-12-01`. Every row runs under the privacy guard. Dates are typ
 | MK4 | The back-on-track scenario, Day 13 | The "Pay expected, not counted" chip stays inside its cell at 390, 768 and 1280 pixels (`scrollWidth <= clientWidth`) |
 | MK5 | The six steps and the groupings | Phone and Rent or housing on step 4; Add another cost on step 3; Add another bill on step 4 |
 | MK6 | Every string | Equals the Strings of this ticket and ticket 43 |
+| MK7 | Guided step 2 | The plan line is two lines as in row QS9, the second muted |
 
 ### Edge cases the rows above rest on
 
@@ -358,6 +368,7 @@ The clock is `2026-12-01`. Every row runs under the privacy guard. Dates are typ
 | `e2e/guided-start.spec.ts` GB rows | Controls change from checkboxes to buttons; expected values are the same |
 | `e2e/support/a11y-states.ts` | The `guided` states are reached through the new controls |
 | `guided-slot.test.ts` | New answers' shape |
+| `guided-form.test.ts`, the row that pins G13 as one string (`G13: 'Day 1 is today, the day you count this money. You can change it afterwards with Change my money and costs.'`) | Pins Q22 and Q23 as two strings in their place; the joined text is unchanged |
 | Any test that reads `HAVE_BOXES`, `EVERYDAY_BOXES`, `OWED_BOXES` or `SELECTED` | Reads the new constants |
 
 ## Readings
@@ -425,4 +436,6 @@ Proposed, not made. The coordinator edits both.
 - Drafted 2026-12-04 by the planning session for the owner's words of the same day, from the built code in `src/ui/screens/guided/`, `src/ui/parts/option-box.tsx`, `src/ui/screens/enter/`, `src/ui/parts/day-picker.tsx` and the mockup `index.html`. Nothing was built, run or committed. The quiz link was not fetched. The owner's screenshot is the style reference.
 - Cause of the card fee report, as far as reading finds it: the mockup's "Add a card fee" is a message stub (`data-toast`) and its bills use a fixed day 5, which is also why the owner could not pick a day. In the built screen, row GB5 passes and the code path (`holdGuided` of a new `CostAnswer`, then `CostFields`) adds a group. Not run by me. A second place in the built screen where a person cannot pick a day for a bill: ticket 43's cost fields offer only the plan's 14 days for "One day" and for a credit card's due day, with no "date after the plan ends" option as Enter has, so a bill due next month cannot be chosen. This ticket's date fields fix both.
 - Could not determine: whether axe accepts `aria-controls` to an absent id on a closed button (the builder checks and renders a hidden panel if not); whether any other spec presses a guided checkbox by role (the builder searches for `getByRole('checkbox'` in the guided specs and the seeded journey); how Chromium and WebKit fill a date input in the pinned Playwright version (the builder checks `fill('2026-12-05')`).
+- Amended 2026-12-04 (before this ticket was built) by the planning session: the plan line of step 2 is split in two (decision 15, strings Q22 and Q23, rows QS9, QW6, QA7, QB14, MK7), for the owner's words that it "looks like too much text right now". The wording is the owner's, unchanged. The choice of muted text over a subheading is the coordinator's by recommendation.
+- Ticket 46 (bank accounts) changes step 2's Bank account option, and ticket 47 (plan end date) replaces the plan length question. This ticket builds without either: the Bank account option keeps its note-only behaviour (one tick, `I have a bank account`, the note beside "Needs a bank or another way", one summary line) and the plan question stays 14 days, 21 days and "I'm not sure" until they land. If they are built, they edit step 2 after this ticket is done and name the rows they rewrite (QM8 and Q7 for 46; QM11, QS3 and the plan question for 47). Nothing in this ticket should be built twice, and nothing here should be removed in advance for them.
 - The decisions in "Coordinator's decisions" are the coordinator's by recommendation, for the owner's read at Gate 3.
