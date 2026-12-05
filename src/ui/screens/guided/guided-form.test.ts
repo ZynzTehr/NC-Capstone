@@ -15,6 +15,7 @@ import {
   errorsAfterRemoval,
   errorStep,
   finishGuided,
+  firstOption,
   guidedSummary,
   hasInfo,
   newBillAnswer,
@@ -246,23 +247,50 @@ describe('applyGuidedAnswers: money and the plan', () => {
     expect(guidedSummary(answers({ end: '2026-12-10' }), TODAY).lines).toEqual(['Plan: 10 days'])
     expect(guidedSummary(answers({ unsure: true }), TODAY).lines).toEqual(['Plan: not sure, shows how long it lasts'])
   })
-  test('EG4 an end after Day 180, a cleared end and an end before Day 1 stop Next on step 2', () => {
-    expect(stepErrors(answers({ end: '2027-05-30' }), 'have')).toEqual([
+  test('EG4 an end after Day 180, a cleared end and an end before Day 1 stop Next on step 1', () => {
+    expect(stepErrors(answers({ end: '2027-05-30' }), 'welcome')).toEqual([
       { field: 'g:end', message: 'A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.' },
     ])
-    expect(stepErrors(answers({ end: '' }), 'have')).toEqual([
+    expect(stepErrors(answers({ end: '' }), 'welcome')).toEqual([
       { field: 'g:end', message: "Choose the plan end date, or choose I'm not sure." },
     ])
-    expect(stepErrors(answers({ end: '2026-11-30' }), 'have')).toEqual([
+    expect(stepErrors(answers({ end: '2026-11-30' }), 'welcome')).toEqual([
       { field: 'g:end', message: 'This date is before Day 1. Choose Day 1 or later.' },
     ])
-    expect(stepErrors(answers({ end: '', unsure: true }), 'have')).toEqual([])
-    expect(stepErrors(answers({ end: '2027-05-29' }), 'have')).toEqual([])
+    expect(stepErrors(answers({ end: '', unsure: true }), 'welcome')).toEqual([])
+    expect(stepErrors(answers({ end: '2027-05-29' }), 'welcome')).toEqual([])
   })
-  test('EG4b a bad end that reaches the finish is refused beside the field', () => {
+  test('EG4a the plan question is checked on step 1 and no other step', () => {
+    const bad = answers({ end: '2027-05-30' })
+    for (const step of ['have', 'everyday', 'owed', 'income', 'ready'] as const)
+      expect(stepErrors(bad, step)).toEqual([])
+    expect(stepErrors(bad, 'welcome').map((error) => error.field)).toEqual(['g:end'])
+  })
+  test('EG4b a bad end that reaches the finish is refused beside the field, on step 1', () => {
     const result = finishGuided(answers({ cash: typed('40'), end: '2027-05-30' }), TODAY)
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.errors.map((e) => [e.step, e.id])).toEqual([['have', 'g:end']])
+    if (!result.ok) expect(result.errors.map((e) => [e.step, e.id])).toEqual([['welcome', 'g:end']])
+  })
+  test('EG4c a plan error comes before an error of a later step at the finish', () => {
+    const result = finishGuided(answers({ card: typed('abc'), end: '2027-05-30' }), TODAY)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors[0]?.step).toBe('welcome')
+  })
+  test('FO1 Next and Back land on the first option of steps 2 to 5, and on the heading of steps 1 and 6', () => {
+    expect([1, 2, 3, 4, 5, 6].map(firstOption)).toEqual([null, 'releaseCard', 'food', 'housing', 'job', null])
+    expect(firstOption(0)).toBeNull()
+    expect(firstOption(7)).toBeNull()
+  })
+  test('EG5 the plan question answers step 1 and the count follows it, never step 2', () => {
+    for (const a of [answers({ end: '2026-12-21' }), answers({ unsure: true })]) {
+      expect(stepAnswered(a, 'welcome')).toBe(true)
+      expect(stepAnswered(a, 'have')).toBe(false)
+      expect(answeredCount(a)).toBe(1)
+    }
+    expect(stepAnswered(answers(), 'welcome')).toBe(false)
+    const both = answers({ end: '2026-12-21', cash: typed('40') })
+    expect([stepAnswered(both, 'welcome'), stepAnswered(both, 'have'), answeredCount(both)]).toEqual([true, true, 2])
+    expect(nothingAnswered(answers({ unsure: true }))).toBe(false)
   })
   test('the base draft is not changed', () => {
     const before = structuredClone(base)
@@ -774,7 +802,7 @@ describe('stepErrors and the errors of the finish', () => {
     expect(stepErrors(a, 'owed')).toEqual([])
     expect(applied(a).costs[0]?.when).toBe('noDate')
   })
-  test('errorStep names the step of an Enter field, and a fee is on step 2', () => {
+  test('errorStep names the step of an Enter field, a fee is on step 2 and the plan end is on step 1', () => {
     const a = answers({
       cardFees: [cost({ amount: typed('2') })],
       everyday: everyday({ food: cost({ amount: typed('6') }) }),
@@ -790,7 +818,8 @@ describe('stepErrors and the errors of the finish', () => {
       errorStep('c:newc2:on', a),
       errorStep('c:newc3:permitted', a),
       errorStep('pay:amount', a),
-    ]).toEqual(['have', 'have', 'have', 'have', 'have', 'have', 'everyday', 'owed', 'income'])
+      errorStep('end-unsure', a),
+    ]).toEqual(['have', 'have', 'have', 'welcome', 'welcome', 'have', 'everyday', 'owed', 'income', 'welcome'])
   })
   test('a day that was never asked for is shown on How often, the first control of the box', () => {
     const result = finishGuided(answers({ everyday: everyday({ food: cost({ amount: typed('6') }) }) }), TODAY)

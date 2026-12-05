@@ -1,8 +1,16 @@
 /* src/ui/parts/plan-end-field.module.css */
+.unsure {
+  min-width: 0;
+}
+
+.unsureLevel {
+  min-width: 0;
+}
+
 .tick {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-3);
   min-height: var(--control);
   min-width: var(--control);
@@ -24,8 +32,33 @@
 }
 
 .tickLabel {
-  display: flex;
+  display: block;
   flex: 1;
-  align-items: center;
+  min-width: 0;
   min-height: var(--control);
+}
+
+/* The first sentence and the muted rest are two lines of the one label. */
+.tickFirst,
+.tickMuted {
+  display: block;
+}
+
+/* In a row of first lines, the tick's first sentence is bold like the others and starts at the top of its box. */
+.unsureLevel .tickFirst {
+  font-weight: 700;
+}
+
+.unsureLevel .tick {
+  padding-top: 0;
+}
+
+.tickMuted {
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+/* On the tint of a field in error the muted ink falls below 4.5 to 1, so the line turns to Ink, as a hint does. */
+.tickOnTint {
+  color: var(--ink);
 }

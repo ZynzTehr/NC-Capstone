@@ -50,10 +50,27 @@ export async function openGuided(page: Page): Promise<void> {
 export const next = (page: Page) => press(page, 'Next')
 export const back = (page: Page) => press(page, 'Back')
 
+/** The first option of each of steps 2 to 5, which takes focus when a step opens by Next or Back, by the step's heading. */
+export const FIRST_OPTION: Record<string, string> = {
+  'What I have': 'Release card',
+  'Everyday costs': 'Food',
+  'Payments I owe': 'Rent or housing',
+  Income: 'Pay from a job',
+}
+
+/** A step has opened by Next or Back: its heading is on the page, and focus is on its first option (steps 2 to 5) or on
+ *  its heading (steps 1 and 6). */
+export async function arrived(page: Page, title: string): Promise<void> {
+  await expect(stepHeading(page, title)).toBeVisible()
+  const first = FIRST_OPTION[title]
+  if (first === undefined) await expect(stepHeading(page, title)).toBeFocused()
+  else await expect(option(page, first)).toBeFocused()
+}
+
 /** Presses Next from step 1 to the step with this heading. */
 export async function toStep(page: Page, n: number, title: string): Promise<void> {
   for (let at = 1; at < n; at += 1) await next(page)
-  await expect(stepHeading(page, title)).toBeFocused()
+  await arrived(page, title)
 }
 
 /** Types an amount into the money box of an open panel. */
@@ -152,7 +169,7 @@ export async function fillIncome(
  *  transport $4 every day from Day 1. */
 export async function answerDanaLike(page: Page): Promise<void> {
   await next(page)
-  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await arrived(page, 'What I have')
   await openOption(page, 'Release card')
   await typeAmount(page, 'Money on my release card', '140')
   await page
@@ -162,7 +179,7 @@ export async function answerDanaLike(page: Page): Promise<void> {
   await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '40')
   await next(page)
-  await expect(stepHeading(page, 'Everyday costs')).toBeFocused()
+  await arrived(page, 'Everyday costs')
   await openOption(page, 'Food')
   await fillCost(panel(page, 'Food'), { amount: '6', often: 'Every day', first: DAY_1, way: 'Cash or card' })
   await openOption(page, 'Bus or transport')
@@ -173,9 +190,9 @@ export async function answerDanaLike(page: Page): Promise<void> {
     way: 'Cash only',
   })
   await next(page)
-  await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
+  await arrived(page, 'Payments I owe')
   await next(page)
-  await expect(stepHeading(page, 'Income')).toBeFocused()
+  await arrived(page, 'Income')
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
 }

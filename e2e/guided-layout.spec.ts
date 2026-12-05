@@ -18,9 +18,11 @@ import {
   option,
   panel,
   stepHeading,
+  arrived,
   toStep,
   typeAmount,
 } from './support/typed-guided.ts'
+import { endField, setPlanEnd, unsureTick } from './support/plan-end.ts'
 import { press } from './support/typed-dana.ts'
 
 const SIZES = [
@@ -125,6 +127,9 @@ test('GL2 page heights to the Next button, every step and option, at 1280 by 800
   const scope = (label: string) => panel(page, label)
 
   await take(1, 'Taking stock')
+  await unsureTick(page).check()
+  await take(1, 'Taking stock, I am not sure ticked')
+  await unsureTick(page).uncheck()
   await next(page)
   await take(2, 'no option open')
   await openOption(page, 'Release card')
@@ -173,7 +178,7 @@ test('GL2 page heights to the Next button, every step and option, at 1280 by 800
   await take(4, 'Rent or housing with its errors', 'none')
   await fillBill(scope('Rent or housing'), { due: '2026-12-05', way: 'Cash only' })
   await next(page)
-  await expect(stepHeading(page, 'Income')).toBeFocused()
+  await arrived(page, 'Income')
 
   await take(5, 'no option open')
   for (const label of STEP_OPTIONS[5] ?? []) {
@@ -294,20 +299,17 @@ test('GL4 the income option puts three fields in one row, and every option keeps
   await back(page)
   await back(page)
   await back(page)
-  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await arrived(page, 'What I have')
   for (const label of STEP_OPTIONS[2] ?? []) {
     await openOption(page, label)
     await expectPageOrderIsScreenOrder(page, label)
   }
-  // Checking and Savings side by side, and the plan question side by side.
+  // Checking and Savings side by side.
   await openOption(page, 'Bank account')
   const checking = await boxOf(amount(page, 'Checking'))
   const savings = await boxOf(amount(page, 'Savings'))
   expect(savings.x).toBeGreaterThan(checking.x + checking.width - 1)
   expect(Math.abs(savings.y - checking.y)).toBeLessThan(2)
-  const lead = await boxOf(page.getByText('Day 1 is today, the day you count this money.', { exact: true }))
-  const end = await boxOf(page.getByLabel('When does this plan end?', { exact: true }))
-  expect(end.x).toBeGreaterThan(lead.x + lead.width - 1)
   await back(page)
   await expect(stepHeading(page, 'Taking stock')).toBeFocused()
 })
@@ -624,5 +626,126 @@ for (const size of [
     await page.mouse.down()
     expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(RULE)
     await page.mouse.up()
+  })
+}
+
+/** The top of the first line of text inside an element: the top of its first text node's first line box. */
+const firstLineTop = (locator: ReturnType<Page['locator']>): Promise<number> =>
+  locator.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if ((node.textContent ?? '').trim() === '') continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const rect = range.getClientRects()[0]
+      if (rect !== undefined) return rect.top
+    }
+    throw new Error('no text')
+  })
+
+const LEAD = 'Day 1 is today, the day you count this money.'
+const LEAD_HINT = 'You can change it afterwards with Change my money and costs.'
+const END_HINT = 'Choose a later date when pay is delayed. A plan can run up to 180 days.'
+const SURE_FIRST = "I'm not sure."
+const SURE_MUTED = 'Show me how long my money will last'
+
+test('GL15 on step 1 the three first lines of the plan question share one top at 1024, 1280 and 1440 wide, in one row', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const lead = page.getByText(LEAD, { exact: true })
+    const endLabel = page.locator('label', { hasText: 'When does this plan end?' })
+    const sure = page.getByText(SURE_FIRST, { exact: true })
+    const tops = await Promise.all([lead, endLabel, sure].map(firstLineTop))
+    for (const top of tops)
+      expect(Math.abs(top - (tops[0] ?? 0)), `${size.width}: first lines ${tops.join(', ')}`).toBeLessThanOrEqual(1)
+    const leadBox = await boxOf(lead)
+    const endBox = await boxOf(endField(page))
+    const sureBox = await boxOf(unsureTick(page))
+    expect(endBox.x, `${size.width}: the date is right of Day 1's line`).toBeGreaterThan(leadBox.x + leadBox.width - 1)
+    expect(sureBox.x, `${size.width}: the tick is right of the date`).toBeGreaterThan(endBox.x + endBox.width - 1)
+    // The muted lines sit under their first lines.
+    for (const [first, muted] of [
+      [lead, page.getByText(LEAD_HINT, { exact: true })],
+      [endLabel, page.getByText(END_HINT, { exact: true })],
+      [sure, page.getByText(SURE_MUTED, { exact: true })],
+    ] as const) {
+      const [firstBox, mutedBox] = [await boxOf(first), await boxOf(muted)]
+      expect(mutedBox.y, `${size.width}: a muted line is under its first line`).toBeGreaterThan(
+        firstBox.y + firstBox.height - 2,
+      )
+    }
+  }
+})
+
+test('GL15d a date error leaves the three first lines on one top, and the plan row has room above it', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  await setPlanEnd(page, '2027-05-30')
+  await next(page)
+  await expect(page.getByText('A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.')).toBeVisible()
+  const lead = page.getByText(LEAD, { exact: true })
+  const endLabel = page.locator('label', { hasText: 'When does this plan end?' })
+  const sure = page.getByText(SURE_FIRST, { exact: true })
+  const tops = await Promise.all([lead, endLabel, sure].map(firstLineTop))
+  for (const top of tops)
+    expect(Math.abs(top - (tops[0] ?? 0)), `first lines ${tops.join(', ')}`).toBeLessThanOrEqual(1)
+  // The space above the row: from the bottom of the last welcome line to the top of the first line is at least 24 pixels.
+  const welcome = await boxOf(page.getByText('A few questions will start your money picture.', { exact: false }))
+  const gap = (tops[0] ?? 0) - (welcome.y + welcome.height)
+  expect(gap, `gap above the plan row ${gap}`).toBeGreaterThanOrEqual(24)
+})
+
+test('GL15b with the tick on, the tick stays in the third column and its note sits under it', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  const before = await boxOf(unsureTick(page))
+  await unsureTick(page).check()
+  await expect(endField(page)).toHaveCount(0)
+  const after = await boxOf(unsureTick(page))
+  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1)
+  const note = await boxOf(page.getByText('Set to 14 days. The picture shows how long it lasts.', { exact: true }))
+  expect(note.y).toBeGreaterThan(after.y + after.height - 1)
+})
+
+for (const size of [
+  { width: 320, height: 640 },
+  { width: 360, height: 740 },
+  { width: 1000, height: 800 },
+]) {
+  test(`GL15c below 64em the plan question stacks in page order at ${size.width} wide, with no sideways scroll`, async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('GL10 checks the guided start at desktop width')
+    await openGuided(page)
+    await page.setViewportSize(size)
+    const boxes = await Promise.all(
+      [
+        page.getByText(LEAD, { exact: true }),
+        page.getByText(LEAD_HINT, { exact: true }),
+        endField(page),
+        unsureTick(page),
+      ].map(boxOf),
+    )
+    for (let at = 1; at < boxes.length; at += 1) {
+      const [before, here] = [boxes[at - 1], boxes[at]]
+      if (before === undefined || here === undefined) continue
+      expect(here.y, `stack item ${at} is below item ${at - 1}`).toBeGreaterThan(before.y + before.height - 2)
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    ).toBe(true)
   })
 }

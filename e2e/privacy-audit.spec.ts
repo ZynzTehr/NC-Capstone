@@ -281,7 +281,7 @@ async function typeGuidedIncome(page: Page): Promise<void> {
   await press(page, 'Work on my money')
   await expect(heading(page, 'A few questions first')).toBeFocused()
   for (let step = 1; step < 5; step += 1) await press(page, 'Next')
-  await expect(page.getByRole('heading', { level: 2, name: 'Income' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toBeFocused()
   await page.getByRole('button', { name: 'Pay from a job', exact: true }).click()
   await typeSeed(incomeAmount(page), '412.77')
 }

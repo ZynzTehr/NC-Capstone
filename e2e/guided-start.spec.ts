@@ -23,11 +23,13 @@ import {
   progress,
   setClock,
   stepHeading,
+  arrived,
   toStep,
   typeAmount,
 } from './support/typed-guided.ts'
 import { DANA_COSTS, addCost, amountIn, press } from './support/typed-dana.ts'
 import { pressTab } from './support/keyboard.ts'
+import { endField, setPlanEnd, UNSURE_LABEL, unsureTick } from './support/plan-end.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -406,7 +408,7 @@ test('QB15 an option whose panel is closed says it needs a change, and the marke
   await fillCost(panel(page, 'Bus or transport'), { often: 'Every day', first: DAY_1, way: 'Cash only' })
   await expect(option(page, 'Bus or transport')).not.toContainText('Needs a change')
   await next(page)
-  await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
+  await arrived(page, 'Payments I owe')
 })
 
 test('QB7 bills ask for a due date and Repeats every month or Just once, and Phone and Rent are under Payments I owe', async ({
@@ -423,7 +425,7 @@ test('QB7 bills ask for a due date and Repeats every month or Just once, and Pho
   await expect(option(page, 'Rent or housing')).toHaveCount(0)
   await expect(option(page, 'Add another bill')).toHaveCount(0)
   await next(page)
-  await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
+  await arrived(page, 'Payments I owe')
   for (const label of [
     'Rent or housing',
     'Phone',
@@ -496,7 +498,7 @@ test('QB7 bills ask for a due date and Repeats every month or Just once, and Pho
   await expect(page.getByRole('button', { name: /Prepare a request for Child support/ })).toHaveCount(0)
 })
 
-test('QB8 Back and Next keep the answers, and put focus on the step heading', async ({ page, a11y }) => {
+test('QB8 Back and Next keep the answers, and put focus on the first option', async ({ page, a11y }) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await next(page)
@@ -506,7 +508,7 @@ test('QB8 Back and Next keep the answers, and put focus on the step heading', as
   await next(page)
   await back(page)
   await back(page)
-  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await arrived(page, 'What I have')
   await expect(progress(page)).toHaveText('Step 2 of 6')
   expect(await fill(page, 'Cash')).toBe(GREEN)
   await answered(page, 1)
@@ -683,7 +685,7 @@ test('QB10 the guided start passes axe empty, filled and with an error', async (
   await back(page)
   await back(page)
   await back(page)
-  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await arrived(page, 'What I have')
   await openOption(page, 'Release card')
   await press(page, 'Add a card fee')
   await fillCost(page.getByRole('group', { name: 'Release card fee', exact: true }), { amount: '2' })
@@ -731,13 +733,22 @@ test('QB12 by keyboard alone: an option opens with Space, the fields can be type
 }) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
+  // Step 1's Tab order is its page order: the plan end date (its segments are stops of their own), the tick, Back, Next.
+  await pressTab(page)
+  await expect(endField(page)).toBeFocused()
+  for (
+    let stops = 0;
+    stops < 4 && !(await unsureTick(page).evaluate((el) => el === document.activeElement));
+    stops += 1
+  )
+    await pressTab(page)
+  await expect(unsureTick(page)).toBeFocused()
   await pressTab(page)
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeFocused()
   await pressTab(page)
   await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(stepHeading(page, 'What I have')).toBeFocused()
-  await pressTab(page)
+  await arrived(page, 'What I have')
   await expect(option(page, 'Release card')).toBeFocused()
   const ring = await page.evaluate(() => {
     const style = getComputedStyle(document.activeElement ?? document.body)
@@ -847,12 +858,11 @@ test('QB12b every step fits 320 wide with every option answered, and no control 
   expect(await small()).toEqual([])
 })
 
-test('QB14 the plan line is two lines on step 2, the second muted and at the size of a hint', async ({
+test('QB14 the plan line is two lines on step 1, the second muted and at the size of a hint', async ({
   page,
   a11y,
 }) => {
   await openGuided(page)
-  await next(page)
   for (const size of [
     { width: 320, height: 640 },
     { width: 1280, height: 800 },
@@ -876,14 +886,14 @@ test('QB14 the plan line is two lines on step 2, the second muted and at the siz
   await a11y.check('guided/empty')
 })
 
-test('GB10 Next and Back put focus on the step heading, and the progress line is the one live region', async ({
+test('GB10 Next and Back put focus on the first option, and the progress line is the one live region', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await next(page)
-  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await arrived(page, 'What I have')
   await expect(progress(page)).toHaveText('Step 2 of 6')
   await back(page)
   await expect(stepHeading(page, 'Taking stock')).toBeFocused()
@@ -893,7 +903,96 @@ test('GB10 Next and Back put focus on the step heading, and the progress line is
   for (let step = 2; step <= 6; step += 1) {
     await next(page)
     await expect(progress(page)).toHaveText(`Step ${step} of 6`)
-    await expect(page.getByRole('heading', { level: 2 })).toBeFocused()
+    await arrived(page, STEP_TITLES[step - 2] ?? '')
+  }
+})
+
+/** The headings of steps 2 to 6, in order. Steps 2 to 5 put focus on their first option, and step 6 on its heading. */
+const STEP_TITLES = ['What I have', 'Everyday costs', 'Payments I owe', 'Income', 'Ready to check']
+const FIRST_OPTIONS = ['Release card', 'Food', 'Rent or housing', 'Pay from a job']
+
+test('QB20 Next puts focus on the first option of steps 2 to 5, and on the heading of step 6', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  for (const [at, first] of FIRST_OPTIONS.entries()) {
+    await next(page)
+    await expect(progress(page)).toHaveText(`Step ${at + 2} of 6`)
+    await expect(option(page, first)).toBeFocused()
+    await expect(stepHeading(page, STEP_TITLES[at] ?? '')).not.toBeFocused()
+    // The option is the first stop of its step, so Tab goes on to the second.
+    expect(await option(page, first).evaluate((el) => el.closest('fieldset')?.querySelector('button') === el)).toBe(
+      true,
+    )
+  }
+  await next(page)
+  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
+})
+
+test('QB21 Back puts focus on the first option of steps 5 to 2, and on the heading of step 1', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  for (let step = 1; step < 6; step += 1) await next(page)
+  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
+  for (const at of [3, 2, 1, 0]) {
+    await back(page)
+    await expect(progress(page)).toHaveText(`Step ${at + 2} of 6`)
+    await expect(option(page, FIRST_OPTIONS[at] ?? '')).toBeFocused()
+  }
+  await back(page)
+  await expect(progress(page)).toHaveText('Step 1 of 6')
+  await expect(stepHeading(page, 'Taking stock')).toBeFocused()
+})
+
+test('QB23 step 5 describes its option group by the line above it, which no step before it has', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  for (let step = 1; step < 5; step += 1) await next(page)
+  await arrived(page, 'Income')
+  const group = page.getByRole('group', { name: 'Income Money I expect to receive', exact: true })
+  await expect(group).toHaveAccessibleDescription(
+    'Expected income is not counted in any figure. If a day runs short, the calendar can mark the day your income would cover it.',
+  )
+  await back(page)
+  await arrived(page, 'Payments I owe')
+  await expect(
+    page.getByRole('group', { name: 'Payments I owe Choose everything that applies.', exact: true }),
+  ).not.toHaveAccessibleDescription(/./)
+})
+
+test('QB22 a refused Next still puts focus on the first field in error, and the option row is named by its step', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', 'abc')
+  await next(page)
+  await expect(progress(page)).toHaveText('Step 2 of 6')
+  await expect(amount(page, 'Cash')).toBeFocused()
+  await typeAmount(page, 'Cash', '40')
+  // Each of steps 2 to 5 names its option group by the step heading and then its legend, joined as the browser joins two labels, with no new words.
+  const names = [
+    'What I have Choose everything that applies.',
+    'Everyday costs Choose everything that applies.',
+    'Payments I owe Choose everything that applies.',
+    'Income Money I expect to receive',
+  ]
+  for (const [at, name] of names.entries()) {
+    const group = page.getByRole('group', { name, exact: true })
+    await expect(group).toHaveCount(1)
+    if (at > 0) await expect(group.getByRole('button', { name: FIRST_OPTIONS[at] ?? '' })).toBeFocused()
+    if (at < names.length - 1) await next(page)
   }
 })
 
@@ -957,7 +1056,7 @@ test("QB13 an unanswered cost stops Next on its own step, with Enter's words, an
   ).toBeFocused()
   await fillCost(panel(page, 'Food'), { often: 'Once, on a date', dateUnknown: true, way: 'Cash only' })
   await next(page)
-  await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
+  await arrived(page, 'Payments I owe')
   await next(page)
   await next(page)
   await press(page, 'See my money picture')
@@ -1233,4 +1332,120 @@ test('GB21 after the finish nothing stays in the guided start: an emptied sessio
   await expect(
     panel(page, 'Pay from a job').getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars'),
   ).toHaveValue('')
+})
+
+const SURE_MUTED = 'Show me how long my money will last'
+
+test('QB15 the plan question is on step 1 after the welcome lines, and step 2 holds only its three options', async ({
+  page,
+  a11y,
+}) => {
+  await openGuided(page)
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll('main h2, main p, main label, main button')]
+      .map((element) => (element.textContent ?? '').replaceAll(/\s+/g, ' ').trim())
+      .filter((text) => text !== ''),
+  )
+  const at = (text: string) => order.findIndex((entry) => entry.startsWith(text))
+  const welcome = at('Looking at your money plainly')
+  expect(welcome, JSON.stringify(order)).toBeGreaterThanOrEqual(0)
+  expect(at('Day 1 is today')).toBeGreaterThan(welcome)
+  expect(at('When does this plan end?')).toBeGreaterThan(at('Day 1 is today'))
+  expect(at("I'm not sure.")).toBeGreaterThan(at('When does this plan end?'))
+  expect(at('Next')).toBeGreaterThan(at("I'm not sure."))
+  await a11y.check('guided/empty')
+  await next(page)
+  await arrived(page, 'What I have')
+  await expect(page.getByText('Day 1 is today, the day you count this money.', { exact: true })).toHaveCount(0)
+  await expect(endField(page)).toHaveCount(0)
+  await expect(unsureTick(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Release card|Cash|Bank account)/ })).toHaveCount(3)
+})
+
+test('QB16 the tick keeps its accessible name, and "Show me how long my money will last" is muted on its own line', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB15 checks the guided start with its plan question')
+  await openGuided(page)
+  const tick = page.getByRole('checkbox', { name: UNSURE_LABEL, exact: true })
+  await expect(tick).toHaveCount(1)
+  await expect(tick).toHaveAccessibleName("I'm not sure. Show me how long my money will last")
+  const first = page.getByText("I'm not sure.", { exact: true })
+  const muted = page.getByText(SURE_MUTED, { exact: true })
+  const hint = page.getByText('You can change it afterwards with Change my money and costs.', { exact: true })
+  for (const size of [
+    { width: 320, height: 640 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size)
+    const [firstBox, mutedBox] = [await first.boundingBox(), await muted.boundingBox()]
+    expect((mutedBox?.y ?? 0) > (firstBox?.y ?? 0) + (firstBox?.height ?? 0) - 1).toBe(true)
+    const [mutedColour, hintColour, firstColour] = await Promise.all(
+      [muted, hint, first].map((line) => line.evaluate((element) => getComputedStyle(element).color)),
+    )
+    expect(mutedColour).toBe('rgb(83, 99, 90)')
+    expect(mutedColour).toBe(hintColour)
+    expect(firstColour).toBe('rgb(25, 36, 31)')
+    expect(await muted.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
+  }
+  // The label is the tick's only name: pressing the muted line ticks it.
+  await muted.click()
+  await expect(tick).toBeChecked()
+})
+
+test('QB17 a bad plan end date is refused at Next on step 1, with its words and focus on the date', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB15 checks the guided start with its plan question')
+  await openGuided(page)
+  await setPlanEnd(page, '2027-05-30')
+  await next(page)
+  await expect(progress(page)).toHaveText('Step 1 of 6')
+  await expect(page.getByText('A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.')).toBeVisible()
+  await expect(endField(page)).toBeFocused()
+  await expect(endField(page)).toHaveAttribute('aria-invalid', 'true')
+  await setPlanEnd(page, '2026-11-30')
+  await expect(page.getByText('A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.')).toHaveCount(0)
+  await next(page)
+  await expect(page.getByText('This date is before Day 1. Choose Day 1 or later.')).toBeVisible()
+  await setPlanEnd(page, '')
+  await next(page)
+  await expect(page.getByText("Choose the plan end date, or choose I'm not sure.")).toBeVisible()
+  // The tick answers the question: Next goes on.
+  await unsureTick(page).check()
+  await next(page)
+  await arrived(page, 'What I have')
+})
+
+test('QB18 the plan question counts on step 1: a date or the tick makes "1 answered", and step 2 adds its own', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB15 checks the guided start with its plan question')
+  await openGuided(page)
+  await answered(page, 0)
+  await setPlanEnd(page, '2026-12-21')
+  await answered(page, 1)
+  await setPlanEnd(page, '2026-12-14')
+  await answered(page, 0)
+  await unsureTick(page).check()
+  await answered(page, 1)
+  await next(page)
+  await answered(page, 1)
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '40')
+  await answered(page, 2)
+  await back(page)
+  await expect(unsureTick(page)).toBeChecked()
+  await answered(page, 2)
+})
+
+test('QB19 Skip to entering my money on step 1 skips without checking the plan end date', async ({ page, a11y }) => {
+  a11y.notApplicable('QB15 checks the guided start with its plan question')
+  await openGuided(page)
+  await setPlanEnd(page, '2027-05-30')
+  await press(page, 'Skip to entering my money')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
 })

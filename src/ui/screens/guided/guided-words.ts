@@ -34,7 +34,7 @@ export const removeWords = (option: string): string => `${REMOVE} ${option}`
 export const HAVE_HEADING = 'What I have'
 export const CHOOSE_ALL = 'Choose everything that applies.'
 export const HAVE_OPTIONS = { releaseCard: 'Release card', cash: 'Cash', bank: 'Bank account' } as const
-/** Q22 and Q23: the plan line of step 2, one sentence to a line. They replace G13. */
+/** Q22 and Q23: the plan line of step 1, one sentence to a line. They replace G13. */
 export const PLAN_LEAD = 'Day 1 is today, the day you count this money.'
 export const PLAN_HINT = 'You can change it afterwards with Change my money and costs.'
 /** G14, G15: steps 3 and 4. */

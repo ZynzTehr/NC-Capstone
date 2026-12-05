@@ -36,6 +36,7 @@ import {
   errorsAfterRemoval,
   EVERYDAY_ORDER,
   finishGuided,
+  firstOption,
   guidedSummary,
   INCOME_ORDER,
   newBillAnswer,
@@ -103,6 +104,8 @@ import {
 import styles from './guided.module.css'
 
 const STEP_HEADING_ID = 'guided-step-heading'
+/** The paragraph above step 5's options, which describes the group. Steps 2 to 4 have no line before their options. */
+const INCOME_LINE_ID = 'guided-income-line'
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
 
 type Errors = ReadonlyMap<string, string>
@@ -183,7 +186,8 @@ export function Guided(): ReactElement {
     setStep(to)
     setOpen(null)
     holdGuided(holder, { answers, step: to })
-    pendingFocus.current = STEP_HEADING_ID
+    const first = firstOption(to)
+    pendingFocus.current = first === null ? STEP_HEADING_ID : optionButtonId(first)
   }
   /** Keeps the errors in `rest`, and the count in the summary true to them. */
   const keepErrors = (rest: Errors): void => {
@@ -497,6 +501,30 @@ export function Guided(): ReactElement {
     <>
       <p>{WELCOME_FIRST}</p>
       <p>{WELCOME_SECOND}</p>
+      <div className={styles.plan}>
+        <div>
+          <p className={styles.planLead}>{PLAN_LEAD}</p>
+          <p className={styles.planHint}>{PLAN_HINT}</p>
+        </div>
+        <div className={styles.planEnd}>
+          <PlanEndField
+            id={PLAN_END_ID}
+            start={answers.day1}
+            end={answers.end}
+            unsure={answers.unsure}
+            level
+            onEnd={(value) => {
+              keep({ ...answers, end: value, unsure: false })
+              clear([PLAN_END_ID])
+            }}
+            onUnsure={(on) => {
+              keep({ ...answers, unsure: on })
+              clear([PLAN_END_ID])
+            }}
+            error={errors.get(PLAN_END_ID)}
+          />
+        </div>
+      </div>
     </>
   )
 
@@ -581,6 +609,7 @@ export function Guided(): ReactElement {
   const have = (
     <>
       <OptionRow
+        labelledBy={STEP_HEADING_ID}
         legend={CHOOSE_ALL}
         open={open}
         onOpen={openOption}
@@ -630,34 +659,12 @@ export function Guided(): ReactElement {
           ),
         ]}
       />
-      <div className={styles.plan}>
-        <div>
-          <p>{PLAN_LEAD}</p>
-          <p className={styles.planHint}>{PLAN_HINT}</p>
-        </div>
-        <div className={styles.planEnd}>
-          <PlanEndField
-            id={PLAN_END_ID}
-            start={answers.day1}
-            end={answers.end}
-            unsure={answers.unsure}
-            onEnd={(value) => {
-              keep({ ...answers, end: value, unsure: false })
-              clear([PLAN_END_ID])
-            }}
-            onUnsure={(on) => {
-              keep({ ...answers, unsure: on })
-              clear([PLAN_END_ID])
-            }}
-            error={errors.get(PLAN_END_ID)}
-          />
-        </div>
-      </div>
     </>
   )
 
   const everyday = (
     <OptionRow
+      labelledBy={STEP_HEADING_ID}
       legend={CHOOSE_ALL}
       open={open}
       onOpen={openOption}
@@ -667,6 +674,7 @@ export function Guided(): ReactElement {
 
   const owed = (
     <OptionRow
+      labelledBy={STEP_HEADING_ID}
       legend={CHOOSE_ALL}
       open={open}
       onOpen={openOption}
@@ -685,8 +693,15 @@ export function Guided(): ReactElement {
   const several = INCOME_ORDER.filter((box) => optionAnswered(answers, box)).length >= 2
   const income = (
     <>
-      <p>{INCOME_LINE}</p>
-      <OptionRow legend={INCOME_LEGEND} open={open} onOpen={openOption} options={INCOME_ORDER.map(incomeOption)} />
+      <p id={INCOME_LINE_ID}>{INCOME_LINE}</p>
+      <OptionRow
+        labelledBy={STEP_HEADING_ID}
+        describedBy={INCOME_LINE_ID}
+        legend={INCOME_LEGEND}
+        open={open}
+        onOpen={openOption}
+        options={INCOME_ORDER.map(incomeOption)}
+      />
       {several ? <p>{SEVERAL_INCOMES}</p> : null}
     </>
   )

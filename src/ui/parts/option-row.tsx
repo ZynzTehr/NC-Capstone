@@ -23,6 +23,12 @@ export type OptionRowProps = {
   /** The id of the open option, or null when none is open. */
   open: string | null
   onOpen: (id: string | null) => void
+  /** The id of the step heading. The group is named by the heading and then its legend, so a person who arrives on the first
+   *  option still hears which question it answers. */
+  labelledBy?: string
+  /** The id of the paragraph between the step heading and the row, when the step has one. The group is described by it, so a
+   *  person who lands on the first option still hears it. */
+  describedBy?: string
 }
 
 /** The option open after `pressed` is pressed: it opens, any other closes, and pressing the open one closes it. */
@@ -31,13 +37,21 @@ export function nextOpen(open: string | null, pressed: string): string | null {
 }
 export const optionButtonId = (id: string): string => `g:option:${id}`
 export const optionPanelId = (id: string): string => `g:panel:${id}`
+/** The id of the legend of the row. A screen shows one row at a time. */
+export const OPTION_ROW_LEGEND_ID = 'g:option-row-legend'
 
 export function OptionRow(props: OptionRowProps): ReactElement {
-  const { legend, options, open, onOpen } = props
+  const { legend, options, open, onOpen, labelledBy, describedBy } = props
   const openOption = options.find((option) => option.id === open)
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{legend}</legend>
+    <fieldset
+      className={styles.group}
+      aria-labelledby={labelledBy === undefined ? undefined : `${labelledBy} ${OPTION_ROW_LEGEND_ID}`}
+      aria-describedby={describedBy}
+    >
+      <legend id={OPTION_ROW_LEGEND_ID} className={styles.legend}>
+        {legend}
+      </legend>
       <div className={styles.row}>
         {options.map((option) => {
           const classes = option.answered ? `${styles.option} ${styles.answered}` : styles.option

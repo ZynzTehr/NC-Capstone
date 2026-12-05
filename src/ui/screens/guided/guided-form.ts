@@ -289,6 +289,13 @@ const STEP_OPTIONS: Partial<Record<StepId, OptionId[]>> = {
   income: INCOME_ORDER,
 }
 
+/** The option a person lands on when a step opens by Next or Back: the first of steps 2 to 5. Steps 1 and 6 have none, and
+ *  focus goes to their heading. `step` counts from 1. */
+export function firstOption(step: number): OptionId | null {
+  const id = STEPS[step - 1]?.id
+  return id === undefined ? null : (STEP_OPTIONS[id]?.[0] ?? null)
+}
+
 /** The answers held from an earlier day, with Day 1 moved to `today`. An end date that was never answered follows it. */
 export function rebaseAnswers(answers: GuidedAnswers, today: LocalDate): GuidedAnswers {
   if (answers.day1 === today) return answers
@@ -309,13 +316,14 @@ export function planLengthOf(answers: GuidedAnswers, start: string): number {
   return daysBetween(start, answers.end) + 1
 }
 
-/** True when a step from 2 to 5 holds information. A plan end date other than Day 14 counts for step 2. */
+/** True when a step from 1 to 5 holds information. A plan end date other than Day 14, or "I'm not sure", counts for step 1,
+ *  where the plan question is asked. */
 export function stepAnswered(answers: GuidedAnswers, step: StepId): boolean {
-  if (step === 'have' && planAnswered(answers)) return true
+  if (step === 'welcome' && planAnswered(answers)) return true
   return (STEP_OPTIONS[step] ?? []).some((id) => optionAnswered(answers, id))
 }
 
-/** The number in `N answered`: the steps from 2 to 5 that hold information. Steps 1 and 6 never count. */
+/** The number in `N answered`: the steps from 1 to 5 that hold information. Step 6 never counts. */
 export function answeredCount(answers: GuidedAnswers): number {
   return STEPS.filter((step) => stepAnswered(answers, step.id)).length
 }
@@ -632,14 +640,16 @@ function billErrors(id: string, answer: BillAnswer, named: boolean, errors: Fiel
  *  information but lacks its How often, its date, its name or its way of paying. Field keys are the ids of the controls. */
 export function stepErrors(answers: GuidedAnswers, step: StepId): FieldError[] {
   const errors: FieldError[] = []
+  if (step === 'welcome') {
+    const end = answers.unsure ? null : planEndError(answers.day1, answers.end)
+    if (end !== null) errors.push({ field: PLAN_END_ID, message: end })
+  }
   if (step === 'have') {
     moneyError('g:cash', answers.cash, errors)
     moneyError('g:card', answers.card, errors)
     const bankProblems: FieldError[] = []
     bankErrors(answers.bank, bankProblems)
     errors.push(...bankProblems.map((problem) => ({ field: `g:${problem.field}`, message: problem.message })))
-    const end = answers.unsure ? null : planEndError(answers.day1, answers.end)
-    if (end !== null) errors.push({ field: PLAN_END_ID, message: end })
   }
   if (step === 'have' || step === 'everyday' || step === 'owed') {
     for (const row of rowsOf(answers)) {
@@ -662,6 +672,7 @@ export function errorStep(field: string, answers: GuidedAnswers): StepId {
   const row = /^c:newc(\d+):/.exec(field)
   if (row?.[1] !== undefined) return rowsOf(answers)[Number(row[1]) - 1]?.step ?? 'have'
   if (field.startsWith('pay:')) return 'income'
+  if (field === 'start' || field === 'end' || field === 'end-unsure') return 'welcome'
   return 'have'
 }
 

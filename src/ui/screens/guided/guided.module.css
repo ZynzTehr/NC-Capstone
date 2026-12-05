@@ -55,6 +55,17 @@
   margin-top: 0;
 }
 
+/* The plan question: three first lines at one level, each with a muted line under it. Day 1's lead line has the weight of
+   a field's label, as "When does this plan end?" and the tick's first sentence do. */
+.plan {
+  margin-top: var(--space-5);
+}
+
+.planLead {
+  margin: 0 0 var(--space-1);
+  font-weight: 700;
+}
+
 /* The line under Day 1's lead line, in the muted ink and the size of a field hint. */
 .planHint {
   margin: 0 0 var(--space-4);
@@ -228,8 +239,22 @@
   .bankPair > button {
     align-self: end;
   }
+  /* The plan question: Day 1's lines, the end date and the I'm not sure tick in one row, tops aligned. The end field's own
+     box takes no part, so its date and the tick are columns of the row. The tick stays in the third column when the date
+     is hidden. */
   .plan {
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .planEnd {
+    display: contents;
+  }
+  .planEnd > :last-child {
+    grid-column: 3;
+  }
+  /* A field in error pads its block at the top. In this row the block takes the padding back, so its first line keeps the
+     top of the other two. */
+  .plan [data-needs-change] {
+    margin-top: calc(-1 * var(--space-2));
   }
   .fields {
     padding: var(--space-3) var(--space-4);
@@ -238,8 +263,7 @@
   /* Cash: the amount, and Remove at the right of it. The row under a cost or a bill: Can be paid by, with Remove at the
      right of it. A bill's own line goes between them on a row of its own, the same order as the page. */
   .solo,
-  .foot,
-  .planEnd {
+  .foot {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -262,18 +286,6 @@
   }
   .foot > button {
     margin: 0 0 var(--space-3);
-  }
-  .planEnd > div {
-    margin-bottom: var(--space-3);
-  }
-  .planEnd > div:first-child {
-    flex: 0 0 22rem;
-  }
-  .planEnd > div:nth-child(2) {
-    flex: 1 1 10rem;
-  }
-  .planEnd > p {
-    flex-basis: 100%;
   }
 
   /* One row: the step count, the bar and the answered count. The bar is for the eye alone. */

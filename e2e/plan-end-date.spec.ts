@@ -102,6 +102,22 @@ test('EB3 Day 180 is accepted, the day after it is refused, and the picture spli
   await a11y.check('picture/filled')
 })
 
+test('EB4b on Enter the tick has its second line muted and on its own line, and its name is unchanged', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('EB4 checks Enter with the tick on and off')
+  await openStart(page)
+  await openEnter(page)
+  await expect(unsureTick(page)).toHaveAccessibleName("I'm not sure. Show me how long my money will last")
+  const first = page.getByText("I'm not sure.", { exact: true })
+  const muted = page.getByText('Show me how long my money will last', { exact: true })
+  const [firstBox, mutedBox] = [await first.boundingBox(), await muted.boundingBox()]
+  expect((mutedBox?.y ?? 0) > (firstBox?.y ?? 0) + (firstBox?.height ?? 0) - 1).toBe(true)
+  expect(await muted.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(83, 99, 90)')
+  expect(await first.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(25, 36, 31)')
+})
+
 test('EB4 the tick hides the field and keeps the 14 day behavior', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
