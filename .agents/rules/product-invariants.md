@@ -7,7 +7,7 @@ trigger: always_on
 These hold in every change to this product. Each one is checkable. When a change would break one, stop and ask the owner.
 
 1. Money is an `Amount`: known integer cents, or unknown, not entered, or not applicable with no number. No floats and no defaulting an amount to zero; dollars exist only in the formatter. An unknown input makes the result partial, never complete.
-2. Cash and card stay separate. Unavailable or unknown-access card funds, expected pay, pending or unissued benefits and pending checks never enter a usable total. A payment route that is unknown or needs a bank stays unresolved; never assign it to cash.
+2. Cash, card and bank stay separate. Unavailable or unknown-access card funds, bank money the person has not chosen to count, expected pay, pending or unissued benefits and pending checks never enter a usable total. A payment route that is unknown or needs a bank or another way stays unresolved; a cost set to Bank only is paid from a counted bank pocket, and stays unresolved when none is counted; never assign any of them to cash. (Changed by the owner on 2026-12-04 for ticket 46.)
 3. Original, proposed and effective terms are separate records. Effective terms apply once, only to matching occurrences inside their dates. An offer or an acceptance alone changes nothing.
 4. The Dana and Renee tables in `docs/product/PRD.md` and acceptance checks 3, 5, 7 and 11 are test oracles. A failing expectation is a defect or a question for the owner, never an edit to the expected value.
 5. Nothing a person enters reaches a URL, request, log, analytics, error report or storage API. State lives in memory and a reload loses it. No API route, server action or form post receives user content.
