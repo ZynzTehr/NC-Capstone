@@ -931,6 +931,33 @@ test('QB20 Next puts focus on the first option of steps 2 to 5, and on the headi
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
 })
 
+test('QB24 after a mouse press on Next or Back the focused first option shows the focus ring, until focus leaves it', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  const ring = (label: string) =>
+    option(page, label).evaluate((el) => {
+      const style = getComputedStyle(el)
+      return `${style.outlineStyle} ${style.outlineWidth}`
+    })
+  await next(page) // a mouse click
+  await expect(option(page, 'Release card')).toBeFocused()
+  expect(await ring('Release card')).toBe('solid 3px')
+  await next(page)
+  await expect(option(page, 'Food')).toBeFocused()
+  expect(await ring('Food')).toBe('solid 3px')
+  await back(page)
+  await expect(option(page, 'Release card')).toBeFocused()
+  expect(await ring('Release card')).toBe('solid 3px')
+  // Once focus moves on, the option is plain again, even if it is focused later by a mouse press.
+  await page.getByRole('button', { name: 'Back', exact: true }).focus()
+  await option(page, 'Release card').click()
+  await option(page, 'Release card').click()
+  expect(await ring('Release card')).not.toBe('solid 3px')
+})
+
 test('QB21 Back puts focus on the first option of steps 5 to 2, and on the heading of step 1', async ({
   page,
   a11y,

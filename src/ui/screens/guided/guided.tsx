@@ -154,6 +154,8 @@ export function Guided(): ReactElement {
   const [open, setOpen] = useState<string | null>(null)
   // The control to focus once the next render has put it on the page: a step's heading, or the first control in error.
   const pendingFocus = useRef<string | null>(null)
+  /** The option Next or Back moved focus to, which shows the focus ring however the step was reached. */
+  const arrivedAt = useRef<string | null>(null)
 
   // The option just opened, when it holds a field in error: its first such field is scrolled into view once it is on the
   // page. Focus stays on the option.
@@ -172,6 +174,16 @@ export function Guided(): ReactElement {
     if (target === null) return
     pendingFocus.current = null
     focusField(target)
+    // A browser draws no focus ring after a mouse press, so the option that Next or Back focused would look unchanged.
+    // It is marked until focus leaves it, and the mark shows the ring.
+    if (arrivedAt.current === target) {
+      arrivedAt.current = null
+      const button = document.getElementById(target)
+      if (button !== null && document.activeElement === button) {
+        button.dataset['arrived'] = ''
+        button.addEventListener('blur', () => delete button.dataset['arrived'], { once: true })
+      }
+    }
   })
 
   const plan: PlanWindow = { start: today, lengthDays: planLengthOf(answers, today) }
@@ -188,6 +200,7 @@ export function Guided(): ReactElement {
     holdGuided(holder, { answers, step: to })
     const first = firstOption(to)
     pendingFocus.current = first === null ? STEP_HEADING_ID : optionButtonId(first)
+    arrivedAt.current = first === null ? null : optionButtonId(first)
   }
   /** Keeps the errors in `rest`, and the count in the summary true to them. */
   const keepErrors = (rest: Errors): void => {

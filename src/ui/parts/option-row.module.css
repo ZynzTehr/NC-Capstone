@@ -146,3 +146,10 @@
     margin-bottom: var(--space-3);
   }
 }
+
+/* The option that Next or Back focused shows the focus ring even after a mouse press, until focus leaves it. The same
+   outline as :focus-visible in base.css; this part draws no shadow. */
+.option[data-arrived]:focus {
+  outline: var(--focus-outer) solid var(--ink);
+  outline-offset: var(--focus-inner);
+}
