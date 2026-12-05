@@ -146,7 +146,7 @@ Print is a first-class surface. A sheet is built from the same data as its previ
 - Every control is at least 44 by 44 CSS pixels with space around it.
 - The layout holds at 320px wide and at 200 percent text size with no sideways scrolling.
 - Amount fields have a visible label, a decimal keypad on phones, and a choice for "I don't know". The card amount also has "No card".
-- Days inside the plan are chosen from a list. The plan start and a bill's due date are typed as real dates.
+- Days inside the plan are chosen from a list. The plan start, a bill's due date, a monthly cost's first due date and a one-time cost's date on the guided start are typed as real dates.
 - The browser's leave-page prompt appears when work is in memory.
 - The calendar falls back to the list, with a line saying so, when a cell cannot hold its figure at the width in use, and at 150 percent text or more. Each month grid on screen has one Tab stop, the arrow keys move by day and week within it, and Home and End go to the ends of the row. When the days span more than one month, a centred line reads "Assets can cover <first month> → <last month>" (read as "to"), and a bar of month buttons under it shows one month at a time, the first by default. The first month and every month with a short day show as grids; each other month shows as a summary of Money available, Debits and Money leftover, with a More info button that opens its grid. An expected pay day has a dashed border and a Pay tag, and the key lists pay only when a drawn day has it.
 - Nothing moves. There are no transitions to respect or disable.

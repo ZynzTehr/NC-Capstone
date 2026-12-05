@@ -1,0 +1,101 @@
+/* src/ui/parts/option-row.module.css */
+.group {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-3);
+  font-weight: 700;
+}
+
+/* One wrapping row: at 320 pixels the buttons wrap onto more lines and none is clipped. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* At rest: Field fill, Field border and Ink text, like Enter's boxed fields. No shadow, image or motion. */
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Hover and pressed share one colour, Rule, with Ink text. Hover applies only where the device can hover. */
+@media (hover: hover) {
+  .option:hover {
+    background: var(--rule);
+  }
+}
+.option:active {
+  background: var(--rule);
+}
+
+/* Open: a 3 pixel Ink border. It takes 2 pixels from the padding, so the button keeps its size. */
+.option[aria-expanded='true'] {
+  padding: calc(var(--space-2) - 2px) calc(var(--space-4) - 2px);
+  border: 3px solid var(--ink);
+}
+
+/* Answered: Action with the on-action text, and it stays so while hovered, pressed or open. */
+.answered,
+.answered:active {
+  background: var(--action);
+  color: var(--on-action);
+}
+@media (hover: hover) {
+  .answered:hover {
+    background: var(--action);
+  }
+}
+.answered:not([aria-expanded='true']) {
+  border-color: var(--action);
+}
+
+.check {
+  font-weight: 700;
+}
+
+/* Words for a screen reader and no one else. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The words that say an option has a field to change. Words, not colour alone. */
+.flag {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* The fields an option opens, in a box of Enter's own: Field border and radius, no shadow. The panel follows its button
+   in the page, so Tab goes straight into it, and it takes a whole line so it wraps under that button. */
+.panel {
+  flex: 0 0 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+}

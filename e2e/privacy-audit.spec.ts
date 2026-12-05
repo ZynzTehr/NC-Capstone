@@ -282,7 +282,7 @@ async function typeGuidedIncome(page: Page): Promise<void> {
   await expect(heading(page, 'A few questions first')).toBeFocused()
   for (let step = 1; step < 5; step += 1) await press(page, 'Next')
   await expect(page.getByRole('heading', { level: 2, name: 'Income' })).toBeFocused()
-  await page.getByRole('checkbox', { name: 'Pay from a job', exact: true }).check()
+  await page.getByRole('button', { name: 'Pay from a job', exact: true }).click()
   await typeSeed(incomeAmount(page), '412.77')
 }
 /** The guided start opened again, with the income step shown: its box is empty, and no seed is on the page. */
@@ -290,8 +290,8 @@ async function expectEmptyGuided(page: Page): Promise<void> {
   await press(page, 'Work on my money')
   await expect(heading(page, 'A few questions first')).toBeFocused()
   for (let step = 1; step < 5; step += 1) await press(page, 'Next')
-  await expect(page.getByRole('checkbox', { name: 'Pay from a job', exact: true })).not.toBeChecked()
-  await page.getByRole('checkbox', { name: 'Pay from a job', exact: true }).check()
+  await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toHaveAccessibleName('Pay from a job')
+  await page.getByRole('button', { name: 'Pay from a job', exact: true }).click()
   await expect(incomeAmount(page)).toHaveValue('')
   expect(await seedsOnPage(page)).toEqual([])
 }

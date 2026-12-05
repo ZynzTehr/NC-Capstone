@@ -1,29 +1,68 @@
 /* src/ui/screens/guided/guided.module.css */
-.progress {
-  display: block;
-  margin: 0 0 var(--space-3);
+
+/* Each step is one bordered, rounded panel with Field fill and the Field border, like Enter's boxed fields. No shadow,
+   image or motion. */
+.panel {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
   color: var(--muted-ink);
   font-size: var(--text-label);
+}
+
+.progress {
+  display: block;
+}
+
+.count {
+  display: block;
+}
+
+/* Six segments, one for each step: filled for the current step and every step before it. */
+.bar {
+  display: flex;
+  flex: 1 0 100%;
+  gap: var(--space-1);
+  order: 3;
+}
+
+.segment {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 0.5rem;
+  border: var(--edge) solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.segmentOn {
+  border-color: var(--action);
+  background: var(--action);
 }
 
 .stepHeading {
   margin-top: 0;
 }
 
-.boxes {
-  min-width: 0;
+/* The line under Day 1's lead line, in the muted ink and the size of a field hint. */
+.planHint {
   margin: 0 0 var(--space-4);
-  padding: 0;
-  border: 0;
+  color: var(--muted-ink);
+  font-size: var(--text-label);
 }
 
-.boxesLegend {
-  padding: 0;
-  margin-bottom: var(--space-3);
-  font-weight: 700;
-}
-
-/* The fields a chosen box opens, in a box of Enter's own: Field border and radius, no shadow. */
+/* The fields a fee, an added cost or an added bill opens, in a box of Enter's own: Field border and radius. */
 .fields {
   min-width: 0;
   margin: 0 0 var(--space-3);
@@ -49,6 +88,23 @@
   margin-bottom: 0;
 }
 
+.tick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control);
+  min-width: var(--control);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.tickBox {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
 .summary {
   display: block;
   margin: 0 0 var(--space-4);
@@ -63,6 +119,44 @@
   margin: 0 0 var(--space-4);
   padding-left: var(--space-5);
   overflow-wrap: anywhere;
+}
+
+/* Back on the left, subdued. Next on the right, the one primary button, not full width on this screen. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--muted-ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.next {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  margin-left: auto;
+  padding: var(--space-3) var(--space-5);
+  border: var(--edge) solid var(--action);
+  border-radius: var(--radius);
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 700;
 }
 
 .actions {

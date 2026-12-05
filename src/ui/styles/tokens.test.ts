@@ -1,6 +1,8 @@
 // src/ui/styles/tokens.test.ts
 // Unit suite design-tokens: rows T1 to T10. Row T10 is row T9 of ticket 30, renamed because ticket 42 already has a T9.
 import { describe, expect, test } from 'vite-plus/test'
+import guidedCss from '../screens/guided/guided.module.css?raw'
+import optionCss from '../parts/option-row.module.css?raw'
 import baseCss from './base.css?raw'
 import tokensCss from './tokens.css?raw'
 
@@ -70,6 +72,40 @@ describe('the back-on-track ring of ticket 43', () => {
   test('CK9 the ring is Action on Field and on Paper, at least 3 to 1 against each', () => {
     expect(contrast(token('--action'), token('--field'))).toBeGreaterThanOrEqual(3)
     expect(contrast(token('--action'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('the guided start option buttons of ticket 44', () => {
+  test('QA1 ink on rule, the hover and pressed fill, is at least 4.5 to 1', () => {
+    expect(contrast(token('--ink'), token('--rule'))).toBeGreaterThanOrEqual(4.5)
+    expect(cut(contrast(token('--ink'), token('--rule')))).toBe(10.4)
+  })
+  test('QA2 on-action on action, the answered option, is at least 4.5 to 1', () => {
+    expect(contrast(token('--on-action'), token('--action'))).toBeGreaterThanOrEqual(4.5)
+  })
+  test('QA3 action against paper and against field is at least 3 to 1', () => {
+    expect(contrast(token('--action'), token('--paper'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--action'), token('--field'))).toBeGreaterThanOrEqual(3)
+  })
+  test('QA4 the Ink border of an open option against paper is at least 3 to 1', () => {
+    expect(contrast(token('--ink'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  })
+  test('QA5 the field border of a plain option against paper is at least 3 to 1', () => {
+    expect(cut(contrast(token('--field-border'), token('--paper')))).toBe(4)
+    expect(contrast(token('--field-border'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  })
+  test('QA6 the stylesheet draws the pairs of QA1 to QA5 from these tokens and no other colour', () => {
+    expect(optionCss).toMatch(/\.option:hover\s*{\s*background: var\(--rule\)/)
+    expect(optionCss).toMatch(/\.option:active\s*{\s*background: var\(--rule\)/)
+    expect(optionCss).toContain('background: var(--action)')
+    expect(optionCss).toContain('color: var(--on-action)')
+    expect(optionCss).toContain('border: 3px solid var(--ink)')
+    expect(optionCss).toContain('border: var(--edge) solid var(--field-border)')
+    expect(optionCss).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/)
+  })
+  test('QA7 muted ink, the colour of the plan hint, on paper is at least 4.5 to 1', () => {
+    expect(contrast(token('--muted-ink'), token('--paper'))).toBeGreaterThanOrEqual(4.5)
+    expect(guidedCss).toMatch(/\.planHint\s*{[^}]*color: var\(--muted-ink\)/)
   })
 })
 

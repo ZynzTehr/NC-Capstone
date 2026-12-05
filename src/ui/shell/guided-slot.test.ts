@@ -1,8 +1,8 @@
-// Unit suite guided-slot: rows GL7 and GN6 of ticket 43.
+// Unit suite guided-slot: rows GL7 and GN6 of ticket 43, and row QS8 of ticket 44.
 import { describe, expect, test } from 'vite-plus/test'
 import { emptySession } from '../../packages/domain'
 import { holdsWork } from '../screens/clear/clear-work'
-import { emptyAnswers } from '../screens/guided/guided-form'
+import { emptyAnswers, newBillAnswer } from '../screens/guided/guided-form'
 import { createGuidedHolder, holdGuided } from './guided-slot'
 
 describe('the guided holder', () => {
@@ -19,11 +19,21 @@ describe('the guided holder', () => {
     expect(holder.holds()).toBe(false)
   })
 
-  test('GN6 answers and a step written to the holder are read back as they were', () => {
+  test('GN6 and QS8 answers and a step written to the holder are read back as they were, and dropWork empties it', () => {
     const holder = createGuidedHolder()
-    const answers = { ...emptyAnswers(), have: { releaseCard: false, cash: true, bank: false } }
+    const answers = {
+      ...emptyAnswers(),
+      cash: { text: '40', choice: 'typed' as const },
+      bills: {
+        ...emptyAnswers().bills,
+        housing: { ...newBillAnswer('monthly'), amount: { text: '600', choice: 'typed' as const }, due: '2026-12-05' },
+      },
+      extraBills: [{ ...newBillAnswer('once'), name: 'Zq Locker', due: '2027-02-03' }],
+    }
     holder.write({ answers, step: 4 })
     expect(holder.read()).toEqual({ answers, step: 4 })
+    holder.drop()
+    expect(holder.read()).toBeNull()
   })
 
   test('an interview with nothing answered is not held, so Clear does not offer to clear it', () => {
@@ -31,7 +41,7 @@ describe('the guided holder', () => {
     holdGuided(holder, { answers: emptyAnswers(), step: 3 })
     expect(holder.holds()).toBe(false)
     expect(holdsWork(emptySession, null, holder.holds())).toBe(false)
-    const answered = { ...emptyAnswers(), have: { releaseCard: false, cash: true, bank: false } }
+    const answered = { ...emptyAnswers(), cash: { text: '40', choice: 'typed' as const } }
     holdGuided(holder, { answers: answered, step: 2 })
     expect(holder.read()).toEqual({ answers: answered, step: 2 })
     holdGuided(holder, { answers: emptyAnswers(), step: 2 })

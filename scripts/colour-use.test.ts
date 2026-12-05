@@ -40,12 +40,17 @@ describe('colour use', () => {
     const base = readFileSync('src/ui/styles/base.css', 'utf8')
     expect(base.match(/rgb\([^)]*\)/g)).toEqual(['rgb(25 36 31 / 0.6)'])
   })
-  test('C2 the light Rule colour is only a line above or below a row', () => {
+  test('C2 the light Rule colour is only a line above or below a row, and the hover and pressed fill of a guided option', () => {
     const problems = stylesheets().flatMap((file) =>
       readFileSync(file, 'utf8')
         .split('\n')
         .map((line, index) => ({ line, at: `${file}:${index + 1}` }))
         .filter(({ line }) => line.includes('var(--rule)') && !/border-(top|bottom)/.test(line))
+        // DESIGN.md, Colour: on the guided start, hover and pressed use Rule as a fill. Only the option row draws it.
+        .filter(
+          ({ line, at }) =>
+            !(at.startsWith('src/ui/parts/option-row.module.css:') && /^\s*background: var\(--rule\);$/.test(line)),
+        )
         .map(({ line, at }) => `${at}: ${line.trim()}`),
     )
     expect(problems).toEqual([])

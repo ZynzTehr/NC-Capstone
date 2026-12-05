@@ -4,6 +4,7 @@
 import {
   cardAccessWords,
   dayLabel,
+  dayOf,
   emptySession,
   formatAmount,
   isLocalDate,
@@ -36,13 +37,23 @@ import {
   type LengthChoice,
 } from '../enter/entry-form'
 import {
-  EVERYDAY_BOXES,
+  BILL_GROUP,
+  COST_GROUP,
+  ERROR_DATE,
+  ERROR_DUE,
+  ERROR_FIRST_DAY,
+  ERROR_FIRST_DUE,
+  ERROR_HOW_OFTEN,
+  ERROR_NAME,
+  ERROR_WAY,
   EVERYDAY_HEADING,
+  EVERYDAY_OPTIONS,
+  FEE_GROUP,
   HAVE_HEADING,
   INCOME_BOXES,
   INCOME_HEADING,
-  OWED_BOXES,
   OWED_HEADING,
+  OWED_OPTIONS,
   READY_HEADING,
   WELCOME_HEADING,
   progressWords,
@@ -75,14 +86,30 @@ export function progressLine(step: number): string {
 export function stepIndex(id: StepId): number {
   return STEPS.findIndex((step) => step.id === id)
 }
+/** One segment for each step, filled for the current step and every step before it. */
+export function progressSegments(step: number): boolean[] {
+  return STEPS.map((_, index) => index < step)
+}
 
 // ----- the answers -----
 
+/** Food, Bus or transport, an added cost or a card fee. */
 export type CostAnswer = {
+  name: string // '' except for an added cost
   amount: MoneyDraft // { text: '', choice: 'typed' } when untouched
-  when: 'once' | 'daily' | 'noDate' | null // null means not answered
-  on: DayDraft // read when `when` is 'once'. For a Credit card bill it is the due day, and 'unknown' means No date yet
-  first: DayDraft // read when `when` is 'daily'
+  when: 'daily' | 'monthly' | 'once' | null // null means not answered
+  first: DayDraft // read when `when` is 'daily': a day of the plan
+  date: string // read when `when` is 'monthly' or 'once': 'YYYY-MM-DD', or '' while empty
+  dateUnknown: boolean // "I don't know the date", read when `when` is 'monthly' or 'once'
+  permitted: PermittedMethod | null
+}
+/** Rent or housing, Phone, Child support, Collection payment, Credit card bill or an added bill. */
+export type BillAnswer = {
+  name: string // '' except for an added bill
+  amount: MoneyDraft
+  due: string // 'YYYY-MM-DD', or '' while empty
+  dueUnknown: boolean
+  repeats: 'monthly' | 'once'
   permitted: PermittedMethod | null
 }
 export type IncomeAnswer = {
@@ -91,40 +118,60 @@ export type IncomeAnswer = {
   usableOn: DayDraft
   method: PayMethod
 }
-export type EverydayBox = keyof typeof EVERYDAY_BOXES
-export type OwedBox = keyof typeof OWED_BOXES
+export type EverydayBox = 'food' | 'transport'
+export type BillBox = 'housing' | 'phone' | 'childSupport' | 'collection' | 'creditCard'
 export type IncomeBox = keyof typeof INCOME_BOXES
+/** The id of every option of steps 2 to 5. */
+export type OptionId = 'releaseCard' | 'cash' | 'bank' | EverydayBox | 'extraCost' | BillBox | 'extraBill' | IncomeBox
 export type GuidedAnswers = {
-  have: { releaseCard: boolean; cash: boolean; bank: boolean }
+  bank: boolean // "I have a bank account"
   cash: MoneyDraft
   card: MoneyDraft
   cardAccess: CardAccess | null
+  cardFees: CostAnswer[] // [] until "Add a card fee"
   length: LengthChoice // starts '14', Enter's own default
-  cardFee: CostAnswer | null // null: "Add a card fee" was not pressed
   everyday: Record<EverydayBox, CostAnswer | null>
-  owed: Record<OwedBox, CostAnswer | null>
+  extraCosts: CostAnswer[]
+  bills: Record<BillBox, BillAnswer | null>
+  extraBills: BillAnswer[]
   income: Record<IncomeBox, IncomeAnswer | null>
 }
 
 const BLANK: MoneyDraft = { text: '', choice: 'typed' }
-export const EVERYDAY_ORDER: EverydayBox[] = ['food', 'transport', 'phone', 'housing', 'otherBill']
-export const OWED_ORDER: OwedBox[] = ['childSupport', 'collection', 'creditCard']
+export const EVERYDAY_ORDER: EverydayBox[] = ['food', 'transport']
+export const BILL_ORDER: BillBox[] = ['housing', 'phone', 'childSupport', 'collection', 'creditCard']
 export const INCOME_ORDER: IncomeBox[] = ['job', 'socialSecurity', 'unemployment', 'other']
-const EVERYDAY_KIND: Record<EverydayBox, CostKind> = {
-  food: 'everyday',
-  transport: 'everyday',
-  phone: 'everyday',
+const EVERYDAY_KIND: Record<EverydayBox, CostKind> = { food: 'everyday', transport: 'everyday' }
+const BILL_KIND: Record<BillBox, CostKind> = {
   housing: 'otherBill',
-  otherBill: 'otherBill',
-}
-const OWED_KIND: Record<OwedBox, CostKind> = {
+  phone: 'everyday',
   childSupport: 'courtOrdered',
   collection: 'collector',
   creditCard: 'currentCardMinimum',
 }
+/** What a bill's Repeats starts on: every month for Rent or housing and Phone, once for the rest. */
+export const BILL_REPEATS: Record<BillBox | 'extraBill', BillAnswer['repeats']> = {
+  housing: 'monthly',
+  phone: 'monthly',
+  childSupport: 'once',
+  collection: 'once',
+  creditCard: 'once',
+  extraBill: 'once',
+}
 
 export function newCostAnswer(): CostAnswer {
-  return { amount: { ...BLANK }, when: null, on: { kind: 'none' }, first: { kind: 'none' }, permitted: null }
+  return {
+    name: '',
+    amount: { ...BLANK },
+    when: null,
+    first: { kind: 'none' },
+    date: '',
+    dateUnknown: false,
+    permitted: null,
+  }
+}
+export function newBillAnswer(repeats: BillAnswer['repeats']): BillAnswer {
+  return { name: '', amount: { ...BLANK }, due: '', dueUnknown: false, repeats, permitted: null }
 }
 export function newIncomeAnswer(): IncomeAnswer {
   const fresh = newIncomeDraft()
@@ -132,85 +179,252 @@ export function newIncomeAnswer(): IncomeAnswer {
 }
 export function emptyAnswers(): GuidedAnswers {
   return {
-    have: { releaseCard: false, cash: false, bank: false },
+    bank: false,
     cash: { ...BLANK },
     card: { ...BLANK },
     cardAccess: null,
+    cardFees: [],
     length: '14',
-    cardFee: null,
-    everyday: { food: null, transport: null, phone: null, housing: null, otherBill: null },
-    owed: { childSupport: null, collection: null, creditCard: null },
+    everyday: { food: null, transport: null },
+    extraCosts: [],
+    bills: { housing: null, phone: null, childSupport: null, collection: null, creditCard: null },
+    extraBills: [],
     income: { job: null, socialSecurity: null, unemployment: null, other: null },
   }
 }
 
+// ----- what counts as information -----
+
+/** True when any field of the answer differs from a fresh one. A bill's Repeats alone does not count, because it starts
+ *  on a default. Opening a panel and typing nothing is not an answer. */
+export function hasInfo(answer: MoneyDraft | CostAnswer | BillAnswer | IncomeAnswer): boolean {
+  if ('choice' in answer) return answer.choice !== 'typed' || answer.text.trim() !== ''
+  if ('repeats' in answer) {
+    return (
+      answer.name.trim() !== '' ||
+      hasInfo(answer.amount) ||
+      answer.due !== '' ||
+      answer.dueUnknown ||
+      answer.permitted !== null
+    )
+  }
+  if ('when' in answer) {
+    return (
+      answer.name.trim() !== '' ||
+      hasInfo(answer.amount) ||
+      answer.when !== null ||
+      answer.first.kind !== 'none' ||
+      answer.date !== '' ||
+      answer.dateUnknown ||
+      answer.permitted !== null
+    )
+  }
+  return (
+    answer.expectedOn.kind !== 'none' ||
+    answer.usableOn.kind !== 'none' ||
+    hasInfo(answer.amount) ||
+    answer.method !== 'unknown'
+  )
+}
+
+const held = (answer: CostAnswer | BillAnswer | IncomeAnswer | null): boolean => answer !== null && hasInfo(answer)
+
+/** True when the option holds information: it is green, and it counts. */
+export function optionAnswered(answers: GuidedAnswers, id: OptionId): boolean {
+  switch (id) {
+    case 'releaseCard':
+      return hasInfo(answers.card) || answers.cardAccess !== null || answers.cardFees.some(hasInfo)
+    case 'cash':
+      return hasInfo(answers.cash)
+    case 'bank':
+      return answers.bank
+    case 'food':
+    case 'transport':
+      return held(answers.everyday[id])
+    case 'extraCost':
+      return answers.extraCosts.some(hasInfo)
+    case 'extraBill':
+      return answers.extraBills.some(hasInfo)
+    case 'job':
+    case 'socialSecurity':
+    case 'unemployment':
+    case 'other':
+      return held(answers.income[id])
+    default:
+      return held(answers.bills[id])
+  }
+}
+
+const STEP_OPTIONS: Partial<Record<StepId, OptionId[]>> = {
+  have: ['releaseCard', 'cash', 'bank'],
+  everyday: ['food', 'transport', 'extraCost'],
+  owed: [...BILL_ORDER, 'extraBill'],
+  income: INCOME_ORDER,
+}
+
+/** True when a step from 2 to 5 holds information. A plan length other than 14 days counts for step 2. */
+export function stepAnswered(answers: GuidedAnswers, step: StepId): boolean {
+  if (step === 'have' && answers.length !== '14') return true
+  return (STEP_OPTIONS[step] ?? []).some((id) => optionAnswered(answers, id))
+}
+
+/** The number in `N answered`: the steps from 2 to 5 that hold information. Steps 1 and 6 never count. */
+export function answeredCount(answers: GuidedAnswers): number {
+  return STEPS.filter((step) => stepAnswered(answers, step.id)).length
+}
+
 /** True when the person answered nothing. A plan length left at its default is not an answer. */
 export function nothingAnswered(answers: GuidedAnswers): boolean {
-  return (
-    !answers.have.releaseCard &&
-    !answers.have.cash &&
-    !answers.have.bank &&
-    answers.length === '14' &&
-    rowsOf(answers).length === 0 &&
-    INCOME_ORDER.every((box) => answers.income[box] === null)
-  )
+  return answeredCount(answers) === 0
+}
+
+/** The answers with everything one option holds cleared. An added cost or bill is left as one blank item. */
+export function clearOption(answers: GuidedAnswers, id: OptionId): GuidedAnswers {
+  switch (id) {
+    case 'releaseCard':
+      return { ...answers, card: { ...BLANK }, cardAccess: null, cardFees: [] }
+    case 'cash':
+      return { ...answers, cash: { ...BLANK } }
+    case 'bank':
+      return { ...answers, bank: false }
+    case 'food':
+    case 'transport':
+      return { ...answers, everyday: { ...answers.everyday, [id]: null } }
+    case 'extraCost':
+      return { ...answers, extraCosts: [newCostAnswer()] }
+    case 'extraBill':
+      return { ...answers, extraBills: [newBillAnswer(BILL_REPEATS.extraBill)] }
+    case 'job':
+    case 'socialSecurity':
+    case 'unemployment':
+    case 'other':
+      return { ...answers, income: { ...answers.income, [id]: null } }
+    default:
+      return { ...answers, bills: { ...answers.bills, [id]: null } }
+  }
+}
+
+/** The errors left after an item of a list is removed, or blanked and kept. The item's own errors go. When it is removed,
+ *  the errors of the items after it move down one place with their items, and the errors of every other control stay.
+ *  `listPrefix` is the start of the ids of the list, such as `g:cardFees:`. */
+export function errorsAfterRemoval(
+  errors: ReadonlyMap<string, string>,
+  listPrefix: string,
+  index: number,
+  removed = true,
+): Map<string, string> {
+  const rest = new Map<string, string>()
+  for (const [field, message] of errors) {
+    const item = field.startsWith(listPrefix) ? /^(\d+):/.exec(field.slice(listPrefix.length)) : null
+    if (item?.[1] === undefined) {
+      rest.set(field, message)
+      continue
+    }
+    const at = Number(item[1])
+    if (at === index) continue
+    const moved = removed && at > index ? at - 1 : at
+    rest.set(`${listPrefix}${moved}${field.slice(listPrefix.length + item[1].length)}`, message)
+  }
+  return rest
+}
+
+/** The option that holds the control with this id, so a refusal can open the panel the control is in. The plan length is
+ *  not in an option. */
+export function optionOfControl(id: string): OptionId | null {
+  if (id === 'g:cash') return 'cash'
+  if (id === 'g:card' || id === 'g:cardAccess' || id.startsWith('g:cardFees:')) return 'releaseCard'
+  if (id.startsWith('g:extraCosts:')) return 'extraCost'
+  if (id.startsWith('g:extraBills:')) return 'extraBill'
+  const named = /^g:(everyday|bills|income):(\w+):/.exec(id)
+  const box = named?.[2]
+  if (box === undefined) return null
+  if (named?.[1] === 'everyday') return box === 'food' || box === 'transport' ? box : null
+  if (named?.[1] === 'income') return INCOME_ORDER.find((entry) => entry === box) ?? null
+  return BILL_ORDER.find((entry) => entry === box) ?? null
 }
 
 // ----- the rows of costs, in the fixed order -----
 
+type RowSource = { type: 'cost'; answer: CostAnswer } | { type: 'bill'; answer: BillAnswer }
 /** One cost the answers add. `id` is the start of the id of each of its controls on the screen. */
 export type Row = {
   key: string
   step: 'have' | 'everyday' | 'owed'
   label: string
   kind: CostKind
-  answer: CostAnswer
+  source: RowSource
   id: string
-  creditCard: boolean
+  /** The group the row is drawn in, which names it in a summary when the person gave no name. */
+  group: string
   /** The way of paying that is fixed for the row, whatever was answered: a card fee comes off the card. */
   fixedPermitted?: PermittedMethod
 }
 
-/** The card fee, then the everyday boxes, then the boxes of what is owed, whatever order the person chose them in. */
+/** The card fees, Food, Bus or transport, the added costs, Rent or housing, Phone, Child support, Collection payment,
+ *  Credit card bill and the added bills, whatever order the person filled them in. Only an answer that holds information
+ *  makes a row. */
 export function rowsOf(answers: GuidedAnswers): Row[] {
   const rows: Omit<Row, 'key'>[] = []
-  if (answers.have.releaseCard && answers.cardFee !== null) {
+  answers.cardFees.forEach((answer, index) => {
+    if (!hasInfo(answer)) return
     rows.push({
       step: 'have',
-      label: 'Release card fee',
+      label: FEE_GROUP,
       kind: 'otherBill',
-      answer: answers.cardFee,
-      id: 'g:cardFee',
-      creditCard: false,
+      source: { type: 'cost', answer },
+      id: `g:cardFees:${index}`,
+      group: FEE_GROUP,
       fixedPermitted: 'card',
     })
-  }
+  })
   for (const box of EVERYDAY_ORDER) {
     const answer = answers.everyday[box]
-    if (answer !== null) {
+    if (answer !== null && hasInfo(answer)) {
       rows.push({
         step: 'everyday',
-        label: EVERYDAY_BOXES[box],
+        label: EVERYDAY_OPTIONS[box],
         kind: EVERYDAY_KIND[box],
-        answer,
+        source: { type: 'cost', answer },
         id: `g:everyday:${box}`,
-        creditCard: false,
+        group: EVERYDAY_OPTIONS[box],
       })
     }
   }
-  for (const box of OWED_ORDER) {
-    const answer = answers.owed[box]
-    if (answer !== null) {
+  answers.extraCosts.forEach((answer, index) => {
+    if (!hasInfo(answer)) return
+    rows.push({
+      step: 'everyday',
+      label: answer.name.trim(),
+      kind: 'everyday',
+      source: { type: 'cost', answer },
+      id: `g:extraCosts:${index}`,
+      group: COST_GROUP,
+    })
+  })
+  for (const box of BILL_ORDER) {
+    const answer = answers.bills[box]
+    if (answer !== null && hasInfo(answer)) {
       rows.push({
         step: 'owed',
-        label: OWED_BOXES[box],
-        kind: OWED_KIND[box],
-        answer,
-        id: `g:owed:${box}`,
-        creditCard: box === 'creditCard',
+        label: OWED_OPTIONS[box],
+        kind: BILL_KIND[box],
+        source: { type: 'bill', answer },
+        id: `g:bills:${box}`,
+        group: OWED_OPTIONS[box],
       })
     }
   }
+  answers.extraBills.forEach((answer, index) => {
+    if (!hasInfo(answer)) return
+    rows.push({
+      step: 'owed',
+      label: answer.name.trim(),
+      kind: 'otherBill',
+      source: { type: 'bill', answer },
+      id: `g:extraBills:${index}`,
+      group: BILL_GROUP,
+    })
+  })
   return rows.map((row, index) => ({ ...row, key: `newc${index + 1}` }))
 }
 
@@ -218,14 +432,14 @@ function knownDate(value: DayDraft): LocalDate | null {
   return (value.kind === 'day' || value.kind === 'other') && isLocalDate(value.date) ? value.date : null
 }
 
-/** The income kept when several boxes are chosen: the one expected first, and the first in box order among equals or
- *  when none has a known day. Boxes not kept are `others`, in box order. */
+/** The income kept when several options hold information: the one expected first, and the first in option order among
+ *  equals or when none has a known day. The others are `others`, in option order. */
 export function keptIncome(
   answers: GuidedAnswers,
 ): { box: IncomeBox; answer: IncomeAnswer; others: IncomeBox[] } | null {
   const chosen = INCOME_ORDER.flatMap((box) => {
     const answer = answers.income[box]
-    return answer === null ? [] : [{ box, answer }]
+    return answer !== null && hasInfo(answer) ? [{ box, answer }] : []
   })
   const first = chosen[0]
   if (first === undefined) return null
@@ -247,15 +461,42 @@ export function keptIncome(
 
 // ----- the mapping -----
 
-function costDraftOf(key: string, row: Row): CostDraft {
-  const { answer } = row
-  let cost: CostDraft = { ...newCostDraft(key), label: row.label, kind: row.kind, amount: answer.amount }
-  if (row.creditCard) {
-    // Due day: a day gives One day, "I don't know" gives No date yet, and none given is Enter's own new-cost default.
-    cost = answer.on.kind === 'unknown' ? { ...cost, when: 'noDate' } : { ...cost, when: 'once', on: answer.on }
-  } else if (answer.when === 'once') cost = { ...cost, when: 'once', on: answer.on }
-  else if (answer.when === 'daily') cost = { ...cost, when: 'daily', first: answer.first, last: { kind: 'planEnd' } }
-  else if (answer.when === 'noDate') cost = { ...cost, when: 'noDate' }
+const planFor = (start: string, answers: GuidedAnswers): PlanWindow | null =>
+  isLocalDate(start) ? { start, lengthDays: answers.length === '21' ? 21 : 14 } : null
+
+/** A date from a date field as Enter's day draft: a day of the plan, any other date, or none while empty. This is Enter's
+ *  own rule, which Enter does not export. */
+function dayDraftOfDate(plan: PlanWindow | null, date: string): DayDraft {
+  if (date === '') return { kind: 'none' }
+  return plan !== null && isLocalDate(date) && dayOf(plan, date) !== null
+    ? { kind: 'day', date }
+    : { kind: 'other', date }
+}
+
+function scheduleOf(cost: CostDraft, plan: PlanWindow | null, source: RowSource): CostDraft {
+  if (source.type === 'bill') {
+    const { answer } = source
+    if (answer.dueUnknown) return { ...cost, when: 'noDate' }
+    return answer.repeats === 'monthly'
+      ? { ...cost, when: 'monthly', due: answer.due }
+      : { ...cost, when: 'once', on: dayDraftOfDate(plan, answer.due) }
+  }
+  const { answer } = source
+  if (answer.when === 'daily') return { ...cost, when: 'daily', first: answer.first, last: { kind: 'planEnd' } }
+  if (answer.when === null) return cost
+  if (answer.dateUnknown) return { ...cost, when: 'noDate' }
+  return answer.when === 'monthly'
+    ? { ...cost, when: 'monthly', due: answer.date }
+    : { ...cost, when: 'once', on: dayDraftOfDate(plan, answer.date) }
+}
+
+function costDraftOf(key: string, row: Row, plan: PlanWindow | null): CostDraft {
+  const { answer } = row.source
+  const cost = scheduleOf(
+    { ...newCostDraft(key), label: row.label, kind: row.kind, amount: answer.amount },
+    plan,
+    row.source,
+  )
   const permitted = row.fixedPermitted ?? answer.permitted
   return permitted === null ? cost : setCostPermitted(cost, permitted)
 }
@@ -264,11 +505,13 @@ function costDraftOf(key: string, row: Row): CostDraft {
  *  copied as text. Nothing the person did not answer is filled, and no amount is ever made zero. */
 export function applyGuidedAnswers(base: EntryDraft, answers: GuidedAnswers): EntryDraft {
   let draft: EntryDraft = { ...base }
-  if (answers.have.cash) draft = { ...draft, cash: answers.cash }
-  if (answers.have.releaseCard) draft = { ...draft, card: answers.card, cardAccess: answers.cardAccess }
-  const rows = rowsOf(answers)
+  if (hasInfo(answers.cash)) draft = { ...draft, cash: answers.cash }
+  if (hasInfo(answers.card) || answers.cardAccess !== null) {
+    draft = { ...draft, card: answers.card, cardAccess: answers.cardAccess }
+  }
+  const plan = planFor(draft.start, answers)
   const costs: CostDraft[] = [...draft.costs]
-  for (const row of rows) costs.push(costDraftOf(nextCostKey(costs), row))
+  for (const row of rowsOf(answers)) costs.push(costDraftOf(nextCostKey(costs), row, plan))
   draft = { ...draft, costs }
   const kept = keptIncome(answers)
   if (kept !== null) {
@@ -290,21 +533,45 @@ function moneyError(field: string, draft: MoneyDraft, errors: FieldError[]): voi
   if (!parsed.ok) errors.push({ field, message: parseMessage(parsed.error) })
 }
 
-/** The checks Next makes on a step: an amount that does not read as money. Field keys are `g:<field>`. */
+/** The checks Next makes on one cost or fee that holds information, in the order of its fields. */
+function costErrors(id: string, answer: CostAnswer, named: boolean, noWay: boolean, errors: FieldError[]): void {
+  if (named && answer.name.trim() === '') errors.push({ field: `${id}:name`, message: ERROR_NAME })
+  moneyError(`${id}:amount`, answer.amount, errors)
+  if (answer.when === null) errors.push({ field: `${id}:when`, message: ERROR_HOW_OFTEN })
+  else if (answer.when === 'daily') {
+    if (answer.first.kind === 'none') errors.push({ field: `${id}:first`, message: ERROR_FIRST_DAY })
+  } else if (!answer.dateUnknown && answer.date === '') {
+    errors.push({ field: `${id}:date`, message: answer.when === 'monthly' ? ERROR_FIRST_DUE : ERROR_DATE })
+  }
+  if (!noWay && answer.permitted === null) errors.push({ field: `${id}:permitted`, message: ERROR_WAY })
+}
+
+function billErrors(id: string, answer: BillAnswer, named: boolean, errors: FieldError[]): void {
+  if (named && answer.name.trim() === '') errors.push({ field: `${id}:name`, message: ERROR_NAME })
+  moneyError(`${id}:amount`, answer.amount, errors)
+  if (!answer.dueUnknown && answer.due === '') errors.push({ field: `${id}:due`, message: ERROR_DUE })
+  if (answer.permitted === null) errors.push({ field: `${id}:permitted`, message: ERROR_WAY })
+}
+
+/** The checks Next makes on a step: an amount that does not read as money, and a fee, cost or bill that holds
+ *  information but lacks its How often, its date, its name or its way of paying. Field keys are the ids of the controls. */
 export function stepErrors(answers: GuidedAnswers, step: StepId): FieldError[] {
   const errors: FieldError[] = []
   if (step === 'have') {
-    if (answers.have.cash) moneyError('g:cash', answers.cash, errors)
-    if (answers.have.releaseCard) {
-      moneyError('g:card', answers.card, errors)
-      if (answers.cardFee !== null) moneyError('g:cardFee:amount', answers.cardFee.amount, errors)
+    moneyError('g:cash', answers.cash, errors)
+    moneyError('g:card', answers.card, errors)
+  }
+  if (step === 'have' || step === 'everyday' || step === 'owed') {
+    for (const row of rowsOf(answers)) {
+      if (row.step !== step) continue
+      const named = row.id.startsWith('g:extraCosts:') || row.id.startsWith('g:extraBills:')
+      if (row.source.type === 'bill') billErrors(row.id, row.source.answer, named, errors)
+      else costErrors(row.id, row.source.answer, named, row.fixedPermitted !== undefined, errors)
     }
-  } else if (step === 'everyday' || step === 'owed') {
-    for (const row of rowsOf(answers)) if (row.step === step) moneyError(`${row.id}:amount`, row.answer.amount, errors)
   } else if (step === 'income') {
     for (const box of INCOME_ORDER) {
       const answer = answers.income[box]
-      if (answer !== null) moneyError(`g:income:${box}:amount`, answer.amount, errors)
+      if (answer !== null && hasInfo(answer)) moneyError(`g:income:${box}:amount`, answer.amount, errors)
     }
   }
   return errors
@@ -318,16 +585,25 @@ export function errorStep(field: string, answers: GuidedAnswers): StepId {
   return 'have'
 }
 
+/** The name of the control of a bill or cost that an Enter field is drawn as. */
+function rowControl(row: Row, name: string): string {
+  const { source } = row
+  if (name === 'label') return 'name'
+  if (name === 'amount') return 'amount'
+  if (name === 'permitted' || name === 'assigned') return 'permitted'
+  if (source.type === 'bill') return 'due'
+  // A day is asked for only after How often is answered, so a day nobody asked for is shown on How often itself.
+  if (source.answer.when === null) return 'when'
+  if (name === 'when') return 'when'
+  return name === 'first' || name === 'last' ? 'first' : 'date'
+}
+
 /** The id of the control an Enter field is drawn as on the screen. */
 function controlOf(field: string, answers: GuidedAnswers): string {
   const row = /^c:newc(\d+):(\w+)$/.exec(field)
   if (row?.[1] !== undefined && row[2] !== undefined) {
     const found = rowsOf(answers)[Number(row[1]) - 1]
-    if (found === undefined) return 'g:cash'
-    let name = row[2] === 'last' ? 'first' : row[2] === 'assigned' || row[2] === 'label' ? 'permitted' : row[2]
-    // A day is asked for only after When is answered, so a day nobody asked for is shown on When itself.
-    if ((name === 'on' || name === 'first') && found.answer.when === null && !found.creditCard) name = 'when'
-    return `${found.id}:${name}`
+    return found === undefined ? 'g:cash' : `${found.id}:${rowControl(found, row[2])}`
   }
   const pay = /^pay:(\w+)$/.exec(field)
   if (pay?.[1] !== undefined) {
@@ -388,17 +664,21 @@ export function guidedSummary(answers: GuidedAnswers, today: LocalDate): GuidedS
   if (nothingAnswered(answers)) return { empty: true, lines: [] }
   const plan = planOf(answers, today)
   const lines: string[] = []
-  if (answers.have.cash) lines.push(`Cash: ${amountWords(answers.cash)}`)
-  if (answers.have.releaseCard) {
+  if (hasInfo(answers.cash)) lines.push(`Cash: ${amountWords(answers.cash)}`)
+  if (hasInfo(answers.card) || answers.cardAccess !== null) {
     const access = answers.cardAccess === null ? '' : `, access ${cardAccessWords[answers.cardAccess]}`
     lines.push(`Release card: ${amountWords(answers.card)}${access}`)
   }
-  if (answers.have.bank) lines.push(summaryWords.bank)
+  if (answers.bank) lines.push(summaryWords.bank)
   lines.push(
     `Plan: ${answers.length === 'unsure' ? summaryWords.unsurePlan : planLengthWords[answers.length === '21' ? 21 : 14]}`,
   )
   const draft = applyGuidedAnswers(toEntryDraft(emptySession, today), answers)
-  for (const cost of draft.costs) lines.push(`${cost.label}: ${costSummary(cost, plan)}`)
+  const rows = rowsOf(answers)
+  for (const [index, cost] of draft.costs.entries()) {
+    const label = cost.label === '' ? (rows[index]?.group ?? COST_GROUP) : cost.label
+    lines.push(`${label}: ${costSummary(cost, plan)}`)
+  }
   const kept = keptIncome(answers)
   if (kept !== null) {
     const paid = kept.answer.amount

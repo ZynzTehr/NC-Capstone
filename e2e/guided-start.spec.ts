@@ -1,6 +1,7 @@
 // e2e/guided-start.spec.ts
-// Browser suite guided-start: rows GB1 to GB18 of ticket 43, the guided start before the money picture and the
-// back-on-track ring. The clock is 2026-12-01 noon. Every row runs under the privacy guard.
+// Browser suite guided-start: rows QB1 to QB14 of ticket 44, and the rows of ticket 43 that it keeps (GB), the guided
+// start in the style of a quiz card, before the money picture, and the back-on-track ring. The clock is 2026-12-01 noon.
+// Every row runs under the privacy guard.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
@@ -8,14 +9,17 @@ import { openEnter } from './support/open-enter.ts'
 import {
   DAY_1,
   answerDanaLike,
+  amount,
   back,
-  box,
+  fillBill,
   fillCost,
   fillIncome,
-  group,
   heading,
   next,
   openGuided,
+  openOption,
+  option,
+  panel,
   progress,
   setClock,
   stepHeading,
@@ -34,9 +38,14 @@ const NOTE = [
   'Ask the card company how you can get your balance out and what each way costs. Asking early gives you time to decide.',
   'If you know of a fee, you can add it as a cost.',
 ]
+const GREEN = 'rgb(49, 94, 72)'
+const RULE = 'rgb(203, 211, 204)'
 const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
 const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
+const fill = (page: Page, label: string) => option(page, label).evaluate((el) => getComputedStyle(el).backgroundColor)
+const answered = (page: Page, count: number) =>
+  expect(page.getByText(`${count} answered`, { exact: true })).toBeVisible()
 const ringOf = (page: Page, label: string) =>
   page
     .getByRole('button', { name: new RegExp(`^${label}`) })
@@ -55,8 +64,8 @@ const ringOf = (page: Page, label: string) =>
     })
 const key = (page: Page) => page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')
 
-test('GB1 Dana-like answers reach the money picture, and Enter then adds the rest of Dana', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start and GB17 the picture')
+test('QB1 Dana-like answers reach the money picture, and Enter then adds the rest of Dana', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start and QB13 the picture')
   await openGuided(page)
   await answerDanaLike(page)
   const lines = page.getByRole('listitem')
@@ -94,25 +103,420 @@ test('GB1 Dana-like answers reach the money picture, and Enter then adds the res
   await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText(`${MINUS}$7 short`)
 })
 
-test('GB2 Back and Next keep the answers', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+test('QB2 the options sit in one row, one panel opens at a time, and the advisory comes first', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await page.setViewportSize({ width: 1280, height: 800 })
   await openGuided(page)
   await next(page)
-  await box(page, 'Cash').check()
+  const labels = ['Release card', 'Cash', 'Bank account']
+  const tops = async () =>
+    Promise.all(labels.map(async (label) => Math.round((await option(page, label).boundingBox())?.y ?? -1)))
+  expect(new Set(await tops()).size).toBe(1)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(new Set(await tops()).size).toBeGreaterThan(1)
+  for (const label of labels) {
+    await expect(option(page, label)).toHaveAttribute('aria-expanded', 'false')
+  }
+  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(0)
+  // WebKit does not focus a button on a click, so the button is focused first and pressed with the keyboard.
+  await option(page, 'Release card').focus()
+  await page.keyboard.press('Enter')
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
+  await expect(option(page, 'Release card')).toBeFocused()
+  const controlled = await option(page, 'Release card').getAttribute('aria-controls')
+  await expect(page.locator(`fieldset[id="${controlled}"]`)).toHaveCount(1)
+  const first = panel(page, 'Release card').locator(':scope > :first-child')
+  await expect(first.locator('p')).toHaveText(NOTE)
+  await expect(page.locator('main a')).toHaveCount(0)
+  await expect(page.locator('main')).not.toContainText(/\(\d{3}\)|\d{3}-\d{4}/)
+  await option(page, 'Cash').click()
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'false')
+  await expect(option(page, 'Cash')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(1)
+  await option(page, 'Cash').click()
+  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(0)
+})
+
+test('QB3 an option with information turns green with a check mark, and the others share one colour for hover and pressed', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Release card')
+  await typeAmount(page, 'Money on my release card', '140')
+  await openOption(page, 'Cash')
+  await expect(option(page, 'Release card')).toHaveAccessibleName('Release card has answers')
+  expect(await fill(page, 'Release card')).toBe(GREEN)
+  await expect(option(page, 'Release card')).toContainText('✓')
+  await expect(option(page, 'Release card').locator('[aria-hidden="true"]')).toHaveText('✓')
+  // Cash is open with nothing typed: it is not an answer, and it is not green.
+  await expect(option(page, 'Cash')).toHaveAccessibleName('Cash')
+  expect(await fill(page, 'Cash')).not.toBe(GREEN)
+  await next(page)
+  await openOption(page, 'Food')
+  expect(await fill(page, 'Food')).not.toBe(GREEN)
+  await expect(option(page, 'Food')).toHaveAccessibleName('Food')
+  await back(page)
+  await option(page, 'Cash').click()
   await typeAmount(page, 'Cash', '40')
+  expect(await fill(page, 'Cash')).toBe(GREEN)
+  // Hover and pressed on an option that holds nothing share one colour.
+  await option(page, 'Bank account').hover()
+  expect(await fill(page, 'Bank account')).toBe(RULE)
+  await page.mouse.down()
+  expect(await fill(page, 'Bank account')).toBe(RULE)
+  await page.mouse.up()
+  // An answered option stays green under hover and pressed, and while its panel is open.
+  await option(page, 'Release card').hover()
+  expect(await fill(page, 'Release card')).toBe(GREEN)
+  await page.mouse.down()
+  expect(await fill(page, 'Release card')).toBe(GREEN)
+  await page.mouse.up()
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
+  expect(await fill(page, 'Release card')).toBe(GREEN)
+  // It stays green after Next and Back.
   await next(page)
   await back(page)
-  await expect(box(page, 'Cash')).toBeChecked()
-  await expect(amountIn(page, 'Cash')).toHaveValue('40')
+  expect(await fill(page, 'Release card')).toBe(GREEN)
+  expect(await fill(page, 'Cash')).toBe(GREEN)
+})
+
+test('QB4 Remove clears an option, closes its panel and returns focus to its button', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await next(page)
+  await answered(page, 0)
+  await openOption(page, 'Release card')
+  await typeAmount(page, 'Money on my release card', '140')
+  await press(page, 'Add a card fee')
+  await answered(page, 1)
+  await page.getByRole('button', { name: 'Remove Release card', exact: true }).click()
+  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(0)
+  await expect(option(page, 'Release card')).toBeFocused()
+  await expect(option(page, 'Release card')).toHaveAccessibleName('Release card')
+  expect(await fill(page, 'Release card')).not.toBe(GREEN)
+  await answered(page, 0)
+  await option(page, 'Release card').click()
+  await expect(amount(page, 'Money on my release card')).toHaveValue('')
+  await expect(page.getByRole('group', { name: /^Release card fee/ })).toHaveCount(0)
+  // Remove on an option that holds nothing does the same and changes nothing.
+  await option(page, 'Bank account').click()
+  await page.getByRole('button', { name: 'Remove Bank account', exact: true }).click()
+  await expect(option(page, 'Bank account')).toBeFocused()
+  await answered(page, 0)
+})
+
+test('QB5 "Add a card fee" adds a fee any number of times, and the fees reach Enter as card-only costs', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Release card')
+  await press(page, 'Add a card fee')
+  const fees = page.getByRole('group', { name: /^Release card fee/ })
+  await expect(fees).toHaveCount(1)
+  await expect(fees.first()).toHaveAccessibleName('Release card fee')
+  await expect(fees.first().getByRole('group', { name: 'Amount', exact: true })).toBeVisible()
+  await expect(fees.first().getByRole('radiogroup', { name: 'How often', exact: true })).toBeVisible()
+  await expect(fees.first().getByRole('button', { name: 'Remove this fee', exact: true })).toBeVisible()
+  await expect(fees.first().getByLabel('Amount in dollars')).toBeFocused()
+  await press(page, 'Add a card fee')
+  await expect(page.getByRole('group', { name: 'Release card fee, 1 of 2', exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Release card fee, 2 of 2', exact: true })).toBeVisible()
+  await fillCost(page.getByRole('group', { name: 'Release card fee, 1 of 2', exact: true }), {
+    unknown: true,
+    often: 'Once, on a date',
+    date: '2026-12-02',
+  })
+  await fillCost(page.getByRole('group', { name: 'Release card fee, 2 of 2', exact: true }), {
+    amount: '3',
+    often: 'Every month',
+    date: '2026-12-20',
+  })
+  await page
+    .getByRole('group', { name: 'Release card fee, 1 of 2', exact: true })
+    .getByRole('button', {
+      name: 'Remove this fee',
+      exact: true,
+    })
+    .click()
+  await expect(fees).toHaveCount(1)
+  await expect(fees.first()).toHaveAccessibleName('Release card fee')
+  await expect(page.getByRole('button', { name: 'Add a card fee', exact: true })).toBeFocused()
+  await press(page, 'Add a card fee')
+  await expect(fees).toHaveCount(2)
+  await fillCost(page.getByRole('group', { name: 'Release card fee, 2 of 2', exact: true }), {
+    amount: '2',
+    often: 'Every day',
+    first: 'Day 3, Thu Dec 3',
+  })
+  for (let at = 0; at < 4; at += 1) await next(page)
+  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
+  await press(page, 'See my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'Change my money and costs')
+  await expect(page.getByRole('button', { name: /^Remove Release card fee/ })).toHaveCount(2)
+  await expect(
+    page.getByText(/^\$3; Every month on the 20th, from Sun Dec 20, 2026;.*Can be paid by: Card only/),
+  ).toBeVisible()
+  await expect(
+    page.getByText(/^\$2; Every day from Day 3, Thu Dec 3 through plan end;.*Can be paid by: Card only/),
+  ).toBeVisible()
+})
+
+test('QB6 Add another cost takes a name, and can be added more than once', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '100')
+  await next(page)
+  await openOption(page, 'Add another cost')
+  await fillCost(panel(page, 'Add another cost').getByRole('group', { name: 'Cost', exact: true }), {
+    name: 'Laundry',
+    amount: '5',
+    often: 'Every day',
+    first: DAY_1,
+    way: 'Cash only',
+  })
+  await press(page, 'Add one more cost')
+  const second = page.getByRole('group', { name: 'Cost, 2 of 2', exact: true })
+  await expect(page.getByRole('group', { name: 'Cost, 1 of 2', exact: true })).toBeVisible()
+  await expect(second.getByLabel('What it is', { exact: true })).toBeFocused()
+  await fillCost(second, {
+    name: 'Transit pass',
+    amount: '20',
+    often: 'Every month',
+    date: '2026-12-15',
+    way: 'Cash only',
+  })
+  await expect(option(page, 'Add another cost')).toHaveAccessibleName('Add another cost has answers')
+  for (let at = 0; at < 3; at += 1) await next(page)
+  await expect(
+    page.getByRole('listitem').filter({ hasText: /^Laundry: \$5; Every day from Day 1, Tue Dec 1 through plan end;/ }),
+  ).toHaveCount(1)
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: /^Transit pass: \$20; Every month on the 15th, from Tue Dec 15, 2026;/ }),
+  ).toHaveCount(1)
+  await press(page, 'See my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'Change my money and costs')
+  await expect(page.getByText(/^\$5; Every day from Day 1, Tue Dec 1 through plan end;/)).toBeVisible()
+  await expect(page.getByText(/^\$20; Every month on the 15th, from Tue Dec 15, 2026;/)).toBeVisible()
+})
+
+test('QO11 and QO12 Remove this cost blanks the last item and drops one of two, with focus on the Add button', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await toStep(page, 3, 'Everyday costs')
+  await openOption(page, 'Add another cost')
+  const cost = page.getByRole('group', { name: 'Cost', exact: true })
+  await fillCost(cost, { name: 'Laundry' })
+  await expect(option(page, 'Add another cost')).toHaveAccessibleName('Add another cost has answers')
+  await cost.getByRole('button', { name: 'Remove this cost', exact: true }).click()
+  await expect(cost.getByLabel('What it is', { exact: true })).toHaveValue('')
+  await expect(option(page, 'Add another cost')).toHaveAccessibleName('Add another cost')
+  await answered(page, 0)
+  await press(page, 'Add one more cost')
+  await fillCost(page.getByRole('group', { name: 'Cost, 1 of 2', exact: true }), { name: 'First' })
+  await fillCost(page.getByRole('group', { name: 'Cost, 2 of 2', exact: true }), { name: 'Second' })
+  await page
+    .getByRole('group', { name: 'Cost, 1 of 2', exact: true })
+    .getByRole('button', { name: 'Remove this cost', exact: true })
+    .click()
+  await expect(
+    page.getByRole('group', { name: 'Cost', exact: true }).getByLabel('What it is', { exact: true }),
+  ).toHaveValue('Second')
+  await expect(page.getByRole('button', { name: 'Add one more cost', exact: true })).toBeFocused()
+})
+
+test('QO13 the income options open one at a time and Remove clears one', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await toStep(page, 5, 'Income')
+  await openOption(page, 'Pay from a job')
+  await fillIncome(panel(page, 'Pay from a job'), { amount: '70' })
+  await expect(option(page, 'Pay from a job')).toHaveAccessibleName('Pay from a job has answers')
+  await option(page, 'Unemployment').click()
+  await expect(option(page, 'Pay from a job')).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('fieldset[id^="g:panel:"]')).toHaveCount(1)
+  await option(page, 'Pay from a job').click()
+  await page.getByRole('button', { name: 'Remove Pay from a job', exact: true }).click()
+  await expect(option(page, 'Pay from a job')).toBeFocused()
+  await expect(option(page, 'Pay from a job')).toHaveAccessibleName('Pay from a job')
+  await answered(page, 0)
+})
+
+test('QF4 a fee with only an amount is refused at Next on step 2, with focus on How often', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start and its error')
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Release card')
+  await press(page, 'Add a card fee')
+  await fillCost(page.getByRole('group', { name: 'Release card fee', exact: true }), { amount: '2' })
+  await next(page)
+  await expect(page.getByText('Choose how often.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  await expect(progress(page)).toHaveText('Step 2 of 6')
+  await expect(
+    page.getByRole('radiogroup', { name: 'How often', exact: true }).getByRole('radio').first(),
+  ).toBeFocused()
+  await fillCost(page.getByRole('group', { name: 'Release card fee', exact: true }), {
+    often: 'Once, on a date',
+  })
+  await next(page)
+  await expect(page.getByText('Choose the date.', { exact: true })).toBeVisible()
+})
+
+test('QB15 an option whose panel is closed says it needs a change, and the marker goes when the field is fixed', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start and its error')
+  await openGuided(page)
+  await toStep(page, 3, 'Everyday costs')
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { amount: '6' })
+  await openOption(page, 'Bus or transport')
+  await fillCost(panel(page, 'Bus or transport'), { amount: '4' })
+  await next(page)
+  await expect(page.getByText('4 things to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  // The first error's panel opens. The other option is closed and says it needs a change, in words and in its name.
+  await expect(option(page, 'Food')).toHaveAttribute('aria-expanded', 'true')
+  await expect(option(page, 'Bus or transport')).toHaveAttribute('aria-expanded', 'false')
+  await expect(option(page, 'Bus or transport')).toContainText('Needs a change')
+  await expect(option(page, 'Bus or transport')).toHaveAccessibleName(/^Bus or transport.*Needs a change$/)
+  await expect(option(page, 'Food')).toContainText('Needs a change')
+  await fillCost(panel(page, 'Food'), { often: 'Every day', first: DAY_1, way: 'Cash only' })
+  await expect(option(page, 'Food')).not.toContainText('Needs a change')
+  await expect(option(page, 'Bus or transport')).toContainText('Needs a change')
+  await option(page, 'Bus or transport').click()
+  await fillCost(panel(page, 'Bus or transport'), { often: 'Every day', first: DAY_1, way: 'Cash only' })
+  await expect(option(page, 'Bus or transport')).not.toContainText('Needs a change')
+  await next(page)
+  await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
+})
+
+test('QB7 bills ask for a due date and Repeats every month or Just once, and Phone and Rent are under Payments I owe', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '1000')
+  await next(page)
+  await expect(option(page, 'Phone')).toHaveCount(0)
+  await expect(option(page, 'Rent or housing')).toHaveCount(0)
+  await expect(option(page, 'Add another bill')).toHaveCount(0)
+  await next(page)
+  await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
+  for (const label of [
+    'Rent or housing',
+    'Phone',
+    'Child support',
+    'Collection payment',
+    'Credit card bill',
+    'Add another bill',
+  ])
+    await expect(option(page, label)).toBeVisible()
+  await openOption(page, 'Rent or housing')
+  await expect(
+    panel(page, 'Rent or housing').getByRole('radio', { name: 'Repeats every month', exact: true }),
+  ).toBeChecked()
+  await expect(panel(page, 'Rent or housing').getByLabel('Due date', { exact: true })).toHaveAttribute('type', 'date')
+  await expect(panel(page, 'Rent or housing').getByText('Choose the next day it is due.')).toBeVisible()
+  await fillBill(panel(page, 'Rent or housing'), { amount: '600', due: '2026-12-05', way: 'Cash only' })
+  await openOption(page, 'Phone')
+  await fillBill(panel(page, 'Phone'), { amount: '40', due: '2026-12-12', way: 'Cash only' })
+  await openOption(page, 'Child support')
+  await expect(panel(page, 'Child support').getByRole('radio', { name: 'Just once', exact: true })).toBeChecked()
+  await fillBill(panel(page, 'Child support'), { amount: '50', due: '2026-12-05', way: 'Cash only' })
+  await openOption(page, 'Add another bill')
+  await fillBill(panel(page, 'Add another bill'), {
+    name: 'Storage unit',
+    amount: '35',
+    due: '2026-12-20',
+    repeats: 'Repeats every month',
+    way: 'Cash only',
+  })
+  // The due date is kept across Next and Back.
+  await next(page)
+  await back(page)
+  await openOption(page, 'Rent or housing')
+  await expect(panel(page, 'Rent or housing').getByLabel('Due date', { exact: true })).toHaveValue('2026-12-05')
   await next(page)
   await next(page)
+  const lines = page.getByRole('listitem')
+  await expect(
+    lines.filter({
+      hasText:
+        /^Rent or housing: \$600; Every month on the 5th, from Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Another bill$/,
+    }),
+  ).toHaveCount(1)
+  await expect(
+    lines.filter({ hasText: /^Phone: \$40; Every month on the 12th, from Day 12, Sat Dec 12;/ }),
+  ).toHaveCount(1)
+  await expect(
+    lines.filter({
+      hasText:
+        /^Child support: \$50; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Court-ordered payment$/,
+    }),
+  ).toHaveCount(1)
+  await expect(
+    lines.filter({ hasText: /^Storage unit: \$35; Every month on the 20th, from Sun Dec 20, 2026;/ }),
+  ).toHaveCount(1)
+  await press(page, 'See my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'Change my money and costs')
+  await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
+  await expect(page.getByText(/^\$50; One day: Day 5, Sat Dec 5;.*Kind: Court-ordered payment$/)).toBeVisible()
+  // The calendar needs a wide page: at the width of a phone with this many costs the picture shows a list.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(day(page, 'Day 5, Sat Dec 5')).toHaveAccessibleName(
+    new RegExp(
+      `^Day 5, Sat Dec 5, money left .*one-off cost: Child support ${MINUS}\\$50.*monthly cost: Rent or housing ${MINUS}\\$600`,
+    ),
+  )
+  await expect(page.getByRole('button', { name: /Prepare a request for Child support/ })).toHaveCount(0)
+})
+
+test('QB8 Back and Next keep the answers, and put focus on the step heading', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
   await next(page)
-  await expect(stepHeading(page, 'Income')).toBeFocused()
-  for (const text of ['Step 4 of 6', 'Step 3 of 6', 'Step 2 of 6', 'Step 1 of 6']) {
-    await back(page)
-    await expect(progress(page)).toHaveText(text)
-  }
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '40')
+  await next(page)
+  await next(page)
+  await back(page)
+  await back(page)
+  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await expect(progress(page)).toHaveText('Step 2 of 6')
+  expect(await fill(page, 'Cash')).toBe(GREEN)
+  await answered(page, 1)
+  await option(page, 'Cash').click()
+  await expect(amount(page, 'Cash')).toHaveValue('40')
+  await back(page)
+  await expect(progress(page)).toHaveText('Step 1 of 6')
   await expect(stepHeading(page, 'Taking stock')).toBeFocused()
+  await expect(page.locator('main output')).toHaveCount(1)
+  await expect(page.locator('main output')).not.toContainText('answered')
   await back(page)
   await expect(heading(page, 'What do you need today?')).toBeVisible()
 })
@@ -121,7 +525,7 @@ test('GB3 Skip to entering my money opens an empty Enter, and the browser Back r
   page,
   a11y,
 }) => {
-  a11y.notApplicable('GB8 checks the guided start and B1 the entry screen')
+  a11y.notApplicable('QB10 checks the guided start and B1 the entry screen')
   await openGuided(page)
   await press(page, 'Skip to entering my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
@@ -136,13 +540,16 @@ test('GB3 Skip to entering my money opens an empty Enter, and the browser Back r
 test('GB4 I do not know answers are kept as unknown and never read as zero', async ({ page, a11y }) => {
   await openGuided(page)
   await next(page)
-  await box(page, 'Cash').check()
-  await group(page, 'Cash').getByRole('checkbox', { name: "I don't know" }).check()
-  await box(page, 'Release card').check()
-  await group(page, 'Money on my release card').getByRole('checkbox', { name: "I don't know" }).check()
+  await openOption(page, 'Cash')
+  await panel(page, 'Cash').getByRole('checkbox', { name: "I don't know" }).check()
+  await openOption(page, 'Release card')
+  await panel(page, 'Release card')
+    .getByRole('group', { name: 'Money on my release card', exact: true })
+    .getByRole('checkbox', { name: "I don't know" })
+    .check()
   await next(page)
-  await box(page, 'Food').check()
-  await fillCost(page, 'Food', { unknown: true, when: 'One day', day: 'Day 2, Wed Dec 2', way: 'Cash only' })
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { unknown: true, often: 'Once, on a date', date: '2026-12-02', way: 'Cash only' })
   await next(page)
   await next(page)
   await next(page)
@@ -152,56 +559,27 @@ test('GB4 I do not know answers are kept as unknown and never read as zero', asy
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(page.locator('main')).not.toContainText('$0')
   await press(page, 'Change my money and costs')
-  await expect(group(page, 'Cash').getByRole('checkbox', { name: "I don't know" })).toBeChecked()
   await expect(amountIn(page, 'Cash')).toBeDisabled()
-  await expect(group(page, 'Money on my release card').getByRole('checkbox', { name: "I don't know" })).toBeChecked()
   await expect(amountIn(page, 'Money on my release card')).toBeDisabled()
   await expect(page.getByText(/^I don't know; One day: Day 2, Wed Dec 2;/)).toBeVisible()
 })
 
-test('GB5 the release card note, the fee group and an unchosen box that keeps what was typed', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('GB8 checks the guided start')
+test('QB13a Child support is a court-ordered payment and no request is offered for it', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await next(page)
-  await box(page, 'Release card').check()
-  for (const line of NOTE) await expect(page.getByText(line, { exact: true })).toBeVisible()
-  await expect(page.locator('main a')).toHaveCount(0)
-  await expect(page.locator('main')).not.toContainText(/\(\d{3}\)|\d{3}-\d{4}/)
-  await press(page, 'Add a card fee')
-  const fee = group(page, 'Release card fee')
-  await expect(fee.getByRole('group', { name: 'Amount', exact: true })).toBeVisible()
-  await expect(fee.getByRole('radiogroup', { name: 'When', exact: true })).toBeVisible()
-  await expect(fee.getByRole('button', { name: 'Remove this fee', exact: true })).toBeVisible()
-  await fillCost(page, 'Release card fee', { amount: '2', when: 'One day', day: 'Day 2, Wed Dec 2' })
-  await box(page, 'Release card').uncheck()
-  for (const line of NOTE) await expect(page.getByText(line, { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Add a card fee', exact: true })).toHaveCount(0)
-  await expect(group(page, 'Release card fee')).toHaveCount(0)
-  await box(page, 'Release card').check()
-  await expect(group(page, 'Release card fee')).toBeVisible()
-  await expect(group(page, 'Release card fee').getByLabel('Amount in dollars')).toHaveValue('2')
-  await a11y.check('guided/empty')
-})
-
-test('GB6 Child support is a court-ordered payment and no request is offered for it', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start')
-  await openGuided(page)
-  await next(page)
-  await box(page, 'Cash').check()
+  await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '100')
   await next(page)
   await next(page)
-  await box(page, 'Child support').check()
+  await openOption(page, 'Child support')
   await expect(
     page.getByText(
       'Child support is listed as a court-ordered payment. This site does not prepare a request to move it.',
       { exact: true },
     ),
   ).toBeVisible()
-  await fillCost(page, 'Child support', { amount: '50', when: 'One day', day: 'Day 5, Sat Dec 5', way: 'Cash only' })
+  await fillBill(panel(page, 'Child support'), { amount: '50', due: '2026-12-05', way: 'Cash only' })
   await next(page)
   await next(page)
   await press(page, 'See my money picture')
@@ -212,28 +590,44 @@ test('GB6 Child support is a court-ordered payment and no request is offered for
   await expect(page.getByRole('button', { name: 'Remove Child support', exact: true })).toBeVisible()
 })
 
-test('GB7 under the privacy guard, nothing typed leaves the page, in any step', async ({ page, guard, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+test('QB9 under the privacy guard, nothing typed leaves the page, in any step', async ({ page, guard, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   const origin = page.url()
   const lengthAtStart = await page.evaluate(() => history.length)
   expect(await entryState(page)).toEqual({ app: true, screen: 'guided', load: expect.stringMatching(HEX16) })
   await next(page)
-  await box(page, 'Cash').check()
+  await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '731.19')
-  await box(page, 'Release card').check()
+  await openOption(page, 'Release card')
   await typeAmount(page, 'Money on my release card', '268.43')
   await page
     .getByRole('radiogroup', { name: 'Card access', exact: true })
     .getByRole('radio', { name: 'Available', exact: true })
     .check()
+  await press(page, 'Add a card fee')
+  await fillCost(page.getByRole('group', { name: 'Release card fee', exact: true }), {
+    amount: '38.27',
+    often: 'Once, on a date',
+    date: '2026-12-09',
+  })
   await guard.check()
   expect(page.url()).toBe(origin)
   await next(page)
+  await openOption(page, 'Add another cost')
+  await fillCost(panel(page, 'Add another cost').getByRole('group', { name: 'Cost', exact: true }), {
+    name: 'Zq Locker',
+    amount: '9',
+    often: 'Once, on a date',
+    date: '2027-02-03',
+    way: 'Cash only',
+  })
   await next(page)
+  await openOption(page, 'Rent or housing')
+  await fillBill(panel(page, 'Rent or housing'), { amount: '598.61', due: '2026-12-09', way: 'Cash only' })
   await next(page)
-  await box(page, 'Pay from a job').check()
-  await fillIncome(page, 'Pay from a job', { amount: '412.77', how: 'Cash' })
+  await openOption(page, 'Pay from a job')
+  await fillIncome(panel(page, 'Pay from a job'), { amount: '412.77', how: 'Cash' })
   await guard.check()
   expect(page.url()).toBe(origin)
   expect(await page.evaluate(() => history.length)).toBe(lengthAtStart)
@@ -252,26 +646,31 @@ test('GB7 under the privacy guard, nothing typed leaves the page, in any step', 
   await a11y.check('picture/filled')
 })
 
-test('GB8 the guided start passes axe empty, filled and with an error', async ({ page, a11y }) => {
+test('QB10 the guided start passes axe empty, filled and with an error', async ({ page, a11y }) => {
   test.slow()
   await openGuided(page)
   await next(page)
+  await openOption(page, 'Release card')
   await a11y.check('guided/empty')
-  await box(page, 'Cash').check()
-  await typeAmount(page, 'Cash', '40')
-  await box(page, 'Release card').check()
   await typeAmount(page, 'Money on my release card', '140')
   await page
     .getByRole('radiogroup', { name: 'Card access', exact: true })
     .getByRole('radio', { name: 'Available', exact: true })
     .check()
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '40')
   await next(page)
-  await box(page, 'Food').check()
-  await fillCost(page, 'Food', { amount: '6', when: 'Every day', first: DAY_1, way: 'Cash or card' })
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { amount: '6', often: 'Every day', first: DAY_1, way: 'Cash or card' })
   await next(page)
+  await openOption(page, 'Rent or housing')
+  await fillBill(panel(page, 'Rent or housing'), { amount: '600', due: '2026-12-05', way: 'Cash only' })
+  await openOption(page, 'Phone')
+  await expect(option(page, 'Rent or housing')).toHaveAccessibleName('Rent or housing has answers')
+  await a11y.check('guided/filled')
   await next(page)
-  await box(page, 'Pay from a job').check()
-  await fillIncome(page, 'Pay from a job', {
+  await openOption(page, 'Pay from a job')
+  await fillIncome(panel(page, 'Pay from a job'), {
     expected: 'Day 13, Sun Dec 13',
     amount: '70',
     usable: 'Day 13, Sun Dec 13',
@@ -283,20 +682,84 @@ test('GB8 the guided start passes axe empty, filled and with an error', async ({
   await back(page)
   await back(page)
   await back(page)
-  await box(page, 'Bus or transport').check()
+  await back(page)
+  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await openOption(page, 'Release card')
+  await press(page, 'Add a card fee')
+  await fillCost(page.getByRole('group', { name: 'Release card fee', exact: true }), { amount: '2' })
   await next(page)
-  await next(page)
-  await next(page)
-  await press(page, 'See my money picture')
-  await expect(stepHeading(page, 'Everyday costs')).toBeVisible()
-  await expect(
-    group(page, 'Bus or transport').getByRole('radiogroup', { name: 'When', exact: true }).getByRole('radio').first(),
-  ).toBeFocused()
+  await expect(page.getByText('Choose how often.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
   await a11y.check('guided/error')
 })
 
-test('GB9 every step fits 320 wide with every box chosen, and no control is under 44 by 44', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+test('QB11 Renee-like answers reach the PRD figures after No card', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start and QB13 the picture')
+  await openGuided(page)
+  await next(page)
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '150')
+  await next(page)
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { amount: '10', often: 'Every day', first: DAY_1, way: 'Cash only' })
+  await next(page)
+  await openOption(page, 'Credit card bill')
+  await expect(panel(page, 'Credit card bill').getByRole('radio', { name: 'Just once', exact: true })).toBeChecked()
+  await fillBill(panel(page, 'Credit card bill'), { amount: '40', due: '2026-12-09', way: 'Cash only' })
+  await expect(
+    panel(page, 'Credit card bill').getByRole('group', { name: 'Minimum payment', exact: true }),
+  ).toBeVisible()
+  await next(page)
+  await next(page)
+  await press(page, 'See my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'Change my money and costs')
+  await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(day(page, 'Day 9, Wed Dec 9')).toHaveAccessibleName(
+    /^Day 9, Wed Dec 9, money left \$20(, one-off cost: Credit card bill −\$40)?$/,
+  )
+  await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(`Day 13, Sun Dec 13, money left ${MINUS}$20 short`)
+  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(`Day 14, Mon Dec 14, money left ${MINUS}$30 short`)
+  await expect(rowOf(page, 'First short day: Day 12, Sat Dec 12')).toContainText(`${MINUS}$10 short`)
+})
+
+test('QB12 by keyboard alone: an option opens with Space, the fields can be typed in, and Enter presses Next', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
+  await openGuided(page)
+  await pressTab(page)
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeFocused()
+  await pressTab(page)
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(stepHeading(page, 'What I have')).toBeFocused()
+  await pressTab(page)
+  await expect(option(page, 'Release card')).toBeFocused()
+  const ring = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement ?? document.body)
+    return { style: style.outlineStyle, width: style.outlineWidth }
+  })
+  expect(ring).toEqual({ style: 'solid', width: '3px' })
+  await page.keyboard.press('Space')
+  await expect(option(page, 'Release card')).toHaveAttribute('aria-expanded', 'true')
+  await expect(option(page, 'Release card')).toBeFocused()
+  // The panel follows its button in the page, so one Tab goes from the open button into its first field.
+  await pressTab(page)
+  await expect(amount(page, 'Money on my release card')).toBeFocused()
+  await page.keyboard.type('140')
+  await expect(amount(page, 'Money on my release card')).toHaveValue('140')
+  await expect(option(page, 'Release card')).toHaveAccessibleName('Release card has answers')
+})
+
+test('QB12b every step fits 320 wide with every option answered, and no control is under 44 by 44', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start')
   await page.setViewportSize({ width: 320, height: 640 })
   await openGuided(page)
   const small = (): Promise<string[]> =>
@@ -313,37 +776,95 @@ test('GB9 every step fits 320 wide with every box chosen, and no control is unde
         if (rect.width < 44 || rect.height < 44)
           found.push(`${element.tagName} ${Math.round(rect.width)}x${Math.round(rect.height)}`)
       }
+      const clipped = [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1)
+      if (clipped.length > 0) found.push(`clipped option: ${clipped[0]?.textContent ?? ''}`)
       return found
     })
   expect(await small()).toEqual([])
+  const scope = (label: string) => panel(page, label)
+  const bill = { amount: '5', due: '2026-12-05', way: 'Cash only' }
+  const cost = { amount: '6', often: 'Every day', first: DAY_1, way: 'Cash only' }
+  const measured = async (label: string): Promise<void> => {
+    expect(await small(), label).toEqual([])
+  }
+  // Every option is answered before the page is measured, so the check mark and the open and answered borders are drawn.
   await next(page)
-  for (const label of ['Release card', 'Cash', 'Bank account']) await box(page, label).check()
+  await openOption(page, 'Release card')
+  await typeAmount(page, 'Money on my release card', '140')
   await press(page, 'Add a card fee')
-  await expect(progress(page)).toBeVisible()
-  await expect(stepHeading(page, 'What I have')).toBeVisible()
-  expect(await small()).toEqual([])
+  await press(page, 'Add a card fee')
+  await measured('release card')
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '1')
+  await measured('cash')
+  await openOption(page, 'Bank account')
+  await scope('Bank account').getByRole('checkbox', { name: 'I have a bank account', exact: true }).check()
+  await measured('bank')
   await next(page)
-  for (const label of ['Food', 'Bus or transport', 'Phone', 'Rent or housing', 'Other bill'])
-    await box(page, label).check()
-  expect(await small()).toEqual([])
+  await openOption(page, 'Food')
+  await fillCost(scope('Food'), cost)
+  await measured('food')
+  await openOption(page, 'Bus or transport')
+  await fillCost(scope('Bus or transport'), cost)
+  await measured('transport')
+  await openOption(page, 'Add another cost')
+  await fillCost(page.getByRole('group', { name: 'Cost', exact: true }), { name: 'Laundry', ...cost })
+  await press(page, 'Add one more cost')
+  await measured('added cost')
   await next(page)
-  for (const label of ['Child support', 'Collection payment', 'Credit card bill']) await box(page, label).check()
-  expect(await small()).toEqual([])
+  for (const label of ['Rent or housing', 'Phone', 'Child support', 'Collection payment', 'Credit card bill']) {
+    await openOption(page, label)
+    await fillBill(scope(label), bill)
+    await measured(label)
+  }
+  await openOption(page, 'Add another bill')
+  await fillBill(page.getByRole('group', { name: 'Bill', exact: true }), { name: 'Locker', ...bill })
+  await measured('added bill')
   await next(page)
   for (const label of ['Pay from a job', 'Social Security or disability', 'Unemployment', 'Other income']) {
-    await box(page, label).check()
+    await openOption(page, label)
+    await fillIncome(scope(label), { amount: '5' })
+    await measured(label)
   }
-  expect(await small()).toEqual([])
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeVisible()
   expect(await small()).toEqual([])
+})
+
+test('QB14 the plan line is two lines on step 2, the second muted and at the size of a hint', async ({
+  page,
+  a11y,
+}) => {
+  await openGuided(page)
+  await next(page)
+  for (const size of [
+    { width: 320, height: 640 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size)
+    const lead = page.getByText('Day 1 is today, the day you count this money.', { exact: true })
+    const hint = page.getByText('You can change it afterwards with Change my money and costs.', { exact: true })
+    await expect(lead).toBeVisible()
+    await expect(hint).toBeVisible()
+    const [leadBox, hintBox] = [await lead.boundingBox(), await hint.boundingBox()]
+    expect((hintBox?.y ?? 0) > (leadBox?.y ?? 0) + (leadBox?.height ?? 0) - 1).toBe(true)
+    const colours = await Promise.all([lead, hint].map((p) => p.evaluate((el) => getComputedStyle(el).color)))
+    expect(colours).toEqual(['rgb(25, 36, 31)', 'rgb(83, 99, 90)'])
+    expect(await lead.evaluate((el) => el.tagName)).toBe('P')
+    expect(await hint.evaluate((el) => el.tagName)).toBe('P')
+    expect(await hint.evaluate((el) => el.closest('output, [aria-live]') === null)).toBe(true)
+    expect(await lead.evaluate((el) => el.closest('output, [aria-live]') === null)).toBe(true)
+    const sizes = await Promise.all([hint].map((p) => p.evaluate((el) => getComputedStyle(el).fontSize)))
+    expect(sizes).toEqual(['16px'])
+  }
+  await a11y.check('guided/empty')
 })
 
 test('GB10 Next and Back put focus on the step heading, and the progress line is the one live region', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+  a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await next(page)
   await expect(stepHeading(page, 'What I have')).toBeFocused()
@@ -361,7 +882,7 @@ test('GB10 Next and Back put focus on the step heading, and the progress line is
 })
 
 test('GB11 with work in the session, Work on my money opens Enter and not the guided start', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+  a11y.notApplicable('QB10 checks the guided start')
   await setClock(page)
   await page.goto('/')
   await press(page, 'Try a fictional example')
@@ -397,77 +918,62 @@ async function typeDanaThroughEnter(page: Page): Promise<void> {
   })
 }
 
-test('GB12 by keyboard alone: Space chooses a box, the fields can be typed in, and Enter presses Next', async ({
+test("QB13 an unanswered cost stops Next on its own step, with Enter's words, and answering it lets it go on", async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('GB8 checks the guided start')
-  await openGuided(page)
-  await pressTab(page)
-  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(stepHeading(page, 'What I have')).toBeFocused()
-  const boxes: string[] = []
-  for (let presses = 0; presses < 12; presses += 1) {
-    await pressTab(page)
-    const name = await page.evaluate(() => {
-      const active = document.activeElement
-      return active instanceof HTMLInputElement ? (active.labels?.[0]?.textContent ?? '').trim() : ''
-    })
-    boxes.push(name)
-    if (name.startsWith('Release card')) break
-  }
-  expect(boxes.at(-1)?.startsWith('Release card')).toBe(true)
-  const ring = await page.evaluate(() => {
-    const style = getComputedStyle(document.activeElement ?? document.body)
-    return { style: style.outlineStyle, width: style.outlineWidth }
-  })
-  expect(ring).toEqual({ style: 'solid', width: '3px' })
-  await page.keyboard.press('Space')
-  await expect(box(page, 'Release card')).toBeChecked()
-  await pressTab(page)
-  await page.keyboard.type('140')
-  await expect(amountIn(page, 'Money on my release card')).toHaveValue('140')
-})
-
-test("GB13 an unanswered cost stops the finish on its own step, with Enter's words, and answering it lets it finish", async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('GB8 checks the guided start and its error')
+  a11y.notApplicable('QB10 checks the guided start and its error')
   await openGuided(page)
   await next(page)
-  await box(page, 'Cash').check()
+  await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '100')
   await next(page)
-  await box(page, 'Food').check()
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { amount: '6' })
   await next(page)
-  await next(page)
-  await next(page)
-  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
-  await press(page, 'See my money picture')
-  await expect(heading(page, 'A few questions first')).toBeVisible()
   await expect(stepHeading(page, 'Everyday costs')).toBeVisible()
-  await expect(
-    page.getByText('Step 3 needs a change before your money picture can show.', { exact: true }),
-  ).toBeVisible()
-  await expect(page.getByText('2 things to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
-  await expect(page.getByText('Choose the day, or choose No date yet.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Choose how often.', { exact: true })).toBeVisible()
   await expect(page.getByText('Choose how this can be paid.', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 things to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
   await expect(progress(page)).toHaveText('Step 3 of 6')
   await expect(
-    group(page, 'Food').getByRole('radiogroup', { name: 'When', exact: true }).getByRole('radio').first(),
+    panel(page, 'Food').getByRole('radiogroup', { name: 'How often', exact: true }).getByRole('radio').first(),
   ).toBeFocused()
-  await fillCost(page, 'Food', { amount: '6', when: 'No date yet', way: 'Cash only' })
+  await fillCost(panel(page, 'Food'), { often: 'Once, on a date', dateUnknown: true, way: 'Cash only' })
   await next(page)
+  await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
   await next(page)
   await next(page)
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 })
 
+test('QE5 a due date before Day 1 is refused at the finish, on its own step, beside Due date', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('QB10 checks the guided start and its error')
+  await openGuided(page)
+  await toStep(page, 4, 'Payments I owe')
+  await openOption(page, 'Rent or housing')
+  await fillBill(panel(page, 'Rent or housing'), { amount: '600', due: '2026-11-30', way: 'Cash only' })
+  await next(page)
+  await next(page)
+  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
+  await press(page, 'See my money picture')
+  await expect(heading(page, 'A few questions first')).toBeVisible()
+  await expect(stepHeading(page, 'Payments I owe')).toBeVisible()
+  await expect(
+    page.getByText('Step 4 needs a change before your money picture can show.', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  await expect(page.getByText('This date is before Day 1. Choose Day 1 or later.', { exact: true })).toBeVisible()
+  await expect(option(page, 'Rent or housing')).toHaveAttribute('aria-expanded', 'true')
+  await expect(panel(page, 'Rent or housing').getByLabel('Due date', { exact: true })).toBeFocused()
+})
+
 test('GB14 a draft left in Enter is dropped when the guided start creates the session', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+  a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await press(page, 'Skip to entering my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
@@ -475,7 +981,7 @@ test('GB14 a draft left in Enter is dropped when the guided start creates the se
   await page.goBack()
   await expect(heading(page, 'A few questions first')).toBeVisible()
   await next(page)
-  await box(page, 'Cash').check()
+  await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '40')
   await next(page)
   await next(page)
@@ -487,55 +993,17 @@ test('GB14 a draft left in Enter is dropped when the guided start creates the se
   await expect(amountIn(page, 'Cash')).toHaveValue('$40')
 })
 
-test('GB15 Renee-like answers reach the PRD figures after No card', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start and GB17 the picture')
-  await openGuided(page)
-  await next(page)
-  await box(page, 'Cash').check()
-  await typeAmount(page, 'Cash', '150')
-  await next(page)
-  await box(page, 'Food').check()
-  await fillCost(page, 'Food', { amount: '10', when: 'Every day', first: DAY_1, way: 'Cash only' })
-  await next(page)
-  await box(page, 'Credit card bill').check()
-  await group(page, 'Credit card bill')
-    .getByRole('group', { name: 'Minimum payment', exact: true })
-    .getByLabel('Amount in dollars')
-    .fill('40')
-  await group(page, 'Credit card bill')
-    .getByLabel('Due day', { exact: true })
-    .selectOption({ label: 'Day 9, Wed Dec 9' })
-  await group(page, 'Credit card bill')
-    .getByRole('radiogroup', { name: 'Can be paid by', exact: true })
-    .getByRole('radio', { name: 'Cash only', exact: true })
-    .check()
-  await next(page)
-  await next(page)
-  await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
-  await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(day(page, 'Day 9, Wed Dec 9')).toHaveAccessibleName(
-    /^Day 9, Wed Dec 9, money left \$20(, one-off cost: Credit card bill −\$40)?$/,
-  )
-  await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(`Day 13, Sun Dec 13, money left ${MINUS}$20 short`)
-  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(`Day 14, Mon Dec 14, money left ${MINUS}$30 short`)
-  await expect(rowOf(page, 'First short day: Day 12, Sat Dec 12')).toContainText(`${MINUS}$10 short`)
-})
-
-test('GB16 two income boxes: the line under them, and the one expected first on step 6', async ({ page, a11y }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+test('GB16 two income options: the line under them, and the one expected first on step 6', async ({ page, a11y }) => {
+  a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await toStep(page, 5, 'Income')
-  await box(page, 'Pay from a job').check()
-  await fillIncome(page, 'Pay from a job', { expected: 'Day 13, Sun Dec 13', amount: '70' })
+  await openOption(page, 'Pay from a job')
+  await fillIncome(panel(page, 'Pay from a job'), { expected: 'Day 13, Sun Dec 13', amount: '70' })
   await expect(
     page.getByText('This site keeps one expected income, the one expected first. The others are not counted.'),
   ).toHaveCount(0)
-  await box(page, 'Social Security or disability').check()
-  await fillIncome(page, 'Social Security or disability', { expected: 'Day 8, Tue Dec 8', amount: '120' })
+  await openOption(page, 'Social Security or disability')
+  await fillIncome(panel(page, 'Social Security or disability'), { expected: 'Day 8, Tue Dec 8', amount: '120' })
   await expect(
     page.getByText('This site keeps one expected income, the one expected first. The others are not counted.', {
       exact: true,
@@ -547,31 +1015,31 @@ test('GB16 two income boxes: the line under them, and the one expected first on 
   await expect(items.filter({ hasText: /^Not counted: Pay from a job$/ })).toHaveCount(1)
 })
 
-/** Row GB17's journey: $100 cash, Food $10 every day from Day 1, and an income box expected and usable on a day. */
+/** Row GB17's journey: $100 cash, Food $10 every day from Day 1, and an income option expected and usable on a day. */
 async function answerRing(
   page: Page,
   income: { legend: string; amount: string | null; expected: string; typedDate?: string },
 ): Promise<void> {
   await openGuided(page)
   await next(page)
-  await box(page, 'Cash').check()
+  await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '100')
   await next(page)
-  await box(page, 'Food').check()
-  await fillCost(page, 'Food', { amount: '10', when: 'Every day', first: DAY_1, way: 'Cash only' })
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { amount: '10', often: 'Every day', first: DAY_1, way: 'Cash only' })
   await next(page)
   await next(page)
-  const { legend, amount, expected, typedDate } = income
-  await box(page, legend).check()
-  await fillIncome(page, legend, {
+  const { legend, amount: paid, expected, typedDate } = income
+  await openOption(page, legend)
+  await fillIncome(panel(page, legend), {
     expected,
-    amount: amount ?? undefined,
+    amount: paid ?? undefined,
     usable: typedDate === undefined ? expected : undefined,
     how: 'Cash',
   })
-  if (typedDate !== undefined) await group(page, legend).getByLabel('Date I expect it', { exact: true }).fill(typedDate)
-  if (amount === null) {
-    await group(page, legend)
+  if (typedDate !== undefined) await panel(page, legend).getByLabel('Date I expect it', { exact: true }).fill(typedDate)
+  if (paid === null) {
+    await panel(page, legend)
       .getByRole('group', { name: 'Amount', exact: true })
       .getByRole('checkbox', { name: "I don't know" })
       .check()
@@ -669,22 +1137,27 @@ test('GB19 a cost that needs a bank is listed on step 6 as unresolved, with the 
 }) => {
   await openGuided(page)
   await next(page)
-  await box(page, 'Cash').check()
+  await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '100')
-  await box(page, 'Bank account').check()
+  await openOption(page, 'Bank account')
+  await panel(page, 'Bank account').getByRole('checkbox', { name: 'I have a bank account', exact: true }).check()
+  await expect(option(page, 'Bank account')).toHaveAccessibleName('Bank account has answers')
   await next(page)
-  await box(page, 'Rent or housing').check()
-  await fillCost(page, 'Rent or housing', {
+  await next(page)
+  await openOption(page, 'Rent or housing')
+  await fillBill(panel(page, 'Rent or housing'), {
     amount: '20',
-    when: 'One day',
-    day: 'Day 3, Thu Dec 3',
+    due: '2026-12-03',
+    repeats: 'Just once',
     way: 'Needs a bank or another way',
   })
   await expect(page.getByText('Choose this for a bill paid from my bank account.', { exact: true })).toBeVisible()
   await next(page)
   await next(page)
-  await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
+  await expect(
+    page.getByRole('listitem').filter({ hasText: /^Bank account: not counted in cash or card$/ }),
+  ).toHaveCount(1)
   await expect(
     page.getByRole('listitem').filter({
       hasText: /^Rent or housing: \$20; One day: Day 3, Thu Dec 3; Can be paid by: Needs a bank or another way/,
@@ -697,7 +1170,7 @@ test('GB20 an Enter draft that was typed and not reviewed opens Enter again, not
   page,
   a11y,
 }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+  a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await press(page, 'Skip to entering my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
@@ -714,16 +1187,16 @@ test('GB21 after the finish nothing stays in the guided start: an emptied sessio
   page,
   a11y,
 }) => {
-  a11y.notApplicable('GB8 checks the guided start')
+  a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await next(page)
-  await box(page, 'Cash').check()
+  await openOption(page, 'Cash')
   await typeAmount(page, 'Cash', '40')
   await next(page)
   await next(page)
   await next(page)
-  await box(page, 'Pay from a job').check()
-  await fillIncome(page, 'Pay from a job', { amount: '412.77' })
+  await openOption(page, 'Pay from a job')
+  await fillIncome(panel(page, 'Pay from a job'), { amount: '412.77' })
   await next(page)
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
@@ -734,13 +1207,13 @@ test('GB21 after the finish nothing stays in the guided start: an emptied sessio
   await expect(heading(page, 'A few questions first')).toBeFocused()
   await expect(progress(page)).toHaveText('Step 1 of 6')
   await next(page)
-  await expect(box(page, 'Cash')).not.toBeChecked()
+  await expect(option(page, 'Cash')).toHaveAccessibleName('Cash')
+  await answered(page, 0)
   await next(page)
   await next(page)
   await next(page)
-  await expect(box(page, 'Pay from a job')).not.toBeChecked()
-  await box(page, 'Pay from a job').check()
+  await openOption(page, 'Pay from a job')
   await expect(
-    group(page, 'Pay from a job').getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars'),
+    panel(page, 'Pay from a job').getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars'),
   ).toHaveValue('')
 })

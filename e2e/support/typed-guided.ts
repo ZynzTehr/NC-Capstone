@@ -1,16 +1,31 @@
 // e2e/support/typed-guided.ts
 // Types the guided start through the screen, by role and name. The labels are the ones the screen shows and the closed
-// list of e2e/accessibility-fixture.ts needs no new entry: a box is a checkbox, a question is a radio group, a day is a list.
+// list of e2e/accessibility-fixture.ts needs no new entry: an option is a button, a question is a radio group, a date is a
+// date field, a day is a list.
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
 import { DAY_1, press } from './typed-dana.ts'
 
 export { DAY_1 }
+type Locator = ReturnType<Page['locator']>
 export const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 export const stepHeading = (page: Page, text: string) => page.getByRole('heading', { level: 2, name: text })
 export const progress = (page: Page) => page.locator('main output').first()
-export const group = (page: Page, name: string) => page.getByRole('group', { name, exact: true })
-export const box = (page: Page, label: string) => page.getByRole('checkbox', { name: label, exact: true })
+/** The fields an option opens, named by the option. The first match: a money group inside it can share its name. */
+export const panel = (page: Page, name: string): Locator => page.getByRole('group', { name, exact: true }).first()
+
+const escape = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** The button of an option, whether or not it says it has answers. */
+export const option = (page: Page, label: string): Locator =>
+  page.getByRole('button', { name: new RegExp(`^${escape(label)}(\\s*has answers)?(\\s*Needs a change)?$`) })
+/** Presses an option open. Pressing the one that is open would close it, so it is pressed only when it is closed. */
+export async function openOption(page: Page, label: string): Promise<void> {
+  if ((await option(page, label).getAttribute('aria-expanded')) !== 'true') await option(page, label).click()
+  await expect(option(page, label)).toHaveAttribute('aria-expanded', 'true')
+}
+/** The money box inside an open panel, by the legend of its group. */
+export const amount = (page: Page, legend: string): Locator =>
+  page.getByRole('textbox', { name: `${legend}: Amount in dollars`, exact: true })
 
 export async function setClock(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
@@ -41,78 +56,122 @@ export async function toStep(page: Page, n: number, title: string): Promise<void
   await expect(stepHeading(page, title)).toBeFocused()
 }
 
-/** Types an amount into the money box of a group: the group of a box's own legend, or the legend of the field. */
+/** Types an amount into the money box of an open panel. */
 export async function typeAmount(page: Page, legend: string, value: string): Promise<void> {
-  await group(page, legend).getByLabel('Amount in dollars').fill(value)
+  await amount(page, legend).fill(value)
 }
 
-/** Fills the cost fields a chosen box opens. `way` is the option of "Can be paid by". */
+/** The fields of a cost, a fee or an added item, inside `scope`. `often` is the option of How often. */
 export async function fillCost(
-  page: Page,
-  legend: string,
-  spec: { amount?: string; unknown?: boolean; when?: string; day?: string; first?: string; way?: string },
+  scope: Locator,
+  spec: {
+    name?: string
+    amount?: string
+    unknown?: boolean
+    often?: string
+    first?: string
+    date?: string
+    dateUnknown?: boolean
+    way?: string
+  },
 ): Promise<void> {
-  const fields = group(page, legend)
-  const money = fields.getByRole('group', { name: /^Amount( each day)?$/ })
-  if (spec.unknown === true) await money.getByRole('checkbox', { name: "I don't know" }).check()
-  else if (spec.amount !== undefined) await money.getByLabel('Amount in dollars').fill(spec.amount)
-  if (spec.when !== undefined) {
-    await fields
-      .getByRole('radiogroup', { name: 'When', exact: true })
-      .getByRole('radio', { name: spec.when, exact: true })
+  if (spec.name !== undefined) await scope.getByLabel('What it is', { exact: true }).fill(spec.name)
+  if (spec.unknown === true) await scope.getByRole('checkbox', { name: /I don't know$/ }).check()
+  else if (spec.amount !== undefined) await scope.getByLabel('Amount in dollars').fill(spec.amount)
+  if (spec.often !== undefined) {
+    await scope
+      .getByRole('radiogroup', { name: 'How often', exact: true })
+      .getByRole('radio', { name: spec.often, exact: true })
       .check()
   }
-  if (spec.day !== undefined) await fields.getByLabel('Day', { exact: true }).selectOption({ label: spec.day })
-  if (spec.first !== undefined)
-    await fields.getByLabel('First day', { exact: true }).selectOption({ label: spec.first })
+  if (spec.first !== undefined) await scope.getByLabel('First day', { exact: true }).selectOption({ label: spec.first })
+  if (spec.date !== undefined) {
+    await scope.getByLabel(spec.often === 'Every month' ? 'First due date' : 'Date', { exact: true }).fill(spec.date)
+  }
+  if (spec.dateUnknown === true) await scope.getByRole('checkbox', { name: "I don't know the date" }).check()
   if (spec.way !== undefined) {
-    await fields
+    await scope
       .getByRole('radiogroup', { name: 'Can be paid by', exact: true })
       .getByRole('radio', { name: spec.way, exact: true })
       .check()
   }
 }
 
-/** Fills the Pay I expect fields a chosen income box opens. */
+/** The fields of a bill inside `scope`. `repeats` is the option of How often. */
+export async function fillBill(
+  scope: Locator,
+  spec: {
+    name?: string
+    amount?: string
+    unknown?: boolean
+    due?: string
+    dueUnknown?: boolean
+    repeats?: string
+    way?: string
+  },
+): Promise<void> {
+  if (spec.name !== undefined) await scope.getByLabel('What it is', { exact: true }).fill(spec.name)
+  if (spec.unknown === true) await scope.getByRole('checkbox', { name: /I don't know$/ }).check()
+  else if (spec.amount !== undefined) await scope.getByLabel('Amount in dollars').fill(spec.amount)
+  if (spec.due !== undefined) await scope.getByLabel('Due date', { exact: true }).fill(spec.due)
+  if (spec.dueUnknown === true) await scope.getByRole('checkbox', { name: "I don't know the date" }).check()
+  if (spec.repeats !== undefined) {
+    await scope
+      .getByRole('radiogroup', { name: 'How often', exact: true })
+      .getByRole('radio', { name: spec.repeats, exact: true })
+      .check()
+  }
+  if (spec.way !== undefined) {
+    await scope
+      .getByRole('radiogroup', { name: 'Can be paid by', exact: true })
+      .getByRole('radio', { name: spec.way, exact: true })
+      .check()
+  }
+}
+
+/** Fills the Pay I expect fields an open income panel holds. */
 export async function fillIncome(
-  page: Page,
-  legend: string,
+  scope: Locator,
   spec: { expected?: string; amount?: string; usable?: string; how?: string },
 ): Promise<void> {
-  const fields = group(page, legend)
   if (spec.expected !== undefined)
-    await fields.getByLabel('Day I expect it', { exact: true }).selectOption({ label: spec.expected })
+    await scope.getByLabel('Day I expect it', { exact: true }).selectOption({ label: spec.expected })
   if (spec.amount !== undefined)
-    await fields.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill(spec.amount)
+    await scope.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill(spec.amount)
   if (spec.usable !== undefined)
-    await fields.getByLabel('Day I can use it', { exact: true }).selectOption({ label: spec.usable })
+    await scope.getByLabel('Day I can use it', { exact: true }).selectOption({ label: spec.usable })
   if (spec.how !== undefined) {
-    await fields
+    await scope
       .getByRole('radiogroup', { name: 'How it will be paid', exact: true })
       .getByRole('radio', { name: spec.how, exact: true })
       .check()
   }
 }
 
-/** The Dana-like answers of row GB1, up to step 6. Cash $40, a release card of $140 that is available, Food $6 and Bus or
+/** The Dana-like answers of row QB1, up to step 6. Cash $40, a release card of $140 that is available, Food $6 and Bus or
  *  transport $4 every day from Day 1. */
 export async function answerDanaLike(page: Page): Promise<void> {
   await next(page)
   await expect(stepHeading(page, 'What I have')).toBeFocused()
-  await box(page, 'Cash').check()
-  await typeAmount(page, 'Cash', '40')
-  await box(page, 'Release card').check()
+  await openOption(page, 'Release card')
   await typeAmount(page, 'Money on my release card', '140')
   await page
     .getByRole('radiogroup', { name: 'Card access', exact: true })
     .getByRole('radio', { name: 'Available', exact: true })
     .check()
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', '40')
   await next(page)
   await expect(stepHeading(page, 'Everyday costs')).toBeFocused()
-  await box(page, 'Food').check()
-  await fillCost(page, 'Food', { amount: '6', when: 'Every day', first: DAY_1, way: 'Cash or card' })
-  await box(page, 'Bus or transport').check()
-  await fillCost(page, 'Bus or transport', { amount: '4', when: 'Every day', first: DAY_1, way: 'Cash only' })
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { amount: '6', often: 'Every day', first: DAY_1, way: 'Cash or card' })
+  await openOption(page, 'Bus or transport')
+  await fillCost(panel(page, 'Bus or transport'), {
+    amount: '4',
+    often: 'Every day',
+    first: DAY_1,
+    way: 'Cash only',
+  })
   await next(page)
   await expect(stepHeading(page, 'Payments I owe')).toBeFocused()
   await next(page)

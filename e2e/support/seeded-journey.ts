@@ -38,11 +38,12 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(page.getByRole('heading', { level: 2, name: 'What I have' })).toBeFocused()
   })
+  await page.getByRole('button', { name: 'Release card', exact: true }).click()
   await a11y.check('guided/empty')
   await guard.step('type a seed into the income step, and go back to the first step', async () => {
     for (let step = 2; step < 5; step += 1) await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(page.getByRole('heading', { level: 2, name: 'Income' })).toBeFocused()
-    await page.getByRole('checkbox', { name: 'Pay from a job', exact: true }).check()
+    await page.getByRole('button', { name: 'Pay from a job', exact: true }).click()
     await page
       .getByRole('group', { name: 'Pay from a job', exact: true })
       .getByRole('group', { name: 'Amount', exact: true })
