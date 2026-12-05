@@ -5,11 +5,12 @@ import { findBannedPhrases } from './banned-phrases.ts'
 import { authoredCheckedLine, staleTimingWarning, timingRejectionWords, withdrawnTimingNotice } from './index.ts'
 
 describe('the timing request strings', () => {
-  test('C4 one rejection line for each of the twelve kinds, plus unknownCost and saveFailed', () => {
+  test('C4 one rejection line for each of the thirteen kinds, plus unknownCost and saveFailed', () => {
     expect(Object.keys(timingRejectionWords).toSorted()).toEqual(
       [
         'timingKindNotAllowed',
         'timingCostDaily',
+        'timingCostMonthly',
         'timingAmountUnknown',
         'timingAmountZero',
         'timingDateUnknown',

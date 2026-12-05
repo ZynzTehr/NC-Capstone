@@ -7,6 +7,7 @@ import {
   dayOf,
   describeCost,
   isLocalDate,
+  monthlyFirstFits,
   type Amount,
   type AssignedPocket,
   type CardAccess,
@@ -51,10 +52,15 @@ export type CostDraft = {
   key: string // the id, or 'newc1', 'newc2' and so on for an unsaved one
   label: string
   amount: MoneyDraft
-  when: 'once' | 'daily' | 'noDate'
+  when: 'once' | 'daily' | 'monthly' | 'noDate'
   on: DayDraft // read when `when` is 'once'
   first: DayDraft // read when `when` is 'daily'
   last: DayDraft // read when `when` is 'daily'
+  due: string // the first due date, a date field value. '' while empty. Read when `when` is 'monthly'
+  dueLast: string // the last due date. '' means the cost goes on. Read when `when` is 'monthly'
+  /** The day of the month, only when it is not the day of the first due date: a sheet that prints a clamped first due
+   *  date says, for example, the 31st from Feb 28. Absent or '' means the day of the first due date. */
+  dueDay?: string
   permitted: PermittedMethod | null // null means not chosen yet
   assigned: AssignedPocket // read when permitted is 'either'
   kind: CostKind
@@ -107,11 +113,22 @@ export function newCostDraft(key: string): CostDraft {
     on: { kind: 'none' },
     first: { kind: 'none' },
     last: { kind: 'planEnd' },
+    due: '',
+    dueLast: '',
     permitted: null,
     assigned: 'unassigned',
     kind: 'everyday',
     issuer: null,
   }
+}
+
+export type CostWhen = CostDraft['when']
+/** The fields whose shown error goes away when When changes. */
+const WHEN_CLEARS = ['when', 'on', 'first', 'last', 'due', 'dueLast', 'dueDay'] as const
+
+/** Sets When on a cost. What was typed in the other choices stays. `clear` lists the fields whose shown error goes away. */
+export function setCostWhen(cost: CostDraft, when: CostWhen): { cost: CostDraft; clear: string[] } {
+  return { cost: { ...cost, when }, clear: WHEN_CLEARS.map((name) => `c:${cost.key}:${name}`) }
 }
 
 /** A fresh Pay I expect box, as Add pay I expect starts it. */
@@ -149,15 +166,23 @@ function costDraftOf(plan: PlanWindow | null, stored: DatedCost): CostDraft {
   let on: DayDraft = { kind: 'none' }
   let first: DayDraft = { kind: 'none' }
   let last: DayDraft = { kind: 'planEnd' }
+  let due = ''
+  let dueLast = ''
+  let dueDay: string | undefined
   if (schedule.kind === 'once') {
     if (schedule.on.kind === 'known') {
       when = 'once'
       on = dayDraftOfDate(plan, schedule.on.date)
     }
-  } else {
+  } else if (schedule.kind === 'daily') {
     when = 'daily'
     first = dayDraftOfDate(plan, schedule.first)
     last = schedule.last.kind === 'planEnd' ? { kind: 'planEnd' } : dayDraftOfDate(plan, schedule.last.date)
+  } else {
+    when = 'monthly'
+    due = schedule.first
+    dueLast = schedule.last ?? ''
+    if (schedule.dayOfMonth !== Number(schedule.first.slice(8, 10))) dueDay = String(schedule.dayOfMonth)
   }
   return {
     id: stored.id,
@@ -168,6 +193,9 @@ function costDraftOf(plan: PlanWindow | null, stored: DatedCost): CostDraft {
     on,
     first,
     last,
+    due,
+    dueLast,
+    ...(dueDay === undefined ? {} : { dueDay }),
     permitted: stored.permitted,
     assigned: stored.assigned,
     kind: stored.kind,
@@ -386,6 +414,26 @@ function pickedDay(value: DayDraft): LocalDate | null {
   return value.kind === 'day' || value.kind === 'other' ? value.date : null
 }
 
+/** The monthly schedule a draft holds, or null with the errors of its two date fields. The day of the month is the day
+ *  of the first due date, so no second control can disagree with it. */
+function monthlyScheduleOf(cost: CostDraft, base: string, errors: FieldError[]): Schedule | null {
+  const before = errors.length
+  if (cost.due === '') errors.push({ field: `${base}:due`, message: 'Choose the first due date.' })
+  else if (!isLocalDate(cost.due)) errors.push({ field: `${base}:due`, message: 'Enter a real date.' })
+  if (cost.dueLast !== '' && !isLocalDate(cost.dueLast))
+    errors.push({ field: `${base}:dueLast`, message: 'Enter a real date.' })
+  else if (cost.dueLast !== '' && isLocalDate(cost.due) && cost.dueLast < cost.due)
+    errors.push({ field: `${base}:dueLast`, message: 'The last day is before the first day.' })
+  const named = cost.dueDay ?? ''
+  const dayOfMonth = named === '' ? Number(cost.due.slice(8, 10)) : Number(named)
+  if (named !== '' && isLocalDate(cost.due) && (!/^\d{1,2}$/.test(named) || !monthlyFirstFits(dayOfMonth, cost.due)))
+    errors.push({ field: `${base}:dueDay`, message: 'This day does not fit the first due date.' })
+  if (errors.length > before) return null
+  return cost.dueLast === ''
+    ? { kind: 'monthly', dayOfMonth, first: cost.due }
+    : { kind: 'monthly', dayOfMonth, first: cost.due, last: cost.dueLast }
+}
+
 /** The checks on one cost that need no session, in the order of the fields, and the input they build. */
 export function costInputOf(cost: CostDraft): { ok: true; input: CostInput } | { ok: false; errors: FieldError[] } {
   const base = `c:${cost.key}`
@@ -401,6 +449,8 @@ export function costInputOf(cost: CostDraft): { ok: true; input: CostInput } | {
       errors.push({ field: `${base}:on`, message: 'Enter the date.' })
     else if (date === null) errors.push({ field: `${base}:on`, message: 'Choose the day, or choose No date yet.' })
     else schedule = { kind: 'once', on: { kind: 'known', date } }
+  } else if (cost.when === 'monthly') {
+    schedule = monthlyScheduleOf(cost, base, errors)
   } else {
     const first = pickedDay(cost.first)
     if (first === null) errors.push({ field: `${base}:first`, message: 'Choose the first day.' })
@@ -479,6 +529,9 @@ type Origin =
 
 function sameSchedule(a: Schedule, b: Schedule): boolean {
   if (a.kind === 'once') return b.kind === 'once' && sameDate(a.on, b.on)
+  if (a.kind === 'monthly') {
+    return b.kind === 'monthly' && a.dayOfMonth === b.dayOfMonth && a.first === b.first && a.last === b.last
+  }
   if (b.kind !== 'daily' || a.first !== b.first) return false
   return a.last.kind === 'planEnd' ? b.last.kind === 'planEnd' : b.last.kind === 'date' && a.last.date === b.last.date
 }
@@ -684,12 +737,23 @@ function at(field: FieldKey, message: string): FieldError {
   return { field, message }
 }
 
+/** The field of a monthly cost that a rejection about `first` or `last` is shown at, or null for any other command. */
+function monthlyFieldOf(command: Command, origin: Origin, name: string): FieldKey | null {
+  if (origin.part !== 'cost') return null
+  if ((command.type !== 'addCost' && command.type !== 'editCost') || command.cost.schedule.kind !== 'monthly')
+    return null
+  return name === 'first' ? `c:${origin.key}:due` : name === 'last' ? `c:${origin.key}:dueLast` : null
+}
+
 function rejectionError(rejection: Rejection, origin: Origin, command: Command, session: Session): FieldError {
   const withdrawalField = (part: string): FieldKey =>
     origin.part === 'withdrawal' ? `w:${origin.key}:${part}` : firstField(origin)
   switch (rejection.kind) {
     case 'dateInvalid':
-      return at(fieldOfName(origin, rejection.field), 'Enter a real date.')
+      return at(
+        monthlyFieldOf(command, origin, rejection.field) ?? fieldOfName(origin, rejection.field),
+        'Enter a real date.',
+      )
     case 'amountInvalid':
       return rejection.field === 'cashReceived'
         ? at(fieldOfName(origin, 'cashReceived'), 'Enter the cash received as an amount above $0.')
@@ -706,7 +770,10 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
             'A cost or withdrawal is dated after Day 14. Change or remove it first, then choose 14 days.',
           )
     case 'dateBeforePlanStart':
-      if (origin.part === 'cost') return at(`c:${origin.key}:on`, 'This date is before Day 1. Choose Day 1 or later.')
+      if (origin.part === 'cost') {
+        const field = monthlyFieldOf(command, origin, 'first') ?? `c:${origin.key}:on`
+        return at(field, 'This date is before Day 1. Choose Day 1 or later.')
+      }
       if (origin.part !== 'plan') return at(firstField(origin), MESSAGE_GENERIC)
       // apply checks the early cost before it checks that a stored plan is in use. A stored plan with a cost
       // dated before the new Day 1 is also a plan in use, so the message for Day 1 in use is the true one.
@@ -739,7 +806,9 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
       return at(fieldOfName(origin, rejection.field === 'last' ? 'last' : 'first'), 'Choose a day inside the plan.')
     case 'rangeReversed':
       return at(
-        origin.part === 'cost' ? `c:${origin.key}:last` : firstField(origin),
+        origin.part === 'cost'
+          ? (monthlyFieldOf(command, origin, 'last') ?? `c:${origin.key}:last`)
+          : firstField(origin),
         'The last day is before the first day.',
       )
     case 'assignmentNotPermitted':
@@ -778,6 +847,14 @@ export function tryReview(draft: EntryDraft, session: Session): Session | null {
 
 function returnScheduleOf(schedule: Schedule): ReturnSchedule {
   if (schedule.kind === 'daily') return schedule
+  if (schedule.kind === 'monthly') {
+    return {
+      kind: 'monthly',
+      first: schedule.first,
+      ...(schedule.last === undefined ? {} : { last: schedule.last }),
+      ...(schedule.dayOfMonth === Number(schedule.first.slice(8, 10)) ? {} : { dayOfMonth: schedule.dayOfMonth }),
+    }
+  }
   return schedule.on.kind === 'known' ? { kind: 'once', on: schedule.on.date } : { kind: 'noDate' }
 }
 

@@ -111,6 +111,10 @@ export function Update(): ReactElement {
   const plan21: PlanWindow = { start: stored.start, lengthDays: 21 }
   const added = planWindow(plan21).days.filter((entry) => entry.day > 14)
   const labelOfCost = (costId: string): string => session.costs.find((c) => c.id === costId)?.label ?? costId
+  // A monthly cost has no "Take it off my list" because dropping it would drop the months to come. It is not part of a
+  // request, so the line about a request is not shown for it.
+  const isMonthly = (costId: string): boolean =>
+    session.costs.some((c) => c.id === costId && c.schedule.kind === 'monthly')
   const { income } = session
 
   const review = (): void => {
@@ -326,7 +330,7 @@ export function Update(): ReactElement {
                 <StatusChoice
                   id={`p:${row.key}:answer`}
                   legend={row.legend}
-                  hint={row.dropAllowed ? undefined : updateWords.pastLockedHint}
+                  hint={row.dropAllowed || isMonthly(row.costId) ? undefined : updateWords.pastLockedHint}
                   options={options}
                   value={entry === undefined ? 'notSure' : entry.choice}
                   onChange={(value) => onPastAnswer(row.key, value)}

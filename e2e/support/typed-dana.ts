@@ -13,11 +13,14 @@ export const amountIn = (page: Page, legend: string) =>
 export type CostSpec = {
   label: string
   amount: string // dollars, or 'unknown' to tick I don't know
-  when?: 'Every day' | 'No date yet' // left out means One day
+  when?: 'Every day' | 'Every month' | 'No date yet' // left out means One day
   day?: string // the option of the Day list
   after?: string // a typed date after the plan ends
   first?: string
   last?: string
+  due?: string // the First due date of Every month, 'YYYY-MM-DD'
+  dueLast?: string // the Last due date of Every month
+  dueDay?: string // Continue only: the Day of the month on my sheet, for a first due date that is a clamped one
   permitted: string
   from?: 'Cash' | 'Card'
   kind?: string
@@ -66,7 +69,7 @@ export async function addCost(page: Page, c: EntryCounter, spec: CostSpec): Prom
   const box = costBox(page)
   await expect(box.getByLabel('What it is', { exact: true })).toBeFocused()
   await c.fill(box.getByLabel('What it is', { exact: true }), spec.label)
-  const money = box.getByRole('group', { name: /^Amount( each day)?$/ })
+  const money = box.getByRole('group', { name: /^Amount( each (day|month))?$/ })
   if (spec.amount === 'unknown') await c.check(money.getByRole('checkbox', { name: "I don't know" }))
   else await c.fill(money.getByLabel('Amount in dollars'), spec.amount)
   if (spec.when !== undefined) {
@@ -79,6 +82,10 @@ export async function addCost(page: Page, c: EntryCounter, spec: CostSpec): Prom
   }
   if (spec.first !== undefined) await c.select(box.getByLabel('First day', { exact: true }), spec.first)
   if (spec.last !== undefined) await c.select(box.getByLabel('Last day', { exact: true }), spec.last)
+  if (spec.due !== undefined) await c.fill(box.getByLabel('First due date', { exact: true }), spec.due)
+  if (spec.dueLast !== undefined) await c.fill(box.getByLabel('Last due date', { exact: true }), spec.dueLast)
+  if (spec.dueDay !== undefined)
+    await c.fill(box.getByLabel('Day of the month on my sheet', { exact: true }), spec.dueDay)
   await c.check(
     box
       .getByRole('radiogroup', { name: 'Can be paid by', exact: true })

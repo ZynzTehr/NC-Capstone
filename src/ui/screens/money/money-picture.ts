@@ -14,6 +14,7 @@ import {
   dayOf,
   numberedDayLabel,
   describeHowLong,
+  ordinal,
   forecast,
   formatAmount,
   formatDebits,
@@ -69,6 +70,11 @@ function panelDebits(date: string, fees: CalendarFee[], costs: CalendarDebit[], 
     seen.add(key)
     return { ...line, key }
   })
+}
+
+/** True when a drawn day of the calendar lists a monthly cost. */
+export function calendarHasMonthly(calendar: CalendarGrid | null): boolean {
+  return calendar?.weeks.some((week) => week.some((cell) => cell.monthly.length > 0)) ?? false
 }
 
 /** What the day panel shows for one day with a figure. */
@@ -203,6 +209,10 @@ function whenPart(cost: DatedCost, plan: PlanWindow, planEnd: string): string {
   const { schedule } = cost
   if (schedule.kind === 'once') {
     return schedule.on.kind === 'known' ? ` on ${dayLabel(plan, schedule.on.date)}` : ' with no date'
+  }
+  if (schedule.kind === 'monthly') {
+    const first = ` every month on the ${ordinal(schedule.dayOfMonth)}, from ${dayLabel(plan, schedule.first)}`
+    return schedule.last === undefined ? first : `${first} through ${dayLabel(plan, schedule.last)}`
   }
   const through = schedule.last.kind === 'planEnd'
   const last = schedule.last.kind === 'date' ? schedule.last.date : planEnd

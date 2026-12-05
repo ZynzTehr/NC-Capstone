@@ -1,4 +1,5 @@
 import { addDays, isLocalDate } from './dates'
+import { monthlyDates, monthlyFirstFits, monthlyOn } from './monthly'
 import { dayOf } from './plan-window'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import { emptySession } from './session'
@@ -79,6 +80,7 @@ function planEnd(plan: PlanWindow): LocalDate {
 function occurrenceDates(cost: Pick<DatedCost, 'schedule'>, plan: PlanWindow | null): LocalDate[] {
   const { schedule } = cost
   if (schedule.kind === 'once') return schedule.on.kind === 'known' ? [schedule.on.date] : []
+  if (schedule.kind === 'monthly') return plan === null ? [] : monthlyDates(schedule, planEnd(plan))
   let last: LocalDate
   if (schedule.last.kind === 'date') last = schedule.last.date
   else if (plan === null) return []
@@ -132,6 +134,16 @@ function checkCost(session: Session, input: CostInput): CostInput {
     if (schedule.on.kind === 'known') {
       checkDate(schedule.on.date, 'on')
       if (plan !== null && schedule.on.date < plan.start) fail({ kind: 'dateBeforePlanStart' })
+    }
+  } else if (schedule.kind === 'monthly') {
+    if (plan === null) fail({ kind: 'noPlan' })
+    checkDate(schedule.first, 'first')
+    const { dayOfMonth } = schedule
+    if (!monthlyFirstFits(dayOfMonth, schedule.first)) fail({ kind: 'dateInvalid', field: 'first' })
+    if (schedule.first < plan.start) fail({ kind: 'dateBeforePlanStart' })
+    if (schedule.last !== undefined) {
+      checkDate(schedule.last, 'last')
+      if (schedule.last < schedule.first) fail({ kind: 'rangeReversed' })
     }
   } else {
     if (plan === null) fail({ kind: 'noPlan' })
@@ -249,6 +261,8 @@ function keptStillOwed(session: Session, existing: DatedCost, stored: DatedCost)
   if (findTimingRequest(session, existing.id) !== undefined || session.hardshipRequest?.costId === existing.id)
     return entries
   const { schedule } = stored
+  // An occurrence of a monthly cost keeps its answer for as long as that date is still one of its due dates.
+  if (schedule.kind === 'monthly') return entries.filter((e) => monthlyOn(schedule, e.date))
   if (schedule.kind !== 'once' || schedule.on.kind !== 'known') return []
   const date = schedule.on.date
   return entries.filter((e) => e.date === date)
@@ -266,7 +280,7 @@ function answerPast(session: Session, costId: CostId, date: LocalDate, answer: P
   const existing = findCost(session, costId)
   checkDate(date, 'on')
   const count = snapshot.asOf
-  const occurrences = onceOccurrences([existing], effectiveInstallmentsOf(session))
+  const occurrences = onceOccurrences([existing], effectiveInstallmentsOf(session), planEnd(plan))
   if (!occurrences.some((o) => o.date === date) || date >= count) fail({ kind: 'notPastOccurrence' })
   let on = count
   if (answer.kind === 'stillOwed') {
@@ -391,7 +405,9 @@ function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21, unsure
   const startChanged = current === null || current.start !== start
   if (startChanged) {
     const early = session.costs.some(
-      (c) => c.schedule.kind === 'once' && c.schedule.on.kind === 'known' && c.schedule.on.date < start,
+      (c) =>
+        (c.schedule.kind === 'once' && c.schedule.on.kind === 'known' && c.schedule.on.date < start) ||
+        (c.schedule.kind === 'monthly' && c.schedule.first < start),
     )
     if (early) fail({ kind: 'dateBeforePlanStart' })
   }

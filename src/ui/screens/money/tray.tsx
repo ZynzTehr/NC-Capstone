@@ -1,7 +1,7 @@
 // src/ui/screens/money/tray.tsx
 // Assets: the money counted and the costs, in one block. How long it lasts is in the panel area beside the calendar.
 import type { ReactElement } from 'react'
-import { howLongCarriedHeading } from '../../../packages/domain'
+import { howLongCarriedHeadingOfText } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import styles from './tray.module.css'
 import type { MoneyPicture } from './money-picture'
@@ -55,7 +55,7 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
         {picture.costs.length === 0 ? null : <Lines items={picture.costs} />}
         {how.carried.length > 0 && tray.showHowLong ? (
           <>
-            <p className={styles.carried}>{howLongCarriedHeading}</p>
+            <p className={styles.carried}>{howLongCarriedHeadingOfText(how)}</p>
             <Lines items={how.carried.map((cost) => `${cost.label}: ${cost.value}`)} />
           </>
         ) : null}

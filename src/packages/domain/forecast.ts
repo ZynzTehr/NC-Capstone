@@ -1,4 +1,5 @@
 import { addDays, isLocalDate } from './dates'
+import { monthlyDates, monthlyFirstFits, monthlyNext } from './monthly'
 import { dayOf, planWindow } from './plan-window'
 import { carriedOn, pendingOccurrences } from './return-update'
 import { assertNever } from './assert-never'
@@ -53,11 +54,24 @@ function checkPreconditions(input: ForecastInput): void {
   for (const cost of input.costs) {
     needAmount(cost.amount, 'a cost amount')
     const { schedule } = cost
-    if (schedule.kind === 'once') {
-      if (schedule.on.kind === 'known') needDate(schedule.on.date, 'a cost date')
-    } else {
-      needDate(schedule.first, 'a first date')
-      if (schedule.last.kind === 'date') needDate(schedule.last.date, 'a last date')
+    switch (schedule.kind) {
+      case 'once':
+        if (schedule.on.kind === 'known') needDate(schedule.on.date, 'a cost date')
+        break
+      case 'daily':
+        needDate(schedule.first, 'a first date')
+        if (schedule.last.kind === 'date') needDate(schedule.last.date, 'a last date')
+        break
+      case 'monthly':
+        needDate(schedule.first, 'a first date')
+        need(
+          monthlyFirstFits(schedule.dayOfMonth, schedule.first),
+          'a day of the month is not an integer from 1 to 31 that names the first date',
+        )
+        if (schedule.last !== undefined) needDate(schedule.last, 'a last date')
+        break
+      default:
+        assertNever(schedule)
     }
     for (const date of cost.paid) needDate(date, 'a paid date')
     for (const entry of cost.stillOwed ?? []) {
@@ -175,10 +189,16 @@ function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number,
     } else if (schedule.on.kind === 'known') {
       list = [{ costIndex, cost, date: schedule.on.date, amount: cost.amount }]
     }
-  } else {
+  } else if (schedule.kind === 'daily') {
     const last = schedule.last.kind === 'date' && schedule.last.date < end ? schedule.last.date : end
     for (let date = schedule.first; date <= last; date = addDays(date, 1))
       list.push({ costIndex, cost, date, amount: cost.amount })
+  } else {
+    // Every occurrence through the run's last day, and the one that follows it: after the run it is owed later.
+    const dates = monthlyDates(schedule, end)
+    const follower = monthlyNext(schedule, end)
+    if (follower !== null) dates.push(follower)
+    list = dates.map((date) => ({ costIndex, cost, date, amount: cost.amount }))
   }
   const terms = input.confirmedTerms.find((t) => t.costId === cost.id)
   if (terms !== undefined && terms.through.kind === 'known') {
@@ -190,7 +210,9 @@ function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number,
   return list
 }
 
-export type PastPlanCost = { costId: CostId; amount: Amount; through: LocalDate }
+/** A daily or monthly cost that still has an occurrence after the plan end, inside the run. `every` is set for a monthly
+ *  cost only, so the entry of a daily cost has no such key. */
+export type PastPlanCost = { costId: CostId; amount: Amount; through: LocalDate; every?: 'month' }
 /** What one day started with and what the forecast deducted from the combined money that day, for the day panel. The
  *  deducted total carries what that day's deductions leave out: an amount not known, a payment method not resolved or
  *  a withdrawal fee not known. Available minus debits is the day's combined figure. */
@@ -245,7 +267,9 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   const unscheduled: UnscheduledCost[] = []
   const unscheduledIndexes = new Set<number>()
   const unansweredIndexes = new Set<number>()
-  const unanswered = new Set(pendingOccurrences(input.costs, input.effectiveInstallments, asOf).map((o) => o.costId))
+  const unanswered = new Set(
+    pendingOccurrences(input.costs, input.effectiveInstallments, asOf, win.end).map((o) => o.costId),
+  )
   input.costs.forEach((cost, costIndex) => {
     if (
       cost.schedule.kind === 'once' &&
@@ -261,7 +285,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       if (cost.paid.includes(raw.date)) continue
       let o = raw
       if (raw.date < asOf) {
-        const carried = cost.schedule.kind === 'once' ? carriedOn(cost, raw.date, asOf) : null
+        const carried = cost.schedule.kind !== 'daily' ? carriedOn(cost, raw.date, asOf) : null
         if (carried === null) continue
         o = { ...raw, date: carried, from: raw.date }
       }
@@ -270,7 +294,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
         continue
       }
       hasApplying.add(costIndex)
-      if (cost.schedule.kind === 'daily' && o.date > win.end) lastPastPlan.set(costIndex, o.date)
+      if (cost.schedule.kind !== 'once' && o.from === undefined && o.date > win.end) lastPastPlan.set(costIndex, o.date)
       applying.set(o.date, [...(applying.get(o.date) ?? []), o])
     }
     owedLater.push(...owed.toSorted((a, b) => a.on.localeCompare(b.on)))
@@ -438,7 +462,12 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   const pastPlan: PastPlanCost[] = []
   input.costs.forEach((cost, i) => {
     const date = lastPastPlan.get(i)
-    if (date !== undefined) pastPlan.push({ costId: cost.id, amount: cost.amount, through: date })
+    if (date === undefined) return
+    pastPlan.push(
+      cost.schedule.kind === 'monthly'
+        ? { costId: cost.id, amount: cost.amount, through: date, every: 'month' }
+        : { costId: cost.id, amount: cost.amount, through: date },
+    )
   })
 
   return {

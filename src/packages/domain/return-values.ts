@@ -1,6 +1,8 @@
 // src/packages/domain/return-values.ts
 import { apply } from './apply'
+import { assertNever } from './assert-never'
 import { addDays } from './dates'
+import { monthlyClamped, monthlyDates, monthlyNext } from './monthly'
 import { emptySession } from './session'
 import { findTimingRequest, installmentsInEffect, sameInstallments } from './timing-request'
 import type {
@@ -19,10 +21,12 @@ import type {
   Installment,
   IssuerRelation,
   LocalDate,
+  Monthly,
   PermittedMethod,
   Rejection,
   ReportedFact,
   ResponseKind,
+  Schedule,
   Session,
   StillOwed,
   TimingStatus,
@@ -33,6 +37,9 @@ export type ReturnSchedule =
   | { kind: 'once'; on: LocalDate }
   | { kind: 'noDate' }
   | { kind: 'daily'; first: LocalDate; last: DailyLast }
+  /** `dayOfMonth` is set only when `first` is a clamped date, the last day of a shorter month, so the day of the month
+   *  cannot be read from it. The key is absent otherwise, so every other line is as it was. */
+  | { kind: 'monthly'; first: LocalDate; last?: LocalDate; dayOfMonth?: number }
 
 /** Line 7. A withdrawal that the printed balances do not include yet. */
 export type ReturnWithdrawal = { on: LocalDate; cashReceived: Cents; fee: Amount }
@@ -117,6 +124,46 @@ function keepsLine(session: Session, costId: string): boolean {
   return findTimingRequest(session, costId) !== undefined
 }
 
+type CommonLine = Omit<ReturnCost, 'line' | 'schedule' | 'stillOwed'>
+
+/** The lines of a monthly cost. An unpaid due date before the count day is its own one-day line, so Continue's "Still
+ *  owed" flow reads it as a one-time cost. The monthly line starts at the first unpaid due date on or after the count
+ *  day. When that date is a clamped one, the line also says the day of the month, so a rebuilt cost has the same later
+ *  due dates and the same date owed later as the original. A plan is at most 21 days and due dates are at least 28 days apart, so a plan holds at
+ *  most one due date before the count day and one on or after it. */
+function monthlyLines(
+  cost: DatedCost,
+  schedule: Monthly,
+  common: CommonLine,
+  asOf: LocalDate,
+): Omit<ReturnCost, 'line'>[] {
+  const lines: Omit<ReturnCost, 'line'>[] = []
+  for (const date of monthlyDates(schedule, addDays(asOf, -1))) {
+    if (cost.paid.includes(date)) continue
+    const inForce = (cost.stillOwed ?? []).filter((e) => e.date === date && e.on >= asOf)
+    lines.push({
+      ...common,
+      schedule: { kind: 'once', on: date },
+      ...(inForce.length > 0 ? { stillOwed: inForce.map((e) => ({ date: e.date, on: e.on })) } : {}),
+    })
+  }
+  let next: LocalDate | null = monthlyNext(schedule, addDays(asOf, -1))
+  while (next !== null && cost.paid.includes(next)) next = monthlyNext(schedule, next)
+  if (next !== null) {
+    // A clamped first date is kept as the first of the monthly line, with the day of the month it names.
+    lines.push({
+      ...common,
+      schedule: {
+        kind: 'monthly',
+        first: next,
+        ...(schedule.last === undefined ? {} : { last: schedule.last }),
+        ...(monthlyClamped(next, schedule.dayOfMonth) ? { dayOfMonth: schedule.dayOfMonth } : {}),
+      },
+    })
+  }
+  return lines
+}
+
 function costLines(
   cost: DatedCost,
   asOf: LocalDate,
@@ -144,6 +191,7 @@ function costLines(
       },
     ]
   }
+  if (schedule.kind === 'monthly') return monthlyLines(cost, schedule, common, asOf)
   const lastDay = schedule.last.kind === 'date' ? schedule.last.date : planEnd
   const runs: { first: LocalDate; end: LocalDate }[] = []
   const firstDay = schedule.first > asOf ? schedule.first : asOf
@@ -271,6 +319,27 @@ function sendTimingBlock(
   return null
 }
 
+/** The stored schedule a printed line is sent as. A monthly line takes its day of the month from its first due date. */
+function scheduleOfLine(line: ReturnSchedule): Schedule {
+  switch (line.kind) {
+    case 'daily':
+      return { kind: 'daily', first: line.first, last: copy(line.last) }
+    case 'monthly':
+      return {
+        kind: 'monthly',
+        dayOfMonth: line.dayOfMonth ?? Number(line.first.slice(8, 10)),
+        first: line.first,
+        ...(line.last === undefined ? {} : { last: line.last }),
+      }
+    case 'once':
+      return { kind: 'once', on: { kind: 'known', date: line.on } }
+    case 'noDate':
+      return { kind: 'once', on: { kind: 'unknown' } }
+    default:
+      return assertNever(line)
+  }
+}
+
 export type ReturnReplay = { result: FromReturnResult; commands: Command[] }
 
 /** fromReturnValues, plus the commands it sent and apply accepted, in the order sent. `commands` is empty when a line was rejected. */
@@ -323,13 +392,7 @@ export function replayReturnValues(values: ReturnValues): ReturnReplay {
   const idOfLine = new Map<number, string>()
   const rejectedLines = new Set<number>()
   for (const cost of values.costs.toSorted((a, b) => a.line - b.line)) {
-    const schedule: Session['costs'][number]['schedule'] =
-      cost.schedule.kind === 'daily'
-        ? { kind: 'daily', first: cost.schedule.first, last: copy(cost.schedule.last) }
-        : {
-            kind: 'once',
-            on: cost.schedule.kind === 'once' ? { kind: 'known', date: cost.schedule.on } : { kind: 'unknown' },
-          }
+    const schedule = scheduleOfLine(cost.schedule)
     const added = send({
       type: 'addCost',
       cost: {

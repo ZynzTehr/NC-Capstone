@@ -3,7 +3,8 @@
 import { assertNever } from './assert-never'
 import { formatDate } from './dates'
 import { formatAmount, formatMoney } from './format-money'
-import type { HowLong } from './how-long'
+import type { CarriedCost, HowLong } from './how-long'
+import { ordinal } from './monthly'
 import { dayLabel, dayOf } from './plan-window'
 import type { ReturnAction, ReturnCost, ReturnTimingRequest } from './return-values'
 import type {
@@ -100,6 +101,10 @@ function scheduleWords(schedule: ReturnCost['schedule'], plan: PlanWindow): stri
         ? `${first} through plan end`
         : `${first} through ${dayLabel(plan, schedule.last.date)}`
     }
+    case 'monthly': {
+      const first = `Every month on the ${ordinal(schedule.dayOfMonth ?? Number(schedule.first.slice(8, 10)))}, from ${dayLabel(plan, schedule.first)}`
+      return schedule.last === undefined ? first : `${first} through ${dayLabel(plan, schedule.last)}`
+    }
     default:
       return assertNever(schedule)
   }
@@ -141,6 +146,46 @@ export const howLongHeading = 'How long it lasts'
 export const howLongCarriedHeading = 'Daily costs carried past the plan end'
 export const howLongCounting =
   'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
+/** M12 of ticket 45. It follows "A cost with a date counts on that date." when a monthly cost is carried. */
+export const howLongMonthlyCounting =
+  'A monthly cost keeps coming due on the same day of each month, on the last day of a shorter month, until its last due date if it has one.'
+export const howLongCarriedHeadingMonthly = 'Monthly costs carried past the plan end'
+export const howLongCarriedHeadingBoth = 'Daily and monthly costs carried past the plan end'
+export const howLongCarryClauseMonthly = 'Monthly costs carry on past the plan end.'
+export const howLongCarryClauseBoth = 'Daily and monthly costs carry on past the plan end.'
+
+type CarriedMix = 'daily' | 'monthly' | 'both'
+function mixOf(carried: readonly CarriedCost[]): CarriedMix {
+  const monthly = carried.some((c) => c.every === 'month')
+  const daily = carried.some((c) => c.every !== 'month')
+  return monthly && daily ? 'both' : monthly ? 'monthly' : 'daily'
+}
+/** The heading of the carried list, chosen by what is carried. With only daily costs it is `howLongCarriedHeading`. */
+export function howLongCarriedHeadingFor(carried: readonly CarriedCost[]): string {
+  const mix = mixOf(carried)
+  return mix === 'both'
+    ? howLongCarriedHeadingBoth
+    : mix === 'monthly'
+      ? howLongCarriedHeadingMonthly
+      : howLongCarriedHeading
+}
+/** The clause that says what carries on. With only daily costs it is `howLongCarryClause`. */
+export function howLongCarryClauseFor(carried: readonly CarriedCost[]): string {
+  const mix = mixOf(carried)
+  return mix === 'both' ? howLongCarryClauseBoth : mix === 'monthly' ? howLongCarryClauseMonthly : howLongCarryClause
+}
+/** The heading of the carried list for words already made: the clause says which kinds are carried. */
+export function howLongCarriedHeadingOfText(text: { carryClause: string | null }): string {
+  if (text.carryClause === howLongCarryClauseBoth) return howLongCarriedHeadingBoth
+  if (text.carryClause === howLongCarryClauseMonthly) return howLongCarriedHeadingMonthly
+  return howLongCarriedHeading
+}
+/** The counting sentence. It is `howLongCounting` unless a monthly cost is carried. */
+export function howLongCountingFor(carried: readonly CarriedCost[]): string {
+  if (!carried.some((c) => c.every === 'month')) return howLongCounting
+  const dated = 'A cost with a date counts on that date.'
+  return howLongCounting.replace(dated, `${dated} ${howLongMonthlyCounting}`)
+}
 
 /** The sentence that opens an answer whose combined figure leaves something out. The lead of the money picture ends
  *  its own line with it when the figure at the plan end leaves something out. */
@@ -198,7 +243,7 @@ export function describeHowLong(
     partialNote,
     covers,
     runsShort,
-    carryClause: how.carried.length > 0 ? howLongCarryClause : null,
+    carryClause: how.carried.length > 0 ? howLongCarryClauseFor(how.carried) : null,
     leftOut,
     pocketAfterPlan:
       how.pocketAfterPlan === null
@@ -210,9 +255,9 @@ export function describeHowLong(
           },
     carried: how.carried.map((c) => ({
       label: labelOf(c.costId),
-      value: `${formatAmount(c.amount)}, each day through ${dayLabel(plan, c.through)}`,
+      value: `${formatAmount(c.amount)}, each ${c.every === 'month' ? 'month' : 'day'} through ${dayLabel(plan, c.through)}`,
     })),
-    counting: howLongCounting,
+    counting: howLongCountingFor(how.carried),
   })
   switch (outcome.kind) {
     case 'short': {

@@ -34,6 +34,8 @@ export type GridCell = {
   backOnTrack: boolean
   /** One-off costs of the day, written 'Contact −$15'. */
   oneOff: string[]
+  /** Monthly costs due on the day, written 'Rent −$600'. */
+  monthly: string[]
   /** The cell's accessible name, or the date alone for a cell that is not a button. */
   name: string
 }
@@ -94,11 +96,11 @@ export function feeLine(fee: CalendarFee): DebitLine {
   return { costId: `withdrawal-${fee.withdrawalId}`, text: `Withdrawal fee ${amount}`, link: false }
 }
 
-function oneOffTexts(input: ForecastInput, day: CalendarDay): string[] {
+function oneOffTexts(input: ForecastInput, day: CalendarDay, list: 'oneOff' | 'monthly' = 'oneOff'): string[] {
   return (
     day.debits
       // A cost carried onto this day from an earlier due day is owed money, not this day's one-off.
-      .filter((d) => day.oneOff.includes(d.costId) && d.carriedFrom === undefined)
+      .filter((d) => day[list].includes(d.costId) && d.carriedFrom === undefined)
       .map((d) => {
         const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
         return d.amount.kind === 'known'
@@ -156,6 +158,7 @@ function blankCell(cell: GridCell, month: string): GridCell {
     payExpected: false,
     backOnTrack: false,
     oneOff: [],
+    monthly: [],
     name: cell.name.split(', money left')[0] ?? cell.name,
   }
 }
@@ -249,6 +252,7 @@ export function calendarGrid(
       const figure = entry === undefined ? null : formatMoney(entry.combined, labelOf)
       const cents = entry === undefined ? null : centsOf(entry.combined)
       const oneOff = entry === undefined ? [] : oneOffTexts(input, entry)
+      const monthly = entry === undefined ? [] : oneOffTexts(input, entry, 'monthly')
       // A calendar that runs on past the plan numbers every day it draws.
       const label =
         through === 'firstShort' && entry !== undefined
@@ -265,6 +269,7 @@ export function calendarGrid(
       if (payExpected) name += ', pay expected, not counted'
       if (backOnTrack) name += backOnTrackWords.nameSuffix
       if (oneOff.length > 0) name += `, one-off cost: ${oneOff.join('; ')}`
+      if (monthly.length > 0) name += `, monthly cost: ${monthly.join('; ')}`
       if (figure !== null) for (const line of figure.lines) if (!legend.includes(line)) legend.push(line)
       week.push({
         date,
@@ -278,6 +283,7 @@ export function calendarGrid(
         payExpected,
         backOnTrack,
         oneOff,
+        monthly,
         name,
       })
     }

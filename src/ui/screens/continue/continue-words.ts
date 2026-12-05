@@ -21,7 +21,7 @@ export const continueWords = {
   withdrawalsIntro: 'Line 7 lists a withdrawal that these balances do not include yet. Add one for each line 7 row.',
   payIntro: 'Line 8 is expected pay. It is written down and not counted. The plan uses only money I have received.',
   costsIntro:
-    'Add one cost for each line from line 9, in the order on my sheet. A daily cost starts on its first unpaid day.',
+    'Add one cost for each line from line 9, in the order on my sheet. A daily cost starts on its first unpaid day. A monthly cost starts on its first unpaid due date.',
   owedIntro:
     'If a cost line on my sheet says "Still owed", add it here. The day it was due and the day it counts on are two separate boxes.',
   requestsIntro: 'If my sheet shows a request, add one block for it here.',

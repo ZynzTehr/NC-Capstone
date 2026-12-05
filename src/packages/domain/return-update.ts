@@ -1,6 +1,7 @@
 // src/packages/domain/return-update.ts
 // Pure helpers for a return on a later day. They import no apply, forecast or return-values.
 import { addDays, isLocalDate } from './dates'
+import { monthlyDates } from './monthly'
 import { effectiveInstallmentsOf } from './timing-request'
 import type {
   Amount,
@@ -23,16 +24,24 @@ export type UpdateQuestions = {
 }
 export type UpdateDay = 'inside' | 'beforePrevious' | 'afterEndCanExtend' | 'afterEnd'
 
-/** The one-time occurrences of every cost, in cost order. A cost whose schedule is `once` gives one entry for each
+/** The occurrences a person is asked about, in cost order. A cost whose schedule is `once` gives one entry for each
  *  installment in its `installments` entry when it has one, and otherwise one entry on its own date when that date
- *  is known. A daily cost gives none. */
+ *  is known. A monthly cost gives one entry for each due date through `planEnd`, so a month after the plan is not a
+ *  question, and none when `planEnd` is not given. A daily cost gives none. */
 export function onceOccurrences(
   costs: readonly DatedCost[],
   installments: readonly EffectiveInstallments[],
+  planEnd?: LocalDate,
 ): OnceOccurrence[] {
   const list: OnceOccurrence[] = []
   for (const cost of costs) {
     const { schedule } = cost
+    if (schedule.kind === 'monthly') {
+      if (planEnd !== undefined)
+        for (const date of monthlyDates(schedule, planEnd))
+          list.push({ costId: cost.id, date, amount: { ...cost.amount } })
+      continue
+    }
     if (schedule.kind !== 'once') continue
     const own = installments.find((e) => e.costId === cost.id)
     if (own !== undefined) {
@@ -58,9 +67,10 @@ export function pendingOccurrences(
   costs: readonly DatedCost[],
   installments: readonly EffectiveInstallments[],
   asOf: LocalDate,
+  planEnd?: LocalDate,
 ): OnceOccurrence[] {
   const byId = new Map(costs.map((c) => [c.id, c]))
-  return onceOccurrences(costs, installments).filter((o) => {
+  return onceOccurrences(costs, installments, planEnd).filter((o) => {
     const cost = byId.get(o.costId)
     if (cost === undefined) return false
     return o.date < asOf && !cost.paid.includes(o.date) && carriedOn(cost, o.date, asOf) === null
@@ -71,9 +81,14 @@ function needRealDate(date: LocalDate): void {
   if (!isLocalDate(date)) throw new RangeError('return-update: the date is not a local date')
 }
 
-/** True when the cost may not be dropped: it has a timing request, or it is the cost of the hardship request. */
+/** True when the cost may not be dropped: it has a timing request, it is the cost of the hardship request, or it is
+ *  monthly, because dropping one occurrence would remove the months to come. */
 export function dropForbidden(session: Session, costId: CostId): boolean {
-  return session.timingRequests.some((r) => r.costId === costId) || session.hardshipRequest?.costId === costId
+  return (
+    session.timingRequests.some((r) => r.costId === costId) ||
+    session.hardshipRequest?.costId === costId ||
+    session.costs.some((c) => c.id === costId && c.schedule.kind === 'monthly')
+  )
 }
 
 /** What an update screen asks for a count dated `asOf`. Throws a RangeError when `asOf` is not a real date.
@@ -83,12 +98,12 @@ export function updateQuestions(session: Session, asOf: LocalDate): UpdateQuesti
   const { plan } = session
   if (plan === null) return { past: [], today: [], sameDayWithdrawals: [] }
   const installments = effectiveInstallmentsOf(session)
-  const past: PastOccurrence[] = pendingOccurrences(session.costs, installments, asOf).map((o) => ({
+  const end = addDays(plan.start, plan.lengthDays - 1)
+  const past: PastOccurrence[] = pendingOccurrences(session.costs, installments, asOf, end).map((o) => ({
     ...o,
     dropAllowed: !dropForbidden(session, o.costId),
   }))
-  const end = addDays(plan.start, plan.lengthDays - 1)
-  const once = onceOccurrences(session.costs, installments)
+  const once = onceOccurrences(session.costs, installments, end)
   const today: TodayOccurrence[] = []
   for (const cost of session.costs) {
     const { schedule } = cost

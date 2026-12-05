@@ -3,6 +3,7 @@
 // forecast and "how long it lasts" run, so no figure is worked out a second way.
 import { orderKey, scanShortfalls, stepLedgers } from './forecast'
 import { LOOK_AHEAD_DAYS } from './how-long'
+import { monthlyOn } from './monthly'
 import type { Amount, CostId, DatedCost, ForecastInput, LocalDate, Missing, Projected, WithdrawalId } from './types'
 
 export type CalendarDay = {
@@ -17,6 +18,8 @@ export type CalendarDay = {
   card: Projected
   /** Costs with a single known date that falls on this day and counts. */
   oneOff: CostId[]
+  /** Monthly costs with an unpaid due date on this day, on or after the day the money was counted. */
+  monthly: CostId[]
   /** Every cost that comes due on this day and counts, in the order the costs were listed. */
   debits: CalendarDebit[]
   /** The unreflected withdrawal fees deducted on this day. They are part of `debitTotal`. */
@@ -38,6 +41,13 @@ function oneOffDates(input: ForecastInput, cost: DatedCost): LocalDate[] {
         ? [cost.schedule.on.date]
         : []
   return dates.filter((date) => !cost.paid.includes(date) && date >= input.snapshot.asOf)
+}
+
+function monthlyOnDay(input: ForecastInput, cost: DatedCost, date: LocalDate): boolean {
+  const { schedule } = cost
+  return (
+    schedule.kind === 'monthly' && monthlyOn(schedule, date) && date >= input.snapshot.asOf && !cost.paid.includes(date)
+  )
 }
 
 /** Which days a calendar draws. 'plan' is a plan length the person chose, 14 or 21 days: the plan's own days and no
@@ -70,6 +80,7 @@ function daysThrough(input: ForecastInput, run: Run, lastDay: number): CalendarD
         cash: d.cash,
         card: d.card,
         oneOff: input.costs.filter((cost) => oneOffDates(input, cost).includes(d.date)).map((cost) => cost.id),
+        monthly: input.costs.filter((cost) => monthlyOnDay(input, cost, d.date)).map((cost) => cost.id),
         debits: flow.costs,
         fees: flow.fees,
       }

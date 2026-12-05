@@ -563,6 +563,8 @@ describe('costs', () => {
       on: { kind: 'none' },
       first: day(1),
       last: { kind: 'planEnd' },
+      due: '',
+      dueLast: '',
       permitted: 'either',
       assigned: 'unassigned',
       kind: 'everyday',

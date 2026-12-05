@@ -93,6 +93,8 @@ export const timingRejectionWords = {
   timingKindNotAllowed: 'This payment cannot be moved or split here. Its date and amount stay as they are.',
   timingCostDaily:
     'This cost repeats every day, so it cannot be moved or split here. Its dates and amount stay as they are.',
+  timingCostMonthly:
+    'This cost repeats every month, so it cannot be moved or split here. Its dates and amount stay as they are.',
   timingAmountUnknown: 'The amount of this payment is not known yet. Enter the amount first, then come back to ask.',
   timingAmountZero: 'The amount of this payment is $0, so there is nothing to move or split.',
   timingDateUnknown: 'This payment has no date yet. Choose its day first, then come back to ask.',

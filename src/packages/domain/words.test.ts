@@ -58,9 +58,11 @@ const dana = (session: Session, label: string): Body => {
   const shape: ReturnCost['schedule'] =
     schedule.kind === 'daily'
       ? schedule
-      : schedule.on.kind === 'known'
-        ? { kind: 'once', on: schedule.on.date }
-        : { kind: 'noDate' }
+      : schedule.kind === 'monthly'
+        ? { kind: 'monthly', first: schedule.first }
+        : schedule.on.kind === 'known'
+          ? { kind: 'once', on: schedule.on.date }
+          : { kind: 'noDate' }
   return { amount, schedule: shape, permitted, assigned, kind, issuer }
 }
 

@@ -482,6 +482,7 @@ function ContinueForm(): ReactElement {
           locked={new Map()}
           onOpenRequest={() => undefined}
           firstLine={9}
+          dayOfMonthField
         />
       </Section>
 

@@ -221,6 +221,7 @@ export function rejectionMessage(rejection: Rejection): string {
       return 'Enter a real date.'
     case 'timingKindNotAllowed':
     case 'timingCostDaily':
+    case 'timingCostMonthly':
     case 'timingAmountUnknown':
     case 'timingDateUnknown':
     case 'timingRequestExists':

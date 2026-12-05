@@ -11,6 +11,7 @@ import {
   type CardAccess,
   type Command,
   type CostId,
+  type CostInput,
   type DateValue,
   type Installment,
   type IncomeExpectation,
@@ -345,6 +346,8 @@ function costErrors(draft: ContinueDraft, errors: FieldError[]): void {
       else if (plan !== null && row.on.date < plan.start)
         errors.push({ field: `${base}:on`, message: 'This date is before Day 1. Choose Day 1 or later.' })
     }
+    if (row.when === 'monthly' && plan !== null && isLocalDate(row.due) && row.due < plan.start)
+      errors.push({ field: `${base}:due`, message: 'This date is before Day 1. Choose Day 1 or later.' })
   }
 }
 
@@ -563,17 +566,25 @@ function incomeValues(income: IncomeDraft): IncomeExpectation {
   }
 }
 
+function returnScheduleOf(schedule: CostInput['schedule']): ReturnCost['schedule'] {
+  if (schedule.kind === 'daily') return { kind: 'daily', first: schedule.first, last: schedule.last }
+  if (schedule.kind === 'monthly') {
+    return {
+      kind: 'monthly',
+      first: schedule.first,
+      ...(schedule.last === undefined ? {} : { last: schedule.last }),
+      ...(schedule.dayOfMonth === Number(schedule.first.slice(8, 10)) ? {} : { dayOfMonth: schedule.dayOfMonth }),
+    }
+  }
+  return schedule.on.kind === 'known' ? { kind: 'once', on: schedule.on.date } : { kind: 'noDate' }
+}
+
 function costValues(draft: ContinueDraft): ReturnCost[] {
   return draft.costs.map((row, index) => {
     const built = costInputOf(row)
     if (!built.ok) throw new Error('continue-form: a cost that failed its check reached the values')
     const { input } = built
-    const schedule: ReturnCost['schedule'] =
-      input.schedule.kind === 'daily'
-        ? { kind: 'daily', first: input.schedule.first, last: input.schedule.last }
-        : input.schedule.on.kind === 'known'
-          ? { kind: 'once', on: input.schedule.on.date }
-          : { kind: 'noDate' }
+    const schedule = returnScheduleOf(input.schedule)
     const owed = draft.stillOwed
       .filter((s) => s.costKey === row.key)
       .map((s) => ({ date: requireDay(s.due), on: requireDay(s.on) }))
@@ -701,6 +712,7 @@ function mapRejection(draft: ContinueDraft, line: number, rejection: Rejection, 
     }
   }
   const base = `c:${key}`
+  const monthly = row?.when === 'monthly'
   switch (rejection.kind) {
     case 'labelEmpty':
       return { field: `${base}:label`, message: 'Write what this cost is.' }
@@ -709,16 +721,22 @@ function mapRejection(draft: ContinueDraft, line: number, rejection: Rejection, 
     case 'amountInvalid':
       return { field: `${base}:amount`, message: RANGE }
     case 'dateInvalid':
-      return { field: `${base}:on`, message: 'Enter a real date.' }
+      return {
+        field: `${base}:${monthly ? (rejection.field === 'last' ? 'dueLast' : 'due') : 'on'}`,
+        message: 'Enter a real date.',
+      }
     case 'dateBeforePlanStart':
-      return { field: `${base}:on`, message: 'This date is before Day 1. Choose Day 1 or later.' }
+      return {
+        field: `${base}:${monthly ? 'due' : 'on'}`,
+        message: 'This date is before Day 1. Choose Day 1 or later.',
+      }
     case 'dayOutsidePlan':
       return {
         field: `${base}:${rejection.field === 'last' ? 'last' : 'first'}`,
         message: 'Choose a day inside the plan.',
       }
     case 'rangeReversed':
-      return { field: `${base}:last`, message: 'The last day is before the first day.' }
+      return { field: `${base}:${monthly ? 'dueLast' : 'last'}`, message: 'The last day is before the first day.' }
     case 'assignmentNotPermitted':
       return { field: `${base}:assigned`, message: 'This cost cannot be paid from that pocket. Choose again.' }
     default:

@@ -11,7 +11,7 @@ import { useNavigate } from '../../shell/shell'
 import { Calendar, CalendarKey, DayList, LEGEND_ID } from './calendar'
 import { DayPanelView } from './day-panel'
 import styles from './money.module.css'
-import { moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
+import { calendarHasMonthly, moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
 import { Tray } from './tray'
 
 const SHOW_LIST = 'Show as a list'
@@ -162,6 +162,7 @@ function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string })
           <CalendarKey
             pay={picture.calendar?.weeks.flat().some((cell) => cell.payExpected) ?? false}
             backOnTrack={picture.calendar?.weeks.flat().some((cell) => cell.backOnTrack) ?? false}
+            monthly={calendarHasMonthly(picture.calendar)}
           />
         )}
       </Section>

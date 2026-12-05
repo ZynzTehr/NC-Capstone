@@ -24,7 +24,7 @@ const WEEKDAYS = [
 
 /** `pay` is true when a day the calendar draws has expected pay, and `backOnTrack` when one carries the what-if ring:
  *  the only times the key has a line about them. */
-export function CalendarKey(props: { pay: boolean; backOnTrack: boolean }): ReactElement {
+export function CalendarKey(props: { pay: boolean; backOnTrack: boolean; monthly: boolean }): ReactElement {
   return (
     <ul className={styles.key} aria-label="Key to the calendar">
       {keyEntries(props).map(({ word, mark }) => (
@@ -51,17 +51,18 @@ function cellClass(cell: GridCell, selected: boolean): string {
 function CellBody(props: { cell: GridCell }): ReactElement {
   const { cell } = props
   // A plain day, with no one-off cost and not short, centers its figure in the space under the date.
-  const plain = cell.kind === 'day' && cell.oneOff.length === 0 && !cell.short
+  const listed = [...cell.oneOff, ...cell.monthly]
+  const plain = cell.kind === 'day' && listed.length === 0 && !cell.short
   return (
     <span className={styles.inner} data-cell-inner="" aria-hidden={cell.kind === 'day' ? true : undefined}>
       <span className={styles.date} data-cell-date="">
         {cell.dateText}
       </span>
-      {cell.oneOff.length > 0 ? (
+      {listed.length > 0 ? (
         // Under the date, with a line between the label and the figure. The button's name already says the same words.
         <>
           <span className={styles.oneOff}>
-            {cell.oneOff.map((text) => (
+            {listed.map((text) => (
               <span key={text} className={styles.oneOffText}>
                 {text}
               </span>

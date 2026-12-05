@@ -32,7 +32,10 @@ export type ActionId = string // 'a' + number
 export type Once = { kind: 'once'; on: DateValue } // on unknown means "no date"
 export type DailyLast = { kind: 'date'; date: LocalDate } | { kind: 'planEnd' }
 export type Daily = { kind: 'daily'; first: LocalDate; last: DailyLast }
-export type Schedule = Once | Daily
+/** Due on `dayOfMonth` of each month from `first`, and on the month's last day in a month too short for it.
+ *  `dayOfMonth` is the day of `first`. `last` is the last due date allowed; the key is absent when the cost goes on. */
+export type Monthly = { kind: 'monthly'; dayOfMonth: number; first: LocalDate; last?: LocalDate }
+export type Schedule = Once | Daily | Monthly
 
 export type PermittedMethod = 'cash' | 'card' | 'either' | 'otherOrBank' | 'unknown'
 export type AssignedPocket = 'cash' | 'card' | 'unassigned'
@@ -287,6 +290,7 @@ export type Rejection =
   | { kind: 'reflectedFixedByDate' } // used from ticket 05
   | { kind: 'timingKindNotAllowed' }
   | { kind: 'timingCostDaily' }
+  | { kind: 'timingCostMonthly' }
   | { kind: 'timingAmountUnknown' }
   | { kind: 'timingDateUnknown' }
   | { kind: 'timingRequestExists' }

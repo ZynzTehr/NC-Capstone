@@ -7,7 +7,8 @@ import type { Amount, CostId, ForecastInput, LocalDate, Projected, ShortDay } fr
 export const LOOK_AHEAD_DAYS = 180
 
 export type HowLongDay = { day: number; date: LocalDate }
-export type CarriedCost = { costId: CostId; amount: Amount; through: LocalDate }
+/** A daily or monthly cost carried past the plan end. `every` is 'month' for a monthly cost; a daily entry has no key. */
+export type CarriedCost = { costId: CostId; amount: Amount; through: LocalDate; every?: 'month' }
 export type HowLongPocket = {
   pocket: 'cash' | 'card'
   day: number

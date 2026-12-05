@@ -17,7 +17,7 @@ import {
   formatDate,
   formatMoney,
   howLong,
-  howLongCarriedHeading,
+  howLongCarriedHeadingOfText,
   howLongHeading,
   howLongNoFigureSheet,
   installmentsInEffect,
@@ -330,7 +330,7 @@ function calendarCells(grid: CalendarGrid): CalendarCell[][] {
         date: cell.dateText,
         figure: cell.figure === null ? null : { kind: 'money', figure: cell.figure.figure, lines: cell.figure.lines },
         tags,
-        oneOff: cell.oneOff,
+        oneOff: [...cell.oneOff, ...cell.monthly],
         actualLine: cell.kind === 'day',
       }
     }),
@@ -437,7 +437,7 @@ function firstGapSection(facts: Facts): SheetSection {
   if (how.carried.length > 0) {
     blocks.push({
       kind: 'fields',
-      heading: howLongCarriedHeading,
+      heading: howLongCarriedHeadingOfText(how),
       rows: how.carried.map((cost) => row(cost.label, text(cost.value))),
     })
   }

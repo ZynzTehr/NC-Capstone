@@ -14,12 +14,20 @@ import {
   type PlanWindow,
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
+import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
 import { distinctNames } from '../../parts/distinct-names'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
-import { costSummary, setCostKind, setCostPermitted, type CostDraft, type CostLockKind } from './entry-form'
+import {
+  costSummary,
+  setCostKind,
+  setCostPermitted,
+  setCostWhen,
+  type CostDraft,
+  type CostLockKind,
+} from './entry-form'
 import styles from './enter.module.css'
 
 /** The id of the Add a cost button. Focus returns to it when a row is removed. */
@@ -37,11 +45,21 @@ const KIND_ORDER: CostKind[] = [
   'uncertain',
 ]
 const ISSUER_ORDER: ('original' | 'other' | 'unknown')[] = ['original', 'other', 'unknown']
-export const WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'noDate']
+/** The choices of When that the guided start offers. It does not offer Every month yet. */
+export const WHEN_ORDER: ('once' | 'daily' | 'noDate')[] = ['once', 'daily', 'noDate']
+/** The choices of When on Enter and on Continue my work, with Every month between Every day and No date yet. */
+export const ENTER_WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'monthly', 'noDate']
 export const WHEN_WORDS: Record<CostDraft['when'], string> = {
   once: 'One day',
   daily: 'Every day',
+  monthly: 'Every month',
   noDate: 'No date yet',
+}
+const AMOUNT_LABEL: Record<CostDraft['when'], string> = {
+  once: 'Amount',
+  daily: 'Amount each day',
+  monthly: 'Amount each month',
+  noDate: 'Amount',
 }
 /** What a locked cost says and which button it offers, for each kind of request that locks a cost. */
 const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (label: string) => string }> = {
@@ -51,6 +69,10 @@ const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (
     openName: (label) => timingRequestWords.open.replaceAll('{label}', label),
   },
 }
+/** Continue only: the day of the month, for a sheet that prints a clamped first due date. */
+export const DAY_OF_MONTH_LABEL = 'Day of the month on my sheet'
+export const DAY_OF_MONTH_HINT =
+  'Leave empty unless my sheet says a different day than this date, such as the 31st for a first due date of Feb 28.'
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
 const CARD_NOT_COUNTED = 'Card is not counted, so it cannot pay this yet.'
 
@@ -85,6 +107,8 @@ export type CostsSectionProps = {
   locked: ReadonlyMap<CostId, CostLockKind>
   /** Opens the request that locks a cost. */
   onOpenRequest: (costId: CostId) => void
+  /** True on Continue my work, where a monthly cost has one more box for the day of the month on the sheet. */
+  dayOfMonthField?: boolean
   /** When set, a closed row's name reads `Line <n>: <name>`, counting from this number. */
   firstLine?: number
 }
@@ -101,8 +125,10 @@ function OpenCost(props: {
   /** The name of the row when it is not the legend's own word, and the name of the button that opens its request. */
   boxName: string
   openName: string
+  dayOfMonthField: boolean
 }): ReactElement {
   const { cost, plan, errors, onChange, onClose, cardUsable, lock, onOpenRequest, boxName, openName } = props
+  const { dayOfMonthField } = props
   const base = `c:${cost.key}`
   const field = (name: string): string => `${base}:${name}`
   const set = (patch: Partial<CostDraft>, ...clear: string[]): void => onChange({ ...cost, ...patch }, clear.map(field))
@@ -130,7 +156,7 @@ function OpenCost(props: {
         <>
           <MoneyField
             id={field('amount')}
-            label={cost.when === 'daily' ? 'Amount each day' : 'Amount'}
+            label={AMOUNT_LABEL[cost.when]}
             value={cost.amount}
             allowUnknown
             onChange={(amount) => set({ amount }, 'amount')}
@@ -139,9 +165,12 @@ function OpenCost(props: {
           <StatusChoice
             id={field('when')}
             legend="When"
-            options={WHEN_ORDER.map((value) => ({ value, label: WHEN_WORDS[value] }))}
+            options={ENTER_WHEN_ORDER.map((value) => ({ value, label: WHEN_WORDS[value] }))}
             value={cost.when}
-            onChange={(value) => set({ when: pick(WHEN_ORDER, value) ?? cost.when }, 'when', 'on', 'first', 'last')}
+            onChange={(value) => {
+              const changed = setCostWhen(cost, pick(ENTER_WHEN_ORDER, value) ?? cost.when)
+              onChange(changed.cost, changed.clear)
+            }}
             error={errors.get(field('when'))}
           />
           {cost.when === 'once' ? (
@@ -154,6 +183,37 @@ function OpenCost(props: {
               otherDate={{ optionLabel: 'A date after the plan ends', fieldLabel: 'Date' }}
               error={errors.get(field('on'))}
             />
+          ) : null}
+          {cost.when === 'monthly' ? (
+            <>
+              <DateField
+                id={field('due')}
+                label="First due date"
+                hint="Choose the next day it is due. It repeats on this day of each month."
+                value={cost.due}
+                onChange={(due) => set({ due }, 'due')}
+                error={errors.get(field('due'))}
+              />
+              <DateField
+                id={field('dueLast')}
+                label="Last due date"
+                hint="Leave empty if it goes on."
+                value={cost.dueLast}
+                onChange={(dueLast) => set({ dueLast }, 'dueLast')}
+                error={errors.get(field('dueLast'))}
+              />
+              {dayOfMonthField ? (
+                <TextField
+                  id={field('dueDay')}
+                  label={DAY_OF_MONTH_LABEL}
+                  hint={DAY_OF_MONTH_HINT}
+                  value={cost.dueDay ?? ''}
+                  maxLength={2}
+                  onChange={(dueDay) => set({ dueDay }, 'dueDay')}
+                  error={errors.get(field('dueDay'))}
+                />
+              ) : null}
+            </>
           ) : null}
           {cost.when === 'daily' ? (
             <>
@@ -270,6 +330,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                     lock={lockOf(cost, locked)}
                     onOpenRequest={() => cost.id !== null && onOpenRequest(cost.id)}
                     boxName={boxName}
+                    dayOfMonthField={props.dayOfMonthField === true}
                     openName={lock === null ? '' : LOCK_WORDS[lock].openName(rowName)}
                   />
                 ) : (

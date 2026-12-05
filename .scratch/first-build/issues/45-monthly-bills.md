@@ -6,7 +6,11 @@ This ticket builds the domain, Enter, the money picture, the sheet, Update from 
 
 **Blocked by:** 03, 10, 14, 15, 16, 23, 26, 27, 28, 36, 42, 43
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-04
+
+**Baseline:** c40eca9266940fc606151a04ed9d790345f562d6
 
 **Phase:** 3
 
@@ -59,21 +63,21 @@ Never cut: the forecast, how long it lasts, still owed and paid marks, paper, th
 
 A box is ticked only with a test that ran and passed. The builder starts a row by seeing it fail.
 
-- [ ] `types.ts` has `Monthly` and `Schedule = Once | Daily | Monthly`, the optional `every?: 'month'` on `CarriedCost`, `CalendarDay.monthly`, and the rejection `timingCostMonthly`. Nothing is renamed, removed or given a new meaning.
-- [ ] `src/packages/domain/monthly.ts` holds `monthlyDates`, `monthlyNext`, `monthlyClamped` (true when an occurrence's day is not `dayOfMonth`) and `ordinal`, exported from the domain index. Rows MD1 to MD11.
-- [ ] `apply` accepts a monthly cost by the rules of rows MA1 to MA13: `first` on or after Day 1 with no upper bound, `dayOfMonth` equal to the day of `first`, `last` on or after `first`, a plan required. `markPaid`, `unmarkPaid`, `editCost`, `setPlan` and `answerPast` handle it as decisions 5 and 6 say.
-- [ ] `forecast` and `stepLedgers` place monthly occurrences by decision 3, carry a still-owed occurrence by decision 6, and mark an unknown amount or an unresolved route as any cost. Rows MF1 to MF9.
-- [ ] `howLong` lists a monthly cost in `carried` with `every: 'month'`, and `describeHowLong` words it by rows MH1 to MH9: the clause, the heading, the carried line and the counting sentence. A session with no monthly cost words every string as it does now.
-- [ ] The calendar lists monthly occurrences in the cell, in the cell's name and in the day panel by rows MC1 to MC6. The figures of every day are unchanged by the listing.
-- [ ] Enter's "When" has "Every month", with "First due date" and "Last due date", the amount label "Amount each month", the words of a closed row, and errors by rows ME1 to ME10. A stored monthly cost is read back into the same fields.
-- [ ] Update from today asks about and marks monthly occurrences as one-time ones are, with no "drop", by rows MU1 to MU7.
-- [ ] A monthly cost cannot carry a request: `timingCostMonthly` is returned, its line is shown, and the request screen offers the cost no request. Rows MA12, MT1 to MT3.
-- [ ] The week sheet and Continue my work from paper print and re-enter a monthly cost by rows MP1 to MP10 and MR1 to MR6. The printed line is `Every month on the 1st, from Day 1, Tue Dec 1`. The rebuilt session's figures equal the original's.
-- [ ] Every figure of Dana and Renee is unchanged; `forecast-fixtures.test.ts`, `how-long.test.ts`, `calendar-days.test.ts`, `apply.test.ts`, `return-values.test.ts` and `week-sheet.test.ts` pass with no expected value edited. Whole-object assertions gain `monthly: []` and nothing else.
-- [ ] Wording promises nothing: no string trips `findBannedPhrases`, none says safe, covered or fine, none predicts. Rows MW1 to MW4.
-- [ ] Privacy: a monthly cost's amount and dates appear in no URL, history state, storage, log or request. The privacy guard passes with seeds typed in the monthly fields. Row MB6.
-- [ ] Browser rows MB1 to MB8 pass in Chromium and WebKit, under the privacy guard, with axe at the three conditions of the fixture and no control under 44 by 44.
-- [ ] `vp run check` exits 0 on the final tree.
+- [x] `types.ts` has `Monthly` and `Schedule = Once | Daily | Monthly`, the optional `every?: 'month'` on `CarriedCost`, `CalendarDay.monthly`, and the rejection `timingCostMonthly`. Nothing is renamed, removed or given a new meaning.
+- [x] `src/packages/domain/monthly.ts` holds `monthlyDates`, `monthlyNext`, `monthlyClamped` (true when an occurrence's day is not `dayOfMonth`) and `ordinal`, exported from the domain index. Rows MD1 to MD11.
+- [x] `apply` accepts a monthly cost by the rules of rows MA1 to MA13: `first` on or after Day 1 with no upper bound, `dayOfMonth` equal to the day of `first`, `last` on or after `first`, a plan required. `markPaid`, `unmarkPaid`, `editCost`, `setPlan` and `answerPast` handle it as decisions 5 and 6 say.
+- [x] `forecast` and `stepLedgers` place monthly occurrences by decision 3, carry a still-owed occurrence by decision 6, and mark an unknown amount or an unresolved route as any cost. Rows MF1 to MF9.
+- [x] `howLong` lists a monthly cost in `carried` with `every: 'month'`, and `describeHowLong` words it by rows MH1 to MH9: the clause, the heading, the carried line and the counting sentence. A session with no monthly cost words every string as it does now.
+- [x] The calendar lists monthly occurrences in the cell, in the cell's name and in the day panel by rows MC1 to MC6. The figures of every day are unchanged by the listing.
+- [x] Enter's "When" has "Every month", with "First due date" and "Last due date", the amount label "Amount each month", the words of a closed row, and errors by rows ME1 to ME10. A stored monthly cost is read back into the same fields.
+- [x] Update from today asks about and marks monthly occurrences as one-time ones are, with no "drop", by rows MU1 to MU7.
+- [x] A monthly cost cannot carry a request: `timingCostMonthly` is returned, its line is shown, and the request screen offers the cost no request. Rows MA12, MT1 to MT3.
+- [x] The week sheet and Continue my work from paper print and re-enter a monthly cost by rows MP1 to MP10 and MR1 to MR6. The printed line is `Every month on the 1st, from Day 1, Tue Dec 1`. The rebuilt session's figures equal the original's.
+- [x] Every figure of Dana and Renee is unchanged; `forecast-fixtures.test.ts`, `how-long.test.ts`, `calendar-days.test.ts`, `apply.test.ts`, `return-values.test.ts` and `week-sheet.test.ts` pass with no expected value edited. Whole-object assertions gain `monthly: []` and nothing else.
+- [x] Wording promises nothing: no string trips `findBannedPhrases`, none says safe, covered or fine, none predicts. Rows MW1 to MW4.
+- [x] Privacy: a monthly cost's amount and dates appear in no URL, history state, storage, log or request. The privacy guard passes with seeds typed in the monthly fields. Row MB6.
+- [x] Browser rows MB1 to MB8 pass in Chromium and WebKit, under the privacy guard, with axe at the three conditions of the fixture and no control under 44 by 44.
+- [x] `vp run check` exits 0 on the final tree.
 
 ## Target files
 
@@ -382,3 +386,14 @@ Proposed, not made. The coordinator edits both.
 - Drafted 2026-12-04 by the planning session for the owner's words of the same day, from the built code in `src/packages/domain/`, `src/ui/screens/enter/`, `src/ui/screens/money/`, `src/ui/screens/update/`, `src/ui/screens/continue/` and `src/packages/sheets/`. Nothing was built, run or committed. The dates in the rows were computed by hand from the calendar and are for the builder to check with a test first.
 - Could not determine: whether any other file reads `Schedule` without a compile error in the exhaustive switches (the builder runs the type check first and fixes each site by the tables here); whether `request-form.ts` lists eligible costs through `timingOriginal` or by its own test (the builder reads it before row MT3; if it has its own test, the monthly refusal goes there too); how many specs build a `CostDraft` by hand (row ME and the table above assume every one gains `due` and `dueLast`).
 - The decisions in "Coordinator's decisions" are the coordinator's by recommendation, for the owner's read at Gate 3.
+- Done 2026-12-04: `vp run check` exit 0 on the working tree over c40eca9 (1815 unit tests in 97 files, 5 todo; export checks pass; Chromium 592 passed, 2 skipped; WebKit 590 passed, 4 skipped; a11y coverage verified).
+  - Matrix: MD1-MD11, MA1-MA13, MF1-MF9, MH1-MH9, MC1-MC6, MU1-MU7, MT1-MT3, ME1-ME10, MP1-MP10, MR1-MR6, MW1-MW4 and MB1-MB11, plus the MP6 replay row and the key rows.
+  - Every hand-computed literal was checked against the ticket's rules before any code was written. The Dana and Renee figures are unchanged, and return values without a monthly cost are byte-identical (MP10, MH9).
+  - Not seen failing first: MR3, MR6, MU4, MT2, MT3, MC4, MC5, MP8, MH8, MW1-MW4, and most MB rows.
+  - Review: independent tier-2 review (reviewer agent, Opus 5.5), pass with fixes. The coordinator decided the fixes under the owner's standing instruction:
+    - A clamped first date round-trips as one monthly line with an optional `dayOfMonth`. This replaces the ticket's literals for MP6, MP8 and MR5, which expected a one-day line plus a monthly line. The MP6 replay test failed first and now matches the original.
+    - The printed calendar lists monthly costs.
+    - The key reads `Cost due that day` whenever a monthly line is drawn.
+  - New wording beyond M1-M15: `Cost due that day`; Continue's `Day of the month on my sheet`, with its hint; and the error `This day does not fit the first due date.`
+  - Deferred: the `enter/monthly` accessibility state, to the owner's later list.
+  - Unverified: the new Continue box and key by eye; Safari's native date keyboard.
