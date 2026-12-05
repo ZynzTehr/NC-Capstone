@@ -6,10 +6,6 @@ import {
   dayLabel,
   forecast,
   isLocalDate,
-  planLengthHint,
-  planLengthUnsureLabel,
-  planLengthUnsureNote,
-  planLengthWords,
   planWindow,
   reflectedWords,
   toForecastInput,
@@ -23,6 +19,7 @@ import { focusField } from '../../parts/focus-field'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
 import { notCountedLines, stillSaved } from '../../parts/not-counted'
 import { MoneyField } from '../../parts/money-field'
+import { PlanEndField } from '../../parts/plan-end-field'
 import { ProjectedFigure, ProjectedLines } from '../../parts/projected-amount'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
@@ -34,13 +31,14 @@ import { todayLocal } from '../../shell/today'
 import {
   errorSummary,
   asksReflected,
-  chooseDraftLength,
   formAsOf,
   lockedByRequest,
   newCostDraft,
   newIncomeDraft,
   nextCostKey,
+  setDraftEnd,
   setDraftPlan,
+  setDraftUnsure,
   setWithdrawalDay,
   submitEntry,
   toEntryDraft,
@@ -63,7 +61,6 @@ const MONEY_LINE = 'Cash and card are kept apart.'
 export const COSTS_LINE = 'What must be paid in the plan.'
 const BACK_TO_PICTURE = 'Back to my money picture'
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
-const UNSURE_NOTE_ID = 'lengthDays-unsure-note'
 const ADD_WITHDRAWAL_ID = 'add-withdrawal'
 const BLANK_MONEY: MoneyDraft = { text: '', choice: 'typed' }
 
@@ -279,31 +276,16 @@ export function Enter(): ReactElement {
               onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays, session), 'start')}
               error={errors.get('start')}
             />
-            <StatusChoice
-              id="lengthDays"
-              legend="How long is this plan?"
-              hint={planLengthHint}
-              options={[
-                { value: '14', label: planLengthWords[14] },
-                { value: '21', label: planLengthWords[21] },
-                { value: 'unsure', label: planLengthUnsureLabel },
-              ]}
-              value={draft.unsure ? 'unsure' : String(draft.lengthDays)}
-              onChange={(value) =>
-                change(
-                  chooseDraftLength(
-                    draft,
-                    draft.start,
-                    value === '21' ? '21' : value === 'unsure' ? 'unsure' : '14',
-                    session,
-                  ),
-                  'lengthDays',
-                )
-              }
-              error={errors.get('lengthDays')}
-              describedByIds={draft.unsure ? [UNSURE_NOTE_ID] : []}
+            <PlanEndField
+              id="end"
+              start={draft.start}
+              end={draft.end}
+              unsure={draft.unsure}
+              onEnd={(value) => change(setDraftEnd(draft, value), ['end', 'end-unsure'])}
+              onUnsure={(on) => change(setDraftUnsure(draft, on), ['end', 'end-unsure'])}
+              error={errors.get('end')}
+              unsureError={errors.get('end-unsure')}
             />
-            {draft.unsure ? <p id={UNSURE_NOTE_ID}>{planLengthUnsureNote}</p> : null}
             {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
           </>
         )}

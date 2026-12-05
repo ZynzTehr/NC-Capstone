@@ -1,6 +1,6 @@
 import { addDays, isLocalDate } from './dates'
 import { monthlyDates, monthlyFirstFits, monthlyOn } from './monthly'
-import { dayOf } from './plan-window'
+import { dayOf, isPlanLength } from './plan-window'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import { emptySession } from './session'
 import { assertNever } from './assert-never'
@@ -398,7 +398,8 @@ function checkAction(input: ActionInput): ActionInput {
   return { ...deepCopy(input), note: note === '' ? null : note }
 }
 
-function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21, unsure: boolean): Session {
+function setPlan(session: Session, start: LocalDate, lengthDays: number, unsure: boolean): Session {
+  if (!isPlanLength(lengthDays)) fail({ kind: 'planLengthOutOfRange' })
   checkDate(start, 'start')
   if (session.dayOneLocked) fail({ kind: 'dayOneLocked' })
   const current = session.plan
@@ -419,8 +420,8 @@ function setPlan(session: Session, start: LocalDate, lengthDays: 14 | 21, unsure
       (session.snapshot !== null && session.snapshot.asOf !== current.start)
     if (inUse) fail({ kind: 'planStartInUse' })
   }
-  if (current !== null && current.lengthDays === 21 && lengthDays === 14) {
-    const end = addDays(start, 13)
+  if (current !== null && lengthDays < current.lengthDays) {
+    const end = addDays(start, lengthDays - 1)
     const dailyAfter = session.costs.some(
       (c) =>
         c.schedule.kind === 'daily' &&
@@ -595,9 +596,10 @@ function run(session: Session, command: Command): { session: Session; createdId:
     case 'extendPlan': {
       const { plan } = session
       if (plan === null) fail({ kind: 'noPlan' })
-      if (plan.lengthDays === 21) fail({ kind: 'planAlreadyLong' })
+      if (!isPlanLength(command.lengthDays)) fail({ kind: 'planLengthOutOfRange' })
+      if (command.lengthDays <= plan.lengthDays) fail({ kind: 'planAlreadyLong' })
       return {
-        session: { ...session, plan: { start: plan.start, lengthDays: 21 }, planLengthUnsure: false },
+        session: { ...session, plan: { start: plan.start, lengthDays: command.lengthDays }, planLengthUnsure: false },
         createdId: null,
       }
     }

@@ -32,6 +32,7 @@ import {
   openDay,
   setCardLine,
   setExtend,
+  setExtendEnd,
   setFutureAnswer,
   setPaidKeys,
   setPastChoice,
@@ -68,6 +69,7 @@ const empty: UpdateDraft = {
   cardAccess: null,
   replace: false,
   extend: false,
+  extendEnd: '',
   sameDay: [],
   future: [],
   past: [],
@@ -160,6 +162,7 @@ describe('D: the draft and its rows', () => {
       cardAccess: null,
       replace: false,
       extend: false,
+      extendEnd: '',
       sameDay: [],
       future: [],
       past: [],
@@ -242,21 +245,28 @@ describe('D: the draft and its rows', () => {
     for (const [text, state] of [
       ['2026-11-30', 'beforePrevious'],
       ['2026-12-15', 'afterEndCanExtend'],
-      ['2026-12-22', 'afterEnd'],
+      ['2026-12-22', 'afterEndCanExtend'],
+      ['2027-05-30', 'afterEnd'],
     ] as const) {
       const rows = updateRows(draft({ day: typed(text) }), danaExampleSession)
       expect(rows.state).toBe(state)
       expect(rows.storedState).toBe(state)
       expect([rows.sameDay, rows.future, rows.past, rows.today]).toEqual([[], [], [], []])
     }
-    const extended = updateRows(draft({ day: typed('2026-12-15'), extend: true }), danaExampleSession)
+    const extended = updateRows(
+      draft({ day: typed('2026-12-15'), extend: true, extendEnd: '2026-12-21' }),
+      danaExampleSession,
+    )
     expect(extended.plan.lengthDays).toBe(21)
     expect(extended.storedState).toBe('afterEndCanExtend')
     expect(extended.state).toBe('inside')
     expect(extended.past.map((row) => row.key)).toEqual(['c3-2026-12-01', 'c4-2026-12-05'])
     expect(extended.today.map((row) => row.label)).toEqual(['Food, $6', 'Bus, $4'])
-    const far = updateRows(draft({ day: typed('2026-12-22'), extend: true }), danaExampleSession)
-    expect(far.state).toBe('afterEnd')
+    const far = updateRows(
+      draft({ day: typed('2026-12-22'), extend: true, extendEnd: '2026-12-21' }),
+      danaExampleSession,
+    )
+    expect(far.state).toBe('afterEndCanExtend')
     expect(updateRows(draft({ day: typed('2026-12-09') }), danaExampleSession)).toEqual(
       updateRows(draft({ day: day(9) }), danaExampleSession),
     )
@@ -299,26 +309,44 @@ describe('D: the draft and its rows', () => {
     expect(setExtend(on, danaExampleSession, false)).toEqual(held)
   })
 
-  test('D7b declining the extension forgets a still-owed day that only the 21 day plan holds', () => {
+  test('D7b declining the extension keeps a still-owed day that only the 21 day plan holds, and Review refuses it', () => {
     const key = 'c4-2026-12-05'
     const owedOn = (on: DayDraft): PastDraft => ({ key, choice: 'stillOwed', counts: 'otherDay', on })
-    const held = draft({ day: day(7), extend: true, past: [C3_PAID, owedOn(day(18))] })
+    const held = draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [C3_PAID, owedOn(day(18))] })
     const declined = setExtend(held, danaExampleSession, false)
     expect(declined.extend).toBe(false)
-    expect(declined.past).toEqual([C3_PAID, owedOn(NONE)])
-    // The day is not sent: the form asks for it again.
+    expect(declined.past).toEqual([C3_PAID, owedOn(day(18))])
+    // The day is not sent: Review asks for it again.
     expect(submitUpdate(declined, danaExampleSession)).toEqual({
       ok: false,
       errors: [{ field: `p:${key}:on`, message: 'Choose the day it counts.' }],
     })
     // A day inside both plans, and a typed date after the end, are kept.
     expect(
-      setExtend(draft({ day: day(7), extend: true, past: [owedOn(day(10))] }), danaExampleSession, false).past,
+      setExtend(
+        draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [owedOn(day(10))] }),
+        danaExampleSession,
+        false,
+      ).past,
     ).toEqual([owedOn(day(10))])
     expect(
-      setExtend(draft({ day: day(7), extend: true, past: [owedOn(typed('2026-12-20'))] }), danaExampleSession, false)
-        .past,
+      setExtend(
+        draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [owedOn(typed('2026-12-20'))] }),
+        danaExampleSession,
+        false,
+      ).past,
     ).toEqual([owedOn(typed('2026-12-20'))])
+  })
+
+  test('F4 typing the extension date through dates that are not allowed loses no answer', () => {
+    const key = 'c4-2026-12-05'
+    const owed: PastDraft = { key, choice: 'stillOwed', counts: 'otherDay', on: day(18) }
+    const held = draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [C3_PAID, owed], paid: BOTH_DAY7 })
+    const typing = setExtendEnd(held, danaExampleSession, '2026-12-2')
+    expect(typing.past).toEqual(held.past)
+    expect(typing.paid).toEqual(held.paid)
+    const back = setExtendEnd(typing, danaExampleSession, '2026-12-21')
+    expect(back).toEqual(held)
   })
 
   test('D8 the card line and the answers that depend on it', () => {
@@ -445,8 +473,8 @@ describe('S: submit', () => {
   })
 
   test('S3 extending the plan to 21 days', () => {
-    const done = good(day7({ extend: true }), danaAgreed37Session)
-    expect(done.commands[0]).toEqual({ type: 'extendPlan' })
+    const done = good(day7({ extend: true, extendEnd: '2026-12-21' }), danaAgreed37Session)
+    expect(done.commands[0]).toEqual({ type: 'extendPlan', lengthDays: 21 })
     expect(done.session.plan).toEqual({ start: '2026-12-01', lengthDays: 21 })
     const result = forecastOf(done.session)
     expect(result.days).toHaveLength(15)
@@ -461,7 +489,7 @@ describe('S: submit', () => {
     const kept = good(day7({ extend: false }), danaAgreed37Session)
     expect(kept.commands.some((c) => c.type === 'extendPlan')).toBe(false)
     expect(kept.session.plan?.lengthDays).toBe(14)
-    const long = good(day7({ extend: true }), danaAgreed37Session).session
+    const long = good(day7({ extend: true, extendEnd: '2026-12-21' }), danaAgreed37Session).session
     const again = good(day7({ replace: true, extend: false }), long)
     expect(again.commands.some((c) => c.type === 'extendPlan')).toBe(false)
     expect(again.session.plan?.lengthDays).toBe(21)
@@ -547,16 +575,13 @@ describe('S: submit', () => {
     expect(bad(draft({ day: typed('2026-12-15'), extend: false }), danaExampleSession)).toEqual([
       {
         field: 'extend',
-        message: 'This day is after the plan ends. Choose Yes to extend the plan to 21 days, or start a new plan.',
+        message: 'This day is after the plan ends. Choose Yes to extend the plan, or start a new plan.',
       },
     ])
-    const far = {
-      field: 'day',
-      message: 'This day is after the plan ends, and extending to 21 days does not reach it. Start a new plan.',
-    }
-    expect(bad(draft({ day: typed('2026-12-22'), extend: true }), danaExampleSession)).toEqual([far])
-    expect(bad(draft({ day: typed('2026-12-22'), extend: false }), danaExampleSession)).toEqual([far])
-    const reaching = submitUpdate(draft({ day: typed('2026-12-15'), extend: true }), danaExampleSession)
+    const reaching = submitUpdate(
+      draft({ day: typed('2026-12-15'), extend: true, extendEnd: '2026-12-21' }),
+      danaExampleSession,
+    )
     expect(reaching.ok).toBe(true)
   })
 
@@ -758,7 +783,10 @@ describe('M: messages and words', () => {
     const command = good(day7({ past: [], replace: true }), danaDay7EndSession).commands[0]
     if (command === undefined) throw new Error('no command')
     const at = (rejection: Rejection) => updateRejectionError(rejection, command, danaExampleSession)
-    expect(at({ kind: 'asOfOutsidePlan' })).toEqual({ field: 'day', message: updateMessages.afterEnd })
+    expect(at({ kind: 'asOfOutsidePlan' })).toEqual({
+      field: 'day',
+      message: updateMessages.afterEnd('Day 180, Sat May 29, 2027'),
+    })
     expect(at({ kind: 'asOfBeforePrevious' })).toEqual({
       field: 'day',
       message: 'That day is before my last count, Day 1, Tue Dec 1. Choose that day or a later one.',
@@ -775,7 +803,9 @@ describe('M: messages and words', () => {
     })
     const generic = 'This could not be saved. Check this part and try again.'
     expect(at({ kind: 'reflectedNotAnswered' })).toEqual({ field: 'day', message: generic })
-    expect(updateRejectionError({ kind: 'planAlreadyLong' }, { type: 'extendPlan' }, danaExampleSession)).toEqual({
+    expect(
+      updateRejectionError({ kind: 'planAlreadyLong' }, { type: 'extendPlan', lengthDays: 21 }, danaExampleSession),
+    ).toEqual({
       field: 'extend',
       message: generic,
     })
@@ -802,9 +832,11 @@ describe('M: messages and words', () => {
     expect(() => workingSession(draft(), { ...emptySession, plan: { start: '2026-12-01', lengthDays: 14 } })).toThrow(
       /^update-form: /,
     )
-    const rows = updateRows(draft({ day: day(7), extend: true }), danaExampleSession)
+    const rows = updateRows(draft({ day: day(7), extend: true, extendEnd: '2026-12-21' }), danaExampleSession)
     expect(rows.plan.lengthDays).toBe(21)
-    expect(workingSession(draft({ extend: true }), danaExampleSession)).not.toBe(danaExampleSession)
+    expect(workingSession(draft({ extend: true, extendEnd: '2026-12-21' }), danaExampleSession)).not.toBe(
+      danaExampleSession,
+    )
   })
 
   test('G1 no fixed string trips the banned phrases or promises anything', () => {
@@ -826,5 +858,130 @@ describe('M: messages and words', () => {
       expect(text).not.toMatch(/\b(safe|covered|savings|forgiven)\b/i)
       expect(text).not.toMatch(/\b(you must pay|acknowledge)\b/i)
     }
+  })
+})
+
+// Rows EU1 to EU8 of ticket 47: extend the plan to a date. Expected values are the ticket's literals.
+const tenDay: Session = {
+  ...danaExampleSession,
+  plan: { start: '2026-12-01', lengthDays: 10 },
+  planLengthUnsure: false,
+  costs: [],
+  withdrawals: [],
+  timingRequests: [],
+  actionRecords: [],
+  income: null,
+}
+const thirty: Session = { ...tenDay, plan: { start: '2026-12-01', lengthDays: 30 } }
+const one80: Session = { ...tenDay, plan: { start: '2026-12-01', lengthDays: 180 } }
+const at = (d: Partial<UpdateDraft>, session: Session) =>
+  bad(draft({ cash: money('10'), card: money('0'), cardAccess: 'available', ...d }), session)
+
+describe('extend my plan to a date', () => {
+  test('EU1 Day 17 of a 14 day plan, Yes, Dec 21 gives the session the old extension gave', () => {
+    const d = draft({
+      day: typed('2026-12-17'),
+      cash: money('10'),
+      card: money('0'),
+      cardAccess: 'available',
+      extend: true,
+      extendEnd: '2026-12-21',
+    })
+    const done = good(d, danaExampleSession)
+    expect(done.commands[0]).toEqual({ type: 'extendPlan', lengthDays: 21 })
+    expect(done.session.plan).toEqual({ start: '2026-12-01', lengthDays: 21 })
+  })
+
+  test('EU2 a 10 day plan, Day 12: the extension must reach the day of the count', () => {
+    const rows = updateRows(draft({ day: typed('2026-12-12') }), tenDay)
+    expect(rows.storedState).toBe('afterEndCanExtend')
+    expect(at({ day: typed('2026-12-12'), extend: true, extendEnd: '2026-12-11' }, tenDay)).toEqual([
+      { field: 'extendEnd', message: 'The plan must reach the day of this count. Choose Sat Dec 12, 2026 or later.' },
+    ])
+    expect(
+      submitUpdate(
+        draft({
+          day: typed('2026-12-12'),
+          cash: money('10'),
+          card: money('0'),
+          cardAccess: 'available',
+          extend: true,
+          extendEnd: '2026-12-12',
+        }),
+        tenDay,
+      ).ok,
+    ).toBe(true)
+  })
+
+  test('EU3 a 180 day plan, Day 181: no extension reaches it', () => {
+    const rows = updateRows(draft({ day: typed('2027-05-30') }), one80)
+    expect(rows.state).toBe('afterEnd')
+    expect(at({ day: typed('2027-05-30') }, one80)).toEqual([
+      {
+        field: 'day',
+        message:
+          'This day is after the plan ends, and a plan can run only up to Day 180, Sat May 29, 2027. Start a new plan.',
+      },
+    ])
+  })
+
+  test('EU4 an end after Day 180', () => {
+    expect(at({ day: day(7), extend: true, extendEnd: '2027-05-30' }, danaExampleSession)).toEqual([
+      {
+        field: 'extendEnd',
+        message: 'A plan can run up to Day 180, Sat May 29, 2027. Choose that day or an earlier one.',
+      },
+    ])
+  })
+
+  test('EU5 no date, and a date that is not after the end', () => {
+    expect(at({ day: day(7), extend: true, extendEnd: '' }, danaExampleSession)).toEqual([
+      { field: 'extendEnd', message: 'Choose the day I want my plan to end.' },
+    ])
+    expect(at({ day: day(7), extend: true, extendEnd: '2026-12-14' }, danaExampleSession)).toEqual([
+      { field: 'extendEnd', message: 'Choose a day after Day 14, Mon Dec 14.' },
+    ])
+  })
+
+  test('EU6 a 30 day plan extended to Dec 31 plus 29 days', () => {
+    const d = draft({
+      day: typed('2026-12-03'),
+      cash: money('10'),
+      card: money('0'),
+      cardAccess: 'available',
+      extend: true,
+      extendEnd: '2027-01-29',
+    })
+    const done = good(d, thirty)
+    expect(done.session.plan).toEqual({ start: '2026-12-01', lengthDays: 60 })
+    expect(updateWords.addedLine('30', 'Day 31, Thu Dec 31', 'Day 60, Fri Jan 29')).toBe(
+      'This adds 30 days, Day 31, Thu Dec 31 to Day 60, Fri Jan 29.',
+    )
+    expect(updateWords.addedLine('1', 'Day 11, Fri Dec 11', 'Day 11, Fri Dec 11')).toBe(
+      'This adds 1 day, Day 11, Fri Dec 11.',
+    )
+  })
+
+  test('EU7 No keeps the plan and the stored session', () => {
+    const d = draft({
+      day: day(3),
+      cash: money('10'),
+      card: money('0'),
+      cardAccess: 'available',
+      extend: false,
+      extendEnd: '2027-01-29',
+    })
+    const done = good(d, thirty)
+    expect(done.commands.some((c) => c.type === 'extendPlan')).toBe(false)
+    expect(done.session.plan).toEqual({ start: '2026-12-01', lengthDays: 30 })
+  })
+
+  test('EU8 a 180 day plan has no extension to offer', () => {
+    expect(updateWords.planLine('Day 1, Tue Dec 1', 'Day 14, Mon Dec 14')).toBe(
+      'Plan: Day 1, Tue Dec 1 to Day 14, Mon Dec 14. The end date stays the same unless I extend the plan.',
+    )
+    expect(updateWords.planLineLongest('Day 1, Tue Dec 1', 'Day 180, Sat May 29')).toBe(
+      'Plan: Day 1, Tue Dec 1 to Day 180, Sat May 29. This plan is already 180 days long, the longest a plan can be.',
+    )
   })
 })

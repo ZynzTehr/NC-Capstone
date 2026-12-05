@@ -21,7 +21,7 @@ import {
   howLongHeading,
   howLongNoFigureSheet,
   installmentsInEffect,
-  planLengthWords,
+  planLengthText,
   returnLineNumbers,
   timingStatusWords,
   describeTimingRequest,
@@ -207,7 +207,7 @@ function linesOf(facts: Facts, versions: readonly ContentVersion[], from: Regist
   const { values, plan } = facts
   const lines: ReturnLine[] = [
     { number: '1', label: 'Plan start, Day 1', value: withYear(values.planStart) },
-    { number: '2', label: 'Plan length', value: planLengthWords[values.planLength] },
+    { number: '2', label: 'Plan length', value: planLengthText(values.planLength) },
     { number: '3', label: 'Balances counted on', value: countedOnText(facts) },
     { number: '4', label: 'Cash', value: formatAmount(values.cash) },
     { number: '5', label: 'Card', value: formatAmount(values.card) },
@@ -277,7 +277,7 @@ const moneyCell = (projected: Projected, facts: Facts): Cell => ({
 function planSection(facts: Facts): SheetSection {
   const { values } = facts
   const end = facts.result.window.end
-  const line = `Plan: Day 1, ${withYear(values.planStart)} to Day ${values.planLength}, ${withYear(end)} (${values.planLength} days)`
+  const line = `Plan: Day 1, ${withYear(values.planStart)} to Day ${values.planLength}, ${withYear(end)} (${planLengthText(values.planLength)})`
   return {
     id: 'plan',
     heading: 'My week sheet',

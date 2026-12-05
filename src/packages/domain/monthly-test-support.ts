@@ -55,7 +55,7 @@ export function run(session: Session, ...commands: Command[]): Session {
 export function sessionOf(
   cashCents: number,
   costs: CostInput[],
-  options: { lengthDays?: 14 | 21; unsure?: boolean; start?: string } = {},
+  options: { lengthDays?: number; unsure?: boolean; start?: string } = {},
 ): Session {
   const start = options.start ?? '2026-12-01'
   const setup = run(

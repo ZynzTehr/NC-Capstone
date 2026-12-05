@@ -412,7 +412,8 @@ test('K1 the entry screen with one withdrawal has its 23 stops in order, each wi
   expect(stops.map((stop) => stop.name)).toEqual([
     'Assets so far: nothing counted yet▾, Show assets so far',
     'Day 1: the day I counted this money',
-    '14 days',
+    'When does this plan end?',
+    "I'm not sure. Show me how long my money will last",
     'Time I counted it (optional)',
     'Amount in dollars',
     "I don't know",

@@ -4,9 +4,12 @@ import { timingRejectionWords } from '../../../packages/content/index'
 import {
   addDays,
   apply,
+  planEndWords,
   dayOf,
   describeCost,
+  daysBetween,
   isLocalDate,
+  MAX_PLAN_DAYS,
   monthlyFirstFits,
   type Amount,
   type AssignedPocket,
@@ -69,8 +72,9 @@ export type CostDraft = {
 export type EntryDraft = {
   planLocked: boolean
   start: string // the DateField value. '' while empty
-  lengthDays: 14 | 21
-  unsure: boolean // the third radio is checked; the plan is 14 days. A saved session says so in `planLengthUnsure`
+  lengthDays: number // 1 to 180. The plan the draft sends; a typed end date that is not a real, allowed date does not move it
+  end: string // the plan end date field's text. '' while empty. Day 1 plus lengthDays less one when the draft is built
+  unsure: boolean // "I'm not sure" is ticked; the plan is 14 days. A saved session says so in `planLengthUnsure`
   time: string
   asOf: LocalDate | null // the stored snapshot's as-of date, or null when there is no snapshot
   cash: MoneyDraft
@@ -222,6 +226,7 @@ export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
     planLocked: plan === null ? false : session.dayOneLocked,
     start: plan === null ? today : plan.start,
     lengthDays: plan === null ? 14 : plan.lengthDays,
+    end: addDays(plan === null ? today : plan.start, (plan === null ? 14 : plan.lengthDays) - 1),
     unsure: session.planLengthUnsure,
     time: snapshot === null ? '' : (snapshot.time ?? ''),
     asOf,
@@ -268,29 +273,45 @@ function answerAfter(
   return date !== null && date === asOf ? null : w.reflected
 }
 
-export type LengthChoice = '14' | '21' | 'unsure'
+/** The latest end date a plan starting on `start` can have: Day 180. */
+const latestEnd = (start: string): string => addDays(start, MAX_PLAN_DAYS - 1)
 
-/** The radio of the plan length. 'unsure' is 14 days with the flag set; 14 and 21 clear the flag. */
-export function chooseDraftLength(
-  draft: EntryDraft,
-  start: string,
-  choice: LengthChoice,
-  session?: Session,
-): EntryDraft {
-  return { ...setDraftPlan(draft, start, choice === '21' ? 21 : 14, session), unsure: choice === 'unsure' }
+/** True when `end` is a real date from `start` through Day 180 of a plan that starts on `start`. */
+const allowedEnd = (start: string, end: string): boolean =>
+  isLocalDate(start) && isLocalDate(end) && end >= start && end <= latestEnd(start)
+
+/** Types or picks the plan end date. A real date from Day 1 through Day 180 sets the length and ends "I'm not sure";
+ *  any other text is kept as typed, so Review reports it, and the length stays where it was. Days a cost, a withdrawal or
+ *  the pay hold are never changed here: one that the new end leaves outside the plan is reported at Review. */
+export function setDraftEnd(draft: EntryDraft, text: string): EntryDraft {
+  if (allowedEnd(draft.start, text)) {
+    return { ...draft, lengthDays: daysBetween(draft.start, text) + 1, end: text, unsure: false }
+  }
+  return { ...draft, end: text }
+}
+
+/** The "I'm not sure" tick. On, the plan is 14 days with the flag and the date field keeps the date it had. Off, the
+ *  length comes from that date again. */
+export function setDraftUnsure(draft: EntryDraft, on: boolean): EntryDraft {
+  if (on) return { ...draft, lengthDays: 14, unsure: true }
+  return setDraftEnd({ ...draft, unsure: false }, draft.end)
 }
 
 /** Pass the session the draft was built from, so a change of Day 1 that moves the as-of date can clear the
- *  "already included" answers it makes stale. */
-export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: 14 | 21, session?: Session): EntryDraft {
+ *  "already included" answers it makes stale. The end date follows Day 1 only when it was an allowed date for the old
+ *  Day 1; a half-typed or out of range end is kept, so its error stays. */
+export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: number, session?: Session): EntryDraft {
   const plan: PlanWindow | null = isLocalDate(start) ? { start, lengthDays } : null
   const storedStart = session?.plan?.start ?? null
   const before = asOfFor(draft, storedStart)
   const after = asOfFor({ ...draft, start, lengthDays }, storedStart)
+  const follows =
+    isLocalDate(start) && (isLocalDate(draft.start) ? allowedEnd(draft.start, draft.end) : isLocalDate(draft.end))
   return {
     ...draft,
     start,
     lengthDays,
+    end: follows ? addDays(start, lengthDays - 1) : draft.end,
     withdrawals: draft.withdrawals.map((w) => {
       const on = keepIfInside(plan, w.on)
       if (before === after) return { ...w, on }
@@ -381,9 +402,23 @@ function dayError(field: FieldKey, value: DayDraft, errors: FieldError[], choose
   if (value.kind === 'other' && value.date === '') errors.push({ field, message: 'Enter the date.' })
 }
 
+/** The message for a plan end date typed against Day 1, or null when it is a real date from Day 1 through Day 180. */
+export function planEndError(start: string, end: string): string | null {
+  if (end === '') return planEndWords.empty
+  if (!isLocalDate(end)) return planEndWords.notReal
+  if (!isLocalDate(start)) return null
+  if (end < start) return planEndWords.beforeDay1
+  if (end > latestEnd(start)) return planEndWords.afterLimit(latestEnd(start))
+  return null
+}
+
 function formErrors(draft: EntryDraft, session: Session): FieldError[] {
   const errors: FieldError[] = []
   if (!draft.planLocked && draft.start === '') errors.push({ field: 'start', message: 'Enter the date for Day 1.' })
+  if (!draft.planLocked && !draft.unsure) {
+    const end = planEndError(draft.start, draft.end)
+    if (end !== null) errors.push({ field: 'end', message: end })
+  }
   amountError('cash', draft.cash, errors)
   amountError('card', draft.card, errors)
   for (const w of draft.withdrawals) {
@@ -728,9 +763,9 @@ function fieldOfName(origin: Origin, name: string): FieldKey {
   }
 }
 
-function countIsLate(session: Session, start: string): boolean {
+function countIsLate(session: Session, start: string, lengthDays: number): boolean {
   const { snapshot } = session
-  return snapshot !== null && isLocalDate(start) && snapshot.asOf > addDays(start, 13)
+  return snapshot !== null && isLocalDate(start) && snapshot.asOf > addDays(start, lengthDays - 1)
 }
 
 function at(field: FieldKey, message: string): FieldError {
@@ -763,12 +798,15 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
     case 'planStartInUse':
       return at('start', MESSAGE_START_IN_USE)
     case 'planLengthInUse':
-      return command.type === 'setPlan' && countIsLate(session, command.start)
-        ? at('lengthDays', 'My latest count is dated after Day 14. A count cannot be removed, so keep 21 days.')
-        : at(
-            'lengthDays',
-            'A cost or withdrawal is dated after Day 14. Change or remove it first, then choose 14 days.',
-          )
+      // With "I'm not sure" ticked the date field is not on the screen, so the error sits beside the tick.
+      if (command.type === 'setPlan' && command.unsure === true) return at('end-unsure', planEndWords.unsureInUse)
+      return command.type === 'setPlan' &&
+        session.snapshot !== null &&
+        countIsLate(session, command.start, command.lengthDays)
+        ? at('end', planEndWords.countAfterEnd(session.snapshot.asOf))
+        : at('end', planEndWords.costAfterEnd)
+    case 'planLengthOutOfRange':
+      return at('end', command.type === 'setPlan' ? planEndWords.afterLimit(latestEnd(command.start)) : MESSAGE_GENERIC)
     case 'dateBeforePlanStart':
       if (origin.part === 'cost') {
         const field = monthlyFieldOf(command, origin, 'first') ?? `c:${origin.key}:on`

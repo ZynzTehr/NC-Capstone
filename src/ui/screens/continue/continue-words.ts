@@ -62,6 +62,8 @@ export const continueWords = {
   actionLegend: 'Action summary',
   line1: 'Line 1: Plan start, Day 1',
   line2: 'Line 2: Plan length',
+  line2Hint: 'From line 2 of my sheet, a whole number of days from 1 to 180.',
+  lengthError: 'Enter a whole number of days from 1 to 180.',
   line3: 'Line 3: Balances counted on',
   line3Hint: 'Choose the day. I do not type the time.',
   line4: 'Line 4: Cash',

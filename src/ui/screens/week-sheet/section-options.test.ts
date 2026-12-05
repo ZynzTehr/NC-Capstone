@@ -1,7 +1,13 @@
 // Unit suite section-options: rows SO1 to SO3 and SO5 of ticket 17. Row SO4 needs the card bill session of ticket 18, which is not built.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaAsked37Session, danaExampleSession } from '../../../packages/domain'
-import { SECTION_OPTIONS, START_SECTIONS, sectionOptionsFor, startSectionsFor } from './section-options'
+import { apply, danaAsked37Session, danaExampleSession, emptySession, type Session } from '../../../packages/domain'
+import {
+  SECTION_OPTIONS,
+  START_SECTIONS,
+  planWeeksNotice,
+  sectionOptionsFor,
+  startSectionsFor,
+} from './section-options'
 
 const values = (session: Parameters<typeof sectionOptionsFor>[0]) =>
   sectionOptionsFor(session).map((entry) => entry.value)
@@ -79,5 +85,61 @@ describe('the boxes of My week sheet', () => {
       },
     }
     expect(values(withCardBill)).toContain('requests')
+  })
+})
+
+// Row EM5 of ticket 47: the notice of a calendar that prints more than six weeks.
+const planOf = (start: string, lengthDays: number): Session => {
+  let session = emptySession
+  for (const command of [
+    { type: 'setPlan', start, lengthDays },
+    {
+      type: 'setSnapshot',
+      snapshot: {
+        time: null,
+        cash: { kind: 'known', cents: 1000 },
+        card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+      },
+    },
+    {
+      type: 'addCost',
+      cost: {
+        label: 'Food',
+        amount: { kind: 'known', cents: 100 },
+        schedule: { kind: 'daily', first: start, last: { kind: 'planEnd' } },
+        permitted: 'cash',
+        assigned: 'cash',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+    },
+  ] as const) {
+    const result = apply(session, command)
+    if (!result.ok) throw new Error(result.rejection.kind)
+    session = result.session
+  }
+  return session
+}
+
+describe('the notice of a long calendar', () => {
+  test('EM5 none for 14, 21 and 30 days', () => {
+    expect(planWeeksNotice(planOf('2026-12-01', 14))).toBeNull()
+    expect(planWeeksNotice(planOf('2026-12-01', 21))).toBeNull()
+    expect(planWeeksNotice(planOf('2026-12-20', 30))).toBeNull()
+    expect(planWeeksNotice(danaExampleSession)).toBeNull()
+  })
+
+  test('EM5 180 days says the number of weeks', () => {
+    expect(planWeeksNotice(planOf('2026-12-01', 180))).toBe(
+      'This plan is 180 days, so the calendar prints 26 weeks. Clear Costs and the calendar to print fewer pages.',
+    )
+  })
+
+  test('the notice starts above six weeks', () => {
+    // Dec 1 is a Tuesday and weeks start on Sunday: 40 days from it fill six week rows, and 41 days reach a seventh.
+    expect(planWeeksNotice(planOf('2026-12-01', 40))).toBeNull()
+    expect(planWeeksNotice(planOf('2026-12-01', 43))).toBe(
+      'This plan is 43 days, so the calendar prints 7 weeks. Clear Costs and the calendar to print fewer pages.',
+    )
   })
 })

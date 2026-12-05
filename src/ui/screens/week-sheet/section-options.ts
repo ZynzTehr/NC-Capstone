@@ -1,7 +1,7 @@
 // src/ui/screens/week-sheet/section-options.ts
 // The boxes of My week sheet. No React import, so a test can reach it.
 import { timingRequestWords } from '../../../packages/content/index'
-import type { Session } from '../../../packages/domain'
+import { calendarGrid, toForecastInput, type Session } from '../../../packages/domain'
 import { hasRequest, type WeekSheetSection } from '../../../packages/sheets/index'
 
 export type SectionOption = { value: WeekSheetSection; label: string }
@@ -40,4 +40,19 @@ export function sectionOptionsFor(session: Session): SectionOption[] {
 /** The boxes ticked when no choice is held. */
 export function startSectionsFor(session: Session): WeekSheetSection[] {
   return hasRequest(session) ? [...START_SECTIONS, 'requests'] : START_SECTIONS
+}
+
+/** The most week rows a calendar prints without a notice. */
+const SIX_WEEKS = 6
+
+/** The notice of a calendar that prints more than six week rows, or null. It reads the days of the plan, as the sheet
+ *  does. A session with no count has no calendar and no notice. */
+export function planWeeksNotice(session: Session): string | null {
+  const input = toForecastInput(session)
+  if (input === null || session.plan === null) return null
+  const grid = calendarGrid(input, null, (costId) => costId)
+  if (grid === null) return null
+  const weeks = grid.weeks.length
+  if (weeks <= SIX_WEEKS) return null
+  return `This plan is ${session.plan.lengthDays} days, so the calendar prints ${weeks} weeks. Clear Costs and the calendar to print fewer pages.`
 }

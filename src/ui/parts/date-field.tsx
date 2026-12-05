@@ -11,10 +11,13 @@ export type DateFieldProps = {
   value: string
   onChange: (value: string) => void
   error?: string
+  /** The first and last date the browser's picker offers. A typed date outside them is still checked by the screen. */
+  min?: string
+  max?: string
 }
 
 export function DateField(props: DateFieldProps): ReactElement {
-  const { id, label, hint, value, onChange, error } = props
+  const { id, label, hint, value, onChange, error, min, max } = props
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
@@ -30,6 +33,8 @@ export function DateField(props: DateFieldProps): ReactElement {
         type="date"
         className={styles.input}
         value={value}
+        min={min}
+        max={max}
         autoComplete="off"
         spellCheck={false}
         aria-invalid={error === undefined ? undefined : true}

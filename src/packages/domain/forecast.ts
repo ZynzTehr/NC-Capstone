@@ -229,7 +229,7 @@ export type DayFlow = {
   fees: FlowFee[]
 }
 export type LedgerRun = {
-  window: { start: LocalDate; end: LocalDate; lengthDays: 14 | 21 }
+  window: { start: LocalDate; end: LocalDate; lengthDays: number }
   asOfDay: number
   days: DayBalances[]
   /** One entry for each entry of `days`, in the same order. */

@@ -78,12 +78,26 @@ describe('blankWeekSheet', () => {
     expect(table?.rows).toHaveLength(21)
     const firsts = table?.rows.map((row) => row[0])
     expect(firsts?.[13]).toEqual({ kind: 'text', text: '14' })
-    expect(firsts?.[14]).toEqual({ kind: 'text', text: '15 (21 day plan)' })
-    expect(firsts?.[20]).toEqual({ kind: 'text', text: '21 (21 day plan)' })
+    expect(firsts?.[14]).toEqual({ kind: 'text', text: '15 (longer plan)' })
+    expect(firsts?.[20]).toEqual({ kind: 'text', text: '21 (longer plan)' })
+    expect(section(sheet, 'costs').blocks).toContainEqual({
+      kind: 'paragraph',
+      text: 'The rows run to Day 21. For a longer plan, write the next days on a second sheet.',
+    })
     for (const row of table?.rows ?? []) {
       expect(row).toHaveLength(7)
       expect(row.slice(1).every((cell) => cell.kind === 'blank')).toBe(true)
     }
+  })
+
+  test('EP9 the plan length and plan end hints', () => {
+    const block = section(sheet, 'balances').blocks.find((candidate) => candidate.kind === 'fields')
+    if (block?.kind !== 'fields') throw new Error('no fields block')
+    expect(block.rows.slice(0, 3).map((row) => [row.label, row.hint])).toEqual([
+      ['Plan start, Day 1', 'a date'],
+      ['Plan length', 'a number of days, 1 to 180'],
+      ['Plan end', 'the last day of the plan'],
+    ])
   })
 
   test('B3 the sixteen numbered lines and who is boxed', () => {

@@ -908,7 +908,7 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
   await openContinue(page)
   expect(await tabStops(page)).toEqual([
     'Line 1: Plan start, Day 1',
-    '14 days',
+    'Line 2: Plan length',
     'Amount in dollars',
     "I don't know",
     'Amount in dollars',

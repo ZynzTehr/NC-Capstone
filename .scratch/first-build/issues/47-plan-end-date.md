@@ -8,7 +8,11 @@ It reaches Enter, the guided start's plan question, the plan window and the fore
 
 **Blocked by:** 44, 45
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-04
+
+**Baseline:** 295fe694d8bb62d6cc5f91fe5101821e7b762c83
 
 **Phase:** 3
 
@@ -63,19 +67,19 @@ Never cut: the date field and its range, "I'm not sure" unchanged, the domain wi
 
 A box is ticked only with a test that ran and passed. The builder starts a row by seeing it fail.
 
-- [ ] A plan can be any whole number of days from 1 to 180. `setPlan` accepts 1 to 180 and refuses anything else with `planLengthOutOfRange`; shortening a plan with a later count, withdrawal or daily cost is refused with `planLengthInUse`. Rows EA1 to EA3.
-- [ ] `extendPlan` takes a new length and extends to any longer length up to 180; extending 14 to 21 gives the session the old command gave. Rows EA4 to EA6.
-- [ ] The forecast, the calendar and the how-long answer run on the chosen length: a 10 day plan, a 30 day plan across a month end, a 180 day plan and a 1 day plan. Rows EF1 to EF8.
-- [ ] Enter asks "When does this plan end?" with a date field from Day 1 to Day 180, starting on Day 14, with "I'm not sure" as a tick that keeps today's behaviour. Rows EE1 to EE11.
-- [ ] The guided start's step 2 asks the same question with the same range and errors, and its summary names the length. Rows EG1 to EG6.
-- [ ] The money picture and the week sheet show the chosen plan: the plan line, the plan end, the calendar days, the month-at-a-time layout for a long plan, and the notice for more than six weeks. Rows EM1 to EM6.
-- [ ] Paper: line 2 and the plan line print the length for any plan, are unchanged for 14 and 21 days, and Continue my work re-enters the length from the number on the sheet. Ticket 45's monthly lines are right on a long plan. Rows EP1 to EP9, EC1 to EC4.
-- [ ] Update from today offers "Extend my plan to" a date from the day after the end to Day 180, requires the plan to reach the day of the count, and leaves the end unchanged when the person chooses No. Rows EU1 to EU8.
-- [ ] Privacy: the typed end date and length live in memory only; no URL, history state, storage, log or request carries them. Row EB8.
-- [ ] Accessibility: axe at `enter/plan-end`, `guided/empty`, `update/extend` and `continue/plan` at 320 by 640, 1280 by 800 and 640 by 800 at 200 percent text; no control under 44 by 44; the tick and the date field have distinct names; keyboard only. Rows EB9, EB10.
-- [ ] Wording promises nothing: no string trips `findBannedPhrases`, none says a longer plan is safe, enough or recommended. Rows EW1 to EW3.
-- [ ] Dana's and Renee's figures are unchanged, and every existing return value for a 14 or a 21 day plan is unchanged. Rows EF7, EP1, EP8, EB11.
-- [ ] `vp run check` exits 0 on the final tree.
+- [x] A plan can be any whole number of days from 1 to 180. `setPlan` accepts 1 to 180 and refuses anything else with `planLengthOutOfRange`; shortening a plan with a later count, withdrawal or daily cost is refused with `planLengthInUse`. Rows EA1 to EA3.
+- [x] `extendPlan` takes a new length and extends to any longer length up to 180; extending 14 to 21 gives the session the old command gave. Rows EA4 to EA6.
+- [x] The forecast, the calendar and the how-long answer run on the chosen length: a 10 day plan, a 30 day plan across a month end, a 180 day plan and a 1 day plan. Rows EF1 to EF8.
+- [x] Enter asks "When does this plan end?" with a date field from Day 1 to Day 180, starting on Day 14, with "I'm not sure" as a tick that keeps today's behaviour. Rows EE1 to EE11.
+- [x] The guided start's step 2 asks the same question with the same range and errors, and its summary names the length. Rows EG1 to EG6.
+- [x] The money picture and the week sheet show the chosen plan: the plan line, the plan end, the calendar days, the month-at-a-time layout for a long plan, and the notice for more than six weeks. Rows EM1 to EM6.
+- [x] Paper: line 2 and the plan line print the length for any plan, are unchanged for 14 and 21 days, and Continue my work re-enters the length from the number on the sheet. Ticket 45's monthly lines are right on a long plan. Rows EP1 to EP9, EC1 to EC4.
+- [x] Update from today offers "Extend my plan to" a date from the day after the end to Day 180, requires the plan to reach the day of the count, and leaves the end unchanged when the person chooses No. Rows EU1 to EU8.
+- [x] Privacy: the typed end date and length live in memory only; no URL, history state, storage, log or request carries them. Row EB8.
+- [x] Accessibility: axe at `enter/plan-end`, `guided/empty`, `update/extend` and `continue/plan` at 320 by 640, 1280 by 800 and 640 by 800 at 200 percent text; no control under 44 by 44; the tick and the date field have distinct names; keyboard only. Rows EB9, EB10.
+- [x] Wording promises nothing: no string trips `findBannedPhrases`, none says a longer plan is safe, enough or recommended. Rows EW1 to EW3.
+- [x] Dana's and Renee's figures are unchanged, and every existing return value for a 14 or a 21 day plan is unchanged. Rows EF7, EP1, EP8, EB11.
+- [x] `vp run check` exits 0 on the final tree.
 
 ## Target files
 
@@ -350,3 +354,15 @@ Proposed, not made. The coordinator edits both, and the spec's Open Points readi
 - Drafted 2026-12-04 by the planning session for the owner's words of the same day, from the built code in `src/packages/domain/`, `src/ui/screens/enter/`, `src/ui/screens/guided/`, `src/ui/screens/money/`, `src/ui/screens/update/`, `src/ui/screens/continue/`, `src/packages/sheets/` and `src/ui/parts/date-field.tsx`, while ticket 45 was being built (so the domain files were being edited and this ticket reads their state at the start of Dec 4). Nothing was built, run or committed. The dates in the rows were computed by hand and are for the builder to check with a test first. The page count of a 180 day sheet is an estimate; the builder measures it.
 - Could not determine: how ticket 45 finally writes its monthly paper lines (the builder reads them and applies decision 9); whether the money picture's plan path already uses the month layout (decision 6); how many tests build a `PlanWindow` or call `extendPlan` by hand (the compiler lists them); whether `DayPicker` stays usable with 180 entries on a phone.
 - The decisions in "Coordinator's decisions" are the coordinator's by recommendation, for the owner's read at Gate 3.
+- Done 2026-12-04: `vp run check` exit 0 on the working tree over 98e554d (1919 unit tests in 102 files, 5 todo; export checks pass; Chromium 613 passed, 2 skipped; WebKit 611 passed, 4 skipped; a11y coverage verified).
+  - Matrix: EA1-EA6, EW1, EF1-EF8, EP1-EP9, EE1-EE11, EG1-EG6, EC1-EC4, EU1-EU8, EM1-EM6, EB1-EB12, and the review rows for F1-F7.
+  - Every hand-computed literal checked out. The Dana and Renee oracles are untouched, and return values for 14- and 21-day plans are unchanged. A 21-day plan now gets the extend choice on Update, as decision 5 intends.
+  - Week sheet pages: 10 days 4, 30 days 5, 180 days 8. On the 180-day sheet every page keeps its footer and no week row splits (EB5, read from PDF text).
+  - Review: independent tier-2 review (reviewer agent, Opus 5.5), pass with fixes. The coordinator decided the fixes under the owner's standing instruction:
+    - A plan-length error shows beside the "I'm not sure" tick. New string: "I'm not sure sets the plan to 14 days, and a count or cost is dated after that. Change or remove it, or untick I'm not sure and choose an end date."
+    - Typing on Continue's line 2, or in the end date, never prunes other answers; days outside the plan are reported at Review.
+    - An end date with an error survives a Day 1 change.
+    - The guided start re-bases Day 1 from another day.
+    - Continue's line 2 accepts the printed "14 days".
+  - Pre-existing tests changed: those the ticket lists, plus `update-form` D7b, `enter-costs` C15, `update-from-today` V3b and `plan-end-date` EB10, all for the review's fixes.
+  - Unverified: the Update browser flow for F4 (unit rows only); 180-entry day lists on a phone or screen reader; the speed of the day panels at 180 days.

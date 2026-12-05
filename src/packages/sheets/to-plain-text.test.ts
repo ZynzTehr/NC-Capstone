@@ -42,7 +42,7 @@ const EXPECTED_FIRST_ELEVEN = [
   'To continue on the website',
   'These numbered lines are the values the website asks for. Write a changed value in the new value column.',
   '1. Plan start, Day 1 (a date): ________',
-  '2. Plan length (14 or 21 days): ________',
+  '2. Plan length (a number of days, 1 to 180): ________',
   '3. Balances counted on (a day in the plan, and a time if I want): ________',
   "4. Cash (an amount, or I don't know): ________",
   "5. Card (an amount, I don't know, or No card): ________",

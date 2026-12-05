@@ -46,7 +46,7 @@ describe('the guided holder', () => {
     expect(holder.read()).toEqual({ answers: answered, step: 2 })
     holdGuided(holder, { answers: emptyAnswers(), step: 2 })
     expect(holder.holds()).toBe(false)
-    holdGuided(holder, { answers: { ...emptyAnswers(), length: '21' }, step: 2 })
+    holdGuided(holder, { answers: { ...emptyAnswers(), unsure: true }, step: 2 })
     expect(holder.holds()).toBe(true)
   })
 

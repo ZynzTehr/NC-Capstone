@@ -7,7 +7,6 @@ import {
   cardAccessWords,
   dayLabel,
   MAX_ACTIONS,
-  planLengthWords,
   planWindow,
   type CardAccess,
   type PastOccurrence,
@@ -22,6 +21,7 @@ import { DayPicker } from '../../parts/day-picker'
 import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
+import { TextField } from '../../parts/text-field'
 import { useContinueDraft } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
@@ -55,6 +55,7 @@ import {
   questionsWithoutRequest,
   rebuild,
   removeCostRow,
+  setContinueLength,
   setContinuePlan,
   type AnswerKey,
   type ContinueDraft,
@@ -358,15 +359,14 @@ function ContinueForm(): ReactElement {
           onChange={(value) => change(setContinuePlan(draft, value, draft.lengthDays), ['start', 'asOf'])}
           error={errors.get('start')}
         />
-        <StatusChoice
+        <TextField
           id="lengthDays"
-          legend={continueWords.line2}
-          options={[
-            { value: '14', label: planLengthWords[14] },
-            { value: '21', label: planLengthWords[21] },
-          ]}
-          value={String(draft.lengthDays)}
-          onChange={(value) => change(setContinuePlan(draft, draft.start, value === '21' ? 21 : 14), ['asOf'])}
+          label={continueWords.line2}
+          hint={continueWords.line2Hint}
+          value={draft.lengthText}
+          maxLength={10}
+          inputMode="numeric"
+          onChange={(value) => change(setContinueLength(draft, value), ['lengthDays', 'asOf'])}
           error={errors.get('lengthDays')}
         />
         {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}

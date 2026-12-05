@@ -7,7 +7,7 @@ import { addCost, amountIn, press, typePay, type CostSpec } from './typed-dana.t
 
 export type ReturnSpec = {
   start: string // '2026-12-01'
-  length?: '21 days' // left out means the starting 14 days
+  length?: string // line 2 as typed, a number of days such as '21'. Left out means the starting 14
   countedOn: string // a Day list label, for example 'Day 7, Mon Dec 7'
   cash: string // dollars, or 'unknown'
   card: string // dollars, 'unknown' or 'none' for No card
@@ -42,13 +42,7 @@ async function typeAmount(page: Page, c: EntryCounter, legend: string, value: st
 /** The first line to the last of the box, as Rebuild my figures needs them. Presses nothing at the end. */
 export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec): Promise<void> {
   await c.fill(page.getByLabel('Line 1: Plan start, Day 1', { exact: true }), spec.start)
-  if (spec.length !== undefined) {
-    await c.check(
-      page
-        .getByRole('radiogroup', { name: 'Line 2: Plan length', exact: true })
-        .getByRole('radio', { name: spec.length }),
-    )
-  }
+  if (spec.length !== undefined) await c.fill(page.getByLabel('Line 2: Plan length', { exact: true }), spec.length)
   await c.select(page.getByLabel('Line 3: Balances counted on', { exact: true }), spec.countedOn)
   await typeAmount(page, c, 'Line 4: Cash', spec.cash)
   await typeAmount(page, c, 'Line 5: Card', spec.card)
@@ -190,7 +184,7 @@ export const e9 = (access: NonNullable<ReturnSpec['access']>): ReturnSpec => ({
 })
 /** Row E11: E1 on a plan of 21 days, the later day picked from the list. */
 export const E11: ReturnSpec = dana({
-  length: '21 days',
+  length: '21',
   timing: [
     {
       cost: 'Line 11: Family contribution',

@@ -21,6 +21,8 @@ import {
   newIncomeAnswer,
   nextStep,
   nothingAnswered,
+  planAnswered,
+  rebaseAnswers,
   optionAnswered,
   optionOfControl,
   previousStep,
@@ -44,7 +46,7 @@ const BLANK: MoneyDraft = { text: '', choice: 'typed' }
 const day = (n: number): DayDraft => ({ kind: 'day', date: `2026-12-${String(n).padStart(2, '0')}` })
 
 function answers(over: Partial<GuidedAnswers> = {}): GuidedAnswers {
-  return { ...emptyAnswers(), ...over }
+  return { ...emptyAnswers(TODAY), ...over }
 }
 function cost(over: Partial<CostAnswer>): CostAnswer {
   return { ...newCostAnswer(), ...over }
@@ -129,15 +131,58 @@ describe('applyGuidedAnswers: money and the plan', () => {
     expect(applied(a)).toEqual(base)
     expect(guidedSummary(a, TODAY).lines).toContain('Bank account: not counted in cash or card')
   })
-  test('QM11 plan 21; plan not sure', () => {
-    const long = applied(answers({ length: '21' }))
+  test('EG1 nothing answered: the end is Day 14 and the draft is the base draft', () => {
+    expect(answers().end).toBe('2026-12-14')
+    expect(applied(answers())).toEqual(base)
+    expect(answeredCount(answers())).toBe(0)
+  })
+  test('F6 answers held from another day take today as Day 1, and re-base an end that was never answered', () => {
+    const held = answers({ cash: typed('40') })
+    const rebased = rebaseAnswers(held, '2026-12-03')
+    expect(rebased.day1).toBe('2026-12-03')
+    expect(rebased.end).toBe('2026-12-16')
+    expect(planAnswered(rebased)).toBe(false)
+    const chosen = rebaseAnswers(answers({ end: '2026-12-21' }), '2026-12-03')
+    expect(chosen.day1).toBe('2026-12-03')
+    expect(chosen.end).toBe('2026-12-21')
+    expect(rebaseAnswers(held, TODAY)).toBe(held)
+  })
+  test('EG2 an end date and the tick', () => {
+    const long = applied(answers({ end: '2026-12-21' }))
     expect([long.lengthDays, long.unsure]).toEqual([21, false])
-    const unsure = applied(answers({ length: 'unsure' }))
+    const ten = applied(answers({ end: '2026-12-10' }))
+    expect([ten.lengthDays, ten.unsure]).toEqual([10, false])
+    const unsure = applied(answers({ unsure: true }))
     expect([unsure.lengthDays, unsure.unsure]).toEqual([14, true])
+    for (const a of [answers({ end: '2026-12-21' }), answers({ end: '2026-12-10' }), answers({ unsure: true })])
+      expect(answeredCount(a)).toBe(1)
+  })
+  test('EG3 the summary names the length', () => {
+    expect(guidedSummary(answers({ end: '2026-12-21' }), TODAY).lines).toEqual(['Plan: 21 days'])
+    expect(guidedSummary(answers({ end: '2026-12-10' }), TODAY).lines).toEqual(['Plan: 10 days'])
+    expect(guidedSummary(answers({ unsure: true }), TODAY).lines).toEqual(['Plan: not sure, shows how long it lasts'])
+  })
+  test('EG4 an end after Day 180, a cleared end and an end before Day 1 stop Next on step 2', () => {
+    expect(stepErrors(answers({ end: '2027-05-30' }), 'have')).toEqual([
+      { field: 'g:end', message: 'A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.' },
+    ])
+    expect(stepErrors(answers({ end: '' }), 'have')).toEqual([
+      { field: 'g:end', message: "Choose the plan end date, or choose I'm not sure." },
+    ])
+    expect(stepErrors(answers({ end: '2026-11-30' }), 'have')).toEqual([
+      { field: 'g:end', message: 'This date is before Day 1. Choose Day 1 or later.' },
+    ])
+    expect(stepErrors(answers({ end: '', unsure: true }), 'have')).toEqual([])
+    expect(stepErrors(answers({ end: '2027-05-29' }), 'have')).toEqual([])
+  })
+  test('EG4b a bad end that reaches the finish is refused beside the field', () => {
+    const result = finishGuided(answers({ cash: typed('40'), end: '2027-05-30' }), TODAY)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.map((e) => [e.step, e.id])).toEqual([['have', 'g:end']])
   })
   test('the base draft is not changed', () => {
     const before = structuredClone(base)
-    applied(answers({ cash: typed('40'), length: '21', cardFees: [food6] }))
+    applied(answers({ cash: typed('40'), end: '2026-12-21', cardFees: [food6] }))
     expect(base).toEqual(before)
   })
 })
@@ -498,10 +543,10 @@ describe('the steps, counts and Remove', () => {
     expect(hasInfo(bill({ repeats: 'monthly' }))).toBe(false)
     expect(hasInfo(bill({ due: '2026-12-05' }))).toBe(true)
   })
-  test('QS3 a plan length other than 14 counts for step 2', () => {
-    expect(answeredCount(answers({ length: '21' }))).toBe(1)
-    expect(answeredCount(answers({ length: 'unsure' }))).toBe(1)
-    expect(nothingAnswered(answers({ length: '14' }))).toBe(true)
+  test('QS3 a plan end other than Day 14 counts for step 2', () => {
+    expect(answeredCount(answers({ end: '2026-12-21' }))).toBe(1)
+    expect(answeredCount(answers({ unsure: true }))).toBe(1)
+    expect(nothingAnswered(answers({ end: '2026-12-14' }))).toBe(true)
   })
   test('QS4 progressSegments', () => {
     expect(progressSegments(1)).toEqual([true, false, false, false, false, false])
@@ -655,7 +700,7 @@ describe('stepErrors and the errors of the finish', () => {
       errorStep('cash', a),
       errorStep('card', a),
       errorStep('cardAccess', a),
-      errorStep('lengthDays', a),
+      errorStep('end', a),
       errorStep('start', a),
       errorStep('c:newc1:amount', a),
       errorStep('c:newc2:on', a),
@@ -716,7 +761,7 @@ describe('the option that holds a control', () => {
         'g:bills:housing:due',
         'g:extraBills:2:permitted',
         'g:income:job:amount',
-        'g:length',
+        'g:end',
       ].map(optionOfControl),
     ).toEqual([
       'cash',
@@ -791,9 +836,7 @@ describe('guidedSummary', () => {
     ).toContain('Food: not finished')
   })
   test('not sure', () => {
-    expect(guidedSummary(answers({ length: 'unsure' }), TODAY).lines).toEqual([
-      'Plan: not sure, shows how long it lasts',
-    ])
+    expect(guidedSummary(answers({ unsure: true }), TODAY).lines).toEqual(['Plan: not sure, shows how long it lasts'])
   })
   test('the income that is kept, and one that is not', () => {
     const a = answers({

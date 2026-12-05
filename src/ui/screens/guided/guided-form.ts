@@ -8,7 +8,10 @@ import {
   emptySession,
   formatAmount,
   isLocalDate,
-  planLengthWords,
+  planLengthText,
+  addDays,
+  daysBetween,
+  MAX_PLAN_DAYS,
   type CardAccess,
   type Command,
   type CostKind,
@@ -21,8 +24,10 @@ import {
 import { amountOfDraft, type DayDraft, type MoneyDraft } from '../../parts/field-values'
 import { todayLocal } from '../../shell/today'
 import {
-  chooseDraftLength,
   costSummary,
+  planEndError,
+  setDraftEnd,
+  setDraftUnsure,
   newCostDraft,
   newIncomeDraft,
   nextCostKey,
@@ -34,7 +39,6 @@ import {
   type EntryDraft,
   type FieldError,
   type IncomeDraft,
-  type LengthChoice,
 } from '../enter/entry-form'
 import {
   BILL_GROUP,
@@ -129,7 +133,9 @@ export type GuidedAnswers = {
   card: MoneyDraft
   cardAccess: CardAccess | null
   cardFees: CostAnswer[] // [] until "Add a card fee"
-  length: LengthChoice // starts '14', Enter's own default
+  day1: LocalDate // Day 1, the day the interview was started. The end date field starts 13 days after it
+  end: string // the plan end date field's text. Starts on Day 14, Enter's own default
+  unsure: boolean // "I'm not sure" is ticked: 14 days, and the picture shows how long the money lasts
   everyday: Record<EverydayBox, CostAnswer | null>
   extraCosts: CostAnswer[]
   bills: Record<BillBox, BillAnswer | null>
@@ -177,14 +183,19 @@ export function newIncomeAnswer(): IncomeAnswer {
   const fresh = newIncomeDraft()
   return { expectedOn: fresh.expectedOn, amount: fresh.amount, usableOn: fresh.usableOn, method: fresh.method }
 }
-export function emptyAnswers(): GuidedAnswers {
+/** The id of the plan end date field, and the key of its error. */
+export const PLAN_END_ID = 'g:end'
+
+export function emptyAnswers(today: LocalDate = todayLocal()): GuidedAnswers {
   return {
     bank: false,
     cash: { ...BLANK },
     card: { ...BLANK },
     cardAccess: null,
     cardFees: [],
-    length: '14',
+    day1: today,
+    end: addDays(today, 13),
+    unsure: false,
     everyday: { food: null, transport: null },
     extraCosts: [],
     bills: { housing: null, phone: null, childSupport: null, collection: null, creditCard: null },
@@ -262,9 +273,29 @@ const STEP_OPTIONS: Partial<Record<StepId, OptionId[]>> = {
   income: INCOME_ORDER,
 }
 
-/** True when a step from 2 to 5 holds information. A plan length other than 14 days counts for step 2. */
+/** The answers held from an earlier day, with Day 1 moved to `today`. An end date that was never answered follows it. */
+export function rebaseAnswers(answers: GuidedAnswers, today: LocalDate): GuidedAnswers {
+  if (answers.day1 === today) return answers
+  const unanswered = !planAnswered(answers)
+  return { ...answers, day1: today, end: unanswered ? addDays(today, 13) : answers.end }
+}
+
+/** True when the plan end date was changed from Day 14, or "I'm not sure" is ticked. */
+export function planAnswered(answers: GuidedAnswers): boolean {
+  return answers.unsure || answers.end !== addDays(answers.day1, 13)
+}
+
+/** The days of the plan the answers give: 14 for "I'm not sure" and for a date that is not a real date from Day 1
+ *  through Day 180. Enter's own rule, which stepErrors and finishGuided report on. */
+export function planLengthOf(answers: GuidedAnswers, start: string): number {
+  if (answers.unsure || !isLocalDate(start) || !isLocalDate(answers.end)) return 14
+  if (answers.end < start || answers.end > addDays(start, MAX_PLAN_DAYS - 1)) return 14
+  return daysBetween(start, answers.end) + 1
+}
+
+/** True when a step from 2 to 5 holds information. A plan end date other than Day 14 counts for step 2. */
 export function stepAnswered(answers: GuidedAnswers, step: StepId): boolean {
-  if (step === 'have' && answers.length !== '14') return true
+  if (step === 'have' && planAnswered(answers)) return true
   return (STEP_OPTIONS[step] ?? []).some((id) => optionAnswered(answers, id))
 }
 
@@ -462,7 +493,7 @@ export function keptIncome(
 // ----- the mapping -----
 
 const planFor = (start: string, answers: GuidedAnswers): PlanWindow | null =>
-  isLocalDate(start) ? { start, lengthDays: answers.length === '21' ? 21 : 14 } : null
+  isLocalDate(start) ? { start, lengthDays: planLengthOf(answers, start) } : null
 
 /** A date from a date field as Enter's day draft: a day of the plan, any other date, or none while empty. This is Enter's
  *  own rule, which Enter does not export. */
@@ -518,14 +549,15 @@ export function applyGuidedAnswers(base: EntryDraft, answers: GuidedAnswers): En
     const income: IncomeDraft = { ...kept.answer, confirmed: 'unknown' }
     draft = { ...draft, income }
   }
-  return answers.length === '14' ? draft : chooseDraftLength(draft, draft.start, answers.length)
+  if (answers.unsure) return setDraftUnsure(draft, true)
+  return answers.end === draft.end ? draft : setDraftEnd(draft, answers.end)
 }
 
 // ----- errors -----
 
 const planOf = (answers: GuidedAnswers, today: LocalDate): PlanWindow => ({
   start: today,
-  lengthDays: answers.length === '21' ? 21 : 14,
+  lengthDays: planLengthOf(answers, today),
 })
 
 function moneyError(field: string, draft: MoneyDraft, errors: FieldError[]): void {
@@ -560,6 +592,8 @@ export function stepErrors(answers: GuidedAnswers, step: StepId): FieldError[] {
   if (step === 'have') {
     moneyError('g:cash', answers.cash, errors)
     moneyError('g:card', answers.card, errors)
+    const end = answers.unsure ? null : planEndError(answers.day1, answers.end)
+    if (end !== null) errors.push({ field: PLAN_END_ID, message: end })
   }
   if (step === 'have' || step === 'everyday' || step === 'owed') {
     for (const row of rowsOf(answers)) {
@@ -617,8 +651,10 @@ function controlOf(field: string, answers: GuidedAnswers): string {
     case 'cardAccess':
       return 'g:cardAccess'
     case 'start':
-    case 'lengthDays':
-      return 'g:length'
+    case 'end':
+      return PLAN_END_ID
+    case 'end-unsure':
+      return `${PLAN_END_ID}-unsure`
     default:
       return 'g:cash'
   }
@@ -670,9 +706,7 @@ export function guidedSummary(answers: GuidedAnswers, today: LocalDate): GuidedS
     lines.push(`Release card: ${amountWords(answers.card)}${access}`)
   }
   if (answers.bank) lines.push(summaryWords.bank)
-  lines.push(
-    `Plan: ${answers.length === 'unsure' ? summaryWords.unsurePlan : planLengthWords[answers.length === '21' ? 21 : 14]}`,
-  )
+  lines.push(`Plan: ${answers.unsure ? summaryWords.unsurePlan : planLengthText(plan.lengthDays)}`)
   const draft = applyGuidedAnswers(toEntryDraft(emptySession, today), answers)
   const rows = rowsOf(answers)
   for (const [index, cost] of draft.costs.entries()) {

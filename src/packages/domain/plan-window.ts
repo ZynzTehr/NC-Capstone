@@ -1,10 +1,18 @@
 import { addDays, daysBetween, formatDate } from './dates'
 import type { LocalDate, PlanWindow } from './types'
 
+/** The longest plan, in days. Equal to the look-ahead of how-long.ts, which a test pins. */
+export const MAX_PLAN_DAYS = 180
+
+/** A plan length is a whole number of days from 1 to MAX_PLAN_DAYS. */
+export function isPlanLength(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= MAX_PLAN_DAYS
+}
+
 export function planWindow(plan: PlanWindow): {
   start: LocalDate
   end: LocalDate
-  lengthDays: 14 | 21
+  lengthDays: number
   days: { day: number; date: LocalDate }[]
 } {
   const days = Array.from({ length: plan.lengthDays }, (_, i) => ({ day: i + 1, date: addDays(plan.start, i) }))

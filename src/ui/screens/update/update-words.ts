@@ -16,21 +16,25 @@ export const updateWords = {
   replaceLegend: 'Same day as my last count',
   replaceOption: (label: string): string => `Replace my count from ${label} with these numbers`,
   replaceHint: 'My earlier numbers are not kept.',
-  canExtendNotice: (end: string): string =>
-    `This day is after my plan ends on ${end}. I can extend the plan to 21 days below, or start a new plan.`,
-  afterEndNotice: (end: string): string =>
-    `This day is after my plan ends on ${end}, and 21 days would not reach it. I can start a new plan.`,
+  canExtendNotice: (end: string, limit: string): string =>
+    `This day is after my plan ends on ${end}. I can extend the plan below, up to ${limit}, or start a new plan.`,
+  afterEndNotice: (end: string, limit: string): string =>
+    `This day is after my plan ends on ${end}, and a plan can run only up to ${limit}. I can start a new plan.`,
   newPlan: 'Start a new plan',
   planHeading: 'Plan end',
-  planLine14: (start: string, end: string): string =>
+  planLine: (start: string, end: string): string =>
     `Plan: ${start} to ${end}. The end date stays the same unless I extend the plan.`,
-  planLine21: (start: string, end: string): string => `Plan: ${start} to ${end}. This plan is already 21 days long.`,
-  addedDays: 'If I extend the plan to 21 days, these days are added:',
+  planLineLongest: (start: string, end: string): string =>
+    `Plan: ${start} to ${end}. This plan is already 180 days long, the longest a plan can be.`,
+  addedLine: (days: string, first: string, last: string): string =>
+    days === '1' ? `This adds 1 day, ${first}.` : `This adds ${days} days, ${first} to ${last}.`,
   extendEffect: (end: string): string =>
     `A cost listed through the plan end then runs through ${end}. A cost owed later on one of these days then counts on that day.`,
-  extendLegend: 'Extend my plan to 21 days?',
+  extendLegend: 'Extend my plan?',
   extendNo: (end: string): string => `No, keep my plan ending ${end}`,
-  extendYes: (end: string): string => `Yes, extend my plan to ${end}`,
+  extendYes: 'Yes, extend my plan',
+  extendDateLabel: 'Extend my plan to',
+  extendDateHint: (end: string, limit: string): string => `Choose a day after ${end}, up to ${limit}.`,
   moneyHeading: 'Money I have now',
   cashLegend: 'Cash',
   cardLegend: 'Money on my release card',

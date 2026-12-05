@@ -1966,3 +1966,59 @@ describe('moneyPicture, the months', () => {
     expect(need(danaExampleSession).months.map((month) => month.label)).toEqual(['Dec 2026'])
   })
 })
+
+// Rows EM1 to EM3 and EM6 of ticket 47: the picture of a plan of any length. Expected values are the ticket's literals.
+const planOf = (start: string, lengthDays: number, cents: number): Session =>
+  run(
+    emptySession,
+    { type: 'setPlan', start, lengthDays },
+    { type: 'setSnapshot', snapshot: { time: null, cash: { kind: 'known', cents }, card: noCard } },
+    { type: 'addCost', cost: { ...food10.cost, schedule: { kind: 'daily', first: start, last: { kind: 'planEnd' } } } },
+  )
+const weekRows = (picture: MoneyPicture): number => picture.calendar?.weeks.length ?? 0
+const planEndDates = (picture: MoneyPicture): string[] =>
+  picture.calendar?.weeks
+    .flat()
+    .filter((cell) => cell.planEnd)
+    .map((cell) => cell.date) ?? []
+
+describe('moneyPicture, a plan of any length', () => {
+  test('EM1 10 days from Dec 1', () => {
+    const picture = need(planOf('2026-12-01', 10, 10000))
+    expect(picture.planLine).toBe('Plan: Day 1, Tue Dec 1 to Day 10, Thu Dec 10.')
+    expect(drawnDates(picture)).toHaveLength(10)
+    expect(weekRows(picture)).toBe(2)
+    expect(planEndDates(picture)).toEqual(['2026-12-10'])
+  })
+
+  test('EM2 30 days from Dec 20', () => {
+    const picture = need(planOf('2026-12-20', 30, 30000))
+    expect(picture.calendar?.caption).toBe('December 2026 to January 2027')
+    expect(weekRows(picture)).toBe(5)
+    expect(planEndDates(picture)).toEqual(['2027-01-18'])
+    expect(picture.end.label).toBe('Money left at the end of Day 30, Mon Jan 18')
+  })
+
+  test('EM3 180 days: the first month is a grid and the five others are summaries', () => {
+    const picture = need(planOf('2026-12-01', 180, 180000))
+    expect(picture.calendar?.caption).toBe('December 2026 to May 2027')
+    expect(weekRows(picture)).toBe(26)
+    expect(picture.months.map((month) => month.heading)).toEqual([
+      'December 2026',
+      'January 2027',
+      'February 2027',
+      'March 2027',
+      'April 2027',
+      'May 2027',
+    ])
+    expect(picture.months.map((month) => month.summary === null)).toEqual([true, false, false, false, false, false])
+    expect(planEndDates(picture)).toEqual(['2027-05-29'])
+    expect(drawnDates(picture)).toHaveLength(180)
+  })
+
+  test('EM3b a month with a short day is a grid', () => {
+    const picture = need(planOf('2026-12-01', 180, 120000))
+    const short = picture.months.filter((month) => month.summary === null).map((month) => month.key)
+    expect(short).toEqual(['2026-12', '2027-03', '2027-04', '2027-05'])
+  })
+})

@@ -5,6 +5,7 @@ import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
+import { chooseLength, endField, setPlanEnd, unsureTick } from './support/plan-end.ts'
 import { DANA_COSTS, DAY_1, addCost, amountIn, press, typeBalances, typePay } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
 import { chooseAnswer, openRequest, typeSplit } from './support/typed-request.ts'
@@ -70,17 +71,14 @@ async function loadExample(page: Page, who: 'Dana' | 'Renee'): Promise<void> {
 }
 
 /** $100 cash and $200 on a card whose access is "I don't know", then the costs, then the money picture. The plan length
- *  stays at 14 days unless `length` names another choice of the radio. */
+ *  stays at 14 days unless `length` names another choice of the date field or the tick. */
 async function typeUnknownCard(page: Page, costs: CostSpec[], length: string | null = null): Promise<void> {
   await openStart(page)
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
-  if (length !== null)
-    await page
-      .getByRole('radiogroup', { name: 'How long is this plan?' })
-      .getByRole('radio', { name: length, exact: true })
-      .check()
+  if (length === '14 days' || length === '21 days') await chooseLength(page, length)
+  else if (length !== null) await chooseLength(page, 'unsure')
   await counter.fill(amountIn(page, 'Cash'), '100')
   await counter.fill(amountIn(page, 'Money on my release card'), '200')
   await counter.check(
@@ -109,7 +107,7 @@ async function typeNotSure(page: Page, cash: string, permitted = 'Cash only'): P
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
-  await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
+  await unsureTick(page).check()
   await typeBalances(page, counter, cash, null)
   await addCost(page, counter, { label: 'Food', amount: '1', when: 'Every day', first: DAY_1, permitted })
   await press(page, 'Review my money picture')
@@ -944,15 +942,12 @@ test('CB22 not sure stays through a second Review, and a Review with 14 days end
   await expect(calendar(page).getByRole('button')).toHaveCount(17)
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await expect(page.getByRole('radio', { name: UNSURE, exact: true })).toBeChecked()
+  await expect(unsureTick(page)).toBeChecked()
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(calendar(page).getByRole('button')).toHaveCount(17)
   await press(page, 'Change my money and costs')
-  await page
-    .getByRole('radiogroup', { name: 'How long is this plan?' })
-    .getByRole('radio', { name: '14 days', exact: true })
-    .check()
+  await chooseLength(page, '14 days')
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(calendar(page).getByRole('button')).toHaveCount(14)
@@ -1003,7 +998,7 @@ test('CB22b not sure does not follow an example load: Renee loaded over a "not s
   await loadExample(page, 'Dana')
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await page.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await unsureTick(page).check()
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   // Dana is short on Dec 11, and under "not sure" the calendar stops there.
@@ -1015,8 +1010,8 @@ test('CB22b not sure does not follow an example load: Renee loaded over a "not s
   // Renee is short on Dec 12. A chosen plan of 14 days draws all 14.
   await expect(calendar(page).getByRole('button')).toHaveCount(14)
   await press(page, 'Change my money and costs')
-  await expect(page.getByRole('radio', { name: '14 days', exact: true })).toBeChecked()
-  await expect(page.getByRole('radio', { name: UNSURE, exact: true })).not.toBeChecked()
+  await expect(endField(page)).toHaveValue('2026-12-14')
+  await expect(unsureTick(page)).not.toBeChecked()
 })
 
 test('CB25 not sure survives print, then an edit, then Review: the calendar still runs to the first short day', async ({
@@ -1350,10 +1345,7 @@ test('CB40 a later month that begins already short is a grid with no summary and
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
-  await page
-    .getByRole('radiogroup', { name: 'How long is this plan?' })
-    .getByRole('radio', { name: '21 days', exact: true })
-    .check()
+  await setPlanEnd(page, '2027-01-09')
   await typeBalances(page, counter, '100', null)
   await addCost(page, counter, {
     label: 'Food',
@@ -1408,7 +1400,7 @@ test('CB43 opening or choosing a month whose figures carry a dagger does not cha
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
-  await page.getByRole('radiogroup', { name: 'How long is this plan?' }).getByRole('radio', { name: UNSURE }).check()
+  await unsureTick(page).check()
   await typeBalances(page, counter, '300', null)
   // Rent has no amount and falls on Jan 10: from that day, every figure carries the dagger.
   await addCost(page, counter, { label: 'Rent', amount: 'unknown', after: '2027-01-10', permitted: 'Cash only' })

@@ -10,6 +10,7 @@ import { entryCounter } from './support/entry-count.ts'
 import { DAY_1, addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
 import type { CostSpec } from './support/typed-dana.ts'
 import { openEnter } from './support/open-enter.ts'
+import { chooseLength, endField, unsureTick } from './support/plan-end.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -20,7 +21,7 @@ const V4 = 'Covers your listed costs for 30 days.'
 const RUNS4 = '(Money runs short Thu Dec 31)'
 const CARRY = 'Daily costs carry on past the plan end.'
 const V6 = 'Covers your listed costs through the 180 days counted.'
-const HINT = 'Choose 21 days when pay is delayed.'
+const HINT = 'Choose a later date when pay is delayed. A plan can run up to 180 days.'
 const UNSURE = "I'm not sure. Show me how long my money will last"
 const UNSURE_LINE = 'Set to 14 days. The picture shows how long it lasts.'
 // $1,000 cash and Food $10 a day from Day 1: 1,000 - 10N is $0 at N = 100 and -$10 at N = 101, Thu Mar 11, 2027.
@@ -186,23 +187,17 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   await a11y.check('picture/filled')
 })
 
-test('L7 the plan length hint is its accessible description', async ({ page, a11y }) => {
+test('L7 the plan end hint is the accessible description of the date field', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
-  await expect(group).toHaveAccessibleDescription(HINT)
-  await expect(group.getByRole('radio')).toHaveCount(3)
+  await expect(endField(page)).toHaveAccessibleDescription(HINT)
+  await expect(endField(page)).toHaveValue('2026-12-14')
+  await expect(endField(page)).toHaveAttribute('min', '2026-12-01')
+  await expect(endField(page)).toHaveAttribute('max', '2027-05-29')
+  await expect(page.getByRole('checkbox', { name: UNSURE, exact: true })).toHaveCount(1)
   const hint = page.getByText(HINT, { exact: true })
   await expect(hint.locator('button, a, input, select, textarea')).toHaveCount(0)
-  // One Tab stop: from the checked radio, Tab and Shift+Tab both leave the group.
-  const webkit = page.context().browser()?.browserType().name() === 'webkit'
-  const inside = () => group.evaluate((el) => el.contains(document.activeElement))
-  for (const key of webkit ? ['Alt+Tab', 'Alt+Shift+Tab'] : ['Tab', 'Shift+Tab']) {
-    await group.getByRole('radio', { checked: true }).focus()
-    await page.keyboard.press(key)
-    expect(await inside()).toBe(false)
-  }
   await a11y.check('enter/filled')
 })
 
@@ -256,34 +251,31 @@ test('L10 cash runs short first: the lead says so, and the section gives the ans
   await a11y.check('sheet/filled')
 })
 
-test('L11 the third choice is in the group and reachable by arrow keys', async ({ page, a11y }) => {
+test('L11 the tick is a checkbox beside the date field, and ticking it hides the field', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
-  await expect(group.getByRole('radio', { name: '14 days', exact: true })).toBeChecked()
-  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toHaveCount(1)
+  await expect(unsureTick(page)).not.toBeChecked()
   await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
-  await group.getByRole('radio', { name: '14 days', exact: true }).focus()
-  await page.keyboard.press('ArrowDown')
-  await expect(group.getByRole('radio', { name: '21 days', exact: true })).toBeChecked()
-  await page.keyboard.press('ArrowDown')
-  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toBeChecked()
-  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toBeFocused()
-  await page.keyboard.press('ArrowUp')
-  await expect(group.getByRole('radio', { name: '21 days', exact: true })).toBeChecked()
-  await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
-  await page.keyboard.press('ArrowDown')
+  await endField(page).fill('2026-12-21')
+  await expect(page.getByText('Plan end: Day 21, Mon Dec 21', { exact: true })).toBeVisible()
+  await unsureTick(page).focus()
+  await page.keyboard.press('Space')
+  await expect(unsureTick(page)).toBeChecked()
+  await expect(endField(page)).toHaveCount(0)
   await expect(page.getByText(UNSURE_LINE, { exact: true })).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(unsureTick(page)).not.toBeChecked()
+  await expect(endField(page)).toHaveValue('2026-12-21')
+  await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
   await a11y.check('enter/filled')
 })
 
-test('L12 the third choice shows its line, the 14-day end and the answer in days', async ({ page, a11y }) => {
+test('L12 the tick shows its line, the 14-day end and the answer in days', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
-  await group.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await chooseLength(page, 'unsure')
   await expect(page.getByText(UNSURE_LINE, { exact: true })).toBeVisible()
   await expect(page.getByText('Plan end: Day 14, Mon Dec 14', { exact: true })).toBeVisible()
   await a11y.check('enter/filled')
@@ -296,30 +288,29 @@ test('L12 the third choice shows its line, the 14-day end and the answer in days
   await a11y.check('picture/filled')
   await page.goBack()
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).toBeChecked()
+  await expect(unsureTick(page)).toBeChecked()
   await expect(page.getByText(UNSURE_LINE, { exact: true })).toBeVisible()
   await expect(page.getByText('Plan end: Day 14, Mon Dec 14', { exact: true })).toBeVisible()
 })
 
-test('L13 the line is part of the description of the group, and only while it shows', async ({ page, a11y }) => {
+test('L13 the line is part of the description of the tick, and only while it shows', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
-  await expect(group).toHaveAccessibleDescription(HINT)
-  await group.getByRole('radio', { name: UNSURE, exact: true }).check()
-  await expect(group).toHaveAccessibleDescription(`${HINT} ${UNSURE_LINE}`)
-  await group.getByRole('radio', { name: '14 days', exact: true }).check()
-  await expect(group).toHaveAccessibleDescription(HINT)
+  await expect(endField(page)).toHaveAccessibleDescription(HINT)
+  await unsureTick(page).check()
+  await expect(unsureTick(page)).toHaveAccessibleDescription(UNSURE_LINE)
+  await unsureTick(page).uncheck()
+  await expect(unsureTick(page)).not.toHaveAccessibleDescription(UNSURE_LINE)
+  await expect(endField(page)).toHaveAccessibleDescription(HINT)
   await a11y.check('enter/filled')
 })
 
-test('L14 the third choice does not follow an example load', async ({ page, a11y }) => {
+test('L14 the tick does not follow an example load', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  const group = page.getByRole('radiogroup', { name: 'How long is this plan?' })
-  await group.getByRole('radio', { name: UNSURE, exact: true }).check()
+  await unsureTick(page).check()
   await page.goBack()
   await page.goBack()
   await press(page, 'Try a fictional example')
@@ -327,8 +318,8 @@ test('L14 the third choice does not follow an example load', async ({ page, a11y
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await expect(group.getByRole('radio', { name: '14 days', exact: true })).toBeChecked()
-  await expect(group.getByRole('radio', { name: UNSURE, exact: true })).not.toBeChecked()
+  await expect(endField(page)).toHaveValue('2026-12-14')
+  await expect(unsureTick(page)).not.toBeChecked()
   await expect(page.getByText(UNSURE_LINE, { exact: true })).toHaveCount(0)
   await a11y.check('enter/filled')
 })

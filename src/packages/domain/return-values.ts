@@ -91,7 +91,7 @@ export type ChosenParts = { actionIds?: readonly ActionId[] }
 
 export type ReturnValues = {
   planStart: LocalDate // line 1
-  planLength: 14 | 21 // line 2
+  planLength: number // line 2
   countedOn: LocalDate // line 3
   countedTime: string | null // line 3. Printed, never typed, never read back
   cash: Amount // line 4: known or unknown
@@ -127,15 +127,19 @@ function keepsLine(session: Session, costId: string): boolean {
 type CommonLine = Omit<ReturnCost, 'line' | 'schedule' | 'stillOwed'>
 
 /** The lines of a monthly cost. An unpaid due date before the count day is its own one-day line, so Continue's "Still
- *  owed" flow reads it as a one-time cost. The monthly line starts at the first unpaid due date on or after the count
- *  day. When that date is a clamped one, the line also says the day of the month, so a rebuilt cost has the same later
- *  due dates and the same date owed later as the original. A plan is at most 21 days and due dates are at least 28 days apart, so a plan holds at
- *  most one due date before the count day and one on or after it. */
+ *  owed" flow reads it as a one-time cost. The unpaid due dates from the count day on are grouped into runs of
+ *  consecutive due dates, and each run is one monthly line that starts at its first due date. A run ends where a paid
+ *  due date breaks it: every run but the last has a `last` that is its own last due date, and the last run is
+ *  open-ended unless the cost itself has a last due date. When a run's first date is a clamped one, the line also says
+ *  the day of the month, so a rebuilt cost has the same later due dates and the same date owed later as the original.
+ *  A plan of 14 or 21 days holds at most one due date before the count day and one on or after it, so it prints as it
+ *  always did. */
 function monthlyLines(
   cost: DatedCost,
   schedule: Monthly,
   common: CommonLine,
   asOf: LocalDate,
+  planEnd: LocalDate,
 ): Omit<ReturnCost, 'line'>[] {
   const lines: Omit<ReturnCost, 'line'>[] = []
   for (const date of monthlyDates(schedule, addDays(asOf, -1))) {
@@ -147,20 +151,30 @@ function monthlyLines(
       ...(inForce.length > 0 ? { stillOwed: inForce.map((e) => ({ date: e.date, on: e.on })) } : {}),
     })
   }
-  let next: LocalDate | null = monthlyNext(schedule, addDays(asOf, -1))
-  while (next !== null && cost.paid.includes(next)) next = monthlyNext(schedule, next)
-  if (next !== null) {
-    // A clamped first date is kept as the first of the monthly line, with the day of the month it names.
-    lines.push({
-      ...common,
-      schedule: {
-        kind: 'monthly',
-        first: next,
-        ...(schedule.last === undefined ? {} : { last: schedule.last }),
-        ...(monthlyClamped(next, schedule.dayOfMonth) ? { dayOfMonth: schedule.dayOfMonth } : {}),
-      },
-    })
+  const monthlyLine = (first: LocalDate, last: LocalDate | undefined): Omit<ReturnCost, 'line'> => ({
+    ...common,
+    schedule: {
+      kind: 'monthly',
+      first,
+      ...(last === undefined ? {} : { last }),
+      ...(monthlyClamped(first, schedule.dayOfMonth) ? { dayOfMonth: schedule.dayOfMonth } : {}),
+    },
+  })
+  // A paid mark can sit only inside the plan, so every due date past this one is unpaid.
+  const horizon = cost.paid.reduce((latest, date) => (date > latest ? date : latest), planEnd)
+  let open: LocalDate | null = null
+  let previous: LocalDate | null = null
+  let cursor = monthlyNext(schedule, addDays(asOf, -1))
+  while (cursor !== null && cursor <= horizon) {
+    if (cost.paid.includes(cursor)) {
+      if (open !== null && previous !== null) lines.push(monthlyLine(open, previous))
+      open = null
+    } else if (open === null) open = cursor
+    previous = cursor
+    cursor = monthlyNext(schedule, cursor)
   }
+  if (open === null) open = cursor
+  if (open !== null) lines.push(monthlyLine(open, schedule.last))
   return lines
 }
 
@@ -191,7 +205,7 @@ function costLines(
       },
     ]
   }
-  if (schedule.kind === 'monthly') return monthlyLines(cost, schedule, common, asOf)
+  if (schedule.kind === 'monthly') return monthlyLines(cost, schedule, common, asOf, planEnd)
   const lastDay = schedule.last.kind === 'date' ? schedule.last.date : planEnd
   const runs: { first: LocalDate; end: LocalDate }[] = []
   const firstDay = schedule.first > asOf ? schedule.first : asOf
@@ -362,7 +376,7 @@ export function replayReturnValues(values: ReturnValues): ReturnReplay {
 
   const plan = send({ type: 'setPlan', start: values.planStart, lengthDays: values.planLength })
   if (!plan.ok) {
-    errors.push({ line: 1, rejection: plan.rejection })
+    errors.push({ line: plan.rejection.kind === 'planLengthOutOfRange' ? 2 : 1, rejection: plan.rejection })
     return failed()
   }
   if (values.cardAccess === null && values.card.kind !== 'notApplicable') {

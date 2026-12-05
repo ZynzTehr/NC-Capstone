@@ -116,7 +116,7 @@ describe('plan and snapshot', () => {
     expect(
       ok(unsure, { type: 'setPlan', start: '2026-12-01', lengthDays: 21, unsure: true }).session.planLengthUnsure,
     ).toBe(false)
-    expect(ok(unsure, { type: 'extendPlan' }).session.planLengthUnsure).toBe(false)
+    expect(ok(unsure, { type: 'extendPlan', lengthDays: 21 }).session.planLengthUnsure).toBe(false)
     expect(ok(unsure, { type: 'loadExample', example: 'dana' }).session.planLengthUnsure).toBe(false)
     expect(ok(unsure, { type: 'clear' }).session.planLengthUnsure).toBe(false)
   })

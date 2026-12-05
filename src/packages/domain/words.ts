@@ -29,8 +29,26 @@ import type {
   UnresolvedWhy,
 } from './types'
 
-export const planLengthWords: Record<14 | 21, string> = { 14: '14 days', 21: '21 days' }
-export const planLengthHint = 'Choose 21 days when pay is delayed.'
+/** `1 day`, `14 days`: the length of a plan in words. */
+export const planLengthText = (days: number): string => (days === 1 ? '1 day' : `${days} days`)
+/** `Sat May 29, 2027`: a date as the plan-end messages print it. */
+export const dateWithYear = (date: string): string => `${formatDate(date)}, ${date.slice(0, 4)}`
+/** The plan end question of Enter and the guided start (strings P1 to P8 of ticket 47). */
+export const planEndWords = {
+  label: 'When does this plan end?',
+  hint: 'Choose a later date when pay is delayed. A plan can run up to 180 days.',
+  empty: "Choose the plan end date, or choose I'm not sure.",
+  beforeDay1: 'This date is before Day 1. Choose Day 1 or later.',
+  afterLimit: (latest: string): string => `A plan can run up to 180 days. Choose ${dateWithYear(latest)} or earlier.`,
+  notReal: 'Enter a real date.',
+  countAfterEnd: (count: string): string =>
+    `My latest count is dated after this end date. A count cannot be removed, so choose ${dateWithYear(count)} or later.`,
+  /** Beside the "I'm not sure" tick, where the date field is hidden. */
+  unsureInUse:
+    "I'm not sure sets the plan to 14 days, and a count or cost is dated after that. Change or remove it, or untick I'm not sure and choose an end date.",
+  costAfterEnd:
+    'A cost or withdrawal is dated after this end date. Change or remove it first, then choose this end date.',
+} as const
 export const planLengthUnsureLabel = "I'm not sure. Show me how long my money will last"
 export const planLengthUnsureNote = 'Set to 14 days. The picture shows how long it lasts.'
 export const cardAccessWords: Record<CardAccess, string> = {

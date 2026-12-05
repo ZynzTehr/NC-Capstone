@@ -16,7 +16,7 @@ export type Amount =
   | { kind: 'notEntered' }
   | { kind: 'notApplicable' }
 
-export type PlanWindow = { start: LocalDate; lengthDays: 14 | 21 }
+export type PlanWindow = { start: LocalDate; lengthDays: number }
 
 export type CardAccess = 'available' | 'unavailable' | 'unknown'
 /** amount.kind 'notApplicable' is "No card". Access is then stored as 'unknown' and ignored. */
@@ -206,7 +206,7 @@ export type PastAnswerInput = { costId: CostId; date: LocalDate; answer: PastAns
 export type WithdrawalAnswer = { id: WithdrawalId; reflected: boolean }
 
 export type Command =
-  | { type: 'setPlan'; start: LocalDate; lengthDays: 14 | 21; unsure?: boolean }
+  | { type: 'setPlan'; start: LocalDate; lengthDays: number; unsure?: boolean }
   | { type: 'lockDayOne' }
   | { type: 'setSnapshot'; snapshot: SnapshotInput }
   | { type: 'replaceSnapshot'; asOf: LocalDate; snapshot: SnapshotInput } // built in ticket 05
@@ -238,7 +238,7 @@ export type Command =
       past: PastAnswerInput[]
     }
   | { type: 'answerPast'; costId: CostId; date: LocalDate; answer: PastAnswer }
-  | { type: 'extendPlan' }
+  | { type: 'extendPlan'; lengthDays: number }
   | { type: 'loadExample'; example: ExampleId }
   | { type: 'clear' }
 
@@ -271,6 +271,7 @@ export type Rejection =
   | { kind: 'dayOneLocked' }
   | { kind: 'planStartInUse' }
   | { kind: 'planLengthInUse' }
+  | { kind: 'planLengthOutOfRange' }
   | { kind: 'labelEmpty' }
   | { kind: 'labelTooLong' }
   | { kind: 'dateBeforePlanStart' }
@@ -374,7 +375,7 @@ export type UnscheduledCost = { costId: CostId; amount: Amount }
 export type OwedLater = { costId: CostId; on: LocalDate; amount: Amount }
 
 export type ForecastResult = {
-  window: { start: LocalDate; end: LocalDate; lengthDays: 14 | 21 }
+  window: { start: LocalDate; end: LocalDate; lengthDays: number }
   /** The plan day of the snapshot's as-of date. */
   asOfDay: number
   /** End-of-day balances, one entry per day from asOfDay to lengthDays, in order. */

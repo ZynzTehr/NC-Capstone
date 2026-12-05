@@ -3,9 +3,11 @@
 // typed here reaches the session until Update my money picture is pressed and every command is accepted.
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import {
+  addDays,
   cardAccessWords,
   dayLabel,
   describePay,
+  MAX_PLAN_DAYS,
   planWindow,
   reflectedWords,
   type CardAccess,
@@ -13,6 +15,7 @@ import {
 } from '../../../packages/domain'
 import { CheckList } from '../../parts/check-list'
 import controls from '../../parts/controls.module.css'
+import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
 import { focusField } from '../../parts/focus-field'
@@ -27,9 +30,12 @@ import { todayLocal } from '../../shell/today'
 import { draftFor, type UpdateDraftSlot } from '../../shell/update-slot'
 import { errorSummary } from '../enter/entry-form'
 import {
+  extendedLength,
   newUpdateDraft,
+  planLimitLabel,
   setCardLine,
   setExtend,
+  setExtendEnd,
   setFutureAnswer,
   setPaidKeys,
   setPastChoice,
@@ -108,8 +114,10 @@ export function Update(): ReactElement {
   if (stored === null) throw new RangeError('update: the session has no plan')
   const { plan, previous, asOf } = rows
   const end = planWindow(stored).end
-  const plan21: PlanWindow = { start: stored.start, lengthDays: 21 }
-  const added = planWindow(plan21).days.filter((entry) => entry.day > 14)
+  const limit = planLimitLabel(stored.start)
+  const grown = extendedLength(draft, stored)
+  const grownPlan: PlanWindow | null = grown === null ? null : { start: stored.start, lengthDays: grown }
+  const lastDay = addDays(stored.start, MAX_PLAN_DAYS - 1)
   const labelOfCost = (costId: string): string => session.costs.find((c) => c.id === costId)?.label ?? costId
   // A monthly cost has no "Take it off my list" because dropping it would drop the months to come. It is not part of a
   // request, so the line about a request is not shown for it.
@@ -139,13 +147,21 @@ export function Update(): ReactElement {
   const onDay = (value: DayDraft): void =>
     change(
       setUpdateDay(draft, session, value),
-      (key) => key === 'day' || key === 'replace' || key === 'extend' || key === 'paid' || /^[wp]:/.test(key),
+      (key) =>
+        key === 'day' ||
+        key === 'replace' ||
+        key === 'extend' ||
+        key === 'extendEnd' ||
+        key === 'paid' ||
+        /^[wp]:/.test(key),
     )
   const onExtend = (value: string): void =>
     change(
       setExtend(draft, session, value === 'yes'),
-      (key) => key === 'extend' || key === 'day' || key.startsWith('p:'),
+      (key) => key === 'extend' || key === 'extendEnd' || key === 'day' || key.startsWith('p:'),
     )
+  const onExtendEnd = (value: string): void =>
+    change(setExtendEnd(draft, session, value), (key) => key === 'extendEnd' || key === 'day' || key.startsWith('p:'))
   const onCard = (value: MoneyDraft): void =>
     change(setCardLine(draft, { card: value }), (key) => key === 'card' || key === 'cardAccess' || key.startsWith('w:'))
   const onAccess = (value: string): void =>
@@ -183,8 +199,8 @@ export function Update(): ReactElement {
           <>
             <p>
               {rows.storedState === 'afterEndCanExtend'
-                ? updateWords.canExtendNotice(dayLabel(stored, end))
-                : updateWords.afterEndNotice(dayLabel(stored, end))}
+                ? updateWords.canExtendNotice(dayLabel(stored, end), limit)
+                : updateWords.afterEndNotice(dayLabel(stored, end), limit)}
             </p>
             <button type="button" className={controls.plain} onClick={() => navigate('clear')}>
               {updateWords.newPlan}
@@ -213,30 +229,47 @@ export function Update(): ReactElement {
       </Section>
 
       <Section id="plan" heading={updateWords.planHeading}>
-        {stored.lengthDays === 14 ? (
+        {stored.lengthDays < MAX_PLAN_DAYS ? (
           <>
-            <p>{updateWords.planLine14(dayLabel(stored, stored.start), dayLabel(stored, end))}</p>
-            <p>{updateWords.addedDays}</p>
-            <ul className={styles.dayList}>
-              {added.map((entry) => (
-                <li key={entry.date}>{dayLabel(plan21, entry.date)}</li>
-              ))}
-            </ul>
-            <p>{updateWords.extendEffect(dayLabel(plan21, planWindow(plan21).end))}</p>
+            <p>{updateWords.planLine(dayLabel(stored, stored.start), dayLabel(stored, end))}</p>
             <StatusChoice
               id="extend"
               legend={updateWords.extendLegend}
               options={[
                 { value: 'no', label: updateWords.extendNo(dayLabel(stored, end)) },
-                { value: 'yes', label: updateWords.extendYes(dayLabel(plan21, planWindow(plan21).end)) },
+                { value: 'yes', label: updateWords.extendYes },
               ]}
               value={draft.extend ? 'yes' : 'no'}
               onChange={onExtend}
               error={errors.get('extend')}
             />
+            {draft.extend ? (
+              <DateField
+                id="extendEnd"
+                label={updateWords.extendDateLabel}
+                hint={updateWords.extendDateHint(dayLabel(stored, end), limit)}
+                value={draft.extendEnd}
+                min={addDays(end, 1)}
+                max={lastDay}
+                onChange={onExtendEnd}
+                error={errors.get('extendEnd')}
+              />
+            ) : null}
+            {grownPlan === null || grown === null ? null : (
+              <>
+                <p>
+                  {updateWords.addedLine(
+                    String(grown - stored.lengthDays),
+                    dayLabel(grownPlan, addDays(end, 1)),
+                    dayLabel(grownPlan, planWindow(grownPlan).end),
+                  )}
+                </p>
+                <p>{updateWords.extendEffect(dayLabel(grownPlan, planWindow(grownPlan).end))}</p>
+              </>
+            )}
           </>
         ) : (
-          <p>{updateWords.planLine21(dayLabel(stored, stored.start), dayLabel(stored, end))}</p>
+          <p>{updateWords.planLineLongest(dayLabel(stored, stored.start), dayLabel(stored, end))}</p>
         )}
       </Section>
 

@@ -10,6 +10,7 @@ import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { press } from './support/typed-dana.ts'
 import { agreeDana37, count, openDana, openUpdate, pressUpdate, setDay } from './support/update-dana.ts'
 import { openEnter } from './support/open-enter.ts'
+import { extendPlanTo } from './support/plan-end.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -18,6 +19,7 @@ const DAY_1 = 'Day 1, Tue Dec 1'
 const DAY_7 = 'Day 7, Mon Dec 7'
 const DAY_14 = 'Day 14, Mon Dec 14'
 const DAY_21 = 'Day 21, Mon Dec 21'
+const LIMIT = 'Day 180, Sat May 29, 2027'
 const CONTACT = 'Contact, $15, due Day 1, Tue Dec 1'
 const FAMILY_60 = 'Family contribution, $60, due Day 5, Sat Dec 5'
 const FAMILY_23 = 'Family contribution, $23, due Day 5, Sat Dec 5'
@@ -251,7 +253,7 @@ test('V1 Dana agreed $37: $70 on Day 7 reaches $0 on Day 14, with the plan end u
   await expect(radios(page, FAMILY_23).getByRole('radio', { name: 'Take it off my list' })).toHaveCount(0)
   await past(page, FAMILY_23, 'Paid')
   await tick(page, ['Food, $6', 'Bus, $4'])
-  await expect(radio(page, 'Extend my plan to 21 days?', `No, keep my plan ending ${DAY_14}`)).toBeChecked()
+  await expect(radio(page, 'Extend my plan?', `No, keep my plan ending ${DAY_14}`)).toBeChecked()
   await a11y.check('update/filled')
   await pressUpdate(page)
   await expect(tray(page)).toContainText(`Counted on ${DAY_7}`)
@@ -293,25 +295,15 @@ test('V2 mid Day 7: $74 with the bus unpaid, and $4 less at the end of the day',
   await expectEnd(page, END_14, '$0')
 })
 
-test('V3 extending the plan to 21 days lists the added days first', async ({ page, a11y }) => {
+test('V3 extending the plan to a date says the days it adds', async ({ page, a11y }) => {
   await loadDana(page, '2026-12-01')
   await agreeDana37(page)
   await openUpdate(page, '2026-12-07')
   await fillDay7(page, { cash: '32', family: FAMILY_23, costs: ['Food, $6', 'Bus, $4'] })
-  const added = page.getByText('If I extend the plan to 21 days, these days are added:', { exact: true })
-  await expect(added).toBeVisible()
-  const items = main(page).locator('ul', { hasText: 'Day 15, Tue Dec 15' }).locator('li')
-  await expect(items).toHaveText([15, 16, 17, 18, 19, 20, 21].map(dayText))
-  // The days come before the choice in reading order.
-  const order = await page.evaluate(() => {
-    const list = [...document.querySelectorAll('main ul')].find((ul) => ul.textContent.includes('Day 15, Tue Dec 15'))
-    const choice = document.getElementById('extend')
-    return list !== undefined && choice !== null
-      ? Boolean(list.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING)
-      : false
-  })
-  expect(order).toBe(true)
-  await radio(page, 'Extend my plan to 21 days?', `Yes, extend my plan to ${DAY_21}`).check()
+  await extendPlanTo(page, '2026-12-21')
+  await expect(
+    page.getByText('This adds 7 days, Day 15, Tue Dec 15 to Day 21, Mon Dec 21.', { exact: true }),
+  ).toBeVisible()
   await a11y.check('update/filled')
   await pressUpdate(page)
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_21}.`, { exact: true })).toBeVisible()
@@ -325,19 +317,22 @@ test('V3 extending the plan to 21 days lists the added days first', async ({ pag
   await expect(page.getByRole('heading', { name: 'Owed later', exact: true })).toHaveCount(0)
 })
 
-test('V3b declining the extension forgets a still-owed day that only 21 days hold', async ({ page, a11y }) => {
+test('V3b declining the extension leaves a still-owed day that only 21 days hold unshown, and Review asks for it', async ({
+  page,
+  a11y,
+}) => {
   await loadDana(page, '2026-12-07')
   await press(page, 'Update from today')
   await expect(heading(page, 'Update from today')).toBeFocused()
   await count(page, { cash: '32', card: '38', access: 'Available' })
   await past(page, CONTACT, 'Paid')
-  await radio(page, 'Extend my plan to 21 days?', `Yes, extend my plan to ${DAY_21}`).check()
+  await extendPlanTo(page, '2026-12-21')
   await past(page, FAMILY_60, 'Still owed')
   await radio(page, 'When does Family contribution count?', 'On another day').check()
   const onDay = page.getByLabel('Day it counts for Family contribution', { exact: true })
   await onDay.selectOption({ label: dayText(18) })
-  await radio(page, 'Extend my plan to 21 days?', `No, keep my plan ending ${DAY_14}`).check()
-  // The day is not in the 14 day plan, so the select is empty again and the day is not kept behind it.
+  await radio(page, 'Extend my plan?', `No, keep my plan ending ${DAY_14}`).check()
+  // The day is not in the 14 day plan, so the list shows no day. The day stays in the form and Review asks for it again.
   await expect(onDay.locator('option:checked')).toHaveText('Choose a day')
   await tick(page, ['Food, $6', 'Bus, $4'])
   await press(page, 'Update my money picture')
@@ -347,9 +342,9 @@ test('V3b declining the extension forgets a still-owed day that only 21 days hol
   await a11y.check('update/error')
   // A day inside both plans survives the same change.
   await onDay.selectOption({ label: dayText(10) })
-  await radio(page, 'Extend my plan to 21 days?', `Yes, extend my plan to ${DAY_21}`).check()
+  await extendPlanTo(page, '2026-12-21')
   await expect(onDay.locator('option:checked')).toHaveText(dayText(10))
-  await radio(page, 'Extend my plan to 21 days?', `No, keep my plan ending ${DAY_14}`).check()
+  await radio(page, 'Extend my plan?', `No, keep my plan ending ${DAY_14}`).check()
   await expect(onDay.locator('option:checked')).toHaveText(dayText(10))
 })
 
@@ -359,8 +354,8 @@ test('V4 declining the extension keeps the plan end and lists the $37 as owed la
   await agreeDana37(page)
   await openUpdate(page, '2026-12-07')
   await fillDay7(page, { cash: '32', family: FAMILY_23, costs: ['Food, $6', 'Bus, $4'] })
-  await radio(page, 'Extend my plan to 21 days?', `Yes, extend my plan to ${DAY_21}`).check()
-  await radio(page, 'Extend my plan to 21 days?', `No, keep my plan ending ${DAY_14}`).check()
+  await extendPlanTo(page, '2026-12-21')
+  await radio(page, 'Extend my plan?', `No, keep my plan ending ${DAY_14}`).check()
   await pressUpdate(page)
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_14}.`, { exact: true })).toBeVisible()
   await expectEnd(page, END_14, '$0')
@@ -647,19 +642,19 @@ test('V14 a day outside the plan: before the last count, after the end, and 21 d
   await page.getByLabel('Date I counted this money', { exact: true }).fill('2026-12-16')
   await expect(
     page.getByText(
-      `This day is after my plan ends on ${DAY_14}. I can extend the plan to 21 days below, or start a new plan.`,
+      `This day is after my plan ends on ${DAY_14}. I can extend the plan below, up to ${LIMIT}, or start a new plan.`,
       { exact: true },
     ),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start a new plan', exact: true })).toBeVisible()
   await press(page, 'Update my money picture')
   await expect(
-    page.getByText('This day is after the plan ends. Choose Yes to extend the plan to 21 days, or start a new plan.', {
+    page.getByText('This day is after the plan ends. Choose Yes to extend the plan, or start a new plan.', {
       exact: true,
     }),
   ).toBeVisible()
-  await expect(radio(page, 'Extend my plan to 21 days?', `No, keep my plan ending ${DAY_14}`)).toBeFocused()
-  await radio(page, 'Extend my plan to 21 days?', `Yes, extend my plan to ${DAY_21}`).check()
+  await expect(radio(page, 'Extend my plan?', `No, keep my plan ending ${DAY_14}`)).toBeFocused()
+  await extendPlanTo(page, '2026-12-21')
   await count(page, { cash: '50', card: '0', access: 'Available' })
   await past(page, CONTACT, 'Paid')
   await past(page, FAMILY_60, 'Paid')
@@ -672,19 +667,19 @@ test('V14 a day outside the plan: before the last count, after the end, and 21 d
     '(Money runs short Tue Dec 22)',
   )
   await expectEnd(page, END_21, '$0')
-  // Another day, past what 21 days reach.
+  // Another day, past the longest plan.
   await press(page, 'Update from today')
   await dayBox(page).selectOption({ label: 'Another date' })
-  await page.getByLabel('Date I counted this money', { exact: true }).fill('2026-12-25')
+  await page.getByLabel('Date I counted this money', { exact: true }).fill('2027-05-30')
   await expect(
     page.getByText(
-      `This day is after my plan ends on ${DAY_21}, and 21 days would not reach it. I can start a new plan.`,
+      `This day is after my plan ends on ${DAY_21}, and a plan can run only up to ${LIMIT}. I can start a new plan.`,
       { exact: true },
     ),
   ).toBeVisible()
   await press(page, 'Update my money picture')
   await expect(
-    page.getByText('This day is after the plan ends, and extending to 21 days does not reach it. Start a new plan.', {
+    page.getByText(`This day is after the plan ends, and a plan can run only up to ${LIMIT}. Start a new plan.`, {
       exact: true,
     }),
   ).toBeVisible()
@@ -841,7 +836,7 @@ test('V20 no sideways scrolling in any state of the screen', async ({ page, a11y
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(await overflow()).toBeLessThanOrEqual(0)
-  await radio(page, 'Extend my plan to 21 days?', `Yes, extend my plan to ${DAY_21}`).check()
+  await extendPlanTo(page, '2026-12-21')
   expect(await overflow()).toBeLessThanOrEqual(0)
   await past(page, FAMILY_23, 'Still owed')
   await radio(page, 'When does Family contribution count?', 'On another day').check()

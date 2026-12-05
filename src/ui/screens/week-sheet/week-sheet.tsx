@@ -13,7 +13,7 @@ import { ProjectedAmount } from '../../parts/projected-amount'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
-import { sectionOptionsFor, startSectionsFor } from './section-options'
+import { planWeeksNotice, sectionOptionsFor, startSectionsFor } from './section-options'
 import styles from './week-sheet.module.css'
 
 const FACT_OPTIONS: { value: ApplicationFact; label: string }[] = [
@@ -41,6 +41,7 @@ export function WeekSheetScreen(): ReactElement | null {
   const memory = useMemory()
   const held = memory.subject.sheet
   const options = sectionOptionsFor(memory.session)
+  const weeksNotice = planWeeksNotice(memory.session)
   // A held choice is read through the boxes shown now, so a tick for a box that is not shown is ignored.
   const [sections, setSections] = useState<string[]>(() =>
     held !== null && held.kind === 'weekSheet' && held.options !== undefined
@@ -137,6 +138,7 @@ export function WeekSheetScreen(): ReactElement | null {
         }}
         error={error === '' ? undefined : error}
       />
+      {weeksNotice !== null && sections.includes('costs') ? <p>{weeksNotice}</p> : null}
       {sections.includes('applicationSummary') ? (
         <CheckList
           id="applicationFacts"

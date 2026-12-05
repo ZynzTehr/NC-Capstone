@@ -38,7 +38,7 @@ const COST_VALUES = [
 function returnLines(): NumberedLine[] {
   return [
     single(1, 'Plan start, Day 1', 'a date'),
-    single(2, 'Plan length', '14 or 21 days'),
+    single(2, 'Plan length', 'a number of days, 1 to 180'),
     single(3, 'Balances counted on', 'a day in the plan, and a time if I want'),
     single(4, 'Cash', "an amount, or I don't know"),
     single(5, 'Card', "an amount, I don't know, or No card"),
@@ -62,7 +62,7 @@ function returnLines(): NumberedLine[] {
 function dayRows(): Cell[][] {
   return Array.from({ length: 21 }, (_, index) => {
     const day = index + 1
-    const text = day <= 14 ? String(day) : `${day} (21 day plan)`
+    const text = day <= 14 ? String(day) : `${day} (longer plan)`
     return [{ kind: 'text', text }, blank, blank, blank, blank, blank, blank]
   })
 }
@@ -83,8 +83,8 @@ export function blankWeekSheet(input: { siteUrl: string; printDate: string }): S
         heading: null,
         rows: [
           ['Plan start, Day 1', 'a date'],
-          ['Plan length', '14 or 21 days'],
-          ['Plan end', 'Day 14 or Day 21'],
+          ['Plan length', 'a number of days, 1 to 180'],
+          ['Plan end', 'the last day of the plan'],
           ['Balances counted on', 'a day in the plan, and a time if I want'],
           ['Cash', "an amount, or I don't know"],
           ['Card', "an amount, I don't know, or No card"],
@@ -104,6 +104,7 @@ export function blankWeekSheet(input: { siteUrl: string; printDate: string }): S
         columns: ['Day', 'Date', 'Costs this day', 'Cash left', 'Card left', 'Total left', 'Actual'],
         rows: dayRows(),
       },
+      paragraph('The rows run to Day 21. For a longer plan, write the next days on a second sheet.'),
     ]),
     plain('firstGap', 'First gap and payment limits', [
       {

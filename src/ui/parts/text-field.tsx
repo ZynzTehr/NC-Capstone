@@ -11,10 +11,12 @@ export type TextFieldProps = {
   onChange: (value: string) => void
   maxLength: number
   error?: string
+  /** The keyboard a phone offers, such as 'numeric' for a whole number. */
+  inputMode?: 'numeric' | 'decimal' | 'text'
 }
 
 export function TextField(props: TextFieldProps): ReactElement {
-  const { id, label, hint, value, onChange, maxLength, error } = props
+  const { id, label, hint, value, onChange, maxLength, error, inputMode } = props
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
@@ -28,6 +30,7 @@ export function TextField(props: TextFieldProps): ReactElement {
       <input
         id={id}
         type="text"
+        inputMode={inputMode}
         className={styles.input}
         value={value}
         maxLength={maxLength}

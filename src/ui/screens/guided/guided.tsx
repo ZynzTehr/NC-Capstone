@@ -3,21 +3,13 @@
 // It builds an Enter draft and creates the session through Enter's own commands. Nothing typed here reaches a URL, a
 // history state, storage or a request.
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import {
-  cardAccessWords,
-  payMethodWords,
-  planLengthHint,
-  planLengthUnsureLabel,
-  planLengthUnsureNote,
-  planLengthWords,
-  type CardAccess,
-  type PlanWindow,
-} from '../../../packages/domain'
+import { cardAccessWords, payMethodWords, type CardAccess, type PlanWindow } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DayPicker } from '../../parts/day-picker'
 import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
 import { OptionRow, optionButtonId, type OptionSpec } from '../../parts/option-row'
+import { PlanEndField } from '../../parts/plan-end-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { holdGuided } from '../../shell/guided-slot'
 import { useEntryDraft, useGuidedDraft } from '../../shell/memory'
@@ -36,6 +28,9 @@ import {
   BILL_REPEATS,
   clearOption,
   emptyAnswers,
+  PLAN_END_ID,
+  planLengthOf,
+  rebaseAnswers,
   errorsAfterRemoval,
   EVERYDAY_ORDER,
   finishGuided,
@@ -108,7 +103,6 @@ import styles from './guided.module.css'
 
 const STEP_HEADING_ID = 'guided-step-heading'
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
-const UNSURE_NOTE_ID = 'g:length-unsure-note'
 
 type Errors = ReadonlyMap<string, string>
 const NO_ERRORS: Errors = new Map()
@@ -146,7 +140,9 @@ export function Guided(): ReactElement {
   const holder = useGuidedDraft()
   const entry = useEntryDraft()
   const [today] = useState(todayLocal)
-  const [answers, setAnswers] = useState<GuidedAnswers>(() => holder.read()?.answers ?? emptyAnswers())
+  const [answers, setAnswers] = useState<GuidedAnswers>(() =>
+    rebaseAnswers(holder.read()?.answers ?? emptyAnswers(today), today),
+  )
   const [step, setStep] = useState<number>(() => holder.read()?.step ?? 1)
   const [errors, setErrors] = useState<Errors>(NO_ERRORS)
   const [summary, setSummary] = useState<string[]>([])
@@ -162,7 +158,7 @@ export function Guided(): ReactElement {
     focusField(target)
   })
 
-  const plan: PlanWindow = { start: today, lengthDays: answers.length === '21' ? 21 : 14 }
+  const plan: PlanWindow = { start: today, lengthDays: planLengthOf(answers, today) }
   const stepId = STEPS[step - 1]?.id ?? 'welcome'
   const stepHeading = STEPS[step - 1]?.heading ?? ''
 
@@ -600,21 +596,21 @@ export function Guided(): ReactElement {
       />
       <p>{PLAN_LEAD}</p>
       <p className={styles.planHint}>{PLAN_HINT}</p>
-      <StatusChoice
-        id="g:length"
-        legend="How long is this plan?"
-        hint={planLengthHint}
-        options={[
-          { value: '14', label: planLengthWords[14] },
-          { value: '21', label: planLengthWords[21] },
-          { value: 'unsure', label: planLengthUnsureLabel },
-        ]}
-        value={answers.length}
-        onChange={(value) => keep({ ...answers, length: value === '21' ? '21' : value === 'unsure' ? 'unsure' : '14' })}
-        error={errors.get('g:length')}
-        describedByIds={answers.length === 'unsure' ? [UNSURE_NOTE_ID] : []}
+      <PlanEndField
+        id={PLAN_END_ID}
+        start={answers.day1}
+        end={answers.end}
+        unsure={answers.unsure}
+        onEnd={(value) => {
+          keep({ ...answers, end: value, unsure: false })
+          clear([PLAN_END_ID])
+        }}
+        onUnsure={(on) => {
+          keep({ ...answers, unsure: on })
+          clear([PLAN_END_ID])
+        }}
+        error={errors.get(PLAN_END_ID)}
       />
-      {answers.length === 'unsure' ? <p id={UNSURE_NOTE_ID}>{planLengthUnsureNote}</p> : null}
     </>
   )
 

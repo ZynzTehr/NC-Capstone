@@ -2,12 +2,16 @@
 // The draft behind the Update from today screen and the pure functions that turn it into session commands.
 // No React import. It reads no clock and changes no session it is given.
 import {
+  addDays,
   apply,
   dayLabel,
+  dateWithYear,
   dayOf,
+  daysBetween,
   effectiveInstallmentsOf,
   formatAmount,
   isLocalDate,
+  MAX_PLAN_DAYS,
   onceOccurrences,
   updateDayState,
   updateQuestions,
@@ -42,7 +46,8 @@ export type UpdateDraft = {
   card: MoneyDraft
   cardAccess: CardAccess | null // null means not answered
   replace: boolean // the box for a count on the same day as the last one
-  extend: boolean // the choice to extend a 14 day plan to 21 days
+  extend: boolean // the choice to extend the plan to a later date
+  extendEnd: string // the date field of "Extend my plan to". '' while empty
   sameDay: { id: WithdrawalId; reflected: boolean }[] // the answered ones
   future: { id: WithdrawalId; keep: boolean }[] // the answered ones
   past: PastDraft[] // the answered ones, never 'Not sure yet'
@@ -54,7 +59,7 @@ export type FutureRow = { id: WithdrawalId; legend: string; hint: string }
 export type PastRow = { key: string; costId: CostId; date: LocalDate; legend: string; dropAllowed: boolean }
 export type TodayRow = { key: string; costId: CostId; date: LocalDate; label: string; paid: boolean }
 export type UpdateRows = {
-  plan: PlanWindow // the plan the form works on: the stored one, or the 21 day one when draft.extend is true and the stored one has 14 days
+  plan: PlanWindow // the plan the form works on: the stored one, or the extended one when draft.extend is true and the date is a valid one
   previous: LocalDate // the stored count's as-of date
   asOf: LocalDate | null // the chosen day, when it is a real date
   storedState: UpdateDay | null // updateDayState against the stored plan
@@ -71,10 +76,18 @@ const MESSAGE_NO_DAY = 'Choose the day I counted this money.'
 const MESSAGE_NO_DATE = 'Enter the date.'
 const MESSAGE_REAL_DATE = 'Enter a real date.'
 const MESSAGE_TIME = 'Keep the time to 20 characters or fewer.'
-const MESSAGE_AFTER_END =
-  'This day is after the plan ends, and extending to 21 days does not reach it. Start a new plan.'
-const MESSAGE_CAN_EXTEND =
-  'This day is after the plan ends. Choose Yes to extend the plan to 21 days, or start a new plan.'
+/** `Day 180, Sat May 29, 2027`: the latest end a plan starting on `start` can have. */
+export const planLimitLabel = (start: LocalDate): string =>
+  `Day ${MAX_PLAN_DAYS}, ${dateWithYear(addDays(start, MAX_PLAN_DAYS - 1))}`
+const afterEndMessage = (limit: string): string =>
+  `This day is after the plan ends, and a plan can run only up to ${limit}. Start a new plan.`
+const MESSAGE_CAN_EXTEND = 'This day is after the plan ends. Choose Yes to extend the plan, or start a new plan.'
+const MESSAGE_EXTEND_EMPTY = 'Choose the day I want my plan to end.'
+const extendNotAfterMessage = (end: string): string => `Choose a day after ${end}.`
+const extendTooFarMessage = (limit: string): string =>
+  `A plan can run up to ${limit}. Choose that day or an earlier one.`
+const extendNotReachMessage = (day: string): string =>
+  `The plan must reach the day of this count. Choose ${day} or later.`
 const MESSAGE_NO_FUTURE_ANSWER = 'Choose what to do with this withdrawal.'
 const MESSAGE_NO_ON = 'Choose the day it counts.'
 const MESSAGE_ON_BEFORE = 'That day is before the day of this count. Choose that day or a later one.'
@@ -92,8 +105,12 @@ export const updateMessages = {
   noDate: MESSAGE_NO_DATE,
   realDate: MESSAGE_REAL_DATE,
   time: MESSAGE_TIME,
-  afterEnd: MESSAGE_AFTER_END,
+  afterEnd: afterEndMessage,
   canExtend: MESSAGE_CAN_EXTEND,
+  extendEmpty: MESSAGE_EXTEND_EMPTY,
+  extendNotAfter: extendNotAfterMessage,
+  extendTooFar: extendTooFarMessage,
+  extendNotReach: extendNotReachMessage,
   noFutureAnswer: MESSAGE_NO_FUTURE_ANSWER,
   noOn: MESSAGE_NO_ON,
   onBefore: MESSAGE_ON_BEFORE,
@@ -141,6 +158,7 @@ export function newUpdateDraft(session: Session, today: LocalDate): UpdateDraft 
     cardAccess: null,
     replace: false,
     extend: false,
+    extendEnd: '',
     sameDay: [],
     future: [],
     past: [],
@@ -149,11 +167,20 @@ export function newUpdateDraft(session: Session, today: LocalDate): UpdateDraft 
   return setUpdateDay(empty, session, openDay(session, today))
 }
 
-/** The stored session, or the session after the extension when it is chosen and the stored plan has 14 days. */
+/** The length the plan has after the extension, or null when it is not chosen or its date is not one the plan can end
+ *  on: a real date after the stored end and no later than Day 180. */
+export function extendedLength(draft: Pick<UpdateDraft, 'extend' | 'extendEnd'>, stored: PlanWindow): number | null {
+  if (!draft.extend || !isLocalDate(draft.extendEnd)) return null
+  const lengthDays = daysBetween(stored.start, draft.extendEnd) + 1
+  return lengthDays > stored.lengthDays && lengthDays <= MAX_PLAN_DAYS ? lengthDays : null
+}
+
+/** The stored session, or the session after the extension when it is chosen with a date the plan can end on. */
 export function workingSession(draft: UpdateDraft, session: Session): Session {
   const { plan } = needCount(session)
-  if (!draft.extend || plan.lengthDays !== 14) return session
-  const done = apply(session, { type: 'extendPlan' })
+  const lengthDays = extendedLength(draft, plan)
+  if (lengthDays === null) return session
+  const done = apply(session, { type: 'extendPlan', lengthDays })
   if (!done.ok) throw new RangeError('update-form: the plan could not be extended')
   return done.session
 }
@@ -244,23 +271,19 @@ export function setUpdateDay(draft: UpdateDraft, session: Session, day: DayDraft
 }
 
 export function setExtend(draft: UpdateDraft, session: Session, extend: boolean): UpdateDraft {
-  const next: UpdateDraft = { ...draft, extend }
-  const rows = updateRows(next, session)
-  const pastKeys = new Set(rows.past.map((row) => row.key))
-  const todayKeys = new Set(rows.today.map((row) => row.key))
-  // A still-owed day picked from the list that the plan no longer holds is forgotten, so it is never sent unseen.
-  const outside = (on: DayDraft): boolean => on.kind === 'day' && dayOf(rows.plan, on.date) === null
-  return {
-    ...next,
-    past: next.past
-      .filter((entry) => pastKeys.has(entry.key))
-      .map((entry) =>
-        entry.choice === 'stillOwed' && entry.counts === 'otherDay' && outside(entry.on)
-          ? { ...entry, on: NONE }
-          : entry,
-      ),
-    paid: next.paid.filter((key) => todayKeys.has(key)),
-  }
+  return reconcileExtension({ ...draft, extend }, session)
+}
+
+/** Types or picks the date of "Extend my plan to". */
+export function setExtendEnd(draft: UpdateDraft, session: Session, extendEnd: string): UpdateDraft {
+  return reconcileExtension({ ...draft, extendEnd }, session)
+}
+
+/** What the extension changes is what the plan holds, so no answer is dropped here: a past or today answer for a day the
+ *  plan does not hold is ignored at Review, and a still-owed day picked from the list that the plan does not hold is
+ *  reported there. Typing the date can pass through dates that are not allowed without losing what was answered. */
+function reconcileExtension(next: UpdateDraft, _session: Session): UpdateDraft {
+  return next
 }
 
 export function setCardLine(draft: UpdateDraft, patch: Partial<Pick<UpdateDraft, 'card' | 'cardAccess'>>): UpdateDraft {
@@ -323,12 +346,25 @@ function dayErrorOf(draft: UpdateDraft, rows: UpdateRows, stored: Session): Fiel
     case 'beforePrevious':
       return { field: 'day', message: beforePreviousMessage(dayLabel(plan, rows.previous)) }
     case 'afterEnd':
-      return { field: 'day', message: MESSAGE_AFTER_END }
+      return { field: 'day', message: afterEndMessage(planLimitLabel(plan.start)) }
     case 'afterEndCanExtend':
-      return { field: 'extend', message: MESSAGE_CAN_EXTEND }
+      // With the extension chosen, the date field says what is wrong with it.
+      return draft.extend ? null : { field: 'extend', message: MESSAGE_CAN_EXTEND }
     default:
       return null
   }
+}
+
+/** What is wrong with the date of "Extend my plan to", or null when it is fine or the extension is not chosen. */
+function extendEndError(draft: UpdateDraft, stored: PlanWindow, asOf: LocalDate | null): string | null {
+  if (!draft.extend) return null
+  const end = addDays(stored.start, stored.lengthDays - 1)
+  if (draft.extendEnd === '') return MESSAGE_EXTEND_EMPTY
+  if (!isLocalDate(draft.extendEnd)) return MESSAGE_REAL_DATE
+  if (draft.extendEnd <= end) return extendNotAfterMessage(dayLabel(stored, end))
+  if (extendedLength(draft, stored) === null) return extendTooFarMessage(planLimitLabel(stored.start))
+  if (asOf !== null && asOf > draft.extendEnd) return extendNotReachMessage(dateWithYear(asOf))
+  return null
 }
 
 /** The errors of the draft in page order, or an empty list. */
@@ -342,6 +378,8 @@ function updateErrors(draft: UpdateDraft, session: Session): FieldError[] {
     errors.push({ field: 'replace', message: replaceMessage(dayLabel(stored, rows.previous)) })
   if (draft.time.trim().length > 20) errors.push({ field: 'time', message: MESSAGE_TIME })
   if (dayError !== null && dayError.field === 'extend') errors.push(dayError)
+  const extendError = extendEndError(draft, stored, rows.asOf)
+  if (extendError !== null) errors.push({ field: 'extendEnd', message: extendError })
   for (const field of ['cash', 'card'] as const) {
     const parsed = amountOfDraft(draft[field])
     if (!parsed.ok) errors.push({ field, message: parseMessage(parsed.error) })
@@ -365,6 +403,8 @@ function updateErrors(draft: UpdateDraft, session: Session): FieldError[] {
     const field = `p:${row.key}:on`
     const date = chosenDay(entry.on)
     if (entry.on.kind === 'none') errors.push({ field, message: MESSAGE_NO_ON })
+    else if (entry.on.kind === 'day' && dayOf(rows.plan, entry.on.date) === null)
+      errors.push({ field, message: MESSAGE_NO_ON })
     else if (date === null) errors.push({ field, message: MESSAGE_NO_DATE })
     else if (date < rows.asOf) errors.push({ field, message: MESSAGE_ON_BEFORE })
   }
@@ -391,7 +431,8 @@ function pastAnswers(draft: UpdateDraft, rows: UpdateRows): PastAnswerInput[] {
 /** The commands for a draft with no error, in the order the screen sends them. */
 function commandsOf(draft: UpdateDraft, session: Session, asOf: LocalDate, rows: UpdateRows): Command[] {
   const commands: Command[] = []
-  if (workingSession(draft, session) !== session) commands.push({ type: 'extendPlan' })
+  const lengthDays = extendedLength(draft, needCount(session).plan)
+  if (lengthDays !== null) commands.push({ type: 'extendPlan', lengthDays })
   const cash = amountOfDraft(draft.cash)
   const card = amountOfDraft(draft.card)
   if (!cash.ok || !card.ok) throw new RangeError('update-form: an amount did not parse')
@@ -441,7 +482,7 @@ export function updateRejectionError(rejection: Rejection, command: Command, ses
     case 'updateFromToday':
       switch (rejection.kind) {
         case 'asOfOutsidePlan':
-          return { field: 'day', message: MESSAGE_AFTER_END }
+          return { field: 'day', message: afterEndMessage(planLimitLabel(needCount(session).plan.start)) }
         case 'asOfBeforePrevious': {
           const { plan, previous } = needCount(session)
           return { field: 'day', message: beforePreviousMessage(dayLabel(plan, previous)) }

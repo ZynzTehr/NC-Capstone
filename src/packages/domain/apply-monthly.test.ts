@@ -99,7 +99,7 @@ describe('apply, a monthly cost', () => {
   })
 
   it('MA11 extendPlan leaves Rent as it is', () => {
-    const extended = run(withRent, { type: 'extendPlan' })
+    const extended = run(withRent, { type: 'extendPlan', lengthDays: 21 })
     expect(extended.costs).toEqual(withRent.costs)
     expect(extended.plan?.lengthDays).toBe(21)
   })

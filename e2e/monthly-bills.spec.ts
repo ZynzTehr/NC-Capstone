@@ -4,6 +4,7 @@
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
+import { extendPlanTo, setPlanEnd, unsureTick } from './support/plan-end.ts'
 import { openEnter } from './support/open-enter.ts'
 import { addCost, costBox, press, typeBalances, type CostSpec } from './support/typed-dana.ts'
 import { openContinue, returnLinesOf, typeReturn } from './support/typed-continue.ts'
@@ -13,7 +14,6 @@ test.use({ viewport: { width: 360, height: 740 } })
 
 const EVERYDAY = 'Everyday (food, transport or contact)'
 const RENT_WORDS = `Rent: $600; Every month on the 1st, from Day 1, Tue Dec 1; Can be paid by: Cash only; Paid from: Cash; Kind: ${EVERYDAY}`
-const UNSURE = "I'm not sure. Show me how long my money will last"
 const BEFORE_DAY_1 = 'This date is before Day 1. Choose Day 1 or later.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -83,10 +83,7 @@ test('MB2 not sure about the plan: the calendar draws Day 1 to Day 32 with the r
 }) => {
   await openEntry(page)
   await typeRent(page, '1000')
-  await page
-    .getByRole('radiogroup', { name: 'How long is this plan?' })
-    .getByRole('radio', { name: UNSURE, exact: true })
-    .check()
+  await unsureTick(page).check()
   await review(page)
   const day1 = page.getByRole('button', { name: /^Day 1, Tue Dec 1, money left \$400, monthly cost: Rent −\$600$/ })
   await expect(day1).toBeVisible()
@@ -250,10 +247,7 @@ test('MB9 a 21 day plan with rent on Day 18: counted on its day, the next due da
 }) => {
   await openEntry(page)
   await typeRent(page, '700', rent({ due: '2026-12-18' }))
-  await page
-    .getByRole('radiogroup', { name: 'How long is this plan?' })
-    .getByRole('radio', { name: '21 days', exact: true })
-    .check()
+  await setPlanEnd(page, '2026-12-21')
   await review(page)
   await expect(
     page.getByText('Money left at the end of Day 21, Mon Dec 21', { exact: true }).locator('..'),
@@ -280,10 +274,7 @@ test('MB10 a 14 day plan with rent on Day 18 is owed later, and extending to 21 
   await press(page, 'Update from today')
   await expect(heading(page, 'Update from today')).toBeFocused()
   await count(page, { cash: '1000', card: null, access: null })
-  await page
-    .getByRole('radiogroup', { name: 'Extend my plan to 21 days?', exact: true })
-    .getByRole('radio', { name: 'Yes, extend my plan to Day 21, Mon Dec 21', exact: true })
-    .check()
+  await extendPlanTo(page, '2026-12-21')
   await a11y.check('update/filled')
   await pressUpdate(page)
   await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 21, Mon Dec 21.', { exact: true })).toBeVisible()
@@ -303,7 +294,7 @@ test('MB11 a clamped first due date prints as one monthly line that names the 31
   await openContinue(page)
   await typeReturn(page, entryCounter(), {
     start: '2027-01-25',
-    length: '21 days',
+    length: '21',
     countedOn: 'Day 12, Fri Feb 5',
     cash: '1000',
     card: 'none',

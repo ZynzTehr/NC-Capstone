@@ -7,6 +7,7 @@ import {
   apply,
   danaExampleSession,
   emptySession,
+  replayReturnValues,
   type PastOccurrence,
   type ReturnError,
   type Session,
@@ -33,6 +34,7 @@ import {
   removeCostRow,
   repeatedNames,
   returnValuesOf,
+  setContinueLength,
   setContinuePlan,
   type ContinueDraft,
   type PastAnswerDraft,
@@ -154,6 +156,7 @@ describe('the draft', () => {
     expect(newContinueDraft()).toEqual({
       start: '',
       lengthDays: 14,
+      lengthText: '14',
       asOf: { kind: 'none' },
       cash: { text: '', choice: 'typed' },
       card: { text: '', choice: 'typed' },
@@ -1028,5 +1031,100 @@ describe('the fixed strings', () => {
     expect(continueWords.questionLegend('Phone', 'amount not known', 'Day 3, Thu Dec 3')).toBe(
       'Phone, amount not known, due Day 3, Thu Dec 3',
     )
+  })
+})
+
+// Rows EC1 to EC4 of ticket 47: line 2 is a whole number of days. Expected values are the ticket's literals.
+const ERROR = 'Enter a whole number of days from 1 to 180.'
+const typedDraft = (text: string): ContinueDraft =>
+  setContinueLength({ ...newContinueDraft(), start: '2026-12-01', asOf: day(1) }, text)
+
+describe('line 2, the plan length', () => {
+  test('EC1 a whole number from 1 to 180 is accepted, anything else is refused beside the field', () => {
+    const ten = typedDraft('10')
+    expect(ten.lengthDays).toBe(10)
+    expect(continueErrors(ten).filter((e) => e.field === 'lengthDays')).toEqual([])
+    for (const text of ['0', '181', '14.5', 'abc', '', ' ', '-3', '1e1']) {
+      const draft = typedDraft(text)
+      expect(continueErrors(draft).filter((e) => e.field === 'lengthDays')).toEqual([
+        { field: 'lengthDays', message: ERROR },
+      ])
+    }
+    expect(continueErrors(typedDraft('180')).filter((e) => e.field === 'lengthDays')).toEqual([])
+    expect(continueErrors(typedDraft('1')).filter((e) => e.field === 'lengthDays')).toEqual([])
+  })
+
+  test('a bad length leaves the length where it was', () => {
+    const draft = setContinueLength(typedDraft('10'), '181')
+    expect(draft.lengthDays).toBe(10)
+    expect(draft.lengthText).toBe('181')
+  })
+
+  test('F2 typing line 2 one digit at a time changes no other answer', () => {
+    const start: ContinueDraft = { ...newContinueDraft(), start: '2026-12-01', asOf: day(5), lengthDays: 14 }
+    const oneDay = setContinueLength(start, '1')
+    expect(oneDay.asOf).toEqual(day(5))
+    expect(continueErrors(oneDay).filter((e) => e.field === 'asOf')).toEqual([
+      { field: 'asOf', message: 'Choose a day inside the plan.' },
+    ])
+    const eighteen = setContinueLength(oneDay, '18')
+    expect(eighteen.asOf).toEqual(day(5))
+    expect(eighteen.lengthDays).toBe(18)
+    expect(continueErrors(eighteen).filter((e) => e.field === 'asOf')).toEqual([])
+  })
+
+  test('F2 a typo in line 2 survives an edit of line 1, with its error', () => {
+    const typo = typedDraft('1O')
+    const edited = setContinuePlan(typo, '2026-12-02', typo.lengthDays)
+    expect(edited.lengthText).toBe('1O')
+    expect(continueErrors(edited).filter((e) => e.field === 'lengthDays')).toEqual([
+      { field: 'lengthDays', message: ERROR },
+    ])
+  })
+
+  test('F7 line 2 takes what the sheet prints: spaces and a trailing day or days', () => {
+    for (const [text, days] of [
+      [' 21 ', 21],
+      ['10 days', 10],
+      ['1 day', 1],
+      ['180 days', 180],
+      ['14 Days', 14],
+    ] as const) {
+      const draft = typedDraft(text)
+      expect(draft.lengthDays).toBe(days)
+      expect(continueErrors(draft).filter((e) => e.field === 'lengthDays')).toEqual([])
+    }
+    for (const text of ['0 days', '181 days', '5 daysx', 'days', '12 weeks'])
+      expect(continueErrors(typedDraft(text)).filter((e) => e.field === 'lengthDays')).toEqual([
+        { field: 'lengthDays', message: ERROR },
+      ])
+  })
+
+  test('EC2 a 10 day plan typed in comes back as the same plan and the same Check line', () => {
+    const draft: ContinueDraft = {
+      ...typedDraft('10'),
+      cash: money('100'),
+      card: { text: '', choice: 'noCard' },
+      costs: [food({ amount: money('10'), first: day(1), last: { kind: 'planEnd' }, permitted: 'cash' })],
+    }
+    const built = figures(draft)
+    expect(built.result.values.planLength).toBe(10)
+    expect(built.session.plan).toEqual({ start: '2026-12-01', lengthDays: 10 })
+    expect(built.figures.endLabel).toBe('End of plan, Day 10, Thu Dec 10')
+    expect(built.figures.end.figure).toBe('$0')
+  })
+
+  test('EC3 14 and 21 typed give the plans the old choices gave', () => {
+    for (const days of [14, 21]) {
+      const built = figures({ ...e1(), ...setContinueLength(e1(), String(days)) })
+      expect(built.session.plan).toEqual({ start: '2026-12-01', lengthDays: days })
+    }
+  })
+
+  test('EC4 a line 2 of 181 that reaches the replay is mapped to the field', () => {
+    const values = { ...figures(e1()).result.values, planLength: 181 }
+    const replay = replayReturnValues(values)
+    if (replay.result.ok) throw new Error('accepted')
+    expect(mapReturnErrors(e1(), replay.result.errors)).toEqual([{ field: 'lengthDays', message: ERROR }])
   })
 })

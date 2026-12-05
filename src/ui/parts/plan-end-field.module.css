@@ -1,0 +1,31 @@
+/* src/ui/parts/plan-end-field.module.css */
+.tick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control);
+  min-width: var(--control);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.tickBox {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0 0 var(--space-3);
+  font-weight: 700;
+}
+
+.tickLabel {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: var(--control);
+}

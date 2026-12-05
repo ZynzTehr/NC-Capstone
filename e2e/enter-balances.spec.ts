@@ -5,6 +5,7 @@ import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { openEnter } from './support/open-enter.ts'
+import { chooseLength } from './support/plan-end.ts'
 
 const ORIGIN = 'http://127.0.0.1:4173/'
 const END_LABEL = 'Money left at the end of Day 14, Mon Dec 14'
@@ -152,9 +153,9 @@ test('B10 the plan end follows the length', async ({ page, a11y }) => {
   a11y.notApplicable('B1 checks the entry screen')
   await openEntry(page)
   await page.getByLabel('Day 1: the day I counted this money', { exact: true }).fill('2026-12-01')
-  await choose(page, '21 days')
+  await chooseLength(page, '21 days')
   await expect(page.getByText('Plan end: Day 21, Mon Dec 21')).toBeVisible()
-  await choose(page, '14 days')
+  await chooseLength(page, '14 days')
   await expect(page.getByText('Plan end: Day 14, Mon Dec 14')).toBeVisible()
 })
 
@@ -219,7 +220,8 @@ test.describe('at 360 pixels wide', () => {
     const expected = [
       'Assets so far: nothing counted yet▾, Show assets so far',
       'Day 1: the day I counted this money',
-      '14 days',
+      'When does this plan end?',
+      "I'm not sure. Show me how long my money will last",
       'Time I counted it (optional)',
       'Amount in dollars',
       "I don't know",
@@ -242,10 +244,10 @@ test.describe('at 360 pixels wide', () => {
       const here = await stop()
       expect(here.ring, `ring on ${here.name}`).toBeGreaterThan(0)
       // A date box has one stop for each of its parts in Chromium. They count as one.
-      if (here.name === dateLabel && seen.at(-1) === dateLabel) continue
+      if ((here.name === dateLabel || here.name === 'When does this plan end?') && seen.at(-1) === here.name) continue
       seen.push(here.name)
-      if (seen.length === 5) await page.keyboard.type('140')
-      if (seen.length === 7) await page.keyboard.type('38')
+      if (seen.length === 6) await page.keyboard.type('140')
+      if (seen.length === 8) await page.keyboard.type('38')
       if (here.name === 'Available') await page.keyboard.press('Space')
     }
     expect(seen).toEqual(expected)

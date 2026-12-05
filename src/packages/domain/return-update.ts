@@ -2,6 +2,7 @@
 // Pure helpers for a return on a later day. They import no apply, forecast or return-values.
 import { addDays, isLocalDate } from './dates'
 import { monthlyDates } from './monthly'
+import { MAX_PLAN_DAYS } from './plan-window'
 import { effectiveInstallmentsOf } from './timing-request'
 import type {
   Amount,
@@ -127,6 +128,6 @@ export function updateDayState(plan: PlanWindow, previousAsOf: LocalDate, asOf: 
   needRealDate(asOf)
   if (asOf < plan.start || asOf < previousAsOf) return 'beforePrevious'
   if (asOf <= addDays(plan.start, plan.lengthDays - 1)) return 'inside'
-  if (plan.lengthDays === 14 && asOf <= addDays(plan.start, 20)) return 'afterEndCanExtend'
+  if (asOf <= addDays(plan.start, MAX_PLAN_DAYS - 1)) return 'afterEndCanExtend'
   return 'afterEnd'
 }

@@ -2,6 +2,7 @@
 // The draft behind the Continue my work screen and the pure functions that turn it into return values. No React import.
 // Nothing is parsed from printed text: every box is filled by hand, one value at a time.
 import {
+  MAX_PLAN_DAYS,
   dayOf,
   isLocalDate,
   replayReturnValues,
@@ -57,7 +58,8 @@ export type TimingBlock = {
 export type ActionBlock = { key: string; record: RecordDraft }
 export type ContinueDraft = {
   start: string
-  lengthDays: 14 | 21
+  lengthDays: number // 1 to 180: the last length `lengthText` read as
+  lengthText: string // the text of line 2, as typed
   asOf: DayDraft
   cash: MoneyDraft
   card: MoneyDraft
@@ -85,6 +87,7 @@ export function newContinueDraft(): ContinueDraft {
   return {
     start: '',
     lengthDays: 14,
+    lengthText: '14',
     asOf: { kind: 'none' },
     cash: { text: '', choice: 'typed' },
     card: { text: '', choice: 'typed' },
@@ -137,7 +140,24 @@ function insidePlan(plan: PlanWindow | null) {
     value.kind === 'day' && (plan === null || dayOf(plan, value.date) === null) ? { kind: 'none' } : value
 }
 
-export function setContinuePlan(draft: ContinueDraft, start: string, lengthDays: 14 | 21): ContinueDraft {
+/** The number of days line 2 reads as, or null when it is not a whole number from 1 to 180. It takes what the sheet
+ *  prints: spaces around it and a trailing day or days, as in `14 days`. */
+export function lengthOfText(text: string): number | null {
+  const found = /^(\d{1,3})(?: days?)?$/i.exec(text.trim())
+  if (found?.[1] === undefined) return null
+  const days = Number(found[1])
+  return days >= 1 && days <= MAX_PLAN_DAYS ? days : null
+}
+
+/** Types line 2. A whole number from 1 to 180 sets the length; any other text is kept as typed and refused by
+ *  `continueErrors`, and the length stays where it was. No other answer is changed while it is typed: a day the plan no
+ *  longer holds is reported by `continueErrors`. */
+export function setContinueLength(draft: ContinueDraft, text: string): ContinueDraft {
+  const days = lengthOfText(text)
+  return { ...draft, lengthDays: days ?? draft.lengthDays, lengthText: text }
+}
+
+export function setContinuePlan(draft: ContinueDraft, start: string, lengthDays: number): ContinueDraft {
   const plan = isLocalDate(start) ? { start, lengthDays } : null
   const keep = insidePlan(plan)
   const fact = (value: RecordDraft['started']): RecordDraft['started'] => ({ ...value, on: keep(value.on) })
@@ -459,9 +479,12 @@ function actionErrors(draft: ContinueDraft, errors: FieldError[]): void {
 export function continueErrors(draft: ContinueDraft): FieldError[] {
   const errors: FieldError[] = []
   const plan = planOf(draft)
+  if (lengthOfText(draft.lengthText) === null) errors.push({ field: 'lengthDays', message: continueWords.lengthError })
   if (draft.start === '') errors.push({ field: 'start', message: 'Enter the date for Day 1.' })
   else if (plan === null) errors.push({ field: 'start', message: 'Enter a real date.' })
   if (plan !== null && draft.asOf.kind === 'none') errors.push({ field: 'asOf', message: 'Choose the day for line 3.' })
+  else if (plan !== null && draft.asOf.kind === 'day' && dayOf(plan, draft.asOf.date) === null)
+    errors.push({ field: 'asOf', message: 'Choose a day inside the plan.' })
   amountChecks('cash', draft.cash, "Enter the amount for line 4, or choose I don't know.", errors)
   amountChecks('card', draft.card, "Enter the amount for line 5, or choose I don't know or No card.", errors)
   if (draft.card.choice !== 'noCard' && draft.cardAccess === null)
@@ -652,7 +675,9 @@ function mapRejection(draft: ContinueDraft, line: number, rejection: Rejection, 
     case 1:
       return rejection.kind === 'dateInvalid' ? { field: 'start', message: 'Enter a real date.' } : generic('start')
     case 2:
-      return generic('lengthDays')
+      return rejection.kind === 'planLengthOutOfRange'
+        ? { field: 'lengthDays', message: continueWords.lengthError }
+        : generic('lengthDays')
     case 3:
       return rejection.kind === 'asOfOutsidePlan'
         ? { field: 'asOf', message: 'Choose a day inside the plan.' }

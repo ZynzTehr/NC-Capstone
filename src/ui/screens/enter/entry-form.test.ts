@@ -27,9 +27,10 @@ import {
   nextCostKey,
   setCostKind,
   setCostPermitted,
-  chooseDraftLength,
   lockedByRequest,
+  setDraftEnd,
   setDraftPlan,
+  setDraftUnsure,
   setWithdrawalDay,
   submitEntry,
   toEntryDraft,
@@ -75,6 +76,7 @@ describe('toEntryDraft', () => {
       planLocked: false,
       start: '2026-12-01',
       lengthDays: 14,
+      end: '2026-12-14',
       unsure: false,
       time: '',
       asOf: null,
@@ -283,7 +285,7 @@ describe('submitEntry', () => {
       missing: [{ reason: 'cardAccessUnconfirmed' }],
     })
   })
-  test('F23 a count after Day 14 keeps the plan at 21 days', () => {
+  test('F23 a count after the new end date keeps the plan longer', () => {
     const plain: Session = {
       ...emptySession,
       plan: { start: '2026-12-01', lengthDays: 21 },
@@ -294,11 +296,12 @@ describe('submitEntry', () => {
         card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
       },
     }
-    const draft = { ...toEntryDraft(plain, '2026-12-20'), lengthDays: 14 as const }
+    const draft = { ...toEntryDraft(plain, '2026-12-20'), lengthDays: 14 }
     expect(failed(draft, plain)).toEqual([
       {
-        field: 'lengthDays',
-        message: 'My latest count is dated after Day 14. A count cannot be removed, so keep 21 days.',
+        field: 'end',
+        message:
+          'My latest count is dated after this end date. A count cannot be removed, so choose Fri Dec 18, 2026 or later.',
       },
     ])
   })
@@ -315,13 +318,13 @@ const commandsOf = (draft: EntryDraft, session: Session) => accepted(draft, sess
 describe('the unsure choice of plan length', () => {
   const typedNew: EntryDraft = { ...f1, cash: typed('1000') }
   test('U1 choosing it gives a 14-day plan and the flag', () => {
-    const chosen = chooseDraftLength(typedNew, typedNew.start, 'unsure')
+    const chosen = setDraftUnsure(typedNew, true)
     expect(chosen.lengthDays).toBe(14)
     expect(chosen.unsure).toBe(true)
   })
   test('U2 for a new plan it gives the commands of choosing 14 days, with the plan command carrying the flag', () => {
-    const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
-    const fourteen = chooseDraftLength(typedNew, typedNew.start, '14')
+    const unsure = setDraftUnsure(typedNew, true)
+    const fourteen = setDraftEnd(typedNew, '2026-12-14')
     expect(commandsOf(unsure, emptySession).slice(1)).toEqual(commandsOf(fourteen, emptySession).slice(1))
     expect(commandsOf(unsure, emptySession)[0]).toEqual({
       type: 'setPlan',
@@ -333,10 +336,10 @@ describe('the unsure choice of plan length', () => {
   })
   test('U3 for a saved plan it adds only the plan command that sets the flag to the commands of choosing 14 days', () => {
     const saved = toEntryDraft(danaPreWithdrawalSession, '2026-12-01')
-    const long = chooseDraftLength(saved, saved.start, '21', danaPreWithdrawalSession)
+    const long = setDraftEnd(saved, '2026-12-21')
     expect(long.unsure).toBe(false)
-    const unsure = chooseDraftLength(long, long.start, 'unsure', danaPreWithdrawalSession)
-    const fourteen = chooseDraftLength(long, long.start, '14', danaPreWithdrawalSession)
+    const unsure = setDraftUnsure(long, true)
+    const fourteen = setDraftEnd(long, '2026-12-14')
     expect(unsure.lengthDays).toBe(14)
     const a = submitEntry(unsure, danaPreWithdrawalSession)
     const b = submitEntry(fourteen, danaPreWithdrawalSession)
@@ -346,11 +349,11 @@ describe('the unsure choice of plan length', () => {
     expect(a.commands.slice(1)).toEqual(b.commands)
   })
   test('U4 choosing 21 or 14 after it clears the flag', () => {
-    const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
-    const long = chooseDraftLength(unsure, unsure.start, '21')
+    const unsure = setDraftUnsure(typedNew, true)
+    const long = setDraftEnd(unsure, '2026-12-21')
     expect(long.lengthDays).toBe(21)
     expect(long.unsure).toBe(false)
-    const short = chooseDraftLength(unsure, unsure.start, '14')
+    const short = setDraftEnd(unsure, '2026-12-14')
     expect(short.lengthDays).toBe(14)
     expect(short.unsure).toBe(false)
   })
@@ -361,7 +364,7 @@ describe('the unsure choice of plan length', () => {
     expect(toEntryDraft({ ...danaPreWithdrawalSession, planLengthUnsure: true }, '2026-12-01').unsure).toBe(true)
   })
   test('U6 the flag survives a change of Day 1', () => {
-    const unsure = chooseDraftLength(typedNew, typedNew.start, 'unsure')
+    const unsure = setDraftUnsure(typedNew, true)
     const moved = setDraftPlan(unsure, '2026-12-03', unsure.lengthDays)
     expect(moved.unsure).toBe(true)
     expect(moved.lengthDays).toBe(14)
@@ -709,11 +712,12 @@ describe('costs', () => {
       ],
     }
     const saved = accepted(long, emptySession).session
-    const draft = { ...toEntryDraft(saved, '2026-12-01'), lengthDays: 14 as const }
+    const draft = { ...toEntryDraft(saved, '2026-12-01'), lengthDays: 14 }
     expect(failed(draft, saved)).toEqual([
       {
-        field: 'lengthDays',
-        message: 'A cost or withdrawal is dated after Day 14. Change or remove it first, then choose 14 days.',
+        field: 'end',
+        message:
+          'A cost or withdrawal is dated after this end date. Change or remove it first, then choose this end date.',
       },
     ])
   })
@@ -782,7 +786,7 @@ describe('costs', () => {
     ])
   })
   test('G22 a closed row reads its words, or not finished', () => {
-    const plan = { start: '2026-12-01', lengthDays: 14 as const }
+    const plan = { start: '2026-12-01', lengthDays: 14 }
     const food = danaCostDrafts()[0] ?? newCostDraft('newc1')
     expect(costSummary(food, plan)).toBe(
       '$6; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash or card; Paid from: Not decided; Kind: Everyday (food, transport or contact)',
@@ -805,7 +809,7 @@ describe('costs', () => {
   test('G21 each new key is unused, and a plan change drops days outside it', () => {
     expect(nextCostKey([])).toBe('newc1')
     expect(nextCostKey([cost('c1', {}), cost('newc1', {}), cost('newc3', {})])).toBe('newc4')
-    const long = { ...f1, lengthDays: 21 as const, costs: [cost('newc1', daily({ last: day(18) }))] }
+    const long = { ...f1, lengthDays: 21, costs: [cost('newc1', daily({ last: day(18) }))] }
     const short = setDraftPlan(long, '2026-12-01', 14)
     expect(short.costs[0]?.last).toEqual({ kind: 'none' })
     expect(short.costs[0]?.first).toEqual(day(1))
@@ -886,5 +890,202 @@ describe('a cost that has a request, rows L1 to L5 of ticket 17', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.errors).toEqual([{ field: 'c:c4:label', message: 'Write what this cost is.' }])
+  })
+})
+
+// Rows EE1 to EE10 of ticket 47: the plan end date. Expected values are the ticket's literals.
+const withCash: EntryDraft = { ...f1, cash: typed('1000') }
+const planCommand = (draft: EntryDraft, session: Session = emptySession) => commandsOf(draft, session)[0]
+const saved30 = (extra: Partial<Session> = {}): Session => ({
+  ...emptySession,
+  plan: { start: '2026-12-01', lengthDays: 30 },
+  snapshot: {
+    asOf: '2026-12-01',
+    time: null,
+    cash: { kind: 'known', cents: 50000 },
+    card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
+  },
+  ...extra,
+})
+
+const UNSURE_IN_USE =
+  "I'm not sure sets the plan to 14 days, and a count or cost is dated after that. Change or remove it, or untick I'm not sure and choose an end date."
+const day20 = { kind: 'day', date: '2026-12-20' } as const
+
+describe('the plan end date', () => {
+  test('EE1 a new draft ends on Day 14, and sends the plan as it does today', () => {
+    expect(f1.end).toBe('2026-12-14')
+    expect(f1.lengthDays).toBe(14)
+    expect(f1.unsure).toBe(false)
+    expect(planCommand(withCash)).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14 })
+  })
+
+  test('EE2 an end of Dec 10 is a 10 day plan', () => {
+    const draft = setDraftEnd(withCash, '2026-12-10')
+    expect(draft.lengthDays).toBe(10)
+    expect(draft.end).toBe('2026-12-10')
+    expect(planCommand(draft)).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 10 })
+    const { result } = forecastOf(accepted(draft, emptySession).session)
+    expect(result.window.end).toBe('2026-12-10')
+  })
+
+  test('EE3 Dec 21 is 21 days, as the old choice was, and then Dec 14 is 14', () => {
+    const long = setDraftEnd(withCash, '2026-12-21')
+    expect(long.lengthDays).toBe(21)
+    expect(planCommand(long)).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 21 })
+    expect(setDraftEnd(long, '2026-12-14').lengthDays).toBe(14)
+  })
+
+  test('EE4 an end before Day 1 is reported beside the field and nothing is saved', () => {
+    const draft = setDraftEnd(withCash, '2026-11-30')
+    expect(draft.lengthDays).toBe(14)
+    expect(failed(draft, emptySession)).toEqual([
+      { field: 'end', message: 'This date is before Day 1. Choose Day 1 or later.' },
+    ])
+  })
+
+  test('EE5 Day 180 is accepted and the day after it is not', () => {
+    const last = setDraftEnd(withCash, '2027-05-29')
+    expect(last.lengthDays).toBe(180)
+    expect(accepted(last, emptySession).session.plan).toEqual({ start: '2026-12-01', lengthDays: 180 })
+    const over = setDraftEnd(withCash, '2027-05-30')
+    expect(over.lengthDays).toBe(14)
+    expect(failed(over, emptySession)).toEqual([
+      { field: 'end', message: 'A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.' },
+    ])
+  })
+
+  test('EE6 a cleared end asks for a date and leaves the length alone', () => {
+    const draft = setDraftEnd(setDraftEnd(withCash, '2026-12-10'), '')
+    expect(draft.lengthDays).toBe(10)
+    expect(failed(draft, emptySession)).toEqual([
+      { field: 'end', message: "Choose the plan end date, or choose I'm not sure." },
+    ])
+  })
+
+  test('a half-typed date is not a real date', () => {
+    const draft = setDraftEnd(withCash, '2026-02-30')
+    expect(draft.lengthDays).toBe(14)
+    expect(failed(draft, emptySession)).toEqual([{ field: 'end', message: 'Enter a real date.' }])
+  })
+
+  test('EE7 the tick is 14 days with the flag, and unticking brings back the date it had', () => {
+    const chosen = setDraftEnd(withCash, '2026-12-20')
+    const ticked = setDraftUnsure(chosen, true)
+    expect(ticked.unsure).toBe(true)
+    expect(ticked.lengthDays).toBe(14)
+    expect(planCommand(ticked)).toEqual({ type: 'setPlan', start: '2026-12-01', lengthDays: 14, unsure: true })
+    const back = setDraftUnsure(ticked, false)
+    expect(back.unsure).toBe(false)
+    expect(back.end).toBe('2026-12-20')
+    expect(back.lengthDays).toBe(20)
+    expect(setDraftEnd(ticked, '2026-12-18').unsure).toBe(false)
+  })
+
+  test('EE8 moving Day 1 keeps the length and moves the end', () => {
+    const draft = setDraftEnd(withCash, '2026-12-10')
+    const moved = setDraftPlan(draft, '2026-12-05', draft.lengthDays)
+    expect(moved.lengthDays).toBe(10)
+    expect(moved.end).toBe('2026-12-14')
+  })
+
+  test('EE9 shortening below a count or a daily cost is refused with the new words', () => {
+    const counted: Session = { ...saved30(), snapshot: { ...saved30().snapshot!, asOf: '2026-12-25' } }
+    const draft = setDraftEnd(toEntryDraft(counted, '2026-12-01'), '2026-12-20')
+    expect(failed(draft, counted)).toEqual([
+      {
+        field: 'end',
+        message:
+          'My latest count is dated after this end date. A count cannot be removed, so choose Fri Dec 25, 2026 or later.',
+      },
+    ])
+    const withCost = accepted(
+      {
+        ...toEntryDraft(saved30(), '2026-12-01'),
+        costs: [
+          {
+            ...newCostDraft('newc1'),
+            label: 'Fare',
+            amount: typed('2'),
+            permitted: 'cash',
+            when: 'daily',
+            first: { kind: 'day', date: '2026-12-01' },
+            last: { kind: 'day', date: '2026-12-22' },
+          },
+        ],
+      },
+      saved30(),
+    ).session
+    const shortened = { ...toEntryDraft(withCost, '2026-12-01'), lengthDays: 20, end: '2026-12-20' }
+    expect(failed(shortened, withCost)).toEqual([
+      {
+        field: 'end',
+        message:
+          'A cost or withdrawal is dated after this end date. Change or remove it first, then choose this end date.',
+      },
+    ])
+  })
+
+  test('F3 a half-typed or out of range end stays put when Day 1 changes, and keeps its error', () => {
+    const typedEnd = setDraftEnd(withCash, '2026-12-1')
+    const moved = setDraftPlan(typedEnd, '2026-12-05', typedEnd.lengthDays)
+    expect(moved.end).toBe('2026-12-1')
+    expect(failed(moved, emptySession)).toEqual([{ field: 'end', message: 'Enter a real date.' }])
+    const far = setDraftEnd(withCash, '2027-06-15')
+    const movedFar = setDraftPlan(far, '2026-12-05', far.lengthDays)
+    expect(movedFar.end).toBe('2027-06-15')
+    expect(failed(movedFar, emptySession)).toEqual([
+      { field: 'end', message: 'A plan can run up to 180 days. Choose Wed Jun 2, 2027 or earlier.' },
+    ])
+  })
+
+  test('F4 typing the end never changes a day a cost holds', () => {
+    const onDay20: EntryDraft = {
+      ...withCash,
+      costs: [{ ...newCostDraft('newc1'), label: 'Fare', amount: typed('2'), permitted: 'cash', on: day20 }],
+    }
+    const long = setDraftEnd(onDay20, '2026-12-21')
+    const short = setDraftEnd(long, '2026-12-02')
+    expect(short.costs[0]?.on).toEqual(day20)
+    const again = setDraftEnd(short, '2026-12-28')
+    expect(again.costs[0]?.on).toEqual(day20)
+    expect(again.lengthDays).toBe(28)
+  })
+
+  test('F1 with the tick on, a count or cost after Day 14 is reported at the tick', () => {
+    const counted: Session = { ...saved30(), snapshot: { ...saved30().snapshot!, asOf: '2026-12-18' } }
+    const ticked = setDraftUnsure(toEntryDraft(counted, '2026-12-01'), true)
+    expect(failed(ticked, counted)).toEqual([{ field: 'end-unsure', message: UNSURE_IN_USE }])
+    const withCost = accepted(
+      {
+        ...toEntryDraft(saved30(), '2026-12-01'),
+        costs: [
+          {
+            ...newCostDraft('newc1'),
+            label: 'Fare',
+            amount: typed('2'),
+            permitted: 'cash',
+            when: 'daily',
+            first: { kind: 'day', date: '2026-12-01' },
+            last: { kind: 'day', date: '2026-12-22' },
+          },
+        ],
+      },
+      saved30(),
+    ).session
+    expect(failed(setDraftUnsure(toEntryDraft(withCost, '2026-12-01'), true), withCost)).toEqual([
+      { field: 'end-unsure', message: UNSURE_IN_USE },
+    ])
+  })
+
+  test('a stored plan comes back with its end date', () => {
+    expect(toEntryDraft(saved30(), '2026-12-01').end).toBe('2026-12-30')
+  })
+
+  test('EE10 a locked plan carries no end error', () => {
+    const locked: Session = { ...saved30(), dayOneLocked: true }
+    const draft = { ...toEntryDraft(locked, '2026-12-01'), end: '' }
+    expect(draft.planLocked).toBe(true)
+    expect(failed({ ...draft, cash: typed('x') }, locked).map((e) => e.field)).toEqual(['cash'])
   })
 })

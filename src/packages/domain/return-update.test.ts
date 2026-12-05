@@ -209,7 +209,7 @@ describe('return-update', () => {
     })
 
     it('E4 extendPlan on the agreed $37 at Day 1: the $37 is applied once on Day 15', () => {
-      const session = ok(danaAgreed37Session, { type: 'extendPlan' })
+      const session = ok(danaAgreed37Session, { type: 'extendPlan', lengthDays: 21 })
       expect(session.plan).toEqual({ start: '2026-12-01', lengthDays: 21 })
       const result = forecastOf(session)
       expect(result.days.find((d) => d.day === 5)?.combined).toEqual({ kind: 'complete', cents: 9000 })
@@ -220,7 +220,7 @@ describe('return-update', () => {
       expect(result.owedLater).toEqual([])
       expect(result.days).toEqual(forecast(danaAgreed37Delay21).days)
 
-      const late = forecastOf(ok(danaDay7EndSession, { type: 'extendPlan' }))
+      const late = forecastOf(ok(danaDay7EndSession, { type: 'extendPlan', lengthDays: 21 }))
       expect(late.days).toHaveLength(15)
       expect(late.days.find((d) => d.day === 7)?.combined).toEqual({ kind: 'complete', cents: 7000 })
       expect(late.days.find((d) => d.day === 14)?.combined).toEqual({ kind: 'complete', cents: 0 })
@@ -335,7 +335,7 @@ describe('return-update', () => {
       const late = UPD([], { asOf: '2026-12-16' })
       expect(rejected(DANA, late)).toEqual({ kind: 'asOfOutsidePlan' })
       expect(DANA.plan?.lengthDays).toBe(14)
-      const session = ok(DANA, { type: 'extendPlan' }, late)
+      const session = ok(DANA, { type: 'extendPlan', lengthDays: 21 }, late)
       const result = forecastOf(session)
       expect(result.asOfDay).toBe(16)
       expect(result.window.end).toBe('2026-12-21')
@@ -892,26 +892,26 @@ describe('return-update', () => {
 
   describe('the day and the plan (rows D)', () => {
     it('D1 extendPlan lengthens the plan and changes nothing else', () => {
-      const result = okResult(DANA, { type: 'extendPlan' })
+      const result = okResult(DANA, { type: 'extendPlan', lengthDays: 21 })
       expect(result.createdId).toBeNull()
       expect(result.session).toEqual({ ...DANA, plan: { start: '2026-12-01', lengthDays: 21 } })
-      const locked = ok(DANA, { type: 'lockDayOne' }, { type: 'extendPlan' })
+      const locked = ok(DANA, { type: 'lockDayOne' }, { type: 'extendPlan', lengthDays: 21 })
       expect(locked.plan).toEqual({ start: '2026-12-01', lengthDays: 21 })
       expect(locked.dayOneLocked).toBe(true)
     })
 
     it('D2 a 21 day plan, and no plan', () => {
-      const long = ok(DANA, { type: 'extendPlan' })
-      expect(rejected(long, { type: 'extendPlan' })).toEqual({ kind: 'planAlreadyLong' })
-      expect(rejected(emptySession, { type: 'extendPlan' })).toEqual({ kind: 'noPlan' })
+      const long = ok(DANA, { type: 'extendPlan', lengthDays: 21 })
+      expect(rejected(long, { type: 'extendPlan', lengthDays: 21 })).toEqual({ kind: 'planAlreadyLong' })
+      expect(rejected(emptySession, { type: 'extendPlan', lengthDays: 21 })).toEqual({ kind: 'noPlan' })
     })
 
     it('D3 a daily cost with a fixed last day does not follow the extension', () => {
-      const plain = forecastOf(ok(DANA, { type: 'extendPlan' }))
+      const plain = forecastOf(ok(DANA, { type: 'extendPlan', lengthDays: 21 }))
       const withPass = forecastOf(
         ok(
           DANA,
-          { type: 'extendPlan' },
+          { type: 'extendPlan', lengthDays: 21 },
           {
             type: 'addCost',
             cost: {
@@ -937,7 +937,7 @@ describe('return-update', () => {
       expect(forecastOf(danaAgreed37Session).owedLater).toEqual([
         { costId: 'c4', on: '2026-12-15', amount: known(3700) },
       ])
-      const after = forecastOf(ok(danaAgreed37Session, { type: 'extendPlan' }))
+      const after = forecastOf(ok(danaAgreed37Session, { type: 'extendPlan', lengthDays: 21 }))
       expect(after.owedLater).toEqual([])
       expect(after.days.find((d) => d.day === 15)?.combined).toEqual({ kind: 'complete', cents: -4700 })
       expect(after.days.find((d) => d.day === 16)?.combined).toEqual({ kind: 'complete', cents: -5700 })
@@ -953,9 +953,12 @@ describe('return-update', () => {
       expect(state(plan14, '2026-11-30')).toBe('beforePrevious')
       expect(state(plan14, '2026-12-15')).toBe('afterEndCanExtend')
       expect(state(plan14, '2026-12-21')).toBe('afterEndCanExtend')
-      expect(state(plan14, '2026-12-22')).toBe('afterEnd')
+      expect(state(plan14, '2026-12-22')).toBe('afterEndCanExtend')
+      expect(state(plan14, '2027-05-29')).toBe('afterEndCanExtend')
+      expect(state(plan14, '2027-05-30')).toBe('afterEnd')
       expect(state(plan21, '2026-12-21')).toBe('inside')
-      expect(state(plan21, '2026-12-22')).toBe('afterEnd')
+      expect(state(plan21, '2026-12-22')).toBe('afterEndCanExtend')
+      expect(state(plan21, '2027-05-30')).toBe('afterEnd')
       expect(() => state(plan14, '2026-02-30')).toThrow(RangeError)
     })
 
@@ -1055,7 +1058,7 @@ describe('return-update', () => {
             issuer: 'original',
           },
         },
-        { type: 'extendPlan' },
+        { type: 'extendPlan', lengthDays: 21 },
       ]
       let session = DANA
       list.forEach((command, index) => {

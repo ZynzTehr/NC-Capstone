@@ -7,6 +7,7 @@ import type { Page } from './privacy-guard.ts'
 import { entryCounter, writeEntryCount } from './support/entry-count.ts'
 import { amountIn, costBox, DAY_1, press, typeBalances, typeDana, addCost } from './support/typed-dana.ts'
 import { openEnter } from './support/open-enter.ts'
+import { endField, setPlanEnd } from './support/plan-end.ts'
 
 const END_LABEL = 'Money left at the end of Day 14, Mon Dec 14'
 const FOOD_WORDS =
@@ -337,7 +338,7 @@ test('C15 shortening a plan under a saved cost asks the day, then the plan lengt
   const c = entryCounter()
   await amountIn(page, 'Cash').fill('100')
   await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
-  await page.getByRole('radio', { name: '21 days', exact: true }).check()
+  await setPlanEnd(page, '2026-12-21')
   await addCost(page, c, {
     label: 'Fare',
     amount: '5',
@@ -348,24 +349,25 @@ test('C15 shortening a plan under a saved cost asks the day, then the plan lengt
   })
   await review(page)
   await press(page, 'Change my money and costs')
-  await page.getByRole('radio', { name: '14 days', exact: true }).check()
-  // The last day is dropped from the form, not redated: the cost row asks for it again.
+  await setPlanEnd(page, '2026-12-14')
+  // The cost's last day is not changed by typing the end date: Review refuses the shorter plan at the end date.
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Enter money and costs')).toBeVisible()
-  await expect(page.getByText('Choose the last day.', { exact: true })).toBeVisible()
-  await expect(costBox(page).getByLabel('Last day', { exact: true })).toBeFocused()
-  await costBox(page).getByLabel('Last day', { exact: true }).selectOption({ label: 'Day 12, Sat Dec 12' })
-  // The saved cost still ends on Day 18, so the shorter plan is refused and nothing is saved.
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Enter money and costs')).toBeVisible()
-  const message = 'A cost or withdrawal is dated after Day 14. Change or remove it first, then choose 14 days.'
+  const message =
+    'A cost or withdrawal is dated after this end date. Change or remove it first, then choose this end date.'
   await expect(page.getByText(message, { exact: true })).toBeVisible()
-  await expect(page.getByRole('radiogroup', { name: 'How long is this plan?' })).toHaveAttribute('aria-invalid', 'true')
+  await expect(endField(page)).toHaveAttribute('aria-invalid', 'true')
+  await press(page, 'Change Fare')
+  await costBox(page).getByLabel('Last day', { exact: true }).selectOption({ label: 'Day 12, Sat Dec 12' })
+  // The saved cost still ends on Day 18, so the shorter plan is refused again and nothing is saved.
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  await expect(page.getByText(message, { exact: true })).toBeVisible()
   // The ticket's path: save the new day with 21 days, then shorten.
-  await page.getByRole('radio', { name: '21 days', exact: true }).check()
+  await setPlanEnd(page, '2026-12-21')
   await review(page)
   await press(page, 'Change my money and costs')
-  await page.getByRole('radio', { name: '14 days', exact: true }).check()
+  await setPlanEnd(page, '2026-12-14')
   await review(page)
   await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 14, Mon Dec 14.', { exact: true })).toBeVisible()
   // $100 less $5 on each of Day 1 to Day 12
@@ -508,7 +510,8 @@ test.describe('at 360 pixels wide', () => {
     const expected = [
       'Usable total $178 · 4 costs▾, Show assets so far',
       'Day 1: the day I counted this money',
-      '14 days',
+      'When does this plan end?',
+      "I'm not sure. Show me how long my money will last",
       'Time I counted it (optional)',
       'Amount in dollars',
       "I don't know",
@@ -544,7 +547,7 @@ test.describe('at 360 pixels wide', () => {
       'Blank sheet to print',
       'About and limits',
     ]
-    const dates = new Set(['Day 1: the day I counted this money', 'Date I expect it'])
+    const dates = new Set(['Day 1: the day I counted this money', 'When does this plan end?', 'Date I expect it'])
     const seen: string[] = []
     for (let presses = 0; presses < 70 && seen.at(-1) !== 'About and limits'; presses += 1) {
       await page.keyboard.press(key)
