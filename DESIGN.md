@@ -40,7 +40,7 @@ The sketches draw input edges in the light Rule colour, which is 1.4 to 1 agains
 
 The money picture's calendar marks a short day with a hatch of Ink lines on Field, a 3 pixel Ink border, the minus sign and the word "short". The first short day has a second mark that is not colour, motion or an icon: a double border, named in the calendar's key and in the cell's name. Figure text over the hatch is checked at 4.5 to 1 in `tokens.test.ts`, and the borders against Paper at 3 to 1. No cell is filled green, filled red or ticked, and a cell that holds exactly $0 is neutral. One mark is deep green: a round ring 3 pixels wide on the day expected income, if it arrived, would carry the money back to zero or above for every drawn day that follows. It is never a fill, it is named in the key as 'Back on track if my income arrives' and in the cell's name, and it is drawn only when an income has a known amount and a drawn day. It is a what-if beside the figures. No figure counts the income.
 
-Deep green is the only accent. It reads as money without borrowing a bank's blue, and it prints as dark grey. There is no red: a shortfall is shown with a minus sign, bold ink and the word "short". There is no dark theme in this build, and print is always black on white.
+Deep green is the only accent. It reads as money without borrowing a bank's blue, and it prints as dark grey. There is no red: a shortfall is shown with a minus sign, bold ink and the word "short". There is no dark theme in this build, and print is always black on white. On the guided start, hover and pressed use Rule as a fill, and an option that holds information is Action with white text, a check mark and the hidden words 'has answers'.
 
 ### Type
 
@@ -56,7 +56,7 @@ Headings are 1.75rem and 1.25rem bold. No text on screen is smaller than 1rem, a
 
 One column up to 36rem wide, left-aligned, on every screen size. A wide screen gets margins, not a second column. On a phone the calendar may use the page's side gutters so that seven day cells are at least 44 pixels wide. On a phone Enter carries a one-line strip of "Assets so far" that opens a card. The strip is not sticky, because a sticky strip covers fields scrolled beneath it. Spacing follows one scale of 0.25, 0.5, 0.75, 1, 1.5, 2 and 3rem.
 
-Each screen has one primary button, full width and at least 2.75rem tall. Other actions are plain text buttons beneath it. Rows are separated by rules and space. There are no shadows, cards, icons that carry meaning alone, images or animation.
+Each screen has one primary button, full width and at least 2.75rem tall. Other actions are plain text buttons beneath it. Rows are separated by rules and space. There are no shadows, cards, icons that carry meaning alone, images or animation. The guided start's steps are bordered, rounded panels with Field fill and Field border and no shadow; each shows `Step N of 6`, a segmented bar and `N answered`, a row of option buttons that open their fields below it one at a time, and a footer with `← Back` and `Next →`. Its next button is the one primary button and sits at the right of the footer, not full width.
 
 A strip at the top of every screen carries the app name from the config value and, when it applies, the word FICTIONAL. A line at the foot of every screen offers printing and clearing, and carries the demonstration notice.
 
@@ -146,7 +146,7 @@ Print is a first-class surface. A sheet is built from the same data as its previ
 - Every control is at least 44 by 44 CSS pixels with space around it.
 - The layout holds at 320px wide and at 200 percent text size with no sideways scrolling.
 - Amount fields have a visible label, a decimal keypad on phones, and a choice for "I don't know". The card amount also has "No card".
-- Days inside the plan are chosen from a list. Only the plan start is typed as a date.
+- Days inside the plan are chosen from a list. The plan start and a bill's due date are typed as real dates.
 - The browser's leave-page prompt appears when work is in memory.
 - The calendar falls back to the list, with a line saying so, when a cell cannot hold its figure at the width in use, and at 150 percent text or more. Each month grid on screen has one Tab stop, the arrow keys move by day and week within it, and Home and End go to the ends of the row. When the days span more than one month, a centred line reads "Assets can cover <first month> → <last month>" (read as "to"), and a bar of month buttons under it shows one month at a time, the first by default. The first month and every month with a short day show as grids; each other month shows as a summary of Money available, Debits and Money leftover, with a More info button that opens its grid. An expected pay day has a dashed border and a Pay tag, and the key lists pay only when a drawn day has it.
 - Nothing moves. There are no transitions to respect or disable.
