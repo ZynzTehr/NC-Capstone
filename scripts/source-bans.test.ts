@@ -46,6 +46,9 @@ describe('B22 to B33 scan rows', () => {
     ['B31', UI, '<script />', ''],
     ['B31', UI, '<link />', ''],
     ['B32', CSS, 'a { background: url(/a.png) }', ''],
+    ['B32', CSS, "@import 'other.css';", ''],
+    ['B32', CSS, "@import 'tailwindcss';", ''],
+    ['B32', CSS, "@import 'tailwindcss/preflight.css' layer(base);", ''],
     ['B33', UI, "const a = 'mailto:a@a.invalid'", ''],
   ]
   for (const [id, path, text] of planted) {
@@ -62,6 +65,10 @@ describe('B22 to B33 scan rows', () => {
     ]) {
       expect(ids(UI, text)).toEqual([])
     }
+  })
+  test("B32 lets the layout stylesheet import Tailwind's theme and utilities, and nothing else", () => {
+    expect(ids(CSS, "@import 'tailwindcss/theme.css' layer(theme);")).toEqual([])
+    expect(ids(CSS, "@import 'tailwindcss/utilities.css' layer(utilities) source(none);")).toEqual([])
   })
 })
 

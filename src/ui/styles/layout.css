@@ -1,0 +1,31 @@
+/* src/ui/styles/layout.css */
+/* Tailwind, for layout scaffolding only: display, flex, grid, gap, width and spacing of boxes, and the breakpoints
+   that change them. Never a visual reorder: page order stays screen order and Tab order. Colour, type, borders and every other look stay in tokens.css, base.css and the CSS
+   modules. ADR 0003.
+
+   - Tailwind's own reset is not imported: base.css is the page's reset.
+   - The default theme is dropped (`--*: initial`), so no colour, font, text size, shadow or radius utility exists.
+     Only the spacing step and the breakpoints below are defined.
+   - Breakpoints are in em, so a larger text setting gives the narrower layout, as the CSS modules do (64em is the
+     guided start's desktop width).
+   - Utilities sit in a cascade layer, so a CSS module rule wins over a utility that sets the same property.
+   - Only src/ is scanned for class names, and not its tests. Tailwind makes a utility from any word in a scanned
+     file that looks like one (in a comment too); such a stray utility never applies, since the app's elements carry
+     CSS module class names and the utilities written on purpose. */
+@layer theme, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source '../..';
+@source not '../../**/*.test.ts';
+@source not '../../**/*.test.tsx';
+
+@theme {
+  --*: initial;
+  --spacing: 0.25rem;
+  --breakpoint-sm: 40em;
+  --breakpoint-md: 48em;
+  --breakpoint-lg: 64em;
+  --breakpoint-xl: 80em;
+}

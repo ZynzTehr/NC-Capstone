@@ -134,15 +134,6 @@
 
 /* Back on the left, a secondary button: the look of an option at rest. Next on the right, the one primary button, not full
    width on this screen. */
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-4);
-}
-
 .back {
   display: inline-flex;
   align-items: center;
@@ -304,9 +295,6 @@
   /* Tighter vertical spacing, so a step fits the window with as little scrolling as it can. */
   .panel {
     padding: var(--space-3) var(--space-4);
-  }
-  .footer {
-    margin-top: var(--space-3);
   }
   .lead,
   .plan p,

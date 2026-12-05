@@ -14,6 +14,9 @@ const DEVELOPMENT = [
   '@types/react-dom',
   '@playwright/test',
   '@axe-core/playwright',
+  // Record 0003: Tailwind for layout scaffolding, approved by the owner on 2026-12-05.
+  'tailwindcss',
+  '@tailwindcss/vite',
 ]
 const MODEL_PACKAGES = [
   'openai',

@@ -1,5 +1,6 @@
 // vite.config.ts
 import { execFileSync } from 'node:child_process'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
 import { name } from './app.config.ts'
@@ -74,7 +75,7 @@ function bannedProperties(names: string[]) {
 
 export default defineConfig({
   base: '/',
-  plugins: [react(), documentValues()],
+  plugins: [tailwindcss(), react(), documentValues()],
   build: {
     outDir: 'out',
     emptyOutDir: true,

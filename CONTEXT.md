@@ -9,7 +9,7 @@ A free, phone-friendly website for people in their first week home after release
 - Client and rendering: React and TypeScript built by Vite+ into static files. The whole app is one HTML document. Screens switch in memory and the address never changes, so nothing is requested after the first load.
 - Backend and language/runtime: not needed. No server code, API route or server action.
 - Storage: not needed. Work lives in browser memory and a reload loses it.
-- Styling and assets: plain CSS with CSS Modules and custom properties, the system font stack, no images.
+- Styling and assets: plain CSS with CSS Modules and custom properties for the look, Tailwind CSS 4 for layout scaffolding only (record 0003), the system font stack, no images.
 - Deployment: Vercel, by uploading the tested `out/` folder from the command line to one fixed production address. Response headers come from `public/vercel.json`, which the build copies into `out/` unchanged. Nothing deploys on push.
 - Toolchain: Vite+ (`vp`) for the build, Vitest, Oxlint and Oxfmt, with a committed lockfile, and Playwright with axe for the built site. The single check command is `pnpm check`, which runs `vp check src e2e scripts app.config.ts vite.config.ts playwright.config.ts && vp test run && vp build && node scripts/check-export.ts && playwright test --project=chromium`.
 
@@ -69,6 +69,7 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Expected income is never counted in a figure; a deep green "Back on track if my income arrives" ring marks the what-if day | The owner asked for a green circle on the day pay puts them back on track; the rule file and PRD FR03 keep expected pay out of every figure, so the mark is a labelled what-if. Counting income in figures is an owner question for Gate 3 | 2026-12-04 |
 | A bank balance counts toward the plan only when the person chooses it, and a cost can be set to Bank only | The owner asked for it, in place of the PRD's FR03 sentence on bank-balance engines; it adds a typed starting balance and no linking | 2026-12-04 |
 | A plan can end on any date from Day 1 to Day 180, and Update from today can extend it to any later date up to Day 180 | The owner asked for a calendar to choose an end date, in place of 14 or 21 days | 2026-12-04 |
+| Tailwind CSS 4 is used for layout scaffolding only; the look stays in tokens and CSS modules | The owner asked for it to ease layout across screen sizes; its theme is dropped so it carries no colour or type (record 0003) | 2026-12-05 |
 | One plan of record with three gated build phases: a first showing on Dec 2, an MVP on Dec 4 and the deadline on Dec 11 | The owner's dates | 2026-11-30 |
 | Tickets are built one at a time in one checkout | The agent toolkit is installed locally and is not part of this repository | 2026-11-29 |
 | Research notes stay untracked until reviewed | They hold links to individuals' public posts and dated claims about named companies | 2026-11-29 |

@@ -754,7 +754,8 @@ export function Guided(): ReactElement {
           </output>
         )}
         {body}
-        <div className={styles.footer}>
+        {/* Layout in Tailwind (ADR 0003): Back at the left, Next at the right, wrapping on a narrow screen. */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:mt-3">
           <button type="button" className={styles.back} onClick={onBack}>
             <span aria-hidden="true">{BACK_ARROW}</span>
             {BACK}

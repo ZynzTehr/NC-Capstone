@@ -103,7 +103,12 @@ const RULES: Rule[] = [
     ],
     kinds: CODE,
   },
-  { id: 'B32', patterns: [/url\(/, /@import/, /@font-face/, /image-set\(/], kinds: ['css'] },
+  // Record 0003: the only stylesheet import is Tailwind's theme or utilities, which the build compiles in place.
+  {
+    id: 'B32',
+    patterns: [/url\(/, /@import(?!\s+'tailwindcss\/(?:theme|utilities)\.css'\s+layer\()/, /@font-face/, /image-set\(/],
+    kinds: ['css'],
+  },
   { id: 'B33', patterns: [/\b(mailto|tel|sms):/], kinds: BOTH },
   {
     id: 'B38',
