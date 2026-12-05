@@ -61,24 +61,35 @@ async function heightToNext(page: Page): Promise<number> {
 }
 
 /** Every option of a step is on one row: the same top and height, equal widths to within a pixel, left to right. */
+/** One row: the same top and height, left to right in page order, equal gaps, and the row filling its width. Each
+ *  button is as wide as its label needs, with the spare width shared out (2026-12-05: a long label never wraps). */
 async function expectOneRowOfEqualOptions(page: Page, labels: string[], where: string): Promise<void> {
   const boxes = await Promise.all(labels.map((label) => boxOf(option(page, label))))
   const first = boxes[0]
-  if (first === undefined) throw new Error('no options')
+  const last = boxes.at(-1)
+  if (first === undefined || last === undefined) throw new Error('no options')
   for (const [index, box] of boxes.entries()) {
     expect(Math.abs(box.y - first.y), `${where}: ${labels[index]} top`).toBeLessThanOrEqual(1)
-    expect(Math.abs(box.width - first.width), `${where}: ${labels[index]} width`).toBeLessThanOrEqual(1)
     expect(Math.abs(box.height - first.height), `${where}: ${labels[index]} height`).toBeLessThanOrEqual(1)
   }
+  const gaps: number[] = []
   for (let at = 1; at < boxes.length; at += 1) {
     const before = boxes[at - 1]
     const here = boxes[at]
     if (before === undefined || here === undefined) continue
     expect(here.x, `${where}: ${labels[at]} sits to the right`).toBeGreaterThan(before.x + before.width - 1)
+    gaps.push(here.x - (before.x + before.width))
   }
+  for (const gap of gaps) expect(Math.abs(gap - (gaps[0] ?? 0)), `${where}: equal gaps`).toBeLessThanOrEqual(1)
+  const row = await option(page, labels[0] ?? '').evaluate((button) => {
+    const box = button.parentElement?.getBoundingClientRect()
+    return { left: box?.left ?? 0, right: box?.right ?? 0 }
+  })
+  expect(Math.abs(first.x - row.left), `${where}: the row starts at its left edge`).toBeLessThanOrEqual(1)
+  expect(Math.abs(last.x + last.width - row.right), `${where}: the row fills its width`).toBeLessThanOrEqual(1)
 }
 
-test('GL1 the options of every step sit on one line at equal widths at 1024, 1280 and 1440 wide', async ({
+test('GL1 the options of every step sit on one line, evenly spaced and filling the row, at 1024, 1280 and 1440 wide', async ({
   page,
   a11y,
 }) => {
@@ -96,6 +107,35 @@ test('GL1 the options of every step sit on one line at equal widths at 1024, 128
   for (const size of SIZES) {
     await page.setViewportSize(size)
     await expectOneRowOfEqualOptions(page, STEP_OPTIONS[5] ?? [], `${size.width} wide, step 5 open`)
+  }
+})
+
+test('GL16 at 1024, 1280 and 1440 wide every option label is one line, centred in its button', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('GL10 checks the guided start at desktop width')
+  await openGuided(page)
+  for (const step of [2, 3, 4, 5]) {
+    await next(page)
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      for (const label of STEP_OPTIONS[step] ?? []) {
+        const shape = await option(page, label).evaluate((button) => {
+          const text = [...button.querySelectorAll('*'), button]
+            .flatMap((el) => [...el.childNodes])
+            .find((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '')
+          const range = document.createRange()
+          if (text !== undefined) range.selectNodeContents(text)
+          const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+          const words = range.getBoundingClientRect()
+          const box = button.getBoundingClientRect()
+          return { lines, off: Math.abs(words.left - box.left - (box.right - words.right)) }
+        })
+        expect(shape.lines, `${label} at ${width}`).toBe(1)
+        expect(shape.off, `${label} centred at ${width}`).toBeLessThanOrEqual(2)
+      }
+    }
   }
 })
 
@@ -500,7 +540,7 @@ test('GL9 from 64em the guided column is up to 72rem wide and centred, and Enter
   expect(Math.abs(enterNotice.x + 16 - (await boxOf(page.locator('main'))).x)).toBeLessThanOrEqual(1)
 })
 
-test('GL12 a flagged and answered option keeps its label and check together and "Needs a change" whole on its own line', async ({
+test('GL12 a flagged and answered option keeps its label and check together, and "Needs a change" whole, beside or below', async ({
   page,
   a11y,
 }) => {
@@ -530,9 +570,10 @@ test('GL12 a flagged and answered option keeps its label and check together and 
       }
     })
     expect(parts.flagLines, `${size.width} wide: the flag is one line`).toBe(1)
-    expect(parts.flagTop, `${size.width} wide: the flag is below the label`).toBeGreaterThanOrEqual(
-      parts.mainBottom - 1,
-    )
+    // Beside the label when the row has room for it, on a line below it when it does not.
+    const beside = Math.abs(parts.flagTop - parts.mainTop) <= 2
+    const below = parts.flagTop >= parts.mainBottom - 1
+    expect(beside || below, `${size.width} wide: the flag is beside or below the label`).toBe(true)
     expect(parts.checkBottom, `${size.width} wide: the check mark is inside the label block`).toBeLessThanOrEqual(
       parts.mainBottom + 1,
     )

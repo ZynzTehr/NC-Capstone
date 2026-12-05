@@ -104,29 +104,33 @@
   border-radius: var(--radius);
 }
 
-/* From 64em the row never wraps: every button takes an equal share of it, and a label that does not fit wraps inside its
-   button. The unit is em, so 200 percent text returns to the wrapping row above. */
+/* From 64em the row never wraps: each button is as wide as its label needs and the spare width is shared out, so the
+   row fills its line with equal gaps and a long label stays on one line. Only when the row has no room left does a
+   label wrap inside its button. The unit is em, so 200 percent text returns to the wrapping row above. */
 @media (min-width: 64em) {
   .row {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-columns: auto;
   }
 
-  /* The label and its check mark stay together, and the flag, "Needs a change", goes to a line of its own and is never
-     broken in the middle of a word. A long label may still wrap. */
+  /* The label and its check mark stay together, centred, and the flag, "Needs a change", goes to a line of its own and
+     is never broken in the middle of a word. With room to spare the flag sits beside the label. */
   .option {
     flex-wrap: wrap;
     align-content: center;
+    justify-content: center;
     row-gap: 0;
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-2);
+    text-align: center;
   }
   .option[aria-expanded='true'] {
-    padding: calc(var(--space-2) - 2px) calc(var(--space-3) - 2px);
+    padding: calc(var(--space-2) - 2px);
   }
   .main {
     display: block;
     min-width: 0;
+    text-align: center;
   }
   .check {
     margin-left: var(--space-2);
