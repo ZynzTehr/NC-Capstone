@@ -25,6 +25,10 @@ import {
   describePaidInstallments,
   describePay,
   describeTimingRequest,
+  backOnTrackWords,
+  incomeSourceWords,
+  laterPaysLine,
+  payRepeatWords,
   howLongCarryClause,
   howLongCounting,
   howLongHeading,
@@ -37,7 +41,7 @@ import {
   timingStatusWords,
   unresolvedWords,
 } from './words'
-import type { Amount, DatedCost, ForecastInput, LocalDate, PlanWindow, Session } from './types'
+import type { Amount, DatedCost, ForecastInput, IncomeExpectation, LocalDate, PlanWindow, Session } from './types'
 
 const plan: PlanWindow = { start: '2026-12-01', lengthDays: 14 }
 type Body = Omit<ReturnCost, 'line' | 'label'>
@@ -900,5 +904,51 @@ describe('rows T1 to T7 of ticket 22: describeAction', () => {
 
   test('T7 a card record whose access is not applicable reads as I do not know', () => {
     expect(describeAction(card({ access: 'notApplicable' }), plan).endsWith("Card access: I don't know")).toBe(true)
+  })
+})
+
+describe('ticket 54: the words of more than one income', () => {
+  const unemployment: IncomeExpectation = {
+    amount: { kind: 'known', cents: 8000 },
+    expectedOn: { kind: 'known', date: '2026-12-04' },
+    usableOn: { kind: 'known', date: '2026-12-05' },
+    method: 'payCard',
+    confirmed: 'unknown',
+    source: 'unemployment',
+    repeats: 'weekly',
+  }
+
+  test('IW1 W1 to W3 above pass unedited: a lone one-time job income appends nothing', () => {
+    const income = danaExampleSession.income
+    if (income === null) throw new Error('no income')
+    expect(describePay({ ...income, source: 'job', repeats: 'once' }, plan)).toBe(describePay(income, plan))
+  })
+
+  test('IW2 Unemployment every week: How often, then Kind, after the five parts', () => {
+    expect(describePay(unemployment, plan)).toBe(
+      "Day: Day 4, Fri Dec 4; Amount: $80; Usable day: Day 5, Sat Dec 5; Method: Pay card; Confirmed: I don't know; How often: Every week; Kind: Unemployment",
+    )
+  })
+
+  test('IW3 Pay from a job every 2 weeks: How often and no Kind', () => {
+    const job = { ...unemployment, source: 'job', repeats: 'everyTwoWeeks' } as const
+    expect(describePay(job, plan).endsWith('; How often: Every 2 weeks')).toBe(true)
+    expect(describePay(job, plan)).not.toContain('Kind:')
+  })
+
+  test('IW4 the words of the readers equal the table, word for word (the banned-phrase run is in money-picture.test.ts)', () => {
+    expect(Object.values(payRepeatWords)).toEqual(['Just once', 'Every week', 'Every 2 weeks', 'Every month'])
+    expect(Object.values(incomeSourceWords)).toEqual([
+      'Pay from a job',
+      'Social Security or disability',
+      'Unemployment',
+      'Other income',
+    ])
+    expect(laterPaysLine(['2027-01-08', '2027-01-22'])).toBe('Pay expected, not counted: Fri Jan 8, Fri Jan 22')
+  })
+
+  test('IW5 the what-if legend for an amount left out, and the line that counts the payments added', () => {
+    expect(backOnTrackWords.amountNotKnown).toBe('does not include: expected pay, amount not known')
+    expect(backOnTrackWords.added(9)).toBe('Adds the 9 payments expected by this day.')
   })
 })

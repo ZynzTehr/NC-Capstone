@@ -155,29 +155,32 @@ export const MONTH_BAR = 'Months the calendar covers'
 const monthOfDate = (date: string | null): string | null => (date === null ? null : date.slice(0, 7))
 
 /** The three figures of a month shown as a summary, in the day panel's labels. */
-function MonthFigures(props: { summary: MonthSummary }): ReactElement {
-  const { summary } = props
+function MonthFigures(props: { summary: MonthSummary; laterPays: string | null }): ReactElement {
+  const { summary, laterPays } = props
   return (
-    <dl className={styles.summary}>
-      <div className={styles.summaryRow}>
-        <dt>{MONEY_AVAILABLE}</dt>
-        <dd>
-          <DaggerFigure money={summary.available} className={styles.summaryFigure} />
-        </dd>
-      </div>
-      <div className={styles.summaryRow}>
-        <dt>{DEBITS}</dt>
-        <dd>
-          <DaggerFigure money={summary.debits} className={styles.summaryFigure} />
-        </dd>
-      </div>
-      <div className={styles.summaryRow}>
-        <dt>{MONEY_LEFTOVER}</dt>
-        <dd>
-          <DaggerFigure money={summary.leftover} className={styles.summaryTotal} />
-        </dd>
-      </div>
-    </dl>
+    <>
+      <dl className={styles.summary}>
+        <div className={styles.summaryRow}>
+          <dt>{MONEY_AVAILABLE}</dt>
+          <dd>
+            <DaggerFigure money={summary.available} className={styles.summaryFigure} />
+          </dd>
+        </div>
+        <div className={styles.summaryRow}>
+          <dt>{DEBITS}</dt>
+          <dd>
+            <DaggerFigure money={summary.debits} className={styles.summaryFigure} />
+          </dd>
+        </div>
+        <div className={styles.summaryRow}>
+          <dt>{MONEY_LEFTOVER}</dt>
+          <dd>
+            <DaggerFigure money={summary.leftover} className={styles.summaryTotal} />
+          </dd>
+        </div>
+      </dl>
+      {laterPays === null ? null : <p className={styles.summaryPays}>{laterPays}</p>}
+    </>
   )
 }
 
@@ -381,7 +384,7 @@ export function Calendar(props: {
           {open ? (
             grid(month, <caption className={styles.sr}>{`${picture.calendarHeading}, ${month.heading}`}</caption>)
           ) : month.summary === null ? null : (
-            <MonthFigures summary={month.summary} />
+            <MonthFigures summary={month.summary} laterPays={month.laterPays} />
           )}
         </div>
       </div>

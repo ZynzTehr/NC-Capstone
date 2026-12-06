@@ -93,13 +93,23 @@ export type Withdrawal = {
 
 export type PayMethod = 'cash' | 'check' | 'directDeposit' | 'payCard' | 'other' | 'unknown'
 export type Tri = 'yes' | 'no' | 'unknown'
-/** Recorded and shown as not counted. It is not part of ForecastInput. */
+/** What kind of income it is. A stored income with no `source` key is Pay from a job. */
+export type IncomeSource = 'job' | 'socialSecurity' | 'unemployment' | 'other'
+/** How often it is paid. A stored income with no `repeats` key is paid just once. */
+export type PayRepeat = 'once' | 'weekly' | 'everyTwoWeeks' | 'monthly'
+/** The most expected incomes a session keeps: `income` and up to five in `moreIncome`. */
+export const MAX_INCOMES = 6
+/** Recorded and shown as not counted. It is not part of ForecastInput. `expectedOn` is the first pay day of an income
+ *  that repeats, and `usableOn` the day its first payment can be used. `source` is absent for Pay from a job and
+ *  `repeats` is absent for just once: `apply` never stores either default, so an income of today keeps its five keys. */
 export type IncomeExpectation = {
   amount: Amount
   expectedOn: DateValue
   usableOn: DateValue
   method: PayMethod
   confirmed: Tri
+  source?: IncomeSource
+  repeats?: PayRepeat
 }
 
 export type Installment = { on: LocalDate; cents: Cents }
@@ -186,7 +196,11 @@ export type Session = {
   snapshot: MoneySnapshot | null
   costs: DatedCost[]
   withdrawals: Withdrawal[]
+  /** The first expected income, or null when there is none. */
   income: IncomeExpectation | null
+  /** The second and later expected incomes, in the order entered. The key is absent when there are none, and always
+   *  absent when `income` is null. `incomesOf` gives the whole list. */
+  moreIncome?: IncomeExpectation[]
   timingRequests: TimingRequest[]
   hardshipRequest: HardshipRequest | null
   actionRecords: ActionRecord[]
@@ -238,7 +252,10 @@ export type Command =
   | { type: 'setTimingStatus'; costId: CostId; status: TimingStatus }
   | { type: 'setTimingAgreedInPart'; costId: CostId; agreed: Installment[] }
   | { type: 'removeTimingRequest'; costId: CostId }
+  /** The list of expected incomes becomes this one income. */
   | { type: 'setIncome'; income: IncomeExpectation }
+  /** The list of expected incomes becomes this list, in order, or nothing is stored. */
+  | { type: 'setIncomes'; incomes: IncomeExpectation[] }
   | { type: 'clearIncome' }
   | { type: 'addAction'; action: ActionInput }
   | { type: 'editAction'; id: ActionId; action: ActionInput }
@@ -329,6 +346,9 @@ export type Rejection =
   | { kind: 'dropNotAllowed' }
   | { kind: 'planAlreadyLong' }
   | { kind: 'answerRepeated' }
+  | { kind: 'tooManyIncomes' }
+  /** `item` counts from 0. `because` is the rejection `setIncome` gives that income. */
+  | { kind: 'incomeInvalid'; item: number; because: Rejection }
 
 export type ApplyResult =
   | { ok: true; session: Session; createdId: string | null }

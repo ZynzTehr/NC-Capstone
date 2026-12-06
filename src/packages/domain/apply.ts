@@ -13,7 +13,7 @@ import {
   timingInstallmentsRejection,
   timingOriginal,
 } from './timing-request'
-import { MAX_ACTIONS, MAX_CENTS, MAX_NOTE_LENGTH } from './types'
+import { MAX_ACTIONS, MAX_CENTS, MAX_INCOMES, MAX_NOTE_LENGTH } from './types'
 import type {
   ActionInput,
   ActionRecord,
@@ -26,6 +26,7 @@ import type {
   CostInput,
   DatedCost,
   FieldName,
+  IncomeExpectation,
   Installment,
   LocalDate,
   MoneySnapshot,
@@ -384,6 +385,28 @@ function updateFromToday(
   return working
 }
 
+/** The income to store. Pay from a job and just once are the defaults and are never stored, so an income of today keeps
+ *  its five keys. */
+function checkIncome(income: IncomeExpectation): IncomeExpectation {
+  checkAmount(income.amount, 'amount')
+  if (income.expectedOn.kind === 'known') checkDate(income.expectedOn.date, 'expectedOn')
+  if (income.usableOn.kind === 'known') checkDate(income.usableOn.date, 'usableOn')
+  const { source, repeats, ...rest } = deepCopy(income)
+  return {
+    ...rest,
+    ...(source === undefined || source === 'job' ? {} : { source }),
+    ...(repeats === undefined || repeats === 'once' ? {} : { repeats }),
+  }
+}
+
+/** The session with this list of incomes: the first in `income`, the rest in `moreIncome`, whose key is absent when
+ *  there are none. */
+function withIncomes(session: Session, incomes: IncomeExpectation[]): Session {
+  const { moreIncome: _dropped, ...rest } = session
+  const [first, ...more] = incomes
+  return more.length === 0 ? { ...rest, income: first ?? null } : { ...rest, income: first ?? null, moreIncome: more }
+}
+
 const ROUTE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const MAX_ROUTE_ID = 40
 
@@ -572,15 +595,22 @@ function run(session: Session, command: Command): { session: Session; createdId:
       const existing = findRequest(session, command.costId)
       return { session: storeRequest(session, existing, null), createdId: null }
     }
-    case 'setIncome': {
-      const { income } = command
-      checkAmount(income.amount, 'amount')
-      if (income.expectedOn.kind === 'known') checkDate(income.expectedOn.date, 'expectedOn')
-      if (income.usableOn.kind === 'known') checkDate(income.usableOn.date, 'usableOn')
-      return { session: { ...session, income: deepCopy(income) }, createdId: null }
+    case 'setIncome':
+      return { session: withIncomes(session, [checkIncome(command.income)]), createdId: null }
+    case 'setIncomes': {
+      if (command.incomes.length > MAX_INCOMES) fail({ kind: 'tooManyIncomes' })
+      const stored = command.incomes.map((income, item) => {
+        try {
+          return checkIncome(income)
+        } catch (error) {
+          if (error instanceof Reject) fail({ kind: 'incomeInvalid', item, because: error.rejection })
+          throw error
+        }
+      })
+      return { session: withIncomes(session, stored), createdId: null }
     }
     case 'clearIncome':
-      return { session: { ...session, income: null }, createdId: null }
+      return { session: withIncomes(session, []), createdId: null }
     case 'addAction': {
       if (session.actionRecords.length >= MAX_ACTIONS) fail({ kind: 'tooManyActions' })
       const stored = checkAction(command.action)

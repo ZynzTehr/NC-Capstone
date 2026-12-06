@@ -4,6 +4,7 @@ import { assertNever } from './assert-never'
 import { formatDate } from './dates'
 import { formatAmount, formatMoney } from './format-money'
 import type { CarriedCost, HowLong } from './how-long'
+import { repeatOf, sourceOf } from './income'
 import { ordinal } from './monthly'
 import { dayLabel, dayOf } from './plan-window'
 import type { ReturnAction, ReturnCost, ReturnTimingRequest } from './return-values'
@@ -16,11 +17,13 @@ import type {
   CostKind,
   DateValue,
   IncomeExpectation,
+  IncomeSource,
   Installment,
   IssuerRelation,
   LocalDate,
   MoneyText,
   PayMethod,
+  PayRepeat,
   PermittedMethod,
   PlanWindow,
   ReportedFact,
@@ -69,6 +72,20 @@ export const payMethodWords: Record<PayMethod, string> = {
   unknown: "I don't know",
 }
 export const triWords: Record<Tri, string> = { yes: 'Yes', no: 'No', unknown: "I don't know" }
+/** J5 of ticket 54: the kinds of income. */
+export const incomeSourceWords: Record<IncomeSource, string> = {
+  job: 'Pay from a job',
+  socialSecurity: 'Social Security or disability',
+  unemployment: 'Unemployment',
+  other: 'Other income',
+}
+/** J1 of ticket 54: how often an income is paid. */
+export const payRepeatWords: Record<PayRepeat, string> = {
+  once: 'Just once',
+  weekly: 'Every week',
+  everyTwoWeeks: 'Every 2 weeks',
+  monthly: 'Every month',
+}
 export const unknownAmountWord = "I don't know"
 export const noCardWord = 'No card'
 
@@ -126,7 +143,16 @@ export const backOnTrackWords = {
   key: 'Back on track if my income arrives',
   nameSuffix: ', back on track if my income arrives',
   panelLabel: 'If my income arrives:',
+  /** J21 of ticket 54: the what-if's legend when a payment with no amount is left out. */
+  amountNotKnown: 'does not include: expected pay, amount not known',
+  /** J24 of ticket 54: under the what-if figure when it adds two or more payments. */
+  added: (count: number): string => `Adds the ${count} payments expected by this day.`,
 } as const
+
+/** J20 of ticket 54: the line of a month shown as a summary that holds later pay days, by date alone. */
+export function laterPaysLine(dates: readonly LocalDate[]): string {
+  return `Pay expected, not counted: ${dates.map((date) => formatDate(date)).join(', ')}`
+}
 
 function scheduleWords(schedule: ReturnCost['schedule'], plan: PlanWindow): string {
   switch (schedule.kind) {
@@ -170,14 +196,20 @@ export function describeCost(cost: Omit<ReturnCost, 'line' | 'label'>, plan: Pla
 const dayWords = (value: DateValue, plan: PlanWindow): string =>
   value.kind === 'known' ? dayLabel(plan, value.date) : "I don't know"
 
-/** The expected pay in words, for paper. Paper has no way to say "not entered", so that prints as unknown. */
+/** The expected pay in words, for paper. Paper has no way to say "not entered", so that prints as unknown. An income
+ *  that repeats adds how often, and one that is not Pay from a job adds its kind (J15 of ticket 54). A lone one-time Pay
+ *  from a job income adds nothing, so it prints as it always has. */
 export function describePay(income: IncomeExpectation, plan: PlanWindow): string {
+  const repeats = repeatOf(income)
+  const source = sourceOf(income)
   return [
     `Day: ${dayWords(income.expectedOn, plan)}`,
     `Amount: ${income.amount.kind === 'notEntered' ? unknownAmountWord : formatAmount(income.amount)}`,
     `Usable day: ${dayWords(income.usableOn, plan)}`,
     `Method: ${payMethodWords[income.method]}`,
     `Confirmed: ${triWords[income.confirmed]}`,
+    ...(repeats === 'once' ? [] : [`How often: ${payRepeatWords[repeats]}`]),
+    ...(source === 'job' ? [] : [`Kind: ${incomeSourceWords[source]}`]),
   ].join('; ')
 }
 

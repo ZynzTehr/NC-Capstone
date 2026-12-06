@@ -192,3 +192,36 @@ describe('backOnTrack', () => {
     })
   })
 })
+
+describe('ticket 54: income is in no figure', () => {
+  test('IR9 no income, one income and six repeating incomes give the same forecast, count and calendar days', () => {
+    const one: IncomeExpectation = income(known(7000), on('2026-12-13'), on('2026-12-13'))
+    const repeats = ['weekly', 'everyTwoWeeks', 'monthly', 'weekly', 'everyTwoWeeks', 'monthly'] as const
+    const six: IncomeExpectation[] = repeats.map((repeat, i) => ({
+      ...income(known(5000 * (i + 1)), on(`2026-12-0${i + 2}`), on(`2026-12-0${i + 3}`)),
+      repeats: repeat,
+      source: i % 2 === 0 ? 'unemployment' : 'socialSecurity',
+    }))
+    for (const example of [danaExampleSession, reneeExampleSession]) {
+      const sessions: Session[] = [
+        { ...example, income: null },
+        { ...example, income: one },
+        { ...example, income: six[0] ?? null, moreIncome: six.slice(1) },
+      ]
+      const inputs = sessions.map((session) => {
+        const input = toForecastInput(session)
+        if (input === null) throw new Error('no forecast input')
+        return input
+      })
+      const [none, ...rest] = inputs
+      if (none === undefined) throw new Error('no input')
+      for (const input of rest) {
+        expect(input).toEqual(none)
+        expect(forecast(input)).toEqual(forecast(none))
+        expect(howLong(input)).toEqual(howLong(none))
+        expect(calendarDays(input)).toEqual(calendarDays(none))
+        expect(calendarDays(input, 'firstShort')).toEqual(calendarDays(none, 'firstShort'))
+      }
+    }
+  })
+})

@@ -3,7 +3,7 @@
 // From 64em the screen is two columns, as in the redesign mockup (ticket 55): the lead and the calendar, then the
 // Assets tray and How long it lasts beside them, then every other section under the calendar. The three parts are in
 // that page order at every width, so the screen order and the Tab order follow the page.
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { timingRequestWords } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
@@ -310,7 +310,12 @@ export function Money(): ReactElement | null {
             <RequestsSection picture={picture} />
 
             <Section id="pay" heading="Expected pay, not counted">
-              <Lines items={picture.pay} />
+              {picture.pay.map((block, index) => (
+                <Fragment key={`${index}-${block.heading ?? ''}`}>
+                  {block.heading === null ? null : <h3 className={styles.payHeading}>{block.heading}</h3>}
+                  <Lines items={block.lines} />
+                </Fragment>
+              ))}
               <p>Expected pay is not in any figure on this page.</p>
             </Section>
 

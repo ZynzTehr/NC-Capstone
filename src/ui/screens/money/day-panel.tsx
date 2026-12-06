@@ -2,7 +2,7 @@
 // The area beside the calendar. With no day chosen it shows "How long it lasts" and a line that asks for a day. With a
 // day chosen it shows that day: its money left (available, debits and leftover) and its itemized debits, under a way back.
 // A polite live region holds both, so a change is announced once.
-import type { ReactElement, Ref } from 'react'
+import { Fragment, type ReactElement, type Ref } from 'react'
 import { howLongHeading } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { useFlash } from '../../parts/flash'
@@ -109,6 +109,7 @@ function DayView(props: {
           <DaggerFigure money={panel.ifIncome.money} className={styles.lineFigure} />
         </p>
       )}
+      {panel.ifIncome?.added === undefined ? null : <p className={styles.ifIncomeAdded}>{panel.ifIncome.added}</p>}
       <h3 className={styles.subHeading}>Debits</h3>
       <p className={styles.gloss}>(Money leaving on this day)</p>
       {panel.noCosts === null ? (
@@ -135,11 +136,16 @@ function DayView(props: {
       {panel.pay === null ? null : (
         <div className={styles.pay}>
           <p className={styles.payTag}>{PAY_EXPECTED_TAG}.</p>
-          <ul className={styles.debits}>
-            {panel.pay.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+          {panel.pay.map((block, index) => (
+            <Fragment key={`${index}-${block.heading ?? ''}`}>
+              {block.heading === null ? null : <h3 className={styles.payHeading}>{block.heading}</h3>}
+              <ul className={styles.debits}>
+                {block.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </Fragment>
+          ))}
           <p>{PAY_NOT_COUNTED}</p>
         </div>
       )}

@@ -1,7 +1,8 @@
 // src/packages/domain/food-help.ts
 // Which parts of "Food help you can ask for" show on the money picture, and the values they need. It reads the session
 // and the official limits it is given, and nothing else. It holds no wording. It changes no figure and no session.
-import { daysBetween } from './dates'
+import { addDays, daysBetween } from './dates'
+import { incomesOf, payDays } from './income'
 import { howLong } from './how-long'
 import { toForecastInput } from './to-forecast-input'
 import type { Amount, Cents, LocalDate, Session } from './types'
@@ -51,12 +52,27 @@ function inIncomeMonth(plan: Session['plan'], date: LocalDate): boolean {
   return day >= 1 && day <= INCOME_MONTH_DAYS
 }
 
-/** The kept expected income, in cents, when its amount is known and its day falls from Day 1 through Day 30. Otherwise
- *  null: an income that is not entered, not known or outside those days is never taken as zero. */
+/** The sum, in cents, of every payment of every expected income whose pay day falls from Day 1 through Day 30. Null
+ *  when no payment falls in those days, when any income's first pay day is not known, or when any payment in those days
+ *  has an amount that is not known: an income that is not entered, not known or outside those days is never taken as
+ *  zero. An income whose payments all fall after Day 30 adds nothing. */
 export function incomeThisMonth(session: Session): Cents | null {
-  const { income, plan } = session
-  if (income === null || income.expectedOn.kind !== 'known') return null
-  return inIncomeMonth(plan, income.expectedOn.date) ? centsOf(income.amount) : null
+  const { plan } = session
+  const incomes = incomesOf(session)
+  if (plan === null || incomes.some((income) => income.expectedOn.kind !== 'known')) return null
+  let total: Cents = 0
+  let found = false
+  for (const income of incomes) {
+    const due = payDays(income, addDays(plan.start, INCOME_MONTH_DAYS - 1), plan.start).filter((date) =>
+      inIncomeMonth(plan, date),
+    )
+    if (due.length === 0) continue
+    const cents = centsOf(income.amount)
+    if (cents === null) return null
+    found = true
+    total += cents * due.length
+  }
+  return found ? total : null
 }
 
 /** Cash, the release card and every bank account that was entered, counted toward the plan or not, in cents. The

@@ -11,6 +11,7 @@ import {
 } from './calendar-days'
 import { addDays, formatDate, monthName, weekdayOf } from './dates'
 import { formatAmount, formatMoney } from './format-money'
+import type { PayMark } from './income'
 import { dayLabel, dayOf, numberedDayLabel } from './plan-window'
 import type { CostId, DatedCost, ForecastInput, LocalDate, MoneyText, Projected, UnresolvedWhy } from './types'
 import { backOnTrackWords, unresolvedWords } from './words'
@@ -30,6 +31,10 @@ export type GridCell = {
   /** The plan's last day. Always false when the grid runs to the first short day. */
   planEnd: boolean
   payExpected: boolean
+  /** How many incomes pay on the day. 0 on a day with no pay mark. */
+  payCount: number
+  /** The day is an income's first pay day, or the pay day of an income paid once. */
+  firstPay: boolean
   /** The one day expected income, if it arrived, would carry the money back to zero or above for every drawn day that
    *  follows. A what-if beside the figures: no figure counts the income. */
   backOnTrack: boolean
@@ -143,8 +148,12 @@ export type GridMonth = {
   dates: LocalDate[]
   /** The month holds the first short day. */
   holdsFirstShort: boolean
-  /** The month holds the pay-expected day or the back-on-track day. A screen draws it as a grid, not a summary. */
+  /** The month holds an income's first pay day or the back-on-track day. A screen draws it as a grid, not a summary. A
+   *  later pay day of a repeating income is marked in its cell and does not open its month. */
   holdsPayMark: boolean
+  /** The drawn pay days of the month that are not an income's first pay day, in order, each once. A month shown as a
+   *  summary lists them in one line (`laterPaysLine`). */
+  laterPays: LocalDate[]
 }
 
 /** A month's grid names its own first day, 'Jan 1', and writes every other date as its day number: the days of the
@@ -164,6 +173,8 @@ function blankCell(cell: GridCell, month: string): GridCell {
     firstShort: false,
     planEnd: false,
     payExpected: false,
+    payCount: 0,
+    firstPay: false,
     backOnTrack: false,
     oneOff: [],
     monthly: [],
@@ -192,7 +203,8 @@ export function gridMonths(grid: CalendarGrid): GridMonth[] {
         ),
       dates: mine.map((cell) => cell.date),
       holdsFirstShort: mine.some((cell) => cell.firstShort),
-      holdsPayMark: mine.some((cell) => cell.payExpected || cell.backOnTrack),
+      holdsPayMark: mine.some((cell) => cell.firstPay || cell.backOnTrack),
+      laterPays: mine.filter((cell) => cell.payExpected && !cell.firstPay).map((cell) => cell.date),
     }
   })
 }
@@ -211,17 +223,21 @@ const MONTHS_FULL = [
   'December',
 ]
 
-/** Null when there is no figure to draw. `payOn` is the day expected pay is noted for, or null. `through` says which
+/** The days expected pay is noted for: one date, a list in which a date may repeat (once for each income paid on it),
+ *  or null. A plain date is a first pay day, as the one day of an income paid once. */
+export type PayOn = LocalDate | readonly (LocalDate | PayMark)[] | null
+
+/** Null when there is no figure to draw. `payOn` is the days expected pay is noted for (`PayOn`). `through` says which
  *  days are drawn: the plan's days, or "I'm not sure" with its run to the first short day and no mark of a plan end.
  *  `markedOn` is the back-on-track day, or null; `reachOn` is the pay day the days must reach (`payReachDate`), or null.
  *  Under "I'm not sure" the days run on seven days past each. */
 export function calendarGrid(
   input: ForecastInput,
-  payOn: LocalDate | null,
+  payOn: PayOn,
   labelOf: (costId: CostId) => string,
   through: CalendarThrough = 'plan',
   markedOn: LocalDate | null = null,
-  reachOn: LocalDate | null = null,
+  reachOn: LocalDate | readonly LocalDate[] | null = null,
 ): CalendarGrid | null {
   const days = calendarDays(input, through, markedOn, reachOn)
   if (days === null) return null
@@ -230,6 +246,9 @@ export function calendarGrid(
   if (firstDay === undefined || lastDay === undefined) return null
   const plan = input.window
   const byDate = new Map(days.map((d) => [d.date, d]))
+  const marks: PayMark[] = (payOn === null ? [] : typeof payOn === 'string' ? [payOn] : payOn).map((mark) =>
+    typeof mark === 'string' ? { date: mark, first: true } : mark,
+  )
   let shortDate: LocalDate | null = null
   for (const d of days) {
     const c = centsOf(d.combined)
@@ -260,7 +279,8 @@ export function calendarGrid(
       const dom = Number(date.slice(8))
       const dateText = dom === 1 || (crosses && lastOfMonth(date)) ? `${monthName(date)} ${dom}` : String(dom)
       // Pay is marked only on a day the calendar draws. The grid never runs on to reach it.
-      const payExpected = entry !== undefined && payOn === date
+      const paying = entry === undefined ? [] : marks.filter((mark) => mark.date === date)
+      const payExpected = paying.length > 0
       const first = date === shortDate
       const backOnTrack = entry !== undefined && markedOn === date
       const figure = entry === undefined ? null : formatMoney(entry.combined, labelOf)
@@ -280,7 +300,8 @@ export function calendarGrid(
         if (figure.lines.length > 0) name += ', leaves something out'
         if (first) name += ', first short day'
       }
-      if (payExpected) name += ', pay expected, not counted'
+      if (paying.length > 1) name += `, pay expected from ${paying.length} incomes, not counted`
+      else if (payExpected) name += ', pay expected, not counted'
       if (backOnTrack) name += backOnTrackWords.nameSuffix
       if (oneOff.length > 0) name += `, one-off cost: ${oneOff.join('; ')}`
       if (monthly.length > 0) name += `, monthly cost: ${monthly.join('; ')}`
@@ -295,6 +316,8 @@ export function calendarGrid(
         firstShort: first,
         planEnd: through === 'plan' && date === planEndDate,
         payExpected,
+        payCount: paying.length,
+        firstPay: paying.some((mark) => mark.first),
         backOnTrack,
         oneOff,
         monthly,

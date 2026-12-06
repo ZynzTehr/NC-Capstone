@@ -8,8 +8,10 @@ import {
   dateWithYear,
   dayOf,
   daysBetween,
+  describePay,
   effectiveInstallmentsOf,
   formatAmount,
+  incomesOf,
   isLocalDate,
   MAX_PLAN_DAYS,
   onceOccurrences,
@@ -547,4 +549,12 @@ export function updateRejectionError(rejection: Rejection, command: Command, ses
     default:
       return { field: 'day', message: MESSAGE_GENERIC }
   }
+}
+
+/** The lines of the expected pay part, with days labelled on `plan`, the plan the form works on: one for each income,
+ *  in order, or the line that says none is recorded. Expected pay is not asked and not changed here. */
+export function payLinesOf(session: Session, plan: PlanWindow): string[] {
+  const incomes = incomesOf(session)
+  if (incomes.length === 0) return [updateWords.payNone]
+  return incomes.map((income) => updateWords.payRecorded(describePay(income, plan)))
 }

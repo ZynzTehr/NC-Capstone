@@ -10,6 +10,7 @@ import {
   danaPreWithdrawalSession,
   describeHowLong,
   emptySession,
+  fromReturnValues,
   howLong,
   howLongCounting,
   danaNoAnswer37Session,
@@ -17,9 +18,11 @@ import {
   danaRefused37Session,
   reneeExampleSession,
   toForecastInput,
+  toReturnValues,
   type Amount,
   type Command,
   type CostInput,
+  type IncomeExpectation,
   type Session,
   type SnapshotInput,
 } from '../domain'
@@ -1148,5 +1151,123 @@ describe('bank accounts on the week sheet (ticket 46)', () => {
     expect(listUnder(model, 'firstGap', 'Payment method unresolved')).toEqual([
       ['Food', 'set to bank, and no bank money is counted'],
     ])
+  })
+})
+
+const eights = (session: Session) =>
+  lines(session)
+    .filter((line) => line.number === '8')
+    .map((line) => [line.label, line.value])
+const rebuiltOf = (session: Session): Session => {
+  const values = toReturnValues(session)
+  if (values === null) throw new Error('no values')
+  const result = fromReturnValues(values)
+  if (!result.ok) throw new Error('not rebuilt')
+  return result.session
+}
+
+describe('ticket 54: each income on paper', () => {
+  const W2: IncomeExpectation = {
+    amount: known(20000),
+    expectedOn: { kind: 'known', date: '2026-12-10' },
+    usableOn: { kind: 'known', date: '2026-12-12' },
+    method: 'check',
+    confirmed: 'yes',
+  }
+  const IW2: IncomeExpectation = {
+    amount: known(8000),
+    expectedOn: { kind: 'known', date: '2026-12-04' },
+    usableOn: { kind: 'known', date: '2026-12-05' },
+    method: 'payCard',
+    confirmed: 'unknown',
+    source: 'unemployment',
+    repeats: 'weekly',
+  }
+  const W2_WORDS =
+    'Day: Day 10, Thu Dec 10; Amount: $200; Usable day: Day 12, Sat Dec 12; Method: Check; Confirmed: Yes'
+  const IW2_WORDS =
+    "Day: Day 4, Fri Dec 4; Amount: $80; Usable day: Day 5, Sat Dec 5; Method: Pay card; Confirmed: I don't know; How often: Every week; Kind: Unemployment"
+  const food = cost({
+    label: 'Food',
+    amount: known(1000),
+    schedule: { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+  })
+  const ip2 = (): Session =>
+    run(planned(snap(known(4000), noCard)), { type: 'addCost', cost: food }, { type: 'setIncomes', incomes: [W2, IW2] })
+
+  test('IP2 two incomes print two lines numbered 8, in order, and the cost is line 9', () => {
+    expect(eights(ip2())).toEqual([
+      ['Expected pay', W2_WORDS],
+      ['Expected pay', IW2_WORDS],
+    ])
+    expect(lines(ip2()).find((line) => line.label === 'Food')?.number).toBe('9')
+  })
+
+  test('IP4 and IP5 a lone Social Security income prints its kind, and How often when it repeats; Continue keeps both', () => {
+    const ss: IncomeExpectation = {
+      amount: known(90000),
+      expectedOn: { kind: 'known', date: '2026-12-03' },
+      usableOn: { kind: 'unknown' },
+      method: 'directDeposit',
+      confirmed: 'unknown',
+      source: 'socialSecurity',
+    }
+    const once = run(
+      planned(snap(known(4000), noCard)),
+      { type: 'addCost', cost: food },
+      { type: 'setIncome', income: ss },
+    )
+    expect(eights(once)).toEqual([
+      [
+        'Expected pay',
+        "Day: Day 3, Thu Dec 3; Amount: $900; Usable day: I don't know; Method: Direct deposit; Confirmed: I don't know; Kind: Social Security or disability",
+      ],
+    ])
+    expect(lines(rebuiltOf(once))).toEqual(lines(once))
+    const monthly = run(once, { type: 'setIncome', income: { ...ss, repeats: 'monthly' } })
+    expect(eights(monthly)[0]?.[1]?.endsWith('; How often: Every month; Kind: Social Security or disability')).toBe(
+      true,
+    )
+    expect(lines(rebuiltOf(monthly))).toEqual(lines(monthly))
+  })
+
+  test('IP8 two Assets rows, and two rows on the application facts when chosen', () => {
+    const model = build(ip2(), { sections: ['balances', 'applicationSummary'], applicationFacts: ['expectedPay'] })
+    expect(pairs(fieldRows(model, 'balances')).filter(([label]) => label === 'Expected pay, not counted')).toEqual([
+      ['Expected pay, not counted', W2_WORDS],
+      ['Expected pay, not counted', IW2_WORDS],
+    ])
+    expect(pairs(fieldRows(model, 'applicationSummary'))).toEqual([
+      ['Expected pay, not received', W2_WORDS],
+      ['Expected pay, not received', IW2_WORDS],
+    ])
+  })
+
+  test('IP9 $80 every week from Day 6 tags Dec 6 and Dec 13; Dana and Renee print as before', () => {
+    const weekly: IncomeExpectation = {
+      ...W2,
+      amount: known(8000),
+      expectedOn: { kind: 'known', date: '2026-12-06' },
+      usableOn: { kind: 'known', date: '2026-12-06' },
+      method: 'cash',
+      repeats: 'weekly',
+    }
+    const session = run(
+      planned(snap(known(4000), noCard)),
+      { type: 'addCost', cost: food },
+      {
+        type: 'setIncome',
+        income: weekly,
+      },
+    )
+    const model = build(session)
+    const tagged = calendar(model)
+      .weeks.flat()
+      .filter((cell) => cell.tags.includes('Pay expected, not counted'))
+      .map((cell) => cell.date)
+    expect(tagged).toEqual(['6', '13'])
+    // Dana's and Renee's sheets are pinned word for word by the unedited rows above; each keeps its one line 8.
+    expect(eights(danaExampleSession)).toEqual([['Expected pay', PAY_W1]])
+    expect(eights(reneeExampleSession)).toEqual([['Expected pay', 'None']])
   })
 })

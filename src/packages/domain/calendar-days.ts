@@ -4,6 +4,7 @@
 import { addDays } from './dates'
 import { orderKey, scanShortfalls, stepLedgers } from './forecast'
 import { LOOK_AHEAD_DAYS } from './how-long'
+import { incomeList, payments } from './income'
 import { monthlyOn } from './monthly'
 import type {
   Amount,
@@ -83,6 +84,30 @@ export function payReachDate(income: IncomeExpectation | null, first: LocalDate)
   return inside.length === 0 ? null : inside.reduce((a, b) => (a >= b ? a : b))
 }
 
+/** The days an "I'm not sure" calendar must reach, and then run seven days past: for each income, its reach payment's
+ *  day. The reach payment is the income's first payment, by its day, on or after the first short day, or its latest
+ *  payment's day when none is. With no short day there is none: the calendar already draws all 180 days. `first` is Day 1,
+ *  the plan's start. The amounts are not read, and neither is whether a payment can ring. For one one-time income this
+ *  is `payReachDate` whenever a day is short. */
+export function payReachDates(
+  input: ForecastInput,
+  incomes: IncomeExpectation | readonly IncomeExpectation[] | null,
+): LocalDate[] {
+  const list = incomeList(incomes)
+  if (list.length === 0) return []
+  const run = counted(input)
+  const short = run === null ? null : scanShortfalls(run.days).firstShortDay
+  if (short === null) return []
+  return list.flatMap((income) => {
+    const days = payments(income, input.window.start).map((payment) => payment.day)
+    const after = days.filter((day) => day >= short.date)
+    if (days.length === 0) return []
+    // The payments are in pay day order, and a usable gap can put their days out of it: read the days, not the place.
+    if (after.length > 0) return [after.reduce((a, b) => (a <= b ? a : b))]
+    return [days.reduce((a, b) => (a >= b ? a : b))]
+  })
+}
+
 /** True when the person counts at least one bank account toward the plan. */
 export function bankCountedIn(input: ForecastInput): boolean {
   const bank = input.snapshot.bank
@@ -120,14 +145,15 @@ function daysThrough(input: ForecastInput, run: Run, lastDay: number): CalendarD
 
 /** One entry per day from the day the money was counted through the last day `through` names. Null when the combined
  *  starting figure is unavailable, as in howLong. Under "I'm not sure" the days run through the later of the first
- *  short day and seven days after `reachDate` (the kept income's pay day, from `payReachDate`), and also seven days
- *  after `markedDate`, a back-on-track day; never past the 180 days counted, and a date outside them adds nothing. A
- *  plan length the person chose draws its own days and no more, whatever the two dates are. */
+ *  short day and seven days after each `reachDate` (one income's pay day from `payReachDate`, or the list
+ *  `payReachDates` gives), and also seven days after `markedDate`, a back-on-track day; never past the 180 days
+ *  counted, and a date outside them adds nothing. A plan length the person chose draws its own days and no more,
+ *  whatever the dates are. */
 export function calendarDays(
   input: ForecastInput,
   through: CalendarThrough = 'plan',
   markedDate: LocalDate | null = null,
-  reachDate: LocalDate | null = null,
+  reachDate: LocalDate | readonly LocalDate[] | null = null,
 ): CalendarDays | null {
   const run = counted(input)
   if (run === null) return null
@@ -140,7 +166,8 @@ export function calendarDays(
         : LOOK_AHEAD_DAYS
   if (through === 'firstShort') {
     // The days that justify the ring, and the days after the pay day, are drawn: seven days after each, at most the 180 counted.
-    for (const date of [markedDate, reachDate]) {
+    const reach = reachDate === null ? [] : typeof reachDate === 'string' ? [reachDate] : reachDate
+    for (const date of [markedDate, ...reach]) {
       const found = date === null ? undefined : run.days.find((d) => d.date === date)
       if (found !== undefined) lastDay = Math.max(lastDay, Math.min(LOOK_AHEAD_DAYS, found.day + AFTER_MARK_DAYS))
     }

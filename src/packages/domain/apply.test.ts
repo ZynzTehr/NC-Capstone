@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { apply } from './apply'
 import { danaExampleSession, danaOriginal, reneeExampleSession } from './fixtures'
+import { incomesOf } from './income'
 import { emptySession, isEmptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
 import { MAX_CENTS } from './types'
-import type { Amount, ApplyResult, Command, CostInput, Rejection, Session, SnapshotInput } from './types'
+import type {
+  Amount,
+  ApplyResult,
+  Command,
+  CostInput,
+  IncomeExpectation,
+  Rejection,
+  Session,
+  SnapshotInput,
+} from './types'
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
 const snap = (over: Partial<SnapshotInput> = {}): SnapshotInput => ({
@@ -468,5 +478,137 @@ describe('bank accounts (ticket 46)', () => {
     expect(result.session.snapshot?.bank).not.toBe(bank)
     expect(result.session.snapshot?.bank?.checking).not.toBe(bank.checking)
     expect(Object.values(result.session.snapshot?.bank ?? {}).every((v) => v !== undefined)).toBe(true)
+  })
+})
+
+const dayOn = (date: string) => ({ kind: 'known', date }) as const
+
+describe('more than one income (ticket 54)', () => {
+  const A: IncomeExpectation = {
+    amount: known(30000),
+    expectedOn: dayOn('2026-12-15'),
+    usableOn: { kind: 'unknown' },
+    method: 'cash',
+    confirmed: 'no',
+  }
+  const B: IncomeExpectation = {
+    amount: known(8000),
+    expectedOn: dayOn('2026-12-04'),
+    usableOn: dayOn('2026-12-05'),
+    method: 'payCard',
+    confirmed: 'unknown',
+    source: 'unemployment',
+    repeats: 'weekly',
+  }
+  const C: IncomeExpectation = { ...A, amount: known(12000), source: 'other', repeats: 'monthly' }
+  const three = (): Session => ok(planned(), { type: 'setIncomes', incomes: [A, B, C] }).session
+
+  it("IA1 setIncome with Dana's income stores it with its five keys and no list key", () => {
+    const income = danaExampleSession.income
+    if (income === null) throw new Error('Dana has an income')
+    const session = ok(emptySession, { type: 'setIncome', income }).session
+    expect(session.income).toEqual(income)
+    expect('moreIncome' in session).toBe(false)
+    expect('source' in (session.income ?? {})).toBe(false)
+    expect('repeats' in (session.income ?? {})).toBe(false)
+  })
+
+  it('IA2 setIncome with Pay from a job paid just once stores the same five keys', () => {
+    const session = ok(emptySession, { type: 'setIncome', income: { ...A, source: 'job', repeats: 'once' } }).session
+    expect(session.income).toEqual(A)
+    expect(Object.keys(session.income ?? {})).toEqual(['amount', 'expectedOn', 'usableOn', 'method', 'confirmed'])
+  })
+
+  it('IA3 setIncomes with A, then B: the first is income and the rest is moreIncome', () => {
+    const session = ok(emptySession, { type: 'setIncomes', incomes: [A, B] }).session
+    expect(incomesOf(session)).toEqual([A, B])
+    expect(session.income).toEqual(A)
+    expect(session.moreIncome).toEqual([B])
+    expect(session.moreIncome?.[0]?.source).toBe('unemployment')
+    expect(session.moreIncome?.[0]?.repeats).toBe('weekly')
+  })
+
+  it('IA4 setIncomes with one income equals setIncome with it, with no list key', () => {
+    const session = ok(emptySession, { type: 'setIncomes', incomes: [A] }).session
+    expect(session.income).toEqual(A)
+    expect('moreIncome' in session).toBe(false)
+    expect(session).toEqual(ok(emptySession, { type: 'setIncome', income: A }).session)
+  })
+
+  it('IA5 seven incomes are refused with nothing stored, and six are stored', () => {
+    const before = three()
+    expect(rejected(before, { type: 'setIncomes', incomes: [A, B, C, A, B, C, A] })).toEqual({ kind: 'tooManyIncomes' })
+    const six = ok(before, { type: 'setIncomes', incomes: [A, B, C, A, B, C] }).session
+    expect(incomesOf(six)).toEqual([A, B, C, A, B, C])
+  })
+
+  it('IA6 setIncome, clearIncome and an empty setIncomes each replace a list of three', () => {
+    const one = ok(three(), { type: 'setIncome', income: B }).session
+    expect(incomesOf(one)).toEqual([B])
+    expect('moreIncome' in one).toBe(false)
+    const none = ok(three(), { type: 'clearIncome' }).session
+    expect(none.income).toBeNull()
+    expect('moreIncome' in none).toBe(false)
+    const empty = ok(three(), { type: 'setIncomes', incomes: [] }).session
+    expect(empty.income).toBeNull()
+    expect('moreIncome' in empty).toBe(false)
+  })
+
+  it('IA7 a list with one bad income is refused as a whole, naming the item and its rejection', () => {
+    const before = three()
+    expect(rejected(before, { type: 'setIncomes', incomes: [A, B, { ...C, amount: known(-1) }] })).toEqual({
+      kind: 'incomeInvalid',
+      item: 2,
+      because: { kind: 'amountInvalid', field: 'amount' },
+    })
+    expect(rejected(before, { type: 'setIncomes', incomes: [A, { ...B, expectedOn: dayOn('2026-02-30') }] })).toEqual({
+      kind: 'incomeInvalid',
+      item: 1,
+      because: { kind: 'dateInvalid', field: 'expectedOn' },
+    })
+    expect(incomesOf(before)).toEqual([A, B, C])
+    expect(rejected(before, { type: 'setIncome', income: { ...C, amount: known(-1) } })).toEqual({
+      kind: 'amountInvalid',
+      field: 'amount',
+    })
+  })
+
+  it('IA8 the confirmation of any kind is stored as given', () => {
+    const session = ok(emptySession, {
+      type: 'setIncomes',
+      incomes: [{ ...A, source: 'unemployment', confirmed: 'yes' }],
+    }).session
+    expect(session.income).toEqual({ ...A, source: 'unemployment', confirmed: 'yes' })
+  })
+
+  it('IA9 other commands keep the list, and loading an example or clearing ends it', () => {
+    const start = ok(three(), { type: 'setSnapshot', snapshot: snap() }).session
+    const commands: Command[] = [
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 21 },
+      { type: 'setSnapshot', snapshot: snap({ cash: known(100) }) },
+      { type: 'addCost', cost: cost() },
+      {
+        type: 'updateFromToday',
+        asOf: '2026-12-03',
+        snapshot: { time: null, cash: known(500), card: { amount: known(100), access: null } },
+        withdrawals: [],
+        past: [],
+      },
+      { type: 'extendPlan', lengthDays: 30 },
+    ]
+    let session = start
+    for (const command of commands) {
+      session = ok(session, command).session
+      expect(incomesOf(session), command.type).toEqual([A, B, C])
+    }
+    expect(incomesOf(ok(session, { type: 'loadExample', example: 'renee' }).session)).toEqual([])
+    expect('moreIncome' in ok(session, { type: 'loadExample', example: 'dana' }).session).toBe(false)
+    expect('moreIncome' in ok(session, { type: 'clear' }).session).toBe(false)
+  })
+
+  it('IA10 changing one item of three keeps the others and their order', () => {
+    const changed = { ...B, amount: known(9000) }
+    const session = ok(three(), { type: 'setIncomes', incomes: [A, changed, C] }).session
+    expect(incomesOf(session)).toEqual([A, changed, C])
   })
 })

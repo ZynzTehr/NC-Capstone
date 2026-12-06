@@ -23,7 +23,9 @@ import {
   howLongCarriedHeadingOfText,
   howLongHeading,
   howLongNoFigureSheet,
+  incomesOf,
   installmentsInEffect,
+  payMarks,
   planLengthText,
   pocketName,
   returnLineNumbers,
@@ -40,6 +42,7 @@ import {
   type CalendarGrid,
   type ForecastResult,
   type HowLongText,
+  type IncomeExpectation,
   type Installment,
   type LocalDate,
   type MoneyText,
@@ -107,6 +110,10 @@ const COSTS_HEADING = 'Costs and calendar'
 const CALENDAR_CAPTION = 'Money left at the end of each day'
 const PAY_TAG = 'Pay expected, not counted'
 
+/** The incomes the return values hold, in the order printed. */
+const incomesOfValues = (values: ReturnValues): IncomeExpectation[] =>
+  values.income === null ? [] : [values.income, ...(values.moreIncome ?? [])]
+
 /** Everything the three functions read, computed once for a call. */
 type Facts = {
   session: Session
@@ -127,8 +134,8 @@ function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts
   if (values === null || input === null) return null
   const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
   const how = howLong(input)
-  const payOn =
-    session.income !== null && session.income.expectedOn.kind === 'known' ? session.income.expectedOn.date : null
+  // Every pay day of every income. The grid tags those it draws.
+  const payOn = payMarks(incomesOf(session), input.window.start)
   return {
     session,
     values,
@@ -230,11 +237,11 @@ function linesOf(facts: Facts, versions: readonly ContentVersion[], from: Regist
       value: `${dayLabel(plan, w.on)}; cash received ${formatAmount(known(w.cashReceived))}; fee ${formatAmount(w.fee)}`,
     })
   }
-  lines.push({
-    number: '8',
-    label: 'Expected pay',
-    value: values.income === null ? 'None' : describePay(values.income, plan),
-  })
+  // One line 8 for each income, in order, as line 7 is for each withdrawal.
+  if (values.income === null) lines.push({ number: '8', label: 'Expected pay', value: 'None' })
+  for (const income of incomesOfValues(values)) {
+    lines.push({ number: '8', label: 'Expected pay', value: describePay(income, plan) })
+  }
   for (const cost of values.costs) {
     lines.push({ number: String(cost.line), label: cost.label, value: describeCost(cost, plan) })
   }
@@ -332,7 +339,8 @@ function balancesSection(facts: Facts, session: Session): SheetSection {
     const line = withdrawalNotCounted(plan, found.on)
     list.push(row(line.label, text(line.value)))
   }
-  if (values.income !== null) list.push(row('Expected pay, not counted', text(describePay(values.income, plan))))
+  for (const income of incomesOfValues(values))
+    list.push(row('Expected pay, not counted', text(describePay(income, plan))))
   return section('balances', ASSETS_HEADING, [rows(list)])
 }
 
@@ -502,12 +510,9 @@ function applicationSection(facts: Facts, chosen: ApplicationFact[]): SheetSecti
     list.push(row('Card money', text(value)))
   }
   if (chosen.includes('expectedPay')) {
-    list.push(
-      row(
-        'Expected pay, not received',
-        text(values.income === null ? 'None listed' : describePay(values.income, plan)),
-      ),
-    )
+    if (values.income === null) list.push(row('Expected pay, not received', text('None listed')))
+    for (const income of incomesOfValues(values))
+      list.push(row('Expected pay, not received', text(describePay(income, plan))))
   }
   return section('applicationSummary', 'Facts for an official application', [
     paragraph('Money on hand, not income'),

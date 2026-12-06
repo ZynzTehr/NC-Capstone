@@ -100,6 +100,8 @@ export type ReturnValues = {
   cardAccess: CardAccess | null // line 6: null when there is no card
   withdrawals: ReturnWithdrawal[] // line 7: empty when no withdrawal has a line
   income: IncomeExpectation | null // line 8
+  /** The second and later incomes, each on its own line 8 after the first, in order. Absent when there are none. */
+  moreIncome?: IncomeExpectation[]
   costs: ReturnCost[] // lines 9 and on, numbered from 9
   timingRequests?: ReturnTimingRequest[] // absent when the session has no request
   /** One line for each account that exists, checking first, after the cost and request lines and before the action
@@ -108,7 +110,8 @@ export type ReturnValues = {
   actionSummaries?: ReturnAction[] // absent when no record is chosen
 }
 
-export type ReturnError = { line: number; rejection: Rejection }
+/** `item` counts from 0 among the lines that share a number: it is set for an income of a list of two or more. */
+export type ReturnError = { line: number; item?: number; rejection: Rejection }
 export type FromReturnResult = { ok: true; session: Session } | { ok: false; errors: ReturnError[] }
 
 const FIRST_COST_LINE = 9
@@ -292,6 +295,7 @@ export function toReturnValues(session: Session, chosen: ChosenParts = {}): Retu
     cardAccess: hasCard ? snapshot.card.access : null,
     withdrawals: copy(withdrawals),
     income: copy(session.income),
+    ...(session.moreIncome === undefined ? {} : { moreIncome: copy(session.moreIncome) }),
     costs: copy(costs),
     ...(timingRequests.length > 0 ? { timingRequests: copy(timingRequests) } : {}),
     ...(snapshot.bank === undefined ? {} : { bank: copy(snapshot.bank) }),
@@ -493,9 +497,21 @@ export function replayReturnValues(values: ReturnValues): ReturnReplay {
     })
     if (!added.ok) errors.push({ line: 7, rejection: added.rejection })
   }
-  if (values.income !== null) {
+  // One command for the whole list, as Enter sends: setIncome for one income, setIncomes for two or more.
+  const incomes = values.income === null ? [] : [values.income, ...(values.moreIncome ?? [])]
+  if (incomes.length === 1 && values.income !== null) {
     const set = send({ type: 'setIncome', income: copy(values.income) })
     if (!set.ok) errors.push({ line: 8, rejection: set.rejection })
+  } else if (incomes.length > 1) {
+    const set = send({ type: 'setIncomes', incomes: copy(incomes) })
+    if (!set.ok) {
+      const { rejection } = set
+      errors.push(
+        rejection.kind === 'incomeInvalid'
+          ? { line: 8, item: rejection.item, rejection: rejection.because }
+          : { line: 8, rejection },
+      )
+    }
   }
   for (const entry of (values.actionSummaries ?? []).toSorted((a, b) => a.line - b.line)) {
     const { line, ...fields } = entry

@@ -451,6 +451,12 @@
   margin: 0 var(--space-4) var(--space-2);
 }
 
+/* J20 of ticket 54: the later pay days of a month shown as a summary. */
+.summaryPays {
+  margin: 0 var(--space-4) var(--space-2);
+  color: var(--muted-ink);
+}
+
 .summaryRow {
   display: flex;
   flex-wrap: wrap;

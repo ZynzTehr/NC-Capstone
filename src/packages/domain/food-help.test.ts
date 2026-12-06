@@ -11,7 +11,7 @@ import {
   type FoodHelpHint,
   type FoodHelpLimits,
 } from './food-help'
-import type { Amount, BankFunds, CardFunds, DatedCost, DateValue, Session } from './types'
+import type { Amount, BankFunds, CardFunds, DatedCost, DateValue, IncomeExpectation, PayRepeat, Session } from './types'
 
 const LIMITS: FoodHelpLimits = {
   incomeUnderCents: 266_000,
@@ -538,5 +538,63 @@ describe('food help hint', () => {
   test('RR1 the rent line does not need the other parts: Ticket 51 results are unchanged without a rent cost', () => {
     expect(rentThisMonth(session({}))).toBeNull()
     expect(hint(session({ cash: known(40_000) }))).toEqual({ calfresh: 'limitOnly', threeDays: null, shortOn: null })
+  })
+})
+
+const expected = (cents: number | null, on: DateValue, repeats?: PayRepeat): IncomeExpectation => ({
+  amount: cents === null ? unknown : known(cents),
+  expectedOn: on,
+  usableOn: { kind: 'unknown' },
+  method: 'cash',
+  confirmed: 'unknown',
+  ...(repeats === undefined ? {} : { repeats }),
+})
+const withAll = (incomes: IncomeExpectation[]): Session => {
+  const [first, ...more] = incomes
+  const base = session({ income: null })
+  return more.length === 0 ? { ...base, income: first ?? null } : { ...base, income: first ?? null, moreIncome: more }
+}
+
+describe('ticket 54: income this month over every income', () => {
+  const weekly20 = expected(20000, day('2026-12-03'), 'weekly')
+
+  test('IF1 one time, $300 on Day 15: $300, as today', () => {
+    expect(incomeThisMonth(withAll([expected(30000, day('2026-12-15'))]))).toBe(30000)
+  })
+  test('IF2 $200 every week from Day 3: Days 3, 10, 17 and 24 make $800', () => {
+    expect(incomeThisMonth(withAll([weekly20]))).toBe(80000)
+  })
+  test('IF3 $500 every 2 weeks from Day 5: Days 5 and 19 make $1,000', () => {
+    expect(incomeThisMonth(withAll([expected(50000, day('2026-12-05'), 'everyTwoWeeks')]))).toBe(100000)
+  })
+  test('IF4 $900 every month from Day 1: Jan 1 is Day 32, so $900', () => {
+    expect(incomeThisMonth(withAll([expected(90000, day('2026-12-01'), 'monthly')]))).toBe(90000)
+  })
+  test('IF5 IF2 and $120 once on Day 20: $920', () => {
+    expect(incomeThisMonth(withAll([weekly20, expected(12000, day('2026-12-20'))]))).toBe(92000)
+  })
+  test('IF6 IF5 with the one-time amount not known: not known', () => {
+    expect(incomeThisMonth(withAll([weekly20, expected(null, day('2026-12-20'))]))).toBeNull()
+  })
+  test('IF7 $500 once on Day 40 alone is not known; with IF2 added, $800', () => {
+    const late = expected(50000, day('2027-01-09'))
+    expect(incomeThisMonth(withAll([late]))).toBeNull()
+    expect(incomeThisMonth(withAll([late, weekly20]))).toBe(80000)
+  })
+  test('IF8 IF2 and an income whose first pay day is not known: not known', () => {
+    expect(incomeThisMonth(withAll([weekly20, expected(10000, { kind: 'unknown' }, 'weekly')]))).toBeNull()
+  })
+  test('IF9 $100 every week from Fri Nov 27: Days 4, 11, 18 and 25 make $400', () => {
+    expect(incomeThisMonth(withAll([expected(10000, day('2026-11-27'), 'weekly')]))).toBe(40000)
+  })
+  test('IF10 $700 every week from Day 1: Days 1, 8, 15, 22 and 29 make $3,500, at or over the limit', () => {
+    const s = withAll([expected(70000, day('2026-12-01'), 'weekly')])
+    expect(incomeThisMonth(s)).toBe(350000)
+    expect(foodHelpHint(s, CURRENT)?.calfresh ?? null).toBeNull()
+    expect(foodHelpHint(withAll([expected(70000, day('2026-12-01'))]), CURRENT)?.calfresh).toBe('underLimit')
+  })
+  test('IF11 Dana and Renee: not known and not known', () => {
+    expect(incomeThisMonth(danaExampleSession)).toBeNull()
+    expect(incomeThisMonth(reneeExampleSession)).toBeNull()
   })
 })

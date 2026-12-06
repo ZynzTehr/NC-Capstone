@@ -14,6 +14,7 @@ import {
   reneeExampleSession,
 } from './fixtures'
 import { forecast } from './forecast'
+import { incomesOf } from './income'
 import { fromReturnValues, replayReturnValues, returnLineNumbers, toReturnValues } from './return-values'
 import type { ReturnValues } from './return-values'
 import { emptySession } from './session'
@@ -26,6 +27,7 @@ import type {
   CostInput,
   ForecastInput,
   ForecastResult,
+  IncomeExpectation,
   PastAnswerInput,
   Session,
   SnapshotInput,
@@ -1440,5 +1442,148 @@ describe('bank accounts on paper (ticket 46)', () => {
     const checking = fromReturnValues(bad('checking'))
     if (checking.ok) throw new Error('expected errors')
     expect(checking.errors).toEqual([{ line: 10, rejection: { kind: 'amountInvalid', field: 'bank' } }])
+  })
+})
+
+/** The session Continue rebuilds from these values. */
+const rebuiltFrom = (v: ReturnValues): Session => {
+  const result = fromReturnValues(v)
+  if (!result.ok) throw new Error('not rebuilt')
+  return result.session
+}
+
+describe('ticket 54: each income on its own line 8', () => {
+  const W2: IncomeExpectation = {
+    amount: known(20000),
+    expectedOn: { kind: 'known', date: '2026-12-10' },
+    usableOn: { kind: 'known', date: '2026-12-12' },
+    method: 'check',
+    confirmed: 'yes',
+  }
+  const IW2: IncomeExpectation = {
+    amount: known(8000),
+    expectedOn: { kind: 'known', date: '2026-12-04' },
+    usableOn: { kind: 'known', date: '2026-12-05' },
+    method: 'payCard',
+    confirmed: 'unknown',
+    source: 'unemployment',
+    repeats: 'weekly',
+  }
+  const food: CostInput = {
+    label: 'Food',
+    amount: known(1000),
+    schedule: { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+    permitted: 'cash',
+    assigned: 'cash',
+    kind: 'everyday',
+    issuer: 'notApplicable',
+  }
+  const base = (): Session =>
+    run(
+      emptySession,
+      { type: 'setPlan', start: START, lengthDays: 14 },
+      { type: 'setSnapshot', snapshot: snap(known(4000), { kind: 'notApplicable' }) },
+      { type: 'addCost', cost: food },
+    )
+
+  it('IP1 Dana and Renee have no moreIncome key and the same values as before', () => {
+    for (const session of [danaExampleSession, reneeExampleSession]) {
+      const v = requireValues(session)
+      expect('moreIncome' in v).toBe(false)
+      expect(v.income).toEqual(session.income)
+    }
+  })
+
+  it('IP2 two incomes: the first is income, the rest moreIncome, and the cost is still line 9', () => {
+    const v = requireValues(run(base(), { type: 'setIncomes', incomes: [W2, IW2] }))
+    expect(v.income).toEqual(W2)
+    expect(v.moreIncome).toEqual([IW2])
+    expect(v.costs.map((c) => c.line)).toEqual([9])
+  })
+
+  it('IP3 the replay sends one setIncomes with both incomes and rebuilds the same list', () => {
+    const session = run(base(), { type: 'setIncomes', incomes: [W2, IW2] })
+    const replay = replayReturnValues(requireValues(session))
+    expect(replay.commands.filter((c) => c.type === 'setIncomes' || c.type === 'setIncome')).toEqual([
+      { type: 'setIncomes', incomes: [W2, IW2] },
+    ])
+    if (!replay.result.ok) throw new Error('not rebuilt')
+    expect(incomesOf(replay.result.session)).toEqual(incomesOf(session))
+  })
+
+  it('IP4 a lone one-time Social Security income keeps its kind, and no repeat, through paper', () => {
+    const ss: IncomeExpectation = {
+      amount: known(90000),
+      expectedOn: { kind: 'known', date: '2026-12-03' },
+      usableOn: { kind: 'unknown' },
+      method: 'directDeposit',
+      confirmed: 'unknown',
+      source: 'socialSecurity',
+    }
+    const v = requireValues(run(base(), { type: 'setIncome', income: ss }))
+    expect(v.income?.source).toBe('socialSecurity')
+    expect(v.income !== null && 'repeats' in v.income).toBe(false)
+    expect(rebuiltFrom(v).income).toEqual(ss)
+  })
+
+  it('IP5 the same income every month keeps both keys', () => {
+    const ss: IncomeExpectation = {
+      amount: known(90000),
+      expectedOn: { kind: 'known', date: '2026-12-03' },
+      usableOn: { kind: 'unknown' },
+      method: 'directDeposit',
+      confirmed: 'unknown',
+      source: 'socialSecurity',
+      repeats: 'monthly',
+    }
+    expect(rebuiltFrom(requireValues(run(base(), { type: 'setIncome', income: ss }))).income).toEqual(ss)
+  })
+
+  it('IP6 a second income with a bad amount names line 8 and the item, and nothing is stored', () => {
+    const v = {
+      ...requireValues(run(base(), { type: 'setIncome', income: W2 })),
+      moreIncome: [{ ...IW2, amount: known(-1) }],
+    }
+    const result = fromReturnValues(v)
+    expect(result).toEqual({
+      ok: false,
+      errors: [{ line: 8, item: 1, rejection: { kind: 'amountInvalid', field: 'amount' } }],
+    })
+  })
+
+  it('IP7 three incomes move no line number', () => {
+    const bank = { checking: { amount: known(100), counted: true }, savings: { amount: known(200), counted: false } }
+    const withBank = run(
+      base(),
+      { type: 'setSnapshot', snapshot: { ...snap(known(4000), known(0)), bank } },
+      {
+        type: 'addCost',
+        cost: { ...food, label: 'Bus' },
+      },
+    )
+    const none = requireValues(withBank)
+    const three = requireValues(run(withBank, { type: 'setIncomes', incomes: [W2, IW2, W2] }))
+    expect(returnLineNumbers(three)).toEqual(returnLineNumbers(none))
+    expect(returnLineNumbers(three)).toEqual({ timing: [], bank: [11, 12], next: 13 })
+  })
+
+  it('IP10 a lone Pay from a job income paid once is the same with and without the default keys', () => {
+    const plain = run(base(), { type: 'setIncome', income: W2 })
+    const keyed = run(base(), { type: 'setIncome', income: { ...W2, source: 'job', repeats: 'once' } })
+    expect(keyed.income).toEqual(plain.income)
+    expect(requireValues(keyed)).toEqual(requireValues(plain))
+    expect(rebuiltFrom(requireValues(keyed))).toEqual(rebuiltFrom(requireValues(plain)))
+    expect(replayReturnValues(requireValues(keyed)).commands.filter((c) => c.type.endsWith('Income'))).toEqual([
+      { type: 'setIncome', income: W2 },
+    ])
+  })
+
+  it('IP11 three incomes with the second refused: not rebuilt, and the error names its item', () => {
+    const v = { ...requireValues(run(base(), { type: 'setIncomes', incomes: [W2, IW2, W2] })) }
+    const bad = { ...v, moreIncome: [{ ...IW2, expectedOn: { kind: 'known', date: '2026-02-30' } } as const, W2] }
+    const result = fromReturnValues(bad)
+    expect(result.ok).toBe(false)
+    if (result.ok) throw new Error('rebuilt')
+    expect(result.errors).toEqual([{ line: 8, item: 1, rejection: { kind: 'dateInvalid', field: 'expectedOn' } }])
   })
 })

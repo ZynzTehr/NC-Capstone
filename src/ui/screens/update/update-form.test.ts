@@ -14,11 +14,13 @@ import {
   describeMissing,
   emptySession,
   forecast,
+  incomesOf,
   toForecastInput,
   type Amount,
   type CardAccess,
   type Command,
   type ForecastResult,
+  type IncomeExpectation,
   type Rejection,
   type Session,
 } from '../../../packages/domain'
@@ -30,6 +32,7 @@ import {
   newUpdateDraft,
   occurrenceKey,
   openDay,
+  payLinesOf,
   setCardLine,
   setExtend,
   setExtendEnd,
@@ -1133,5 +1136,45 @@ describe('bank accounts on an update (ticket 46)', () => {
     )
     if (result.ok) throw new Error('accepted')
     expect(result.errors).toEqual([{ field: 'bank:checking', message: parseMessage('notANumber') }])
+  })
+})
+
+const PLAN14 = { start: '2026-12-01', lengthDays: 14 } as const
+const unemploymentWeekly: IncomeExpectation = {
+  amount: { kind: 'known', cents: 8000 },
+  expectedOn: { kind: 'known', date: '2026-12-04' },
+  usableOn: { kind: 'known', date: '2026-12-05' },
+  method: 'payCard',
+  confirmed: 'unknown',
+  source: 'unemployment',
+  repeats: 'weekly',
+}
+const jobOnce: IncomeExpectation = {
+  amount: { kind: 'known', cents: 20000 },
+  expectedOn: { kind: 'known', date: '2026-12-10' },
+  usableOn: { kind: 'known', date: '2026-12-12' },
+  method: 'check',
+  confirmed: 'yes',
+}
+
+describe('ticket 54: Update from today and every income', () => {
+  test('IU1 one line for each income, and the line for none', () => {
+    const two = { ...danaExampleSession, income: jobOnce, moreIncome: [unemploymentWeekly] }
+    expect(payLinesOf(two, PLAN14)).toEqual([
+      'Expected pay, not counted: Day: Day 10, Thu Dec 10; Amount: $200; Usable day: Day 12, Sat Dec 12; Method: Check; Confirmed: Yes',
+      "Expected pay, not counted: Day: Day 4, Fri Dec 4; Amount: $80; Usable day: Day 5, Sat Dec 5; Method: Pay card; Confirmed: I don't know; How often: Every week; Kind: Unemployment",
+    ])
+    expect(payLinesOf({ ...danaExampleSession, income: null }, PLAN14)).toEqual(['No expected pay is recorded.'])
+    expect(payLinesOf(danaExampleSession, PLAN14)).toEqual([
+      "Expected pay, not counted: Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
+    ])
+  })
+
+  test('IU2 an update keeps every income as it is', () => {
+    const set = apply(danaExampleSession, { type: 'setIncomes', incomes: [jobOnce, unemploymentWeekly, jobOnce] })
+    if (!set.ok) throw new Error('not stored')
+    const stored = set.session
+    const next = accept(upd({ day: day(3) }), stored)
+    expect(incomesOf(next)).toEqual(incomesOf(stored))
   })
 })

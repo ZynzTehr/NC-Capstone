@@ -1,9 +1,11 @@
 // Unit suite pay-day-calendar: rows PD1 to PD8 and PD11 of ticket 53, and PD10 for the month grid. Day 1 is Tue Dec 1,
 // 2026, and the plan is "I'm not sure" unless a row says otherwise. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
-import { backOnTrackOf } from './back-on-track'
-import { calendarDays, payReachDate } from './calendar-days'
+import { backOnTrackOf, whatIfSeries } from './back-on-track'
+import { calendarDays, lookAheadDays, payReachDate, payReachDates } from './calendar-days'
 import { calendarGrid, gridMonths, type CalendarGrid } from './calendar-grid'
+import { incomesOf, payMarks as payMarksOf } from './income'
+import { laterPaysLine } from './words'
 import { known, run } from './monthly-test-support'
 import { emptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
@@ -317,5 +319,315 @@ describe('the pay day always on the calendar', () => {
     const withPay = calendarDays(inputOf(sessionWith(income())), 'firstShort', null, D58)
     const without = calendarDays(inputOf(sessionWith(null)), 'firstShort', null, null)
     expect(withPay?.slice(0, 56)).toEqual(without?.slice(0, 56))
+  })
+})
+
+// ----- ticket 54: more than one income, and income that repeats -----
+
+/** The money picture's way with every income: the ring, the reach payments, the days drawn and every pay mark. */
+function shownAll(session: Session): Shown & { mark: ReturnType<typeof backOnTrackOf> } {
+  const input = inputOf(session)
+  const through = session.planLengthUnsure ? 'firstShort' : 'plan'
+  const incomes = incomesOf(session)
+  const mark = backOnTrackOf(input, through, incomes)
+  const reach = payReachDates(input, incomes)
+  const days = calendarDays(input, through, mark === null ? null : mark.date, reach)
+  if (days === null) throw new Error('no days')
+  const grid = calendarGrid(
+    input,
+    payMarksOf(incomes, FIRST),
+    (id) => id,
+    through,
+    mark === null ? null : mark.date,
+    reach,
+  )
+  if (grid === null) throw new Error('no grid')
+  return {
+    last: days.at(-1)?.day ?? 0,
+    firstShort:
+      days.find((d) => d.combined.kind !== 'unavailable' && 'cents' in d.combined && d.combined.cents < 0)?.day ?? null,
+    ring: mark === null ? null : mark.date,
+    payMarks: grid.weeks
+      .flat()
+      .filter((c) => c.payExpected)
+      .map((c) => c.date),
+    grid,
+    mark,
+  }
+}
+function withIncomes(incomes: IncomeExpectation[], options: Options = {}): Session {
+  return run(sessionWith(null, options), { type: 'setIncomes', incomes })
+}
+/** The what-if of each drawn day, by its date. */
+function whatIfs(session: Session): Map<string, { cents: number | null; added: number }> {
+  const input = inputOf(session)
+  const through = session.planLengthUnsure ? 'firstShort' : 'plan'
+  const days = calendarDays(input, through)
+  if (days === null) throw new Error('no days')
+  const all = session.planLengthUnsure ? lookAheadDays(input) : days
+  if (all === null) throw new Error('no days')
+  return new Map(
+    whatIfSeries(all, incomesOf(session), false).map((entry) => [
+      entry.date,
+      { cents: entry.cents, added: entry.added },
+    ]),
+  )
+}
+const cents = (value: number): Amount => known(value)
+const D = (n: number): string => {
+  const d = new Date(Date.UTC(2026, 11, n))
+  return d.toISOString().slice(0, 10)
+}
+const repeating = (
+  repeats: 'weekly' | 'everyTwoWeeks' | 'monthly',
+  amount: number,
+  expectedOn: DateValue,
+  usableOn: DateValue,
+): IncomeExpectation => ({ ...income({ amount: cents(amount), expectedOn, usableOn }), repeats })
+const P: Options = { cash: 4000, unsure: false }
+
+describe('ticket 54: the ring with more than one payment', () => {
+  test('IR1 the rows of tickets 43 and 53 pass unedited: this file and back-on-track.test.ts run them', () => {
+    // Every BT and PD row above and in back-on-track.test.ts runs with its own expected values.
+    expect(payReachDate(income(), FIRST)).toBe(D58)
+  })
+
+  test('IR2 two one-time incomes: drawn through Day 66, both marked, the ring on Day 59 adds both', () => {
+    const A = income({ amount: cents(2000), expectedOn: on(D57), usableOn: on(D57) })
+    const B = income({ amount: cents(60000), expectedOn: on('2027-01-28'), usableOn: on('2027-01-28') })
+    const session = withIncomes([A, B])
+    const s = shownAll(session)
+    expect(s.last).toBe(66)
+    expect(s.payMarks).toEqual([D57, '2027-01-28'])
+    expect(whatIfs(session).get(D57)?.cents).toBe(0)
+    expect(whatIfs(session).get(D58)?.cents).toBe(-1000)
+    expect(s.ring).toBe('2027-01-28')
+    expect(s.mark).toMatchObject({ day: 59, whatIf: { kind: 'complete', cents: 58000 }, added: 2 })
+  })
+
+  test('IR3 the second paid into a bank with none counted gives no ring; with checking of $0 counted, the ring of IR2', () => {
+    const A = income({ amount: cents(2000), expectedOn: on(D57), usableOn: on(D57) })
+    const B = income({
+      amount: cents(60000),
+      expectedOn: on('2027-01-28'),
+      usableOn: on('2027-01-28'),
+      method: 'directDeposit',
+    })
+    const none = shownAll(withIncomes([A, B]))
+    expect(none.ring).toBeNull()
+    expect(none.payMarks).toEqual([D57, '2027-01-28'])
+    expect(none.last).toBe(66)
+    const counted = shownAll(withIncomes([A, B], { bank: { checking: { amount: known(0), counted: true } } }))
+    expect(counted.ring).toBe('2027-01-28')
+    expect(counted.mark).toMatchObject({ whatIf: { kind: 'complete', cents: 58000 }, added: 2 })
+  })
+
+  test('IR4 $50 every week from Day 4: drawn through Day 67, ten marks, the ring on Day 60 adds nine payments', () => {
+    const session = withIncomes([repeating('weekly', 5000, on(D(4)), on(D(4)))])
+    const s = shownAll(session)
+    expect(s.last).toBe(67)
+    expect(s.payMarks).toEqual([
+      '2026-12-04',
+      '2026-12-11',
+      '2026-12-18',
+      '2026-12-25',
+      '2027-01-01',
+      '2027-01-08',
+      '2027-01-15',
+      '2027-01-22',
+      '2027-01-29',
+      '2027-02-05',
+    ])
+    const series = whatIfs(session)
+    for (let day = 1; day <= 67; day++) {
+      const date = new Date(Date.UTC(2026, 11, day)).toISOString().slice(0, 10)
+      expect(series.get(date)?.cents ?? -1, date).toBeGreaterThanOrEqual(0)
+    }
+    expect(s.ring).toBe('2027-01-29')
+    expect(s.mark).toMatchObject({ day: 60, whatIf: { kind: 'complete', cents: 40000 }, added: 9 })
+    // Question 1 of the ticket: on the first short day itself the what-if is +$390, with eight payments added.
+    expect(series.get('2027-01-25')).toEqual({ cents: 39000, added: 8 })
+  })
+
+  test('IR5 the first amount "I do not know": the ring on Day 59 adds the one known payment and is partial', () => {
+    const A = income({ amount: { kind: 'unknown' }, expectedOn: on(D57), usableOn: on(D57) })
+    const B = income({ amount: cents(60000), expectedOn: on('2027-01-28'), usableOn: on('2027-01-28') })
+    const s = shownAll(withIncomes([A, B]))
+    expect(s.ring).toBe('2027-01-28')
+    expect(s.mark?.day).toBe(59)
+    expect(s.mark?.whatIf).toEqual({ kind: 'partial', cents: 56000, missing: [] })
+    // One payment added reads as one: the key is absent, as on a ring of one income.
+    expect(s.mark?.added ?? 1).toBe(1)
+    expect(s.mark?.amountNotKnown).toBe(true)
+  })
+
+  test('IR12 a later income that cannot ring still draws its pay day, and the first must then hold through it', () => {
+    // First short day Day 56. $100 on Day 57 holds for the seven days after it, and is short again from Day 66.
+    const A = income({ amount: cents(10000), expectedOn: on(D57), usableOn: on(D57) })
+    const alone = shownAll(withIncomes([A]))
+    expect(alone.last).toBe(64)
+    expect(alone.ring).toBe(D57)
+    expect(alone.mark?.whatIf).toEqual({ kind: 'complete', cents: 8000 })
+    // A second income on Day 100, Wed Mar 10, with no amount, or paid into a bank that is not counted, is drawn with
+    // its seven days. The ring is judged through every drawn day, and $100 does not hold through Day 107: no ring.
+    const D100 = '2027-03-10'
+    const noAmount = income({ amount: { kind: 'unknown' }, expectedOn: on(D100), usableOn: on(D100) })
+    const toBank = income({ amount: cents(500000), expectedOn: on(D100), usableOn: on(D100), method: 'directDeposit' })
+    for (const B of [noAmount, toBank]) {
+      const session = withIncomes([A, B])
+      const s = shownAll(session)
+      expect(s.last).toBe(107)
+      expect(s.payMarks).toEqual([D57, D100])
+      expect(whatIfs(session).get('2027-02-04')?.cents).toBe(-1000)
+      expect(s.ring).toBeNull()
+    }
+  })
+
+  test('IR13 with no payment on or after the first short day, the reach is the latest payment day, not the last listed', () => {
+    // Short on Day 176, Tue May 25. Paid on the 1st of each month and usable 53 days later: the payment of Apr 1 is
+    // usable Mon May 24, Day 175, and the payment of May 1 is usable after Day 180, so its day is May 1.
+    const session = withIncomes([repeating('monthly', 5000, on('2026-12-01'), on('2027-01-23'))], { cash: 175000 })
+    expect(payReachDates(inputOf(session), incomesOf(session))).toEqual(['2027-05-24'])
+    const s = shownAll(session)
+    expect(s.firstShort).toBe(176)
+    expect(s.last).toBe(180)
+    expect(s.ring).toBeNull()
+  })
+
+  test('IR6 a plan of 14 days, $80 every week from Day 6: marks on Dec 6 and 13, the ring on Day 6', () => {
+    const session = withIncomes([repeating('weekly', 8000, on(D(6)), on(D(6)))], P)
+    const s = shownAll(session)
+    expect(s.firstShort).toBe(5)
+    expect(s.payMarks).toEqual([D(6), D(13)])
+    expect(s.ring).toBe(D(6))
+    expect(s.mark?.whatIf).toEqual({ kind: 'complete', cents: 6000 })
+    expect(whatIfs(session).get(D(12))?.cents).toBe(0)
+    expect(whatIfs(session).get(D(13))?.cents).toBe(7000)
+  })
+
+  test('IR7 the same income paid once: no ring, the what-if is −$10 on Day 13, one mark', () => {
+    const session = withIncomes([income({ amount: cents(8000), expectedOn: on(D(6)), usableOn: on(D(6)) })], P)
+    const s = shownAll(session)
+    expect(s.ring).toBeNull()
+    expect(whatIfs(session).get(D(13))?.cents).toBe(-1000)
+    expect(s.payMarks).toEqual([D(6)])
+  })
+
+  test('IR8 usable a day after each pay day: the payments count from Day 7 and Day 14, and the ring is on Day 14', () => {
+    const session = withIncomes([repeating('weekly', 8000, on(D(6)), on(D(7)))], P)
+    const s = shownAll(session)
+    expect(whatIfs(session).get(D(13))?.cents).toBe(-1000)
+    expect(s.ring).toBe(D(14))
+    expect(s.mark?.whatIf).toEqual({ kind: 'complete', cents: 6000 })
+    expect(s.payMarks).toEqual([D(6), D(13)])
+  })
+
+  test('IR10 usable two days before each pay day: the pay days are the days, as IR6', () => {
+    const s = shownAll(withIncomes([repeating('weekly', 8000, on(D(6)), on(D(4)))], P))
+    expect(s.payMarks).toEqual([D(6), D(13)])
+    expect(s.ring).toBe(D(6))
+    expect(s.mark?.whatIf).toEqual({ kind: 'complete', cents: 6000 })
+  })
+
+  test('IR11 short on Day 177, $50 every week usable 3 days after: the ring on Day 179 adds all 26 payments', () => {
+    const session = withIncomes([repeating('weekly', 5000, on(D(4)), on(D(7)))], { cash: 176000 })
+    const s = shownAll(session)
+    expect(s.firstShort).toBe(177)
+    expect(s.ring).toBe('2027-05-28')
+    expect(s.mark).toMatchObject({ day: 179, whatIf: { kind: 'complete', cents: 127000 }, added: 26 })
+    expect(s.last).toBe(180)
+  })
+})
+
+describe('ticket 54: the calendar with more than one payment', () => {
+  test('IC1 IR6: Dec 6 and Dec 13 carry one pay mark each, and Dec 6 carries the ring', () => {
+    const { grid } = shownAll(withIncomes([repeating('weekly', 8000, on(D(6)), on(D(6)))], P))
+    const dec6 = grid.weeks.flat().find((c) => c.date === D(6))
+    const dec13 = grid.weeks.flat().find((c) => c.date === D(13))
+    expect([dec6?.payExpected, dec6?.payCount, dec13?.payExpected, dec13?.payCount]).toEqual([true, 1, true, 1])
+    expect(dec6?.name.startsWith('Day 6, Sun Dec 6, money left −$20')).toBe(true)
+    expect(dec6?.name).toContain(', pay expected, not counted, back on track if my income arrives')
+  })
+
+  test('IC2 a one-time income and a weekly one both paid on Dec 6: the cell names two incomes', () => {
+    const A = income({ amount: cents(10000), expectedOn: on(D(6)), usableOn: on(D(6)) })
+    const B = repeating('weekly', 8000, on(D(6)), on(D(6)))
+    const { grid } = shownAll(withIncomes([A, B], P))
+    const dec6 = grid.weeks.flat().find((c) => c.date === D(6))
+    const dec13 = grid.weeks.flat().find((c) => c.date === D(13))
+    expect(dec6?.payCount).toBe(2)
+    expect(dec6?.name).toContain(', pay expected from 2 incomes, not counted')
+    expect(dec13?.name).toContain(', pay expected, not counted')
+    expect(dec13?.name).not.toContain('from 2 incomes')
+  })
+
+  test('IC3 never short with a weekly income: 26 marks, December a grid month, later months list their pay days', () => {
+    const s = shownAll(withIncomes([repeating('weekly', 5000, on(D(4)), unknownDay)], { cash: 400000 }))
+    expect(s.last).toBe(180)
+    expect(s.payMarks).toHaveLength(26)
+    const months = gridMonths(s.grid)
+    expect(months.map((m) => m.holdsPayMark)).toEqual([true, false, false, false, false, false])
+    expect(laterPaysLine(months[1]?.laterPays ?? [])).toBe(
+      'Pay expected, not counted: Fri Jan 1, Fri Jan 8, Fri Jan 15, Fri Jan 22, Fri Jan 29',
+    )
+    expect(laterPaysLine(months[2]?.laterPays ?? [])).toBe(
+      'Pay expected, not counted: Fri Feb 5, Fri Feb 12, Fri Feb 19, Fri Feb 26',
+    )
+    expect(months[0]?.laterPays).toEqual(['2026-12-11', '2026-12-18', '2026-12-25'])
+  })
+
+  test('IC4 IR4: January holds the first short day, a pay day and the ring; December holds the first pay day', () => {
+    const months = gridMonths(shownAll(withIncomes([repeating('weekly', 5000, on(D(4)), on(D(4)))])).grid)
+    expect(months.map((m) => [m.key, m.holdsPayMark, m.holdsFirstShort])).toEqual([
+      ['2026-12', true, false],
+      ['2027-01', true, true],
+      ['2027-02', false, false],
+    ])
+  })
+
+  test('IC5 IR6 with the first pay day "I do not know": no mark and no ring', () => {
+    const s = shownAll(withIncomes([repeating('weekly', 8000, unknownDay, on(D(6)))], P))
+    expect(s.payMarks).toEqual([])
+    expect(s.ring).toBeNull()
+  })
+
+  test('IC6 a plan of 14 days with a pay day on Day 20: Days 1 to 14, no mark and no ring', () => {
+    const s = shownAll(withIncomes([repeating('weekly', 8000, on(D(20)), on(D(20)))], P))
+    expect(s.last).toBe(14)
+    expect(s.payMarks).toEqual([])
+    expect(s.ring).toBeNull()
+  })
+
+  test('IC7 a weekly income from Fri Nov 27: Dec 4 is the first drawn pay day, and no month is opened by a later one', () => {
+    const s = shownAll(withIncomes([repeating('weekly', 5000, on('2026-11-27'), unknownDay)], { cash: 400000 }))
+    expect(s.payMarks[0]).toBe('2026-12-04')
+    expect(s.payMarks).not.toContain('2026-11-27')
+    expect(gridMonths(s.grid).every((m) => !m.holdsPayMark)).toBe(true)
+  })
+
+  test('a lone one-time income gives the pay marks and the reach it gave before', () => {
+    for (const pay of [income(), income({ usableOn: on('2027-05-31') }), income({ expectedOn: unknownDay })]) {
+      const session = sessionWith(pay)
+      expect(shownAll(session)).toEqual({ ...shown(session), mark: backOnTrackOf(inputOf(session), 'firstShort', pay) })
+    }
+  })
+})
+
+describe('ticket 54: an update from today keeps every income', () => {
+  test('IU3 counted again on Day 8: the payment of Day 6 is not drawn or added, and the ring is on Day 13', () => {
+    const before = withIncomes([repeating('weekly', 8000, on(D(6)), on(D(6)))], P)
+    const after = run(before, {
+      type: 'updateFromToday',
+      asOf: D(8),
+      snapshot: { time: null, cash: known(2000), card: { amount: { kind: 'notApplicable' }, access: null } },
+      withdrawals: [],
+      past: [],
+    })
+    expect(incomesOf(after)).toEqual(incomesOf(before))
+    const s = shownAll(after)
+    expect(s.firstShort).toBe(10)
+    expect(s.payMarks).toEqual([D(13)])
+    expect(s.ring).toBe(D(13))
+    expect(s.mark?.whatIf).toEqual({ kind: 'complete', cents: 4000 })
   })
 })

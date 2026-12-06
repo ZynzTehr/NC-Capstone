@@ -6,7 +6,6 @@ import {
   addDays,
   cardAccessWords,
   dayLabel,
-  describePay,
   MAX_PLAN_DAYS,
   planWindow,
   reflectedWords,
@@ -34,6 +33,7 @@ import { errorSummary } from '../enter/entry-form'
 import {
   extendedLength,
   newUpdateDraft,
+  payLinesOf,
   planLimitLabel,
   setCardLine,
   setExtend,
@@ -125,7 +125,6 @@ export function Update(): ReactElement {
   // request, so the line about a request is not shown for it.
   const isMonthly = (costId: string): boolean =>
     session.costs.some((c) => c.id === costId && c.schedule.kind === 'monthly')
-  const { income } = session
 
   const review = (): void => {
     const result = submitUpdate(draft, session)
@@ -437,7 +436,9 @@ export function Update(): ReactElement {
 
       <Section id="pay" heading={updateWords.payHeading}>
         <p>{updateWords.payStep}</p>
-        <p>{income === null ? updateWords.payNone : updateWords.payRecorded(describePay(income, plan))}</p>
+        {payLinesOf(session, plan).map((line, index) => (
+          <p key={`${index}-${line}`}>{line}</p>
+        ))}
       </Section>
 
       <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>

@@ -59,6 +59,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The kind above an income's lines when two or more are listed (ticket 54). */
+.payHeading {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-h3);
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
