@@ -8,29 +8,28 @@ import { calendarHasMonthly, moneyPicture } from './money-picture'
 const calendarOf = (cost: ReturnType<typeof rentInput>) => moneyPicture(sessionOf(100000, [cost]))?.calendar ?? null
 const words = (flags: Parameters<typeof keyEntries>[0]) => keyEntries(flags).map((entry) => entry.word)
 
+const drawn = { short: true, firstShort: true, pay: false, oneOff: true, backOnTrack: false }
+
 describe('the key of the calendar and a monthly cost', () => {
   test('with a monthly line the entry reads Cost due that day, and keeps its mark', () => {
-    expect(words({ pay: false, backOnTrack: false, monthly: true })).toEqual([
-      'First short day',
-      'Short',
-      'Cost due that day',
-    ])
-    expect(keyEntries({ pay: false, backOnTrack: false, monthly: true }).at(-1)?.mark).toBe('oneOff')
+    expect(words({ ...drawn, monthly: true })).toEqual(['Short', 'First short day', 'Cost due that day'])
+    expect(keyEntries({ ...drawn, monthly: true }).at(-1)?.mark).toBe('oneOff')
     expect(findBannedPhrases('Cost due that day')).toEqual([])
   })
 
   test('with only one-off costs it reads One-off cost, as before', () => {
-    expect(words({ pay: false, backOnTrack: false, monthly: false })).toEqual([
-      'First short day',
+    expect(words({ ...drawn, monthly: false })).toEqual(['Short', 'First short day', 'One-off cost'])
+    expect(words({ ...drawn, pay: true })).toEqual([
       'Short',
-      'One-off cost',
-    ])
-    expect(words({ pay: true, backOnTrack: false })).toEqual([
       'First short day',
-      'Short',
       'Pay expected, not counted',
       'One-off cost',
     ])
+  })
+
+  test('a mark that is not drawn has no line, and a calendar with no mark has no key', () => {
+    expect(words({ ...drawn, short: false, firstShort: false, oneOff: false })).toEqual([])
+    expect(words({ ...drawn, oneOff: false })).toEqual(['Short', 'First short day'])
   })
 
   test('the picture says whether a drawn day lists a monthly cost', () => {

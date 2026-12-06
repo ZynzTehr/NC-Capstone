@@ -2,32 +2,32 @@
 // The month calendar of the money picture: a real table, one button a day, one Tab stop and the arrow keys. When its
 // cells cannot hold their figures at the width or text size in use, the screen shows the list instead.
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { addDays, type GridCell } from '../../../packages/domain'
+import { addDays, monthName, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
-import { keyEntries } from './calendar-key'
+import { keyEntries, type KeyFlags } from './calendar-key'
 import { DEBITS, MONEY_AVAILABLE, MONEY_LEFTOVER } from './day-panel'
 import type { MoneyPicture, MonthSummary, PictureMonth } from './money-picture'
 
 const LARGE_TEXT_PX = 24
 export const LEGEND_ID = 'money-calendar-legend'
 const WEEKDAYS = [
-  ['Sun', 'Sunday'],
-  ['Mon', 'Monday'],
-  ['Tue', 'Tuesday'],
-  ['Wed', 'Wednesday'],
-  ['Thu', 'Thursday'],
-  ['Fri', 'Friday'],
-  ['Sat', 'Saturday'],
+  ['Sun', 'Sunday', 'S'],
+  ['Mon', 'Monday', 'M'],
+  ['Tue', 'Tuesday', 'T'],
+  ['Wed', 'Wednesday', 'W'],
+  ['Thu', 'Thursday', 'T'],
+  ['Fri', 'Friday', 'F'],
+  ['Sat', 'Saturday', 'S'],
 ] as const
 
-/** `pay` is true when a day the calendar draws has expected pay, and `backOnTrack` when one carries the what-if ring:
- *  the only times the key has a line about them. */
-export function CalendarKey(props: { pay: boolean; backOnTrack: boolean; monthly: boolean }): ReactElement {
+export function CalendarKey(props: KeyFlags): ReactElement | null {
+  const entries = keyEntries(props)
+  if (entries.length === 0) return null
   return (
     <ul className={styles.key} aria-label="Key to the calendar">
-      {keyEntries(props).map(({ word, mark }) => (
+      {entries.map(({ word, mark }) => (
         <li key={word}>
           <span className={`${styles.swatch} ${styles[mark]}`} aria-hidden="true" />
           {word}
@@ -37,79 +37,118 @@ export function CalendarKey(props: { pay: boolean; backOnTrack: boolean; monthly
   )
 }
 
-function cellClass(cell: GridCell, selected: boolean): string {
+function cellClass(cell: GridCell, selected: boolean, plain: boolean): string {
   const parts = [styles.cell]
   if (cell.kind !== 'day') parts.push(styles.muted)
+  else parts.push(styles.day)
+  if (plain) parts.push(styles.plain)
   if (cell.short) parts.push(styles.short)
   if (cell.firstShort) parts.push(styles.firstShort)
   if (cell.payExpected) parts.push(styles.pay)
+  if (cell.payExpected && cell.short) parts.push(styles.tall)
   if (cell.backOnTrack) parts.push(styles.hasRing)
+  if (cell.planEnd) parts.push(styles.planEnd)
   if (selected) parts.push(styles.selected)
   return parts.join(' ')
 }
 
-function CellBody(props: { cell: GridCell }): ReactElement {
-  const { cell } = props
-  // A plain day, with no one-off cost and not short, centers its figure in the space under the date.
+/** A day with no one-off or monthly cost and not short: its figure sits in the middle of the card. */
+const isPlain = (cell: GridCell): boolean =>
+  cell.kind === 'day' && cell.oneOff.length === 0 && cell.monthly.length === 0 && !cell.short
+
+const SHORT_WORD = ' short'
+
+/** A known cost's line split into its name and its amount, so a long name can be cut short and the amount, a money figure,
+ *  never is. A line with an amount that is not known is not split: it is one line, cut short with an ellipsis as a whole. */
+function splitCost(text: string): { name: string; amount: string } | null {
+  const known = /^(.*?) ([\u2212]\$[^ ]+)$/.exec(text)
+  if (known?.[1] !== undefined && known[2] !== undefined) return { name: known[1], amount: known[2] }
+  return null
+}
+
+function CostLine(props: { text: string }): ReactElement {
+  const parts = splitCost(props.text)
+  if (parts === null) return <span className={styles.oneOffWhole}>{props.text}</span>
+  return (
+    <span className={styles.oneOffText}>
+      <span className={styles.oneOffName}>{parts.name}</span>
+      <span className={styles.oneOffAmount} data-fit="">
+        {parts.amount}
+      </span>
+    </span>
+  )
+}
+
+/** A day's date as the grid wrote it, with the month in front only when it has none: the first of a month already reads
+ *  "Nov 1". */
+const withMonth = (cell: GridCell): string =>
+  /^\d+$/.test(cell.dateText) ? `${monthName(cell.date)} ${cell.dateText}` : cell.dateText
+
+/** `dayNumber` is "Day N" on the first plan day of a week; `monthPrefix` puts the month on the first day of the grid when it
+ *  is outside the plan. */
+function CellBody(props: { cell: GridCell; dayNumber: string | null; monthPrefix: boolean }): ReactElement {
+  const { cell, dayNumber, monthPrefix } = props
   const listed = [...cell.oneOff, ...cell.monthly]
-  const plain = cell.kind === 'day' && listed.length === 0 && !cell.short
+  // The figure of a short day reads "−$7 short": the figure on its line, the word on the next, so the word never wraps.
+  const short = cell.short && cell.figure !== null && cell.figure.figure.endsWith(SHORT_WORD)
+  const money =
+    cell.figure === null || !short
+      ? cell.figure
+      : { ...cell.figure, figure: cell.figure.figure.slice(0, -SHORT_WORD.length) }
   return (
     <span className={styles.inner} data-cell-inner="" aria-hidden={cell.kind === 'day' ? true : undefined}>
-      {cell.firstShort && !cell.backOnTrack ? <Ring className={styles.ringDate} /> : null}
-      <span className={styles.date} data-cell-date="">
-        {/* On the back-on-track day the date is the green ring's pill, so the pencil goes round the pill, from its box. */}
-        {cell.firstShort && cell.backOnTrack ? <Ring className={styles.ringPill} /> : null}
-        {cell.dateText}
+      <span className={styles.top}>
+        <span className={styles.date} data-cell-date="" data-fit="">
+          {monthPrefix ? withMonth(cell) : cell.dateText}
+        </span>
+        {dayNumber === null ? null : <span className={styles.dayNumber}>{dayNumber}</span>}
       </span>
       {listed.length > 0 ? (
         // Under the date, with a line between the label and the figure. The button's name already says the same words.
         <>
           <span className={styles.oneOff}>
             {listed.map((text) => (
-              <span key={text} className={styles.oneOffText}>
-                {text}
-              </span>
+              <CostLine key={text} text={text} />
             ))}
           </span>
           <span className={styles.rule} data-one-off-rule="" />
         </>
       ) : null}
-      <span className={plain ? `${styles.middle} ${styles.centered}` : styles.middle} data-cell-middle="">
-        {cell.figure === null ? null : (
-          <span className={styles.figure}>
-            {cell.firstShort ? <Ring className={styles.ringFigure} /> : null}
-            <DaggerFigure money={cell.figure} className={styles.figureText} />
+      {money === null ? null : (
+        <span className={styles.middle} data-cell-middle="">
+          {cell.firstShort ? <Ring /> : null}
+          <span data-fit="">
+            <DaggerFigure money={money} className={styles.figureText} />
           </span>
-        )}
-        {cell.payExpected ? (
-          <span className={styles.tag}>
-            Pay<span className={styles.sr}> expected, not counted</span>
-          </span>
-        ) : null}
-      </span>
+          {short ? (
+            <span className={styles.word} data-fit="">
+              short
+            </span>
+          ) : null}
+        </span>
+      )}
+      {cell.payExpected ? (
+        <span className={styles.tag} data-fit="" data-pay-chip="">
+          <span className={styles.tagLong}>Pay expected, not counted</span>
+          <span className={styles.tagShort}>Pay, not counted</span>
+          <span className={styles.tagTiny}>Pay</span>
+        </span>
+      ) : null}
+      {cell.planEnd ? <span className={styles.endBar}>Plan ends</span> : null}
     </span>
   )
 }
 
-/** The pencil ring of the first short day, as in the redesign mockup (ticket 55). It is drawn on top of the hatch, the
- *  double border and the word short, which say the same without colour, and it is hidden from assistive technology: the
- *  day's name already says first short day. From 64em it goes round the figure, as the mockup draws it. Below 64em the
- *  word short fills a day 44 pixels wide, so the ring goes round the date instead, and round the green ring when the
- *  day is also the back-on-track day. The cell draws both and its style shows one. Each loop runs along the edges of its box and is a rounded oblong, not an oval, so its corners stay clear
- *  of the letters inside it. */
-function Ring(props: { className: string | undefined }): ReactElement {
+/** The pencil ring of the first short day, the mockup's hand-drawn loop round the figure and the word, spilling past the
+ *  cell. It is drawn on top of the hatch, the double border and the word short, which say the same without colour, and it
+ *  is hidden from assistive technology: the day's name already says first short day. */
+function Ring(): ReactElement {
   return (
-    <svg
-      className={props.className}
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <svg className={styles.ring} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <path
         className={styles.ringPath}
         pathLength={1}
-        d="M30 2 C 52 0.5, 72 1, 80 1.5 C 92 2.5, 99 10, 99 24 C 99.5 45, 99.5 60, 98.5 76 C 97.5 91, 90 98.5, 76 98.5 C 56 99.5, 42 99.5, 24 98.5 C 10 97.5, 1 90, 1 75 C 0.5 56, 0.5 42, 1.5 24 C 2.5 10, 11 2.5, 26 2 C 36 1.5, 44 0.5, 52 0.5"
+        d="M18 8 C 48 -2, 90 4, 97 30 C 104 60, 90 94, 54 98 C 20 102, 0 82, 3 52 C 5 30, 12 14, 36 6"
       />
     </svg>
   )
@@ -150,6 +189,7 @@ export const MORE_INFO = 'More info'
 export const LESS_INFO = 'Less info'
 export const RANGE_WORDS = 'Assets can cover'
 export const MONTH_BAR = 'Months the calendar covers'
+const PLAN_ENDS_NAME = ', plan ends'
 
 /** The month a date is in, as 'YYYY-MM'. */
 const monthOfDate = (date: string | null): string | null => (date === null ? null : date.slice(0, 7))
@@ -224,12 +264,17 @@ export function Calendar(props: {
     const root = wrapper.current
     if (root === null) return
     const rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-    // A cell that needs more room than it has: its content is wider than the cell. A one-off label is one line cut short
-    // with an ellipsis, so it counts here but never widens the cell. Every month counts, the months shown as a summary
-    // too (each is laid out off screen), so opening a month never changes the answer.
-    const crowded = [...root.querySelectorAll<HTMLElement>('[data-cell-inner]')].some(
-      (element) => element.scrollWidth > element.clientWidth + 1,
-    )
+    // A cell that needs more room than it has: the date, the figure, the word short or the Pay chip reaches past the cell's
+    // inside. A one-off cost's name, or a whole line whose amount is not known, is cut short with an ellipsis, so it never
+    // widens the cell, but a known amount is a figure and is never cut, so it counts. The pencil ring spills by design. Every month counts, the months shown as a summary too (each is laid out off screen),
+    // so opening a month never changes the answer.
+    const crowded = [...root.querySelectorAll<HTMLElement>('[data-cell-inner]')].some((inner) => {
+      const box = inner.getBoundingClientRect()
+      return [...inner.querySelectorAll<HTMLElement>('[data-fit]')].some((part) => {
+        const rect = part.getBoundingClientRect()
+        return rect.width > 0 && (rect.right > box.right + 1 || rect.left < box.left - 1)
+      })
+    })
     // At 150 percent text or more a cell would hold a figure only in a few lines of very large type: the list reads better.
     const large = rootPx >= LARGE_TEXT_PX
     onFit(!crowded && !large, root.contains(document.activeElement))
@@ -274,65 +319,90 @@ export function Calendar(props: {
     return month.dates[0]
   }
 
-  const grid = (month: PictureMonth, caption: ReactNode): ReactElement => {
+  const grid = (month: PictureMonth, caption: ReactNode, name: string): ReactElement => {
     const active = stopOf(month)
+    // Each plan day inks in 14 milliseconds after the one before it, from the first plan day of the grid.
+    let drawn = 0
     return (
       <table
         className={styles.table}
+        aria-label={name}
         aria-describedby={picture.legend.length > 0 ? LEGEND_ID : undefined}
         data-month-grid={month.key}
       >
         {caption}
         <thead>
           <tr>
-            {WEEKDAYS.map(([short, long]) => (
+            {WEEKDAYS.map(([short, long, initial]) => (
               <th key={short} scope="col" className={styles.weekday}>
-                <abbr title={long}>{short}</abbr>
+                <span className={styles.full} aria-hidden="true">
+                  {short}
+                </span>
+                <span className={styles.sr}>{long}</span>
+                <span className={styles.initial} aria-hidden="true">
+                  {initial}
+                </span>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {month.weeks.map((week) => (
-            <tr key={week[0]?.date}>
-              {week.map((cell) => (
-                <td key={cell.date} className={cellClass(cell, cell.kind === 'day' && cell.date === selected)}>
-                  {cell.kind === 'day' ? (
-                    <button
-                      type="button"
-                      className={styles.button}
-                      ref={(element) => {
-                        if (element === null) refs.current.delete(cell.date)
-                        else refs.current.set(cell.date, element)
-                      }}
-                      tabIndex={hidden ? -1 : cell.date === active ? 0 : -1}
-                      onClick={() => {
-                        setMoved(null)
-                        onSelect(cell.date)
-                      }}
-                      onBlur={(event) => {
-                        if (!event.currentTarget.closest('table')?.contains(event.relatedTarget)) setMoved(null)
-                      }}
-                      onKeyDown={(event) => {
-                        const target = moveTo(month.weeks, cell.date, event.key)
-                        if (target === null) return
-                        event.preventDefault()
-                        setMoved(target)
-                        refs.current.get(target)?.focus()
-                      }}
+          {month.weeks.map((week, weekIndex) => {
+            // "Day N" stands on the first plan day of each week, the first of them being Day 1 when the week begins mid-week.
+            const firstDay = week.findIndex((cell) => cell.kind === 'day')
+            return (
+              <tr key={week[0]?.date}>
+                {week.map((cell, index) => {
+                  const own = cell.kind === 'day' && cell.date === selected
+                  const dayNumber = index === firstDay && cell.day !== null ? `Day ${cell.day}` : null
+                  const monthPrefix = weekIndex === 0 && index === 0 && cell.kind !== 'day'
+                  const delay = cell.kind === 'day' ? drawn++ : 0
+                  return (
+                    <td
+                      key={cell.date}
+                      className={cellClass(cell, own, isPlain(cell))}
+                      ref={(element) => element?.style.setProperty('--i', String(delay))}
                     >
-                      <span className={styles.sr}>{cell.name}</span>
-                      <CellBody cell={cell} />
-                    </button>
-                  ) : (
-                    <div className={styles.plainCell}>
-                      <CellBody cell={cell} />
-                    </div>
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
+                      {cell.kind === 'day' ? (
+                        <button
+                          type="button"
+                          className={styles.button}
+                          ref={(element) => {
+                            if (element === null) refs.current.delete(cell.date)
+                            else refs.current.set(cell.date, element)
+                          }}
+                          tabIndex={hidden ? -1 : cell.date === active ? 0 : -1}
+                          onClick={() => {
+                            setMoved(null)
+                            onSelect(cell.date)
+                          }}
+                          onBlur={(event) => {
+                            if (!event.currentTarget.closest('table')?.contains(event.relatedTarget)) setMoved(null)
+                          }}
+                          onKeyDown={(event) => {
+                            const target = moveTo(month.weeks, cell.date, event.key)
+                            if (target === null) return
+                            event.preventDefault()
+                            setMoved(target)
+                            refs.current.get(target)?.focus()
+                          }}
+                        >
+                          <span className={styles.sr}>
+                            {cell.planEnd ? `${cell.name}${PLAN_ENDS_NAME}` : cell.name}
+                          </span>
+                          <CellBody cell={cell} dayNumber={dayNumber} monthPrefix={false} />
+                        </button>
+                      ) : (
+                        <div className={styles.plainCell}>
+                          <CellBody cell={cell} dayNumber={null} monthPrefix={monthPrefix} />
+                        </div>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     )
@@ -382,7 +452,11 @@ export function Calendar(props: {
         </div>
         <div id={bodyId}>
           {open ? (
-            grid(month, <caption className={styles.sr}>{`${picture.calendarHeading}, ${month.heading}`}</caption>)
+            grid(
+              month,
+              <caption className={styles.sr}>{month.heading}</caption>,
+              `${picture.calendarHeading}, ${month.heading}`,
+            )
           ) : month.summary === null ? null : (
             <MonthFigures summary={month.summary} laterPays={month.laterPays} />
           )}
@@ -435,7 +509,11 @@ export function Calendar(props: {
       ) : null}
       {multi
         ? monthBlock(shown)
-        : grid(first, <caption className={styles.caption}>{`${picture.calendarHeading}, ${ends.first}`}</caption>)}
+        : grid(
+            first,
+            <caption className={styles.caption}>{ends.first}</caption>,
+            `${picture.calendarHeading}, ${ends.first}`,
+          )}
       {measured.length === 0 ? null : (
         <div className={styles.measureOnly} aria-hidden="true">
           {measured.map((month) => (
@@ -444,9 +522,9 @@ export function Calendar(props: {
                 {month.weeks.map((week) => (
                   <tr key={week[0]?.date}>
                     {week.map((cell) => (
-                      <td key={cell.date} className={cellClass(cell, false)}>
+                      <td key={cell.date} className={cellClass(cell, false, isPlain(cell))}>
                         <div className={cell.kind === 'day' ? styles.button : styles.plainCell}>
-                          <CellBody cell={cell} />
+                          <CellBody cell={cell} dayNumber={null} monthPrefix={false} />
                         </div>
                       </td>
                     ))}
@@ -466,7 +544,7 @@ export function DayList(props: { picture: MoneyPicture }): ReactElement {
   const { picture } = props
   return (
     <table className={styles.list}>
-      <caption className={styles.caption}>{picture.calendarHeading}</caption>
+      <caption className={styles.sr}>{picture.calendarHeading}</caption>
       <thead>
         <tr>
           <th scope="col">Day</th>
@@ -477,7 +555,7 @@ export function DayList(props: { picture: MoneyPicture }): ReactElement {
       </thead>
       <tbody>
         {picture.listDays.map((day) => (
-          <tr key={day.label}>
+          <tr key={day.label} className={day.money.figure.endsWith(SHORT_WORD) ? styles.shortRow : undefined}>
             <th scope="row" className={styles.dayCell}>
               {day.label}
             </th>

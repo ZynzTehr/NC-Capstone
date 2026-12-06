@@ -3,3 +3,21 @@
   margin: 0 0 var(--space-3);
   color: var(--muted-ink);
 }
+
+.subHeading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-h3);
+}
+
+/* The food help block of the mockup (ticket 56): its subheadings are 19 pixels with 18 pixels above them and 4 below. */
+@media screen {
+  .muted {
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+  }
+
+  .subHeading {
+    margin: 1.125rem 0 0.25rem;
+    font-size: 1.1875rem;
+  }
+}

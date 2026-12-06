@@ -1,280 +1,351 @@
 /* src/ui/screens/money/calendar.module.css */
+/* The calendar of the redesign mockup (ticket 56, stage B): a raised card, seven columns of separate rounded day cards
+   five pixels apart, and on a phone smaller cards three pixels apart. The table keeps its rows and cells; the card look
+   is drawn on each cell, and the button inside it fills the cell. */
 .wrapper {
   position: relative;
-  /* The calendar uses the page's side gutters so that seven cells are at least 44 pixels wide at 320 pixels. */
-  margin: 0 calc(-1 * var(--space-4));
 }
 
-/* The copy laid out while the list shows: as wide as the shown calendar, the card's padding box below 64em. */
+/* The copy laid out while the list shows: as wide as the shown calendar, the card's padding box. */
 .measuring {
   position: absolute;
   left: 0;
   right: 0;
   margin: 0;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
 }
 
 .table {
-  /* Collapsed borders reach half their width outside the table, so the table leaves 2 pixels at each side. */
-  width: calc(100% - 4px);
-  margin: 0 2px;
+  /* The gaps of the grid run half outside the table, so the table is wider than its box by one gap. */
+  --gap: 5px;
+  width: calc(100% + 2 * var(--gap));
+  margin: 0 calc(-1 * var(--gap));
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: var(--gap);
 }
 
 .caption {
-  padding: 0 var(--space-4) var(--space-2);
+  padding: 0 var(--gap) 4px;
   text-align: left;
+  font-family: var(--serif);
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
 .weekday {
-  padding: var(--space-1) 0;
-  font-size: var(--text-label);
+  padding: 0 4px 2px;
+  font-size: 0.8125rem;
   font-weight: 700;
-  text-align: center;
+  text-align: left;
   color: var(--muted-ink);
 }
 
-.weekday abbr {
-  text-decoration: none;
+.initial {
+  display: none;
 }
 
+/* A day: a rounded card on its own. */
 .cell {
+  --bw: 1.5px;
   position: relative;
   min-width: 0;
-  height: 4rem;
+  height: 6.125rem;
   padding: 0;
-  border: var(--edge) solid var(--control-edge);
+  border: var(--bw) solid var(--control-edge);
+  border-radius: 9px;
   background: var(--card);
   vertical-align: top;
 }
 
-.muted {
-  background: var(--paper);
+.cell:hover {
+  border-color: var(--ink);
+}
+
+/* A short day that is also a pay day holds the chip "Pay expected, not counted" in full under its figure and the word
+   short, so its row is taller than a card of 98 pixels; the other days of the row stretch with it. */
+.tall {
+  height: 8.5rem;
+}
+
+/* A day outside the plan: no card, no edge, a faint date. */
+.muted,
+.muted:hover {
+  border-color: transparent;
+  background: transparent;
   color: var(--faint);
 }
 
-/* A day with expected pay: a dashed Ink border. The Pay tag says the same in words. A short day keeps its own border. */
+/* A day with expected pay: a dashed Ink border. The Pay chip says the same in words. A short day keeps its own border. */
 .pay {
-  border: 2px dashed var(--ink);
+  --bw: 2px;
+  border: var(--bw) dashed var(--ink);
+  background: transparent;
 }
 
-/* Back on track if my income arrives: the date number is circled, as on a paper calendar. A round 3 pixel ring in the
-   --green colour around the number alone, never a fill. The figure stays clear of it, and the top margin keeps the cell's
-   height. The key and the cell's name say the same in words. */
+/* Back on track if my income arrives: the date number is circled in the back-on-track colour, as in the mockup. The key and the
+   cell's name say the same in words. */
 .hasRing .date {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
   box-sizing: border-box;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  margin-top: -3px;
-  padding: 0 2px;
+  min-width: 1.625rem;
+  margin: -3px 0 -3px -3px;
+  padding: 1px 3px;
   border: 3px solid var(--green);
   border-radius: 999px;
+  text-align: center;
 }
 
-/* A short day: the hatch on its warm fill, a 3 pixel Ink border, the minus sign and the word short. */
+/* A short day: the hatch on its warm fill, a 2 pixel Ink border, the minus sign and the word short. */
 .short {
+  --bw: 2px;
   background: var(--hatch), var(--hatch-fill);
-  border: 3px solid var(--ink);
+  border: var(--bw) solid var(--ink);
 }
 
 /* The first short day: a second mark that is not colour, not motion and not an icon, a double border. */
 .firstShort {
-  border: 5px double var(--ink);
+  --bw: 5px;
+  border: var(--bw) double var(--ink);
 }
 
-/* The chosen day's date is underlined. The date is painted above the figure under it, so the figure's card-coloured
-   ground never covers the underline. */
-.selected .date {
-  position: relative;
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 2px;
+/* The chosen day: a 3 pixel primary outline, as in the mockup. Focus is a different mark (see .button). */
+.selected {
+  border-color: var(--ink);
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
 }
 
+/* The button covers the whole card, its border too, so that a day is as wide and as tall as its cell. It is laid over the
+   cell, so what a day holds never makes the cell taller than the mockup's 98 pixels. */
 .button {
+  position: absolute;
+  inset: calc(-1 * var(--bw));
   display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 4rem;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
   padding: 0;
   border: 0;
+  border-radius: inherit;
   background: transparent;
   font: inherit;
   color: inherit;
-  text-align: center;
+  text-align: left;
+}
+
+/* Focus is the ring of base.css, drawn inside the card, so it never lands on the chosen day's outline outside it. */
+.button:focus-visible {
+  outline-offset: -4px;
 }
 
 .plainCell {
-  height: 100%;
-  min-height: 4rem;
+  position: absolute;
+  inset: calc(-1 * var(--bw));
 }
 
 .inner {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   width: 100%;
-  min-height: 4rem;
-  padding: var(--space-1) 0;
-  overflow: hidden;
-  font-size: var(--text-label);
-  /* Date, a one-off label, a line and the figure fill a 4rem cell at this line height. */
-  line-height: 1.1;
+  height: 100%;
+  min-height: 0;
+  padding: calc(6px + var(--bw)) calc(7px + var(--bw)) calc(5px + var(--bw));
+  font-size: var(--text-body);
+  line-height: 1.5;
+  /* The card is the container its parts are sized by: a card is as wide as the column makes it (about 56 pixels inside
+     from 64em to about 1230 pixels, 80 beyond), so the parts that need room follow the card's width, not the window's. */
+  container-type: inline-size;
+}
+
+/* The date and the day's number: the date on its strip, as the owner saw it in the mockup. */
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  border-bottom: var(--edge) solid var(--rule);
+  background: var(--header-fill);
 }
 
 .date {
   display: block;
-  background: var(--card);
-  font-weight: 400;
+  font-family: var(--serif);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: normal;
   white-space: nowrap;
 }
 
-.muted .date {
-  background: transparent;
+.dayNumber {
+  color: var(--muted-ink);
+  font-size: 0.71875rem;
+  white-space: nowrap;
 }
 
+.muted .dayNumber {
+  color: inherit;
+}
+
+/* The figure and the word short, with the pencil ring round both on the first short day. */
 .middle {
+  position: relative;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  margin: 8px 0 0 4px;
+  padding: 1px 2px;
+}
+
+.plain .middle {
+  margin: auto;
   align-items: center;
-  width: 100%;
-  min-width: 0;
 }
 
-/* A plain day: the figure sits in the middle of the space under the date, across and down. */
-.centered {
-  flex: 1;
-  justify-content: center;
-}
-
-.figure {
-  display: block;
-  max-width: 100%;
+.rule + .middle {
+  margin-top: 3px;
 }
 
 .figureText {
-  display: inline;
-  background: var(--card);
+  display: block;
+  font-family: var(--serif);
+  /* 20 pixels when the card is 67 pixels inside or wider, smaller in a narrower card so that "−$17" stays on one line. */
+  font-size: clamp(0.875rem, 30cqw, 1.25rem);
   font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   overflow-wrap: normal;
   word-break: normal;
   hyphens: none;
 }
 
-.tag {
-  display: block;
-  margin-top: 1px;
-  background: var(--card);
+.word {
+  font-size: 0.78125rem;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-/* A one-off cost under the date: its label on one line, cut short with an ellipsis when the cell is narrow. */
+/* Pay expected, not counted: a chip at the foot of the card. */
+.tag {
+  width: 100%;
+  min-width: 0;
+  margin-top: auto;
+  padding-top: 2px;
+  border-top: 1.5px solid var(--ink);
+  font-size: 0.71875rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.plain .tag {
+  margin-top: 0;
+}
+
+.tagShort,
+.tagTiny {
+  display: none;
+}
+
+/* A card narrower than 76 pixels inside (every card from 64em to about 1230 pixels, and from 641 pixels to about 770) cannot
+   hold the chip in full or "Day 1" beside "Dec 1": the chip reads "Pay, not counted", as on a phone, and the day's number
+   is left out. Both are in the cell's name. */
+@container (max-width: 4.75rem) {
+  .tagLong {
+    display: none;
+  }
+
+  .tagShort {
+    display: inline;
+  }
+
+  .dayNumber {
+    display: none;
+  }
+}
+
+/* A one-off cost under the date: its name and amount in full on one line over a rule. The name is cut short with an
+   ellipsis when the cell is narrow, and the amount stays. The cell's name and the day panel carry the whole line. */
 .oneOff {
   display: block;
-  max-width: 100%;
+  width: 100%;
+  margin-top: 3px;
+  font-size: 0.71875rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .oneOffText {
-  display: block;
-  width: max-content;
-  max-width: 100%;
+  display: flex;
+  gap: 0.25em;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.oneOffName {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
-  background: var(--card);
+  text-overflow: ellipsis;
+}
+
+.oneOffAmount {
+  flex: none;
+}
+
+/* A line whose amount is not known: one line, cut short as a whole. */
+.oneOffWhole {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The pencil ring of the first short day (calendar.tsx, Ring). Below 64em and on paper it goes round the date: a loop
-   as wide as the cell, or 4em when the cell is wider, from 1.5 pixels under the cell's top to 4 pixels under the date
-   line, with the chosen day's underline inside it. The date then keeps 6 pixels clear above whatever follows it, and the
-   cell gives up its bottom padding to make room, so the day keeps its height. The cell does not clip the ring, which
-   may run onto its own border. The hatch, the double border and the word short stay; the ring is added on top. */
-.firstShort .inner {
-  position: relative;
-  padding-bottom: 0;
-  overflow: visible;
+/* The line between the label and the figure. */
+.rule {
+  display: block;
+  width: 100%;
+  height: 1.5px;
+  margin-top: 2px;
+  background: var(--ink);
 }
 
-.firstShort .date {
-  margin-bottom: 6px;
+/* The last plan day: a bar of Ink along the foot of the card. */
+.planEnd .inner {
+  padding-bottom: calc(26px + var(--bw));
 }
 
-.ringDate,
-.ringFigure {
+.endBar {
   position: absolute;
+  right: calc(-1 * var(--bw));
+  bottom: calc(-1 * var(--bw));
+  left: calc(-1 * var(--bw));
+  padding: 1px 0;
+  border-radius: 0 0 calc(9px - var(--bw)) calc(9px - var(--bw));
+  background: var(--ink);
+  color: var(--on-action);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+
+/* The pencil ring of the first short day, as in the mockup: a hand-drawn loop round the figure and the word, spilling
+   past the cell. It is decoration, hidden from assistive technology; the double border, the hatch and the word short say
+   the same without colour. */
+.ring {
+  position: absolute;
+  top: -7px;
+  left: -9px;
+  width: calc(100% + 18px);
+  height: calc(100% + 14px);
   overflow: visible;
   pointer-events: none;
-}
-
-.ringDate {
-  top: 1.5px;
-  right: 0;
-  left: 0;
-  width: min(100%, 4em);
-  height: calc(1.1em + 7.5px);
-  margin: 0 auto;
-}
-
-.ringFigure {
-  display: none;
-}
-
-/* A first short day that is also the back-on-track day: its date is the back-on-track ring's pill, so the pencil loop is
-   drawn from the pill's own box, 3.5 pixels outside the pill's 3 pixel edge all round, and clears that ring. The pill
-   sits 5 pixels lower and keeps 7 pixels below it, so the loop stays inside the day and clear of what follows the date. */
-.ringPill {
-  position: absolute;
-  top: calc(-3px - 3.5px);
-  left: calc(-3px - 3.5px);
-  width: calc(100% + 2 * (3px + 3.5px));
-  height: calc(100% + 2 * (3px + 3.5px));
-  overflow: visible;
-  pointer-events: none;
-}
-
-@media not screen and (min-width: 64em) {
-  .firstShort.hasRing .date {
-    position: relative;
-    margin-top: 2px;
-    margin-bottom: 7px;
-  }
-}
-
-/* From 64em the ring goes round the figure, as in the mockup: a loop as wide as the cell, from 1.5 pixels above the
-   figure to 1.5 pixels below it. */
-@media screen and (min-width: 64em) {
-  .ringDate,
-  .ringPill {
-    display: none;
-  }
-
-  .ringFigure {
-    display: block;
-    top: -1.5px;
-    left: 0;
-    width: 100%;
-    height: calc(100% + 3px);
-  }
-
-  /* The figure takes the cell's width less 5 pixels at each side, so a figure that would run close to the cell's
-     edges wraps inside the ring instead. */
-  .firstShort .figure {
-    position: relative;
-    align-self: stretch;
-    padding: 0 5px;
-  }
-
-  .firstShort .rule + .middle {
-    margin-top: 3px;
-  }
 }
 
 .ringPath {
@@ -283,14 +354,6 @@
   stroke-width: 2.5;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
-}
-
-/* The line between the label and the figure. */
-.rule {
-  display: block;
-  width: 100%;
-  height: 2px;
-  background: var(--ink);
 }
 
 .sr {
@@ -304,109 +367,114 @@
   white-space: nowrap;
 }
 
+/* The key: only the marks the calendar draws, as the mockup draws them. */
 .key {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: var(--space-3) 0;
+  align-items: center;
+  gap: 6px 18px;
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
   font-size: var(--text-label);
 }
 
-/* On screen the key is the mockup's: smaller type in the soft ink. */
 @media screen {
   .key {
-    gap: var(--space-2) 1.125rem;
     color: var(--muted-ink);
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
   }
 }
 
 .key li {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 .swatch {
   display: inline-block;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 18px;
+  height: 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
   background: var(--card);
-  border: var(--edge) solid var(--control-edge);
 }
 
 .swatch.short {
   background: var(--hatch), var(--hatch-fill);
-  border: 3px solid var(--ink);
-  outline: 0;
 }
 
+/* The first short day: the double border and the hatch of the day, with the pencil loop round it. */
 .swatch.firstShort {
   position: relative;
-  margin: 0 var(--space-1);
+  margin: 0 5px;
   background: var(--hatch), var(--hatch-fill);
-  border: 5px double var(--ink);
-  outline: 0;
+  border: 3px double var(--ink);
 }
 
-/* The key's pencil ring, round the swatch of the first short day, as round the day itself. */
 .swatch.firstShort::after {
   content: '';
   position: absolute;
-  inset: -9px -10px;
+  inset: -5px -7px;
   border: 2px solid var(--pencil);
   border-radius: 50%;
 }
 
 .swatch.pay {
-  border: 2px dashed var(--ink);
+  border-style: dashed;
 }
 
-/* The key's ring: the same round 3 pixel ring, on a plain square. */
 .swatch.backOnTrack {
-  border: 0;
-  background: none;
-  position: relative;
-}
-
-.swatch.backOnTrack::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
   border: 3px solid var(--green);
   border-radius: 50%;
 }
 
-/* A label, a line, then a figure: a short bar over a full line over a longer bar. */
+/* One-off cost: a heavy line. */
 .swatch.oneOff {
-  background:
-    linear-gradient(var(--ink), var(--ink)) center 0.125rem / 55% 0.1875rem no-repeat,
-    linear-gradient(var(--ink), var(--ink)) center 0.5rem / 100% 2px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) center 0.75rem / 75% 0.25rem no-repeat,
-    var(--card);
+  height: 0;
+  margin-top: 3px;
+  border: 0;
+  border-top: 3px solid var(--ink);
+  border-radius: 0;
+  background: none;
+}
+
+/* The line under the key that says what the dagger stands for. */
+.leaves {
+  margin: var(--space-2) 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.leaves > span {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .list {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
+  background: var(--card);
 }
 
 .list th,
 .list td {
-  padding: var(--space-2) var(--space-2) var(--space-2) 0;
-  border-top: var(--edge) solid var(--rule);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--edge) solid var(--rule);
   vertical-align: top;
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
 .list thead th {
   text-align: left;
-  border-top: 0;
-  border-bottom: var(--edge) solid var(--ink);
 }
 
 .list thead th.amountColumn {
@@ -418,8 +486,17 @@
   text-align: left;
 }
 
-.list td {
-  padding-right: 0;
+/* The figures of the list are the mockup's 16 pixel sans, and a short day is hatched and bold: not colour alone. */
+.list [data-projected] > strong {
+  font-family: var(--font);
+  font-size: var(--text-label);
+  line-height: inherit;
+}
+
+.list .shortRow th,
+.list .shortRow td {
+  background: var(--hatch), var(--hatch-fill);
+  font-weight: 700;
 }
 
 /* A month after the first: its name, the button that opens it, and then its three lines or its grid. */
@@ -433,12 +510,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-4);
-  margin: 0 var(--space-4);
+  margin: 0;
 }
 
 .monthHeading {
   margin: 0;
-  font-size: inherit;
+  font-family: var(--serif);
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
@@ -448,12 +526,12 @@
 }
 
 .summary {
-  margin: 0 var(--space-4) var(--space-2);
+  margin: 0.25rem 0 0.375rem;
 }
 
 /* J20 of ticket 54: the later pay days of a month shown as a summary. */
 .summaryPays {
-  margin: 0 var(--space-4) var(--space-2);
+  margin: 0 0 var(--space-2);
   color: var(--muted-ink);
 }
 
@@ -462,12 +540,14 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0 var(--space-4);
-  padding: var(--space-1) 0;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--edge) dashed var(--rule);
 }
 
 .summaryRow dt {
   margin: 0;
+  font-weight: 600;
 }
 
 .summaryRow dd {
@@ -476,13 +556,15 @@
 }
 
 .summaryFigure {
+  font-family: var(--serif);
+  font-size: 1.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .summaryTotal {
   font-family: var(--serif);
-  font-size: var(--text-figure);
+  font-size: 1.625rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -490,7 +572,7 @@
 /* The range of the months drawn, centred above the month bar, with a rule under it. */
 .range {
   margin: 0 0 var(--space-3);
-  padding: 0 var(--space-4) var(--space-2);
+  padding: 0 0 var(--space-2);
   border-bottom: var(--edge) solid var(--ink);
   font-weight: 700;
   text-align: center;
@@ -515,7 +597,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
-  margin: 0 var(--space-4) var(--space-3);
+  margin: 0 0 var(--space-3);
 }
 
 .monthButton {
@@ -552,91 +634,253 @@
   pointer-events: none;
 }
 
-/* From 64em the calendar sits inside its card's padding, not across the page's gutters, so the lines above and below
-   the grid lose the gutter they had to keep. */
-@media screen and (min-width: 64em) {
-  .wrapper {
+/* The phone: cards 56 pixels tall and three pixels apart, initials for the weekdays, the figure in sans type. */
+@media screen and (max-width: 40em) {
+  .table {
+    --gap: 3px;
+  }
+
+  .caption {
+    font-size: 1.0625rem;
+  }
+
+  .weekday {
+    padding: 0 0 2px;
+    text-align: center;
+  }
+
+  .full {
+    display: none;
+  }
+
+  .initial {
+    display: inline;
+  }
+
+  .cell {
+    height: 3.5rem;
+    border-radius: 6px;
+  }
+
+  /* A short day that is also a pay day holds a line more than a card of 56 pixels can, so its row is 88 pixels tall; the
+     other days of the row stretch with it. */
+  .tall {
+    height: 5.5rem;
+  }
+
+  .short.firstShort .tag {
+    margin-top: 9px;
+  }
+
+  .inner {
+    align-items: center;
+    padding: calc(3px + var(--bw)) var(--bw);
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .top {
+    justify-content: center;
+  }
+
+  .date {
+    font-size: 0.875rem;
+  }
+
+  .muted .date {
+    font-size: 0.75rem;
+  }
+
+  .dayNumber {
+    display: none;
+  }
+
+  .middle {
+    align-items: center;
+    margin: 6px 0 0;
+    padding: 1px 0;
+  }
+
+  /* The loop spills less than on a wide screen above and below, so that it stays clear of the date over it. */
+  .ring {
+    top: -6px;
+    left: -9px;
+    width: calc(100% + 18px);
+    height: calc(100% + 13px);
+  }
+
+  .plain .middle {
+    margin: auto 0;
+  }
+
+  .figureText {
+    font-family: var(--font);
+    font-size: 0.8125rem;
+    letter-spacing: -0.03em;
+  }
+
+  .word {
+    font-size: 0.78125rem;
+    line-height: 1.1;
+  }
+
+  .oneOff {
+    margin-top: 1px;
+    padding-bottom: 1px;
+    font-size: 0.5625rem;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .rule {
+    height: 1px;
+    margin-top: 1px;
+  }
+
+  .rule + .middle {
+    margin-top: 2px;
+  }
+
+  .tag {
+    margin-top: 1px;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.59375rem;
+    line-height: 1.05;
+  }
+
+  .tagLong {
+    display: none;
+  }
+
+  .tagShort {
+    display: inline;
+  }
+
+  /* A short day on a phone has no room for more than one word under its figure, so its chip reads "Pay"; the cell's name
+     says the rest. */
+  .short .tagShort {
+    display: none;
+  }
+
+  .short .tagTiny {
+    display: inline;
+  }
+
+  .short .tag {
+    margin-top: 0;
+    font-size: 0.5625rem;
+    line-height: 1;
+  }
+
+  .date {
+    line-height: 1.1;
+  }
+
+  .figureText {
+    line-height: 1;
+  }
+
+  .figureText span {
+    font-size: 0.75em;
+  }
+
+  .short .word {
+    font-size: 0.6875rem;
+    line-height: 1;
+  }
+
+  .planEnd .inner {
+    padding-bottom: 3px;
+  }
+
+  .planEnd {
+    border-bottom: 5px solid var(--ink);
+  }
+
+  /* The 5 pixel edge takes 3 pixels of a card of 56, so the figure of a short last day sits 4 pixels higher and the word
+     short clears the edge. */
+  .planEnd.short .middle {
+    margin-top: 2px;
+  }
+
+  .endBar {
+    display: none;
+  }
+
+  /* The loop spills as far as it does on a wide screen, so that it clears the letters of a figure in 13 pixel type; on
+     the back-on-track day the figure sits a little lower, so that it also clears the ring round the date. */
+  .hasRing .middle {
+    margin-top: 11px;
+  }
+
+  /* The double border is three pixels on a phone: a line, a gap and a line, in a card 56 pixels tall. */
+  .firstShort {
+    --bw: 3px;
+  }
+
+  .key,
+  .leaves {
+    padding: 0 4px;
+  }
+}
+
+/* Below 24.25em seven cards cannot be 44 pixels wide inside a card with its edge, so the calendar is a band across the
+   page, as it was: it uses the page's side gutters. Below 20.75em the cards are one pixel apart. */
+@media screen and (max-width: 24.25em) {
+  /* A loop on the last day of a week must not run past the edge of the page. */
+  td:last-child .ring {
+    width: calc(100% + 12px);
+  }
+
+  /* The band has no padding to take the grid's outer gaps, so the table keeps them inside its own width. */
+  .table {
+    width: 100%;
     margin: 0;
   }
 
-  /* Inside the card's padding, as the shown calendar is (money.module.css, .calendarCard). */
-  .measuring {
-    left: 1.125rem;
-    right: 1.125rem;
+  .caption,
+  .range,
+  .monthHead,
+  .summary,
+  .summaryPays,
+  .bar,
+  .key,
+  .leaves {
+    margin-right: var(--space-4);
+    margin-left: var(--space-4);
   }
 
-  .caption,
-  .range {
+  .caption {
     padding-right: 0;
     padding-left: 0;
   }
 
-  .monthHead,
-  .summary,
-  .bar {
-    margin-right: 0;
-    margin-left: 0;
+  .key,
+  .leaves {
+    padding: 0;
   }
 }
 
-/* The days ink in when a month's grid first appears, row by row and left to right, and the ring then draws itself round
-   the first short day, as in the mockup. Only on screen and only when the person has not asked for less motion. A grid
-   has at most six weeks, so the stagger reaches at most 42 days. A grid that stays on the page does not ink in again:
-   choosing a day or showing the list changes no animation. */
+@media screen and (max-width: 20.75em) {
+  .table {
+    --gap: 1px;
+  }
+}
+
+/* The days ink in when a month's grid first appears, one plan day after another 14 milliseconds apart from Day 1, and the
+   ring then draws itself round the first short day over 0.4 seconds, as in the mockup. Days outside the plan do not
+   animate. Only on screen and only when the person has not asked for less motion. A grid that stays on the page does not
+   ink in again: choosing a day or showing the list changes no animation. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .table[data-month-grid] tbody td {
+  .table[data-month-grid] .day {
     animation: ink-in 0.15s ease-out both;
-    animation-delay: calc(var(--week, 0) * 98ms + var(--weekday, 0) * 14ms);
+    animation-delay: calc(var(--i, 0) * 14ms);
   }
 
   .ringPath {
     stroke-dasharray: 1;
     animation: ring-draw 0.4s ease-out both;
-    animation-delay: calc(var(--week, 0) * 98ms + var(--weekday, 0) * 14ms + 150ms);
-  }
-
-  .table tbody tr:nth-child(2) {
-    --week: 1;
-  }
-
-  .table tbody tr:nth-child(3) {
-    --week: 2;
-  }
-
-  .table tbody tr:nth-child(4) {
-    --week: 3;
-  }
-
-  .table tbody tr:nth-child(5) {
-    --week: 4;
-  }
-
-  .table tbody tr:nth-child(6) {
-    --week: 5;
-  }
-
-  .table tbody td:nth-child(2) {
-    --weekday: 1;
-  }
-
-  .table tbody td:nth-child(3) {
-    --weekday: 2;
-  }
-
-  .table tbody td:nth-child(4) {
-    --weekday: 3;
-  }
-
-  .table tbody td:nth-child(5) {
-    --weekday: 4;
-  }
-
-  .table tbody td:nth-child(6) {
-    --weekday: 5;
-  }
-
-  .table tbody td:nth-child(7) {
-    --weekday: 6;
   }
 }
 

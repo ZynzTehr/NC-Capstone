@@ -5,7 +5,6 @@
 import { Fragment, type ReactElement, type Ref } from 'react'
 import { howLongHeading } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
-import { useFlash } from '../../parts/flash'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import styles from './day-panel.module.css'
 import { PAY_EXPECTED_TAG, type DayPanel, type MoneyPicture, type PictureFigure } from './money-picture'
@@ -62,8 +61,14 @@ function HowLongView(props: {
   )
 }
 
-/** The chosen day's panel, under a way back. When another day is chosen in its place, each of the three figures that
- *  changes flashes once. */
+/** "Day 11, Fri Dec 11" as its two parts: the day's number and its date. */
+function splitHeading(heading: string): { number: string; date: string } | null {
+  const found = /^(Day \d+), (.+)$/.exec(heading)
+  return found?.[1] === undefined || found[2] === undefined ? null : { number: found[1], date: found[2] }
+}
+
+/** The chosen day's panel, under a way back. Its heading is the date with "Day N" beside it, as the mockup draws it, and
+ *  its name is the words the picture has always used. A figure that changes with the day does not flash (ticket 56). */
 function DayView(props: {
   panel: DayPanel
   labelOf: (costId: string) => string
@@ -71,35 +76,39 @@ function DayView(props: {
   onBack: () => void
 }): ReactElement {
   const { panel, labelOf, onChoose, onBack } = props
-  const flashAvailable = useFlash(panel.moneyAvailable.figure)
-  const flashDebits = useFlash(panel.debitsTotal.figure)
-  const flashLeft = useFlash(panel.moneyLeft.figure)
+  const parts = splitHeading(panel.heading)
   return (
     <section className={styles.panel} aria-labelledby="money-day-heading" data-day-panel="">
       <button type="button" className={`${controls.plain} ${styles.back}`} onClick={onBack}>
         {BACK_TO_HOW_LONG}
       </button>
-      <h2 id="money-day-heading" className={styles.heading}>
-        {panel.heading}
+      <h2 id="money-day-heading" className={styles.heading} aria-label={panel.heading}>
+        {parts === null ? (
+          panel.heading
+        ) : (
+          <>
+            <span>{parts.date}</span> <span className={styles.dayNumber}>{parts.number}</span>
+          </>
+        )}
       </h2>
       <h3 className={styles.subHeading}>Money left</h3>
       <dl className={styles.money}>
         <div className={styles.moneyRow}>
           <dt>{MONEY_AVAILABLE}</dt>
           <dd>
-            <DaggerFigure money={panel.moneyAvailable} className={`${styles.lineFigure} ${flashAvailable}`} />
+            <DaggerFigure money={panel.moneyAvailable} className={styles.lineFigure} />
           </dd>
         </div>
         <div className={styles.moneyRow}>
           <dt>{DEBITS}</dt>
           <dd>
-            <DaggerFigure money={panel.debitsTotal} className={`${styles.lineFigure} ${flashDebits}`} />
+            <DaggerFigure money={panel.debitsTotal} className={styles.lineFigure} />
           </dd>
         </div>
         <div className={styles.moneyRow}>
           <dt>{MONEY_LEFTOVER}</dt>
           <dd>
-            <DaggerFigure money={panel.moneyLeft} className={`${styles.moneyFigure} ${flashLeft}`} />
+            <DaggerFigure money={panel.moneyLeft} className={styles.moneyFigure} />
           </dd>
         </div>
       </dl>

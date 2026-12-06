@@ -206,7 +206,7 @@ test('FH4 with a short day the section holds only the food bank part', async ({ 
 test('FH10 Dana: her figures are unchanged and the section ends with her first short day', async ({ page, a11y }) => {
   await loadDana(page)
   // Her lead is unchanged: the first short day, from the calendar of the picture.
-  await expect(page.getByText('First short day: Day 11, Fri Dec 11')).toBeVisible()
+  await expect(page.locator('[data-lead]').getByText('Fri Dec 11', { exact: true })).toBeVisible()
   await expectBetweenCalendarAndSheetActions(page)
   // Her expected income has no amount, so the limit alone; she has $178 on hand, so no 3 day part.
   await expect(line(page, S2)).toBeVisible()

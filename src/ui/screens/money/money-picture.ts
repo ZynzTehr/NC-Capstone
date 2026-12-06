@@ -22,6 +22,7 @@ import {
   dayLabel,
   dayOf,
   numberedDayLabel,
+  formatDate,
   describeHowLong,
   ordinal,
   forecast,
@@ -66,6 +67,12 @@ import { distinctNames } from '../../parts/distinct-names'
 import { notCountedLines } from '../../parts/not-counted'
 
 export type PictureFigure = { label: string; money: MoneyText }
+
+/** One cost in the Total costs fold: its name, a short amount line built from the app's own words, and the whole sentence
+ *  (`full`), which the screen keeps for assistive technology. The short line leaves out the first and last day of a daily
+ *  cost and its "through plan end", the day of the month and the first and last month of a monthly cost, how it can be
+ *  paid and which pocket pays it. */
+export type CostRow = { name: string; short: string; full: string }
 
 /** The lines of one expected income, under its kind when the picture names kinds (J16 of ticket 54): when there are two
  *  or more incomes, or the one income is not Pay from a job. `heading` is null otherwise. */
@@ -154,12 +161,29 @@ export type PictureRequest = { costId: string; label: string; tag: string | null
 
 export type LeadAction = { label: string; goes: 'cost' | 'cash' }
 
+/** What stands first in the lead, in the mockup's order (ticket 56, decision 4).
+ *  - `date`: a first short day shows and the figures are complete. The date is the poster, `sub` the day and its figure.
+ *  - `figure`: a first short day shows but a figure leaves something out. The end figure is the poster, as it has been.
+ *  - `sentence`: no short day shows. The sentence is the poster, in the mockup's smaller type.
+ *  - `cant`: nothing can be told yet. "I can't tell yet." is the poster, `sub` says what would let it be told. */
+export type PictureLead = {
+  kind: 'date' | 'figure' | 'sentence' | 'cant'
+  /** The small line over the poster, or null. */
+  label: string | null
+  /** The poster's words: the date, or the sentence. Null for `figure`, whose poster is the end figure. */
+  poster: string | null
+  /** The line under the poster, or null. */
+  sub: string | null
+}
+
 export type MoneyPicture = {
   fictionalNote: string | null
   planLine: string
   /** The lead: the combined balance on the last plan day. */
   end: PictureFigure
   firstShort: PictureFigure | null
+  /** The poster, label and line that open the lead. The end figure and the rest of the lead follow it on the screen. */
+  lead: PictureLead
   /** Set only when firstShort is null. */
   noShortLine: string | null
   pocketShort: PictureFigure | null
@@ -179,6 +203,8 @@ export type MoneyPicture = {
   bank: string[]
   usableTotal: MoneyText
   costs: string[]
+  /** The same costs, one row each, for the Total costs fold. Empty when no cost is listed. */
+  costRows: CostRow[]
   /** Cash, then card, then bank when some bank money is counted, on the last plan day. */
   pockets: PictureFigure[]
   /** `Cash, card and bank` when a bank pocket is listed, otherwise `Cash and card`. N18. */
@@ -197,6 +223,9 @@ export type MoneyPicture = {
   months: PictureMonth[]
   /** W6 or W7, shown where the calendar would be. */
   placeholder: string | null
+  /** The plan's first and last day, "Tue Dec 1 to Mon Dec 14.", said first in the box that stands in for the calendar. Null
+   *  when the calendar draws. */
+  placeholderRange: string | null
   /** The calendar's legend, one line each, each starting with the dagger. */
   legend: string[]
   /** The calendar as one row a day, the list a screen reader gets and the person can ask for. */
@@ -297,6 +326,16 @@ function costLine(cost: DatedCost, plan: PlanWindow, planEnd: string): string {
   return `${cost.label}: ${formatAmount(cost.amount)}${whenPart(cost, plan, planEnd)}. ${payPart(cost)}.`
 }
 
+/** The amount and when, short: "$6 each day", "$15 on Tue Dec 1", "$600 every month", "$20 with no date". */
+function costShort(cost: DatedCost): string {
+  const amount = formatAmount(cost.amount)
+  const { schedule } = cost
+  if (schedule.kind === 'once') {
+    return schedule.on.kind === 'known' ? `${amount} on ${formatDate(schedule.on.date)}` : `${amount} with no date`
+  }
+  return schedule.kind === 'monthly' ? `${amount} every month` : `${amount} each day`
+}
+
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
@@ -342,6 +381,7 @@ export const CALENDAR_HEADING = 'Money left at the end of each day'
 export const NO_COSTS_THIS_DAY = 'No costs this day.'
 export const PAY_EXPECTED_TAG = 'Pay expected, not counted'
 export const FIRST_SHORT_AFTER_PLAN = 'First short day after the plan'
+export const FIRST_SHORT_LABEL = 'First short day'
 
 function noShortFor(result: ForecastResult): string {
   switch (result.endBalance.kind) {
@@ -357,6 +397,35 @@ function noShortFor(result: ForecastResult): string {
     default:
       throw new Error('unhandled projected kind')
   }
+}
+
+/** The poster that opens the lead. A first short day with every figure complete leads with its date, as the mockup does;
+ *  a first short day with a figure that leaves something out keeps the end figure first, so the lines that say what it
+ *  leaves out stay beside the first thing read. Every other state leads with its sentence. */
+function leadOf(input: {
+  firstShort: PictureFigure | null
+  firstShortDate: string | null
+  end: PictureFigure
+  noShortLine: string | null
+  leadHelp: string | null
+  plan: PlanWindow
+}): PictureLead {
+  const { firstShort, firstShortDate, end, noShortLine, leadHelp, plan } = input
+  if (noShortLine === CANT_TELL) return { kind: 'cant', label: null, poster: CANT_TELL, sub: leadHelp }
+  if (firstShort !== null && firstShortDate !== null) {
+    const complete = end.money.lines.length === 0 && firstShort.money.lines.length === 0
+    const day = dayOf(plan, firstShortDate)
+    if (complete && day !== null) {
+      return {
+        kind: 'date',
+        label: FIRST_SHORT_LABEL,
+        poster: formatDate(firstShortDate),
+        sub: `Day ${day}, ${firstShort.money.figure}`,
+      }
+    }
+    return { kind: 'figure', label: end.label, poster: null, sub: null }
+  }
+  return { kind: 'sentence', label: FIRST_SHORT_LABEL, poster: noShortLine, sub: null }
 }
 
 function requestsOf(session: Session): PictureRequest[] {
@@ -558,6 +627,14 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   const usableDagger = result.usableTotal.kind === 'partial'
   const trayLegend = [...new Set(usableDagger ? usable.lines : [])]
   const howLongLegend = calendar === null ? [] : [...new Set(how.leftOut)]
+  const lead = leadOf({
+    firstShort,
+    firstShortDate: result.firstShortDay?.date ?? null,
+    end: { label: `Money left at the end of ${at(planEnd)}`, money: money(result.endBalance) },
+    noShortLine,
+    leadHelp,
+    plan,
+  })
   const firstShortCell = calendar?.weeks.flat().find((cell) => cell.firstShort)
   const firstDayCell = calendar?.weeks.flat().find((cell) => cell.kind === 'day')
 
@@ -566,6 +643,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     planLine: `Plan: ${at(result.window.start)} to ${at(planEnd)}.`,
     end: { label: `Money left at the end of ${at(planEnd)}`, money: money(result.endBalance) },
     firstShort,
+    lead,
     noShortLine,
     pocketShort,
     firstShortAfterPlan,
@@ -583,6 +661,11 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     }),
     usableTotal: usable,
     costs: session.costs.map((cost) => costLine(cost, plan, planEnd)),
+    costRows: session.costs.map((cost) => ({
+      name: cost.label,
+      short: costShort(cost),
+      full: costLine(cost, plan, planEnd),
+    })),
     pockets,
     pocketsHeading: last?.bank === undefined ? 'Cash and card' : 'Cash, card and bank',
     days,
@@ -593,6 +676,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     calendar,
     months,
     placeholder,
+    placeholderRange: placeholder === null ? null : `${formatDate(result.window.start)} to ${formatDate(planEnd)}.`,
     legend: calendar === null ? [] : legendOf(calendar.legend, panels, months),
     listDays:
       calendar === null || daysList === null

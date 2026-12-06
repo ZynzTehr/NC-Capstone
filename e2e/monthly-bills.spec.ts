@@ -94,7 +94,7 @@ test('MB2 not sure about the plan: the calendar draws Day 1 to Day 32 with the r
   await expect(day32).toBeVisible()
   await expect(page.getByRole('button', { name: /^Day 33, / })).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Key to the calendar', exact: true })).toHaveText(
-    /First short day.*Short.*Cost due that day/s,
+    /Short.*First short day.*Cost due that day/s,
   )
   await a11y.check('picture/filled')
 })

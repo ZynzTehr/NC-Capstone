@@ -44,7 +44,6 @@ const NOTE = [
 const GREEN = 'rgb(31, 107, 74)'
 const PAPER_2 = 'rgb(235, 228, 210)'
 const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
-const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
 const fill = (page: Page, label: string) => option(page, label).evaluate((el) => getComputedStyle(el).backgroundColor)
 const answered = (page: Page, count: number) =>
@@ -81,7 +80,7 @@ test('QB1 Dana-like answers reach the money picture, and Enter then adds the res
   await expect(lines.filter({ hasText: /^Bus or transport: \$4; Every day from Day 1/ })).toHaveCount(1)
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName('Day 14, Mon Dec 14, money left $40')
+  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName('Day 14, Mon Dec 14, money left $40, plan ends')
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await expect(amountIn(page, 'Cash')).toHaveValue('$40')
@@ -103,8 +102,11 @@ test('QB1 Dana-like answers reach the money picture, and Enter then adds the res
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(day(page, 'Day 7, Mon Dec 7')).toHaveAccessibleName('Day 7, Mon Dec 7, money left $33')
-  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(`Day 14, Mon Dec 14, money left ${MINUS}$37 short`)
-  await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText(`${MINUS}$7 short`)
+  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(
+    `Day 14, Mon Dec 14, money left ${MINUS}$37 short, plan ends`,
+  )
+  await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
+  await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
 })
 
 test('QB2 the options sit in one row, one panel opens at a time, and the advisory comes first', async ({
@@ -730,8 +732,11 @@ test('QB11 Renee-like answers reach the PRD figures after No card', async ({ pag
     /^Day 9, Wed Dec 9, money left \$20(, one-off cost: Credit card bill −\$40)?$/,
   )
   await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(`Day 13, Sun Dec 13, money left ${MINUS}$20 short`)
-  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(`Day 14, Mon Dec 14, money left ${MINUS}$30 short`)
-  await expect(rowOf(page, 'First short day: Day 12, Sat Dec 12')).toContainText(`${MINUS}$10 short`)
+  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(
+    `Day 14, Mon Dec 14, money left ${MINUS}$30 short, plan ends`,
+  )
+  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
+  await expect(page.locator('[data-lead]')).toContainText('Day 12, −$10 short')
 })
 
 test('QB12 by keyboard alone: an option opens with Space, the fields can be typed in, and Enter presses Next', async ({
@@ -1219,10 +1224,9 @@ test('GB17 the ring: Day 13 only, its key, its panel line and no figure changed'
   )
   await expect(page.locator('main').getByRole('button', { name: /back on track if my income arrives$/ })).toHaveCount(1)
   await expect(key(page)).toHaveText([
-    'First short day',
     'Short',
+    'First short day',
     'Pay expected, not counted',
-    'One-off cost',
     'Back on track if my income arrives',
   ])
   expect(await ringOf(page, 'Day 13, Sun Dec 13')).toEqual({
@@ -1242,9 +1246,15 @@ test('GB17 the ring: Day 13 only, its key, its panel line and no figure changed'
     await page.setViewportSize({ width, height: 740 })
     const clipped = await page.evaluate(
       () =>
-        [...document.querySelectorAll('[data-cell-inner]')].filter(
-          (cell) => cell.scrollHeight > cell.clientHeight + 1 || cell.scrollWidth > cell.clientWidth + 1,
-        ).length,
+        // The pencil ring spills past the cell by design, so what is read is the text: the date, the figure, the word short
+        // and the Pay chip stay inside the day.
+        [...document.querySelectorAll('[data-cell-inner]')].filter((cell) => {
+          const box = cell.getBoundingClientRect()
+          return [...cell.querySelectorAll('[data-fit]')].some((part) => {
+            const rect = part.getBoundingClientRect()
+            return rect.right > box.right + 1 || rect.left < box.left - 1 || rect.bottom > box.bottom + 1
+          })
+        }).length,
     )
     expect(clipped, `${width} wide`).toBe(0)
   }

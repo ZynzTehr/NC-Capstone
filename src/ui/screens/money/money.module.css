@@ -1,6 +1,8 @@
 /* src/ui/screens/money/money.module.css */
+/* The fictional example's note, under the lead: a quiet box. */
 .note {
-  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
   border: var(--edge) solid var(--ink);
   border-radius: var(--radius);
   background: var(--card);
@@ -113,16 +115,102 @@
   display: block;
 }
 
-/* The look of the redesign mockup (ticket 55), on screen only: on paper the picture keeps the look above. */
+/* The look of the redesign mockup (ticket 55), on screen only. The calendar's day cards print as they are drawn: a
+   browser print of the picture is not one of the product's printed pages (ticket 56, decision 6). */
 @media screen {
-  /* The lead is the mockup's poster headline, with the app's own words and figures: the end figure in large serif type
-     under its label, then the first short day, or the line that says there is none, under it. */
-  .lead {
-    margin: var(--space-2) 0 var(--space-4);
+  /* The screen's name stays for assistive technology; the mockup hides its own heading and leads with the poster. */
+  .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
     padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The lead is the mockup's poster headline (ticket 56): a small label, the poster, the line under it, then the end of
+     the plan as a sentence. */
+  .lead {
+    margin: 0;
+    padding: 0.5rem 0 0.875rem;
     border: 0;
   }
 
+  .hlLabel {
+    margin: 0;
+    color: var(--muted-ink);
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  .posterDate,
+  .posterSentence,
+  .posterCant {
+    margin: 0.125rem 0 0.5rem;
+    font-family: var(--serif);
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+  }
+
+  .posterDate {
+    font-size: clamp(3.25rem, 6.4vw, 5rem);
+  }
+
+  .posterSentence {
+    max-width: none;
+    font-size: clamp(2.125rem, 4.4vw, 3rem);
+    letter-spacing: -0.02em;
+  }
+
+  .posterCant {
+    font-size: clamp(2.5rem, 5vw, 3.625rem);
+    letter-spacing: -0.02em;
+  }
+
+  .subPoster {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .leadButton {
+    margin-top: var(--space-4);
+  }
+
+  /* The end of the plan: its label, then its figure, as one sentence. */
+  .endLine {
+    margin: 0.25rem 0 0;
+    font-size: 1.125rem;
+  }
+
+  .endLabel {
+    font-weight: 400;
+  }
+
+  .endLine [data-projected] {
+    display: inline;
+    text-align: left;
+  }
+
+  .endLine [data-projected] > strong {
+    display: inline;
+    font-family: var(--font);
+    font-size: 1.125rem;
+    line-height: inherit;
+  }
+
+  .endLine [data-projected] > span {
+    display: block;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  /* The end figure as the poster, when a figure leaves something out and so stays first. */
   .poster,
   .leadRow {
     display: block;
@@ -151,41 +239,39 @@
     letter-spacing: -0.03em;
   }
 
-  .leadLine {
-    margin: var(--space-3) 0 0;
-    font-family: var(--serif);
-    font-size: 1.5rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-
-  .leadHelp {
-    margin: var(--space-2) 0 0;
-    font-size: 1.125rem;
+  /* The cash that runs short first stays directly under the lead. */
+  .lead .leadRow {
+    margin-top: var(--space-2);
   }
 
   /* The caveat: "Covers the costs you listed only." as a plain line, then "Not an all-clear." set off by a thick rule. */
   .caveat {
+    margin: 0 0 var(--space-3);
     font-size: 1.125rem;
     font-weight: 400;
   }
 
   .caveatLine + .caveatLine {
-    margin-top: var(--space-3);
+    margin-top: 0.625rem;
     padding-left: var(--space-3);
     border-left: 5px solid var(--ink);
     font-weight: 700;
   }
 
-  /* The calendar card. Below 64em it is a band across the page, the calendar using the page's side gutters so that seven
-     days keep 44 pixels at 320 wide; from 64em it is the mockup's raised card. */
+  .note {
+    color: var(--muted-ink);
+    font-size: 0.9375rem;
+  }
+
+  /* The calendar card, the mockup's raised card at every width (ticket 56). On a phone it is inset by the page's gutters
+     with smaller padding; below 24.25em seven cards would be under 44 pixels wide inside it, so there it is a band across
+     the page. */
   .calendarCard {
-    margin-right: calc(-1 * var(--space-4));
-    margin-left: calc(-1 * var(--space-4));
-    padding: var(--space-4) var(--space-4) var(--space-3);
-    border-top: var(--edge-field) solid var(--ink);
-    border-bottom: var(--edge-field) solid var(--ink);
+    padding: var(--space-4) 1.125rem;
+    border: var(--edge-field) solid var(--ink);
+    border-radius: var(--radius-large);
     background: var(--card);
+    box-shadow: var(--shadow-card);
   }
 
   /* The heading and Show as a list share a row, and wrap when they do not fit. */
@@ -218,28 +304,108 @@
     font-weight: 600;
   }
 
-  /* Every section under the calendar starts with the mockup's 2 pixel rule. */
+  /* Every section under the calendar takes the mockup's food help block: a 2 pixel rule, 40 pixels above, 20 below, a
+     25.5 pixel heading and rows parted by dashed lines. */
   .rest > section {
-    margin-top: var(--space-6);
-    padding-top: var(--space-4);
+    max-width: 46rem;
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
     border-top: var(--edge-field) solid var(--ink);
   }
 
-  /* The ways on: My week sheet and the blank sheet, then the other links in a row, after a rule. */
-  .actions {
-    margin-top: var(--space-6);
-    padding-top: var(--space-4);
+  .rest > section > .sectionHeading {
+    font-size: 1.59375rem;
+  }
+
+  .rest > section p {
+    margin-bottom: 0.5rem;
+  }
+
+  .rest > section .list {
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+
+  .rest > section .list li {
+    padding: var(--space-2) 0;
+    border-bottom: var(--edge) dashed var(--rule);
+  }
+
+  .rest > section .row {
+    padding: var(--space-2) 0;
+    border-bottom: var(--edge) dashed var(--rule);
+  }
+
+  .rest > section .label {
+    font-weight: 600;
+  }
+
+  .rows {
+    margin: 0 0 var(--space-2);
+  }
+
+  .dlRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: var(--edge) dashed var(--rule);
+  }
+
+  .dlRow dt {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  /* The figure reaches the row's right edge whether it stands beside its label or under it, and the lines that say what it
+     leaves out read from the left. */
+  .dlRow dd {
+    flex: 1 1 auto;
+    margin: 0;
+    min-width: 0;
+    text-align: right;
+  }
+
+  .dlRow [data-projected] > span {
+    text-align: left;
+  }
+
+  .dlRow [data-projected] > strong {
+    font-size: 1.25rem;
+  }
+
+  /* The next step: a line, then the two buttons beside it, then the links. */
+  .next {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.875rem 2.5rem;
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
     border-top: var(--edge-field) solid var(--ink);
   }
 
-  .actionRow {
+  .nextHeading {
+    margin: 0;
+    font-size: 1.625rem;
+  }
+
+  .nextLine {
+    margin: 2px 0 0;
+    color: var(--muted-ink);
+  }
+
+  .nextButtons {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-5);
+    gap: 0.75rem;
   }
 
-  .actionRow > button {
+  .nextButtons > button {
     margin: 0;
   }
 
@@ -247,7 +413,7 @@
     display: flex;
     flex-wrap: wrap;
     column-gap: 1.375rem;
-    margin-top: var(--space-3);
+    margin-top: 1.125rem;
   }
 
   .linkRow > button {
@@ -256,13 +422,59 @@
   }
 }
 
-@media screen and (min-width: 64em) {
+@media screen and (max-width: 40em) {
+  .posterDate,
+  .poster [data-projected] > strong {
+    font-size: 3.5rem;
+  }
+
+  .posterSentence {
+    font-size: 2.25rem;
+  }
+
+  .posterCant {
+    font-size: 2.5rem;
+  }
+
+  .subPoster {
+    font-size: 1.3125rem;
+  }
+}
+
+@media screen and (max-width: 40em) {
   .calendarCard {
-    margin-right: 0;
-    margin-left: 0;
-    padding: var(--space-4) 1.125rem;
-    border: var(--edge-field) solid var(--ink);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
+    padding: 0.75rem 0.25rem;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .calendarHead {
+    padding: 0 0.5rem;
+  }
+
+  .calendarHead .sectionHeading {
+    font-size: 1.1875rem;
+  }
+}
+
+@media screen and (max-width: 24.25em) {
+  .calendarCard {
+    margin-right: calc(-1 * var(--space-4));
+    margin-left: calc(-1 * var(--space-4));
+    padding: 0.75rem 0;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .calendarHead {
+    padding: 0 var(--space-4);
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .next {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0.625rem;
   }
 }

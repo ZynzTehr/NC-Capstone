@@ -15,10 +15,12 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { Calendar, CalendarKey, DayList, LEGEND_ID } from './calendar'
+import type { KeyFlags } from './calendar-key'
+import calendarStyles from './calendar.module.css'
 import { DayPanelView } from './day-panel'
 import { FoodHelpSection } from './food-help'
 import styles from './money.module.css'
-import { calendarHasMonthly, moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
+import { moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
 import { Tray } from './tray'
 
 const SHOW_LIST = 'Show as a list'
@@ -37,13 +39,23 @@ function FigureRow(props: { figure: PictureFigure; look?: 'poster' | 'lead' }): 
   )
 }
 
-function Section(props: { id: string; heading: string; screenOnly?: boolean; children: ReactNode }): ReactElement {
+function Section(props: {
+  id: string
+  heading: string
+  screenOnly?: boolean
+  /** The heading names the section for assistive technology and is not drawn, as the mockup draws a box with no title. */
+  hiddenHeading?: boolean
+  children: ReactNode
+}): ReactElement {
   return (
     <section
       aria-labelledby={`money-${props.id}`}
       className={props.screenOnly === true ? `${styles.section} screen-only` : styles.section}
     >
-      <h2 id={`money-${props.id}`} className={styles.sectionHeading}>
+      <h2
+        id={`money-${props.id}`}
+        className={props.hiddenHeading === true ? `${styles.sectionHeading} ${styles.title}` : styles.sectionHeading}
+      >
         {props.heading}
       </h2>
       {props.children}
@@ -98,32 +110,62 @@ function RequestsSection(props: { picture: MoneyPicture }): ReactElement | null 
   )
 }
 
-/** The lead: the end figure as the poster, then the first short day or the line that says there is none, the help and
- *  its button, and the pocket that runs short first, in that order; then the caveat. */
+/** The marks the calendar draws, so its key lists those and no others. */
+function keyFlags(picture: MoneyPicture): KeyFlags {
+  const cells = picture.calendar?.weeks.flat().filter((cell) => cell.kind === 'day') ?? []
+  return {
+    short: cells.some((cell) => cell.short),
+    firstShort: cells.some((cell) => cell.firstShort),
+    pay: cells.some((cell) => cell.payExpected),
+    oneOff: cells.some((cell) => cell.oneOff.length > 0 || cell.monthly.length > 0),
+    backOnTrack: cells.some((cell) => cell.backOnTrack),
+    monthly: cells.some((cell) => cell.monthly.length > 0),
+  }
+}
+
+/** The end of the plan as a sentence in the app's own words, under the poster: its label, then its figure and, when the
+ *  figure leaves something out, the lines that say what. */
+function EndLine(props: { figure: PictureFigure }): ReactElement {
+  return (
+    <p className={styles.endLine}>
+      <span className={styles.endLabel}>{props.figure.label}</span> <ProjectedAmount money={props.figure.money} />
+    </p>
+  )
+}
+
+const POSTER_CLASS = { date: 'posterDate', sentence: 'posterSentence', cant: 'posterCant' } as const
+
+/** The lead, in the mockup's order (ticket 56, decision 4): a small label, the poster, the line under it, the end of the
+ *  plan, the pocket that runs short first, then the caveat and the fictional note. With a first short day and every
+ *  figure complete the poster is the day's date; with a figure that leaves something out the end figure stays the poster;
+ *  with no short day the sentence is the poster; with nothing to tell, "I can't tell yet." is. */
 function Lead(props: { picture: MoneyPicture }): ReactElement {
   const { picture } = props
+  const { lead } = picture
   const navigate = useNavigate()
   return (
     <>
-      <div className={styles.lead}>
-        <FigureRow figure={picture.end} look="poster" />
-        {picture.firstShort === null ? (
-          picture.noShortLine === null ? null : (
-            <p className={styles.leadLine}>{picture.noShortLine}</p>
-          )
+      <div className={styles.lead} data-lead="">
+        {lead.label === null || lead.kind === 'figure' ? null : <p className={styles.hlLabel}>{lead.label}</p>}
+        {lead.kind === 'figure' ? (
+          <>
+            <FigureRow figure={picture.end} look="poster" />
+            {picture.firstShort === null ? null : <FigureRow figure={picture.firstShort} look="lead" />}
+          </>
         ) : (
-          <FigureRow figure={picture.firstShort} look="lead" />
+          <p className={styles[POSTER_CLASS[lead.kind]]}>{lead.poster}</p>
         )}
-        {picture.leadHelp === null ? null : <p className={styles.leadHelp}>{picture.leadHelp}</p>}
+        {lead.sub === null ? null : <p className={styles.subPoster}>{lead.sub}</p>}
         {picture.leadAction === null ? null : (
           <button
             type="button"
-            className={controls.primary}
+            className={`${controls.primary} ${styles.leadButton}`}
             onClick={() => navigate('enter', { editCost: picture.leadAction?.goes === 'cash' ? 'cash' : 'new' })}
           >
             {picture.leadAction.label}
           </button>
         )}
+        {lead.kind === 'figure' ? null : <EndLine figure={picture.end} />}
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} look="lead" />}
       </div>
       {picture.caveat === null ? null : (
@@ -135,6 +177,7 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
           ))}
         </p>
       )}
+      {picture.fictionalNote === null ? null : <p className={styles.note}>{picture.fictionalNote}</p>}
     </>
   )
 }
@@ -207,8 +250,12 @@ function Days(props: {
 
   if (picture.calendar === null) {
     return layout(
-      <Section id="calendar" heading={picture.calendarHeading}>
-        {picture.placeholder === null ? null : <p className={styles.placeholder}>{picture.placeholder}</p>}
+      <Section id="calendar" heading={picture.calendarHeading} hiddenHeading>
+        {picture.placeholder === null ? null : (
+          <p className={styles.placeholder}>
+            {picture.placeholderRange} {picture.placeholder}
+          </p>
+        )}
       </Section>,
       null,
     )
@@ -230,7 +277,6 @@ function Days(props: {
           {DOES_NOT_FIT}
         </p>
       )}
-      {showList ? null : <Legend id={LEGEND_ID} lines={picture.legend} />}
       <Calendar
         picture={picture}
         selected={panel?.date ?? null}
@@ -242,11 +288,10 @@ function Days(props: {
       {showList ? (
         <DayList picture={picture} />
       ) : (
-        <CalendarKey
-          pay={picture.calendar?.weeks.flat().some((cell) => cell.payExpected) ?? false}
-          backOnTrack={picture.calendar?.weeks.flat().some((cell) => cell.backOnTrack) ?? false}
-          monthly={calendarHasMonthly(picture.calendar)}
-        />
+        <>
+          <CalendarKey {...keyFlags(picture)} />
+          <Legend id={LEGEND_ID} lines={picture.legend} className={calendarStyles.leaves} />
+        </>
       )}
     </section>,
     <DayPanelView
@@ -274,10 +319,7 @@ export function Money(): ReactElement | null {
   return (
     <>
       <Eyebrow step={PICTURE_STEP} />
-      <ScreenHeading>Will my money last?</ScreenHeading>
-      {picture.fictionalNote === null ? null : <p className={styles.note}>{picture.fictionalNote}</p>}
-      <p>{picture.planLine}</p>
-
+      <ScreenHeading className={styles.title}>Will my money last?</ScreenHeading>
       <Days
         picture={picture}
         labelOf={labelOf}
@@ -293,9 +335,16 @@ export function Money(): ReactElement | null {
             ) : null}
 
             <Section id="pockets" heading={picture.pocketsHeading}>
-              {picture.pockets.map((pocket) => (
-                <FigureRow key={pocket.label} figure={pocket} />
-              ))}
+              <dl className={styles.rows}>
+                {picture.pockets.map((pocket) => (
+                  <div key={pocket.label} className={styles.dlRow}>
+                    <dt>{pocket.label}</dt>
+                    <dd>
+                      <ProjectedAmount money={pocket.money} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </Section>
 
             {picture.owedLater.length > 0 ? (
@@ -324,11 +373,24 @@ export function Money(): ReactElement | null {
 
             <FoodHelpSection />
 
-            <div className={styles.actions} data-picture-actions="">
-              <div className={styles.actionRow}>
-                <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
-                  My week sheet
-                </button>
+            <div data-picture-actions="">
+              <section aria-labelledby="money-next" className={styles.next}>
+                <div>
+                  <h2 id="money-next" className={styles.nextHeading}>
+                    Next step
+                  </h2>
+                  <p className={styles.nextLine}>Official ways to apply for food assistance. No money questions.</p>
+                </div>
+                <div className={styles.nextButtons}>
+                  <button type="button" className={controls.choice} onClick={() => navigate('routes')}>
+                    Start food assistance
+                  </button>
+                  <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
+                    My week sheet
+                  </button>
+                </div>
+              </section>
+              <div className={styles.linkRow}>
                 <button
                   type="button"
                   className={controls.plain}
@@ -336,8 +398,6 @@ export function Money(): ReactElement | null {
                 >
                   Print a blank week sheet
                 </button>
-              </div>
-              <div className={styles.linkRow}>
                 <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('update')}>
                   Update from today
                 </button>

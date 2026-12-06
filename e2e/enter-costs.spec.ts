@@ -71,7 +71,8 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   await typeDana(page, counter)
   await review(page)
   await expect(endFigure(page)).toContainText('−$37 short')
-  await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText('−$7 short')
+  await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
+  await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
   const unresolved = page.getByRole('region', { name: 'Payment method unresolved', exact: true })
   await expect(unresolved.getByRole('listitem')).toHaveText([
     'Food: not assigned to cash or card.',
@@ -139,12 +140,12 @@ test('C5 a changed range and an added cost count once, and the example stays fic
   })
   await review(page)
   await expect(endFigure(page)).toContainText('−$23 short')
-  await expect(rowOf(page, 'First short day: Day 12, Sat Dec 12')).toBeVisible()
+  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
   await expect(strip(page)).toContainText('FICTIONAL')
   await press(page, 'Change my money and costs')
   await review(page)
   await expect(endFigure(page)).toContainText('−$23 short')
-  await expect(rowOf(page, 'First short day: Day 12, Sat Dec 12')).toBeVisible()
+  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
   await expect(strip(page)).toContainText('FICTIONAL')
 })
 

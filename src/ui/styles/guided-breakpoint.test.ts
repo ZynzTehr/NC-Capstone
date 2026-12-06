@@ -12,6 +12,11 @@ import guidedCss from '../screens/guided/guided.module.css?raw'
 import startCss from '../screens/start/start.module.css?raw'
 import frameCss from '../shell/frame.module.css?raw'
 import baseCss from './base.css?raw'
+import calendarCss from '../screens/money/calendar.module.css?raw'
+import dayPanelCss from '../screens/money/day-panel.module.css?raw'
+import foodHelpCss from '../screens/money/food-help.module.css?raw'
+import moneyPictureCss from '../screens/money/money.module.css?raw'
+import trayCss from '../screens/money/tray.module.css?raw'
 
 const SHEETS: Record<string, string> = {
   'guided.module.css': guidedCss,
@@ -52,6 +57,29 @@ describe('the guided start breakpoint', () => {
       for (const match of text.matchAll(/@media[^{]*\{/g)) {
         expect(match[0], file).not.toMatch(/\d\s*px/)
       }
+    }
+  })
+  test('GL15 the money picture has the desktop layout from 64em, and its phone looks begin at 40em, 24.25em and 20.75em, all in em', () => {
+    // Ticket 56, stage B: the calendar's phone cards (40em), its band across the page below 24.25em, where seven cards of
+    // 44 pixels no longer fit inside a card with its edge, and the cards one pixel apart below 20.75em. The desktop layout
+    // keeps its one breakpoint. A card that is narrow at a wider window is sized by its own width (a container query), not
+    // by another window width.
+    const sheets: Record<string, string> = {
+      'money.module.css': moneyPictureCss,
+      'calendar.module.css': calendarCss,
+      'tray.module.css': trayCss,
+      'day-panel.module.css': dayPanelCss,
+      'food-help.module.css': foodHelpCss,
+    }
+    const found = Object.entries(sheets).flatMap(([file, text]) =>
+      widthQueries(text).map((condition) => ({ file, condition })),
+    )
+    expect(found.length).toBeGreaterThan(5)
+    for (const { file, condition } of found) {
+      expect(condition, file).toMatch(/^(screen and )?\((min-width: 64em|max-width: (40|24\.25|20\.75)em)\)$/)
+    }
+    for (const [file, text] of Object.entries(sheets)) {
+      for (const match of text.matchAll(/@media[^{]*\{/g)) expect(match[0], file).not.toMatch(/\d\s*px/)
     }
   })
 })

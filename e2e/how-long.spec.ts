@@ -96,12 +96,12 @@ test('L1 Dana: the result sits after the lead and repeats no figure', async ({ p
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   const how = region(page)
   await expect(how.locator('p')).toHaveText([V1, RUNS1])
-  await expect(page.getByText('First short day: Day 11, Fri Dec 11')).toHaveCount(1)
+  await expect(page.locator('[data-lead]').getByText('Fri Dec 11', { exact: true })).toHaveCount(1)
   expect(await how.innerText()).not.toContain('$')
   await expect(page.getByText('No short day')).toHaveCount(0)
   const unresolved = page.getByRole('region', { name: 'Payment method unresolved', exact: true })
   await expect(unresolved).toBeVisible()
-  const lead = await page.getByText('First short day: Day 11, Fri Dec 11').boundingBox()
+  const lead = await page.locator('[data-lead]').getByText('Fri Dec 11', { exact: true }).boundingBox()
   const mine = await how.boundingBox()
   const next = await unresolved.boundingBox()
   expect(lead?.y).toBeLessThan(mine?.y ?? 0)
@@ -178,6 +178,7 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   await expect(how.locator('button, a, input, select, textarea')).toHaveCount(0)
   // The ways on sit together at the foot of the picture (ticket 55), in the same order.
   await expect(page.locator('[data-picture-actions] button')).toHaveText([
+    'Start food assistance',
     'My week sheet',
     'Print a blank week sheet',
     'Update from today',
@@ -228,7 +229,10 @@ test('L9 no figure yet: the lead says so and no how-long block shows', async ({ 
   await expect(
     page.getByText('No cash figure yet. Enter the amount to fill in the days.', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('The days fill in once the cash amount is entered.', { exact: true })).toBeVisible()
+  // The box says the plan's dates first, as the mockup's box does.
+  await expect(
+    page.getByText('Tue Dec 1 to Mon Dec 14. The days fill in once the cash amount is entered.', { exact: true }),
+  ).toBeVisible()
   await expect(region(page)).toHaveCount(0)
   await expect(page.getByRole('table')).toHaveCount(0)
   expect(await page.locator('main').innerText()).not.toContain('Covers your listed')

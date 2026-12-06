@@ -14,6 +14,10 @@
   margin: 0 0 var(--space-2);
 }
 
+.plan {
+  margin: 0 0 var(--space-2);
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -52,6 +56,28 @@
   margin-top: var(--space-4);
 }
 
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.words {
+  flex: 0 1 auto;
+  max-width: 100%;
+  text-align: right;
+}
+
+.costList {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+}
+
 .summary {
   display: flex;
   align-items: center;
@@ -66,6 +92,62 @@
   .tray {
     padding-top: var(--space-3);
     border-top: var(--edge-field) solid var(--ink);
+  }
+
+  /* The mockup's tray: a 22 pixel heading, labels in regular weight, the usable total in bold. */
+  .heading {
+    margin-bottom: 2px;
+    font-size: 1.375rem;
+  }
+
+  .label {
+    font-weight: 400;
+  }
+
+  .total .label {
+    font-weight: 700;
+  }
+
+  .words {
+    font-family: var(--font);
+    font-size: var(--text-body);
+    font-weight: 600;
+    text-align: right;
+  }
+
+  /* The costs fold: its title 15.5 pixels with the count in soft ink; the list shows a name and a short amount over
+     dotted rules. */
+  .summary {
+    font-size: 0.96875rem;
+  }
+
+  .count {
+    color: var(--muted-ink);
+    font-weight: 600;
+  }
+
+  .costList {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .costRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 6px 0;
+    border-bottom: var(--edge) dotted var(--rule);
+  }
+
+  .costRow:last-child {
+    border-bottom: 0;
+  }
+
+  .costAmount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 
   .counted {

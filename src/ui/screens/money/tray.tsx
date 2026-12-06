@@ -9,11 +9,14 @@ import type { MoneyPicture } from './money-picture'
 
 export const TRAY_LEGEND_ID = 'money-assets-legend'
 
+/** A label and its value. A dollar figure is serif; words in its place ("No card", "not entered", "I don't know") are
+ *  the mockup's smaller sans type. */
 function Row(props: { label: string; children: ReactElement | string }): ReactElement {
+  const words = typeof props.children === 'string' && !props.children.startsWith('$')
   return (
     <div className={styles.row}>
       <span className={styles.label}>{props.label}</span>
-      <span className={styles.value}>{props.children}</span>
+      <span className={words ? styles.words : styles.value}>{props.children}</span>
     </div>
   )
 }
@@ -37,6 +40,7 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
         {tray.heading}
       </h2>
       <p className={styles.counted}>{picture.countedLabel}</p>
+      <p className={styles.plan}>{picture.planLine}</p>
       <Row label="Cash">{picture.cash}</Row>
       <Row label="Card">{picture.card}</Row>
       {picture.cardAccess === null ? null : <p>{picture.cardAccess}</p>}
@@ -54,16 +58,33 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
       </div>
       <Legend id={TRAY_LEGEND_ID} lines={tray.legend} />
 
-      <details className={styles.costs}>
-        <summary className={styles.summary}>{tray.costsSummary}</summary>
-        {picture.costs.length === 0 ? null : <Lines items={picture.costs} />}
-        {how.carried.length > 0 && tray.showHowLong ? (
-          <>
-            <p className={styles.carried}>{howLongCarriedHeadingOfText(how)}</p>
-            <Lines items={how.carried.map((cost) => `${cost.label}: ${cost.value}`)} />
-          </>
-        ) : null}
-      </details>
+      {picture.costRows.length === 0 ? null : (
+        <details className={styles.costs}>
+          <summary className={styles.summary}>
+            <span>
+              Total costs <span className={styles.count}>({picture.costRows.length})</span>
+            </span>
+          </summary>
+          <ul className={styles.costList}>
+            {picture.costRows.map((cost, index) => (
+              <li key={`${index}-${cost.name}`} className={styles.costRow}>
+                {/* The short line is for the eye. The whole sentence is what a screen reader reads. */}
+                <span aria-hidden="true">{cost.name}</span>
+                <span aria-hidden="true" className={styles.costAmount}>
+                  {cost.short}
+                </span>
+                <span className={styles.sr}>{cost.full}</span>
+              </li>
+            ))}
+          </ul>
+          {how.carried.length > 0 && tray.showHowLong ? (
+            <>
+              <p className={styles.carried}>{howLongCarriedHeadingOfText(how)}</p>
+              <Lines items={how.carried.map((cost) => `${cost.label}: ${cost.value}`)} />
+            </>
+          ) : null}
+        </details>
+      )}
     </section>
   )
 }

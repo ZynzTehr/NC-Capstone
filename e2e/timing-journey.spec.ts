@@ -175,7 +175,11 @@ async function writePdf(page: Page, path: string): Promise<{ count: number; text
 test('J1 the first request, from the money picture to an agreement', async ({ page, a11y }) => {
   a11y.notApplicable('checked by A1 to A7')
   await loadDana(page)
-  await expect(page.getByText('Family contribution', { exact: true })).toBeVisible()
+  await expect(
+    page
+      .getByRole('region', { name: 'Ask to move or split a payment', exact: true })
+      .getByText('Family contribution', { exact: true }),
+  ).toBeVisible()
   await openRequest(page, FAMILY)
   await expect(page).toHaveTitle(`${PREPARE} - ${name}`)
   await expect(page.getByText(DANA_ORIGINAL_LINE, { exact: true })).toBeVisible()
@@ -249,9 +253,7 @@ test('J2 an agreement in part with the PRD figures', async ({ page, a11y }) => {
   await expect(
     page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
   ).toContainText(`${MINUS}$17 short`)
-  await expect(page.getByText('First short day: Day 13, Sun Dec 13', { exact: true }).locator('..')).toContainText(
-    `${MINUS}$7 short`,
-  )
+  await expect(page.locator('[data-lead]')).toContainText(`Sun Dec 13Day 13, ${MINUS}$7 short`)
   await expect(
     page.getByText('Family contribution: $20 on Tue Dec 15, 2026. Owed later, and not in the end figure.', {
       exact: true,
@@ -305,9 +307,7 @@ test('J4 a refusal keeps every term and offers food help', async ({ page, a11y }
   await expect(
     page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
   ).toContainText(`${MINUS}$37 short`)
-  await expect(page.getByText('First short day: Day 11, Fri Dec 11', { exact: true }).locator('..')).toContainText(
-    `${MINUS}$7 short`,
-  )
+  await expect(page.locator('[data-lead]')).toContainText(`Fri Dec 11Day 11, ${MINUS}$7 short`)
   await expect(page.getByText(`${FAMILY} [REFUSED]`, { exact: true })).toBeVisible()
   await press(page, 'Open food help')
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()

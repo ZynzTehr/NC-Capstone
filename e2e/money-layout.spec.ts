@@ -12,7 +12,6 @@ import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import { unsureTick } from './support/plan-end.ts'
-import { readPng } from './support/png-pixels.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
 import {
   arrived,
@@ -35,8 +34,7 @@ const heading = (page: Page, text: string) => page.getByRole('heading', { level:
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const calendar = (page: Page) => page.getByRole('table', { name: `${CAPTION}, December 2026`, exact: true })
 const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
-const lead = (page: Page) =>
-  page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..')
+const lead = (page: Page) => page.locator('[data-lead]')
 
 async function openStart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
@@ -151,35 +149,39 @@ test('PL3 Dana: the pencil ring is on the first short day only, hidden from assi
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await loadDana(page)
-  // The day draws a ring for the date and one for the figure, and shows one of them.
-  await expect(calendar(page).locator('svg')).toHaveCount(2)
+  // One loop, round the figure and the word, as the mockup draws it, and it is shown at every width.
+  await expect(calendar(page).locator('svg')).toHaveCount(1)
   await expect(calendar(page).locator('svg:visible')).toHaveCount(1)
   const first = day(page, 'Day 11, Fri Dec 11')
   await expect(first).toHaveAccessibleName(/first short day/)
-  await expect(first.locator('svg')).toHaveCount(2)
+  await expect(first.locator('svg')).toHaveCount(1)
   for (const svg of await first.locator('svg').all()) await expect(svg).toHaveAttribute('aria-hidden', 'true')
-  await expect(first).toContainText('−$7 short')
+  // The figure and the word short are two lines, and neither is hidden on a phone.
+  await expect(first.locator('[data-cell-middle]')).toContainText('−$7')
+  await expect(first.locator('[data-cell-middle]')).toContainText('short')
   await expect(first.locator('path:visible')).toHaveCSS('stroke', PENCIL)
   const cell = first.locator('xpath=ancestor::td[1]')
   await expect(cell).toHaveCSS('border-top-style', 'double')
   expect(await cell.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain(
     'repeating-linear-gradient',
   )
-  // The ring is drawn inside the day's own button: it never widens the day or reaches into the next one.
+  // The loop is round what it rings, spilling a little past it as the mockup draws it, and never sideways off the page.
   const ring = await boxOf(first.locator('svg:visible'))
-  const box = await boxOf(first)
-  expect(ring.x).toBeGreaterThanOrEqual(box.x)
-  expect(ring.x + ring.width).toBeLessThanOrEqual(box.x + box.width)
+  const around = await boxOf(first.locator('[data-cell-middle]'))
+  expect(around.x - ring.x).toBeGreaterThan(0)
+  expect(around.x - ring.x).toBeLessThanOrEqual(10)
+  expect(ring.y).toBeLessThan(around.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   // The other short days keep their marks and have no ring.
   await expect(day(page, 'Day 12, Sat Dec 12').locator('svg')).toHaveCount(0)
-  // The key's line for the first short day carries the ring too.
+  // The key's line for the first short day carries the ring too, after the line for Short.
   const key = page.getByRole('list', { name: 'Key to the calendar' })
-  await expect(key.getByRole('listitem').first()).toHaveText('First short day')
+  await expect(key.getByRole('listitem').nth(1)).toHaveText('First short day')
   await a11y.check('picture/filled')
 })
 
-/** The least distance, in pixels, from the centre line of the ring a day shows to any letter in that day, and to the
- *  chosen day's underline. A letter is measured as its ink from top to bottom, and as its whole advance across. */
+/** The least distance, in pixels, from the centre line of the ring a day shows to any letter in that day. A letter is
+ *  measured as its ink from top to bottom, and as its whole advance across. */
 async function ringClearance(button: Locator): Promise<{ least: number; letters: number; spread: number }> {
   return button.evaluate((element) => {
     const path = [...element.querySelectorAll('path')].find((found) => found.getClientRects().length > 0)
@@ -213,24 +215,6 @@ async function ringClearance(button: Locator): Promise<{ least: number; letters:
       }
     }
     const letters = boxes.length
-    const date = element.querySelector('[data-cell-date]')
-    if (date !== null && date.closest('td')?.className.includes('selected') === true) {
-      const style = getComputedStyle(date)
-      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-      // The date's words only: a ring drawn inside the date is not underlined.
-      const words = [...date.childNodes].find((node) => node instanceof Text)
-      if (words === undefined) throw new Error('the date has no words')
-      const range = document.createRange()
-      range.selectNodeContents(words)
-      const rect = range.getBoundingClientRect()
-      const top = rect.top + pen.measureText('0').fontBoundingBoxAscent + Number.parseFloat(style.textUnderlineOffset)
-      boxes.push({
-        left: rect.left,
-        right: rect.right,
-        top,
-        bottom: top + Number.parseFloat(style.textDecorationThickness),
-      })
-    }
     const toScreen = path.getScreenCTM()
     if (toScreen === null) throw new Error('the ring is not drawn')
     const length = path.getTotalLength()
@@ -252,74 +236,45 @@ async function ringClearance(button: Locator): Promise<{ least: number; letters:
   })
 }
 
-/** The rows of a screenshot of the date where at least 70 percent of the pixels across the date are ink: an underline.
- *  Ink is dark and not the pencil red or the focus blue. WebKit adds a style sheet to the page to take a screenshot,
- *  which the page's security policy refuses and the privacy guard reports, so the rows run this in Chromium only; in
- *  WebKit they check where the underline sits. */
-async function underlineRows(page: Page, button: Locator): Promise<number> {
-  const date = await boxOf(button.locator('[data-cell-date]'))
-  const clip = {
-    x: Math.round(date.x),
-    y: Math.round(date.y),
-    width: Math.round(date.width),
-    height: Math.round(date.height) + 6,
-  }
-  const pixels = readPng(await page.screenshot({ clip, caret: 'initial' }))
-  let rows = 0
-  for (let y = 0; y < pixels.height; y += 1) {
-    let ink = 0
-    for (let x = 0; x < pixels.width; x += 1) {
-      const [red, green, blue] = pixels.at(x, y)
-      if (red < 110 && green < 110 && blue < 140) ink += 1
-    }
-    if (ink >= pixels.width * 0.7) rows += 1
-  }
-  return rows
-}
-
-test('PL3b Dana at 320, 360, 1024 and 1280: the ring clears every letter of the first short day, and once chosen the day keeps its underline in sight', async ({
+test('PL3b Dana at 320, 360, 1024 and 1280: the ring is round the figure and the word and clears every letter of the first short day, chosen or not, and the chosen day has its own outline', async ({
   page,
   a11y,
-  browserName,
 }) => {
-  const painted = browserName !== 'webkit'
-  a11y.notApplicable('PL3b reads the ring and the underline; PL3 checks the picture')
+  a11y.notApplicable('PL3b reads the ring and the outline; PL3 checks the picture')
   await page.setViewportSize({ width: 1280, height: 800 })
   await loadDana(page)
   const first = day(page, 'Day 11, Fri Dec 11')
   for (const width of [320, 360, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await first.scrollIntoViewIfNeeded()
-    // Round the date below 64em, round the figure from 64em.
-    const around = width < 1024 ? '[data-cell-date]' : '[data-cell-middle]'
     const ring = await boxOf(first.locator('svg:visible'))
-    const part = await boxOf(first.locator(around))
-    expect(ring.y, `${width}: the ring starts at the top of what it rings`).toBeLessThanOrEqual(part.y + 1)
-    // Not chosen: no underline, and the ring clears every letter by more than half its 2.5 pixel line.
-    if (painted) expect(await underlineRows(page, first), `${width}: no underline before the day is chosen`).toBe(0)
+    const part = await boxOf(first.locator('[data-cell-middle]'))
+    expect(ring.y, `${width}: the ring starts above what it rings`).toBeLessThan(part.y)
+    expect(ring.y + ring.height, `${width}: the ring ends below it`).toBeGreaterThan(part.y + part.height)
+    const cell = first.locator('xpath=ancestor::td[1]')
+    // Not chosen: no outline.
+    await expect(cell).toHaveCSS('outline-style', 'none')
     const plain = await ringClearance(first)
-    expect(plain.letters).toBeGreaterThanOrEqual(10)
+    expect(plain.letters).toBeGreaterThanOrEqual(8)
     expect(plain.spread).toBeGreaterThan(0.9)
     expect(plain.least, `${width}: the ring clears the letters`).toBeGreaterThan(1.75)
-    // Chosen: the underline under the date shows, and the ring clears it too.
+    // Chosen: the mockup's 3 pixel primary outline, 2 pixels off the card; the ring still clears every letter.
     await first.click()
     await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
-    if (painted) {
-      expect(
-        await underlineRows(page, first),
-        `${width}: the chosen day's underline is painted`,
-      ).toBeGreaterThanOrEqual(2)
-    }
-    expect((await ringClearance(first)).least, `${width}: the ring clears the underline`).toBeGreaterThan(1.75)
+    await expect(cell).toHaveCSS('outline-style', 'solid')
+    await expect(cell).toHaveCSS('outline-width', '3px')
+    await expect(cell).toHaveCSS('outline-color', 'rgb(36, 59, 107)')
+    await expect(cell).toHaveCSS('outline-offset', '2px')
+    expect((await ringClearance(first)).least, `${width}: the ring clears the letters, chosen`).toBeGreaterThan(1.75)
     await page.getByRole('button', { name: 'Back to how long it lasts', exact: true }).click()
   }
-  // The other short days keep their underline in sight when chosen.
-  for (const width of painted ? [360, 1280] : []) {
+  // The other short days take the same outline when chosen.
+  for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     const other = day(page, 'Day 12, Sat Dec 12')
     await other.click()
     await expect(region(page, 'Day 12, Sat Dec 12')).toBeVisible()
-    expect(await underlineRows(page, other), `${width}: Day 12's underline is painted`).toBeGreaterThanOrEqual(2)
+    await expect(other.locator('xpath=ancestor::td[1]')).toHaveCSS('outline-width', '3px')
     await page.getByRole('button', { name: 'Back to how long it lasts', exact: true }).click()
   }
 })
@@ -356,7 +311,6 @@ async function typePayInJanuary(page: Page): Promise<void> {
 test('PL3c a first short day with a dagger, beside the Pay day, at 360 and 1280: the ring clears every letter, chosen or not', async ({
   page,
   a11y,
-  browserName,
 }) => {
   a11y.notApplicable('PL3c reads the ring; PL3 checks the picture')
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -364,20 +318,14 @@ test('PL3c a first short day with a dagger, beside the Pay day, at 360 and 1280:
   await page.locator('[data-month-bar]').getByRole('button', { name: 'Jan 2027', exact: true }).click()
   const first = page.getByRole('button', { name: /first short day/ })
   await expect(first).toHaveCount(1)
-  await expect(first).toContainText('−$10 short')
+  await expect(first).toContainText('−$10')
   await expect(first).toContainText('†')
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await first.scrollIntoViewIfNeeded()
     expect((await ringClearance(first)).least, `${width}: the ring clears the letters`).toBeGreaterThan(1.75)
     await first.click()
-    if (browserName !== 'webkit') {
-      expect(
-        await underlineRows(page, first),
-        `${width}: the chosen day's underline is painted`,
-      ).toBeGreaterThanOrEqual(2)
-    }
-    expect((await ringClearance(first)).least, `${width}: the ring clears the underline`).toBeGreaterThan(1.75)
+    expect((await ringClearance(first)).least, `${width}: the ring clears the letters, chosen`).toBeGreaterThan(1.75)
     await page.getByRole('button', { name: 'Back to how long it lasts', exact: true }).click()
   }
 })
@@ -450,24 +398,12 @@ test('PL3d a first short day that is also the back-on-track day, at 320, 360 and
   const first = page.getByRole('button', { name: /first short day/ })
   await expect(first).toHaveCount(1)
   await expect(first).toHaveAccessibleName(/^Day 11, Fri Dec 11,.*back on track if my income arrives/)
-  await expect(first).toContainText('−$10 short')
+  await expect(first).toContainText('−$10')
   await expect(first.locator('[data-cell-date]')).toHaveCSS('border-top-color', 'rgb(31, 107, 74)')
   for (const width of [320, 360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await first.scrollIntoViewIfNeeded()
     await expect(first.locator('path:visible')).toHaveCount(1)
-    if (width < 1024) {
-      // Round the date: the pencil loop goes round the whole green ring.
-      const ring = await boxOf(first.locator('svg:visible'))
-      const date = await boxOf(first.locator('[data-cell-date]'))
-      expect(ring.y, `${width}: the loop starts above the green ring`).toBeLessThan(date.y)
-      expect(ring.y + ring.height, `${width}: the loop ends below the green ring`).toBeGreaterThan(date.y + date.height)
-      expect(ring.x).toBeLessThan(date.x)
-      expect(ring.x + ring.width).toBeGreaterThan(date.x + date.width)
-      const cell = await boxOf(first)
-      expect(ring.x, `${width}: the loop stays in the day`).toBeGreaterThanOrEqual(cell.x)
-      expect(ring.x + ring.width).toBeLessThanOrEqual(cell.x + cell.width)
-    }
     for (const chosen of [false, true]) {
       if (chosen) {
         await first.click()
@@ -523,18 +459,28 @@ test.describe('with motion', () => {
       ),
     )
     expect(names).toHaveLength(21)
-    for (const found of names) expect(found.join(' ')).toMatch(/ink-in/)
-    // Six weeks of seven days at most: the last day waits 5 weeks of 98 milliseconds and 6 days of 14.
+    // The 14 plan days ink in; the 7 days outside the plan do not animate.
+    names.forEach((found, index) => {
+      if (index >= 2 && index <= 15) expect(found.join(' ')).toMatch(/ink-in/)
+      else expect(found).toEqual([])
+    })
+    // Each plan day waits 14 milliseconds more than the one before it, Day 1 not at all, as in the mockup.
     const delays = await calendar(page).evaluate((table) =>
       [...table.querySelectorAll('tbody td')].map((cell) => Number.parseFloat(getComputedStyle(cell).animationDelay)),
     )
-    expect(Math.max(...delays)).toBeLessThanOrEqual(0.574)
+    expect(delays.map((delay) => Math.round(delay * 1000))).toEqual(
+      [...Array.from({ length: 21 }).keys()].map((index) => (index < 2 || index > 15 ? 0 : (index - 2) * 14)),
+    )
     const ring = day(page, 'Day 11, Fri Dec 11').locator('path:visible')
-    expect(
-      await ring.evaluate((path) =>
-        path.getAnimations().map((a) => (a instanceof CSSAnimation ? a.animationName : '')),
-      ),
-    ).toEqual([expect.stringMatching(/ring-draw/)])
+    const drawn = await ring.evaluate((path) =>
+      path.getAnimations().map((a) => ({
+        name: a instanceof CSSAnimation ? a.animationName : '',
+        duration: a.effect?.getTiming().duration,
+        delay: a.effect?.getTiming().delay,
+      })),
+    )
+    // The ring draws over 0.4 seconds from the page's load, with no delay of its own.
+    expect(drawn).toEqual([{ name: expect.stringMatching(/ring-draw/), duration: 400, delay: 0 }])
     // Once drawn, choosing a day does not ink the days in again.
     await page.waitForTimeout(1200)
     await day(page, 'Day 5, Sat Dec 5').click()
@@ -545,7 +491,7 @@ test.describe('with motion', () => {
     ).toHaveLength(0)
   })
 
-  test('PL7 a figure of the chosen day flashes when another day takes its place, and not when the first day opens', async ({
+  test('PL7 a figure of the chosen day does not flash when another day takes its place, or when the first day opens', async ({
     page,
     a11y,
   }) => {
@@ -562,11 +508,11 @@ test.describe('with motion', () => {
     expect(await flashes()).toEqual([])
     await day(page, 'Day 11, Fri Dec 11').click()
     await expect(leftover).toHaveText('−$7 short')
-    expect(await flashes()).toEqual([expect.stringMatching(/flash/)])
+    expect(await flashes()).toEqual([])
   })
 })
 
-test('PL8 the ways on keep their order: My week sheet, the blank sheet, then the four links', async ({
+test('PL8 the ways on keep their order: Start food assistance, My week sheet, then the five links', async ({
   page,
   a11y,
 }) => {
@@ -574,6 +520,7 @@ test('PL8 the ways on keep their order: My week sheet, the blank sheet, then the
   await page.setViewportSize({ width: 1280, height: 800 })
   await loadDana(page)
   await expect(page.locator('[data-picture-actions] button')).toHaveText([
+    'Start food assistance',
     'My week sheet',
     'Print a blank week sheet',
     'Update from today',
@@ -581,9 +528,12 @@ test('PL8 the ways on keep their order: My week sheet, the blank sheet, then the
     'Change my money and costs',
     'Back to start',
   ])
+  // The two buttons sit side by side after "Next step", and the links are under them.
+  const food = await boxOf(page.getByRole('button', { name: 'Start food assistance', exact: true }))
   const sheet = await boxOf(page.getByRole('button', { name: 'My week sheet', exact: true }))
   const blank = await boxOf(page.getByRole('button', { name: 'Print a blank week sheet', exact: true }))
-  expect(blank.x).toBeGreaterThan(sheet.x + sheet.width)
+  expect(sheet.x).toBeGreaterThan(food.x + food.width)
+  expect(blank.y).toBeGreaterThan(sheet.y + sheet.height - 1)
 })
 
 const sideColumn = (page: Page) => page.locator('[data-side-column]')
@@ -596,7 +546,7 @@ test('PL9 at 1280 by 800 the side column stays in view as the rest of the pictur
   await page.setViewportSize({ width: 1280, height: 800 })
   await loadDana(page)
   await expect.poll(() => position(page)).toBe('sticky')
-  await page.getByRole('button', { name: 'My week sheet', exact: true }).scrollIntoViewIfNeeded()
+  await region(page, 'Food help you can ask for').evaluate((element) => element.scrollIntoView({ block: 'start' }))
   const side = await boxOf(sideColumn(page))
   expect(Math.round(side.y)).toBe(16)
   expect(side.y + side.height).toBeLessThanOrEqual(800)
@@ -721,7 +671,9 @@ test('PL11c choosing a day in the calendar while the side is stuck, with focus l
   await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
   await expect(summary).toBeFocused()
   await expect.poll(() => position(page)).not.toBe('sticky')
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
-  expect(Math.round((await boxOf(first)).y)).toBe(Math.round(before.y))
-  await expect(first).toBeInViewport({ ratio: 1 })
+  // The page stays where it was, to a pixel: the day cards have borders of one and a half pixels, which a browser may round
+  // either way.
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1)
+  expect(Math.abs((await boxOf(first)).y - before.y)).toBeLessThanOrEqual(1)
+  await expect(first).toBeInViewport({ ratio: 0.99 })
 })

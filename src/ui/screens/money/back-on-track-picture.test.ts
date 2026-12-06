@@ -41,6 +41,8 @@ const panelMoney = (p: MoneyPicture) =>
   p.panels.map((panel) => [panel.moneyAvailable, panel.debitsTotal, panel.moneyLeft])
 const BOT = withIncome(danaExampleSession, pay(7000, '2026-12-13'))
 
+const keyWords = (flags: Parameters<typeof keyEntries>[0]) => keyEntries(flags).map((entry) => entry.word)
+
 describe('the money picture and the back-on-track mark', () => {
   test('CK5 Dana with $70 on Day 13: the panel of Day 13 has the line, and no other panel does', () => {
     const picture = need(BOT)
@@ -82,25 +84,25 @@ describe('the money picture and the back-on-track mark', () => {
     expect(picture.legend).toContain(`† ${panel.moneyLeft.lines[0]}`)
   })
 
-  test('CK7 the key lists the entry after the others only when a mark is drawn', () => {
-    expect(keyEntries({ pay: true, backOnTrack: true }).map((entry) => entry.word)).toEqual([
-      'First short day',
+  test('CK7 the key lists only the marks the calendar draws, in the mockup order', () => {
+    const all = { short: true, firstShort: true, pay: true, oneOff: true, backOnTrack: true }
+    expect(keyWords(all)).toEqual([
       'Short',
+      'First short day',
       'Pay expected, not counted',
       'One-off cost',
       'Back on track if my income arrives',
     ])
-    expect(keyEntries({ pay: true, backOnTrack: false }).map((entry) => entry.word)).toEqual([
-      'First short day',
+    expect(keyWords({ ...all, backOnTrack: false })).toEqual([
       'Short',
+      'First short day',
       'Pay expected, not counted',
       'One-off cost',
     ])
-    expect(keyEntries({ pay: false, backOnTrack: false }).map((entry) => entry.word)).toEqual([
-      'First short day',
-      'Short',
-      'One-off cost',
-    ])
+    expect(keyWords({ ...all, pay: false, backOnTrack: false })).toEqual(['Short', 'First short day', 'One-off cost'])
+    expect(
+      keyWords({ ...all, short: false, firstShort: false, pay: false, oneOff: false, backOnTrack: false }),
+    ).toEqual([])
   })
 
   test('CK8 every figure of the picture is equal with and without the income', () => {

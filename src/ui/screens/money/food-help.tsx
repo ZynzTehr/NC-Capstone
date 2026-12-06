@@ -17,7 +17,6 @@ import { ExternalLink } from '../../parts/external-link'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
-import day from './day-panel.module.css'
 import food from './food-help.module.css'
 import styles from './money.module.css'
 
@@ -61,7 +60,7 @@ function CalfreshPart(props: { kind: 'underLimit' | 'limitOnly' | 'stale'; limit
   const body = <CalfreshBody kind={props.kind} limits={props.limits} />
   return (
     <>
-      <h3 className={day.subHeading}>{words.calfreshHeading}</h3>
+      <h3 className={food.subHeading}>{words.calfreshHeading}</h3>
       {body}
       <p>{words.countyDecides}</p>
       <button type="button" className={controls.plain} onClick={() => navigate('routes')}>
@@ -79,7 +78,7 @@ function ThreeDaysPart(props: {
   const { kind, rent } = props
   return (
     <>
-      <h3 className={day.subHeading}>{words.threeDaysHeading}</h3>
+      <h3 className={food.subHeading}>{words.threeDaysHeading}</h3>
       {kind === null ? null : (
         <p>{kind === 'incomeUnder' ? words.threeDaysIncomeUnder : words.threeDaysIncomeUnknown}</p>
       )}
@@ -99,7 +98,7 @@ function ThreeDaysPart(props: {
 function ShortDayPart(props: { date: string }): ReactElement {
   return (
     <>
-      <h3 className={day.subHeading}>{shortHeading(runsShortDate(props.date))}</h3>
+      <h3 className={food.subHeading}>{shortHeading(runsShortDate(props.date))}</h3>
       <p>{words.foodBanks}</p>
       <ExternalLink link={foodFinderLink()} text={words.findFood} variant="plain" />
     </>

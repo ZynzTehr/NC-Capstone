@@ -5,9 +5,10 @@ import { backOnTrackWords } from '../../../packages/domain'
 export type KeyMark = 'firstShort' | 'short' | 'pay' | 'oneOff' | 'backOnTrack'
 export type KeyEntry = { word: string; mark: KeyMark }
 
+/** The mockup's order: Short, First short day, Pay, One-off cost, Back on track. */
 const KEY: readonly KeyEntry[] = [
-  { word: 'First short day', mark: 'firstShort' },
   { word: 'Short', mark: 'short' },
+  { word: 'First short day', mark: 'firstShort' },
   { word: 'Pay expected, not counted', mark: 'pay' },
   { word: 'One-off cost', mark: 'oneOff' },
   { word: backOnTrackWords.key, mark: 'backOnTrack' },
@@ -16,11 +17,27 @@ const KEY: readonly KeyEntry[] = [
 /** The word of the entry for the costs listed under a date, when a monthly cost is one of them. */
 export const COST_DUE_WORD = 'Cost due that day'
 
-/** `pay` is true when a day the calendar draws has expected pay. `backOnTrack` is true when a day carries the what-if
- *  ring. Each of those two entries is in the key only then. `monthly` is true when a drawn day lists a monthly cost: the
- *  entry for the costs under a date then reads "Cost due that day", because it no longer holds one-off costs only. */
-export function keyEntries(flags: { pay: boolean; backOnTrack: boolean; monthly?: boolean }): KeyEntry[] {
-  return KEY.filter(
-    (entry) => (entry.mark !== 'pay' || flags.pay) && (entry.mark !== 'backOnTrack' || flags.backOnTrack),
-  ).map((entry) => (entry.mark === 'oneOff' && flags.monthly === true ? { ...entry, word: COST_DUE_WORD } : entry))
+/** The marks a drawn day carries: only those have a line in the key. `oneOff` is true when a drawn day lists a one-off or
+ *  a monthly cost; `monthly` is true when one lists a monthly cost, and the entry then reads "Cost due that day", because
+ *  it no longer holds one-off costs only. */
+export type KeyFlags = {
+  short: boolean
+  firstShort: boolean
+  pay: boolean
+  oneOff: boolean
+  backOnTrack: boolean
+  monthly?: boolean
+}
+
+export function keyEntries(flags: KeyFlags): KeyEntry[] {
+  const drawn: Record<KeyMark, boolean> = {
+    short: flags.short,
+    firstShort: flags.firstShort,
+    pay: flags.pay,
+    oneOff: flags.oneOff,
+    backOnTrack: flags.backOnTrack,
+  }
+  return KEY.filter((entry) => drawn[entry.mark]).map((entry) =>
+    entry.mark === 'oneOff' && flags.monthly === true ? { ...entry, word: COST_DUE_WORD } : entry,
+  )
 }

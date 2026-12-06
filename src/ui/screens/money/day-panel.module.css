@@ -11,6 +11,15 @@
   font-size: var(--text-h2);
 }
 
+/* "Day 11" beside the date of the chosen day. */
+.dayNumber {
+  color: var(--muted-ink);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 /* A level 3 heading in the serif of base.css, as in the mockup. */
 .subHeading {
   margin: var(--space-3) 0 var(--space-1);
@@ -92,7 +101,8 @@
   padding: var(--space-1) 0;
   border: 0;
   background: none;
-  font-weight: 700;
+  color: var(--primary);
+  font-weight: 600;
   text-decoration: underline;
   text-align: left;
 }
@@ -146,6 +156,48 @@
     margin-top: var(--space-5);
     padding-top: var(--space-3);
     border-top: var(--edge-field) solid var(--ink);
+  }
+
+  .heading {
+    font-size: 1.5rem;
+  }
+
+  /* Money left and Debits each sit under a 1 pixel Ink rule, in 20 pixel serif type. */
+  .subHeading {
+    margin: 1.125rem 0 0;
+    padding-top: 0.75rem;
+    border-top: var(--edge) solid var(--ink);
+    font-size: 1.25rem;
+  }
+
+  .gloss {
+    margin: 6px 0 0;
+    color: var(--muted-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .debits {
+    margin: 6px 0 0;
+    padding-left: 1.125rem;
+    list-style: disc;
+    font-size: 1rem;
+  }
+
+  .debits li {
+    display: list-item;
+    padding: 0;
+  }
+
+  .choose {
+    display: inline-flex;
+    margin-left: var(--space-2);
+  }
+
+  .runs {
+    color: var(--muted-ink);
+    font-size: 0.9375rem;
   }
 
   .moneyRow {

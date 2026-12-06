@@ -61,10 +61,10 @@ export function DaggerFigure(props: { money: MoneyText; className?: string }): R
 }
 
 /** The legend of the dagger: one line for each distinct text, the dagger first. `lines` already carry it. */
-export function Legend(props: { id: string; lines: string[] }): ReactElement | null {
+export function Legend(props: { id: string; lines: string[]; className?: string }): ReactElement | null {
   if (props.lines.length === 0) return null
   return (
-    <p id={props.id} className={styles.legend} data-legend="">
+    <p id={props.id} className={props.className ?? styles.legend} data-legend="">
       {props.lines.map((line) => (
         <span key={line} className={styles.line}>
           {line}

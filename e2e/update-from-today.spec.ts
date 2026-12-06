@@ -309,7 +309,8 @@ test('V3 extending the plan to a date says the days it adds', async ({ page, a11
   await pressUpdate(page)
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_21}.`, { exact: true })).toBeVisible()
   await expectEnd(page, END_21, `${MINUS}$107 short`)
-  await expect(rowOf(page, `First short day: ${dayText(15)}`)).toContainText(`${MINUS}$47 short`)
+  await expect(page.locator('[data-lead]')).toContainText(dayText(15).replace(/^Day \d+, /, ''))
+  await expect(page.locator('[data-lead]')).toContainText(`Day 15, ${MINUS}$47 short`)
   // Each day after Day 14 is $10 lower than the one before it, from the $47 short of Day 15.
   const short = (n: number): string => `${MINUS}$${47 + 10 * (n - 15)} short`
   const days = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
@@ -415,7 +416,8 @@ test('V6 card access left unanswered leaves the card out and says so', async ({ 
   ])
   await expectEnd(page, END_14, `${MINUS}$38 short`)
   await expect(rowOf(page, END_14)).toContainText('does not include: card money, access not confirmed')
-  await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText(`${MINUS}$8 short`)
+  // A figure that leaves something out keeps the end figure first, with the first short day under it.
+  await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText('−$8 short')
   await expect(tray(page)).toContainText("Card access: I don't know")
 })
 
@@ -449,7 +451,8 @@ test('V8 a still-owed cost counts on the day of the count', async ({ page, a11y 
   await tick(page, ['Food, $6', 'Bus, $4'])
   await pressUpdate(page)
   await expectDays(page, 7, ['$10', '$0', ...[10, 20, 30, 40, 50, 60].map((n) => `${MINUS}$${n} short`)])
-  await expect(rowOf(page, `First short day: ${dayText(9)}`)).toContainText(`${MINUS}$10 short`)
+  await expect(page.locator('[data-lead]')).toContainText(dayText(9).replace(/^Day \d+, /, ''))
+  await expect(page.locator('[data-lead]')).toContainText(`Day 9, ${MINUS}$10 short`)
   await expect(tray(page)).not.toContainText('does not include')
 })
 
@@ -474,7 +477,8 @@ test('V9 a still-owed cost counts on another plan day', async ({ page, a11y }) =
     `${MINUS}$50 short`,
     `${MINUS}$60 short`,
   ])
-  await expect(rowOf(page, `First short day: ${dayText(10)}`)).toContainText(`${MINUS}$20 short`)
+  await expect(page.locator('[data-lead]')).toContainText(dayText(10).replace(/^Day \d+, /, ''))
+  await expect(page.locator('[data-lead]')).toContainText(`Day 10, ${MINUS}$20 short`)
 })
 
 test('V10 a still-owed cost counts on a day after the plan ends', async ({ page, a11y }) => {
@@ -794,7 +798,8 @@ test('V18 Renee counted on Day 9 with no card gives the PRD figures', async ({ p
   await expect(tray(page)).toContainText(`Counted on ${dayText(9)}`)
   await expect(usableRow(page)).toContainText('$20')
   await expectDays(page, 9, ['$20', '$10', '$0', `${MINUS}$10 short`, `${MINUS}$20 short`, `${MINUS}$30 short`])
-  await expect(rowOf(page, `First short day: ${dayText(12)}`)).toContainText(`${MINUS}$10 short`)
+  await expect(page.locator('[data-lead]')).toContainText(dayText(12).replace(/^Day \d+, /, ''))
+  await expect(page.locator('[data-lead]')).toContainText(`Day 12, ${MINUS}$10 short`)
 })
 
 /** Row V19's two prints: Dana updated as V1 updates her, without a request and with the agreed request. The page counts

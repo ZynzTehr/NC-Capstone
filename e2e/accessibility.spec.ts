@@ -298,7 +298,7 @@ test('J2 typed Dana, a request and its answer, to a printed week sheet', async (
   await enterTo(page, 'Will my money last?', 'Will my money last?')
   await expect(figureRow(page, 'Usable total')).toContainText('$178')
   await expect(figureRow(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('−$37 short')
-  await expect(figureRow(page, 'First short day: Day 11, Fri Dec 11')).toContainText('−$7 short')
+  await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
   await checked(page, a11y, 'picture/unresolved')
   await tabTo(page, 'Prepare a request for Family contribution')
   await enterTo(page, 'Prepare my request', 'Prepare my request')

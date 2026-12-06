@@ -78,7 +78,8 @@ test("F2 Dana's example shows the money picture", async ({ page, a11y }) => {
   await expect(counted).toContainText('Card access: Available')
   await expect(rowOf(page, 'Usable total')).toContainText('$178')
   await expect(rowOf(page, DANA_END)).toContainText('−$37 short')
-  await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText('−$7 short')
+  await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
+  await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
   await page.getByRole('button', { name: 'Show as a list' }).click()
   await expect(dayRow(page, 'Day 7, Mon Dec 7')).toContainText('$33')
   await expect(dayRow(page, 'Day 11, Fri Dec 11')).toContainText('−$7 short')
@@ -105,12 +106,20 @@ test('F3 the payment methods left open are named and no pocket runs short', asyn
   await expect(pockets.nth(0)).toContainText(NOT_INCLUDED)
   await expect(pockets.nth(1)).toContainText(NOT_INCLUDED)
   await page.getByText('Total costs (4)', { exact: true }).click()
-  await expect(page.locator('details').getByRole('listitem')).toHaveText([
+  // Each cost is a name and a short amount on the screen, and its whole sentence for a screen reader.
+  const costs = page.locator('details').getByRole('listitem')
+  await expect(costs).toHaveCount(4)
+  const whole = [
     'Food: $6 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash or card. Paid from: Not decided.',
     'Bus: $4 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash only.',
     'Contact: $15 on Day 1, Tue Dec 1. Can be paid by: Cash or card. Paid from: Not decided.',
     'Family contribution: $60 on Day 5, Sat Dec 5. Can be paid by: Cash only.',
-  ])
+  ]
+  const short = ['$6 each day', '$4 each day', '$15 on Tue Dec 1', '$60 on Sat Dec 5']
+  for (const [index, sentence] of whole.entries()) {
+    await expect(costs.nth(index).getByText(sentence, { exact: true })).toHaveCount(1)
+    await expect(costs.nth(index).locator('[aria-hidden="true"]').last()).toHaveText(short[index] ?? '')
+  }
 })
 
 test('F4 expected pay is not counted and the screen has no field', async ({ page, a11y }) => {
@@ -141,7 +150,8 @@ test("F5 Renee's example shows the cash running short", async ({ page, a11y }) =
   await expect(rowOf(page, 'Card')).toContainText('No card')
   await expect(page.getByText('Card access')).toHaveCount(0)
   await expect(rowOf(page, DANA_END)).toContainText('−$30 short')
-  await expect(rowOf(page, 'First short day: Day 12, Sat Dec 12')).toContainText('−$10 short')
+  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
+  await expect(page.locator('[data-lead]')).toContainText('Day 12, −$10 short')
   await expect(rowOf(page, 'Cash runs short first: Day 12, Sat Dec 12')).toContainText('−$10 short')
   await page.getByRole('button', { name: 'Show as a list' }).click()
   await expect(dayRow(page, 'Day 9, Wed Dec 9')).toContainText('$20')

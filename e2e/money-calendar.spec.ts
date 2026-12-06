@@ -124,7 +124,8 @@ test('CB1 Dana: one table of 21 cells, the lead, How long it lasts first, and th
   await expect(table.locator('tbody td')).toHaveCount(21)
   await expect(table.getByRole('button')).toHaveCount(14)
   await expect(rowOf(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText(`${MINUS}$37 short`)
-  await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText(`${MINUS}$7 short`)
+  await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
+  await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
   // No day is chosen when the picture opens, so the area shows How long it lasts and no day's panel.
   await expect(howLong(page)).toBeVisible()
   await expect(panel(page)).toHaveCount(0)
@@ -220,7 +221,8 @@ test('CB4 Choose cash or card opens that cost, and the way back keeps the day an
   await press(page, 'Back to my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(panel(page).getByRole('heading', { name: 'Day 11, Fri Dec 11' })).toBeVisible()
-  await expect(rowOf(page, 'First short day: Day 11, Fri Dec 11')).toContainText(`${MINUS}$7 short`)
+  await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
+  await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
   const pocket = rowOf(page, 'Cash runs short first: Day 9, Wed Dec 9')
   await expect(pocket).toContainText(`${MINUS}$10 short`)
   await expect(pocket).toContainText('does not include: Contact, not assigned to cash or card')
@@ -285,7 +287,10 @@ test('CB7 session X: I cannot tell yet, no table, and Add a cost opens a new row
   await typeUnknownCard(page, [])
   await expect(page.getByText("I can't tell yet.", { exact: true })).toBeVisible()
   await expect(page.getByText('Add a cost to see when money runs short.', { exact: true })).toBeVisible()
-  await expect(page.getByText('The days fill in once a cost is listed.', { exact: true })).toBeVisible()
+  // The box says the plan's dates first, as the mockup's box does.
+  await expect(
+    page.getByText('Tue Dec 1 to Mon Dec 14. The days fill in once a cost is listed.', { exact: true }),
+  ).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
   await expect(page.getByText('Covers the costs you listed only.')).toHaveCount(0)
   await a11y.check('picture/empty')
@@ -477,7 +482,7 @@ test('CB14 a day chosen for one trip does not follow a later one: the picture op
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   // Bus at $10 a day makes Day 7 the first short day.
-  await expect(rowOf(page, 'First short day: Day 7, Mon Dec 7')).toBeVisible()
+  await expect(page.locator('[data-lead]')).toContainText('Mon Dec 7')
   await expect(howLong(page)).toBeVisible()
   await expect(panel(page)).toHaveCount(0)
 })
@@ -555,11 +560,8 @@ test('CB18 plan chosen, money short on Day 17: 14 days drawn, the list holds 14,
   await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
   await expect(page.getByText('First short day:')).toHaveCount(0)
   // The key has no line about pay, because no drawn day has expected pay.
-  await expect(page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')).toHaveText([
-    'First short day',
-    'Short',
-    'One-off cost',
-  ])
+  // No drawn day is short, has pay or lists a cost, so the key lists nothing and is not drawn.
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toHaveCount(0)
   const how = page.getByRole('region', { name: 'How long it lasts', exact: true })
   await expect(how).toContainText('Covers your listed costs for 16 days.')
   await expect(how).toContainText('(Money runs short Thu Dec 17)')
@@ -593,9 +595,8 @@ test('CB20 not sure: Day 1 to the first short day, Dec 17, and nothing marks a p
   await expect(day(page, 'Day 17, Thu Dec 17')).toHaveAccessibleName(/first short day$/)
   await expect(page.getByRole('button', { name: ENDS })).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')).toHaveText([
-    'First short day',
     'Short',
-    'One-off cost',
+    'First short day',
   ])
   // The lead stays: it is the end of Day 14.
   await expect(rowOf(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$16')
@@ -717,8 +718,8 @@ test('CB28 pay expected after the last drawn day: no pay cell, no extra row, the
   await expect(page.getByRole('button', { name: /pay expected/i })).toHaveCount(0)
   // Pay that falls on no drawn day has no line in the key either.
   await expect(page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')).toHaveText([
-    'First short day',
     'Short',
+    'First short day',
     'One-off cost',
   ])
   await expect(page.getByText('Expected on: Tue Dec 15, 2026', { exact: true })).toBeVisible()
@@ -739,7 +740,7 @@ test('CB29 pay expected on a drawn day is marked on that day only', async ({ pag
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(calendar(page).getByRole('button')).toHaveCount(14)
-  await expect(calendar(page).getByText(/^Pay/)).toHaveCount(1)
+  await expect(calendar(page).locator('[data-pay-chip]')).toHaveCount(1)
   await expect(day(page, 'Day 9, Wed Dec 9')).toHaveAccessibleName(/pay expected, not counted$/)
   await expect(page.getByRole('button', { name: /pay expected/i })).toHaveCount(1)
   await a11y.check('picture/filled')
@@ -760,7 +761,9 @@ async function oneOffOrder(
   }
   const inner = button.locator('[data-cell-inner]')
   const date = await box(inner.locator('[data-cell-date]'))
-  const text = await box(inner.getByText(label, { exact: true }))
+  // The label is its name and, beside it, its amount: the name may be cut short with an ellipsis, the amount stays.
+  const text = await box(inner.getByText(label.replace(/ [−,].*$/, ''), { exact: true }))
+  await expect(inner.getByText(label.replace(/^.* (?=−\$)/, ''), { exact: true })).toBeVisible()
   const rule = await box(inner.locator('[data-one-off-rule]'))
   const money = await box(inner.getByText(figure, { exact: true }))
   const cell = await box(button)
@@ -794,12 +797,12 @@ for (const [width, height] of [
       // The full text is in the button's name, so a label cut short with an ellipsis loses nothing.
       await expect(day(page, dayName)).toHaveAccessibleName(new RegExp(`one-off cost: ${label.replace('$', '\\$')}$`))
     }
-    // Every day's body has one height: a one-off label adds none. A row is taller only by a short cell's heavier border.
+    // Every day is a card of one height, whatever it holds: 98 pixels, or 56 pixels on a phone (the mockup's values).
     const sizes = await calendar(page)
-      .locator('[data-cell-inner]')
-      .evaluateAll((bodies) => bodies.map((body) => Math.round(body.getBoundingClientRect().height)))
+      .locator('tbody td')
+      .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().height)))
     expect(sizes).toHaveLength(21)
-    expect(new Set(sizes).size).toBe(1)
+    expect(new Set(sizes)).toEqual(new Set([width > 640 ? 98 : 56]))
     await expect(calendar(page).locator('[data-one-off-rule]')).toHaveCount(2)
     await a11y.check('picture/filled')
   })
@@ -1510,8 +1513,8 @@ test('CB47 no expected pay: no pay text in a day, no pay line in the key and no 
   await expect(calendar(page).getByText(/^Pay/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: /pay expected/i })).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')).toHaveText([
-    'First short day',
     'Short',
+    'First short day',
     'One-off cost',
   ])
   const dashed = await page.evaluate(
@@ -1538,7 +1541,9 @@ test('CB48 expected pay on a drawn day: a dashed border, the Pay tag, the name s
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   const payDay = day(page, PAY_DAY_PLAN)
   await expect(payDay).toHaveAccessibleName(/pay expected, not counted$/)
-  await expect(payDay.getByText(/^Pay/)).toBeVisible()
+  // The chip reads "Pay expected, not counted", and on a phone (640 pixels or less) "Pay, not counted".
+  const chip = (page.viewportSize()?.width ?? 0) > 640 ? 'Pay expected, not counted' : 'Pay, not counted'
+  await expect(payDay.locator('[data-pay-chip]').getByText(chip, { exact: true })).toBeVisible()
   // The border of the cell is dashed, 2 pixels, and the other days' borders are not.
   const borders = await page.evaluate(() =>
     [...document.querySelectorAll('[data-month-grid] td, table td')]
@@ -1548,7 +1553,7 @@ test('CB48 expected pay on a drawn day: a dashed border, the Pay tag, the name s
   expect(borders).toEqual([{ width: '2px', text: true }])
   // The key has the line, with a swatch that shows the same dashed border.
   const key = page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')
-  await expect(key).toHaveText(['First short day', 'Short', 'Pay expected, not counted', 'One-off cost'])
+  await expect(key).toHaveText(['Short', 'First short day', 'Pay expected, not counted', 'One-off cost'])
   const swatch = await key
     .filter({ hasText: 'Pay expected, not counted' })
     .locator('span')
@@ -1556,6 +1561,9 @@ test('CB48 expected pay on a drawn day: a dashed border, the Pay tag, the name s
       style: getComputedStyle(element).borderTopStyle,
       width: getComputedStyle(element).borderTopWidth,
     }))
-  expect(swatch).toEqual({ style: 'dashed', width: '2px' })
+  expect(swatch.style).toBe('dashed')
+  // 1.5 pixels, which the browser draws as 1 pixel on a screen of one dot to the pixel.
+  expect(Number.parseFloat(swatch.width)).toBeGreaterThanOrEqual(1)
+  expect(Number.parseFloat(swatch.width)).toBeLessThanOrEqual(1.5)
   await a11y.check('picture/filled')
 })
