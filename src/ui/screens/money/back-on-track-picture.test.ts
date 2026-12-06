@@ -151,10 +151,12 @@ describe('the money picture and the back-on-track mark', () => {
     expect(marked(picture)).toEqual(['2026-12-13'])
     expect(panelOf(picture, '2026-12-13').ifIncome?.money.figure).toBe('$93')
     const noMark = need({ ...withIncome(danaExampleSession, pay(1000, '2026-12-13')), planLengthUnsure: true })
-    expect(noMark.listDays).toHaveLength(11)
-    // $70 on Day 13 is gone on Day 18, inside the seven days: no ring, and the calendar stops at the first short day.
+    // Ticket 53: with no ring the days still run through seven days after the pay day, so its mark shows.
+    expect(noMark.listDays).toHaveLength(20)
+    expect(noMark.calendar?.weeks.flat().some((cell) => cell.payExpected)).toBe(true)
+    // $70 on Day 13 is gone on Day 18, inside the seven days: no ring, and the days run through Day 20.
     const gone = need({ ...BOT, planLengthUnsure: true })
-    expect(gone.listDays).toHaveLength(11)
+    expect(gone.listDays).toHaveLength(20)
     expect(marked(gone)).toEqual([])
   })
 

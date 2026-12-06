@@ -2,6 +2,7 @@
 // The month grid of the money picture and of the week sheet, built once from calendarDays so that the screen and
 // the paper cannot disagree. Weeks start on Sunday.
 import {
+  bankCountedIn,
   calendarDays,
   type CalendarDay,
   type CalendarDebit,
@@ -40,10 +41,11 @@ export type GridCell = {
   name: string
 }
 export type CalendarGrid = {
-  /** 'December 2026', or 'December 2026 to May 2027' when the drawn days span more than one month. */
+  /** 'December 2026', or 'December 2026 to May 2027': the heading's months, which end at the month of the first short day
+   *  when "I'm not sure" has one, and at the month of the last drawn day otherwise. The months drawn are in the weeks. */
   caption: string
-  /** The caption's two ends: the first month, and the last month or null when the days are all in one. A screen draws
-   *  the arrow between them where `caption` has the word to. */
+  /** The caption's two ends: the first month, and the last month or null when it is the same month. A screen draws the
+   *  arrow between them where `caption` has the word to. */
   captionEnds: { first: string; last: string | null }
   weeks: GridCell[][]
   /** Each distinct line the figures carry, in the order they first appear. */
@@ -62,8 +64,7 @@ export function debitHow(input: ForecastInput, cost: DatedCost): { how: string; 
   const cardUsable = card.amount.kind !== 'notApplicable' && card.access === 'available'
   if (cost.permitted === 'otherOrBank') return reason('needsBankOrOther')
   if (cost.permitted === 'unknown') return reason('methodUnknown')
-  const bank = input.snapshot.bank
-  const bankCounted = bank?.checking?.counted === true || bank?.savings?.counted === true
+  const bankCounted = bankCountedIn(input)
   const pocket =
     cost.assigned !== 'unassigned'
       ? cost.assigned
@@ -142,6 +143,8 @@ export type GridMonth = {
   dates: LocalDate[]
   /** The month holds the first short day. */
   holdsFirstShort: boolean
+  /** The month holds the pay-expected day or the back-on-track day. A screen draws it as a grid, not a summary. */
+  holdsPayMark: boolean
 }
 
 /** A month's grid names its own first day, 'Jan 1', and writes every other date as its day number: the days of the
@@ -189,6 +192,7 @@ export function gridMonths(grid: CalendarGrid): GridMonth[] {
         ),
       dates: mine.map((cell) => cell.date),
       holdsFirstShort: mine.some((cell) => cell.firstShort),
+      holdsPayMark: mine.some((cell) => cell.payExpected || cell.backOnTrack),
     }
   })
 }
@@ -209,15 +213,17 @@ const MONTHS_FULL = [
 
 /** Null when there is no figure to draw. `payOn` is the day expected pay is noted for, or null. `through` says which
  *  days are drawn: the plan's days, or "I'm not sure" with its run to the first short day and no mark of a plan end.
- *  `markedOn` is the back-on-track day, or null. Under "I'm not sure" the days run on through it. */
+ *  `markedOn` is the back-on-track day, or null; `reachOn` is the pay day the days must reach (`payReachDate`), or null.
+ *  Under "I'm not sure" the days run on seven days past each. */
 export function calendarGrid(
   input: ForecastInput,
   payOn: LocalDate | null,
   labelOf: (costId: CostId) => string,
   through: CalendarThrough = 'plan',
   markedOn: LocalDate | null = null,
+  reachOn: LocalDate | null = null,
 ): CalendarGrid | null {
-  const days = calendarDays(input, through, markedOn)
+  const days = calendarDays(input, through, markedOn, reachOn)
   if (days === null) return null
   const firstDay = days[0]
   const lastDay = days[days.length - 1]
@@ -236,6 +242,9 @@ export function calendarGrid(
   if (input.costs.length === 0 && shortDate === null) return null
   const planEndDate = addDays(plan.start, plan.lengthDays - 1)
   const crosses = firstDay.date.slice(0, 7) !== lastDay.date.slice(0, 7)
+  // The heading's last month. Under "I'm not sure" the days can run on past the first short day to reach the pay day, and
+  // the heading still ends where it always ended, at the first short day; the month bar lists every drawn month.
+  const headingEnd = through === 'firstShort' && shortDate !== null ? shortDate : lastDay.date
 
   // Weeks run from the week of Day 1 through the week of the last figure day.
   const gridStart = addDays(plan.start, -weekdayOf(plan.start))
@@ -295,8 +304,8 @@ export function calendarGrid(
     weeks.push(week)
   }
   return {
-    caption: captionOf(firstDay.date, lastDay.date),
-    captionEnds: captionEndsOf(firstDay.date, lastDay.date),
+    caption: captionOf(firstDay.date, headingEnd),
+    captionEnds: captionEndsOf(firstDay.date, headingEnd),
     weeks,
     legend,
   }

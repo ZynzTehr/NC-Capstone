@@ -1001,8 +1001,8 @@ test('CB22b not sure does not follow an example load: Renee loaded over a "not s
   await unsureTick(page).check()
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-  // Dana is short on Dec 11, and under "not sure" the calendar stops there.
-  await expect(calendar(page).getByRole('button')).toHaveCount(11)
+  // Dana is short on Dec 11. Under "not sure" the calendar runs through seven days after her pay expected Dec 15 (ticket 53).
+  await expect(calendar(page).getByRole('button')).toHaveCount(22)
   await press(page, 'Back to start')
   await press(page, 'Try a fictional example')
   await press(page, "Load Renee's example")

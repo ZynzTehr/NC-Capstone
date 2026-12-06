@@ -6,6 +6,7 @@ import {
   backOnTrackWords,
   calendarDays,
   calendarGrid,
+  payReachDate,
   gridMonths,
   monthTotals,
   debitLine,
@@ -105,8 +106,8 @@ export type DayPanel = {
  *  drawn day, what the month's drawn days deduct (below zero), and the money at the end of its last drawn day. */
 export type MonthSummary = { available: MoneyText; debits: MoneyText; leftover: MoneyText }
 
-/** One calendar month of the drawn days. The first month and any month with a short day always show as the full grid,
- *  and have no summary. Every other month shows as its summary, and opens into the same grid. */
+/** One calendar month of the drawn days. The first month, any month with a short day and any month that holds the
+ *  pay-expected day or the back-on-track day always show as the full grid, and have no summary. Every other month shows as its summary, and opens into the same grid. */
 export type PictureMonth = {
   /** 'YYYY-MM'. */
   key: string
@@ -392,7 +393,8 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   // The what-if mark. Under "I'm not sure" the days run on through the marked day. No figure reads the income.
   const mark = backOnTrackOf(input, through, session.income)
   const markedOn = mark === null ? null : mark.date
-  const daysList = calendarDays(input, through, markedOn)
+  const reachOn = payReachDate(session.income, input.window.start)
+  const daysList = calendarDays(input, through, markedOn, reachOn)
   const cashKnown = snapshot.cash.kind === 'known'
   // What the lead can say. No figure with no cash, or no cost and no short day, is "I can't tell yet."
   let noShortLine = firstShort === null ? noShortFor(result) : null
@@ -414,7 +416,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   }
   const payOn =
     session.income !== null && session.income.expectedOn.kind === 'known' ? session.income.expectedOn.date : null
-  const calendar = draw ? calendarGrid(input, payOn, label, through, markedOn) : null
+  const calendar = draw ? calendarGrid(input, payOn, label, through, markedOn, reachOn) : null
   const how = describeHowLong(fore, plan, label, session.costs.length)
   // The lead's figure stops at the plan end. A first short day after it is told here, in the figure the count found.
   let firstShortAfterPlan: PictureFigure | null = null
@@ -457,8 +459,9 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       : gridMonths(calendar).map((month, index) => {
           const total = totals.find((entry) => entry.key === month.key)
           // A month with any short day shows as the grid: the one that holds the first short day, and every month after it.
+          // So does a month that holds the pay-expected day or the back-on-track day.
           const short = month.weeks.some((week) => week.some((cell) => cell.short))
-          const alwaysGrid = index === 0 || short || total === undefined
+          const alwaysGrid = index === 0 || short || month.holdsPayMark || total === undefined
           return {
             key: month.key,
             heading: month.heading,

@@ -1687,13 +1687,17 @@ describe('moneyPicture, the days drawn', () => {
     )
   })
 
-  test('PL11 not sure with pay on a drawn day marks it, and pay after the last drawn day marks nothing', () => {
-    // Dana is short on Day 11 (Dec 11), where "not sure" stops.
+  test('PL11 not sure with pay on a drawn day marks it, and pay after the 180 counted days marks nothing', () => {
+    // Dana is short on Day 11 (Dec 11). Ticket 53: the days run on through seven days after the pay day.
     const on = needUnsure(withPay(danaExampleSession, '2026-12-09'))
     expect(cellOf(on, '2026-12-09').payExpected).toBe(true)
+    expect(drawnDates(on).at(-1)).toBe('2026-12-16')
     const after = needUnsure(withPay(danaExampleSession, '2026-12-12'))
-    expect(after.calendar?.weeks.flat().some((cell) => cell.payExpected)).toBe(false)
-    expect(drawnDates(after).at(-1)).toBe('2026-12-11')
+    expect(cellOf(after, '2026-12-12').payExpected).toBe(true)
+    expect(drawnDates(after).at(-1)).toBe('2026-12-19')
+    const beyond = needUnsure(withPay(danaExampleSession, '2027-06-02'))
+    expect(beyond.calendar?.weeks.flat().some((cell) => cell.payExpected)).toBe(false)
+    expect(drawnDates(beyond).at(-1)).toBe('2026-12-11')
   })
 
   test('PL8 not sure, short late: the run reaches Day 31 and stops, with no figure changed', () => {

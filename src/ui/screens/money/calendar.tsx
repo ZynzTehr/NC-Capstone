@@ -307,7 +307,8 @@ export function Calendar(props: {
     )
   }
 
-  const multi = ends.last !== null
+  // The month bar and the month blocks follow the months drawn, not the heading, which can end sooner.
+  const multi = months.length > 1
   const shown = months.find((month) => month.key === chosen) ?? first
 
   // A different month: a chosen day in the month left behind is no longer in view, so the choice is cleared and the panel
@@ -371,12 +372,17 @@ export function Calendar(props: {
       aria-hidden={hidden || undefined}
     >
       {multi ? (
-        // The range of the months drawn, above them. A screen reader hears to, and the page shows the arrow.
+        // The heading above the months: the first month to the month of the first short day when there is one. A screen reader
+        // hears to, and the page shows the arrow.
         <p className={styles.range} data-range="">
           {`${RANGE_WORDS} ${ends.first}`}
-          <span aria-hidden="true">{' \u2192 '}</span>
-          <span className={styles.sr}> to </span>
-          {ends.last}
+          {ends.last === null ? null : (
+            <>
+              <span aria-hidden="true">{' \u2192 '}</span>
+              <span className={styles.sr}> to </span>
+              {ends.last}
+            </>
+          )}
         </p>
       ) : null}
       {multi ? (

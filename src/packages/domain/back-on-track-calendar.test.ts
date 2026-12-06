@@ -2,7 +2,7 @@
 // "I'm not sure" calendar draws through the back-on-track day. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
 import { backOnTrackOf } from './back-on-track'
-import { calendarDays } from './calendar-days'
+import { calendarDays, payReachDate } from './calendar-days'
 import { calendarGrid, type CalendarGrid, type GridCell } from './calendar-grid'
 import { danaOriginal, reneeOriginal } from './fixtures'
 import type { Amount, DateValue, ForecastInput, IncomeExpectation } from './types'
@@ -20,7 +20,14 @@ const label = (id: string): string => id
 function grid(input: ForecastInput, income: IncomeExpectation | null, through: 'plan' | 'firstShort'): CalendarGrid {
   const mark = backOnTrackOf(input, through, income)
   const payOn = income !== null && income.expectedOn.kind === 'known' ? income.expectedOn.date : null
-  const built = calendarGrid(input, payOn, label, through, mark === null ? null : mark.date)
+  const built = calendarGrid(
+    input,
+    payOn,
+    label,
+    through,
+    mark === null ? null : mark.date,
+    payReachDate(income, input.window.start),
+  )
   if (built === null) throw new Error('no grid')
   return built
 }
@@ -97,19 +104,21 @@ describe('the calendar grid and the back-on-track mark', () => {
     expect(cell(g, '2026-12-21').kind).toBe('after')
   })
 
-  test('CK4b not sure, a pay that is not enough or comes before the short day: the calendar stops at the first short day', () => {
-    for (const income of [
-      pay(1000, '2026-12-13'),
-      pay(7000, '2026-12-05'),
-      { ...pay(7000, '2026-12-13'), amount: { kind: 'unknown' } as Amount },
-    ]) {
+  test('CK4b not sure, a pay that is not enough or comes before the short day: no ring, and the days run through seven days after the pay day', () => {
+    // Ticket 53: the pay mark shows whether or not a ring results, so the days reach seven days past the pay day.
+    const cases: [IncomeExpectation, number][] = [
+      [pay(1000, '2026-12-13'), 20],
+      [pay(7000, '2026-12-05'), 12],
+      [{ ...pay(7000, '2026-12-13'), amount: { kind: 'unknown' } }, 20],
+    ]
+    for (const [income, last] of cases) {
       const g = grid(danaOriginal, income, 'firstShort')
       expect(
         cells(g)
           .filter((c) => c.kind === 'day')
           .map((c) => c.day)
           .at(-1),
-      ).toBe(11)
+      ).toBe(last)
       expect(marked(g)).toEqual([])
     }
   })
@@ -126,14 +135,14 @@ describe('the calendar grid and the back-on-track mark', () => {
     expect(cells(g).filter((c) => c.kind === 'day')).toHaveLength(27)
   })
 
-  test('CK4e not sure, money that runs out within 7 days after the pay: no mark, and the calendar stops at the first short day', () => {
+  test('CK4e not sure, money that runs out within 7 days after the pay: no mark, and the days still run through seven days after the pay day', () => {
     // $120 on Day 20 is gone by Day 24, inside the seven days.
     expect(backOnTrackOf(danaOriginal, 'firstShort', pay(12000, '2026-12-20'))).toBeNull()
     // $70 on Day 13 is gone on Day 18. A plan of 14 days judges it on its own days and marks Day 13.
     expect(backOnTrackOf(danaOriginal, 'firstShort', pay(7000, '2026-12-13'))).toBeNull()
     expect(backOnTrackOf(danaOriginal, 'plan', pay(7000, '2026-12-13'))?.date).toBe('2026-12-13')
     const g = grid(danaOriginal, pay(7000, '2026-12-13'), 'firstShort')
-    expect(cells(g).filter((c) => c.kind === 'day')).toHaveLength(11)
+    expect(cells(g).filter((c) => c.kind === 'day')).toHaveLength(20)
     expect(marked(g)).toEqual([])
     expect(backOnTrackOf(danaOriginal, 'firstShort', pay(3000, '2026-12-13'))).toBeNull()
     expect(backOnTrackOf(danaOriginal, 'firstShort', pay(12000, '2026-12-13'))?.date).toBe('2026-12-13')

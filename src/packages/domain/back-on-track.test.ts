@@ -162,7 +162,7 @@ describe('backOnTrack', () => {
     expect(renee.map((d) => cents(renee, d.day)).slice(8)).toEqual([2000, 1000, 0, -1000, -2000, -3000])
   })
 
-  test('BT15 income paid into a bank is not counted, and cash, card, a check, other and unknown still are', () => {
+  test('BT15 income paid into a bank, with no bank account counted, is not counted, and cash, card, a check, other and unknown still are', () => {
     const base = income(known(7000), on('2026-12-13'), on('2026-12-13'))
     expect(backOnTrack(dana, { ...base, method: 'directDeposit' })).toBeNull()
     for (const method of ['cash', 'payCard', 'check', 'other', 'unknown'] as const) {
@@ -172,5 +172,23 @@ describe('backOnTrack', () => {
     expect(
       backOnTrackOf(danaOriginal, 'firstShort', { ...base, amount: known(12000), method: 'directDeposit' }),
     ).toBeNull()
+  })
+
+  test('BT16 income paid into a bank rings when a bank account is counted toward the plan', () => {
+    const base = { ...income(known(7000), on('2026-12-13'), on('2026-12-13')), method: 'directDeposit' as const }
+    expect(backOnTrack(dana, base, true)?.date).toBe('2026-12-13')
+    expect(backOnTrack(dana, base, false)).toBeNull()
+    expect(backOnTrack(dana, base)).toBeNull()
+  })
+
+  test('BT17 the pay day is the later of the expected and usable days: the mark is never before the pay-expected day', () => {
+    // $70 on its own marks Day 13 (BT1). Expected Dec 14 with usable Dec 12 is counted from Dec 14, the later day.
+    const early = backOnTrack(dana, income(known(7000), on('2026-12-14'), on('2026-12-12')))
+    expect(early).toMatchObject({ date: '2026-12-14', payOn: '2026-12-14' })
+    // Usable after expected is the pay day, as before.
+    expect(backOnTrack(dana, income(known(7000), on('2026-12-12'), on('2026-12-14')))).toMatchObject({
+      date: '2026-12-14',
+      payOn: '2026-12-14',
+    })
   })
 })

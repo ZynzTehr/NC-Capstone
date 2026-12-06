@@ -1485,3 +1485,236 @@ test('QB19 Skip to entering my money on step 1 skips without checking the plan e
   await press(page, 'Skip to entering my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 })
+
+// Rows PD1, PD2, PD8 and PD9 of ticket 53: under "I'm not sure" the pay day is always on the calendar.
+type PayDayAnswers = {
+  cash: string
+  bank?: { checking?: [string, boolean]; savings?: [string, boolean] }
+  releaseCard?: string
+  food: string
+  bus?: string
+  bills?: { legend: string; amount: string; due: string; repeats: 'Repeats every month' | 'Just once'; way: string }[]
+  amount: string
+  expected: string
+  usable: string
+  how: string
+}
+async function answerPayDay(page: Page, a: PayDayAnswers): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openGuided(page)
+  await unsureTick(page).check()
+  await next(page)
+  await arrived(page, 'What I have')
+  if (a.releaseCard !== undefined) {
+    await openOption(page, 'Release card')
+    await typeAmount(page, 'Money on my release card', a.releaseCard)
+    await page
+      .getByRole('radiogroup', { name: 'Card access', exact: true })
+      .getByRole('radio', { name: 'Not available', exact: true })
+      .check()
+  }
+  await openOption(page, 'Cash')
+  await typeAmount(page, 'Cash', a.cash)
+  if (a.bank !== undefined) {
+    await openOption(page, 'Bank account')
+    for (const [name, label] of [
+      ['checking', 'Checking'],
+      ['savings', 'Savings'],
+    ] as const) {
+      const account = a.bank[name]
+      if (account === undefined) continue
+      await typeAmount(page, label, account[0])
+      const box = panel(page, 'Bank account').getByRole('checkbox', {
+        name: `Count this money toward my plan, ${name}`,
+        exact: true,
+      })
+      if (account[1]) await box.check()
+    }
+  }
+  await next(page)
+  await arrived(page, 'Everyday costs')
+  await openOption(page, 'Food')
+  await fillCost(panel(page, 'Food'), { amount: a.food, often: 'Every day', first: DAY_1, way: 'Cash only' })
+  if (a.bus !== undefined) {
+    await openOption(page, 'Bus or transport')
+    await fillCost(panel(page, 'Bus or transport'), {
+      amount: a.bus,
+      often: 'Every day',
+      first: DAY_1,
+      way: 'Cash only',
+    })
+  }
+  await next(page)
+  await arrived(page, 'Payments I owe')
+  for (const bill of a.bills ?? []) {
+    await openOption(page, bill.legend)
+    await fillBill(panel(page, bill.legend), {
+      amount: bill.amount,
+      due: bill.due,
+      repeats: bill.repeats,
+      way: bill.way,
+    })
+  }
+  await next(page)
+  await arrived(page, 'Income')
+  await openOption(page, 'Pay from a job')
+  const job = panel(page, 'Pay from a job')
+  await fillIncome(job, { expected: 'Another date', amount: a.amount, usable: 'Another date', how: a.how })
+  await job.getByLabel('Date I expect it', { exact: true }).fill(a.expected)
+  await job.getByLabel('Date I can use it', { exact: true }).fill(a.usable)
+  await next(page)
+  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
+  await press(page, 'See my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+const PD1: PayDayAnswers = {
+  cash: '550',
+  food: '10',
+  amount: '600',
+  expected: '2027-01-26',
+  usable: '2027-01-27',
+  how: 'Cash',
+}
+const JAN_26 = 'Day 57, Tue Jan 26'
+const JAN_27 = 'Day 58, Wed Jan 27'
+const FEB_3 = 'Day 65, Wed Feb 3'
+const monthTab = (page: Page, label: string) =>
+  page.locator('[data-month-bar]').getByRole('button', { name: label, exact: true })
+/** The heading above the month bar, as drawn (with the arrow) and as read (with the word to). */
+async function rangeWords(page: Page): Promise<{ drawn: string; read: string }> {
+  return page.locator('[data-range]').evaluate((element) => {
+    // The arrow is hidden from assistive technology; the word to is clipped away from the page. Everything else is both.
+    const parts = Array.from(element.childNodes).map((node) => ({
+      text: node.textContent ?? '',
+      arrow: node instanceof HTMLElement && node.getAttribute('aria-hidden') === 'true',
+      to: node instanceof HTMLElement && node.getAttribute('aria-hidden') !== 'true',
+    }))
+    const drawn = parts.filter((part) => !part.to).map((part) => part.text)
+    const read = parts.filter((part) => !part.arrow).map((part) => part.text)
+    return {
+      drawn: drawn.join('').replaceAll(/\s+/g, ' ').trim(),
+      read: read.join('').replaceAll(/\s+/g, ' ').trim(),
+    }
+  })
+}
+const DEC_TO_JAN = {
+  drawn: 'Assets can cover December 2026 → January 2027',
+  read: 'Assets can cover December 2026 to January 2027',
+}
+const ringCells = (page: Page) =>
+  page.locator('main').getByRole('button', { name: /back on track if my income arrives$/ })
+
+test('PD1 not sure: short Jan 25, the pay mark on Jan 26, the ring on Jan 27, drawn through Feb 3', async ({
+  page,
+  a11y,
+}) => {
+  test.slow()
+  a11y.notApplicable('GB17 checks the picture with the ring')
+  await answerPayDay(page, PD1)
+  await expect(page.locator('main')).toContainText('Money runs short Mon Jan 25')
+  // The heading ends at the month of the first short day; the month bar lists every drawn month, February too.
+  expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
+  await expect(page.locator('[data-month-bar]').getByRole('button')).toHaveText(['Dec 2026', 'Jan 2027', 'Feb 2027'])
+  await monthTab(page, 'Jan 2027').click()
+  await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
+  await expect(day(page, JAN_27)).toHaveAccessibleName(/, back on track if my income arrives$/)
+  await expect(ringCells(page)).toHaveCount(1)
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, not counted')
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText(
+    'Back on track if my income arrives',
+  )
+  await monthTab(page, 'Feb 2027').click()
+  await expect(day(page, FEB_3)).toBeVisible()
+  await expect(day(page, 'Day 66, Thu Feb 4')).toHaveCount(0)
+})
+
+test('PD2 not sure, a $700 cost on Feb 2: the pay mark on Jan 26 and no ring, still drawn through Feb 3', async ({
+  page,
+  a11y,
+}) => {
+  test.slow()
+  a11y.notApplicable('PD9 checks the picture with the pay mark and no ring')
+  await answerPayDay(page, {
+    ...PD1,
+    bills: [
+      {
+        legend: 'Rent or housing',
+        amount: '700',
+        due: '2027-02-02',
+        repeats: 'Just once',
+        way: 'Cash only',
+      },
+    ],
+  })
+  expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
+  await monthTab(page, 'Jan 2027').click()
+  await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
+  await expect(ringCells(page)).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).not.toContainText(
+    'Back on track if my income arrives',
+  )
+  await monthTab(page, 'Feb 2027').click()
+  await expect(day(page, FEB_3)).toBeVisible()
+  await expect(day(page, 'Day 66, Thu Feb 4')).toHaveCount(0)
+})
+
+test('PD8 not sure, direct deposit with no counted bank account: no ring, the pay mark on Jan 26, drawn through Feb 3', async ({
+  page,
+  a11y,
+}) => {
+  test.slow()
+  a11y.notApplicable('PD9 checks the picture with the pay mark and no ring')
+  for (const bank of [undefined, { checking: ['0', false] as [string, boolean] }]) {
+    await answerPayDay(page, { ...PD1, how: 'Direct deposit', ...(bank === undefined ? {} : { bank }) })
+    expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
+    await monthTab(page, 'Jan 2027').click()
+    await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
+    await expect(ringCells(page)).toHaveCount(0)
+    await monthTab(page, 'Feb 2027').click()
+    await expect(day(page, FEB_3)).toBeVisible()
+    await expect(day(page, 'Day 66, Thu Feb 4')).toHaveCount(0)
+  }
+})
+
+const ownerBill = (legend: string, cents: string) => ({
+  legend,
+  amount: cents,
+  due: '2027-01-02',
+  repeats: 'Repeats every month' as const,
+  way: 'Needs a bank or another way',
+})
+
+test('PD9 the owner entries: usable $5,300, short Fri Feb 5, January a grid with the pay mark, no ring', async ({
+  page,
+  a11y,
+}) => {
+  test.slow()
+  await answerPayDay(page, {
+    releaseCard: '200',
+    cash: '4000',
+    bank: { checking: ['1000', true], savings: ['300', true] },
+    food: '40',
+    bus: '20',
+    bills: [ownerBill('Rent or housing', '600'), ownerBill('Phone', '50')],
+    amount: '600',
+    expected: '2027-01-26',
+    usable: '2027-01-27',
+    how: 'Direct deposit',
+  })
+  await expect(page.locator('main')).toContainText('Card access: Not available')
+  await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$5,300')
+  await expect(page.locator('main')).toContainText('(Money runs short Fri Feb 5)')
+  await monthTab(page, 'Jan 2027').click()
+  await expect(page.getByRole('button', { name: 'More info about January 2027', exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('table', { name: 'Money left at the end of each day, January 2027', exact: true }),
+  ).toBeVisible()
+  await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
+  await expect(ringCells(page)).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, not counted')
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).not.toContainText(
+    'Back on track if my income arrives',
+  )
+  await a11y.check('picture/filled')
+})
