@@ -8,6 +8,15 @@ This file is longer than one read in most agent tools, so read it to the end. Op
 
 ## Revised Plan
 
+### 2026-12-05: Desktop layout, the plan question on step 1, Tailwind for layout, and a food help section
+
+The owner asked on 2026-12-05, after trying the guided start on a desktop screen, for the changes below. Each has its own ticket or record, and each ticket quotes the owner's words.
+
+- **Ticket 48.** From a width of 64em the guided start is wider, its options sit in one row with centred labels on one line, an open option lays its fields in columns, a field in error is highlighted, and Back is a secondary button. The first-load budget rises from 200 KB to 205 KB on the owner's word.
+- **Ticket 49.** The plan question moves to step 1 in one aligned row. On steps 2 to 5, Next and Back open the step's first option and put focus on it. This replaces ticket 44's "The panels start closed on every arrival at a step" and "Focus goes to the step heading on every Next and Back" for those steps.
+- **Record 0003.** Tailwind CSS 4 is added for layout scaffolding only. The look stays in the tokens and CSS modules.
+- **Ticket 51.** The money picture gains "Food help you can ask for": the person's own numbers beside the official CalFresh limits for one person, a note on help within 3 days, and food banks on a short day. Content rule 6 was narrowed by the owner to allow a sourced comparison; the site still never says that a person qualifies or does not qualify. This departs from the PRD's "no eligibility screening" on the owner's word; the PRD is not edited.
+
 ### 2026-12-04: Bank accounts, a plan end date, and a split plan line
 
 The owner asked on 2026-12-04, after trying the guided start, for three changes. In his words: "bank account should give the option to add checking or savings if they chose(they may have both) and the option to count this money towards the plan. How long is this plan? should be instead a calendar for users to choose an end date for the plan or I'm not sure still as an option." And of the plan line on step 2 of the guided start: "'Day 1 is today, the day you count this money. You can change it afterwards with Change my money and costs.' should be separated like 'Day 1 is today, the day you count this money.' and 'You can change it afterwards with Change my money and costs.' as a subheading or muted text (what ever looks best) looks like too much text right now". The owner said to decide by recommendation until Gate 3.

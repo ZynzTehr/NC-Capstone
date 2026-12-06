@@ -32,6 +32,8 @@ import type {
 
 /** `1 day`, `14 days`: the length of a plan in words. */
 export const planLengthText = (days: number): string => (days === 1 ? '1 day' : `${days} days`)
+/** The date of "Money runs short Fri Dec 11": the how-long line and the food help heading both write it with this. */
+export const runsShortDate = (date: string): string => formatDate(date)
 /** `Sat May 29, 2027`: a date as the plan-end messages print it. */
 export const dateWithYear = (date: string): string => `${formatDate(date)}, ${date.slice(0, 4)}`
 /** The plan end question of Enter and the guided start (strings P1 to P8 of ticket 47). */
@@ -301,7 +303,7 @@ export function describeHowLong(
   })
   switch (outcome.kind) {
     case 'short': {
-      const runsShort = `(Money runs short ${formatDate(outcome.firstShort.date)})`
+      const runsShort = `(Money runs short ${runsShortDate(outcome.firstShort.date)})`
       if (outcome.lastCovered === null) {
         if (dayOf(plan, outcome.firstShort.date) === null)
           throw new Error('describeHowLong: a short day after the plan has no covered day before it')

@@ -1,7 +1,8 @@
 // src/packages/content/validate-register.ts
-import { isContentDate } from './dates.ts'
+import { daysFrom, isContentDate } from './dates.ts'
 import { register } from './register.ts'
 import type {
+  CalfreshLimitsRecord,
   CountyRecord,
   CountyWay,
   Problem,
@@ -118,6 +119,23 @@ function hasEmptyTimingText(record: TimingTemplateRecord): boolean {
   )
 }
 
+/** The rules of the CalFresh limits: the figures are whole and above zero, and the dates are real and in order. */
+function checkLimits(record: CalfreshLimitsRecord, problems: Problem[]): void {
+  const { id } = record
+  const figures = [
+    record.incomeUnderCents,
+    record.expeditedIncomeUnderCents,
+    record.expeditedMoneyAtMostCents,
+    record.expeditedWithinDays,
+  ]
+  if (figures.some((figure) => !Number.isInteger(figure) || figure < 1) || record.household !== 1) {
+    problems.push({ kind: 'badFigure', id })
+  }
+  const real = isContentDate(record.effectiveFrom) && isContentDate(record.validThrough)
+  if (!real || daysFrom(record.effectiveFrom, record.validThrough) < 0) problems.push({ kind: 'badValidThrough', id })
+  if (record.links.some((link) => blank(link.label))) problems.push({ kind: 'emptyText', id })
+}
+
 /** A kind without a case above is a compile error here. */
 function unknownKind(record: never): never {
   throw new Error(`validateRegister: no case for the record ${JSON.stringify(record)}`)
@@ -156,6 +174,11 @@ export function validateRegister(from: Register = register): Problem[] {
         checkCore(record, problems)
         if (tierStatusMismatch(record)) problems.push({ kind: 'tierStatusMismatch', id })
         if (hasEmptyTimingText(record)) problems.push({ kind: 'emptyText', id })
+        break
+      }
+      case 'calfreshLimits': {
+        checkMeta(record, [], problems)
+        checkLimits(record, problems)
         break
       }
       default:

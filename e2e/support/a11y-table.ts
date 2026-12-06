@@ -49,7 +49,7 @@ export type State = (typeof STATES)[number]
 const ROWS: Record<string, string> = {
   start: 'v v b c a v d d e f',
   enter: 'v v v v v v d d v f',
-  picture: 'v v v v a v d d e f',
+  picture: 'v v v v a v v h e v',
   request: 'v v v c v v v h e f',
   'card-bill': 'm m m c m m m m e m',
   routes: 'v v b c a v d m e f',

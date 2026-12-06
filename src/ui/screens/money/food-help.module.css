@@ -1,0 +1,5 @@
+/* src/ui/screens/money/food-help.module.css */
+.muted {
+  margin: 0 0 var(--space-3);
+  color: var(--muted-ink);
+}

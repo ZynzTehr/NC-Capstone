@@ -259,6 +259,14 @@ test('F11 a screen that throws keeps the session', async ({ page, a11y }) => {
   })
   await page.getByRole('button', { name: 'Back to my money picture' }).click()
   await expect(heading(page, 'Will my money last?')).toBeFocused()
+  // With no readable date the food help section holds no figure: its CalFresh heading and the official sources show.
+  const food = page.getByRole('region', { name: 'Food help you can ask for', exact: true })
+  await expect(food.getByRole('heading', { level: 3, name: 'CalFresh', exact: true })).toBeVisible()
+  await expect(food.getByRole('link', { name: /^California Department of Social Services: All County/ })).toBeVisible()
+  await expect(
+    food.getByRole('link', { name: /^California Department of Social Services: CalFresh eligibility basics/ }),
+  ).toBeVisible()
+  await expect(food).not.toContainText('$2,660')
   await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
   await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
   await page.evaluate(() => {
@@ -302,7 +310,8 @@ test('F12 a second example replaces the first with no question', async ({ page, 
   await load(page, 'Renee')
   await expect(rowOf(page, 'Cash')).toContainText('$150')
   await expect(rowOf(page, DANA_END)).toContainText('−$30 short')
-  await expect(page.getByText('Food', { exact: false })).toHaveCount(0)
+  // Dana's Food cost is gone. The food help section's own lines (Food help, Food banks) are not that cost.
+  await expect(page.getByText(/^Food(?!\s(?:help|banks))/)).toHaveCount(0)
   expect(dialogs).toEqual([])
 })
 

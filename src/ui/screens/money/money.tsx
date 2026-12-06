@@ -10,6 +10,7 @@ import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { Calendar, CalendarKey, DayList, LEGEND_ID } from './calendar'
 import { DayPanelView } from './day-panel'
+import { FoodHelpSection } from './food-help'
 import styles from './money.module.css'
 import { calendarHasMonthly, moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
 import { Tray } from './tray'
@@ -261,6 +262,8 @@ export function Money(): ReactElement | null {
         <Lines items={picture.pay} />
         <p>Expected pay is not in any figure on this page.</p>
       </Section>
+
+      <FoodHelpSection />
 
       <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
         My week sheet

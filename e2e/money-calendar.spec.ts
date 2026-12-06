@@ -1263,7 +1263,8 @@ test('CB37b one month: the caption is as it was, with no range line, no bar and 
   await expect(rangeLine(page)).toHaveCount(0)
   await expect(monthBar(page)).toHaveCount(0)
   await expect(page.locator('[data-month]')).toHaveCount(0)
-  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0)
+  // A month heading ends in its year. The food help section's own level 3 headings do not.
+  await expect(page.getByRole('heading', { level: 3, name: /\d{4}$/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /More info|Less info/ })).toHaveCount(0)
   await a11y.check('picture/fictional')
 })

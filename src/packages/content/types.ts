@@ -126,7 +126,25 @@ export type TimingTemplateRecord = RecordCore & {
   wording: TimingWording
 }
 
-export type ContentRecord = RouteRecord | CountyRecord | TimingTemplateRecord
+/** The official CalFresh limits for a household of one. Every figure is an integer of cents (or days), the figures are
+ *  valid from `effectiveFrom` through `validThrough`, and `check-content` fails after `validThrough`. */
+export type CalfreshLimitsRecord = RecordMeta & {
+  kind: 'calfreshLimits'
+  /** The household size the figures are for. */
+  household: 1
+  effectiveFrom: ContentDate
+  validThrough: ContentDate
+  /** Gross monthly income, 200 percent of poverty. Income under this is compared, in cents. */
+  incomeUnderCents: number
+  /** Expedited service: gross monthly income under this, in cents. */
+  expeditedIncomeUnderCents: number
+  /** Expedited service: liquid resources of this much or less, in cents. */
+  expeditedMoneyAtMostCents: number
+  /** Expedited service: benefits by the third calendar day. */
+  expeditedWithinDays: number
+}
+
+export type ContentRecord = RouteRecord | CountyRecord | TimingTemplateRecord | CalfreshLimitsRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -245,5 +263,8 @@ export type Problem =
   | { kind: 'tierStatusMismatch'; id: string }
   | { kind: 'firstChannelNotOnline'; id: string }
   | { kind: 'emptyText'; id: string }
+  | { kind: 'badValidThrough'; id: string }
+  | { kind: 'badFigure'; id: string }
   | { kind: 'stale'; id: string; checked: ContentDate; daysOld: number } // checkContent only
   | { kind: 'checkedAfterToday'; id: string } // checkContent only
+  | { kind: 'expired'; id: string; validThrough: ContentDate } // checkContent only

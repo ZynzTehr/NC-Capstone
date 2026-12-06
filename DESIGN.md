@@ -8,7 +8,7 @@ A person in their first week home after release. They may be on a library comput
 
 The core task is to see what money can be used, find the first day it runs short, take one next step, and leave with paper. A second visit usually starts from that paper, so the first thing a returning person needs is a place to re-enter its numbered values.
 
-The site never asks who the person is. It has no signup, no history questions and no eligibility screening.
+The site never asks who the person is. It has no signup and no history questions. It never decides eligibility: the money picture may compare a person's own numbers with an official CalFresh limit for one person, with its source and date, and says that only the county decides.
 
 ## Direction
 

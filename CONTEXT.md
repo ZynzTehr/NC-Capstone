@@ -70,6 +70,7 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | A bank balance counts toward the plan only when the person chooses it, and a cost can be set to Bank only | The owner asked for it, in place of the PRD's FR03 sentence on bank-balance engines; it adds a typed starting balance and no linking | 2026-12-04 |
 | A plan can end on any date from Day 1 to Day 180, and Update from today can extend it to any later date up to Day 180 | The owner asked for a calendar to choose an end date, in place of 14 or 21 days | 2026-12-04 |
 | Tailwind CSS 4 is used for layout scaffolding only; the look stays in tokens and CSS modules | The owner asked for it to ease layout across screen sizes; its theme is dropped so it carries no colour or type (record 0003) | 2026-12-05 |
+| The money picture compares the person's own numbers with the official CalFresh limits for one person and points to food banks on a short day; it never says the person qualifies | The owner asked for it; content rule 6 was narrowed to allow a sourced comparison | 2026-12-05 |
 | One plan of record with three gated build phases: a first showing on Dec 2, an MVP on Dec 4 and the deadline on Dec 11 | The owner's dates | 2026-11-30 |
 | Tickets are built one at a time in one checkout | The agent toolkit is installed locally and is not part of this repository | 2026-11-29 |
 | Research notes stay untracked until reviewed | They hold links to individuals' public posts and dated claims about named companies | 2026-11-29 |
