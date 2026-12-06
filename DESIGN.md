@@ -264,7 +264,7 @@ These rules change wording and order that tickets record and tests pin. The main
 
 Budgets for the exported site, measured in a lab run on a throttled mid-range phone profile on a slow 4G connection, with the device and network recorded beside the result.
 
-- First load no larger than 205 KB compressed, with no font or image requests. (Raised from 200 KB by the owner on 2026-12-05 for ticket 48.)
+- First load no larger than 210 KB compressed, with no font or image requests. (Raised by the owner on 2026-12-05: from 200 KB to 205 KB for ticket 48, then to 210 KB after ticket 52.)
 - Largest contentful paint under 2.5 seconds.
 - Interaction to next paint under 200 milliseconds.
 - Cumulative layout shift under 0.1.

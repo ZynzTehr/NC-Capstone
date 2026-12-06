@@ -1,5 +1,5 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 205_000
+export const FIRST_LOAD_LIMIT_BYTES = 210_000
 
 interface Tag {
   tag: string
