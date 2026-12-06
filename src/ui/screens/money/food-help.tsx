@@ -7,10 +7,11 @@ import {
   calfreshLimitsView,
   foodFinderLink,
   foodHelpHintWords as words,
+  rentLine,
   shortHeading,
   type CalfreshLimitsView,
 } from '../../../packages/content/index'
-import { foodHelpHint, runsShortDate, type FoodHelpGate } from '../../../packages/domain'
+import { foodHelpHint, formatAmount, runsShortDate, type FoodHelpGate, type RentHelp } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
 import { useSession } from '../../shell/session-store'
@@ -70,11 +71,27 @@ function CalfreshPart(props: { kind: 'underLimit' | 'limitOnly' | 'stale'; limit
   )
 }
 
-function ThreeDaysPart(props: { kind: 'incomeUnder' | 'incomeUnknown' }): ReactElement {
+/** S12 with S8a or S8b, then S14a or S14b. The amounts are the person's own and stay on this screen. */
+function ThreeDaysPart(props: {
+  kind: 'incomeUnder' | 'incomeUnknown' | null
+  rent: RentHelp | undefined
+}): ReactElement {
+  const { kind, rent } = props
   return (
     <>
       <h3 className={day.subHeading}>{words.threeDaysHeading}</h3>
-      <p>{props.kind === 'incomeUnder' ? words.threeDaysIncomeUnder : words.threeDaysIncomeUnknown}</p>
+      {kind === null ? null : (
+        <p>{kind === 'incomeUnder' ? words.threeDaysIncomeUnder : words.threeDaysIncomeUnknown}</p>
+      )}
+      {rent === undefined ? null : (
+        <p>
+          {rentLine(
+            rent.kind,
+            formatAmount({ kind: 'known', cents: rent.rentCents }),
+            formatAmount({ kind: 'known', cents: rent.cents }),
+          )}
+        </p>
+      )}
     </>
   )
 }
@@ -103,9 +120,13 @@ export function FoodHelpSection(): ReactElement | null {
       <h2 id={HEADING_ID} className={styles.sectionHeading}>
         {words.heading}
       </h2>
-      {hint.calfresh === null && hint.threeDays === null ? null : <p className={food.muted}>{words.oneHousehold}</p>}
+      {hint.calfresh === null && hint.threeDays === null && hint.rent === undefined ? null : (
+        <p className={food.muted}>{words.oneHousehold}</p>
+      )}
       {hint.calfresh === null ? null : <CalfreshPart kind={hint.calfresh} limits={view} />}
-      {hint.threeDays === null ? null : <ThreeDaysPart kind={hint.threeDays} />}
+      {hint.threeDays === null && hint.rent === undefined ? null : (
+        <ThreeDaysPart kind={hint.threeDays} rent={hint.rent} />
+      )}
       {hint.shortOn === null ? null : <ShortDayPart date={hint.shortOn} />}
     </section>
   )

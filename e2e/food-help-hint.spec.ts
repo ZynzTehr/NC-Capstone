@@ -1,5 +1,6 @@
 // e2e/food-help-hint.spec.ts
-// Browser suite food-help-hint: rows FH1, FH2, FH4, FH10, FH14 and FH15 of ticket 51, "Food help you can ask for" on the
+// Browser suite food-help-hint: rows FH1, FH2, FH4, FH10, FH14 and FH15 of ticket 51, and RR1 to RR4, RR9, RR12, RR13, RR16
+// and the printed sheet of ticket 52 (the rent rule), "Food help you can ask for" on the
 // money picture. Every row runs at 360 by 740 with the clock fixed at 2026-12-01 noon and window.print stubbed. The
 // strings are pinned literally. Rows FH3, FH5 to FH9 and FH11 to FH13 are the unit suite of packages/domain/food-help.
 import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
@@ -9,6 +10,7 @@ import { entryCounter } from './support/entry-count.ts'
 import type { EntryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
+import type { CostSpec } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -29,6 +31,10 @@ const S8A =
 const S8B =
   "You have $100 or less right now. If you also expect under $150 this month, counties can give help within 3 days. They check every application for it. Answer the application's questions about the money you have now."
 const S9_DANA = 'Money runs short Fri Dec 11'
+const S14A =
+  "Your rent of $600 is more than the $160 you have in cash, card and bank money and expect as income this month. Counties can give help within 3 days when rent and utilities are more than income plus money on hand. They check every application for it. Answer the application's questions about your rent and the money you have now."
+const S14B =
+  "Your rent of $600 is more than the $400 you have in cash, card and bank money. If your income this month plus that money is less than your rent and utilities, counties can give help within 3 days. They check every application for it. Answer the application's questions about your rent and the money you have now."
 const S10 = 'Food banks and food pantries give food at no cost.'
 const S11 = 'Find food near you'
 const FOOD_FINDER = 'https://www.cafoodbanks.org/find-food/'
@@ -70,17 +76,39 @@ async function typeIncome(page: Page, c: EntryCounter, dollars: string, date: st
 /** $40 cash, no card, and optionally pay and a $50 cost on Day 1 that makes Day 1 short, then the money picture. */
 async function typePicture(
   page: Page,
-  over: { income?: [string, string]; short?: boolean; today?: string } = {},
+  over: {
+    income?: [string, string]
+    short?: boolean
+    today?: string
+    cash?: string
+    /** A cost named as typed, in dollars, on one date (Day 20, Dec 20) after the plan ends and inside Day 1 to Day 30, so
+     *  it is this month's rent and is not one of the plan's days. */
+    rent?: [string, string]
+    /** The date of that rent when the clock is not on Dec 1, 2026: inside Day 1 to Day 30 of the plan that starts on that
+     *  clock date. It may be one of the plan's days. */
+    rentOn?: string
+    /** Costs typed as given, for rows that need a schedule of their own. */
+    costs?: CostSpec[]
+  } = {},
 ): Promise<void> {
   await openStart(page, over.today)
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const counter = entryCounter()
-  await typeBalances(page, counter, '40', null)
+  await typeBalances(page, counter, over.cash ?? '40', null)
   if (over.income !== undefined) await typeIncome(page, counter, over.income[0], over.income[1])
   if (over.short === true) {
     await addCost(page, counter, { label: 'Food', amount: '50', day: DAY_1, permitted: 'Cash only' })
   }
+  if (over.rent !== undefined) {
+    await addCost(page, counter, {
+      label: over.rent[0],
+      amount: over.rent[1],
+      after: over.rentOn ?? '2026-12-20',
+      permitted: 'Cash only',
+    })
+  }
+  for (const spec of over.costs ?? []) await addCost(page, counter, spec)
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
@@ -259,4 +287,120 @@ test('FH17 stale from a typed $40 and no income: no 3 day part and no $100, wher
   await expect(section(page).getByRole('link')).toHaveCount(2)
   await expectNoPromise(page)
   await a11y.check('picture/stale')
+})
+
+test('RR1 cash $40, income $120 on Day 9, "Rent or housing" $600: S8a, then S14a with $600 and $160', async ({
+  page,
+  a11y,
+}) => {
+  await typePicture(page, { income: ['120', '2026-12-09'], rent: ['Rent or housing', '600'] })
+  await expect(sub(page, S12)).toBeVisible()
+  await expect(line(page, S8A)).toBeVisible()
+  await expect(line(page, S14A)).toBeVisible()
+  await expect(line(page, S14B)).toHaveCount(0)
+  // S14a follows S8a, under the one S12.
+  const lines = await section(page).locator('p').allInnerTexts()
+  expect(lines.indexOf(S14A)).toBe(lines.indexOf(S8A) + 1)
+  await expect(section(page).getByRole('heading', { level: 3, name: S12 })).toHaveCount(1)
+  await expectNoPromise(page)
+  await a11y.check('picture/filled')
+})
+
+test('RR3 cash $400, no income, Rent $600: S14b with $600 and $400, and no S8b', async ({ page, a11y }) => {
+  await typePicture(page, { cash: '400', rent: ['Rent', '600'] })
+  await expect(sub(page, S12)).toBeVisible()
+  await expect(line(page, S14B)).toBeVisible()
+  await expect(line(page, S14A)).toHaveCount(0)
+  await expect(line(page, S8B)).toHaveCount(0)
+  await expect(line(page, S8A)).toHaveCount(0)
+  await expectNoPromise(page)
+  await a11y.check('picture/filled')
+})
+
+test('RR2 cash $400, income $120 on Day 9, Rent $600: S14a with $600 and $520 and no S8a', async ({ page, a11y }) => {
+  await typePicture(page, { cash: '400', income: ['120', '2026-12-09'], rent: ['Rent', '600'] })
+  await expect(line(page, S14A.replace('$160', '$520'))).toBeVisible()
+  await expect(line(page, S8A)).toHaveCount(0)
+  await a11y.check('picture/filled')
+})
+
+test('RR4 cash $40, no income, Rent $600: S8b, then S14b with $600 and $40', async ({ page, a11y }) => {
+  await typePicture(page, { rent: ['Rent', '600'] })
+  await expect(line(page, S8B)).toBeVisible()
+  await expect(line(page, S14B.replace('$400', '$40'))).toBeVisible()
+  const lines = await section(page).locator('p').allInnerTexts()
+  expect(lines.findIndex((l) => l.startsWith('Your rent of'))).toBe(lines.indexOf(S8B) + 1)
+  await a11y.check('picture/filled')
+})
+
+test('RR9 a cost named "Car rental" is not rent: no rent line', async ({ page, a11y }) => {
+  await typePicture(page, { cash: '400', income: ['120', '2026-12-09'], rent: ['Car rental', '600'] })
+  await expect(section(page)).toBeVisible()
+  await expect(section(page)).not.toContainText('Your rent of')
+  await expect(sub(page, S12)).toHaveCount(0)
+  await a11y.check('picture/filled')
+})
+
+test('RR16 "Rent" $600 once on Day 1 and once on Day 32 with $700 cash: this month\'s rent is $600, so no rent line', async ({
+  page,
+  a11y,
+}) => {
+  await typePicture(page, {
+    cash: '700',
+    costs: [
+      { label: 'Rent', amount: '600', day: DAY_1, permitted: 'Cash only' },
+      { label: 'Rent', amount: '600', after: '2027-01-01', permitted: 'Cash only' },
+    ],
+  })
+  await expect(section(page)).toBeVisible()
+  await expect(section(page)).not.toContainText('Your rent of')
+  await expect(sub(page, S12)).toHaveCount(0)
+  await a11y.check('picture/filled')
+})
+
+test('RR12 cash $400, income $3,000, Rent $4,000: no CalFresh part, no 3 day part and no rent line', async ({
+  page,
+  a11y,
+}) => {
+  await typePicture(page, { cash: '400', income: ['3000', '2026-12-09'], rent: ['Rent', '4000'] })
+  // The $4,000 rent makes a short day well past the plan, so only the food bank part of the section is left.
+  await expect(sub(page, S3)).toHaveCount(0)
+  await expect(sub(page, S12)).toHaveCount(0)
+  await expect(section(page).getByRole('heading', { level: 3 })).toHaveCount(1)
+  await expect(page.getByText('Your rent of', { exact: false })).toHaveCount(0)
+  await a11y.check('picture/filled')
+})
+
+test('RR13 the record stale: no 3 day part and no rent line', async ({ page, a11y }) => {
+  await typePicture(page, {
+    cash: '400',
+    income: ['120', '2027-01-18'],
+    rent: ['Rent', '600'],
+    rentOn: '2027-01-20',
+    today: '2027-01-10',
+  })
+  await expect(sub(page, S12)).toHaveCount(0)
+  await expect(section(page)).not.toContainText('Your rent of')
+  await a11y.check('picture/stale')
+})
+
+test('RR1 the rent line stays on this screen: the week sheet and the printed page hold neither S14a nor S14b', async ({
+  page,
+  a11y,
+}) => {
+  await typePicture(page, { cash: '400', income: ['120', '2026-12-09'], rent: ['Rent', '600'] })
+  await expect(line(page, S14A.replace('$160', '$520'))).toBeVisible()
+  await a11y.check('picture/filled')
+  await page.emulateMedia({ media: 'print' })
+  await expect(section(page)).toBeHidden()
+  expect(await page.locator('body').innerText()).not.toContain('Your rent of')
+  await page.emulateMedia({ media: 'screen' })
+  await press(page, 'My week sheet')
+  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await press(page, 'Preview and print')
+  await expect(page.locator('[data-sheet-strip]')).toBeVisible()
+  expect(await page.locator('body').innerText()).not.toContain('Your rent of')
+  expect(await page.locator('body').innerText()).not.toContain('Counties can give help')
+  await page.emulateMedia({ media: 'print' })
+  expect(await page.locator('body').innerText()).not.toContain('Your rent of')
 })

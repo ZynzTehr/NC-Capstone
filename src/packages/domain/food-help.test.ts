@@ -6,6 +6,7 @@ import {
   foodHelpHint,
   incomeThisMonth,
   moneyOnHand,
+  rentThisMonth,
   type FoodHelpGate,
   type FoodHelpHint,
   type FoodHelpLimits,
@@ -84,6 +85,15 @@ const hint = (s: Session): FoodHelpHint => {
   if (found === null) throw new Error('no hint')
   return found
 }
+
+const rentCost = (label: string, amount: Amount, id = 'c9'): DatedCost => ({
+  ...rent,
+  id,
+  label,
+  amount,
+  schedule: { kind: 'once', on: { kind: 'unknown' } },
+})
+const pay = (dollars: number, date = '2026-12-09') => ({ amount: known(dollars * 100), on: day(date) })
 
 describe('food help hint', () => {
   test('FH1 cash $40, nothing else: the limit alone, S6 and the way to apply, and the 3 day part for no known income', () => {
@@ -249,5 +259,284 @@ describe('food help hint', () => {
     const short = session({ costs: [rent] })
     expect(foodHelpHint(short, STALE)).toEqual({ calfresh: 'stale', threeDays: null, shortOn: '2026-12-05' })
     expect(foodHelpHint(short, WITHDRAWN)).toEqual({ calfresh: null, threeDays: null, shortOn: '2026-12-05' })
+  })
+
+  // Ticket 52: the rent rule for help within 3 days, rows RR1 to RR21.
+  test('RR1 cash $40, income $120 on Day 9, "Rent or housing" $600: S8a, then S14a with $600 and $160', () => {
+    const s = session({ income: pay(120), costs: [rentCost('Rent or housing', known(60_000))] })
+    expect(hint(s)).toEqual({
+      calfresh: 'underLimit',
+      threeDays: 'incomeUnder',
+      shortOn: null,
+      rent: { kind: 'withIncome', rentCents: 60_000, cents: 16_000 },
+    })
+  })
+
+  test('RR2 cash $400, income $120, Rent $600: S14a with $600 and $520, and no S8a', () => {
+    const s = session({ cash: known(40_000), income: pay(120), costs: [rentCost('Rent', known(60_000))] })
+    expect(hint(s)).toEqual({
+      calfresh: 'underLimit',
+      threeDays: null,
+      shortOn: null,
+      rent: { kind: 'withIncome', rentCents: 60_000, cents: 52_000 },
+    })
+  })
+
+  test('RR3 cash $400, no income, Rent $600: S14b with $600 and $400, and no S8b', () => {
+    const s = session({ cash: known(40_000), costs: [rentCost('Rent', known(60_000))] })
+    expect(hint(s)).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: null,
+      rent: { kind: 'handOnly', rentCents: 60_000, cents: 40_000 },
+    })
+  })
+
+  test('RR4 cash $40, no income, Rent $600: S8b, then S14b with $600 and $40', () => {
+    const s = session({ costs: [rentCost('Rent', known(60_000))] })
+    expect(hint(s)).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: 'incomeUnknown',
+      shortOn: null,
+      rent: { kind: 'handOnly', rentCents: 60_000, cents: 4000 },
+    })
+  })
+
+  test('RR5 cash $700, income $120, Rent $600: no 3 day part', () => {
+    const s = session({ cash: known(70_000), income: pay(120), costs: [rentCost('Rent', known(60_000))] })
+    expect(hint(s)).toEqual({ calfresh: 'underLimit', threeDays: null, shortOn: null })
+  })
+
+  test('RR6 cash $400 and income $200 make exactly $600 against Rent $600: not less than, no S14a', () => {
+    const s = session({ cash: known(40_000), income: pay(200), costs: [rentCost('Rent', known(60_000))] })
+    expect(hint(s)).toEqual({ calfresh: 'underLimit', threeDays: null, shortOn: null })
+    const over = session({ cash: known(40_000), income: pay(201), costs: [rentCost('Rent', known(60_000))] })
+    expect(hint(over)).toEqual({ calfresh: 'underLimit', threeDays: null, shortOn: null })
+    const under = session({ cash: known(40_000), income: pay(199), costs: [rentCost('Rent', known(60_000))] })
+    expect(hint(under)).toEqual({
+      calfresh: 'underLimit',
+      threeDays: null,
+      shortOn: null,
+      rent: { kind: 'withIncome', rentCents: 60_000, cents: 59_900 },
+    })
+  })
+
+  test('RR6 money on hand exactly equal to the rent is not less, with no income', () => {
+    expect(hint(session({ cash: known(60_000), costs: [rentCost('Rent', known(60_000))] }))).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: null,
+    })
+    expect(hint(session({ cash: known(59_999), costs: [rentCost('Rent', known(60_000))] }))).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: null,
+      rent: { kind: 'handOnly', rentCents: 60_000, cents: 59_999 },
+    })
+  })
+
+  test('RR7 Rent amount "I don\'t know": no S14 line, and the rent is not known, never zero', () => {
+    const s = session({ cash: known(40_000), income: pay(120), costs: [rentCost('Rent', unknown)] })
+    expect(rentThisMonth(s)).toEqual({ kind: 'unknown' })
+    expect(hint(s)).toEqual({ calfresh: 'underLimit', threeDays: null, shortOn: null })
+  })
+
+  test('RR8 cash "I don\'t know", Rent $600: no S14 line, with or without income', () => {
+    const costs = [rentCost('Rent', known(60_000))]
+    expect(hint(session({ cash: unknown, costs }))).toEqual({ calfresh: 'limitOnly', threeDays: null, shortOn: null })
+    expect(hint(session({ cash: unknown, income: pay(120), costs }))).toEqual({
+      calfresh: 'underLimit',
+      threeDays: null,
+      shortOn: null,
+    })
+  })
+
+  test('RR9 a cost named "Car rental" is not rent', () => {
+    const s = session({ cash: known(40_000), income: pay(120), costs: [rentCost('Car rental', known(60_000))] })
+    expect(rentThisMonth(s)).toBeNull()
+    expect(hint(s)).toEqual({ calfresh: 'underLimit', threeDays: null, shortOn: null })
+    for (const label of ['Rent share', 'Rental', 'Housing cost', 'Mortgage payment', 'Rent or housing 2', '']) {
+      expect(rentThisMonth(session({ costs: [rentCost(label, known(60_000))] })), label).toBeNull()
+    }
+  })
+
+  test('RR10 costs "Rent" $400 and "Mortgage" $300 add to $700: S14a with $700 and $520', () => {
+    const costs = [rentCost('Rent', known(40_000), 'c1'), rentCost('Mortgage', known(30_000), 'c2')]
+    const s = session({ cash: known(40_000), income: pay(120), costs })
+    expect(rentThisMonth(s)).toEqual(known(70_000))
+    expect(hint(s)).toEqual({
+      calfresh: 'underLimit',
+      threeDays: null,
+      shortOn: null,
+      rent: { kind: 'withIncome', rentCents: 70_000, cents: 52_000 },
+    })
+  })
+
+  test('RR10 one matching cost that is not known makes the sum not known', () => {
+    const costs = [rentCost('Rent', known(40_000), 'c1'), rentCost('Mortgage', unknown, 'c2')]
+    expect(rentThisMonth(session({ costs }))).toEqual({ kind: 'unknown' })
+    expect(hint(session({ cash: known(40_000), costs }))).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: null,
+    })
+  })
+
+  test('RR11 cash $400 and a release card $300 are $700 on hand: no S14 line against Rent $600', () => {
+    const s = session({
+      cash: known(40_000),
+      card: { amount: known(30_000), access: 'unavailable' },
+      income: pay(120),
+      costs: [rentCost('Rent', known(60_000))],
+    })
+    expect(moneyOnHand(s)).toBe(70_000)
+    expect(hint(s)).toEqual({ calfresh: 'underLimit', threeDays: null, shortOn: null })
+  })
+
+  test('RR12 cash $400, income $3,000, Rent $4,000: no CalFresh part and no 3 day part', () => {
+    const s = session({ cash: known(40_000), income: pay(3000), costs: [rentCost('Rent', known(400_000))] })
+    expect(foodHelpHint(s, CURRENT)).toBeNull()
+  })
+
+  test('RR13 the record stale or withdrawn: no 3 day part, so no S14 line', () => {
+    const s = session({ cash: known(40_000), income: pay(120), costs: [rentCost('Rent', known(60_000))] })
+    expect(foodHelpHint(s, { kind: 'stale' })).toEqual({ calfresh: 'stale', threeDays: null, shortOn: null })
+    expect(foodHelpHint(s, { kind: 'withdrawn' })).toBeNull()
+  })
+
+  test('RR14 the name " RENT  " with spaces and capitals counts as rent', () => {
+    for (const label of [' RENT  ', 'Rent', 'rent or housing', 'Housing', 'MORTGAGE', ' Rent Or Mortgage ']) {
+      expect(rentThisMonth(session({ costs: [rentCost(label, known(60_000))] })), label).toEqual(known(60_000))
+    }
+  })
+
+  test('Dana and Renee hold no cost named as rent, so the section shows no S14 line for either', () => {
+    for (const example of [danaExampleSession, reneeExampleSession]) {
+      expect(rentThisMonth(example)).toBeNull()
+      expect(foodHelpHint(example, CURRENT)?.rent).toBeUndefined()
+    }
+  })
+
+  // Which rent counts is a month's rent: Day 1 is the plan's first day, and the income counts the same days.
+  const rentOnce = (on: string, label = 'Rent', amount: Amount = known(60_000), id = 'c9'): DatedCost => ({
+    ...rentCost(label, amount, id),
+    schedule: { kind: 'once', on: day(on) },
+  })
+  const rentMonthly = (label = 'Rent', amount: Amount = known(60_000), id = 'c8'): DatedCost => ({
+    ...rentCost(label, amount, id),
+    schedule: { kind: 'monthly', dayOfMonth: 5, first: '2026-12-05' },
+  })
+  const rentDaily = (amount: Amount = known(4000), id = 'c7'): DatedCost => ({
+    ...rentCost('Rent', amount, id),
+    schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+  })
+
+  test('RR15 a cost paid every day is never a month\'s rent: cash $30, no income, "Rent" $40 a day shows no S14 line', () => {
+    const s = session({ cash: known(3000), costs: [rentDaily()] })
+    expect(rentThisMonth(s)).toBeNull()
+    expect(hint(s)).toEqual({ calfresh: 'limitOnly', threeDays: 'incomeUnknown', shortOn: '2026-12-01' })
+  })
+
+  test('RR16 "Rent" $600 once on Day 1 and again on Day 32: this month\'s rent is $600, not $1,200', () => {
+    const costs = [
+      rentOnce('2026-12-01', 'Rent', known(60_000), 'c1'),
+      rentOnce('2027-01-01', 'Rent', known(60_000), 'c2'),
+    ]
+    const s = session({ cash: known(70_000), costs })
+    expect(rentThisMonth(s)).toEqual(known(60_000))
+    expect(hint(s)).toEqual({ calfresh: 'limitOnly', threeDays: null, shortOn: '2027-01-01' })
+  })
+
+  test('RR17 "Rent" $600 once on Day 30 counts: S14b with $600 and $400', () => {
+    const s = session({ cash: known(40_000), costs: [rentOnce('2026-12-30')] })
+    expect(rentThisMonth(s)).toEqual(known(60_000))
+    expect(hint(s)).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: '2026-12-30',
+      rent: { kind: 'handOnly', rentCents: 60_000, cents: 40_000 },
+    })
+  })
+
+  test('RR18 "Rent" $600 once on Day 31 does not count: no rent amount and no S14 line', () => {
+    const s = session({ cash: known(40_000), costs: [rentOnce('2026-12-31')] })
+    expect(rentThisMonth(s)).toBeNull()
+    expect(hint(s)).toEqual({ calfresh: 'limitOnly', threeDays: null, shortOn: '2026-12-31' })
+  })
+
+  test('RR19 "Rent" $600 once with no date yet counts: S14b with $600 and $400', () => {
+    const s = session({ cash: known(40_000), costs: [rentCost('Rent', known(60_000))] })
+    expect(rentThisMonth(s)).toEqual(known(60_000))
+    expect(hint(s)).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: null,
+      rent: { kind: 'handOnly', rentCents: 60_000, cents: 40_000 },
+    })
+  })
+
+  test('RR20 "Rent" $600 every month and "Rent" $40 every day: only the monthly cost counts', () => {
+    const s = session({ cash: known(40_000), costs: [rentMonthly(), rentDaily(known(4000), 'c7')] })
+    expect(rentThisMonth(s)).toEqual(known(60_000))
+    expect(hint(s)).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: '2026-12-05',
+      rent: { kind: 'handOnly', rentCents: 60_000, cents: 40_000 },
+    })
+  })
+
+  test('RR21 cash $100 and a release card $300 marked not available count as $400: S14b with $600 and $400', () => {
+    const s = session({
+      cash: known(10_000),
+      card: { amount: known(30_000), access: 'unavailable' },
+      costs: [rentMonthly()],
+    })
+    expect(moneyOnHand(s)).toBe(40_000)
+    expect(hint(s)).toEqual({
+      calfresh: 'limitOnly',
+      threeDays: null,
+      shortOn: '2026-12-05',
+      rent: { kind: 'handOnly', rentCents: 60_000, cents: 40_000 },
+    })
+  })
+
+  test('a cost that does not count never makes the rent not known, and a counted one that is not known does', () => {
+    expect(rentThisMonth(session({ costs: [rentOnce('2027-02-01', 'Rent', unknown), rentMonthly()] }))).toEqual(
+      known(60_000),
+    )
+    expect(rentThisMonth(session({ costs: [rentDaily(unknown)] }))).toBeNull()
+    expect(rentThisMonth(session({ costs: [rentOnce('2027-02-01', 'Rent', unknown)] }))).toBeNull()
+    expect(rentThisMonth(session({ costs: [rentOnce('2026-12-10', 'Rent', unknown), rentMonthly()] }))).toEqual({
+      kind: 'unknown',
+    })
+  })
+
+  test('a monthly and a dated cost in Day 1 to 30 are added; the kind and whether it is paid do not matter', () => {
+    const paid = { ...rentMonthly('Rent', known(60_000), 'c1'), kind: 'otherBill' as const, paid: ['2026-12-05'] }
+    const costs = [
+      paid,
+      rentOnce('2026-12-20', 'Mortgage', known(10_000), 'c2'),
+      rentOnce('2026-12-01', 'Rent', known(500), 'c3'),
+    ]
+    expect(rentThisMonth(session({ costs }))).toEqual(known(70_500))
+  })
+
+  test("Day 1 is the plan's first day, and a day before it does not count", () => {
+    expect(rentThisMonth(session({ costs: [rentOnce('2026-12-01')] }))).toEqual(known(60_000))
+    expect(rentThisMonth(session({ costs: [rentOnce('2026-11-30')] }))).toBeNull()
+  })
+
+  test('with no plan a cost entered once on a date cannot be placed and does not count; the others still do', () => {
+    const base = session({})
+    const noPlan = (costs: DatedCost[]): Session => ({ ...base, plan: null, costs })
+    expect(rentThisMonth(noPlan([rentOnce('2026-12-10')]))).toBeNull()
+    expect(rentThisMonth(noPlan([rentCost('Rent', known(60_000))]))).toEqual(known(60_000))
+    expect(rentThisMonth(noPlan([rentMonthly()]))).toEqual(known(60_000))
+  })
+
+  test('RR1 the rent line does not need the other parts: Ticket 51 results are unchanged without a rent cost', () => {
+    expect(rentThisMonth(session({}))).toBeNull()
+    expect(hint(session({ cash: known(40_000) }))).toEqual({ calfresh: 'limitOnly', threeDays: null, shortOn: null })
   })
 })

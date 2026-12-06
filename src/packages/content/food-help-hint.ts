@@ -33,6 +33,14 @@ export const foodHelpHintWords = {
   /** S8b. Money on hand is $100 or less and income this month is not known. */
   threeDaysIncomeUnknown:
     "You have $100 or less right now. If you also expect under $150 this month, counties can give help within 3 days. They check every application for it. Answer the application's questions about the money you have now.",
+  /** S14a (ticket 52). Rent is more than the money on hand plus this month's income. {rent} and {total} are the person's
+   *  own amounts, written by the money formatter. */
+  rentWithIncome:
+    "Your rent of {rent} is more than the {total} you have in cash, card and bank money and expect as income this month. Counties can give help within 3 days when rent and utilities are more than income plus money on hand. They check every application for it. Answer the application's questions about your rent and the money you have now.",
+  /** S14b (ticket 52). Rent is more than the money on hand, and the income this month is not known. {rent} and {hand}
+   *  are the person's own amounts. */
+  rentHandOnly:
+    "Your rent of {rent} is more than the {hand} you have in cash, card and bank money. If your income this month plus that money is less than your rent and utilities, counties can give help within 3 days. They check every application for it. Answer the application's questions about your rent and the money you have now.",
   /** S9. Heading level 3. {date} is the first short day as the picture writes it, for example `Fri Dec 11`. */
   shortHeading: 'Money runs short {date}',
   /** S10. */
@@ -48,6 +56,13 @@ export const foodHelpHintWords = {
 /** S9 with its date. */
 export function shortHeading(date: string): string {
   return foodHelpHintWords.shortHeading.replaceAll('{date}', date)
+}
+
+/** S14a or S14b with the person's amounts, already written by the money formatter: `amount` is the money on hand plus
+ *  the income (S14a) or the money on hand (S14b). */
+export function rentLine(kind: 'withIncome' | 'handOnly', rent: string, amount: string): string {
+  const text = kind === 'withIncome' ? foodHelpHintWords.rentWithIncome : foodHelpHintWords.rentHandOnly
+  return text.replaceAll('{rent}', rent).replace(kind === 'withIncome' ? '{total}' : '{hand}', amount)
 }
 
 /** The record that holds the CalFresh limits. Throws when the register has none. */

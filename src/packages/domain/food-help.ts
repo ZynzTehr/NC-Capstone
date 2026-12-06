@@ -23,6 +23,10 @@ export const INCOME_MONTH_DAYS = 30
  *  date: no figure is compared or shown. `withdrawn` is a record closed to use: nothing is shown from it. */
 export type FoodHelpGate = { kind: 'current'; limits: FoodHelpLimits } | { kind: 'stale' } | { kind: 'withdrawn' }
 
+/** Rent and utilities more than income plus money on hand (S14a, S14b). `withIncome`: the income is known and `cents` is
+ *  the money on hand plus that income. `handOnly`: the income is not known and `cents` is the money on hand. */
+export type RentHelp = { kind: 'withIncome' | 'handOnly'; rentCents: Cents; cents: Cents }
+
 export type FoodHelpHint = {
   /** `underLimit` is S4, `limitOnly` is S5, `stale` is the stale warning with the official sources in place of
    *  either, null is no CalFresh part. */
@@ -31,18 +35,28 @@ export type FoodHelpHint = {
   threeDays: 'incomeUnder' | 'incomeUnknown' | null
   /** The first short day, or null when no day is short. */
   shortOn: LocalDate | null
+  /** S14a or S14b. The key is absent when neither shows. */
+  rent?: RentHelp
 }
 
+/** A cost is rent when its name, trimmed and lower-cased, is exactly one of these. Nothing else is guessed. */
+const RENT_NAMES = ['rent or housing', 'rent', 'housing', 'mortgage', 'rent or mortgage']
+
 const centsOf = (amount: Amount): Cents | null => (amount.kind === 'known' ? amount.cents : null)
+
+/** Whether a date falls from Day 1 through Day 30 of the plan. False when there is no plan to count the days from. */
+function inIncomeMonth(plan: Session['plan'], date: LocalDate): boolean {
+  if (plan === null) return false
+  const day = daysBetween(plan.start, date) + 1
+  return day >= 1 && day <= INCOME_MONTH_DAYS
+}
 
 /** The kept expected income, in cents, when its amount is known and its day falls from Day 1 through Day 30. Otherwise
  *  null: an income that is not entered, not known or outside those days is never taken as zero. */
 export function incomeThisMonth(session: Session): Cents | null {
   const { income, plan } = session
-  if (income === null || plan === null || income.expectedOn.kind !== 'known') return null
-  const day = daysBetween(plan.start, income.expectedOn.date) + 1
-  if (day < 1 || day > INCOME_MONTH_DAYS) return null
-  return centsOf(income.amount)
+  if (income === null || income.expectedOn.kind !== 'known') return null
+  return inIncomeMonth(plan, income.expectedOn.date) ? centsOf(income.amount) : null
 }
 
 /** Cash, the release card and every bank account that was entered, counted toward the plan or not, in cents. The
@@ -68,6 +82,35 @@ export function moneyOnHand(session: Session): Cents | null {
   return total
 }
 
+/** Whether a cost named as rent is a month's rent: one that repeats every month, or one entered once with no date yet
+ *  or dated from Day 1 through Day 30. A cost entered once on a later day (or with no plan to place it) is not, and a
+ *  cost paid every day is never: the app does not multiply a nightly rate. */
+function countsAsThisMonthsRent(cost: Session['costs'][number], plan: Session['plan']): boolean {
+  const { schedule } = cost
+  if (schedule.kind === 'monthly') return true
+  if (schedule.kind === 'daily') return false
+  return schedule.on.kind !== 'known' || inIncomeMonth(plan, schedule.on.date)
+}
+
+/** The sum of this month's rent: the costs named as rent that count (see `countsAsThisMonthsRent`). Null when none
+ *  counts. Unknown when any counted cost has an amount that is not known, never zero. A cost that does not count never
+ *  makes it unknown. Whether a cost is paid or what kind it is does not matter. */
+export function rentThisMonth(session: Session): Amount | null {
+  let total = 0
+  let found = false
+  let unknown = false
+  for (const cost of session.costs) {
+    if (!RENT_NAMES.includes(cost.label.trim().toLowerCase())) continue
+    if (!countsAsThisMonthsRent(cost, session.plan)) continue
+    found = true
+    const cents = centsOf(cost.amount)
+    if (cents === null) unknown = true
+    else total += cents
+  }
+  if (!found) return null
+  return unknown ? { kind: 'unknown' } : { kind: 'known', cents: total }
+}
+
 function firstShortDate(session: Session): LocalDate | null {
   const input = toForecastInput(session)
   if (input === null) return null
@@ -79,6 +122,7 @@ function firstShortDate(session: Session): LocalDate | null {
 export function foodHelpHint(session: Session, gate: FoodHelpGate): FoodHelpHint | null {
   let calfresh: FoodHelpHint['calfresh'] = null
   let threeDays: FoodHelpHint['threeDays'] = null
+  let rent: RentHelp | undefined
   if (gate.kind === 'stale') calfresh = 'stale'
   if (gate.kind === 'current') {
     const { limits } = gate
@@ -90,9 +134,16 @@ export function foodHelpHint(session: Session, gate: FoodHelpGate): FoodHelpHint
       if (income === null) threeDays = 'incomeUnknown'
       else if (income < limits.expeditedIncomeUnderCents) threeDays = 'incomeUnder'
     }
+    // Only when the CalFresh part shows: income known to be at or over the limit shows no 3 day part at all.
+    const rentAmount = rentThisMonth(session)
+    if (calfresh !== null && onHand !== null && rentAmount?.kind === 'known') {
+      const cents = income === null ? onHand : onHand + income
+      if (cents < rentAmount.cents)
+        rent = { kind: income === null ? 'handOnly' : 'withIncome', rentCents: rentAmount.cents, cents }
+    }
   }
 
   const shortOn = firstShortDate(session)
   if (calfresh === null && threeDays === null && shortOn === null) return null
-  return { calfresh, threeDays, shortOn }
+  return rent === undefined ? { calfresh, threeDays, shortOn } : { calfresh, threeDays, shortOn, rent }
 }

@@ -9,6 +9,7 @@ import {
   foodFinderLink,
   foodHelpHintWords,
   register,
+  rentLine,
   shortHeading,
   validateRegister,
 } from './index.ts'
@@ -35,6 +36,8 @@ const WORDS = {
   S12: 'Help within 3 days',
   S8a: "You have $100 or less, and you expect under $150 this month. Counties check every application for help within 3 days. Answer the application's questions about the money you have now.",
   S8b: "You have $100 or less right now. If you also expect under $150 this month, counties can give help within 3 days. They check every application for it. Answer the application's questions about the money you have now.",
+  S14a: "Your rent of {rent} is more than the {total} you have in cash, card and bank money and expect as income this month. Counties can give help within 3 days when rent and utilities are more than income plus money on hand. They check every application for it. Answer the application's questions about your rent and the money you have now.",
+  S14b: "Your rent of {rent} is more than the {hand} you have in cash, card and bank money. If your income this month plus that money is less than your rent and utilities, counties can give help within 3 days. They check every application for it. Answer the application's questions about your rent and the money you have now.",
   S9: 'Money runs short {date}',
   S10: 'Food banks and food pantries give food at no cost.',
   S11: 'Find food near you',
@@ -53,10 +56,26 @@ describe('the food help hint words', () => {
     expect(foodHelpHintWords.threeDaysHeading).toBe(WORDS.S12)
     expect(foodHelpHintWords.threeDaysIncomeUnder).toBe(WORDS.S8a)
     expect(foodHelpHintWords.threeDaysIncomeUnknown).toBe(WORDS.S8b)
+    expect(foodHelpHintWords.rentWithIncome).toBe(WORDS.S14a)
+    expect(foodHelpHintWords.rentHandOnly).toBe(WORDS.S14b)
     expect(foodHelpHintWords.shortHeading).toBe(WORDS.S9)
     expect(foodHelpHintWords.foodBanks).toBe(WORDS.S10)
     expect(foodHelpHintWords.findFood).toBe(WORDS.S11)
     expect(foodHelpHintWords.staleLimits).toBe(WORDS.S13)
+  })
+
+  test("S14a and S14b take the person's own amounts and read as the ticket writes them", () => {
+    expect(rentLine('withIncome', '$600', '$160')).toBe(
+      "Your rent of $600 is more than the $160 you have in cash, card and bank money and expect as income this month. Counties can give help within 3 days when rent and utilities are more than income plus money on hand. They check every application for it. Answer the application's questions about your rent and the money you have now.",
+    )
+    expect(rentLine('handOnly', '$600', '$400')).toBe(
+      "Your rent of $600 is more than the $400 you have in cash, card and bank money. If your income this month plus that money is less than your rent and utilities, counties can give help within 3 days. They check every application for it. Answer the application's questions about your rent and the money you have now.",
+    )
+    for (const text of [rentLine('withIncome', '$600', '$160'), rentLine('handOnly', '$600', '$400')]) {
+      expect(text).not.toContain('{')
+      expect(findBannedPhrases(text), text).toEqual([])
+      expect(text, text).not.toMatch(/qualif|eligible|approved|guarantee|will get/i)
+    }
   })
 
   test('S9 takes its date as the picture writes it', () => {
