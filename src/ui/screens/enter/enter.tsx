@@ -15,6 +15,7 @@ import {
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
+import { errorSummaryClass } from '../../parts/field-error'
 import { focusField } from '../../parts/focus-field'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
 import { notCountedLines, stillSaved } from '../../parts/not-counted'
@@ -467,7 +468,7 @@ export function Enter(): ReactElement {
         ) : null}
       </Section>
 
-      <output className={styles.summary}>{summary}</output>
+      <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
       <button type="button" className={controls.primary} onClick={review}>
         Review my money picture
       </button>

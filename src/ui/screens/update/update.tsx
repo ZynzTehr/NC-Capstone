@@ -17,6 +17,7 @@ import { CheckList } from '../../parts/check-list'
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
+import { errorSummaryClass } from '../../parts/field-error'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
 import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
@@ -439,7 +440,7 @@ export function Update(): ReactElement {
         <p>{income === null ? updateWords.payNone : updateWords.payRecorded(describePay(income, plan))}</p>
       </Section>
 
-      <output className={styles.summary}>{summary}</output>
+      <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
       <button type="button" className={controls.primary} onClick={review}>
         {updateWords.primary}
       </button>

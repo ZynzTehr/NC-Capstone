@@ -114,8 +114,8 @@ test('EB4b on Enter the tick has its second line muted and on its own line, and 
   const muted = page.getByText('Show me how long my money will last', { exact: true })
   const [firstBox, mutedBox] = [await first.boundingBox(), await muted.boundingBox()]
   expect((mutedBox?.y ?? 0) > (firstBox?.y ?? 0) + (firstBox?.height ?? 0) - 1).toBe(true)
-  expect(await muted.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(83, 99, 90)')
-  expect(await first.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(25, 36, 31)')
+  expect(await muted.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(72, 81, 100)')
+  expect(await first.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(27, 36, 51)')
 })
 
 test('EB4 the tick hides the field and keeps the 14 day behavior', async ({ page, a11y }) => {

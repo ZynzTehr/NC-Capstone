@@ -3,7 +3,7 @@
   padding: var(--space-3) var(--space-4);
   border: var(--edge) solid var(--ink);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--card);
 }
 
 .lead {
@@ -21,14 +21,10 @@
   overflow-wrap: anywhere;
 }
 
+/* A section heading takes the serif heading of base.css, as in the mockup. */
 .sectionHeading {
   margin: 0 0 var(--space-3);
-  font-size: var(--text-label);
-  font-weight: 700;
-  line-height: 1.4;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted-ink);
+  font-size: var(--text-h2);
 }
 
 .row {
@@ -50,6 +46,7 @@
 .text {
   flex: 0 1 auto;
   max-width: 100%;
+  font-family: var(--serif);
   font-size: var(--text-figure);
   font-weight: 700;
   font-variant-numeric: tabular-nums;

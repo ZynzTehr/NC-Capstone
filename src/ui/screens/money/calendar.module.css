@@ -44,14 +44,14 @@
   min-width: 0;
   height: 4rem;
   padding: 0;
-  border: var(--edge) solid var(--field-border);
-  background: var(--field);
+  border: var(--edge) solid var(--control-edge);
+  background: var(--card);
   vertical-align: top;
 }
 
 .muted {
   background: var(--paper);
-  color: var(--muted-ink);
+  color: var(--faint);
 }
 
 /* A day with expected pay: a dashed Ink border. The Pay tag says the same in words. A short day keeps its own border. */
@@ -60,7 +60,7 @@
 }
 
 /* Back on track if my income arrives: the date number is circled, as on a paper calendar. A round 3 pixel ring in the
-   Action colour around the number alone, never a fill. The figure stays clear of it, and the top margin keeps the cell's
+   --green colour around the number alone, never a fill. The figure stays clear of it, and the top margin keeps the cell's
    height. The key and the cell's name say the same in words. */
 .hasRing .date {
   display: flex;
@@ -71,13 +71,13 @@
   height: 1.5rem;
   margin-top: -3px;
   padding: 0 2px;
-  border: 3px solid var(--action);
+  border: 3px solid var(--green);
   border-radius: 999px;
 }
 
-/* A short day: a hatch of Ink lines on Field, a 3 pixel Ink border, the minus sign and the word short. */
+/* A short day: the hatch on its warm fill, a 3 pixel Ink border, the minus sign and the word short. */
 .short {
-  background: repeating-linear-gradient(135deg, var(--ink) 0 1px, var(--field) 1px 7px);
+  background: var(--hatch), var(--hatch-fill);
   border: 3px solid var(--ink);
 }
 
@@ -125,7 +125,7 @@
 
 .date {
   display: block;
-  background: var(--field);
+  background: var(--card);
   font-weight: 400;
   white-space: nowrap;
 }
@@ -155,7 +155,7 @@
 
 .figureText {
   display: inline;
-  background: var(--field);
+  background: var(--card);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   overflow-wrap: normal;
@@ -166,7 +166,7 @@
 .tag {
   display: block;
   margin-top: 1px;
-  background: var(--field);
+  background: var(--card);
   font-weight: 700;
 }
 
@@ -182,7 +182,7 @@
   width: max-content;
   max-width: 100%;
   overflow: hidden;
-  background: var(--field);
+  background: var(--card);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -226,18 +226,18 @@
   display: inline-block;
   width: 1.25rem;
   height: 1.25rem;
-  background: var(--field);
-  border: var(--edge) solid var(--field-border);
+  background: var(--card);
+  border: var(--edge) solid var(--control-edge);
 }
 
 .swatch.short {
-  background: repeating-linear-gradient(135deg, var(--ink) 0 1px, var(--field) 1px 7px);
+  background: var(--hatch), var(--hatch-fill);
   border: 3px solid var(--ink);
   outline: 0;
 }
 
 .swatch.firstShort {
-  background: repeating-linear-gradient(135deg, var(--ink) 0 1px, var(--field) 1px 7px);
+  background: var(--hatch), var(--hatch-fill);
   border: 5px double var(--ink);
   outline: 0;
 }
@@ -246,7 +246,7 @@
   border: 2px dashed var(--ink);
 }
 
-/* The key's ring: the same round 3 pixel ring, on a plain Field square. */
+/* The key's ring: the same round 3 pixel ring, on a plain square. */
 .swatch.backOnTrack {
   border: 0;
   background: none;
@@ -258,7 +258,7 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  border: 3px solid var(--action);
+  border: 3px solid var(--green);
   border-radius: 50%;
 }
 
@@ -268,7 +268,7 @@
     linear-gradient(var(--ink), var(--ink)) center 0.125rem / 55% 0.1875rem no-repeat,
     linear-gradient(var(--ink), var(--ink)) center 0.5rem / 100% 2px no-repeat,
     linear-gradient(var(--ink), var(--ink)) center 0.75rem / 75% 0.25rem no-repeat,
-    var(--field);
+    var(--card);
 }
 
 .list {
@@ -357,6 +357,7 @@
 }
 
 .summaryTotal {
+  font-family: var(--serif);
   font-size: var(--text-figure);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -388,9 +389,9 @@
   min-width: var(--control);
   min-height: var(--control);
   padding: var(--space-1) var(--space-3);
-  border: var(--edge) solid var(--field-border);
+  border: var(--edge) solid var(--control-edge);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--card);
   color: var(--ink);
   font: inherit;
   font-weight: 700;

@@ -40,7 +40,7 @@ async function read(page: Page): Promise<Read> {
     const legend = active.closest('fieldset')?.querySelector(':scope > legend')
     return {
       name: label,
-      ring: style.outlineStyle === 'solid' && style.outlineWidth === '3px' && style.outlineColor === 'rgb(25, 36, 31)',
+      ring: style.outlineStyle === 'solid' && style.outlineWidth === '3px' && style.outlineColor === 'rgb(29, 78, 216)',
       group: legend === null || legend === undefined ? null : (legend.textContent ?? '').trim(),
       body: false,
       radio: active instanceof HTMLInputElement && active.type === 'radio',

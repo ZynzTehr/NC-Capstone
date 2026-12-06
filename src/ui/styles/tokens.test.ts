@@ -1,16 +1,44 @@
 // src/ui/styles/tokens.test.ts
-// Unit suite design-tokens: rows T1 to T10. Row T10 is row T9 of ticket 30, renamed because ticket 42 already has a T9.
+// Unit suite design-tokens. Ticket 55 gave the app the redesign mockup's colours: these rows prove every text and control
+// edge the new styles draw against the colour next to it, at 4.5 to 1 for text and 3 to 1 for a control edge and the focus
+// ring. Row names T1 to T10, CK9, QA1 to QA7 and FE1 to FE4 are kept from tickets 30, 42, 43, 44 and 48.
 import { describe, expect, test } from 'vite-plus/test'
 import guidedCss from '../screens/guided/guided.module.css?raw'
 import fieldErrorCss from '../parts/field-error.module.css?raw'
 import optionCss from '../parts/option-row.module.css?raw'
+import controlsCss from '../parts/controls.module.css?raw'
+import assetsCardCss from '../screens/enter/assets-card.module.css?raw'
+import dayPanelCss from '../screens/money/day-panel.module.css?raw'
+import moneyCss from '../screens/money/money.module.css?raw'
+import trayCss from '../screens/money/tray.module.css?raw'
 import baseCss from './base.css?raw'
+import printCss from './print.css?raw'
 import tokensCss from './tokens.css?raw'
 
 function token(name: string): string {
   const match = new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(tokensCss)
   if (match?.[1] === undefined) throw new Error(`${name} is not a colour in tokens.css`)
   return match[1]
+}
+
+/** The rgb() colour and alpha inside a token such as `--hatch: repeating-linear-gradient(…, rgb(120 50 30 / 0.17) …)`. */
+function translucent(name: string): { rgb: [number, number, number]; alpha: number } {
+  const line = new RegExp(`${name}:([^;]*);`).exec(tokensCss)?.[1] ?? ''
+  const match = /rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/.exec(line)
+  if (match === null) throw new Error(`${name} holds no translucent colour`)
+  return { rgb: [Number(match[1]), Number(match[2]), Number(match[3])], alpha: Number(match[4]) }
+}
+
+/** A translucent colour laid over a solid one, as the browser paints it. */
+function over(top: { rgb: [number, number, number]; alpha: number }, under: string): string {
+  return `#${top.rgb
+    .map((value, index) => {
+      const below = Number.parseInt(under.slice(1 + index * 2, 3 + index * 2), 16)
+      return Math.round(top.alpha * value + (1 - top.alpha) * below)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')}`
 }
 
 function channel(hex: string, from: number): number {
@@ -26,126 +54,271 @@ function contrast(a: string, b: string): number {
 }
 const cut = (value: number) => Math.floor(value * 10) / 10
 
-describe('contrast of the colour pairs', () => {
+/** Every surface text or a control sits on: the page, the hover and error fill, a card, a field and a short day. */
+const SURFACES = ['--paper', '--paper-2', '--card', '--field', '--hatch-fill', '--error-fill'] as const
+/** The native edge of a radio or a tick in Chromium and WebKit. */
+const NATIVE_EDGE = '#767676'
+
+describe('text at 4.5 to 1 or more', () => {
   test('T1 ink on paper', () => {
     const ratio = contrast(token('--ink'), token('--paper'))
     expect(ratio).toBeGreaterThanOrEqual(4.5)
-    expect(cut(ratio)).toBe(14.5)
+    expect(cut(ratio)).toBe(13.5)
   })
   test('T2 muted ink on paper', () => {
     const ratio = contrast(token('--muted-ink'), token('--paper'))
     expect(ratio).toBeGreaterThanOrEqual(4.5)
-    expect(cut(ratio)).toBe(5.8)
+    expect(cut(ratio)).toBe(6.9)
   })
-  test('T3 on-action on action', () => {
-    const ratio = contrast(token('--on-action'), token('--action'))
-    expect(ratio).toBeGreaterThanOrEqual(4.5)
-    expect(cut(ratio)).toBe(7.4)
+  test('T3 white on the primary button, on its hover and on the green of an answered option', () => {
+    expect(cut(contrast(token('--on-action'), token('--primary')))).toBe(10.9)
+    for (const fill of ['--primary', '--primary-hover', '--green']) {
+      expect(contrast(token('--on-action'), token(fill)), fill).toBeGreaterThanOrEqual(4.5)
+    }
   })
-  test('T4 field border on paper', () => {
-    const ratio = contrast(token('--field-border'), token('--paper'))
-    expect(ratio).toBeGreaterThanOrEqual(3)
-    expect(cut(ratio)).toBe(4)
+  test('T5 ink and muted ink on every surface', () => {
+    for (const surface of SURFACES) {
+      expect(contrast(token('--ink'), token(surface)), surface).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(token('--muted-ink'), token(surface)), surface).toBeGreaterThanOrEqual(4.5)
+    }
   })
-  test('T5 ink and muted ink on field', () => {
-    expect(contrast(token('--ink'), token('--field'))).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('--muted-ink'), token('--field'))).toBeGreaterThanOrEqual(4.5)
+  test('T11 links and text buttons in the primary colour on every surface and on the hover tint of a secondary button', () => {
+    for (const surface of SURFACES) {
+      expect(contrast(token('--primary'), token(surface)), surface).toBeGreaterThanOrEqual(4.5)
+    }
+    const hover = over(translucent('--ghost-hover'), token('--paper'))
+    expect(contrast(token('--primary'), hover)).toBeGreaterThanOrEqual(4.5)
   })
-  test('T6 field border on field', () => {
-    expect(contrast(token('--field-border'), token('--field'))).toBeGreaterThanOrEqual(3)
+  test('T12 the faint ink of a day outside the plan is darkened from the mockup until it reads at 4.5 to 1', () => {
+    expect(contrast('#8b8470', token('--paper'))).toBeLessThan(4.5)
+    expect(token('--faint')).not.toBe('#8b8470')
+    expect(contrast(token('--faint'), token('--paper'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--faint'), token('--card'))).toBeGreaterThanOrEqual(4.5)
+  })
+  test('T13 the header bar: ink and muted ink on its translucent fill over the page', () => {
+    const bar = over(translucent('--header-fill'), token('--paper'))
+    expect(contrast(token('--ink'), bar)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--muted-ink'), bar)).toBeGreaterThanOrEqual(4.5)
+  })
+  test('T14 the page texture is too faint to change the contrast of ink or muted ink on the page', () => {
+    const dot = over(translucent('--texture'), token('--paper'))
+    expect(contrast(token('--ink'), dot)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--muted-ink'), dot)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--primary'), dot)).toBeGreaterThanOrEqual(4.5)
   })
 })
 
-describe('the calendar marks of ticket 42', () => {
-  test('T9 a figure sits on a Field chip over the hatch, and the heavy borders are Ink on Paper', () => {
-    expect(contrast(token('--ink'), token('--field'))).toBeGreaterThanOrEqual(4.5)
+describe('the calendar marks of tickets 42 and 43', () => {
+  test('T9 a figure on a short day reads on the hatch fill and on a hatch line, and the heavy borders are Ink', () => {
+    const line = over(translucent('--hatch'), token('--hatch-fill'))
+    expect(contrast(token('--ink'), token('--hatch-fill'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--ink'), line)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('--ink'), token('--paper'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--ink'), token('--card'))).toBeGreaterThanOrEqual(3)
+  })
+  test('CK9 the back-on-track ring is green, at least 3 to 1 against a day, the page and a short day', () => {
+    for (const surface of ['--card', '--paper', '--hatch-fill']) {
+      expect(contrast(token('--green'), token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
+  })
+  test('T15 the pencil ring of a later stage is at least 3 to 1 against a day, the page and a short day', () => {
+    for (const surface of ['--card', '--paper', '--hatch-fill']) {
+      expect(contrast(token('--pencil'), token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
   })
 })
 
-describe('the edge of the primary button, ticket 30', () => {
-  test('T10 action on paper is at least 3 to 1', () => {
-    expect(contrast(token('--action'), token('--paper'))).toBeGreaterThanOrEqual(3)
+describe('control edges and the focus ring at 3 to 1 or more', () => {
+  test('T4 and T6 a field edge is Ink, against the page, a card, a field and the error tint', () => {
+    for (const surface of SURFACES) {
+      expect(contrast(token('--ink'), token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
   })
-})
-
-describe('the back-on-track ring of ticket 43', () => {
-  test('CK9 the ring is Action on Field and on Paper, at least 3 to 1 against each', () => {
-    expect(contrast(token('--action'), token('--field'))).toBeGreaterThanOrEqual(3)
-    expect(contrast(token('--action'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  test('T10 the edge of the primary and the secondary button against the page and a card', () => {
+    for (const surface of ['--paper', '--card', '--paper-2']) {
+      expect(contrast(token('--primary'), token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
+  })
+  test('T16 the control edge of an option, Back, a month button or a day, against the page, a card and the hover fill', () => {
+    for (const surface of ['--paper', '--card', '--paper-2', '--field']) {
+      expect(contrast(token('--control-edge'), token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
+  })
+  test('T17 the light Rule colour falls short of 3 to 1, so it is never the edge of a control', () => {
+    expect(contrast(token('--rule'), token('--card'))).toBeLessThan(3)
+    expect(contrast(token('--rule'), token('--paper'))).toBeLessThan(3)
+  })
+  test('T18 the focus ring against every surface, and against the white line inside it', () => {
+    for (const surface of SURFACES) {
+      expect(contrast(token('--focus'), token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
+    expect(baseCss).toMatch(/:focus-visible\s*{\s*outline: var\(--focus-outer\) solid var\(--focus\);/)
+    expect(baseCss).toContain('box-shadow: 0 0 0 var(--focus-inner) var(--field);')
+  })
+  test('T19 a radio or a tick: its native edge against the page and a card, and its fill in the primary colour', () => {
+    for (const surface of ['--paper', '--card', '--field']) {
+      expect(contrast(NATIVE_EDGE, token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
+    expect(baseCss).toContain('accent-color: var(--primary);')
   })
 })
 
 describe('the guided start option buttons of ticket 44', () => {
-  test('QA1 ink on rule, the hover and pressed fill, is at least 4.5 to 1', () => {
-    expect(contrast(token('--ink'), token('--rule'))).toBeGreaterThanOrEqual(4.5)
-    expect(cut(contrast(token('--ink'), token('--rule')))).toBe(10.4)
+  test('QA1 ink on Paper 2, the hover and pressed fill, is at least 4.5 to 1', () => {
+    expect(contrast(token('--ink'), token('--paper-2'))).toBeGreaterThanOrEqual(4.5)
+    expect(cut(contrast(token('--ink'), token('--paper-2')))).toBe(12.2)
   })
-  test('QA2 on-action on action, the answered option, is at least 4.5 to 1', () => {
-    expect(contrast(token('--on-action'), token('--action'))).toBeGreaterThanOrEqual(4.5)
+  test('QA2 white on green, the answered option, is at least 4.5 to 1', () => {
+    expect(contrast(token('--on-action'), token('--green'))).toBeGreaterThanOrEqual(4.5)
   })
-  test('QA3 action against paper and against field is at least 3 to 1', () => {
-    expect(contrast(token('--action'), token('--paper'))).toBeGreaterThanOrEqual(3)
-    expect(contrast(token('--action'), token('--field'))).toBeGreaterThanOrEqual(3)
+  test('QA3 green against the page and a card is at least 3 to 1', () => {
+    expect(contrast(token('--green'), token('--paper'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--green'), token('--card'))).toBeGreaterThanOrEqual(3)
   })
-  test('QA4 the Ink border of an open option against paper is at least 3 to 1', () => {
+  test('QA4 the Ink border of an open option against a card and the page is at least 3 to 1', () => {
+    expect(contrast(token('--ink'), token('--card'))).toBeGreaterThanOrEqual(3)
     expect(contrast(token('--ink'), token('--paper'))).toBeGreaterThanOrEqual(3)
   })
-  test('QA5 the field border of a plain option against paper is at least 3 to 1', () => {
-    expect(cut(contrast(token('--field-border'), token('--paper')))).toBe(4)
-    expect(contrast(token('--field-border'), token('--paper'))).toBeGreaterThanOrEqual(3)
+  test('QA5 the control edge of a plain option against a card is at least 3 to 1', () => {
+    expect(contrast(token('--control-edge'), token('--card'))).toBeGreaterThanOrEqual(3)
   })
   test('QA6 the stylesheet draws the pairs of QA1 to QA5 from these tokens and no other colour', () => {
-    expect(optionCss).toMatch(/\.option:hover\s*{\s*background: var\(--rule\)/)
-    expect(optionCss).toMatch(/\.option:active\s*{\s*background: var\(--rule\)/)
-    expect(optionCss).toContain('background: var(--action)')
+    expect(optionCss).toMatch(/\.option:hover\s*{\s*background: var\(--paper-2\)/)
+    expect(optionCss).toMatch(/\.option:active\s*{\s*background: var\(--paper-2\)/)
+    expect(optionCss).toContain('background: var(--green)')
     expect(optionCss).toContain('color: var(--on-action)')
     expect(optionCss).toContain('border: 3px solid var(--ink)')
-    expect(optionCss).toContain('border: var(--edge) solid var(--field-border)')
+    expect(optionCss).toContain('border: var(--edge-card) solid var(--control-edge)')
     expect(optionCss).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/)
   })
-  test('QA7 muted ink, the colour of the plan hint, on paper is at least 4.5 to 1', () => {
-    expect(contrast(token('--muted-ink'), token('--paper'))).toBeGreaterThanOrEqual(4.5)
+  test('QA7 muted ink, the colour of the plan hint, on a card is at least 4.5 to 1', () => {
+    expect(contrast(token('--muted-ink'), token('--card'))).toBeGreaterThanOrEqual(4.5)
     expect(guidedCss).toMatch(/\.planHint\s*{[^}]*color: var\(--muted-ink\)/)
   })
 })
 
-describe('a field in error, ticket 48', () => {
-  test('FE1 the Ink bar and the Ink edge of a box against the Rule tint are at least 3 to 1, and Ink text is at least 4.5 to 1', () => {
-    expect(contrast(token('--ink'), token('--rule'))).toBeGreaterThanOrEqual(3)
-    expect(contrast(token('--ink'), token('--rule'))).toBeGreaterThanOrEqual(4.5)
+describe('a field in error, ticket 48, in the look of ticket 55', () => {
+  test('FE1 the pencil edge against the error tint, a card, the page and a field is at least 3 to 1, and Ink text on the tint is at least 4.5 to 1', () => {
+    for (const surface of ['--error-fill', '--card', '--paper', '--field']) {
+      expect(contrast(token('--pencil'), token(surface)), surface).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(token('--ink'), token('--error-fill'))).toBeGreaterThanOrEqual(4.5)
   })
-  test('FE2 the Field border against the Rule tint falls short of 3 to 1, which is why a box in the block takes an Ink edge', () => {
-    expect(contrast(token('--field-border'), token('--rule'))).toBeLessThan(3)
+  test('FE2 a link or a text button in the block reads on the tint', () => {
+    expect(contrast(token('--primary'), token('--error-fill'))).toBeGreaterThanOrEqual(4.5)
   })
-  test('FE3 the native edge of a radio or a tick (#767676) against the tint falls short of 3 to 1, and against the Field ring it is at least 3 to 1', () => {
-    expect(contrast('#767676', token('--rule'))).toBeLessThan(3)
-    expect(contrast('#767676', token('--field'))).toBeGreaterThanOrEqual(3)
-    expect(contrast(token('--field-border'), token('--field'))).toBeGreaterThanOrEqual(3)
+  test('FE3 the native edge of a radio or a tick (#767676) against the tint and against the Field ring is at least 3 to 1', () => {
+    expect(contrast(NATIVE_EDGE, token('--error-fill'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(NATIVE_EDGE, token('--field'))).toBeGreaterThanOrEqual(3)
   })
-  test('FE4 the stylesheet draws the bar and the box edge in Ink, the tint in Rule and the ring in Field, and no other colour', () => {
-    expect(fieldErrorCss).toContain('border-left: 0.25rem solid var(--ink)')
-    expect(fieldErrorCss).toContain('background: var(--rule)')
-    expect(fieldErrorCss).toContain('border-color: var(--ink)')
+  test('FE4 the stylesheet draws the block and the summary with a pencil edge on the error tint, a box edge in pencil and the ring in Field, and no other colour', () => {
+    expect(fieldErrorCss).toMatch(/div\.invalid\s*{[^}]*border: var\(--edge-field\) solid var\(--pencil\)/)
+    expect(fieldErrorCss).toMatch(/div\.invalid\s*{[^}]*background: var\(--error-fill\)/)
+    expect(fieldErrorCss).toMatch(/\.summary:not\(:empty\)\s*{[^}]*border: var\(--edge-field\) solid var\(--pencil\)/)
+    expect(fieldErrorCss).toMatch(/\.summary:not\(:empty\)\s*{[^}]*background: var\(--error-fill\)/)
+    expect(fieldErrorCss).toContain('border-color: var(--pencil)')
     expect(fieldErrorCss).toContain('outline: var(--focus-inner) solid var(--field)')
     expect(fieldErrorCss).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/)
+    expect(fieldErrorCss).not.toContain('border-left')
   })
 })
 
 describe('the tokens as written', () => {
-  test('T7 the eight colours equal the values in DESIGN.md', () => {
+  test('T7 the colours equal the values of ticket 55, with the faint ink and the control edge chosen for contrast', () => {
     const expected: [string, string][] = [
-      ['--paper', '#F3F5F1'],
+      ['--paper', '#F4EFE4'],
+      ['--paper-2', '#EBE4D2'],
+      ['--card', '#FFFDF7'],
       ['--field', '#FFFFFF'],
-      ['--ink', '#19241F'],
-      ['--muted-ink', '#53635A'],
-      ['--action', '#315E48'],
+      ['--ink', '#1B2433'],
+      ['--muted-ink', '#485164'],
+      ['--faint', '#6F6957'],
+      ['--rule', '#CDC4AE'],
+      ['--control-edge', '#807966'],
+      ['--primary', '#243B6B'],
+      ['--primary-hover', '#1B2F58'],
       ['--on-action', '#FFFFFF'],
-      ['--rule', '#CBD3CC'],
-      ['--field-border', '#6F7B73'],
+      ['--green', '#1F6B4A'],
+      ['--pencil', '#B3361B'],
+      ['--focus', '#1D4ED8'],
+      ['--hatch-fill', '#FBF3EC'],
+      ['--error-fill', '#FFF1EC'],
     ]
     // The project formatter writes hex digits in lowercase, so the case is not compared.
     expect(expected.map(([name]) => [name, token(name).toUpperCase()])).toEqual(expected)
+  })
+  test('T20 headings and figures use the serif stack, made of system fonts only', () => {
+    expect(tokensCss).toContain(
+      "--serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;",
+    )
+    expect(baseCss).toMatch(/h1,\s*h2,\s*h3\s*{\s*font-family: var\(--serif\);/)
+    for (const text of [tokensCss, baseCss]) expect(text).not.toMatch(/@font-face|url\(/)
+  })
+  test('T21 on paper the serif, the texture, the tinted hatch, the shadows and the accent colours give way to black on white', () => {
+    const print = /@media print\s*{\s*[^]*?:root\s*{([^}]*)}/.exec(printCss)?.[1] ?? ''
+    for (const line of [
+      '--serif: var(--font);',
+      '--texture: none;',
+      '--hatch-fill: #fff;',
+      '--card: #fff;',
+      '--paper-2: #fff;',
+      '--primary: #000;',
+      '--green: #000;',
+      '--pencil: #000;',
+      '--shadow-button: none;',
+      '--shadow-card: none;',
+      '--shadow-dialog: none;',
+    ]) {
+      expect(print).toContain(line)
+    }
+  })
+  test('T22 on paper the type keeps its size, line height and letter spacing from before ticket 55', () => {
+    const print = /@media print\s*{\s*[^]*?:root\s*{([^}]*)}/.exec(printCss)?.[1] ?? ''
+    for (const line of [
+      '--text-body: 1.125rem;',
+      '--line-body: 1.6;',
+      '--text-h1: 1.75rem;',
+      '--text-h2: 1.25rem;',
+      '--text-h3: 1.17em;',
+      '--radius: 0.375rem;',
+    ]) {
+      expect(print).toContain(line)
+    }
+    const media = printCss.slice(printCss.indexOf('@media print'))
+    expect(media).toMatch(/h1,\s*h2,\s*h3\s*{[^}]*letter-spacing: normal;/)
+    expect(media).toMatch(/\bh1\s*{[^}]*line-height: 1\.25;/)
+    expect(media).toMatch(/\bh2\s*{[^}]*line-height: 1\.3;/)
+    expect(media).toMatch(/\bh3\s*{[^}]*line-height: inherit;/)
+  })
+  test('T23 the wide frame is 72rem, the width of the guided column and the demonstration line', () => {
+    expect(tokensCss).toContain('--wrap: 72rem;')
+  })
+  test('T24 section headings take the serif heading of base.css, not a small upper-case label in the sans', () => {
+    const rules: [string, string, string][] = [
+      ['money.module.css', moneyCss, 'sectionHeading'],
+      ['tray.module.css', trayCss, 'heading'],
+      ['day-panel.module.css', dayPanelCss, 'subHeading'],
+      ['assets-card.module.css', assetsCardCss, 'heading'],
+    ]
+    for (const [file, css, name] of rules) {
+      const body = new RegExp(`\\.${name}\\s*{([^}]*)}`).exec(css)?.[1]
+      expect(body, file).toBeDefined()
+      for (const banned of ['text-transform', 'letter-spacing', 'font-family', 'color:']) {
+        expect(body, `${file} .${name}`).not.toContain(banned)
+      }
+      expect(body, `${file} .${name}`).toMatch(/font-size: var\(--text-h[23]\)/)
+    }
+  })
+  test('T25 the primary and the secondary button centre their label, are 3rem tall, and size to it from 64em', () => {
+    for (const name of ['primary', 'choice']) {
+      const body = new RegExp(`\\.${name}\\s*{([^}]*)}`).exec(controlsCss)?.[1] ?? ''
+      expect(body, name).toContain('justify-content: center;')
+      expect(body, name).toContain('text-align: center;')
+      expect(body, name).toContain('min-height: 3rem;')
+    }
+    expect(controlsCss).toMatch(
+      /@media screen and \(min-width: 64em\)\s*{\s*\.primary,\s*\.choice\s*{[^}]*width: fit-content;/,
+    )
   })
   test('the raw texts are read and not empty', () => {
     expect(tokensCss).toContain('--paper')

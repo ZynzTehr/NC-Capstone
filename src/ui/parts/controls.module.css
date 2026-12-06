@@ -1,34 +1,62 @@
 /* src/ui/parts/controls.module.css */
+/* The primary button: navy with on-action text and a darker lower edge, its label centred, 3rem tall. */
 .primary {
   display: flex;
+  justify-content: center;
   width: 100%;
-  min-height: var(--control);
+  min-height: 3rem;
   margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: var(--edge) solid var(--action);
+  padding: var(--space-3) var(--space-5);
+  border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
-  background: var(--action);
+  background: var(--primary);
   color: var(--on-action);
+  box-shadow: var(--shadow-button);
   font-weight: 700;
-  text-align: left;
+  text-align: center;
   text-decoration: none;
 }
+.primary:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+.primary:focus-visible {
+  box-shadow:
+    0 0 0 var(--focus-inner) var(--field),
+    var(--shadow-button);
+}
 
+/* The secondary button: a navy edge and navy text on the page. */
 .choice {
   display: flex;
+  justify-content: center;
   width: 100%;
-  min-height: var(--control);
+  min-height: 3rem;
   margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: var(--edge) solid var(--field-border);
+  padding: var(--space-3) var(--space-5);
+  border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
-  background: var(--field);
-  color: var(--ink);
+  background: transparent;
+  color: var(--primary);
   font-weight: 700;
-  text-align: left;
+  text-align: center;
   text-decoration: none;
 }
+.choice:hover {
+  background: var(--ghost-hover);
+}
 
+/* From 64em the two buttons size to their label, as in the mockup. Each keeps a line of its own, so the order of the page
+   and the screen stay the same. Below 64em they fill the column. */
+@media screen and (min-width: 64em) {
+  .primary,
+  .choice {
+    width: fit-content;
+    max-width: 100%;
+  }
+}
+
+/* A text button: a navy underlined link. */
 .plain {
   min-height: var(--control);
   min-width: var(--control);
@@ -37,8 +65,9 @@
   padding: var(--space-2) 0;
   border: 0;
   background: none;
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--primary);
+  font-weight: 600;
   text-align: left;
   text-decoration: underline;
+  text-underline-offset: 0.15em;
 }

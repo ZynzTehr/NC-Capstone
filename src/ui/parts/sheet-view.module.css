@@ -1,9 +1,12 @@
 /* src/ui/parts/sheet-view.module.css */
 /* One look for screen and paper: the same rules, boxes and 1px edges. Print rules are under @media print. */
 
+/* The sheet keeps the type of paper on screen too: its own size and line height, not the page's. */
 .sheet {
   margin-top: var(--space-4);
   color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1.6;
 }
 
 .strip,

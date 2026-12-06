@@ -166,9 +166,11 @@ async function tabStops(page: Page): Promise<string[]> {
           ? active.labels?.[0]?.textContent
           : active.textContent
       const style = getComputedStyle(active)
-      const ring = style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0
+      // The ring is the focus outline itself: a shadow alone never counts, since a primary button carries one at rest.
+      const ring =
+        style.outlineStyle === 'solid' && style.outlineWidth === '3px' && style.outlineColor === 'rgb(29, 78, 216)'
       const date = active instanceof HTMLInputElement && active.type === 'date'
-      return { text: (labelled ?? '').trim(), ring: ring || style.boxShadow !== 'none', date }
+      return { text: (labelled ?? '').trim(), ring, date }
     })
     if (found === null) break
     expect(found.ring, `${found.text} has a focus ring`).toBe(true)

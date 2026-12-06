@@ -7,6 +7,7 @@
 
 .figure {
   display: block;
+  font-family: var(--serif);
   font-size: var(--text-figure);
   font-weight: 700;
   font-variant-numeric: tabular-nums;

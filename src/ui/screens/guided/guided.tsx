@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { cardAccessWords, payMethodWords, type CardAccess, type PlanWindow } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DayPicker } from '../../parts/day-picker'
+import { errorSummaryClass } from '../../parts/field-error'
 import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
 import { OptionRow, optionButtonId, optionPanelId, type OptionSpec } from '../../parts/option-row'
@@ -745,7 +746,7 @@ export function Guided(): ReactElement {
           {stepHeading}
         </h2>
         {summary.length === 0 ? null : (
-          <output className={styles.summary}>
+          <output className={`${styles.summary} ${errorSummaryClass}`}>
             {summary.map((line) => (
               <span key={line} className={styles.summaryLine}>
                 {line}

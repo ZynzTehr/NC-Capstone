@@ -857,7 +857,7 @@ test('CB32 Dana on open: no day is chosen, How long it lasts and the line to cho
   const ask = page.getByText(CHOOSE_A_DAY, { exact: true })
   await expect(ask).toHaveCount(1)
   await expect(ask).toBeVisible()
-  await expect(ask).toHaveCSS('color', 'rgb(83, 99, 90)')
+  await expect(ask).toHaveCSS('color', 'rgb(72, 81, 100)')
   const tray = page.getByRole('region', { name: 'Assets', exact: true })
   await expect(tray).toBeVisible()
   await expect(tray.getByText(HOW_LONG)).toHaveCount(0)

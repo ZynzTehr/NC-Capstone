@@ -19,7 +19,7 @@
   gap: var(--space-2);
 }
 
-/* At rest: Field fill, Field border and Ink text, like Enter's boxed fields. No shadow, image or motion. */
+/* At rest: a card fill, the control edge and Ink text. */
 .option {
   display: inline-flex;
   align-items: center;
@@ -27,44 +27,44 @@
   min-width: 0;
   min-height: var(--control);
   padding: var(--space-2) var(--space-4);
-  border: var(--edge) solid var(--field-border);
+  border: var(--edge-card) solid var(--control-edge);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--card);
   color: var(--ink);
   font-weight: 700;
   text-align: left;
   overflow-wrap: anywhere;
 }
 
-/* Hover and pressed share one colour, Rule, with Ink text. Hover applies only where the device can hover. */
+/* Hover and pressed share one colour, Paper 2, with Ink text. Hover applies only where the device can hover. */
 @media (hover: hover) {
   .option:hover {
-    background: var(--rule);
+    background: var(--paper-2);
   }
 }
 .option:active {
-  background: var(--rule);
+  background: var(--paper-2);
 }
 
-/* Open: a 3 pixel Ink border. It takes 2 pixels from the padding, so the button keeps its size. */
+/* Open: a 3 pixel Ink border. It takes the extra width from the padding, so the button keeps its size. */
 .option[aria-expanded='true'] {
-  padding: calc(var(--space-2) - 2px) calc(var(--space-4) - 2px);
+  padding: calc(var(--space-2) - 3px + var(--edge-card)) calc(var(--space-4) - 3px + var(--edge-card));
   border: 3px solid var(--ink);
 }
 
-/* Answered: Action with the on-action text, and it stays so while hovered, pressed or open. */
+/* Answered: the --green fill with the on-action text, and it stays so while hovered, pressed or open. */
 .answered,
 .answered:active {
-  background: var(--action);
+  background: var(--green);
   color: var(--on-action);
 }
 @media (hover: hover) {
   .answered:hover {
-    background: var(--action);
+    background: var(--green);
   }
 }
 .answered:not([aria-expanded='true']) {
-  border-color: var(--action);
+  border-color: var(--green);
 }
 
 .check {
@@ -94,13 +94,13 @@
   text-decoration: underline;
 }
 
-/* The fields an option opens, in a box of Enter's own: Field border and radius, no shadow. It sits below the whole row
-   of options, so the row stays together; focus stays on the option, and Tab reaches the panel after the row. */
+/* The fields an option opens, in a box with a light rule edge. It sits below the whole row of options, so the row stays
+   together; focus stays on the option, and Tab reaches the panel after the row. */
 .panel {
   min-width: 0;
   margin: var(--space-3) 0 0;
   padding: var(--space-4);
-  border: var(--edge) solid var(--field-border);
+  border: var(--edge-card) solid var(--rule);
   border-radius: var(--radius);
 }
 
@@ -125,7 +125,7 @@
     text-align: center;
   }
   .option[aria-expanded='true'] {
-    padding: calc(var(--space-2) - 2px);
+    padding: calc(var(--space-2) - 3px + var(--edge-card));
   }
   .main {
     display: block;

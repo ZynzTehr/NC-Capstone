@@ -1,5 +1,7 @@
 # Design brief
 
+> **Superseded on 2026-12-05, on the owner's word.** The owner chose to rebuild the app to the redesign mockup of 2026-12-02, with its red ring on the first short day, and said: "ignore the desing.md going forward, we'll be changing other things as we along and that would only get in the way". From that day this brief no longer governs the look, the layout or the motion of the app. The source of truth for those is the mockup (`.scratch/first-build/team/mockups/2026-12-02-redesign/index.html`, a local file) and ticket 55. What still holds, because it comes from other places: the product invariants and the content rules under `.agents/rules/`, the privacy rules, and the accessibility checks the test suite runs (contrast, target size, keyboard use, no sideways scroll at 320 pixels). The text below is kept as a record of the first build.
+
 This brief sets the direction for the first build. The requirements are in `docs/product/PRD.md` and the screen sketches are in `docs/product/wireframes/`. Implementation tickets link here for anything a person will see or print. Rules added on 2026-12-02 are under Ease of use, with their checks.
 
 ## Who this is for and what they do

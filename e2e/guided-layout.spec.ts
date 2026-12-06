@@ -240,10 +240,14 @@ test('GL2 page heights to the Next button, every step and option, at 1280 by 800
   }
 })
 
-const INK = 'rgb(25, 36, 31)'
-const RULE = 'rgb(203, 211, 204)'
-const FIELD_BORDER = 'rgb(111, 123, 115)'
+const INK = 'rgb(27, 36, 51)'
+const PAPER_2 = 'rgb(235, 228, 210)'
+const CONTROL_EDGE = 'rgb(128, 121, 102)'
 const FIELD = 'rgb(255, 255, 255)'
+const PENCIL = 'rgb(179, 54, 27)'
+const ERROR_FILL = 'rgb(255, 241, 236)'
+const CARD = 'rgb(255, 253, 247)'
+const PRIMARY = 'rgb(36, 59, 107)'
 
 /** The focusable controls of an open panel in page order, with their boxes. */
 async function panelStops(page: Page, label: string): Promise<{ name: string; box: Box }[]> {
@@ -354,17 +358,19 @@ test('GL4 the income option puts three fields in one row, and every option keeps
   await expect(stepHeading(page, 'Taking stock')).toBeFocused()
 })
 
-/** The look of a field in error: a 4 pixel Ink bar on its left and a Rule tint, and no shadow. */
+/** The look of a field in error (ticket 55, the mockup's error look): a 2 pixel pencil edge on every side and a warm tint,
+ *  and no shadow. */
 async function look(
   page: Page,
   selector: string,
-): Promise<{ bar: string; barColour: string; tint: string; shadow: string }[]> {
+): Promise<{ bar: string; barColour: string; edges: string[]; tint: string; shadow: string }[]> {
   return page.locator(selector).evaluateAll((elements) =>
     elements.map((element) => {
       const style = getComputedStyle(element)
       return {
         bar: style.borderLeftWidth,
         barColour: style.borderLeftColor,
+        edges: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
         tint: style.backgroundColor,
         shadow: style.boxShadow,
       }
@@ -376,7 +382,7 @@ for (const size of [
   { width: 1280, height: 500 },
   { width: 360, height: 400 },
 ]) {
-  test(`GL5 a field in error has the bar and the tint, and reopening a Needs a change option shows them with focus on the option, at ${size.width} wide`, async ({
+  test(`GL5 a field in error has the pencil edge and the tint, and reopening a Needs a change option shows them with focus on the option, at ${size.width} wide`, async ({
     page,
     a11y,
   }) => {
@@ -390,16 +396,25 @@ for (const size of [
     const marked = '[data-needs-change]'
     await expect(page.locator(marked)).toHaveCount(2)
     for (const found of await look(page, marked)) {
-      expect(found.bar).toBe('4px')
-      expect(found.barColour).toBe(INK)
-      expect(found.tint).toBe(RULE)
+      expect(found.edges).toEqual(['2px', '2px', '2px', '2px'])
+      expect(found.barColour).toBe(PENCIL)
+      expect(found.tint).toBe(ERROR_FILL)
       expect(found.shadow).toBe('none')
     }
-    // Every control edge in a marked block is at least 3 to 1 against what is next to it: a box has an Ink edge, and a radio
+    // The summary takes the same look.
+    const summary = await page
+      .getByText('2 things to fix. Nothing was saved yet.', { exact: true })
+      .locator('xpath=ancestor-or-self::output[1]')
+      .evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { edge: style.borderTopWidth, colour: style.borderTopColor, tint: style.backgroundColor }
+      })
+    expect(summary).toEqual({ edge: '2px', colour: PENCIL, tint: ERROR_FILL })
+    // Every control edge in a marked block is at least 3 to 1 against what is next to it: a box has a pencil edge, and a radio
     // or a tick has a Field ring, so its edge sits between Field white and Field white (WCAG 1.4.11).
     const rent = panel(page, 'Rent or housing')
     expect(await rent.getByLabel('Due date', { exact: true }).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(
-      INK,
+      PENCIL,
     )
     for (const control of [
       rent.getByRole('radiogroup', { name: 'Can be paid by', exact: true }).getByRole('radio').first(),
@@ -426,7 +441,7 @@ for (const size of [
       .locator('xpath=..')
       .evaluate((element) => getComputedStyle(element).borderLeftWidth)
     expect(fine).toBe('0px')
-    // The words are there too, and no colour but Ink and Rule is used for the mark.
+    // The words are there too, and no colour but the pencil and the warm tint is used for the mark.
     await expect(page.getByText('Choose the due date.', { exact: true })).toBeVisible()
     await expect(page.getByText('Choose how this can be paid.', { exact: true })).toBeVisible()
     await a11y.check('guided/error')
@@ -442,8 +457,8 @@ for (const size of [
     await expect(option(page, 'Rent or housing')).toBeFocused()
     await expect(page.locator(marked)).toHaveCount(2)
     for (const found of await look(page, marked)) {
-      expect(found.bar).toBe('4px')
-      expect(found.tint).toBe(RULE)
+      expect(found.bar).toBe('2px')
+      expect(found.tint).toBe(ERROR_FILL)
     }
     const first = await boxOf(page.locator(marked).first())
     expect(first.y + first.height, 'the first marked field is in the window').toBeLessThanOrEqual(size.height + 1)
@@ -466,9 +481,9 @@ test('GL6 Enter marks a field in error the same way', async ({ page, a11y }) => 
   await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
   const found = await look(page, '[data-needs-change]')
   expect(found.length).toBe(1)
-  expect(found[0]?.bar).toBe('4px')
-  expect(found[0]?.barColour).toBe(INK)
-  expect(found[0]?.tint).toBe(RULE)
+  expect(found[0]?.edges).toEqual(['2px', '2px', '2px', '2px'])
+  expect(found[0]?.barColour).toBe(PENCIL)
+  expect(found[0]?.tint).toBe(ERROR_FILL)
 })
 
 test('GL7 at 200 percent text and 640 wide the narrow layout is used', async ({ page, a11y }) => {
@@ -642,10 +657,12 @@ for (const size of [
         radius: computed.borderTopLeftRadius,
       }
     })
-    expect(style.border).toBe('1px')
+    // The card edge is 1.5 pixels, which a browser may draw as 1 device pixel.
+    expect(Number.parseFloat(style.border)).toBeGreaterThanOrEqual(1)
+    expect(Number.parseFloat(style.border)).toBeLessThanOrEqual(1.5)
     expect(style.style).toBe('solid')
-    expect(style.colour).toBe(FIELD_BORDER)
-    expect(style.fill).toBe(FIELD)
+    expect(style.colour).toBe(CONTROL_EDGE)
+    expect(style.fill).toBe(CARD)
     expect(style.ink).toBe(INK)
     expect(style.weight).toBe('700')
     expect(style.underline).toBe('none')
@@ -655,17 +672,19 @@ for (const size of [
     expect(box.height).toBeGreaterThanOrEqual(44)
     const primary = await boxOf(page.getByRole('button', { name: 'Next', exact: true }))
     expect(box.x, 'Back is left of Next').toBeLessThan(primary.x)
-    // Next stays the one green button.
+    // Next stays the one primary button. The pointer leaves it first, since it still rests where Next was pressed and Next
+    // darkens under hover.
+    await page.mouse.move(0, 0)
     expect(
       await page
         .getByRole('button', { name: 'Next', exact: true })
         .evaluate((e) => getComputedStyle(e).backgroundColor),
-    ).toBe('rgb(49, 94, 72)')
-    // Hover and pressed take Rule.
+    ).toBe(PRIMARY)
+    // Hover and pressed take Paper 2.
     await button.hover()
-    expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(RULE)
+    expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(PAPER_2)
     await page.mouse.down()
-    expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(RULE)
+    expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(PAPER_2)
     await page.mouse.up()
   })
 }

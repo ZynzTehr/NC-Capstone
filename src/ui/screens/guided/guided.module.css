@@ -1,13 +1,12 @@
 /* src/ui/screens/guided/guided.module.css */
 
-/* Each step is one bordered, rounded panel with Field fill and the Field border, like Enter's boxed fields. No shadow,
-   image or motion. */
+/* Each step is one card: a card fill, a light rule edge and rounded corners. */
 .panel {
   margin: 0 0 var(--space-4);
   padding: var(--space-4);
-  border: var(--edge) solid var(--field-border);
-  border-radius: var(--radius);
-  background: var(--field);
+  border: var(--edge-card) solid var(--rule);
+  border-radius: 0.75rem;
+  background: var(--card);
 }
 
 .header {
@@ -41,14 +40,14 @@
   flex: 1 1 0;
   min-width: 0;
   height: 0.5rem;
-  border: var(--edge) solid var(--field-border);
-  border-radius: var(--radius);
-  background: var(--field);
+  border: var(--edge-card) solid var(--rule);
+  border-radius: var(--radius-small);
+  background: var(--card);
 }
 
 .segmentOn {
-  border-color: var(--action);
-  background: var(--action);
+  border-color: var(--green);
+  background: var(--green);
 }
 
 .stepHeading {
@@ -73,12 +72,12 @@
   font-size: var(--text-label);
 }
 
-/* The fields a fee, an added cost or an added bill opens, in a box of Enter's own: Field border and radius. */
+/* The fields a fee, an added cost or an added bill opens, in a box with a light rule edge. */
 .fields {
   min-width: 0;
   margin: 0 0 var(--space-3);
   padding: var(--space-4);
-  border: var(--edge) solid var(--field-border);
+  border: var(--edge-card) solid var(--rule);
   border-radius: var(--radius);
 }
 
@@ -91,7 +90,7 @@
 .note {
   margin: 0 0 var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: var(--edge) solid var(--field-border);
+  border: var(--edge-card) solid var(--rule);
   border-radius: var(--radius);
 }
 
@@ -141,21 +140,22 @@
   min-height: var(--control);
   min-width: var(--control);
   padding: var(--space-2) var(--space-4);
-  border: var(--edge) solid var(--field-border);
+  border: var(--edge-card) solid var(--control-edge);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--card);
   color: var(--ink);
   font-weight: 700;
 }
 
-/* Hover and pressed share one colour, Rule, with Ink text, as on an option. Hover applies only where the device can hover. */
+/* Hover and pressed share one colour, Paper 2, with Ink text, as on an option. Hover applies only where the device can
+   hover. */
 @media (hover: hover) {
   .back:hover {
-    background: var(--rule);
+    background: var(--paper-2);
   }
 }
 .back:active {
-  background: var(--rule);
+  background: var(--paper-2);
 }
 
 .next {
@@ -165,11 +165,21 @@
   min-height: var(--control);
   margin-left: auto;
   padding: var(--space-3) var(--space-5);
-  border: var(--edge) solid var(--action);
+  border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
-  background: var(--action);
+  background: var(--primary);
   color: var(--on-action);
+  box-shadow: var(--shadow-button);
   font-weight: 700;
+}
+.next:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+.next:focus-visible {
+  box-shadow:
+    0 0 0 var(--focus-inner) var(--field),
+    var(--shadow-button);
 }
 
 .actions {

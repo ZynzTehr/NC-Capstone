@@ -138,7 +138,7 @@ test('S2 the About button shows the focus ring', async ({ page, a11y }) => {
   })
   expect(ring.width).toBe('3px')
   expect(ring.style).toBe('solid')
-  expect(ring.color).toBe('rgb(25, 36, 31)')
+  expect(ring.color).toBe('rgb(29, 78, 216)')
   expect(ring.shadow).toContain('rgb(255, 255, 255)')
 })
 

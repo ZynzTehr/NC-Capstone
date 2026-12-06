@@ -25,7 +25,7 @@ test.use({ viewport: { width: 360, height: 740 } })
 
 const COUNT = 'Count this money toward my plan'
 const FIXED_CLOCK = new Date('2026-12-01T12:00:00')
-const GREEN = 'rgb(49, 94, 72)'
+const GREEN = 'rgb(31, 107, 74)'
 const NOT_COUNTED_NOTE = 'Not counted. This money is listed and is in no figure.'
 const COST_NOTE = 'Bank money is not counted, so it cannot pay this yet.'
 const UNRESOLVED_FOOD = 'Food: set to bank, and no bank money is counted.'

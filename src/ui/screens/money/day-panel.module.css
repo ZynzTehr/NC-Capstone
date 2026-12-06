@@ -11,14 +11,10 @@
   font-size: var(--text-h2);
 }
 
+/* A level 3 heading in the serif of base.css, as in the mockup. */
 .subHeading {
   margin: var(--space-3) 0 var(--space-1);
-  font-size: var(--text-label);
-  font-weight: 700;
-  line-height: 1.4;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted-ink);
+  font-size: var(--text-h3);
 }
 
 .gloss {
@@ -54,6 +50,7 @@
 }
 
 .moneyFigure {
+  font-family: var(--serif);
   font-size: var(--text-figure);
   font-weight: 700;
   font-variant-numeric: tabular-nums;

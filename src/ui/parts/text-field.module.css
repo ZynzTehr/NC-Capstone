@@ -21,16 +21,18 @@
   max-width: 20rem;
   min-height: var(--control);
   padding: var(--space-2) var(--space-3);
-  border: var(--edge) solid var(--field-border);
+  border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius);
   background: var(--field);
   color: var(--ink);
   font: inherit;
 }
 
+/* A field in error: a thicker pencil edge. The words under it carry the meaning. */
 .input[aria-invalid='true'] {
-  border-width: var(--focus-inner);
-  border-color: var(--ink);
+  border-width: var(--focus-outer);
+  border-color: var(--pencil);
+  padding-left: calc(var(--space-3) - 1px);
 }
 
 .error {

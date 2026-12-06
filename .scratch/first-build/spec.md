@@ -8,6 +8,10 @@ This file is longer than one read in most agent tools, so read it to the end. Op
 
 ## Revised Plan
 
+### 2026-12-05: The app is rebuilt to the redesign mockup, and DESIGN.md no longer governs
+
+Shown the built app, the owner found it in its first look and not the mockup's, and chose "The full mockup", with the red ring on the first short day, and said to ignore `DESIGN.md` going forward. Ticket 55 rebuilds the app to the mockup in five stages (the foundation, Start and the top bar, the money picture, Enter, the sheet and the rest), each committed on its own. The mockup is the source of truth for look, layout and motion; the product invariants, the content rules, privacy and the accessibility checks still hold. Every line below that cites `DESIGN.md` for look, layout or motion is superseded by ticket 55. Ticket 54 (repeating and multiple incomes) is designed and held behind ticket 55 on the owner's choice. Tickets 52 and 53 (the rent rule for help within 3 days; the pay day always on the calendar) landed the same day.
+
 ### 2026-12-05: Desktop layout, the plan question on step 1, Tailwind for layout, and a food help section
 
 The owner asked on 2026-12-05, after trying the guided start on a desktop screen, for the changes below. Each has its own ticket or record, and each ticket quotes the owner's words.

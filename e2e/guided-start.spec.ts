@@ -40,8 +40,8 @@ const NOTE = [
   'Ask the card company how you can get your balance out and what each way costs. Asking early gives you time to decide.',
   'If you know of a fee, you can add it as a cost.',
 ]
-const GREEN = 'rgb(49, 94, 72)'
-const RULE = 'rgb(203, 211, 204)'
+const GREEN = 'rgb(31, 107, 74)'
+const PAPER_2 = 'rgb(235, 228, 210)'
 const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
 const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
@@ -174,9 +174,9 @@ test('QB3 an option with information turns green with a check mark, and the othe
   expect(await fill(page, 'Cash')).toBe(GREEN)
   // Hover and pressed on an option that holds nothing share one colour.
   await option(page, 'Bank account').hover()
-  expect(await fill(page, 'Bank account')).toBe(RULE)
+  expect(await fill(page, 'Bank account')).toBe(PAPER_2)
   await page.mouse.down()
-  expect(await fill(page, 'Bank account')).toBe(RULE)
+  expect(await fill(page, 'Bank account')).toBe(PAPER_2)
   await page.mouse.up()
   // An answered option stays green under hover and pressed, and while its panel is open.
   await option(page, 'Release card').hover()
@@ -884,7 +884,7 @@ test('QB14 the plan line is two lines on step 1, the second muted and at the siz
     const [leadBox, hintBox] = [await lead.boundingBox(), await hint.boundingBox()]
     expect((hintBox?.y ?? 0) > (leadBox?.y ?? 0) + (leadBox?.height ?? 0) - 1).toBe(true)
     const colours = await Promise.all([lead, hint].map((p) => p.evaluate((el) => getComputedStyle(el).color)))
-    expect(colours).toEqual(['rgb(25, 36, 31)', 'rgb(83, 99, 90)'])
+    expect(colours).toEqual(['rgb(27, 36, 51)', 'rgb(72, 81, 100)'])
     expect(await lead.evaluate((el) => el.tagName)).toBe('P')
     expect(await hint.evaluate((el) => el.tagName)).toBe('P')
     expect(await hint.evaluate((el) => el.closest('output, [aria-live]') === null)).toBe(true)
@@ -1226,7 +1226,7 @@ test('GB17 the ring: Day 13 only, its key, its panel line and no figure changed'
   expect(await ringOf(page, 'Day 13, Sun Dec 13')).toEqual({
     width: '3px',
     style: 'solid',
-    colour: 'rgb(49, 94, 72)',
+    colour: GREEN,
     round: true,
     after: 'none',
   })
@@ -1420,9 +1420,9 @@ test('QB16 the tick keeps its accessible name, and "Show me how long my money wi
     const [mutedColour, hintColour, firstColour] = await Promise.all(
       [muted, hint, first].map((line) => line.evaluate((element) => getComputedStyle(element).color)),
     )
-    expect(mutedColour).toBe('rgb(83, 99, 90)')
+    expect(mutedColour).toBe('rgb(72, 81, 100)')
     expect(mutedColour).toBe(hintColour)
-    expect(firstColour).toBe('rgb(25, 36, 31)')
+    expect(firstColour).toBe('rgb(27, 36, 51)')
     expect(await muted.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
   }
   // The label is the tick's only name: pressing the muted line ticks it.

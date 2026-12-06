@@ -11,8 +11,9 @@
   min-width: 0;
   margin: 0 0 var(--space-4);
   padding: var(--space-4);
-  border: var(--edge) solid var(--field-border);
-  border-radius: var(--radius);
+  border: var(--edge-card) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--card);
 }
 
 .boxLegend {

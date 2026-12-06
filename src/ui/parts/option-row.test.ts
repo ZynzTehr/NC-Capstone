@@ -22,17 +22,22 @@ describe('which option is open', () => {
 })
 
 describe('the colours of an option', () => {
-  test('QO14 hover and pressed are the same Rule fill, and an answered option stays Action', () => {
-    expect(rowCss).toMatch(/\.option:hover\s*{\s*background: var\(--rule\);/)
-    expect(rowCss).toMatch(/\.option:active\s*{\s*background: var\(--rule\);/)
+  test('QO14 hover and pressed are the same Paper 2 fill, and an answered option stays green', () => {
+    expect(rowCss).toMatch(/\.option:hover\s*{\s*background: var\(--paper-2\);/)
+    expect(rowCss).toMatch(/\.option:active\s*{\s*background: var\(--paper-2\);/)
     expect(rowCss).toMatch(
-      /\.answered,\s*\.answered:active\s*{\s*background: var\(--action\);\s*color: var\(--on-action\);/,
+      /\.answered,\s*\.answered:active\s*{\s*background: var\(--green\);\s*color: var\(--on-action\);/,
     )
-    expect(rowCss).toMatch(/\.answered:hover\s*{\s*background: var\(--action\);/)
+    expect(rowCss).toMatch(/\.answered:hover\s*{\s*background: var\(--green\);/)
     expect(rowCss).toContain('@media (hover: hover)')
-    expect(tokensCss).toContain('--rule: #cbd3cc')
+    expect(tokensCss).toContain('--paper-2: #ebe4d2')
+    expect(tokensCss).toContain('--green: #1f6b4a')
   })
-  test('no motion and no shadow', () => {
-    for (const word of ['transition', 'animation', '@keyframes', 'box-shadow']) expect(rowCss).not.toContain(word)
+  test('an open option keeps its size: its 3 pixel border takes the extra width from the padding, at every width', () => {
+    const open = [...rowCss.matchAll(/\.option\[aria-expanded='true'\]\s*{([^}]*)}/g)].map((match) => match[1] ?? '')
+    expect(open).toHaveLength(2)
+    expect(open[0]).toContain('border: 3px solid var(--ink);')
+    for (const rule of open) expect(rule).toMatch(/padding: calc\(var\(--space-2\) - 3px \+ var\(--edge-card\)\)/)
+    expect(rowCss).toContain('border: var(--edge-card) solid var(--control-edge);')
   })
 })

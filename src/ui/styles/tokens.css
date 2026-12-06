@@ -1,13 +1,48 @@
 /* src/ui/styles/tokens.css */
+/* The look of the redesign mockup of 2026-12-02 (ticket 55). Every raw colour of the app is written here and nowhere else. */
 :root {
-  --paper: #f3f5f1;
+  /* The page, its hover and pressed fill, cards and panels, and the white of a field. */
+  --paper: #f4efe4;
+  --paper-2: #ebe4d2;
+  --card: #fffdf7;
   --field: #ffffff;
-  --ink: #19241f;
-  --muted-ink: #53635a;
-  --action: #315e48;
+
+  /* Text: Ink, the soft muted ink, and the faint ink of a day outside the plan. The mockup's faint (#8b8470) is 3.2 to 1 on
+     the page, so it is darkened here until it is 4.5 to 1 on the page and on a card. */
+  --ink: #1b2433;
+  --muted-ink: #485164;
+  --faint: #6f6957;
+
+  /* A card edge or a rule: decoration only, never the edge of a control. */
+  --rule: #cdc4ae;
+  /* The edge of a control at rest that is not a field (an option, Back, a month button, a calendar day): 3 to 1 or more
+     against the page, a card and the hover fill. A field's edge is Ink. */
+  --control-edge: #807966;
+
+  /* The primary button and links; its hover; the text on a filled button or option. */
+  --primary: #243b6b;
+  --primary-hover: #1b2f58;
   --on-action: #ffffff;
-  --rule: #cbd3cc;
-  --field-border: #6f7b73;
+  /* An option that holds answers, the progress bar and the back-on-track ring. */
+  --green: #1f6b4a;
+  /* The pencil ring round the first short day, and the edge of a field in error and of the error summary. */
+  --pencil: #b3361b;
+  /* The warm tint behind a field in error and the error summary. */
+  --error-fill: #fff1ec;
+  /* The focus ring. */
+  --focus: #1d4ed8;
+
+  /* The page's faint dotted texture, the hatch of a short day, and the shadows. CSS gradients only, no image file. */
+  --texture: radial-gradient(rgb(27 36 51 / 0.045) 1px, transparent 1.2px);
+  --texture-size: 14px 14px;
+  --hatch-fill: #fbf3ec;
+  --hatch: repeating-linear-gradient(135deg, rgb(120 50 30 / 0.17) 0 2px, transparent 2px 8px);
+  --shadow-button: 0 2px 0 rgb(27 36 51 / 0.25);
+  --shadow-card: 6px 6px 0 var(--ink);
+  --shadow-dialog: 10px 10px 0 rgb(27 36 51 / 0.35);
+  --backdrop: rgb(27 36 51 / 0.5);
+  --ghost-hover: rgb(36 59 107 / 0.08);
+  --header-fill: rgb(244 239 228 / 0.92);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -18,17 +53,25 @@
   --space-7: 3rem;
 
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --text-body: 1.125rem;
-  --line-body: 1.6;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --text-body: 1.0625rem;
+  --line-body: 1.5;
   --text-figure: 1.5rem;
   --text-label: 1rem;
-  --text-h1: 1.75rem;
-  --text-h2: 1.25rem;
+  --text-h1: clamp(2.125rem, 5vw, 3.25rem);
+  --text-h2: clamp(1.375rem, 1.1rem + 1.2vw, 1.625rem);
+  --text-h3: 1.25rem;
 
   --measure: 36rem;
+  --wrap: 72rem;
   --control: 2.75rem;
   --edge: 0.0625rem;
-  --radius: 0.375rem;
+  --edge-card: 1.5px;
+  --edge-field: 2px;
+  --radius: 0.625rem;
+  --radius-small: 0.25rem;
+  --radius-card: 1rem;
+  --radius-dialog: 1.125rem;
   --focus-inner: 0.125rem;
   --focus-outer: 0.1875rem;
 }
