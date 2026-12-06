@@ -6,6 +6,8 @@
   --paper-2: #ebe4d2;
   --card: #fffdf7;
   --field: #ffffff;
+  /* The fill of a small day cell drawn on a card, as in the picture on Start's money door. A shade lighter than the page. */
+  --cell-fill: #f7f2e6;
   /* The tinted head and foot of a route card, as the mockup draws them. */
   --card-tint: #f9f3e3;
   /* The sheet preview: a white paper on a darker desk, on screen only. The desk holds no text. */
@@ -69,7 +71,7 @@
   --text-h3: 1.25rem;
 
   --measure: 36rem;
-  --wrap: 72rem;
+  --wrap: 75rem;
   --control: 2.75rem;
   --edge: 0.0625rem;
   --edge-card: 1.5px;
@@ -77,7 +79,8 @@
   --radius: 0.625rem;
   --radius-small: 0.25rem;
   --radius-card: 1rem;
-  --radius-dialog: 1.125rem;
+  --radius-large: 1.125rem;
+  --radius-dialog: var(--radius-large);
   --focus-inner: 0.125rem;
   --focus-outer: 0.1875rem;
 }

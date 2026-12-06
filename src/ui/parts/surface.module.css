@@ -30,6 +30,15 @@
   border-top: var(--edge-field) solid var(--ink);
 }
 
+/* Inside a card or a panel a paragraph runs the width of its box and the last one leaves no gap under it, as the mockup draws
+   them. Text that sits straight on the page keeps its 65 character line from base.css. */
+:where(.card, .inkCard, .raised, .panel, .box) p:is(p) {
+  max-width: none;
+}
+:where(.card, .inkCard, .raised, .panel, .box) :is(p, ul, ol):last-child {
+  margin-bottom: 0;
+}
+
 /* The form sections of Continue my work and of Enter's boxes (ticket 55, stage D): a section with a level 2 heading, a
    boxed group of fields on the plain card, and the error summary's place. Enter draws its own sections as the mockup's
    stage cards in enter.module.css, so these stay as they were for the screens that share them. */

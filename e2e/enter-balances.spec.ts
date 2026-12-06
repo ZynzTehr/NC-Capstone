@@ -247,7 +247,6 @@ test.describe('at 360 pixels wide', () => {
       'Add a cost',
       'Review my money picture',
       'Print a blank week sheet',
-      'Blank sheet to print',
       'About and limits',
     ]
     const seen: string[] = []

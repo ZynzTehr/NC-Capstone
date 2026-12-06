@@ -1,12 +1,14 @@
 /* src/ui/parts/controls.module.css */
-/* The primary button: navy with on-action text and a darker lower edge, its label centred, 3rem tall. */
+/* The primary button: navy with on-action text and a darker lower edge, its label centred, 3rem tall and sized to its
+   label at every width, with the mockup's padding of 10 by 22 pixels. A long label wraps inside the column. */
 .primary {
   display: flex;
   justify-content: center;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   min-height: 3rem;
   margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-5);
+  padding: 0.625rem 1.375rem;
   border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
   background: var(--primary);
@@ -30,10 +32,11 @@
 .choice {
   display: flex;
   justify-content: center;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   min-height: 3rem;
   margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-5);
+  padding: 0.625rem 1.375rem;
   border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
   background: transparent;
@@ -46,21 +49,11 @@
   background: var(--ghost-hover);
 }
 
-/* From 64em the two buttons size to their label, as in the mockup. Each keeps a line of its own, so the order of the page
-   and the screen stay the same. Below 64em they fill the column. */
-@media screen and (min-width: 64em) {
-  .primary,
-  .choice {
-    width: fit-content;
-    max-width: 100%;
-  }
-}
-
-/* A text button: a navy underlined link. */
+/* A text button: a navy underlined link, 44 pixels tall. It keeps a 12 pixel gap above it when something comes before it
+   in its box, so a stack of links has the mockup's 12 pixel row gap and a link that opens a box has none. */
 .plain {
   min-height: var(--control);
   min-width: var(--control);
-  margin-top: var(--space-3);
   margin-right: var(--space-4);
   padding: var(--space-2) 0;
   border: 0;
@@ -70,4 +63,8 @@
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 0.15em;
+}
+
+* + .plain {
+  margin-top: var(--space-3);
 }

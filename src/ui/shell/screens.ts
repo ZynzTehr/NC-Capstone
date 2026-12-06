@@ -38,16 +38,26 @@ export type ScreenDef = {
   title: string
   canShow: (memory: Memory) => boolean
   Component: ComponentType
-  /** From 64em the frame widens to the --wrap width for this screen's own wide layout. A screen without it keeps the
-   *  single 36rem column. Ticket 55 sets it on start, the guided start, the picture, enter and the sheet preview. */
+  /** The screen lays its own boxes out across the wide frame (from 64em the frame is the --wrap width on every screen).
+   *  A screen without it keeps its boxes at the 36rem measure, left aligned at the frame's left edge. */
   wide?: true
+  /** The screen draws its own line over its heading ("Step 1 of 2" and the fictional tag). Any other screen gets the
+   *  shell's line, which holds the fictional tag alone. */
+  eyebrow?: true
 }
 /** Only built screens are in the registry. An id with no entry cannot be shown. */
 export type Registry = Partial<Record<ScreenId, ScreenDef>>
 
 export const screens: Registry = {
   start: { id: 'start', title: 'Start', canShow: () => true, Component: Start, wide: true },
-  enter: { id: 'enter', title: 'Enter money and costs', canShow: () => true, Component: Enter, wide: true },
+  enter: {
+    id: 'enter',
+    title: 'Enter money and costs',
+    canShow: () => true,
+    Component: Enter,
+    wide: true,
+    eyebrow: true,
+  },
   guided: {
     id: 'guided',
     title: SCREEN_HEADING,
@@ -72,6 +82,7 @@ export const screens: Registry = {
     canShow: (memory) => toForecastInput(memory.session) !== null,
     Component: Money,
     wide: true,
+    eyebrow: true,
   },
   update: {
     id: 'update',

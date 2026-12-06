@@ -1,7 +1,6 @@
 // e2e/enter-costs.spec.ts
 // Browser suite enter-costs: rows C1 to C11, and C13 for the error fields. Row C12 is the seeded journey in privacy-guard.spec.ts. The clock is
 // fixed at 2026-12-01 noon, and every row runs under the privacy guard. Controls are found by role and name.
-import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter, writeEntryCount } from './support/entry-count.ts'
@@ -15,7 +14,8 @@ const FOOD_WORDS =
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const strip = (page: Page) => page.locator('header').first()
+/** The tag over a fictional example's screen: the word FICTIONAL, a colon and the example's name. It is not in the header. */
+const strip = (page: Page) => page.locator('[data-fictional-tag]')
 const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const endFigure = (page: Page) => rowOf(page, END_LABEL)
 const costRows = (page: Page) =>
@@ -44,6 +44,8 @@ const mainText = (page: Page): Promise<string> =>
       // The fictional note, and the line that marks a printed page as fictional.
       if (text.startsWith('Fictional example') || text === 'FICTIONAL') paragraph.remove()
     }
+    // The tag over the heading, which only a fictional example carries.
+    for (const tag of copy.querySelectorAll('[data-fictional-tag]')) tag.remove()
     return copy.textContent
   })
 
@@ -57,7 +59,7 @@ async function loadDana(page: Page): Promise<void> {
 
 test('C1 Dana typed by hand gives the same picture as the loaded example', async ({ page, a11y }) => {
   await loadDana(page)
-  await expect(strip(page)).toContainText(`${name} FICTIONAL`)
+  await expect(strip(page)).toHaveText('FICTIONAL: DANA')
   const loaded = await mainText(page)
   await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
   await press(page, 'Clear my work now')
@@ -75,7 +77,7 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
     'Food: not assigned to cash or card.',
     'Contact: not assigned to cash or card.',
   ])
-  await expect(strip(page)).not.toContainText('FICTIONAL')
+  await expect(strip(page)).toHaveCount(0)
   expect(await mainText(page)).toBe(loaded)
   await a11y.check('picture/unresolved')
   writeEntryCount(counter)
@@ -553,7 +555,6 @@ test.describe('at 360 pixels wide', () => {
       'Add a cost',
       'Review my money picture',
       'Print a blank week sheet',
-      'Blank sheet to print',
       'About and limits',
     ]
     const dates = new Set(['Day 1: the day I counted this money', 'When does this plan end?', 'Date I expect it'])
@@ -568,8 +569,8 @@ test.describe('at 360 pixels wide', () => {
     }
     expect(seen).toEqual(expected)
 
-    // The walk ended at the foot of the page. Go back to the button with Shift+Tab, then press it.
-    for (let step = 0; step < 3; step += 1) await page.keyboard.press(webkit ? 'Alt+Shift+Tab' : 'Shift+Tab')
+    // The walk ended at the first link of the foot. Go back to the button with Shift+Tab, then press it.
+    for (let step = 0; step < 2; step += 1) await page.keyboard.press(webkit ? 'Alt+Shift+Tab' : 'Shift+Tab')
     await expect(page.getByRole('button', { name: 'Review my money picture', exact: true })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Will my money last?')).toBeFocused()

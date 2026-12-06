@@ -4,5 +4,5 @@ export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 export const REFERRER_POLICY = 'no-referrer'
-export const DEMONSTRATION_LINE = 'demonstration build, fictional examples, not yet reviewed for public use'
+export const DEMONSTRATION_LINE = 'Demonstration build, fictional examples, not yet reviewed for public use'
 export const NOT_FOUND_HEADING = 'Page not found'

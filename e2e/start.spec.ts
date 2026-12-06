@@ -345,8 +345,8 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
-    'Blank sheet to print',
     'About and limits',
+    'Blank sheet to print',
   ])
   for (const [label, title] of [
     ['Enter', 'A few questions first'],
@@ -371,8 +371,8 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Enter',
     'Food',
     'Back to start',
-    'Blank sheet to print',
     'About and limits',
+    'Blank sheet to print',
   ])
   await pressTab(page)
   await page.keyboard.press('Enter')
@@ -505,8 +505,8 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
-    'Blank sheet to print',
     'About and limits',
+    'Blank sheet to print',
   ])
 })
 
@@ -548,8 +548,8 @@ test('S23 Start is one column below 64em, and from 64em the frame is wide and th
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     const main = await box(page, 'main')
-    // The column is up to 72rem with 2rem of padding on each side, the mockup's gutter above a phone.
-    expect(Math.abs(main.width - (Math.min(width, 72 * 16) - 64)), `${width} wide`).toBeLessThanOrEqual(1)
+    // The column is up to 75rem with 2rem of padding on each side, the mockup's 1200 pixel wrap and its gutter.
+    expect(Math.abs(main.width - (Math.min(width, 75 * 16) - 64)), `${width} wide`).toBeLessThanOrEqual(1)
     expect(main.x, `${width} wide: the gutter`).toBeGreaterThanOrEqual(32 - 1)
     const brand = await box(page, 'header')
     expect(Math.abs(brand.x - main.x), `${width} wide: the name starts where the screen starts`).toBeLessThanOrEqual(1)
@@ -598,9 +598,9 @@ test('S24 each Start description stays visible and tied to its button', async ({
   for (const [label, note] of [
     ['Work on my money', 'See what can be used and what needs to last.'],
     ['Start food assistance', 'Choose an official online or paper route. No money questions are asked.'],
-    ['Continue my work', 'Re-enter the return values from my paper sheet. No stored session is needed.'],
-    ['Try a fictional example', 'Two made-up people with made-up money. Nothing to type.'],
-    ['Print a blank week sheet', 'Fill it in by hand. Nothing is typed.'],
+    ['Continue my work', 'Re-enter from my paper sheet.'],
+    ['Try a fictional example', 'Two made-up people.'],
+    ['Print a blank week sheet', 'Fill it in by hand.'],
   ] as const) {
     await expect(page.getByText(note, { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: label, exact: true })).toHaveAccessibleDescription(note)
@@ -663,7 +663,7 @@ test('S27 Start prints dark on white in the paper sizes of before ticket 55, wit
     expect(color, `door ${index + 1} prints in the ink of the heading`).toBe((await look('main h1')).color)
     expect((await look(`${door} h2`, index)).size, `door ${index + 1} heading`).toBe('20px')
     expect((await look(`${door} p`, index)).size, `door ${index + 1} description`).toBe(body)
-    expect((await look(`${door} [aria-hidden="true"]`, index)).display, `door ${index + 1} picture`).toBe('none')
+    expect((await look(`${door} > div[aria-hidden="true"]`, index)).display, `door ${index + 1} picture`).toBe('none')
   }
   expect((await look('main li:not(:has(h2)) button')).size, 'a quiet line').toBe(body)
   await page.emulateMedia({ media: 'screen' })

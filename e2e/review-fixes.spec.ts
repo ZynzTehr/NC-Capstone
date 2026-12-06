@@ -229,7 +229,8 @@ test('R9 an edited example no longer shows the example note', async ({ page, a11
   await amountIn(page, 'Cash').fill('41')
   await review(page)
   await expect(page.getByText(/a made-up \$100 cash withdrawal/)).toHaveCount(0)
-  await expect(page.getByRole('banner')).toContainText('FICTIONAL')
+  await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: DANA')
+  await expect(page.getByRole('banner')).not.toContainText('FICTIONAL')
 })
 
 test('R10 the transfer sentence reads as one sentence with inline figures', async ({ page, a11y }) => {

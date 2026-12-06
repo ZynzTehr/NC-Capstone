@@ -32,13 +32,19 @@ function widthQueries(text: string): string[] {
 }
 
 describe('the guided start breakpoint', () => {
-  test('GL13 every width query in the stylesheets that draw the desktop layout is min-width 64em', () => {
+  test('GL13 every width query in the stylesheets that draw the desktop layout is min-width 64em, or the phone tweaks of max-width 40em', () => {
     const found = Object.entries(SHEETS).flatMap(([file, text]) =>
       widthQueries(text).map((condition) => ({ file, condition })),
     )
     expect(found.length).toBeGreaterThan(5)
+    // The desktop layout begins at 64em. The mockup's phone type and spacing (ticket 56) apply at 40em and below, in the
+    // frame and on Start only: the guided start and the parts it shares keep their one breakpoint.
+    const phoneTweaks = ['frame.module.css', 'start.module.css']
     for (const { file, condition } of found) {
-      expect(condition, file).toMatch(/^(screen and )?\(min-width: 64em\)$/)
+      const allowed = phoneTweaks.includes(file)
+        ? /^(screen and )?\((min-width: 64em|max-width: 40em)\)$/
+        : /^(screen and )?\(min-width: 64em\)$/
+      expect(condition, file).toMatch(allowed)
     }
   })
   test('GL14 no stylesheet that draws it names a pixel width in a media query', () => {

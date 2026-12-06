@@ -28,7 +28,7 @@ export const startEntries: StartEntry[] = [
   {
     id: 'continue',
     label: 'Continue my work',
-    description: 'Re-enter the return values from my paper sheet. No stored session is needed.',
+    description: 'Re-enter from my paper sheet.',
     to: 'continue',
   },
   {
@@ -40,13 +40,13 @@ export const startEntries: StartEntry[] = [
   {
     id: 'example',
     label: 'Try a fictional example',
-    description: 'Two made-up people with made-up money. Nothing to type.',
+    description: 'Two made-up people.',
     to: 'examples',
   },
   {
     id: 'blank-sheet',
     label: 'Print a blank week sheet',
-    description: 'Fill it in by hand. Nothing is typed.',
+    description: 'Fill it in by hand.',
     to: 'sheet',
     subject: { sheet: { kind: 'blankWeekSheet', ref: null } },
   },

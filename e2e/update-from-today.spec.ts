@@ -745,8 +745,6 @@ test('V16 the keyboard reaches every control in order, each with a focus ring', 
     'Update my money picture',
     'Change my costs',
     'Back to my money picture',
-    'Clear my work',
-    'Blank sheet to print',
     'About and limits',
   ])
   await page.evaluate(() => {

@@ -54,7 +54,7 @@ test('P1 Start offers the blank sheet and opens the preview with nothing typed',
   a11y.notApplicable('P1 repeats Start, which S1 checks')
   await openStart(page)
   await expect(page.getByRole('button', { name: 'Print a blank week sheet' })).toBeVisible()
-  await expect(page.getByText('Fill it in by hand. Nothing is typed.')).toBeVisible()
+  await expect(page.getByText('Fill it in by hand.')).toBeVisible()
   await expect(page.locator('footer').getByRole('button', { name: 'Blank sheet to print' })).toBeVisible()
   await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()

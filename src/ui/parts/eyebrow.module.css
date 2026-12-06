@@ -1,0 +1,30 @@
+/* src/ui/parts/eyebrow.module.css */
+/* The line over a screen's heading: an optional step line and, for a fictional example, the boxed tag. In the redesign
+   mockup both sit in one bold 15 pixel line in the soft ink, with the tag set 10 pixels after the words. */
+.eyebrow {
+  max-width: none;
+  margin: 0 0 0.375rem;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* The fictional tag: a small boxed label in capitals. It never carries the only mark of a fictional example: the word is
+   text, and the paper has its own. */
+.tag {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+}
+
+.step + .tag {
+  margin-left: 0.625rem;
+}

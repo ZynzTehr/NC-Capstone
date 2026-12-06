@@ -779,8 +779,6 @@ test('K1 Tab walks the request screen with nothing chosen', async ({ page, a11y 
     'I have not asked yet',
     'Save without printing',
     'Back to my money picture',
-    'Clear my work',
-    'Blank sheet to print',
     'About and limits',
   ])
 })
@@ -804,8 +802,6 @@ test('K2 Tab walks the request screen with every control open', async ({ page, a
     'Save without printing',
     'Remove this request',
     'Back to my money picture',
-    'Clear my work',
-    'Blank sheet to print',
     'About and limits',
   ])
 })

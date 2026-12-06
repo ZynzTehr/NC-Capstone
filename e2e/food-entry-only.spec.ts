@@ -3,6 +3,7 @@
 import { name } from '../app.config.ts'
 import { longDate } from '../src/packages/content/dates.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
+import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
@@ -22,6 +23,7 @@ const NOTICE_LINES = [
   "Find your state's social services agency on USAGov (opens the official site in a new tab)",
   'Find emergency food help on USAGov (opens the official site in a new tab)',
   CHECKED_LINE,
+  DEMONSTRATION_LINE,
 ]
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })

@@ -4,19 +4,22 @@
    pictures are for the screen: on paper Start keeps the print colours and the type of before ticket 55. */
 
 .hero h1 {
-  margin-bottom: var(--space-4);
+  margin-bottom: 0.875rem;
 }
 
 .purpose {
   max-width: 40rem;
-  margin-bottom: var(--space-3);
+  margin-bottom: 0;
   color: var(--muted-ink);
 }
 
+/* The warning that nothing typed is saved sits straight under the purpose line, in smaller type, so the doors rise. */
 .intro {
   max-width: 40rem;
-  margin-bottom: 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted-ink);
+  font-size: var(--text-label);
+  line-height: 1.5;
 }
 
 /* The doors: two raised cards. The label button is stretched over its card, so the whole card opens the entry, while
@@ -35,8 +38,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 0.875rem;
   padding: 1.25rem;
+  border-radius: var(--radius-large);
 }
 
 .doorHeading {
@@ -56,7 +60,7 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-large);
 }
 
 .doorNote {
@@ -64,13 +68,38 @@
   margin: 0;
 }
 
-/* A door's picture: a small card of shapes without colour, right under the description. */
+/* The line at the door's foot, pinned to the bottom of a door that is taller than its text. */
+.go {
+  margin-top: auto;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* A door's picture: a small card right under the description, with a tag over its top edge. */
 .art {
+  position: relative;
   padding: var(--space-3);
   border: var(--edge-card) solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--card);
+  color: var(--ink);
+}
+
+.mono {
   filter: grayscale(1);
+}
+
+.artTag {
+  position: absolute;
+  top: -0.875rem;
+  right: var(--space-3);
+}
+
+.month {
+  margin-bottom: 0.375rem;
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .calendar {
@@ -82,10 +111,16 @@
 .day,
 .short,
 .outside {
+  display: grid;
+  place-items: center;
   height: 2.25rem;
   border: var(--edge) solid var(--rule);
   border-radius: var(--radius-small);
-  background-color: var(--paper);
+  background-color: var(--cell-fill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
 }
 
 .short {
@@ -101,55 +136,62 @@
 .route {
   display: flex;
   flex-direction: column;
+  padding: 0.375rem var(--space-2);
 }
 
 .stop {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 0.625rem;
   padding: 0.4375rem 0;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .dot {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 1.375rem;
   height: 1.375rem;
   border: var(--edge-field) solid var(--ink);
   border-radius: 50%;
   background: var(--card);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .square {
   border-style: dashed;
-  border-radius: var(--radius-small);
-}
-
-/* A line of text, drawn as a thick rule. */
-.bar {
-  width: 60%;
-  height: 0;
-  border-top: 0.625rem solid var(--rule);
-  border-radius: var(--radius-small);
+  border-radius: 0.3125rem;
 }
 
 .apart {
-  margin-top: var(--space-2);
+  margin-top: 0.375rem;
   padding-top: var(--space-3);
   border-top: var(--edge) dashed var(--rule);
+  color: var(--muted-ink);
 }
 
-.apart .bar {
-  width: 75%;
-}
-
-/* The quiet row: the other entries as bold underlined lines, each with its description under it. */
+/* The quiet row: the other entries side by side, each a bold label with its short description beside it and a 2 pixel Ink
+   rule under both. The label button is stretched over its entry, so the whole entry opens it. */
 .quiet {
-  display: grid;
-  gap: var(--space-4) 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 1.75rem;
   max-width: none;
   margin: 1.875rem 0 0;
   padding: 0;
   list-style: none;
+}
+
+.quietItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border-bottom: var(--edge-field) solid var(--ink);
 }
 
 .quietButton {
@@ -159,14 +201,17 @@
   color: var(--ink);
   font-weight: 700;
   text-align: left;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.25em;
+}
+
+.quietButton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .quietNote {
-  margin: 0;
   color: var(--muted-ink);
+  font-size: var(--text-label);
 }
 
 @media screen {
@@ -193,7 +238,8 @@
 }
 
 @media print {
-  .art {
+  .art,
+  .go {
     display: none;
   }
 }
@@ -211,8 +257,30 @@
   .doorHeading {
     font-size: 2rem;
   }
+}
+
+/* A phone, as the mockup draws it below 640 pixels: a smaller shadow, and the quiet entries in a column with the
+   description under its label, both underlined instead of ruled. */
+@media screen and (max-width: 40em) {
+  .door {
+    box-shadow: 4px 4px 0 var(--ink);
+  }
   .quiet {
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.875rem;
+  }
+  .quietItem {
+    display: block;
+    border-bottom: 0;
+  }
+  .quietButton,
+  .quietNote {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .quietNote {
+    display: block;
   }
 }
 

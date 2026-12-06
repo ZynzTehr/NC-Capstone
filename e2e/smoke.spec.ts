@@ -55,7 +55,7 @@ test('the built site loads under the policy', async ({ page, a11y }) => {
 test('the demonstration line shows and the head says noindex', async ({ page, a11y }) => {
   await page.goto('/')
   await a11y.check('start/empty')
-  await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
+  await expect(page.getByText(DEMONSTRATION_LINE, { exact: true })).toBeVisible()
   await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
 })
 

@@ -12,7 +12,8 @@ const NOT_INCLUDED = 'does not include: Food, not assigned to cash or card; Cont
 const DANA_END = 'Money left at the end of Day 14, Mon Dec 14'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const strip = (page: Page) => page.locator('header').first()
+/** The tag over a fictional example's screen: the word FICTIONAL, a colon and the example's name. It is not in the header. */
+const strip = (page: Page) => page.locator('[data-fictional-tag]')
 const foot = (page: Page) => page.locator('footer')
 const section = (page: Page, text: string) => page.getByRole('region', { name: text })
 /** The row of a labelled figure: the label's parent holds the label and the amount. */
@@ -50,8 +51,8 @@ test('F1 Start offers the example and the chooser shows two load buttons', async
   a11y.notApplicable('F1 repeats the chooser, which F16 checks')
   await openStart(page)
   await expect(page.getByRole('button', { name: 'Try a fictional example' })).toBeVisible()
-  await expect(page.getByText('Two made-up people with made-up money. Nothing to type.')).toBeVisible()
-  await expect(strip(page)).not.toContainText('FICTIONAL')
+  await expect(page.getByText('Two made-up people.')).toBeVisible()
+  await expect(strip(page)).toHaveCount(0)
   await expect(foot(page).getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
   await openChooser(page)
   await expect(page.getByRole('button', { name: "Load Dana's example" })).toBeVisible()
@@ -61,14 +62,14 @@ test('F1 Start offers the example and the chooser shows two load buttons', async
       'Dana has $140 cash and $38 on a release card. Food, bus, a contact cost and a family contribution have to last 14 days.',
     ),
   ).toBeVisible()
-  await expect(strip(page)).not.toContainText('FICTIONAL')
+  await expect(strip(page)).toHaveCount(0)
   await expect(foot(page).getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
 })
 
 test("F2 Dana's example shows the money picture", async ({ page, a11y }) => {
   a11y.notApplicable('F2 repeats the picture, which F16 checks')
   await openDana(page)
-  await expect(strip(page)).toContainText(`${name} FICTIONAL`)
+  await expect(strip(page)).toHaveText('FICTIONAL: DANA')
   await expect(page).toHaveTitle(`Will my money last? - ${name}`)
   const counted = section(page, 'Assets')
   await expect(counted).toContainText('Counted on Day 1, Tue Dec 1')
@@ -187,7 +188,7 @@ test('F8 Clear my work now ends the session and writes nothing', async ({ page, 
   await page.getByRole('button', { name: 'Clear my work now' }).click()
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
   await expect(page).toHaveTitle(`No work is held on this page - ${name}`)
-  await expect(strip(page)).not.toContainText('FICTIONAL')
+  await expect(strip(page)).toHaveCount(0)
   await expect(foot(page).getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
   await guard.check()
   await page.getByRole('button', { name: 'Back to start' }).click()
@@ -219,7 +220,7 @@ test('F10 a reload with work asks first and loses the work, and an empty one doe
   await page.reload()
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   expect(dialogs).toEqual(['beforeunload'])
-  await expect(strip(page)).not.toContainText('FICTIONAL')
+  await expect(strip(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Back to my money picture' })).toHaveCount(0)
   await page.reload()
   await expect(heading(page, 'What do you need today?')).toBeVisible()
@@ -348,7 +349,7 @@ test('F14 hiding the page and showing a stored copy ends the session', async ({ 
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
   })
   await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await expect(strip(page)).not.toContainText('FICTIONAL')
+  await expect(strip(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Back to my money picture' })).toHaveCount(0)
 })
 

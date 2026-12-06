@@ -529,30 +529,34 @@ test('GL8 below 64em nothing changes: 1023 wide keeps the wrapping row and one c
   }
 })
 
-test('GL9 from 64em the guided column is up to 72rem wide and centred, and so is Enter', async ({ page, a11y }) => {
+test('GL9 from 64em the guided column is up to 75rem wide and centred, and so is Enter', async ({ page, a11y }) => {
   a11y.notApplicable('GL10 checks the guided start at desktop width')
   await openGuided(page)
   for (const size of SIZES) {
     await page.setViewportSize(size)
     const main = await boxOf(page.locator('main'))
-    const expected = Math.min(size.width, 72 * 16) - 64 // the column is up to 72rem with 2rem of padding on each side
+    const expected = Math.min(size.width, 75 * 16) - 64 // the column is up to 75rem with 2rem of padding on each side
     expect(Math.abs(main.width - expected), `${size.width} wide`).toBeLessThanOrEqual(1)
     expect(Math.abs(main.x + main.width / 2 - size.width / 2), `${size.width} wide: centred`).toBeLessThanOrEqual(1)
-    const foot = await boxOf(page.getByRole('button', { name: 'Blank sheet to print', exact: true }))
-    expect(foot.x, 'the foot links start at the left of the column').toBeLessThanOrEqual(main.x + 2)
+    const foot = await boxOf(page.getByRole('button', { name: 'About and limits', exact: true }))
+    // The foot's bold line starts the row, so the first link sits after it; the line itself starts at the column's edge.
+    const saved = await boxOf(page.getByText('Nothing is saved. Reloading clears it.'))
+    expect(saved.x, 'the foot starts at the left of the column').toBeLessThanOrEqual(main.x + 2)
+    expect(foot.x, 'the foot links follow the bold line').toBeGreaterThan(saved.x + saved.width - 1)
   }
-  // The demonstration line starts where the links above it start.
+  // The demonstration line is the last item of the foot's row, at its right edge: the column's right edge.
   const notice = await boxOf(page.locator('#demonstration-notice'))
-  expect(Math.abs(notice.x + 32 - (await boxOf(page.locator('main'))).x)).toBeLessThanOrEqual(1)
+  const column = await boxOf(page.locator('main'))
+  expect(Math.abs(notice.x + notice.width - (column.x + column.width))).toBeLessThanOrEqual(1)
   await page.setViewportSize({ width: 1440, height: 900 })
   await press(page, 'Skip to entering my money')
   await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
   // Ticket 55, stage D: Enter is a wide screen too, two columns from 64em, so its column is the guided start's.
   const enterMain = await boxOf(page.locator('main'))
-  expect(Math.abs(enterMain.width - (72 * 16 - 64))).toBeLessThanOrEqual(1)
+  expect(Math.abs(enterMain.width - (75 * 16 - 64))).toBeLessThanOrEqual(1)
   expect(Math.abs(enterMain.x + enterMain.width / 2 - 720)).toBeLessThanOrEqual(1)
   const enterNotice = await boxOf(page.locator('#demonstration-notice'))
-  expect(Math.abs(enterNotice.x + 32 - enterMain.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(enterNotice.x + enterNotice.width - (enterMain.x + enterMain.width))).toBeLessThanOrEqual(1)
 })
 
 test('GL12 a flagged and answered option keeps its label and check together, and "Needs a change" whole, beside or below', async ({

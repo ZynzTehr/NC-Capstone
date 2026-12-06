@@ -3,6 +3,7 @@ import { useLayoutEffect, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
 import controls from '../parts/controls.module.css'
+import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
 import { useEntryDraft, useMemory, type Memory, type Subject } from './memory'
@@ -12,11 +13,17 @@ import { currentTab, tabTarget, visibleTabs } from './tabs'
 
 type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject>; needsWork?: true }
 
+/** The links of the foot, in the mockup's order. "Blank sheet to print" follows them: the mockup never drew it. */
 const footActions: FootAction[] = [
+  { label: 'About and limits', to: 'about' },
   { label: 'Clear my work', to: 'clear', needsWork: true },
   { label: 'Blank sheet to print', to: 'sheet', subject: { sheet: { kind: 'blankWeekSheet', ref: null } } },
-  { label: 'About and limits', to: 'about' },
 ]
+
+/** The foot's two fixed lines: the bold one, and the demonstration line at the right. The same words are in the plain
+ *  page that index.html holds for a browser without scripts. */
+const SAVED_LINE = 'Nothing is saved. Reloading clears it.'
+const DEMONSTRATION_LINE = 'Demonstration build, fictional examples, not yet reviewed for public use'
 
 /** An action is shown when its screen can show what the action would put in memory. */
 function shown(action: FootAction, memory: Memory): boolean {
@@ -62,8 +69,9 @@ function Tabs(): ReactElement {
   )
 }
 
-/** The top bar, the main region and the foot. The error screen leaves out the tabs and the foot, and keeps the single
- *  column. */
+/** The top bar, the main region and the foot. Every screen has the wide frame from 64em: the bar, the screen's column and
+ *  the foot share one left edge. A screen that is one column keeps its boxes at the measure, left aligned in that frame.
+ *  The error screen leaves out the tabs and the foot's links, and keeps the single column. */
 export function Frame(props: { children: ReactNode; error?: true }): ReactElement {
   const memory = useMemory()
   const navigate = useNavigate()
@@ -72,52 +80,49 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const actions = error ? [] : footActions.filter((action) => shown(action, memory))
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
-  const isWide = !error && screens[screen]?.wide === true
-  const wide = isWide ? ` ${styles.wide}` : ''
+  const def = error ? undefined : screens[screen]
   const guided = !error && screen === 'guided' ? ` ${styles.guided}` : ''
+  const picture = !error && screen === 'picture' ? ` ${styles.picture}` : ''
   return (
     <>
       <div className={`${styles.top} screen-only`}>
-        <div className={`${styles.bar}${wide}`}>
+        <div className={styles.bar}>
           <header className={styles.banner}>
             <span className={styles.brand}>
               <Logo />
               {name}
             </span>
-            {memory.session.fictional === null ? null : (
-              <>
-                {' '}
-                <span className={styles.tag}>FICTIONAL</span>
-              </>
-            )}
           </header>
           {error ? null : <Tabs />}
         </div>
       </div>
-      <div className={`${styles.column}${wide}${guided}`} data-wide={isWide ? '' : undefined}>
-        <main>
+      <div className={`${styles.column}${guided}${picture}`}>
+        <main className={def?.wide === true ? undefined : styles.measure}>
           {memory.session.fictional === null || screen === 'sheet' || screen === 'copy' ? null : (
             <p className="print-only">FICTIONAL</p>
           )}
+          {def?.eyebrow === true ? null : <Eyebrow />}
           {props.children}
         </main>
       </div>
-      {actions.length > 0 ? (
-        <footer className={`${styles.foot} screen-only`}>
-          <div className={`${styles.bar}${wide}`}>
-            {actions.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                className={controls.plain}
-                onClick={() => navigate(action.to, action.subject)}
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
-        </footer>
-      ) : null}
+      <footer className={`${styles.foot} screen-only`}>
+        <div className={styles.bar}>
+          <span className={styles.saved}>{SAVED_LINE}</span>
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className={controls.plain}
+              onClick={() => navigate(action.to, action.subject)}
+            >
+              {action.label}
+            </button>
+          ))}
+          <span id="demonstration-notice" className={styles.demonstration}>
+            {DEMONSTRATION_LINE}
+          </span>
+        </div>
+      </footer>
     </>
   )
 }

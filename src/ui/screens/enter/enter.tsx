@@ -15,6 +15,8 @@ import {
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
+import { Eyebrow } from '../../parts/eyebrow'
+import { ENTER_STEP } from '../../parts/eyebrow-words'
 import { errorSummaryClass } from '../../parts/field-error'
 import { focusField } from '../../parts/focus-field'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
@@ -552,6 +554,7 @@ export function Enter(): ReactElement {
 
   return (
     <>
+      <Eyebrow step={ENTER_STEP} />
       <ScreenHeading>Enter money and costs</ScreenHeading>
       <p className={styles.intro}>{INTRO}</p>
       <SideGrid side={<AssetsSoFarView card={assetsSoFar(draft, session)} />} rest={form} />

@@ -61,6 +61,7 @@ const SURFACES = [
   '--paper-2',
   '--card',
   '--field',
+  '--cell-fill',
   '--hatch-fill',
   '--error-fill',
   '--card-tint',
@@ -314,8 +315,8 @@ describe('the tokens as written', () => {
     expect(media).toMatch(/\bh2\s*{[^}]*line-height: 1\.3;/)
     expect(media).toMatch(/\bh3\s*{[^}]*line-height: inherit;/)
   })
-  test('T23 the wide frame is 72rem, the width of the guided column and the demonstration line', () => {
-    expect(tokensCss).toContain('--wrap: 72rem;')
+  test("T23 the wide frame is 75rem, the mockup's 1200 pixel wrap, with the 2rem gutter inside it", () => {
+    expect(tokensCss).toContain('--wrap: 75rem;')
   })
   test('T24 section headings take the serif heading of base.css, not a small upper-case label in the sans', () => {
     const rules: [string, string, string][] = [
@@ -333,16 +334,17 @@ describe('the tokens as written', () => {
       expect(body, `${file} .${name}`).toMatch(/font-size: var\(--text-h[23]\)/)
     }
   })
-  test('T25 the primary and the secondary button centre their label, are 3rem tall, and size to it from 64em', () => {
+  test('T25 the primary and the secondary button centre their label, are 3rem tall and size to it at every width, with the mockup padding of 10 by 22 pixels', () => {
     for (const name of ['primary', 'choice']) {
       const body = new RegExp(`\\.${name}\\s*{([^}]*)}`).exec(controlsCss)?.[1] ?? ''
       expect(body, name).toContain('justify-content: center;')
       expect(body, name).toContain('text-align: center;')
       expect(body, name).toContain('min-height: 3rem;')
+      expect(body, name).toContain('width: fit-content;')
+      expect(body, name).toContain('max-width: 100%;')
+      expect(body, name).toContain('padding: 0.625rem 1.375rem;')
     }
-    expect(controlsCss).toMatch(
-      /@media screen and \(min-width: 64em\)\s*{\s*\.primary,\s*\.choice\s*{[^}]*width: fit-content;/,
-    )
+    expect(controlsCss).not.toMatch(/@media[^{]*width/)
   })
   test('the raw texts are read and not empty', () => {
     expect(tokensCss).toContain('--paper')

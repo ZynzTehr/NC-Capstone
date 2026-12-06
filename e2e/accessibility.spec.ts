@@ -470,11 +470,15 @@ test('K1 the entry screen with one withdrawal has its 31 stops in order, each wi
     'Add a cost',
     'Review my money picture',
     'Print a blank week sheet',
-    'Blank sheet to print',
     'About and limits',
+    'Blank sheet to print',
   ])
   expect(stops.filter((stop) => !stop.ring)).toEqual([])
 })
+
+/** The text of the last link or button of the foot, where a walk through the page ends. */
+const lastFootControl = async (page: Page): Promise<string> =>
+  (await page.locator('footer a[href], footer button').last().innerText()).trim()
 
 /** The screens of row K2 that are built, each with how it is reached. Mouse clicks may be used to arrive. */
 const WALKS: { screen: string; reach: (page: Page) => Promise<void> }[] = [
@@ -579,7 +583,7 @@ for (const { screen, reach } of WALKS) {
     const walked = await walkStops(page)
     expect(walked.map((stop) => stop.name)).toEqual(await domStops(page))
     expect(walked.filter((stop) => !stop.ring)).toEqual([])
-    expect(walked.at(-1)?.name).toBe('About and limits')
+    expect(walked.at(-1)?.name).toBe(await lastFootControl(page))
   })
 }
 
@@ -604,7 +608,7 @@ test('K2b from the top of the page the walk passes the four tabs, then the scree
   expect(names.slice(0, 4)).toEqual(['Enter', 'Calendar', 'Week sheet', 'Food'])
   expect(names.slice(4)).toEqual(await domStops(page))
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
-  expect(walked.at(-1)?.name).toBe('About and limits')
+  expect(walked.at(-1)?.name).toBe(await lastFootControl(page))
   await expect(page.locator('nav [aria-current="page"]')).toHaveText('Calendar')
 })
 
@@ -827,11 +831,12 @@ test('T-M the error screen with work held lists the return values', async ({ pag
   await visit(page, a11y, guard, 'error-screen/filled')
 })
 
-test('T-N the error screen of the fictional example shows the strip', async ({ page, a11y, guard }) => {
+test('T-N the error screen of the fictional example shows the tag over its heading', async ({ page, a11y, guard }) => {
   test.slow()
   await z4(page)
   await breakScreen(page)
-  await expect(page.locator('header')).toContainText('FICTIONAL')
+  await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: DANA')
+  await expect(page.locator('header')).not.toContainText('FICTIONAL')
   await visit(page, a11y, guard, 'error-screen/fictional')
 })
 

@@ -3,10 +3,11 @@
   margin: 0 0 var(--space-4);
 }
 
+/* The box's own label sits under the bold legend that names the field, so it is plain, as in the mockup. */
 .label {
   display: block;
   margin-bottom: var(--space-1);
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .hint {

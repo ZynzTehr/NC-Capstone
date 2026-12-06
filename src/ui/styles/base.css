@@ -91,22 +91,6 @@ dialog {
 dialog::backdrop {
   background: var(--backdrop);
 }
-/* The demonstration line sits under the footer, in the footer's width, colour and size. */
-#demonstration-notice {
-  max-width: var(--measure);
-  margin: 0 auto;
-  padding: 0 var(--space-4) var(--space-6);
-  color: var(--muted-ink);
-  font-size: 0.9375rem;
-}
-/* On a wide screen's column (from 64em) the line has the same width, so it starts where the links above it start. */
-@media screen and (min-width: 64em) {
-  body:has([data-wide]) #demonstration-notice {
-    max-width: var(--wrap);
-    padding-right: var(--space-6);
-    padding-left: var(--space-6);
-  }
-}
 .fallback {
   max-width: var(--measure);
   margin: 0 auto;

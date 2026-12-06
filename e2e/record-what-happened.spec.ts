@@ -455,13 +455,7 @@ test('K12 Clear my work drops the record', async ({ page, a11y }) => {
 test('K13 the keyboard reaches every control in order, each with a focus ring', async ({ page, a11y }) => {
   a11y.notApplicable('K13 repeats the screens that K1 and K7 check')
   await openEmptyRecord(page)
-  expect(await tabStops(page)).toEqual([
-    'What is this about?',
-    'Save this record',
-    'Back to start',
-    'Blank sheet to print',
-    'About and limits',
-  ])
+  expect(await tabStops(page)).toEqual(['What is this about?', 'Save this record', 'Back to start', 'About and limits'])
   await choose(page, 'What is this about?', SUBJECT_LABEL.assistance)
   expect(await tabStops(page)).toEqual([
     'What is this about?',
@@ -476,7 +470,6 @@ test('K13 the keyboard reaches every control in order, each with a focus ring', 
     'Note (optional)',
     'Save this record',
     'Back to start',
-    'Blank sheet to print',
     'About and limits',
   ])
 })
@@ -491,10 +484,14 @@ test('K14 every state passes the accessibility fixture', async ({ page, a11y }) 
   await a11y.check('record/error')
 })
 
-test('K15 the strip reads FICTIONAL on the record screen for Dana', async ({ page, a11y }) => {
+test('K15 the tag over the heading reads FICTIONAL: DANA on the record screen, and the header does not', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('K15 repeats the empty screen that K14 checks')
   await openDanaRecord(page)
-  await expect(page.locator('header')).toContainText('FICTIONAL')
+  await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: DANA')
+  await expect(page.locator('header')).not.toContainText('FICTIONAL')
 })
 
 test('K16 Back from My week sheet shows the saved record and drops what was not saved', async ({ page, a11y }) => {

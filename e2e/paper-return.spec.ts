@@ -176,7 +176,7 @@ async function tabStops(page: Page): Promise<string[]> {
     expect(found.ring, `${found.text} has a focus ring`).toBe(true)
     // A date box has a stop for its month, day and year parts, and counts as one stop.
     if (stops.at(-1) !== found.text || !found.date) stops.push(found.text)
-    if (found.text === 'About and limits') break
+    if (found.text === 'Blank sheet to print') break
   }
   return stops
 }
@@ -931,8 +931,8 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
     'Add an action summary',
     'Rebuild my figures',
     'Back to start',
-    'Blank sheet to print',
     'About and limits',
+    'Blank sheet to print',
   ])
 })
 
@@ -942,9 +942,9 @@ test('K2 the result of E1 has these stops', async ({ page, a11y }) => {
   expect(await tabStops(page)).toEqual([
     'Show my money picture',
     'Change my values',
+    'About and limits',
     'Clear my work',
     'Blank sheet to print',
-    'About and limits',
   ])
 })
 
@@ -956,9 +956,9 @@ test('K3 the result of Q1 has these stops', async ({ page, a11y }) => {
     'Paid',
     'Show my money picture',
     'Change my values',
+    'About and limits',
     'Clear my work',
     'Blank sheet to print',
-    'About and limits',
   ])
 })
 

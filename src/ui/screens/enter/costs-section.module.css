@@ -27,6 +27,11 @@
   gap: 0 var(--space-4);
 }
 
+/* Side by side, both sit the same distance under the cost's words: the shared gap rule reaches only the second. */
+.costActions > button {
+  margin-top: var(--space-3);
+}
+
 /* Enter's look of the redesign mockup (ticket 55, stage D): each cost over a rule, its name larger, its words muted. */
 .ruled {
   border-top: var(--edge) solid var(--rule);

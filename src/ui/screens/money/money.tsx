@@ -6,6 +6,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { timingRequestWords } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
+import { Eyebrow } from '../../parts/eyebrow'
+import { PICTURE_STEP } from '../../parts/eyebrow-words'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { SideGrid } from '../../parts/side-grid'
 import { useMemory } from '../../shell/memory'
@@ -271,6 +273,7 @@ export function Money(): ReactElement | null {
 
   return (
     <>
+      <Eyebrow step={PICTURE_STEP} />
       <ScreenHeading>Will my money last?</ScreenHeading>
       {picture.fictionalNote === null ? null : <p className={styles.note}>{picture.fictionalNote}</p>}
       <p>{picture.planLine}</p>

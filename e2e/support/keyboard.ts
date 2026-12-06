@@ -15,7 +15,7 @@ export const pressTab = (page: Page): Promise<void> => page.keyboard.press(isWeb
 export const pressBack = (page: Page): Promise<void> =>
   page.keyboard.press(isWebkit(page) ? 'Alt+Shift+Tab' : 'Shift+Tab')
 
-type Read = Stop & { group: string | null; body: boolean; radio: boolean; same: boolean }
+type Read = Stop & { group: string | null; body: boolean; radio: boolean; same: boolean; last: boolean }
 
 /** Reads the focused element. `name` is the text of the first label of an input, select or textarea (the visible label,
  *  so a money box is still `Amount in dollars`), and for any other element its aria-label, else its trimmed text. */
@@ -25,7 +25,15 @@ async function read(page: Page): Promise<Read> {
     const previous: unknown = Reflect.get(window, '__a11yLast')
     Reflect.set(window, '__a11yLast', active)
     if (active === null || active === document.body) {
-      return { name: 'body', ring: false, group: null, body: true, radio: false, same: previous === active }
+      return {
+        name: 'body',
+        ring: false,
+        group: null,
+        body: true,
+        radio: false,
+        same: previous === active,
+        last: false,
+      }
     }
     let label = ''
     if (
@@ -38,7 +46,10 @@ async function read(page: Page): Promise<Read> {
     if (label === '') label = active.getAttribute('aria-label') ?? (active.textContent ?? '').trim()
     const style = getComputedStyle(active)
     const legend = active.closest('fieldset')?.querySelector(':scope > legend')
+    // The last link or button of the foot, where a walk through the page ends.
+    const footControls = document.querySelectorAll('footer a[href], footer button')
     return {
+      last: footControls.length > 0 && footControls[footControls.length - 1] === active,
       name: label,
       ring: style.outlineStyle === 'solid' && style.outlineWidth === '3px' && style.outlineColor === 'rgb(29, 78, 216)',
       group: legend === null || legend === undefined ? null : (legend.textContent ?? '').trim(),
@@ -128,7 +139,7 @@ export async function enterTo(page: Page, heading: string, title: string): Promi
   await expect(page).toHaveTitle(`${title} - ${name}`)
 }
 
-/** Focuses the main heading, then presses Tab until the focused element is the button named About and limits or is
+/** Focuses the main heading, then presses Tab until the focused element is the last link or button of the foot or is
  *  body, or 150 presses pass. A press that leaves focus on the same element (the parts of a date box) is not a stop.
  *  With `from: 'top'` it starts instead from a click on the top left corner of the page, the bar's empty edge, so the
  *  walk passes the tabs before the screen. */
@@ -142,7 +153,7 @@ export async function walkStops(page: Page, options: { from?: 'heading' | 'top' 
     const stop = await read(page)
     if (stop.body) break
     if (!stop.same) stops.push({ name: stop.name, ring: stop.ring })
-    if (stop.name === 'About and limits' && !stop.same) break
+    if (stop.last && !stop.same) break
   }
   return stops
 }

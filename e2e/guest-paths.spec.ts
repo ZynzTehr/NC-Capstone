@@ -31,7 +31,8 @@ function countyPage(id: string): string {
 }
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const strip = (page: Page) => page.locator('header').first()
+/** The tag over a fictional example's screen: the word FICTIONAL, a colon and the example's name. It is not in the header. */
+const strip = (page: Page) => page.locator('[data-fictional-tag]')
 const foot = (page: Page) => page.locator('footer')
 const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const href = (page: Page, address: string) => page.locator(`main a[href="${address}"]`)
@@ -200,7 +201,7 @@ test.describe('guest paths at 360px', () => {
     await press(page, 'Clear my work now')
     await press(page, 'Back to start')
     await expect(heading(page, 'What do you need today?')).toBeFocused()
-    await expect(strip(page)).not.toContainText('FICTIONAL')
+    await expect(strip(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Back to my money picture' })).toHaveCount(0)
   })
 
@@ -325,7 +326,7 @@ test.describe('guest paths at 360px', () => {
     await page.reload()
     await expect(heading(page, 'What do you need today?')).toBeVisible()
     expect(dialogs).toEqual(['beforeunload'])
-    await expect(strip(page)).not.toContainText('FICTIONAL')
+    await expect(strip(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Back to my money picture' })).toHaveCount(0)
   })
 
