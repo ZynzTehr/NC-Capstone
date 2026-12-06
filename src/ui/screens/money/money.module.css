@@ -106,3 +106,156 @@
 .caveatLine {
   display: block;
 }
+
+/* The look of the redesign mockup (ticket 55), on screen only: on paper the picture keeps the look above. */
+@media screen {
+  /* The lead is the mockup's poster headline, with the app's own words and figures: the end figure in large serif type
+     under its label, then the first short day, or the line that says there is none, under it. */
+  .lead {
+    margin: var(--space-2) 0 var(--space-4);
+    padding: 0;
+    border: 0;
+  }
+
+  .poster,
+  .leadRow {
+    display: block;
+    padding: 0;
+  }
+
+  .leadRow {
+    margin-top: var(--space-3);
+  }
+
+  .poster .label,
+  .leadRow .label {
+    display: block;
+    color: var(--muted-ink);
+  }
+
+  .poster [data-projected],
+  .leadRow [data-projected] {
+    text-align: left;
+  }
+
+  .poster [data-projected] > strong {
+    margin: 0.125rem 0 var(--space-2);
+    font-size: clamp(3.25rem, 6.4vw, 5rem);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+  }
+
+  .leadLine {
+    margin: var(--space-3) 0 0;
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .leadHelp {
+    margin: var(--space-2) 0 0;
+    font-size: 1.125rem;
+  }
+
+  /* The caveat: "Covers the costs you listed only." as a plain line, then "Not an all-clear." set off by a thick rule. */
+  .caveat {
+    font-size: 1.125rem;
+    font-weight: 400;
+  }
+
+  .caveatLine + .caveatLine {
+    margin-top: var(--space-3);
+    padding-left: var(--space-3);
+    border-left: 5px solid var(--ink);
+    font-weight: 700;
+  }
+
+  /* The calendar card. Below 64em it is a band across the page, the calendar using the page's side gutters so that seven
+     days keep 44 pixels at 320 wide; from 64em it is the mockup's raised card. */
+  .calendarCard {
+    margin-right: calc(-1 * var(--space-4));
+    margin-left: calc(-1 * var(--space-4));
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    border-top: var(--edge-field) solid var(--ink);
+    border-bottom: var(--edge-field) solid var(--ink);
+    background: var(--card);
+  }
+
+  /* The heading and Show as a list share a row, and wrap when they do not fit. */
+  .calendarHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-4);
+    margin-bottom: var(--space-2);
+  }
+
+  .calendarHead .sectionHeading {
+    margin: 0;
+    font-size: 1.375rem;
+  }
+
+  .calendarHead button {
+    margin-top: 0;
+    margin-right: 0;
+  }
+
+  /* The place of the calendar while the days cannot fill in: a dashed box. */
+  .placeholder {
+    padding: 1.625rem 1.375rem;
+    border: var(--edge-field) dashed var(--ink);
+    border-radius: 0.875rem;
+    color: var(--muted-ink);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  /* Every section under the calendar starts with the mockup's 2 pixel rule. */
+  .rest > section {
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: var(--edge-field) solid var(--ink);
+  }
+
+  /* The ways on: My week sheet and the blank sheet, then the other links in a row, after a rule. */
+  .actions {
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: var(--edge-field) solid var(--ink);
+  }
+
+  .actionRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+  }
+
+  .actionRow > button {
+    margin: 0;
+  }
+
+  .linkRow {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.375rem;
+    margin-top: var(--space-3);
+  }
+
+  .linkRow > button {
+    margin-right: 0;
+  }
+}
+
+@media screen and (min-width: 64em) {
+  .calendarCard {
+    margin-right: 0;
+    margin-left: 0;
+    padding: var(--space-4) 1.125rem;
+    border: var(--edge-field) solid var(--ink);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+}

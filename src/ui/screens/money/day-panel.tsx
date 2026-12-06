@@ -5,6 +5,7 @@
 import type { ReactElement, Ref } from 'react'
 import { howLongHeading } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
+import { useFlash } from '../../parts/flash'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import styles from './day-panel.module.css'
 import { PAY_EXPECTED_TAG, type DayPanel, type MoneyPicture, type PictureFigure } from './money-picture'
@@ -61,7 +62,8 @@ function HowLongView(props: {
   )
 }
 
-/** The chosen day's panel, under a way back. */
+/** The chosen day's panel, under a way back. When another day is chosen in its place, each of the three figures that
+ *  changes flashes once. */
 function DayView(props: {
   panel: DayPanel
   labelOf: (costId: string) => string
@@ -69,6 +71,9 @@ function DayView(props: {
   onBack: () => void
 }): ReactElement {
   const { panel, labelOf, onChoose, onBack } = props
+  const flashAvailable = useFlash(panel.moneyAvailable.figure)
+  const flashDebits = useFlash(panel.debitsTotal.figure)
+  const flashLeft = useFlash(panel.moneyLeft.figure)
   return (
     <section className={styles.panel} aria-labelledby="money-day-heading" data-day-panel="">
       <button type="button" className={`${controls.plain} ${styles.back}`} onClick={onBack}>
@@ -82,19 +87,19 @@ function DayView(props: {
         <div className={styles.moneyRow}>
           <dt>{MONEY_AVAILABLE}</dt>
           <dd>
-            <DaggerFigure money={panel.moneyAvailable} className={styles.lineFigure} />
+            <DaggerFigure money={panel.moneyAvailable} className={`${styles.lineFigure} ${flashAvailable}`} />
           </dd>
         </div>
         <div className={styles.moneyRow}>
           <dt>{DEBITS}</dt>
           <dd>
-            <DaggerFigure money={panel.debitsTotal} className={styles.lineFigure} />
+            <DaggerFigure money={panel.debitsTotal} className={`${styles.lineFigure} ${flashDebits}`} />
           </dd>
         </div>
         <div className={styles.moneyRow}>
           <dt>{MONEY_LEFTOVER}</dt>
           <dd>
-            <DaggerFigure money={panel.moneyLeft} className={styles.moneyFigure} />
+            <DaggerFigure money={panel.moneyLeft} className={`${styles.moneyFigure} ${flashLeft}`} />
           </dd>
         </div>
       </dl>

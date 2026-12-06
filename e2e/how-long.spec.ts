@@ -176,7 +176,8 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   const box = await how.boundingBox()
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360)
   await expect(how.locator('button, a, input, select, textarea')).toHaveCount(0)
-  await expect(page.locator('main > button')).toHaveText([
+  // The ways on sit together at the foot of the picture (ticket 55), in the same order.
+  await expect(page.locator('[data-picture-actions] button')).toHaveText([
     'My week sheet',
     'Print a blank week sheet',
     'Update from today',

@@ -1,0 +1,60 @@
+/* src/ui/parts/side-grid.module.css */
+/* Two columns from 64em, as the redesign mockup (ticket 55) draws the money picture: a main column and a side column of
+   21.25rem with a 2.5rem gap. Three wrappers in page order: the top of the main column, the side, then the rest of the
+   main column. The side starts level with the top and runs down beside the rest, so the page order, the screen order
+   and the Tab order are the same: top left, then right, then down the left. Each wrapper is placed by grid-column and
+   grid-row only. Below 64em, and on paper, the wrappers stack in page order. */
+@media screen and (min-width: 64em) {
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 21.25rem;
+    /* The second row takes any height the side needs beyond the top, so no gap opens between the top and the rest. */
+    grid-template-rows: auto 1fr;
+    column-gap: 2.5rem;
+    align-items: start;
+  }
+
+  .top {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .side {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 0;
+  }
+
+  /* The side stays in view, 1rem from the top of the window, only while it is no taller than the window less 1rem above
+     and below (side-grid.tsx sets the mark). It cannot leave its column, so it covers no other part of the page. */
+  .side[data-sticky] {
+    position: sticky;
+    top: var(--space-4);
+  }
+
+  .rest {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+}
+
+/* The measure of the room the side has: a box as tall as the window less 2rem, shut inside a box of no size, out of
+   sight and out of reach, so it adds nothing to the page. */
+.probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.room {
+  width: 0;
+  height: calc(100vh - 2 * var(--space-4));
+}

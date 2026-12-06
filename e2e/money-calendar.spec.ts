@@ -1234,7 +1234,8 @@ test('CB37 the range line says Assets can cover and the months, centred, with an
     const style = getComputedStyle(element)
     return { align: style.textAlign, rule: style.borderBottomWidth, style: style.borderBottomStyle }
   })
-  expect(look).toEqual({ align: 'center', rule: '1px', style: 'solid' })
+  // The rule is the redesign mockup's 2 pixels (ticket 55).
+  expect(look).toEqual({ align: 'center', rule: '2px', style: 'solid' })
   await expect(page.locator('[data-month] h3')).toHaveText('December 2026')
   await expect(calendar(page)).toBeVisible()
   await expect(page.getByRole('table', { name: /→| to |Assets/ })).toHaveCount(0)

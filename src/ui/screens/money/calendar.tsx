@@ -55,7 +55,10 @@ function CellBody(props: { cell: GridCell }): ReactElement {
   const plain = cell.kind === 'day' && listed.length === 0 && !cell.short
   return (
     <span className={styles.inner} data-cell-inner="" aria-hidden={cell.kind === 'day' ? true : undefined}>
+      {cell.firstShort && !cell.backOnTrack ? <Ring className={styles.ringDate} /> : null}
       <span className={styles.date} data-cell-date="">
+        {/* On the back-on-track day the date is the green ring's pill, so the pencil goes round the pill, from its box. */}
+        {cell.firstShort && cell.backOnTrack ? <Ring className={styles.ringPill} /> : null}
         {cell.dateText}
       </span>
       {listed.length > 0 ? (
@@ -74,6 +77,7 @@ function CellBody(props: { cell: GridCell }): ReactElement {
       <span className={plain ? `${styles.middle} ${styles.centered}` : styles.middle} data-cell-middle="">
         {cell.figure === null ? null : (
           <span className={styles.figure}>
+            {cell.firstShort ? <Ring className={styles.ringFigure} /> : null}
             <DaggerFigure money={cell.figure} className={styles.figureText} />
           </span>
         )}
@@ -84,6 +88,30 @@ function CellBody(props: { cell: GridCell }): ReactElement {
         ) : null}
       </span>
     </span>
+  )
+}
+
+/** The pencil ring of the first short day, as in the redesign mockup (ticket 55). It is drawn on top of the hatch, the
+ *  double border and the word short, which say the same without colour, and it is hidden from assistive technology: the
+ *  day's name already says first short day. From 64em it goes round the figure, as the mockup draws it. Below 64em the
+ *  word short fills a day 44 pixels wide, so the ring goes round the date instead, and round the green ring when the
+ *  day is also the back-on-track day. The cell draws both and its style shows one. Each loop runs along the edges of its box and is a rounded oblong, not an oval, so its corners stay clear
+ *  of the letters inside it. */
+function Ring(props: { className: string | undefined }): ReactElement {
+  return (
+    <svg
+      className={props.className}
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        className={styles.ringPath}
+        pathLength={1}
+        d="M30 2 C 52 0.5, 72 1, 80 1.5 C 92 2.5, 99 10, 99 24 C 99.5 45, 99.5 60, 98.5 76 C 97.5 91, 90 98.5, 76 98.5 C 56 99.5, 42 99.5, 24 98.5 C 10 97.5, 1 90, 1 75 C 0.5 56, 0.5 42, 1.5 24 C 2.5 10, 11 2.5, 26 2 C 36 1.5, 44 0.5, 52 0.5"
+      />
+    </svg>
   )
 }
 

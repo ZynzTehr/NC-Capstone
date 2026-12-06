@@ -39,7 +39,7 @@ export type ScreenDef = {
   canShow: (memory: Memory) => boolean
   Component: ComponentType
   /** From 64em the frame widens to the --wrap width for this screen's own wide layout. A screen without it keeps the
-   *  single 36rem column. Ticket 55 sets it on start here and on picture, enter and the sheet screens in later stages. */
+   *  single 36rem column. Ticket 55 sets it on start and the picture here, and on enter and the sheet screens in later stages. */
   wide?: true
 }
 /** Only built screens are in the registry. An id with no entry cannot be shown. */
@@ -71,6 +71,7 @@ export const screens: Registry = {
     title: 'Will my money last?',
     canShow: (memory) => toForecastInput(memory.session) !== null,
     Component: Money,
+    wide: true,
   },
   update: {
     id: 'update',

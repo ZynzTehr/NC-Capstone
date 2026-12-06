@@ -126,3 +126,39 @@
   color: var(--muted-ink);
   font-size: var(--text-label);
 }
+
+/* The mockup's panel, on screen only: a 2 pixel rule over it, rows parted by a dashed line, and serif figures. */
+@media screen {
+  .panel {
+    margin-top: var(--space-5);
+    padding-top: var(--space-3);
+    border-top: var(--edge-field) solid var(--ink);
+  }
+
+  .moneyRow {
+    padding: var(--space-2) 0;
+    border-bottom: var(--edge) dashed var(--rule);
+  }
+
+  .moneyRow dt {
+    font-weight: 600;
+  }
+
+  .lineFigure {
+    font-family: var(--serif);
+    font-size: 1.375rem;
+  }
+
+  .moneyFigure {
+    font-size: 1.75rem;
+  }
+
+  .covers {
+    margin-top: var(--space-2);
+  }
+
+  .ask {
+    margin-top: var(--space-4);
+    font-size: 0.9375rem;
+  }
+}

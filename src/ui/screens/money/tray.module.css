@@ -59,3 +59,79 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* The mockup's tray, on screen only: a 2 pixel rule over it, the money in serif figures, the usable total under its own
+   rule, and the costs in a fold whose chevron turns. */
+@media screen {
+  .tray {
+    padding-top: var(--space-3);
+    border-top: var(--edge-field) solid var(--ink);
+  }
+
+  .counted {
+    color: var(--muted-ink);
+    font-weight: 700;
+  }
+
+  .row {
+    padding: 0.3125rem 0;
+  }
+
+  .value {
+    font-size: 1.375rem;
+  }
+
+  .total {
+    margin-top: var(--space-1);
+    padding-top: var(--space-2);
+    border-top: var(--edge-field) solid var(--ink);
+  }
+
+  .total [data-projected] > strong,
+  .total [data-projected-dagger] {
+    font-size: 1.75rem;
+  }
+
+  .costs {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: var(--edge) dashed var(--rule);
+  }
+
+  .summary {
+    gap: var(--space-2);
+    list-style: none;
+  }
+
+  .summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The chevron: down while the fold is shut, up while it is open. */
+  .summary::after {
+    content: '';
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-left: auto;
+    border-right: 2.5px solid var(--ink);
+    border-bottom: 2.5px solid var(--ink);
+    transform: translateY(-3px) rotate(45deg);
+  }
+
+  .costs[open] > .summary::after {
+    transform: translateY(2px) rotate(-135deg);
+  }
+}
+
+@media screen and (min-width: 64em) {
+  .tray {
+    margin-top: 0.875rem;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .summary::after {
+    transition: transform 0.15s;
+  }
+}

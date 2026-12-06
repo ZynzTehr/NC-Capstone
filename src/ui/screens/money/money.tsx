@@ -1,9 +1,13 @@
 // src/ui/screens/money/money.tsx
 // The Will my money last? screen. It has no field. The calendar is a month grid of money left at the end of each day.
+// From 64em the screen is two columns, as in the redesign mockup (ticket 55): the lead and the calendar, then the
+// Assets tray and How long it lasts beside them, then every other section under the calendar. The three parts are in
+// that page order at every width, so the screen order and the Tab order follow the page.
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { timingRequestWords } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { SideGrid } from '../../parts/side-grid'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
@@ -19,9 +23,12 @@ const SHOW_LIST = 'Show as a list'
 const SHOW_CALENDAR = 'Show as a calendar'
 const DOES_NOT_FIT = 'Showing as a list because the calendar does not fit at this text size.'
 
-function FigureRow(props: { figure: PictureFigure }): ReactElement {
+/** A label and its figure. `poster` is the lead's first figure, the large serif figure of the mockup's headline, and
+ *  `lead` the lead's other figures, under their labels. */
+function FigureRow(props: { figure: PictureFigure; look?: 'poster' | 'lead' }): ReactElement {
+  const look = props.look === 'poster' ? ` ${styles.poster}` : props.look === 'lead' ? ` ${styles.leadRow}` : ''
   return (
-    <div className={styles.row}>
+    <div className={`${styles.row}${look}`}>
       <span className={styles.label}>{props.figure.label}</span>
       <ProjectedAmount money={props.figure.money} />
     </div>
@@ -89,10 +96,58 @@ function RequestsSection(props: { picture: MoneyPicture }): ReactElement | null 
   )
 }
 
-/** The part of the screen that depends on the calendar: it holds the chosen day and the way it is shown. No day is
- *  chosen when the picture opens, so the panel area opens on "How long it lasts". */
-function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string }): ReactElement {
-  const { picture, labelOf } = props
+/** The lead: the end figure as the poster, then the first short day or the line that says there is none, the help and
+ *  its button, and the pocket that runs short first, in that order; then the caveat. */
+function Lead(props: { picture: MoneyPicture }): ReactElement {
+  const { picture } = props
+  const navigate = useNavigate()
+  return (
+    <>
+      <div className={styles.lead}>
+        <FigureRow figure={picture.end} look="poster" />
+        {picture.firstShort === null ? (
+          picture.noShortLine === null ? null : (
+            <p className={styles.leadLine}>{picture.noShortLine}</p>
+          )
+        ) : (
+          <FigureRow figure={picture.firstShort} look="lead" />
+        )}
+        {picture.leadHelp === null ? null : <p className={styles.leadHelp}>{picture.leadHelp}</p>}
+        {picture.leadAction === null ? null : (
+          <button
+            type="button"
+            className={controls.primary}
+            onClick={() => navigate('enter', { editCost: picture.leadAction?.goes === 'cash' ? 'cash' : 'new' })}
+          >
+            {picture.leadAction.label}
+          </button>
+        )}
+        {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} look="lead" />}
+      </div>
+      {picture.caveat === null ? null : (
+        <p className={styles.caveat}>
+          {picture.caveat.map((line) => (
+            <span key={line} className={styles.caveatLine}>
+              {line}
+            </span>
+          ))}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** The part of the screen that depends on the calendar: it holds the chosen day and the way it is shown, and lays out
+ *  the three parts of the screen. No day is chosen when the picture opens, so the panel area opens on "How long it
+ *  lasts". */
+function Days(props: {
+  picture: MoneyPicture
+  labelOf: (id: string) => string
+  lead: ReactNode
+  tray: ReactNode
+  rest: ReactNode
+}): ReactElement {
+  const { picture, labelOf, lead, tray, rest } = props
   const navigate = useNavigate()
   const memory = useMemory()
   const held = memory.subject.day
@@ -129,57 +184,81 @@ function Days(props: { picture: MoneyPicture; labelOf: (id: string) => string })
     }
   })
 
+  const layout = (calendar: ReactNode, panelArea: ReactNode): ReactElement => (
+    <SideGrid
+      top={
+        <>
+          {lead}
+          {calendar}
+        </>
+      }
+      side={
+        <>
+          {tray}
+          {panelArea}
+        </>
+      }
+      rest={rest}
+      restClassName={styles.rest}
+    />
+  )
+
   if (picture.calendar === null) {
-    return (
+    return layout(
       <Section id="calendar" heading={picture.calendarHeading}>
-        {picture.placeholder === null ? null : <p>{picture.placeholder}</p>}
-      </Section>
+        {picture.placeholder === null ? null : <p className={styles.placeholder}>{picture.placeholder}</p>}
+      </Section>,
+      null,
     )
   }
-  return (
-    <>
-      <Section id="calendar" heading={picture.calendarHeading}>
+  return layout(
+    <section aria-labelledby="money-calendar" className={`${styles.section} ${styles.calendarCard}`}>
+      <div className={styles.calendarHead}>
+        <h2 id="money-calendar" className={styles.sectionHeading}>
+          {picture.calendarHeading}
+        </h2>
         {fits ? (
           <button type="button" className={controls.plain} onClick={() => setAsList(!asList)}>
             {asList ? SHOW_CALENDAR : SHOW_LIST}
           </button>
-        ) : (
-          <p ref={doesNotFit} tabIndex={-1}>
-            {DOES_NOT_FIT}
-          </p>
-        )}
-        {showList ? null : <Legend id={LEGEND_ID} lines={picture.legend} />}
-        <Calendar
-          picture={picture}
-          selected={panel?.date ?? null}
-          onSelect={setSelected}
-          onClear={() => setSelected(null)}
-          onFit={onFit}
-          hidden={showList}
-        />
-        {showList ? (
-          <DayList picture={picture} />
-        ) : (
-          <CalendarKey
-            pay={picture.calendar?.weeks.flat().some((cell) => cell.payExpected) ?? false}
-            backOnTrack={picture.calendar?.weeks.flat().some((cell) => cell.backOnTrack) ?? false}
-            monthly={calendarHasMonthly(picture.calendar)}
-          />
-        )}
-      </Section>
-      <DayPanelView
-        panel={panel}
+        ) : null}
+      </div>
+      {fits ? null : (
+        <p ref={doesNotFit} tabIndex={-1}>
+          {DOES_NOT_FIT}
+        </p>
+      )}
+      {showList ? null : <Legend id={LEGEND_ID} lines={picture.legend} />}
+      <Calendar
         picture={picture}
-        headingRef={howHeading}
-        asksForDay={!showList}
-        labelOf={labelOf}
-        onChoose={(costId) => navigate('enter', { day: panel?.date ?? null, editCost: costId })}
-        onBack={() => {
-          backToHeading.current = true
-          setSelected(null)
-        }}
+        selected={panel?.date ?? null}
+        onSelect={setSelected}
+        onClear={() => setSelected(null)}
+        onFit={onFit}
+        hidden={showList}
       />
-    </>
+      {showList ? (
+        <DayList picture={picture} />
+      ) : (
+        <CalendarKey
+          pay={picture.calendar?.weeks.flat().some((cell) => cell.payExpected) ?? false}
+          backOnTrack={picture.calendar?.weeks.flat().some((cell) => cell.backOnTrack) ?? false}
+          monthly={calendarHasMonthly(picture.calendar)}
+        />
+      )}
+    </section>,
+    <DayPanelView
+      panel={panel}
+      picture={picture}
+      headingRef={howHeading}
+      asksForDay={!showList}
+      labelOf={labelOf}
+      onChoose={(costId) => navigate('enter', { day: panel?.date ?? null, editCost: costId })}
+      onBack={() => {
+        backToHeading.current = true
+        setSelected(null)
+      }}
+    />,
   )
 }
 
@@ -196,97 +275,78 @@ export function Money(): ReactElement | null {
       {picture.fictionalNote === null ? null : <p className={styles.note}>{picture.fictionalNote}</p>}
       <p>{picture.planLine}</p>
 
-      <div className={styles.lead}>
-        <FigureRow figure={picture.end} />
-        {picture.firstShort === null ? (
-          picture.noShortLine === null ? null : (
-            <p>{picture.noShortLine}</p>
-          )
-        ) : (
-          <FigureRow figure={picture.firstShort} />
-        )}
-        {picture.leadHelp === null ? null : <p>{picture.leadHelp}</p>}
-        {picture.leadAction === null ? null : (
-          <button
-            type="button"
-            className={controls.choice}
-            onClick={() => navigate('enter', { editCost: picture.leadAction?.goes === 'cash' ? 'cash' : 'new' })}
-          >
-            {picture.leadAction.label}
-          </button>
-        )}
-        {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} />}
-      </div>
-      {picture.caveat === null ? null : (
-        <p className={styles.caveat}>
-          {picture.caveat.map((line) => (
-            <span key={line} className={styles.caveatLine}>
-              {line}
-            </span>
-          ))}
-        </p>
-      )}
+      <Days
+        picture={picture}
+        labelOf={labelOf}
+        lead={<Lead picture={picture} />}
+        tray={<Tray picture={picture} />}
+        rest={
+          <>
+            {picture.unresolved.length > 0 ? (
+              <Section id="unresolved" heading="Payment method unresolved">
+                <Lines items={picture.unresolved} />
+                <p>These costs are counted in the figures above. No pocket is shown to pay them yet.</p>
+              </Section>
+            ) : null}
 
-      <Days picture={picture} labelOf={labelOf} />
+            <Section id="pockets" heading={picture.pocketsHeading}>
+              {picture.pockets.map((pocket) => (
+                <FigureRow key={pocket.label} figure={pocket} />
+              ))}
+            </Section>
 
-      <Tray picture={picture} />
+            {picture.owedLater.length > 0 ? (
+              <Section id="owed" heading="Owed later">
+                <Lines items={picture.owedLater} />
+              </Section>
+            ) : null}
 
-      {picture.unresolved.length > 0 ? (
-        <Section id="unresolved" heading="Payment method unresolved">
-          <Lines items={picture.unresolved} />
-          <p>These costs are counted in the figures above. No pocket is shown to pay them yet.</p>
-        </Section>
-      ) : null}
+            {picture.unscheduled.length > 0 ? (
+              <Section id="undated" heading="No date yet">
+                <Lines items={picture.unscheduled} />
+              </Section>
+            ) : null}
 
-      <Section id="pockets" heading={picture.pocketsHeading}>
-        {picture.pockets.map((pocket) => (
-          <FigureRow key={pocket.label} figure={pocket} />
-        ))}
-      </Section>
+            <RequestsSection picture={picture} />
 
-      {picture.owedLater.length > 0 ? (
-        <Section id="owed" heading="Owed later">
-          <Lines items={picture.owedLater} />
-        </Section>
-      ) : null}
+            <Section id="pay" heading="Expected pay, not counted">
+              <Lines items={picture.pay} />
+              <p>Expected pay is not in any figure on this page.</p>
+            </Section>
 
-      {picture.unscheduled.length > 0 ? (
-        <Section id="undated" heading="No date yet">
-          <Lines items={picture.unscheduled} />
-        </Section>
-      ) : null}
+            <FoodHelpSection />
 
-      <RequestsSection picture={picture} />
-
-      <Section id="pay" heading="Expected pay, not counted">
-        <Lines items={picture.pay} />
-        <p>Expected pay is not in any figure on this page.</p>
-      </Section>
-
-      <FoodHelpSection />
-
-      <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
-        My week sheet
-      </button>
-      <button
-        type="button"
-        className={controls.plain}
-        onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
-      >
-        Print a blank week sheet
-      </button>
-      <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('update')}>
-        Update from today
-      </button>
-      <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('record')}>
-        Record what happened
-      </button>
-      <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
-        Change my money and costs
-      </button>
-      <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-        Back to start
-      </button>
+            <div className={styles.actions} data-picture-actions="">
+              <div className={styles.actionRow}>
+                <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
+                  My week sheet
+                </button>
+                <button
+                  type="button"
+                  className={controls.plain}
+                  onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
+                >
+                  Print a blank week sheet
+                </button>
+              </div>
+              <div className={styles.linkRow}>
+                <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('update')}>
+                  Update from today
+                </button>
+                <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('record')}>
+                  Record what happened
+                </button>
+                <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+                  Change my money and costs
+                </button>
+                <button type="button" className={controls.plain} onClick={() => navigate('start')}>
+                  Back to start
+                </button>
+              </div>
+            </div>
+          </>
+        }
+      />
     </>
   )
 }

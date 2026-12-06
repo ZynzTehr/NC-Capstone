@@ -108,7 +108,22 @@ export const test = guarded.extend<{ a11y: A11y }>({
             if (!shown.has(element)) continue
             const style = getComputedStyle(element)
             if ((style.position === 'fixed' || style.position === 'sticky') && !element.matches('dialog[open]')) {
-              fixed.push(element.tagName.toLowerCase())
+              // One exception (ticket 55, ruling 1): the marked side column may be sticky from 64em, while it is no
+              // taller than the window and no control outside it lies under it. Fixed stays banned everywhere.
+              const rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+              const side = element.getBoundingClientRect()
+              const covers = [...document.querySelectorAll(selector)].some((control) => {
+                if (element.contains(control) || !shown.has(control)) return false
+                const box = control.getBoundingClientRect()
+                return box.left < side.right && box.right > side.left && box.top < side.bottom && box.bottom > side.top
+              })
+              const allowed =
+                style.position === 'sticky' &&
+                element.matches('[data-side-column]') &&
+                document.documentElement.clientWidth >= 64 * rootPx &&
+                side.height <= document.documentElement.clientHeight &&
+                !covers
+              if (!allowed) fixed.push(element.tagName.toLowerCase())
             }
             const tag = element.tagName.toLowerCase()
             const text = (element.textContent ?? '').trim()

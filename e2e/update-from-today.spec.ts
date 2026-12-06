@@ -212,11 +212,9 @@ test('V0 the button is on every picture and not on Start, and it opens the scree
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   const button = page.getByRole('button', { name: 'Update from today', exact: true })
   await expect(button).toBeVisible()
-  // The button comes directly after Print a blank week sheet.
-  const next = await page
-    .getByRole('button', { name: 'Print a blank week sheet', exact: true })
-    .evaluate((element) => element.nextElementSibling?.textContent ?? '')
-  expect(next).toBe('Update from today')
+  // The button comes directly after Print a blank week sheet, among the ways on at the foot of the picture.
+  const ways = await page.locator('[data-picture-actions] button').allTextContents()
+  expect(ways[ways.indexOf('Print a blank week sheet') + 1]).toBe('Update from today')
   await button.click()
   await expect(heading(page, 'Update from today')).toBeFocused()
   await expect(page).toHaveTitle(`Update from today - ${name}`)

@@ -5,10 +5,12 @@
   margin: 0 calc(-1 * var(--space-4));
 }
 
+/* The copy laid out while the list shows: as wide as the shown calendar, the card's padding box below 64em. */
 .measuring {
   position: absolute;
   left: 0;
   right: 0;
+  margin: 0;
   visibility: hidden;
   pointer-events: none;
 }
@@ -86,7 +88,10 @@
   border: 5px double var(--ink);
 }
 
+/* The chosen day's date is underlined. The date is painted above the figure under it, so the figure's card-coloured
+   ground never covers the underline. */
 .selected .date {
+  position: relative;
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 2px;
@@ -187,6 +192,99 @@
   white-space: nowrap;
 }
 
+/* The pencil ring of the first short day (calendar.tsx, Ring). Below 64em and on paper it goes round the date: a loop
+   as wide as the cell, or 4em when the cell is wider, from 1.5 pixels under the cell's top to 4 pixels under the date
+   line, with the chosen day's underline inside it. The date then keeps 6 pixels clear above whatever follows it, and the
+   cell gives up its bottom padding to make room, so the day keeps its height. The cell does not clip the ring, which
+   may run onto its own border. The hatch, the double border and the word short stay; the ring is added on top. */
+.firstShort .inner {
+  position: relative;
+  padding-bottom: 0;
+  overflow: visible;
+}
+
+.firstShort .date {
+  margin-bottom: 6px;
+}
+
+.ringDate,
+.ringFigure {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ringDate {
+  top: 1.5px;
+  right: 0;
+  left: 0;
+  width: min(100%, 4em);
+  height: calc(1.1em + 7.5px);
+  margin: 0 auto;
+}
+
+.ringFigure {
+  display: none;
+}
+
+/* A first short day that is also the back-on-track day: its date is the back-on-track ring's pill, so the pencil loop is
+   drawn from the pill's own box, 3.5 pixels outside the pill's 3 pixel edge all round, and clears that ring. The pill
+   sits 5 pixels lower and keeps 7 pixels below it, so the loop stays inside the day and clear of what follows the date. */
+.ringPill {
+  position: absolute;
+  top: calc(-3px - 3.5px);
+  left: calc(-3px - 3.5px);
+  width: calc(100% + 2 * (3px + 3.5px));
+  height: calc(100% + 2 * (3px + 3.5px));
+  overflow: visible;
+  pointer-events: none;
+}
+
+@media not screen and (min-width: 64em) {
+  .firstShort.hasRing .date {
+    position: relative;
+    margin-top: 2px;
+    margin-bottom: 7px;
+  }
+}
+
+/* From 64em the ring goes round the figure, as in the mockup: a loop as wide as the cell, from 1.5 pixels above the
+   figure to 1.5 pixels below it. */
+@media screen and (min-width: 64em) {
+  .ringDate,
+  .ringPill {
+    display: none;
+  }
+
+  .ringFigure {
+    display: block;
+    top: -1.5px;
+    left: 0;
+    width: 100%;
+    height: calc(100% + 3px);
+  }
+
+  /* The figure takes the cell's width less 5 pixels at each side, so a figure that would run close to the cell's
+     edges wraps inside the ring instead. */
+  .firstShort .figure {
+    position: relative;
+    align-self: stretch;
+    padding: 0 5px;
+  }
+
+  .firstShort .rule + .middle {
+    margin-top: 3px;
+  }
+}
+
+.ringPath {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
 /* The line between the label and the figure. */
 .rule {
   display: block;
@@ -216,6 +314,15 @@
   font-size: var(--text-label);
 }
 
+/* On screen the key is the mockup's: smaller type in the soft ink. */
+@media screen {
+  .key {
+    gap: var(--space-2) 1.125rem;
+    color: var(--muted-ink);
+    font-size: 0.9375rem;
+  }
+}
+
 .key li {
   display: flex;
   align-items: center;
@@ -237,9 +344,20 @@
 }
 
 .swatch.firstShort {
+  position: relative;
+  margin: 0 var(--space-1);
   background: var(--hatch), var(--hatch-fill);
   border: 5px double var(--ink);
   outline: 0;
+}
+
+/* The key's pencil ring, round the swatch of the first short day, as round the day itself. */
+.swatch.firstShort::after {
+  content: '';
+  position: absolute;
+  inset: -9px -10px;
+  border: 2px solid var(--pencil);
+  border-radius: 50%;
 }
 
 .swatch.pay {
@@ -372,6 +490,15 @@
   text-align: center;
 }
 
+/* On screen the range is the mockup's serif line over a 2 pixel rule. */
+@media screen {
+  .range {
+    border-bottom-width: var(--edge-field);
+    font-family: var(--serif);
+    font-size: 1.125rem;
+  }
+}
+
 /* The month bar: one button for each month the calendar covers. The chosen month has a thick Ink border and an underline,
    so that it does not depend on colour. The buttons wrap, so that nothing scrolls sideways. */
 .bar {
@@ -417,4 +544,114 @@
   overflow: hidden;
   visibility: hidden;
   pointer-events: none;
+}
+
+/* From 64em the calendar sits inside its card's padding, not across the page's gutters, so the lines above and below
+   the grid lose the gutter they had to keep. */
+@media screen and (min-width: 64em) {
+  .wrapper {
+    margin: 0;
+  }
+
+  /* Inside the card's padding, as the shown calendar is (money.module.css, .calendarCard). */
+  .measuring {
+    left: 1.125rem;
+    right: 1.125rem;
+  }
+
+  .caption,
+  .range {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .monthHead,
+  .summary,
+  .bar {
+    margin-right: 0;
+    margin-left: 0;
+  }
+}
+
+/* The days ink in when a month's grid first appears, row by row and left to right, and the ring then draws itself round
+   the first short day, as in the mockup. Only on screen and only when the person has not asked for less motion. A grid
+   has at most six weeks, so the stagger reaches at most 42 days. A grid that stays on the page does not ink in again:
+   choosing a day or showing the list changes no animation. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .table[data-month-grid] tbody td {
+    animation: ink-in 0.15s ease-out both;
+    animation-delay: calc(var(--week, 0) * 98ms + var(--weekday, 0) * 14ms);
+  }
+
+  .ringPath {
+    stroke-dasharray: 1;
+    animation: ring-draw 0.4s ease-out both;
+    animation-delay: calc(var(--week, 0) * 98ms + var(--weekday, 0) * 14ms + 150ms);
+  }
+
+  .table tbody tr:nth-child(2) {
+    --week: 1;
+  }
+
+  .table tbody tr:nth-child(3) {
+    --week: 2;
+  }
+
+  .table tbody tr:nth-child(4) {
+    --week: 3;
+  }
+
+  .table tbody tr:nth-child(5) {
+    --week: 4;
+  }
+
+  .table tbody tr:nth-child(6) {
+    --week: 5;
+  }
+
+  .table tbody td:nth-child(2) {
+    --weekday: 1;
+  }
+
+  .table tbody td:nth-child(3) {
+    --weekday: 2;
+  }
+
+  .table tbody td:nth-child(4) {
+    --weekday: 3;
+  }
+
+  .table tbody td:nth-child(5) {
+    --weekday: 4;
+  }
+
+  .table tbody td:nth-child(6) {
+    --weekday: 5;
+  }
+
+  .table tbody td:nth-child(7) {
+    --weekday: 6;
+  }
+}
+
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
 }

@@ -1,5 +1,6 @@
 // src/ui/screens/money/tray.tsx
-// Assets: the money counted and the costs, in one block. How long it lasts is in the panel area beside the calendar.
+// Assets: the money counted and the costs, in one block. From 64em it heads the side column, and How long it lasts or
+// the chosen day comes after it.
 import type { ReactElement } from 'react'
 import { howLongCarriedHeadingOfText } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
@@ -43,7 +44,7 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
         <p key={line}>{line}</p>
       ))}
       {picture.withdrawalsNotCounted.length > 0 ? <Lines items={picture.withdrawalsNotCounted} /> : null}
-      <div className={styles.row}>
+      <div className={`${styles.row} ${styles.total}`}>
         <span className={styles.label}>Usable total</span>
         {tray.usableDagger ? (
           <DaggerFigure money={picture.usableTotal} />
