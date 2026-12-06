@@ -9,6 +9,7 @@ import moneyCss from '../parts/money-field.module.css?raw'
 import optionCss from '../parts/option-row.module.css?raw'
 import statusCss from '../parts/status-choice.module.css?raw'
 import guidedCss from '../screens/guided/guided.module.css?raw'
+import startCss from '../screens/start/start.module.css?raw'
 import frameCss from '../shell/frame.module.css?raw'
 import baseCss from './base.css?raw'
 
@@ -19,6 +20,7 @@ const SHEETS: Record<string, string> = {
   'money-field.module.css': moneyCss,
   'field-error.module.css': fieldErrorCss,
   'frame.module.css': frameCss,
+  'start.module.css': startCss,
   'base.css': baseCss,
 }
 

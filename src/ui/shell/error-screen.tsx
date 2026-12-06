@@ -50,7 +50,7 @@ export function ErrorScreen(props: { reset: () => void }): ReactElement {
   }, [])
 
   return (
-    <Frame foot={false}>
+    <Frame error>
       <ScreenHeading>Something went wrong on this screen</ScreenHeading>
       <p>Your work is still in this tab.</p>
       <h2 className={styles.returnHeading}>My return values</h2>

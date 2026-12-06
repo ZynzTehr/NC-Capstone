@@ -6,8 +6,9 @@
   text-align: left;
 }
 
-/* The site header: a bar across the page with a rule under it. Its content keeps the column's width, so the name starts
-   where the screen starts. */
+/* The top bar: a bar across the page with a rule under it, holding the banner (the logo and the name) and, beside it, the
+   tabs. Its content keeps the column's width, so the name starts where the screen starts. The row wraps, so on a phone
+   the tabs go under the name; there is no menu button. */
 .top {
   border-bottom: var(--edge) solid var(--rule);
   background: var(--header-fill);
@@ -20,6 +21,14 @@
 }
 
 .top .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+}
+
+.banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -78,6 +87,37 @@
   letter-spacing: 0.03em;
 }
 
+/* The tabs: pills in the soft ink, the current one filled with Ink. Each is at least 44 by 44, taller than the mockup's
+   38 pixel pills. Below 64em they take the mockup's phone size, so the four fit one row at 360 wide. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tab {
+  justify-content: center;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tab:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.tab[aria-current='page'],
+.tab[aria-current='page']:hover {
+  background: var(--ink);
+  color: var(--on-action);
+}
+
 /* The foot: a rule across the page, then the links in a wrapping row in the mockup's smaller muted type. */
 .foot {
   margin-top: var(--space-6);
@@ -103,19 +143,37 @@
   }
 }
 
-/* The guided start's column, from 64em: its heading, box and foot links up to 72rem wide, centred. Other screens keep the
-   measure. The unit is em, so 200 percent text returns to the narrow column. Its heading keeps the mockup's smaller size. */
-.wide h1 {
+/* A wide screen's column, from 64em: the bar, the screen and the foot links up to the --wrap width (72rem), centred, with
+   the mockup's 2rem gutter at each side. The screen is flagged in the registry. Other screens keep the measure. The unit
+   is em, so 200 percent text returns to the narrow column. */
+@media screen and (min-width: 64em) {
+  .wide {
+    max-width: var(--wrap);
+    padding-right: var(--space-6);
+    padding-left: var(--space-6);
+  }
+  /* The top bar is the wide bar on every screen, as the mockup draws it, so the name never moves when the screen
+     changes and the name and the tabs share one row. The screen and the foot keep their own column. */
+  .top .bar {
+    max-width: var(--wrap);
+    padding-right: var(--space-6);
+    padding-left: var(--space-6);
+  }
+  .tab {
+    padding: 0 var(--space-3);
+    font-size: var(--text-label);
+  }
+}
+
+/* The guided start's heading keeps the mockup's smaller size, and from 64em sits closer to the bar. */
+.guided h1 {
   font-size: 2.125rem;
 }
 @media screen and (min-width: 64em) {
-  .wide {
-    max-width: 72rem;
-  }
-  .wide {
+  .guided {
     padding-top: var(--space-3);
   }
-  .wide h1 {
+  .guided h1 {
     margin-bottom: var(--space-3);
   }
 }

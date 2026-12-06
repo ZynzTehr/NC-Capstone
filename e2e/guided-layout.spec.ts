@@ -538,7 +538,7 @@ test('GL9 from 64em the guided column is up to 72rem wide and centred, and Enter
   for (const size of SIZES) {
     await page.setViewportSize(size)
     const main = await boxOf(page.locator('main'))
-    const expected = Math.min(size.width, 72 * 16) - 32 // the column is up to 72rem with 1rem of padding on each side
+    const expected = Math.min(size.width, 72 * 16) - 64 // the column is up to 72rem with 2rem of padding on each side
     expect(Math.abs(main.width - expected), `${size.width} wide`).toBeLessThanOrEqual(1)
     expect(Math.abs(main.x + main.width / 2 - size.width / 2), `${size.width} wide: centred`).toBeLessThanOrEqual(1)
     const foot = await boxOf(page.getByRole('button', { name: 'Blank sheet to print', exact: true }))
@@ -546,7 +546,7 @@ test('GL9 from 64em the guided column is up to 72rem wide and centred, and Enter
   }
   // The demonstration line starts where the links above it start.
   const notice = await boxOf(page.locator('#demonstration-notice'))
-  expect(Math.abs(notice.x + 16 - (await boxOf(page.locator('main'))).x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(notice.x + 32 - (await boxOf(page.locator('main'))).x)).toBeLessThanOrEqual(1)
   await page.setViewportSize({ width: 1440, height: 900 })
   await press(page, 'Skip to entering my money')
   await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()

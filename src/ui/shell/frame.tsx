@@ -5,9 +5,10 @@ import { isEmptySession } from '../../packages/domain'
 import controls from '../parts/controls.module.css'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
-import { useMemory, type Memory, type Subject } from './memory'
+import { useEntryDraft, useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
 import { screens, type ScreenId } from './screens'
+import { currentTab, tabTarget, visibleTabs } from './tabs'
 
 type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject>; needsWork?: true }
 
@@ -35,32 +36,65 @@ function Logo(): ReactElement {
   )
 }
 
-/** The site header, the main region and the foot. The error screen leaves the foot out. */
-export function Frame(props: { children: ReactNode; foot: boolean }): ReactElement {
+/** The tabs of the top bar, in a nav element beside the banner. A tab whose screen cannot show is left out, and the
+ *  tab of the current screen, or of the screen it opens from, is marked as the current page. */
+function Tabs(): ReactElement {
   const memory = useMemory()
   const navigate = useNavigate()
   const screen = useScreen()
-  const actions = props.foot ? footActions.filter((action) => shown(action, memory)) : []
+  const enterDraft = useEntryDraft()
+  const current = currentTab(screen)
+  const tabs = visibleTabs(memory, screens, enterDraft.read() !== null)
+  return (
+    <nav aria-label="Screens" className={styles.tabs}>
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          className={styles.tab}
+          aria-current={tab.id === current ? 'page' : undefined}
+          onClick={() => navigate(tabTarget(tab.id, memory.session, screens, enterDraft.read() !== null, screen))}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+/** The top bar, the main region and the foot. The error screen leaves out the tabs and the foot, and keeps the single
+ *  column. */
+export function Frame(props: { children: ReactNode; error?: true }): ReactElement {
+  const memory = useMemory()
+  const navigate = useNavigate()
+  const screen = useScreen()
+  const error = props.error === true
+  const actions = error ? [] : footActions.filter((action) => shown(action, memory))
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
-  const wide = screen === 'guided' ? ` ${styles.wide}` : ''
+  const isWide = !error && screens[screen]?.wide === true
+  const wide = isWide ? ` ${styles.wide}` : ''
+  const guided = !error && screen === 'guided' ? ` ${styles.guided}` : ''
   return (
     <>
-      <header className={`${styles.top} screen-only`}>
+      <div className={`${styles.top} screen-only`}>
         <div className={`${styles.bar}${wide}`}>
-          <span className={styles.brand}>
-            <Logo />
-            {name}
-          </span>
-          {memory.session.fictional === null ? null : (
-            <>
-              {' '}
-              <span className={styles.tag}>FICTIONAL</span>
-            </>
-          )}
+          <header className={styles.banner}>
+            <span className={styles.brand}>
+              <Logo />
+              {name}
+            </span>
+            {memory.session.fictional === null ? null : (
+              <>
+                {' '}
+                <span className={styles.tag}>FICTIONAL</span>
+              </>
+            )}
+          </header>
+          {error ? null : <Tabs />}
         </div>
-      </header>
-      <div className={`${styles.column}${wide}`} data-wide={screen === 'guided' ? '' : undefined}>
+      </div>
+      <div className={`${styles.column}${wide}${guided}`} data-wide={isWide ? '' : undefined}>
         <main>
           {memory.session.fictional === null || screen === 'sheet' || screen === 'copy' ? null : (
             <p className="print-only">FICTIONAL</p>

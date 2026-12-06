@@ -310,8 +310,9 @@ test('F12 a second example replaces the first with no question', async ({ page, 
   await load(page, 'Renee')
   await expect(rowOf(page, 'Cash')).toContainText('$150')
   await expect(rowOf(page, DANA_END)).toContainText('−$30 short')
-  // Dana's Food cost is gone. The food help section's own lines (Food help, Food banks) are not that cost.
-  await expect(page.getByText(/^Food(?!\s(?:help|banks))/)).toHaveCount(0)
+  // Dana's Food cost is gone. The food help section's own lines (Food help, Food banks) are not that cost, and nor is
+  // the top bar's Food tab, so the screen is read.
+  await expect(page.locator('main').getByText(/^Food(?!\s(?:help|banks))/)).toHaveCount(0)
   expect(dialogs).toEqual([])
 })
 

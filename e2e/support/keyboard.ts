@@ -129,9 +129,12 @@ export async function enterTo(page: Page, heading: string, title: string): Promi
 }
 
 /** Focuses the main heading, then presses Tab until the focused element is the button named About and limits or is
- *  body, or 150 presses pass. A press that leaves focus on the same element (the parts of a date box) is not a stop. */
-export async function walkStops(page: Page): Promise<Stop[]> {
-  await page.locator('main h1').focus()
+ *  body, or 150 presses pass. A press that leaves focus on the same element (the parts of a date box) is not a stop.
+ *  With `from: 'top'` it starts instead from a click on the top left corner of the page, the bar's empty edge, so the
+ *  walk passes the tabs before the screen. */
+export async function walkStops(page: Page, options: { from?: 'heading' | 'top' } = {}): Promise<Stop[]> {
+  if (options.from === 'top') await page.mouse.click(1, 1)
+  else await page.locator('main h1').focus()
   await read(page)
   const stops: Stop[] = []
   for (let press = 0; press < 150; press += 1) {
@@ -145,13 +148,18 @@ export async function walkStops(page: Page): Promise<Stop[]> {
 }
 
 /** The names, in document order, of every visible, enabled link, button, field and summary a person can reach with Tab,
- *  each radio group once (its checked radio, or its first). */
-export async function domStops(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+ *  each radio group once (its checked radio, or its first). By default it lists the stops after the main heading, where
+ *  `walkStops` starts; with `from: 'top'` it lists every stop of the page, the tabs first. */
+export async function domStops(page: Page, options: { from?: 'heading' | 'top' } = {}): Promise<string[]> {
+  return page.evaluate((from) => {
     const selector = 'a[href], button, input, select, textarea, summary, [tabindex]'
     const names: string[] = []
     const groups = new Set<string>()
+    const heading = from === 'top' ? null : document.querySelector('main h1')
     for (const element of document.querySelectorAll(selector)) {
+      if (heading !== null && (heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) {
+        continue
+      }
       if (element.getAttribute('tabindex') === '-1') continue
       if (element.getClientRects().length === 0 || getComputedStyle(element).visibility === 'hidden') continue
       if (
@@ -184,5 +192,5 @@ export async function domStops(page: Page): Promise<string[]> {
       names.push(label)
     }
     return names
-  })
+  }, options.from ?? 'heading')
 }

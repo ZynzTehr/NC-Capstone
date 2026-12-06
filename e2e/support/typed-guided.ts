@@ -15,9 +15,12 @@ export const progress = (page: Page) => page.locator('main output').first()
 export const panel = (page: Page, name: string): Locator => page.getByRole('group', { name, exact: true }).first()
 
 const escape = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** The button of an option, whether or not it says it has answers. */
+/** The button of an option, whether or not it says it has answers. It is looked for in main, so the top bar's Food tab
+ *  is not taken for the Food option. */
 export const option = (page: Page, label: string): Locator =>
-  page.getByRole('button', { name: new RegExp(`^${escape(label)}(\\s*has answers)?(\\s*Needs a change)?$`) })
+  page
+    .locator('main')
+    .getByRole('button', { name: new RegExp(`^${escape(label)}(\\s*has answers)?(\\s*Needs a change)?$`) })
 /** Presses an option open. Pressing the one that is open would close it, so it is pressed only when it is closed. */
 export async function openOption(page: Page, label: string): Promise<void> {
   if ((await option(page, label).getAttribute('aria-expanded')) !== 'true') await option(page, label).click()

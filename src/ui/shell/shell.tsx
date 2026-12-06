@@ -122,7 +122,7 @@ function ShellBody(): ReactElement {
   return (
     <NavigatorContext value={navigator}>
       <ErrorBoundary resetKey={view.serial} Fallback={ErrorScreen}>
-        <Frame foot>
+        <Frame>
           <CurrentScreen serial={view.serial} />
           <ScreenEffects title={title} serial={view.serial} />
         </Frame>

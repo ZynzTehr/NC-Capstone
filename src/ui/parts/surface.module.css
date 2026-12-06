@@ -1,0 +1,31 @@
+/* src/ui/parts/surface.module.css */
+/* The four surfaces of the redesign mockup (ticket 55), one radius and one shadow for all of them. A screen puts one of
+   these classes on a wrapper and keeps its own spacing. The edges are decoration: a control inside keeps its own edge. */
+
+/* A plain card: the card fill with a light rule round it. */
+.card {
+  border: var(--edge-card) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* An ink card: the card fill with an Ink edge. */
+.inkCard {
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* A raised card: an ink card with the offset Ink shadow under it. */
+.raised {
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+/* A panel with a rule across its top and no box. */
+.panel {
+  padding-top: var(--space-4);
+  border-top: var(--edge-field) solid var(--ink);
+}

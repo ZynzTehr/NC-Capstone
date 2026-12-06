@@ -560,6 +560,30 @@ test('K2 the walk of the error screen ends at the end of the document', async ({
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
 })
 
+test('K2b from the top of the page the walk passes the four tabs, then the screen, then the foot, in document order', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('K2b walks the stops, and the sweeps check the cells')
+  await z1(page)
+  const walked = await walkStops(page, { from: 'top' })
+  const names = walked.map((stop) => stop.name)
+  expect(names).toEqual(await domStops(page, { from: 'top' }))
+  expect(names.slice(0, 4)).toEqual(['Enter', 'Calendar', 'Week sheet', 'Food'])
+  expect(names.slice(4)).toEqual(await domStops(page))
+  expect(walked.filter((stop) => !stop.ring)).toEqual([])
+  expect(walked.at(-1)?.name).toBe('About and limits')
+  await expect(page.locator('nav [aria-current="page"]')).toHaveText('Calendar')
+})
+
+test('K2c the error screen has no tabs', async ({ page, a11y }) => {
+  a11y.notApplicable('K2c reads the bar, and T-M checks the cell')
+  await z1(page)
+  await breakScreen(page)
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  expect(await domStops(page, { from: 'top' })).toEqual(await domStops(page))
+})
+
 test('K3 backwards on the picture is the forward list reversed, each stop with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K3 walks the picture, which J2 and the sweeps check')
   await z1(page)

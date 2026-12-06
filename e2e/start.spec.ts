@@ -24,6 +24,13 @@ const markPage = (page: Page) =>
   })
 const mark = (page: Page) => page.evaluate(() => Reflect.get(window, 'mark') as unknown)
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Screens' })
+const tab = (page: Page, label: string) => tabs(page).getByRole('button', { name: label, exact: true })
+const box = async (page: Page, selector: string) => {
+  const found = await page.locator(selector).first().boundingBox()
+  if (found === null) throw new Error(`${selector} has no box`)
+  return found
+}
 
 /** Presses Tab until the control with this label has focus. */
 async function pressTab(page: Page): Promise<void> {
@@ -120,6 +127,8 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
     'Try a fictional example',
     'Print a blank week sheet',
   ])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Food'])
+  await expect(page.locator('[aria-current]')).toHaveCount(0)
   expect(page.url()).toBe(ORIGIN)
   expect(await entryState(page)).toEqual({ app: true, screen: 'start', load: expect.stringMatching(HEX16) })
   await expect(page.locator('body')).toBeFocused()
@@ -329,6 +338,8 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   await page.goto('/')
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await expect(page.getByRole('button')).toHaveText([
+    'Enter',
+    'Food',
     'Work on my money',
     'Start food assistance',
     'Continue my work',
@@ -338,6 +349,8 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'About and limits',
   ])
   for (const [label, title] of [
+    ['Enter', 'A few questions first'],
+    ['Food', 'Choose my assistance route'],
     ['Work on my money', 'A few questions first'],
     ['Start food assistance', 'Choose my assistance route'],
     ['Continue my work', 'Continue my work'],
@@ -354,7 +367,13 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   }
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
-  await expect(page.getByRole('button')).toHaveText(['Back to start', 'Blank sheet to print', 'About and limits'])
+  await expect(page.getByRole('button')).toHaveText([
+    'Enter',
+    'Food',
+    'Back to start',
+    'Blank sheet to print',
+    'About and limits',
+  ])
   await pressTab(page)
   await page.keyboard.press('Enter')
   await expect(heading(page, 'What do you need today?')).toBeFocused()
@@ -402,4 +421,250 @@ test('a screen change scrolls the window to the top', async ({ page, a11y }) => 
   await page.keyboard.press('Enter')
   await expect(heading(page, 'About and limits')).toBeFocused()
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('S19 with nothing held Enter opens the guided start and Food the route chooser, each marked as the current page', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('S19 repeats the guided start and the route chooser, which their suites check')
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(tab(page, 'Calendar')).toHaveCount(0)
+  await expect(tab(page, 'Week sheet')).toHaveCount(0)
+  const before = await entryCount(page)
+  await tab(page, 'Enter').click()
+  await expect(heading(page, 'A few questions first')).toBeFocused()
+  await expect(tab(page, 'Enter')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('[aria-current]')).toHaveCount(1)
+  expect(await entryCount(page)).toBe(before + 1)
+  expect(await field(page, 'screen')).toBe('guided')
+  await tab(page, 'Food').click()
+  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(tab(page, 'Food')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('[aria-current]')).toHaveCount(1)
+  expect(page.url()).toBe(ORIGIN)
+  await page.goBack()
+  await expect(heading(page, 'A few questions first')).toBeFocused()
+})
+
+test('S20 with a money picture held every tab shows and opens its screen, and the current one is marked', async ({
+  page,
+  a11y,
+}) => {
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Calendar', 'Week sheet', 'Food'])
+  await expect(tab(page, 'Calendar')).toHaveAttribute('aria-current', 'page')
+  await tab(page, 'Week sheet').click()
+  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await expect(tab(page, 'Week sheet')).toHaveAttribute('aria-current', 'page')
+  await tab(page, 'Enter').click()
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(tab(page, 'Enter')).toHaveAttribute('aria-current', 'page')
+  await tab(page, 'Calendar').click()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await page.getByRole('button', { name: 'Back to start', exact: true }).click()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(page.locator('[aria-current]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toBeVisible()
+  await a11y.check('start/fictional')
+})
+
+test('S21 the tabs sit outside the banner and before main, and Tab from the top passes them, then the screen, then the foot', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('S21 walks the stops of Start, which S1 checks')
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(page.getByRole('banner')).toHaveText(name)
+  await expect(page.locator('header nav')).toHaveCount(0)
+  expect(
+    await page.evaluate(() => {
+      const nav = document.querySelector('nav')
+      const main = document.querySelector('main')
+      return (
+        nav !== null && main !== null && (nav.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      )
+    }),
+  ).toBe(true)
+  const stops: string[] = []
+  for (let step = 0; step < 9; step += 1) {
+    await pressTab(page)
+    stops.push(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))
+  }
+  expect(stops).toEqual([
+    'Enter',
+    'Food',
+    'Work on my money',
+    'Start food assistance',
+    'Continue my work',
+    'Try a fictional example',
+    'Print a blank week sheet',
+    'Blank sheet to print',
+    'About and limits',
+  ])
+})
+
+test('S22 at 320 wide the tabs wrap under the name, each 44 high, with no sideways scroll', async ({ page, a11y }) => {
+  a11y.notApplicable('S22 measures the bar itself; S1 checks Start at 320')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  const brand = await box(page, 'header')
+  for (const label of ['Enter', 'Calendar', 'Week sheet', 'Food']) {
+    const found = await tab(page, label).boundingBox()
+    expect(found?.height, label).toBeGreaterThanOrEqual(44)
+    expect(found?.width, label).toBeGreaterThanOrEqual(44)
+    expect(found?.y ?? 0, `${label} is under the name`).toBeGreaterThanOrEqual(brand.y + brand.height - 1)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+})
+
+test('S23 Start is one column below 64em, and from 64em the frame is wide and the two doors sit side by side', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('S23 measures the layout; S1 checks Start at 320 and 1280')
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  const doors = page.locator('main li').filter({ has: page.getByRole('heading', { level: 2 }) })
+  await expect(doors.getByRole('button')).toHaveText(['Work on my money', 'Start food assistance'])
+  for (const width of [360, 1023]) {
+    await page.setViewportSize({ width, height: 800 })
+    const main = await box(page, 'main')
+    expect(main.width, `${width} wide`).toBeLessThanOrEqual(36 * 16)
+    const [first, second] = [await doors.nth(0).boundingBox(), await doors.nth(1).boundingBox()]
+    expect(second?.y ?? 0, `${width} wide: the doors are stacked`).toBeGreaterThan(
+      (first?.y ?? 0) + (first?.height ?? 0),
+    )
+  }
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const main = await box(page, 'main')
+    // The column is up to 72rem with 2rem of padding on each side, the mockup's gutter above a phone.
+    expect(Math.abs(main.width - (Math.min(width, 72 * 16) - 64)), `${width} wide`).toBeLessThanOrEqual(1)
+    expect(main.x, `${width} wide: the gutter`).toBeGreaterThanOrEqual(32 - 1)
+    const brand = await box(page, 'header')
+    expect(Math.abs(brand.x - main.x), `${width} wide: the name starts where the screen starts`).toBeLessThanOrEqual(1)
+    const [first, second] = [await doors.nth(0).boundingBox(), await doors.nth(1).boundingBox()]
+    expect(Math.abs((second?.y ?? 0) - (first?.y ?? 0)), `${width} wide: the doors share a row`).toBeLessThanOrEqual(1)
+    expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + (first?.width ?? 0))
+  }
+  // The whole door opens its entry: a click on its picture, away from the label, opens the guided start.
+  const art = await box(page, 'main li [aria-hidden="true"]')
+  await page.mouse.click(art.x + art.width / 2, art.y + art.height / 2)
+  await expect(heading(page, 'A few questions first')).toBeFocused()
+  // The route chooser, a screen with no wide layout, keeps the single column at 1280.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  const onStart = await box(page, 'header')
+  await tab(page, 'Food').click()
+  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  expect((await box(page, 'main')).width).toBeLessThanOrEqual(36 * 16)
+  // The top bar is the wide bar on every screen from 64em: the name does not move when the screen changes, and the name
+  // and the tabs share one row.
+  const banner = await box(page, 'header')
+  expect(Math.abs(banner.x - onStart.x), 'the name stays where it is on Start').toBeLessThanOrEqual(1)
+  const firstTab = await tab(page, 'Enter').boundingBox()
+  expect(firstTab?.y ?? 0, 'the tabs sit beside the name, not under it').toBeLessThan(banner.y + banner.height)
+})
+
+test('S28 after skipping the questions, the Enter tab keeps the person on Enter', async ({ page, a11y }) => {
+  a11y.notApplicable('S28 follows the tabs; S1 checks Start')
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await tab(page, 'Enter').click()
+  await expect(heading(page, 'A few questions first')).toBeFocused()
+  await page.getByRole('button', { name: 'Skip to entering my money', exact: true }).click()
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(tab(page, 'Enter')).toHaveAttribute('aria-current', 'page')
+  await tab(page, 'Enter').click()
+  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  await expect(heading(page, 'A few questions first')).toHaveCount(0)
+})
+
+test('S24 each Start description stays visible and tied to its button', async ({ page, a11y }) => {
+  a11y.notApplicable('S24 reads the descriptions of Start, which S1 checks')
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  for (const [label, note] of [
+    ['Work on my money', 'See what can be used and what needs to last.'],
+    ['Start food assistance', 'Choose an official online or paper route. No money questions are asked.'],
+    ['Continue my work', 'Re-enter the return values from my paper sheet. No stored session is needed.'],
+    ['Try a fictional example', 'Two made-up people with made-up money. Nothing to type.'],
+    ['Print a blank week sheet', 'Fill it in by hand. Nothing is typed.'],
+  ] as const) {
+    await expect(page.getByText(note, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: label, exact: true })).toHaveAccessibleDescription(note)
+  }
+})
+
+test.describe('with motion allowed', () => {
+  test.use({ reducedMotion: 'no-preference', viewport: { width: 1280, height: 900 } })
+  test('S25 a door lifts under the pointer when motion is allowed', async ({ page, a11y }) => {
+    a11y.notApplicable('S25 reads a hover style; S1 checks Start')
+    await page.goto('/')
+    const door = page
+      .locator('main li')
+      .filter({ has: page.getByRole('heading', { level: 2 }) })
+      .first()
+    await door.hover()
+    await expect
+      .poll(() => door.evaluate((element) => getComputedStyle(element).transform))
+      .toBe('matrix(1, 0, 0, 1, -2, -2)')
+  })
+})
+
+test('S26 with reduced motion a door does not move under the pointer', async ({ page, a11y }) => {
+  a11y.notApplicable('S26 reads a hover style; S1 checks Start')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  const door = page
+    .locator('main li')
+    .filter({ has: page.getByRole('heading', { level: 2 }) })
+    .first()
+  await door.hover()
+  expect(await door.evaluate((element) => getComputedStyle(element).transform)).toBe('none')
+  expect(await door.evaluate((element) => getComputedStyle(element).transitionDuration)).toBe('0s')
+})
+
+test('S27 Start prints dark on white in the paper sizes of before ticket 55, without the door pictures', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('S27 reads print styles; S1 checks Start')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await page.emulateMedia({ media: 'print' })
+  const look = (selector: string, index = 0) =>
+    page
+      .locator(selector)
+      .nth(index)
+      .evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { size: style.fontSize, color: style.color, fill: style.backgroundColor, display: style.display }
+      })
+  expect((await look('main h1')).size).toBe('28px')
+  const body = (await look('body')).size
+  expect((await look('main p', 0)).size, 'the first line under the heading').toBe(body)
+  for (const index of [0, 1]) {
+    const door = 'main li:has(h2)'
+    const { color, fill } = await look(door, index)
+    expect(fill, `door ${index + 1} has no fill on paper`).toBe('rgb(255, 255, 255)')
+    expect(color, `door ${index + 1} prints in the ink of the heading`).toBe((await look('main h1')).color)
+    expect((await look(`${door} h2`, index)).size, `door ${index + 1} heading`).toBe('20px')
+    expect((await look(`${door} p`, index)).size, `door ${index + 1} description`).toBe(body)
+    expect((await look(`${door} [aria-hidden="true"]`, index)).display, `door ${index + 1} picture`).toBe('none')
+  }
+  expect((await look('main li:not(:has(h2)) button')).size, 'a quiet line').toBe(body)
+  await page.emulateMedia({ media: 'screen' })
 })
