@@ -22,3 +22,8 @@
 .answer {
   margin: 0 0 var(--space-4);
 }
+
+/* A text button on its own line, as on the other screens' closing buttons (ticket 55, stage E). */
+.stacked {
+  display: flex;
+}

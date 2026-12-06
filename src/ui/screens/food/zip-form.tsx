@@ -10,6 +10,7 @@ import {
 } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import { describedBy } from '../../parts/describe-ids'
+import surface from '../../parts/surface.module.css'
 import fields from '../../parts/text-field.module.css'
 import styles from './california-food.module.css'
 
@@ -32,7 +33,7 @@ export function ZipForm(props: {
   const errorText = error ? zipFieldError : undefined
   return (
     <form
-      className={styles.form}
+      className={`${surface.inkCard} ${styles.form}`}
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
@@ -49,7 +50,7 @@ export function ZipForm(props: {
         <input
           id={BOX}
           type="text"
-          className={fields.input}
+          className={`${fields.input} ${styles.zip}`}
           inputMode="numeric"
           pattern="[0-9]{5}"
           autoComplete="off"

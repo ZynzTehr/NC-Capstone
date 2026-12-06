@@ -31,6 +31,7 @@ import { BankFields } from '../enter/bank-section'
 import { bankCounted } from '../enter/entry-form'
 import { ADD_ID, CostsSection } from '../enter/costs-section'
 import { COSTS_LINE } from '../enter/enter'
+import { errorSummaryClass } from '../../parts/field-error'
 import enter from '../../parts/surface.module.css'
 import {
   errorSummary,
@@ -609,7 +610,9 @@ function ContinueForm(): ReactElement {
         )}
       </Section>
 
-      <output className={enter.summary}>{summary}</output>
+      {/* On the form the summary only ever holds an error: the count of things to fix, or that nothing could be saved. It
+          takes the pencil look of the error summary. The lines after a rebuild are on the result and keep the plain look. */}
+      <output className={`${enter.summary} ${errorSummaryClass}`}>{summary}</output>
       <button type="button" className={controls.primary} onClick={press}>
         {continueWords.rebuild}
       </button>

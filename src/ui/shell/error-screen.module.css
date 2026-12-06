@@ -15,10 +15,10 @@
   flex: 1 1 12rem;
 }
 
+/* The serif heading of base.css (ticket 55, stage E), not a small bold label. */
 .returnHeading {
-  margin: var(--space-4) 0 var(--space-2);
-  font-size: var(--text-label);
-  font-weight: 700;
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--text-h2);
 }
 
 .text {
@@ -28,4 +28,14 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* On screen the lines sit on a plain card, as the copy-by-hand screen draws them (ticket 55, stage E). */
+@media screen {
+  .text {
+    padding: var(--space-3) var(--space-4);
+    border: var(--edge-card) solid var(--rule);
+    border-radius: var(--radius-card);
+    background: var(--card);
+  }
 }

@@ -2,6 +2,7 @@
 import type { ReactElement } from 'react'
 import { chooserIntro, releaseCardHeading, releaseCardLine, routes } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
+import surface from '../../parts/surface.module.css'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
@@ -15,7 +16,7 @@ export function Routes(): ReactElement {
       <ScreenHeading>Choose my assistance route</ScreenHeading>
       <p>{chooserIntro}</p>
       {choices.map((choice) => (
-        <div key={choice.id} className={styles.block}>
+        <div key={choice.id} className={`${surface.card} ${styles.block}`}>
           <button
             type="button"
             className={controls.choice}

@@ -18,6 +18,7 @@ import {
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
+import surface from '../../parts/surface.module.css'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { recordWords } from '../record/record-words'
@@ -106,7 +107,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
           </ul>
         </section>
       ) : null}
-      <section>
+      <section className={`${surface.inkCard} ${styles.foodNow}`} data-food-now="">
         <h2>{result.foodNow.heading}</h2>
         {result.foodNow.lines.map((line) => (
           <p key={line}>{line}</p>

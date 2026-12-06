@@ -38,3 +38,18 @@
   margin: var(--space-1) 0 0;
   font-weight: 700;
 }
+
+/* The ruled list of the week sheet (ticket 55, stage E): the legend in the serif at the size of a small heading, and a
+   light rule under each row. The rule is decoration; the box keeps its own native edge. */
+.ruled > .legend {
+  margin-bottom: var(--space-2);
+  font-family: var(--serif);
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.ruledRow {
+  padding: var(--space-2) 0;
+  border-bottom: var(--edge) solid var(--rule);
+  font-weight: 600;
+}

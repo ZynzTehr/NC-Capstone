@@ -1,6 +1,12 @@
 /* src/ui/screens/routes/routes.module.css */
+/* Each place is a plain card that holds its button and its lines (ticket 55, stage E). */
 .block {
-  margin-bottom: var(--space-5);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+}
+
+.block > button {
+  margin-top: 0;
 }
 
 .tier {

@@ -1,9 +1,8 @@
 /* src/ui/screens/week-sheet/week-sheet.module.css */
+/* The three figures at the top, on a plain card (ticket 55, stage E), the money in the serif figures of the picture. */
 .lead {
-  margin: var(--space-4) 0;
-  padding: var(--space-3) 0;
-  border-top: var(--edge) solid var(--ink);
-  border-bottom: var(--edge) solid var(--ink);
+  margin: var(--space-4) 0 var(--space-5);
+  padding: var(--space-2) var(--space-4);
 }
 
 .row {
@@ -43,4 +42,13 @@
 .closing {
   margin-top: var(--space-5);
   font-weight: 700;
+}
+
+.row + .row {
+  border-top: var(--edge) solid var(--rule);
+}
+
+/* A text button on its own line, so the three under Preview and print keep one even column at every width. */
+.stacked {
+  display: flex;
 }

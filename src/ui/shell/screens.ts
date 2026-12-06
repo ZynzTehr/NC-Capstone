@@ -39,7 +39,7 @@ export type ScreenDef = {
   canShow: (memory: Memory) => boolean
   Component: ComponentType
   /** From 64em the frame widens to the --wrap width for this screen's own wide layout. A screen without it keeps the
-   *  single 36rem column. Ticket 55 sets it on start, the picture and enter here, and on the sheet screens in a later stage. */
+   *  single 36rem column. Ticket 55 sets it on start, the guided start, the picture, enter and the sheet preview. */
   wide?: true
 }
 /** Only built screens are in the registry. An id with no entry cannot be shown. */
@@ -63,7 +63,7 @@ export const screens: Registry = {
     canShow: (memory) => toReturnValues(memory.session) !== null,
     Component: WeekSheetScreen,
   },
-  sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview },
+  sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview, wide: true },
   copy: { id: 'copy', title: 'Copy by hand', canShow: copyCanShow, Component: Copy },
   examples: { id: 'examples', title: 'Try a fictional example', canShow: () => true, Component: Examples },
   picture: {

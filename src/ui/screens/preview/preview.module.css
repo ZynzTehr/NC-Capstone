@@ -1,4 +1,9 @@
 /* src/ui/screens/preview/preview.module.css */
+/* The sheet preview in the redesign mockup's look (ticket 55, stage E): the heading, then the controls, then the paper on a
+   desk. Below 80em the controls stack above the desk in page order; from 80em they are a column of 18.75rem beside it,
+   with a 2.25rem gap, as the mockup draws the sheet. Each wrapper is placed by grid-column and grid-row only. The desk,
+   the paper on it, its shadow and the smaller sheet are drawn on screen only: on paper the sheet prints as it did. */
+
 /* A text button on its own line. */
 .stacked {
   display: flex;
@@ -8,4 +13,87 @@
   display: block;
   margin: var(--space-3) 0 var(--space-4);
   font-weight: 700;
+}
+
+@media screen {
+  /* Below 64em the desk sits under the controls, with a little room above it. */
+  .desk {
+    margin-top: var(--space-2);
+    padding: var(--space-2);
+    border-radius: 0.875rem;
+    background: var(--desk);
+  }
+
+  .paper {
+    max-width: 47.5rem;
+    margin: 0 auto;
+    padding: var(--space-3);
+    background: var(--sheet-fill);
+    box-shadow: var(--shadow-sheet);
+  }
+
+  /* The sheet's own top margin is the paper's padding here. */
+  .paper > :first-child {
+    margin-top: 0;
+  }
+}
+
+/* From 64em the frame is wide. Up to 80em the controls stay above the desk, and the paper widens until a whole week of
+   the calendar (its 48rem, with a little to spare) fits at full size inside the paper's own margins. */
+@media screen and (min-width: 64em) {
+  .desk {
+    margin-top: var(--space-4);
+    padding: 1.625rem;
+  }
+
+  .paper {
+    max-width: calc(49rem + 2 * 2.375rem);
+    padding: 2.125rem 2.375rem;
+  }
+}
+
+/* A second step, for this screen alone, from 80em: the one breakpoint of the app is 64em, and this stylesheet is not one
+   that GL13 pins to it. Beside an 18.75rem column the paper is too narrow for a whole week, so the sheet on it is drawn
+   at four fifths of its size, as the mockup draws a small-type paper beside its controls. The type is still 14.4 pixels,
+   and print, which never matches a screen query, keeps the full size. */
+@media screen and (min-width: 80em) {
+  .layout {
+    display: grid;
+    grid-template-columns: 18.75rem minmax(0, 1fr);
+    column-gap: 2.25rem;
+    align-items: start;
+  }
+
+  .head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: var(--space-5);
+  }
+
+  .controls {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  /* The print button fills the column, as in the mockup. The others keep a line each under it. */
+  .controls > .print {
+    width: 100%;
+    margin-top: 0;
+  }
+
+  .desk {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    margin-top: 0;
+  }
+
+  .paper {
+    max-width: 47.5rem;
+  }
+
+  .paper > * {
+    zoom: 0.8;
+  }
 }

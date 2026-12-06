@@ -21,6 +21,7 @@ import {
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
+import surface from '../../parts/surface.module.css'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { recordWords } from '../record/record-words'
@@ -104,28 +105,30 @@ export function CaliforniaFood(): ReactElement {
       <output className={styles.visuallyHidden}>{statusLine(shown, nameOf)}</output>
       <div ref={resultRef} className={styles.result}>
         {shown.kind === 'several' ? (
-          <fieldset className={styles.notice}>
-            <legend className={styles.legend}>
-              <h2 tabIndex={-1}>{severalHeading}</h2>
-            </legend>
-            <p>{severalLine.replaceAll('{zip}', shown.zip)}</p>
-            <fieldset className={styles.noticeButtons}>
-              <legend className={styles.visuallyHidden}>{severalGroupName}</legend>
-              {shown.counties.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={controls.choice}
-                  onClick={() => setSearch((current) => chooseAmong(current, id))}
-                >
-                  {nameOf(id)}
-                </button>
-              ))}
+          <div className={`${surface.inkCard} ${styles.noticeCard}`}>
+            <fieldset className={styles.notice}>
+              <legend className={styles.legend}>
+                <h2 tabIndex={-1}>{severalHeading}</h2>
+              </legend>
+              <p>{severalLine.replaceAll('{zip}', shown.zip)}</p>
+              <fieldset className={styles.noticeButtons}>
+                <legend className={styles.visuallyHidden}>{severalGroupName}</legend>
+                {shown.counties.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={controls.choice}
+                    onClick={() => setSearch((current) => chooseAmong(current, id))}
+                  >
+                    {nameOf(id)}
+                  </button>
+                ))}
+              </fieldset>
             </fieldset>
-          </fieldset>
+          </div>
         ) : null}
         {shown.kind === 'unknown' ? (
-          <div className={styles.notice}>
+          <div className={`${surface.inkCard} ${styles.noticeCard}`}>
             <h2 tabIndex={-1}>{unknownHeading.replaceAll('{zip}', shown.zip)}</h2>
             <p>{unknownLine}</p>
           </div>
@@ -141,7 +144,7 @@ export function CaliforniaFood(): ReactElement {
         ) : null}
       </div>
       {'foodNow' in state ? (
-        <section>
+        <section className={`${surface.inkCard} ${styles.foodNow}`} data-food-now="">
           <h2>{state.foodNow.heading}</h2>
           {state.foodNow.lines.map((line) => (
             <p key={line}>{line}</p>

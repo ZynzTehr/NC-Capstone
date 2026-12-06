@@ -8,6 +8,16 @@
   overflow-wrap: anywhere;
 }
 
+/* On screen the lines to copy sit on a plain card (ticket 55, stage E). On paper they print as they did. */
+@media screen {
+  .text {
+    padding: var(--space-3) var(--space-4);
+    border: var(--edge-card) solid var(--rule);
+    border-radius: var(--radius-card);
+    background: var(--card);
+  }
+}
+
 .figure {
   white-space: nowrap;
 }

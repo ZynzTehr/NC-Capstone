@@ -9,6 +9,7 @@ import {
 } from '../../../packages/sheets/index'
 import { CheckList } from '../../parts/check-list'
 import controls from '../../parts/controls.module.css'
+import surface from '../../parts/surface.module.css'
 import { ProjectedAmount } from '../../parts/projected-amount'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -116,7 +117,7 @@ export function WeekSheetScreen(): ReactElement | null {
   return (
     <>
       <ScreenHeading>My week sheet</ScreenHeading>
-      <div className={styles.lead}>
+      <div className={`${surface.card} ${styles.lead}`} data-sheet-lead="">
         <Row label="Usable total">
           <ProjectedAmount money={figures.usableTotal} />
         </Row>
@@ -131,6 +132,7 @@ export function WeekSheetScreen(): ReactElement | null {
         hint="Leave the return values off a sheet meant for a helper."
         options={options}
         values={sections}
+        ruled
         onChange={(next) => {
           setSections(next)
           setError('')
@@ -143,6 +145,7 @@ export function WeekSheetScreen(): ReactElement | null {
         <CheckList
           id="applicationFacts"
           legend="Which facts print"
+          ruled
           options={FACT_OPTIONS}
           values={facts}
           onChange={setFacts}
@@ -152,6 +155,7 @@ export function WeekSheetScreen(): ReactElement | null {
         <CheckList
           id={RECORDS_ID}
           legend="Which records print"
+          ruled
           options={memory.session.actionRecords.map((record, index) => ({
             value: record.id,
             label: `Record ${index + 1}: ${actionLabel(record)}`,
@@ -168,6 +172,7 @@ export function WeekSheetScreen(): ReactElement | null {
         <CheckList
           id={NOTES_ID}
           legend="Which notes print"
+          ruled
           hint="A note prints only when ticked here."
           options={noteOptions}
           values={notes}
@@ -180,15 +185,15 @@ export function WeekSheetScreen(): ReactElement | null {
       </button>
       <button
         type="button"
-        className={controls.plain}
+        className={`${controls.plain} ${styles.stacked}`}
         onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
       >
         Use a blank handwriting sheet
       </button>
-      <button type="button" className={controls.plain} onClick={() => navigate('record')}>
+      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('record')}>
         Record what happened
       </button>
-      <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('enter')}>
         Change my money and costs
       </button>
       <p className={styles.closing}>

@@ -444,10 +444,10 @@ export function Update(): ReactElement {
       <button type="button" className={controls.primary} onClick={review}>
         {updateWords.primary}
       </button>
-      <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('enter')}>
         {updateWords.changeCosts}
       </button>
-      <button type="button" className={controls.plain} onClick={() => navigate('picture')}>
+      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('picture')}>
         {updateWords.back}
       </button>
     </>

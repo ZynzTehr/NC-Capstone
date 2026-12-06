@@ -1,0 +1,27 @@
+/* src/ui/screens/about/about.module.css */
+/* About and limits in the look of the mockup's About dialog (ticket 55, stage E), kept a screen: a 2 pixel Ink rule under
+   the heading, then each part on a plain card. The single column keeps its measure. */
+.rule {
+  margin: 0 0 var(--space-5);
+  border: 0;
+  border-top: var(--edge-field) solid var(--ink);
+}
+
+.part {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.part h2 {
+  margin-top: 0;
+  font-size: 1.375rem;
+}
+
+.part ul {
+  margin: var(--space-2) 0 var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.part li + li {
+  margin-top: var(--space-1);
+}

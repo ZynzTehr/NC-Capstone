@@ -2,8 +2,10 @@
 import type { ReactElement } from 'react'
 import { howLongCounting } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
+import surface from '../../parts/surface.module.css'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
+import styles from './about.module.css'
 
 const SECTIONS: { heading: string; lines: string[] }[] = [
   {
@@ -52,8 +54,9 @@ export function About(): ReactElement {
   return (
     <>
       <ScreenHeading>About and limits</ScreenHeading>
+      <hr className={styles.rule} aria-hidden="true" />
       {SECTIONS.map((section) => (
-        <section key={section.heading}>
+        <section key={section.heading} className={`${surface.card} ${styles.part}`}>
           <h2>{section.heading}</h2>
           <ul>
             {section.lines.map((line) => (

@@ -15,6 +15,7 @@ import {
 } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
+import surface from '../../parts/surface.module.css'
 import styles from './california-food.module.css'
 
 type CountyShown = Extract<CountyView, { rows: unknown }>
@@ -140,21 +141,27 @@ export function CountyCard(props: {
   const { name, county, state, chip, onAnother } = props
   const shown = 'rows' in county ? county : null
   return (
-    <section className={styles.card}>
-      <h2 tabIndex={-1} className={styles.cardHeading}>
-        {cardHeading.replaceAll('{name}', name)}
-      </h2>
-      {shown === null ? null : <p className={styles.agency}>{shown.agency}</p>}
-      {chip === null ? null : <p className={styles.chip}>{chip}</p>}
-      {'warning' in county && county.warning !== null ? <p className={styles.warning}>{county.warning}</p> : null}
-      {'notice' in county ? <p className={styles.warning}>{county.notice}</p> : null}
-      {shown === null ? <StateNotice state={state} level={3} /> : <Ways county={shown} state={state} />}
-      <p className={styles.checked}>{county.head.checkedLine}</p>
-      <p>{openingNotApplyingLine}</p>
-      <p>{countyDecidesLine}</p>
-      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={onAnother}>
-        {anotherCountyButton}
-      </button>
+    <section className={`${surface.raised} ${styles.card}`} data-route-card="">
+      <div className={styles.cardHead} data-card-head="">
+        <h2 tabIndex={-1} className={styles.cardHeading}>
+          {cardHeading.replaceAll('{name}', name)}
+        </h2>
+        {shown === null ? null : <p className={styles.agency}>{shown.agency}</p>}
+        {chip === null ? null : <p className={styles.chip}>{chip}</p>}
+      </div>
+      <div className={styles.cardBody}>
+        {'warning' in county && county.warning !== null ? <p className={styles.warning}>{county.warning}</p> : null}
+        {'notice' in county ? <p className={styles.warning}>{county.notice}</p> : null}
+        {shown === null ? <StateNotice state={state} level={3} /> : <Ways county={shown} state={state} />}
+      </div>
+      <div className={styles.cardFoot} data-card-foot="">
+        <p className={styles.checked}>{county.head.checkedLine}</p>
+        <p>{openingNotApplyingLine}</p>
+        <p>{countyDecidesLine}</p>
+        <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={onAnother}>
+          {anotherCountyButton}
+        </button>
+      </div>
     </section>
   )
 }

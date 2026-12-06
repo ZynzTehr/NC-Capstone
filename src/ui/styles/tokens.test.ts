@@ -54,8 +54,18 @@ function contrast(a: string, b: string): number {
 }
 const cut = (value: number) => Math.floor(value * 10) / 10
 
-/** Every surface text or a control sits on: the page, the hover and error fill, a card, a field and a short day. */
-const SURFACES = ['--paper', '--paper-2', '--card', '--field', '--hatch-fill', '--error-fill'] as const
+/** Every surface text or a control sits on: the page, the hover and error fill, a card, a field, a short day, the tinted
+ *  head and foot of a card, and the white paper of the sheet preview. */
+const SURFACES = [
+  '--paper',
+  '--paper-2',
+  '--card',
+  '--field',
+  '--hatch-fill',
+  '--error-fill',
+  '--card-tint',
+  '--sheet-fill',
+] as const
 /** The native edge of a radio or a tick in Chromium and WebKit. */
 const NATIVE_EDGE = '#767676'
 
@@ -120,6 +130,13 @@ describe('the calendar marks of tickets 42 and 43', () => {
     for (const surface of ['--card', '--paper', '--hatch-fill']) {
       expect(contrast(token('--green'), token(surface)), surface).toBeGreaterThanOrEqual(3)
     }
+  })
+  test('T26 the desk under the sheet preview is a darker paper that holds no text, and the paper on it is white', () => {
+    expect(token('--sheet-fill')).toBe('#ffffff')
+    expect(contrast(token('--desk'), token('--paper'))).toBeLessThan(1.5)
+    expect(contrast(token('--ink'), token('--desk'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--focus'), token('--desk'))).toBeGreaterThanOrEqual(3)
+    expect(tokensCss).toMatch(/--shadow-sheet: [^;]*;/)
   })
   test('T15 the pencil ring of a later stage is at least 3 to 1 against a day, the page and a short day', () => {
     for (const surface of ['--card', '--paper', '--hatch-fill']) {
@@ -243,6 +260,9 @@ describe('the tokens as written', () => {
       ['--focus', '#1D4ED8'],
       ['--hatch-fill', '#FBF3EC'],
       ['--error-fill', '#FFF1EC'],
+      ['--desk', '#D9D3C2'],
+      ['--sheet-fill', '#FFFFFF'],
+      ['--card-tint', '#F9F3E3'],
     ]
     // The project formatter writes hex digits in lowercase, so the case is not compared.
     expect(expected.map(([name]) => [name, token(name).toUpperCase()])).toEqual(expected)
@@ -268,6 +288,10 @@ describe('the tokens as written', () => {
       '--shadow-button: none;',
       '--shadow-card: none;',
       '--shadow-dialog: none;',
+      '--desk: #fff;',
+      '--sheet-fill: #fff;',
+      '--card-tint: #fff;',
+      '--shadow-sheet: none;',
     ]) {
       expect(print).toContain(line)
     }

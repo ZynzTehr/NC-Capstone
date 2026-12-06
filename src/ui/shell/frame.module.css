@@ -88,7 +88,9 @@
 }
 
 /* The tabs: pills in the soft ink, the current one filled with Ink. Each is at least 44 by 44, taller than the mockup's
-   38 pixel pills. Below 64em they take the mockup's phone size, so the four fit one row at 360 wide. */
+   38 pixel pills. Below 64em they take the mockup's phone type, with side room that grows with the window: about 6
+   pixels at 320 wide, so the four fit one row, and 11 pixels from about 430 wide, so even the shortest current tab,
+   "Food", is a pill and not a circle. */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -97,7 +99,7 @@
 
 .tab {
   justify-content: center;
-  padding: 0 0.625rem;
+  padding: 0 clamp(0.375rem, 6vw - 0.8rem, 0.6875rem);
   border: 0;
   border-radius: 999px;
   background: transparent;

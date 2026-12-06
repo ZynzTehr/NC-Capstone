@@ -6,6 +6,11 @@
   --paper-2: #ebe4d2;
   --card: #fffdf7;
   --field: #ffffff;
+  /* The tinted head and foot of a route card, as the mockup draws them. */
+  --card-tint: #f9f3e3;
+  /* The sheet preview: a white paper on a darker desk, on screen only. The desk holds no text. */
+  --desk: #d9d3c2;
+  --sheet-fill: #ffffff;
 
   /* Text: Ink, the soft muted ink, and the faint ink of a day outside the plan. The mockup's faint (#8b8470) is 3.2 to 1 on
      the page, so it is darkened here until it is 4.5 to 1 on the page and on a card. */
@@ -40,6 +45,7 @@
   --shadow-button: 0 2px 0 rgb(27 36 51 / 0.25);
   --shadow-card: 6px 6px 0 var(--ink);
   --shadow-dialog: 10px 10px 0 rgb(27 36 51 / 0.35);
+  --shadow-sheet: 0 1px 0 #b9b19a, 0 10px 24px rgb(40 30 10 / 0.22);
   --backdrop: rgb(27 36 51 / 0.5);
   --ghost-hover: rgb(36 59 107 / 0.08);
   --header-fill: rgb(244 239 228 / 0.92);

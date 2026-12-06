@@ -1,0 +1,248 @@
+// e2e/screens-look.spec.ts
+// Browser suite screens-look: rows SC1 to SC6 of ticket 55, stage E. My week sheet's figures on a card and its ruled tick
+// lists; About and limits as cards under a rule; Continue my work's error summary in the pencil look only while it holds
+// an error; a pass over every screen at 320, 768, 1280 and 1440 wide: no sideways scroll, a serif main heading, and
+// every control in main at least 44 by 44; and the current tab's side room below 64em. The clock is fixed and
+// window.print is stubbed.
+import { expect, test } from './accessibility-fixture.ts'
+import type { Page } from './privacy-guard.ts'
+import { entryCounter } from './support/entry-count.ts'
+import { E1, openContinue, typeReturn } from './support/typed-continue.ts'
+import { press } from './support/typed-dana.ts'
+
+const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
+const PENCIL_EDGE = '2px rgb(179, 54, 27)'
+const ERROR_FILL = 'rgb(255, 241, 236)'
+const WIDTHS = [320, 768, 1280, 1440]
+
+async function openAt(page: Page, day: string): Promise<void> {
+  await page.clock.setFixedTime(new Date(`${day}T12:00:00`))
+  await page.addInitScript(() => {
+    window.print = () => undefined
+  })
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+}
+
+async function loadDana(page: Page): Promise<void> {
+  await openAt(page, '2026-12-01')
+  await press(page, 'Try a fictional example')
+  await press(page, "Load Dana's example")
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+const foot = (page: Page, name: string) =>
+  page.getByRole('contentinfo').getByRole('button', { name, exact: true }).click()
+
+type Problems = { overflow: number; small: string[]; serif: boolean; mainWidth: number }
+
+/** What the pass looks for on the screen as it is: sideways scroll, a control in main under 44 by 44, the main heading
+ *  not in the serif, and the width of main. */
+const problemsOf = (page: Page): Promise<Problems> =>
+  page.evaluate(() => {
+    const small: string[] = []
+    for (const element of document.querySelectorAll('main a, main button, main input, main select, main summary')) {
+      if (element.getClientRects().length === 0) continue
+      if (element instanceof HTMLInputElement && (element.type === 'radio' || element.type === 'checkbox')) continue
+      const { width, height } = element.getBoundingClientRect()
+      if (width < 44 || height < 44) small.push(`${element.tagName} ${(element.textContent ?? '').trim().slice(0, 30)}`)
+    }
+    const h1 = document.querySelector('main h1')
+    return {
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      small,
+      serif: h1 !== null && getComputedStyle(h1).fontFamily.includes('Iowan Old Style'),
+      mainWidth: document.querySelector('main')?.getBoundingClientRect().width ?? 0,
+    }
+  })
+
+async function expectPass(page: Page, screen: string, single: boolean): Promise<void> {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 })
+    const found = await problemsOf(page)
+    expect(found.overflow, `${screen} at ${width}: sideways scroll`).toBeLessThanOrEqual(0)
+    expect(found.small, `${screen} at ${width}: controls under 44 by 44`).toEqual([])
+    expect(found.serif, `${screen} at ${width}: the main heading is in the serif`).toBe(true)
+    if (single) expect(found.mainWidth, `${screen} at ${width}: the 36rem measure`).toBeLessThanOrEqual(576.5)
+  }
+}
+
+test('SC1 My week sheet: the three figures on a card, the tick lists ruled, in the single column', async ({
+  page,
+  a11y,
+}) => {
+  await loadDana(page)
+  await press(page, 'My week sheet')
+  await expect(heading(page, 'My week sheet')).toBeFocused()
+  const lead = page.locator('[data-sheet-lead]')
+  const look = await lead.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { fill: style.backgroundColor, radius: Number.parseFloat(style.borderTopLeftRadius) }
+  })
+  expect(look.fill).toBe('rgb(255, 253, 247)')
+  expect(look.radius).toBeGreaterThanOrEqual(12)
+  await expect(lead).toContainText('Usable total')
+  await expect(lead).toContainText('First short day')
+  const rows = page.getByRole('group', { name: 'What prints on my sheet' }).locator('label')
+  const rules = await rows.evaluateAll((labels) => labels.map((label) => getComputedStyle(label).borderBottomStyle))
+  expect(rules.length).toBeGreaterThan(3)
+  expect(rules.every((rule) => rule === 'solid')).toBe(true)
+  const legend = await page
+    .getByRole('group', { name: 'What prints on my sheet' })
+    .locator('legend')
+    .evaluate((element) => getComputedStyle(element).fontFamily)
+  expect(legend).toContain('Iowan Old Style')
+  await expectPass(page, 'week-sheet', true)
+  await a11y.check('week-sheet/fictional')
+})
+
+test('SC2 About and limits: a rule under the heading and each part on a card, in the single column', async ({
+  page,
+  a11y,
+}) => {
+  await openAt(page, '2026-12-01')
+  await foot(page, 'About and limits')
+  await expect(heading(page, 'About and limits')).toBeFocused()
+  const parts = page.locator('main section')
+  await expect(parts).toHaveCount(5)
+  const looks = await parts.evaluateAll((sections) =>
+    sections.map((section) => {
+      const style = getComputedStyle(section)
+      return `${style.backgroundColor} ${style.borderTopStyle}`
+    }),
+  )
+  expect(looks).toEqual(Array.from({ length: 5 }, () => 'rgb(255, 253, 247) solid'))
+  const rule = await page
+    .locator('main hr')
+    .evaluate((element) => `${getComputedStyle(element).borderTopWidth} ${getComputedStyle(element).borderTopColor}`)
+  expect(rule).toBe('2px rgb(27, 36, 51)')
+  await expectPass(page, 'about', true)
+  await a11y.check('about/empty')
+})
+
+test('SC3 Continue my work: the summary takes the pencil look while it counts errors, and the plain look after a rebuild', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('SC3 reads the summary; paper-return checks Continue my work')
+  await openAt(page, '2026-12-01')
+  await openContinue(page)
+  const summary = page.locator('main output').last()
+  const lookOf = () =>
+    summary.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { edge: `${style.borderTopWidth} ${style.borderTopColor}`, fill: style.backgroundColor }
+    })
+  // Empty, it draws nothing.
+  expect((await lookOf()).edge).not.toBe(PENCIL_EDGE)
+  await press(page, 'Rebuild my figures')
+  await expect(summary).toContainText('to fix')
+  expect(await lookOf()).toEqual({ edge: PENCIL_EDGE, fill: ERROR_FILL })
+  await expectPass(page, 'continue with errors', true)
+  // A rebuilt sheet's line is good news, in the plain look.
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await openContinue(page)
+  await typeReturn(page, entryCounter(), E1)
+  await press(page, 'Rebuild my figures')
+  const done = page.getByText('My figures are rebuilt from my sheet.', { exact: true })
+  await expect(done).toBeVisible()
+  const plain = await done.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { edge: style.borderTopStyle, fill: style.backgroundColor }
+  })
+  expect(plain.edge).toBe('none')
+  expect(plain.fill).not.toBe(ERROR_FILL)
+})
+
+test('SC4 the pass over the sheet screens and the food pages at 320, 768, 1280 and 1440', async ({ page, a11y }) => {
+  a11y.notApplicable('SC4 measures the screens; each is checked by its own suite')
+  await loadDana(page)
+  await press(page, 'My week sheet')
+  await press(page, 'Preview and print')
+  await expectPass(page, 'sheet', false)
+  await press(page, 'Copy by hand instead')
+  await expect(heading(page, 'Copy by hand')).toBeFocused()
+  await expectPass(page, 'copy', true)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await foot(page, 'Blank sheet to print')
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
+  await expectPass(page, 'blank sheet', false)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await foot(page, 'Clear my work')
+  await expect(heading(page, 'Clear my work')).toBeFocused()
+  await expectPass(page, 'clear', true)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
+  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expectPass(page, 'routes', true)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await press(page, 'Somewhere else')
+  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expectPass(page, 'somewhere else', true)
+})
+
+test('SC5 the pass over the less-used screens at 320, 768, 1280 and 1440, each in its single column', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('SC5 measures the screens; each is checked by its own suite')
+  await loadDana(page)
+  await press(page, 'Update from today')
+  await expect(heading(page, 'Update from today')).toBeFocused()
+  await expectPass(page, 'update', true)
+  // The two text buttons at the foot keep a line each, as on the other screens, at the widest width.
+  const [costs, back] = await Promise.all(
+    ['Change my costs', 'Back to my money picture'].map((name) =>
+      page.getByRole('button', { name, exact: true }).boundingBox(),
+    ),
+  )
+  expect(back?.y ?? 0).toBeGreaterThanOrEqual((costs?.y ?? 0) + (costs?.height ?? 0))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goBack()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await page.getByRole('button', { name: /^(Prepare a request|Open my request) for Family contribution$/ }).click()
+  await expect(heading(page, 'Prepare my request')).toBeFocused()
+  await expectPass(page, 'request', true)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goBack()
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'My week sheet')
+  await press(page, 'Record what happened')
+  await expect(heading(page, 'Record what happened')).toBeFocused()
+  await expectPass(page, 'record', true)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openAt(page, '2026-12-01')
+  await press(page, 'Try a fictional example')
+  await expect(heading(page, 'Try a fictional example')).toBeFocused()
+  await expectPass(page, 'examples', true)
+})
+
+test('SC6 below 64em the current tab is a pill with side room, and at 320 the four tabs still share one row', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('SC6 measures the tabs; S22 and the start suite check the bar')
+  await loadDana(page)
+  const nav = page.getByRole('navigation', { name: 'Screens' })
+  await nav.getByRole('button', { name: 'Food', exact: true }).click()
+  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  const current = nav.locator('button[aria-current="page"]')
+  await expect(current).toHaveText('Food')
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 800 })
+    const pill = await current.boundingBox()
+    expect(pill?.height ?? 0, `${width}`).toBeGreaterThanOrEqual(44)
+    expect(
+      (pill?.width ?? 0) - (pill?.height ?? 0),
+      `${width}: the pill is wider than it is tall`,
+    ).toBeGreaterThanOrEqual(12)
+  }
+  await page.setViewportSize({ width: 320, height: 800 })
+  const tops = await nav
+    .getByRole('button')
+    .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)))
+  expect(tops).toHaveLength(4)
+  expect(new Set(tops).size, 'one row at 320').toBe(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+})

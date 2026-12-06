@@ -46,15 +46,17 @@ export function Preview(): ReactElement {
   const boxed = sheet.sections.some((section) => section.boxed)
 
   return (
-    <>
-      <div className="screen-only">
+    <div className={styles.layout}>
+      <div className={`screen-only ${styles.head}`}>
         <ScreenHeading>{sheet.title}</ScreenHeading>
         <p>{filled ? 'This is what the printer gets.' : 'This is what the printer gets. The sheet prints whole.'}</p>
-        <button type="button" className={controls.primary} onClick={print}>
+      </div>
+      <div className={`screen-only ${styles.controls}`} data-sheet-controls="">
+        <button type="button" className={`${controls.primary} ${styles.print}`} onClick={print}>
           Print this sheet
         </button>
         {copyable ? (
-          <button type="button" className={controls.plain} onClick={() => navigate('copy')}>
+          <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('copy')}>
             Copy by hand instead
           </button>
         ) : null}
@@ -81,7 +83,11 @@ export function Preview(): ReactElement {
         </button>
         <output className={styles.status}>{asked ? (boxed ? AFTER_PRINT : AFTER_PRINT_PLAIN) : ''}</output>
       </div>
-      <SheetView sheet={sheet} />
-    </>
+      <div className={styles.desk} data-desk="">
+        <div className={styles.paper}>
+          <SheetView sheet={sheet} />
+        </div>
+      </div>
+    </div>
   )
 }
