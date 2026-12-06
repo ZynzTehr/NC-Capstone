@@ -11,6 +11,7 @@ import type { EntryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
 import type { CostSpec } from './support/typed-dana.ts'
+import { openNoteDown } from './support/note-down.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -60,6 +61,7 @@ async function openStart(page: Page, today = '2026-12-01'): Promise<void> {
 
 /** Pay I expect with an amount that is known, on a date typed as 'YYYY-MM-DD'. */
 async function typeIncome(page: Page, c: EntryCounter, dollars: string, date: string): Promise<void> {
+  await openNoteDown(page)
   await press(page, 'Add pay I expect')
   const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
   await c.select(page.getByLabel('Day I expect it', { exact: true }), 'Another date')

@@ -29,7 +29,8 @@ import {
   type CostDraft,
   type CostLockKind,
 } from './entry-form'
-import styles from './enter.module.css'
+import surface from '../../parts/surface.module.css'
+import styles from './costs-section.module.css'
 
 /** The id of the Add a cost button. Focus returns to it when a row is removed. */
 export const ADD_ID = 'add-cost'
@@ -114,6 +115,8 @@ export type CostsSectionProps = {
   dayOfMonthField?: boolean
   /** When set, a closed row's name reads `Line <n>: <name>`, counting from this number. */
   firstLine?: number
+  /** Enter's look of the redesign mockup (ticket 55): each row over a rule, and the $ before the amount. */
+  look?: 'stage'
 }
 
 function OpenCost(props: {
@@ -130,16 +133,17 @@ function OpenCost(props: {
   boxName: string
   openName: string
   dayOfMonthField: boolean
+  look: 'stage' | undefined
 }): ReactElement {
   const { cost, plan, errors, onChange, onClose, cardUsable, bankCounted, lock, onOpenRequest, boxName, openName } =
     props
-  const { dayOfMonthField } = props
+  const { dayOfMonthField, look } = props
   const base = `c:${cost.key}`
   const field = (name: string): string => `${base}:${name}`
   const set = (patch: Partial<CostDraft>, ...clear: string[]): void => onChange({ ...cost, ...patch }, clear.map(field))
   return (
-    <fieldset className={styles.box} aria-label={boxName === 'Cost' ? undefined : boxName}>
-      <legend className={styles.boxLegend}>Cost</legend>
+    <fieldset className={surface.box} aria-label={boxName === 'Cost' ? undefined : boxName}>
+      <legend className={surface.boxLegend}>Cost</legend>
       <TextField
         id={field('label')}
         label="What it is"
@@ -164,6 +168,7 @@ function OpenCost(props: {
             label={AMOUNT_LABEL[cost.when]}
             value={cost.amount}
             allowUnknown
+            {...(look === undefined ? {} : { look })}
             onChange={(amount) => set({ amount }, 'amount')}
             error={errors.get(field('amount'))}
           />
@@ -323,14 +328,14 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
     locked,
     onOpenRequest,
   } = props
-  const { firstLine } = props
+  const { firstLine, look } = props
   const rows = distinctNames(costs.map(nameOf))
   const openRows = distinctNames(costs.filter((cost) => open.includes(cost.key)).map(() => 'Cost'))
   let openIndex = 0
   return (
     <>
       {costs.length === 0 ? null : (
-        <ul className={styles.costList}>
+        <ul className={look === undefined ? styles.costList : `${styles.costList} ${styles.ruled}`}>
           {costs.map((cost, index) => {
             const lock = lockOf(cost, locked)
             const rowName = rows[index] ?? nameOf(cost)
@@ -351,6 +356,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                     onOpenRequest={() => cost.id !== null && onOpenRequest(cost.id)}
                     boxName={boxName}
                     dayOfMonthField={props.dayOfMonthField === true}
+                    look={look}
                     openName={lock === null ? '' : LOCK_WORDS[lock].openName(rowName)}
                   />
                 ) : (
@@ -397,7 +403,12 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
           })}
         </ul>
       )}
-      <button type="button" id={ADD_ID} className={controls.plain} onClick={onAdd}>
+      <button
+        type="button"
+        id={ADD_ID}
+        className={look === undefined ? controls.plain : controls.choice}
+        onClick={onAdd}
+      >
         Add a cost
       </button>
     </>

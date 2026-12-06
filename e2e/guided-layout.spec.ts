@@ -529,10 +529,7 @@ test('GL8 below 64em nothing changes: 1023 wide keeps the wrapping row and one c
   }
 })
 
-test('GL9 from 64em the guided column is up to 72rem wide and centred, and Enter keeps its width', async ({
-  page,
-  a11y,
-}) => {
+test('GL9 from 64em the guided column is up to 72rem wide and centred, and so is Enter', async ({ page, a11y }) => {
   a11y.notApplicable('GL10 checks the guided start at desktop width')
   await openGuided(page)
   for (const size of SIZES) {
@@ -550,9 +547,12 @@ test('GL9 from 64em the guided column is up to 72rem wide and centred, and Enter
   await page.setViewportSize({ width: 1440, height: 900 })
   await press(page, 'Skip to entering my money')
   await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
-  expect((await boxOf(page.locator('main'))).width).toBeLessThanOrEqual(36 * 16)
+  // Ticket 55, stage D: Enter is a wide screen too, two columns from 64em, so its column is the guided start's.
+  const enterMain = await boxOf(page.locator('main'))
+  expect(Math.abs(enterMain.width - (72 * 16 - 64))).toBeLessThanOrEqual(1)
+  expect(Math.abs(enterMain.x + enterMain.width / 2 - 720)).toBeLessThanOrEqual(1)
   const enterNotice = await boxOf(page.locator('#demonstration-notice'))
-  expect(Math.abs(enterNotice.x + 16 - (await boxOf(page.locator('main'))).x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(enterNotice.x + 32 - enterMain.x)).toBeLessThanOrEqual(1)
 })
 
 test('GL12 a flagged and answered option keeps its label and check together, and "Needs a change" whole, beside or below', async ({

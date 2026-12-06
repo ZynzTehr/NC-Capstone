@@ -29,3 +29,35 @@
   padding-top: var(--space-4);
   border-top: var(--edge-field) solid var(--ink);
 }
+
+/* The form sections of Continue my work and of Enter's boxes (ticket 55, stage D): a section with a level 2 heading, a
+   boxed group of fields on the plain card, and the error summary's place. Enter draws its own sections as the mockup's
+   stage cards in enter.module.css, so these stay as they were for the screens that share them. */
+.section {
+  margin: 0 0 var(--space-5);
+}
+
+.sectionHeading {
+  margin-top: var(--space-5);
+}
+
+.box {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: var(--edge-card) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.boxLegend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+}
+
+.summary {
+  display: block;
+  min-height: var(--space-5);
+  margin: var(--space-4) 0 0;
+  font-weight: 700;
+}

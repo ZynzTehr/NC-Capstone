@@ -18,7 +18,8 @@ function inViewTarget(acted: Element): Element {
 }
 
 export function SideGrid(props: {
-  top: ReactNode
+  /** Left out where the side starts the page's two columns, as on Enter, whose assets card comes first. */
+  top?: ReactNode
   side: ReactNode
   rest: ReactNode
   restClassName?: string
@@ -82,7 +83,7 @@ export function SideGrid(props: {
 
   return (
     <div className={grid.grid}>
-      <div className={grid.top}>{props.top}</div>
+      {props.top === undefined ? null : <div className={grid.top}>{props.top}</div>}
       <div ref={side} className={grid.side} data-side-column="" data-sticky={fits ? '' : undefined}>
         <div className={grid.probe} aria-hidden="true">
           <div ref={room} className={grid.room} />

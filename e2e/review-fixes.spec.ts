@@ -7,6 +7,7 @@ import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
 import { openEnter } from './support/open-enter.ts'
+import { openNoteDown } from './support/note-down.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -57,6 +58,7 @@ async function typeForty(page: Page): Promise<void> {
 }
 
 async function addDayTwoWithdrawal(page: Page): Promise<void> {
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: DAY_TWO })
   await amountIn(page, 'Cash I received').fill('100')
@@ -71,6 +73,7 @@ test('R1 costs typed first do not change the transfer line', async ({ page, a11y
   await typeForty(page)
   await addCost(page, entryCounter(), { label: 'Food', amount: '6', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
   await press(page, 'Close this cost')
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
   await amountIn(page, 'Cash I received').fill('100')
@@ -157,6 +160,7 @@ test('R4b printing a blank week sheet from the browser menu fixes nothing', asyn
 test('R5 focus moves on purpose when pay and withdrawal groups are added and removed', async ({ page, a11y }) => {
   a11y.notApplicable('B1 checks the entry screen')
   await openEntry(page)
+  await openNoteDown(page)
   await press(page, 'Add pay I expect')
   await expect(page.getByLabel('Day I expect it', { exact: true })).toBeFocused()
   await press(page, 'Remove expected pay')
@@ -232,6 +236,7 @@ test('R10 the transfer sentence reads as one sentence with inline figures', asyn
   a11y.notApplicable('B3 checks the entry screen')
   await openEntry(page)
   await typeForty(page)
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
   await amountIn(page, 'Cash I received').fill('100')

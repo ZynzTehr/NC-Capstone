@@ -1,0 +1,67 @@
+/* src/ui/screens/enter/costs-section.module.css */
+/* The list of costs, shared by Enter and Continue my work. */
+.costList {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.costItem {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.costName {
+  overflow-wrap: anywhere;
+}
+
+.costWords {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.costActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+
+/* Enter's look of the redesign mockup (ticket 55, stage D): each cost over a rule, its name larger, its words muted. */
+.ruled {
+  border-top: var(--edge) solid var(--rule);
+}
+
+.ruled .costItem {
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-bottom: var(--edge) solid var(--rule);
+}
+
+.ruled .costName {
+  font-size: 1.125rem;
+}
+
+.ruled .costWords {
+  color: var(--muted-ink);
+}
+
+/* From 64em a closed row puts Change and Remove at its right, beside the name and the words, as the mockup draws it. Only
+   the wrapper of the two buttons is placed; the name and the words fill the first column in page order. */
+@media screen and (min-width: 64em) {
+  .ruled .costItem:has(> .costActions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  .ruled .costActions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+
+  .ruled .costActions > button {
+    margin-top: 0;
+  }
+}

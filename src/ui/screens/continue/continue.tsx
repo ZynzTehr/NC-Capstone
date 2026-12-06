@@ -31,7 +31,7 @@ import { BankFields } from '../enter/bank-section'
 import { bankCounted } from '../enter/entry-form'
 import { ADD_ID, CostsSection } from '../enter/costs-section'
 import { COSTS_LINE } from '../enter/enter'
-import enter from '../enter/enter.module.css'
+import enter from '../../parts/surface.module.css'
 import {
   errorSummary,
   newCostDraft,

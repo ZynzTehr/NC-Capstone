@@ -3,7 +3,7 @@
 // today, Continue my work and the guided start show it with the same words.
 import type { ReactElement } from 'react'
 import { bankAccountWords } from '../../../packages/domain'
-import { MoneyField } from '../../parts/money-field'
+import { MoneyField, pillClass } from '../../parts/money-field'
 import { BANK_NAMES, BANK_NOT_COUNTED_NOTE, bankHolds, type BankDrafts, type BankName } from './entry-form'
 import styles from './bank-section.module.css'
 
@@ -23,10 +23,12 @@ export type BankFieldsProps = {
   idPrefix?: string
   /** From a width of 64em each amount box and its tick sit on one line, as on the guided start. */
   inline?: boolean
+  /** Enter's look of the redesign mockup (ticket 55): the $ before each amount and the ticks as pills. */
+  look?: 'stage'
 }
 
 export function BankFields(props: BankFieldsProps): ReactElement {
-  const { bank, errors, onChange, hint, idPrefix = '', inline } = props
+  const { bank, errors, onChange, hint, idPrefix = '', inline, look } = props
   return (
     <>
       {BANK_NAMES.map((name) => {
@@ -41,10 +43,11 @@ export function BankFields(props: BankFieldsProps): ReactElement {
               value={account.amount}
               allowUnknown
               {...(inline === true ? { inline: true } : {})}
+              {...(look === undefined ? {} : { look })}
               onChange={(amount) => onChange({ ...bank, [name]: { ...account, amount } }, field)}
               error={errors.get(field)}
             />
-            <label className={styles.option}>
+            <label className={look === undefined ? styles.option : `${styles.option} ${pillClass}`}>
               <input
                 type="checkbox"
                 className={styles.box}

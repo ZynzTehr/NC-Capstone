@@ -19,7 +19,7 @@ import { StatusChoice } from '../../parts/status-choice'
 import { amountOfDraft } from '../../parts/field-values'
 import { ActionFields } from '../record/action-fields'
 import type { RecordDraft } from '../record/record-form'
-import styles from '../enter/enter.module.css'
+import styles from '../../parts/surface.module.css'
 import { continueWords } from './continue-words'
 import {
   eligibleOwed,

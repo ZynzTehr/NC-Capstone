@@ -161,6 +161,9 @@ export async function domStops(page: Page, options: { from?: 'heading' | 'top' }
         continue
       }
       if (element.getAttribute('tabindex') === '-1') continue
+      // A shut fold's contents are out of the Tab order, though Chromium still gives them boxes. Its summary is not.
+      const shut = element.closest('details:not([open])')
+      if (shut !== null && element.closest('summary')?.parentElement !== shut) continue
       if (element.getClientRects().length === 0 || getComputedStyle(element).visibility === 'hidden') continue
       if (
         (element instanceof HTMLInputElement ||

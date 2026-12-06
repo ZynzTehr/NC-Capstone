@@ -433,7 +433,9 @@ test.describe('at 360 pixels wide', () => {
     await page.keyboard.press('Space')
     await expect(page.getByRole('radio', { name: 'Available', exact: true })).toBeChecked()
 
-    // Expected pay.
+    // Expected pay, in the "Also note down" fold of ticket 55, opened with the Enter key.
+    await tabTo('Also note down optional')
+    await page.keyboard.press('Enter')
     await tabTo('Add pay I expect')
     await page.keyboard.press('Enter')
     // Adding the pay group puts focus on its first field.
@@ -512,7 +514,6 @@ test.describe('at 360 pixels wide', () => {
       'Day 1: the day I counted this money',
       'When does this plan end?',
       "I'm not sure. Show me how long my money will last",
-      'Time I counted it (optional)',
       'Amount in dollars',
       "I don't know",
       'Amount in dollars',
@@ -525,7 +526,8 @@ test.describe('at 360 pixels wide', () => {
       'Amount in dollars',
       "I don't know",
       'Count this money toward my plan',
-      'Add a withdrawal',
+      'Also note down optional',
+      'Time I counted it (optional)',
       'Day I expect it',
       'Date I expect it',
       "I don't know", // the amount box is off while I don't know is ticked
@@ -533,6 +535,7 @@ test.describe('at 360 pixels wide', () => {
       "I don't know",
       'No',
       'Remove expected pay',
+      'Add a withdrawal',
       'Change Food',
       'Remove Food',
       'Change Bus',

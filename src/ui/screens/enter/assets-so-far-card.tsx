@@ -2,6 +2,7 @@
 // "Assets so far": a card on a wide screen and a one-line strip that opens on a phone. It reads the draft and the
 // session, so it can never state a figure the picture will not show.
 import { useState, type ReactElement } from 'react'
+import { useFlash } from '../../parts/flash'
 import { DaggerFigure, Legend } from '../../parts/projected-amount'
 import type { AssetsSoFar } from './assets-so-far'
 import styles from './assets-card.module.css'
@@ -12,6 +13,10 @@ export const LEGEND_ID = 'enter-assets-legend'
 export function AssetsSoFarView(props: { card: AssetsSoFar }): ReactElement {
   const { card } = props
   const [open, setOpen] = useState(false)
+  // A figure that changes in place flashes once, as in the redesign mockup (ticket 55), only when motion is allowed.
+  const flashCash = useFlash(card.cash)
+  const flashCard = useFlash(card.card)
+  const flashUsable = useFlash(card.usable === null ? '' : `${card.usable.figure}${card.dagger ? '†' : ''}`)
   return (
     <>
       <div className={styles.strip}>
@@ -38,11 +43,11 @@ export function AssetsSoFarView(props: { card: AssetsSoFar }): ReactElement {
           <>
             <div className={styles.row}>
               <span className={styles.label}>Cash</span>
-              <span className={styles.value}>{card.cash}</span>
+              <span className={`${styles.value} ${flashCash}`}>{card.cash}</span>
             </div>
             <div className={styles.row}>
               <span className={styles.label}>Card</span>
-              <span className={styles.value}>{card.card}</span>
+              <span className={`${styles.value} ${flashCard}`}>{card.card}</span>
             </div>
             {card.bank.map((line) => (
               <div className={styles.row} key={line.label}>
@@ -50,9 +55,9 @@ export function AssetsSoFarView(props: { card: AssetsSoFar }): ReactElement {
                 <span className={styles.value}>{line.value}</span>
               </div>
             ))}
-            <div className={styles.row}>
+            <div className={`${styles.row} ${styles.total}`}>
               <span className={styles.label}>Usable total</span>
-              <span className={styles.value}>
+              <span className={`${styles.value} ${card.usable === null ? '' : styles.big} ${flashUsable}`}>
                 {card.usable === null ? (
                   'no figure yet'
                 ) : card.dagger ? (

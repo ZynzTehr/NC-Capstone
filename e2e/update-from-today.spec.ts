@@ -11,6 +11,7 @@ import { press } from './support/typed-dana.ts'
 import { agreeDana37, count, openDana, openUpdate, pressUpdate, setDay } from './support/update-dana.ts'
 import { openEnter } from './support/open-enter.ts'
 import { extendPlanTo } from './support/plan-end.ts'
+import { openNoteDown } from './support/note-down.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -529,6 +530,7 @@ test('V11 a cost that is part of a request cannot be taken off the list', async 
 test('V12 a withdrawal dated the day of the count is asked about every time', async ({ page, a11y }) => {
   await openStart(page, '2026-12-01')
   await enterBalances(page, '40', '140', 'Available')
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: DAY_1 })
   await amountIn(page, 'Cash I received').fill('100')
@@ -567,6 +569,7 @@ test('V12 a withdrawal dated the day of the count is asked about every time', as
 test('V13 a later withdrawal the new card line stops counting must be answered', async ({ page, a11y }) => {
   await openStart(page, '2026-12-01')
   await enterBalances(page, '40', '140', 'Available')
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 3, Thu Dec 3' })
   await amountIn(page, 'Cash I received').fill('100')
@@ -600,6 +603,7 @@ test('V13 a card that is not available also asks, and the withdrawal can be take
   a11y.notApplicable('V13 repeats the screens that the first V13 checks')
   await openStart(page, '2026-12-01')
   await enterBalances(page, '40', '140', 'Available')
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 3, Thu Dec 3' })
   await amountIn(page, 'Cash I received').fill('100')

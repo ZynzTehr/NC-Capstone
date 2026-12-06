@@ -155,8 +155,8 @@ describe('control edges and the focus ring at 3 to 1 or more', () => {
     expect(baseCss).toMatch(/:focus-visible\s*{\s*outline: var\(--focus-outer\) solid var\(--focus\);/)
     expect(baseCss).toContain('box-shadow: 0 0 0 var(--focus-inner) var(--field);')
   })
-  test('T19 a radio or a tick: its native edge against the page and a card, and its fill in the primary colour', () => {
-    for (const surface of ['--paper', '--card', '--field']) {
+  test('T19 a radio or a tick: its native edge against the page, a card and the pressed fill of a pill or a segment, and its fill in the primary colour', () => {
+    for (const surface of ['--paper', '--card', '--field', '--paper-2']) {
       expect(contrast(NATIVE_EDGE, token(surface)), surface).toBeGreaterThanOrEqual(3)
     }
     expect(baseCss).toContain('accent-color: var(--primary);')

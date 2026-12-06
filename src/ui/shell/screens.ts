@@ -39,7 +39,7 @@ export type ScreenDef = {
   canShow: (memory: Memory) => boolean
   Component: ComponentType
   /** From 64em the frame widens to the --wrap width for this screen's own wide layout. A screen without it keeps the
-   *  single 36rem column. Ticket 55 sets it on start and the picture here, and on enter and the sheet screens in later stages. */
+   *  single 36rem column. Ticket 55 sets it on start, the picture and enter here, and on the sheet screens in a later stage. */
   wide?: true
 }
 /** Only built screens are in the registry. An id with no entry cannot be shown. */
@@ -47,7 +47,7 @@ export type Registry = Partial<Record<ScreenId, ScreenDef>>
 
 export const screens: Registry = {
   start: { id: 'start', title: 'Start', canShow: () => true, Component: Start, wide: true },
-  enter: { id: 'enter', title: 'Enter money and costs', canShow: () => true, Component: Enter },
+  enter: { id: 'enter', title: 'Enter money and costs', canShow: () => true, Component: Enter, wide: true },
   guided: {
     id: 'guided',
     title: SCREEN_HEADING,

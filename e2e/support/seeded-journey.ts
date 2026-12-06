@@ -4,6 +4,7 @@
 import { expect } from '../privacy-guard.ts'
 import type { Guard, Page } from '../privacy-guard.ts'
 import type { A11y } from '../accessibility-fixture.ts'
+import { openNoteDown } from './note-down.ts'
 
 type JourneyArgs = [Page, Guard, Pick<A11y, 'check'>, string]
 
@@ -68,6 +69,7 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await amount('Cash').fill('731.19')
     await amount('Money on my release card').fill('268.43')
     await page.getByRole('radio', { name: 'Available', exact: true }).check()
+    await openNoteDown(page)
     await page.getByLabel('Time I counted it (optional)', { exact: true }).fill('SEED-TIME-R4')
     await page.getByRole('button', { name: 'Add a withdrawal', exact: true }).click()
     await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ index: 1 })

@@ -61,6 +61,8 @@ import { distinctNames } from '../../parts/distinct-names'
 import { ADD_ID, CostsSection } from './costs-section'
 import { ADD_PAY_ID, PaySection } from './pay-section'
 import styles from './enter.module.css'
+import surface from '../../parts/surface.module.css'
+import { SideGrid } from '../../parts/side-grid'
 import { transferOf } from './transfer'
 
 const INTRO = "What you have now and what you must pay. Not sure? Choose I don't know."
@@ -78,17 +80,46 @@ function pick<T extends string>(order: T[], value: string): T | null {
   return order.find((entry) => entry === value) ?? null
 }
 
-function Section(props: { id: string; heading: string; line?: string; children: ReactNode }): ReactElement {
+function Section(props: {
+  id: string
+  heading: string
+  line?: string
+  /** The stage number of the redesign mockup, drawn beside the heading of a stage card's first section. */
+  num?: string
+  children: ReactNode
+}): ReactElement {
+  const heading = <h2 id={`enter-${props.id}`}>{props.heading}</h2>
+  const line = props.line === undefined ? null : <p className={styles.line}>{props.line}</p>
   return (
     <section aria-labelledby={`enter-${props.id}`} className={styles.section}>
-      <h2 id={`enter-${props.id}`} className={styles.sectionHeading}>
-        {props.heading}
-      </h2>
-      {props.line === undefined ? null : <p>{props.line}</p>}
+      {props.num === undefined ? (
+        <>
+          {heading}
+          {line}
+        </>
+      ) : (
+        <div className={styles.stageHead}>
+          <span className={styles.num} aria-hidden="true">
+            {props.num}
+          </span>
+          <div>
+            {heading}
+            {line}
+          </div>
+        </div>
+      )}
       {props.children}
     </section>
   )
 }
+
+/** A stage card of the redesign mockup: the plain card holding one or more sections. */
+function Stage(props: { children: ReactNode }): ReactElement {
+  return <div className={`${surface.card} ${styles.stage}`}>{props.children}</div>
+}
+
+/** The fields "Also note down" holds: the time counted, the expected pay and the withdrawals. */
+const inFold = (field: string): boolean => field === 'time' || field.startsWith('w:') || field.startsWith('pay:')
 
 export function Enter(): ReactElement {
   const navigate = useNavigate()
@@ -126,6 +157,11 @@ export function Enter(): ReactElement {
     return choosing && first !== undefined ? `Editing ${nameOfCost(first.label)}.` : ''
   })
   const { draft } = slot
+  // "Also note down" opens on arrival when it holds an answer, and on Review when a field in it has an error. Otherwise
+  // it is closed until the person opens it, and it stays as they leave it.
+  const [noteOpen, setNoteOpen] = useState(
+    () => slot.draft.time.trim() !== '' || slot.draft.income !== null || slot.draft.withdrawals.length > 0,
+  )
 
   useEffect(() => {
     const key = pendingFocus.current
@@ -206,6 +242,7 @@ export function Enter(): ReactElement {
     if (!result.ok) {
       setErrors(new Map(result.errors.map((error) => [error.field, error.message])))
       setSummary(errorSummary(result.errors.length))
+      if (result.errors.some((error) => inFold(error.field))) setNoteOpen(true)
       const first = result.errors[0]
       if (first !== undefined) {
         // A cost row that is closed opens first, and focus moves once its field is on the page.
@@ -261,224 +298,263 @@ export function Enter(): ReactElement {
     change(setWithdrawalDay(draft, session, w.key, on), `w:${w.key}:on`)
   }
 
+  const time = (
+    <TextField
+      id="time"
+      label="Time I counted it (optional)"
+      hint="Printed on your sheet so you know when you counted. It does not change any figure."
+      value={draft.time}
+      maxLength={20}
+      onChange={(value) => change({ ...draft, time: value }, 'time')}
+      error={errors.get('time')}
+    />
+  )
+
+  const withdrawals = (
+    <Section id="withdrawals" heading="Cash I took out of the card">
+      <p>A withdrawal moves money from the card to cash. Only the fee is lost.</p>
+      {draft.withdrawals.map((w, index) => {
+        const transfer = transferOf(draft, w.key)
+        const base = `w:${w.key}`
+        const boxName = boxNames[index]
+        const removeName = removeNames[index]
+        return (
+          <fieldset key={w.key} className={surface.box} aria-label={boxName === 'Withdrawal' ? undefined : boxName}>
+            <legend className={surface.boxLegend}>Withdrawal</legend>
+            <DayPicker
+              id={`${base}:on`}
+              label="Day I took the cash out"
+              plan={plan}
+              from={asOfValid ? asOf : undefined}
+              value={w.on}
+              onChange={(value) => setWithdrawalOn(w, value)}
+              otherDate={{ optionLabel: 'An earlier date', fieldLabel: 'Date I took the cash out' }}
+              error={errors.get(`${base}:on`)}
+            />
+            <MoneyField
+              id={`${base}:cashReceived`}
+              label="Cash I received"
+              value={w.cashReceived}
+              allowUnknown={false}
+              look="stage"
+              onChange={(value) => changeWithdrawal(w.key, { cashReceived: value }, `${base}:cashReceived`)}
+              error={errors.get(`${base}:cashReceived`)}
+            />
+            <MoneyField
+              id={`${base}:fee`}
+              label="Fee"
+              value={w.fee}
+              allowUnknown
+              look="stage"
+              onChange={(value) => changeWithdrawal(w.key, { fee: value }, `${base}:fee`)}
+              error={errors.get(`${base}:fee`)}
+            />
+            {asksReflected(draft, session, w) ? (
+              <StatusChoice
+                id={`${base}:reflected`}
+                legend="Do the balances above already include this withdrawal?"
+                options={[
+                  { value: 'yes', label: reflectedWords.yes },
+                  { value: 'no', label: reflectedWords.no },
+                ]}
+                value={w.reflected === null ? null : w.reflected ? 'yes' : 'no'}
+                onChange={(value) => changeWithdrawal(w.key, { reflected: value === 'yes' }, `${base}:reflected`)}
+                error={errors.get(`${base}:reflected`)}
+              />
+            ) : null}
+            {transfer === null ? null : transfer.kind === 'included' ? (
+              <p>The balances already include this withdrawal. Nothing more is taken off.</p>
+            ) : (
+              <p>
+                {'After this transfer: cash '}
+                <ProjectedFigure money={transfer.cash} />
+                {', card '}
+                <ProjectedFigure money={transfer.card} />
+                {transfer.fee === null ? '.' : `. Only the ${transfer.fee} fee is lost.`}
+                <ProjectedLines moneys={[transfer.cash, transfer.card]} />
+              </p>
+            )}
+            {w.id !== null && notCounted.has(w.id) && stillSaved(draft, savedDraft, w.key) ? (
+              <p>{notCounted.get(w.id)}</p>
+            ) : null}
+            <button
+              type="button"
+              className={controls.plain}
+              aria-label={removeName === 'Remove this withdrawal' ? undefined : removeName}
+              onClick={() => removeWithdrawal(w.key)}
+            >
+              Remove this withdrawal
+            </button>
+          </fieldset>
+        )
+      })}
+      <button type="button" id={ADD_WITHDRAWAL_ID} className={controls.plain} onClick={addWithdrawal}>
+        Add a withdrawal
+      </button>
+    </Section>
+  )
+
+  const form = (
+    <>
+      <Stage>
+        <Section id="plan" heading="Plan dates" line={PLAN_LINE} num="1">
+          {draft.planLocked ? (
+            <>
+              <p>
+                {plan === null || end === null ? '' : `Plan: ${dayLabel(plan, plan.start)} to ${dayLabel(plan, end)}`}
+              </p>
+              <p>These dates are fixed because a sheet was printed with them.</p>
+            </>
+          ) : (
+            <>
+              <DateField
+                id="start"
+                label="Day 1: the day I counted this money"
+                value={draft.start}
+                onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays, session), 'start')}
+                error={errors.get('start')}
+              />
+              <PlanEndField
+                id="end"
+                start={draft.start}
+                end={draft.end}
+                unsure={draft.unsure}
+                onEnd={(value) => change(setDraftEnd(draft, value), ['end', 'end-unsure'])}
+                onUnsure={(on) => change(setDraftUnsure(draft, on), ['end', 'end-unsure'])}
+                error={errors.get('end')}
+                unsureError={errors.get('end-unsure')}
+              />
+              {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
+            </>
+          )}
+          {plan !== null && asOfValid && asOf !== draft.start ? (
+            <p>{`Balances counted on: ${dayLabel(plan, asOf)}`}</p>
+          ) : null}
+        </Section>
+      </Stage>
+
+      <Stage>
+        <Section
+          id="money"
+          heading="Money I have now"
+          line={BANK_NAMES.some((name) => bankHolds(draft.bank[name])) ? MONEY_LINE_BANK : MONEY_LINE}
+          num="2"
+        >
+          <MoneyField
+            id="cash"
+            label="Cash"
+            value={draft.cash}
+            allowUnknown
+            look="stage"
+            onChange={(value) => change({ ...draft, cash: value }, 'cash')}
+            error={errors.get('cash')}
+          />
+          <MoneyField
+            id="card"
+            label="Money on my release card"
+            value={draft.card}
+            allowUnknown
+            allowNoCard
+            look="stage"
+            onChange={(value) => change({ ...draft, card: value }, 'card')}
+            error={errors.get('card')}
+          />
+          {draft.card.choice === 'noCard' ? null : (
+            <StatusChoice
+              id="cardAccess"
+              legend="Card access"
+              hint="Can the card be used today?"
+              options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
+              value={draft.cardAccess}
+              look="segments"
+              onChange={(value) => change({ ...draft, cardAccess: pick(ACCESS_ORDER, value) }, 'cardAccess')}
+              error={errors.get('cardAccess')}
+            />
+          )}
+        </Section>
+
+        <Section id="bank" heading={BANK_HEADING} line={BANK_LINE}>
+          <BankFields
+            bank={draft.bank}
+            errors={errors}
+            look="stage"
+            onChange={(bank, field) => change({ ...draft, bank }, field)}
+          />
+        </Section>
+
+        <details className={styles.fold} open={noteOpen} onToggle={(event) => setNoteOpen(event.currentTarget.open)}>
+          <summary className={styles.foldSummary}>
+            Also note down <small>optional</small>
+          </summary>
+          <div className={styles.foldBody}>
+            {time}
+            <Section id="pay" heading="Pay I expect">
+              <p>Expected pay is written down and not counted. The plan uses only money I have received.</p>
+              <PaySection
+                income={draft.income}
+                plan={plan}
+                errors={errors}
+                onAdd={addPay}
+                onRemove={removePay}
+                onChange={changeIncome}
+                look="stage"
+              />
+            </Section>
+            {withdrawals}
+          </div>
+        </details>
+      </Stage>
+
+      <Stage>
+        <Section id="costs" heading="Costs I need to cover" line={COSTS_LINE} num="3">
+          <CostsSection
+            costs={draft.costs}
+            plan={plan}
+            errors={errors}
+            open={openCost}
+            onOpen={openRow}
+            onClose={closeRow}
+            onChange={changeCost}
+            onRemove={removeCost}
+            onAdd={addCost}
+            cardUsable={cardUsable}
+            bankCounted={bankCounted(draft.bank)}
+            locked={lockedByRequest(session)}
+            onOpenRequest={(costId) => navigate('request', { costId })}
+            look="stage"
+          />
+          {choosing ? (
+            <>
+              <output className={styles.status}>{status}</output>
+              <button type="button" className={controls.plain} onClick={review}>
+                {BACK_TO_PICTURE}
+              </button>
+            </>
+          ) : null}
+        </Section>
+      </Stage>
+
+      <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
+      <div className={styles.actions}>
+        <button type="button" className={controls.primary} onClick={review}>
+          Review my money picture
+        </button>
+        <button
+          type="button"
+          className={controls.plain}
+          onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
+        >
+          Print a blank week sheet
+        </button>
+      </div>
+    </>
+  )
+
   return (
     <>
       <ScreenHeading>Enter money and costs</ScreenHeading>
-      <p>{INTRO}</p>
-      <AssetsSoFarView card={assetsSoFar(draft, session)} />
-
-      <Section id="plan" heading="Plan dates" line={PLAN_LINE}>
-        {draft.planLocked ? (
-          <>
-            <p>
-              {plan === null || end === null ? '' : `Plan: ${dayLabel(plan, plan.start)} to ${dayLabel(plan, end)}`}
-            </p>
-            <p>These dates are fixed because a sheet was printed with them.</p>
-          </>
-        ) : (
-          <>
-            <DateField
-              id="start"
-              label="Day 1: the day I counted this money"
-              value={draft.start}
-              onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays, session), 'start')}
-              error={errors.get('start')}
-            />
-            <PlanEndField
-              id="end"
-              start={draft.start}
-              end={draft.end}
-              unsure={draft.unsure}
-              onEnd={(value) => change(setDraftEnd(draft, value), ['end', 'end-unsure'])}
-              onUnsure={(on) => change(setDraftUnsure(draft, on), ['end', 'end-unsure'])}
-              error={errors.get('end')}
-              unsureError={errors.get('end-unsure')}
-            />
-            {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
-          </>
-        )}
-        <TextField
-          id="time"
-          label="Time I counted it (optional)"
-          hint="Printed on your sheet so you know when you counted. It does not change any figure."
-          value={draft.time}
-          maxLength={20}
-          onChange={(value) => change({ ...draft, time: value }, 'time')}
-          error={errors.get('time')}
-        />
-        {plan !== null && asOfValid && asOf !== draft.start ? (
-          <p>{`Balances counted on: ${dayLabel(plan, asOf)}`}</p>
-        ) : null}
-      </Section>
-
-      <Section
-        id="money"
-        heading="Money I have now"
-        line={BANK_NAMES.some((name) => bankHolds(draft.bank[name])) ? MONEY_LINE_BANK : MONEY_LINE}
-      >
-        <MoneyField
-          id="cash"
-          label="Cash"
-          value={draft.cash}
-          allowUnknown
-          onChange={(value) => change({ ...draft, cash: value }, 'cash')}
-          error={errors.get('cash')}
-        />
-        <MoneyField
-          id="card"
-          label="Money on my release card"
-          value={draft.card}
-          allowUnknown
-          allowNoCard
-          onChange={(value) => change({ ...draft, card: value }, 'card')}
-          error={errors.get('card')}
-        />
-        {draft.card.choice === 'noCard' ? null : (
-          <StatusChoice
-            id="cardAccess"
-            legend="Card access"
-            hint="Can the card be used today?"
-            options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
-            value={draft.cardAccess}
-            onChange={(value) => change({ ...draft, cardAccess: pick(ACCESS_ORDER, value) }, 'cardAccess')}
-            error={errors.get('cardAccess')}
-          />
-        )}
-      </Section>
-
-      <Section id="bank" heading={BANK_HEADING} line={BANK_LINE}>
-        <BankFields bank={draft.bank} errors={errors} onChange={(bank, field) => change({ ...draft, bank }, field)} />
-      </Section>
-
-      <Section id="withdrawals" heading="Cash I took out of the card">
-        <p>A withdrawal moves money from the card to cash. Only the fee is lost.</p>
-        {draft.withdrawals.map((w, index) => {
-          const transfer = transferOf(draft, w.key)
-          const base = `w:${w.key}`
-          const boxName = boxNames[index]
-          const removeName = removeNames[index]
-          return (
-            <fieldset key={w.key} className={styles.box} aria-label={boxName === 'Withdrawal' ? undefined : boxName}>
-              <legend className={styles.boxLegend}>Withdrawal</legend>
-              <DayPicker
-                id={`${base}:on`}
-                label="Day I took the cash out"
-                plan={plan}
-                from={asOfValid ? asOf : undefined}
-                value={w.on}
-                onChange={(value) => setWithdrawalOn(w, value)}
-                otherDate={{ optionLabel: 'An earlier date', fieldLabel: 'Date I took the cash out' }}
-                error={errors.get(`${base}:on`)}
-              />
-              <MoneyField
-                id={`${base}:cashReceived`}
-                label="Cash I received"
-                value={w.cashReceived}
-                allowUnknown={false}
-                onChange={(value) => changeWithdrawal(w.key, { cashReceived: value }, `${base}:cashReceived`)}
-                error={errors.get(`${base}:cashReceived`)}
-              />
-              <MoneyField
-                id={`${base}:fee`}
-                label="Fee"
-                value={w.fee}
-                allowUnknown
-                onChange={(value) => changeWithdrawal(w.key, { fee: value }, `${base}:fee`)}
-                error={errors.get(`${base}:fee`)}
-              />
-              {asksReflected(draft, session, w) ? (
-                <StatusChoice
-                  id={`${base}:reflected`}
-                  legend="Do the balances above already include this withdrawal?"
-                  options={[
-                    { value: 'yes', label: reflectedWords.yes },
-                    { value: 'no', label: reflectedWords.no },
-                  ]}
-                  value={w.reflected === null ? null : w.reflected ? 'yes' : 'no'}
-                  onChange={(value) => changeWithdrawal(w.key, { reflected: value === 'yes' }, `${base}:reflected`)}
-                  error={errors.get(`${base}:reflected`)}
-                />
-              ) : null}
-              {transfer === null ? null : transfer.kind === 'included' ? (
-                <p>The balances already include this withdrawal. Nothing more is taken off.</p>
-              ) : (
-                <p>
-                  {'After this transfer: cash '}
-                  <ProjectedFigure money={transfer.cash} />
-                  {', card '}
-                  <ProjectedFigure money={transfer.card} />
-                  {transfer.fee === null ? '.' : `. Only the ${transfer.fee} fee is lost.`}
-                  <ProjectedLines moneys={[transfer.cash, transfer.card]} />
-                </p>
-              )}
-              {w.id !== null && notCounted.has(w.id) && stillSaved(draft, savedDraft, w.key) ? (
-                <p>{notCounted.get(w.id)}</p>
-              ) : null}
-              <button
-                type="button"
-                className={controls.plain}
-                aria-label={removeName === 'Remove this withdrawal' ? undefined : removeName}
-                onClick={() => removeWithdrawal(w.key)}
-              >
-                Remove this withdrawal
-              </button>
-            </fieldset>
-          )
-        })}
-        <button type="button" id={ADD_WITHDRAWAL_ID} className={controls.plain} onClick={addWithdrawal}>
-          Add a withdrawal
-        </button>
-      </Section>
-
-      <Section id="pay" heading="Pay I expect">
-        <p>Expected pay is written down and not counted. The plan uses only money I have received.</p>
-        <PaySection
-          income={draft.income}
-          plan={plan}
-          errors={errors}
-          onAdd={addPay}
-          onRemove={removePay}
-          onChange={changeIncome}
-        />
-      </Section>
-
-      <Section id="costs" heading="Costs I need to cover" line={COSTS_LINE}>
-        <CostsSection
-          costs={draft.costs}
-          plan={plan}
-          errors={errors}
-          open={openCost}
-          onOpen={openRow}
-          onClose={closeRow}
-          onChange={changeCost}
-          onRemove={removeCost}
-          onAdd={addCost}
-          cardUsable={cardUsable}
-          bankCounted={bankCounted(draft.bank)}
-          locked={lockedByRequest(session)}
-          onOpenRequest={(costId) => navigate('request', { costId })}
-        />
-        {choosing ? (
-          <>
-            <output className={styles.status}>{status}</output>
-            <button type="button" className={controls.plain} onClick={review}>
-              {BACK_TO_PICTURE}
-            </button>
-          </>
-        ) : null}
-      </Section>
-
-      <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
-      <button type="button" className={controls.primary} onClick={review}>
-        Review my money picture
-      </button>
-      <button
-        type="button"
-        className={controls.plain}
-        onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
-      >
-        Print a blank week sheet
-      </button>
+      <p className={styles.intro}>{INTRO}</p>
+      <SideGrid side={<AssetsSoFarView card={assetsSoFar(draft, session)} />} rest={form} />
     </>
   )
 }

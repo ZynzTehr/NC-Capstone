@@ -95,3 +95,58 @@
     column-gap: var(--space-4);
   }
 }
+
+/* Enter's segmented control in the redesign mockup (ticket 55, stage D), used by Enter only: the options in one box with
+   an Ink edge, a rule between them, the chosen one on the pressed fill. Each option keeps its native radio, so its edge,
+   its focus ring and the group's arrow keys are the browser's own. Below 64em the options sit one under another, so a
+   long label never breaks inside a narrow segment; from 64em they sit side by side. */
+.segments {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.segments .optionRow + .optionRow {
+  border-top: var(--edge-field) solid var(--ink);
+}
+
+.segments .option {
+  flex: 1 1 auto;
+  padding: var(--space-1) var(--space-4);
+  font-weight: 700;
+}
+
+.segments .optionRow:has(input:checked) {
+  background: var(--paper-2);
+}
+
+.segments .optionRow:first-child {
+  border-radius: calc(var(--radius) - var(--edge-field)) calc(var(--radius) - var(--edge-field)) 0 0;
+}
+
+.segments .optionRow:last-child {
+  border-radius: 0 0 calc(var(--radius) - var(--edge-field)) calc(var(--radius) - var(--edge-field));
+}
+
+@media screen and (min-width: 64em) {
+  .segments {
+    display: inline-flex;
+    flex-direction: row;
+  }
+
+  .segments .optionRow + .optionRow {
+    border-top: 0;
+    border-left: var(--edge-field) solid var(--ink);
+  }
+
+  .segments .optionRow:first-child {
+    border-radius: calc(var(--radius) - var(--edge-field)) 0 0 calc(var(--radius) - var(--edge-field));
+  }
+
+  .segments .optionRow:last-child {
+    border-radius: 0 calc(var(--radius) - var(--edge-field)) calc(var(--radius) - var(--edge-field)) 0;
+  }
+}

@@ -30,6 +30,7 @@ import {
 import { DANA_COSTS, addCost, amountIn, press } from './support/typed-dana.ts'
 import { pressTab } from './support/keyboard.ts'
 import { endField, setPlanEnd, UNSURE_LABEL, unsureTick } from './support/plan-end.ts'
+import { openNoteDown } from './support/note-down.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -93,6 +94,7 @@ test('QB1 Dana-like answers reach the money picture, and Enter then adds the res
     throw new Error('the Dana costs lack Contact or Family contribution')
   await addCost(page, c, contact)
   await addCost(page, c, family)
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: DAY_1 })
   await amountIn(page, 'Cash I received').fill('100')

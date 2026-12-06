@@ -3,6 +3,7 @@
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
 import type { EntryCounter } from './entry-count.ts'
+import { noteDownFold, openNoteDown } from './note-down.ts'
 
 export const DAY_1 = 'Day 1, Tue Dec 1'
 export const press = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true }).click()
@@ -50,6 +51,8 @@ export async function typeBalances(page: Page, c: EntryCounter, cash: string, ca
 }
 
 export async function typePay(page: Page, c: EntryCounter, date = '2026-12-15'): Promise<void> {
+  // On Enter the pay is in the "Also note down" fold (ticket 55); Continue my work has no fold.
+  if ((await noteDownFold(page).count()) > 0) await openNoteDown(page)
   await press(page, 'Add pay I expect')
   const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
   await c.select(page.getByLabel('Day I expect it', { exact: true }), 'Another date')

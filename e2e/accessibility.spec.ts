@@ -25,6 +25,7 @@ import {
 import { chooseRadio, domStops, enterTo, pressBack, stopOf, tabTo, typeAt, walkStops } from './support/keyboard.ts'
 import { press } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
+import { openNoteDown } from './support/note-down.ts'
 import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -429,10 +430,11 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   )
 })
 
-test('K1 the entry screen with one withdrawal has its 29 stops in order, each with a ring', async ({ page, a11y }) => {
+test('K1 the entry screen with one withdrawal has its 31 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
   const stops = await walkStops(page)
@@ -442,7 +444,6 @@ test('K1 the entry screen with one withdrawal has its 29 stops in order, each wi
     'Day 1: the day I counted this money',
     'When does this plan end?',
     "I'm not sure. Show me how long my money will last",
-    'Time I counted it (optional)',
     'Amount in dollars',
     "I don't know",
     'Amount in dollars',
@@ -455,6 +456,10 @@ test('K1 the entry screen with one withdrawal has its 29 stops in order, each wi
     'Amount in dollars',
     "I don't know",
     'Count this money toward my plan',
+    // Ticket 55: the time, the expected pay and the withdrawals are in the "Also note down" fold, in the mockup's order.
+    'Also note down optional',
+    'Time I counted it (optional)',
+    'Add pay I expect',
     'Day I took the cash out',
     'Amount in dollars',
     'Amount in dollars',
@@ -462,7 +467,6 @@ test('K1 the entry screen with one withdrawal has its 29 stops in order, each wi
     'Yes, already included',
     'Remove this withdrawal',
     'Add a withdrawal',
-    'Add pay I expect',
     'Add a cost',
     'Review my money picture',
     'Print a blank week sheet',
@@ -795,6 +799,7 @@ test('T-J the entry screen with a withdrawal whose fee is not known', async ({ p
     .getByLabel('Amount in dollars')
     .fill('140')
   await page.getByRole('radio', { name: 'Available', exact: true }).check()
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
   await page.getByRole('group', { name: 'Cash I received', exact: true }).getByLabel('Amount in dollars').fill('100')
@@ -893,6 +898,7 @@ test('N3 two withdrawals are told apart, and one is left alone', async ({ page, 
   a11y.notApplicable('N3 repeats the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await expect(page.getByRole('group', { name: 'Withdrawal', exact: true })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Remove this withdrawal', exact: true })).toHaveCount(1)
@@ -1004,6 +1010,7 @@ async function enterWithOpenQuestion(page: Page): Promise<void> {
     .getByLabel('Amount in dollars')
     .fill('38')
   await page.getByRole('radio', { name: 'Available', exact: true }).check()
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
   await page.getByRole('group', { name: 'Cash I received', exact: true }).getByLabel('Amount in dollars').fill('100')

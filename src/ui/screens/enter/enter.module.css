@@ -1,58 +1,166 @@
 /* src/ui/screens/enter/enter.module.css */
-.section {
+/* Enter as the redesign mockup draws it (ticket 55, stage D): three numbered stage cards, the "Also note down" fold in
+   the second, the error summary and the two buttons under them. The sections in a card keep their level 2 headings. The
+   shared section look of Continue my work is in parts/surface.module.css. */
+
+.intro {
   margin: 0 0 var(--space-5);
 }
 
-.sectionHeading {
-  margin-top: var(--space-5);
-}
-
-.box {
+/* A stage card: the plain card of the surface part, with the mockup's padding and gap between cards. */
+.stage {
   min-width: 0;
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-5);
   padding: var(--space-4);
-  border: var(--edge-card) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--card);
+  overflow-wrap: anywhere;
 }
 
-.boxLegend {
-  padding: 0 var(--space-2);
+/* A section in a stage card. The first section of a card carries the stage number beside its heading. */
+.section {
+  margin: 0 0 var(--space-4);
+}
+
+.section + .section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: var(--edge) solid var(--rule);
+}
+
+.section:last-child {
+  margin-bottom: 0;
+}
+
+.section > h2,
+.stageHead h2 {
+  margin: 0 0 var(--space-1);
+}
+
+/* The line under a section's heading, in muted ink as the mockup's purpose line. */
+.line {
+  margin: 0 0 var(--space-3);
+  color: var(--muted-ink);
+}
+
+/* The stage's head: the number in an Ink circle beside the heading and its line. The number is decoration, hidden from
+   assistive technology: the heading names the stage. */
+.stageHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.stageHead > div {
+  min-width: 0;
+}
+
+.stageHead .line {
+  margin-bottom: 0;
+}
+
+.num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-action);
+  font-family: var(--serif);
+  font-size: var(--text-body);
   font-weight: 700;
 }
 
+/* "Also note down": a native fold under a rule, its summary in the serif with "optional" in small muted text. */
+.fold {
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: var(--edge) solid var(--rule);
+}
+
+.foldSummary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  font-family: var(--serif);
+  font-size: var(--text-h3);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+/* The mockup's plus while the fold is shut and minus while it is open, drawn, not written, so nothing is read aloud. The
+   two strokes are borders, which forced colours keep, where a background would be removed: the bar across is the first
+   mark in the row, and the bar down stands over its middle until the fold opens. */
+.foldSummary::-webkit-details-marker {
+  display: none;
+}
+
+.foldSummary::before {
+  content: '';
+  flex: none;
+  width: 0.875rem;
+  height: 0;
+  margin: 0 var(--space-1);
+  border-top: 2.5px solid var(--ink);
+}
+
+.foldSummary::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(var(--space-1) + 0.4375rem - 1.25px);
+  height: 0.875rem;
+  margin-top: -0.4375rem;
+  border-left: 2.5px solid var(--ink);
+}
+
+.fold[open] > .foldSummary::after {
+  display: none;
+}
+
+.foldSummary small {
+  color: var(--muted-ink);
+  font-family: var(--font);
+  font-size: var(--text-label);
+  font-weight: 400;
+}
+
+.foldBody {
+  padding-top: var(--space-2);
+}
+
+.foldBody > .section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: var(--edge) dashed var(--rule);
+}
+
+/* The error summary takes room only when it holds words, so the buttons sit close under the last card. */
 .summary {
   display: block;
-  min-height: var(--space-5);
-  margin: var(--space-4) 0 0;
+  margin: 0;
   font-weight: 700;
 }
 
-.costList {
-  margin: 0 0 var(--space-4);
-  padding: 0;
-  list-style: none;
+.summary:not(:empty) {
+  margin-bottom: var(--space-4);
 }
 
-.costItem {
-  min-width: 0;
-  margin: 0 0 var(--space-3);
-  overflow-wrap: anywhere;
-}
-
-.costName {
-  overflow-wrap: anywhere;
-}
-
-.costWords {
-  margin: var(--space-1) 0 0;
-  overflow-wrap: anywhere;
-}
-
-.costActions {
+/* The way on: Review as the primary button, then the blank sheet, in a row that wraps. */
+.actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-4);
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+/* The row's gaps space its buttons, so the buttons drop their own margins. */
+.actions > button {
+  margin: 0;
 }
 
 .status {
@@ -60,4 +168,17 @@
   min-height: var(--space-5);
   margin: var(--space-2) 0 0;
   font-weight: 700;
+}
+
+@media screen and (min-width: 64em) {
+  .stage {
+    padding: var(--space-5) var(--space-5);
+  }
+}
+
+@media print {
+  .stage {
+    padding: 0;
+    border: 0;
+  }
 }

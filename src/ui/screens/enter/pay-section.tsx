@@ -7,7 +7,7 @@ import { DayPicker } from '../../parts/day-picker'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import type { IncomeDraft } from './entry-form'
-import styles from './enter.module.css'
+import surface from '../../parts/surface.module.css'
 
 export const ADD_PAY_ID = 'add-pay'
 export const METHOD_ORDER: PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
@@ -27,10 +27,12 @@ export type PaySectionProps = {
   onRemove: () => void
   /** `field` is the id of the control that changed. */
   onChange: (patch: Partial<IncomeDraft>, field: string) => void
+  /** Enter's look of the redesign mockup (ticket 55): the $ before the amount and its tick as a pill. */
+  look?: 'stage'
 }
 
 export function PaySection(props: PaySectionProps): ReactElement {
-  const { income, plan, errors, onAdd, onRemove, onChange } = props
+  const { income, plan, errors, onAdd, onRemove, onChange, look } = props
   if (income === null) {
     return (
       <button type="button" id={ADD_PAY_ID} className={controls.plain} onClick={onAdd}>
@@ -39,8 +41,8 @@ export function PaySection(props: PaySectionProps): ReactElement {
     )
   }
   return (
-    <fieldset className={styles.box}>
-      <legend className={styles.boxLegend}>Pay I expect</legend>
+    <fieldset className={surface.box}>
+      <legend className={surface.boxLegend}>Pay I expect</legend>
       <DayPicker
         id="pay:expectedOn"
         label="Day I expect it"
@@ -56,6 +58,7 @@ export function PaySection(props: PaySectionProps): ReactElement {
         label="Amount"
         value={income.amount}
         allowUnknown
+        {...(look === undefined ? {} : { look })}
         onChange={(value) => onChange({ amount: value }, 'pay:amount')}
         error={errors.get('pay:amount')}
       />

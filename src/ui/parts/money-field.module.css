@@ -92,3 +92,77 @@
     flex-basis: 100%;
   }
 }
+
+/* Enter's look in the redesign mockup (ticket 55, stage D), used by Enter only. The box takes a $ before the amount and
+   the mockup's width and weight; the ticks beside it are pills that wrap onto the next line when the room is short. The
+   input and the ticks are the same native controls, so each keeps its own name, its own edge and its own focus ring. */
+/* The row is its own stacking context, so the $ is layered over its box inside the row and nowhere else. */
+.stageEntry {
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.stageEntry .error {
+  flex-basis: 100%;
+}
+
+/* The $ sits inside the left edge of the box: it takes no room of its own in the row, and the box makes room for it. It
+   is a sibling of the box, so the box, its error and its words keep one parent. */
+.sign {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 1.875rem;
+  margin-right: calc(-1.875rem - var(--space-3));
+  color: var(--muted-ink);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
+.input.stageInput {
+  flex: 0 1 11.875rem;
+  width: 11.875rem;
+  min-width: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.input.stageInput.signed {
+  padding-left: 1.875rem;
+}
+
+.input.stageInput.signed[aria-invalid='true'] {
+  padding-left: calc(1.875rem - 1px);
+}
+
+.input.stageInput:disabled {
+  border-style: dashed;
+  background: var(--paper-2);
+}
+
+/* A pill: the tick's label as a rounded button with a control edge, its box inside. A ticked pill takes the Ink edge and
+   the pressed fill; the tick itself still shows the choice. */
+label.pill {
+  display: inline-flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-3);
+  border: var(--edge-field) solid var(--control-edge);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+label.pill:has(input:checked) {
+  border-color: var(--ink);
+  background: var(--paper-2);
+}
+
+label.pill:hover {
+  background: var(--paper-2);
+}

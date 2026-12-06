@@ -17,10 +17,14 @@ export type StatusChoiceProps = {
   describedByIds?: string[]
   /** From a width of 64em the options sit side by side in a row that wraps, as on the guided start. */
   across?: boolean
+  /** Enter's segmented control of the redesign mockup (ticket 55): the options in one ruled box, side by side from 64em
+   *  and one under another below it. The radios, their group and their arrow keys are the same native controls. */
+  look?: 'segments'
 }
 
 export function StatusChoice(props: StatusChoiceProps): ReactElement {
-  const { id, legend, hint, options, value, onChange, error, describedByIds = [], across } = props
+  const { id, legend, hint, options, value, onChange, error, describedByIds = [], across, look } = props
+  const layout = look === 'segments' ? styles.segments : across === true ? styles.across : undefined
   const described = [describedBy(id, hint, error), ...describedByIds].filter((x) => x !== undefined).join(' ')
   /** The group's hint and error, repeated on each option while the group is in error. */
   const inError = error === undefined ? undefined : describedBy(id, hint, error)
@@ -39,7 +43,7 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
             {hint}
           </p>
         )}
-        <div className={across === true ? styles.across : undefined}>
+        <div className={layout}>
           {options.map((option) => (
             <div key={option.value} className={styles.optionRow}>
               <label className={styles.option}>

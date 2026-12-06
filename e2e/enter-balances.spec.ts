@@ -5,6 +5,7 @@ import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { openEnter } from './support/open-enter.ts'
+import { openNoteDown } from './support/note-down.ts'
 import { chooseLength } from './support/plan-end.ts'
 
 const ORIGIN = 'http://127.0.0.1:4173/'
@@ -42,6 +43,7 @@ async function review(page: Page): Promise<void> {
 }
 
 async function addWithdrawal(page: Page, cash: string, fee: string, included: boolean): Promise<void> {
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: DAY_ONE })
   await amount(page, 'Cash I received').fill(cash)
@@ -91,6 +93,7 @@ test('B5 a typing mistake shows a message and changes nothing else', async ({ pa
   await openEntry(page)
   await amount(page, 'Cash').fill('abc')
   await amount(page, 'Money on my release card').fill('38')
+  await openNoteDown(page)
   await page.getByLabel('Time I counted it (optional)', { exact: true }).fill('9:30 am')
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Enter money and costs')).toBeVisible()
@@ -162,6 +165,7 @@ test('B10 the plan end follows the length', async ({ page, a11y }) => {
 test('B11 expected pay is kept and not counted', async ({ page, a11y }) => {
   await openEntry(page)
   await fillDana(page)
+  await openNoteDown(page)
   await press(page, 'Add pay I expect')
   await page.getByLabel('Day I expect it', { exact: true }).selectOption({ label: 'Another date' })
   await page.getByLabel('Date I expect it', { exact: true }).fill('2026-12-15')
@@ -203,7 +207,8 @@ test.describe('at 360 pixels wide', () => {
         return { name: text.trim(), ring: style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth) }
       })
     const tabTo = async (label: string): Promise<void> => {
-      for (let step = 0; step < 30; step += 1) {
+      // 40: from the foot of the page round to Review, past the three stops "Also note down" opens (ticket 55).
+      for (let step = 0; step < 40; step += 1) {
         await page.keyboard.press(key)
         if ((await stop()).name === label) return
       }
@@ -216,13 +221,13 @@ test.describe('at 360 pixels wide', () => {
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
 
-    // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these.
+    // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these. "Also note down" is
+    // opened with Enter when Tab reaches it (ticket 55), so the walk still passes every field of the form.
     const expected = [
       'Assets so far: nothing counted yet▾, Show assets so far',
       'Day 1: the day I counted this money',
       'When does this plan end?',
       "I'm not sure. Show me how long my money will last",
-      'Time I counted it (optional)',
       'Amount in dollars',
       "I don't know",
       'Amount in dollars',
@@ -235,8 +240,10 @@ test.describe('at 360 pixels wide', () => {
       'Amount in dollars',
       "I don't know",
       'Count this money toward my plan',
-      'Add a withdrawal',
+      'Also note down optional',
+      'Time I counted it (optional)',
       'Add pay I expect',
+      'Add a withdrawal',
       'Add a cost',
       'Review my money picture',
       'Print a blank week sheet',
@@ -252,9 +259,10 @@ test.describe('at 360 pixels wide', () => {
       // A date box has one stop for each of its parts in Chromium. They count as one.
       if ((here.name === dateLabel || here.name === 'When does this plan end?') && seen.at(-1) === here.name) continue
       seen.push(here.name)
-      if (seen.length === 6) await page.keyboard.type('140')
-      if (seen.length === 8) await page.keyboard.type('38')
+      if (seen.length === 5) await page.keyboard.type('140')
+      if (seen.length === 7) await page.keyboard.type('38')
       if (here.name === 'Available') await page.keyboard.press('Space')
+      if (here.name === 'Also note down optional') await page.keyboard.press('Enter')
     }
     expect(seen).toEqual(expected)
 
@@ -268,6 +276,7 @@ test.describe('at 360 pixels wide', () => {
 test('B20 a typed date that is the count date asks the question', async ({ page, a11y }) => {
   await openEntry(page)
   await fillDana(page)
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'An earlier date' })
   await page.getByLabel('Date I took the cash out', { exact: true }).fill('2026-12-01')
@@ -290,6 +299,7 @@ test('B20 a typed date that is the count date asks the question', async ({ page,
 test('B13 every field turns off autofill and spellcheck', async ({ page, a11y }) => {
   a11y.notApplicable('B1 and B3 check the entry screen')
   await openEntry(page)
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'An earlier date' })
   await press(page, 'Add pay I expect')
@@ -310,6 +320,7 @@ test('B13 every field turns off autofill and spellcheck', async ({ page, a11y })
 test('B21 the time field says what it is for', async ({ page, a11y }) => {
   a11y.notApplicable('B1 checks the empty screen, and this row reads one line of it')
   await openEntry(page)
+  await openNoteDown(page)
   const time = page.getByLabel('Time I counted it (optional)', { exact: true })
   await expect(time).toHaveAccessibleDescription(
     'Printed on your sheet so you know when you counted. It does not change any figure.',
