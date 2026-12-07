@@ -16,6 +16,7 @@ Prototypes of four features, three directions each, are in the local team folder
 - **Helper: direction A, Wren, a companion in the corner**, on every screen of the app (not on the printed paper, and not over the landing page's acts), with direction C's small "?" beside the hardest words opening Wren on that word. Each screen gets its own written answers and spotlight targets.
 - **Landing page: direction C, "Doors and light"**, in three acts, ending in a door that opens into the app.
 - **Resume code: direction A, "Text and QR"**, with the owner's changes: the code is shown as plain words from a fixed list (direction B's idea), checked line by line so a typo is pointed at its line; the same code as a QR on screen and on the printed sheet; and a "Scan a code" choice in "Continue my work" that reads the QR with the device's camera inside the page, so a person can move from a computer to their phone, or from paper to a phone. A phone-only person copies the words or writes them down, and pastes or types them back. The code never goes into a web address. A short code backed by a server belongs with accounts, later.
+- **Libraries:** the owner approved `qrcode` (to draw the QR) and `jsQR` (to read one with the camera where the browser has no reader of its own) for the resume code: "yes, add qrcode and jsQR". They are added by the resume code's ticket, not before.
 
 ### 2026-12-06: The freeze moves; new features after the 1-to-1 pass
 
