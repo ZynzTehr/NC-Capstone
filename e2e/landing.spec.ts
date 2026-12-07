@@ -1,0 +1,485 @@
+// e2e/landing.spec.ts
+// Browser suite landing: the rows of ticket 59, stage A, that need no motion. `landing: true` stops the fixture from passing
+// the opening page, so every test here meets it. Reduced motion is the config's default, which gives the still version.
+import { name } from '../app.config.ts'
+import { DEMONSTRATION_LINE } from '../src/ui/shell/demonstration-line.ts'
+import {
+  COME_IN,
+  DAY_ONE,
+  DOOR_SHUTS,
+  FIRST_LINE,
+  FREE,
+  LIBRARY_LINE,
+  NO_SIGN_UP,
+  OPEN_LABEL,
+  REGION_NAME,
+  SKIP_LABEL,
+  WELCOME_TITLE,
+} from '../src/ui/landing/landing-words.ts'
+import { expect, test } from './accessibility-fixture.ts'
+import type { Page } from './privacy-guard.ts'
+import { pressTab } from './support/keyboard.ts'
+import { readPng } from './support/png-pixels.ts'
+
+test.use({ landing: true })
+
+type Box = { left: number; top: number; right: number; bottom: number }
+
+const skip = (page: Page) => page.getByRole('button', { name: new RegExp(`^(${SKIP_LABEL}|${OPEN_LABEL})$`) })
+const motionButton = (page: Page) => page.getByRole('button', { name: /^Motion: / })
+const startHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'What do you need today?' })
+
+/** Opens `/` and waits for the first act to be on the page. */
+async function open(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-12-01T09:00:00'))
+  await page.goto('/')
+  await expect(skip(page)).toBeVisible()
+}
+
+const act = (page: Page, number: number) => page.locator(`[data-act="${number}"]`)
+async function show(page: Page, number: number): Promise<void> {
+  await act(page, number).scrollIntoViewIfNeeded()
+  await page.evaluate((index) => document.querySelector(`[data-act="${index}"]`)?.scrollIntoView(), number)
+}
+
+const channel = (value: number): number => {
+  const c = value / 255
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+const luminance = ([r = 0, g = 0, b = 0]: number[]): number =>
+  0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+/** The lowest contrast ratio between a colour and every pixel sampled behind a box. A box with no pixel in the picture is 0,
+ *  so a line that was never sampled fails. */
+function worst(pixels: ReturnType<typeof readPng>, box: Box, colour: number[]): number {
+  const text = luminance(colour)
+  let lowest = Infinity
+  const right = Math.min(pixels.width - 1, Math.floor(box.right))
+  const bottom = Math.min(pixels.height - 1, Math.floor(box.bottom))
+  for (let y = Math.max(0, Math.floor(box.top)); y <= bottom; y += 5) {
+    for (let x = Math.max(0, Math.floor(box.left)); x <= right; x += 5) {
+      const behind = luminance(pixels.at(x, y))
+      const [light, dark] = text > behind ? [text, behind] : [behind, text]
+      lowest = Math.min(lowest, (light + 0.05) / (dark + 0.05))
+    }
+  }
+  return Number.isFinite(lowest) ? lowest : 0
+}
+
+test.describe('the still version', () => {
+  test('LB1 Skip is on screen, first in the Tab order and works before the page chunk has arrived', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('the page chunk is held back, so this row checks the gate alone; LB4 checks the page')
+    await page.route(/\/assets\/landing-[^/]+\.js$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+      await route.fallback()
+    })
+    await page.goto('/')
+    await expect(skip(page)).toBeVisible({ timeout: 1000 })
+    await expect(page.locator('[data-landing-open]')).toHaveCSS('background-color', 'rgb(15, 21, 34)')
+    // The page chunk has not arrived: the gate's plate is all there is.
+    await expect(page.getByRole('main', { name: REGION_NAME })).toHaveCount(0)
+    await pressTab(page)
+    await expect(skip(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(startHeading(page)).toBeFocused()
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  })
+
+  test('LB2 the title is the welcome title while open and the saved one after Skip; no entry, no address change', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 checks the page; this row reads the title, the history and the focus')
+    // The length is read at the start of the document, before any script of the page has run.
+    await page.addInitScript(() => Reflect.set(window, '__historyAtStart', history.length))
+    await open(page)
+    await expect(page).toHaveTitle(WELCOME_TITLE)
+    expect(WELCOME_TITLE).toBe(`Welcome - ${name}`)
+    const before = await page.evaluate(() => ({
+      length: history.length,
+      atStart: Number(Reflect.get(window, '__historyAtStart')),
+      state: history.state as unknown,
+    }))
+    expect(before.length).toBe(before.atStart)
+    expect(before.state).toMatchObject({ app: true, screen: 'start' })
+    await skip(page).click()
+    await expect(startHeading(page)).toBeFocused()
+    await expect(page).toHaveTitle(`Start - ${name}`)
+    const after = await page.evaluate(() => ({
+      length: history.length,
+      state: history.state as unknown,
+      href: location.href,
+      top: document.documentElement.scrollTop,
+    }))
+    expect(after.length).toBe(before.atStart)
+    expect(after.state).toEqual(before.state)
+    expect(after.href).toBe(new URL('/', page.url()).href)
+    expect(after.top).toBe(0)
+  })
+
+  test('LB2b a Back press while the page is open leaves the welcome title in place, and Skip then shows the title of the screen', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 checks the page; this row reads the title after a Back press')
+    await open(page)
+    await skip(page).click()
+    await expect(startHeading(page)).toBeFocused()
+    await page.getByRole('button', { name: /^Work on my money/ }).click()
+    await expect(page).toHaveTitle(new RegExp(` - ${name}$`))
+    await page.reload()
+    await expect(skip(page)).toBeVisible()
+    await expect(page).toHaveTitle(WELCOME_TITLE)
+    await expect(page.getByRole('main', { name: REGION_NAME })).toBeVisible()
+    await page.goBack()
+    await page.waitForTimeout(300)
+    await expect(page).toHaveTitle(WELCOME_TITLE)
+    await expect(skip(page)).toBeVisible()
+    await skip(page).click()
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+    await expect(page).toHaveTitle(new RegExp(` - ${name}$`))
+    await expect(page).not.toHaveTitle(WELCOME_TITLE)
+  })
+
+  test('LB16 the focus ring on Skip and on the Motion button keeps its white inner line in front of the shadow', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 runs the check; this row reads the ring that the focused button draws')
+    await open(page)
+    for (const button of [skip(page), motionButton(page)]) {
+      await pressTab(page)
+      await expect(button).toBeFocused()
+      const ring = await button.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return {
+          shadow: style.boxShadow,
+          outline: style.outlineStyle,
+          width: style.outlineWidth,
+          offset: style.outlineOffset,
+        }
+      })
+      expect(ring.shadow).toMatch(/^rgb\(255, 255, 255\) 0px 0px 0px 2px/)
+      expect(ring.outline).toBe('solid')
+      expect(ring.width).toBe('3px')
+      expect(ring.offset).toBe('2px')
+    }
+  })
+
+  test('LB3 Tab stops at Skip, then the Motion button, then leaves the page; nothing in the app layer takes focus', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 checks the page; this row walks the Tab order')
+    await open(page)
+    const read = () =>
+      page.evaluate(() => {
+        const active = document.activeElement
+        return {
+          text: (active?.textContent ?? '').trim(),
+          body: active === document.body || active === null,
+          inert: active?.closest('[inert]') != null,
+        }
+      })
+    await pressTab(page)
+    expect((await read()).text).toBe(SKIP_LABEL)
+    await pressTab(page)
+    expect((await read()).text).toMatch(/^Motion: /)
+    for (let press = 0; press < 3; press += 1) {
+      await pressTab(page)
+      const stop = await read()
+      expect(stop.inert).toBe(false)
+      expect(stop.text === SKIP_LABEL || stop.text.startsWith('Motion: ') || stop.body).toBe(true)
+    }
+  })
+
+  test('LB4 still: three acts in order with the words as text, no video, no canvas, no motion chunk; the chip changes and only the button ends it', async ({
+    page,
+    a11y,
+  }) => {
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    await open(page)
+    await expect(page.locator('main[data-level="still"]')).toBeVisible()
+    const texts = await page
+      .locator('[data-act]')
+      .evaluateAll((acts) =>
+        acts.map((element) =>
+          [...element.querySelectorAll('h1, h2, h3, p')]
+            .map((node) => (node.textContent ?? '').trim())
+            .filter((text) => text !== ''),
+        ),
+      )
+    const foot = DEMONSTRATION_LINE
+    expect(texts[0]).toEqual([DOOR_SHUTS, FIRST_LINE, foot])
+    expect(texts[1]).toEqual([FREE, NO_SIGN_UP, LIBRARY_LINE, foot])
+    expect(texts[2]?.slice(0, 2)).toEqual([COME_IN, DAY_ONE])
+    expect(texts[2]?.at(-1)).toBe(foot)
+    await expect(page.locator('video')).toHaveCount(0)
+    await expect(page.locator('canvas')).toHaveCount(0)
+    expect(requests.filter((url) => /\.mp4|landing-motion/.test(url))).toEqual([])
+    // Act 3's window is the page's own drawing: the app layer is never scaled.
+    expect(await page.locator('[inert]').evaluate((layer) => getComputedStyle(layer).transform)).toBe('none')
+    await expect(skip(page)).toHaveText(SKIP_LABEL)
+    await show(page, 3)
+    await expect(skip(page)).toHaveText(OPEN_LABEL)
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await expect(page.locator('[data-landing-open]')).toBeVisible()
+    await expect(skip(page)).toHaveText(OPEN_LABEL)
+    await a11y.check('landing/empty')
+    await skip(page).click()
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+    await expect(startHeading(page)).toBeFocused()
+  })
+
+  test('LB6 at 390 by 844 nothing scrolls sideways, Skip is 44 by 44 or more and every heading is whole', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 runs the check; this row measures at 390 wide')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page)
+    for (const number of [1, 2, 3]) {
+      await show(page, number)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+      const button = await skip(page).boundingBox()
+      expect(button?.width).toBeGreaterThanOrEqual(44)
+      expect(button?.height).toBeGreaterThanOrEqual(44)
+      for (const box of await act(page, number)
+        .locator('h1, h2, h3')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => ({ left: node.getBoundingClientRect().left, right: node.getBoundingClientRect().right })),
+        )) {
+        expect(box.left).toBeGreaterThanOrEqual(0)
+        expect(box.right).toBeLessThanOrEqual(390)
+      }
+    }
+  })
+
+  test('LB15 a print while the opening page is open prints nothing of it, and the app layer is in normal flow', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 runs the check; this row reads the print rules')
+    await open(page)
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.locator('[data-landing-open]')).toHaveCSS('display', 'none')
+    const layer = page.locator('[inert]')
+    await expect(layer).toHaveCSS('position', 'static')
+    await expect(layer).toHaveCSS('visibility', 'visible')
+    await expect(page.locator('main h1')).toHaveText('What do you need today?')
+  })
+
+  for (const [width, height, text] of [
+    [640, 800, '200%'],
+    [1280, 800, '100%'],
+    [390, 844, '100%'],
+  ] as const) {
+    test(`LB21 the brand chip is clear of the buttons, or gone, at ${width} by ${height} with ${text} text`, async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('LB4 runs the check; this row measures the chip against the two buttons')
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size
+      }, text)
+      const found = await page.evaluate(() => {
+        const chip = document.querySelector('[data-landing-open] > div:first-child > span')
+        const rects = [chip, ...document.querySelectorAll('[data-landing-chrome] button')].map((element) => {
+          const { left, top, right, bottom } = element?.getBoundingClientRect() ?? new DOMRect()
+          return { left, top, right, bottom }
+        })
+        return {
+          shown: chip !== null && chip.getClientRects().length > 0,
+          chip: rects[0] ?? null,
+          buttons: rects.slice(1),
+        }
+      })
+      expect(found.buttons.length).toBe(2)
+      if (found.shown && found.chip !== null) {
+        const chip = found.chip
+        for (const button of found.buttons) {
+          const apart =
+            chip.right <= button.left ||
+            button.right <= chip.left ||
+            chip.bottom <= button.top ||
+            button.bottom <= chip.top
+          expect(apart, `the chip ${JSON.stringify(chip)} and a button ${JSON.stringify(button)}`).toBe(true)
+        }
+      }
+    })
+  }
+
+  test('LB17 the main landmark is named, the headings are in order, the app layer is inert and out of the tree', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 runs the check; this row reads the accessibility tree')
+    await open(page)
+    await expect(page.getByRole('main')).toHaveCount(1)
+    await expect(page.getByRole('main', { name: REGION_NAME })).toBeVisible()
+    const headings = await page
+      .getByRole('heading')
+      .evaluateAll((nodes) => nodes.map((node) => [Number(node.tagName.slice(1)), (node.textContent ?? '').trim()]))
+    expect(headings).toEqual([
+      [1, DOOR_SHUTS],
+      [2, FREE],
+      [3, NO_SIGN_UP],
+      [2, COME_IN],
+    ])
+    const layer = page.locator('[inert]')
+    await expect(layer).toHaveCount(1)
+    await expect(layer).toHaveAttribute('aria-hidden', 'true')
+    await expect(page.locator('img:not([alt=""])')).toHaveCount(0)
+    await expect(page.locator('video')).toHaveCount(0)
+  })
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    test(`LB18 text keeps its contrast over every plate at ${width} by ${height}`, async ({
+      page,
+      a11y,
+      browserName,
+    }) => {
+      // Playwright's WebKit puts a style element in the page to take a screenshot, which the policy refuses and the guard
+      // reports, so the pixels are read in Chromium only.
+      test.skip(browserName === 'webkit', "WebKit's screenshot adds an inline style element that the policy blocks")
+      a11y.notApplicable('LB4 runs the check; this row samples the pixels behind each line')
+      await page.setViewportSize({ width, height })
+      await open(page)
+      for (const number of [1, 2, 3]) {
+        await show(page, number)
+        const texts = act(page, number).locator('h1, h2, h3, p')
+        // Every line is brought to the middle of the window before it is sampled, so no line is judged off screen.
+        const total = await texts.evaluateAll(
+          (nodes) => nodes.filter((node) => !node.closest('[aria-hidden="true"]')).length,
+        )
+        expect(total).toBeGreaterThanOrEqual(3)
+        for (let index = 0; index < total; index += 1) {
+          const line = await texts.evaluateAll((nodes, which) => {
+            const node = nodes.filter((candidate) => !candidate.closest('[aria-hidden="true"]'))[which]
+            if (node === undefined) throw new Error('the line is gone')
+            node.scrollIntoView({ block: 'center', behavior: 'instant' })
+            const style = getComputedStyle(node)
+            const match = /rgb\((\d+), (\d+), (\d+)\)/.exec(style.color)
+            const box = node.getBoundingClientRect()
+            return {
+              tag: node.tagName.toLowerCase(),
+              poster: style.fontFamily.includes('Anton') || style.fontFamily.includes('Impact'),
+              colour: [Number(match?.[1]), Number(match?.[2]), Number(match?.[3])],
+              box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+            }
+          }, index)
+          expect(line.box.top, `act ${number} line ${index} top at ${width}`).toBeGreaterThanOrEqual(0)
+          expect(line.box.bottom, `act ${number} line ${index} bottom at ${width}`).toBeLessThanOrEqual(height)
+          // The text is made clear, so the screenshot holds only what lies behind it.
+          await texts.evaluateAll((nodes) => {
+            for (const node of nodes)
+              if (node instanceof HTMLElement) node.style.setProperty('color', 'transparent', 'important')
+          })
+          const pixels = readPng(await page.screenshot())
+          await texts.evaluateAll((nodes) => {
+            for (const node of nodes) if (node instanceof HTMLElement) node.style.removeProperty('color')
+          })
+          const ratio = worst(pixels, line.box, line.colour)
+          const needed = line.poster ? 3 : 4.5
+          expect(ratio, `act ${number} ${line.tag} line ${index} at ${width}`).toBeGreaterThanOrEqual(needed)
+        }
+      }
+    })
+  }
+
+  test('LB19 every fixed element is the opening page chrome, no chrome covers a control and Skip is never under another element', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 runs the check; this row reads the boxes at each act')
+    await open(page)
+    for (const number of [1, 2, 3]) {
+      await show(page, number)
+      const found = await page.evaluate(() => {
+        const unmarked: string[] = []
+        for (const element of document.querySelectorAll('*')) {
+          const fixed = getComputedStyle(element).position === 'fixed'
+          if (fixed && element.getClientRects().length > 0 && !element.matches('[data-landing-chrome]'))
+            unmarked.push(element.tagName.toLowerCase())
+        }
+        const covered: string[] = []
+        for (const control of document.querySelectorAll('[data-landing-chrome] button')) {
+          const box = control.getBoundingClientRect()
+          const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+          if (top === null || !control.contains(top)) covered.push((control.textContent ?? '').trim())
+        }
+        return { unmarked, covered }
+      })
+      expect(found.unmarked).toEqual([])
+      expect(found.covered).toEqual([])
+    }
+  })
+})
+
+/** Chooses a level in the Motion dialog that the opening page carries beside Skip. */
+async function chooseOnLanding(page: Page, label: 'Full' | 'Light' | 'Still'): Promise<void> {
+  await motionButton(page).click()
+  const dialog = page.getByRole('dialog', { name: 'Motion', exact: true })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('radio', { name: label, exact: true }).check()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(motionButton(page)).toBeFocused()
+}
+
+test.describe('the light version', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test('LB4 and LB20 Light: the same page, short opacity fades only, and no video, canvas, clip or motion chunk', async ({
+    page,
+    a11y,
+  }) => {
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    await open(page)
+    await chooseOnLanding(page, 'Light')
+    await expect(page.locator('main[data-level="light"]')).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'light')
+    await expect(page.locator('video')).toHaveCount(0)
+    await expect(page.locator('canvas')).toHaveCount(0)
+    expect(requests.filter((url) => /\.mp4|landing-motion/.test(url))).toEqual([])
+    const fade = await act(page, 1).evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { property: style.transitionProperty, duration: style.transitionDuration, delay: style.transitionDelay }
+    })
+    expect(fade).toEqual({ property: 'opacity', duration: '0.12s', delay: '0s' })
+    await show(page, 3)
+    await expect(act(page, 3)).toHaveAttribute('data-seen', '')
+    await expect(skip(page)).toHaveText(OPEN_LABEL)
+    await expect(act(page, 3)).toHaveCSS('opacity', '1')
+    await a11y.check('landing/empty')
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await expect(page.locator('[data-landing-open]')).toBeVisible()
+    await skip(page).click()
+    await expect(startHeading(page)).toBeFocused()
+  })
+
+  test('LV8 the level only goes down within a visit: Light then Full leaves the page at light', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB4 runs the check')
+    await open(page)
+    await expect(page.locator('main[data-level="full"]')).toBeVisible()
+    await chooseOnLanding(page, 'Light')
+    await expect(page.locator('main[data-level="light"]')).toBeVisible()
+    await chooseOnLanding(page, 'Full')
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
+    await expect(page.locator('main[data-level="light"]')).toBeVisible()
+  })
+})

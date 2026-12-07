@@ -404,3 +404,50 @@ describe('final pass: code forms only, print allowed, extra bans', () => {
     expect(ids(UI, 'const d: Document = x')).toEqual([])
   })
 })
+
+describe('LR1 and LR4 the narrow lifts of the opening page (ticket 59)', () => {
+  const GATE = 'src/ui/shell/landing-gate.tsx'
+  const PAGE = 'src/ui/landing/landing.tsx'
+  const LAZY = "const Landing = lazy(() => import('../landing/landing'))"
+
+  test('LR1 a planted import() in Start fails B27, and the real ones in the gate and the page pass', () => {
+    expect(count('src/ui/screens/start/start.tsx', "const m = import('./x')", 'B27')).toBe(1)
+    expect(ids(GATE, LAZY)).toEqual([])
+    expect(ids(PAGE, "const Motion = lazy(() => import('./landing-motion'))")).toEqual([])
+  })
+  test('LR1b a third file with import() fails B27, a neighbour of the page included', () => {
+    for (const path of [
+      'src/ui/shell/shell.tsx',
+      'src/ui/landing/landing-motion.tsx',
+      'src/ui/landing/light-canvas.tsx',
+    ]) {
+      expect(count(path, LAZY, 'B27'), path).toBe(1)
+    }
+  })
+  test('LR1d in the gate and the page only a literal relative path may be imported', () => {
+    for (const path of [GATE, PAGE]) {
+      for (const text of [
+        'const m = import(path)',
+        'const m = import(`./x${value}`)',
+        "const m = import('./a' + b)",
+        "const m = import('https://x.example/a.js')",
+        "const m = import('/x')",
+        "const m = import('pkg')",
+      ]) {
+        expect(count(path, text, 'B27'), `${path} ${text}`).toBeGreaterThan(0)
+      }
+      expect(ids(path, 'const m = import("../landing/landing")')).toEqual([])
+    }
+  })
+  test('LR1c the real gate and page files hold no ban', () => {
+    for (const path of [GATE, PAGE]) expect(findBans(path, readFileSync(path, 'utf8')), path).toEqual([])
+  })
+  test('LR4 picture, source, srcSet, a style attribute and url( stay banned under src/ui/landing/', () => {
+    const tsx = 'src/ui/landing/landing.tsx'
+    expect(count(tsx, '<source src="/a" />', 'B31')).toBe(1)
+    expect(count(tsx, '<picture>x</picture>', 'B31')).toBe(1)
+    expect(count(tsx, '<span srcSet="a" />', 'B31')).toBe(1)
+    expect(count(tsx, "<p style={{ color: 'red' }}>x</p>", 'B30')).toBe(1)
+    expect(count('src/ui/landing/landing.module.css', 'a { background: url(/a.png) }', 'B32')).toBe(1)
+  })
+})

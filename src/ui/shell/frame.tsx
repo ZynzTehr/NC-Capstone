@@ -10,6 +10,7 @@ import controls from '../parts/controls.module.css'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
+import { DEMONSTRATION_LINE } from './demonstration-line'
 import { useModalDialog } from './modal-dialog'
 import { useEntryDraft, useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
@@ -24,10 +25,10 @@ const footActions: FootAction[] = [
   { label: 'Blank sheet to print', to: 'sheet', subject: { sheet: { kind: 'blankWeekSheet', ref: null } } },
 ]
 
-/** The foot's two fixed lines: the bold one, and the demonstration line at the right. The same words are in the plain
- *  page that index.html holds for a browser without scripts. */
+/** The foot's two fixed lines: the bold one, and the demonstration line at the right (its words are in
+ *  demonstration-line.ts, which the opening page reads too). The same words are in the plain page that index.html holds for
+ *  a browser without scripts. */
 const SAVED_LINE = 'Nothing is saved. Reloading clears it.'
-const DEMONSTRATION_LINE = 'Demonstration build, fictional examples, not yet reviewed for public use'
 
 /** An action is shown when its screen can show what the action would put in memory. */
 function shown(action: FootAction, memory: Memory): boolean {

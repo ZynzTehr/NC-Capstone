@@ -15,6 +15,9 @@ type Rule = {
 const CODE: ('code' | 'css')[] = ['code']
 const BOTH: ('code' | 'css')[] = ['code', 'css']
 
+/** The two files that may call import(): the gate, which loads the opening page, and the page, which loads its motion chunk. */
+const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
+
 const RULES: Rule[] = [
   { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE },
   { id: 'B2', patterns: [/\bsessionStorage\b/], kinds: CODE },
@@ -83,7 +86,20 @@ const RULES: Rule[] = [
   { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
   { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
   { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?file\b/], kinds: CODE },
-  { id: 'B27', patterns: [/\bimport\s*\(/], kinds: CODE },
+  // Ticket 59: the opening page is a lazy chunk. Exactly two files may load a chunk, and every specifier is a literal path.
+  {
+    id: 'B27',
+    patterns: [/\bimport\s*\(/],
+    kinds: CODE,
+    skip: (path) => LAZY_LOADERS.includes(path),
+  },
+  // In those two files the lift is narrow: the only import() is one with a quoted relative path and nothing else inside.
+  {
+    id: 'B27',
+    patterns: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[^"'\x60$\\\n]+\1\s*\))/],
+    kinds: CODE,
+    only: (path) => LAZY_LOADERS.includes(path),
+  },
   { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/, /\.submit\s*\(/], kinds: CODE },
   {
     id: 'B29',

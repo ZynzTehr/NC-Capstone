@@ -5,7 +5,7 @@ import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
 
 /** The closed list of screen ids, read from the shell, with the three that are not in it. About and limits is a dialog of the
  *  frame and not a screen (ticket 56, stage D), but it has its own states, so it keeps its row. */
-export const SCREENS: string[] = [...SCREEN_IDS, 'about', 'error-screen', 'fallback']
+export const SCREENS: string[] = [...SCREEN_IDS, 'about', 'landing', 'error-screen', 'fallback']
 /** The States section of DESIGN.md. */
 export const STATES = [
   'empty',
@@ -68,6 +68,8 @@ const ROWS: Record<string, string> = {
   about: 'v v b c a v d d e f',
   examples: 'v v b c a v d d e f',
   guided: 'v v v v v n d d e f',
+  // The opening page (ticket 59) is in front of Start at every load: no field, no figure, no work held, one state.
+  landing: 'v a b c a n d d e f',
   'error-screen': 'k v b c v v d d e f',
   fallback: 'j j j j j j j j j v',
 }

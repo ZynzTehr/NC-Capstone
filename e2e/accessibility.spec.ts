@@ -125,6 +125,53 @@ for (const { row, fault, html, styles, text } of FAULTS) {
   })
 }
 
+/** Rows FX1 to FX4 (ticket 59): the fixture's three narrow changes for the opening page, and what stays banned. */
+const FIXED = { position: 'fixed', bottom: '0', left: '0' }
+test('FX1 a fixed element with no chrome mark fails, as it always has', async ({ page, a11y }) => {
+  await openStart(page)
+  await plant(page, '<div data-landing-open></div><div id="planted">Planted</div>', FIXED)
+  await expect(a11y.check('start/empty')).rejects.toThrow(/fixed or sticky element: div/)
+})
+
+test('FX2 a fixed chrome element passes while the opening page is open and fails when it is not', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await plant(page, '<div id="planted" data-landing-chrome>Planted</div>', FIXED)
+  await expect(a11y.check('start/empty')).rejects.toThrow(/fixed or sticky element: div/)
+  await page.evaluate(() =>
+    document.querySelector('main')?.insertAdjacentHTML('beforeend', '<div data-landing-open></div>'),
+  )
+  await a11y.check('start/empty')
+})
+
+test('FX3 a level 1 heading inside an inert layer is not counted, and a second live one fails', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await plant(page, '<div inert><h1>Second, in the inert layer</h1></div>')
+  await a11y.check('start/empty')
+  await plant(page, '<h1>Second, live</h1>')
+  await expect(a11y.check('start/empty')).rejects.toThrow(/2 level 1 headings, not 1/)
+})
+
+test('FX4 a chrome element over a focused button fails and names the button', async ({ page, a11y }) => {
+  await openStart(page)
+  await page.getByRole('button', { name: 'Start food assistance', exact: true }).focus()
+  await plant(page, '<div data-landing-open></div><div id="planted" data-landing-chrome>Planted</div>', {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '100vw',
+    height: '100vh',
+  })
+  await expect(a11y.check('start/empty')).rejects.toThrow(
+    /control covered by the opening page's chrome: button 'Start food assistance'/,
+  )
+})
+
 /** Runs the fixture on the open screen and expects the same control to have focus afterwards (row J4). */
 async function checked(page: Page, a11y: A11y, label: string, options?: { textSpacing?: boolean }): Promise<void> {
   const before = await stopOf(page)

@@ -57,6 +57,34 @@
   --ghost-hover: rgb(36 59 107 / 0.08);
   --header-fill: rgb(244 239 228 / 0.92);
 
+  /* The opening page (ticket 59): its dark scenes, drawn in CSS. Pale text on a scene is --paper; row LC1 to LC4 of
+     src/ui/landing/landing-contrast.test.ts proves it against the lightest thing behind it. */
+  --scene-night: #0f1522;
+  --scene-wall: #1f2e44;
+  --scene-wall-top: #172235;
+  --scene-steel: #3b4e6a;
+  --scene-steel-dark: #2a3a53;
+  --scene-cold: #cfe6ff;
+  --scene-pavement: #0b1220;
+  --scene-warm-wall: #2d1f13;
+  --scene-warm-dark: #1c130b;
+  --scene-oak: #7c5126;
+  --scene-oak-dark: #52341a;
+  --scene-amber: #f2b45a;
+  --scene-amber-deep: #c9822b;
+  --scene-room: #e2b66c;
+  --scene-shelf: #5c3b1d;
+  --scene-screen: #bcd6f2;
+  --scene-lamp: #1f8a4f;
+  --scene-plaster: #d8cfbb;
+  --scene-plaster-dark: #6d6252;
+  /* The dark layer behind a line of text on a scene, so the line keeps its contrast over the lightest thing in the plate. */
+  --scene-scrim: rgb(10 14 24 / 0.86);
+  --scene-scrim-warm: rgb(20 12 6 / 0.86);
+  --scene-glow: rgb(207 230 255 / 0.35);
+  --scene-glow-warm: rgb(242 180 90 / 0.4);
+  --scene-shadow: rgb(0 0 0 / 0.5);
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;

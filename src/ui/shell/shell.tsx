@@ -5,6 +5,7 @@ import { ErrorBoundary } from './error-boundary'
 import { ErrorScreen } from './error-screen'
 import { Frame } from './frame'
 import { useLeaveRules } from './leave-rules'
+import { LandingGate, useLandingOpen } from './landing-gate'
 import { goBack, makeLoadId, onEntry, pushEntry, replaceWithStart, writeFirstEntry } from './history'
 import { MemoryProvider, useMemory, useMergeSubject, type Subject } from './memory'
 import { resolveEntry } from './resolve-entry'
@@ -41,7 +42,10 @@ export function useBack(): () => void {
 function ScreenEffects(props: { title: string; serial: number }): null {
   const focused = useRef<number | null>(null)
   const { title, serial } = props
+  // While the opening page is open it owns the title, the focus and the scroll. This runs again when it ends.
+  const landingOpen = useLandingOpen()
   useEffect(() => {
+    if (landingOpen) return
     document.title = `${title} - ${name}`
     if (serial === 0 || focused.current === serial) return
     focused.current = serial
@@ -54,7 +58,7 @@ function ScreenEffects(props: { title: string; serial: number }): null {
     const heading = document.querySelector('main h1')
     if (heading instanceof HTMLElement) heading.focus()
     document.documentElement.scrollTop = 0
-  }, [title, serial])
+  }, [title, serial, landingOpen])
   return null
 }
 
@@ -135,7 +139,9 @@ export function Shell(): ReactElement {
   return (
     <SessionProvider>
       <MemoryProvider>
-        <ShellBody />
+        <LandingGate>
+          <ShellBody />
+        </LandingGate>
       </MemoryProvider>
     </SessionProvider>
   )

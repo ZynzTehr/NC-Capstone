@@ -2,7 +2,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { cssProblems, firstLoadAssets, FIRST_LOAD_LIMIT_BYTES, inlineProblems } from './export-checks.ts'
+import {
+  cssProblems,
+  firstLoadAssets,
+  FIRST_LOAD_LIMIT_BYTES,
+  inlineProblems,
+  landingProblems,
+} from './export-checks.ts'
 
 const OUT = 'out'
 
@@ -52,6 +58,13 @@ for (const path of loaded) {
 console.log(`${String(total).padStart(8)} B gzip  total (limit ${FIRST_LOAD_LIMIT_BYTES})`)
 if (total > FIRST_LOAD_LIMIT_BYTES)
   problems.push(`first load is ${total} bytes, over the ${FIRST_LOAD_LIMIT_BYTES} limit`)
+problems.push(
+  ...landingProblems(
+    loaded.map((path) => ({ path, text: readFileSync(path, 'utf8') })),
+    assets,
+    files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) })),
+  ),
+)
 
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem)

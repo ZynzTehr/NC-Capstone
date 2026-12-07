@@ -74,3 +74,14 @@ test.describe('a path that does not exist', () => {
     expect(inlineProblems('out/404.html', readFileSync('out/404.html', 'utf8'))).toEqual([])
   })
 })
+
+test.describe('the opening page', () => {
+  test.use({ landing: true })
+
+  test('the title is the welcome title while it is open', async ({ page, a11y }) => {
+    a11y.notApplicable('the opening page is checked by e2e/landing.spec.ts')
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'Skip to the app' })).toBeVisible()
+    await expect(page).toHaveTitle(`Welcome - ${name}`)
+  })
+})

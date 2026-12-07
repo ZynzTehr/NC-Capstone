@@ -1,0 +1,508 @@
+/* src/ui/landing/landing.module.css */
+/* The opening page (ticket 59): three acts stacked as screens, each a dark plate drawn in CSS. Every colour is a token of
+   tokens.css. Poster type is Anton once the font file arrives (stage C) and Impact until then. Pictures sit in a grid cell
+   beside the words and come after them in the page, so the page order is the Tab order. Motion appears once, in the gated
+   block at the foot: the Light level's fade. */
+.root {
+  --poster: Anton, Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;
+  overflow-x: clip;
+  background: var(--scene-night);
+  color: var(--paper);
+}
+
+/* One screen at least. The grid holds the words, the picture and the foot; on a phone they stack, from 48em the words and
+   the picture sit side by side. */
+.act {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 7rem var(--space-4) var(--space-4);
+}
+
+@media (min-width: 48em) {
+  .act {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1fr auto;
+    gap: var(--space-6);
+    padding: 6rem var(--space-6) var(--space-4);
+  }
+}
+
+.one {
+  /* How far the pavement rises from the foot of the act: the door's base sits on it. */
+  --horizon: 6.1rem;
+  background: linear-gradient(
+    var(--scene-wall-top),
+    var(--scene-wall) calc(100% - var(--horizon)),
+    var(--scene-pavement) calc(100% - var(--horizon)),
+    var(--scene-night)
+  );
+}
+
+@media (min-width: 48em) {
+  .one {
+    --horizon: 4.4rem;
+  }
+}
+
+.two {
+  background:
+    radial-gradient(ellipse 42% 62% at 28% 52%, var(--scene-glow-warm), transparent 70%),
+    linear-gradient(var(--scene-warm-wall), var(--scene-warm-dark));
+}
+
+.three {
+  background:
+    radial-gradient(ellipse 58% 52% at 50% 64%, var(--scene-glow-warm), transparent 72%),
+    linear-gradient(var(--scene-night), var(--scene-warm-dark));
+}
+
+/* The words. */
+.text {
+  max-width: 40rem;
+}
+
+.poster,
+.posterSmall {
+  margin: 0;
+  font-family: var(--poster);
+  font-weight: 400;
+  letter-spacing: 0.004em;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--paper);
+}
+
+.poster {
+  font-size: clamp(3rem, 9vw, 8rem);
+}
+
+/* Act 2: "Free." is the act, so it fills its side of the screen and the line under it stays well below it. */
+.two .poster {
+  font-size: clamp(4.5rem, 26vw, 13rem);
+}
+
+@media (min-width: 48em) {
+  .two .poster {
+    font-size: clamp(5rem, 15vw, 13rem);
+  }
+}
+
+.posterSmall {
+  margin-top: 0.15em;
+  font-size: clamp(2rem, 4.6vw, 4.25rem);
+}
+
+.sub {
+  max-width: 30ch;
+  margin: 1.1rem 0 0;
+  font-family: var(--serif);
+  font-size: clamp(1.1875rem, 1.9vw, 1.625rem);
+  font-style: italic;
+  line-height: 1.38;
+  color: var(--paper);
+}
+
+/* Act 1: the words at the left, the door at the right. */
+.one .text {
+  align-self: center;
+}
+
+/* Act 2: the room at the left, the words at the right, set flush right. */
+@media (min-width: 48em) {
+  .one .text {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .one .art {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .two .text {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right;
+  }
+
+  .two .art {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .two .sub {
+    margin-left: auto;
+  }
+
+  .three .text,
+  .three .window {
+    grid-column: 1 / -1;
+  }
+
+  .three {
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .three .text {
+    grid-row: 1;
+  }
+
+  .three .window {
+    grid-row: 2;
+  }
+}
+
+.three .text {
+  justify-self: center;
+  text-align: center;
+}
+
+.three .sub {
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* The demonstration notice at the foot of every act. */
+.foot {
+  grid-column: 1 / -1;
+  align-self: end;
+  max-width: none;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--paper);
+}
+
+/* The pictures: a plate each, drawn with boxes and gradients, for the eye alone. */
+.art {
+  position: relative;
+  justify-self: center;
+  width: min(26rem, 100%);
+  aspect-ratio: 4 / 5;
+}
+
+/* The steel door: a frame on a wall of board-formed concrete, a lever handle and a hairline of cold light at its edge, with
+   the light falling on the wet pavement. */
+.doorArt {
+  align-self: end;
+  width: min(22rem, 100%);
+  height: min(36rem, 66svh);
+  aspect-ratio: auto;
+}
+
+.doorFrame {
+  position: absolute;
+  inset: 0 12% 0;
+  border: 0.5rem solid var(--scene-steel-dark);
+  border-bottom: 0;
+  background: var(--scene-night);
+}
+
+.leaf {
+  position: absolute;
+  inset: 0 0.3rem 0 0;
+  background:
+    linear-gradient(var(--scene-steel-dark) 0 0) 0 78% / 100% 0.15rem no-repeat,
+    linear-gradient(var(--scene-steel-dark) 0 0) 0 22% / 100% 0.15rem no-repeat,
+    linear-gradient(90deg, var(--scene-steel) 0 12%, var(--scene-steel-dark) 12% 13%, var(--scene-steel) 13%),
+    linear-gradient(var(--scene-steel), var(--scene-steel-dark));
+}
+
+.handle {
+  position: absolute;
+  top: 54%;
+  right: 1rem;
+  width: 2.5rem;
+  height: 0.4rem;
+  border-radius: 0.2rem;
+  background: var(--scene-cold);
+}
+
+.slit {
+  position: absolute;
+  top: 0;
+  right: -0.125rem;
+  bottom: 0;
+  width: 0.25rem;
+  background: var(--scene-cold);
+  box-shadow: 0 0 1.75rem 0.5rem var(--scene-glow);
+}
+
+/* The light on the wet pavement under the door. */
+.spill {
+  position: absolute;
+  right: 0;
+  bottom: -3rem;
+  left: 30%;
+  height: 3.5rem;
+  background: radial-gradient(ellipse 60% 100% at 60% 0%, var(--scene-glow), transparent 75%);
+}
+
+/* The library: an arch of oak holding a warm reading room, with the two door leaves open at its sides. */
+.roomArt {
+  aspect-ratio: 3 / 4;
+  max-height: 34rem;
+}
+
+.arch {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 0.75rem solid var(--scene-oak-dark);
+  border-radius: 999px 999px 0.5rem 0.5rem;
+  background: linear-gradient(var(--scene-room), var(--scene-amber));
+  box-shadow: 0 0 4rem 1rem var(--scene-glow-warm);
+}
+
+.shelf {
+  position: absolute;
+  top: 14%;
+  bottom: 30%;
+  width: 26%;
+  background:
+    repeating-linear-gradient(to bottom, var(--scene-oak-dark) 0 0.2rem, transparent 0.2rem 17%),
+    repeating-linear-gradient(
+      90deg,
+      var(--scene-oak) 0 0.3rem,
+      var(--scene-amber-deep) 0.3rem 0.55rem,
+      var(--scene-shelf) 0.55rem 0.9rem
+    );
+}
+
+.shelfLeft {
+  left: 0;
+}
+
+.shelfRight {
+  right: 0;
+}
+
+.backWindow {
+  position: absolute;
+  top: 12%;
+  left: 36%;
+  width: 28%;
+  height: 34%;
+  border: 0.25rem solid var(--scene-oak-dark);
+  border-radius: 999px 999px 0 0;
+  background: linear-gradient(var(--scene-screen), var(--scene-room));
+}
+
+.table {
+  position: absolute;
+  right: 10%;
+  bottom: 30%;
+  left: 10%;
+  height: 5%;
+  background: var(--scene-oak-dark);
+}
+
+.monitor {
+  position: absolute;
+  bottom: 35%;
+  width: 15%;
+  aspect-ratio: 4 / 3;
+  border: 0.2rem solid var(--scene-oak-dark);
+  background: var(--scene-screen);
+}
+
+.monitorOne {
+  left: 22%;
+}
+
+.monitorTwo {
+  left: 42.5%;
+}
+
+.monitorThree {
+  left: 63%;
+}
+
+.lamp {
+  position: absolute;
+  bottom: 35%;
+  width: 7%;
+  aspect-ratio: 2 / 1;
+  border-radius: 999px 999px 0 0;
+  background: var(--scene-lamp);
+}
+
+.lampOne {
+  left: 35%;
+}
+
+.lampTwo {
+  left: 56%;
+}
+
+.floor {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 30%;
+  background: linear-gradient(var(--scene-amber-deep), var(--scene-oak));
+}
+
+.leafOpen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11%;
+  background: linear-gradient(var(--scene-oak), var(--scene-oak-dark));
+}
+
+.leafOpenLeft {
+  left: 0;
+}
+
+.leafOpenRight {
+  right: 0;
+}
+
+/* The window: the plaster frame of act 3 and Start inside it, lit from behind. */
+.window {
+  justify-self: center;
+  width: min(90vw, 100%);
+  max-width: 56rem;
+  overflow: clip;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5rem var(--scene-plaster-dark),
+    0 0 5rem 1rem var(--scene-glow-warm);
+  color: var(--ink);
+}
+
+@media (min-width: 64em) {
+  .window {
+    width: 62vw;
+  }
+}
+
+.windowBar {
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--edge) solid var(--rule);
+  background: var(--header-fill);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.windowBody {
+  padding: var(--space-5);
+  background-color: var(--paper);
+  background-image: var(--texture);
+  background-size: var(--texture-size);
+}
+
+.startHeading {
+  font-family: var(--serif);
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.startPurpose {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--muted-ink);
+  font-size: 1rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 40em) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--edge-card) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+
+.cardMoney {
+  background: var(--primary);
+  color: var(--on-action);
+}
+
+.cardTitle {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cardNote {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.route {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.stop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* A browser print while the opening page is open prints nothing of it: the gate hides its wrapper. */
+
+/* The Light level's reveal: an act comes in with a short fade as it enters the window. Opacity only, 150 milliseconds or
+   less, no travel, no delay. Both gates, and the page's own level, so "Stills only" stops it. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .root[data-level='light'] .act:not([data-seen]),
+  :root[data-motion='light'] .root[data-level='light'] .act:not([data-seen]) {
+    opacity: 0;
+  }
+
+  :root[data-motion='full'] .root[data-level='light'] .act,
+  :root[data-motion='light'] .root[data-level='light'] .act {
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+  }
+}

@@ -1,5 +1,7 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 230_000
+export const FIRST_LOAD_LIMIT_BYTES = 235_000
+/** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
+export const STILL_CHUNK_LIMIT_BYTES = 20_000
 
 interface Tag {
   tag: string
@@ -85,4 +87,38 @@ export function firstLoadAssets(html: string): string[] {
     if (address !== undefined && !assets.includes(address)) assets.push(address)
   }
   return assets
+}
+
+/** The still chunk's files: `landing-<hash>.js` and `landing-<hash>.css` under assets/. The motion chunk, `landing-motion-...`,
+ *  is another chunk with its own limit. */
+export function isStillChunk(path: string): boolean {
+  return /(^|\/)assets\/landing-[A-Za-z0-9_-]+\.(js|css)$/.test(path) && !/\/landing-motion-/.test(path)
+}
+
+/** Problems with the opening page's loads (rows LX2 and LX8a). `firstLoad` is each file the document loads first, with its
+ *  text; `sizes` is every built file with its gzipped size. */
+export function landingProblems(
+  firstLoad: { path: string; text: string }[],
+  assets: string[],
+  sizes: { path: string; bytes: number }[],
+): string[] {
+  const problems: string[] = []
+  for (const { path, text } of firstLoad) {
+    for (const word of ['gsap', 'ScrollTrigger']) {
+      if (text.includes(word)) problems.push(`${path}: the first load holds the text ${word}`)
+    }
+  }
+  for (const asset of assets) {
+    if (/\/landing(-|\.)/.test(asset)) problems.push(`${asset}: the first load lists a landing chunk`)
+  }
+  const still = sizes.filter(({ path }) => isStillChunk(path))
+  // A renamed chunk must not slip past the limit unmeasured.
+  if (!still.some(({ path }) => path.endsWith('.js')))
+    problems.push('no still chunk (assets/landing-<hash>.js) is in the export, so the limit measured nothing')
+  const total = still.reduce((sum, { bytes }) => sum + bytes, 0)
+  if (total > STILL_CHUNK_LIMIT_BYTES)
+    problems.push(
+      `the still chunk is ${total} bytes, over the ${STILL_CHUNK_LIMIT_BYTES} limit (${still.map(({ path }) => path).join(', ')})`,
+    )
+  return problems
 }

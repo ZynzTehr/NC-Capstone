@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { cssProblems, firstLoadAssets, inlineProblems } from './export-checks.ts'
+import {
+  cssProblems,
+  firstLoadAssets,
+  inlineProblems,
+  isStillChunk,
+  landingProblems,
+  STILL_CHUNK_LIMIT_BYTES,
+} from './export-checks.ts'
 
 const CLEAN = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T</title>
 <script type="module" src="/assets/a.js"></script><link rel="stylesheet" href="/assets/a.css"></head>
@@ -73,5 +80,36 @@ describe('firstLoadAssets', () => {
 <link rel="stylesheet" href="/a.css"><link rel="modulepreload" href="/b.js">
 <link rel="modulepreload" href="/a.js"><link rel="icon" href="/i.ico"></head>`
     expect(firstLoadAssets(html)).toEqual(['/a.js', '/a.css', '/b.js'])
+  })
+})
+
+describe('the opening page (ticket 59)', () => {
+  test('LX2 no first-load file holds gsap or ScrollTrigger, and none lists a landing chunk', () => {
+    const clean = [{ path: 'out/assets/index-a.js', text: 'const a = 1' }]
+    const built = [{ path: 'out/assets/landing-a.js', bytes: 100 }]
+    expect(landingProblems(clean, ['/assets/index-a.js'], built)).toEqual([])
+    expect(has(landingProblems([{ path: 'a.js', text: 'import gsap' }], [], built), 'gsap')).toBe(true)
+    expect(has(landingProblems([{ path: 'a.js', text: 'ScrollTrigger.create()' }], [], built), 'ScrollTrigger')).toBe(
+      true,
+    )
+    expect(has(landingProblems(clean, ['/assets/landing-abc123.js'], built), 'lists a landing chunk')).toBe(true)
+    expect(has(landingProblems(clean, ['/assets/landing-motion-abc123.js'], built), 'lists a landing chunk')).toBe(true)
+  })
+  test('LX8a the still chunk is its script and stylesheet, and over 20,000 bytes fails', () => {
+    expect(isStillChunk('out/assets/landing-Ab3dEf9h.js')).toBe(true)
+    expect(isStillChunk('out/assets/landing-Ab3dEf9h.css')).toBe(true)
+    expect(isStillChunk('out/assets/landing-motion-Ab3dEf9h.js')).toBe(false)
+    expect(isStillChunk('out/assets/index-Ab3dEf9h.js')).toBe(false)
+    const half = STILL_CHUNK_LIMIT_BYTES / 2
+    const fits = [
+      { path: 'out/assets/landing-a.js', bytes: half },
+      { path: 'out/assets/landing-a.css', bytes: half },
+    ]
+    expect(landingProblems([], [], fits)).toEqual([])
+    const over = [...fits, { path: 'out/assets/landing-b.css', bytes: 1 }]
+    expect(has(landingProblems([], [], over), 'still chunk')).toBe(true)
+    expect(has(landingProblems([], [], []), 'no still chunk')).toBe(true)
+    expect(has(landingProblems([], [], [{ path: 'out/assets/landing-a.css', bytes: 10 }]), 'no still chunk')).toBe(true)
+    expect(has(landingProblems([], [], [{ path: 'out/assets/index-a.js', bytes: 10 }]), 'no still chunk')).toBe(true)
   })
 })
