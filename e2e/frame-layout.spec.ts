@@ -101,16 +101,17 @@ test('FR4 the foot is one row: the bold line, the links in the mockup order, the
     'About and limits',
     'Clear my work',
     'Blank sheet to print',
+    'Motion: Still',
     DEMONSTRATION,
   ])
   const boxes = await Promise.all((await row.all()).map((item) => boxOf(item)))
-  // With work held the row holds four items besides the demonstration line, which no longer fits beside them at 1280, so it
-  // wraps to a row of its own at the right. The four share one row.
-  const middles = boxes.slice(0, 4).map((box) => box.y + box.height / 2)
+  // With work held the row holds five items besides the demonstration line, which no longer fits beside them at 1280, so it
+  // wraps to a row of its own at the right. The five share one row (ticket 62 added the Motion button, last of the links).
+  const middles = boxes.slice(0, 5).map((box) => box.y + box.height / 2)
   expect(Math.max(...middles) - Math.min(...middles), 'the bold line and the links share a row').toBeLessThanOrEqual(1)
-  const demonstration = boxes[4]
+  const demonstration = boxes[5]
   expect((demonstration?.x ?? 0) + (demonstration?.width ?? 0)).toBeCloseTo(1208, 0)
-  for (const box of boxes.slice(1, 4)) expect(box.height).toBeGreaterThanOrEqual(44)
+  for (const box of boxes.slice(1, 5)) expect(box.height).toBeGreaterThanOrEqual(44)
   expect(await row.first().evaluate((element) => getComputedStyle(element).fontWeight)).toBe('700')
   await page.setViewportSize(PHONE)
   const phone = await Promise.all((await row.all()).map((item) => boxOf(item)))
@@ -127,14 +128,16 @@ test('FR5 the foot offers Clear my work only with work held, and keeps the demon
     'Nothing is saved. Reloading clears it.',
     'About and limits',
     'Blank sheet to print',
+    'Motion: Still',
     DEMONSTRATION,
   ])
   await expect(page.getByText(DEMONSTRATION, { exact: true })).toBeVisible()
-  // On a blank page the whole row fits on one line at 1280, the demonstration line at the right edge.
+  // On a blank page at 1280 the bold line and the three links share one row, and the demonstration line is at the right
+  // edge, on that row or on a row of its own (ticket 62 added the Motion button, last of the links).
   await page.setViewportSize(DESKTOP)
   const boxes = await Promise.all((await foot(page).locator(':scope > div > *').all()).map((item) => boxOf(item)))
-  const middles = boxes.map((box) => box.y + box.height / 2)
-  expect(Math.max(...middles) - Math.min(...middles), 'one row').toBeLessThanOrEqual(1)
+  const middles = boxes.slice(0, 4).map((box) => box.y + box.height / 2)
+  expect(Math.max(...middles) - Math.min(...middles), 'the bold line and the links share a row').toBeLessThanOrEqual(1)
   const last = boxes.at(-1)
   expect((last?.x ?? 0) + (last?.width ?? 0)).toBeCloseTo(1208, 0)
 })

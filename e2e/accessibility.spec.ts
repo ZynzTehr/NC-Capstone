@@ -431,7 +431,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   )
 })
 
-test('K1 the entry screen with one withdrawal has its 31 stops in order, each with a ring', async ({ page, a11y }) => {
+test('K1 the entry screen with one withdrawal has its 32 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
@@ -473,6 +473,8 @@ test('K1 the entry screen with one withdrawal has its 31 stops in order, each wi
     'Print a blank week sheet',
     'About and limits',
     'Blank sheet to print',
+    // Ticket 62: the Motion button is last of the foot's links.
+    'Motion: Still',
   ])
   expect(stops.filter((stop) => !stop.ring)).toEqual([])
 })

@@ -89,4 +89,9 @@
   --radius-dialog: var(--radius-large);
   --focus-inner: 0.125rem;
   --focus-outer: 0.1875rem;
+
+  /* How long motion takes (ticket 62). Light keeps to the fast one: a short fade, never travel. */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 400ms;
 }

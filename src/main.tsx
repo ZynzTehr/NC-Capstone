@@ -4,12 +4,15 @@ import './ui/styles/tokens.css'
 import './ui/styles/layout.css'
 import './ui/styles/base.css'
 import './ui/styles/print.css'
+import { MotionProvider } from './ui/motion/motion-provider'
 import { Shell } from './ui/shell/shell'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('root element missing')
 createRoot(root, { onCaughtError: () => {} }).render(
   <StrictMode>
-    <Shell />
+    <MotionProvider>
+      <Shell />
+    </MotionProvider>
   </StrictMode>,
 )

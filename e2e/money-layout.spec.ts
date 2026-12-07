@@ -10,6 +10,7 @@
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
+import { pinMotion } from './support/motion.ts'
 import { openEnter } from './support/open-enter.ts'
 import { unsureTick } from './support/plan-end.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
@@ -452,7 +453,11 @@ test.describe('with motion', () => {
     a11y,
   }) => {
     a11y.notApplicable('PL6 reads the animations; PL1 checks the picture')
-    await loadDana(page)
+    await openStart(page)
+    await pinMotion(page, 'full')
+    await press(page, 'Try a fictional example')
+    await press(page, "Load Dana's example")
+    await expect(heading(page, 'Will my money last?')).toBeFocused()
     const names = await calendar(page).evaluate((table) =>
       [...table.querySelectorAll('tbody td')].map((cell) =>
         cell.getAnimations().map((animation) => (animation instanceof CSSAnimation ? animation.animationName : '')),
@@ -496,7 +501,11 @@ test.describe('with motion', () => {
     a11y,
   }) => {
     a11y.notApplicable('PL7 reads the animations; PL1 checks the picture')
-    await loadDana(page)
+    await openStart(page)
+    await pinMotion(page, 'full')
+    await press(page, 'Try a fictional example')
+    await press(page, "Load Dana's example")
+    await expect(heading(page, 'Will my money last?')).toBeFocused()
     await page.waitForTimeout(1200)
     const leftover = page.locator('[data-day-panel] dd').last().locator('strong')
     const flashes = async (): Promise<string[]> =>

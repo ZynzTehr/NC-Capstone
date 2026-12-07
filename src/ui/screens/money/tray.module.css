@@ -212,8 +212,9 @@
   }
 }
 
+/* The caret turns at Full only (ticket 62): a turn is travel, which Light leaves out. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .summary::after {
+  :root[data-motion='full'] .summary::after {
     transition: transform 0.15s;
   }
 }

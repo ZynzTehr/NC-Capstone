@@ -8,6 +8,7 @@
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { domStops, walkStops } from './support/keyboard.ts'
+import { pinMotion } from './support/motion.ts'
 import { NOTE_DOWN, noteDownFold, openNoteDown } from './support/note-down.ts'
 import { openEnter } from './support/open-enter.ts'
 import { press } from './support/typed-dana.ts'
@@ -369,6 +370,7 @@ test.describe('with motion', () => {
   }) => {
     a11y.notApplicable('EL10 reads the animations; EL1 checks the entry screen')
     await openDana(page)
+    await pinMotion(page, 'full')
     await expect(page.locator('#enter-assets-card')).toContainText('Usable total')
     expect(await totalAnimation(page)).toBe('none')
     await amountIn(page, 'Cash').fill('150')

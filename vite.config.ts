@@ -134,9 +134,11 @@ export default defineConfig({
         },
       },
       {
-        // A scrollable region must be reachable by keyboard, so a section may take a tab stop in these two files and
-        // nowhere else: the sheet's tables and the body of the About dialog, which has no control of its own to scroll by.
-        files: ['src/ui/parts/sheet-view.tsx', 'src/ui/screens/about/about.tsx'],
+        // A scrollable region must be reachable by keyboard, so a section may take a tab stop in these three files and
+        // nowhere else: the sheet's tables, the body of the About dialog, which has no control of its own to scroll by,
+        // and the body of the Motion dialog (ticket 62), whose last lines lie below its last radio when the text is large
+        // and an arrow key on a radio changes the choice instead of scrolling.
+        files: ['src/ui/parts/sheet-view.tsx', 'src/ui/screens/about/about.tsx', 'src/ui/motion/motion-dialog.tsx'],
         rules: {
           'jsx-a11y/no-noninteractive-tabindex': [
             'error',

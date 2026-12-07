@@ -868,19 +868,35 @@
   }
 }
 
-/* The days ink in when a month's grid first appears, one plan day after another 14 milliseconds apart from Day 1, and the
-   ring then draws itself round the first short day over 0.4 seconds, as in the mockup. Days outside the plan do not
-   animate. Only on screen and only when the person has not asked for less motion. A grid that stays on the page does not
-   ink in again: choosing a day or showing the list changes no animation. */
+/* At Full the days ink in when a month's grid first appears, one plan day after another 14 milliseconds apart from Day 1,
+   and the ring then draws itself round the first short day over 0.4 seconds, as in the mockup. Days outside the plan do
+   not animate. At Light the whole grid fades in once over 150 milliseconds and the ring appears with it. At Still nothing
+   moves. Only on screen, only when the device has not asked for less motion, and only under the level the Motion setting
+   chose (ticket 62, decision 9). A grid that stays on the page does not move again: choosing a day or showing the list
+   changes no animation. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .table[data-month-grid] .day {
+  :root[data-motion='full'] .table[data-month-grid] .day {
     animation: ink-in 0.15s ease-out both;
     animation-delay: calc(var(--i, 0) * 14ms);
   }
 
-  .ringPath {
+  :root[data-motion='full'] .ringPath {
     stroke-dasharray: 1;
-    animation: ring-draw 0.4s ease-out both;
+    animation: ring-draw var(--motion-slow) ease-out both;
+  }
+
+  :root[data-motion='light'] .table[data-month-grid] {
+    animation: grid-fade 150ms ease-out both;
+  }
+}
+
+@keyframes grid-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }
 

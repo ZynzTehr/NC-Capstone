@@ -5,6 +5,7 @@ import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { aboutDialog, closeAbout } from './support/about-dialog.ts'
+import { pinMotion } from './support/motion.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -293,7 +294,12 @@ test('S12 a screen that breaks shows the error screen', async ({ page, a11y }) =
   page.on('console', (message) => messages.push(`${message.type()}: ${message.text()}`))
   await openErrorScreen(page)
   await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
-  await expect(page.getByRole('button')).toHaveText(['Go back to Start', 'Reload the page', 'About and limits'])
+  await expect(page.getByRole('button')).toHaveText([
+    'Go back to Start',
+    'Reload the page',
+    'About and limits',
+    'Motion: Still',
+  ])
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   expect(messages).toEqual([])
   await a11y.check('error-screen/error')
@@ -375,6 +381,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Print a blank week sheet',
     'About and limits',
     'Blank sheet to print',
+    'Motion: Still',
   ])
   for (const [label, title] of [
     ['Enter', 'A few questions first'],
@@ -637,6 +644,7 @@ test.describe('with motion allowed', () => {
   test('S25 a door lifts under the pointer when motion is allowed', async ({ page, a11y }) => {
     a11y.notApplicable('S25 reads a hover style; S1 checks Start')
     await page.goto('/')
+    await pinMotion(page, 'full')
     const door = page
       .locator('main li')
       .filter({ has: page.getByRole('heading', { level: 2 }) })

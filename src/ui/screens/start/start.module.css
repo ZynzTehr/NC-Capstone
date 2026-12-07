@@ -284,14 +284,15 @@
   }
 }
 
-/* The door lifts a little under a pointer that hovers, only when the person has not asked for less motion. */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .door {
+/* The door lifts a little under a pointer that hovers, at Full only, and only when the device has not asked for less motion
+   (ticket 62). Light and Still leave it still. */
+@media screen and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .door {
     transition:
       transform 0.15s,
       box-shadow 0.15s;
   }
-  .door:hover {
+  :root[data-motion='full'] .door:hover {
     transform: translate(-2px, -2px);
     box-shadow: 8px 8px 0 var(--ink);
   }

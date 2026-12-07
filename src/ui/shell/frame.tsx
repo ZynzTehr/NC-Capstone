@@ -1,13 +1,16 @@
 // src/ui/shell/frame.tsx
-import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
+import { useLayoutEffect, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
+import { MotionDialog } from '../motion/motion-dialog'
+import { useMotionLevel } from '../motion/motion-provider'
+import { footLabel } from '../motion/motion-words'
 import { AboutDialog } from '../screens/about/about'
 import controls from '../parts/controls.module.css'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
+import { useModalDialog } from './modal-dialog'
 import { useEntryDraft, useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
 import { screens, type ScreenId } from './screens'
@@ -79,11 +82,11 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const screen = useScreen()
   const error = props.error === true
   const actions = error ? [] : footActions.filter((action) => shown(action, memory))
-  // About and limits is a dialog over the screen the person is on, from every screen and the error screen. Closing it
-  // puts focus back on the control that opened it, whether or not the browser does.
-  const [aboutOpen, setAboutOpen] = useState(false)
-  const aboutDialog = useRef<HTMLDialogElement>(null)
-  const aboutOpener = useRef<HTMLElement | null>(null)
+  // About and limits and Motion are dialogs over the screen the person is on, from every screen and the error screen.
+  // Closing one puts focus back on the control that opened it, whether or not the browser does.
+  const about = useModalDialog()
+  const motion = useModalDialog()
+  const { level } = useMotionLevel()
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
@@ -117,17 +120,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       <footer className={`${styles.foot} screen-only`}>
         <div className={styles.bar}>
           <span className={styles.saved}>{SAVED_LINE}</span>
-          <button
-            type="button"
-            className={controls.plain}
-            onClick={(event) => {
-              aboutOpener.current = event.currentTarget
-              // The text is in the page before the dialog is shown, so focus lands on Close; a dialog the browser has just
-              // closed, whose "close" has not reached the page yet, is shown again here.
-              flushSync(() => setAboutOpen(true))
-              if (aboutDialog.current !== null && !aboutDialog.current.open) aboutDialog.current.showModal()
-            }}
-          >
+          <button type="button" className={controls.plain} onClick={about.show}>
             About and limits
           </button>
           {actions.map((action) => (
@@ -140,25 +133,16 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
               {action.label}
             </button>
           ))}
+          <button type="button" className={controls.plain} onClick={motion.show}>
+            {footLabel(level)}
+          </button>
           <span id="demonstration-notice" className={styles.demonstration}>
             {DEMONSTRATION_LINE}
           </span>
         </div>
       </footer>
-      <AboutDialog
-        open={aboutOpen}
-        dialogRef={aboutDialog}
-        onClose={() => {
-          setAboutOpen(false)
-          const opener = aboutOpener.current
-          aboutOpener.current = null
-          // The browser reports "close" a moment after it closes the dialog: by then it may have put focus back, and the
-          // person may have moved on. Focus returns only when it is on nothing, or still in the closed dialog.
-          const active = document.activeElement
-          const lost = active === null || active === document.body || aboutDialog.current?.contains(active) === true
-          if (opener !== null && opener.isConnected && lost) opener.focus()
-        }}
-      />
+      <AboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} />
+      <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
     </>
   )
 }

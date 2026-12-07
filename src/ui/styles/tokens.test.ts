@@ -41,6 +41,13 @@ function over(top: { rgb: [number, number, number]; alpha: number }, under: stri
     .join('')}`
 }
 
+/** A token that is a whole number of milliseconds. */
+function time(name: string): number {
+  const match = new RegExp(`${name}:\\s*(\\d+)ms\\s*;`).exec(tokensCss)
+  if (match?.[1] === undefined) throw new Error(`${name} is not a time in milliseconds in tokens.css`)
+  return Number(match[1])
+}
+
 function channel(hex: string, from: number): number {
   const value = Number.parseInt(hex.slice(from, from + 2), 16) / 255
   return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
@@ -379,5 +386,9 @@ describe('the tokens as written', () => {
     for (const text of [tokensCss, baseCss]) {
       for (const word of ['transition', 'animation', '@keyframes', 'scroll-behavior']) expect(text).not.toContain(word)
     }
+  })
+  test('T26 the three motion tokens are times in milliseconds, in order, and Light keeps to the fast one (ticket 62)', () => {
+    expect([time('--motion-fast'), time('--motion-base'), time('--motion-slow')]).toEqual([120, 180, 400])
+    expect(time('--motion-fast')).toBeLessThanOrEqual(150)
   })
 })
