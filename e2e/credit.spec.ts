@@ -1,5 +1,6 @@
 // e2e/credit.spec.ts
-// Browser suite credit: rows QS1 to QS6, RS1 to RS15, RD1 to RD4 and CE1 to CE12 of ticket 57 (stages 1 and 2), against the built
+// Browser suite credit: rows QS1 to QS6, RS1 to RS15, RD1 to RD4 and CE1 to CE12 of ticket 57 (stages 1 and 2; stage 3 adds the
+// report card of RD1 to RD3 and the motion of CE5; stage 4 adds PR1 to PR6 and the done screen's print button), against the built
 // out/ folder. Which routes are live depends on the owner's gate (src/packages/content/records/credit-gate.ts): a route that
 // the register withdraws is not offered, so each row walks the routes the register holds live. The words are literal copies of
 // the ticket's Strings table.
@@ -9,6 +10,7 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
 import { heading, openAt } from './support/a11y-states.ts'
+import { chooseMotion, pinMotion } from './support/motion.ts'
 import { pressTab } from './support/keyboard.ts'
 import { press } from './support/typed-dana.ts'
 
@@ -220,10 +222,13 @@ test('RS1 to RS8 each live route is walked from step 1 to the done screen withou
     for (const address of addressesOf(route.id)) await expect(page.getByText(address, { exact: true })).toBeVisible()
     // C15: the related routes that are not withdrawn, in order, then the Back button of the footer and no other button.
     const related = route.related.filter((id) => !withdrawn(id)).map((id) => routeOf(id))
+    // Stage 4 adds the print button (C14) between the steps again and the related routes.
     await expect(page.locator('article').getByRole('button')).toHaveText([
+      'Print this route with a blank log',
       ...related.map((other) => other.label),
       /Back$/,
     ])
+    await expect(stepHeading(page, 'Want to keep the steps on paper?')).toBeVisible()
     for (const gone of WITHDRAWN)
       await expect(page.getByRole('button', { name: gone.label, exact: true })).toHaveCount(0)
     const first = related[0]
@@ -682,4 +687,377 @@ test('QS5 and QS6 at 320 wide, and at 640 wide with 200 percent text, nothing sc
     }
   }
   a11y.notApplicable('proved by credit/empty and credit-route/empty at 640 wide and 200 percent')
+})
+
+// ---- Stage 3: the reader's card look (RD1 to RD3 in their final form) ------------------------------------------------------------
+
+const PARTS = ['Your details', 'Accounts', 'Collections', 'Public records', 'Who looked']
+
+async function openReader(page: Page): Promise<void> {
+  await openRoute(page, routeOf('credit-report'))
+  await page
+    .getByRole('complementary', { name: 'Your route' })
+    .getByRole('button', { name: 'Read it part by part' })
+    .click()
+  await expect(stepHeading(page, 'Read it part by part')).toBeFocused()
+}
+
+type Box = { x: number; y: number; right: number; bottom: number }
+async function boxOf(locator: Clickable): Promise<Box | null> {
+  const found = await locator.boundingBox()
+  return found === null
+    ? null
+    : { x: found.x, y: found.y, right: found.x + found.width, bottom: found.y + found.height }
+}
+
+/** Where a part's ruled box and its words sit, and the tag and the strip over the parts. */
+async function cardGeometry(page: Page) {
+  const strip = page.locator('main section > header').first()
+  const panels = []
+  for (const part of PARTS) {
+    const panel = page
+      .locator('main section section')
+      .filter({ has: page.getByRole('heading', { level: 3, name: part, exact: true }) })
+    const ledger = panel.locator('ul').first()
+    panels.push({
+      name: part,
+      ledger: await boxOf(ledger),
+      look: await boxOf(panel.getByText('Look for', { exact: true })),
+      lines: await ledger.locator('li').count(),
+      rule: await ledger.evaluate((element) => getComputedStyle(element).borderTopStyle),
+    })
+  }
+  return {
+    strip: await boxOf(strip),
+    tag: await boxOf(strip.locator('[data-fictional-tag]')),
+    head: await boxOf(strip.getByRole('heading', { level: 2 })),
+    panels,
+  }
+}
+
+test('RD1 to RD3 the sample is a report card: a letterhead strip with the tag, five panels, each with its sample lines in a ruled box and "Look for" beside it', async ({
+  page,
+  a11y,
+}) => {
+  await openReader(page)
+  const wide = await cardGeometry(page)
+  expect(wide.strip, 'the letterhead strip').not.toBeNull()
+  // The strip holds the heading and the tag, and the tag is text on the page (RD2).
+  expect(wide.tag?.y ?? -1).toBeGreaterThanOrEqual(wide.strip?.y ?? 0)
+  expect(wide.tag?.bottom ?? Infinity).toBeLessThanOrEqual(wide.strip?.bottom ?? 0)
+  expect(wide.head?.y ?? -1).toBeGreaterThanOrEqual(wide.strip?.y ?? 0)
+  // The panels follow the strip in page order, each below the one before.
+  let above = wide.strip?.bottom ?? 0
+  for (const panel of wide.panels) {
+    expect(panel.ledger, panel.name).not.toBeNull()
+    expect(panel.rule, `${panel.name} has a ruled box`).toBe('solid')
+    expect(panel.ledger?.y ?? 0, panel.name).toBeGreaterThanOrEqual(above)
+    above = panel.ledger?.y ?? above
+    // At 1280 the words sit beside the box, not under it.
+    expect(panel.look?.x ?? 0, `${panel.name}: Look for is right of the box`).toBeGreaterThanOrEqual(
+      (panel.ledger?.right ?? Infinity) - 1,
+    )
+    expect(panel.lines, panel.name).toBeGreaterThan(0)
+  }
+  // The sample lines are real text, each on its own ruled line (RD2).
+  await expect(page.getByText('Name: Dana Sample', { exact: true })).toBeVisible()
+  await expect(page.getByText('FICTIONAL: DANA', { exact: true })).toBeVisible()
+  // Dana's ? is a pencil mark on the line she does not know, with her note under the box (RD1).
+  const marked = page.locator('li').filter({ hasText: 'Placeholder Phone Co., opened 2018, open, balance $212' })
+  await expect(marked).toContainText('?')
+  await expect(marked.locator('span[aria-hidden="true"]')).toHaveText('?')
+  await a11y.check('credit-route/empty')
+  // On a phone the words stack under the box, in the same order, and nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const narrow = await cardGeometry(page)
+  for (const panel of narrow.panels) {
+    expect(panel.look?.y ?? 0, `${panel.name}: Look for is under the box on a phone`).toBeGreaterThan(
+      panel.ledger?.bottom ?? Infinity,
+    )
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  // RD3: the words follow, in the order of the ticket.
+  await next(page).click()
+  await expect(page.locator('main dt')).toHaveText([
+    'Credit bureau',
+    'Collection',
+    'Inquiry',
+    'Dispute',
+    'Freeze',
+    'Fraud alert',
+  ])
+})
+
+// ---- Stage 3: the motion (CE5) ----------------------------------------------------------------------------------------------------
+
+type Moving = { name: string; delay: number; duration: number; properties: string[]; target: string }
+type Clickable = ReturnType<Page['locator']>
+
+/** Puts `readAnimations` on the page before it loads: every running animation with its name, timing, the properties its keyframes
+ *  change and a short name for what it moves. It has to live in the page, so a click and the read of what that click started
+ *  happen in one turn, before any animation can run out. */
+async function installReader(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const KEYS = new Set(['offset', 'easing', 'composite', 'computedOffset'])
+    Reflect.set(window, 'readAnimations', () =>
+      document.getAnimations().map((animation) => {
+        const timing = animation.effect?.getTiming()
+        const properties = new Set<string>()
+        for (const frame of animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []) {
+          for (const key of Object.keys(frame)) if (!KEYS.has(key)) properties.add(key)
+        }
+        const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null
+        return {
+          // The build gives a keyframe a hashed name such as `_rise-in_lje8w_1`; the name read here is the one the stylesheet wrote.
+          name: animation instanceof CSSAnimation ? animation.animationName.replace(/^_(.+)_[a-z0-9]+_\d+$/, '$1') : '',
+          delay: Number(timing?.delay),
+          duration: Number(timing?.duration),
+          properties: [...properties].toSorted(),
+          target: target === null ? '' : target.tagName.toLowerCase(),
+        }
+      }),
+    )
+  })
+}
+
+/** Clicks a control and returns the animations that click started, read two frames later: the screen is drawn in a transition,
+ *  and the longest animation of the section lasts 680 milliseconds, so nothing has run out by then. */
+function clickAndRead(control: Clickable): Promise<Moving[]> {
+  return control.evaluate(async (element) => {
+    if (element instanceof HTMLElement) element.click()
+    await new Promise((done) => requestAnimationFrame(done))
+    await new Promise((done) => requestAnimationFrame(done))
+    const found: Moving[] = Reflect.apply(Reflect.get(window, 'readAnimations'), window, [])
+    return found
+  })
+}
+const namesOf = (found: Moving[]): string[] => found.map((entry) => entry.name)
+
+test.describe('CE5 with the device asking for less motion nothing in the section moves', () => {
+  test('the question, a route, the reader, the words and the done screen start no animation, and every control still works', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('CE5 reads the animations; CE4 runs axe')
+    const route = routeOf('credit-report')
+    await openQuestion(page)
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'still')
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await press(page, route.label)
+    for (let index = 0; index <= route.steps.length; index += 1) {
+      expect(await page.evaluate(() => document.getAnimations().length), `step ${index + 1}`).toBe(0)
+      // The end state is on the page at once: the bar's segments are all there and the step is fully drawn.
+      await expect(page.locator('main article')).toBeVisible()
+      if (index < route.steps.length) await next(page).click()
+    }
+    await expect(stepHeading(page, 'That is the route.')).toBeFocused()
+  })
+})
+
+test.describe('CE5 with motion allowed the section moves at Full and Light as the level says, and only then', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test("Full: the choices rise in one after another, a step eases in, the icon draws itself, the bar fills and Dana's mark is drawn", async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('CE5 reads the animations; CE4 runs axe')
+    const route = routeOf('credit-report')
+    await installReader(page)
+    await openAt(page, TODAY)
+    await pinMotion(page, 'full')
+    const question = await clickAndRead(page.getByRole('button', { name: 'Check my credit and identity' }))
+    const rise = question.filter((entry) => entry.name === 'rise-in')
+    expect(rise.map((entry) => entry.delay)).toEqual([0, 70, 140, 210, 280].slice(0, LIVE.length))
+    for (const entry of rise) expect(entry.duration).toBe(400)
+    // No animation moves a money figure: there is none on a credit screen, and nothing but these names runs.
+    expect(new Set(namesOf(question))).toEqual(new Set(['rise-in']))
+    const opened = await clickAndRead(page.getByRole('button', { name: route.label, exact: true }))
+    expect(namesOf(opened)).toContain('step-in')
+    expect(namesOf(opened)).toContain('bar-fill')
+    expect(namesOf(opened).filter((each) => each === 'draw-in').length).toBe(3)
+    expect(opened.find((entry) => entry.name === 'bar-fill')?.target).toBe('span')
+    // Next: a new step eases in and one more segment fills.
+    const second = await clickAndRead(next(page))
+    expect(namesOf(second)).toContain('step-in')
+    // The first segment may still be filling when the second starts, so one or two segments run.
+    expect(namesOf(second).filter((each) => each === 'bar-fill').length).toBeGreaterThanOrEqual(1)
+    expect(namesOf(second).filter((each) => each === 'bar-fill').length).toBeLessThanOrEqual(2)
+    // The icon is not drawn again by a new step: at most the three strokes that were already drawing.
+    expect(namesOf(second).filter((each) => each === 'draw-in').length).toBeLessThanOrEqual(3)
+    // Step 3: Dana's mark is drawn in.
+    const third = await clickAndRead(next(page))
+    expect(namesOf(third)).toContain('mark-draw')
+    // Whatever runs ends in the drawn state: finishing every animation leaves the sample on the page and every control working.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
+    await expect(page.getByText('Name: Dana Sample', { exact: true })).toBeVisible()
+    await next(page).click()
+    await expect(stepHeading(page, 'The words a report uses')).toBeFocused()
+  })
+
+  test('Light: one short fade of opacity and nothing that travels, draws or fills', async ({ page, a11y }) => {
+    a11y.notApplicable('CE5 reads the animations; CE4 runs axe')
+    const route = routeOf('credit-report')
+    await installReader(page)
+    await openAt(page, TODAY)
+    await chooseMotion(page, 'Light')
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'light')
+    const seen: Moving[] = []
+    const question = await clickAndRead(page.getByRole('button', { name: 'Check my credit and identity' }))
+    seen.push(...question)
+    const opened = await clickAndRead(page.getByRole('button', { name: route.label, exact: true }))
+    seen.push(...opened)
+    for (let index = 0; index < 2; index += 1) seen.push(...(await clickAndRead(next(page))))
+    expect(namesOf(question).every((each) => each === 'choice-fade')).toBe(true)
+    expect(namesOf(question)).toHaveLength(LIVE.length)
+    expect(namesOf(opened)).toEqual(['step-fade'])
+    expect(namesOf(seen)).toContain('mark-fade')
+    for (const entry of seen) {
+      expect(entry.properties, entry.name).toEqual(['opacity'])
+      expect(entry.duration, entry.name).toBeLessThanOrEqual(150)
+      expect(entry.delay, entry.name).toBe(0)
+      expect(entry.name.endsWith('-fade'), entry.name).toBe(true)
+    }
+  })
+
+  test('Still chosen by the person: nothing moves even though the device allows it', async ({ page, a11y }) => {
+    a11y.notApplicable('CE5 reads the animations; CE4 runs axe')
+    await openAt(page, TODAY)
+    await chooseMotion(page, 'Still')
+    await press(page, 'Check my credit and identity')
+    await expect(heading(page, 'Credit and identity')).toBeFocused()
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await press(page, routeOf('credit-report').label)
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+  })
+})
+
+// ---- Stage 4: the printed route (PR1 to PR7) ---------------------------------------------------------------------------------------
+
+const PRINT_TITLE = 'My credit and identity route'
+const sheetRegion = (page: Page) => page.locator('[data-desk]')
+
+async function openPrintedRoute(page: Page, route: Route): Promise<void> {
+  await openRoute(page, route)
+  for (let index = 0; index < route.steps.length; index += 1) await next(page).click()
+  await expect(stepHeading(page, 'That is the route.')).toBeFocused()
+  await press(page, 'Print this route with a blank log')
+  await expect(heading(page, PRINT_TITLE)).toBeFocused()
+}
+
+test('PR1 the done screen prints each live route: its steps as numbers, its official places with addresses, and a blank log', async ({
+  page,
+  a11y,
+}) => {
+  for (const route of LIVE) {
+    await openPrintedRoute(page, route)
+    const sheet = sheetRegion(page)
+    await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(
+      route.id === 'credit-report'
+        ? ['My steps', 'Official places', 'The parts of a report', 'Lines I am unsure of', 'Who I contacted']
+        : ['My steps', 'Official places', 'Who I contacted'],
+    )
+    for (const [index, step] of route.steps.entries()) {
+      await expect(sheet.getByText(`${index + 1}. ${step}`, { exact: true })).toBeVisible()
+    }
+    for (const address of addressesOf(route.id)) await expect(sheet.getByText(address, { exact: true })).toBeVisible()
+    await expect(
+      sheet.getByText('Do not write account numbers or your Social Security number on this sheet.', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      sheet.getByText('Write dates exactly as they appear on a letter. This sheet works out nothing.', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      sheet.getByText(
+        'Self-prepared. Nothing is saved. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.',
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await expect(sheet.getByText('Notes by hand', { exact: true })).toBeVisible()
+    const log = sheet.getByRole('table', { name: 'Who I contacted' })
+    await expect(log.getByRole('columnheader')).toHaveText([
+      'Date',
+      'Who I spoke to',
+      'What they said',
+      'Date on their notice',
+    ])
+    await expect(log.locator('tbody tr')).toHaveCount(8)
+    if (route.id === 'credit-report') {
+      const unsure = sheet.getByRole('table', { name: 'Lines I am unsure of' })
+      await expect(unsure.getByRole('columnheader')).toHaveText([
+        'Which report',
+        'The line, in my words',
+        'Mine, not sure or ask',
+        'Date I looked',
+      ])
+      await expect(unsure.locator('tbody tr')).toHaveCount(6)
+      await expect(sheet.locator('li').filter({ hasText: /^Your details: / })).toHaveCount(1)
+    }
+    // No sample line, no dollar figure and no name (PR4): the sheet is the route's own words.
+    const text = (await sheet.textContent()) ?? ''
+    expect(text).not.toContain('$')
+    expect(text).not.toMatch(/Dana|Sample|Placeholder|Example/)
+    await expect(sheet.locator(FICTIONAL)).toHaveCount(0)
+    await expect(page.locator('[data-sheet-strip]')).not.toContainText('FICTIONAL')
+  }
+  await a11y.check('sheet/empty')
+})
+
+test('PR1 the preview has a button that prints, and Back to start; the browser Back returns to the route', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('proved by the sheet rows of ticket 38 and PR1 above')
+  await page.addInitScript(() => {
+    Reflect.set(window, 'printCalls', 0)
+    window.print = () => {
+      Reflect.set(window, 'printCalls', Number(Reflect.get(window, 'printCalls')) + 1)
+    }
+  })
+  await openPrintedRoute(page, routeOf('credit-report'))
+  await press(page, 'Print this sheet')
+  expect(await page.evaluate(() => Reflect.get(window, 'printCalls'))).toBe(1)
+  await expect(page.getByRole('button', { name: 'Back to start' })).toBeVisible()
+  // The preview has no way back of its own: the browser's Back returns to the route, at the step it was opened on (not the done
+  // screen, which is never an entry point).
+  const route = routeOf('credit-report')
+  await page.goBack()
+  await expect(heading(page, route.title)).toBeVisible()
+  await expect(page.getByText(`Step 1 of ${route.steps.length}`, { exact: true })).toBeVisible()
+})
+
+test('PR3 a route that is stale has no print button, and a withdrawn route is not offered at all', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('proved by PR1 and the unit suite credit-route')
+  await openQuestion(page, firstStaleDay('credit-report'))
+  await press(page, routeOf('credit-report').label)
+  await expect(page.getByText('The steps for this route were last checked on', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print this route with a blank log' })).toHaveCount(0)
+  for (const gone of WITHDRAWN) await expect(page.getByRole('button', { name: gone.label, exact: true })).toHaveCount(0)
+})
+
+test('PR5 each printed route is one page, the report route at most two, with no table row split', async ({
+  page,
+  browserName,
+  a11y,
+}) => {
+  a11y.notApplicable('PR5 counts printed pages; PR1 runs axe on the preview')
+  test.skip(browserName !== 'chromium', 'page.pdf is Chromium only')
+  for (const route of LIVE) {
+    await openPrintedRoute(page, route)
+    await page.emulateMedia({ media: 'print' })
+    const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
+    const pages = pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)?.length ?? 0
+    test.info().annotations.push({ type: 'pdf-pages', description: `${route.id}: ${pages}` })
+    expect(pages, route.id).toBeLessThanOrEqual(route.id === 'credit-report' ? 2 : 1)
+    const splitRows = await page
+      .locator('[data-sheet-row]')
+      .evaluateAll((rows) =>
+        rows.filter((row) => getComputedStyle(row).breakInside === 'auto').map((row) => row.tagName),
+      )
+    expect(splitRows, `${route.id}: rows that may split`).toEqual([])
+    await page.emulateMedia({ media: 'screen' })
+  }
 })

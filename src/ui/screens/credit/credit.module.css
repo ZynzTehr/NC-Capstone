@@ -2,7 +2,8 @@
 /* The credit section (ticket 57), in the look of the redesign mockup: raised cards with an Ink edge, a serif heading, the
    boxed tag. The question and the route share one layout: the main column first and a side column after it, so the page
    order, the screen order and the Tab order are the same. From 64em the side sits beside the main column; below it the
-   side follows the main column. Colours are tokens only. The motion is the hover lift of an option, at Full only. */
+   side follows the main column. Colours are tokens only. The motion is at the foot of this file: the hover lift of an option at
+   Full, and the stage 3 rise, ease, draw and fill under the two motion gates. */
 
 .eyebrow {
   max-width: none;
@@ -477,47 +478,149 @@
   font-size: var(--text-label);
 }
 
-/* The sample report, plain (stage 2): a card, each part a section with its lines in a list. */
+/* The sample report as a small report card (stage 3): a letterhead strip with the fictional tag, then the five parts as stacked
+   panels. A panel has the sample lines in a ruled box and, beside it, what the part is and what to look for. The parts follow
+   one another in page order, so the screen order and the Tab order are the same; below 48em the box and its words stack in the
+   same order. Dana's mark is a pencil mark on the line she does not know. Colours are tokens only. */
 .sample {
-  max-width: 62ch;
   margin: var(--space-4) 0;
-  padding: var(--space-4);
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-card);
-  background: var(--card);
+  background: var(--field);
 }
 
-.sampleTag {
-  margin: 0 0 var(--space-2);
+.letterhead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--edge-field) solid var(--ink);
+  border-radius: calc(var(--radius-card) - 2px) calc(var(--radius-card) - 2px) 0 0;
+  background: var(--card-tint);
+}
+
+.letterheadText {
+  min-width: 0;
 }
 
 .sampleHeading {
-  margin: 0 0 var(--space-1);
+  margin: 0;
   font-size: 1.5rem;
 }
 
+.letterheadNote {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.sampleTag {
+  margin: 0;
+}
+
+.parts {
+  margin: 0;
+  counter-reset: part;
+}
+
 .part {
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
+  padding: var(--space-4);
   border-top: var(--edge-card) solid var(--rule);
+  counter-increment: part;
+}
+
+.part:first-child {
+  border-top: 0;
 }
 
 .partHeading {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-3);
 }
 
-.sampleLines {
-  margin: 0 0 var(--space-3);
-  padding-left: var(--space-5);
+/* The part's number, drawn by the page and not part of the heading's words. */
+.partHeading::before {
+  content: counter(part);
+  content: counter(part) / '';
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-right: var(--space-2);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  vertical-align: 0.1em;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+}
+
+.ledgerColumn,
+.why {
+  min-width: 0;
+}
+
+/* The ruled box: each sample line sits on its own ruled line, as on a printed report. */
+.ledger {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--card);
+  list-style: none;
+}
+
+.ledger li {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--edge-card) solid var(--rule);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9375rem;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
+.ledger li:last-child {
+  border-bottom: 0;
+}
+
+/* The line Dana does not know: the hatch of the money picture's short day and a bar in the pencil colour. The ? says it too,
+   and the note under the box, so the colour is never the only mark. */
+.ledger li.marked {
+  background: var(--hatch), var(--hatch-fill);
+  box-shadow: inset 4px 0 0 var(--pencil);
+}
+
 .mark {
+  display: inline-block;
   margin-left: var(--space-2);
   color: var(--pencil);
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-style: italic;
   font-weight: 700;
+  line-height: 1;
+  transform: rotate(-8deg);
+  vertical-align: -0.1em;
+}
+
+.markNote {
+  margin: var(--space-2) 0 0;
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.whatItIs {
+  margin: 0 0 var(--space-3);
 }
 
 .lookLabel {
@@ -525,28 +628,64 @@
   font-weight: 700;
 }
 
+.partNote {
+  max-width: 62ch;
+  margin: var(--space-3) 0 0;
+}
+
+.cardFoot {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: var(--edge-field) solid var(--ink);
+  border-radius: 0 0 calc(var(--radius-card) - 2px) calc(var(--radius-card) - 2px);
+  background: var(--card-tint);
+}
+
+.cardFoot p {
+  max-width: 62ch;
+}
+
+.cardFoot .caution {
+  margin-bottom: 0;
+}
+
 .fictionalLine {
-  margin-top: var(--space-4);
+  margin-top: 0;
   font-weight: 700;
 }
 
+/* The six words: a ruled index, the word in the serif and its meaning beside it. */
 .words {
-  max-width: 62ch;
+  max-width: none;
   margin: var(--space-4) 0;
+  border-top: var(--edge-field) solid var(--ink);
 }
 
 .word {
-  margin-bottom: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: var(--edge-card) solid var(--rule);
 }
 
 .word dt {
   font-family: var(--serif);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 700;
 }
 
 .word dd {
+  max-width: 62ch;
   margin: 0;
+}
+
+@media screen and (min-width: 48em) {
+  .panel {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .word {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
 }
 
 @media screen and (min-width: 64em) {
@@ -606,5 +745,146 @@
   :root[data-motion='full'] .option:hover {
     transform: translate(-2px, -2px);
     box-shadow: 6px 6px 0 var(--ink);
+  }
+}
+
+/* The motion of the section (ticket 57, stage 3), in the app's two gates: only on screen, only when the device has not asked for
+   less, and only under the level the Motion setting chose. At Full the choices rise in one after another, a step eases in, the
+   route's icon draws itself, the bar's segments fill and Dana's mark is drawn in. At Light each of those is one short fade
+   and no travel. At Still nothing moves. No money figure counts, rolls or slides: none is on a credit screen. The delays are
+   set by :nth-child, since no style attribute is allowed. A fill of `backwards` keeps the hover lift of an option working
+   once its rise is over. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .options > li {
+    animation: rise-in var(--motion-slow) ease-out backwards;
+  }
+
+  :root[data-motion='full'] .options > li:nth-child(2) {
+    animation-delay: 70ms;
+  }
+
+  :root[data-motion='full'] .options > li:nth-child(3) {
+    animation-delay: 140ms;
+  }
+
+  :root[data-motion='full'] .options > li:nth-child(4) {
+    animation-delay: 210ms;
+  }
+
+  :root[data-motion='full'] .options > li:nth-child(5) {
+    animation-delay: 280ms;
+  }
+
+  :root[data-motion='full'] .step {
+    animation: step-in var(--motion-base) ease-out backwards;
+  }
+
+  :root[data-motion='full'] .routeIcon > :not(.dashed) {
+    stroke-dasharray: 1;
+    animation: draw-in var(--motion-slow) ease-out backwards;
+  }
+
+  :root[data-motion='full'] .segmentOn {
+    animation: bar-fill var(--motion-slow) ease-out backwards;
+  }
+
+  :root[data-motion='full'] .mark {
+    animation: mark-draw var(--motion-slow) ease-out 250ms backwards;
+  }
+
+  :root[data-motion='light'] .options > li {
+    animation: choice-fade var(--motion-fast) ease-out backwards;
+  }
+
+  :root[data-motion='light'] .step {
+    animation: step-fade var(--motion-fast) ease-out backwards;
+  }
+
+  :root[data-motion='light'] .mark {
+    animation: mark-fade var(--motion-fast) ease-out backwards;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes draw-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bar-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes mark-draw {
+  from {
+    clip-path: inset(-0.2em 100% -0.2em 0);
+  }
+
+  to {
+    clip-path: inset(-0.2em);
+  }
+}
+
+@keyframes choice-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes step-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mark-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }

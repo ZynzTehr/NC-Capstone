@@ -72,8 +72,26 @@ export const creditRouteWords = {
   doneLine:
     'Those are the steps for {what}. Nothing you did here was saved or sent. Come back when you have an answer.',
   keepHeading: 'Want to keep the steps on paper?',
+  printButton: 'Print this route with a blank log',
   relatedHeading: 'Something else on your mind?',
   stepsAgainHeading: 'The steps again',
+}
+
+/** The printed route (P1 to P13, stage 4). The sheet holds the route's own words and none of the person's. */
+export const creditPrintWords = {
+  title: 'My credit and identity route',
+  stepsHeading: 'My steps',
+  placesHeading: 'Official places',
+  logHeading: 'Who I contacted',
+  logColumns: ['Date', 'Who I spoke to', 'What they said', 'Date on their notice'],
+  logNote: 'Write dates exactly as they appear on a letter. This sheet works out nothing.',
+  noAccountNumbers: 'Do not write account numbers or your Social Security number on this sheet.',
+  footLine:
+    'Self-prepared. Nothing is saved. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.',
+  partsHeading: 'The parts of a report',
+  unsureHeading: 'Lines I am unsure of',
+  unsureColumns: ['Which report', 'The line, in my words', 'Mine, not sure or ask', 'Date I looked'],
+  notesLabel: 'Notes by hand',
 }
 
 /** The label over a part's "look for" lines (D7). */

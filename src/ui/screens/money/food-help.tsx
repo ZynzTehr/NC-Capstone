@@ -11,7 +11,15 @@ import {
   shortHeading,
   type CalfreshLimitsView,
 } from '../../../packages/content/index'
-import { foodHelpHint, formatAmount, runsShortDate, type FoodHelpGate, type RentHelp } from '../../../packages/domain'
+import {
+  foodComesFirst,
+  foodHelpHint,
+  formatAmount,
+  runsShortDate,
+  type FoodHelpGate,
+  type FoodHelpHint,
+  type RentHelp,
+} from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
 import { useSession } from '../../shell/session-store'
@@ -105,14 +113,26 @@ function ShortDayPart(props: { date: string }): ReactElement {
   )
 }
 
-/** The parts of the hint, in order. Absent when no part shows. */
-export function FoodHelpSection(): ReactElement | null {
+/** The hint and the record's view of the limits, for the person's own numbers and today's date. */
+function useFoodHint(): { hint: FoodHelpHint | null; view: CalfreshLimitsView } {
   const { session } = useSession()
   const view = calfreshLimitsView(readToday())
   let gate: FoodHelpGate = { kind: 'withdrawn' }
   if (view.kind === 'current') gate = { kind: 'current', limits: view.limits }
   if (view.kind === 'stale') gate = { kind: 'stale' }
-  const hint = foodHelpHint(session, gate)
+  return { hint: foodHelpHint(session, gate), view }
+}
+
+/** Whether the picture draws "Food help you can ask for" first among its sections (ticket 57, stage 4, rows FH1 to FH4). The
+ *  money picture places the section by this and by nothing else; the section's words, its links and every figure are the same
+ *  wherever it sits. */
+export function useFoodFirst(): boolean {
+  return foodComesFirst(useFoodHint().hint)
+}
+
+/** The parts of the hint, in order. Absent when no part shows. */
+export function FoodHelpSection(): ReactElement | null {
+  const { hint, view } = useFoodHint()
   if (hint === null) return null
   return (
     <section aria-labelledby={HEADING_ID} className={`${styles.section} screen-only`}>

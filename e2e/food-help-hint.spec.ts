@@ -124,7 +124,7 @@ async function loadDana(page: Page, today = '2026-12-01'): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
-/** The section sits below the calendar's heading and above the button that opens the week sheet. */
+/** The section sits below the calendar's heading and above the button that opens the week sheet, wherever the picture puts it. */
 async function expectBetweenCalendarAndSheetActions(page: Page): Promise<void> {
   const calendar = await page
     .getByRole('heading', { level: 2, name: 'Money left at the end of each day', exact: true })
@@ -222,6 +222,73 @@ test('FH10 Dana: her figures are unchanged and the section ends with her first s
   await expect(finder(page)).toBeVisible()
   await expectNoPromise(page)
   await a11y.check('picture/outside-link')
+})
+
+/** True when the section is the first of the sections the picture draws under the calendar's side column (the "rest"): nothing
+ *  comes before it inside its container. */
+const isFirstOfRest = (page: Page) => section(page).evaluate((element) => element.previousElementSibling === null)
+const EXPECTED_PAY = 'Expected pay, not counted'
+const expectedPay = (page: Page) => page.getByRole('region', { name: EXPECTED_PAY, exact: true })
+const isBefore = (page: Page, later: string) =>
+  section(page).evaluate((element, name) => {
+    const other = [...document.querySelectorAll('main section[aria-labelledby]')].find(
+      (candidate) => candidate.querySelector('h2')?.textContent === name,
+    )
+    return other !== undefined && Boolean(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
+  }, later)
+
+test('FH5 (ticket 57) food comes first when the numbers compare under the limits: a 3 day line, an income under the limit, a rent line', async ({
+  page,
+  a11y,
+}) => {
+  // Cash $40 and no income: the 3 day line (S8b) is shown, so food is the first section, above Expected pay, with the same words.
+  await typePicture(page)
+  await expect(line(page, S8B)).toBeVisible()
+  await expect(isFirstOfRest(page)).resolves.toBe(true)
+  await expect(isBefore(page, EXPECTED_PAY)).resolves.toBe(true)
+  await expect(expectedPay(page)).toBeVisible()
+  await expectBetweenCalendarAndSheetActions(page)
+  await expectNoPromise(page)
+  // Income $120 on Day 9: the CalFresh line says the income is under the limit.
+  await typePicture(page, { income: ['120', '2026-12-09'] })
+  await expect(line(page, S4)).toBeVisible()
+  await expect(isFirstOfRest(page)).resolves.toBe(true)
+  // A rent line (S14b) alone: cash $400, no income, Rent $600.
+  await typePicture(page, { cash: '400', rent: ['Rent', '600'] })
+  await expect(line(page, S14B)).toBeVisible()
+  await expect(isFirstOfRest(page)).resolves.toBe(true)
+  await a11y.check('picture/filled')
+})
+
+test('FH5 (ticket 57) under the limit alone, or a short day alone, food keeps its place after Expected pay', async ({
+  page,
+  a11y,
+}) => {
+  // Dana: the limit alone (S5) and her short day. Her figures are the same as before and so is the order of her sections.
+  await loadDana(page)
+  await expect(line(page, S5)).toBeVisible()
+  await expect(isFirstOfRest(page)).resolves.toBe(false)
+  await expect(isBefore(page, EXPECTED_PAY)).resolves.toBe(false)
+  await expectBetweenCalendarAndSheetActions(page)
+  // Cash $400 and no income: the limit alone, so food stays where it was.
+  await typePicture(page, { cash: '400' })
+  await expect(line(page, S5)).toBeVisible()
+  await expect(isFirstOfRest(page)).resolves.toBe(false)
+  await expect(isBefore(page, EXPECTED_PAY)).resolves.toBe(false)
+  await a11y.check('picture/filled')
+})
+
+test('FH7 (ticket 57) the section is on screen only, wherever it sits, and the week sheet holds none of its words', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('FH5 runs axe on both orders')
+  await typePicture(page)
+  await expect(isFirstOfRest(page)).resolves.toBe(true)
+  await page.emulateMedia({ media: 'print' })
+  await expect(section(page)).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
+  await expect(section(page)).toBeVisible()
 })
 
 test('FH14 the way to apply opens the food help screen, as Start does', async ({ page, a11y }) => {

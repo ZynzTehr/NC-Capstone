@@ -18,7 +18,7 @@ import { Calendar, CalendarKey, DayList, LEGEND_ID } from './calendar'
 import type { KeyFlags } from './calendar-key'
 import calendarStyles from './calendar.module.css'
 import { DayPanelView } from './day-panel'
-import { FoodHelpSection } from './food-help'
+import { FoodHelpSection, useFoodFirst } from './food-help'
 import styles from './money.module.css'
 import { moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
 import { Tray } from './tray'
@@ -314,6 +314,7 @@ export function Money(): ReactElement | null {
   const navigate = useNavigate()
   const { session } = useSession()
   const picture = moneyPicture(session)
+  const foodFirst = useFoodFirst()
   if (picture === null) return null
   const labelOf = (id: string): string => session.costs.find((cost) => cost.id === id)?.label ?? id
 
@@ -328,6 +329,7 @@ export function Money(): ReactElement | null {
         tray={<Tray picture={picture} />}
         rest={
           <>
+            {foodFirst ? <FoodHelpSection /> : null}
             {picture.unresolved.length > 0 ? (
               <Section id="unresolved" heading="Payment method unresolved">
                 <Lines items={picture.unresolved} />
@@ -372,7 +374,7 @@ export function Money(): ReactElement | null {
               <p>Expected pay is not in any figure on this page.</p>
             </Section>
 
-            <FoodHelpSection />
+            {foodFirst ? null : <FoodHelpSection />}
 
             <div data-picture-actions="">
               <section aria-labelledby="money-next" className={styles.next}>

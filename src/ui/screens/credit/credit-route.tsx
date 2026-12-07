@@ -163,8 +163,8 @@ function ReadyRoute(props: { view: Ready; entryStep: number }): ReactElement {
               ))}
             </div>
             {done || step === undefined ? (
-              <div className={styles.step}>
-                <h2 key={position} id={stepHeadingId} ref={focusHeading} tabIndex={-1} className={styles.stepHeading}>
+              <div key={position} className={styles.step}>
+                <h2 id={stepHeadingId} ref={focusHeading} tabIndex={-1} className={styles.stepHeading}>
                   {creditRouteWords.doneHeading}
                 </h2>
                 <p className={styles.lead}>{doneLine(view.doneWhat)}</p>
@@ -174,6 +174,16 @@ function ReadyRoute(props: { view: Ready; entryStep: number }): ReactElement {
                     <li key={entry.heading}>{entry.heading}</li>
                   ))}
                 </ol>
+                <h2 className={styles.subHeading}>{creditRouteWords.keepHeading}</h2>
+                <div className={styles.buttons}>
+                  <button
+                    type="button"
+                    className={controls.choice}
+                    onClick={() => navigate('sheet', { sheet: { kind: 'creditRoute', ref: view.head.id } })}
+                  >
+                    {creditRouteWords.printButton}
+                  </button>
+                </div>
                 {view.related.length === 0 ? null : (
                   <>
                     <h2 className={styles.subHeading}>{creditRouteWords.relatedHeading}</h2>
@@ -189,8 +199,8 @@ function ReadyRoute(props: { view: Ready; entryStep: number }): ReactElement {
                 <SourceIndex links={view.sourceIndex} />
               </div>
             ) : (
-              <div className={styles.step}>
-                <h2 key={position} id={stepHeadingId} ref={focusHeading} tabIndex={-1} className={styles.stepHeading}>
+              <div key={position} className={styles.step}>
+                <h2 id={stepHeadingId} ref={focusHeading} tabIndex={-1} className={styles.stepHeading}>
                   {step.heading}
                 </h2>
                 <StepBody step={step} sources={view.sourceIndex} open={open} />

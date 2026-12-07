@@ -329,6 +329,8 @@ export type CreditBoxView = { agency: string; what: string; linkText: string; li
 
 export type CreditReaderReady = {
   view: 'ready'
+  id: string
+  version: number
   checkedLine: string
   sample: CreditReaderRecord['sample']
   words: CreditReaderRecord['words']

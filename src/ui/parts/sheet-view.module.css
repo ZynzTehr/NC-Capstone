@@ -215,6 +215,26 @@
   border: var(--edge) solid var(--ink);
 }
 
+/* The printed credit route (ticket 57). Its section headings already name each table, so a table's caption stays for assistive
+   technology and is not drawn twice. A checklist item of the parts of a report runs to several lines, so its box sits by the
+   first line, not the middle. */
+.route .caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.route .item {
+  align-items: flex-start;
+}
+
+.route .box {
+  margin-top: calc((1lh - 5mm) / 2);
+}
+
 /* The calendar: one cell a day, Sunday first, with a line to write the real figure. A short day is a heavy border,
    the minus sign and the word, with no fill. The first short day has a double border. */
 .calTable {
@@ -502,6 +522,30 @@
 
   .fields {
     break-inside: avoid;
+  }
+
+  /* The printed credit route fits one page, two for the report route: closer paragraphs and blank rows that are still
+     tall enough to write in. */
+  .route .paragraph,
+  .route .writeIn,
+  .route .checklist {
+    margin: 1mm 0;
+  }
+
+  .route .section {
+    margin-bottom: 3mm;
+  }
+
+  .route .table td {
+    padding: 0.5mm 2mm;
+  }
+
+  .route .blank {
+    min-height: 6mm;
+  }
+
+  .route .ruled {
+    min-height: 6.5mm;
   }
 
   .values {

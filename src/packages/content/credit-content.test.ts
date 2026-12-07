@@ -9,6 +9,7 @@ import { creditReadsConfirmed } from './records/credit-gate.ts'
 import {
   checkContent,
   creditChoices,
+  creditPrintWords,
   creditQuestionWords,
   creditReader,
   creditReaderWords,
@@ -79,6 +80,7 @@ const TABLE: Record<string, readonly string[]> = {
   C11: ['That is the route.'],
   C12: ['Those are the steps for {what}. Nothing you did here was saved or sent. Come back when you have an answer.'],
   C13: ['Want to keep the steps on paper?'],
+  C14: ['Print this route with a blank log'],
   C15: ['Something else on your mind?'],
   C16: ['The steps again'],
   'R1.1h': ['Use the one official site'],
@@ -298,6 +300,20 @@ const TABLE: Record<string, readonly string[]> = {
     'The sample report and the words were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
   ],
   E4: ['This report is fictional. Nothing on it is yours.'],
+  P1: ['My credit and identity route'],
+  P2: ['My steps'],
+  P3: ['Official places'],
+  P4: ['Who I contacted'],
+  P5: ['Date', 'Who I spoke to', 'What they said', 'Date on their notice'],
+  P6: ['Write dates exactly as they appear on a letter. This sheet works out nothing.'],
+  P7: ['Do not write account numbers or your Social Security number on this sheet.'],
+  P8: [
+    'Self-prepared. Nothing is saved. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.',
+  ],
+  P9: ['The parts of a report'],
+  P11: ['Lines I am unsure of'],
+  P12: ['Which report', 'The line, in my words', 'Mine, not sure or ask', 'Date I looked'],
+  P13: ['Notes by hand'],
   G1: ['Credit bureau'],
   G2: [
     'A company that keeps credit reports. Equifax, Experian and TransUnion are the three. The CFPB also calls them credit reporting companies.',
@@ -713,8 +729,23 @@ describe('the records', () => {
       doneHeading: w('C11'),
       doneLine: w('C12'),
       keepHeading: w('C13'),
+      printButton: w('C14'),
       relatedHeading: w('C15'),
       stepsAgainHeading: w('C16'),
+    })
+    expect(creditPrintWords).toEqual({
+      title: w('P1'),
+      stepsHeading: w('P2'),
+      placesHeading: w('P3'),
+      logHeading: w('P4'),
+      logColumns: wAll('P5'),
+      logNote: w('P6'),
+      noAccountNumbers: w('P7'),
+      footLine: w('P8'),
+      partsHeading: w('P9'),
+      unsureHeading: w('P11'),
+      unsureColumns: wAll('P12'),
+      notesLabel: w('P13'),
     })
     expect(creditReaderWords).toEqual({ lookFor: w('D7') })
     expect(creditStaleWarnings).toEqual({ route: w('E1'), reader: w('E2') })
@@ -943,7 +974,14 @@ const filled = (text: string): string =>
     .replaceAll('{date}', 'December 6 2026')
 
 describe('the chrome and the banned phrases', () => {
-  const chrome = [creditQuestionWords, creditStartWords, creditRouteWords, creditReaderWords, creditStaleWarnings]
+  const chrome = [
+    creditQuestionWords,
+    creditStartWords,
+    creditRouteWords,
+    creditPrintWords,
+    creditReaderWords,
+    creditStaleWarnings,
+  ]
   const chromeLines = chrome.flatMap((group) => wordsOf(group).map((text) => filled(text)))
 
   test('CB1 findBannedPhrases finds nothing in any line of the six records or the chrome', () => {

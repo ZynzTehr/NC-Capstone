@@ -10,6 +10,7 @@ export type SheetKind =
   | 'timingRequest'
   | 'hardshipRequest'
   | 'cardGuide'
+  | 'creditRoute'
 
 /** One value on a sheet. Plain text only, never markup.
  *  money: a figure from the domain's formatMoney, with the lines that name what it leaves out.

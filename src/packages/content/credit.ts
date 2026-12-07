@@ -83,6 +83,8 @@ export function creditReader(today: ContentDate, from: Register = register): Cre
   }
   return {
     view: 'ready',
+    id: record.id,
+    version: record.version,
     checkedLine: checkedLine.replaceAll('{date}', longDate(record.checked)),
     sample: record.sample,
     words: record.words,

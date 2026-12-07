@@ -275,9 +275,10 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
   }
 }
 
-/** The costs section holds the day-by-day table, which breaks between rows and repeats its header. The blank sheet
+/** The costs section holds the day-by-day table, which breaks between rows and repeats its header. So does the printed credit
+ *  route's table of lines I am unsure of (ticket 57), so the report route's sheet fits two pages; its log never splits. The blank sheet
  *  also lets its return block break, to keep its page count. A filled return block is whole when it fits a page. */
-const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs']
+const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs', 'unsure']
 
 function SectionView(props: { section: SheetSection; filled: boolean }): ReactElement {
   const { section } = props
@@ -303,7 +304,7 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
   const { footer } = sheet
   const room = footerRoom(footer)
   return (
-    <div className={styles.sheet}>
+    <div className={`${styles.sheet} ${sheet.kind === 'creditRoute' ? styles.route : ''}`}>
       <div data-sheet-strip="" className={styles.strip}>
         {[name, sheet.title, ...(sheet.fictional ? ['FICTIONAL'] : [])].join(' · ')}
       </div>
