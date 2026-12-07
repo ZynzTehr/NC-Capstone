@@ -6,6 +6,7 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { openEnter } from './support/open-enter.ts'
 import { openNoteDown } from './support/note-down.ts'
+import { chooseIncomeKind } from './support/typed-income.ts'
 import { chooseLength } from './support/plan-end.ts'
 
 const ORIGIN = 'http://127.0.0.1:4173/'
@@ -167,6 +168,7 @@ test('B11 expected pay is kept and not counted', async ({ page, a11y }) => {
   await fillDana(page)
   await openNoteDown(page)
   await press(page, 'Add pay I expect')
+  await chooseIncomeKind(page)
   await page.getByLabel('Day I expect it', { exact: true }).selectOption({ label: 'Another date' })
   await page.getByLabel('Date I expect it', { exact: true }).fill('2026-12-15')
   await page.getByRole('group', { name: 'Amount', exact: true }).getByRole('checkbox', { name: "I don't know" }).check()

@@ -7,6 +7,7 @@ import {
   cardAccessWords,
   dayLabel,
   MAX_ACTIONS,
+  MAX_INCOMES,
   planWindow,
   type CardAccess,
   type PastOccurrence,
@@ -34,14 +35,15 @@ import { COSTS_LINE } from '../enter/enter'
 import { errorSummaryClass } from '../../parts/field-error'
 import enter from '../../parts/surface.module.css'
 import {
+  errorsAfterPayRemoval,
   errorSummary,
   newCostDraft,
-  newIncomeDraft,
   nextCostKey,
+  payField,
   type CostDraft,
   type FieldError,
 } from '../enter/entry-form'
-import { PaySection } from '../enter/pay-section'
+import { ADD_PAY_ID, PaySection } from '../enter/pay-section'
 import { distinctNames } from '../../parts/distinct-names'
 import { ActionBlockView, OwedBlock, TimingBlockView, WithdrawalBlock } from './blocks'
 import { canContinue } from './can-continue'
@@ -52,6 +54,7 @@ import {
   eligibleTiming,
   newActionBlock,
   newContinueDraft,
+  newContinueIncome,
   newTimingBlock,
   nextKey,
   planOf,
@@ -452,21 +455,33 @@ function ContinueForm(): ReactElement {
       </Section>
 
       <Section id="pay" heading={continueWords.payHeading} line={continueWords.payIntro}>
+        <p>{continueWords.payOrder}</p>
         <PaySection
-          income={draft.income}
+          incomes={draft.incomes}
           plan={plan}
           errors={errors}
           onAdd={() => {
-            keep({ ...draft, income: newIncomeDraft() })
-            pendingFocus.current = 'pay:expectedOn'
+            if (draft.incomes.length >= MAX_INCOMES) return
+            keep({ ...draft, incomes: [...draft.incomes, newContinueIncome()] })
+            pendingFocus.current = payField(draft.incomes.length, 'source')
           }}
-          onRemove={() => {
-            keep({ ...draft, income: null })
-            dropFields('pay:')
-            pendingFocus.current = 'add-pay'
+          onRemove={(index) => {
+            keep({ ...draft, incomes: draft.incomes.filter((_, at) => at !== index) })
+            if (errors.size > 0) {
+              const rest = errorsAfterPayRemoval(errors, index)
+              setErrors(rest)
+              if (rest.size === 0) setSummary('')
+            }
+            pendingFocus.current = ADD_PAY_ID
           }}
-          onChange={(patch, field) =>
-            change({ ...draft, income: draft.income === null ? null : { ...draft.income, ...patch } }, [field])
+          onChange={(index, patch, name) =>
+            change(
+              {
+                ...draft,
+                incomes: draft.incomes.map((income, at) => (at === index ? { ...income, ...patch } : income)),
+              },
+              [payField(index, name)],
+            )
           }
         />
       </Section>

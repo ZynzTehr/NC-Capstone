@@ -5,6 +5,7 @@ import { expect } from '../privacy-guard.ts'
 import type { Guard, Page } from '../privacy-guard.ts'
 import type { A11y } from '../accessibility-fixture.ts'
 import { openNoteDown } from './note-down.ts'
+import { chooseIncomeKind } from './typed-income.ts'
 
 type JourneyArgs = [Page, Guard, Pick<A11y, 'check'>, string]
 
@@ -77,7 +78,16 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await amount('Fee').fill('113.61')
     await page.getByRole('radio', { name: 'Yes, already included', exact: true }).check()
     await page.getByRole('button', { name: 'Add pay I expect', exact: true }).click()
+    await chooseIncomeKind(page)
     await amount('Amount').fill('592.83')
+    // A second income (ticket 54): its own kind, How often and seed.
+    await page.getByRole('button', { name: 'Add pay I expect', exact: true }).click()
+    const second = page.getByRole('group', { name: 'Pay I expect, 2 of 2', exact: true })
+    await chooseIncomeKind(second, 'Unemployment', 'Every week')
+    await second
+      .getByRole('group', { name: 'Amount each payment', exact: true })
+      .getByLabel('Amount in dollars')
+      .fill('538.61')
     await page.getByRole('button', { name: 'Add a cost', exact: true }).click()
     const cost = page.getByRole('group', { name: 'Cost', exact: true })
     await cost.getByLabel('What it is', { exact: true }).fill('SEED-LABEL-KQ7')
@@ -239,9 +249,20 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await amountIn('Cash I received').fill('473.19')
     await amountIn('Fee').fill('106.43')
     await page.getByRole('button', { name: 'Add pay I expect', exact: true }).click()
+    await chooseIncomeKind(page)
     await amountIn('Amount').fill('781.56')
     await page.getByLabel('Day I expect it', { exact: true }).selectOption({ label: "I don't know" })
     await page.getByLabel('Day I can use it', { exact: true }).selectOption({ label: "I don't know" })
+    // The second line 8 (ticket 54), typed from its own box.
+    await page.getByRole('button', { name: 'Add pay I expect', exact: true }).click()
+    const second = page.getByRole('group', { name: 'Pay I expect, 2 of 2', exact: true })
+    await chooseIncomeKind(second, 'Other income', 'Every month')
+    await second
+      .getByRole('group', { name: 'Amount each payment', exact: true })
+      .getByLabel('Amount in dollars')
+      .fill('538.61')
+    await second.getByLabel('Day I expect it', { exact: true }).selectOption({ label: "I don't know" })
+    await second.getByLabel('Day I can use it', { exact: true }).selectOption({ label: "I don't know" })
   })
   await guard.step('type the costs', async () => {
     await typeSeedCost(page, 'SEED-LABEL-ZM3', '429.74', 'Day 1, Tue Dec 1', 'Household payment I choose to make')

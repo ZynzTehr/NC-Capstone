@@ -162,7 +162,10 @@ test('R5 focus moves on purpose when pay and withdrawal groups are added and rem
   await openEntry(page)
   await openNoteDown(page)
   await press(page, 'Add pay I expect')
-  await expect(page.getByLabel('Day I expect it', { exact: true })).toBeFocused()
+  // A new income opens on its first field, What kind of income (ticket 54, decision 13).
+  await expect(
+    page.getByRole('radiogroup', { name: 'What kind of income', exact: true }).getByRole('radio').first(),
+  ).toBeFocused()
   await press(page, 'Remove expected pay')
   expect(await activeId(page)).toBe('add-pay')
   await press(page, 'Add a withdrawal')

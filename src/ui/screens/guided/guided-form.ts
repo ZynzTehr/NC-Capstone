@@ -18,6 +18,7 @@ import {
   type CostKind,
   type LocalDate,
   type PayMethod,
+  type PayRepeat,
   type PermittedMethod,
   type PlanWindow,
   type Session,
@@ -37,6 +38,7 @@ import {
   newIncomeDraft,
   nextCostKey,
   parseMessage,
+  payFieldOf,
   setCostPermitted,
   submitEntry,
   toEntryDraft,
@@ -122,7 +124,9 @@ export type BillAnswer = {
   repeats: 'monthly' | 'once'
   permitted: PermittedMethod | null
 }
+/** One income box: its kind is the box. `repeats` is null until How often is chosen, and choosing it alone is not an answer. */
 export type IncomeAnswer = {
+  repeats: PayRepeat | null
   expectedOn: DayDraft
   amount: MoneyDraft
   usableOn: DayDraft
@@ -187,7 +191,13 @@ export function newBillAnswer(repeats: BillAnswer['repeats']): BillAnswer {
 }
 export function newIncomeAnswer(): IncomeAnswer {
   const fresh = newIncomeDraft()
-  return { expectedOn: fresh.expectedOn, amount: fresh.amount, usableOn: fresh.usableOn, method: fresh.method }
+  return {
+    repeats: null,
+    expectedOn: fresh.expectedOn,
+    amount: fresh.amount,
+    usableOn: fresh.usableOn,
+    method: fresh.method,
+  }
 }
 /** The id of the plan end date field, and the key of its error. */
 export const PLAN_END_ID = 'g:end'
@@ -213,10 +223,10 @@ export function emptyAnswers(today: LocalDate = todayLocal()): GuidedAnswers {
 // ----- what counts as information -----
 
 /** True when any field of the answer differs from a fresh one. A bill's Repeats alone does not count, because it starts
- *  on a default. Opening a panel and typing nothing is not an answer. */
+ *  on a default, and an income's How often alone does not count either. Opening a panel and typing nothing is not an answer. */
 export function hasInfo(answer: MoneyDraft | CostAnswer | BillAnswer | IncomeAnswer): boolean {
   if ('choice' in answer) return answer.choice !== 'typed' || answer.text.trim() !== ''
-  if ('repeats' in answer) {
+  if ('due' in answer) {
     return (
       answer.name.trim() !== '' ||
       hasInfo(answer.amount) ||
@@ -507,35 +517,12 @@ export function rowsOf(answers: GuidedAnswers): Row[] {
   return rows.map((row, index) => ({ ...row, key: `newc${index + 1}` }))
 }
 
-function knownDate(value: DayDraft): LocalDate | null {
-  return (value.kind === 'day' || value.kind === 'other') && isLocalDate(value.date) ? value.date : null
-}
-
-/** The income kept when several options hold information: the one expected first, and the first in option order among
- *  equals or when none has a known day. The others are `others`, in option order. */
-export function keptIncome(
-  answers: GuidedAnswers,
-): { box: IncomeBox; answer: IncomeAnswer; others: IncomeBox[] } | null {
-  const chosen = INCOME_ORDER.flatMap((box) => {
+/** The income boxes that hold an answer, in the order of the boxes. Each is kept: this is the list Enter's draft takes. */
+export function answeredIncomes(answers: GuidedAnswers): { box: IncomeBox; answer: IncomeAnswer }[] {
+  return INCOME_ORDER.flatMap((box) => {
     const answer = answers.income[box]
     return answer !== null && hasInfo(answer) ? [{ box, answer }] : []
   })
-  const first = chosen[0]
-  if (first === undefined) return null
-  let kept = first
-  let keptDate = knownDate(first.answer.expectedOn)
-  for (const entry of chosen.slice(1)) {
-    const date = knownDate(entry.answer.expectedOn)
-    if (date !== null && (keptDate === null || date < keptDate)) {
-      kept = entry
-      keptDate = date
-    }
-  }
-  return {
-    box: kept.box,
-    answer: kept.answer,
-    others: chosen.filter((entry) => entry.box !== kept.box).map((entry) => entry.box),
-  }
 }
 
 // ----- the mapping -----
@@ -595,11 +582,12 @@ export function applyGuidedAnswers(base: EntryDraft, answers: GuidedAnswers): En
   const costs: CostDraft[] = [...draft.costs]
   for (const row of rowsOf(answers)) costs.push(costDraftOf(nextCostKey(costs), row, plan))
   draft = { ...draft, costs }
-  const kept = keptIncome(answers)
-  if (kept !== null) {
-    const income: IncomeDraft = { ...kept.answer, confirmed: 'unknown' }
-    draft = { ...draft, income }
-  }
+  const incomes = answeredIncomes(answers).map(({ box, answer }): IncomeDraft => ({
+    ...answer,
+    source: box,
+    confirmed: 'unknown',
+  }))
+  if (incomes.length > 0) draft = { ...draft, incomes }
   if (answers.unsure) return setDraftUnsure(draft, true)
   return answers.end === draft.end ? draft : setDraftEnd(draft, answers.end)
 }
@@ -659,9 +647,9 @@ export function stepErrors(answers: GuidedAnswers, step: StepId): FieldError[] {
       else costErrors(row.id, row.source.answer, named, row.fixedPermitted !== undefined, errors)
     }
   } else if (step === 'income') {
-    for (const box of INCOME_ORDER) {
-      const answer = answers.income[box]
-      if (answer !== null && hasInfo(answer)) moneyError(`g:income:${box}:amount`, answer.amount, errors)
+    for (const { box, answer } of answeredIncomes(answers)) {
+      if (answer.repeats === null) errors.push({ field: `g:income:${box}:repeats`, message: ERROR_HOW_OFTEN })
+      moneyError(`g:income:${box}:amount`, answer.amount, errors)
     }
   }
   return errors
@@ -671,7 +659,7 @@ export function stepErrors(answers: GuidedAnswers, step: StepId): FieldError[] {
 export function errorStep(field: string, answers: GuidedAnswers): StepId {
   const row = /^c:newc(\d+):/.exec(field)
   if (row?.[1] !== undefined) return rowsOf(answers)[Number(row[1]) - 1]?.step ?? 'have'
-  if (field.startsWith('pay:')) return 'income'
+  if (payFieldOf(field) !== null) return 'income'
   if (field === 'start' || field === 'end' || field === 'end-unsure') return 'welcome'
   return 'have'
 }
@@ -696,11 +684,13 @@ function controlOf(field: string, answers: GuidedAnswers): string {
     const found = rowsOf(answers)[Number(row[1]) - 1]
     return found === undefined ? 'g:cash' : `${found.id}:${rowControl(found, row[2])}`
   }
-  const pay = /^pay:(\w+)$/.exec(field)
-  if (pay?.[1] !== undefined) {
-    const kept = keptIncome(answers)
-    const name = pay[1] === 'confirmed' || pay[1] === 'method' ? 'method' : pay[1]
-    return kept === null ? 'g:cash' : `g:income:${kept.box}:${name}`
+  const pay = payFieldOf(field)
+  if (pay !== null) {
+    // The income at this place in Enter's list is the answered box at the same place.
+    const found = answeredIncomes(answers)[pay.index]
+    // A box is its own kind, and the guided start does not ask the confirmation, so both are shown on the nearest control.
+    const name = pay.name === 'confirmed' ? 'method' : pay.name === 'source' ? 'repeats' : pay.name
+    return found === undefined ? 'g:cash' : `g:income:${found.box}:${name}`
   }
   switch (field) {
     case 'card':
@@ -755,7 +745,35 @@ function dayWords(plan: PlanWindow, value: DayDraft): string {
   return "I don't know"
 }
 
-/** The lines of step 6, one for each filled item and one for each income not kept. */
+function knownDayWords(plan: PlanWindow, value: DayDraft): string | null {
+  return (value.kind === 'day' || value.kind === 'other') && isLocalDate(value.date) ? dayLabel(plan, value.date) : null
+}
+
+/** J14 of ticket 54: one income of the summary, `{kind}: {schedule}, {amount}`, then `, usable {day}` when that day is known. A
+ *  schedule is `expected {day}` for Just once and `every week from {day}` and so on for one that repeats; a first day that is not
+ *  known reads `expected day not known` or `every week, first day not known`. A repeating income's amount is the amount of each
+ *  payment, and an amount not known reads `amount not known`. */
+function incomeLine(plan: PlanWindow, kind: string, answer: IncomeAnswer): string {
+  const repeats = answer.repeats ?? 'once'
+  const first = knownDayWords(plan, answer.expectedOn)
+  const every = { weekly: 'every week', everyTwoWeeks: 'every 2 weeks', monthly: 'every month', once: '' }[repeats]
+  const schedule =
+    repeats === 'once'
+      ? first === null
+        ? 'expected day not known'
+        : `expected ${first}`
+      : first === null
+        ? `${every}, first day not known`
+        : `${every} from ${first}`
+  const paid = answer.amount
+  const unknownAmount = paid.choice === 'unknown' || (paid.choice === 'typed' && paid.text.trim() === '')
+  const money = unknownAmount ? null : amountWords(paid)
+  const amount = money === null ? 'amount not known' : repeats === 'once' ? money : `amount each payment ${money}`
+  const usable = knownDayWords(plan, answer.usableOn)
+  return `${kind}: ${schedule}, ${amount}${usable === null ? '' : `, usable ${usable}`}`
+}
+
+/** The lines of step 6, one for each filled item and each income. */
 export function guidedSummary(answers: GuidedAnswers, today: LocalDate): GuidedSummary {
   if (nothingAnswered(answers)) return { empty: true, lines: [] }
   const plan = planOf(answers, today)
@@ -779,14 +797,17 @@ export function guidedSummary(answers: GuidedAnswers, today: LocalDate): GuidedS
     const label = cost.label === '' ? (rows[index]?.group ?? COST_GROUP) : cost.label
     lines.push(`${label}: ${costSummary(cost, plan)}`)
   }
-  const kept = keptIncome(answers)
-  if (kept !== null) {
-    const paid = kept.answer.amount
+  const listed = answeredIncomes(answers)
+  const [only] = listed
+  if (listed.length === 1 && only !== undefined && only.box === 'job' && only.answer.repeats === 'once') {
+    // A lone Pay from a job income paid once reads as it always has.
+    const paid = only.answer.amount
     const amount = paid.choice === 'typed' && paid.text.trim() === '' ? "I don't know" : amountWords(paid)
     lines.push(
-      `Income: ${amount}, expected ${dayWords(plan, kept.answer.expectedOn)}, usable ${dayWords(plan, kept.answer.usableOn)}`,
+      `Income: ${amount}, expected ${dayWords(plan, only.answer.expectedOn)}, usable ${dayWords(plan, only.answer.usableOn)}`,
     )
-    for (const other of kept.others) lines.push(summaryWords.notCounted(INCOME_BOXES[other]))
+  } else {
+    for (const { box, answer } of listed) lines.push(incomeLine(plan, INCOME_BOXES[box], answer))
   }
   return { empty: false, lines }
 }

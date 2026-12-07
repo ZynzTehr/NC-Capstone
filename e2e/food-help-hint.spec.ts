@@ -12,6 +12,7 @@ import { openEnter } from './support/open-enter.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
 import type { CostSpec } from './support/typed-dana.ts'
 import { openNoteDown } from './support/note-down.ts'
+import { chooseIncomeKind } from './support/typed-income.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -64,6 +65,7 @@ async function typeIncome(page: Page, c: EntryCounter, dollars: string, date: st
   await openNoteDown(page)
   await press(page, 'Add pay I expect')
   const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
+  await chooseIncomeKind(pay)
   await c.select(page.getByLabel('Day I expect it', { exact: true }), 'Another date')
   await c.fill(page.getByLabel('Date I expect it', { exact: true }), date)
   await c.fill(pay.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars'), dollars)

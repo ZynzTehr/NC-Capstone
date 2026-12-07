@@ -5,6 +5,7 @@
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
 import { DAY_1, press } from './typed-dana.ts'
+import { chooseHowOften } from './typed-income.ts'
 
 export { DAY_1 }
 type Locator = ReturnType<Page['locator']>
@@ -152,12 +153,17 @@ export async function fillBill(
 /** Fills the Pay I expect fields an open income panel holds. */
 export async function fillIncome(
   scope: Locator,
-  spec: { expected?: string; amount?: string; usable?: string; how?: string },
+  spec: { expected?: string; amount?: string; usable?: string; how?: string; often?: string },
 ): Promise<void> {
+  // Every income now answers How often (ticket 54, decision 19): a journey that says nothing chooses Just once.
+  await chooseHowOften(scope, spec.often ?? 'Just once')
   if (spec.expected !== undefined)
     await scope.getByLabel('Day I expect it', { exact: true }).selectOption({ label: spec.expected })
   if (spec.amount !== undefined)
-    await scope.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill(spec.amount)
+    await scope
+      .getByRole('group', { name: /^Amount( each payment)?$/ })
+      .getByLabel('Amount in dollars')
+      .fill(spec.amount)
   if (spec.usable !== undefined)
     await scope.getByLabel('Day I can use it', { exact: true }).selectOption({ label: spec.usable })
   if (spec.how !== undefined) {

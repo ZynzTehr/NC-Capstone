@@ -225,6 +225,12 @@ test('GL2 page heights to the Next button, every step and option, at 1280 by 800
     await openOption(page, label)
     await take(5, label)
   }
+  // A repeating income adds the hints of J2 and J3 and, every month, J4 (ticket 54): the answered boxes fit the window too.
+  await openOption(page, 'Unemployment')
+  await fillIncome(scope('Unemployment'), { often: 'Every week' })
+  await take(5, 'Unemployment, Every week')
+  await fillIncome(scope('Unemployment'), { often: 'Every month' })
+  await take(5, 'Unemployment, Every month')
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await take(6, 'Ready to check')

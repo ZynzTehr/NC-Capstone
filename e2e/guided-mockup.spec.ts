@@ -131,13 +131,21 @@ test('GM3 a box in a panel has a 1.5 pixel soft edge, a radius of 8, 44 pixels a
   })
 })
 
-test('GM4 the income option keeps three columns of 14, 10 and 14 rem', async ({ page, a11y }) => {
+test('GM4 the income option lays its three fields in columns of 14 rem, 13 rem and the rest, and Remove has the fourth', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('GL4 checks the income option')
   await openGuided(page)
   await toStep(page, 5, 'Income')
   await openOption(page, 'Pay from a job')
   const row = panel(page, 'Pay from a job').locator('xpath=.//div[contains(@class, "income")]')
-  expect((await style(row, 'gridTemplateColumns')).gridTemplateColumns).toBe('224px 160px 224px')
+  // Ticket 54 stage 2: How often takes a row of its own and How it will be paid sits under the three fields with Remove at
+  // its right, in a fourth track. The second track holds "Amount each payment" on one line, and the third takes the rest so
+  // the hint under Day I can use it wraps to two lines and step 5 still fits the window with How often answered (GL2).
+  const columns = ((await style(row, 'gridTemplateColumns')).gridTemplateColumns ?? '').split(' ')
+  expect(columns.slice(0, 2)).toEqual(['224px', '208px'])
+  expect(columns).toHaveLength(4)
 })
 
 test('GM5 the step 6 list runs the width of the card', async ({ page, a11y }) => {

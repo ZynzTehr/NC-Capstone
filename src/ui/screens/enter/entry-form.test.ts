@@ -92,7 +92,7 @@ describe('toEntryDraft', () => {
         savings: { amount: { text: '', choice: 'typed' }, counted: false },
       },
       withdrawals: [],
-      income: null,
+      incomes: [],
       costs: [],
     })
   })
@@ -103,13 +103,17 @@ describe('toEntryDraft', () => {
     expect(draft.card).toEqual({ text: '$38', choice: 'typed' })
     expect(draft.cardAccess).toBe('available')
     expect(draft.asOf).toBe('2026-12-01')
-    expect(draft.income).toEqual({
-      expectedOn: { kind: 'other', date: '2026-12-15' },
-      amount: { text: '', choice: 'unknown' },
-      usableOn: { kind: 'unknown' },
-      method: 'unknown',
-      confirmed: 'no',
-    })
+    expect(draft.incomes).toEqual([
+      {
+        source: 'job',
+        repeats: 'once',
+        expectedOn: { kind: 'other', date: '2026-12-15' },
+        amount: { text: '', choice: 'unknown' },
+        usableOn: { kind: 'unknown' },
+        method: 'unknown',
+        confirmed: 'no',
+      },
+    ])
   })
   test('F3 the Renee example', () => {
     const draft = toEntryDraft(reneeExampleSession, '2026-12-01')
@@ -211,17 +215,22 @@ describe('submitEntry', () => {
     ])
   })
   test('F15 income removed, and expected pay left untouched', () => {
-    const draft = { ...toEntryDraft(danaExampleSession, '2026-12-20'), income: null }
+    const draft = { ...toEntryDraft(danaExampleSession, '2026-12-20'), incomes: [] }
     expect(accepted(draft, danaExampleSession).session.income).toBeNull()
+    // A new income answers Just once and Pay from a job, as every journey that types one now does (decision 19).
     const untouched: EntryDraft = {
       ...f4,
-      income: {
-        expectedOn: { kind: 'none' },
-        amount: typed(''),
-        usableOn: { kind: 'none' },
-        method: 'unknown',
-        confirmed: 'unknown',
-      },
+      incomes: [
+        {
+          source: 'job',
+          repeats: 'once',
+          expectedOn: { kind: 'none' },
+          amount: typed(''),
+          usableOn: { kind: 'none' },
+          method: 'unknown',
+          confirmed: 'unknown',
+        },
+      ],
     }
     expect(accepted(untouched, emptySession).session.income).toEqual({
       amount: { kind: 'notEntered' },
@@ -487,13 +496,17 @@ const danaCostDrafts = (): CostDraft[] => [
 ]
 const dana: EntryDraft = {
   ...f4,
-  income: {
-    expectedOn: { kind: 'other', date: '2026-12-15' },
-    amount: { text: '', choice: 'unknown' },
-    usableOn: { kind: 'unknown' },
-    method: 'unknown',
-    confirmed: 'no',
-  },
+  incomes: [
+    {
+      source: 'job',
+      repeats: 'once',
+      expectedOn: { kind: 'other', date: '2026-12-15' },
+      amount: { text: '', choice: 'unknown' },
+      usableOn: { kind: 'unknown' },
+      method: 'unknown',
+      confirmed: 'no',
+    },
+  ],
   costs: danaCostDrafts(),
 }
 const centsOf = (value: Projected | undefined): number | null =>
@@ -553,7 +566,7 @@ describe('costs', () => {
     const costs = danaCostDrafts().map((c) =>
       c.label === 'Food' || c.label === 'Contact' ? { ...c, assigned: 'card' as const } : c,
     )
-    const draft: EntryDraft = { ...dana, cash: typed('40'), card: typed('140'), income: null, costs }
+    const draft: EntryDraft = { ...dana, cash: typed('40'), card: typed('140'), incomes: [], costs }
     const { session } = accepted(draft, emptySession)
     expect(session).toEqual({ ...danaPreWithdrawalCardFoodSession, fictional: null })
     const { result } = forecastOf(session)

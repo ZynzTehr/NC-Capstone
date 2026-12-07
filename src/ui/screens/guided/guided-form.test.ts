@@ -3,7 +3,15 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../../../../app.config'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
-import { apply, emptySession, forecast, toForecastInput, type Command, type Session } from '../../../packages/domain'
+import {
+  apply,
+  emptySession,
+  forecast,
+  incomesOf,
+  toForecastInput,
+  type Command,
+  type Session,
+} from '../../../packages/domain'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
 import { blankBank, newIncomeDraft, submitEntry, toEntryDraft } from '../enter/entry-form'
 import {
@@ -57,8 +65,10 @@ function cost(over: Partial<CostAnswer>): CostAnswer {
 function bill(over: Partial<BillAnswer>, repeats: BillAnswer['repeats'] = 'once'): BillAnswer {
   return { ...newBillAnswer(repeats), ...over }
 }
+/** An income box answer. How often starts chosen as Just once here, so a row that builds an income runs as it did; a fresh
+ *  `newIncomeAnswer()` has none chosen. */
 function income(over: Partial<IncomeAnswer>): IncomeAnswer {
-  return { ...newIncomeAnswer(), ...over }
+  return { ...newIncomeAnswer(), repeats: 'once', ...over }
 }
 const everyday = (over: Partial<GuidedAnswers['everyday']>): GuidedAnswers['everyday'] => ({
   ...emptyAnswers().everyday,
@@ -574,67 +584,113 @@ describe('applyGuidedAnswers: costs and bills', () => {
   })
 })
 
-describe('applyGuidedAnswers: income (QM25)', () => {
-  test('a job, Day 13, 70, usable Day 13, cash', () => {
-    expect(applied(answers({ income: incomes({ job: job70 }) })).income).toEqual({
-      expectedOn: { kind: 'day', date: '2026-12-13' },
-      amount: { text: '70', choice: 'typed' },
-      usableOn: { kind: 'day', date: '2026-12-13' },
-      method: 'cash',
-      confirmed: 'unknown',
-    })
+describe('applyGuidedAnswers: income (QM25, rows IG1 to IG2, IG9)', () => {
+  test('IG1 a job, Day 13, 70, usable Day 13, cash, Just once: one income with no kind and no repeat to send', () => {
+    expect(applied(answers({ income: incomes({ job: job70 }) })).incomes).toEqual([
+      {
+        source: 'job',
+        repeats: 'once',
+        expectedOn: { kind: 'day', date: '2026-12-13' },
+        amount: { text: '70', choice: 'typed' },
+        usableOn: { kind: 'day', date: '2026-12-13' },
+        method: 'cash',
+        confirmed: 'unknown',
+      },
+    ])
+    const sent = finishGuided(answers({ income: incomes({ job: job70 }) }), TODAY)
+    if (!sent.ok) throw new Error(JSON.stringify(sent.errors))
+    const command = sent.commands.find((entry) => entry.type === 'setIncome')
+    if (command?.type !== 'setIncome') throw new Error('no setIncome')
+    expect('source' in command.income).toBe(false)
+    expect('repeats' in command.income).toBe(false)
   })
-  test("unemployment, every answer I don't know", () => {
+  test("unemployment, every answer I don't know, Every week", () => {
     const draft = applied(
       answers({
         income: incomes({
-          unemployment: income({ expectedOn: { kind: 'unknown' }, amount: unknown, usableOn: { kind: 'unknown' } }),
+          unemployment: income({
+            repeats: 'weekly',
+            expectedOn: { kind: 'unknown' },
+            amount: unknown,
+            usableOn: { kind: 'unknown' },
+          }),
         }),
       }),
     )
-    expect(draft.income).toEqual({
-      expectedOn: { kind: 'unknown' },
-      amount: { text: '', choice: 'unknown' },
-      usableOn: { kind: 'unknown' },
-      method: 'unknown',
-      confirmed: 'unknown',
-    })
+    expect(draft.incomes).toEqual([
+      {
+        source: 'unemployment',
+        repeats: 'weekly',
+        expectedOn: { kind: 'unknown' },
+        amount: { text: '', choice: 'unknown' },
+        usableOn: { kind: 'unknown' },
+        method: 'unknown',
+        confirmed: 'unknown',
+      },
+    ])
   })
   test('other income opened and nothing answered makes no income', () => {
-    expect(applied(answers({ income: incomes({ other: income({}) }) })).income).toBeNull()
+    expect(applied(answers({ income: incomes({ other: income({}) }) })).incomes).toEqual([])
   })
-  test('other income with only an amount: the rest stays not entered', () => {
-    const draft = applied(answers({ income: incomes({ other: income({ amount: typed('30') }) }) }))
-    expect(draft.income).toEqual({ ...newIncomeDraft(), amount: typed('30') })
+  test('How often chosen alone is not an answer', () => {
+    const a = answers({ income: incomes({ job: income({ repeats: 'weekly' }) }) })
+    expect(optionAnswered(a, 'job')).toBe(false)
+    expect(applied(a).incomes).toEqual([])
+    expect(stepErrors(a, 'income')).toEqual([])
   })
-  test('Social Security expected Day 8 and a job expected Day 13: the earlier is kept', () => {
-    const a = answers({
-      income: incomes({ job: job70, socialSecurity: income({ expectedOn: day(8), amount: typed('120') }) }),
-    })
-    const draft = applied(a)
-    expect(draft.income?.expectedOn).toEqual({ kind: 'day', date: '2026-12-08' })
-    expect(draft.income?.amount).toEqual({ text: '120', choice: 'typed' })
-    expect(guidedSummary(a, TODAY).lines).toContain('Not counted: Pay from a job')
+  test('other income with only an amount: the rest stays not entered, and How often is asked', () => {
+    const a = answers({ income: incomes({ other: income({ amount: typed('30'), repeats: null }) }) })
+    expect(applied(a).incomes).toEqual([{ ...newIncomeDraft(), source: 'other', amount: typed('30') }])
   })
-  test('a job and Social Security both expected Day 13: the job, by the order of the boxes', () => {
-    const a = answers({
-      income: incomes({ job: job70, socialSecurity: income({ expectedOn: day(13), amount: typed('120') }) }),
-    })
-    expect(applied(a).income?.amount).toEqual({ text: '70', choice: 'typed' })
-    expect(guidedSummary(a, TODAY).lines).toContain('Not counted: Social Security or disability')
-  })
-  test('unemployment with no day and other income with Day 9: other income', () => {
+  test('IG2 every answered box is kept, in the order of the boxes', () => {
     const a = answers({
       income: incomes({
-        unemployment: income({ amount: typed('90') }),
-        other: income({ expectedOn: day(9), amount: typed('30') }),
+        unemployment: income({ repeats: 'weekly', expectedOn: day(7), amount: unknown }),
+        job: income({ repeats: 'everyTwoWeeks', expectedOn: day(4), amount: typed('300'), usableOn: day(5) }),
       }),
     })
-    expect(applied(a).income?.amount).toEqual({ text: '30', choice: 'typed' })
-    expect(guidedSummary(a, TODAY).lines).toContain('Not counted: Unemployment')
+    const draft = applied(a)
+    expect(draft.incomes.map((entry) => [entry.source, entry.repeats])).toEqual([
+      ['job', 'everyTwoWeeks'],
+      ['unemployment', 'weekly'],
+    ])
+    expect(guidedSummary(a, TODAY).lines).toEqual([
+      'Plan: 14 days',
+      'Pay from a job: every 2 weeks from Day 4, Fri Dec 4, amount each payment $300, usable Day 5, Sat Dec 5',
+      'Unemployment: every week from Day 7, Mon Dec 7, amount not known',
+    ])
+    expect(guidedSummary(a, TODAY).lines.some((line) => line.startsWith('Not counted'))).toBe(false)
+    const sent = finishGuided(a, TODAY)
+    if (!sent.ok) throw new Error(JSON.stringify(sent.errors))
+    expect(sent.commands.filter((entry) => entry.type === 'setIncomes')).toHaveLength(1)
+    expect(incomesOf(sent.session)).toHaveLength(2)
+  })
+  test('IG1 the summary of a lone job paid once is the line it always was', () => {
+    const a = answers({ income: incomes({ job: income({ expectedOn: day(8), amount: typed('120') }) }) })
+    expect(guidedSummary(a, TODAY).lines).toEqual([
+      'Plan: 14 days',
+      "Income: $120, expected Day 8, Tue Dec 8, usable I don't know",
+    ])
+  })
+  test('a lone income of another kind paid once names its kind, and one whose first day is not known says so', () => {
+    const a = answers({ income: incomes({ socialSecurity: income({ amount: typed('900') }) }) })
+    expect(guidedSummary(a, TODAY).lines).toContain('Social Security or disability: expected day not known, $900')
+    const b = answers({
+      income: incomes({ other: income({ repeats: 'monthly', amount: typed('50'), usableOn: day(9) }) }),
+    })
+    expect(guidedSummary(b, TODAY).lines).toContain(
+      'Other income: every month, first day not known, amount each payment $50, usable Day 9, Wed Dec 9',
+    )
+  })
+  test('IG9 the first short day of the Dana-like answers is the same with an income answered Just once', () => {
+    const withIncome = { ...answers({ ...dana() }), income: incomes({ job: job70 }) }
+    const a = finishGuided(dana(), TODAY)
+    const b = finishGuided(withIncome, TODAY)
+    if (!a.ok || !b.ok) throw new Error('rejected')
+    expect(toForecastInput(b.session)).toEqual(toForecastInput(a.session))
   })
   test('no income answered: no income', () => {
-    expect(applied(answers()).income).toBeNull()
+    expect(applied(answers()).incomes).toEqual([])
   })
 })
 
@@ -720,6 +776,27 @@ describe('stepErrors and the errors of the finish', () => {
     expect(stepErrors(answers({ income: incomes({ job: income({ amount: typed('x') }) }) }), 'income')).toEqual([
       { field: 'g:income:job:amount', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
     ])
+  })
+  test('IG11 a box with an amount and a day but How often not chosen: Choose how often, and Next stays', () => {
+    const a = answers({ income: incomes({ job: income({ amount: typed('50'), expectedOn: day(4), repeats: null }) }) })
+    expect(stepErrors(a, 'income')).toEqual([{ field: 'g:income:job:repeats', message: 'Choose how often.' }])
+    const done = finishGuided(a, TODAY)
+    if (done.ok) throw new Error('accepted')
+    expect(done.errors).toMatchObject([{ step: 'income', field: 'pay:repeats', id: 'g:income:job:repeats' }])
+  })
+  test('IG8 an Enter error at the second income is drawn on the second income of the list', () => {
+    const a = answers({
+      income: incomes({
+        job: income({ amount: typed('50'), expectedOn: day(4) }),
+        unemployment: income({ amount: typed('x'), repeats: 'weekly' }),
+      }),
+    })
+    expect(stepErrors(a, 'income')).toEqual([
+      { field: 'g:income:unemployment:amount', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
+    ])
+    const done = finishGuided(a, TODAY)
+    if (done.ok) throw new Error('accepted')
+    expect(done.errors).toMatchObject([{ step: 'income', field: 'pay2:amount', id: 'g:income:unemployment:amount' }])
   })
   test('QF4 a fee with an amount only: Choose how often, on the fee', () => {
     const a = answers({ cardFees: [cost({ amount: typed('2') })] })
@@ -951,16 +1028,6 @@ describe('guidedSummary', () => {
   test('not sure', () => {
     expect(guidedSummary(answers({ unsure: true }), TODAY).lines).toEqual(['Plan: not sure, shows how long it lasts'])
   })
-  test('the income that is kept, and one that is not', () => {
-    const a = answers({
-      income: incomes({ job: job70, socialSecurity: income({ expectedOn: day(14), amount: typed('90') }) }),
-    })
-    expect(guidedSummary(a, TODAY).lines).toEqual([
-      'Plan: 14 days',
-      'Income: $70, expected Day 13, Sun Dec 13, usable Day 13, Sun Dec 13',
-      'Not counted: Social Security or disability',
-    ])
-  })
 })
 
 const dana = (): GuidedAnswers =>
@@ -1070,16 +1137,12 @@ describe('the words', () => {
     }
     expect(words).not.toHaveProperty('PLAN_LINE')
     expect(guidedStrings).not.toHaveProperty('G13')
+    expect(guidedStrings).not.toHaveProperty('G33')
+    expect(words).not.toHaveProperty('SEVERAL_INCOMES')
     expect(guidedStrings).not.toHaveProperty('G12')
   })
   test('QW6b the answered mark, the counter and Remove say nothing that means safe', () => {
-    for (const text of [
-      ...guidedStrings.Q1,
-      ...guidedStrings.Q3,
-      ...guidedStrings.Q4,
-      guidedStrings.G30,
-      guidedStrings.G33,
-    ]) {
+    for (const text of [...guidedStrings.Q1, ...guidedStrings.Q3, ...guidedStrings.Q4, guidedStrings.G30]) {
       for (const word of ['safe', 'covered', 'fine', 'all set', 'guaranteed', 'you are']) {
         expect(text.toLowerCase(), text).not.toContain(word)
       }
@@ -1113,7 +1176,6 @@ describe('the words', () => {
       G30: 'Expected income is not counted in any figure. If a day runs short, the calendar can mark the day your income would cover it.',
       G31: ['Pay from a job', 'Social Security or disability', 'Unemployment', 'Other income'],
       G32: 'Money I expect to receive',
-      G33: 'This site keeps one expected income, the one expected first. The others are not counted.',
       G34: 'Ready to check',
       G35: 'This is what your money picture will start with. You can change all of it afterwards with Change my money and costs.',
       G37: 'You have not answered anything. Nothing will be filled in.',

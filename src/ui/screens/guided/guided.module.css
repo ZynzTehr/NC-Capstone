@@ -262,8 +262,29 @@ output.summary:not(:empty) {
   .billNamed {
     grid-template-columns: minmax(10rem, 20rem) 10rem 16rem minmax(14rem, 1fr);
   }
+  /* The first two tracks are wide enough for a one-line label ("Amount each payment") and the third takes the rest, so the
+     hint under Day I can use it, the longest, wraps to two lines and the three fields sit close to one row. The fourth
+     holds Remove only. */
   .income {
-    grid-template-columns: 14rem 10rem 14rem;
+    grid-template-columns: 14rem 13rem minmax(0, 1fr) auto;
+  }
+  /* How often takes a row of its own above the three fields. How it will be paid takes the three columns under them, which
+     is wide enough for its six choices in one line, and Remove sits at the right of it in the fourth, so the box is no taller
+     than it needs to be. */
+  .income > :has(> fieldset[role='radiogroup']) {
+    grid-column: 1 / -1;
+  }
+  .income > :has(> fieldset[id$=':repeats']) {
+    margin-bottom: var(--space-1);
+  }
+  .income > :has(> fieldset[id$=':method']) {
+    grid-column: 1 / 4;
+  }
+  .income > button {
+    grid-column: 4;
+    align-self: end;
+    justify-self: end;
+    margin-bottom: var(--space-3);
   }
   .cost > :nth-child(3),
   .costNamed > :nth-child(4) {

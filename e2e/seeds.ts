@@ -28,6 +28,7 @@ export const seeds: Seed[] = [
   { kind: 'amount', typed: '352.64' },
   { kind: 'amount', typed: '149.82' },
   { kind: 'amount', typed: '412.77' },
+  { kind: 'amount', typed: '538.61' },
   { kind: 'text', typed: 'SEED-TIME-U9' },
   { kind: 'zip', typed: '94401' },
 ]

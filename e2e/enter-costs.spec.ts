@@ -84,6 +84,9 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   await expect(strip(page)).toHaveCount(0)
   expect(await mainText(page)).toBe(loaded)
   await a11y.check('picture/unresolved')
+  // 27 field entries as ticket 25 measured, plus What kind of income and How often, which ticket 54 made required.
+  expect(counter.count).toBe(29)
+  expect(counter.count).toBeLessThanOrEqual(40)
   writeEntryCount(counter)
 })
 
@@ -447,8 +450,15 @@ test.describe('at 360 pixels wide', () => {
     await page.keyboard.press('Enter')
     await tabTo('Add pay I expect')
     await page.keyboard.press('Enter')
-    // Adding the pay group puts focus on its first field.
-    await expect(page.getByLabel('Day I expect it')).toBeFocused()
+    // Adding the pay group puts focus on its first field, the kind (ticket 54, decision 13). Space chooses it, and How often
+    // is the next stop.
+    await expect(
+      page.getByRole('radiogroup', { name: 'What kind of income', exact: true }).getByRole('radio').first(),
+    ).toBeFocused()
+    await page.keyboard.press('Space')
+    await tabTo('Just once')
+    await page.keyboard.press('Space')
+    await tabTo('Day I expect it')
     await page.keyboard.type('Another')
     await tabTo('Date I expect it')
     await page.keyboard.type('12/15/2026')
@@ -540,6 +550,8 @@ test.describe('at 360 pixels wide', () => {
       'Count this money toward my plan',
       'Also note down optional',
       'Time I counted it (optional)',
+      'Pay from a job',
+      'Just once',
       'Day I expect it',
       'Date I expect it',
       "I don't know", // the amount box is off while I don't know is ticked
@@ -547,6 +559,7 @@ test.describe('at 360 pixels wide', () => {
       "I don't know",
       'No',
       'Remove expected pay',
+      'Add pay I expect', // the list ends with its add button, up to six incomes
       'Add a withdrawal',
       'Change Food',
       'Remove Food',

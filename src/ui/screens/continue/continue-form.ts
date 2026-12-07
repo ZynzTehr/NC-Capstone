@@ -39,12 +39,15 @@ import {
   bankOfDraft,
   blankBank,
   costInputOf,
+  newIncomeDraft,
   parseMessage,
+  payField,
   type BankDrafts,
   type CostDraft,
   type FieldError,
   type IncomeDraft,
 } from '../enter/entry-form'
+import { MESSAGE_CHOOSE_HOW_OFTEN, MESSAGE_CHOOSE_KIND } from '../enter/income-words'
 import { actionInputOf, newRecordDraft, recordErrors, type RecordDraft } from '../record/record-form'
 import { continueWords } from './continue-words'
 
@@ -78,7 +81,8 @@ export type ContinueDraft = {
   cardAccess: CardAccess | null
   bank: BankDrafts
   withdrawals: WithdrawalRow[]
-  income: IncomeDraft | null
+  /** The expected incomes, one for each line 8 of the sheet, in the order printed. */
+  incomes: IncomeDraft[]
   costs: CostDraft[]
   stillOwed: StillOwedRow[]
   timing: TimingBlock[]
@@ -96,6 +100,12 @@ const BLANK: MoneyDraft = { text: '', choice: 'typed' }
 const NO_DAY: DayDraft = { kind: 'none' }
 const FIRST_COST_LINE = 9
 
+/** A new line 8. It starts on Pay from a job and Just once, because that is what the sheet says when it prints no Kind and no
+ *  How often; the person changes either to what the line says. */
+export function newContinueIncome(): IncomeDraft {
+  return { ...newIncomeDraft(), source: 'job', repeats: 'once' }
+}
+
 export function newContinueDraft(): ContinueDraft {
   return {
     start: '',
@@ -107,7 +117,7 @@ export function newContinueDraft(): ContinueDraft {
     cardAccess: null,
     bank: blankBank(),
     withdrawals: [],
-    income: null,
+    incomes: [],
     costs: [],
     stillOwed: [],
     timing: [],
@@ -181,10 +191,11 @@ export function setContinuePlan(draft: ContinueDraft, start: string, lengthDays:
     lengthDays,
     asOf: keep(draft.asOf),
     withdrawals: draft.withdrawals.map((w) => ({ ...w, on: keep(w.on) })),
-    income:
-      draft.income === null
-        ? null
-        : { ...draft.income, expectedOn: keep(draft.income.expectedOn), usableOn: keep(draft.income.usableOn) },
+    incomes: draft.incomes.map((income) => ({
+      ...income,
+      expectedOn: keep(income.expectedOn),
+      usableOn: keep(income.usableOn),
+    })),
     costs: draft.costs.map((c) => ({ ...c, on: keep(c.on), first: keep(c.first), last: keep(c.last) })),
     stillOwed: draft.stillOwed.map((s) => ({ ...s, due: keep(s.due), on: keep(s.on) })),
     timing: draft.timing.map((t) => ({ ...t, later: keep(t.later), agreedLater: keep(t.agreedLater) })),
@@ -358,11 +369,15 @@ function withdrawalErrors(draft: ContinueDraft, errors: FieldError[]): void {
   }
 }
 
-function payErrors(income: IncomeDraft, errors: FieldError[]): void {
+function payErrors(incomes: readonly IncomeDraft[], errors: FieldError[]): void {
   const choose = "Choose the day, or choose I don't know."
-  dayChecks('pay:expectedOn', income.expectedOn, choose, errors)
-  amountChecks('pay:amount', income.amount, "Enter the amount, or choose I don't know.", errors)
-  dayChecks('pay:usableOn', income.usableOn, choose, errors)
+  incomes.forEach((income, index) => {
+    if (income.source === null) errors.push({ field: payField(index, 'source'), message: MESSAGE_CHOOSE_KIND })
+    if (income.repeats === null) errors.push({ field: payField(index, 'repeats'), message: MESSAGE_CHOOSE_HOW_OFTEN })
+    dayChecks(payField(index, 'expectedOn'), income.expectedOn, choose, errors)
+    amountChecks(payField(index, 'amount'), income.amount, "Enter the amount, or choose I don't know.", errors)
+    dayChecks(payField(index, 'usableOn'), income.usableOn, choose, errors)
+  })
 }
 
 function costErrors(draft: ContinueDraft, errors: FieldError[]): void {
@@ -505,7 +520,7 @@ export function continueErrors(draft: ContinueDraft): FieldError[] {
     errors.push({ field: 'cardAccess', message: 'Choose what line 6 says.' })
   bankErrors(draft.bank, errors)
   withdrawalErrors(draft, errors)
-  if (draft.income !== null) payErrors(draft.income, errors)
+  payErrors(draft.incomes, errors)
   costErrors(draft, errors)
   owedErrors(draft, realDay(draft.asOf), errors)
   timingErrors(draft, errors)
@@ -594,6 +609,7 @@ function timingValues(draft: ContinueDraft, block: TimingBlock, line: number): R
   return { line, status: block.status, proposed, inEffect }
 }
 
+/** What one line 8 holds. Pay from a job and Just once leave no key, so a plain line rebuilds the five-key income it prints. */
 function incomeValues(income: IncomeDraft): IncomeExpectation {
   return {
     amount: knownAmount(income.amount),
@@ -601,6 +617,8 @@ function incomeValues(income: IncomeDraft): IncomeExpectation {
     usableOn: dateValue(income.usableOn),
     method: income.method,
     confirmed: income.confirmed,
+    ...(income.source === null || income.source === 'job' ? {} : { source: income.source }),
+    ...(income.repeats === null || income.repeats === 'once' ? {} : { repeats: income.repeats }),
   }
 }
 
@@ -641,6 +659,12 @@ function costValues(draft: ContinueDraft): ReturnCost[] {
   })
 }
 
+/** `income` is the first line 8 and `moreIncome` the rest, absent when there are none. */
+function incomeLines(draft: ContinueDraft): Pick<ReturnValues, 'income' | 'moreIncome'> {
+  const [first, ...rest] = draft.incomes.map(incomeValues)
+  return { income: first ?? null, ...(rest.length === 0 ? {} : { moreIncome: rest }) }
+}
+
 /** Precondition: continueErrors(draft) is empty. */
 export function returnValuesOf(draft: ContinueDraft): ReturnValues {
   if (continueErrors(draft).length > 0) throw new Error('continue-form: the draft has errors')
@@ -672,7 +696,7 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
       if (cash.kind !== 'known') throw new Error('continue-form: a withdrawal without cash reached the values')
       return { on: requireDay(w.on), cashReceived: cash.cents, fee: knownAmount(w.fee) }
     }),
-    income: draft.income === null ? null : incomeValues(draft.income),
+    ...incomeLines(draft),
     costs,
     ...(timingRequests.length > 0 ? { timingRequests } : {}),
     ...(bank === undefined ? {} : { bank }),
@@ -696,6 +720,7 @@ function mapRejection(
   rejection: Rejection,
   bankFirst: number,
   next: number,
+  item = 0,
 ): FieldError {
   const RANGE = 'Enter an amount from $0 to $999,999.99.'
   switch (line) {
@@ -728,7 +753,7 @@ function mapRejection(
       return generic(field)
     }
     case 8:
-      return generic('pay:expectedOn')
+      return generic(payField(item, 'expectedOn'))
     default:
       break
   }
@@ -805,7 +830,7 @@ export function mapReturnErrors(draft: ContinueDraft, errors: readonly ReturnErr
   const timingCount = draft.timing.length
   const bankFirst = FIRST_COST_LINE + costs.length + timingCount
   const next = bankFirst + BANK_NAMES.filter((name) => bankHolds(draft.bank[name])).length
-  const found = errors.map((e) => mapRejection(draft, e.line, e.rejection, bankFirst, next))
+  const found = errors.map((e) => mapRejection(draft, e.line, e.rejection, bankFirst, next, e.item))
   const seen = new Set<string>()
   return found.filter((e) => (seen.has(e.field) ? false : (seen.add(e.field), true)))
 }

@@ -96,7 +96,7 @@ export const itemGroupName = (base: string, index: number, count: number): strin
 export const CHILD_SUPPORT_LINE =
   'Child support is listed as a court-ordered payment. This site does not prepare a request to move it.'
 export const COLLECTION_LINE = 'Listing a payment here does not say you owe it. It only counts it in your plan.'
-/** G29 to G33: step 5. */
+/** G29 to G32: step 5. G33, which said that one income was kept and the others were not counted, is retired. */
 export const INCOME_HEADING = 'Income'
 export const INCOME_LINE =
   'Expected income is not counted in any figure. If a day runs short, the calendar can mark the day your income would cover it.'
@@ -107,8 +107,6 @@ export const INCOME_BOXES = {
   other: 'Other income',
 } as const
 export const INCOME_LEGEND = 'Money I expect to receive'
-export const SEVERAL_INCOMES =
-  'This site keeps one expected income, the one expected first. The others are not counted.'
 /** G34 to G39: step 6. */
 export const READY_HEADING = 'Ready to check'
 export const READY_LINE =
@@ -119,7 +117,6 @@ export const needsChangeLine = (step: number): string =>
   `Step ${step} needs a change before your money picture can show.`
 /** G36 pieces: the lines of the summary. */
 export const summaryWords = {
-  notCounted: (box: string): string => `Not counted: ${box}`,
   unsurePlan: 'not sure, shows how long it lasts',
   notFinished: 'not finished',
 } as const
@@ -153,7 +150,6 @@ export const guidedStrings = {
   G30: INCOME_LINE,
   G31: Object.values(INCOME_BOXES),
   G32: INCOME_LEGEND,
-  G33: SEVERAL_INCOMES,
   G34: READY_HEADING,
   G35: READY_LINE,
   G37: NOTHING_ANSWERED,

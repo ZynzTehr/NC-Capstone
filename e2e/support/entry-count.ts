@@ -12,7 +12,8 @@ export type EntryCounter = {
   fill(field: Locator, value: string): Promise<void>
   /** Chooses an option of a list by its label. */
   select(field: Locator, label: string): Promise<void>
-  /** Chooses a radio or ticks a checkbox. */
+  /** Chooses a radio or ticks a checkbox. What kind of income and How often, which ticket 54 made required, count here
+   *  like any other answer: the count is what a person types. */
   check(field: Locator): Promise<void>
   /** Counts an entry made some other way, for example with the keyboard. */
   tally(): void

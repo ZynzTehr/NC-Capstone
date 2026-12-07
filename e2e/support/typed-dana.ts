@@ -4,6 +4,7 @@ import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
 import type { EntryCounter } from './entry-count.ts'
 import { noteDownFold, openNoteDown } from './note-down.ts'
+import { chooseIncomeKind } from './typed-income.ts'
 
 export const DAY_1 = 'Day 1, Tue Dec 1'
 export const press = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true }).click()
@@ -55,6 +56,7 @@ export async function typePay(page: Page, c: EntryCounter, date = '2026-12-15'):
   if ((await noteDownFold(page).count()) > 0) await openNoteDown(page)
   await press(page, 'Add pay I expect')
   const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
+  await chooseIncomeKind(pay, 'Pay from a job', 'Just once', c)
   await c.select(page.getByLabel('Day I expect it', { exact: true }), 'Another date')
   await c.fill(page.getByLabel('Date I expect it', { exact: true }), date)
   await c.check(pay.getByRole('group', { name: 'Amount', exact: true }).getByRole('checkbox', { name: "I don't know" }))

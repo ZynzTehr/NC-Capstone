@@ -6,6 +6,7 @@ import {
   dayLabel,
   forecast,
   isLocalDate,
+  MAX_INCOMES,
   planWindow,
   reflectedWords,
   toForecastInput,
@@ -46,6 +47,9 @@ import {
   newCostOnDay,
   newIncomeDraft,
   nextCostKey,
+  errorsAfterPayRemoval,
+  payField,
+  payFieldOf,
   setDraftEnd,
   setDraftPlan,
   setDraftUnsure,
@@ -55,6 +59,7 @@ import {
   type CostDraft,
   type EntryDraft,
   type IncomeDraft,
+  type PayField,
   type WithdrawalDraft,
 } from './entry-form'
 import { BankFields } from './bank-section'
@@ -134,7 +139,7 @@ function Stage(props: { children: ReactNode }): ReactElement {
 }
 
 /** The fields "Also note down" holds: the time counted, the expected pay and the withdrawals. */
-const inFold = (field: string): boolean => field === 'time' || field.startsWith('w:') || field.startsWith('pay:')
+const inFold = (field: string): boolean => field === 'time' || field.startsWith('w:') || payFieldOf(field) !== null
 
 export function Enter(): ReactElement {
   const navigate = useNavigate()
@@ -179,7 +184,7 @@ export function Enter(): ReactElement {
   // "Also note down" opens on arrival when it holds an answer, and on Review when a field in it has an error. Otherwise
   // it is closed until the person opens it, and it stays as they leave it.
   const [noteOpen, setNoteOpen] = useState(
-    () => slot.draft.time.trim() !== '' || slot.draft.income !== null || slot.draft.withdrawals.length > 0,
+    () => slot.draft.time.trim() !== '' || slot.draft.incomes.length > 0 || slot.draft.withdrawals.length > 0,
   )
 
   useEffect(() => {
@@ -245,8 +250,11 @@ export function Enter(): ReactElement {
   }
   const changeWithdrawal = (key: string, patch: Partial<WithdrawalDraft>, field: string): void =>
     change({ ...draft, withdrawals: draft.withdrawals.map((w) => (w.key === key ? { ...w, ...patch } : w)) }, field)
-  const changeIncome = (patch: Partial<IncomeDraft>, field: string): void =>
-    change({ ...draft, income: draft.income === null ? null : { ...draft.income, ...patch } }, field)
+  const changeIncome = (index: number, patch: Partial<IncomeDraft>, name: PayField): void =>
+    change(
+      { ...draft, incomes: draft.incomes.map((income, at) => (at === index ? { ...income, ...patch } : income)) },
+      payField(index, name),
+    )
 
   const plan: PlanWindow | null = isLocalDate(draft.start) ? { start: draft.start, lengthDays: draft.lengthDays } : null
   const asOf = formAsOf(draft, session)
@@ -293,11 +301,17 @@ export function Enter(): ReactElement {
     pendingFocus.current = ADD_WITHDRAWAL_ID
   }
   const addPay = (): void => {
-    change({ ...draft, income: newIncomeDraft() })
-    pendingFocus.current = 'pay:expectedOn'
+    if (draft.incomes.length >= MAX_INCOMES) return
+    change({ ...draft, incomes: [...draft.incomes, newIncomeDraft()] })
+    pendingFocus.current = payField(draft.incomes.length, 'source')
   }
-  const removePay = (): void => {
-    change({ ...draft, income: null })
+  const removePay = (index: number): void => {
+    keep({ ...slot, draft: { ...draft, incomes: draft.incomes.filter((_, at) => at !== index) } })
+    if (errors.size > 0) {
+      const rest = errorsAfterPayRemoval(errors, index)
+      setErrors(rest)
+      if (rest.size === 0) setSummary('')
+    }
     pendingFocus.current = ADD_PAY_ID
   }
 
@@ -521,7 +535,7 @@ export function Enter(): ReactElement {
                 Expected pay is written down and not counted. The plan uses only money I have received.
               </p>
               <PaySection
-                income={draft.income}
+                incomes={draft.incomes}
                 plan={plan}
                 errors={errors}
                 onAdd={addPay}

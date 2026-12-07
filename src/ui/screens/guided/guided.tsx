@@ -3,9 +3,8 @@
 // It builds an Enter draft and creates the session through Enter's own commands. Nothing typed here reaches a URL, a
 // history state, storage or a request.
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { cardAccessWords, payMethodWords, type CardAccess, type PlanWindow } from '../../../packages/domain'
+import { cardAccessWords, type CardAccess, type PlanWindow } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
-import { DayPicker } from '../../parts/day-picker'
 import { errorSummaryClass } from '../../parts/field-error'
 import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
@@ -18,7 +17,7 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
-import { METHOD_ORDER } from '../enter/pay-section'
+import { IncomeFields } from '../enter/income-fields'
 import { pick } from '../enter/costs-section'
 import { errorSummary } from '../enter/entry-form'
 import { BankFields } from '../enter/bank-section'
@@ -96,7 +95,6 @@ import {
   removeWords,
   SCREEN_HEADING,
   SEE_PICTURE,
-  SEVERAL_INCOMES,
   SKIP,
   WELCOME_FIRST,
   WELCOME_SECOND,
@@ -453,46 +451,18 @@ export function Guided(): ReactElement {
       box,
       INCOME_BOXES[box],
       <>
-        <div className={`${styles.cols} ${styles.income}`}>
-          <DayPicker
-            id={`${id}:expectedOn`}
-            label="Day I expect it"
-            plan={plan}
-            value={answer.expectedOn}
-            onChange={(value) => change({ expectedOn: value }, 'expectedOn')}
-            otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I expect it' }}
-            unknownLabel="I don't know"
-            error={errors.get(`${id}:expectedOn`)}
-          />
-          <MoneyField
-            id={`${id}:amount`}
-            label="Amount"
-            value={answer.amount}
-            allowUnknown
-            onChange={(value) => change({ amount: value }, 'amount')}
-            error={errors.get(`${id}:amount`)}
-          />
-          <DayPicker
-            id={`${id}:usableOn`}
-            label="Day I can use it"
-            plan={plan}
-            value={answer.usableOn}
-            onChange={(value) => change({ usableOn: value }, 'usableOn')}
-            otherDate={{ optionLabel: 'Another date', fieldLabel: 'Date I can use it' }}
-            unknownLabel="I don't know"
-            error={errors.get(`${id}:usableOn`)}
-          />
-        </div>
-        <StatusChoice
-          id={`${id}:method`}
-          across
-          legend="How it will be paid"
-          options={METHOD_ORDER.map((value) => ({ value, label: payMethodWords[value] }))}
-          value={answer.method}
-          onChange={(value) => change({ method: pick(METHOD_ORDER, value) ?? 'unknown' }, 'method')}
-          error={errors.get(`${id}:method`)}
-        />
-        {removeButton(box, INCOME_BOXES[box])}
+        <IncomeFields
+          idOf={(name) => `${id}:${name}`}
+          income={answer}
+          plan={plan}
+          errors={errors}
+          kind={false}
+          confirm={false}
+          className={`${styles.cols} ${styles.income}`}
+          onChange={(patch, name) => change(patch, name)}
+        >
+          {removeButton(box, INCOME_BOXES[box])}
+        </IncomeFields>
       </>,
     )
   }
@@ -689,7 +659,6 @@ export function Guided(): ReactElement {
     />
   )
 
-  const several = INCOME_ORDER.filter((box) => optionAnswered(answers, box)).length >= 2
   const income = (
     <>
       <p id={INCOME_LINE_ID}>{INCOME_LINE}</p>
@@ -701,7 +670,6 @@ export function Guided(): ReactElement {
         onOpen={openOption}
         options={INCOME_ORDER.map(incomeOption)}
       />
-      {several ? <p>{SEVERAL_INCOMES}</p> : null}
     </>
   )
 

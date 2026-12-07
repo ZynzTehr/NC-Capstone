@@ -194,7 +194,8 @@ test('E1 Dana agreed $37, Day 7 end, typed in a new context', async ({ page, a11
   await expect(summary(page)).toHaveText(SUMMARY_REBUILT)
   await expectRows(page, { usable: '$70', endLabel: END_LABEL, end: '$0', first: NONE_INSIDE })
   await expect(page.getByText(PROMPT, { exact: true })).toBeVisible()
-  expect(counter.count).toBe(32)
+  // 32 field entries as ticket 27 measured, plus What kind of income and How often, which ticket 54 made required.
+  expect(counter.count).toBe(34)
   expect(counter.count).toBeLessThanOrEqual(40)
   writeReturnCount(counter)
   await a11y.check('continue/filled')

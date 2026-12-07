@@ -91,13 +91,17 @@ function e1(): ContinueDraft {
     cash: money('32'),
     card: money('38'),
     cardAccess: 'available',
-    income: {
-      expectedOn: { kind: 'other', date: '2026-12-15' },
-      amount: { text: '', choice: 'unknown' },
-      usableOn: { kind: 'unknown' },
-      method: 'unknown',
-      confirmed: 'no',
-    },
+    incomes: [
+      {
+        source: 'job',
+        repeats: 'once',
+        expectedOn: { kind: 'other', date: '2026-12-15' },
+        amount: { text: '', choice: 'unknown' },
+        usableOn: { kind: 'unknown' },
+        method: 'unknown',
+        confirmed: 'no',
+      },
+    ],
     costs: [food(), bus(), family()],
     timing: [
       {
@@ -164,7 +168,7 @@ describe('the draft', () => {
       cardAccess: null,
       bank: blankBank(),
       withdrawals: [],
-      income: null,
+      incomes: [],
       costs: [],
       stillOwed: [],
       timing: [],
@@ -435,7 +439,7 @@ describe('the values', () => {
   test('E6 card access I do not know leaves card money out', () => {
     const draft: ContinueDraft = {
       ...e1(),
-      income: null,
+      incomes: [],
       timing: [],
       cardAccess: 'unknown',
       costs: [food(), bus()],
@@ -819,9 +823,9 @@ describe('the errors', () => {
     one(withW({ cashReceived: money('0') }), 'w:w1:cashReceived', 'Enter the cash received as an amount above $0.')
     one(withW({ fee: money('') }), 'w:w1:fee', "Enter the fee, or choose I don't know.")
     one(withW({ fee: money('x') }), 'w:w1:fee', 'Enter an amount in dollars, such as 12 or 12.50.')
-    const pay = (patch: Partial<NonNullable<ContinueDraft['income']>>): ContinueDraft => ({
+    const pay = (patch: Partial<ContinueDraft['incomes'][number]>): ContinueDraft => ({
       ...base,
-      income: { ...base.income!, ...patch },
+      incomes: [{ ...base.incomes[0]!, ...patch }],
     })
     one(pay({ expectedOn: { kind: 'none' } }), 'pay:expectedOn', "Choose the day, or choose I don't know.")
     one(pay({ usableOn: { kind: 'none' } }), 'pay:usableOn', "Choose the day, or choose I don't know.")

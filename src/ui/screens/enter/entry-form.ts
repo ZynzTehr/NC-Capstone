@@ -10,9 +10,12 @@ import {
   ordinal,
   permittedWords,
   planEndWords,
+  repeatOf,
+  sourceOf,
   dayOf,
   describeCost,
   daysBetween,
+  incomesOf,
   isLocalDate,
   MAX_PLAN_DAYS,
   monthlyFirstFits,
@@ -27,7 +30,9 @@ import {
   type DatedCost,
   type DateValue,
   type IncomeExpectation,
+  type IncomeSource,
   type LocalDate,
+  type PayRepeat,
   type PayMethod,
   type PermittedMethod,
   type PlanWindow,
@@ -40,6 +45,7 @@ import {
   type WithdrawalId,
 } from '../../../packages/domain'
 import { amountOfDraft, draftOfAmount, type DayDraft, type MoneyDraft } from '../../parts/field-values'
+import { MESSAGE_CHOOSE_HOW_OFTEN, MESSAGE_CHOOSE_KIND } from './income-words'
 
 export type WithdrawalDraft = {
   id: WithdrawalId | null // null for one not saved yet
@@ -49,7 +55,11 @@ export type WithdrawalDraft = {
   fee: MoneyDraft
   reflected: boolean | null // null means not answered
 }
+/** One expected income on the form. `source` and `repeats` are null until the person chooses them: a new income is not
+ *  guessed (ticket 54, decision 19). */
 export type IncomeDraft = {
+  source: IncomeSource | null
+  repeats: PayRepeat | null
   expectedOn: DayDraft
   amount: MoneyDraft
   usableOn: DayDraft
@@ -93,7 +103,8 @@ export type EntryDraft = {
   cardAccess: CardAccess | null // null means not answered
   bank: BankDrafts
   withdrawals: WithdrawalDraft[]
-  income: IncomeDraft | null
+  /** The expected incomes in the order entered: up to six. The first is `session.income`, the rest `moreIncome`. */
+  incomes: IncomeDraft[]
   costs: CostDraft[]
 }
 
@@ -106,6 +117,35 @@ export function lockedByRequest(session: Session): ReadonlyMap<CostId, CostLockK
 }
 
 export type FieldKey = string
+
+/** The fields of one expected income, in the order they are asked. */
+export const PAY_FIELDS = ['source', 'repeats', 'expectedOn', 'amount', 'usableOn', 'method', 'confirmed'] as const
+export type PayField = (typeof PAY_FIELDS)[number]
+/** The start of the id of every control of the income at `index`: `pay` for the first, `pay2` for the second. */
+export const payBase = (index: number): string => (index === 0 ? 'pay' : `pay${index + 1}`)
+/** The id of one control of the income at `index`, such as `pay2:amount`. A control keeps its id whatever its place. */
+export const payField = (index: number, name: PayField): FieldKey => `${payBase(index)}:${name}`
+/** The income and the field a control id names, or null when it is not an income's. */
+export function payFieldOf(field: string): { index: number; name: string } | null {
+  const found = /^pay(\d*):(\w+)$/.exec(field)
+  if (found?.[2] === undefined) return null
+  return { index: found[1] === '' || found[1] === undefined ? 0 : Number(found[1]) - 1, name: found[2] }
+}
+/** The errors left after the income at `index` is removed: its own go, and those of the incomes after it move down one
+ *  place with their incomes. Every other error stays. */
+export function errorsAfterPayRemoval(errors: ReadonlyMap<string, string>, index: number): Map<string, string> {
+  const rest = new Map<string, string>()
+  for (const [field, message] of errors) {
+    const found = payFieldOf(field)
+    if (found === null) {
+      rest.set(field, message)
+      continue
+    }
+    if (found.index === index) continue
+    rest.set(found.index > index ? `${payBase(found.index - 1)}:${found.name}` : field, message)
+  }
+  return rest
+}
 export type FieldError = { field: FieldKey; message: string }
 export type SubmitResult = { ok: true; session: Session; commands: Command[] } | { ok: false; errors: FieldError[] }
 
@@ -238,6 +278,8 @@ export function setCostWhen(cost: CostDraft, when: CostWhen): { cost: CostDraft;
 /** A fresh Pay I expect box, as Add pay I expect starts it. */
 export function newIncomeDraft(): IncomeDraft {
   return {
+    source: null,
+    repeats: null,
     expectedOn: { kind: 'none' },
     amount: { text: '', choice: 'typed' },
     usableOn: { kind: 'none' },
@@ -307,6 +349,20 @@ function costDraftOf(plan: PlanWindow | null, stored: DatedCost): CostDraft {
   }
 }
 
+/** The draft of a stored income. One with no `source` key is Pay from a job and one with no `repeats` key is paid just
+ *  once, so a stored income always shows both chosen. */
+export function incomeDraftOf(plan: PlanWindow | null, income: IncomeExpectation): IncomeDraft {
+  return {
+    source: sourceOf(income),
+    repeats: repeatOf(income),
+    expectedOn: dayDraftOfValue(plan, income.expectedOn),
+    amount: draftOfAmount(income.amount),
+    usableOn: dayDraftOfValue(plan, income.usableOn),
+    method: income.method,
+    confirmed: income.confirmed,
+  }
+}
+
 export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
   const { plan, snapshot } = session
   const asOf = snapshot === null ? null : snapshot.asOf
@@ -321,7 +377,6 @@ export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
     fee: draftOfAmount(stored.fee),
     reflected: stored.reflected,
   }))
-  const { income } = session
   return {
     planLocked: plan === null ? false : session.dayOneLocked,
     start: plan === null ? today : plan.start,
@@ -335,16 +390,7 @@ export function toEntryDraft(session: Session, today: LocalDate): EntryDraft {
     cardAccess: snapshot === null || snapshot.card.amount.kind === 'notApplicable' ? null : snapshot.card.access,
     bank: bankDraftOf(snapshot?.bank),
     withdrawals,
-    income:
-      income === null
-        ? null
-        : {
-            expectedOn: dayDraftOfValue(plan, income.expectedOn),
-            amount: draftOfAmount(income.amount),
-            usableOn: dayDraftOfValue(plan, income.usableOn),
-            method: income.method,
-            confirmed: income.confirmed,
-          },
+    incomes: incomesOf(session).map((income) => incomeDraftOf(plan, income)),
     costs: session.costs.map((stored) => costDraftOf(plan, stored)),
   }
 }
@@ -418,14 +464,11 @@ export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: numbe
       if (before === after) return { ...w, on }
       return { ...w, on, reflected: answerAfter(w, dayOfDraft(on), after, session) }
     }),
-    income:
-      draft.income === null
-        ? null
-        : {
-            ...draft.income,
-            expectedOn: keepIfInside(plan, draft.income.expectedOn),
-            usableOn: keepIfInside(plan, draft.income.usableOn),
-          },
+    incomes: draft.incomes.map((income) => ({
+      ...income,
+      expectedOn: keepIfInside(plan, income.expectedOn),
+      usableOn: keepIfInside(plan, income.usableOn),
+    })),
     costs: draft.costs.map((cost) => ({
       ...cost,
       on: keepIfInside(plan, cost.on),
@@ -513,6 +556,18 @@ export function planEndError(start: string, end: string): string | null {
   return null
 }
 
+/** The checks on the expected incomes, in the order of the fields of each: the kind and How often must be chosen, and a
+ *  day or an amount that is typed must be readable. */
+function incomeErrors(incomes: readonly IncomeDraft[], errors: FieldError[]): void {
+  incomes.forEach((income, index) => {
+    if (income.source === null) errors.push({ field: payField(index, 'source'), message: MESSAGE_CHOOSE_KIND })
+    if (income.repeats === null) errors.push({ field: payField(index, 'repeats'), message: MESSAGE_CHOOSE_HOW_OFTEN })
+    dayError(payField(index, 'expectedOn'), income.expectedOn, errors, null)
+    amountError(payField(index, 'amount'), income.amount, errors)
+    dayError(payField(index, 'usableOn'), income.usableOn, errors, null)
+  })
+}
+
 function formErrors(draft: EntryDraft, session: Session): FieldError[] {
   const errors: FieldError[] = []
   if (!draft.planLocked && draft.start === '') errors.push({ field: 'start', message: 'Enter the date for Day 1.' })
@@ -523,6 +578,8 @@ function formErrors(draft: EntryDraft, session: Session): FieldError[] {
   amountError('cash', draft.cash, errors)
   amountError('card', draft.card, errors)
   bankErrors(draft.bank, errors)
+  // Page order: Enter draws "Pay I expect" above the withdrawals, and review() focuses the first error.
+  incomeErrors(draft.incomes, errors)
   for (const w of draft.withdrawals) {
     const base = `w:${w.key}`
     dayError(`${base}:on`, w.on, errors, 'Choose the day of the withdrawal.')
@@ -534,11 +591,6 @@ function formErrors(draft: EntryDraft, session: Session): FieldError[] {
     if (w.reflected === null && asksReflected(draft, session, w)) {
       errors.push({ field: `${base}:reflected`, message: MESSAGE_REFLECTED })
     }
-  }
-  if (draft.income !== null) {
-    dayError('pay:expectedOn', draft.income.expectedOn, errors, null)
-    amountError('pay:amount', draft.income.amount, errors)
-    dayError('pay:usableOn', draft.income.usableOn, errors, null)
   }
   for (const cost of draft.costs) {
     const built = costInputOf(cost)
@@ -662,7 +714,7 @@ type Origin =
   | { part: 'plan' }
   | { part: 'snapshot' }
   | { part: 'withdrawal'; key: string }
-  | { part: 'income' }
+  | { part: 'income'; item?: number }
   | { part: 'cost'; key: string }
 
 function sameSchedule(a: Schedule, b: Schedule): boolean {
@@ -683,6 +735,36 @@ function sameCost(stored: DatedCost, input: CostInput): boolean {
     stored.assigned === input.assigned &&
     stored.kind === input.kind &&
     stored.issuer === input.issuer
+  )
+}
+
+/** The income a draft that passed its checks holds. A kind that is Pay from a job and a schedule that is Just once leave no
+ *  key, so such an income is the five-key income it has always been. */
+function incomeOfDraft(draft: IncomeDraft): IncomeExpectation {
+  if (draft.source === null || draft.repeats === null) {
+    throw new Error('entry-form: an income without a kind or How often reached the commands')
+  }
+  return {
+    amount: amountOf(draft.amount),
+    expectedOn: dateOf(draft.expectedOn),
+    usableOn: dateOf(draft.usableOn),
+    method: draft.method,
+    confirmed: draft.confirmed,
+    ...(draft.source === 'job' ? {} : { source: draft.source }),
+    ...(draft.repeats === 'once' ? {} : { repeats: draft.repeats }),
+  }
+}
+
+function sameIncome(stored: IncomeExpectation | undefined, next: IncomeExpectation): boolean {
+  return (
+    stored !== undefined &&
+    sameAmount(stored.amount, next.amount) &&
+    sameDate(stored.expectedOn, next.expectedOn) &&
+    sameDate(stored.usableOn, next.usableOn) &&
+    stored.method === next.method &&
+    stored.confirmed === next.confirmed &&
+    sourceOf(stored) === sourceOf(next) &&
+    repeatOf(stored) === repeatOf(next)
   )
 }
 
@@ -801,30 +883,21 @@ function buildCommands(draft: EntryDraft, session: Session): { commands: Command
     if (cost.id === null) add({ type: 'addCost', cost: costInputOrThrow(cost) }, { part: 'cost', key: cost.key })
   }
 
-  if (draft.income === null) {
-    if (session.income !== null) add({ type: 'clearIncome' }, { part: 'income' })
-  } else {
-    const income: IncomeExpectation = {
-      amount: amountOf(draft.income.amount),
-      expectedOn: dateOf(draft.income.expectedOn),
-      usableOn: dateOf(draft.income.usableOn),
-      method: draft.income.method,
-      confirmed: draft.income.confirmed,
-    }
-    const stored = session.income
-    if (
-      stored === null ||
-      !sameAmount(stored.amount, income.amount) ||
-      !sameDate(stored.expectedOn, income.expectedOn) ||
-      !sameDate(stored.usableOn, income.usableOn) ||
-      stored.method !== income.method ||
-      stored.confirmed !== income.confirmed
-    ) {
-      add({ type: 'setIncome', income }, { part: 'income' })
-    }
+  // The whole list is one command: clearIncome for none, setIncome for one and setIncomes for two or more. Nothing is sent
+  // when the list is the stored one, in the same order.
+  const incomes = draft.incomes.map(incomeOfDraft)
+  const stored = incomesOf(session)
+  if (incomes.length !== stored.length || incomes.some((income, index) => !sameIncome(stored[index], income))) {
+    const [first] = incomes
+    if (first === undefined) add({ type: 'clearIncome' }, { part: 'income' })
+    else if (incomes.length === 1) add({ type: 'setIncome', income: first }, { part: 'income' })
+    else add({ type: 'setIncomes', incomes }, { part: 'income' })
   }
   return { commands, origins }
 }
+
+/** The place of an income in the list: 0 for the first. Any other origin names no income. */
+const itemOf = (origin: Origin): number => (origin.part === 'income' ? (origin.item ?? 0) : 0)
 
 function firstField(origin: Origin): FieldKey {
   switch (origin.part) {
@@ -835,7 +908,7 @@ function firstField(origin: Origin): FieldKey {
     case 'withdrawal':
       return `w:${origin.key}:on`
     case 'income':
-      return 'pay:expectedOn'
+      return payField(itemOf(origin), 'expectedOn')
     case 'cost':
       return `c:${origin.key}:label`
     default:
@@ -856,11 +929,11 @@ function fieldOfName(origin: Origin, name: string): FieldKey {
     case 'bank':
       return 'bank:checking'
     case 'amount':
-      return origin.part === 'cost' ? `c:${origin.key}:amount` : 'pay:amount'
+      return origin.part === 'cost' ? `c:${origin.key}:amount` : payField(itemOf(origin), 'amount')
     case 'expectedOn':
-      return 'pay:expectedOn'
+      return payField(itemOf(origin), 'expectedOn')
     case 'usableOn':
-      return 'pay:usableOn'
+      return payField(itemOf(origin), 'usableOn')
     case 'on':
       if (origin.part === 'cost') return `c:${origin.key}:on`
       return origin.part === 'withdrawal' ? `w:${origin.key}:on` : firstField(origin)
@@ -893,6 +966,10 @@ function monthlyFieldOf(command: Command, origin: Origin, name: string): FieldKe
 }
 
 function rejectionError(rejection: Rejection, origin: Origin, command: Command, session: Session): FieldError {
+  // setIncomes names the income it refused: the error is the one setIncome would give that income, at that income's place.
+  if (rejection.kind === 'incomeInvalid') {
+    return rejectionError(rejection.because, { part: 'income', item: rejection.item }, command, session)
+  }
   const withdrawalField = (part: string): FieldKey =>
     origin.part === 'withdrawal' ? `w:${origin.key}:${part}` : firstField(origin)
   switch (rejection.kind) {

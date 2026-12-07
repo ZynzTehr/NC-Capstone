@@ -24,7 +24,7 @@ export function transferOf(draft: EntryDraft, key: string): Transfer | null {
     planLocked: false,
     asOf: null,
     bank: blankBank(),
-    income: null,
+    incomes: [],
     withdrawals: [{ ...w, id: null }],
     costs: [],
   }

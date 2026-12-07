@@ -1148,26 +1148,42 @@ test('GB14 a draft left in Enter is dropped when the guided start creates the se
   await expect(amountIn(page, 'Cash')).toHaveValue('40')
 })
 
-test('GB16 two income options: the line under them, and the one expected first on step 6', async ({ page, a11y }) => {
+test('GB16 two income options: both are kept and both are on step 6, with no Not counted line', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await toStep(page, 5, 'Income')
   await openOption(page, 'Pay from a job')
-  await fillIncome(panel(page, 'Pay from a job'), { expected: 'Day 13, Sun Dec 13', amount: '70' })
-  await expect(
-    page.getByText('This site keeps one expected income, the one expected first. The others are not counted.'),
-  ).toHaveCount(0)
+  await fillIncome(panel(page, 'Pay from a job'), {
+    expected: 'Day 13, Sun Dec 13',
+    amount: '70',
+    often: 'Every 2 weeks',
+  })
+  // The line that said one income was kept is gone, with two answered or with one.
+  const gone = page.getByText(
+    'This site keeps one expected income, the one expected first. The others are not counted.',
+  )
+  await expect(gone).toHaveCount(0)
   await openOption(page, 'Social Security or disability')
-  await fillIncome(panel(page, 'Social Security or disability'), { expected: 'Day 8, Tue Dec 8', amount: '120' })
-  await expect(
-    page.getByText('This site keeps one expected income, the one expected first. The others are not counted.', {
-      exact: true,
-    }),
-  ).toBeVisible()
+  await fillIncome(panel(page, 'Social Security or disability'), {
+    expected: 'Day 8, Tue Dec 8',
+    amount: '120',
+    often: 'Every week',
+  })
+  await expect(gone).toHaveCount(0)
   await next(page)
   const items = page.getByRole('listitem')
-  await expect(items.filter({ hasText: /^Income: \$120, expected Day 8, Tue Dec 8,/ })).toHaveCount(1)
-  await expect(items.filter({ hasText: /^Not counted: Pay from a job$/ })).toHaveCount(1)
+  await expect(
+    items.filter({ hasText: /^Pay from a job: every 2 weeks from Day 13, Sun Dec 13, amount each payment \$70$/ }),
+  ).toHaveCount(1)
+  await expect(
+    items.filter({
+      hasText: /^Social Security or disability: every week from Day 8, Tue Dec 8, amount each payment \$120$/,
+    }),
+  ).toHaveCount(1)
+  await expect(items.filter({ hasText: /^Not counted/ })).toHaveCount(0)
 })
 
 /** Row GB17's journey: $100 cash, Food $10 every day from Day 1, and an income option expected and usable on a day. */

@@ -23,6 +23,8 @@ export const continueWords = {
   actionsHeading: 'Action summaries',
   withdrawalsIntro: 'Line 7 lists a withdrawal that these balances do not include yet. Add one for each line 7 row.',
   payIntro: 'Line 8 is expected pay. It is written down and not counted. The plan uses only money I have received.',
+  /** J22: under the line 8 intro, whatever the number of incomes. */
+  payOrder: 'Add one for each line 8 row, in the order on my sheet.',
   costsIntro:
     'Add one cost for each line from line 9, in the order on my sheet. A daily cost starts on its first unpaid day. A monthly cost starts on its first unpaid due date.',
   owedIntro:
