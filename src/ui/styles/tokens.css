@@ -83,6 +83,8 @@
   --scene-scrim-warm: rgb(20 12 6 / 0.86);
   --scene-glow: rgb(207 230 255 / 0.35);
   --scene-glow-warm: rgb(242 180 90 / 0.4);
+  /* The slow rays of the film's light (ticket 59, stage B): a warm white at low strength, drawn over the plates. */
+  --scene-ray: rgb(255 244 214 / 0.14);
   --scene-shadow: rgb(0 0 0 / 0.5);
 
   --space-1: 0.25rem;

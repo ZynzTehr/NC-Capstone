@@ -18,6 +18,7 @@ import {
 } from '../src/ui/landing/landing-words.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { coveringChrome } from './support/chrome-cover.ts'
 import { pressTab } from './support/keyboard.ts'
 import { readPng } from './support/png-pixels.ts'
 
@@ -412,16 +413,18 @@ test.describe('the still version', () => {
           if (fixed && element.getClientRects().length > 0 && !element.matches('[data-landing-chrome]'))
             unmarked.push(element.tagName.toLowerCase())
         }
-        const covered: string[] = []
-        for (const control of document.querySelectorAll('[data-landing-chrome] button')) {
+        const under: string[] = []
+        for (const control of document.querySelectorAll('[data-landing-open] > [data-landing-chrome] button')) {
           const box = control.getBoundingClientRect()
           const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-          if (top === null || !control.contains(top)) covered.push((control.textContent ?? '').trim())
+          if (top === null || !control.contains(top)) under.push((control.textContent ?? '').trim())
         }
-        return { unmarked, covered }
+        return { unmarked, under }
       })
       expect(found.unmarked).toEqual([])
-      expect(found.covered).toEqual([])
+      expect(found.under).toEqual([])
+      // Nothing of the page's chrome is in front of the centre of any button, with or without pointer events.
+      expect(await page.evaluate(coveringChrome, true)).toEqual([])
     }
   })
 })
@@ -448,7 +451,12 @@ test.describe('the light version', () => {
     page.on('request', (request) => requests.push(request.url()))
     await open(page)
     await chooseOnLanding(page, 'Light')
+    // At Full the motion chunk is asked for as soon as the first act is on screen (stage B), so the requests that matter are
+    // the ones after Light is chosen. The Save-Data form of this row, with no chunk asked for at all, waits for ticket 62's
+    // stage 2, which reads that hint.
+    requests.length = 0
     await expect(page.locator('main[data-level="light"]')).toBeVisible()
+    await page.waitForTimeout(500)
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'light')
     await expect(page.locator('video')).toHaveCount(0)
     await expect(page.locator('canvas')).toHaveCount(0)
@@ -481,5 +489,957 @@ test.describe('the light version', () => {
     await chooseOnLanding(page, 'Full')
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
     await expect(page.locator('main[data-level="light"]')).toBeVisible()
+  })
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Stage B: the scroll film (ticket 59). Motion is on, so the level is Full and the motion chunk lifts the page into a stage.
+// `p` is the scroll position as a share of the track, 0 at the top and 1 at the end, and the film follows it through a
+// smoothing of about a second, so each stop waits for the picture to settle.
+
+/** The page's stage, which carries the chrome mark only while the film runs. */
+const stageOf = (page: Page) => page.locator('main > div[data-landing-chrome]')
+const stillsOnly = (page: Page) => page.getByRole('button', { name: 'Stills only', exact: true })
+
+/** Opens `/` at Full and waits for the film to start. */
+async function openFilm(page: Page): Promise<void> {
+  await open(page)
+  await expect(stageOf(page)).toBeAttached()
+}
+
+async function scrollToProgress(page: Page, p: number): Promise<void> {
+  await page.evaluate((share) => {
+    const root = document.documentElement
+    scrollTo(0, share * (root.scrollHeight - innerHeight))
+  }, p)
+}
+
+type Words = { opacity: number; boxes: Box[] }[]
+type Seen = { words: Words; layer: { visible: boolean; opacity: number; width: number }; landing: boolean }
+
+/** What the film shows now: each act's words with their strength and boxes, and the window. */
+const seen = (page: Page): Promise<Seen> =>
+  page.evaluate(() => {
+    const words = [...document.querySelectorAll('[data-act]')].map((section) => {
+      const text = section.querySelector('[data-part="text"]')
+      return {
+        opacity: text === null ? 0 : Number(getComputedStyle(text).opacity),
+        boxes: [...(text?.querySelectorAll('h1, h2, h3') ?? [])].map((heading) => {
+          const { left, top, right, bottom } = heading.getBoundingClientRect()
+          return { left, top, right, bottom }
+        }),
+      }
+    })
+    const layer = document.querySelector('[data-app-layer]')
+    const box = layer?.getBoundingClientRect()
+    return {
+      words,
+      layer: {
+        visible: layer !== null && getComputedStyle(layer).visibility === 'visible',
+        opacity: layer === null ? 0 : Number(getComputedStyle(layer).opacity),
+        width: box?.width ?? 0,
+      },
+      landing: document.querySelector('[data-landing-open]') !== null,
+    }
+  })
+
+/** Scrolls to `p` and waits until the picture has stopped moving. */
+async function stopAt(page: Page, p: number): Promise<Seen> {
+  await scrollToProgress(page, p)
+  let last = ''
+  let same = 0
+  for (let turn = 0; turn < 60 && same < 4; turn += 1) {
+    await page.waitForTimeout(120)
+    const now = await seen(page)
+    const signature = JSON.stringify([now.words.map((entry) => entry.opacity), now.layer])
+    same = signature === last ? same + 1 : 0
+    last = signature
+  }
+  return seen(page)
+}
+
+const intersects = (a: Box, b: Box): boolean =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+/** Holds the motion chunk until the returned function is called. While it is held the film has not started, which is also what a
+ *  chunk that fails to load leaves (the page's `Quiet` keeps the stacked page then). */
+async function holdMotion(page: Page): Promise<() => void> {
+  const latch: { go: () => void } = { go: () => undefined }
+  const gate = new Promise<void>((resolve) => {
+    latch.go = resolve
+  })
+  await page.route(/\/assets\/landing-motion-[^/]+\.js$/, async (route) => {
+    await gate
+    await route.fallback()
+  })
+  return () => latch.go()
+}
+
+/** Scrolls the stacked page to an act as a hand does (a wheel step as well), before the film exists. */
+async function handToAct(page: Page, number: number): Promise<void> {
+  await page.mouse.move(600, 400)
+  await show(page, number)
+  await page.mouse.wheel(0, 1)
+  await page.waitForTimeout(300)
+}
+const handToAct2 = (page: Page): Promise<void> => handToAct(page, 2)
+
+/** Every line of the stacked page is whole and reachable by scrolling, at this width. */
+async function expectStackedWhole(page: Page, width: number, where: string): Promise<void> {
+  await expect(stageOf(page), where).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), where).toBeLessThanOrEqual(width)
+  for (const number of [1, 2, 3]) {
+    const lines = await act(page, number).evaluate((section) =>
+      [...section.querySelectorAll('h1, h2, h3, [data-part="text"] p, [data-part="foot"]')].map((line) => {
+        const style = getComputedStyle(line)
+        return {
+          right: line.getBoundingClientRect().right,
+          shown: style.opacity === '1' && style.visibility === 'visible',
+        }
+      }),
+    )
+    expect(lines.length, where).toBeGreaterThan(2)
+    for (const line of lines) {
+      expect(line.right, where).toBeLessThanOrEqual(width + 1)
+      expect(line.shown, where).toBe(true)
+    }
+  }
+}
+
+/** Runs in the page before its own script: the text size of 200 percent, as a browser setting is. */
+function setTextSize200(): void {
+  if (document.documentElement) document.documentElement.style.fontSize = '200%'
+  document.addEventListener('DOMContentLoaded', () => {
+    document.documentElement.style.fontSize = '200%'
+  })
+}
+
+test.describe('the film', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test('LB3 at Full Tab stops at Skip, then the Motion button, then Stills only, and nothing in the app layer takes focus', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB5 runs the check; this row walks the Tab order')
+    await openFilm(page)
+    const text = () => page.evaluate(() => (document.activeElement?.textContent ?? '').trim())
+    await pressTab(page)
+    expect(await text()).toBe(SKIP_LABEL)
+    await pressTab(page)
+    expect(await text()).toMatch(/^Motion: /)
+    await pressTab(page)
+    expect(await text()).toBe('Stills only')
+    await expect(stillsOnly(page)).toBeFocused()
+    // No further stop of the landing: the next Tab leaves the page (to the browser, or round to the document's start), and it
+    // never lands on a landing element or in the inert app layer, however many times it is pressed.
+    for (let press = 0; press < 3; press += 1) {
+      await pressTab(page)
+      const where = await page.evaluate(() => {
+        const element = document.activeElement
+        if (element === null || element === document.body) return 'outside'
+        if (element.closest('[inert]') !== null) return 'inert'
+        if (element.closest('[data-act]') !== null) return `landing ${element.tagName.toLowerCase()}`
+        return `gate ${(element.textContent ?? '').trim()}`
+      })
+      expect(where === 'inert' || where.startsWith('landing'), `Tab ${press + 4}: ${where}`).toBe(false)
+    }
+  })
+
+  test('LB5 at 1280 by 800 each stop shows one act whole, no two acts share the screen, and the end hands over to Start', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    const expected = [
+      [0, 0],
+      [0.17, 0],
+      [0.33, 1],
+      [0.5, 1],
+      [0.67, 2],
+      [0.83, 2],
+    ] as const
+    for (const [p, index] of expected) {
+      const now = await stopAt(page, p)
+      const strong = now.words.flatMap((entry, at) => (entry.opacity > 0.02 ? [at] : []))
+      expect(strong, `words on screen at p ${p}`).toEqual([index])
+      expect(now.words[index]?.opacity, `act ${index + 1} whole at p ${p}`).toBeGreaterThan(0.99)
+      for (const box of now.words[index]?.boxes ?? []) {
+        expect(box.left, `p ${p}`).toBeGreaterThanOrEqual(0)
+        expect(box.right, `p ${p}`).toBeLessThanOrEqual(1280)
+        expect(box.top, `p ${p}`).toBeGreaterThanOrEqual(0)
+        expect(box.bottom, `p ${p}`).toBeLessThanOrEqual(800)
+      }
+      const boxes = now.words.flatMap((entry) => (entry.opacity > 0.02 ? entry.boxes : []))
+      for (const [at, first] of boxes.entries()) {
+        for (const second of boxes.slice(at + 1)) expect(intersects(first, second), `p ${p}`).toBe(false)
+      }
+    }
+    await a11y.check('landing/empty')
+    await scrollToProgress(page, 1)
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0, { timeout: 10_000 })
+    await expect(startHeading(page)).toBeFocused()
+  })
+
+  test('LB5b halfway through every handover no two lines overlap and the stage is never empty', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row reads the frames of the three handovers')
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      // One in-page loop reads a frame at a time while the smoothed picture travels through each stretch of the track.
+      for (const [from, to] of [
+        [0, 0.45],
+        [0.45, 0.8],
+        [0.8, 0.99],
+      ] as const) {
+        await stopAt(page, from)
+        const faults = await page.evaluate(
+          ([start, end]) =>
+            new Promise<string[]>((resolve) => {
+              const found: string[] = []
+              let frames = 0
+              let target: number = start ?? 0
+              const root = document.documentElement
+              const look = (): void => {
+                frames += 1
+                // The scroll moves a little each frame, as a hand on a wheel does, and the smoothed picture follows it, so every
+                // value between the two ends is seen. After the last step the picture runs on for a while to settle.
+                target = Math.min(end ?? 0, target + 0.003)
+                scrollTo(0, target * (root.scrollHeight - innerHeight))
+                const acts = [...document.querySelectorAll('[data-act]')]
+                const shown = acts.map((section) => {
+                  const text = section.querySelector('[data-part="text"]')
+                  const art = section.querySelector('[data-part="art"]')
+                  return {
+                    words: text === null ? 0 : Number(getComputedStyle(text).opacity),
+                    art: art === null ? 0 : Number(getComputedStyle(art).opacity),
+                  }
+                })
+                const loud = shown.filter((entry) => entry.words > 0.02)
+                if (loud.length > 1) found.push(`frame ${frames}: the words of ${loud.length} acts are on screen`)
+                const layer = document.querySelector('[data-app-layer]')
+                const window = layer === null ? 0 : Number(getComputedStyle(layer).opacity)
+                const empty =
+                  shown.reduce((sum, entry) => sum + entry.words, 0) <= 0.05 &&
+                  shown.reduce((sum, entry) => sum + entry.art, 0) + window <= 0.04
+                if (empty) found.push(`frame ${frames}: no words, no picture and no window`)
+                const done = target >= (end ?? 0) && frames > ((end ?? 0) - (start ?? 0)) / 0.003 + 50
+                if (done) resolve(found)
+                else requestAnimationFrame(look)
+              }
+              requestAnimationFrame(look)
+            }),
+          [from, to],
+        )
+        // A few frames in the short join between two pictures may be near empty, never a run of them.
+        expect(
+          faults.filter((fault) => fault.includes('words of')),
+          `${width} ${from} to ${to}`,
+        ).toEqual([])
+        expect(faults.length, `${width} ${from} to ${to}: ${faults.slice(0, 3).join('; ')}`).toBeLessThanOrEqual(6)
+      }
+      await page.reload()
+    }
+  })
+
+  test('LB6 at 390 by 844 nothing scrolls sideways, Skip is 44 by 44 or more, the words are whole and the window starts at 90 percent', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row measures at 390 wide')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openFilm(page)
+    for (const [p, index] of [
+      [0, 0],
+      [0.17, 0],
+      [0.5, 1],
+      [0.83, 2],
+    ] as const) {
+      const now = await stopAt(page, p)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `p ${p}`).toBe(390)
+      const button = await skip(page).boundingBox()
+      expect(button?.width).toBeGreaterThanOrEqual(44)
+      expect(button?.height).toBeGreaterThanOrEqual(44)
+      expect(now.words[index]?.opacity).toBeGreaterThan(0.99)
+      for (const box of now.words[index]?.boxes ?? []) {
+        expect(box.left, `p ${p}`).toBeGreaterThanOrEqual(0)
+        expect(box.right, `p ${p}`).toBeLessThanOrEqual(390)
+        expect(box.bottom, `p ${p}`).toBeLessThanOrEqual(844)
+      }
+      if (p === 0.83) expect(now.layer.width).toBeCloseTo(0.9 * 390, 0)
+    }
+  })
+
+  test('LB7 at load the motion chunk is requested with the still chunk, no clip and no file of act 2', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('LB5 runs the check; this row lists the requests')
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(new URL(request.url()).pathname))
+    await openFilm(page)
+    await page.waitForLoadState('networkidle')
+    expect(requests.some((path) => /\/assets\/landing-motion-[^/]+\.js$/.test(path))).toBe(true)
+    expect(requests.some((path) => /\/assets\/landing-[A-Za-z0-9_-]+\.js$/.test(path))).toBe(true)
+    expect(requests.filter((path) => /\.(mp4|webp|woff2)$/.test(path) || path.startsWith('/landing/'))).toEqual([])
+  })
+
+  test('LB8 a full scroll down and back raises no policy violation, console message or page error', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; the privacy guard reads the whole scroll')
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await openFilm(page)
+    for (const p of [0.2, 0.5, 0.9, 0.3, 0]) await stopAt(page, p)
+    expect(errors).toEqual([])
+  })
+
+  test('LB9 the last frame of the film is the first frame of the app: Start’s heading is where Skip puts it', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row compares two boxes')
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      await stopAt(page, 0.97)
+      await scrollToProgress(page, 1)
+      await expect(page.locator('[data-landing-open]')).toHaveCount(0, { timeout: 10_000 })
+      const afterFilm = await startHeading(page).boundingBox()
+      await page.reload()
+      await expect(skip(page)).toBeVisible()
+      await skip(page).click()
+      await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+      const afterSkip = await startHeading(page).boundingBox()
+      for (const key of ['x', 'y', 'width', 'height'] as const) {
+        expect(afterFilm?.[key] ?? Number.NaN, `${width} ${key}`).toBeCloseTo(afterSkip?.[key] ?? Number.NaN, 0)
+      }
+    }
+  })
+
+  test('LB10 a jump to the end and back flashes nothing: no pure white frame, at most three opposing changes a second, and no cut', async ({
+    page,
+    a11y,
+    browserName,
+  }) => {
+    test.skip(browserName === 'webkit', "WebKit's screenshot adds an inline style element that the policy blocks")
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row reads frames')
+    // 1024 by 600: the film does not run on a window as small as 640 by 400 (row LB6b), which is a stacked page.
+    await page.setViewportSize({ width: 1024, height: 600 })
+    const mean = async (): Promise<number> => {
+      const pixels = readPng(await page.screenshot())
+      let sum = 0
+      let count = 0
+      let white = 0
+      for (let y = 0; y < pixels.height; y += 8) {
+        for (let x = 0; x < pixels.width; x += 8) {
+          const colour = pixels.at(x, y)
+          sum += luminance(colour)
+          count += 1
+          if (colour.every((value) => value >= 253)) white += 1
+        }
+      }
+      expect(white / count, 'a pure white frame').toBeLessThan(0.98)
+      return sum / count
+    }
+    for (const [stay, label] of [
+      [false, 'a jump to the end and straight back'],
+      [true, 'a jump to the end'],
+    ] as const) {
+      await openFilm(page)
+      const frames: { at: number; value: number }[] = []
+      const started = Date.now()
+      await scrollToProgress(page, 1)
+      let back = false
+      while (Date.now() - started < 3500) {
+        if (!stay && !back && Date.now() - started > 300) {
+          await scrollToProgress(page, 0)
+          back = true
+        }
+        frames.push({ at: Date.now() - started, value: await mean() })
+        if (frames.length > 3 && (await page.locator('[data-landing-open]').count()) === 0) break
+      }
+      let changes = 0
+      let direction = 0
+      const times: number[] = []
+      let biggest = 0
+      for (const [index, frame] of frames.entries()) {
+        const before = frames[index - 1]
+        if (before === undefined) continue
+        const step = frame.value - before.value
+        biggest = Math.max(biggest, Math.abs(step))
+        if (Math.abs(step) >= 0.1) {
+          const sign = Math.sign(step)
+          if (direction !== 0 && sign !== direction) times.push(frame.at)
+          direction = sign
+        }
+      }
+      for (const time of times)
+        changes = Math.max(changes, times.filter((other) => other >= time && other < time + 1000).length)
+      expect(changes, `${label}: opposing changes in one second`).toBeLessThanOrEqual(3)
+      // The dark scene never cuts to the cream app in one frame: the largest step is well under the whole range.
+      expect(biggest, `${label}: the largest step between two frames`).toBeLessThan(0.6)
+      if (stay) await expect(page.locator('[data-landing-open]')).toHaveCount(0, { timeout: 10_000 })
+      else await page.reload()
+    }
+  })
+
+  test('LB11 Stills only at act 2 makes the page the stills at once, keeps the act in view and moves focus to its heading', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    await stopAt(page, 0.5)
+    await stillsOnly(page).click()
+    await expect(page.locator('main[data-level="still"]')).toBeVisible()
+    await expect(page.locator('video')).toHaveCount(0)
+    await expect(page.locator('canvas')).toHaveCount(0)
+    await expect(stillsOnly(page)).toHaveCount(0)
+    await expect(stageOf(page)).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 2, name: FREE })).toBeFocused()
+    const top = await act(page, 2).evaluate((element) => element.getBoundingClientRect().top)
+    expect(Math.abs(top)).toBeLessThan(2)
+    await expect(page.locator('[data-landing-open]')).toBeVisible()
+    await a11y.check('landing/empty')
+  })
+
+  test('LB12 a device that asks for less motion tears the film down at once, and asking again for motion raises nothing', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row follows the setting')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    await stopAt(page, 0.3)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(page.locator('main[data-level="still"]')).toBeVisible()
+    await expect(stageOf(page)).toHaveCount(0)
+    // The track is gone: the stacked page is about three screens tall.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(800 * 4.5)
+    await expect(page.locator('[data-app-layer]')).not.toHaveAttribute('data-landing-chrome', '')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
+    await page.waitForTimeout(400)
+    await expect(page.locator('main[data-level="still"]')).toBeVisible()
+    await expect(stageOf(page)).toHaveCount(0)
+    await expect(stillsOnly(page)).toHaveCount(0)
+    const fade = await act(page, 1).evaluate((element) => getComputedStyle(element).transitionDuration)
+    expect(fade).toBe('0s')
+  })
+
+  test('LB12b focus on Stills only when the device asks for less motion moves to the heading of the act in view', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row follows focus')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    await stopAt(page, 0.5)
+    await stillsOnly(page).focus()
+    await expect(stillsOnly(page)).toBeFocused()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(stillsOnly(page)).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 2, name: FREE })).toBeFocused()
+    const top = await act(page, 2).evaluate((element) => element.getBoundingClientRect().top)
+    expect(Math.abs(top)).toBeLessThan(2)
+  })
+
+  test('LB11b Stills only before the film has started keeps the act in view and focuses its heading', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row presses the button early')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await holdMotion(page)
+    await open(page)
+    await expect(stageOf(page)).toHaveCount(0)
+    await handToAct2(page)
+    await stillsOnly(page).click()
+    await expect(page.locator('main[data-level="still"]')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: FREE })).toBeFocused()
+    const top = await act(page, 2).evaluate((element) => element.getBoundingClientRect().top)
+    expect(Math.abs(top)).toBeLessThan(40)
+  })
+
+  for (const number of [2, 3] as const) {
+    test(`LB11c a motion chunk that arrives after the person has scrolled to act ${number} starts the film at that act, not at act 1, and the earlier acts stay in reach`, async ({
+      page,
+      a11y,
+    }) => {
+      test.setTimeout(90_000)
+      a11y.notApplicable('LB5 runs the check; this row delays the chunk')
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const index = number - 1
+      const release = await holdMotion(page)
+      await open(page)
+      await handToAct(page, number)
+      await expect(stageOf(page)).toHaveCount(0)
+      release()
+      await expect(stageOf(page)).toBeAttached()
+      // The film is at the act's stop and not past it: the words of the act are whole, no other act's words show, the button
+      // still reads Skip, the brand chip is whole, and at act 2 the window has not come in.
+      const settled = async (): Promise<void> => {
+        const now = await seen(page)
+        expect(now.words[index]?.opacity, `act ${number} words`).toBeGreaterThan(0.99)
+        for (const other of [0, 1, 2].filter((entry) => entry !== index)) {
+          expect(now.words[other]?.opacity, `act ${other + 1} words at act ${number}`).toBeLessThan(0.02)
+        }
+        await expect(page.getByRole('button', { name: SKIP_LABEL, exact: true })).toBeVisible()
+        expect(await page.locator('[data-landing-brand]').evaluate((chip) => getComputedStyle(chip).opacity)).toBe('1')
+        if (number === 2) expect(now.layer.visible, 'no window at act 2').toBe(false)
+      }
+      await settled()
+      // It stays there: the smoothed picture does not run back to act 1 and forward again, or on past the act.
+      await page.waitForTimeout(1500)
+      await settled()
+      // The earlier acts can still be reached: the top of the page shows act 1.
+      const top = await stopAt(page, 0)
+      expect(top.words[0]?.opacity, `act 1 words after the top, started at act ${number}`).toBeGreaterThan(0.99)
+      expect(top.words[index]?.opacity).toBeLessThan(0.02)
+    })
+  }
+
+  test('LB6b a window too short for an act (a phone on its side, 640 by 400) keeps the stacked page, whole', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row measures what the film cannot hold')
+    for (const [width, height] of [
+      [844, 390],
+      [640, 400],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await page.waitForTimeout(1500)
+      await expectStackedWhole(page, width, `${width}x${height}`)
+      await page.reload()
+    }
+  })
+
+  test('LB6d at 200 percent text the film does not run and the stacked page shows every line whole, at 390 by 844 and 1280 by 800', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row measures at 200 percent')
+    // The text size is set before the page's own script runs, as a browser setting is.
+    await page.addInitScript(setTextSize200)
+    for (const [width, height] of [
+      [390, 844],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await page.waitForTimeout(1500)
+      await expectStackedWhole(page, width, `${width}x${height} at 200% text`)
+      await page.reload()
+    }
+  })
+
+  test('LB6e a window made too small while the film runs ends it and hands back the act in view', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row resizes the window')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    await stopAt(page, 0.5)
+    await page.setViewportSize({ width: 640, height: 400 })
+    await expect(stageOf(page)).toHaveCount(0)
+    await expect(page.locator('main[data-level="full"]')).toBeVisible()
+    await expect
+      .poll(async () => Math.abs(await act(page, 2).evaluate((element) => element.getBoundingClientRect().top)))
+      .toBeLessThan(2)
+  })
+
+  test('LB6c where the film runs, every line of every act and its demonstration line is whole inside the window and clear of the buttons', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(150_000)
+    a11y.notApplicable('LB5 runs the check; this row measures the lines')
+    for (const [width, height] of [
+      [1366, 768],
+      [1024, 600],
+      [360, 640],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      for (const [p, index] of [
+        [0.17, 0],
+        [0.5, 1],
+        [0.83, 2],
+      ] as const) {
+        await stopAt(page, p)
+        const faults = await page.evaluate((number) => {
+          const covers = [...document.querySelectorAll('[data-landing-open] > [data-landing-chrome] button')].map(
+            (button) => button.getBoundingClientRect(),
+          )
+          const section = document.querySelectorAll('[data-act]')[number]
+          const found: string[] = []
+          for (const line of section?.querySelectorAll('h1, h2, h3, [data-part="text"] p, [data-part="foot"]') ?? []) {
+            const box = line.getBoundingClientRect()
+            if (box.top < 0 || box.bottom > innerHeight + 1 || box.left < 0 || box.right > innerWidth + 1)
+              found.push(`${(line.textContent ?? '').slice(0, 20)} outside`)
+            for (const cover of covers) {
+              if (box.left < cover.right && box.right > cover.left && box.top < cover.bottom && box.bottom > cover.top)
+                found.push(`${(line.textContent ?? '').slice(0, 20)} under a button`)
+            }
+          }
+          return found
+        }, index)
+        expect(faults, `${width}x${height} p ${p}`).toEqual([])
+      }
+      await page.reload()
+    }
+  })
+
+  test('LB5c while the window grows the demonstration line is never under it and no word of act 3 is under it', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(150_000)
+    a11y.notApplicable('LB5 runs the check; this row reads the frames of the growth')
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      for (const p of [0.83, 0.86, 0.88, 0.9, 0.92, 0.94, 0.96, 0.98]) {
+        await stopAt(page, p)
+        const faults = await page.evaluate(() => {
+          const frame = document.querySelector('[data-part="frame"]')
+          const layer = document.querySelector('[data-app-layer]')
+          const third = document.querySelector('[data-act="3"]')
+          if (frame === null || layer === null || third === null) return ['missing']
+          const around = frame.getBoundingClientRect()
+          // The window and its plaster rim (the rim is 0.5rem wide).
+          const rim = 8
+          const hole = {
+            left: around.left - rim,
+            right: around.right + rim,
+            top: around.top - rim,
+            bottom: around.bottom + rim,
+          }
+          const showing =
+            getComputedStyle(layer).visibility === 'visible' && Number(getComputedStyle(layer).opacity) > 0.01
+          const found: string[] = []
+          const lines = [
+            ...third.querySelectorAll('[data-part="text"] h1, [data-part="text"] h2, [data-part="text"] p'),
+            ...third.querySelectorAll('[data-part="foot"]'),
+          ]
+          for (const line of lines) {
+            const strength = Number(
+              getComputedStyle(line.closest('[data-part="text"], [data-part="foot"]') ?? line).opacity,
+            )
+            if (strength <= 0.02 || !showing) continue
+            const box = line.getBoundingClientRect()
+            if (box.left < hole.right && box.right > hole.left && box.top < hole.bottom && box.bottom > hole.top)
+              found.push(
+                `${(line.textContent ?? '').slice(0, 24)} at strength ${strength.toFixed(2)} is under the window`,
+              )
+          }
+          return found
+        })
+        expect(faults, `${width}x${height} p ${p}`).toEqual([])
+      }
+      await page.reload()
+    }
+  })
+
+  test('LB5d while the window grows one demonstration line is whole, on screen, readable and clear of the buttons on every frame', async ({
+    page,
+    a11y,
+    browserName,
+  }) => {
+    test.setTimeout(240_000)
+    a11y.notApplicable('LB5 runs the check; this row reads the frames of the growth')
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      // From before the window starts to grow (0.84), through the hand-over of the line, to the last frame before the film ends.
+      for (const p of [0.84, 0.848, 0.855, 0.862, 0.87, 0.88, 0.9, 0.92, 0.94, 0.96, 0.98, 0.995]) {
+        await stopAt(page, p)
+        const lines = await page.evaluate(() => {
+          const covers = [...document.querySelectorAll('[data-landing-open] > [data-landing-chrome] button')].map(
+            (button) => button.getBoundingClientRect(),
+          )
+          return ['[data-act="3"] [data-part="foot"]', '[data-part="pinned-foot"]'].flatMap((selector) => {
+            const line = document.querySelector(selector)
+            if (line === null) return []
+            const style = getComputedStyle(line)
+            const { left, top, right, bottom } = line.getBoundingClientRect()
+            // The words' own box, so the pill's rounded corners and padding are not sampled as "behind" the text.
+            const words = document.createRange()
+            words.selectNodeContents(line)
+            const inner = words.getBoundingClientRect()
+            return [
+              {
+                selector,
+                text: line.textContent ?? '',
+                strength: style.visibility === 'visible' && style.display !== 'none' ? Number(style.opacity) : 0,
+                box: { left: inner.left, top: inner.top, right: inner.right, bottom: inner.bottom },
+                inside: top >= 0 && bottom <= innerHeight + 1 && left >= 0 && right <= innerWidth + 1,
+                covers: covers.some((c) => left < c.right && right > c.left && top < c.bottom && bottom > c.top),
+              },
+            ]
+          })
+        })
+        const where = `${width}x${height} p ${p}`
+        // The two copies hand over to each other, so their strengths always make one whole line.
+        const total = lines.reduce((sum, line) => sum + line.strength, 0)
+        expect(total, `${where}: ${JSON.stringify(lines.map((l) => [l.selector, l.strength]))}`).toBeGreaterThan(0.99)
+        // WebKit's screenshot adds an inline style element that the policy blocks, so its pixels are read in Chromium only; the
+        // strengths, the places and the buttons are checked in both.
+        const visible = lines.filter((entry) => entry.strength > 0.5)
+        for (const line of visible) {
+          expect(line.text, where).toBe(DEMONSTRATION_LINE)
+          expect(line.inside, `${where} ${line.selector} is on screen`).toBe(true)
+          expect(line.covers, `${where} ${line.selector} is clear of the buttons`).toBe(false)
+        }
+        if (browserName === 'webkit') continue
+        // The words are made clear, so the screenshot holds only what lies behind them.
+        const copies = page.locator('[data-act="3"] [data-part="foot"], [data-part="pinned-foot"]')
+        await copies.evaluateAll((nodes) => {
+          for (const node of nodes)
+            if (node instanceof HTMLElement) node.style.setProperty('color', 'transparent', 'important')
+        })
+        const pixels = readPng(await page.screenshot())
+        await copies.evaluateAll((nodes) => {
+          for (const node of nodes) if (node instanceof HTMLElement) node.style.removeProperty('color')
+        })
+        for (const line of visible) {
+          expect(worst(pixels, line.box, [244, 239, 228]), `${where} ${line.selector} contrast`).toBeGreaterThanOrEqual(
+            4.5,
+          )
+        }
+      }
+      await page.reload()
+    }
+  })
+
+  test('LB16 by keyboard Skip, the Motion button and Stills only are reachable, Space and Page Down move the film, and the rings are drawn', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row drives the page by keyboard')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    for (const button of [skip(page), motionButton(page), stillsOnly(page)]) {
+      await pressTab(page)
+      await expect(button).toBeFocused()
+      const ring = await button.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { shadow: style.boxShadow, outline: style.outlineStyle, width: style.outlineWidth }
+      })
+      expect(ring.shadow).toMatch(/^rgb\(255, 255, 255\) 0px 0px 0px 2px/)
+      expect(ring.outline).toBe('solid')
+      expect(ring.width).toBe('3px')
+    }
+    // One more Tab leaves the page, as a keyboard user does it, so the keys scroll the page and Space presses no button.
+    await pressTab(page)
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    const before = await page.evaluate(() => document.documentElement.scrollTop)
+    await page.keyboard.press('PageDown')
+    await page.waitForTimeout(300)
+    const afterPageDown = await page.evaluate(() => document.documentElement.scrollTop)
+    expect(afterPageDown).toBeGreaterThan(before)
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => document.documentElement.scrollTop)).toBeGreaterThan(afterPageDown)
+    // Back at the buttons, Enter on Stills only operates it. The act on screen when it is pressed is the act that keeps the place.
+    await page.waitForTimeout(1500)
+    const shownAct = await page.evaluate(() => {
+      const strengths = [...document.querySelectorAll('[data-act] [data-part="text"]')].map((text) =>
+        Number(getComputedStyle(text).opacity),
+      )
+      return strengths.indexOf(Math.max(...strengths)) + 1
+    })
+    await stillsOnly(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('main[data-level="still"]')).toBeVisible()
+    // Focus is on the heading of the act that is in view: the act whose top is at the top of the window.
+    const where = await page.evaluate(() => {
+      const heading = document.activeElement
+      const section = heading?.closest('[data-act]')
+      return {
+        tag: heading?.tagName ?? '',
+        top: section === null || section === undefined ? Infinity : section.getBoundingClientRect().top,
+        first: heading === section?.querySelector('h1, h2'),
+        act: Number(section?.getAttribute('data-act')),
+      }
+    })
+    expect(['H1', 'H2']).toContain(where.tag)
+    expect(where.first).toBe(true)
+    expect(where.act).toBe(shownAct)
+    expect(Math.abs(where.top)).toBeLessThan(2)
+  })
+
+  test('LB2c Skip at any point of the film ends it: Start has focus, the title is back and the film leaves nothing on the page', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row reads what the film leaves behind')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await open(page)
+    await expect(page).toHaveTitle(WELCOME_TITLE)
+    // The page's own inline styles before the film runs, for the comparison below.
+    const marked = () => page.evaluate(() => document.querySelectorAll('[style]').length)
+    await skip(page).click()
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+    const plain = await marked()
+    await page.reload()
+    await expect(stageOf(page)).toBeAttached()
+    await stopAt(page, 0.9)
+    await expect(skip(page)).toHaveText(OPEN_LABEL)
+    await skip(page).click()
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+    await expect(startHeading(page)).toBeFocused()
+    await expect(page).toHaveTitle(new RegExp(` - ${name}$`))
+    await expect(page).not.toHaveTitle(WELCOME_TITLE)
+    expect(await marked()).toBe(plain)
+    expect(await page.evaluate(() => document.querySelectorAll('[data-landing-chrome], [data-app-layer]').length)).toBe(
+      0,
+    )
+    expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0)
+  })
+
+  test('LB15b a print while the film runs prints nothing of it, and the app layer is in normal flow, whole and clear', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row reads the print rules at the middle of the film')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    await stopAt(page, 0.9)
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.locator('[data-landing-open]')).toHaveCSS('display', 'none')
+    const layer = page.locator('[data-app-layer]')
+    await expect(layer).toHaveCSS('position', 'static')
+    await expect(layer).toHaveCSS('visibility', 'visible')
+    await expect(layer).toHaveCSS('opacity', '1')
+    await expect(layer).toHaveCSS('transform', 'none')
+    await expect(layer.locator('main h1')).toHaveText('What do you need today?')
+  })
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    test(`LB18 at Full text keeps its contrast over every plate at ${width} by ${height}`, async ({
+      page,
+      a11y,
+      browserName,
+    }) => {
+      test.skip(browserName === 'webkit', "WebKit's screenshot adds an inline style element that the policy blocks")
+      test.setTimeout(90_000)
+      a11y.notApplicable('LB5 runs the check; this row samples the pixels behind each line')
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      for (const [p, number] of [
+        [0, 1],
+        [0.17, 1],
+        [0.5, 2],
+        [0.83, 3],
+      ] as const) {
+        await stopAt(page, p)
+        // The words of the act and its demonstration line; the drawing of Start in act 3 is out of the way at Full.
+        const lines = act(page, number).locator('[data-part="text"] > *, [data-part="foot"]')
+        const total = await lines.count()
+        expect(total).toBeGreaterThanOrEqual(3)
+        for (let index = 0; index < total; index += 1) {
+          const line = await lines.nth(index).evaluate((node) => {
+            const style = getComputedStyle(node)
+            const match = /rgb\((\d+), (\d+), (\d+)\)/.exec(style.color)
+            const box = node.getBoundingClientRect()
+            return {
+              tag: node.tagName.toLowerCase(),
+              poster: style.fontFamily.includes('Anton') || style.fontFamily.includes('Impact'),
+              colour: [Number(match?.[1]), Number(match?.[2]), Number(match?.[3])],
+              box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+            }
+          })
+          // The text is made clear, so the screenshot holds only what lies behind it.
+          await lines.evaluateAll((nodes) => {
+            for (const node of nodes)
+              if (node instanceof HTMLElement) node.style.setProperty('color', 'transparent', 'important')
+          })
+          const pixels = readPng(await page.screenshot())
+          await lines.evaluateAll((nodes) => {
+            for (const node of nodes) if (node instanceof HTMLElement) node.style.removeProperty('color')
+          })
+          const ratio = worst(pixels, line.box, line.colour)
+          expect(ratio, `act ${number} ${line.tag} line ${index} at p ${p}, ${width}`).toBeGreaterThanOrEqual(
+            line.poster ? 3 : 4.5,
+          )
+        }
+      }
+    })
+  }
+
+  test('LB19 at Full every fixed element is the opening page chrome and no control is under another element', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row reads the boxes at each stop')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    for (const p of [0, 0.5, 0.83, 0.93]) {
+      await stopAt(page, p)
+      const found = await page.evaluate(() => {
+        const unmarked: string[] = []
+        for (const element of document.querySelectorAll('*')) {
+          const fixed = getComputedStyle(element).position === 'fixed'
+          if (fixed && element.getClientRects().length > 0 && !element.matches('[data-landing-chrome]'))
+            unmarked.push(element.tagName.toLowerCase())
+        }
+        const under: string[] = []
+        for (const control of document.querySelectorAll('[data-landing-open] > [data-landing-chrome] button')) {
+          const box = control.getBoundingClientRect()
+          const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+          if (top === null || !control.contains(top)) under.push((control.textContent ?? '').trim())
+        }
+        return { unmarked, under }
+      })
+      expect(found.unmarked, `p ${p}`).toEqual([])
+      expect(found.under, `p ${p}`).toEqual([])
+      expect(await page.evaluate(coveringChrome, true), `p ${p}`).toEqual([])
+    }
+    await pressTab(page)
+    await expect(skip(page)).toBeFocused()
+    await a11y.check('landing/empty')
   })
 })

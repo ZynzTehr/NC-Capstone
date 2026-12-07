@@ -405,6 +405,54 @@ describe('final pass: code forms only, print allowed, extra bans', () => {
   })
 })
 
+describe('LR3 gsap in the motion chunk only (ticket 59, stage B)', () => {
+  const MOTION = 'src/ui/landing/landing-motion.tsx'
+  const GSAP = "import { gsap } from 'gsap'"
+  const TRIGGER = "import { ScrollTrigger } from 'gsap/ScrollTrigger'"
+
+  test('LR3 gsap and gsap/ScrollTrigger pass in landing-motion.tsx, with neither I4 nor I5 raised', () => {
+    expect(ids(MOTION, GSAP)).toEqual([])
+    expect(ids(MOTION, TRIGGER)).toEqual([])
+    expect(ids(MOTION, `${GSAP}\n${TRIGGER}`)).toEqual([])
+  })
+  test('LR3 the same imports fail I4 and I5 in the page and in a screen', () => {
+    for (const path of [
+      'src/ui/landing/landing.tsx',
+      'src/ui/screens/start/start.tsx',
+      'src/ui/landing/landing-film.ts',
+    ]) {
+      for (const text of [GSAP, TRIGGER]) {
+        expect(caught(path, text, 'I4'), `${path} ${text}`).toBe(true)
+        expect(caught(path, text, 'I5'), `${path} ${text}`).toBe(true)
+      }
+    }
+  })
+  test('LR3 another gsap file and every other package fail I4 and I5 in landing-motion.tsx', () => {
+    for (const text of [
+      "import x from 'gsap/Flip'",
+      "import x from 'gsap/all'",
+      "import x from 'gsap/dist/gsap'",
+      "import x from 'gsap/ScrollTrigger.js'",
+      "import x from 'three'",
+      "import x from 'motion'",
+      "import x from 'lodash'",
+    ]) {
+      expect(caught(MOTION, text, 'I4'), text).toBe(true)
+      expect(caught(MOTION, text, 'I5'), text).toBe(true)
+    }
+  })
+  test('LR3 any other package under src/ui/landing/ fails, and so does gsap in a file with a similar name', () => {
+    for (const path of [
+      'src/ui/landing/light-canvas.tsx',
+      'src/ui/landing/landing-motion.ts',
+      'src/ui/landing/landing-motion.test.tsx',
+    ]) {
+      expect(caught(path, GSAP, 'I4'), path).toBe(true)
+      expect(caught(path, GSAP, 'I5'), path).toBe(true)
+    }
+  })
+})
+
 describe('LR1 and LR4 the narrow lifts of the opening page (ticket 59)', () => {
   const GATE = 'src/ui/shell/landing-gate.tsx'
   const PAGE = 'src/ui/landing/landing.tsx'

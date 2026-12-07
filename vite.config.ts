@@ -81,7 +81,13 @@ export default defineConfig({
     emptyOutDir: true,
     assetsInlineLimit: 0,
     sourcemap: false,
-    modulePreload: { polyfill: false },
+    // A lazy chunk's only script dependency is the entry, which is already loaded, so preloading it again only made
+    // WebKit warn that a preloaded script went unused, and the privacy guard fails any console warning. Its CSS is
+    // still fetched before the chunk runs.
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies: (_file, deps) => deps.filter((dep) => dep.endsWith('.css')),
+    },
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.{ts,tsx}'],

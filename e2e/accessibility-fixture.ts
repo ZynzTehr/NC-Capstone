@@ -6,6 +6,7 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test as guarded, type Page } from './privacy-guard.ts'
 import { SCREENS, STATES } from './support/a11y-table.ts'
+import { coveringChrome } from './support/chrome-cover.ts'
 
 export type A11y = {
   /** label is '<screen id>/<state>', for example 'start/empty'. With `textSpacing` a fourth condition runs. */
@@ -285,29 +286,12 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
             if (!tied) untied.push(error.id)
           }
 
-          // No chrome of the opening page lies over the centre of the focused control (WCAG 2.4.11).
-          const covered: string[] = []
-          const focused = document.activeElement
-          if (focused instanceof HTMLElement && focused !== document.body) {
-            const box = focused.getBoundingClientRect()
-            const x = box.left + box.width / 2
-            const y = box.top + box.height / 2
-            for (const chrome of document.querySelectorAll('[data-landing-chrome]')) {
-              if (!shown.has(chrome) || chrome.contains(focused)) continue
-              const edge = chrome.getBoundingClientRect()
-              if (x >= edge.left && x <= edge.right && y >= edge.top && y <= edge.bottom) {
-                covered.push(`${focused.tagName.toLowerCase()} '${(focused.textContent ?? '').trim().slice(0, 30)}'`)
-              }
-            }
-          }
-
           return {
             overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             small,
             // The opening page's inert app layer holds a second level 1 heading, which is not in the page a person reads.
             headings: [...document.querySelectorAll('h1')].filter((heading) => heading.closest('[inert]') === null)
               .length,
-            covered,
             clipped,
             fixed,
             assertive,
@@ -327,7 +311,10 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
         if (measured.overflow > 0) found.push(`sideways scroll of ${measured.overflow}px`)
         for (const item of measured.small) found.push(`control under 44 by 44: ${item}`)
         for (const item of measured.clipped) found.push(`clipped text: ${item}`)
-        for (const item of measured.covered) found.push(`control covered by the opening page's chrome: ${item}`)
+        // No chrome of the opening page lies in front of the centre of the focused control (WCAG 2.4.11), whatever its pointer events.
+        for (const item of await page.evaluate(coveringChrome, false)) {
+          found.push(`control covered by the opening page's chrome: ${item}`)
+        }
         if (!spacing) {
           if (measured.headings !== 1) found.push(`${measured.headings} level 1 headings, not 1`)
           for (const item of measured.names) found.push(`name does not contain its visible text: ${item}`)

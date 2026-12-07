@@ -194,6 +194,17 @@ export function importSpecifiers(text: string): string[] {
 
 const UI_PACKAGES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client']
 
+/** The allowed-packages table (ticket 59, decision 22; rows LR3): the one file that may import a package other than React, and
+ *  the exact specifiers it may import. Both I4 and I5 are lifted for these and for nothing else, so a sibling file, another
+ *  file of the gsap package or any other package still fails. The motion chunk is the only place the library is loaded. */
+const ALLOWED_PACKAGES: Readonly<Record<string, readonly string[]>> = {
+  'src/ui/landing/landing-motion.tsx': ['gsap', 'gsap/ScrollTrigger'],
+}
+
+function isAllowedPackage(path: string, specifier: string): boolean {
+  return ALLOWED_PACKAGES[path]?.includes(specifier) === true
+}
+
 function resolveFrom(path: string, specifier: string): string {
   return posix.normalize(posix.join(posix.dirname(path), specifier))
 }
@@ -230,11 +241,13 @@ function importProblems(path: string, text: string): { id: string; specifier: st
       const insidePackages = relative && (isInside(resolved, 'src/packages') || isConfig(resolved))
       if (!insidePackages || specifier.endsWith('.css')) add('I3')
     } else if (path.startsWith('src/ui/') || path === 'src/main.tsx') {
-      const allowed = relative ? isInside(resolved, 'src') || isConfig(resolved) : UI_PACKAGES.includes(specifier)
+      const allowed = relative
+        ? isInside(resolved, 'src') || isConfig(resolved)
+        : UI_PACKAGES.includes(specifier) || isAllowedPackage(path, specifier)
       if (!allowed) add('I4')
     }
     const outside = relative && ['e2e', 'scripts', 'docs'].some((folder) => isInside(resolved, folder))
-    const strangePackage = !relative && !UI_PACKAGES.includes(specifier)
+    const strangePackage = !relative && !UI_PACKAGES.includes(specifier) && !isAllowedPackage(path, specifier)
     if (outside || specifier.endsWith('.json') || strangePackage) add('I5')
   }
   return problems

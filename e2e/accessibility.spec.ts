@@ -166,10 +166,42 @@ test('FX4 a chrome element over a focused button fails and names the button', as
     left: '0',
     width: '100vw',
     height: '100vh',
+    // Like the page's own buttons the planted chrome has a z-index: the fixture judges what lies on top, not a box.
+    zIndex: '50',
   })
   await expect(a11y.check('start/empty')).rejects.toThrow(
     /control covered by the opening page's chrome: button 'Start food assistance'/,
   )
+  // The same element under the button, as the film's stage is, covers nothing.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#planted')?.style.setProperty('z-index', '-1')
+  })
+  await a11y.check('start/empty')
+})
+
+test('FX4b a chrome element with no pointer events in front of a focused button fails; behind it, it passes', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await page.getByRole('button', { name: 'Start food assistance', exact: true }).focus()
+  // Most of the opening page's own chrome has pointer events off, so a hit test would see straight through it.
+  await plant(page, '<div data-landing-open></div><div id="planted" data-landing-chrome>Planted</div>', {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '100vw',
+    height: '100vh',
+    zIndex: '50',
+    pointerEvents: 'none',
+  })
+  await expect(a11y.check('start/empty')).rejects.toThrow(
+    /control covered by the opening page's chrome: button 'Start food assistance'/,
+  )
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#planted')?.style.setProperty('z-index', '-1')
+  })
+  await a11y.check('start/empty')
 })
 
 /** Runs the fixture on the open screen and expects the same control to have focus afterwards (row J4). */

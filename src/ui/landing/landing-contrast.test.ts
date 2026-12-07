@@ -73,12 +73,22 @@ describe('the dark scenes of the opening page', () => {
   test('LC4 the focus ring on a dark plate: its white inner line is 3 to 1 or more against the plate, and its blue against the white line', () => {
     for (const plate of PLATES) expect(contrast(token('--field'), token(plate)), plate).toBeGreaterThanOrEqual(3)
     expect(contrast(token('--focus'), token('--field'))).toBeGreaterThanOrEqual(3)
+    // The buttons are over the cream app too, once the window has grown to the whole screen.
+    expect(contrast(token('--focus'), token('--paper'))).toBeGreaterThanOrEqual(3)
   })
   test('LC5 the buttons on a dark plate: ink on its cream fill, and white on the primary fill of "Open the app"', () => {
     expect(contrast(token('--ink'), token('--card'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('--ink'), token('--paper-2'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('--on-action'), token('--primary'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('--on-action'), token('--primary-hover'))).toBeGreaterThanOrEqual(4.5)
+  })
+  // This is the ray token alone, at its own alpha, over each wall. It does not model the glows or the screen blend of the light
+  // layer drawn over the words, which lighten the walls more. Those are read from the rendered pixels by row LB18, whose Full run is stage C's.
+  test('LC7 pale text under the ray token alone, over each wall of a plate, is 4.5 to 1 or more', () => {
+    const ray = translucent('--scene-ray')
+    for (const under of ['--scene-warm-wall', '--scene-wall', '--scene-night']) {
+      expect(contrast(token('--paper'), over(ray, token(under))), under).toBeGreaterThanOrEqual(4.5)
+    }
   })
   test('LC6 the gate draws what LC4 and LC5 measure: a white line in front of the buttons shadow, and a pale edge on "Open the app"', () => {
     expect(block('.pill:focus-visible')).toMatch(/0 0 0 var\(--focus-inner\) var\(--field\)/)

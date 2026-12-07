@@ -87,12 +87,17 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
 
   return (
     <OpenContext value={open}>
-      <div className={open ? styles.appLayer : undefined} inert={open} aria-hidden={open ? true : undefined}>
+      <div
+        className={open ? styles.appLayer : undefined}
+        inert={open}
+        aria-hidden={open ? true : undefined}
+        data-app-layer={open ? '' : undefined}
+      >
         {props.children}
       </div>
       {open ? (
         <div className={styles.landing} data-landing-open="">
-          <div className={styles.brandRow}>
+          <div className={styles.brandRow} data-landing-brand="">
             <span className={styles.brand}>
               <Logo />
               {BRAND_NAME}

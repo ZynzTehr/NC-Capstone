@@ -34,15 +34,22 @@
   }
 }
 
+.stage {
+  display: block;
+}
+
+/* Each act's plate is a custom property as well as its background, so the film (stage B) can draw the same plate on a layer
+   of its own and fade it over the act below. */
 .one {
   /* How far the pavement rises from the foot of the act: the door's base sits on it. */
   --horizon: 6.1rem;
-  background: linear-gradient(
+  --plate: linear-gradient(
     var(--scene-wall-top),
     var(--scene-wall) calc(100% - var(--horizon)),
     var(--scene-pavement) calc(100% - var(--horizon)),
     var(--scene-night)
   );
+  background: var(--plate);
 }
 
 @media (min-width: 48em) {
@@ -52,15 +59,17 @@
 }
 
 .two {
-  background:
+  --plate:
     radial-gradient(ellipse 42% 62% at 28% 52%, var(--scene-glow-warm), transparent 70%),
     linear-gradient(var(--scene-warm-wall), var(--scene-warm-dark));
+  background: var(--plate);
 }
 
 .three {
-  background:
+  --plate:
     radial-gradient(ellipse 58% 52% at 50% 64%, var(--scene-glow-warm), transparent 72%),
     linear-gradient(var(--scene-night), var(--scene-warm-dark));
+  background: var(--plate);
 }
 
 /* The words. */
@@ -109,6 +118,22 @@
   font-style: italic;
   line-height: 1.38;
   color: var(--paper);
+}
+
+/* A window under 500 pixels tall (a phone on its side): the posters scale with the smaller of the width and the height, so no
+   line is cut. The film runs only while every line is whole inside the window, and otherwise the stacked page stays. */
+@media (max-height: 31.25em) {
+  .poster {
+    font-size: clamp(2.25rem, min(9vw, 17vh), 8rem);
+  }
+
+  .two .poster {
+    font-size: clamp(3rem, min(15vw, 30vh), 13rem);
+  }
+
+  .posterSmall {
+    font-size: clamp(1.5rem, min(4.6vw, 9vh), 4.25rem);
+  }
 }
 
 /* Act 1: the words at the left, the door at the right. */

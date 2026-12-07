@@ -2,6 +2,9 @@
 export const FIRST_LOAD_LIMIT_BYTES = 235_000
 /** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
 export const STILL_CHUNK_LIMIT_BYTES = 20_000
+/** The motion chunk of the opening page: GSAP with ScrollTrigger and the film's code, script and stylesheet together, gzipped
+ *  (row LX8b). It loads only at level full, after the still chunk. */
+export const MOTION_CHUNK_LIMIT_BYTES = 80_000
 
 interface Tag {
   tag: string
@@ -89,13 +92,18 @@ export function firstLoadAssets(html: string): string[] {
   return assets
 }
 
+/** The motion chunk's files: `landing-motion-<hash>.js` and `landing-motion-<hash>.css` under assets/. */
+export function isMotionChunk(path: string): boolean {
+  return /(^|\/)assets\/landing-motion-[A-Za-z0-9_-]+\.(js|css)$/.test(path)
+}
+
 /** The still chunk's files: `landing-<hash>.js` and `landing-<hash>.css` under assets/. The motion chunk, `landing-motion-...`,
  *  is another chunk with its own limit. */
 export function isStillChunk(path: string): boolean {
   return /(^|\/)assets\/landing-[A-Za-z0-9_-]+\.(js|css)$/.test(path) && !/\/landing-motion-/.test(path)
 }
 
-/** Problems with the opening page's loads (rows LX2 and LX8a). `firstLoad` is each file the document loads first, with its
+/** Problems with the opening page's loads (rows LX2, LX8a and LX8b). `firstLoad` is each file the document loads first, with its
  *  text; `sizes` is every built file with its gzipped size. */
 export function landingProblems(
   firstLoad: { path: string; text: string }[],
@@ -120,5 +128,20 @@ export function landingProblems(
     problems.push(
       `the still chunk is ${total} bytes, over the ${STILL_CHUNK_LIMIT_BYTES} limit (${still.map(({ path }) => path).join(', ')})`,
     )
+  const motion = sizes.filter(({ path }) => isMotionChunk(path))
+  if (!motion.some(({ path }) => path.endsWith('.js')))
+    problems.push('no motion chunk (assets/landing-motion-<hash>.js) is in the export, so the limit measured nothing')
+  const motionTotal = motion.reduce((sum, { bytes }) => sum + bytes, 0)
+  if (motionTotal > MOTION_CHUNK_LIMIT_BYTES)
+    problems.push(
+      `the motion chunk is ${motionTotal} bytes, over the ${MOTION_CHUNK_LIMIT_BYTES} limit (${motion.map(({ path }) => path).join(', ')})`,
+    )
+  // Every other script and stylesheet under assets/ must be one that the document loads first. A shared piece that the bundler
+  // later splits out of the motion chunk (gsap or ScrollTrigger on its own) would otherwise escape both limits.
+  for (const { path } of sizes) {
+    if (!/(^|\/)assets\/[^/]+\.(js|css)$/.test(path) || isStillChunk(path) || isMotionChunk(path)) continue
+    if (assets.some((asset) => path.endsWith(asset))) continue
+    problems.push(`${path}: a lazy chunk that is neither the still chunk nor the motion chunk, so no limit measures it`)
+  }
   return problems
 }

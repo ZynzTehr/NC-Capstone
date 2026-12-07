@@ -13,9 +13,10 @@
   visibility: hidden;
 }
 
+/* No z-index, so the page makes no stacking context of its own: at the Full level the app layer, which the film lifts into a
+   window, sits between the page's scenes and its buttons, and the buttons (z-index 3) stay above it. */
 .landing {
   position: relative;
-  z-index: 1;
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--scene-night);
