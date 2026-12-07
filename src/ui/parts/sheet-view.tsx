@@ -302,7 +302,7 @@ function SectionView(props: { section: SheetSection; filled: boolean }): ReactEl
     <section
       aria-labelledby={headingId}
       data-sheet-section=""
-      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
+      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${section.id === 'resumeCode' ? styles.codeSection : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
     >
       <h2 id={headingId} className={styles.heading}>
         {section.heading}

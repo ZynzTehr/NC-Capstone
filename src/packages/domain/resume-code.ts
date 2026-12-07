@@ -1,16 +1,23 @@
 // src/packages/domain/resume-code.ts
-// The resume code (ticket 60): the paper's return values as words from one fixed list of 1,024, four to a line. The last
-// word of each line checks that line. FROZEN from the first printed sheet: the structure below, the tables and the five
-// weights are version 1, and a change to any of them is a new version and a new ticket.
+// The resume code (ticket 60): the paper's return values as words from one fixed list of 1,024, six to a line. The last word
+// of each line checks that line. FROZEN from the first printed sheet: the structure below, the tables and the weights are
+// version 1, and a change to any of them is a new version and a new ticket. (The first, 36-word form of version 1 was never
+// deployed. The owner chose this shorter form on 2026-12-07, and it replaced that one: no reader of the older form is kept.)
 //
-// A code is a whole number N of lines, 1 to 63, each of four words: three data words (10 bits each) and a check word. The
-// data bits run on across the data words of all the lines, most significant bit first:
-//   word 1:   version (4 bits) and N (6 bits)
-//   then:     the fictional mark (2 bits), the values (see `writeValues`), then zero bits to the end of the last line.
-// The check word of line k is (3a + 5b + 7c + 9k, plus 13N for lines 2 and on) mod 1024 over the line's data words a, b, c.
-// Every weight is odd, so a change to any single data word changes the sum by an odd weight times a non-zero difference,
-// which is never 0 mod 1024. Line 1 has no term for N because N is inside word 1 and a second change from the same word
-// could cancel the first.
+// A code is D data words (10 bits each) in lines of five data words, and one check word closes each line, so a line is six
+// words. The last line holds the rest and may be shorter, 1 to 5 data words. The data bits run on across the data words of all
+// the lines, most significant bit first:
+//   word 1:   version (4 bits) and D (6 bits). D of 63 means "63 or more": the next 8 bits are D - 63.
+//   then:     the fictional mark (2 bits), the values (see `writeValues`), then zero bits to the end of the data words.
+// D is the fewest data words that hold the bits, and never less than 5, so the first line is always whole and word 1 never
+// changes what the first line is. The padding is fewer than 10 bits and every one is zero when read.
+// The check word of line k is (3a + 5b + 7c + 9d + 11e + 9k, plus 13D for lines 2 and on) mod 1024 over the line's data words.
+// Every weight is odd, so a change to any single word of a line changes the sum by an odd weight times a non-zero
+// difference, which is never 0 mod 1024. Line 1 has no term for D because D is inside word 1 and a second change from the
+// same word could cancel the first. Neighbouring weights differ by 2, so a swap of two neighbouring data words is missed only
+// when the two differ by exactly 512, and a swap of a line's last data word with its check word about 1 time in 256. Only a
+// change to one word is guaranteed to be caught, and nothing on a screen or on paper should claim more than that. One
+// string still does and waits for a ruling: R38 (code-words.ts) says that one word of the line is different.
 import { assertNever } from './assert-never'
 import { addDays, daysBetween, isLocalDate } from './dates'
 import {
@@ -49,7 +56,9 @@ import type {
 } from './types'
 
 export const RESUME_VERSION = 1
-export const WORDS_PER_LINE = 4
+/** The data words of a whole line, and its words with the check word. */
+export const DATA_PER_LINE = 5
+export const WORDS_PER_LINE = DATA_PER_LINE + 1
 export const MAX_RESUME_LINES = 63
 
 /** Why a code cannot be made. Nothing is rounded or left out to make one fit. */
@@ -59,7 +68,6 @@ export type ResumeCode = { ok: true; words: string[]; lines: string[][] } | { ok
 // ---------------------------------------------------------------- the frozen tables
 
 const FICTIONAL: readonly (ExampleId | null)[] = [null, 'dana', 'renee']
-const PERMITTED: readonly PermittedMethod[] = ['cash', 'card', 'either', 'bank', 'otherOrBank', 'unknown']
 const ASSIGNED: readonly AssignedPocket[] = ['cash', 'card', 'bank', 'unassigned']
 const COST_KINDS: readonly CostKind[] = [
   'everyday',
@@ -72,11 +80,7 @@ const COST_KINDS: readonly CostKind[] = [
   'uncertain',
 ]
 const ISSUERS: readonly IssuerRelation[] = ['original', 'other', 'unknown', 'notApplicable']
-const PAY_METHODS: readonly PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
 const TRIS: readonly Tri[] = ['yes', 'no', 'unknown']
-/** Index 0 is "no key". */
-const SOURCES: readonly (IncomeSource | null)[] = [null, 'job', 'socialSecurity', 'unemployment', 'other']
-const REPEATS: readonly (PayRepeat | null)[] = [null, 'once', 'weekly', 'everyTwoWeeks', 'monthly']
 const STATUSES: readonly TimingStatus[] = ['drafted', 'asked', 'refused', 'noAnswer', 'agreedInFull', 'agreedInPart']
 /** Index 3 is "no card", so no access. */
 const CARD_ACCESS: readonly (CardAccess | null)[] = ['available', 'unavailable', 'unknown', null]
@@ -89,7 +93,6 @@ const ACTION_ACCESS: readonly (CardAccess | 'notApplicable')[] = [
 const SUBJECTS: readonly ActionRecord['subject'][] = ['assistance', 'cardBalanceReturn']
 /** Index 0 is "no key". */
 const RESPONSE_KINDS: readonly (ResponseKind | null)[] = [null, 'approved', 'notApproved', 'other']
-const AMOUNT_KINDS: readonly Amount['kind'][] = ['known', 'unknown', 'notEntered', 'notApplicable']
 /** Index 0 is none. The route records of the register, copied on purpose. */
 export const RESUME_ROUTE_IDS: readonly (string | null)[] = [null, 'california', 'somewhere-else']
 /** Index 0 is none. The channel ids of those records, copied on purpose. */
@@ -121,18 +124,48 @@ export const RESUME_NAMES: readonly string[] = [
   'Release card fee',
 ]
 
-/** The five frozen weights: the three data words, the line's place and the number of lines. */
-const DATA_WEIGHTS = [3, 5, 7] as const
+/** The frozen weights: the five data words of a line, the place of the line and the number of data words. All odd. */
+const DATA_WEIGHTS = [3, 5, 7, 9, 11] as const
 const LINE_WEIGHT = 9
 const COUNT_WEIGHT = 13
 
 const EPOCH: LocalDate = '2026-01-01'
 const LONG_DAY_MAX = 8191 // 13 bits, to 2048-06-05
-const SHORT_DAY_MAX = 255 // 8 bits
+const MID_DAY_MAX = 255 // 8 bits
+const MIN_NEAR_BITS = 4
 const MAX_NAME = 60
 const ESCAPE_SYMBOL = 63
 const NAME_ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '
 const MAX_VALUE_BITS = 31
+const TYPED_NAME = 15
+const USUAL_LENGTH = 14
+
+/** What a cost's kind and issuer usually are for each preset name, parallel to RESUME_NAMES. A typed name is everyday and
+ *  not applicable. A cost is "standard" when it has the usual pair, its pocket as the method says and nothing still owed.
+ *  An issuer of null is not assumed, and a standard cost writes it (`writeIssuer`). That is "Credit card minimum", a name
+ *  only the example's fixtures use, with the issuer `original`. Enter stores `unknown` for a card minimum unless the person
+ *  picks an issuer, and the guided start's "Credit card bill" stores `unknown`, so `unknown` is the usual issuer there. */
+const NAME_USUAL: readonly (readonly [CostKind, IssuerRelation | null])[] = [
+  ['everyday', 'notApplicable'], // Food
+  ['everyday', 'notApplicable'], // Bus
+  ['everyday', 'notApplicable'], // Bus or transport
+  ['everyday', 'notApplicable'], // Contact
+  ['voluntaryHousehold', 'notApplicable'], // Family contribution
+  ['everyday', 'notApplicable'], // Essentials
+  ['currentCardMinimum', null], // Credit card minimum
+  ['otherBill', 'notApplicable'], // Rent or housing
+  ['everyday', 'notApplicable'], // Phone
+  ['courtOrdered', 'notApplicable'], // Child support
+  ['collector', 'notApplicable'], // Collection payment
+  ['currentCardMinimum', 'unknown'], // Credit card bill
+  ['otherBill', 'notApplicable'], // Release card fee
+]
+const LONG_PAID: readonly PermittedMethod[] = ['bank', 'otherOrBank', 'unknown']
+const OTHER_METHODS: readonly PayMethod[] = ['cash', 'check', 'directDeposit', 'payCard', 'other']
+/** The kinds of amount that have no number. */
+const OTHER_AMOUNTS: readonly Exclude<Amount['kind'], 'known'>[] = ['unknown', 'notEntered', 'notApplicable']
+const INCOME_SOURCES: readonly IncomeSource[] = ['job', 'socialSecurity', 'unemployment', 'other']
+const INCOME_REPEATS: readonly PayRepeat[] = ['once', 'weekly', 'everyTwoWeeks', 'monthly']
 
 // ---------------------------------------------------------------- bits
 
@@ -149,11 +182,16 @@ class Unreadable extends Error {}
 
 class Writer {
   readonly bits: number[] = []
+  readonly sections: { name: string; at: number }[] = []
   write(value: number, width: number): void {
     for (let place = width - 1; place >= 0; place--) this.bits.push(Math.floor(value / 2 ** place) % 2)
   }
   flag(value: boolean): void {
     this.bits.push(value ? 1 : 0)
+  }
+  /** For the measurements only: where a group of fields starts. */
+  section(name: string): void {
+    this.sections.push({ name, at: this.bits.length })
   }
 }
 
@@ -178,6 +216,9 @@ class Reader {
     return this.bits.length - this.position
   }
 }
+
+/** The plan's first day and the width of a day near it. Both are known before the first day is written or read. */
+type Ctx = { first: LocalDate; near: number }
 
 function bitLength(value: number): number {
   let width = 0
@@ -205,35 +246,75 @@ function readEnum<T>(r: Reader, table: readonly T[], width: number): T {
   return entryOf(table, r.read(width))
 }
 
+/** A value that is the usual one takes one 0 bit; any other is a 1 and then its own bits. */
+function writeOrUsual<T>(w: Writer, value: T, usual: T, writeOther: () => void): void {
+  const isUsual = value === usual
+  w.flag(!isUsual)
+  if (!isUsual) writeOther()
+}
+
 // ---------------------------------------------------------------- numbers, days and lists
 
-/** A whole number of cents: 1 bit for whole dollars or cents, 5 bits for the width of the value, then the value. */
+/** A whole number of 0 to 2^31 - 1: its width in 4 bits (15 means "15 or more", then 5 more bits), then the bits below
+ *  its top bit, which is always 1. */
+function writeNumber(w: Writer, value: number): void {
+  const width = bitLength(value)
+  if (width > MAX_VALUE_BITS) throw new Cannot('tooBig')
+  if (width < 15) {
+    w.write(width, 4)
+  } else {
+    w.write(15, 4)
+    w.write(width, 5)
+  }
+  if (width > 1) w.write(value - 2 ** (width - 1), width - 1)
+}
+
+function readNumber(r: Reader): number {
+  const first = r.read(4)
+  const width = first < 15 ? first : r.read(5)
+  if (first === 15 && width < 15) throw new Unreadable()
+  if (width === 0) return 0
+  if (width === 1) return 1
+  return 2 ** (width - 1) + r.read(width - 1)
+}
+
+/** A whole number of cents: 1 bit for whole dollars or cents, then the number of dollars or cents. */
 function writeCents(w: Writer, cents: number): void {
   if (!Number.isInteger(cents) || cents < 0) throw new Cannot('tooBig')
   const whole = cents % 100 === 0
-  const value = whole ? cents / 100 : cents
-  const width = bitLength(value)
-  if (width > MAX_VALUE_BITS) throw new Cannot('tooBig')
   w.flag(!whole)
-  w.write(width, 5)
-  w.write(value, width)
+  writeNumber(w, whole ? cents / 100 : cents)
 }
 
 function readCents(r: Reader): number {
   const cents = r.flag()
-  const width = r.read(5)
-  const value = r.read(width)
+  const value = readNumber(r)
   return cents ? value : value * 100
 }
 
+/** Known and whole dollars: 0. Known with cents: 10. The rest: 11 and 2 bits. */
 function writeAmount(w: Writer, amount: Amount): void {
-  writeEnum(w, AMOUNT_KINDS, amount.kind, 2)
-  if (amount.kind === 'known') writeCents(w, amount.cents)
+  if (amount.kind === 'known') {
+    if (!Number.isInteger(amount.cents) || amount.cents < 0) throw new Cannot('tooBig')
+    if (amount.cents % 100 === 0) {
+      w.flag(false)
+      writeNumber(w, amount.cents / 100)
+      return
+    }
+    w.flag(true)
+    w.flag(false)
+    writeNumber(w, amount.cents)
+    return
+  }
+  w.flag(true)
+  w.flag(true)
+  w.write(indexIn(OTHER_AMOUNTS, amount.kind), 2)
 }
 
 function readAmount(r: Reader): Amount {
-  const kind = readEnum(r, AMOUNT_KINDS, 2)
-  return kind === 'known' ? { kind, cents: readCents(r) } : { kind }
+  if (!r.flag()) return { kind: 'known', cents: readNumber(r) * 100 }
+  if (!r.flag()) return { kind: 'known', cents: readNumber(r) }
+  return { kind: entryOf(OTHER_AMOUNTS, r.read(2)) }
 }
 
 /** A count: 2 bits, and 3 means "3 or more" with 6 more bits for the number past 3. */
@@ -252,6 +333,22 @@ function readCount(r: Reader): number {
   return count < 3 ? count : 3 + r.read(6)
 }
 
+/** The count of costs: 4 bits, and 15 means "15 or more" with 8 more bits for the number past 15. */
+function writeBigCount(w: Writer, count: number): void {
+  if (count < 15) {
+    w.write(count, 4)
+    return
+  }
+  if (count - 15 > 255) throw new Cannot('tooBig')
+  w.write(15, 4)
+  w.write(count - 15, 8)
+}
+
+function readBigCount(r: Reader): number {
+  const count = r.read(4)
+  return count < 15 ? count : 15 + r.read(8)
+}
+
 function longDay(date: LocalDate): number {
   if (!isLocalDate(date)) throw new Cannot('dateOutOfRange')
   const days = daysBetween(EPOCH, date)
@@ -259,41 +356,48 @@ function longDay(date: LocalDate): number {
   return days
 }
 
-/** A day: 1 bit, then 8 bits of days from the plan's first day, or 13 bits of days from 2026-01-01. */
-function writeDay(w: Writer, date: LocalDate, first: LocalDate): void {
+/** A day. 0 and then `near` bits of days from the plan's first day (plans of up to 16 days or more, so every day of the plan);
+ *  10 and then 8 bits of days from the first day; 11 and then 13 bits of days from 2026-01-01. */
+function writeDay(w: Writer, date: LocalDate, c: Ctx): void {
   if (!isLocalDate(date)) throw new Cannot('dateOutOfRange')
-  const offset = daysBetween(first, date)
-  if (offset >= 0 && offset <= SHORT_DAY_MAX) {
+  const offset = daysBetween(c.first, date)
+  if (offset >= 0 && offset < 2 ** c.near) {
     w.flag(false)
+    w.write(offset, c.near)
+    return
+  }
+  if (offset >= 0 && offset <= MID_DAY_MAX) {
+    w.write(2, 2)
     w.write(offset, 8)
     return
   }
-  w.flag(true)
+  w.write(3, 2)
   w.write(longDay(date), 13)
 }
 
-function readDay(r: Reader, first: LocalDate): LocalDate {
-  return r.flag() ? addDays(EPOCH, r.read(13)) : addDays(first, r.read(8))
+function readDay(r: Reader, c: Ctx): LocalDate {
+  if (!r.flag()) return addDays(c.first, r.read(c.near))
+  return r.flag() ? addDays(EPOCH, r.read(13)) : addDays(c.first, r.read(8))
 }
 
-function writeDateValue(w: Writer, value: DateValue, first: LocalDate): void {
+function writeDateValue(w: Writer, value: DateValue, c: Ctx): void {
   w.flag(value.kind === 'known')
-  if (value.kind === 'known') writeDay(w, value.date, first)
+  if (value.kind === 'known') writeDay(w, value.date, c)
 }
 
-function readDateValue(r: Reader, first: LocalDate): DateValue {
-  return r.flag() ? { kind: 'known', date: readDay(r, first) } : { kind: 'unknown' }
+function readDateValue(r: Reader, c: Ctx): DateValue {
+  return r.flag() ? { kind: 'known', date: readDay(r, c) } : { kind: 'unknown' }
 }
 
+/** A preset name is its 4-bit number. A typed name is 15, its length and its letters. */
 function writeName(w: Writer, name: string): void {
   const preset = RESUME_NAMES.indexOf(name)
   if (preset >= 0) {
-    w.flag(false)
     w.write(preset, 4)
     return
   }
   if (name.length > MAX_NAME) throw new Cannot('tooBig')
-  w.flag(true)
+  w.write(TYPED_NAME, 4)
   w.write(name.length, 6)
   for (let at = 0; at < name.length; at++) {
     const symbol = NAME_ALPHABET.indexOf(name.charAt(at))
@@ -307,7 +411,8 @@ function writeName(w: Writer, name: string): void {
 }
 
 function readName(r: Reader): string {
-  if (!r.flag()) return entryOf(RESUME_NAMES, r.read(4))
+  const code = r.read(4)
+  if (code !== TYPED_NAME) return entryOf(RESUME_NAMES, code)
   const length = r.read(6)
   if (length > MAX_NAME) throw new Unreadable()
   let name = ''
@@ -318,6 +423,10 @@ function readName(r: Reader): string {
   return name
 }
 
+function dayOfMonthOf(date: LocalDate): number {
+  return Number(date.slice(8, 10))
+}
+
 // ---------------------------------------------------------------- the values
 
 /** What "as the method says" means for a cost's pocket. */
@@ -326,34 +435,44 @@ function assignedByMethod(permitted: PermittedMethod): AssignedPocket {
   return 'unassigned'
 }
 
-function writeFact(w: Writer, fact: ReportedFact, first: LocalDate): void {
+function writeFact(w: Writer, fact: ReportedFact, c: Ctx): void {
   w.flag(fact.reported)
-  writeDateValue(w, fact.on, first)
+  writeDateValue(w, fact.on, c)
 }
 
-function readFact(r: Reader, first: LocalDate): ReportedFact {
+function readFact(r: Reader, c: Ctx): ReportedFact {
   const reported = r.flag()
-  return { reported, on: readDateValue(r, first) }
+  return { reported, on: readDateValue(r, c) }
 }
 
-function writeIncome(w: Writer, income: IncomeExpectation, first: LocalDate): void {
+/** Not given: 0. Given: 1 and 2 bits. */
+function writeOptional<T>(w: Writer, table: readonly T[], value: T | null): void {
+  w.flag(value !== null)
+  if (value !== null) writeEnum(w, table, value, 2)
+}
+
+function readOptional<T>(r: Reader, table: readonly T[]): T | null {
+  return r.flag() ? readEnum(r, table, 2) : null
+}
+
+function writeIncome(w: Writer, income: IncomeExpectation, c: Ctx): void {
   writeAmount(w, income.amount)
-  writeDateValue(w, income.expectedOn, first)
-  writeDateValue(w, income.usableOn, first)
-  writeEnum(w, PAY_METHODS, income.method, 3)
-  writeEnum(w, TRIS, income.confirmed, 2)
-  writeEnum(w, SOURCES, income.source ?? null, 3)
-  writeEnum(w, REPEATS, income.repeats ?? null, 3)
+  writeDateValue(w, income.expectedOn, c)
+  writeDateValue(w, income.usableOn, c)
+  writeOrUsual(w, income.method, 'unknown', () => writeEnum(w, OTHER_METHODS, income.method, 3))
+  writeOrUsual(w, income.confirmed, 'unknown', () => w.flag(income.confirmed === 'no'))
+  writeOptional(w, INCOME_SOURCES, income.source ?? null)
+  writeOptional(w, INCOME_REPEATS, income.repeats ?? null)
 }
 
-function readIncome(r: Reader, first: LocalDate): IncomeExpectation {
+function readIncome(r: Reader, c: Ctx): IncomeExpectation {
   const amount = readAmount(r)
-  const expectedOn = readDateValue(r, first)
-  const usableOn = readDateValue(r, first)
-  const method = readEnum(r, PAY_METHODS, 3)
-  const confirmed = readEnum(r, TRIS, 2)
-  const source = readEnum(r, SOURCES, 3)
-  const repeats = readEnum(r, REPEATS, 3)
+  const expectedOn = readDateValue(r, c)
+  const usableOn = readDateValue(r, c)
+  const method: PayMethod = r.flag() ? readEnum(r, OTHER_METHODS, 3) : 'unknown'
+  const confirmed: Tri = r.flag() ? (r.flag() ? 'no' : 'yes') : 'unknown'
+  const source = readOptional(r, INCOME_SOURCES)
+  const repeats = readOptional(r, INCOME_REPEATS)
   return {
     amount,
     expectedOn,
@@ -365,36 +484,45 @@ function readIncome(r: Reader, first: LocalDate): IncomeExpectation {
   }
 }
 
-function writeSchedule(w: Writer, schedule: ReturnSchedule, first: LocalDate): void {
+/** Daily for the whole plan: 0. Once: 10 and the day. The rest: 11 and 2 bits (no date, daily from a day, monthly). */
+function writeSchedule(w: Writer, schedule: ReturnSchedule, c: Ctx): void {
   switch (schedule.kind) {
     case 'once':
-      w.write(0, 2)
-      writeDay(w, schedule.on, first)
+      w.write(2, 2)
+      writeDay(w, schedule.on, c)
       return
     case 'noDate':
-      w.write(1, 2)
+      w.write(3, 2)
+      w.write(0, 2)
       return
     case 'daily': {
-      w.write(2, 2)
-      const wholePlan = schedule.first === first && schedule.last.kind === 'planEnd'
-      w.flag(wholePlan)
-      if (wholePlan) return
-      writeDay(w, schedule.first, first)
+      if (schedule.first === c.first && schedule.last.kind === 'planEnd') {
+        w.flag(false)
+        return
+      }
+      w.write(3, 2)
+      w.write(1, 2)
+      writeDay(w, schedule.first, c)
       w.flag(schedule.last.kind === 'date')
-      if (schedule.last.kind === 'date') writeDay(w, schedule.last.date, first)
+      if (schedule.last.kind === 'date') writeDay(w, schedule.last.date, c)
       return
     }
     case 'monthly': {
       w.write(3, 2)
-      writeDay(w, schedule.first, first)
+      w.write(2, 2)
+      writeDay(w, schedule.first, c)
       w.flag(schedule.last !== undefined)
-      if (schedule.last !== undefined) writeDay(w, schedule.last, first)
+      if (schedule.last !== undefined) writeDay(w, schedule.last, c)
       const day = schedule.dayOfMonth
-      w.flag(day !== undefined)
-      if (day !== undefined) {
-        if (!Number.isInteger(day) || day < 1 || day > 31) throw new Cannot('tooBig')
-        w.write(day, 5)
+      if (day === undefined) {
+        w.flag(false)
+        return
       }
+      if (!Number.isInteger(day) || day < 1 || day > 31) throw new Cannot('tooBig')
+      w.flag(true)
+      const same = day === dayOfMonthOf(schedule.first)
+      w.flag(!same)
+      if (!same) w.write(day, 5)
       return
     }
     default:
@@ -402,20 +530,21 @@ function writeSchedule(w: Writer, schedule: ReturnSchedule, first: LocalDate): v
   }
 }
 
-function readSchedule(r: Reader, first: LocalDate): ReturnSchedule {
+function readSchedule(r: Reader, c: Ctx): ReturnSchedule {
+  if (!r.flag()) return { kind: 'daily', first: c.first, last: { kind: 'planEnd' } }
+  if (!r.flag()) return { kind: 'once', on: readDay(r, c) }
   const kind = r.read(2)
-  if (kind === 0) return { kind: 'once', on: readDay(r, first) }
-  if (kind === 1) return { kind: 'noDate' }
-  if (kind === 2) {
-    if (r.flag()) return { kind: 'daily', first, last: { kind: 'planEnd' } }
-    const start = readDay(r, first)
+  if (kind === 0) return { kind: 'noDate' }
+  if (kind === 1) {
+    const start = readDay(r, c)
     return r.flag()
-      ? { kind: 'daily', first: start, last: { kind: 'date', date: readDay(r, first) } }
+      ? { kind: 'daily', first: start, last: { kind: 'date', date: readDay(r, c) } }
       : { kind: 'daily', first: start, last: { kind: 'planEnd' } }
   }
-  const start = readDay(r, first)
-  const last = r.flag() ? readDay(r, first) : undefined
-  const dayOfMonth = r.flag() ? r.read(5) : undefined
+  if (kind === 3) throw new Unreadable()
+  const start = readDay(r, c)
+  const last = r.flag() ? readDay(r, c) : undefined
+  const dayOfMonth = r.flag() ? (r.flag() ? r.read(5) : dayOfMonthOf(start)) : undefined
   return {
     kind: 'monthly',
     first: start,
@@ -424,35 +553,85 @@ function readSchedule(r: Reader, first: LocalDate): ReturnSchedule {
   }
 }
 
-function writeCost(w: Writer, cost: ReturnCost, first: LocalDate): void {
+/** Cash: 0. Either: 10. Card: 110. Bank, other or bank, unknown: 111 and 2 bits. */
+function writePaidBy(w: Writer, permitted: PermittedMethod): void {
+  if (permitted === 'cash') return w.flag(false)
+  w.flag(true)
+  if (permitted === 'either') return w.flag(false)
+  w.flag(true)
+  if (permitted === 'card') return w.flag(false)
+  w.flag(true)
+  writeEnum(w, LONG_PAID, permitted, 2)
+}
+
+function readPaidBy(r: Reader): PermittedMethod {
+  if (!r.flag()) return 'cash'
+  if (!r.flag()) return 'either'
+  if (!r.flag()) return 'card'
+  return readEnum(r, LONG_PAID, 2)
+}
+
+function usualOf(name: string): readonly [CostKind, IssuerRelation | null] {
+  const preset = RESUME_NAMES.indexOf(name)
+  return NAME_USUAL[preset] ?? ['everyday', 'notApplicable']
+}
+
+/** The issuers of a card minimum, which is the only kind of cost that has one. */
+const CARD_ISSUERS: readonly IssuerRelation[] = ['unknown', 'original', 'other']
+
+/** Unknown: 0. Original: 10. Other: 11. */
+function writeIssuer(w: Writer, issuer: IssuerRelation): void {
+  w.flag(issuer !== 'unknown')
+  if (issuer !== 'unknown') w.flag(issuer === 'other')
+}
+
+function readIssuer(r: Reader): IssuerRelation {
+  if (!r.flag()) return 'unknown'
+  return r.flag() ? 'other' : 'original'
+}
+
+function writeCost(w: Writer, cost: ReturnCost, c: Ctx): void {
   writeName(w, cost.label)
   writeAmount(w, cost.amount)
-  writeSchedule(w, cost.schedule, first)
-  writeEnum(w, PERMITTED, cost.permitted, 3)
+  writeSchedule(w, cost.schedule, c)
+  writePaidBy(w, cost.permitted)
+  const owed = cost.stillOwed ?? []
+  const [kind, issuer] = usualOf(cost.label)
   const byMethod = cost.assigned === assignedByMethod(cost.permitted)
+  const issuerFits = issuer === null ? CARD_ISSUERS.includes(cost.issuer) : cost.issuer === issuer
+  const standard = byMethod && cost.kind === kind && issuerFits && owed.length === 0
+  w.flag(standard)
+  if (standard) {
+    if (issuer === null) writeIssuer(w, cost.issuer)
+    return
+  }
   w.flag(byMethod)
   if (!byMethod) writeEnum(w, ASSIGNED, cost.assigned, 2)
   writeEnum(w, COST_KINDS, cost.kind, 3)
   writeEnum(w, ISSUERS, cost.issuer, 2)
-  const owed = cost.stillOwed ?? []
   writeCount(w, owed.length)
   for (const entry of owed) {
-    writeDay(w, entry.date, first)
-    writeDay(w, entry.on, first)
+    writeDay(w, entry.date, c)
+    writeDay(w, entry.on, c)
   }
 }
 
-function readCost(r: Reader, first: LocalDate, line: number): ReturnCost {
+function readCost(r: Reader, c: Ctx, line: number): ReturnCost {
   const label = readName(r)
   const amount = readAmount(r)
-  const schedule = readSchedule(r, first)
-  const permitted = readEnum(r, PERMITTED, 3)
+  const schedule = readSchedule(r, c)
+  const permitted = readPaidBy(r)
+  if (r.flag()) {
+    const [kind, usual] = usualOf(label)
+    const issuer = usual ?? readIssuer(r)
+    return { line, label, amount, schedule, permitted, assigned: assignedByMethod(permitted), kind, issuer }
+  }
   const assigned = r.flag() ? assignedByMethod(permitted) : readEnum(r, ASSIGNED, 2)
   const kind = readEnum(r, COST_KINDS, 3)
   const issuer = readEnum(r, ISSUERS, 2)
   const count = readCount(r)
   const owed: StillOwed[] = []
-  for (let at = 0; at < count; at++) owed.push({ date: readDay(r, first), on: readDay(r, first) })
+  for (let at = 0; at < count; at++) owed.push({ date: readDay(r, c), on: readDay(r, c) })
   return {
     line,
     label,
@@ -466,60 +645,59 @@ function readCost(r: Reader, first: LocalDate, line: number): ReturnCost {
   }
 }
 
-function writeRequest(w: Writer, request: ReturnTimingRequest, first: LocalDate): void {
+function writeRequest(w: Writer, request: ReturnTimingRequest, c: Ctx): void {
   if (!Number.isInteger(request.line) || request.line < 0 || request.line > 127) throw new Cannot('tooBig')
   w.write(request.line, 7)
   writeEnum(w, STATUSES, request.status, 3)
   writeCount(w, request.proposed.length)
   for (const installment of request.proposed) {
-    writeDay(w, installment.on, first)
+    writeDay(w, installment.on, c)
     writeCents(w, installment.cents)
   }
   writeCount(w, request.inEffect.length)
   for (const installment of request.inEffect) {
-    writeDay(w, installment.on, first)
+    writeDay(w, installment.on, c)
     writeCents(w, installment.cents)
     w.flag(installment.paid)
   }
 }
 
-function readRequest(r: Reader, first: LocalDate): ReturnTimingRequest {
+function readRequest(r: Reader, c: Ctx): ReturnTimingRequest {
   const line = r.read(7)
   const status = readEnum(r, STATUSES, 3)
   const proposed: Installment[] = []
   const proposedCount = readCount(r)
-  for (let at = 0; at < proposedCount; at++) proposed.push({ on: readDay(r, first), cents: readCents(r) })
+  for (let at = 0; at < proposedCount; at++) proposed.push({ on: readDay(r, c), cents: readCents(r) })
   const inEffect: ReturnTimingRequest['inEffect'] = []
   const effectiveCount = readCount(r)
-  for (let at = 0; at < effectiveCount; at++)
-    inEffect.push({ on: readDay(r, first), cents: readCents(r), paid: r.flag() })
+  for (let at = 0; at < effectiveCount; at++) inEffect.push({ on: readDay(r, c), cents: readCents(r), paid: r.flag() })
   return { line, status, proposed, inEffect }
 }
 
-function writeAction(w: Writer, action: ReturnAction, first: LocalDate): void {
+function writeAction(w: Writer, action: ReturnAction, c: Ctx): void {
   writeEnum(w, SUBJECTS, action.subject, 1)
   writeEnum(w, RESUME_ROUTE_IDS, action.routeId, 2)
   writeEnum(w, RESUME_CHANNEL_IDS, action.channel, 3)
-  writeFact(w, action.started, first)
-  writeFact(w, action.submitted, first)
+  writeFact(w, action.started, c)
+  writeFact(w, action.submitted, c)
   w.flag(action.evidenceHeld)
-  writeFact(w, action.verificationRequested, first)
-  writeFact(w, action.response, first)
+  writeFact(w, action.verificationRequested, c)
+  writeFact(w, action.response, c)
   writeEnum(w, RESPONSE_KINDS, action.responseKind ?? null, 2)
   writeEnum(w, TRIS, action.issued, 2)
   writeEnum(w, TRIS, action.usable, 2)
   writeEnum(w, ACTION_ACCESS, action.access, 2)
 }
 
-function readAction(r: Reader, first: LocalDate, line: number): ReturnAction {
+function readAction(r: Reader, c: Ctx, line: number): ReturnAction {
   const subject = readEnum(r, SUBJECTS, 1)
   const routeId = readEnum(r, RESUME_ROUTE_IDS, 2)
   const channel = readEnum(r, RESUME_CHANNEL_IDS, 3)
-  const started = readFact(r, first)
-  const submitted = readFact(r, first)
+  const started = readFact(r, c)
+  const submitted = readFact(r, c)
   const evidenceHeld = r.flag()
-  const verificationRequested = readFact(r, first)
-  const response = readFact(r, first)
+  const verificationRequested = readFact(r, c)
+  const response = readFact(r, c)
   const responseKind = readEnum(r, RESPONSE_KINDS, 2)
   const issued = readEnum(r, TRIS, 2)
   const usable = readEnum(r, TRIS, 2)
@@ -562,63 +740,93 @@ function readBank(r: Reader): BankFunds | undefined {
   return bank.checking === undefined && bank.savings === undefined ? undefined : bank
 }
 
+/** The width of a day near the first day: at least 4 bits (16 days), and the whole plan when it is longer. */
+function nearBitsOf(planLength: number): number {
+  return Math.max(MIN_NEAR_BITS, bitLength(planLength - 1))
+}
+
 function writeValues(w: Writer, values: ReturnValues, fictional: ExampleId | null): void {
+  w.section('mark')
   writeEnum(w, FICTIONAL, fictional, 2)
+  w.section('planStart+length')
   const first = values.planStart
   w.write(longDay(first), 13)
   if (!Number.isInteger(values.planLength) || values.planLength < 1 || values.planLength > 256)
     throw new Cannot('tooBig')
-  w.write(values.planLength - 1, 8)
-  writeDay(w, values.countedOn, first)
+  const usualLength = values.planLength === USUAL_LENGTH
+  w.flag(!usualLength)
+  if (!usualLength) w.write(values.planLength - 1, 8)
+  const c: Ctx = { first, near: nearBitsOf(values.planLength) }
+  w.section('countedOn')
+  const onFirst = values.countedOn === first
+  w.flag(!onFirst)
+  if (!onFirst) writeDay(w, values.countedOn, c)
+  w.section('cash')
   writeAmount(w, values.cash)
+  w.section('card')
   writeAmount(w, values.card)
   if (values.card.kind === 'notApplicable') {
     if (values.cardAccess !== null) throw new Cannot('unknownId')
   } else {
     writeEnum(w, CARD_ACCESS, values.cardAccess, 2)
   }
+  w.section('incomes')
+  const incomes = values.income === null ? [] : [values.income, ...(values.moreIncome ?? [])]
+  writeCount(w, incomes.length)
+  for (const income of incomes) writeIncome(w, income, c)
+  w.section('costs')
+  writeBigCount(w, values.costs.length)
+  for (const cost of values.costs) writeCost(w, cost, c)
+  w.section('extras')
+  const requests = values.timingRequests ?? []
+  const actions = values.actionSummaries ?? []
+  const anyBank = values.bank?.checking !== undefined || values.bank?.savings !== undefined
+  const extras = anyBank || values.withdrawals.length > 0 || requests.length > 0 || actions.length > 0
+  w.flag(extras)
+  if (!extras) return
   writeBank(w, values.bank)
   writeCount(w, values.withdrawals.length)
   for (const withdrawal of values.withdrawals) {
-    writeDay(w, withdrawal.on, first)
+    writeDay(w, withdrawal.on, c)
     writeCents(w, withdrawal.cashReceived)
     writeAmount(w, withdrawal.fee)
   }
-  const incomes = values.income === null ? [] : [values.income, ...(values.moreIncome ?? [])]
-  writeCount(w, incomes.length)
-  for (const income of incomes) writeIncome(w, income, first)
-  writeCount(w, values.costs.length)
-  for (const cost of values.costs) writeCost(w, cost, first)
-  const requests = values.timingRequests ?? []
   writeCount(w, requests.length)
-  for (const request of requests) writeRequest(w, request, first)
-  const actions = values.actionSummaries ?? []
+  for (const request of requests) writeRequest(w, request, c)
   writeCount(w, actions.length)
-  for (const action of actions) writeAction(w, action, first)
+  for (const action of actions) writeAction(w, action, c)
 }
 
+/** What is left after the values is the zero padding: fewer than a data word of bits, and every one zero. */
 function readValues(r: Reader): { values: ReturnValues; fictional: ExampleId | null } {
   const fictional = readEnum(r, FICTIONAL, 2)
   const planStart = addDays(EPOCH, r.read(13))
-  const planLength = r.read(8) + 1
-  const countedOn = readDay(r, planStart)
+  const planLength = r.flag() ? r.read(8) + 1 : USUAL_LENGTH
+  const c: Ctx = { first: planStart, near: nearBitsOf(planLength) }
+  const countedOn = r.flag() ? readDay(r, c) : planStart
   const cash = readAmount(r)
   const card = readAmount(r)
   const cardAccess = card.kind === 'notApplicable' ? null : readEnum(r, CARD_ACCESS, 2)
-  const bank = readBank(r)
-  const withdrawals: ReturnWithdrawal[] = []
-  const withdrawalCount = readCount(r)
-  for (let at = 0; at < withdrawalCount; at++)
-    withdrawals.push({ on: readDay(r, planStart), cashReceived: readCents(r), fee: readAmount(r) })
   const incomes: IncomeExpectation[] = []
   const incomeCount = readCount(r)
-  for (let at = 0; at < incomeCount; at++) incomes.push(readIncome(r, planStart))
+  for (let at = 0; at < incomeCount; at++) incomes.push(readIncome(r, c))
   const costs: ReturnCost[] = []
-  const costCount = readCount(r)
-  for (let at = 0; at < costCount; at++) costs.push(readCost(r, planStart, 9 + at))
+  const costCount = readBigCount(r)
+  for (let at = 0; at < costCount; at++) costs.push(readCost(r, c, 9 + at))
+  let bank: BankFunds | undefined
+  const withdrawals: ReturnWithdrawal[] = []
   const requests: ReturnTimingRequest[] = []
-  const requestCount = readCount(r)
-  for (let at = 0; at < requestCount; at++) requests.push(readRequest(r, planStart))
+  const actions: ReturnAction[] = []
+  let actionCount = 0
+  if (r.flag()) {
+    bank = readBank(r)
+    const withdrawalCount = readCount(r)
+    for (let at = 0; at < withdrawalCount; at++)
+      withdrawals.push({ on: readDay(r, c), cashReceived: readCents(r), fee: readAmount(r) })
+    const requestCount = readCount(r)
+    for (let at = 0; at < requestCount; at++) requests.push(readRequest(r, c))
+    actionCount = readCount(r)
+  }
   const base: ReturnValues = {
     planStart,
     planLength,
@@ -634,13 +842,10 @@ function readValues(r: Reader): { values: ReturnValues; fictional: ExampleId | n
     ...(requests.length > 0 ? { timingRequests: requests } : {}),
     ...(bank === undefined ? {} : { bank }),
   }
-  const actionCount = readCount(r)
-  const actions: ReturnAction[] = []
   const firstLine = returnLineNumbers(base).next
-  for (let at = 0; at < actionCount; at++) actions.push(readAction(r, planStart, firstLine + at))
+  for (let at = 0; at < actionCount; at++) actions.push(readAction(r, c, firstLine + at))
   const values = actions.length > 0 ? { ...base, actionSummaries: actions } : base
-  // What is left is padding: fewer than a line of data bits, and every one zero.
-  if (r.rest >= 30) throw new Unreadable()
+  if (r.rest >= 10) throw new Unreadable()
   while (r.rest > 0) if (r.read(1) !== 0) throw new Unreadable()
   return { values, fictional }
 }
@@ -656,31 +861,45 @@ export function resumeWord(number: number): string {
   return RESUME_WORDS[number] ?? ''
 }
 
-/** The check word of line `line` (counting from 1) of a code of `lines` lines. */
-export function checkWordOf(data: readonly [number, number, number], line: number, lines: number): number {
-  const sum =
-    data[0] * DATA_WEIGHTS[0] +
-    data[1] * DATA_WEIGHTS[1] +
-    data[2] * DATA_WEIGHTS[2] +
-    line * LINE_WEIGHT +
-    (line >= 2 ? lines * COUNT_WEIGHT : 0)
+/** The check word of line `line` (counting from 1) over the line's data words, in a code of `dataWords` data words. */
+export function checkWordOf(data: readonly number[], line: number, dataWords: number): number {
+  let sum = line * LINE_WEIGHT + (line >= 2 ? dataWords * COUNT_WEIGHT : 0)
+  data.forEach((word, place) => {
+    sum += word * (DATA_WEIGHTS[place] ?? 0)
+  })
   return sum % 1024
 }
 
-/** True when the four numbers at line `line` (from 1) of `numbers` are a line that checks. The numbers must reach that line. */
-export function lineChecks(numbers: readonly number[], line: number, lines: number): boolean {
+/** True when line `line` (from 1) of `numbers`, which has `data` data words, is a line that checks, in a code of `dataWords`
+ *  data words (0 for line 1, which has no term for it). The numbers must reach the line's check word. */
+export function lineChecks(numbers: readonly number[], line: number, dataWords: number, data: number): boolean {
   const at = (line - 1) * WORDS_PER_LINE
-  const [a, b, c, check] = numbers.slice(at, at + WORDS_PER_LINE)
-  if (a === undefined || b === undefined || c === undefined || check === undefined) return false
-  return checkWordOf([a, b, c], line, lines) === check
+  const own = numbers.slice(at, at + data)
+  const check = numbers[at + data]
+  if (own.length < data || check === undefined) return false
+  return checkWordOf(own, line, dataWords) === check
 }
 
-/** The version and the number of lines in word 1. */
-export function headerOf(word: number): { version: number; lines: number } {
-  return { version: Math.floor(word / 64), lines: word % 64 }
+/** The version and the data words in word 1. A count of 63 means "63 or more": see `dataWordsOf`. */
+export function headerOf(word: number): { version: number; count: number } {
+  return { version: Math.floor(word / 64), count: word % 64 }
 }
 
-/** The words of the lines, four to a line. */
+/** The number of data words the first words of a code say it has: word 1's 6 bits, and the 8 bits of word 2 after them when
+ *  word 1 says 63. */
+export function dataWordsOf(numbers: readonly number[]): number {
+  const { count } = headerOf(numbers[0] ?? 0)
+  return count < 63 ? count : 63 + Math.floor((numbers[1] ?? 0) / 4)
+}
+
+/** The shape of a code of `dataWords` data words: its lines, and the data words and words of its last line. */
+export function shapeOf(dataWords: number): { lines: number; lastData: number; lastWords: number } {
+  const lines = Math.max(1, Math.ceil(dataWords / DATA_PER_LINE))
+  const lastData = dataWords - (lines - 1) * DATA_PER_LINE
+  return { lines, lastData, lastWords: lastData + 1 }
+}
+
+/** The words of the lines, six to a line, the last line holding the rest. */
 export function resumeLines(words: readonly string[]): string[][] {
   const lines: string[][] = []
   for (let at = 0; at < words.length; at += WORDS_PER_LINE) lines.push(words.slice(at, at + WORDS_PER_LINE))
@@ -688,25 +907,27 @@ export function resumeLines(words: readonly string[]): string[][] {
 }
 
 /** The data bits of all the lines, most significant bit first: word 1's header, then the mark, the values and the zero
- *  padding. The length is a whole number of lines of 30 bits. */
+ *  padding. Only the data words are read, the check words are not. */
 export function resumeStream(words: readonly string[]): number[] {
+  const numbers = words.map((word) => resumeWordNumber(word) ?? 0)
   const stream = new Writer()
-  for (let line = 0; line * WORDS_PER_LINE < words.length; line++) {
-    for (let place = 0; place < 3; place++)
-      stream.write(resumeWordNumber(words[line * WORDS_PER_LINE + place] ?? '') ?? 0, 10)
+  const data = dataWordsOf(numbers)
+  for (let place = 0; place < data; place++) {
+    const line = Math.floor(place / DATA_PER_LINE)
+    stream.write(numbers[line * WORDS_PER_LINE + (place % DATA_PER_LINE)] ?? 0, 10)
   }
   return stream.bits
 }
 
-/** The words of a stream of data bits (a whole number of lines of 30 bits, header included), with each line's check word. */
+/** The words of a stream of data bits (header included, a whole number of data words), with each line's check word. */
 export function wordsOfStream(stream: readonly number[]): string[] {
-  const lines = stream.length / 30
+  const data: number[] = []
+  for (let at = 0; at < stream.length; at += 10) data.push(new Reader(stream, at).read(10))
+  const { lines } = shapeOf(data.length)
   const numbers: number[] = []
   for (let line = 1; line <= lines; line++) {
-    const data: number[] = []
-    for (let place = 0; place < 3; place++) data.push(new Reader(stream, ((line - 1) * 3 + place) * 10).read(10))
-    const [a = 0, b = 0, c = 0] = data
-    numbers.push(a, b, c, checkWordOf([a, b, c], line, lines))
+    const own = data.slice((line - 1) * DATA_PER_LINE, line * DATA_PER_LINE)
+    numbers.push(...own, checkWordOf(own, line, data.length))
   }
   return numbers.map(resumeWord)
 }
@@ -723,18 +944,31 @@ export function resumeBody(values: ReturnValues, fictional: ExampleId | null): n
   }
 }
 
+/** The shape of the code of a body of `bodyBits` bits: the data words and the bits of the header (10, or 18 when the data
+ *  words are 63 or more). */
+export function frameOf(bodyBits: number): { data: number; header: number } {
+  let header = 10
+  let data = Math.max(DATA_PER_LINE, Math.ceil((header + bodyBits) / 10))
+  if (data >= 63) {
+    header = 18
+    data = Math.max(63, Math.ceil((header + bodyBits) / 10))
+  }
+  return { data, header }
+}
+
 /** Makes the code of the values, or says why it cannot be made. `fictional` is the example the numbers belong to, if any. */
 export function encodeResume(values: ReturnValues, fictional: ExampleId | null): ResumeCode {
   try {
     const body = new Writer()
     writeValues(body, values, fictional)
-    const lines = Math.ceil((10 + body.bits.length) / 30)
-    if (lines > MAX_RESUME_LINES) return { ok: false, reason: 'tooBig' }
+    const frame = frameOf(body.bits.length)
+    if (shapeOf(frame.data).lines > MAX_RESUME_LINES || frame.data - 63 > 255) return { ok: false, reason: 'tooBig' }
     const stream = new Writer()
     stream.write(RESUME_VERSION, 4)
-    stream.write(lines, 6)
+    stream.write(Math.min(frame.data, 63), 6)
+    if (frame.header === 18) stream.write(frame.data - 63, 8)
     stream.bits.push(...body.bits)
-    while (stream.bits.length < lines * 30) stream.bits.push(0)
+    while (stream.bits.length < frame.data * 10) stream.bits.push(0)
     const words = wordsOfStream(stream.bits)
     return { ok: true, words, lines: resumeLines(words) }
   } catch (error) {
@@ -747,44 +981,56 @@ export function encodeResume(values: ReturnValues, fictional: ExampleId | null):
  *  version, the number of lines against the words, each line, then the numbers inside. A later version may have another
  *  structure, so nothing past the version is judged for one. Every number must be on the list. */
 export type Judgement =
+  /** Fewer than the six words of line 1. */
   | { kind: 'short'; have: number }
   | { kind: 'firstLine' }
   | { kind: 'earlier' }
   | { kind: 'later' }
-  /** Every line matches and the numbers cannot be read. Also a code that says it has no lines. */
+  /** Every line matches and the numbers cannot be read. Also a code that says it has too few data words for a line. */
   | { kind: 'unreadable' }
   | { kind: 'more'; total: number }
   /** `have` is the number of lines typed, a short last line counted. `from` is the first line to look at. */
   | { kind: 'fewer'; total: number; have: number; from: number }
-  | { kind: 'shortLine'; line: number; have: number }
+  /** Line `line` is not finished: it has `have` of the `need` words that line has. */
+  | { kind: 'shortLine'; line: number; have: number; need: number }
   | { kind: 'lines'; bad: number[] }
   | { kind: 'read'; values: ReturnValues; fictional: ExampleId | null }
 
 export function judgeNumbers(numbers: readonly number[]): Judgement {
   const total = numbers.length
+  const { version, count } = headerOf(numbers[0] ?? 0)
   if (total < WORDS_PER_LINE) return { kind: 'short', have: total }
-  const { version, lines } = headerOf(numbers[0] ?? 0)
-  if (!lineChecks(numbers, 1, lines)) return { kind: 'firstLine' }
+  if (!lineChecks(numbers, 1, 0, DATA_PER_LINE)) return { kind: 'firstLine' }
   if (version < RESUME_VERSION) return { kind: 'earlier' }
   if (version > RESUME_VERSION) return { kind: 'later' }
-  if (lines === 0) return { kind: 'unreadable' }
-  const expected = lines * WORDS_PER_LINE
+  if (count < DATA_PER_LINE) return { kind: 'unreadable' }
+  const data = dataWordsOf(numbers)
+  const { lines, lastData } = shapeOf(data)
+  if (lines > MAX_RESUME_LINES) return { kind: 'unreadable' }
+  const dataOf = (line: number): number => (line < lines ? DATA_PER_LINE : lastData)
+  const start = (line: number): number => (line - 1) * WORDS_PER_LINE
+  const expected = start(lines) + dataOf(lines) + 1
   if (total > expected) return { kind: 'more', total: lines }
-  const whole = Math.floor(total / WORDS_PER_LINE)
+  let whole = 0
   const bad: number[] = []
-  for (let line = 1; line <= whole; line++) if (!lineChecks(numbers, line, lines)) bad.push(line)
+  for (let line = 1; line <= lines; line++) {
+    if (start(line) + dataOf(line) + 1 > total) break
+    whole = line
+    if (!lineChecks(numbers, line, data, dataOf(line))) bad.push(line)
+  }
   if (total < expected) {
-    if (total % WORDS_PER_LINE !== 0 && bad.length === 0)
-      return { kind: 'shortLine', line: whole + 1, have: total % WORDS_PER_LINE }
-    return { kind: 'fewer', total: lines, have: Math.ceil(total / WORDS_PER_LINE), from: bad[0] ?? whole + 1 }
+    const partial = total - start(whole + 1)
+    if (partial > 0 && bad.length === 0)
+      return { kind: 'shortLine', line: whole + 1, have: partial, need: dataOf(whole + 1) + 1 }
+    return { kind: 'fewer', total: lines, have: whole + (partial > 0 ? 1 : 0), from: bad[0] ?? whole + 1 }
   }
   if (bad.length > 0) return { kind: 'lines', bad }
   const stream = new Writer()
   for (let line = 1; line <= lines; line++) {
-    for (let place = 0; place < 3; place++) stream.write(numbers[(line - 1) * WORDS_PER_LINE + place] ?? 0, 10)
+    for (let place = 0; place < dataOf(line); place++) stream.write(numbers[start(line) + place] ?? 0, 10)
   }
   try {
-    return { kind: 'read', ...readValues(new Reader(stream.bits, 10)) }
+    return { kind: 'read', ...readValues(new Reader(stream.bits, count === 63 ? 18 : 10)) }
   } catch (error) {
     if (error instanceof Unreadable) return { kind: 'unreadable' }
     throw error

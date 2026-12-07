@@ -3,7 +3,7 @@
 // the one message for the first thing wrong. The words are never put anywhere but this box: not in an address, a title, storage or
 // the history. A message holds numbers and code words only, so a word the person typed is never echoed in one.
 import type { ReactElement } from 'react'
-import type { Analysis, Chip, TypedWord } from '../../../packages/domain'
+import { WORDS_PER_LINE, type Analysis, type Chip, type TypedWord } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { errorSummaryClass } from '../../parts/field-error'
 import surface from '../../parts/surface.module.css'
@@ -14,7 +14,6 @@ export const CODE_ID = 'code-words'
 export const CODE_ERROR_ID = `${CODE_ID}-error`
 const HINT_ID = `${CODE_ID}-hint`
 const COUNT_ID = `${CODE_ID}-count`
-const WORDS_PER_LINE = 4
 
 function chipText(chip: Chip): string {
   switch (chip.state) {
@@ -23,7 +22,7 @@ function chipText(chip: Chip): string {
     case 'check':
       return codeWords.chipCheck(chip.line)
     case 'short':
-      return codeWords.chipShort(chip.line, chip.have)
+      return codeWords.chipShort(chip.line, chip.have, chip.need)
     default:
       return codeWords.chipOpen(chip.line)
   }

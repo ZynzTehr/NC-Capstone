@@ -20,7 +20,7 @@ export const codeWords = {
   /** R22 */
   label: 'My words',
   /** R23 */
-  hint: 'Four words to a line. Paste them all at once, or type them.',
+  hint: 'Six words to a line, and the last line can be shorter. Paste them all at once, or type them.',
   /** R24 */
   read: 'Read my code',
   /** R26 */
@@ -32,13 +32,13 @@ export const codeWords = {
   /** R29 */
   chipCheck: (n: number): string => `Line ${n}: check it`,
   /** R30 */
-  chipShort: (n: number, k: number): string => `Line ${n}: ${k} of 4 words`,
+  chipShort: (n: number, k: number, m: number): string => `Line ${n}: ${k} of ${m} words`,
   /** The neutral chip of a line that is not judged yet is the card's own "Line {n}" (R4). */
   chipOpen: (n: number): string => `Line ${n}`,
   /** R31 */
   notAWord: 'not a code word',
   /** R32 */
-  empty: 'Type or paste my words first. They are on my week sheet, in lines of four.',
+  empty: 'Type or paste my words first. They are on my week sheet, in lines of six.',
   /** R33 */
   oneUnlisted: (line: number, place: number): string =>
     `Line ${line}, word ${place} is not one of the code words. Check that word on my sheet.`,
@@ -53,7 +53,7 @@ export const codeWords = {
   noneClose: 'No code word is close to it.',
   /** R38 */
   oneLine: (n: number): string =>
-    `Line ${n} does not match. One word in line ${n} is different from my sheet. Read that line again, one word at a time. The other lines match.`,
+    `Line ${n} does not match. Read line ${n} again, one word at a time. The other lines match.`,
   /** R39 */
   someLines: (lines: readonly number[]): string =>
     `Lines ${listOf(lines)} do not match. Read each of those lines again, one word at a time. The other lines match.`,
@@ -61,8 +61,8 @@ export const codeWords = {
   fewer: (total: number, have: number, from: number): string =>
     `My code has ${total} lines and I have ${have}. Check my sheet from line ${from} on: a line may be missing there.`,
   /** R41 */
-  shortLine: (n: number, k: number): string =>
-    `Line ${n} is not finished. It has ${k} of 4 words. Add the rest from my sheet.`,
+  shortLine: (n: number, k: number, m: number): string =>
+    `Line ${n} is not finished. It has ${k} of ${m} words. Add the rest from my sheet.`,
   /** R42 */
   more: (total: number): string =>
     `That is more words than this code has. This code has ${total} lines. Check that I did not type a line twice.`,
@@ -102,7 +102,7 @@ export function codeMessage(outcome: Outcome): string | null {
         : codeWords.severalUnlisted(outcome.marks.length)
     }
     case 'shortLine':
-      return codeWords.shortLine(outcome.line, outcome.have)
+      return codeWords.shortLine(outcome.line, outcome.have, outcome.need)
     case 'firstLine':
       return codeWords.firstLine
     case 'earlier':

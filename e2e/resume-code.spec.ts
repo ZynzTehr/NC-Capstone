@@ -2,8 +2,9 @@
 // Browser suite resume-code (ticket 60, stages B and C): the code card on the money picture, "Use my code" in Continue my work,
 // the words on the week sheet and the privacy rows, under the privacy guard and the accessibility fixture, with the clock fixed
 // at 2026-12-01 noon and window.print stubbed. The words of Dana's and Renee's codes are the golden literals of
-// src/packages/domain/resume-code.test.ts (provisional until the owner has read the word list).
+// src/packages/domain/resume-code.test.ts (the 18-word form of 2026-12-07: lines of six, the last line short).
 import { name } from '../app.config.ts'
+import { RESUME_WORDS } from '../src/packages/domain/resume-words.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
@@ -14,18 +15,17 @@ import { costBox, press, typeBalances, typeDana } from './support/typed-dana.ts'
 test.use({ viewport: { width: 1280, height: 800 } })
 
 const DANA =
-  'banyan dogwood jonquil nutria papyrus agate meteor teapot bold listen grow octave noble aspen deep thimble bright plate agate tambour bracket marjoram amber fuchsia caribou abalone flour tame bakery jasper acacia mirror arctic abalone abalone field'
-const RENEE =
-  'bamboo lounge jonquil steady papyrus agate nuthatch brick agate parcel fresh mulch dustpan griffin pipit hangar alert carpet abalone veranda'
+  'basalt dogwood journal amber hallway bassoon croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
+const RENEE = 'banyan lounge journal artist sardine marmot pennant beaver sieve donkey forest'
 /** Dana's values with no fictional mark: a person's own numbers that equal Dana's. */
 const OWN =
-  'banyan aglow jonquil garage papyrus agate meteor teapot bold listen grow octave noble aspen deep thimble bright plate agate tambour bracket marjoram amber fuchsia caribou abalone flour tame bakery jasper acacia mirror arctic abalone abalone field'
+  'basalt aglow journal amber hallway steeple croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
 /** Dana's code with its version bits set to 0 and every check word made right again. */
 const EARLIER =
-  'agile dogwood jonquil heron papyrus agate meteor teapot bold listen grow octave noble aspen deep thimble bright plate agate tambour bracket marjoram amber fuchsia caribou abalone flour tame bakery jasper acacia mirror arctic abalone abalone field'
+  'alder dogwood journal amber hallway tofu croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
 /** Dana's count on Day 7 with no cost marked paid, so the costs from before Day 7 are asked about. */
 const DAY7_UNPAID =
-  'baron dogwood jonquil omelet parasol lodge lion bend horizon actual lucky astir foyer clever abalone bucket lariat amber pecan cowslip anthem kayak amber radiant cabbage biscuit oxbow iron abbey dustpan delta gondola rooftop agate carafe minnow eager brush lovebird early jonquil scroll checker oatcake balcony jade bowl green spruce abalone abalone sage'
+  'beeswax dogwood kazoo meteor astir camel mambo rhubarb bakery breeze octave ocelot banana horizon canvas curtain celery noble jaguar banana apple calico around willow rhubarb beaver macaw soap sharp fluffy abalone gypsum'
 
 const MINUS = '−'
 const ORIGIN = 'http://127.0.0.1:4173/'
@@ -34,7 +34,7 @@ const NOT_BUILT = /square|QR code|camera|scan/i
 const linesOf = (text: string): string[] => {
   const each = text.split(' ')
   const lines: string[] = []
-  for (let at = 0; at < each.length; at += 4) lines.push(each.slice(at, at + 4).join(' '))
+  for (let at = 0; at < each.length; at += 6) lines.push(each.slice(at, at + 6).join(' '))
   return lines
 }
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -99,11 +99,11 @@ test('RS1 RS2 RS7 RS11: Dana on the money picture has the card, with her words l
       },
     ),
   ).toBeVisible()
-  await expect(inCard.getByText('36 words in 9 lines', { exact: true })).toBeVisible()
+  await expect(inCard.getByText('18 words in 3 lines', { exact: true })).toBeVisible()
   await expect(cardWords(page)).toHaveAttribute('aria-label', 'My words')
-  await expect(cardLines(page)).toHaveCount(9)
+  await expect(cardLines(page)).toHaveCount(3)
   expect(await words(page)).toEqual(linesOf(DANA))
-  for (let line = 1; line <= 9; line += 1) await expect(cardLines(page).nth(line - 1)).toContainText(`Line ${line}`)
+  for (let line = 1; line <= 3; line += 1) await expect(cardLines(page).nth(line - 1)).toContainText(`Line ${line}`)
   await expect(
     inCard.getByText(
       'To copy the words, tap or click them to select them all, then use copy on my device. Or write them down.',
@@ -129,7 +129,7 @@ test('RS1 RS2 RS7 RS11: Dana on the money picture has the card, with her words l
 test("RS2 RS7: Renee's card, and a person's own numbers carry no example note", async ({ page, a11y }) => {
   await loadExample(page, 'Renee')
   expect(await words(page)).toEqual(linesOf(RENEE))
-  await expect(card(page).getByText('20 words in 5 lines', { exact: true })).toBeVisible()
+  await expect(card(page).getByText('11 words in 2 lines', { exact: true })).toBeVisible()
   await expect(card(page).getByText("Fictional example: these words hold an example's numbers.")).toBeVisible()
   a11y.notApplicable('the card is checked on the example picture')
 })
@@ -144,7 +144,7 @@ test('RS3 RS7: a changed cost changes the words, and own numbers show no example
   await expect(card(page).getByRole('heading', { level: 2, name: 'Keep my place' })).toBeVisible()
   await expect(card(page).getByText('Fictional example', { exact: false })).toHaveCount(0)
   const first = await words(page)
-  expect(first.length).toBeGreaterThan(3)
+  expect(first.length).toBeGreaterThanOrEqual(2)
   await a11y.check('picture/filled')
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
@@ -244,7 +244,7 @@ test('RS9: Put them on my week sheet opens the sheet with the code ticked and on
   ).toBeVisible()
   const section = page.locator('section[aria-labelledby="sheet-resumeCode"]')
   await expect(section.getByRole('heading', { level: 2, name: 'My code to continue later' })).toBeVisible()
-  await expect(section).toContainText('36 words in 9 lines')
+  await expect(section).toContainText('18 words in 3 lines')
   const text = (await section.locator('[data-sheet-code] li').allInnerTexts()).map((line) =>
     line
       .replace(/^\d+\s+/, '')
@@ -272,24 +272,197 @@ test('RZ5: the copy-by-hand view holds the heading, the lines as Line n: words, 
   const rows = text.split('\n')
   const at = rows.indexOf('My code to continue later')
   expect(at).toBeGreaterThan(0)
-  expect(rows.slice(at, at + 11)).toEqual([
+  expect(rows.slice(at, at + 5)).toEqual([
     'My code to continue later',
-    '36 words in 9 lines',
+    '18 words in 3 lines',
     ...linesOf(DANA).map((line, index) => `Line ${index + 1}: ${line}`),
   ])
-  expect(rows[at + 11]).toBe(
+  expect(rows[at + 5]).toBe(
     'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.',
   )
-  expect(rows[at + 13]).toBe('Keep this sheet private. Anyone who sees these words can read the numbers in them.')
+  expect(rows[at + 7]).toBe('Keep this sheet private. Anyone who sees these words can read the numbers in them.')
   expect(text).not.toMatch(NOT_BUILT)
   await a11y.check('copy/fictional')
+})
+
+/** For each line of a block of words: the words in each row, the number of labels, and the words that split across rows. */
+async function shapeOf(
+  page: Page,
+  block: string,
+): Promise<{ rows: number[]; labels: number; split: number; widest: number; narrowest: number }[]> {
+  return page.locator(block).evaluate((list) =>
+    [...list.querySelectorAll(':scope > li')].map((line) => {
+      const spans = [...line.querySelectorAll(':scope > span')]
+      const wordsOnly = spans.slice(1)
+      const tops = new Map<number, number>()
+      let split = 0
+      let widest = 0
+      let narrowest = Infinity
+      for (const word of wordsOnly) {
+        const box = word.getBoundingClientRect()
+        tops.set(Math.round(box.top), (tops.get(Math.round(box.top)) ?? 0) + 1)
+        const range = document.createRange()
+        range.selectNodeContents(word)
+        if (range.getClientRects().length > 1) split += 1
+        widest = Math.max(widest, Math.max(...[...range.getClientRects()].map((rect) => rect.width)))
+        narrowest = Math.min(narrowest, box.width)
+      }
+      return {
+        rows: [...tops.entries()].toSorted((a, b) => a[0] - b[0]).map(([, count]) => count),
+        labels: spans.length - wordsOnly.length,
+        split,
+        widest,
+        narrowest,
+      }
+    }),
+  )
+}
+
+/** The serifs the --serif stack names and the faces it can fall to, each tried as the only face. */
+const SERIFS = [
+  "'Iowan Old Style'",
+  "'Palatino Linotype'",
+  'Palatino',
+  "'Book Antiqua'",
+  'Georgia',
+  "'Times New Roman'",
+  'serif',
+]
+const useSerif = async (page: Page, face: string): Promise<void> => {
+  await page.evaluate((found) => document.documentElement.style.setProperty('--serif', found), face)
+}
+/** Puts the six widest words of the whole list, as the face now in use sets them, into every line of a block, so a row proves
+ *  that no word of any code splits and not only the words of Dana's. The page is only measured and not read afterwards. */
+async function fillWidest(page: Page, block: string): Promise<string[]> {
+  return page.locator(block).evaluate(
+    (list, listed) => {
+      const lines = [...list.querySelectorAll(':scope > li')]
+      const sample = lines[0]?.querySelectorAll(':scope > span')[1]
+      if (sample === undefined) return []
+      const style = getComputedStyle(sample)
+      const context = document.createElement('canvas').getContext('2d')
+      if (context === null) return []
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const widest = listed
+        .map((word) => ({ word, width: context.measureText(word).width }))
+        .toSorted((a, b) => b.width - a.width)
+        .slice(0, 6)
+        .map((entry) => entry.word)
+      for (const line of lines) {
+        ;[...line.querySelectorAll(':scope > span')].slice(1).forEach((span, at) => {
+          span.textContent = widest[at] ?? ''
+        })
+      }
+      return widest
+    },
+    [...RESUME_WORDS],
+  )
+}
+
+test.describe('the shape of a line of six words', () => {
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+    test('RL1: below 40em a line is three rows of two words with its label once, and no word splits in any serif', async ({
+      page,
+      a11y,
+    }) => {
+      await loadExample(page)
+      for (const face of SERIFS) {
+        await useSerif(page, face)
+        expect(await fillWidest(page, '[data-code-words]'), face).toHaveLength(6)
+        const lines = await shapeOf(page, '[data-code-words]')
+        expect(lines, face).toHaveLength(3)
+        for (const line of lines) {
+          expect(line.rows, face).toEqual([2, 2, 2])
+          expect(line.labels, face).toBe(1)
+          expect(line.split, face).toBe(0)
+          expect(line.widest, face).toBeLessThanOrEqual(line.narrowest)
+        }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      a11y.notApplicable('the card is checked on the example picture')
+    })
+
+    test('RL2: the sheet on a phone has the same three rows of two, with its number once', async ({ page, a11y }) => {
+      await loadExample(page)
+      await press(page, 'Put them on my week sheet')
+      await expect(heading(page, 'My week sheet')).toBeFocused()
+      for (const face of SERIFS) {
+        await useSerif(page, face)
+        expect(await fillWidest(page, '[data-sheet-code]'), face).toHaveLength(6)
+        for (const line of await shapeOf(page, '[data-sheet-code]')) {
+          expect(line.rows, face).toEqual([2, 2, 2])
+          expect(line.labels, face).toBe(1)
+          expect(line.split, face).toBe(0)
+        }
+      }
+      a11y.notApplicable('K1 checks the sheet screen')
+    })
+  })
+
+  test.describe('on a wide screen', () => {
+    test.use({ viewport: { width: 1280, height: 800 } })
+    test('RL3: a line is one row of six words, and no word splits in any serif the stack can fall back to', async ({
+      page,
+      a11y,
+    }) => {
+      await loadExample(page)
+      for (const face of SERIFS) {
+        await useSerif(page, face)
+        expect(await fillWidest(page, '[data-code-words]'), face).toHaveLength(6)
+        for (const line of await shapeOf(page, '[data-code-words]')) {
+          expect(line.rows, face).toEqual([6])
+          expect(line.labels, face).toBe(1)
+          expect(line.split, face).toBe(0)
+          expect(line.widest, face).toBeLessThanOrEqual(line.narrowest)
+        }
+      }
+      a11y.notApplicable('the card is checked on the example picture')
+    })
+
+    test('RL4: on paper a line of the sheet is one row of six words and none splits', async ({ page, a11y }) => {
+      await loadExample(page)
+      await press(page, 'Put them on my week sheet')
+      await expect(heading(page, 'My week sheet')).toBeFocused()
+      await page.emulateMedia({ media: 'print' })
+      await page.setViewportSize({ width: 720, height: 960 })
+      expect(await fillWidest(page, '[data-sheet-code]')).toHaveLength(6)
+      const lines = await shapeOf(page, '[data-sheet-code]')
+      expect(lines).toHaveLength(3)
+      for (const line of lines) {
+        expect(line.rows).toEqual([6])
+        expect(line.split).toBe(0)
+      }
+      a11y.notApplicable('K1 checks the sheet screen')
+    })
+  })
+
+  test.describe('in a narrow column on a wide screen', () => {
+    test.use({ viewport: { width: 900, height: 800 } })
+    test('RL5: where the block is too narrow for six words a line is two rows of three, and no word splits', async ({
+      page,
+      a11y,
+    }) => {
+      await loadExample(page)
+      for (const face of SERIFS) {
+        await useSerif(page, face)
+        expect(await fillWidest(page, '[data-code-words]'), face).toHaveLength(6)
+        for (const line of await shapeOf(page, '[data-code-words]')) {
+          expect(line.rows, face).toEqual([3, 3])
+          expect(line.split, face).toBe(0)
+          expect(line.widest, face).toBeLessThanOrEqual(line.narrowest)
+        }
+      }
+      a11y.notApplicable('the card is checked on the example picture')
+    })
+  })
 })
 
 test.describe('motion', () => {
   test('RS10: with reduced motion the words appear with no animation', async ({ page, a11y }) => {
     await loadExample(page)
     const names = await cardLines(page).evaluateAll((all) => all.map((el) => getComputedStyle(el).animationName))
-    expect(names).toEqual(Array.from({ length: 9 }, () => 'none'))
+    expect(names).toEqual(Array.from({ length: 3 }, () => 'none'))
     a11y.notApplicable('the card is checked on the example picture')
   })
 })
@@ -319,7 +492,7 @@ test('RN1 RN14 RN16: Dana’s words give the PRD figures, then the picture, then
   await expect(wordBox(page)).toHaveValue('')
   await a11y.check('continue/empty')
   await wordBox(page).fill(linesOf(DANA).join('\n'))
-  await expect(page.getByText('36 words so far', { exact: true })).toBeVisible()
+  await expect(page.getByText('18 words so far', { exact: true })).toBeVisible()
   await press(page, 'Read my code')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toBeFocused()
   await expect(page.getByText('My code was read.', { exact: true })).toBeVisible()
@@ -391,7 +564,7 @@ test('RN10: after a rebuild from a code, Clear my work leaves no word of it in t
   await expect(wordBox(page)).toHaveValue('')
   const body = await page.locator('body').innerText()
   // Every word that is only in Dana's code: none is anywhere on the page.
-  for (const word of new Set(['banyan', 'dogwood', 'jonquil', 'nutria', 'papyrus', 'thimble', 'tambour', 'marjoram']))
+  for (const word of new Set(['basalt', 'bassoon', 'croquet', 'dustpan', 'bunting', 'wetland', 'hallway', 'lagoon']))
     expect(body).not.toContain(word)
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
   a11y.notApplicable('Continue with the part is checked on the empty state')
@@ -417,10 +590,10 @@ test('RN3: a typo is pointed at, the box keeps its words, and a suggestion fixes
   await openStart(page)
   await openContinue(page)
   const lines = linesOf(DANA)
-  lines[2] = 'bold listen grwo octave'
+  lines[1] = 'croquet shiny liin tonic dustpan fern'
   await wordBox(page).fill(lines.join('\n'))
   await press(page, 'Read my code')
-  const message = page.getByText('Line 3, word 3 is not one of the code words. Check that word on my sheet.', {
+  const message = page.getByText('Line 2, word 3 is not one of the code words. Check that word on my sheet.', {
     exact: true,
   })
   await expect(message).toBeFocused()
@@ -428,43 +601,42 @@ test('RN3: a typo is pointed at, the box keeps its words, and a suggestion fixes
   await expect(page.getByText('not a code word', { exact: true })).toBeVisible()
   await expect(page.getByText('Did you mean', { exact: true })).toBeVisible()
   const chips = page.locator('[data-chip-state]')
-  await expect(chips).toHaveCount(9)
-  await expect(chips.nth(2)).toHaveAttribute('data-chip-state', 'open')
+  await expect(chips).toHaveCount(3)
+  await expect(chips.nth(1)).toHaveAttribute('data-chip-state', 'open')
   await expect(chips.nth(0)).toContainText('Line 1 matches')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
   await a11y.check('continue/error')
-  await page.getByRole('button', { name: 'Use grow for line 3, word 3', exact: true }).click()
+  await page.getByRole('button', { name: 'Use lion for line 2, word 3', exact: true }).click()
   await expect(wordBox(page)).toBeFocused()
   await expect(wordBox(page)).toHaveValue(linesOf(DANA).join('\n'))
   await press(page, 'Read my code')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toBeFocused()
 })
 
-test('RN4 RN5 RN6: a wrong word in line 3, the last line left off, and an earlier version', async ({ page, a11y }) => {
+test('RN4 RN5 RN6: a wrong word in line 2, the last line left off, and an earlier version', async ({ page, a11y }) => {
   await openStart(page)
   await openContinue(page)
   const lines = linesOf(DANA)
   const wrong = [...lines]
-  wrong[2] = 'bold listen frame octave'
+  wrong[1] = 'croquet shiny frame tonic dustpan fern'
   await wordBox(page).fill(wrong.join('\n'))
   await press(page, 'Read my code')
   await expect(
-    page.getByText(
-      'Line 3 does not match. One word in line 3 is different from my sheet. Read that line again, one word at a time. The other lines match.',
-      { exact: true },
-    ),
+    page.getByText('Line 2 does not match. Read line 2 again, one word at a time. The other lines match.', {
+      exact: true,
+    }),
   ).toBeFocused()
   const chips = page.locator('[data-chip-state]')
-  await expect(chips.nth(2)).toHaveAttribute('data-chip-state', 'check')
-  await expect(chips.nth(2)).toContainText('Line 3: check it')
-  for (const at of [0, 1, 3, 4, 5, 6, 7, 8]) {
+  await expect(chips.nth(1)).toHaveAttribute('data-chip-state', 'check')
+  await expect(chips.nth(1)).toContainText('Line 2: check it')
+  for (const at of [0, 2]) {
     await expect(chips.nth(at)).toHaveAttribute('data-chip-state', 'matches')
     await expect(chips.nth(at)).toContainText(`Line ${at + 1} matches`)
   }
-  await wordBox(page).fill(lines.slice(0, 8).join('\n'))
+  await wordBox(page).fill(lines.slice(0, 2).join('\n'))
   await press(page, 'Read my code')
   await expect(
-    page.getByText('My code has 9 lines and I have 8. Check my sheet from line 9 on: a line may be missing there.', {
+    page.getByText('My code has 3 lines and I have 2. Check my sheet from line 3 on: a line may be missing there.', {
       exact: true,
     }),
   ).toBeFocused()
@@ -609,6 +781,6 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
   await page.reload()
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
-  expect(await page.evaluate(() => document.body.innerText)).not.toContain('banyan dogwood')
+  expect(await page.evaluate(() => document.body.innerText)).not.toContain('basalt dogwood')
   a11y.notApplicable('the accessibility suite checks these states')
 })

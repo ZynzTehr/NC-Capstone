@@ -1,5 +1,7 @@
-// Unit suite resume-code: rows RC1 to RC20, RK1 to RK8 and RV1 to RV5 of ticket 60. Expected values are literals.
+// Unit suite resume-code: rows RC1 to RC20, RK1 to RK9 and RV1 to RV6 of ticket 60, for the 18-word form of 2026-12-07 (lines of
+// five data words and a check word, a short last line, and the tighter packing). Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
+import { addDays } from './dates'
 import {
   danaAgreed20Session,
   danaAgreed37Session,
@@ -14,8 +16,10 @@ import {
 import { forecast } from './forecast'
 import {
   checkWordOf,
+  dataWordsOf,
   decodeResume,
   encodeResume,
+  frameOf,
   headerOf,
   judgeNumbers,
   resumeBody,
@@ -23,14 +27,24 @@ import {
   resumeWord,
   resumeWordNumber,
   wordsOfStream,
+  DATA_PER_LINE,
+  RESUME_NAMES,
+  RESUME_VERSION,
   WORDS_PER_LINE,
   type Judgement,
 } from './resume-code'
 import { RESUME_WORDS } from './resume-words'
 import { fromReturnValues, returnLineNumbers, toReturnValues } from './return-values'
-import type { ReturnAction, ReturnCost, ReturnValues } from './return-values'
+import type { ReturnAction, ReturnCost, ReturnSchedule, ReturnValues } from './return-values'
 import { toForecastInput } from './to-forecast-input'
 import type { Amount, ExampleId, ForecastResult, IncomeExpectation, LocalDate, Session, TimingStatus } from './types'
+
+/** The number of lines of a whole code, the data words in its last line and its data words. */
+const shapeOf = (numbers: readonly number[]): { lines: number; lastData: number; data: number } => {
+  const data = dataWordsOf(numbers)
+  const lines = Math.ceil(data / DATA_PER_LINE)
+  return { lines, lastData: data - (lines - 1) * DATA_PER_LINE, data }
+}
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
 const START = '2026-12-01'
@@ -344,12 +358,14 @@ function generated(seed: number): { values: ReturnValues; fictional: ExampleId |
 
 // ---------------------------------------------------------------- crafted codes
 
-/** The numbers of the code with every check word made right again for `lines` lines. */
-function withChecks(numbers: number[], lines: number): number[] {
+/** The numbers of the code with every check word made right again, for a code of `data` data words. */
+function withChecks(numbers: number[], data: number): number[] {
   const out = [...numbers]
+  const lines = Math.ceil(data / DATA_PER_LINE)
   for (let line = 1; line <= lines; line++) {
+    const own = line < lines ? DATA_PER_LINE : data - (lines - 1) * DATA_PER_LINE
     const at = (line - 1) * WORDS_PER_LINE
-    out[at + 3] = checkWordOf([out[at] ?? 0, out[at + 1] ?? 0, out[at + 2] ?? 0], line, lines)
+    out[at + own] = checkWordOf(out.slice(at, at + own), line, data)
   }
   return out
 }
@@ -437,8 +453,9 @@ describe('the codec', () => {
     const cents = resumeBody(base({ cash: known(14001) }), null)
     expect(whole).not.toBeNull()
     expect(cents).not.toBeNull()
-    // 140 dollars is 8 bits wide and 14,001 cents is 14 bits wide.
-    expect((cents?.length ?? 0) - (whole?.length ?? 0)).toBe(6)
+    // Whole dollars: 0, the 4-bit width and 7 bits below the top bit of 140 (8 wide) = 12 bits. With cents: 10, the 4-bit
+    // width and 13 bits below the top bit of 14,001 (14 wide) = 19 bits.
+    expect((cents?.length ?? 0) - (whole?.length ?? 0)).toBe(7)
     expect(roundTrip(base({ cash: known(14000) })).cash).toEqual(known(14000))
     expect(roundTrip(base({ cash: known(14001) })).cash).toEqual(known(14001))
   })
@@ -637,12 +654,14 @@ describe('the codec', () => {
     })
   })
 
-  test('RC14: a day 0, 255 days from the first day uses the short form; 256 and before use the long form', () => {
-    const zero = lengthWith(START)
-    expect(lengthWith('2027-08-13')).toBe(zero) // 255 days after 2026-12-01
-    expect(lengthWith('2027-08-14')).toBe(zero + 5) // 256 days
-    expect(lengthWith('2026-11-30')).toBe(zero + 5) // one before
-    for (const on of [START, '2027-08-13', '2027-08-14', '2026-11-30']) {
+  test('RC14: a day near the plan is 5 bits, a day up to 255 away 10, any other 15; each reads back', () => {
+    const near = lengthWith(START)
+    expect(lengthWith('2026-12-16')).toBe(near) // day 15, the last of the 4-bit form for a 14-day plan
+    expect(lengthWith('2026-12-17')).toBe(near + 5) // day 16: 2 + 8 bits instead of 1 + 4
+    expect(lengthWith('2027-08-13')).toBe(near + 5) // 255 days after 2026-12-01
+    expect(lengthWith('2027-08-14')).toBe(near + 10) // 256 days: 2 + 13 bits
+    expect(lengthWith('2026-11-30')).toBe(near + 10) // one before
+    for (const on of [START, '2026-12-16', '2026-12-17', '2027-08-13', '2027-08-14', '2026-11-30']) {
       expect(roundTrip(base({ costs: [cost(9, { schedule: { kind: 'once', on } })] })).costs[0]?.schedule).toEqual({
         kind: 'once',
         on,
@@ -650,28 +669,38 @@ describe('the codec', () => {
     }
   })
 
-  test('RC15: values that need more than 63 lines cannot be coded', () => {
-    const costs = Array.from({ length: 40 }, (_, at) => cost(9 + at, { label: `Typed cost number ${at}` }))
+  test('RC15: values that need more than 63 lines cannot be coded; the largest that fits reads back', () => {
+    const costs = Array.from({ length: 200 }, (_, at) => cost(9 + at, { label: `Typed cost number ${at}` }))
     expect(encodeResume(base({ costs }), null)).toEqual({ ok: false, reason: 'tooBig' })
-    expect(encodeResume(base({ costs: Array.from({ length: 80 }, (_, at) => cost(9 + at)) }), null)).toEqual({
+    expect(encodeResume(base({ costs: Array.from({ length: 400 }, (_, at) => cost(9 + at)) }), null)).toEqual({
       ok: false,
       reason: 'tooBig',
     })
+    // Find the most costs that fit, and read that code back: it has 63 lines or close to it.
+    let fits = 0
+    for (let count = 1; count < 400; count++) {
+      const code = encodeResume(base({ costs: Array.from({ length: count }, (_, at) => cost(9 + at)) }), null)
+      if (!code.ok) break
+      fits = count
+    }
+    expect(fits).toBeGreaterThan(40)
+    const values = base({ costs: Array.from({ length: fits }, (_, at) => cost(9 + at)) })
+    const code = encodeResume(values, null)
+    expect(code.ok).toBe(true)
+    if (code.ok) {
+      expect(code.lines.length).toBeLessThanOrEqual(63)
+      expect(readOk(code.words).values).toEqual(same(values))
+    }
   })
 
-  test('RC16: every code is a whole number of lines of four words, and these lengths are measured', () => {
+  test('RC16: Dana is 18 words in 3 lines, Renee 11 in 2, and the heavy plan 58 in 10', () => {
     const dana = wordsOf(danaValues, 'dana')
     const renee = wordsOf(reneeValues, 'renee')
     const heavyWords = wordsOf(heavy(), null)
-    for (const words of [dana, renee, heavyWords]) expect(words.length % WORDS_PER_LINE).toBe(0)
-    process.stdout.write(
-      `resume code lengths: Dana ${dana.length} words, Renee ${renee.length}, heavy ${heavyWords.length}\n`,
-    )
-    expect(dana.length).toBeLessThanOrEqual(40)
-    expect(dana.length / WORDS_PER_LINE).toBeLessThanOrEqual(10)
-    expect(renee.length).toBeLessThanOrEqual(28)
-    expect(heavyWords.length).toBeLessThanOrEqual(116)
-    expect([dana.length, renee.length, heavyWords.length]).toEqual([36, 20, 88])
+    expect(Math.ceil(dana.length / WORDS_PER_LINE)).toBe(3)
+    expect(Math.ceil(renee.length / WORDS_PER_LINE)).toBe(2)
+    expect(Math.ceil(heavyWords.length / WORDS_PER_LINE)).toBe(10)
+    expect([dana.length, renee.length, heavyWords.length]).toEqual([18, 11, 58])
   })
 
   test('RC17: 2,000 generated values each decode equal to themselves', () => {
@@ -679,6 +708,7 @@ describe('the codec', () => {
     // every one of the 2,000 that are checked is coded and read back, and the seeds passed over are counted exactly.
     let checked = 0
     let skipped = 0
+    let escapes = 0
     for (let seed = 1; checked < 2000; seed++) {
       const { values, fictional } = generated(seed)
       const code = encodeResume(values, fictional)
@@ -688,16 +718,20 @@ describe('the codec', () => {
         continue
       }
       checked++
+      const data = code.words.length - code.lines.length
+      if (data >= 63) escapes++
       const read = readOk(code.words)
       expect(read.values).toEqual(same(values))
       expect(read.fictional).toBe(fictional)
     }
     expect(skipped).toBe(0)
+    expect(escapes).toBeGreaterThan(0)
   })
 
   test("RC18: Dana's and Renee's golden codes are pinned as literal words", () => {
-    // Provisional until the owner has read the word list (ticket 60, decision 15): one re-pin is allowed after the
-    // owner's word. After that these literals are never regenerated.
+    // Re-pinned once, on 2026-12-07, when the owner chose the shorter code (option C): the 36-word form of version 1 was never
+    // deployed and no reader of it is kept. The word list and its hash (RW4) are unchanged. These literals are never
+    // regenerated after this.
     const dana = GOLDEN_DANA.split(' ')
     const renee = GOLDEN_RENEE.split(' ')
     const readDana = readOk(dana)
@@ -741,14 +775,38 @@ describe('the codec', () => {
 const kindOf = (words: readonly string[]): Judgement['kind'] => judgeNumbers(numbersOf(words)).kind
 const judged = (words: readonly string[]): Judgement => judgeNumbers(numbersOf(words))
 
+/** A plan with 10 typed costs: more than 63 data words, so the header of word 1 says "63 or more" and word 2 the rest. */
+const bigValues = (): ReturnValues =>
+  base({ costs: Array.from({ length: 10 }, (_, at) => cost(9 + at, { label: `Typed cost number ${at}` })) })
+
 const codes: [string, string[]][] = [
   ['Dana', wordsOf(danaValues, 'dana')],
   ['Renee', wordsOf(reneeValues, 'renee')],
   ['the heavy plan', wordsOf(heavy(), null)],
+  ['a big plan (the escape header)', wordsOf(bigValues(), null)],
 ]
 
+/** The words of line `line` (from 1) in a code of these numbers: where it starts and how many data words it has. */
+const lineOf = (numbers: readonly number[], line: number): { start: number; data: number } => {
+  const { lines, lastData } = shapeOf(numbers)
+  return { start: (line - 1) * WORDS_PER_LINE, data: line < lines ? DATA_PER_LINE : lastData }
+}
+const isCheckPlace = (numbers: readonly number[], at: number): boolean => {
+  const line = Math.floor(at / WORDS_PER_LINE) + 1
+  const own = lineOf(numbers, line)
+  return at === own.start + own.data
+}
+
 describe('the check', () => {
+  test('RK0: the big plan has 63 or more data words, and every other code has fewer', () => {
+    const sizes = codes.map(([, words]) => shapeOf(numbersOf(words)).data)
+    expect(sizes[3]).toBeGreaterThanOrEqual(63)
+    expect(Math.max(...sizes.slice(0, 3))).toBeLessThan(63)
+    expect(readOk(codes[3]?.[1] ?? []).values).toEqual(same(bigValues()))
+  })
+
   test('RK1: every single wrong word is caught and points at its line', () => {
+    let tried = 0
     for (const [, words] of codes) {
       const numbers = numbersOf(words)
       for (let at = 0; at < numbers.length; at++) {
@@ -758,6 +816,7 @@ describe('the check', () => {
           const changed = [...numbers]
           changed[at] = other
           const found = judgeNumbers(changed)
+          tried++
           if (line === 1) {
             expect(found.kind).toBe('firstLine')
           } else {
@@ -766,6 +825,7 @@ describe('the check', () => {
         }
       }
     }
+    expect(tried).toBeGreaterThan(100_000)
   })
 
   test('RK2: two neighbouring words swapped in a line: at least 99 percent are caught', () => {
@@ -773,8 +833,8 @@ describe('the check', () => {
     let missed = 0
     for (const [, words] of codes) {
       const numbers = numbersOf(words)
-      for (let at = 0; at < numbers.length; at++) {
-        if (at % WORDS_PER_LINE === 3) continue
+      for (let at = 0; at < numbers.length - 1; at++) {
+        if (isCheckPlace(numbers, at)) continue
         if (numbers[at] === numbers[at + 1]) continue
         swaps++
         const changed = [...numbers]
@@ -783,16 +843,16 @@ describe('the check', () => {
         if (judgeNumbers(changed).kind === 'read') missed++
       }
     }
-    process.stdout.write(`resume code swaps: ${missed} of ${swaps} neighbouring swaps in a line were not caught\n`)
     expect(missed / swaps).toBeLessThan(0.01)
   })
 
-  test('RK3: two whole lines swapped (not line 1) are caught and both are named', () => {
+  test('RK3: two whole lines swapped (not line 1, not a short last line) are caught and both are named', () => {
     for (const [, words] of codes) {
       const numbers = numbersOf(words)
-      const lines = numbers.length / WORDS_PER_LINE
-      for (let a = 2; a <= lines; a++) {
-        for (let b = a + 1; b <= lines; b++) {
+      const { lines, lastData } = shapeOf(numbers)
+      const full = lastData === DATA_PER_LINE ? lines : lines - 1
+      for (let a = 2; a <= full; a++) {
+        for (let b = a + 1; b <= full; b++) {
           const changed = [...numbers]
           for (let place = 0; place < WORDS_PER_LINE; place++) {
             changed[(a - 1) * WORDS_PER_LINE + place] = numbers[(b - 1) * WORDS_PER_LINE + place] ?? 0
@@ -807,10 +867,16 @@ describe('the check', () => {
   test('RK4: a middle line left out says where the gap is and shows no line mismatch', () => {
     for (const [, words] of codes) {
       const numbers = numbersOf(words)
-      const lines = numbers.length / WORDS_PER_LINE
+      const { lines, lastData } = shapeOf(numbers)
       for (let gap = 2; gap < lines; gap++) {
         const changed = numbers.filter((_, at) => Math.floor(at / WORDS_PER_LINE) + 1 !== gap)
-        expect(judgeNumbers(changed)).toEqual({ kind: 'fewer', total: lines, have: lines - 1, from: gap })
+        const found = judgeNumbers(changed)
+        if (gap === lines - 1 && lastData < DATA_PER_LINE) {
+          // The short last line now stands where the gap was and is plainly short.
+          expect(found).toEqual({ kind: 'shortLine', line: gap, have: lastData + 1, need: DATA_PER_LINE + 1 })
+        } else {
+          expect(found).toEqual({ kind: 'fewer', total: lines, have: lines - 1, from: gap })
+        }
       }
     }
   })
@@ -818,23 +884,24 @@ describe('the check', () => {
   test('RK5: a line typed twice is more words than the code has', () => {
     for (const [, words] of codes) {
       const numbers = numbersOf(words)
-      const lines = numbers.length / WORDS_PER_LINE
+      const { lines } = shapeOf(numbers)
       for (let line = 1; line <= lines; line++) {
-        const at = (line - 1) * WORDS_PER_LINE
-        const doubled = [...numbers.slice(0, at + WORDS_PER_LINE), ...numbers.slice(at)]
+        const own = lineOf(numbers, line)
+        const end = own.start + own.data + 1
+        const doubled = [...numbers.slice(0, end), ...numbers.slice(own.start)]
         expect(judgeNumbers(doubled)).toEqual({ kind: 'more', total: lines })
       }
     }
   })
 
-  test('RK6: the last line left out, or cut to one or three words', () => {
+  test('RK6: the last line left out, or cut to any number of its words', () => {
     for (const [, words] of codes) {
       const numbers = numbersOf(words)
-      const lines = numbers.length / WORDS_PER_LINE
-      const cut = (keep: number) => numbers.slice(0, numbers.length - WORDS_PER_LINE + keep)
+      const { lines, lastData } = shapeOf(numbers)
+      const cut = (keep: number) => numbers.slice(0, numbers.length - (lastData + 1) + keep)
       expect(judgeNumbers(cut(0))).toEqual({ kind: 'fewer', total: lines, have: lines - 1, from: lines })
-      expect(judgeNumbers(cut(1))).toEqual({ kind: 'shortLine', line: lines, have: 1 })
-      expect(judgeNumbers(cut(3))).toEqual({ kind: 'shortLine', line: lines, have: 3 })
+      for (let keep = 1; keep <= lastData; keep++)
+        expect(judgeNumbers(cut(keep))).toEqual({ kind: 'shortLine', line: lines, have: keep, need: lastData + 1 })
     }
   })
 
@@ -847,25 +914,37 @@ describe('the check', () => {
     }
   })
 
-  test('RK8: a later version is refused before any count; three words of version 1 is a short line 1', () => {
+  test('RK8: a later version is refused before any count; fewer words than a line 1 is a short line 1', () => {
     const numbers = numbersOf(wordsOf(danaValues, 'dana'))
-    const lines = headerOf(numbers[0] ?? 0).lines
-    const later = withChecks([2 * 64 + 5, 1, 2, 0], 1)
-    expect(headerOf(later[0] ?? 0)).toEqual({ version: 2, lines: 5 })
+    const data = shapeOf(numbers).data
+    const later = withChecks([(RESUME_VERSION + 1) * 64 + 5, ...[1, 2, 3, 4].slice(0, DATA_PER_LINE - 1), 0], data)
+    expect(headerOf(later[0] ?? 0)).toEqual({ version: RESUME_VERSION + 1, count: 5 })
     expect(kindOf(wordsOfNumbers(later))).toBe('later')
-    // Version 2 with the words of a version 1 code of another length: still only "later".
-    const mixed = withChecks([2 * 64 + lines, ...numbers.slice(1, 8)], 2)
+    // Later again, with the words of a code of another length: still only "later".
+    const mixed = withChecks([(RESUME_VERSION + 1) * 64 + data, ...numbers.slice(1, 2 * WORDS_PER_LINE)], data)
     expect(kindOf(wordsOfNumbers(mixed))).toBe('later')
-    expect(judgeNumbers(numbers.slice(0, 3))).toEqual({ kind: 'short', have: 3 })
+    expect(judgeNumbers(numbers.slice(0, DATA_PER_LINE))).toEqual({ kind: 'short', have: DATA_PER_LINE })
+  })
+
+  test('RK9: a code with a word dropped or one added in the middle is never read as a code', () => {
+    for (const [, words] of codes) {
+      const numbers = numbersOf(words)
+      for (let at = 0; at < numbers.length; at++) {
+        const dropped = numbers.filter((_, place) => place !== at)
+        expect(judgeNumbers(dropped).kind).not.toBe('read')
+        const added = [...numbers.slice(0, at), 0, ...numbers.slice(at)]
+        expect(judgeNumbers(added).kind).not.toBe('read')
+      }
+    }
   })
 })
 
 const withVersion = (version: number): string[] => {
   const numbers = numbersOf(wordsOf(danaValues, 'dana'))
-  const { lines } = headerOf(numbers[0] ?? 0)
+  const { count } = headerOf(numbers[0] ?? 0)
   const changed = [...numbers]
-  changed[0] = version * 64 + lines
-  return wordsOfNumbers(withChecks(changed, lines))
+  changed[0] = version * 64 + count
+  return wordsOfNumbers(withChecks(changed, shapeOf(numbers).data))
 }
 
 describe('the version', () => {
@@ -878,36 +957,49 @@ describe('the version', () => {
     expect(judged(withVersion(15))).toEqual({ kind: 'later' })
   })
 
-  test('RV3: version 1 reads', () => {
-    expect(judged(withVersion(1)).kind).toBe('read')
+  test('RV3: this version reads', () => {
+    expect(judged(withVersion(RESUME_VERSION)).kind).toBe('read')
   })
 
-  test('RV4: lines that all match but data cut short: three costs promised, bits for none, cannot be read', () => {
-    // mark 0, plan start, length 14, counted day, cash $0, no card, no bank, no withdrawals, no incomes, then "3 costs".
+  test('RV4: data words that all match but data cut short: three costs promised, bits for none, cannot be read', () => {
+    // mark 0, plan start, usual length, counted on the first day, cash $0, card $0 and access 0, no incomes, then "3 costs".
     const body = [
       ...bitsOf(0, 2),
       ...bitsOf(334, 13),
-      ...bitsOf(13, 8),
-      ...bitsOf(0, 9),
-      ...bitsOf(0, 8),
-      ...bitsOf(3, 2),
+      ...bitsOf(0, 1),
+      ...bitsOf(0, 1),
+      ...bitsOf(0, 5),
+      ...bitsOf(0, 5),
       ...bitsOf(0, 2),
       ...bitsOf(0, 2),
-      ...bitsOf(0, 2),
-      ...bitsOf(3, 2),
-      ...bitsOf(0, 6),
+      ...bitsOf(3, 4),
     ]
-    const lines = Math.ceil((10 + body.length) / 30)
-    const stream = [...bitsOf(1, 4), ...bitsOf(lines, 6), ...body]
-    while (stream.length < lines * 30) stream.push(0)
+    // Whatever follows is zero padding of fewer than a line, which is fewer bits than three costs need.
+    const frame = frameOf(body.length)
+    const stream = [...bitsOf(RESUME_VERSION, 4), ...bitsOf(frame.data, 6), ...body]
+    while (stream.length < frame.data * 10) stream.push(0)
     const words = wordsOfStream(stream)
     expect(decodeResume(words)).toEqual({ ok: false, reason: 'unreadable' })
   })
 
-  test('RV5: a code that says it has 0 lines, with its line 1 check right, cannot be read', () => {
-    const numbers = withChecks([1 * 64 + 0, 5, 6, 0], 1)
-    const found = decodeResume(wordsOfNumbers(numbers))
-    expect(found).toEqual({ ok: false, reason: 'unreadable' })
+  test('RV5: a code that says it has fewer data words than a line, with its line 1 check right, cannot be read', () => {
+    for (const count of Array.from({ length: DATA_PER_LINE }, (_, at) => at)) {
+      const numbers = withChecks(
+        [RESUME_VERSION * 64 + count, 5, 6, 7, 8].slice(0, DATA_PER_LINE).concat([0]),
+        DATA_PER_LINE,
+      )
+      expect(decodeResume(wordsOfNumbers(numbers))).toEqual({ ok: false, reason: 'unreadable' })
+    }
+  })
+
+  test('RV6: a short last line in a code that has full lines only cannot be read, and the other way round is a mismatch', () => {
+    const numbers = numbersOf(wordsOf(danaValues, 'dana'))
+    const { count } = headerOf(numbers[0] ?? 0)
+    // One data word more than the code has: the words are all there but line counts and the last line's size differ.
+    const grown = [...numbers]
+    grown[0] = RESUME_VERSION * 64 + count + 1
+    const checked = withChecks(grown, count + 1)
+    expect(judgeNumbers(checked).kind).not.toBe('read')
   })
 })
 
@@ -925,7 +1017,592 @@ describe('the words', () => {
   })
 })
 
+// ---------------------------------------------------------------- the reviewer's adversarial cases (2026-12-07)
+
+/** The entry of a list at an index, which must be there. */
+function entryAt<T>(list: readonly T[], index: number): T {
+  const found = list[index]
+  if (found === undefined) throw new Error(`no entry ${index}`)
+  return found
+}
+
+/** A seeded generator of any session the types allow, odd ones included: every kind and issuer, plans of 1 to 256 days, days
+ *  at the edges of each width, names with accents and symbols, and every list at its escape sizes. */
+function typeSpace(): () => { values: ReturnValues; fictional: ExampleId | null } {
+  let state = 12345
+  const rnd = (): number => {
+    state = (state * 1664525 + 1013904223) % 4294967296
+    return state / 4294967296
+  }
+  const ri = (low: number, high: number): number => low + Math.floor(rnd() * (high - low + 1))
+  const pick = <T>(list: readonly T[]): T => entryAt(list, ri(0, list.length - 1))
+  const chance = (p: number): boolean => rnd() < p
+  const EPOCH = '2026-01-01'
+  const LAST = '2048-06-05'
+  const clampDay = (found: string): string => (found < EPOCH ? EPOCH : found > LAST ? LAST : found)
+  const cents = (): number => {
+    const mode = ri(0, 5)
+    if (mode === 0) return 0
+    if (mode === 1) return ri(1, 99)
+    if (mode === 2) return ri(1, 5000) * 100
+    if (mode === 3) return ri(1, 99_999_999)
+    if (mode === 4)
+      return pick([1, 2, 99, 100, 101, 32767, 32768, 65535, 65536, 99_999_999, 2 ** 31 - 1, 2 ** 31 - 100, 2 ** 30])
+    return ri(1, 100000)
+  }
+  const amount = (
+    kinds: readonly Amount['kind'][] = ['known', 'known', 'known', 'unknown', 'notEntered', 'notApplicable'],
+  ): Amount => {
+    const kind = pick(kinds)
+    return kind === 'known' ? known(cents()) : { kind }
+  }
+  const NAMES = [
+    '',
+    'a',
+    "Mom's rent",
+    "Child's school",
+    'Rides to work',
+    'A'.repeat(60),
+    'x y z',
+    'Rent/utilities',
+    'naïve café',
+    '日本語',
+    'Food ',
+    ' food',
+    'FOOD',
+    'Bus',
+    '0',
+    '   ',
+    'tab\there',
+    'emoji 😀',
+    '9'.repeat(60),
+    'a-b_c.d,e',
+  ]
+  const name = (): string =>
+    chance(0.5)
+      ? pick(RESUME_NAMES)
+      : chance(0.5)
+        ? pick(NAMES)
+        : Array.from({ length: ri(0, 60) }, () => String.fromCharCode(ri(32, 126))).join('')
+  const anyDay = (first: string, length: number): string => {
+    const mode = ri(0, 7)
+    if (mode <= 2) return addDays(first, ri(0, Math.max(0, length - 1)))
+    if (mode === 3) return addDays(first, ri(0, 255))
+    if (mode === 4) return addDays(first, ri(256, 1000))
+    if (mode === 5) return addDays(first, -ri(1, 200))
+    if (mode === 6)
+      return pick([
+        EPOCH,
+        LAST,
+        addDays(first, 15),
+        addDays(first, 16),
+        addDays(first, 255),
+        addDays(first, 256),
+        addDays(first, length - 1),
+        addDays(first, length),
+      ])
+    return addDays(EPOCH, ri(0, 8191))
+  }
+  const dayOf = (first: string, length: number): string => clampDay(anyDay(first, length))
+  const schedule = (first: string, length: number): ReturnSchedule => {
+    switch (ri(0, 4)) {
+      case 0:
+        return { kind: 'noDate' }
+      case 1:
+        return { kind: 'once', on: dayOf(first, length) }
+      case 2:
+        return {
+          kind: 'daily',
+          first: chance(0.5) ? first : dayOf(first, length),
+          last: chance(0.5) ? { kind: 'planEnd' } : { kind: 'date', date: dayOf(first, length) },
+        }
+      default: {
+        const start = dayOf(first, length)
+        const found: ReturnSchedule = { kind: 'monthly', first: start }
+        if (chance(0.4)) found.last = dayOf(first, length)
+        if (chance(0.5)) found.dayOfMonth = chance(0.5) ? Number(start.slice(8, 10)) : ri(1, 31)
+        return found
+      }
+    }
+  }
+  const dateValue = (first: string, length: number) =>
+    chance(0.3) ? ({ kind: 'unknown' } as const) : ({ kind: 'known', date: dayOf(first, length) } as const)
+  const incomeOf = (first: string, length: number): IncomeExpectation => ({
+    amount: amount(),
+    expectedOn: dateValue(first, length),
+    usableOn: dateValue(first, length),
+    method: pick(['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown'] as const),
+    confirmed: pick(['yes', 'no', 'unknown'] as const),
+    ...(chance(0.5) ? { source: pick(['job', 'socialSecurity', 'unemployment', 'other'] as const) } : {}),
+    ...(chance(0.5) ? { repeats: pick(['once', 'weekly', 'everyTwoWeeks', 'monthly'] as const) } : {}),
+  })
+  const factOf = (first: string, length: number) => ({ reported: chance(0.5), on: dateValue(first, length) })
+  return () => {
+    const length = chance(0.5) ? 14 : chance(0.5) ? ri(1, 180) : pick([1, 2, 15, 16, 17, 32, 33, 180, 256])
+    const first = chance(0.3)
+      ? '2026-12-01'
+      : chance(0.1)
+        ? pick([EPOCH, addDays(LAST, -length - 300)])
+        : clampDay(addDays(EPOCH, ri(0, 3000)))
+    const cardKind = pick(['known', 'known', 'unknown', 'notEntered', 'notApplicable'] as const)
+    const card: Amount = cardKind === 'known' ? known(cents()) : { kind: cardKind }
+    const costCount = chance(0.4) ? ri(0, 3) : chance(0.5) ? ri(4, 20) : pick([0, 1, 14, 15, 16, 17, 30])
+    const costs: ReturnCost[] = Array.from({ length: costCount }, (_, at) => {
+      const permitted = pick(['cash', 'card', 'either', 'bank', 'otherOrBank', 'unknown'] as const)
+      const found: ReturnCost = {
+        line: 9 + at,
+        label: name(),
+        amount: amount(),
+        schedule: schedule(first, length),
+        permitted,
+        assigned: chance(0.5)
+          ? permitted === 'cash' || permitted === 'card' || permitted === 'bank'
+            ? permitted
+            : 'unassigned'
+          : pick(['cash', 'card', 'bank', 'unassigned'] as const),
+        kind: pick([
+          'everyday',
+          'voluntaryHousehold',
+          'currentCardMinimum',
+          'otherBill',
+          'oldDormant',
+          'collector',
+          'courtOrdered',
+          'uncertain',
+        ] as const),
+        issuer: pick(['original', 'other', 'unknown', 'notApplicable'] as const),
+      }
+      if (chance(0.3))
+        found.stillOwed = Array.from({ length: ri(1, 5) }, () => ({
+          date: dayOf(first, length),
+          on: dayOf(first, length),
+        }))
+      return found
+    })
+    const incomes = Array.from({ length: pick([0, 0, 1, 1, 2, 3, 6]) }, () => incomeOf(first, length))
+    const bankMode = ri(0, 3)
+    const bank = {
+      ...(bankMode === 1 || bankMode === 3 || chance(0.3)
+        ? { checking: { amount: amount(['known', 'unknown']), counted: chance(0.5) } }
+        : {}),
+      ...(bankMode >= 2 || chance(0.3)
+        ? { savings: { amount: amount(['known', 'unknown']), counted: chance(0.5) } }
+        : {}),
+    }
+    const hasBank = bankMode !== 0 && (bank.checking !== undefined || bank.savings !== undefined)
+    const requests = Array.from({ length: pick([0, 0, 0, 1, 2, 3]) }, () => ({
+      line: ri(0, 127),
+      status: pick(['drafted', 'asked', 'refused', 'noAnswer', 'agreedInFull', 'agreedInPart'] as const),
+      proposed: Array.from({ length: pick([0, 1, 2, 3, 4, 5]) }, () => ({ on: dayOf(first, length), cents: cents() })),
+      inEffect: Array.from({ length: pick([0, 1, 2, 3, 4]) }, () => ({
+        on: dayOf(first, length),
+        cents: cents(),
+        paid: chance(0.5),
+      })),
+    }))
+    const values: ReturnValues = {
+      planStart: first,
+      planLength: length,
+      countedOn: chance(0.5) ? first : dayOf(first, length),
+      countedTime: null,
+      cash: amount(),
+      card,
+      cardAccess: cardKind === 'notApplicable' ? null : pick(['available', 'unavailable', 'unknown', null] as const),
+      withdrawals: Array.from({ length: pick([0, 0, 1, 2, 3, 4, 9]) }, () => ({
+        on: dayOf(first, length),
+        cashReceived: cents(),
+        fee: amount(),
+      })),
+      income: incomes[0] ?? null,
+      ...(incomes.length > 1 ? { moreIncome: incomes.slice(1) } : {}),
+      costs,
+      ...(requests.length > 0 ? { timingRequests: requests } : {}),
+      ...(hasBank ? { bank } : {}),
+    }
+    const actionCount = pick([0, 0, 0, 1, 2, 6])
+    if (actionCount > 0) {
+      const next = returnLineNumbers(values).next
+      values.actionSummaries = Array.from({ length: actionCount }, (_, at): ReturnAction => {
+        const found: ReturnAction = {
+          line: next + at,
+          subject: pick(['assistance', 'cardBalanceReturn'] as const),
+          routeId: pick([null, 'california', 'somewhere-else']),
+          channel: pick([null, 'online', 'phone', 'mail', 'fax', 'in-person', 'paper-form', 'directory']),
+          started: factOf(first, length),
+          submitted: factOf(first, length),
+          evidenceHeld: chance(0.5),
+          verificationRequested: factOf(first, length),
+          response: factOf(first, length),
+          issued: pick(['yes', 'no', 'unknown'] as const),
+          usable: pick(['yes', 'no', 'unknown'] as const),
+          access: pick(['available', 'unavailable', 'unknown', 'notApplicable'] as const),
+        }
+        if (chance(0.5)) found.responseKind = pick(['approved', 'notApproved', 'other'] as const)
+        return found
+      })
+    }
+    return { values, fictional: pick([null, null, 'dana', 'renee'] as const) }
+  }
+}
+
+/** One cost that is a card minimum, with the name and the issuer given. */
+const cardMinimum = (label: string, issuer: ReturnCost['issuer']): ReturnValues =>
+  base({ costs: [cost(9, { label, kind: 'currentCardMinimum', issuer })] })
+const bodyBits = (values: ReturnValues): number => resumeBody(values, null)?.length ?? 0
+
+describe('the reviewer cases: any session the types allow reads back equal', () => {
+  test('RC21: 3,000 type-space sessions, odd ones included, each read back equal, or too big and said so', () => {
+    const next = typeSpace()
+    let checked = 0
+    for (let at = 0; at < 3000; at++) {
+      const { values, fictional } = next()
+      const code = encodeResume(values, fictional)
+      if (!code.ok) {
+        expect(code.reason).toBe('tooBig')
+        continue
+      }
+      const read = readOk(code.words)
+      expect(read.values).toEqual(same(values))
+      expect(read.fictional).toBe(fictional)
+      checked++
+    }
+    // The rest are plans too big for 63 lines (a 30-cost plan with a still-owed list on a third of them), each said to be too big.
+    expect(checked).toBeGreaterThan(2000)
+  })
+
+  test('RC22: every list at 0 to 4 entries, and the cost counts at the escape, read back equal', () => {
+    const START_DAY = '2026-12-10'
+    let step = 0
+    const amounts: Amount[] = [
+      known(0),
+      known(1),
+      known(100),
+      known(12345),
+      known(99_999_999),
+      { kind: 'unknown' },
+      { kind: 'notEntered' },
+      known(2 ** 31 - 1),
+      known(2 ** 31 - 100),
+    ]
+    const money = (): Amount => entryAt(amounts, step++ % 9)
+    const names = [
+      'Food',
+      'Bus',
+      "Mom's rent",
+      '',
+      'Rent or housing',
+      'x'.repeat(60),
+      'Credit card bill',
+      'Release card fee',
+      'Essentials',
+      'naïve',
+    ]
+    const schedules: ReturnSchedule[] = [
+      { kind: 'noDate' },
+      { kind: 'once', on: START_DAY },
+      { kind: 'once', on: '2026-01-01' },
+      { kind: 'once', on: '2048-06-05' },
+      { kind: 'daily', first: START_DAY, last: { kind: 'planEnd' } },
+      { kind: 'daily', first: addDays(START_DAY, 3), last: { kind: 'date', date: addDays(START_DAY, 400) } },
+      { kind: 'monthly', first: '2026-01-31', dayOfMonth: 31 },
+      { kind: 'monthly', first: '2026-02-28', dayOfMonth: 31, last: '2027-02-28' },
+      { kind: 'monthly', first: START_DAY },
+      { kind: 'monthly', first: START_DAY, dayOfMonth: 10 },
+      { kind: 'once', on: addDays(START_DAY, 15) },
+      { kind: 'once', on: addDays(START_DAY, 16) },
+      { kind: 'once', on: addDays(START_DAY, -1) },
+      { kind: 'once', on: addDays(START_DAY, 255) },
+      { kind: 'once', on: addDays(START_DAY, 256) },
+    ]
+    const permits: ReturnCost['permitted'][] = ['cash', 'card', 'either', 'bank', 'otherOrBank', 'unknown']
+    const pockets: ReturnCost['assigned'][] = ['cash', 'card', 'bank', 'unassigned']
+    const kinds: ReturnCost['kind'][] = [
+      'everyday',
+      'voluntaryHousehold',
+      'currentCardMinimum',
+      'otherBill',
+      'oldDormant',
+      'collector',
+      'courtOrdered',
+      'uncertain',
+    ]
+    const issuers: ReturnCost['issuer'][] = ['original', 'other', 'unknown', 'notApplicable']
+    const costAt = (at: number): ReturnCost => ({
+      line: 9 + at,
+      label: entryAt(names, at % names.length),
+      amount: money(),
+      schedule: entryAt(schedules, at % 15),
+      permitted: entryAt(permits, at % 6),
+      assigned: entryAt(pockets, (at * 3) % 4),
+      kind: entryAt(kinds, at % 8),
+      issuer: entryAt(issuers, (at + 1) % 4),
+      ...(at % 3 === 0
+        ? {
+            stillOwed: Array.from({ length: (at % 5) + 1 }, (_entry, step2) => ({
+              date: addDays(START_DAY, -step2 - 1),
+              on: addDays(START_DAY, step2),
+            })),
+          }
+        : {}),
+    })
+    const methods: IncomeExpectation['method'][] = ['cash', 'check', 'directDeposit', 'payCard', 'other', 'unknown']
+    const confirms: IncomeExpectation['confirmed'][] = ['yes', 'no', 'unknown']
+    const sources: NonNullable<IncomeExpectation['source']>[] = ['job', 'socialSecurity', 'unemployment', 'other']
+    const repeats: NonNullable<IncomeExpectation['repeats']>[] = ['once', 'weekly', 'everyTwoWeeks', 'monthly']
+    const incomeAt = (at: number): IncomeExpectation => ({
+      amount: money(),
+      expectedOn: at % 2 ? { kind: 'unknown' } : { kind: 'known', date: addDays(START_DAY, at) },
+      usableOn: at % 3 ? { kind: 'known', date: addDays(START_DAY, at + 1) } : { kind: 'unknown' },
+      method: entryAt(methods, at % 6),
+      confirmed: entryAt(confirms, at % 3),
+      ...(at % 2 ? { source: entryAt(sources, at % 4) } : {}),
+      ...(at % 3 === 1 ? { repeats: entryAt(repeats, at % 4) } : {}),
+    })
+    const statuses: TimingStatus[] = ['drafted', 'asked', 'refused', 'noAnswer', 'agreedInFull', 'agreedInPart']
+    const build = (nc: number, ni: number, nw: number, nr: number, bank: number): ReturnValues => {
+      const incomes = Array.from({ length: ni }, (_entry, at) => incomeAt(at))
+      return {
+        planStart: START_DAY,
+        planLength: 14,
+        countedOn: addDays(START_DAY, nc % 3),
+        countedTime: null,
+        cash: money(),
+        card: money(),
+        cardAccess: 'unavailable',
+        withdrawals: Array.from({ length: nw }, (_entry, at) => ({
+          on: addDays(START_DAY, -at),
+          cashReceived: 100 * at + 1,
+          fee: money(),
+        })),
+        income: incomes[0] ?? null,
+        ...(incomes.length > 1 ? { moreIncome: incomes.slice(1) } : {}),
+        costs: Array.from({ length: nc }, (_entry, at) => costAt(at)),
+        ...(nr > 0
+          ? {
+              timingRequests: Array.from({ length: nr }, (_entry, at) => ({
+                line: 9 + at,
+                status: entryAt(statuses, at % 6),
+                proposed: Array.from({ length: (at % 2) + 1 }, (_one, j) => ({
+                  on: addDays(START_DAY, j),
+                  cents: 100 * (j + 1) + at,
+                })),
+                inEffect: Array.from({ length: (at % 3) + 1 }, (_one, j) => ({
+                  on: addDays(START_DAY, j),
+                  cents: 5 + j,
+                  paid: j % 2 === 0,
+                })),
+              })),
+            }
+          : {}),
+        ...(bank > 0
+          ? {
+              bank: {
+                ...(bank & 1 ? { checking: { amount: money(), counted: true } } : {}),
+                ...(bank & 2 ? { savings: { amount: money(), counted: false } } : {}),
+              },
+            }
+          : {}),
+      }
+    }
+    let read = 0
+    for (const nc of [0, 1, 2, 3, 4, 14, 15, 16, 17])
+      for (const ni of [0, 1, 3, 6])
+        for (const nw of [0, 1, 3, 4])
+          for (const nr of [0, 1, 3])
+            for (const bank of [0, 1, 2, 3]) {
+              const values = build(nc, ni, nw, nr, bank)
+              for (const fictional of [null, 'dana'] as const) {
+                const code = encodeResume(values, fictional)
+                if (!code.ok) {
+                  expect(code.reason).toBe('tooBig')
+                  continue
+                }
+                const back = readOk(code.words)
+                expect(back.values).toEqual(same(values))
+                expect(back.fictional).toBe(fictional)
+                read++
+              }
+            }
+    expect(read).toBeGreaterThan(2000)
+  })
+
+  test('RC23: the limits: 2^31 - 1 cents reads, 2^31 and negative cents, 257 days and a 61-letter name are too big', () => {
+    const baseValues = base()
+    const tries: [string, ReturnValues, boolean][] = [
+      ['cents 2^31 - 1', { ...baseValues, cash: known(2 ** 31 - 1) }, true],
+      ['cents 2^31', { ...baseValues, cash: known(2 ** 31) }, false],
+      ['cents -1', { ...baseValues, cash: known(-1) }, false],
+      ['plan of 256 days', { ...baseValues, planLength: 256 }, true],
+      ['plan of 257 days', { ...baseValues, planLength: 257 }, false],
+      ['plan of 1 day', { ...baseValues, planLength: 1 }, true],
+      ['a 60-letter name', { ...baseValues, costs: [cost(9, { label: 'y'.repeat(60) })] }, true],
+      ['a 61-letter name', { ...baseValues, costs: [cost(9, { label: 'y'.repeat(61) })] }, false],
+      [
+        '66 withdrawals',
+        {
+          ...baseValues,
+          withdrawals: Array.from({ length: 66 }, () => ({ on: START, cashReceived: 1, fee: known(1) })),
+        },
+        true,
+      ],
+      [
+        '67 withdrawals',
+        {
+          ...baseValues,
+          withdrawals: Array.from({ length: 67 }, () => ({ on: START, cashReceived: 1, fee: known(1) })),
+        },
+        false,
+      ],
+    ]
+    for (const [label, values, fits] of tries) {
+      const code = encodeResume(values, null)
+      expect(code.ok, label).toBe(fits)
+      if (code.ok) expect(readOk(code.words).values, label).toEqual(same(values))
+      else expect(code.reason, label).toBe('tooBig')
+    }
+  })
+
+  test('RC24: the cost-name table: a preset name costs fewer bits than a lower-case copy of it typed', () => {
+    for (const label of RESUME_NAMES) {
+      const preset = resumeBody(base({ costs: [cost(9, { label })] }), null)?.length ?? 0
+      const typed =
+        resumeBody(
+          base({ costs: [cost(9, { label: label.toLowerCase() === label ? `${label}.` : label.toLowerCase() })] }),
+          null,
+        )?.length ?? 0
+      expect(preset, label).toBeLessThan(typed)
+    }
+  })
+
+  test('RC25: a card minimum is read back with each issuer, whatever its name: the usual one costs a bit and nothing else', () => {
+    // "Credit card minimum" has no issuer assumed, and Enter stores unknown unless an issuer is picked, so unknown is cheapest.
+    for (const label of ['Credit card minimum', 'Credit card bill', 'Typed card bill'])
+      for (const issuer of ['original', 'other', 'unknown'] as const) {
+        expect(roundTrip(cardMinimum(label, issuer)).costs[0]?.issuer, `${label} ${issuer}`).toBe(issuer)
+      }
+    expect(bodyBits(cardMinimum('Credit card minimum', 'unknown'))).toBeLessThan(
+      bodyBits(cardMinimum('Credit card minimum', 'original')),
+    )
+    expect(bodyBits(cardMinimum('Credit card bill', 'unknown')) + 3).toBeLessThanOrEqual(
+      bodyBits(cardMinimum('Typed card bill', 'unknown')),
+    )
+    // A kind and an issuer that disagree (the app never makes them) are still read back as they are.
+    for (const label of ['Credit card minimum', 'Credit card bill', 'Food']) {
+      roundTrip(
+        base({
+          costs: [
+            cost(9, { label, kind: 'currentCardMinimum', issuer: 'notApplicable' }),
+            cost(10, { label, kind: 'everyday', issuer: 'original' }),
+          ],
+        }),
+      )
+    }
+  })
+})
+
+describe('the reviewer cases: the check on big plans and on every other mistake', () => {
+  /** The heavy plan's costs repeated: plans of 54 to 249 words, with and without the 63-or-more header. */
+  const bigCodes = (): [string, string[]][] => {
+    const found: [string, string[]][] = []
+    for (const count of [10, 14, 15, 16, 25, 40, 55]) {
+      const plan = heavy()
+      const costs = Array.from({ length: count }, (_, at) => ({
+        ...entryAt(plan.costs, at % plan.costs.length),
+        line: 9 + at,
+      }))
+      const { timingRequests: _requests, ...rest } = plan
+      const code = encodeResume({ ...rest, costs, withdrawals: [] }, null)
+      if (code.ok) found.push([`${count} costs`, code.words])
+    }
+    return found
+  }
+  const wordCodes: [string, string[]][] = [
+    ['Dana', wordsOf(danaValues, 'dana')],
+    ['Renee', wordsOf(reneeValues, 'renee')],
+    ['the heavy plan', wordsOf(heavy(), null)],
+    ...bigCodes(),
+  ]
+
+  test('RK10: every single wrong word is caught and its line named, in the big plans too', () => {
+    let tried = 0
+    for (const [label, words] of wordCodes) {
+      const numbers = numbersOf(words)
+      for (let at = 0; at < numbers.length; at++) {
+        const line = Math.floor(at / WORDS_PER_LINE) + 1
+        for (let other = 0; other < 1024; other++) {
+          if (other === numbers[at]) continue
+          const changed = [...numbers]
+          changed[at] = other
+          const found = judgeNumbers(changed)
+          tried++
+          if (line === 1) expect(found.kind, `${label} word ${at + 1}`).toBe('firstLine')
+          else expect(found, `${label} word ${at + 1}`).toEqual({ kind: 'lines', bad: [line] })
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(900_000)
+  })
+
+  test('RK11: a word dropped, a word added anywhere, any prefix and any word appended are never read as a code', () => {
+    for (const [label, words] of wordCodes.slice(0, 5)) {
+      const numbers = numbersOf(words)
+      for (let at = 0; at < numbers.length; at++) {
+        expect(judgeNumbers(numbers.filter((_, place) => place !== at)).kind, `${label} drop ${at}`).not.toBe('read')
+        for (const extra of [0, 1, 511, 1023])
+          expect(
+            judgeNumbers([...numbers.slice(0, at), extra, ...numbers.slice(at)]).kind,
+            `${label} add ${extra} at ${at}`,
+          ).not.toBe('read')
+      }
+      for (let keep = 0; keep < numbers.length; keep++)
+        expect(judgeNumbers(numbers.slice(0, keep)).kind, `${label} prefix ${keep}`).not.toBe('read')
+      for (let extra = 0; extra < 1024; extra++)
+        expect(judgeNumbers([...numbers, extra]).kind, `${label} appended ${extra}`).not.toBe('read')
+    }
+  })
+
+  test("RK12: the swap of a line's last data word with its check word is the known hole, about 1 time in 256, and no more", () => {
+    // The page claims only that one wrong word is caught (point 3 of the owner's choice): this row records the size of the
+    // hole outside that claim, so a change that widened it would be seen.
+    let swaps = 0
+    let missed = 0
+    for (const [, words] of wordCodes) {
+      const numbers = numbersOf(words)
+      for (let at = 0; at + 1 < numbers.length; at++) {
+        if (!isCheckPlace(numbers, at + 1) || numbers[at] === numbers[at + 1]) continue
+        swaps++
+        const changed = [...numbers]
+        changed[at] = numbers[at + 1] ?? 0
+        changed[at + 1] = numbers[at] ?? 0
+        if (judgeNumbers(changed).kind === 'read') missed++
+      }
+    }
+    expect(swaps).toBeGreaterThan(100)
+    expect(missed / swaps).toBeLessThan(0.02)
+  })
+
+  test('RC26: codes of 62, 63 and 64 data words, either side of the escape header, read back equal', () => {
+    const plan = heavy()
+    const sizes = new Set<number>()
+    for (let length = 0; length <= 60; length++)
+      for (let count = 0; count < 130; count++) {
+        const costs = Array.from({ length: count }, (_, at) => ({
+          ...entryAt(plan.costs, 1),
+          line: 9 + at,
+          label: at === 0 ? 'z'.repeat(length) : 'Bus',
+        }))
+        const values: ReturnValues = { ...plan, costs, withdrawals: [] }
+        delete values.timingRequests
+        const code = encodeResume(values, null)
+        if (!code.ok) break
+        sizes.add(dataWordsOf(numbersOf(code.words)))
+        expect(readOk(code.words).values).toEqual(same(values))
+        if (count > 40) count += 5
+      }
+    for (const size of [62, 63, 64]) expect(sizes.has(size), `${size} data words`).toBe(true)
+  })
+})
+
 const GOLDEN_DANA =
-  'banyan dogwood jonquil nutria papyrus agate meteor teapot bold listen grow octave noble aspen deep thimble bright plate agate tambour bracket marjoram amber fuchsia caribou abalone flour tame bakery jasper acacia mirror arctic abalone abalone field'
-const GOLDEN_RENEE =
-  'bamboo lounge jonquil steady papyrus agate nuthatch brick agate parcel fresh mulch dustpan griffin pipit hangar alert carpet abalone veranda'
+  'basalt dogwood journal amber hallway bassoon croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
+const GOLDEN_RENEE = 'banyan lounge journal artist sardine marmot pennant beaver sieve donkey forest'

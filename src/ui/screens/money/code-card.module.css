@@ -1,8 +1,14 @@
 /* src/ui/screens/money/code-card.module.css */
-/* The resume code card (ticket 60, stage B): a raised card with a tinted head, the words in the serif face four to a line with
-   the line's number, and a tinted foot that says what a code is. Screen only: the printed week sheet carries its own copy. */
+/* The resume code card (ticket 60, stage B): a raised card with a tinted head, the words in the serif face six to a line with
+   the line's number, and a tinted foot that says what a code is. Screen only: the printed week sheet carries its own copy.
+   A line is one row of six words where the block is wide enough for the widest word of any serif the stack can fall back to
+   (Georgia: about 95px at this size), two rows of three where it is not, and three rows of two with its label once above
+   them on a phone (below 40em), so a word never has to split. The width of the block decides the middle step, not the width
+   of the screen, because the page puts the card in a column that is narrower than the screen. In practice that makes two
+   rows of three the layout of every screen from 40em up to a viewport of about 1,148px (a tablet, a small laptop, a zoomed
+   window), and one row of six from there; at 1,200px the block is exactly 44rem, so RL3 guards the switch. */
 .wrap {
-  max-width: 46rem;
+  max-width: 52rem;
   margin-top: 2.5rem;
 }
 
@@ -48,21 +54,23 @@
 
 /* One tap or click selects every word. The numbers of the lines are in the block, and the reader skips them. */
 .words {
+  max-width: none;
   margin: 0 0 var(--space-3);
   padding: 0;
   list-style: none;
   -webkit-user-select: all;
   user-select: all;
+  container: code / inline-size;
   font-family: var(--serif);
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
   line-height: 1.35;
 }
 
 .line {
   display: grid;
-  grid-template-columns: 4.25rem repeat(4, minmax(0, 1fr));
+  grid-template-columns: 3.5rem repeat(6, minmax(0, 1fr));
   align-items: baseline;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1) var(--space-2);
   padding: var(--space-2) 0;
   border-bottom: var(--edge) dashed var(--rule);
 }
@@ -103,6 +111,17 @@
   font-weight: 700;
 }
 
+/* Six words of about 100px, the label and the gaps need 44rem. */
+@container code (width < 44rem) {
+  .line {
+    grid-template-columns: 3.5rem repeat(3, minmax(0, 1fr));
+  }
+
+  .lineLabel {
+    grid-row: span 2;
+  }
+}
+
 @media screen and (max-width: 40em) {
   .head,
   .body,
@@ -117,6 +136,7 @@
 
   .lineLabel {
     grid-column: 1 / -1;
+    grid-row: auto;
   }
 }
 

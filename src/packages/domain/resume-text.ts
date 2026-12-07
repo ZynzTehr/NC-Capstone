@@ -7,10 +7,14 @@ import type { ReturnValues } from './return-values'
 import type { ExampleId } from './types'
 import {
   checkWordOf,
+  dataWordsOf,
   headerOf,
   judgeNumbers,
   lineChecks,
   resumeWordNumber,
+  shapeOf,
+  DATA_PER_LINE,
+  MAX_RESUME_LINES,
   RESUME_VERSION,
   WORDS_PER_LINE,
   type Judgement,
@@ -18,12 +22,14 @@ import {
 import { RESUME_WORDS } from './resume-words'
 
 /** One word of the typed text. `line` and `place` count from 1 and are where the word falls when the words are cut into
- *  lines of four by their order. `start` and `end` are its place in the text, for a replacement. */
+ *  lines of six by their order. `start` and `end` are its place in the text, for a replacement. */
 export type TypedWord = { text: string; line: number; place: number; start: number; end: number; listed: boolean }
 
 /** `open` is a line that is not judged (yet). */
 export type ChipState = 'matches' | 'check' | 'short' | 'open'
-export type Chip = { line: number; state: ChipState; have: number }
+/** `have` is the words typed in the line, and `need` the words the line has: six, or fewer for the last line of a code
+ *  whose line 1 checks. */
+export type Chip = { line: number; state: ChipState; have: number; need: number }
 
 /** A word that is not on the list, with the code words nearest to it, nearest first, at most three. `near` is null when the
  *  words were not searched: a text with more than `SUGGEST_FOR` unlisted words gets the marks and no suggestions, so a
@@ -33,7 +39,7 @@ export type UnlistedMark = { line: number; place: number; start: number; end: nu
 export type Outcome =
   | { kind: 'empty' }
   | { kind: 'unlisted'; marks: UnlistedMark[] }
-  | { kind: 'shortLine'; line: number; have: number }
+  | { kind: 'shortLine'; line: number; have: number; need: number }
   | { kind: 'firstLine' }
   | { kind: 'earlier' }
   | { kind: 'later' }
@@ -113,34 +119,41 @@ export function nearestWords(word: string): string[] {
     .map((entry) => entry.word)
 }
 
-/** One chip for each line typed. A line is judged when its four words are on the list; the other lines of a code are judged
- *  only once line 1 checks and says it is version 1, because only then is the number of lines known. A number of null is a word
- *  that is not on the list. */
+/** One chip for each line typed. A line is judged when its words are on the list; the other lines of a code are judged only
+ *  once line 1 checks and says it is this version, because only then is the number of lines, and the size of the last line,
+ *  known. A number of null is a word that is not on the list. A line is called short only when its size is known: line 1 always
+ *  has six words, and the others only once line 1 checks. Before that a partial line is simply open. */
 function chipsFor(words: readonly TypedWord[], numbers: readonly (number | null)[]): Chip[] {
   const lines = Math.ceil(words.length / WORDS_PER_LINE)
-  const whole = (line: number): number[] | null => {
-    const own = numbers.slice((line - 1) * WORDS_PER_LINE, line * WORDS_PER_LINE)
-    return own.length === WORDS_PER_LINE && own.every((entry) => entry !== null) ? own.map((entry) => entry ?? 0) : null
+  const listed = (from: number, to: number): number[] | null => {
+    const own = numbers.slice(from, to)
+    return own.length === to - from && own.every((entry) => entry !== null) ? own.map((entry) => entry ?? 0) : null
   }
-  const first = whole(1)
+  const first = listed(0, WORDS_PER_LINE)
   const header = first === null ? null : headerOf(first[0] ?? 0)
-  const firstMatches = first !== null && header !== null && lineChecks(first, 1, header.lines)
-  const judging = firstMatches && header !== null && header.version === RESUME_VERSION && header.lines >= 1
+  const firstMatches = first !== null && lineChecks(first, 1, 0, DATA_PER_LINE)
+  const judging = firstMatches && header !== null && header.version === RESUME_VERSION && header.count >= DATA_PER_LINE
+  const data = judging && first !== null ? dataWordsOf(first) : 0
+  const shape = shapeOf(data)
+  const known = judging && shape.lines <= MAX_RESUME_LINES ? { data, ...shape } : null
   const chips: Chip[] = []
   for (let line = 1; line <= lines; line++) {
-    const have = Math.min(WORDS_PER_LINE, words.length - (line - 1) * WORDS_PER_LINE)
-    const own = whole(line)
-    if (have < WORDS_PER_LINE) {
-      chips.push({ line, state: 'short', have })
-    } else if (own === null || header === null) {
-      chips.push({ line, state: 'open', have })
+    const start = (line - 1) * WORDS_PER_LINE
+    const have = Math.min(WORDS_PER_LINE, words.length - start)
+    const need = known !== null && line === known.lines ? known.lastWords : WORDS_PER_LINE
+    const sized = line === 1 || (known !== null && line <= known.lines)
+    if (sized && have < need) {
+      chips.push({ line, state: 'short', have, need })
     } else if (line === 1) {
-      chips.push({ line, state: firstMatches ? 'matches' : 'check', have })
-    } else if (!judging || line > header.lines) {
-      chips.push({ line, state: 'open', have })
+      chips.push({ line, state: first === null ? 'open' : firstMatches ? 'matches' : 'check', have, need })
+    } else if (known === null || line > known.lines) {
+      chips.push({ line, state: 'open', have, need })
     } else {
-      const [a = 0, b = 0, c = 0, check = 0] = own
-      chips.push({ line, state: checkWordOf([a, b, c], line, header.lines) === check ? 'matches' : 'check', have })
+      const own = listed(start, start + need - 1)
+      const check = numbers[start + need - 1] ?? null
+      const state: ChipState =
+        own === null || check === null ? 'open' : checkWordOf(own, line, known.data) === check ? 'matches' : 'check'
+      chips.push({ line, state, have, need })
     }
   }
   return chips
@@ -149,7 +162,7 @@ function chipsFor(words: readonly TypedWord[], numbers: readonly (number | null)
 function outcomeOf(judged: Judgement): Outcome {
   switch (judged.kind) {
     case 'short':
-      return { kind: 'shortLine', line: 1, have: judged.have }
+      return { kind: 'shortLine', line: 1, have: judged.have, need: WORDS_PER_LINE }
     case 'firstLine':
     case 'earlier':
     case 'later':
@@ -160,7 +173,7 @@ function outcomeOf(judged: Judgement): Outcome {
     case 'fewer':
       return { kind: 'fewer', total: judged.total, have: judged.have, from: judged.from }
     case 'shortLine':
-      return { kind: 'shortLine', line: judged.line, have: judged.have }
+      return { kind: 'shortLine', line: judged.line, have: judged.have, need: judged.need }
     case 'lines':
       return judged.bad.length === 1
         ? { kind: 'oneLine', line: judged.bad[0] ?? 1 }

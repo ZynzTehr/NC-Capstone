@@ -1,5 +1,5 @@
 // src/ui/screens/money/code-card.tsx
-// The resume code card on the money picture: the numbers of the return values as words, four to a line, so a person can
+// The resume code card on the money picture: the numbers of the return values as words, six to a line, so a person can
 // continue on another day (ticket 60, stage B). It is computed from the session on every render and kept nowhere. The words are
 // plain text in one block that selects whole with one tap or click, so the device's own copy does the rest: the page never
 // touches the clipboard.

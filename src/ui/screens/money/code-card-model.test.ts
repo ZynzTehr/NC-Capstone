@@ -29,7 +29,7 @@ describe('the code card', () => {
     const code = encodeResume(values, 'dana')
     if (!code.ok) throw new Error('no code')
     const card = codeCard(danaExampleSession)
-    expect(card).toEqual({ kind: 'words', lines: code.lines, words: 36, fictional: true })
+    expect(card).toEqual({ kind: 'words', lines: code.lines, words: 18, fictional: true })
   })
 
   test('RS4: no plan, or a plan with no count, is no card', () => {

@@ -3,12 +3,15 @@ import { describe, expect, test } from 'vite-plus/test'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import {
   checkWordOf,
+  dataWordsOf,
   encodeResume,
   headerOf,
   resumeWord,
   resumeWordNumber,
   wordsOfStream,
   resumeStream,
+  DATA_PER_LINE,
+  WORDS_PER_LINE,
 } from './resume-code'
 import { analyse, nearestWords, readTyped, replaceWord, SUGGEST_FOR, type Analysis } from './resume-text'
 import { RESUME_WORDS } from './resume-words'
@@ -23,12 +26,14 @@ const wordsOf = (session: Session, fictional: ExampleId): string[] => {
   if (!code.ok) throw new Error(code.reason)
   return code.words
 }
+const other = (word: string | undefined, by: number): string =>
+  RESUME_WORDS[(RESUME_WORDS.indexOf(word ?? '') + by) % 1024] ?? ''
 const dana = wordsOf(danaExampleSession, 'dana')
 const renee = wordsOf(reneeExampleSession, 'renee')
 const danaValues: ReturnValues | null = toReturnValues(danaExampleSession)
 const lineText = (words: readonly string[], join = ' '): string[] => {
   const lines: string[] = []
-  for (let at = 0; at < words.length; at += 4) lines.push(words.slice(at, at + 4).join(join))
+  for (let at = 0; at < words.length; at += WORDS_PER_LINE) lines.push(words.slice(at, at + WORDS_PER_LINE).join(join))
   return lines
 }
 const isRead = (analysis: Analysis, values: ReturnValues | null, fictional: ExampleId): void => {
@@ -38,17 +43,33 @@ const isRead = (analysis: Analysis, values: ReturnValues | null, fictional: Exam
   expect(analysis.outcome.fictional).toBe(fictional)
 }
 const numbersOf = (words: readonly string[]): number[] => words.map((word) => resumeWordNumber(word) ?? 0)
-const withChecks = (numbers: number[], lines: number): number[] => {
+/** The numbers with every check word made right again, for a code of `data` data words. */
+const withChecks = (numbers: number[], data: number): number[] => {
   const out = [...numbers]
+  const lines = Math.ceil(data / DATA_PER_LINE)
   for (let line = 1; line <= lines; line++) {
-    const at = (line - 1) * 4
-    out[at + 3] = checkWordOf([out[at] ?? 0, out[at + 1] ?? 0, out[at + 2] ?? 0], line, lines)
+    const own = line < lines ? DATA_PER_LINE : data - (lines - 1) * DATA_PER_LINE
+    const at = (line - 1) * WORDS_PER_LINE
+    out[at + own] = checkWordOf(out.slice(at, at + own), line, data)
   }
   return out
 }
+/** Dana's values with eight more costs: a longer code, the last line short. */
+const bigWords = (): string[] => {
+  const values = danaValues
+  if (values === null) throw new Error('no values')
+  const costs = Array.from({ length: 8 }, (_entry, at) => {
+    const found = values.costs[at % values.costs.length]
+    if (found === undefined) throw new Error('no cost')
+    return { ...found, line: 9 + values.costs.length + at }
+  })
+  const code = encodeResume({ ...values, costs: [...values.costs, ...costs] }, 'dana')
+  if (!code.ok) throw new Error(code.reason)
+  return code.words
+}
 
 describe('typing and pasting', () => {
-  test("RP1: Dana's words in capitals, two spaces apart, a comma after each, a line break every fourth", () => {
+  test("RP1: Dana's words in capitals, two spaces apart, a comma after each, a line break every sixth", () => {
     const text = lineText(
       dana
         .map((word) => word.toUpperCase() + ',')
@@ -87,7 +108,7 @@ describe('typing and pasting', () => {
   test('RP4: a word with a typo is pointed at, with the nearest code words, nearest first', () => {
     expect(nearestWords('baana')[0]).toBe('banana')
     const words = [...dana]
-    words[5] = 'baana'
+    words[7] = 'baana'
     const analysis = analyse(words.join(' '))
     expect(analysis.outcome).toMatchObject({ kind: 'unlisted' })
     if (analysis.outcome.kind !== 'unlisted') return
@@ -96,7 +117,7 @@ describe('typing and pasting', () => {
     expect(mark).toMatchObject({ line: 2, place: 2 })
     expect(mark?.near?.[0]).toBe('banana')
     expect(mark?.near?.length).toBeLessThanOrEqual(3)
-    expect(analysis.words[5]).toMatchObject({ text: 'baana', listed: false })
+    expect(analysis.words[7]).toMatchObject({ text: 'baana', listed: false })
   })
 
   test('RP5: a word with no close code word has no suggestion', () => {
@@ -113,7 +134,7 @@ describe('typing and pasting', () => {
     if (analysis.outcome.kind !== 'unlisted') return
     expect(analysis.outcome.marks.map((mark) => [mark.line, mark.place])).toEqual([
       [1, 2],
-      [3, 2],
+      [2, 4],
     ])
   })
 
@@ -122,7 +143,7 @@ describe('typing and pasting', () => {
     expect(analyse('café banyan dogwood jonquil').outcome.kind).toBe('unlisted')
   })
 
-  test('RP8: the words on one line, or five to a line, are cut into lines of four by their order', () => {
+  test('RP8: the words on one line, or five to a line, are cut into lines of six by their order', () => {
     isRead(analyse(dana.join(' ')), danaValues, 'dana')
     const five: string[] = []
     for (let at = 0; at < dana.length; at += 5) five.push(dana.slice(at, at + 5).join(' '))
@@ -136,15 +157,16 @@ describe('typing and pasting', () => {
 
   test('RP10: a suggestion replaces the typed word and the text reads again', () => {
     const typed = [...dana]
-    typed[0] = 'banya'
+    const first = dana[0] ?? ''
+    typed[0] = first.slice(0, -1)
     const text = typed.join(' ')
     const analysis = analyse(text)
     expect(analysis.outcome.kind).toBe('unlisted')
     if (analysis.outcome.kind !== 'unlisted') return
     const [mark] = analysis.outcome.marks
-    expect(mark?.near).toContain('banyan')
+    expect(mark?.near).toContain(first)
     if (mark === undefined) return
-    const fixed = replaceWord(text, mark.start, mark.end, 'banyan')
+    const fixed = replaceWord(text, mark.start, mark.end, first)
     isRead(analyse(fixed), danaValues, 'dana')
   })
 
@@ -159,8 +181,8 @@ describe('typing and pasting', () => {
     }
     const wrong = [...dana]
     wrong[9] = RESUME_WORDS[(RESUME_WORDS.indexOf(wrong[9] ?? '') + 7) % 1024] ?? ''
-    expect(analyse(wrong.join(' ')).outcome).toEqual({ kind: 'oneLine', line: 3 })
-    const many = analyse(dana.slice(0, 20).join(' ')).outcome
+    expect(analyse(wrong.join(' ')).outcome).toEqual({ kind: 'oneLine', line: 2 })
+    const many = analyse(dana.slice(0, 12).join(' ')).outcome
     expect(Object.values(many).every((value) => typeof value === 'number' || typeof value === 'string')).toBe(true)
   })
 
@@ -179,7 +201,7 @@ describe('typing and pasting', () => {
     const elapsed = performance.now() - started
     expect(elapsed).toBeLessThan(50)
     expect(one.outcome.kind).toBe('unlisted')
-    expect(many.outcome).toEqual({ kind: 'more', total: 9 })
+    expect(many.outcome).toEqual({ kind: 'more', total: 3 })
   })
 
   test('RP12: a pasted page with hundreds of words not on the list is marked once and gives no buttons, quickly', () => {
@@ -218,55 +240,109 @@ describe('typing and pasting', () => {
     expect(analyse(both.join(' ')).outcome.kind).toBe('unlisted')
     // a wrong line 1 and a missing middle line: line 1 first.
     const numbers = numbersOf(words)
-    const noMiddle = numbers.filter((_, at) => Math.floor(at / 4) !== 3)
+    const noMiddle = numbers.filter((_, at) => Math.floor(at / WORDS_PER_LINE) !== 1)
     noMiddle[2] = ((noMiddle[2] ?? 0) + 1) % 1024
     expect(analyse(noMiddle.map(resumeWord).join(' ')).outcome.kind).toBe('firstLine')
     // a version 0 code with a missing line: the version first.
-    const lines = headerOf(numbers[0] ?? 0).lines
     const early = [...numbers]
-    early[0] = lines
-    const checked = withChecks(early, lines).slice(0, early.length - 4)
+    early[0] = headerOf(numbers[0] ?? 0).count
+    const checked = withChecks(early, dataWordsOf(numbers)).slice(0, early.length - WORDS_PER_LINE)
     expect(analyse(checked.map(resumeWord).join(' ')).outcome.kind).toBe('earlier')
   })
 })
 
 describe('the chips and the messages', () => {
-  test('a typo in line 3 leaves the other whole lines judged, and the line with the typo not judged', () => {
+  test('a typo in line 2 leaves the other whole lines judged, and the line with the typo not judged', () => {
     const typo = [...dana]
     typo[10] = 'grwo'
     const found = analyse(typo.join(' '))
     expect(found.outcome.kind).toBe('unlisted')
-    expect(found.chips.map((chip) => chip.state)).toEqual(
-      Array.from({ length: 9 }, (_, at) => (at === 2 ? 'open' : 'matches')),
-    )
+    expect(found.chips.map((chip) => chip.state)).toEqual(['matches', 'open', 'matches'])
   })
 
-  test('a wrong real word in line 3 is the only line named, and the other chips match', () => {
+  test('a wrong real word in line 2 is the only line named, and the other chips match', () => {
     const wrong = [...dana]
     wrong[9] = RESUME_WORDS[(RESUME_WORDS.indexOf(wrong[9] ?? '') + 11) % 1024] ?? ''
     const found = analyse(wrong.join(' '))
-    expect(found.outcome).toEqual({ kind: 'oneLine', line: 3 })
-    expect(found.chips.map((chip) => chip.state)).toEqual(
-      Array.from({ length: 9 }, (_, at) => (at === 2 ? 'check' : 'matches')),
-    )
+    expect(found.outcome).toEqual({ kind: 'oneLine', line: 2 })
+    expect(found.chips.map((chip) => chip.state)).toEqual(['matches', 'check', 'matches'])
   })
 
   test('two wrong lines are named together', () => {
     const wrong = [...dana]
     wrong[9] = RESUME_WORDS[(RESUME_WORDS.indexOf(wrong[9] ?? '') + 11) % 1024] ?? ''
-    wrong[17] = RESUME_WORDS[(RESUME_WORDS.indexOf(wrong[17] ?? '') + 5) % 1024] ?? ''
-    expect(analyse(wrong.join(' ')).outcome).toEqual({ kind: 'someLines', lines: [3, 5] })
+    wrong[15] = RESUME_WORDS[(RESUME_WORDS.indexOf(wrong[15] ?? '') + 5) % 1024] ?? ''
+    expect(analyse(wrong.join(' ')).outcome).toEqual({ kind: 'someLines', lines: [2, 3] })
   })
 
-  test('the last line left off, and a short last line', () => {
-    expect(analyse(dana.slice(0, 32).join(' ')).outcome).toEqual({ kind: 'fewer', total: 9, have: 8, from: 9 })
-    expect(analyse(dana.slice(0, 33).join(' ')).outcome).toEqual({ kind: 'shortLine', line: 9, have: 1 })
-    const short = analyse(dana.slice(0, 35).join(' '))
-    expect(short.chips.at(-1)).toEqual({ line: 9, state: 'short', have: 3 })
+  test('the last line left off, and a short last line, counted against the six words of a whole line', () => {
+    expect(analyse(dana.slice(0, 12).join(' ')).outcome).toEqual({ kind: 'fewer', total: 3, have: 2, from: 3 })
+    expect(analyse(dana.slice(0, 13).join(' ')).outcome).toEqual({ kind: 'shortLine', line: 3, have: 1, need: 6 })
+    const short = analyse(dana.slice(0, 17).join(' '))
+    expect(short.outcome).toEqual({ kind: 'shortLine', line: 3, have: 5, need: 6 })
+    expect(short.chips.at(-1)).toEqual({ line: 3, state: 'short', have: 5, need: 6 })
   })
 
-  test('fewer than four words is a short first line', () => {
-    expect(analyse('banyan dogwood').outcome).toEqual({ kind: 'shortLine', line: 1, have: 2 })
+  test("Renee's last line has five words, so it is short at four and a sixth word is one too many", () => {
+    expect(renee).toHaveLength(11)
+    const four = analyse(renee.slice(0, 10).join(' '))
+    expect(four.outcome).toEqual({ kind: 'shortLine', line: 2, have: 4, need: 5 })
+    expect(four.chips).toEqual([
+      { line: 1, state: 'matches', have: 6, need: 6 },
+      { line: 2, state: 'short', have: 4, need: 5 },
+    ])
+    const whole = analyse(renee.join(' '))
+    expect(whole.chips).toEqual([
+      { line: 1, state: 'matches', have: 6, need: 6 },
+      { line: 2, state: 'matches', have: 5, need: 5 },
+    ])
+    const extra = analyse([...renee, RESUME_WORDS[0] ?? ''].join(' '))
+    expect(extra.outcome).toEqual({ kind: 'more', total: 2 })
+    expect(extra.chips.at(-1)).toEqual({ line: 2, state: 'matches', have: 6, need: 5 })
+  })
+
+  test("Renee's whole short last line is never called short while line 1 does not check (it is open)", () => {
+    const cases: [string, string[]][] = [
+      ['a word not on the list in line 1', renee.map((word, at) => (at === 2 ? `${word}x` : word))],
+      ['another listed word in line 1', renee.map((word, at) => (at === 2 ? other(word, 7) : word))],
+      ['another listed word as the header', renee.map((word, at) => (at === 0 ? other(word, 3) : word))],
+    ]
+    for (const [name, words] of cases) {
+      const found = analyse(words.join(' '))
+      const last = found.chips.at(-1)
+      expect(last, name).toEqual({ line: 2, state: 'open', have: 5, need: 6 })
+      expect(found.chips[0]?.state, name).not.toBe('matches')
+    }
+    const first = analyse(renee.map((word, at) => (at === 2 ? other(word, 7) : word)).join(' '))
+    expect(first.outcome).toEqual({ kind: 'firstLine' })
+    const short = analyse(
+      renee
+        .slice(0, 9)
+        .map((word, at) => (at === 2 ? other(word, 7) : word))
+        .join(' '),
+    )
+    expect(short.chips.at(-1)?.state).toBe('open')
+    expect(analyse(renee.slice(0, 4).join(' ')).chips).toEqual([{ line: 1, state: 'short', have: 4, need: 6 }])
+  })
+
+  test('a long code: every chip matches, the last line is short at its own size, and a missing middle line is found', () => {
+    const big = bigWords()
+    const lines = Math.ceil(big.length / WORDS_PER_LINE)
+    expect(lines).toBeGreaterThanOrEqual(5)
+    const found = analyse(big.join(' '))
+    expect(found.outcome.kind).toBe('read')
+    expect(found.chips.map((chip) => chip.state)).toEqual(Array.from({ length: lines }, () => 'matches'))
+    const lastWords = big.length - (lines - 1) * WORDS_PER_LINE
+    const cut = analyse(big.slice(0, big.length - 1).join(' '))
+    expect(cut.outcome).toEqual({ kind: 'shortLine', line: lines, have: lastWords - 1, need: lastWords })
+    expect(cut.chips.at(-1)).toEqual({ line: lines, state: 'short', have: lastWords - 1, need: lastWords })
+    const noMiddle = analyse(big.filter((_, at) => Math.floor(at / WORDS_PER_LINE) !== 2).join(' '))
+    expect(noMiddle.outcome.kind).toBe('fewer')
+  })
+
+  test('fewer than six words is a short first line', () => {
+    expect(analyse('banyan dogwood').outcome).toEqual({ kind: 'shortLine', line: 1, have: 2, need: 6 })
+    expect(analyse(dana.slice(0, 5).join(' ')).outcome).toEqual({ kind: 'shortLine', line: 1, have: 5, need: 6 })
   })
 
   test("Renee's words read as Renee's values, marked renee", () => {
@@ -278,7 +354,7 @@ describe('the chips and the messages', () => {
     wrong[1] = RESUME_WORDS[(RESUME_WORDS.indexOf(wrong[1] ?? '') + 3) % 1024] ?? ''
     const found = analyse(wrong.join(' '))
     expect(found.outcome).toEqual({ kind: 'firstLine' })
-    expect(found.chips.map((chip) => chip.state)).toEqual(['check', ...Array.from({ length: 8 }, () => 'open')])
+    expect(found.chips.map((chip) => chip.state)).toEqual(['check', 'open', 'open'])
   })
 
   test('numbers of the stream round trip through words', () => {

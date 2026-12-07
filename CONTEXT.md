@@ -51,7 +51,7 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Assets | The cash and card counted on the first day, with the day they were counted. It is a self-count, and the agency decides what it needs |
 | Week sheet | The printable summary of balances, needs, requests and next steps |
 | Return values | The printed inputs, and the resume code made from the same values, that a person re-enters to rebuild the forecast in a fresh browser |
-| Resume code | The person's return values as words from one fixed list of 1,024, four to a line, the last word of each line checking it, with a mark for a fictional example. It is packed, not secret, and is never in an address, storage or a log |
+| Resume code | The person's return values as words from one fixed list of 1,024, six to a line (the last line can be shorter), the last word of each line checking it, with a mark for a fictional example. It is packed, not secret, and is never in an address, storage or a log |
 | Landing page | The skippable introduction in front of Start, shown at every load. It has three acts, a still version for reduced motion and a lighter one for slow devices. It is not a screen, holds no field and reads no work |
 | Credit route | An authored path of 3 or 4 official steps for one credit or identity worry, from one question's choices. It asks for nothing and stores nothing. A route whose sources the owner has not read ships withdrawn |
 | Sample report | The fictional credit report for Dana, in five parts, used to teach how to read one. It is never the person's |

@@ -91,7 +91,7 @@ describe('the code on the week sheet', () => {
       block.kind === 'paragraph' ? [block.text] : [],
     )
     expect(paragraphs).toEqual([
-      '36 words in 9 lines',
+      '18 words in 3 lines',
       'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.',
       'The last word of each line checks that line. If the site points to a line, read that line again on this paper.',
       'Keep this sheet private. Anyone who sees these words can read the numbers in them.',
@@ -100,7 +100,7 @@ describe('the code on the week sheet', () => {
     expect(RESUME_HOW_TO).toBe(paragraphs[1])
     expect(RESUME_CHECK_NOTE).toBe(paragraphs[2])
     expect(RESUME_PRIVACY_NOTE).toBe(paragraphs[3])
-    expect(resumeCountText(36, 9)).toBe(paragraphs[0])
+    expect(resumeCountText(18, 3)).toBe(paragraphs[0])
   })
 
   test("RZ3: the sheet's words are the card's words, and decode to the return block's values with a chosen action", () => {
@@ -154,7 +154,7 @@ describe('the code on the week sheet', () => {
     const lines = cardWords(danaExampleSession).lines
     expect(section.split('\n')).toEqual([
       'My code to continue later',
-      '36 words in 9 lines',
+      '18 words in 3 lines',
       ...lines.map((words, at) => `Line ${at + 1}: ${words.join(' ')}`),
       RESUME_HOW_TO,
       RESUME_CHECK_NOTE,

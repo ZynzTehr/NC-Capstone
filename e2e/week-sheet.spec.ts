@@ -17,9 +17,10 @@ const MINUS = '−'
 const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
 const PLAN_LINE = 'Plan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)'
 /** The printed page count of Dana's sheet, measured: 4 before ticket 42 and 4 after it. The owner's hope was 2. With the code
- *  ticked, as it starts, the sheet prints 5 pages in the Chromium PDF (ticket 60, stage C): the code's section is a whole box and
- *  moves to a page of its own. Question 8 of that ticket is the owner's to decide: with the box unticked it is 4 (row RZ7). */
-const PAGES = 5
+ *  ticked, as it starts, the sheet printed 5 pages in the Chromium PDF in ticket 60, stage C (the code's section is a whole box
+ *  and moved to a page of its own). The shorter code of 2026-12-07 (3 lines, not 9) and a tighter print layout of its section
+ *  bring it back to 4, the same as with the box unticked (row RZ7). */
+const PAGES = 4
 const PAGES_WITHOUT_CODE = 4
 const RESUME_LABEL = 'Code to continue later'
 const CHECK_DANA = `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short. First short day: Day 11, Fri Dec 11, ${MINUS}$7 short.`
@@ -219,7 +220,7 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
     const first = pageOf(pages, caption)
     expect(pages[first]).toContain(squash('SunMonTueWedThuFriSat'))
     expect(pages[first]).toContain(squash('Actual:'))
-    // Page count (CS5): the sheet printed 4 pages before ticket 42 and 4 after it. With the code ticked it prints 5 (row RZ7).
+    // Page count (CS5): the sheet printed 4 pages before ticket 42 and 4 after it, and still does with the code ticked (row RZ7).
     expect(pages.length).toBeLessThanOrEqual(PAGES)
     // The return block is taller than a page here. No Check line is left without value rows above it.
     expect(pageOf(pages, 'To continue on the website')).toBeLessThan(pageOf(pages, 'compare the Check line'))
@@ -265,8 +266,8 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   // The code carries the fictional mark of the example, so it differs from the typed sheet's code in the words that hold the
   // mark and the check; every other part is the same, word for word.
   expect(codeless(typed)).toEqual(codeless(example))
-  expect(codeOf(example)).toContain('nutria')
-  expect(codeOf(typed)).not.toContain('nutria')
+  expect(codeOf(example)).toContain('dogwood')
+  expect(codeOf(typed)).not.toContain('dogwood')
   expect(codeOf(typed)).toContain('aglow')
   const typedPages = await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
   if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(PAGES)
@@ -319,18 +320,12 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
 })
 
 const DANA_CODE_LINES = [
-  'banyan dogwood jonquil nutria',
-  'papyrus agate meteor teapot',
-  'bold listen grow octave',
-  'noble aspen deep thimble',
-  'bright plate agate tambour',
-  'bracket marjoram amber fuchsia',
-  'caribou abalone flour tame',
-  'bakery jasper acacia mirror',
-  'arctic abalone abalone field',
+  'basalt dogwood journal amber hallway bassoon',
+  'croquet shiny lion tonic dustpan fern',
+  'fancy lagoon foyer tabby bunting wetland',
 ]
 
-test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Dana prints 5 pages with it and 4 without', async ({
+test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Dana prints 4 pages with it and 4 without', async ({
   page,
   a11y,
 }) => {
@@ -345,7 +340,7 @@ test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Da
     // No line of words is split across a page, and the strip is on the page that holds them.
     for (const line of DANA_CODE_LINES) expect(pageOf(withCode, line)).toBe(at)
     expect(withCode[at]).toContain(squash('FICTIONAL'))
-    expect(withCode[at]).toContain(squash('36 words in 9 lines'))
+    expect(withCode[at]).toContain(squash('18 words in 3 lines'))
     expect(withCode[at]).not.toMatch(/square|QR|camera/i)
   }
   await list(page).getByRole('checkbox', { name: RESUME_LABEL, exact: true }).uncheck()

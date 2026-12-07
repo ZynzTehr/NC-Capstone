@@ -22,7 +22,7 @@ function everyString(): [string, string][] {
   return [
     ['R1', codeCardWords.heading],
     ['R2', codeCardWords.intro],
-    ['R3', resumeCountText(36, 9)],
+    ['R3', resumeCountText(18, 3)],
     ['R4', codeCardWords.line(3)],
     ['R5', codeCardWords.select],
     ['R8', codeCardWords.warning],
@@ -47,7 +47,8 @@ function everyString(): [string, string][] {
     ['R27', codeWords.count(1)],
     ['R28', codeWords.chipMatches(2)],
     ['R29', codeWords.chipCheck(3)],
-    ['R30', codeWords.chipShort(9, 3)],
+    ['R30', codeWords.chipShort(3, 5, 6)],
+    ['R30', codeWords.chipShort(2, 4, 5)],
     ['R31', codeWords.notAWord],
     ['R32', codeWords.empty],
     ['R33', codeWords.oneUnlisted(2, 3)],
@@ -59,7 +60,8 @@ function everyString(): [string, string][] {
     ['R39', codeWords.someLines([3, 5])],
     ['R39', codeWords.someLines([3, 4, 5])],
     ['R40', codeWords.fewer(9, 7, 6)],
-    ['R41', codeWords.shortLine(9, 3)],
+    ['R41', codeWords.shortLine(3, 5, 6)],
+    ['R41', codeWords.shortLine(2, 4, 5)],
     ['R42', codeWords.more(9)],
     ['R43', codeWords.firstLine],
     ['R44', codeWords.unreadable],
@@ -91,7 +93,7 @@ describe('the resume code words', () => {
 
   test('the strings are the ticket words, word for word', () => {
     expect(codeCardWords.heading).toBe('Keep my place')
-    expect(resumeCountText(36, 9)).toBe('36 words in 9 lines')
+    expect(resumeCountText(18, 3)).toBe('18 words in 3 lines')
     expect(codeWords.oneUnlisted(2, 3)).toBe(
       'Line 2, word 3 is not one of the code words. Check that word on my sheet.',
     )
@@ -100,6 +102,19 @@ describe('the resume code words', () => {
     )
     expect(codeWords.fewer(9, 7, 6)).toBe(
       'My code has 9 lines and I have 7. Check my sheet from line 6 on: a line may be missing there.',
+    )
+    // The four strings the owner's choice of the shorter code (2026-12-07) changed: lines of six, and a short last line.
+    expect(codeWords.hint).toBe(
+      'Six words to a line, and the last line can be shorter. Paste them all at once, or type them.',
+    )
+    expect(codeWords.chipShort(3, 5, 6)).toBe('Line 3: 5 of 6 words')
+    expect(codeWords.chipShort(2, 4, 5)).toBe('Line 2: 4 of 5 words')
+    expect(codeWords.empty).toBe('Type or paste my words first. They are on my week sheet, in lines of six.')
+    expect(codeWords.shortLine(3, 5, 6)).toBe(
+      'Line 3 is not finished. It has 5 of 6 words. Add the rest from my sheet.',
+    )
+    expect(codeWords.shortLine(2, 4, 5)).toBe(
+      'Line 2 is not finished. It has 4 of 5 words. Add the rest from my sheet.',
     )
     expect(codeWords.count(1)).toBe('1 word so far')
     expect(codeWords.count(14)).toBe('14 words so far')
@@ -116,7 +131,7 @@ describe('the resume code words', () => {
           { line: 1, place: 2, start: 2, end: 3, near: [] },
         ],
       },
-      { kind: 'shortLine', line: 9, have: 3 },
+      { kind: 'shortLine', line: 3, have: 5, need: 6 },
       { kind: 'firstLine' },
       { kind: 'earlier' },
       { kind: 'later' },
