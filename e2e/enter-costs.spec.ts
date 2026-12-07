@@ -11,6 +11,9 @@ import { endField, setPlanEnd } from './support/plan-end.ts'
 const END_LABEL = 'Money left at the end of Day 14, Mon Dec 14'
 const FOOD_WORDS =
   '$6; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash or card; Paid from: Not decided; Kind: Everyday (food, transport or contact)'
+/** The short line of a closed row (ticket 56): the amount, how often and what can pay it. The long line above is the row's
+ *  description, read from its Change button. */
+const FOOD_SHORT = '$6 every day · Cash or card'
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -191,7 +194,10 @@ test('C7 a saved cost shows as a closed row with its words', async ({ page, a11y
   await expect(costBox(page)).toHaveCount(0)
   const food = costRows(page).nth(0)
   await expect(food.locator('strong')).toHaveText('Food')
-  await expect(food.locator('p')).toHaveText(FOOD_WORDS)
+  await expect(food.locator('p:not([hidden])')).toHaveText(FOOD_SHORT)
+  await expect(food.getByText('Paid from: not decided', { exact: true })).toBeVisible()
+  // The short line drops the days, the pocket and the kind, so the long line stays as the row's description.
+  await expect(food.getByRole('button', { name: 'Change Food', exact: true })).toHaveAccessibleDescription(FOOD_WORDS)
   await expect(food.getByRole('button', { name: 'Change Food', exact: true })).toBeVisible()
   await expect(food.getByRole('button', { name: 'Remove Food', exact: true })).toBeVisible()
 })
@@ -502,7 +508,10 @@ test.describe('at 360 pixels wide', () => {
     await cost({ label: 'Contact', amount: '15', days: 1, permitted: 2 })
     await cost({ label: 'Family contribution', amount: '60', days: 5, permitted: 0, kind: 1 })
 
-    await expect(costRows(page).nth(0).locator('p')).toHaveText(FOOD_WORDS)
+    await expect(costRows(page).nth(0).locator('p:not([hidden])')).toHaveText(FOOD_SHORT)
+    await expect(
+      costRows(page).nth(0).getByRole('button', { name: 'Change Food', exact: true }),
+    ).toHaveAccessibleDescription(FOOD_WORDS)
 
     // Open the last row again with the keyboard, then walk Tab through the whole screen from the top. Every stop
     // has a ring, and the stops are exactly these.
@@ -513,7 +522,7 @@ test.describe('at 360 pixels wide', () => {
       if (top instanceof HTMLElement) top.focus()
     })
     const expected = [
-      'Usable total $178 · 4 costs▾, Show assets so far',
+      'Usable total $178 · 4 costsShow, Show assets so far',
       'Day 1: the day I counted this money',
       'When does this plan end?',
       "I'm not sure. Show me how long my money will last",
@@ -545,6 +554,9 @@ test.describe('at 360 pixels wide', () => {
       'Remove Bus',
       'Change Contact',
       'Remove Contact',
+      // The open row keeps its head, so its two buttons come before its fields (ticket 56, rows E20).
+      'Change Family contribution',
+      'Remove Family contribution',
       'What it is',
       'Amount in dollars',
       "I don't know",

@@ -271,7 +271,7 @@ test('EL7 the pills and the segmented control are the same native ticks and radi
   await page.keyboard.press('ArrowRight')
   await expect(access.getByRole('radio', { name: 'Not available', exact: true })).toBeChecked()
   await expect(access.getByRole('radio', { name: 'Not available', exact: true })).toBeFocused()
-  // The three options share one row from 64em and one column below it.
+  // The three options share one row, as the mockup draws them, on a phone too.
   const row = await Promise.all(
     ['Available', 'Not available', "I don't know"].map((name) => boxOf(access.getByText(name, { exact: true }))),
   )
@@ -309,12 +309,14 @@ test('EL7 the pills and the segmented control are the same native ticks and radi
   await expect(cash).toHaveCount(1)
   const sign = page.getByRole('group', { name: 'Cash', exact: true }).getByText('$', { exact: true })
   await expect(sign).toHaveAttribute('aria-hidden', 'true')
+  // Ticket 56, row E14: on a phone the three sit in one row of segments, and wrap only when they cannot fit.
   await page.setViewportSize({ width: 360, height: 740 })
-  const column = await Promise.all(
+  const phone = await Promise.all(
     ['Available', 'Not available', "I don't know"].map((name) => boxOf(access.getByText(name, { exact: true }))),
   )
-  expect(column[1]?.y ?? 0).toBeGreaterThan(column[0]?.y ?? 0)
-  expect(column[2]?.y ?? 0).toBeGreaterThan(column[1]?.y ?? 0)
+  expect(new Set(phone.map((box) => Math.round(box.y))).size).toBe(1)
+  expect(phone[1]?.x ?? 0).toBeGreaterThan(phone[0]?.x ?? 0)
+  expect(phone[2]?.x ?? 0).toBeGreaterThan(phone[1]?.x ?? 0)
   await a11y.check('enter/filled')
 })
 
@@ -392,10 +394,21 @@ test('EL11 with no errors the buttons sit close under the last stage card, and t
     await amountIn(page, 'Cash').fill('abc')
     await press(page, 'Review my money picture')
     const summary = page.locator('main output').filter({ hasText: /to fix. Nothing was saved yet./ })
-    // Review moved focus and scrolled the page, so the card is measured again.
-    const [after, filled, moved] = [await boxOf(costsCard), await boxOf(summary), await boxOf(reviewButton)]
-    expect(filled.y, `${width}: the summary is under the card`).toBeGreaterThanOrEqual(after.y + after.height)
-    expect(moved.y, `${width}: the buttons are under the summary`).toBeGreaterThanOrEqual(filled.y + filled.height)
+    // Review moved focus and scrolled the page, so the card is measured again. Ticket 56, row E24: the summary sits inside the
+    // costs card, under its heading and above its costs, and the buttons stay under the card.
+    const [after, filled, moved, title] = [
+      await boxOf(costsCard),
+      await boxOf(summary),
+      await boxOf(reviewButton),
+      await boxOf(region(page, 'Costs I need to cover').getByRole('heading', { level: 2 })),
+    ]
+    expect(filled.y, `${width}: the summary is under the heading of the costs card`).toBeGreaterThanOrEqual(
+      title.y + title.height,
+    )
+    expect(filled.y + filled.height, `${width}: the summary is inside the card`).toBeLessThanOrEqual(
+      after.y + after.height,
+    )
+    expect(moved.y, `${width}: the buttons are under the card`).toBeGreaterThanOrEqual(after.y + after.height)
   }
 })
 

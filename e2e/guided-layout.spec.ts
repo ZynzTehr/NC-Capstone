@@ -358,8 +358,8 @@ test('GL4 the income option puts three fields in one row, and every option keeps
   await expect(stepHeading(page, 'Taking stock')).toBeFocused()
 })
 
-/** The look of a field in error (ticket 55, the mockup's error look): a 2 pixel pencil edge on every side and a warm tint,
- *  and no shadow. */
+/** The look of a field in error on the guided start (ticket 56, rows G16 and G17): a 4 pixel Ink bar on the left, no other
+ *  edge, and the Paper 2 tint, with no shadow. The words beside it say what is wrong. */
 async function look(
   page: Page,
   selector: string,
@@ -382,7 +382,7 @@ for (const size of [
   { width: 1280, height: 500 },
   { width: 360, height: 400 },
 ]) {
-  test(`GL5 a field in error has the pencil edge and the tint, and reopening a Needs a change option shows them with focus on the option, at ${size.width} wide`, async ({
+  test(`GL5 a field in error has the Ink bar and the tint, and reopening a Needs a change option shows them with focus on the option, at ${size.width} wide`, async ({
     page,
     a11y,
   }) => {
@@ -396,9 +396,9 @@ for (const size of [
     const marked = '[data-needs-change]'
     await expect(page.locator(marked)).toHaveCount(2)
     for (const found of await look(page, marked)) {
-      expect(found.edges).toEqual(['2px', '2px', '2px', '2px'])
-      expect(found.barColour).toBe(PENCIL)
-      expect(found.tint).toBe(ERROR_FILL)
+      expect(found.edges).toEqual(['0px', '0px', '0px', '4px'])
+      expect(found.barColour).toBe(INK)
+      expect(found.tint).toBe(PAPER_2)
       expect(found.shadow).toBe('none')
     }
     // The summary takes the same look.
@@ -407,14 +407,14 @@ for (const size of [
       .locator('xpath=ancestor-or-self::output[1]')
       .evaluate((element) => {
         const style = getComputedStyle(element)
-        return { edge: style.borderTopWidth, colour: style.borderTopColor, tint: style.backgroundColor }
+        return { edge: style.borderLeftWidth, colour: style.borderLeftColor, tint: style.backgroundColor }
       })
-    expect(summary).toEqual({ edge: '2px', colour: PENCIL, tint: ERROR_FILL })
-    // Every control edge in a marked block is at least 3 to 1 against what is next to it: a box has a pencil edge, and a radio
+    expect(summary).toEqual({ edge: '4px', colour: INK, tint: PAPER_2 })
+    // Every control edge in a marked block is at least 3 to 1 against what is next to it: a box has an Ink edge, and a radio
     // or a tick has a Field ring, so its edge sits between Field white and Field white (WCAG 1.4.11).
     const rent = panel(page, 'Rent or housing')
     expect(await rent.getByLabel('Due date', { exact: true }).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(
-      PENCIL,
+      INK,
     )
     for (const control of [
       rent.getByRole('radiogroup', { name: 'Can be paid by', exact: true }).getByRole('radio').first(),
@@ -441,7 +441,7 @@ for (const size of [
       .locator('xpath=..')
       .evaluate((element) => getComputedStyle(element).borderLeftWidth)
     expect(fine).toBe('0px')
-    // The words are there too, and no colour but the pencil and the warm tint is used for the mark.
+    // The words are there too, and no red is used for the mark.
     await expect(page.getByText('Choose the due date.', { exact: true })).toBeVisible()
     await expect(page.getByText('Choose how this can be paid.', { exact: true })).toBeVisible()
     await a11y.check('guided/error')
@@ -457,8 +457,8 @@ for (const size of [
     await expect(option(page, 'Rent or housing')).toBeFocused()
     await expect(page.locator(marked)).toHaveCount(2)
     for (const found of await look(page, marked)) {
-      expect(found.bar).toBe('2px')
-      expect(found.tint).toBe(ERROR_FILL)
+      expect(found.bar).toBe('4px')
+      expect(found.tint).toBe(PAPER_2)
     }
     const first = await boxOf(page.locator(marked).first())
     expect(first.y + first.height, 'the first marked field is in the window').toBeLessThanOrEqual(size.height + 1)
@@ -472,7 +472,10 @@ for (const size of [
   })
 }
 
-test('GL6 Enter marks a field in error the same way', async ({ page, a11y }) => {
+test("GL6 Enter keeps its own look for a field in error: the pencil box, not the guided start's Ink bar", async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('the Enter screen is checked by its own suites')
   await page.goto('/')
   await openEnter(page)

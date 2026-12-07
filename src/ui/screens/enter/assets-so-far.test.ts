@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { danaExampleSession, emptySession, moneyPictureInputs } from './test-support'
 import { assetsSoFar } from './assets-so-far'
-import { toEntryDraft, tryReview, type EntryDraft } from './entry-form'
+import { newCostDraft, newCostOnDay, toEntryDraft, tryReview, type EntryDraft } from './entry-form'
 
 const CARD_LINE = '† does not include: card money, access not confirmed'
 const blank = toEntryDraft(emptySession, '2026-12-01')
@@ -60,5 +60,69 @@ describe('assetsSoFar', () => {
     const draft = toEntryDraft(danaExampleSession, '2026-12-01')
     const one = { ...draft, costs: draft.costs.slice(0, 1) }
     expect(assetsSoFar(one, danaExampleSession).strip.endsWith('· 1 cost')).toBe(true)
+  })
+
+  test('E22 an unfinished cost does not hide the total the balances already give', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    const open = { ...draft, costs: [...draft.costs, newCostDraft('new1')] }
+    const card = assetsSoFar(open, danaExampleSession)
+    expect(tryReview(open, danaExampleSession)).toBeNull()
+    expect(card.cash).toBe('$140')
+    expect(card.card).toBe('$38')
+    expect(card.usable).toEqual({ figure: '$178', lines: [] })
+    expect(card.dagger).toBe(false)
+    // The box "Add a cost" just opened is not a listed cost until something is typed in it.
+    expect(card.costs).toBe('Costs listed: 4')
+    expect(card.strip).toBe('Usable total $178 · 4 costs')
+  })
+
+  test('E22 a cost that is started but the review would refuse does not hide the total, whatever it is refused for', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    const noName = { ...newCostOnDay(draft, 'n1', draft.start), permitted: 'cash' as const }
+    const noDate = { ...newCostDraft('n2'), when: 'noDate' as const, permitted: 'cash' as const }
+    const longName = { ...noName, key: 'n3', label: 'x'.repeat(61) }
+    const outside = { ...noName, key: 'n4', label: 'Bus', on: { kind: 'other' as const, date: '2020-01-01' } }
+    const lateDaily = {
+      ...noName,
+      key: 'n5',
+      label: 'Bus',
+      when: 'daily' as const,
+      first: { kind: 'other' as const, date: '2030-01-01' },
+    }
+    for (const cost of [noName, noDate, longName, outside, lateDaily]) {
+      const open = { ...draft, costs: [...draft.costs, cost] }
+      const card = assetsSoFar(open, danaExampleSession)
+      expect(tryReview(open, danaExampleSession), cost.key).toBeNull()
+      expect(card.cash).toBe('$140')
+      expect(card.usable).toEqual({ figure: '$178', lines: [] })
+      expect(card.strip).toBe('Usable total $178 · 5 costs')
+    }
+  })
+
+  test('E22 a cost the review accepts stays in, and a refused one beside it is set aside on its own', () => {
+    const draft = toEntryDraft(danaExampleSession, '2026-12-01')
+    const good = { ...newCostOnDay(draft, 'n1', draft.start), label: 'Bus', permitted: 'cash' as const }
+    const refused = { ...good, key: 'n2', label: '' }
+    const open = { ...draft, costs: [...draft.costs, good, refused] }
+    const card = assetsSoFar(open, danaExampleSession)
+    expect(card.usable).not.toBeNull()
+    expect(card.usable?.figure).toBe('$178')
+  })
+
+  test('E22 an unfinished cost does not hide a partial total, and its dagger stays', () => {
+    const open = typed({
+      cash: { text: '100', choice: 'typed' },
+      card: { text: '200', choice: 'typed' },
+      costs: [newCostDraft('new1')],
+    })
+    const card = assetsSoFar(open, emptySession)
+    expect(card.usable).toEqual({ figure: '$100', lines: ['does not include: card money, access not confirmed'] })
+    expect(card.dagger).toBe(true)
+    expect(card.strip).toBe('Usable total $100† · 0 costs')
+  })
+
+  test('E22 a balance that does not parse still gives no figure, with a cost open or not', () => {
+    const open = typed({ cash: { text: '12x', choice: 'typed' }, costs: [newCostDraft('new1')] })
+    expect(assetsSoFar(open, emptySession).usable).toBeNull()
   })
 })

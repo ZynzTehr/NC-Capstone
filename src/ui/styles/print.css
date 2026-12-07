@@ -30,6 +30,8 @@
     --desk: #fff;
     --sheet-fill: #fff;
     --card-tint: #fff;
+    --row-fill: #fff;
+    --add-fill: #fff;
     --shadow-sheet: none;
     /* The type and corners of paper from before ticket 55: the screen's larger headings and rounder boxes stay on screen. */
     --text-body: 1.125rem;

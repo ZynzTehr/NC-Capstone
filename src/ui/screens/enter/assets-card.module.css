@@ -12,10 +12,16 @@
   overflow-wrap: anywhere;
 }
 
-/* The serif heading of base.css, as in the mockup. */
+/* The serif heading of base.css, 22 pixels as the mockup draws it, with the day counted under it. */
 .heading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-h2);
+  margin: 0 0 var(--space-1);
+  font-size: 1.375rem;
+}
+
+.counted {
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
 }
 
 .row {
@@ -24,16 +30,20 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-1) var(--space-4);
-  padding: var(--space-2) 0;
+  padding: 0.5625rem 0;
   border-bottom: var(--edge) dashed var(--rule);
 }
 
 /* The usable total under its own Ink rule, its figure larger, as the mockup draws it. */
 .row.total {
-  margin-top: var(--space-1);
+  margin-top: 0.375rem;
   padding-top: var(--space-3);
   border-top: var(--edge-field) solid var(--ink);
   border-bottom: 0;
+}
+
+.row.total .label {
+  font-weight: 700;
 }
 
 /* The total's figure is the largest; the words "no figure yet" keep the size of the rows. */
@@ -43,7 +53,7 @@
 
 .label {
   flex: 1 1 8rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .value {
@@ -54,9 +64,113 @@
   text-align: right;
 }
 
+/* Words in place of a figure, such as not entered or no figure yet: 600 weight, 16 pixels in the sans, at the right. */
+.value.small {
+  max-width: 10.625rem;
+  font-family: var(--font);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.total .value.small {
+  font-size: var(--text-body);
+}
+
+.nothing {
+  margin: 0.375rem 0 0;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+}
+
+/* The card's access, a small word beside its amount. */
+.access {
+  margin-left: var(--space-2);
+  color: var(--muted-ink);
+  font-family: var(--font);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
 .costs {
   margin: var(--space-2) 0 0;
   color: var(--muted-ink);
+  font-size: 0.9375rem;
+}
+
+/* The small month calendar: a picture of facts the page states in words, hidden from assistive technology. Day 1 is filled
+   Ink, the plan's last day has a bar under it and a day with a one-off cost has a dot. */
+.smallCalendar {
+  margin-top: var(--space-3);
+}
+
+.smallCaption {
+  margin: 0;
+  padding-bottom: 3px;
+  font-family: var(--serif);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.smallGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.smallHead {
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.smallDay {
+  position: relative;
+  height: 2rem;
+  border-radius: 5px;
+  color: var(--faint);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+.smallIn {
+  border: var(--edge-card) solid var(--rule);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.smallDay1 {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--card);
+}
+
+.smallEnd {
+  border-bottom: 4px solid var(--ink);
+}
+
+.smallDot::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.smallDay1.smallDot::after {
+  background: var(--card);
+}
+
+.smallKey {
+  margin: var(--space-1) 0 0;
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
 }
 
 .sr {
@@ -75,8 +189,8 @@
     display: block;
     margin: var(--space-3) 0;
     background: var(--paper);
-    border-top: var(--edge) solid var(--ink);
-    border-bottom: var(--edge) solid var(--ink);
+    border-top: 0;
+    border-bottom: var(--edge-field) solid var(--ink);
   }
 
   .stripButton {
@@ -101,6 +215,9 @@
 
   .caret {
     flex: none;
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: underline;
   }
 
   .card {

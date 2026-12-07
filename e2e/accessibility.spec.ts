@@ -440,7 +440,7 @@ test('K1 the entry screen with one withdrawal has its 31 stops in order, each wi
   const stops = await walkStops(page)
   // Ticket 42 put the assets strip first on the screen, after the list of ticket 30 was written.
   expect(stops.map((stop) => stop.name)).toEqual([
-    'Assets so far: nothing counted yet▾, Show assets so far',
+    'Assets so far: nothing counted yetShow, Show assets so far',
     'Day 1: the day I counted this money',
     'When does this plan end?',
     "I'm not sure. Show me how long my money will last",

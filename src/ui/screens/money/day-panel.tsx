@@ -15,6 +15,7 @@ export const DEBITS = 'Debits'
 export const MONEY_LEFTOVER = 'Money leftover'
 export const CHOOSE_A_DAY = 'Choose a day on the calendar to see its money and costs.'
 export const BACK_TO_HOW_LONG = 'Back to how long it lasts'
+export const ADD_ON_THIS_DAY = 'Add a cost on this day'
 export const HOW_LONG_LEGEND_ID = 'money-howlong-legend'
 const PAY_NOT_COUNTED = 'Expected pay is not in any figure on this page.'
 
@@ -73,9 +74,10 @@ function DayView(props: {
   panel: DayPanel
   labelOf: (costId: string) => string
   onChoose: (costId: string) => void
+  onAddCost: () => void
   onBack: () => void
 }): ReactElement {
-  const { panel, labelOf, onChoose, onBack } = props
+  const { panel, labelOf, onChoose, onAddCost, onBack } = props
   const parts = splitHeading(panel.heading)
   return (
     <section className={styles.panel} aria-labelledby="money-day-heading" data-day-panel="">
@@ -158,6 +160,9 @@ function DayView(props: {
           <p>{PAY_NOT_COUNTED}</p>
         </div>
       )}
+      <button type="button" className={`${controls.choice} ${styles.addCost}`} onClick={onAddCost}>
+        {ADD_ON_THIS_DAY}
+      </button>
     </section>
   )
 }
@@ -171,15 +176,17 @@ export function DayPanelView(props: {
   asksForDay: boolean
   labelOf: (costId: string) => string
   onChoose: (costId: string) => void
+  /** Opens Enter with an added cost: one day chosen and this day filled in. */
+  onAddCost: () => void
   onBack: () => void
 }): ReactElement {
-  const { panel, picture, headingRef, asksForDay, labelOf, onChoose, onBack } = props
+  const { panel, picture, headingRef, asksForDay, labelOf, onChoose, onAddCost, onBack } = props
   return (
     <div aria-live="polite" aria-atomic="true">
       {panel === null ? (
         <HowLongView picture={picture} headingRef={headingRef} asksForDay={asksForDay} />
       ) : (
-        <DayView panel={panel} labelOf={labelOf} onChoose={onChoose} onBack={onBack} />
+        <DayView panel={panel} labelOf={labelOf} onChoose={onChoose} onAddCost={onAddCost} onBack={onBack} />
       )}
     </div>
   )

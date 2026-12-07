@@ -377,6 +377,21 @@ test('CB10 the day and the cost to open stay out of the address, the history sta
   expect(page.url()).toBe(address)
   expect(JSON.stringify(await entryState(page))).not.toContain('2026-12-11')
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
+  // Ticket 56, row P35: "Add a cost on this day" hands the day over the same way, in memory only. Enter opens the added cost
+  // with One day chosen and that day filled in, and nothing else is chosen.
+  await day(page, 'Day 11, Fri Dec 11').click()
+  await panel(page).getByRole('button', { name: 'Add a cost on this day', exact: true }).click()
+  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  const added = page
+    .getByRole('region', { name: 'Costs I need to cover', exact: true })
+    .getByRole('group', { name: 'Cost' })
+  await expect(added.getByRole('radio', { name: 'One day', exact: true })).toBeChecked()
+  await expect(added.getByLabel('Day', { exact: true })).toHaveValue(/2026-12-11$/)
+  await expect(added.getByLabel('What it is', { exact: true })).toHaveValue('')
+  expect(page.url()).toBe(address)
+  expect(await entryState(page)).toEqual({ app: true, screen: 'enter', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
+  expect(JSON.stringify(await entryState(page))).not.toContain('2026-12-11')
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
 })
 
 test('CB11 a long figure never overflows a cell: the figures fit or the list shows', async ({ page, a11y }) => {

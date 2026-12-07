@@ -17,8 +17,10 @@ export type StatusChoiceProps = {
   describedByIds?: string[]
   /** From a width of 64em the options sit side by side in a row that wraps, as on the guided start. */
   across?: boolean
-  /** Enter's segmented control of the redesign mockup (ticket 55): the options in one ruled box, side by side from 64em
-   *  and one under another below it. The radios, their group and their arrow keys are the same native controls. */
+  /** Enter's segmented control of the redesign mockup (tickets 55 and 56): the options in one box with an Ink frame, side
+   *  by side in a row that wraps only when it must. The radios are visually hidden and kept, so their group, their names and
+   *  their arrow keys are the same native controls; the focus ring is drawn on the segment. A disabled option's note is
+   *  written under the box, not inside its segment. */
   look?: 'segments'
 }
 
@@ -63,7 +65,7 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
                 />
                 {option.label}
               </label>
-              {option.note === undefined ? null : (
+              {option.note === undefined || look === 'segments' ? null : (
                 <p id={`${id}-${option.value}-note`} className={styles.note}>
                   {option.note}
                 </p>
@@ -71,6 +73,15 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
             </div>
           ))}
         </div>
+        {look !== 'segments'
+          ? null
+          : options.map((option) =>
+              option.note === undefined ? null : (
+                <p key={option.value} id={`${id}-${option.value}-note`} className={styles.noteBelow}>
+                  {option.note}
+                </p>
+              ),
+            )}
         {error === undefined ? null : (
           <p id={`${id}-error`} className={styles.error}>
             {error}

@@ -147,8 +147,8 @@ test('B9 Change my money and costs brings the answers back', async ({ page, a11y
   await review(page)
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await expect(amount(page, 'Cash')).toHaveValue('$140')
-  await expect(amount(page, 'Money on my release card')).toHaveValue('$38')
+  await expect(amount(page, 'Cash')).toHaveValue('140')
+  await expect(amount(page, 'Money on my release card')).toHaveValue('38')
   await expect(page.getByRole('radio', { name: 'Available', exact: true })).toBeChecked()
 })
 
@@ -224,7 +224,7 @@ test.describe('at 360 pixels wide', () => {
     // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these. "Also note down" is
     // opened with Enter when Tab reaches it (ticket 55), so the walk still passes every field of the form.
     const expected = [
-      'Assets so far: nothing counted yet▾, Show assets so far',
+      'Assets so far: nothing counted yetShow, Show assets so far',
       'Day 1: the day I counted this money',
       'When does this plan end?',
       "I'm not sure. Show me how long my money will last",

@@ -8,6 +8,9 @@
   --field: #ffffff;
   /* The fill of a small day cell drawn on a card, as in the picture on Start's money door. A shade lighter than the page. */
   --cell-fill: #f7f2e6;
+  /* The warm fill of a cost row that is open, and of the dashed box that holds a cost's fields, as Enter draws them. */
+  --row-fill: #fbf6e6;
+  --add-fill: #fffaf0;
   /* The tinted head and foot of a route card, as the mockup draws them. */
   --card-tint: #f9f3e3;
   /* The sheet preview: a white paper on a darker desk, on screen only. The desk holds no text. */

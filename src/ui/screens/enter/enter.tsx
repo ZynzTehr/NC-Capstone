@@ -43,6 +43,7 @@ import {
   lockedByRequest,
   MONEY_LINE_BANK,
   newCostDraft,
+  newCostOnDay,
   newIncomeDraft,
   nextCostKey,
   setDraftEnd,
@@ -88,12 +89,24 @@ function Section(props: {
   line?: string
   /** The stage number of the redesign mockup, drawn beside the heading of a stage card's first section. */
   num?: string
+  /** `item` draws the section as one of the three short items in "Also note down": a serif 20 pixel title and a 15 pixel
+   *  hint. `group` draws it as a field group of the mockup: its heading in a field label's type, with no rule above it. */
+  look?: 'item' | 'group'
   children: ReactNode
 }): ReactElement {
   const heading = <h2 id={`enter-${props.id}`}>{props.heading}</h2>
   const line = props.line === undefined ? null : <p className={styles.line}>{props.line}</p>
   return (
-    <section aria-labelledby={`enter-${props.id}`} className={styles.section}>
+    <section
+      aria-labelledby={`enter-${props.id}`}
+      className={
+        props.look === 'item'
+          ? `${styles.section} ${styles.item}`
+          : props.look === 'group'
+            ? `${styles.section} ${styles.group}`
+            : styles.section
+      }
+    >
       {props.num === undefined ? (
         <>
           {heading}
@@ -130,6 +143,8 @@ export function Enter(): ReactElement {
   // "Choose cash or card" names a cost to open. "Add a cost" and "Enter cash" name a place to start.
   const memory = useMemory()
   const [named] = useState(memory.subject.editCost)
+  // The day "Add a cost on this day" came from, held for this visit only. It is filled in as the added cost's day.
+  const [namedDay] = useState(memory.subject.day)
   const [slot, setSlot] = useState<EntryDraftSlot>(() => {
     const saved = entry.read()
     let base: EntryDraftSlot
@@ -139,7 +154,7 @@ export function Enter(): ReactElement {
     }
     if (named !== 'new') return base
     const key = nextCostKey(base.draft.costs)
-    return { ...base, draft: { ...base.draft, costs: [...base.draft.costs, newCostDraft(key)] } }
+    return { ...base, draft: { ...base.draft, costs: [...base.draft.costs, newCostOnDay(base.draft, key, namedDay)] } }
   })
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const [summary, setSummary] = useState('')
@@ -149,6 +164,8 @@ export function Enter(): ReactElement {
     return named !== null && slot.draft.costs.some((cost) => cost.key === named) ? named : null
   })
   const choosing = startKey !== null && named !== 'new'
+  // The cost that "Add a cost" made and that is still open is drawn as the dashed box alone, with its quick names.
+  const [adding, setAdding] = useState<string | null>(() => (named === 'new' ? startKey : null))
   const [openCost, setOpenCost] = useState<string[]>(() => (startKey === null ? [] : [startKey]))
   // The field to focus once the next render has put it on the page.
   const pendingFocus = useRef<string | null>(
@@ -206,19 +223,23 @@ export function Enter(): ReactElement {
       if (rest.size === 0) setSummary('')
     }
     setOpenCost(openCost.filter((other) => other !== key))
+    if (adding === key) setAdding(null)
     pendingFocus.current = ADD_ID
   }
   const openRow = (key: string): void => {
+    setAdding(null)
     setOpenCost([key])
     pendingFocus.current = `c:${key}:label`
   }
   const closeRow = (key: string): void => {
+    if (adding === key) setAdding(null)
     setOpenCost(openCost.filter((other) => other !== key))
     pendingFocus.current = `c:${key}:change`
   }
   const addCost = (): void => {
     const key = nextCostKey(draft.costs)
     keep({ ...slot, draft: { ...draft, costs: [...draft.costs, newCostDraft(key)] } })
+    setAdding(key)
     setOpenCost([key])
     pendingFocus.current = `c:${key}:label`
   }
@@ -301,20 +322,22 @@ export function Enter(): ReactElement {
   }
 
   const time = (
-    <TextField
-      id="time"
-      label="Time I counted it (optional)"
-      hint="Printed on your sheet so you know when you counted. It does not change any figure."
-      value={draft.time}
-      maxLength={20}
-      onChange={(value) => change({ ...draft, time: value }, 'time')}
-      error={errors.get('time')}
-    />
+    <div className={`${styles.item} ${styles.timeItem}`}>
+      <TextField
+        id="time"
+        label="Time I counted it (optional)"
+        hint="Printed on your sheet so you know when you counted. It does not change any figure."
+        value={draft.time}
+        maxLength={20}
+        onChange={(value) => change({ ...draft, time: value }, 'time')}
+        error={errors.get('time')}
+      />
+    </div>
   )
 
   const withdrawals = (
-    <Section id="withdrawals" heading="Cash I took out of the card">
-      <p>A withdrawal moves money from the card to cash. Only the fee is lost.</p>
+    <Section id="withdrawals" heading="Cash I took out of the card" look="item">
+      <p className={styles.itemHint}>A withdrawal moves money from the card to cash. Only the fee is lost.</p>
       {draft.withdrawals.map((w, index) => {
         const transfer = transferOf(draft, w.key)
         const base = `w:${w.key}`
@@ -425,12 +448,15 @@ export function Enter(): ReactElement {
                 onUnsure={(on) => change(setDraftUnsure(draft, on), ['end', 'end-unsure'])}
                 error={errors.get('end')}
                 unsureError={errors.get('end-unsure')}
+                level
               />
-              {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
+              {plan === null || end === null ? null : (
+                <p className={styles.softLine}>{`Plan end: ${dayLabel(plan, end)}`}</p>
+              )}
             </>
           )}
           {plan !== null && asOfValid && asOf !== draft.start ? (
-            <p>{`Balances counted on: ${dayLabel(plan, asOf)}`}</p>
+            <p className={styles.softLine}>{`Balances counted on: ${dayLabel(plan, asOf)}`}</p>
           ) : null}
         </Section>
       </Stage>
@@ -475,7 +501,7 @@ export function Enter(): ReactElement {
           )}
         </Section>
 
-        <Section id="bank" heading={BANK_HEADING} line={BANK_LINE}>
+        <Section id="bank" heading={BANK_HEADING} line={BANK_LINE} look="group">
           <BankFields
             bank={draft.bank}
             errors={errors}
@@ -490,8 +516,10 @@ export function Enter(): ReactElement {
           </summary>
           <div className={styles.foldBody}>
             {time}
-            <Section id="pay" heading="Pay I expect">
-              <p>Expected pay is written down and not counted. The plan uses only money I have received.</p>
+            <Section id="pay" heading="Pay I expect" look="item">
+              <p className={styles.itemHint}>
+                Expected pay is written down and not counted. The plan uses only money I have received.
+              </p>
               <PaySection
                 income={draft.income}
                 plan={plan}
@@ -509,6 +537,8 @@ export function Enter(): ReactElement {
 
       <Stage>
         <Section id="costs" heading="Costs I need to cover" line={COSTS_LINE} num="3">
+          <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
+          {draft.costs.length === 0 ? <p className={styles.softLine}>No costs listed yet.</p> : null}
           <CostsSection
             costs={draft.costs}
             plan={plan}
@@ -519,6 +549,7 @@ export function Enter(): ReactElement {
             onChange={changeCost}
             onRemove={removeCost}
             onAdd={addCost}
+            adding={adding}
             cardUsable={cardUsable}
             bankCounted={bankCounted(draft.bank)}
             locked={lockedByRequest(session)}
@@ -536,9 +567,8 @@ export function Enter(): ReactElement {
         </Section>
       </Stage>
 
-      <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
       <div className={styles.actions}>
-        <button type="button" className={controls.primary} onClick={review}>
+        <button type="button" className={`${controls.primary} ${styles.review}`} onClick={review}>
           Review my money picture
         </button>
         <button

@@ -301,6 +301,7 @@ function Days(props: {
       asksForDay={!showList}
       labelOf={labelOf}
       onChoose={(costId) => navigate('enter', { day: panel?.date ?? null, editCost: costId })}
+      onAddCost={() => navigate('enter', { day: panel?.date ?? null, editCost: 'new' })}
       onBack={() => {
         backToHeading.current = true
         setSelected(null)

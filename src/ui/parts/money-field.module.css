@@ -94,24 +94,39 @@
   }
 }
 
-/* Enter's look in the redesign mockup (ticket 55, stage D), used by Enter only. The box takes a $ before the amount and
-   the mockup's width and weight; the ticks beside it are pills that wrap onto the next line when the room is short. The
-   input and the ticks are the same native controls, so each keeps its own name, its own edge and its own focus ring. */
-/* The row is its own stacking context, so the $ is layered over its box inside the row and nowhere else. */
+/* Enter's look in the redesign mockup (tickets 55 and 56), used by Enter only. The box is one 190 by 55 pixel box with a
+   2 pixel Ink edge, a $ inside its left edge (700, 17 pixels, soft) and the figure in 700 19 pixel type. The ticks beside it
+   are pills that wrap onto the next line when the room is short. The input and the ticks are the same native controls, so
+   each keeps its own name, its own edge and its own focus ring. */
 .stageEntry {
-  isolation: isolate;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-3);
 }
 
 .stageEntry .error {
   flex-basis: 100%;
 }
 
-/* The $ sits inside the left edge of the box: it takes no room of its own in the row, and the box makes room for it. It
-   is a sibling of the box, so the box, its error and its words keep one parent. */
+/* The box's own label is read by assistive technology and not drawn: the legend above the box already names it. */
+.hiddenLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The $ sits inside the left edge of the box: it takes no room of its own in the row, and the box makes room for it. It is a
+   sibling of the box, so the box, its error and its words keep one parent. */
+.stageEntry {
+  isolation: isolate;
+}
+
 .sign {
   position: relative;
   z-index: 1;
@@ -119,6 +134,7 @@
   width: 1.875rem;
   margin-right: calc(-1.875rem - var(--space-3));
   color: var(--muted-ink);
+  font-size: var(--text-body);
   font-weight: 700;
   text-align: center;
   pointer-events: none;
@@ -128,16 +144,15 @@
   flex: 0 1 11.875rem;
   width: 11.875rem;
   min-width: 0;
+  max-width: none;
+  min-height: 3.4375rem;
+  padding: 0.6875rem var(--space-3) 0.6875rem 1.75rem;
   font-size: 1.1875rem;
   font-weight: 700;
 }
 
-.input.stageInput.signed {
-  padding-left: 1.875rem;
-}
-
-.input.stageInput.signed[aria-invalid='true'] {
-  padding-left: calc(1.875rem - 1px);
+.input.stageInput[aria-invalid='true'] {
+  padding-left: calc(1.75rem - 1px);
 }
 
 .input.stageInput:disabled {
@@ -145,12 +160,13 @@
   background: var(--paper-2);
 }
 
-/* A pill: the tick's label as a rounded button with a control edge, its box inside. A ticked pill takes the Ink edge and
-   the pressed fill; the tick itself still shows the choice. */
+/* A pill: the tick's label as a rounded button with a control edge, its box inside. A ticked pill is the solid Ink fill with
+   its words in the card colour, as the mockup draws it, and its box turns to the card colour so the tick stays plain on the
+   Ink: the state never rests on the fill alone. */
 label.pill {
   display: inline-flex;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
   border: var(--edge-field) solid var(--control-edge);
   border-radius: 999px;
   background: var(--card);
@@ -159,11 +175,16 @@ label.pill {
   cursor: pointer;
 }
 
-label.pill:has(input:checked) {
-  border-color: var(--ink);
-  background: var(--paper-2);
+label.pill input {
+  accent-color: var(--card);
 }
 
-label.pill:hover {
+label.pill:has(input:checked) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--card);
+}
+
+label.pill:hover:not(:has(input:checked)) {
   background: var(--paper-2);
 }

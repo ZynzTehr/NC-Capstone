@@ -19,9 +19,13 @@ import { distinctNames } from '../../parts/distinct-names'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
+import { EVERYDAY_OPTIONS, OWED_OPTIONS } from '../guided/guided-words'
 import {
   BANK_COST_NOTE,
+  costNeedsPocket,
+  costOneLine,
   costSummary,
+  NO_POCKET_BADGE,
   PERMITTED_ORDER,
   setCostKind,
   setCostPermitted,
@@ -75,6 +79,10 @@ const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (
 export const DAY_OF_MONTH_LABEL = 'Day of the month on my sheet'
 export const DAY_OF_MONTH_HINT =
   'Leave empty unless my sheet says a different day than this date, such as the 31st for a first due date of Feb 28.'
+/** The quick names above a cost that is being added: the guided start's own names for an everyday cost and a bill. Each only
+ *  fills the Name box. Rent or housing, Child support, Collection payment and Credit card bill are left out: on the guided start
+ *  each of them settles what kind of cost it is, and a name alone cannot. */
+const QUICK_NAMES = [EVERYDAY_OPTIONS.food, EVERYDAY_OPTIONS.transport, OWED_OPTIONS.phone]
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
 const CARD_NOT_COUNTED = 'Card is not counted, so it cannot pay this yet.'
 
@@ -115,8 +123,12 @@ export type CostsSectionProps = {
   dayOfMonthField?: boolean
   /** When set, a closed row's name reads `Line <n>: <name>`, counting from this number. */
   firstLine?: number
-  /** Enter's look of the redesign mockup (ticket 55): each row over a rule, and the $ before the amount. */
+  /** Enter's look of the redesign mockup (tickets 55 and 56): a row with a short line and a badge, "Change" opening its fields
+   *  beneath the row in a dashed box, the segmented controls and the $ before the amount. */
   look?: 'stage'
+  /** The key of the cost that "Add a cost" just made and that is still open: it is drawn as the dashed box alone, with quick
+   *  names above its fields, since no row of it has been listed yet. */
+  adding?: string | null
 }
 
 function OpenCost(props: {
@@ -134,16 +146,18 @@ function OpenCost(props: {
   openName: string
   dayOfMonthField: boolean
   look: 'stage' | undefined
+  adding: boolean
 }): ReactElement {
   const { cost, plan, errors, onChange, onClose, cardUsable, bankCounted, lock, onOpenRequest, boxName, openName } =
     props
-  const { dayOfMonthField, look } = props
+  const { dayOfMonthField, look, adding } = props
+  const stage = look === 'stage'
+  const segments = stage ? ({ look: 'segments' } as const) : {}
   const base = `c:${cost.key}`
   const field = (name: string): string => `${base}:${name}`
   const set = (patch: Partial<CostDraft>, ...clear: string[]): void => onChange({ ...cost, ...patch }, clear.map(field))
-  return (
-    <fieldset className={surface.box} aria-label={boxName === 'Cost' ? undefined : boxName}>
-      <legend className={surface.boxLegend}>Cost</legend>
+  const body = (
+    <>
       <TextField
         id={field('label')}
         label="What it is"
@@ -177,6 +191,7 @@ function OpenCost(props: {
             legend="When"
             options={ENTER_WHEN_ORDER.map((value) => ({ value, label: WHEN_WORDS[value] }))}
             value={cost.when}
+            {...segments}
             onChange={(value) => {
               const changed = setCostWhen(cost, pick(ENTER_WHEN_ORDER, value) ?? cost.when)
               onChange(changed.cost, changed.clear)
@@ -253,6 +268,7 @@ function OpenCost(props: {
         legend="Can be paid by"
         options={PERMITTED_ORDER.map((value) => ({ value, label: permittedWords[value] }))}
         value={cost.permitted}
+        {...segments}
         onChange={(value) => {
           const permitted = pick(PERMITTED_ORDER, value)
           if (permitted !== null) onChange(setCostPermitted(cost, permitted), [field('permitted'), field('assigned')])
@@ -276,6 +292,7 @@ function OpenCost(props: {
             }
           })}
           value={cost.assigned}
+          {...segments}
           onChange={(value) => set({ assigned: pick(ASSIGNED_ORDER, value) ?? 'unassigned' }, 'assigned')}
           error={errors.get(field('assigned'))}
         />
@@ -305,9 +322,36 @@ function OpenCost(props: {
           ) : null}
         </>
       ) : null}
-      <button type="button" className={controls.plain} onClick={onClose}>
-        Close this cost
-      </button>
+    </>
+  )
+  const close = (
+    <button type="button" className={controls.plain} onClick={onClose}>
+      Close this cost
+    </button>
+  )
+  if (!stage) {
+    return (
+      <fieldset className={surface.box} aria-label={boxName === 'Cost' ? undefined : boxName}>
+        <legend className={surface.boxLegend}>Cost</legend>
+        {body}
+        {close}
+      </fieldset>
+    )
+  }
+  return (
+    <fieldset className={styles.editBox} aria-label={boxName === 'Cost' ? undefined : boxName}>
+      <legend className={adding ? styles.addLegend : styles.hiddenLegend}>Cost</legend>
+      {adding ? (
+        <div className={styles.chips}>
+          {QUICK_NAMES.map((name) => (
+            <button key={name} type="button" className={styles.chip} onClick={() => set({ label: name }, 'label')}>
+              {name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className={styles.grid}>{body}</div>
+      {close}
     </fieldset>
   )
 }
@@ -328,7 +372,8 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
     locked,
     onOpenRequest,
   } = props
-  const { firstLine, look } = props
+  const { firstLine, look, adding = null } = props
+  const stage = look === 'stage'
   const rows = distinctNames(costs.map(nameOf))
   const openRows = distinctNames(costs.filter((cost) => open.includes(cost.key)).map(() => 'Cost'))
   let openIndex = 0
@@ -340,64 +385,92 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
             const lock = lockOf(cost, locked)
             const rowName = rows[index] ?? nameOf(cost)
             const isOpen = open.includes(cost.key)
+            const isAdding = stage && isOpen && adding === cost.key
             const boxName = isOpen ? (openRows[openIndex++] ?? 'Cost') : 'Cost'
+            const edit = isOpen ? (
+              <OpenCost
+                cost={cost}
+                plan={plan}
+                errors={errors}
+                onChange={onChange}
+                onClose={() => onClose(cost.key)}
+                cardUsable={cardUsable}
+                bankCounted={bankCounted}
+                lock={lockOf(cost, locked)}
+                onOpenRequest={() => cost.id !== null && onOpenRequest(cost.id)}
+                boxName={boxName}
+                dayOfMonthField={props.dayOfMonthField === true}
+                look={look}
+                adding={isAdding}
+                openName={lock === null ? '' : LOCK_WORDS[lock].openName(rowName)}
+              />
+            ) : null
+            // Enter keeps the row's head in place while its fields are open beneath it. A cost that "Add a cost" just made has
+            // no row to keep: it is the dashed box alone. Continue my work shows the fields in place of the row.
+            if (isAdding || (!stage && isOpen)) {
+              return (
+                <li key={cost.key} className={styles.costItem}>
+                  {edit}
+                </li>
+              )
+            }
+            // The long line stays available to assistive technology as the row's description whenever the short line drops a fact.
+            const describedId = `c:${cost.key}:long`
+            const withLong = stage && costSummary(cost, plan) !== costOneLine(cost, plan)
             return (
-              <li key={cost.key} className={styles.costItem}>
-                {isOpen ? (
-                  <OpenCost
-                    cost={cost}
-                    plan={plan}
-                    errors={errors}
-                    onChange={onChange}
-                    onClose={() => onClose(cost.key)}
-                    cardUsable={cardUsable}
-                    bankCounted={bankCounted}
-                    lock={lockOf(cost, locked)}
-                    onOpenRequest={() => cost.id !== null && onOpenRequest(cost.id)}
-                    boxName={boxName}
-                    dayOfMonthField={props.dayOfMonthField === true}
-                    look={look}
-                    openName={lock === null ? '' : LOCK_WORDS[lock].openName(rowName)}
-                  />
-                ) : (
-                  <>
+              <li key={cost.key} className={`${styles.costItem} ${isOpen ? styles.openRow : ''}`}>
+                <div className={styles.head}>
+                  {stage ? (
+                    <span className={styles.nameLine}>
+                      <strong className={styles.costName}>{nameOf(cost)}</strong>
+                      {costNeedsPocket(cost, plan) ? <span className={styles.badge}>{NO_POCKET_BADGE}</span> : null}
+                    </span>
+                  ) : (
                     <strong className={styles.costName}>
                       {firstLine === undefined ? nameOf(cost) : `Line ${firstLine + index}: ${nameOf(cost)}`}
                     </strong>
-                    <p className={styles.costWords}>{costSummary(cost, plan)}</p>
-                    {lock === null ? null : <p className={styles.costWords}>{LOCK_WORDS[lock].note}</p>}
-                    <div className={styles.costActions}>
+                  )}
+                  <p className={styles.costWords}>{stage ? costOneLine(cost, plan) : costSummary(cost, plan)}</p>
+                  {withLong ? (
+                    <p id={describedId} hidden>
+                      {costSummary(cost, plan)}
+                    </p>
+                  ) : null}
+                  {lock === null ? null : <p className={styles.costWords}>{LOCK_WORDS[lock].note}</p>}
+                  <div className={styles.costActions}>
+                    <button
+                      type="button"
+                      id={`c:${cost.key}:change`}
+                      className={controls.plain}
+                      aria-label={`Change ${rowName}`}
+                      aria-expanded={stage ? isOpen : undefined}
+                      aria-describedby={withLong ? describedId : undefined}
+                      onClick={() => (stage && isOpen ? onClose(cost.key) : onOpen(cost.key))}
+                    >
+                      Change
+                    </button>
+                    {lock === null ? (
                       <button
                         type="button"
-                        id={`c:${cost.key}:change`}
                         className={controls.plain}
-                        aria-label={`Change ${rowName}`}
-                        onClick={() => onOpen(cost.key)}
+                        aria-label={`Remove ${rowName}`}
+                        onClick={() => onRemove(cost.key)}
                       >
-                        Change
+                        Remove
                       </button>
-                      {lock === null ? (
-                        <button
-                          type="button"
-                          className={controls.plain}
-                          aria-label={`Remove ${rowName}`}
-                          onClick={() => onRemove(cost.key)}
-                        >
-                          Remove
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className={controls.plain}
-                          aria-label={LOCK_WORDS[lock].openName(rowName)}
-                          onClick={() => cost.id !== null && onOpenRequest(cost.id)}
-                        >
-                          {LOCK_WORDS[lock].open}
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
+                    ) : (
+                      <button
+                        type="button"
+                        className={controls.plain}
+                        aria-label={LOCK_WORDS[lock].openName(rowName)}
+                        onClick={() => cost.id !== null && onOpenRequest(cost.id)}
+                      >
+                        {LOCK_WORDS[lock].open}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {edit}
               </li>
             )
           })}

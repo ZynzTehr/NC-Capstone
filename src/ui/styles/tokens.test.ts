@@ -65,6 +65,8 @@ const SURFACES = [
   '--hatch-fill',
   '--error-fill',
   '--card-tint',
+  '--row-fill',
+  '--add-fill',
   '--sheet-fill',
 ] as const
 /** The native edge of a radio or a tick in Chromium and WebKit. */
@@ -241,6 +243,21 @@ describe('a field in error, ticket 48, in the look of ticket 55', () => {
   })
 })
 
+describe('the fills of an open cost on Enter (ticket 56)', () => {
+  test('T40 ink, muted ink and the primary colour read on the open row and on the dashed box, and the pill edge and the focus ring stand out', () => {
+    for (const fill of ['--row-fill', '--add-fill']) {
+      expect(contrast(token('--ink'), token(fill)), fill).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(token('--muted-ink'), token(fill)), fill).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(token('--primary'), token(fill)), fill).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(token('--control-edge'), token(fill)), fill).toBeGreaterThanOrEqual(3)
+      expect(contrast(token('--focus'), token(fill)), fill).toBeGreaterThanOrEqual(3)
+    }
+  })
+  test('T41 the words of a ticked pill and of a chosen segment, in the card colour, read on the Ink fill', () => {
+    expect(contrast(token('--card'), token('--ink'))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('the tokens as written', () => {
   test('T7 the colours equal the values of ticket 55, with the faint ink and the control edge chosen for contrast', () => {
     const expected: [string, string][] = [
@@ -264,6 +281,8 @@ describe('the tokens as written', () => {
       ['--desk', '#D9D3C2'],
       ['--sheet-fill', '#FFFFFF'],
       ['--card-tint', '#F9F3E3'],
+      ['--row-fill', '#FBF6E6'],
+      ['--add-fill', '#FFFAF0'],
     ]
     // The project formatter writes hex digits in lowercase, so the case is not compared.
     expect(expected.map(([name]) => [name, token(name).toUpperCase()])).toEqual(expected)
@@ -292,6 +311,8 @@ describe('the tokens as written', () => {
       '--desk: #fff;',
       '--sheet-fill: #fff;',
       '--card-tint: #fff;',
+      '--row-fill: #fff;',
+      '--add-fill: #fff;',
       '--shadow-sheet: none;',
     ]) {
       expect(print).toContain(line)
@@ -325,13 +346,17 @@ describe('the tokens as written', () => {
       ['day-panel.module.css', dayPanelCss, 'subHeading'],
       ['assets-card.module.css', assetsCardCss, 'heading'],
     ]
+    // Ticket 56, row E25: Enter's side card heading is 22 pixels, as the mockup draws it, so it is a size and not a token.
+    const sized = new Set(['assets-card.module.css'])
     for (const [file, css, name] of rules) {
       const body = new RegExp(`\\.${name}\\s*{([^}]*)}`).exec(css)?.[1]
       expect(body, file).toBeDefined()
       for (const banned of ['text-transform', 'letter-spacing', 'font-family', 'color:']) {
         expect(body, `${file} .${name}`).not.toContain(banned)
       }
-      expect(body, `${file} .${name}`).toMatch(/font-size: var\(--text-h[23]\)/)
+      expect(body, `${file} .${name}`).toMatch(
+        sized.has(file) ? /font-size: 1\.375rem/ : /font-size: var\(--text-h[23]\)/,
+      )
     }
   })
   test('T25 the primary and the secondary button centre their label, are 3rem tall and size to it at every width, with the mockup padding of 10 by 22 pixels', () => {

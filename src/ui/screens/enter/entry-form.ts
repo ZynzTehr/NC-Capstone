@@ -4,6 +4,11 @@ import { timingRejectionWords } from '../../../packages/content/index'
 import {
   addDays,
   apply,
+  assignedWords,
+  dayLabel,
+  formatAmount,
+  ordinal,
+  permittedWords,
   planEndWords,
   dayOf,
   describeCost,
@@ -209,6 +214,16 @@ export function newCostDraft(key: string): CostDraft {
     kind: 'everyday',
     issuer: null,
   }
+}
+
+/** The cost "Add a cost on this day" opens: One day chosen and that day filled in, a day of the plan picked from the list and a
+ *  day outside it typed as a date. A date that is not a real date leaves the day empty. Nothing else is chosen. */
+export function newCostOnDay(draft: EntryDraft, key: string, date: string | null): CostDraft {
+  const fresh = newCostDraft(key)
+  if (date === null || !isLocalDate(date)) return fresh
+  const plan: PlanWindow | null = isLocalDate(draft.start) ? { start: draft.start, lengthDays: draft.lengthDays } : null
+  const inside = plan !== null && dayOf(plan, date) !== null
+  return { ...fresh, when: 'once', on: inside ? { kind: 'day', date } : { kind: 'other', date } }
 }
 
 export type CostWhen = CostDraft['when']
@@ -1001,3 +1016,35 @@ export function costSummary(cost: CostDraft, plan: PlanWindow | null): string {
   const { input } = built
   return describeCost({ ...input, schedule: returnScheduleOf(input.schedule) }, plan)
 }
+
+/** A closed cost row's short line (ticket 56, rows E19): the amount, how often and what can pay it, joined by a middle dot,
+ *  for example `$6 every day · Cash or card`. A cost with one day names that day, and a monthly one the day of the month.
+ *  Where Paid from is chosen, its pocket takes the place of what can pay it. It leaves out the days a daily cost runs from
+ *  and through, the kind, who the bill is from and what is still owed. `costSummary` keeps all of those, and the row hands
+ *  that line to assistive technology as its description. Words come from the app's own tables. */
+export function costOneLine(cost: CostDraft, plan: PlanWindow | null): string {
+  const built = costInputOf(cost)
+  if (!built.ok || plan === null) return 'not finished'
+  const { input } = built
+  const { schedule } = input
+  let when: string
+  if (schedule.kind === 'daily') when = 'every day'
+  else if (schedule.kind === 'monthly')
+    when = `every month on the ${ordinal(schedule.dayOfMonth ?? Number(schedule.first.slice(8, 10)))}`
+  else when = schedule.on.kind === 'known' ? `on ${dayLabel(plan, schedule.on.date)}` : 'with no date'
+  const pocket = input.permitted === 'either' && input.assigned !== 'unassigned' ? assignedWords[input.assigned] : null
+  // Words for an amount that is not known would run into the rest of the line, so they are set apart by the same dot.
+  const amount = formatAmount(input.amount)
+  const head = input.amount.kind === 'known' ? `${amount} ${when}` : `${amount} · ${when}`
+  return `${head} · ${pocket ?? permittedWords[input.permitted]}`
+}
+
+/** True for a cost row that has no pocket chosen yet, which the row marks with a badge once its line is built. Only a cost
+ *  that can be paid by cash or card has a Paid from choice to make, so no other cost carries the badge. */
+export function costNeedsPocket(cost: CostDraft, plan: PlanWindow | null): boolean {
+  const built = costInputOf(cost)
+  return built.ok && plan !== null && built.input.permitted === 'either' && built.input.assigned === 'unassigned'
+}
+
+/** The badge's words: `Paid from: not decided`, from the app's own words. */
+export const NO_POCKET_BADGE = `Paid from: ${assignedWords.unassigned.toLowerCase()}`

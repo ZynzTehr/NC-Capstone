@@ -1,12 +1,38 @@
 /* src/ui/screens/guided/guided.module.css */
 
-/* Each step is one card: a card fill, a light rule edge and rounded corners. */
+/* The screen: from 64em the mockup draws the guided start in a wrap of 1184 pixels, a little narrower than the frame, so its
+   card and its heading start 8 pixels in. */
+@media screen and (min-width: 64em) {
+  .screen {
+    margin-inline: 0.5rem;
+  }
+}
+
+/* Each step is one card: a card fill, a light rule edge and rounded corners, 18 pixels of padding above and at the sides and 8
+   below, 24 pixels under it, as the mockup draws it. Below 64em the card is at most 640 pixels wide. */
 .panel {
-  margin: 0 0 var(--space-4);
-  padding: var(--space-4);
+  max-width: 40rem;
+  margin: 0 0 var(--space-5);
+  padding: 1.125rem 1.125rem var(--space-2);
   border: var(--edge-card) solid var(--rule);
   border-radius: 0.75rem;
   background: var(--card);
+}
+
+.panel p {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+/* A hint straight above its box keeps a small gap, so the ring round a box in error does not touch the hint's letters. */
+.panel p[id$='-hint']:has(+ input) {
+  margin-bottom: 0.375rem;
+}
+
+@media screen and (min-width: 64em) {
+  .panel {
+    max-width: none;
+  }
 }
 
 .header {
@@ -14,8 +40,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin: 0 0 var(--space-4);
+  gap: 0.375rem var(--space-3);
+  margin: 0 0 0.875rem;
   color: var(--muted-ink);
   font-size: var(--text-label);
 }
@@ -50,8 +76,10 @@
   background: var(--green);
 }
 
+/* The step's heading has no size of its own in the mockup: 1.5 times the text, 25.5 pixels, at every width, with no margin. */
 .stepHeading {
-  margin-top: 0;
+  margin: 0;
+  font-size: 1.5em;
 }
 
 /* The plan question: three first lines at one level, each with a muted line under it. Day 1's lead line has the weight of
@@ -60,13 +88,13 @@
   margin-top: var(--space-5);
 }
 
-.planLead {
+.panel .planLead {
   margin: 0 0 var(--space-1);
   font-weight: 700;
 }
 
 /* The line under Day 1's lead line, in the muted ink and the size of a field hint. */
-.planHint {
+.panel .planHint {
   margin: 0 0 var(--space-4);
   color: var(--muted-ink);
   font-size: var(--text-label);
@@ -89,12 +117,16 @@
 /* The release card note: plain paragraphs in a bordered block, with no link and no number. */
 .note {
   margin: 0 0 var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: 0.625rem 0.875rem;
   border: var(--edge-card) solid var(--rule);
   border-radius: var(--radius);
 }
 
-.note p:last-child {
+.panel .note p {
+  margin-bottom: var(--space-2);
+}
+
+.panel .note p:last-child {
   margin-bottom: 0;
 }
 
@@ -121,11 +153,22 @@
   font-weight: 700;
 }
 
+/* The error summary sits quietly above the options in the guided start's own error look: a 4 pixel Ink bar at its left on the
+   Paper 2 tint, with its words. The words, not the bar, say what is wrong. */
+output.summary:not(:empty) {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-left: 4px solid var(--ink);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: var(--paper-2);
+}
+
 .summaryLine {
   display: block;
 }
 
 .summaryList {
+  max-width: none;
   margin: 0 0 var(--space-4);
   padding-left: var(--space-5);
   overflow-wrap: anywhere;
@@ -139,7 +182,8 @@
   gap: var(--space-2);
   min-height: var(--control);
   min-width: var(--control);
-  padding: var(--space-2) var(--space-4);
+  min-height: 3rem;
+  padding: var(--space-2) 0.875rem;
   border: var(--edge-card) solid var(--control-edge);
   border-radius: var(--radius);
   background: var(--card);
@@ -162,9 +206,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--control);
+  min-height: 3rem;
   margin-left: auto;
-  padding: var(--space-3) var(--space-5);
+  padding: 0.625rem 1.375rem;
   border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
   background: var(--primary);
@@ -219,7 +263,7 @@
     grid-template-columns: minmax(10rem, 20rem) 10rem 16rem minmax(14rem, 1fr);
   }
   .income {
-    grid-template-columns: 14rem 20rem 14rem;
+    grid-template-columns: 14rem 10rem 14rem;
   }
   .cost > :nth-child(3),
   .costNamed > :nth-child(4) {
@@ -292,7 +336,6 @@
   /* One row: the step count, the bar and the answered count. The bar is for the eye alone. */
   .header {
     flex-wrap: nowrap;
-    margin-bottom: var(--space-3);
   }
   .bar {
     flex: 1 1 auto;
@@ -303,28 +346,65 @@
   }
 
   /* Tighter vertical spacing, so a step fits the window with as little scrolling as it can. */
-  .panel {
-    padding: var(--space-3) var(--space-4);
-  }
   .lead,
-  .plan p,
-  .note p,
-  .stepHeading {
+  .plan p {
     margin-bottom: var(--space-2);
   }
   .note {
-    margin-bottom: var(--space-2);
-    padding: var(--space-2) var(--space-4);
-  }
-  .note p {
-    max-width: none;
-    line-height: 1.4;
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) 0.875rem;
   }
   .solo > *,
   .bankPair > * {
     margin-bottom: var(--space-2);
   }
-  button.panelButtons {
-    margin-top: var(--space-1);
-  }
+}
+
+/* The fields an option opens take the guided start's own look (ticket 56, row G13): a 1.5 pixel soft edge (the muted ink, 7.9
+   to 1), a radius of 8, 6 by 10 pixels of padding, 44 pixels tall and up to 20rem wide, with the tick "I don't know" under the
+   box. A day list keeps the room its drawn arrow needs on the right. */
+.inPanel input[type='text'],
+.inPanel input[type='date'],
+.inPanel select {
+  width: 100%;
+  max-width: 20rem;
+  min-height: var(--control);
+  padding-block: 0.375rem;
+  padding-inline-start: 0.625rem;
+  border: var(--edge-card) solid var(--muted-ink);
+  border-radius: 0.5rem;
+}
+
+/* The plan question's date is as wide as its content and 52 pixels tall, with the Ink edge. */
+.plan input[type='date'] {
+  width: auto;
+  max-width: 100%;
+  min-height: 3.25rem;
+  padding: 0.625rem var(--space-3);
+}
+
+/* A field in error, the guided start's own look: a 4 pixel Ink bar at its left, a radius of 0 8 8 0 and the Paper 2 tint,
+   with the message in words beside it, so the state never rests on the bar. The box inside keeps an Ink edge. */
+.panel div[data-needs-change] {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-left: 4px solid var(--ink);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: var(--paper-2);
+}
+
+.panel div[data-needs-change] input[type='text'],
+.panel div[data-needs-change] input[type='date'],
+.panel div[data-needs-change] select {
+  border-color: var(--ink);
+}
+
+/* The plain text buttons, "Add a card fee", "Remove", "Add one more cost" and "Add one more bill": Ink, bold, with the
+   mockup's padding and margins. */
+button.panelButtons {
+  min-height: var(--control);
+  margin: var(--space-1) var(--space-3) var(--space-1) 0;
+  padding: 0.375rem 0;
+  color: var(--ink);
+  font-weight: 700;
 }

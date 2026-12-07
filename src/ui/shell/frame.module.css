@@ -183,17 +183,10 @@
   padding-top: 1.375rem;
 }
 
-/* The guided start's heading keeps the mockup's smaller size, and from 64em sits closer to the bar. */
+/* The guided start's heading keeps the mockup's smaller size, and the card sits straight under it. */
 .guided h1 {
+  margin-bottom: 0;
   font-size: 2.125rem;
-}
-@media screen and (min-width: 64em) {
-  .guided {
-    padding-top: var(--space-3);
-  }
-  .guided h1 {
-    margin-bottom: var(--space-3);
-  }
 }
 
 @media print {

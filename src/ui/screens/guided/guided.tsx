@@ -293,7 +293,7 @@ export function Guided(): ReactElement {
     label,
     answered: optionAnswered(answers, id),
     error: flagged.has(id),
-    panel,
+    panel: <div className={styles.inPanel}>{panel}</div>,
   })
 
   const costOption = (box: EverydayBox): OptionSpec => {
@@ -342,7 +342,7 @@ export function Guided(): ReactElement {
           >
             <button
               type="button"
-              className={controls.plain}
+              className={`${controls.plain} ${styles.panelButtons}`}
               onClick={() => {
                 const rest = costItems.filter((_, at) => at !== index)
                 keep({ ...answers, extraCosts: rest.length === 0 ? [newCostAnswer()] : rest })
@@ -413,7 +413,7 @@ export function Guided(): ReactElement {
           >
             <button
               type="button"
-              className={controls.plain}
+              className={`${controls.plain} ${styles.panelButtons}`}
               onClick={() => {
                 const rest = billItems.filter((_, at) => at !== index)
                 keep({
@@ -467,7 +467,6 @@ export function Guided(): ReactElement {
           <MoneyField
             id={`${id}:amount`}
             label="Amount"
-            inline
             value={answer.amount}
             allowUnknown
             onChange={(value) => change({ amount: value }, 'amount')}
@@ -546,7 +545,6 @@ export function Guided(): ReactElement {
           <MoneyField
             id="g:card"
             label="Money on my release card"
-            inline
             value={answers.card}
             allowUnknown
             onChange={(value) => {
@@ -583,7 +581,7 @@ export function Guided(): ReactElement {
           >
             <button
               type="button"
-              className={controls.plain}
+              className={`${controls.plain} ${styles.panelButtons}`}
               onClick={() => {
                 keep({ ...answers, cardFees: answers.cardFees.filter((_, at) => at !== index) })
                 keepErrors(errorsAfterRemoval(errors, 'g:cardFees:', index))
@@ -626,7 +624,6 @@ export function Guided(): ReactElement {
                 <MoneyField
                   id="g:cash"
                   label="Cash"
-                  inline
                   value={answers.cash}
                   allowUnknown
                   onChange={(value) => {
@@ -649,7 +646,6 @@ export function Guided(): ReactElement {
                   bank={answers.bank}
                   errors={errors}
                   hint={false}
-                  inline
                   idPrefix="g:"
                   onChange={(bank, field) => {
                     keep({ ...answers, bank })
@@ -727,7 +723,7 @@ export function Guided(): ReactElement {
   const none = nothingAnswered(answers)
 
   return (
-    <>
+    <div className={styles.screen}>
       <ScreenHeading>{SCREEN_HEADING}</ScreenHeading>
       <div className={styles.panel}>
         <div className={styles.header}>
@@ -774,12 +770,12 @@ export function Guided(): ReactElement {
         </div>
         {step === 1 ? (
           <div className={styles.actions}>
-            <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+            <button type="button" className={controls.choice} onClick={() => navigate('enter')}>
               {SKIP}
             </button>
           </div>
         ) : null}
       </div>
-    </>
+    </div>
   )
 }

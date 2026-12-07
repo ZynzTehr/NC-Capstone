@@ -96,57 +96,78 @@
   }
 }
 
-/* Enter's segmented control in the redesign mockup (ticket 55, stage D), used by Enter only: the options in one box with
-   an Ink edge, a rule between them, the chosen one on the pressed fill. Each option keeps its native radio, so its edge,
-   its focus ring and the group's arrow keys are the browser's own. Below 64em the options sit one under another, so a
-   long label never breaks inside a narrow segment; from 64em they sit side by side. */
+/* Enter's segmented control in the redesign mockup (tickets 55 and 56), used by Enter only: the options in one box with a 2
+   pixel Ink frame and a radius of 12, a rule between them, 700 type 46 pixels tall, the chosen one filled Ink with its words in
+   the card colour. Each option keeps its native radio, laid over its segment at no opacity, so it takes the click and the
+   keys, and the browser's own group still moves between them; the ring is drawn on the segment, since the radio itself is not
+   seen. The
+   row wraps only when it cannot fit, as at 320 pixels or at 200 percent text, and on a phone the type and the sides of each
+   segment ease down with the window, so the three sit in one row. */
 .segments {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  width: fit-content;
+  min-width: min(100%, 22rem);
   max-width: 100%;
+  overflow: hidden;
+  gap: var(--edge-field);
   border: var(--edge-field) solid var(--ink);
-  border-radius: var(--radius);
+  border-radius: 0.75rem;
+  background: var(--ink);
+}
+
+/* The rule between segments is the box's Ink showing through the gap, so a row that wraps keeps clean rules. */
+.segments .optionRow {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
   background: var(--field);
 }
 
-.segments .optionRow + .optionRow {
-  border-top: var(--edge-field) solid var(--ink);
+.segments .option {
+  position: relative;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: var(--control);
+  min-height: 2.875rem;
+  padding: 0.625rem clamp(0.25rem, 4vw - 0.7rem, 1.125rem);
+  font-size: clamp(0.9375rem, 0.7rem + 0.6vw, 1rem);
+  font-weight: 700;
+  text-align: center;
 }
 
-.segments .option {
-  flex: 1 1 auto;
-  padding: var(--space-1) var(--space-4);
-  font-weight: 700;
+.segments .radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .segments .optionRow:has(input:checked) {
+  background: var(--ink);
+  color: var(--card);
+}
+
+/* The ring of base.css, drawn inside the segment: the focus line outside and a Field line within it. The chosen segment is Ink,
+   and the focus colour on Ink is under 3 to 1, so the Field line is what keeps the ring seen there. */
+.segments .optionRow:has(input:focus-visible) {
+  outline: var(--focus-outer) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-outer));
+  box-shadow: inset 0 0 0 calc(var(--focus-outer) + var(--focus-inner)) var(--field);
+}
+
+.segments .optionRow:has(input:disabled) {
   background: var(--paper-2);
+  color: var(--muted-ink);
+  text-decoration: line-through;
 }
 
-.segments .optionRow:first-child {
-  border-radius: calc(var(--radius) - var(--edge-field)) calc(var(--radius) - var(--edge-field)) 0 0;
-}
-
-.segments .optionRow:last-child {
-  border-radius: 0 0 calc(var(--radius) - var(--edge-field)) calc(var(--radius) - var(--edge-field));
-}
-
-@media screen and (min-width: 64em) {
-  .segments {
-    display: inline-flex;
-    flex-direction: row;
-  }
-
-  .segments .optionRow + .optionRow {
-    border-top: 0;
-    border-left: var(--edge-field) solid var(--ink);
-  }
-
-  .segments .optionRow:first-child {
-    border-radius: calc(var(--radius) - var(--edge-field)) 0 0 calc(var(--radius) - var(--edge-field));
-  }
-
-  .segments .optionRow:last-child {
-    border-radius: 0 calc(var(--radius) - var(--edge-field)) calc(var(--radius) - var(--edge-field)) 0;
-  }
+/* The reason a segment cannot be chosen, under the box. */
+.noteBelow {
+  margin: var(--space-2) 0 0;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
 }

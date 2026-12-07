@@ -30,6 +30,7 @@ import {
 import { DANA_COSTS, addCost, amountIn, press } from './support/typed-dana.ts'
 import { pressTab } from './support/keyboard.ts'
 import { endField, setPlanEnd, UNSURE_LABEL, unsureTick } from './support/plan-end.ts'
+import { expectCostLine } from './support/cost-line.ts'
 import { openNoteDown } from './support/note-down.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -83,8 +84,8 @@ test('QB1 Dana-like answers reach the money picture, and Enter then adds the res
   await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName('Day 14, Mon Dec 14, money left $40, plan ends')
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await expect(amountIn(page, 'Cash')).toHaveValue('$40')
-  await expect(amountIn(page, 'Money on my release card')).toHaveValue('$140')
+  await expect(amountIn(page, 'Cash')).toHaveValue('40')
+  await expect(amountIn(page, 'Money on my release card')).toHaveValue('140')
   await expect(page.getByRole('radio', { name: 'Available', exact: true })).toBeChecked()
   const c = entryCounter()
   const contact = DANA_COSTS[2]
@@ -139,7 +140,7 @@ test('QB2 the options sit in one row, one panel opens at a time, and the advisor
   await expect(option(page, 'Release card')).toBeFocused()
   const controlled = await option(page, 'Release card').getAttribute('aria-controls')
   await expect(page.locator(`fieldset[id="${controlled}"]`)).toHaveCount(1)
-  const first = panel(page, 'Release card').locator(':scope > :first-child')
+  const first = panel(page, 'Release card').locator(':scope > :first-child > :first-child')
   await expect(first.locator('p')).toHaveText(NOTE)
   await expect(page.locator('main a')).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText(/\(\d{3}\)|\d{3}-\d{4}/)
@@ -274,12 +275,8 @@ test('QB5 "Add a card fee" adds a fee any number of times, and the fees reach En
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')
   await expect(page.getByRole('button', { name: /^Remove Release card fee/ })).toHaveCount(2)
-  await expect(
-    page.getByText(/^\$3; Every month on the 20th, from Sun Dec 20, 2026;.*Can be paid by: Card only/),
-  ).toBeVisible()
-  await expect(
-    page.getByText(/^\$2; Every day from Day 3, Thu Dec 3 through plan end;.*Can be paid by: Card only/),
-  ).toBeVisible()
+  await expectCostLine(page, /^\$3; Every month on the 20th, from Sun Dec 20, 2026;.*Can be paid by: Card only/)
+  await expectCostLine(page, /^\$2; Every day from Day 3, Thu Dec 3 through plan end;.*Can be paid by: Card only/)
 })
 
 test('QB6 Add another cost takes a name, and can be added more than once', async ({ page, a11y }) => {
@@ -321,8 +318,8 @@ test('QB6 Add another cost takes a name, and can be added more than once', async
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')
-  await expect(page.getByText(/^\$5; Every day from Day 1, Tue Dec 1 through plan end;/)).toBeVisible()
-  await expect(page.getByText(/^\$20; Every month on the 15th, from Tue Dec 15, 2026;/)).toBeVisible()
+  await expectCostLine(page, /^\$5; Every day from Day 1, Tue Dec 1 through plan end;/)
+  await expectCostLine(page, /^\$20; Every month on the 15th, from Tue Dec 15, 2026;/)
 })
 
 test('QO11 and QO12 Remove this cost blanks the last item and drops one of two, with focus on the Add button', async ({
@@ -494,7 +491,7 @@ test('QB7 bills ask for a due date and Repeats every month or Just once, and Pho
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')
   await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
-  await expect(page.getByText(/^\$50; One day: Day 5, Sat Dec 5;.*Kind: Court-ordered payment$/)).toBeVisible()
+  await expectCostLine(page, /^\$50; One day: Day 5, Sat Dec 5;.*Kind: Court-ordered payment$/)
   // The calendar needs a wide page: at the width of a phone with this many costs the picture shows a list.
   await page.setViewportSize({ width: 1280, height: 900 })
   await press(page, 'Review my money picture')
@@ -572,7 +569,7 @@ test('GB4 I do not know answers are kept as unknown and never read as zero', asy
   await press(page, 'Change my money and costs')
   await expect(amountIn(page, 'Cash')).toBeDisabled()
   await expect(amountIn(page, 'Money on my release card')).toBeDisabled()
-  await expect(page.getByText(/^I don't know; One day: Day 2, Wed Dec 2;/)).toBeVisible()
+  await expectCostLine(page, /^I don't know; One day: Day 2, Wed Dec 2;/)
 })
 
 test('QB13a Child support is a court-ordered payment and no request is offered for it', async ({ page, a11y }) => {
@@ -597,7 +594,7 @@ test('QB13a Child support is a court-ordered payment and no request is offered f
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(page.getByRole('button', { name: /Prepare a request for Child support/ })).toHaveCount(0)
   await press(page, 'Change my money and costs')
-  await expect(page.getByText(/^\$50; One day: Day 5, Sat Dec 5;.*Kind: Court-ordered payment$/)).toBeVisible()
+  await expectCostLine(page, /^\$50; One day: Day 5, Sat Dec 5;.*Kind: Court-ordered payment$/)
   await expect(page.getByRole('button', { name: 'Remove Child support', exact: true })).toBeVisible()
 })
 
@@ -1148,7 +1145,7 @@ test('GB14 a draft left in Enter is dropped when the guided start creates the se
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')
-  await expect(amountIn(page, 'Cash')).toHaveValue('$40')
+  await expect(amountIn(page, 'Cash')).toHaveValue('40')
 })
 
 test('GB16 two income options: the line under them, and the one expected first on step 6', async ({ page, a11y }) => {

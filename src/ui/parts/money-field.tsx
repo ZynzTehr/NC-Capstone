@@ -17,8 +17,9 @@ export type MoneyFieldProps = {
   error?: string
   /** From a width of 64em the box and its ticks sit on one line, as on the guided start. */
   inline?: boolean
-  /** Enter's look in the redesign mockup (ticket 55): a $ before the amount, and the ticks as pills beside the box. The
-   *  input, the ticks and their names are the same native controls. */
+  /** Enter's look in the redesign mockup (tickets 55 and 56): one box with a $ before the amount, the ticks as pills beside
+   *  it, and the inner label "Amount in dollars" hidden from the eye because the legend already names the box. The input,
+   *  the ticks and their names are the same native controls. */
   look?: 'stage'
 }
 
@@ -28,8 +29,8 @@ export const pillClass: string = styles.pill ?? ''
 export function MoneyField(props: MoneyFieldProps): ReactElement {
   const { id, label, hint, value, onChange, allowUnknown, allowNoCard, error, inline, look } = props
   const stage = look === 'stage'
-  // A box that already holds its own $, as a saved amount does, takes no second one.
-  const sign = stage && !value.text.trimStart().startsWith('$')
+  // The sign is always drawn outside the typed text, so a saved amount that holds its own $ shows its figure only.
+  const shown = stage ? value.text.replace(/^\s*\$\s*/, '') : value.text
   const option = stage ? `${styles.option} ${pillClass}` : styles.option
   const entry = stage ? styles.stageEntry : inline === true ? styles.entry : undefined
   const toggle = (choice: 'unknown' | 'noCard') => (checked: boolean) =>
@@ -40,7 +41,7 @@ export function MoneyField(props: MoneyFieldProps): ReactElement {
       type="text"
       inputMode="decimal"
       className={className}
-      value={value.text}
+      value={shown}
       disabled={value.choice !== 'typed'}
       autoComplete="off"
       spellCheck={false}
@@ -59,16 +60,16 @@ export function MoneyField(props: MoneyFieldProps): ReactElement {
             {hint}
           </p>
         )}
-        <label htmlFor={id} className={styles.label}>
+        <label htmlFor={id} className={stage ? `${styles.label} ${styles.hiddenLabel}` : styles.label}>
           Amount in dollars
         </label>
         <div className={entry}>
-          {sign ? (
+          {stage ? (
             <span className={styles.sign} aria-hidden="true">
               $
             </span>
           ) : null}
-          {input(stage ? `${styles.input} ${styles.stageInput}${sign ? ` ${styles.signed}` : ''}` : styles.input)}
+          {input(stage ? `${styles.input} ${styles.stageInput}` : styles.input)}
           {allowUnknown ? (
             <label className={option}>
               <input
