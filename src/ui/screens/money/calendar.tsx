@@ -4,9 +4,10 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { addDays, monthName, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { helpAttr, type TargetId } from '../../wren/targets'
 import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
-import { keyEntries, type KeyFlags } from './calendar-key'
+import { keyEntries, type KeyFlags, type KeyMark } from './calendar-key'
 import { DEBITS, MONEY_AVAILABLE, MONEY_LEFTOVER } from './day-panel'
 import type { MoneyPicture, MonthSummary, PictureMonth } from './money-picture'
 
@@ -22,13 +23,25 @@ const WEEKDAYS = [
   ['Sat', 'Saturday', 'S'],
 ] as const
 
+/** The marks of the key that Wren points at (ticket 58). */
+const KEY_HELP: Partial<Record<KeyMark, TargetId>> = {
+  short: 'picture-key-short',
+  pay: 'picture-key-pay',
+  backOnTrack: 'picture-back-on-track',
+}
+
+function keyHelp(mark: KeyMark): { 'data-help'?: TargetId } {
+  const target = KEY_HELP[mark]
+  return target === undefined ? {} : helpAttr(target)
+}
+
 export function CalendarKey(props: KeyFlags): ReactElement | null {
   const entries = keyEntries(props)
   if (entries.length === 0) return null
   return (
     <ul className={styles.key} aria-label="Key to the calendar">
       {entries.map(({ word, mark }) => (
-        <li key={word}>
+        <li key={word} {...keyHelp(mark)}>
           <span className={`${styles.swatch} ${styles[mark]}`} aria-hidden="true" />
           {word}
         </li>
@@ -361,6 +374,7 @@ export function Calendar(props: {
                     <td
                       key={cell.date}
                       className={cellClass(cell, own, isPlain(cell))}
+                      {...(cell.firstShort ? helpAttr('picture-first-short') : {})}
                       ref={(element) => element?.style.setProperty('--i', String(delay))}
                     >
                       {cell.kind === 'day' ? (

@@ -510,7 +510,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   )
 })
 
-test('K1 the entry screen with one withdrawal has its 32 stops in order, each with a ring', async ({ page, a11y }) => {
+test('K1 the entry screen with one withdrawal has its 33 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
@@ -554,13 +554,18 @@ test('K1 the entry screen with one withdrawal has its 32 stops in order, each wi
     'Blank sheet to print',
     // Ticket 62: the Motion button is last of the foot's links.
     'Motion: Still',
+    // Ticket 58: Wren's dock is the last stop of the page.
+    'Ask Wren, stuck on this screen?',
   ])
   expect(stops.filter((stop) => !stop.ring)).toEqual([])
 })
 
-/** The text of the last link or button of the foot, where a walk through the page ends. */
-const lastFootControl = async (page: Page): Promise<string> =>
-  (await page.locator('footer a[href], footer button').last().innerText()).trim()
+/** The name of the last stop of a screen, where a walk through the page ends: Wren's dock, which comes after the foot (ticket 58),
+ *  or the foot's last link or button on the error screen, which has no dock. */
+const lastFootControl = async (page: Page): Promise<string> => {
+  const last = page.locator('footer a[href], footer button, [data-wren="dock"]').last()
+  return ((await last.getAttribute('aria-label')) ?? (await last.innerText())).trim()
+}
 
 /** The screens of row K2 that are built, each with how it is reached. Mouse clicks may be used to arrive. */
 const WALKS: { screen: string; reach: (page: Page) => Promise<void> }[] = [

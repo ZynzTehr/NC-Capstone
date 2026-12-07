@@ -8,6 +8,7 @@ import { createGuidedHolder, type GuidedHolder } from './guided-slot'
 import { createRequestHolder, type RequestDraftHolder } from './request-slot'
 import { useLatestSession, useSession } from './session-store'
 import { createUpdateHolder, type UpdateDraftHolder } from './update-slot'
+import { createWrenHolder, type WrenHolder } from '../wren/wren-holder'
 
 /** Which sheet the preview screen shows. `ref` is a route record id or a county record id for a route sheet and null for
  *  a week sheet. `options` is read only when `kind` is 'weekSheet': the parts the person chose to
@@ -50,6 +51,8 @@ export type WorkHolders = {
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
   guided: GuidedHolder
+  /** What was typed to Wren, the helper in the corner (ticket 58). It is not work: it arms no leave prompt. */
+  wren: WrenHolder
 }
 
 /** Empties every holder. The leave rules and the Clear screen reach it through useDropEntryDraft. */
@@ -59,6 +62,7 @@ export function dropWork(holders: WorkHolders): void {
   holders.continueDraft.drop()
   holders.update.drop()
   holders.guided.drop()
+  holders.wren.drop()
 }
 
 type Holder = {
@@ -69,6 +73,7 @@ type Holder = {
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
   guided: GuidedHolder
+  wren: WrenHolder
   drop: () => void
 }
 
@@ -101,15 +106,16 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   const [continueDraft] = useState(createContinueHolder)
   const [update] = useState(createUpdateHolder)
   const [guided] = useState(createGuidedHolder)
+  const [wren] = useState(createWrenHolder)
   // An accepted Clear my work, a hidden document and a restored page also forget the credit route the subject names, so a Back or
   // Forward step cannot reopen it (ticket 57, row CE8).
   const drop = useCallback(() => {
-    dropWork({ entry, request, continueDraft, update, guided })
+    dropWork({ entry, request, continueDraft, update, guided, wren })
     setSubject((current) => (current.credit === null ? current : { ...current, credit: null }))
-  }, [entry, request, continueDraft, update, guided])
+  }, [entry, request, continueDraft, update, guided, wren])
   const holder = useMemo(
-    () => ({ memory, merge, entry, request, continueDraft, update, guided, drop }),
-    [memory, merge, entry, request, continueDraft, update, guided, drop],
+    () => ({ memory, merge, entry, request, continueDraft, update, guided, wren, drop }),
+    [memory, merge, entry, request, continueDraft, update, guided, wren, drop],
   )
   return <HolderContext value={holder}>{props.children}</HolderContext>
 }
@@ -146,6 +152,11 @@ export function useUpdateDraft(): UpdateDraftHolder {
 /** The holder of the guided start's answers and step. */
 export function useGuidedDraft(): GuidedHolder {
   return useHolder().guided
+}
+
+/** The holder of what was typed to Wren, the helper in the corner. */
+export function useWrenHolder(): WrenHolder {
+  return useHolder().wren
 }
 
 /** Drops every holder of unreviewed typing. A draft that was not reviewed is dropped with the document, with a restored

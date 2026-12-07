@@ -6,6 +6,7 @@ import controls from '../../parts/controls.module.css'
 import { Tag } from '../../parts/eyebrow'
 import surface from '../../parts/surface.module.css'
 import { Icon } from '../credit/icons'
+import { helpAttr, type TargetId } from '../../wren/targets'
 import { useEntryDraft, useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { screens } from '../../shell/screens'
@@ -17,6 +18,21 @@ import { startEntries, targetOf, visibleEntries, type StartEntry } from './start
 
 /** The two entries drawn as doors. Every other entry is a quiet line under them, in list order, with food the first of them. */
 const DOORS = ['money', 'credit']
+
+/** The things on this screen Wren points at (ticket 58): the entries that have a written answer. */
+const HELP: Readonly<Record<string, TargetId>> = {
+  money: 'start-money',
+  food: 'start-food',
+  continue: 'start-continue',
+  example: 'start-example',
+  'blank-sheet': 'start-blank-sheet',
+}
+
+/** The attribute that marks an entry's button for Wren, or nothing. */
+function helpOf(id: string): { 'data-help'?: TargetId } {
+  const target = HELP[id]
+  return target === undefined ? {} : helpAttr(target)
+}
 
 /** The line at the foot of each door, as the mockup writes it. The line and its arrow are for the eye: the button is
  *  named by the door's heading, and the picture above the line is hidden too. */
@@ -102,6 +118,7 @@ export function Start(): ReactElement {
                   type="button"
                   className={styles.doorButton}
                   aria-describedby={`start-${entry.id}-note`}
+                  {...helpOf(entry.id)}
                   onClick={() => open(entry)}
                 >
                   {entry.label}
@@ -126,6 +143,7 @@ export function Start(): ReactElement {
                 type="button"
                 className={styles.quietButton}
                 aria-describedby={`start-${entry.id}-note`}
+                {...helpOf(entry.id)}
                 onClick={() => open(entry)}
               >
                 {entry.id === 'food' ? <Icon name="plate" className={styles.quietIcon} /> : null}

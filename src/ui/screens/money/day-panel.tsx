@@ -6,6 +6,7 @@ import { Fragment, type ReactElement, type Ref } from 'react'
 import { howLongHeading } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { helpAttr } from '../../wren/targets'
 import styles from './day-panel.module.css'
 import { PAY_EXPECTED_TAG, type DayPanel, type MoneyPicture, type PictureFigure } from './money-picture'
 
@@ -38,7 +39,7 @@ function HowLongView(props: {
   const how = picture.howLong
   return (
     <>
-      <section className={styles.panel} aria-labelledby="money-howlong">
+      <section className={styles.panel} aria-labelledby="money-howlong" {...helpAttr('picture-howlong')}>
         <h2 id="money-howlong" ref={headingRef} tabIndex={-1} className={styles.heading}>
           {howLongHeading}
         </h2>

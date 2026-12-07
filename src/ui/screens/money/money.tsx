@@ -11,6 +11,7 @@ import { PICTURE_STEP } from '../../parts/eyebrow-words'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { SideGrid } from '../../parts/side-grid'
 import { useMemory } from '../../shell/memory'
+import { helpAttr } from '../../wren/targets'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
@@ -171,7 +172,7 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} look="lead" />}
       </div>
       {picture.caveat === null ? null : (
-        <p className={styles.caveat}>
+        <p className={styles.caveat} {...helpAttr('picture-not-all-clear')}>
           {picture.caveat.map((line) => (
             <span key={line} className={styles.caveatLine}>
               {line}
@@ -269,7 +270,12 @@ function Days(props: {
           {picture.calendarHeading}
         </h2>
         {fits ? (
-          <button type="button" className={controls.plain} onClick={() => setAsList(!asList)}>
+          <button
+            type="button"
+            className={controls.plain}
+            {...helpAttr('picture-list-toggle')}
+            onClick={() => setAsList(!asList)}
+          >
             {asList ? SHOW_CALENDAR : SHOW_LIST}
           </button>
         ) : null}
@@ -390,10 +396,20 @@ export function Money(): ReactElement | null {
                   <p className={styles.nextLine}>Official ways to apply for food assistance. No money questions.</p>
                 </div>
                 <div className={styles.nextButtons}>
-                  <button type="button" className={controls.choice} onClick={() => navigate('routes')}>
+                  <button
+                    type="button"
+                    className={controls.choice}
+                    {...helpAttr('picture-food')}
+                    onClick={() => navigate('routes')}
+                  >
                     Start food assistance
                   </button>
-                  <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
+                  <button
+                    type="button"
+                    className={controls.primary}
+                    {...helpAttr('picture-sheet')}
+                    onClick={() => navigate('week-sheet')}
+                  >
                     My week sheet
                   </button>
                 </div>
@@ -406,13 +422,28 @@ export function Money(): ReactElement | null {
                 >
                   Print a blank week sheet
                 </button>
-                <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('update')}>
+                <button
+                  type="button"
+                  className={`${controls.plain} screen-only`}
+                  {...helpAttr('picture-update')}
+                  onClick={() => navigate('update')}
+                >
                   Update from today
                 </button>
-                <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('record')}>
+                <button
+                  type="button"
+                  className={`${controls.plain} screen-only`}
+                  {...helpAttr('picture-record')}
+                  onClick={() => navigate('record')}
+                >
                   Record what happened
                 </button>
-                <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+                <button
+                  type="button"
+                  className={controls.plain}
+                  {...helpAttr('picture-change')}
+                  onClick={() => navigate('enter')}
+                >
                   Change my money and costs
                 </button>
                 <button type="button" className={controls.plain} onClick={() => navigate('start')}>

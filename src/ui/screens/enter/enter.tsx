@@ -28,6 +28,7 @@ import { ProjectedFigure, ProjectedLines } from '../../parts/projected-amount'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
 import { useEntryDraft, useMemory, type EntryDraftSlot } from '../../shell/memory'
+import { helpAttr, type TargetId } from '../../wren/targets'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
@@ -97,6 +98,8 @@ function Section(props: {
   /** `item` draws the section as one of the three short items in "Also note down": a serif 20 pixel title and a 15 pixel
    *  hint. `group` draws it as a field group of the mockup: its heading in a field label's type, with no rule above it. */
   look?: 'item' | 'group'
+  /** The id Wren points at, set on the section (ticket 58). */
+  help?: TargetId
   children: ReactNode
 }): ReactElement {
   const heading = <h2 id={`enter-${props.id}`}>{props.heading}</h2>
@@ -104,6 +107,7 @@ function Section(props: {
   return (
     <section
       aria-labelledby={`enter-${props.id}`}
+      {...(props.help === undefined ? {} : helpAttr(props.help))}
       className={
         props.look === 'item'
           ? `${styles.section} ${styles.item}`
@@ -350,7 +354,7 @@ export function Enter(): ReactElement {
   )
 
   const withdrawals = (
-    <Section id="withdrawals" heading="Cash I took out of the card" look="item">
+    <Section id="withdrawals" heading="Cash I took out of the card" look="item" help="enter-withdrawals">
       <p className={styles.itemHint}>A withdrawal moves money from the card to cash. Only the fee is lost.</p>
       {draft.withdrawals.map((w, index) => {
         const transfer = transferOf(draft, w.key)
@@ -439,7 +443,7 @@ export function Enter(): ReactElement {
         <Section id="plan" heading="Plan dates" line={PLAN_LINE} num="1">
           {draft.planLocked ? (
             <>
-              <p>
+              <p {...helpAttr('enter-plan-end')}>
                 {plan === null || end === null ? '' : `Plan: ${dayLabel(plan, plan.start)} to ${dayLabel(plan, end)}`}
               </p>
               <p>These dates are fixed because a sheet was printed with them.</p>
@@ -449,6 +453,7 @@ export function Enter(): ReactElement {
               <DateField
                 id="start"
                 label="Day 1: the day I counted this money"
+                help="enter-day1"
                 value={draft.start}
                 onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays, session), 'start')}
                 error={errors.get('start')}
@@ -463,6 +468,7 @@ export function Enter(): ReactElement {
                 error={errors.get('end')}
                 unsureError={errors.get('end-unsure')}
                 level
+                help={{ end: 'enter-plan-end', unsure: 'enter-plan-unsure' }}
               />
               {plan === null || end === null ? null : (
                 <p className={styles.softLine}>{`Plan end: ${dayLabel(plan, end)}`}</p>
@@ -481,6 +487,7 @@ export function Enter(): ReactElement {
           heading="Money I have now"
           line={BANK_NAMES.some((name) => bankHolds(draft.bank[name])) ? MONEY_LINE_BANK : MONEY_LINE}
           num="2"
+          help="enter-money"
         >
           <MoneyField
             id="cash"
@@ -505,6 +512,7 @@ export function Enter(): ReactElement {
             <StatusChoice
               id="cardAccess"
               legend="Card access"
+              help="enter-card-access"
               hint="Can the card be used today?"
               options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
               value={draft.cardAccess}
@@ -515,7 +523,7 @@ export function Enter(): ReactElement {
           )}
         </Section>
 
-        <Section id="bank" heading={BANK_HEADING} line={BANK_LINE} look="group">
+        <Section id="bank" heading={BANK_HEADING} line={BANK_LINE} look="group" help="enter-bank">
           <BankFields
             bank={draft.bank}
             errors={errors}
@@ -530,7 +538,7 @@ export function Enter(): ReactElement {
           </summary>
           <div className={styles.foldBody}>
             {time}
-            <Section id="pay" heading="Pay I expect" look="item">
+            <Section id="pay" heading="Pay I expect" look="item" help="enter-pay">
               <p className={styles.itemHint}>
                 Expected pay is written down and not counted. The plan uses only money I have received.
               </p>

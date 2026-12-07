@@ -125,6 +125,20 @@
   font-size: 0.9375rem;
 }
 
+/* From 64em the dock sits over the side column's side of the page, so the side sticks only while it is no taller than the window
+   less the dock: the dock never covers it (ticket 58). */
+@media screen and (min-width: 64em) {
+  .withHelper {
+    --wren-room: 4rem;
+  }
+}
+
+/* Wren's dock is fixed at the bottom right, so the foot keeps room under its last line for the dock: the dock's height, its
+   gap from the edge and the phone's safe area. The links of the foot can always be scrolled above it. */
+.footHelper {
+  padding-bottom: calc(2.5rem + 6rem + env(safe-area-inset-bottom));
+}
+
 .foot .bar {
   display: flex;
   flex-wrap: wrap;

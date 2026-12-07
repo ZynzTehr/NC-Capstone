@@ -1,7 +1,8 @@
 // src/ui/screens/enter/assets-so-far.tsx
 // "Assets so far": a card on a wide screen and a one-line strip that opens on a phone. It reads the draft and the
 // session, so it can never state a figure the picture will not show.
-import { useState, type ReactElement } from 'react'
+import { useState, useSyncExternalStore, type ReactElement } from 'react'
+import { helpAttr } from '../../wren/targets'
 import { useFlash } from '../../parts/flash'
 import { DaggerFigure, Legend } from '../../parts/projected-amount'
 import type { AssetsSoFar } from './assets-so-far'
@@ -10,6 +11,25 @@ import styles from './assets-card.module.css'
 const CARD_ID = 'enter-assets-card'
 export const LEGEND_ID = 'enter-assets-legend'
 
+/** The width at which the card gives way to the one-line strip, as the stylesheet draws it. */
+const PHONE = '(max-width: 40rem)'
+
+function watchPhone(onChange: () => void): () => void {
+  const list = matchMedia(PHONE)
+  list.addEventListener('change', onChange)
+  return () => list.removeEventListener('change', onChange)
+}
+
+/** True while the strip is the drawing the person sees. Wren points at that drawing, and at the card otherwise, so the id is
+ *  on one element only (ticket 58). */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    watchPhone,
+    () => matchMedia(PHONE).matches,
+    () => false,
+  )
+}
+
 /** A box that holds words, such as `not entered`, is drawn in the small sans of the mockup, and one that holds an amount in the
  *  serif figure. */
 const wordsOnly = (text: string): string => (/^[−-]?\$/.test(text) ? '' : (styles.small ?? ''))
@@ -17,13 +37,14 @@ const wordsOnly = (text: string): string => (/^[−-]?\$/.test(text) ? '' : (sty
 export function AssetsSoFarView(props: { card: AssetsSoFar }): ReactElement {
   const { card } = props
   const [open, setOpen] = useState(false)
+  const phone = usePhone()
   // A figure that changes in place flashes once, as in the redesign mockup (ticket 55), only when motion is allowed.
   const flashCash = useFlash(card.cash)
   const flashCard = useFlash(card.card)
   const flashUsable = useFlash(card.usable === null ? '' : `${card.usable.figure}${card.dagger ? '†' : ''}`)
   return (
     <>
-      <div className={styles.strip}>
+      <div className={styles.strip} {...(phone ? helpAttr('enter-assets') : {})}>
         <button
           type="button"
           className={styles.stripButton}
@@ -41,7 +62,12 @@ export function AssetsSoFarView(props: { card: AssetsSoFar }): ReactElement {
           </span>
         </button>
       </div>
-      <section id={CARD_ID} aria-label={card.heading} className={`${styles.card} ${open ? styles.open : ''}`}>
+      <section
+        id={CARD_ID}
+        aria-label={card.heading}
+        className={`${styles.card} ${open ? styles.open : ''}`}
+        {...(phone ? {} : helpAttr('enter-assets'))}
+      >
         <h2 className={styles.heading}>{card.heading}</h2>
         {card.counted === null ? null : <p className={styles.counted}>{card.counted}</p>}
         {card.nothing === null ? null : <p className={styles.nothing}>{card.nothing}</p>}

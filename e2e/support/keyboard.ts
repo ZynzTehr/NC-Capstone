@@ -46,8 +46,8 @@ async function read(page: Page): Promise<Read> {
     if (label === '') label = active.getAttribute('aria-label') ?? (active.textContent ?? '').trim()
     const style = getComputedStyle(active)
     const legend = active.closest('fieldset')?.querySelector(':scope > legend')
-    // The last link or button of the foot, where a walk through the page ends.
-    const footControls = document.querySelectorAll('footer a[href], footer button')
+    // The last stop of the page, where a walk ends: Wren's dock when it is drawn (ticket 58), else the foot's last link or button.
+    const footControls = document.querySelectorAll('footer a[href], footer button, [data-wren="dock"]')
     return {
       last: footControls.length > 0 && footControls[footControls.length - 1] === active,
       name: label,
@@ -139,8 +139,8 @@ export async function enterTo(page: Page, heading: string, title: string): Promi
   await expect(page).toHaveTitle(`${title} - ${name}`)
 }
 
-/** Focuses the main heading, then presses Tab until the focused element is the last link or button of the foot or is
- *  body, or 150 presses pass. A press that leaves focus on the same element (the parts of a date box) is not a stop.
+/** Focuses the main heading, then presses Tab until the focused element is the last stop of the page (Wren's dock, or the
+ *  foot's last link or button where there is no dock) or is body, or 150 presses pass. A press that leaves focus on the same element (the parts of a date box) is not a stop.
  *  With `from: 'top'` it starts instead from a click on the top left corner of the page, the bar's empty edge, so the
  *  walk passes the tabs before the screen. */
 export async function walkStops(page: Page, options: { from?: 'heading' | 'top' } = {}): Promise<Stop[]> {

@@ -6,11 +6,15 @@ import { MotionDialog } from '../motion/motion-dialog'
 import { useMotionLevel } from '../motion/motion-provider'
 import { footLabel } from '../motion/motion-words'
 import { AboutDialog } from '../screens/about/about'
+import { helpAttr } from '../wren/targets'
+import { Wren, WrenBoundary } from '../wren/wren'
+import { wrenShown } from '../wren/wren-shown'
 import controls from '../parts/controls.module.css'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
 import { DEMONSTRATION_LINE } from './demonstration-line'
+import { useLandingOpen } from './landing-gate'
 import { useModalDialog } from './modal-dialog'
 import { useEntryDraft, useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
@@ -65,6 +69,7 @@ function Tabs(): ReactElement {
           type="button"
           className={styles.tab}
           aria-current={tab.id === current ? 'page' : undefined}
+          {...(tab.id === 'food' ? helpAttr('tab-food') : tab.id === 'week-sheet' ? helpAttr('tab-week-sheet') : {})}
           onClick={() => navigate(tabTarget(tab.id, memory.session, screens, enterDraft.read() !== null, screen))}
         >
           {tab.label}
@@ -88,11 +93,15 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const about = useModalDialog()
   const motion = useModalDialog()
   const { level } = useMotionLevel()
+  // Wren, the helper in the corner, is drawn on every screen but not while the opening page is open and not on the error screen.
+  const landingOpen = useLandingOpen()
+  const helper = wrenShown(screen, landingOpen, error)
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
   const guided = !error && screen === 'guided' ? ` ${styles.guided}` : ''
   const picture = !error && screen === 'picture' ? ` ${styles.picture}` : ''
+  const withHelper = helper ? ` ${styles.withHelper}` : ''
   return (
     <>
       <div className={`${styles.top} screen-only`}>
@@ -106,7 +115,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           {error ? null : <Tabs />}
         </div>
       </div>
-      <div className={`${styles.column}${guided}${picture}`}>
+      <div className={`${styles.column}${guided}${picture}${withHelper}`}>
         <main className={def?.wide === true ? undefined : styles.measure}>
           {memory.session.fictional === null ||
           screen === 'sheet' ||
@@ -118,9 +127,11 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           {props.children}
         </main>
       </div>
-      <footer className={`${styles.foot} screen-only`}>
+      <footer className={`${styles.foot} screen-only${helper ? ` ${styles.footHelper}` : ''}`}>
         <div className={styles.bar}>
-          <span className={styles.saved}>{SAVED_LINE}</span>
+          <span className={styles.saved} {...helpAttr('foot-saved')}>
+            {SAVED_LINE}
+          </span>
           <button type="button" className={controls.plain} onClick={about.show}>
             About and limits
           </button>
@@ -144,6 +155,11 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       </footer>
       <AboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} />
       <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
+      {helper ? (
+        <WrenBoundary>
+          <Wren />
+        </WrenBoundary>
+      ) : null}
     </>
   )
 }

@@ -41,6 +41,12 @@
   --error-fill: #fff1ec;
   /* The focus ring. */
   --focus: #1d4ed8;
+  /* Wren, the helper in the corner (ticket 58): the tawny body, the cream belly, the wing that is a folded sheet, and the
+     beak. The ink, the pencil red and the card colour of the page draw the rest. */
+  --wren-body: #c98f58;
+  --wren-belly: #f3dcb8;
+  --wren-wing: #fffdf7;
+  --wren-beak: #c79a1b;
 
   /* The page's faint dotted texture, the hatch of a short day, and the shadows. CSS gradients only, no image file. */
   --texture: radial-gradient(rgb(27 36 51 / 0.045) 1px, transparent 1.2px);

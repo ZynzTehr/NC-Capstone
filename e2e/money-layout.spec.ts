@@ -591,8 +591,9 @@ test('PL11 opening Total costs in the stuck side, far down the page, keeps the f
   a11y,
 }) => {
   a11y.notApplicable('PL11 reads where the fold lands; PL9 checks the picture')
-  // At 1280 by 700 the closed side fits the window, and the side with Total costs open does not.
-  await page.setViewportSize({ width: 1280, height: 700 })
+  // At 1280 by 764 the closed side fits the window less the room Wren's dock keeps (ticket 58: 64 pixels, so the room is what
+  // 1280 by 700 had before), and the side with Total costs open does not.
+  await page.setViewportSize({ width: 1280, height: 764 })
   await loadDana(page)
   await expect.poll(() => position(page)).toBe('sticky')
   await region(page, 'Food help you can ask for').evaluate((element) => element.scrollIntoView({ block: 'start' }))
@@ -612,7 +613,8 @@ test('PL11b opening Total costs with a pointer click that does not focus it, as 
   a11y,
 }) => {
   a11y.notApplicable('PL11b reads where the fold lands; PL9 checks the picture')
-  await page.setViewportSize({ width: 1280, height: 700 })
+  // 764 high is the 700 of before and the 64 pixels of room Wren's dock keeps (ticket 58).
+  await page.setViewportSize({ width: 1280, height: 764 })
   await loadDana(page)
   await expect.poll(() => position(page)).toBe('sticky')
   await region(page, 'Food help you can ask for').evaluate((element) => element.scrollIntoView({ block: 'start' }))
@@ -659,8 +661,9 @@ test('PL11c choosing a day in the calendar while the side is stuck, with focus l
   a11y,
 }) => {
   a11y.notApplicable('PL11c reads where the chosen day lands; PL9 checks the picture')
-  // At 1280 by 700 the side with How long it lasts fits the window, and the side with the day's panel does not.
-  await page.setViewportSize({ width: 1280, height: 700 })
+  // At 1280 by 764 (the 700 of before and the 64 pixels of room Wren's dock keeps, ticket 58) the side with How long it lasts
+  // fits the window, and the side with the day's panel does not.
+  await page.setViewportSize({ width: 1280, height: 764 })
   await loadDana(page)
   await expect.poll(() => position(page)).toBe('sticky')
   // Focus is left on Total costs, as after using it from the keyboard, and Day 11 is at the top of the window, so Total

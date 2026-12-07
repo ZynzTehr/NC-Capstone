@@ -388,6 +388,8 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'About and limits',
     'Blank sheet to print',
     'Motion: Still',
+    // Ticket 58: Wren's dock, last in the page.
+    'Ask Wren Stuck on this screen?',
   ])
   for (const [label, title] of [
     ['Enter', 'A few questions first'],

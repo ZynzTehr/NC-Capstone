@@ -5,7 +5,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test as guarded, type Page } from './privacy-guard.ts'
-import { SCREENS, STATES } from './support/a11y-table.ts'
+import { SCREENS, STATES, WREN_SCREENS, WREN_STATES } from './support/a11y-table.ts'
 import { coveringChrome } from './support/chrome-cover.ts'
 
 export type A11y = {
@@ -26,6 +26,12 @@ function labelProblem(label: string): string | null {
   const [screen, state, ...rest] = label.split('/')
   if (rest.length > 0 || screen === undefined || state === undefined) return `label '${label}' is not <screen>/<state>`
   if (!SCREENS.includes(screen)) return `label '${label}' names a screen that is not in the closed list`
+  // Wren, the helper in the corner (ticket 58), has four states of its own on the three screens it points on.
+  if ((WREN_STATES as readonly string[]).includes(state)) {
+    return (WREN_SCREENS as readonly string[]).includes(screen)
+      ? null
+      : `label '${label}' names a screen that has no Wren state`
+  }
   if (!(STATES as readonly string[]).includes(state))
     return `label '${label}' names a state that is not in the closed list`
   return null
@@ -203,13 +209,20 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
             }
             if (!shown.has(element)) continue
             const style = getComputedStyle(element)
-            if ((style.position === 'fixed' || style.position === 'sticky') && !element.matches('dialog[open]')) {
+            // Wren's dock, panel, veil, ring and card are fixed on purpose (ticket 58, row AX6 holds that the dock covers nothing).
+            if (
+              (style.position === 'fixed' || style.position === 'sticky') &&
+              !element.matches('dialog[open]') &&
+              element.closest('[data-wren]') === null
+            ) {
               // One exception (ticket 55, ruling 1): the marked side column may be sticky from 64em, while it is no
               // taller than the window and no control outside it lies under it. Fixed stays banned everywhere.
               const rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
               const side = element.getBoundingClientRect()
               const covers = [...document.querySelectorAll(selector)].some((control) => {
-                if (element.contains(control) || !shown.has(control)) return false
+                // Wren's dock keeps clear of a stuck side column by the room the frame reserves, and its own row (AX6) holds it.
+                if (element.contains(control) || !shown.has(control) || control.closest('[data-wren]') !== null)
+                  return false
                 const box = control.getBoundingClientRect()
                 return box.left < side.right && box.right > side.left && box.top < side.bottom && box.bottom > side.top
               })
@@ -265,8 +278,13 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
               visible = element.labels?.[0]?.textContent ?? ''
             }
             const label = element.getAttribute('aria-label') ?? ''
-            const visibleWords = visible.toLowerCase().replaceAll(/\s+/g, ' ').trim()
-            const labelWords = label.toLowerCase().replaceAll(/\s+/g, ' ').trim()
+            // Everywhere the words must match as written, in any case and spacing. Only Wren's dock is named with its punctuation
+            // ("Ask Wren Stuck on this screen?" is named "Ask Wren, stuck on this screen?"), so only inside Wren is it dropped.
+            const inWren = element.closest('[data-wren]') !== null
+            const strip = (text: string): string =>
+              (inWren ? text.replaceAll(/[.,;:!?]/g, '') : text).toLowerCase().replaceAll(/\s+/g, ' ').trim()
+            const visibleWords = strip(visible)
+            const labelWords = strip(label)
             if (visibleWords !== '' && !labelWords.includes(visibleWords)) {
               names.push(`${element.tagName.toLowerCase()} '${visible.trim()}' named '${label}'`)
             }

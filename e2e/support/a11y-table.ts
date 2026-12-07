@@ -20,6 +20,11 @@ export const STATES = [
   'outside-link',
 ] as const
 
+/** Wren's own states (ticket 58): the dock at rest, the panel open, an answer with its button, and the spotlight. They are
+ *  checked on Start, Enter and the money picture, the three screens Wren points on, and each is a label `<screen>/<state>`. */
+export const WREN_SCREENS = ['start', 'enter', 'picture'] as const
+export const WREN_STATES = ['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'] as const
+
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p'] as const
 const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   a: 'The screen has no field or action that can fail.',

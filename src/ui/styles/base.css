@@ -10,6 +10,11 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+/* Wren's dock is fixed at the bottom right (ticket 58). A control that takes focus is scrolled to above the dock, never under it:
+   the dock's height, its gap from the edge and its shadow, and the phone's safe area. */
+html:has([data-wren='dock']) {
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
 /* The cream page with a faint dotted texture, drawn by a gradient. */
 body {
   margin: 0;
