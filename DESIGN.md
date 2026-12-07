@@ -46,7 +46,7 @@ Deep green is the only accent. It reads as money without borrowing a bank's blue
 
 ### Type
 
-One system font stack, so nothing is downloaded and the page renders at once on a slow connection and a locked-down computer. Three registers do the work.
+The app itself uses one system font stack, so the app downloads no font and renders at once on a slow connection and a locked-down computer. The one exception is the opening landing page, which loads the Anton poster font from the site's own address after the first load, on the owner's approval of 2026-12-07; its text shows in the fallback face until the file arrives. Three registers do the work.
 
 - Instruction text is the body face at 1.125rem with a 1.6 line height, in lines of about 65 characters.
 - Figures are money and day numbers in bold tabular numerals at 1.5rem, right-aligned in a column the way a ledger sets them.
@@ -266,7 +266,7 @@ These rules change wording and order that tickets record and tests pin. The main
 
 Budgets for the exported site, measured in a lab run on a throttled mid-range phone profile on a slow 4G connection, with the device and network recorded beside the result.
 
-- First load no larger than 235 KB compressed, with no font or image requests. (Raised by the owner on 2026-12-05: from 200 KB to 205 KB for ticket 48, to 210 KB after ticket 52, and to 215 KB and then 220 KB during ticket 55 on a standing word to raise it as needed; raised to 225 KB on 2026-12-06 during ticket 56 and to 230 KB in its stage D, and to 235 KB in stage A of ticket 59, on the same word.)
+- First load no larger than 235 KB compressed. The limit counts the entry document, script and style. The landing page's pictures, films and the Anton font are not in it: they load from the site's own address after the first load, on the owner's approval of 2026-12-07, and the app itself uses system fonts. (Raised by the owner on 2026-12-05: from 200 KB to 205 KB for ticket 48, to 210 KB after ticket 52, and to 215 KB and then 220 KB during ticket 55 on a standing word to raise it as needed; raised to 225 KB on 2026-12-06 during ticket 56 and to 230 KB in its stage D, and to 235 KB in stage A of ticket 59, on the same word.)
 - Largest contentful paint under 2.5 seconds.
 - Interaction to next paint under 200 milliseconds.
 - Cumulative layout shift under 0.1.

@@ -19,6 +19,9 @@ export function smooth(from: number, to: number, x: number): number {
 /** Where act 2 and act 3 begin on the track. */
 export const SECOND_ACT_AT = 1 / 3
 export const THIRD_ACT_AT = 2 / 3
+/** The film of act 2 starts when the act has gone by 35 percent (ticket 59, the three acts), and goes back to its poster when the
+ *  person scrolls up to before the act. */
+export const ACT_TWO_CLIP_AT = SECOND_ACT_AT + 0.35 / 3
 /** Act 3's window starts to grow when act 3 is this far in (60 percent), and the button then reads "Open the app". */
 export const GROWTH_AT = (2 + 0.6) / 3
 

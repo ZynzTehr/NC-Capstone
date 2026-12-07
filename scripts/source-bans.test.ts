@@ -499,3 +499,32 @@ describe('LR1 and LR4 the narrow lifts of the opening page (ticket 59)', () => {
     expect(count('src/ui/landing/landing.module.css', 'a { background: url(/a.png) }', 'B32')).toBe(1)
   })
 })
+
+describe('LR2 pictures and films under src/ui/landing/ only, and only from the manifest (ticket 59, stage C)', () => {
+  const LANDING = 'src/ui/landing/landing.tsx'
+  test('a src that is not a manifest entry fails, a literal path and a variable alike', () => {
+    expect(count(LANDING, '<video src={userPath} muted />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src="/other.png" alt="" />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src={`/landing/${name}.webp`} alt="" />', 'B31')).toBe(1)
+    expect(count(LANDING, '<video poster="/landing/a.webp" muted />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src={path} alt="" />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src={OTHER_FILES.doorAjar2048} alt="" />', 'B31')).toBe(1)
+  })
+  test('a src or poster read from LANDING_FILES passes, by name or by key', () => {
+    expect(ids(LANDING, '<img src={LANDING_FILES.doorShutLast1024} alt="" />')).toEqual([])
+    expect(ids(LANDING, '<img src={LANDING_FILES[picture.base]} alt="" />')).toEqual([])
+    expect(
+      ids(LANDING, '<video src={LANDING_FILES.doorShut1080} poster={LANDING_FILES.doorAjar2048} muted />'),
+    ).toEqual([])
+  })
+  test('an image or a film anywhere else fails B31, even with a manifest entry', () => {
+    for (const path of ['src/ui/screens/start/start.tsx', 'src/ui/shell/frame.tsx', 'src/ui/parts/sheet-view.tsx']) {
+      expect(count(path, '<img src={LANDING_FILES.doorShutLast1024} alt="" />', 'B31'), path).toBe(1)
+      expect(count(path, '<video src={LANDING_FILES.doorShut1080} muted />', 'B31'), path).toBe(1)
+    }
+    expect(count('src/ui/screens/about/about.tsx', '<img src="/a.png" alt="" />', 'B31')).toBe(1)
+  })
+  test('createElement of an image stays banned under src/ui/landing/', () => {
+    expect(count(LANDING, "const a = document.createElement('img')", 'B31')).toBe(1)
+  })
+})

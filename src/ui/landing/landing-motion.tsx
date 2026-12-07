@@ -13,12 +13,15 @@
 // film goes: at "Stills only", at a lower level, at a device that asks for less motion, and at the end.
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import { windowFraction } from './landing-acts'
-import { filmAt, SECOND_ACT_AT, THIRD_ACT_AT, type Film } from './landing-film'
+import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT } from './landing-assets'
+import { createClip, nextStill, type Clip } from './landing-clip'
+import { ACT_TWO_CLIP_AT, filmAt, SECOND_ACT_AT, THIRD_ACT_AT, type Film } from './landing-film'
 import styles from './landing-motion.module.css'
+import { LightCanvas, type LightHandle } from './light-canvas'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -30,8 +33,14 @@ const SMOOTHING_SECONDS = 1
 const WINDOW_MARGIN = 0.02
 /** The width of the window's ink edge, in pixels. */
 const EDGE = 2
-/** How far the leaves of the library doors reach when they are shut, as the multiple of their open width. */
-const LEAVES_SHUT = 4.5
+/** The film of act 1 starts this long after the page shows, in milliseconds (ticket 59, the three acts). */
+const FIRST_CLIP_DELAY = 500
+/** Where the place of the light lies in each picture, as shares of the picture's width and height: the gap of the steel door,
+ *  and the glass of the library doors. A phone's picture is cut to the door, which moves the gap toward the right. */
+const SPOT_DOOR = { wide: { x: 0.575, y: 0.5 }, narrow: { x: 0.68, y: 0.5 } } as const
+const SPOT_LIBRARY = { x: 0.5, y: 0.4 } as const
+/** Where, on the track, the scroll alone brings the closed door in over the open one, when act 1 has no film of the door shutting. */
+const DOOR_MIX: readonly [number, number] = [0.05, 0.14]
 /** How far the pictures move toward the viewer over the whole film. */
 const PUSH_IN = 0.2
 
@@ -42,12 +51,20 @@ type Props = {
   startAt: () => number
   /** The film is running (true) or has gone (false). */
   onFilm: (running: boolean) => void
+  /** The film is on the stage (true), or the stacked page is. Only a film that runs asks for the clips, the dust and the light's
+   *  canvas, so a page that does not fit them never fetches them. */
+  running: boolean
   /** The button reads "Open the app" (true) from the start of the window's growth. */
   onLate: (late: boolean) => void
   /** The act more than half in, for the place "Stills only" keeps. */
   onAct: (index: number) => void
   /** The smoothed film reached its end: the page ends. */
   onFinish: () => void
+  /** The phone's composition: smaller files, and the light in another place. */
+  narrow: boolean
+  /** The first act has gone by 60 percent, so act 2's files may be asked for. */
+  ahead: boolean
+  onAhead: (ahead: boolean) => void
 }
 
 type Part = { section: HTMLElement; text: HTMLElement; art: HTMLElement | null; foot: HTMLElement }
@@ -67,8 +84,61 @@ function readParts(stage: HTMLElement): Part[] | null {
 
 const fixed = (value: number): string => value.toFixed(3)
 
+const mixed = (from: number, to: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)))
+  return t * t * (3 - 2 * t)
+}
+
+/** The film of act 1 or act 2, laid inside the act's picture, between its two stills. It is there only when its file has been made,
+ *  and then it plays once, from a poster that is the act's first still. Muted, with no controls, and hidden from assistive
+ *  technology: the words carry the meaning. The file and the poster are read from the manifest. */
+function ClipSlot(props: {
+  host: HTMLElement | null
+  index: 0 | 1
+  narrow: boolean
+  slot: (element: HTMLVideoElement | null) => void
+}): ReactElement | null {
+  const { host, index, narrow, slot } = props
+  const picture = pictureFor(index, 'full', narrow)
+  if (host === null || picture.clip === null || LANDING_FILES[picture.clip] === undefined) return null
+  return createPortal(
+    <video
+      // Keyed by its file, so the narrow and the wide composition are two elements, each with a film of its own.
+      key={picture.clip}
+      ref={slot}
+      className={styles.clip}
+      src={LANDING_FILES[picture.clip]}
+      poster={LANDING_FILES[picture.base]}
+      muted
+      playsInline
+      preload="auto"
+      disablePictureInPicture
+      aria-hidden="true"
+      tabIndex={-1}
+      data-part="clip"
+    />,
+    host,
+  )
+}
+
 export default function LandingMotion(props: Props): ReactElement | null {
-  const { root, stage, startAt, onFilm, onLate, onAct, onFinish } = props
+  const { root, stage, startAt, onFilm, running, onLate, onAct, onFinish, narrow: narrowProp, ahead, onAhead } = props
+  // The light's canvas, when WebGL is to be had, and the redraw it asks for when its context is lost, so the CSS light shows at once.
+  const lightHandle = useRef<LightHandle | null>(null)
+  const redraw = useRef<() => void>(() => undefined)
+  const onLost = useCallback(() => redraw.current(), [])
+  const onHandle = useCallback((handle: LightHandle | null) => {
+    lightHandle.current = handle
+  }, [])
+  // The two films of the acts, and the dust, when their files have been made.
+  const videos = useRef<(HTMLVideoElement | null)[]>([null, null])
+  const dust = useRef<HTMLVideoElement | null>(null)
+  const slotFirst = useCallback((element: HTMLVideoElement | null) => {
+    videos.current[0] = element
+  }, [])
+  const slotSecond = useCallback((element: HTMLVideoElement | null) => {
+    videos.current[1] = element
+  }, [])
   const glowCold = useRef<HTMLDivElement | null>(null)
   const glowWarm = useRef<HTMLDivElement | null>(null)
   const rays = useRef<HTMLDivElement | null>(null)
@@ -87,10 +157,14 @@ export default function LandingMotion(props: Props): ReactElement | null {
     const pinned = pin.current
     if (rootElement === null || stageElement === null || layer === null) return undefined
     if (cold === null || warm === null || sweep === null || edge === null || pinned === null) return undefined
+    // A film that is not to be shows the stacked page for good, with each act's last still (the shut door, the reading room).
+    const decline = (): undefined => {
+      onFilm(false)
+      return undefined
+    }
     const parts = readParts(stageElement)
     const { track, film: filmClass, layer: layerClass } = styles
-    if (parts === null || track === undefined || filmClass === undefined || layerClass === undefined) return undefined
-    const leaves = [...stageElement.querySelectorAll<HTMLElement>('[data-part="leaf"]')]
+    if (parts === null || track === undefined || filmClass === undefined || layerClass === undefined) return decline()
     // The brand chip stays at the top while the film runs, as the buttons do, instead of scrolling away with the track.
     const brand = document.querySelector<HTMLElement>('[data-landing-brand]')
 
@@ -113,7 +187,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
     // The film runs only while the device allows motion. A device that asks for less ends it at once, before React has
     // lowered the level; the film is torn down by hand (killed, not reverted, so nothing is drawn on the way out).
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-    if (reduce.matches) return undefined
+    if (reduce.matches) return decline()
     const phone = matchMedia('(max-width: 40em)')
     let narrow = phone.matches
 
@@ -167,15 +241,16 @@ export default function LandingMotion(props: Props): ReactElement | null {
         width: restWidth,
         height: restHeight,
       }
-      const centre = (element: HTMLElement | null): { x: number; y: number } => {
+      // The light sits where the picture's own light is: the gap of the steel door, the glass of the library doors.
+      const place = (element: HTMLElement | null, at: { x: number; y: number }): { x: number; y: number } => {
         const box = element?.getBoundingClientRect()
         return box === undefined
           ? { x: width / 2, y: height / 2 }
-          : { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+          : { x: box.left + box.width * at.x, y: box.top + box.height * at.y }
       }
       centres = [
-        centre(parts[0]?.art ?? null),
-        centre(parts[1]?.art ?? null),
+        place(parts[0]?.art ?? null, narrow ? SPOT_DOOR.narrow : SPOT_DOOR.wide),
+        place(parts[1]?.art ?? null, SPOT_LIBRARY),
         { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 },
       ]
     }
@@ -208,7 +283,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
     measure()
     if (!fits()) {
       undo()
-      return undefined
+      return decline()
     }
     onFilm(true)
     onLate(false)
@@ -217,7 +292,43 @@ export default function LandingMotion(props: Props): ReactElement | null {
     let act = first
     let ended = false
     let shown = ''
-    const draw = (film: Film): void => {
+    // The films of the two acts. A film is made for a video element that is there only when its file has been made, so with no
+    // file there is no control, and the act keeps its stills. Controls are made when first needed and let go when the film goes.
+    const controls: ({ video: HTMLVideoElement; clip: Clip } | null)[] = [null, null]
+    const clipOf = (index: 0 | 1): Clip | null => {
+      const video = videos.current[index]
+      if (video === null || video === undefined) {
+        controls[index]?.clip.dispose()
+        controls[index] = null
+        return null
+      }
+      // A video that React has replaced (another composition's file) is a new film, not the old one's state.
+      if (controls[index]?.video !== video) {
+        controls[index]?.clip.dispose()
+        controls[index] = { video, clip: createClip(video, () => render()) }
+      }
+      return controls[index]?.clip ?? null
+    }
+    // Act 2's files are asked for when the first act has gone by 60 percent of its length.
+    const aheadAt = ACT_TWO_FILES_AT * SECOND_ACT_AT
+    let aheadSent = false
+    let dustPlaying = false
+    let opened = false
+    const draw = (film: Film, p: number): void => {
+      if (!aheadSent && p >= aheadAt) {
+        aheadSent = true
+        onAhead(true)
+      }
+      // Act 2's film starts when the act has gone by 35 percent, plays once, and goes back to its poster when the person scrolls
+      // up to before the act.
+      if (p >= ACT_TWO_CLIP_AT) clipOf(1)?.play()
+      else if (p < SECOND_ACT_AT) clipOf(1)?.reset()
+      // Act 1's film, once its half second is up, starts whenever it is there and has not started (a video that came later).
+      if (opened) clipOf(0)?.play()
+      // The second still of each act comes in over the first. Where there is no film (not made, refused, or failed) the scroll alone
+      // brings it in; where a film is there, it waits for the film: the poster shows until the film plays, and after the film the
+      // still takes the film's last frame, which it is. So a film that arrives later never makes the picture jump back.
+      const mixes = [mixed(DOOR_MIX[0], DOOR_MIX[1], p), film.leaves]
       parts.forEach((part, index) => {
         put(part.text, 'opacity', fixed(film.words[index] ?? 0))
         put(part.foot, 'opacity', fixed(film.foot[index] ?? 0))
@@ -225,13 +336,14 @@ export default function LandingMotion(props: Props): ReactElement | null {
         if (part.art !== null) {
           put(part.art, 'opacity', fixed(film.art[index] ?? 0))
           put(part.art, 'transform', `scale(${fixed(1 + PUSH_IN * film.push)})`)
+          if (index < 2) {
+            const state = (index === 0 ? clipOf(0) : clipOf(1))?.state() ?? null
+            put(part.art, '--next-in', fixed(nextStill(state, mixes[index] ?? 0)))
+            const video = videos.current[index]
+            if (video !== null && video !== undefined)
+              put(video, 'opacity', state === 'playing' || state === 'ended' ? '1' : '0')
+          }
         }
-      })
-      // The leaves of the library doors swing open on the reading room: shut, each takes half the arch.
-      const reach = 1 + (LEAVES_SHUT - 1) * (1 - film.leaves)
-      leaves.forEach((leaf, index) => {
-        put(leaf, 'transform-origin', index === 0 ? 'left center' : 'right center')
-        put(leaf, 'transform', `scaleX(${fixed(reach)})`)
       })
 
       // The light follows the picture that is in: the door's edge, the reading room, the window.
@@ -240,12 +352,34 @@ export default function LandingMotion(props: Props): ReactElement | null {
       const at = (axis: 'x' | 'y'): number =>
         weights.reduce((sum, weight, index) => sum + weight * (centres[index]?.[axis] ?? 0), 0) / total
       const spot = `translate(${fixed(at('x'))}px, ${fixed(at('y'))}px)`
+      const strength = film.light * (0.2 + 0.8 * film.warmth) * 0.7
+      // The canvas draws the light when it can. Where it cannot (no WebGL, a shader that will not build, a lost context) the CSS
+      // gradients below are the light.
+      const live =
+        lightHandle.current?.draw({
+          x: at('x'),
+          y: at('y'),
+          amount: film.light,
+          warmth: film.warmth,
+          rays: strength,
+          angle: (film.push * 70 * Math.PI) / 180,
+        }) ?? false
       put(cold, 'transform', spot)
       put(warm, 'transform', spot)
-      put(cold, 'opacity', fixed(film.light * (1 - film.warmth)))
-      put(warm, 'opacity', fixed(film.light * film.warmth))
+      put(cold, 'opacity', live ? '0' : fixed(film.light * (1 - film.warmth)))
+      put(warm, 'opacity', live ? '0' : fixed(film.light * film.warmth))
       put(sweep, 'transform', `${spot} rotate(${fixed(film.push * 70)}deg)`)
-      put(sweep, 'opacity', fixed(film.light * (0.2 + 0.8 * film.warmth) * 0.7))
+      put(sweep, 'opacity', live ? '0' : fixed(strength))
+      // The dust that drifts over acts 2 and 3, when its file has been made: it starts as the second act comes in, and is the
+      // light's own colour.
+      const motes = dust.current
+      if (motes !== null) {
+        put(motes, 'opacity', fixed(0.5 * Math.max(film.plate[1], film.plate[2])))
+        if (!dustPlaying && p >= SECOND_ACT_AT - 0.05) {
+          dustPlaying = true
+          motes.play().catch(() => undefined)
+        }
+      }
 
       if (brand !== null) put(brand, 'opacity', fixed(film.brand))
       // The demonstration line, pinned over the window from the moment act 3's own line goes, to the end of the film.
@@ -292,8 +426,14 @@ export default function LandingMotion(props: Props): ReactElement | null {
     }
 
     const proxy = { p: startP }
-    const render = (): void => draw(filmAt(proxy.p, narrow))
+    const render = (): void => draw(filmAt(proxy.p, narrow), proxy.p)
+    redraw.current = render
     render()
+    // The film of act 1 starts a moment after the page shows, once, and holds its last frame.
+    const opening = setTimeout(() => {
+      opened = true
+      clipOf(0)?.play()
+    }, FIRST_CLIP_DELAY)
     // The tween is paused and scrubbed: ScrollTrigger moves its playhead to the scroll position through the smoothing, and
     // the page ends only when that playhead reaches the end, not when the raw scroll does.
     // It runs from 0 whatever the start, so the scroll position alone says where the film is: a `to` tween would run from `startP`
@@ -332,9 +472,14 @@ export default function LandingMotion(props: Props): ReactElement | null {
       torn = true
       reduce.removeEventListener('change', onReduce)
       phone.removeEventListener('change', onPhone)
+      removeEventListener(POSTER_FONT_EVENT, onFont)
       // Killed, not reverted, so nothing is drawn on the way out.
       tween.scrollTrigger?.kill()
       tween.kill()
+      clearTimeout(opening)
+      for (const control of controls) control?.clip.dispose()
+      dust.current?.pause()
+      redraw.current = () => undefined
       undo()
       onFilm(false)
     }
@@ -347,14 +492,27 @@ export default function LandingMotion(props: Props): ReactElement | null {
       if (!fits()) stop()
       else render()
     }
+    // The poster face may arrive after the film has started: the lines are measured again, and the film ends if they no longer fit.
+    const onFont = (): void => ScrollTrigger.refresh()
     reduce.addEventListener('change', onReduce)
     phone.addEventListener('change', onPhone)
+    addEventListener(POSTER_FONT_EVENT, onFont)
     return stop
-  }, [root, stage, startAt, onFilm, onLate, onAct, onFinish])
+  }, [root, stage, startAt, onFilm, onLate, onAct, onFinish, onAhead])
+
+  // The films, the dust and the canvas come after the film has started, and a composition or a later act brings others: after
+  // each render the film is drawn again with them in place (a draw writes the same numbers when nothing has changed).
+  useEffect(() => {
+    if (running) redraw.current()
+  })
 
   const host = stage.current
   const page = root.current
   if (host === null || page === null) return null
+  const art = (number: number): HTMLElement | null =>
+    host.querySelector<HTMLElement>(`[data-act="${number}"] [data-part="art"]`)
+  // The dust is act 2's file: it is asked for with the rest of act 2's files, and not before.
+  const motes = narrowProp || !ahead ? undefined : LANDING_FILES.dust1080
   return (
     <>
       {createPortal(
@@ -363,11 +521,28 @@ export default function LandingMotion(props: Props): ReactElement | null {
             <div ref={glowCold} className={`${styles.glow} ${styles.glowCold}`} />
             <div ref={glowWarm} className={`${styles.glow} ${styles.glowWarm}`} />
             <div ref={rays} className={styles.rays} />
+            {running ? <LightCanvas onHandle={onHandle} onLost={onLost} /> : null}
+            {!running || motes === undefined ? null : (
+              <video
+                ref={dust}
+                className={styles.dust}
+                src={LANDING_FILES.dust1080}
+                loop
+                muted
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                aria-hidden="true"
+                tabIndex={-1}
+              />
+            )}
           </div>
           <div ref={frame} className={styles.frame} aria-hidden="true" data-part="frame" />
         </>,
         host,
       )}
+      {running ? <ClipSlot host={art(1)} index={0} narrow={narrowProp} slot={slotFirst} /> : null}
+      {running && ahead ? <ClipSlot host={art(2)} index={1} narrow={narrowProp} slot={slotSecond} /> : null}
       {/* A second copy of the demonstration line, for the eye alone (act 3's own line is the one read aloud). It is outside the
           stage, so it can stand over the app layer, and a paragraph so the stage stays the page's one chrome div. */}
       {createPortal(

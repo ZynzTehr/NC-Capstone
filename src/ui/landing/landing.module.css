@@ -10,14 +10,14 @@
   color: var(--paper);
 }
 
-/* One screen at least. The grid holds the words, the picture and the foot; on a phone they stack, from 48em the words and
-   the picture sit side by side. */
+/* One screen at least. The words stand over the act's picture: at the left in act 1, at the right in act 2 and in the middle in
+   act 3, so no act repeats the one before it. A phone stacks them, the words at the top. */
 .act {
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: 1fr auto;
   align-items: center;
   gap: var(--space-5);
   min-height: 100vh;
@@ -27,9 +27,6 @@
 
 @media (min-width: 48em) {
   .act {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 1fr auto;
-    gap: var(--space-6);
     padding: 6rem var(--space-6) var(--space-4);
   }
 }
@@ -39,9 +36,9 @@
 }
 
 /* Each act's plate is a custom property as well as its background, so the film (stage B) can draw the same plate on a layer
-   of its own and fade it over the act below. */
+   of its own and fade it over the act below. The plate is what shows where a picture's file has not been made. */
 .one {
-  /* How far the pavement rises from the foot of the act: the door's base sits on it. */
+  /* How far the pavement rises from the foot of the act. */
   --horizon: 6.1rem;
   --plate: linear-gradient(
     var(--scene-wall-top),
@@ -52,12 +49,6 @@
   background: var(--plate);
 }
 
-@media (min-width: 48em) {
-  .one {
-    --horizon: 4.4rem;
-  }
-}
-
 .two {
   --plate:
     radial-gradient(ellipse 42% 62% at 28% 52%, var(--scene-glow-warm), transparent 70%),
@@ -66,15 +57,40 @@
 }
 
 .three {
+  grid-template-rows: auto 1fr auto;
   --plate:
     radial-gradient(ellipse 58% 52% at 50% 64%, var(--scene-glow-warm), transparent 72%),
     linear-gradient(var(--scene-night), var(--scene-warm-dark));
   background: var(--plate);
 }
 
-/* The words. */
+/* The words. They stand over the light and the picture, on a scrim of their own: a dark, soft-edged layer that keeps every line
+   at 4.5 to 1 over the lightest thing in any picture (rows LC8 and LB18). */
 .text {
+  position: relative;
+  z-index: 3;
   max-width: 40rem;
+}
+
+.text::before {
+  content: '';
+  position: absolute;
+  /* Less than the act's own side padding (1rem here), so the scrim reaches no further than the act and adds no sideways scroll. */
+  inset: -1.25rem -0.9rem;
+  z-index: -1;
+  border-radius: 1.75rem;
+  background: var(--scene-scrim-photo);
+  /* A blurred edge, not a panel: the scrim is whole under the words and melts into the picture beyond. */
+  filter: blur(0.7rem);
+}
+
+@media (min-width: 48em) {
+  .text::before {
+    /* The act's side padding is 2rem here, and the words lie 1.5rem or more inside the scrim, so the door beside them shows no box. */
+    inset: -2.5rem -1.5rem -2.5rem -2rem;
+    border-radius: 3rem;
+    filter: blur(1.1rem);
+  }
 }
 
 .poster,
@@ -100,6 +116,18 @@
 }
 
 @media (min-width: 48em) {
+  .one .text {
+    max-width: min(34rem, 38vw);
+  }
+
+  .one .poster {
+    font-size: clamp(3rem, 7.4vw, 7rem);
+  }
+
+  .two .text {
+    max-width: min(38rem, 36vw);
+  }
+
   .two .poster {
     font-size: clamp(5rem, 15vw, 13rem);
   }
@@ -136,54 +164,28 @@
   }
 }
 
-/* Act 1: the words at the left, the door at the right. */
+/* Act 1: the words at the left, the door behind, a little to the right of them. */
 .one .text {
   align-self: center;
 }
 
-/* Act 2: the room at the left, the words at the right, set flush right. */
-@media (min-width: 48em) {
-  .one .text {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .one .art {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
+/* A phone: the words stand at the top of the act, over the plate, and the picture takes the lower part. */
+@media (max-width: 47.99em) {
+  .one .text,
   .two .text {
-    grid-column: 2;
-    grid-row: 1;
+    align-self: start;
+  }
+}
+
+/* Act 2: the words at the right, set flush right, and the room behind, from its left. */
+@media (min-width: 48em) {
+  .two .text {
     justify-self: end;
     text-align: right;
   }
 
-  .two .art {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
   .two .sub {
     margin-left: auto;
-  }
-
-  .three .text,
-  .three .window {
-    grid-column: 1 / -1;
-  }
-
-  .three {
-    grid-template-rows: auto 1fr auto;
-  }
-
-  .three .text {
-    grid-row: 1;
-  }
-
-  .three .window {
-    grid-row: 2;
   }
 }
 
@@ -197,10 +199,14 @@
   margin-left: auto;
 }
 
-/* The demonstration notice at the foot of every act. */
+/* The demonstration notice at the foot of every act, on a scrim of its own, as the words have, so every pixel of its box keeps 4.5
+   to 1 over any picture and any light. */
 .foot {
+  position: relative;
+  z-index: 3;
   grid-column: 1 / -1;
   align-self: end;
+  justify-self: center;
   max-width: none;
   margin: 0;
   font-size: 0.9375rem;
@@ -209,195 +215,77 @@
   color: var(--paper);
 }
 
-/* The pictures: a plate each, drawn with boxes and gradients, for the eye alone. */
+.foot::before {
+  content: '';
+  position: absolute;
+  inset: -0.35rem -0.9rem;
+  z-index: -1;
+  border-radius: 1rem;
+  background: var(--scene-scrim-photo);
+  box-shadow: 0 0 1rem 0.75rem var(--scene-scrim-photo);
+}
+
+/* The pictures (stage C): the owner's stills, full-bleed behind the words, over the act's own plate, which shows wherever a file
+   has not been made or has not arrived. The stacking inside an act is fixed here, so the page order stays the Tab order and the
+   words are always over the light: the picture 1, the film's light 2 (the motion chunk), the words and their scrim 3. */
 .art {
-  position: relative;
-  justify-self: center;
-  width: min(26rem, 100%);
-  aspect-ratio: 4 / 5;
-}
-
-/* The steel door: a frame on a wall of board-formed concrete, a lever handle and a hairline of cold light at its edge, with
-   the light falling on the wet pavement. */
-.doorArt {
-  align-self: end;
-  width: min(22rem, 100%);
-  height: min(36rem, 66svh);
-  aspect-ratio: auto;
-}
-
-.doorFrame {
-  position: absolute;
-  inset: 0 12% 0;
-  border: 0.5rem solid var(--scene-steel-dark);
-  border-bottom: 0;
-  background: var(--scene-night);
-}
-
-.leaf {
-  position: absolute;
-  inset: 0 0.3rem 0 0;
-  background:
-    linear-gradient(var(--scene-steel-dark) 0 0) 0 78% / 100% 0.15rem no-repeat,
-    linear-gradient(var(--scene-steel-dark) 0 0) 0 22% / 100% 0.15rem no-repeat,
-    linear-gradient(90deg, var(--scene-steel) 0 12%, var(--scene-steel-dark) 12% 13%, var(--scene-steel) 13%),
-    linear-gradient(var(--scene-steel), var(--scene-steel-dark));
-}
-
-.handle {
-  position: absolute;
-  top: 54%;
-  right: 1rem;
-  width: 2.5rem;
-  height: 0.4rem;
-  border-radius: 0.2rem;
-  background: var(--scene-cold);
-}
-
-.slit {
-  position: absolute;
-  top: 0;
-  right: -0.125rem;
-  bottom: 0;
-  width: 0.25rem;
-  background: var(--scene-cold);
-  box-shadow: 0 0 1.75rem 0.5rem var(--scene-glow);
-}
-
-/* The light on the wet pavement under the door. */
-.spill {
-  position: absolute;
-  right: 0;
-  bottom: -3rem;
-  left: 30%;
-  height: 3.5rem;
-  background: radial-gradient(ellipse 60% 100% at 60% 0%, var(--scene-glow), transparent 75%);
-}
-
-/* The library: an arch of oak holding a warm reading room, with the two door leaves open at its sides. */
-.roomArt {
-  aspect-ratio: 3 / 4;
-  max-height: 34rem;
-}
-
-.arch {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  border: 0.75rem solid var(--scene-oak-dark);
-  border-radius: 999px 999px 0.5rem 0.5rem;
-  background: linear-gradient(var(--scene-room), var(--scene-amber));
-  box-shadow: 0 0 4rem 1rem var(--scene-glow-warm);
+  z-index: 1;
+  isolation: isolate;
+  overflow: clip;
+  pointer-events: none;
 }
 
-.shelf {
+.pic {
   position: absolute;
-  top: 14%;
-  bottom: 30%;
-  width: 26%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+/* The second still comes in over the first by a number the film writes (the shut door; the reading room). It is not drawn at
+   the other levels, which hold one still. */
+.next {
+  z-index: 2;
+  opacity: var(--next-in, 0);
+}
+
+/* Where the film is not running (a window it does not fit, or a chunk that did not arrive) the stacked Full page holds each act's
+   last still, as the other levels do. The film writes its own number over this while it runs, and takes it away when it goes. */
+.art[data-settled] {
+  --next-in: 1;
+}
+
+/* The dusk over the picture, so the pale walls and the lit room sit with the dark of the app's scenes, and a foot that lets the
+   demonstration line stand on dark. The words' own scrims are what the contrast rows measure. */
+.tint {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
   background:
-    repeating-linear-gradient(to bottom, var(--scene-oak-dark) 0 0.2rem, transparent 0.2rem 17%),
-    repeating-linear-gradient(
-      90deg,
-      var(--scene-oak) 0 0.3rem,
-      var(--scene-amber-deep) 0.3rem 0.55rem,
-      var(--scene-shelf) 0.55rem 0.9rem
-    );
+    linear-gradient(transparent 70%, var(--scene-scrim-photo)), linear-gradient(var(--scene-tint), var(--scene-tint));
 }
 
-.shelfLeft {
-  left: 0;
+/* A phone: the picture takes the lower part of the act, and the words stand on the act's plate above it, so a tall screen shows
+   the door and not a thin slice of wall behind the words. The top of the picture melts into the plate. */
+@media (max-width: 47.99em) {
+  .art {
+    top: auto;
+    height: 62%;
+    -webkit-mask-image: linear-gradient(transparent, var(--ink) 28%);
+    mask-image: linear-gradient(transparent, var(--ink) 28%);
+  }
 }
 
-.shelfRight {
-  right: 0;
-}
-
-.backWindow {
-  position: absolute;
-  top: 12%;
-  left: 36%;
-  width: 28%;
-  height: 34%;
-  border: 0.25rem solid var(--scene-oak-dark);
-  border-radius: 999px 999px 0 0;
-  background: linear-gradient(var(--scene-screen), var(--scene-room));
-}
-
-.table {
-  position: absolute;
-  right: 10%;
-  bottom: 30%;
-  left: 10%;
-  height: 5%;
-  background: var(--scene-oak-dark);
-}
-
-.monitor {
-  position: absolute;
-  bottom: 35%;
-  width: 15%;
-  aspect-ratio: 4 / 3;
-  border: 0.2rem solid var(--scene-oak-dark);
-  background: var(--scene-screen);
-}
-
-.monitorOne {
-  left: 22%;
-}
-
-.monitorTwo {
-  left: 42.5%;
-}
-
-.monitorThree {
-  left: 63%;
-}
-
-.lamp {
-  position: absolute;
-  bottom: 35%;
-  width: 7%;
-  aspect-ratio: 2 / 1;
-  border-radius: 999px 999px 0 0;
-  background: var(--scene-lamp);
-}
-
-.lampOne {
-  left: 35%;
-}
-
-.lampTwo {
-  left: 56%;
-}
-
-.floor {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 30%;
-  background: linear-gradient(var(--scene-amber-deep), var(--scene-oak));
-}
-
-.leafOpen {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 11%;
-  background: linear-gradient(var(--scene-oak), var(--scene-oak-dark));
-}
-
-.leafOpenLeft {
-  left: 0;
-}
-
-.leafOpenRight {
-  right: 0;
-}
-
-/* The window: the plaster frame of act 3 and Start inside it, lit from behind. */
+/* The window: the plaster frame of act 3 and Start inside it, lit from behind. It stands between the words and the foot, at the
+   centre of the act. */
 .window {
+  position: relative;
+  z-index: 3;
+  grid-column: 1 / -1;
   justify-self: center;
   width: min(90vw, 100%);
   max-width: 56rem;

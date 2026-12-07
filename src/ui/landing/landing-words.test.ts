@@ -8,6 +8,8 @@ import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import {
   BRAND_NAME,
   COME_IN,
+  CREDIT_HEADING,
+  CREDIT_LINE,
   DAY_ONE,
   DOOR_SHUTS,
   EVERY_LINE,
@@ -38,6 +40,10 @@ describe('the words of the opening page', () => {
     expect(COME_IN).toBe('Come in.')
     expect(DAY_ONE).toBe('Day one is today.')
     expect(STILLS_ONLY).toBe('Stills only')
+    expect(CREDIT_HEADING).toBe('The opening page')
+    expect(CREDIT_LINE).toBe(
+      'The pictures and short films on the opening page were made with an AI tool. The site itself uses no AI.',
+    )
   })
   test('LS1 no string, nor the demonstration line, hits a banned phrase', () => {
     for (const text of [...EVERY_LINE, DEMONSTRATION_LINE]) expect(findBannedPhrases(text), text).toEqual([])

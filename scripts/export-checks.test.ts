@@ -1,12 +1,19 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  CLIP_540_LIMIT_BYTES,
+  CLIP_1080_LIMIT_BYTES,
   cssProblems,
+  fileProblems,
   firstLoadAssets,
   inlineProblems,
   isMotionChunk,
   isStillChunk,
+  LANDING_FILE_LIMIT_BYTES,
+  LANDING_FOLDER_LIMIT_BYTES,
   landingProblems,
   MOTION_CHUNK_LIMIT_BYTES,
+  STILL_1024_LIMIT_BYTES,
+  STILL_2048_LIMIT_BYTES,
   STILL_CHUNK_LIMIT_BYTES,
 } from './export-checks.ts'
 
@@ -153,5 +160,88 @@ describe('the opening page (ticket 59)', () => {
     expect(
       has(landingProblems([], [], [{ path: 'out/assets/index-a.js', bytes: 10 }, ...MOTION]), 'no still chunk'),
     ).toBe(true)
+  })
+})
+
+const landing = (name: string, bytes: number) => ({ path: `out/landing/${name}`, bytes })
+
+describe('the opening page files (ticket 59, stage C)', () => {
+  const BASE = [
+    { path: 'out/index.html', bytes: 1000 },
+    { path: 'out/vercel.json', bytes: 300 },
+    { path: 'out/assets/index-a.js', bytes: 1000 },
+    { path: 'out/assets/index-a.css', bytes: 1000 },
+  ]
+  test('a clean export, and one with the files of the opening page within their limits, has no problem', () => {
+    expect(fileProblems(BASE)).toEqual([])
+    expect(
+      fileProblems([
+        ...BASE,
+        landing('door-ajar-2048.webp', STILL_2048_LIMIT_BYTES),
+        landing('door-ajar-1024.webp', STILL_1024_LIMIT_BYTES),
+        landing('door-shut-1080.mp4', CLIP_1080_LIMIT_BYTES),
+        landing('door-shut-540.mp4', CLIP_540_LIMIT_BYTES),
+        landing('anton-latin.woff2', 12_004),
+      ]),
+    ).toEqual([])
+  })
+  test('LX3 a still at 2048 over 250,000 bytes and a still at 1024 over 90,000 fail and name the file', () => {
+    const big = fileProblems([...BASE, landing('library-room-2048.webp', STILL_2048_LIMIT_BYTES + 1)])
+    expect(has(big, 'library-room-2048.webp')).toBe(true)
+    expect(has(big, '250000')).toBe(true)
+    const small = fileProblems([...BASE, landing('library-room-1024.webp', STILL_1024_LIMIT_BYTES + 1)])
+    expect(has(small, 'library-room-1024.webp')).toBe(true)
+    expect(has(small, '90000')).toBe(true)
+  })
+  test('LX4 a 1080 clip over 2,500,000 bytes and a 540 clip over 800,000 fail', () => {
+    expect(
+      has(fileProblems([...BASE, landing('door-shut-1080.mp4', CLIP_1080_LIMIT_BYTES + 1)]), 'door-shut-1080.mp4'),
+    ).toBe(true)
+    expect(
+      has(fileProblems([...BASE, landing('door-shut-540.mp4', CLIP_540_LIMIT_BYTES + 1)]), 'door-shut-540.mp4'),
+    ).toBe(true)
+  })
+  test('LX5 a file over 2,500,000 bytes under out/landing/ fails, and so does a folder over 10,000,000', () => {
+    expect(
+      has(
+        fileProblems([...BASE, landing('anton-latin.woff2', LANDING_FILE_LIMIT_BYTES + 1)]),
+        'out/landing/anton-latin.woff2',
+      ),
+    ).toBe(true)
+    const files = Array.from({ length: 4 }, (_, index) => landing(`a-${index}-1080.mp4`, 2_400_000))
+    expect(fileProblems([...BASE, ...files])).toEqual([])
+    const over = fileProblems([...BASE, ...files, landing('b-1080.mp4', 500_000)])
+    expect(has(over, `${LANDING_FOLDER_LIMIT_BYTES}`)).toBe(true)
+  })
+  test('LX6 a kind outside the list of the export fails, and a .webp, .mp4 or .woff2 under out/landing/ passes', () => {
+    expect(has(fileProblems([...BASE, { path: 'out/assets/x.wasm', bytes: 10 }]), 'x.wasm')).toBe(true)
+    expect(has(fileProblems([...BASE, { path: 'out/notes', bytes: 10 }]), 'out/notes')).toBe(true)
+    expect(has(fileProblems([...BASE, { path: 'out/robots.txt', bytes: 10 }]), 'robots.txt')).toBe(false)
+    expect(fileProblems([...BASE, landing('a.webp', 10), landing('a.mp4', 10), landing('a.woff2', 10)])).toEqual([])
+    // Under out/landing/ nothing but those three kinds.
+    expect(has(fileProblems([...BASE, landing('a.png', 10)]), 'out/landing/a.png')).toBe(true)
+    expect(has(fileProblems([...BASE, landing('a.js', 10)]), 'out/landing/a.js')).toBe(true)
+  })
+  test('LX6b a hidden file (a Finder .DS_Store dropped in with a clip) fails with a message that says what to do', () => {
+    for (const path of ['out/landing/.DS_Store', 'out/.DS_Store']) {
+      const found = fileProblems([...BASE, { path, bytes: 10 }])
+      expect(has(found, path), path).toBe(true)
+      expect(has(found, 'hidden file'), path).toBe(true)
+      expect(has(found, 'delete it from public/'), path).toBe(true)
+    }
+  })
+  test('LX7 an image, film or font file anywhere outside out/landing/ fails', () => {
+    for (const path of [
+      'out/a.webp',
+      'out/assets/a.png',
+      'out/assets/a.woff2',
+      'out/assets/a.mp4',
+      'out/a.svg',
+      'out/favicon.ico',
+      'out/landingx/a.webp',
+      'out/assets/landing/a.webp',
+    ]) {
+      expect(has(fileProblems([...BASE, { path, bytes: 10 }]), 'outside out/landing/'), path).toBe(true)
+    }
   })
 })

@@ -16,6 +16,8 @@ const CODE: ('code' | 'css')[] = ['code']
 const BOTH: ('code' | 'css')[] = ['code', 'css']
 
 /** The two files that may call import(): the gate, which loads the opening page, and the page, which loads its motion chunk. */
+const LANDING_FOLDER = 'src/ui/landing/'
+
 const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
 
 const RULES: Rule[] = [
@@ -113,11 +115,27 @@ const RULES: Rule[] = [
   {
     id: 'B31',
     patterns: [
-      /<(img|picture|source|video|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
+      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
       /\b(srcSet|ping)\s*=/,
       /createElement\(\s*["'\x60](img|form|link|script|iframe|a)["'\x60]/,
     ],
     kinds: CODE,
+  },
+  // Ticket 59, stage C (the owner's word of 2026-12-07): <img> and <video> are allowed under src/ui/landing/ and nowhere else. Not
+  // <source>, <picture>, srcSet or createElement, which stay banned there too.
+  {
+    id: 'B31',
+    patterns: [/<(img|video)[\s/>]/],
+    kinds: CODE,
+    skip: (path) => path.startsWith(LANDING_FOLDER),
+  },
+  // In that folder every src and poster is read from the one manifest, so no address a person typed can reach a picture or a film.
+  // The manifest holds only same-origin paths under /landing/ (src/ui/landing/landing-assets.ts, rows LM5 and LR2).
+  {
+    id: 'B31',
+    patterns: [/\b(src|poster)\s*=(?!\s*\{\s*LANDING_FILES(?:\.[A-Za-z0-9]+|\[[^\]\n]+\])\s*\})/],
+    kinds: CODE,
+    only: (path) => path.startsWith(LANDING_FOLDER),
   },
   // Record 0003: the only stylesheet import is Tailwind's theme or utilities, which the build compiles in place.
   {

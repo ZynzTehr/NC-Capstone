@@ -145,3 +145,94 @@ export function landingProblems(
   }
   return problems
 }
+
+/** The limits of the opening page's files (rows LX3 to LX5), in bytes as they lie on disk: pictures and films are compressed
+ *  already, so a gzip of them measures nothing. */
+export const STILL_2048_LIMIT_BYTES = 250_000
+export const STILL_1024_LIMIT_BYTES = 90_000
+export const CLIP_1080_LIMIT_BYTES = 2_500_000
+export const CLIP_540_LIMIT_BYTES = 800_000
+export const LANDING_FILE_LIMIT_BYTES = 2_500_000
+export const LANDING_FOLDER_LIMIT_BYTES = 10_000_000
+
+/** The kinds of file the export may hold (row LX6): the kinds it held before ticket 59. */
+export const EXPORT_KINDS: readonly string[] = ['html', 'js', 'css', 'json', 'txt']
+/** The only kinds under `out/landing/`, and the only place they may be (rows LX6 and LX7). */
+export const LANDING_KINDS: readonly string[] = ['webp', 'mp4', 'woff2']
+/** Every kind of image, film or font file, which lies outside `out/landing/` nowhere (row LX7). */
+const MEDIA_KINDS: readonly string[] = [
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'avif',
+  'svg',
+  'ico',
+  'bmp',
+  'tif',
+  'tiff',
+  'heic',
+  'mp4',
+  'webm',
+  'mov',
+  'm4v',
+  'ogv',
+  'mkv',
+  'avi',
+  'woff',
+  'woff2',
+  'ttf',
+  'otf',
+  'eot',
+]
+
+function kindOf(path: string): string {
+  const name = path.split('/').at(-1) ?? ''
+  const dot = name.lastIndexOf('.')
+  return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
+}
+
+/** Problems with the kinds, sizes and places of the export's files (rows LX3 to LX7). `files` is every file of `out/`, with its
+ *  path from the repository root (`out/landing/door-ajar-2048.webp`) and its size on disk. */
+export function fileProblems(files: { path: string; bytes: number }[]): string[] {
+  const problems: string[] = []
+  let folder = 0
+  for (const { path: raw, bytes } of files) {
+    const path = raw.split('\\').join('/')
+    const inside = path.startsWith('out/landing/')
+    const kind = kindOf(path)
+    // A dotfile is never part of the export. Finder writes a .DS_Store into a folder it has shown, so a clip dropped into
+    // public/landing/ that way can bring one; say what to do instead of naming a kind.
+    if ((path.split('/').at(-1) ?? '').startsWith('.')) {
+      problems.push(
+        `${path}: a hidden file; delete it from public/ (Finder writes .DS_Store, so copy a file in with cp)`,
+      )
+      continue
+    }
+    if (inside) {
+      folder += bytes
+      if (!LANDING_KINDS.includes(kind))
+        problems.push(`${path}: a .${kind} file under out/landing/, which holds only .webp, .mp4 and .woff2`)
+      if (bytes > LANDING_FILE_LIMIT_BYTES)
+        problems.push(
+          `${path}: ${bytes} bytes, over the ${LANDING_FILE_LIMIT_BYTES} limit for a file under out/landing/`,
+        )
+      if (path.endsWith('-2048.webp') && bytes > STILL_2048_LIMIT_BYTES)
+        problems.push(`${path}: a still at 2048 is ${bytes} bytes, over the ${STILL_2048_LIMIT_BYTES} limit`)
+      if (path.endsWith('-1024.webp') && bytes > STILL_1024_LIMIT_BYTES)
+        problems.push(`${path}: a still at 1024 is ${bytes} bytes, over the ${STILL_1024_LIMIT_BYTES} limit`)
+      if (path.endsWith('-1080.mp4') && bytes > CLIP_1080_LIMIT_BYTES)
+        problems.push(`${path}: a 1080 clip is ${bytes} bytes, over the ${CLIP_1080_LIMIT_BYTES} limit`)
+      if (path.endsWith('-540.mp4') && bytes > CLIP_540_LIMIT_BYTES)
+        problems.push(`${path}: a 540 clip is ${bytes} bytes, over the ${CLIP_540_LIMIT_BYTES} limit`)
+    } else if (MEDIA_KINDS.includes(kind)) {
+      problems.push(`${path}: an image, film or font file (.${kind}) outside out/landing/`)
+    } else if (!EXPORT_KINDS.includes(kind)) {
+      problems.push(`${path}: a .${kind || 'extensionless'} file, and the export holds only ${EXPORT_KINDS.join(', ')}`)
+    }
+  }
+  if (folder > LANDING_FOLDER_LIMIT_BYTES)
+    problems.push(`out/landing/ holds ${folder} bytes, over the ${LANDING_FOLDER_LIMIT_BYTES} limit for the folder`)
+  return problems
+}

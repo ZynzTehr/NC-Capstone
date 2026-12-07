@@ -90,6 +90,14 @@ describe('the dark scenes of the opening page', () => {
       expect(contrast(token('--paper'), over(ray, token(under))), under).toBeGreaterThanOrEqual(4.5)
     }
   })
+  // The owner's pictures (stage C) put anything from near black to near white behind a line. The scrim under every line is a
+  // dark layer, and the line is pale: against the lightest pixel there can be, which is pure white, the scrim still holds 4.5 to 1.
+  test('LC8 pale text on the scrim of a line over a picture, over the lightest pixel there can be, is 4.5 to 1 or more', () => {
+    const scrim = translucent('--scene-scrim-photo')
+    expect(contrast(token('--paper'), over(scrim, '#ffffff'))).toBeGreaterThanOrEqual(4.5)
+    // Poster type needs 3 to 1 and the small lines 4.5 to 1, so the small lines are the ones the row holds to.
+    expect(scrim.alpha).toBeGreaterThanOrEqual(0.7)
+  })
   test('LC6 the gate draws what LC4 and LC5 measure: a white line in front of the buttons shadow, and a pale edge on "Open the app"', () => {
     expect(block('.pill:focus-visible')).toMatch(/0 0 0 var\(--focus-inner\) var\(--field\)/)
     expect(block('.skipOpen')).toMatch(/border-color:\s*var\(--field\)/)

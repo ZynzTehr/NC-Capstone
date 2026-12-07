@@ -23,6 +23,19 @@ test('reload keeps every storage surface empty', async ({ page, guard, a11y }) =
   await a11y.check('start/empty')
 })
 
+const serveRanged = async (page: Page, path: string): Promise<void> => {
+  await page.route(`**${path}`, (route) => route.fulfill({ status: 206, contentType: 'video/mp4', body: 'x' }))
+  await page.goto('/')
+  const answered = page.waitForResponse((response) => response.url().endsWith(path))
+  await page.evaluate((address) => {
+    const film = document.createElement('video')
+    film.src = address
+    document.body.append(film)
+    film.load()
+  }, path)
+  await answered
+}
+
 test.describe('self-tests', () => {
   test.use({ autoCheck: false })
   test.beforeEach(({ a11y }) => a11y.notApplicable('guard self-test'))
@@ -119,6 +132,21 @@ test.describe('self-tests', () => {
       document.body.append(img)
     })
     await expect.poll(async () => has(await guard.problems(), 'policy-violation')).toBe(true)
+  })
+
+  test.describe('a ranged answer', () => {
+    // The paths are listed so the request-path check stays quiet and the status check is the only one these rows read.
+    test.use({ extraPaths: ['/landing/a.mp4', '/assets/a.mp4', '/landing/a.webp'] })
+    test('G52 a 206 for a .mp4 under /landing/ is no response-status problem', async ({ page, guard }) => {
+      await serveRanged(page, '/landing/a.mp4')
+      expect(has(await guard.problems(), 'response-status')).toBe(false)
+    })
+    for (const path of ['/assets/a.mp4', '/landing/a.webp']) {
+      test(`G52b a 206 for ${path} is a response-status problem`, async ({ page, guard }) => {
+        await serveRanged(page, path)
+        await expect.poll(async () => has(await guard.problems(), 'response-status')).toBe(true)
+      })
+    }
   })
 
   test('G18 navigating the app page to another host is a problem', async ({ page, guard }) => {

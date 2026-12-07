@@ -39,6 +39,12 @@ export const DAY_ONE = 'Day one is today.'
 /** L14: the stop control, level `full` only (stage B). */
 export const STILLS_ONLY = 'Stills only'
 
+/** L17: About and limits, a section for the opening page's pictures and films (stage C). The credit keeps the owner's promise of
+ *  "no AI" exact: the art was made with an AI tool before the build, and nothing in the site calls one. */
+export const CREDIT_HEADING = 'The opening page'
+export const CREDIT_LINE =
+  'The pictures and short films on the opening page were made with an AI tool. The site itself uses no AI.'
+
 /** The lines of the window's drawing that are Start's own words, for the eye alone. */
 export const START_HEADING = 'What do you need today?'
 export const START_PURPOSE = 'No account, personal phone or AI needed.'
@@ -58,4 +64,6 @@ export const EVERY_LINE: readonly string[] = [
   COME_IN,
   DAY_ONE,
   STILLS_ONLY,
+  CREDIT_HEADING,
+  CREDIT_LINE,
 ]

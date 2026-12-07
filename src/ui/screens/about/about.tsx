@@ -1,6 +1,7 @@
 // src/ui/screens/about/about.tsx
 import type { ReactElement, RefObject } from 'react'
 import { howLongCounting } from '../../../packages/domain'
+import { CREDIT_HEADING, CREDIT_LINE } from '../../landing/landing-words'
 import controls from '../../parts/controls.module.css'
 import styles from './about.module.css'
 
@@ -15,6 +16,10 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
       'It does not rank legal obligations or interpret court orders.',
       'It uses no AI.',
     ],
+  },
+  {
+    heading: CREDIT_HEADING,
+    lines: [CREDIT_LINE],
   },
   {
     heading: 'What happens to what you type',

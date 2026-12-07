@@ -1,9 +1,10 @@
 // scripts/check-export.ts
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import {
   cssProblems,
+  fileProblems,
   firstLoadAssets,
   FIRST_LOAD_LIMIT_BYTES,
   inlineProblems,
@@ -65,6 +66,8 @@ problems.push(
     files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) })),
   ),
 )
+
+problems.push(...fileProblems(files.map((path) => ({ path: path.split('\\').join('/'), bytes: statSync(path).size }))))
 
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem)

@@ -37,4 +37,22 @@ describe('the header file', () => {
     expect(() => readHeaderFile(JSON.stringify({ headers: [entry()], redirects: [] }))).toThrow()
     expect(() => readHeaderFile('not json')).toThrow()
   })
+  test('LX9 the policy ends with the three same-origin directives and holds no data:, blob: or host', () => {
+    const fromFile = readHeaderFile(text).find((header) => header.key === 'Content-Security-Policy')?.value ?? ''
+    expect(fromFile).toBe(CONTENT_SECURITY_POLICY)
+    expect(CONTENT_SECURITY_POLICY.endsWith("img-src 'self'; media-src 'self'; font-src 'self'")).toBe(true)
+    for (const policy of [fromFile, CONTENT_SECURITY_POLICY]) {
+      expect(policy).not.toMatch(/data:|blob:|https?:|\/\/|\*/)
+    }
+    // Nothing else changed: each other directive is as it was before ticket 59.
+    expect(CONTENT_SECURITY_POLICY.split('; ').slice(0, 7)).toEqual([
+      "default-src 'none'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "connect-src 'none'",
+      "form-action 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+    ])
+  })
 })

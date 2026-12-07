@@ -1,5 +1,6 @@
 // vite.config.ts
 import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
@@ -18,6 +19,15 @@ function buildCommit(): string {
 
 function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+/** The files in public/landing/, for src/ui/landing/landing-assets.ts. A file made later is found at the next build. */
+function landingFiles(): string[] {
+  return existsSync('public/landing')
+    ? readdirSync('public/landing')
+        .filter((entry) => !entry.startsWith('.'))
+        .toSorted()
+    : []
 }
 
 /** Writes the name into the document and adds the build-commit meta tag. */
@@ -75,6 +85,7 @@ function bannedProperties(names: string[]) {
 
 export default defineConfig({
   base: '/',
+  define: { LANDING_FILE_NAMES: JSON.stringify(landingFiles()) },
   plugins: [tailwindcss(), react(), documentValues()],
   build: {
     outDir: 'out',

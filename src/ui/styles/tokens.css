@@ -81,6 +81,10 @@
   /* The dark layer behind a line of text on a scene, so the line keeps its contrast over the lightest thing in the plate. */
   --scene-scrim: rgb(10 14 24 / 0.86);
   --scene-scrim-warm: rgb(20 12 6 / 0.86);
+  /* The scrim of a line of words over one of the owner's pictures (ticket 59, stage C): dark enough that pale text keeps 4.5 to 1
+     over the lightest pixel a picture can put behind it (row LC8). The tint is the dusk laid over a whole picture. */
+  --scene-scrim-photo: rgb(10 14 24 / 0.78);
+  --scene-tint: rgb(10 14 24 / 0.3);
   --scene-glow: rgb(207 230 255 / 0.35);
   --scene-glow-warm: rgb(242 180 90 / 0.4);
   /* The slow rays of the film's light (ticket 59, stage B): a warm white at low strength, drawn over the plates. */

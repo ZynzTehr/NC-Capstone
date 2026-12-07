@@ -22,6 +22,7 @@ import { FOOD_DOOR_LINES } from '../screens/start/door-picture'
 import { startEntries } from '../screens/start/start-entries'
 import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import gate from '../shell/landing-gate.module.css'
+import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT } from './landing-assets'
 import { landingLevel, lowerOnly, type LandingLevel } from './landing-level'
 import styles from './landing.module.css'
 import {
@@ -39,54 +40,106 @@ import {
   STILLS_ONLY,
 } from './landing-words'
 
+/** How long the film's start waits for the poster face, in milliseconds. */
+const FONT_WAIT = 2000
+
 /** The film: GSAP, ScrollTrigger and the pinned stage, in a chunk of their own that only the Full level loads. */
 const Motion = lazy(() => import('./landing-motion'))
 
-/** A film that fails to load or to draw leaves the stacked page as it is. */
-class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
+/** A film that fails to load or to draw leaves the stacked page as it is, and says so, so the page shows each act's last still. */
+class Quiet extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
   override state = { failed: false }
   static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true }
+  }
+  override componentDidCatch(): void {
+    this.props.onFail()
   }
   override render(): ReactNode {
     return this.state.failed ? null : this.props.children
   }
 }
 
-/** The steel door at dusk with a hairline of cold light at its edge, for the eye alone. */
-function DoorArt(): ReactElement {
+/** The picture of act 1 or act 2: a still under everything and, at Full, a second still that comes in over it (the shut door; the
+ *  reading room), full-bleed behind the words. Every file is read from the manifest, so a file that has not been made leaves
+ *  the act's own plate (a gradient of the stylesheet) where its picture would be. The film (Full, stage C) lays its clip
+ *  between the two. For the eye alone: the pictures have no alternative text, because the words carry the meaning. */
+function Picture(props: {
+  index: 0 | 1
+  level: LandingLevel
+  narrow: boolean
+  ready: boolean
+  settled: boolean
+}): ReactElement {
+  const { index, level, narrow, ready, settled } = props
+  const picture = pictureFor(index, level, narrow)
+  const base = LANDING_FILES[picture.base]
+  const next = picture.next === null ? undefined : LANDING_FILES[picture.next]
   return (
-    <div className={`${styles.art} ${styles.doorArt}`} aria-hidden="true" data-part="art">
-      <span className={styles.doorFrame}>
-        <span className={styles.leaf} />
-        <span className={styles.handle} />
-        <span className={styles.slit} />
-      </span>
-      <span className={styles.spill} />
+    <div className={styles.art} aria-hidden="true" data-part="art" data-settled={settled ? '' : undefined}>
+      {ready && base !== undefined ? (
+        <img className={styles.pic} src={LANDING_FILES[picture.base]} alt="" decoding="async" draggable={false} />
+      ) : null}
+      {ready && picture.next !== null && next !== undefined ? (
+        <img
+          className={`${styles.pic} ${styles.next}`}
+          src={LANDING_FILES[picture.next]}
+          alt=""
+          decoding="async"
+          draggable={false}
+        />
+      ) : null}
+      <span className={styles.tint} />
     </div>
   )
 }
 
-/** The library doors opening on a reading room: shelves, three public computers and green lamps. */
-function RoomArt(): ReactElement {
-  return (
-    <div className={`${styles.art} ${styles.roomArt}`} aria-hidden="true" data-part="art">
-      <span className={styles.arch}>
-        <span className={styles.backWindow} />
-        <span className={`${styles.shelf} ${styles.shelfLeft}`} />
-        <span className={`${styles.shelf} ${styles.shelfRight}`} />
-        <span className={styles.table} />
-        <span className={`${styles.monitor} ${styles.monitorOne}`} />
-        <span className={`${styles.monitor} ${styles.monitorTwo}`} />
-        <span className={`${styles.monitor} ${styles.monitorThree}`} />
-        <span className={`${styles.lamp} ${styles.lampOne}`} />
-        <span className={`${styles.lamp} ${styles.lampTwo}`} />
-        <span className={styles.floor} />
-        <span className={`${styles.leafOpen} ${styles.leafOpenLeft}`} data-part="leaf" />
-        <span className={`${styles.leafOpen} ${styles.leafOpenRight}`} data-part="leaf" />
-      </span>
-    </div>
+/** True while the window is 40em wide or less: the phone's composition and its smaller files. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 40em)').matches)
+  useEffect(() => {
+    const query = matchMedia('(max-width: 40em)')
+    const change = (): void => setNarrow(query.matches)
+    query.addEventListener('change', change)
+    change()
+    return () => query.removeEventListener('change', change)
+  }, [])
+  return narrow
+}
+
+/** The poster type, Anton, from the folder's one font file. The words show at once in Impact and take Anton when the file has
+ *  arrived, so there is no flash of invisible text. The path comes from the manifest, and the face is added through the font
+ *  API because the export check forbids `@font-face` and `url(` in a stylesheet. */
+function usePosterFont(): boolean {
+  // True once the face has arrived, or cannot, or has been waited for long enough: the film measures its lines in the face the
+  // person will see, so it waits for this (lines that fit in Impact may not fit in Anton, or the other way round).
+  const [settled, setSettled] = useState(
+    () => LANDING_FILES.antonLatin === undefined || typeof FontFace === 'undefined',
   )
+  useEffect(() => {
+    const path = LANDING_FILES.antonLatin
+    if (path === undefined || typeof FontFace === 'undefined') return undefined
+    const face = new FontFace('Anton', `url(${path})`)
+    let live = true
+    const done = setTimeout(() => setSettled(true), FONT_WAIT)
+    face.load().then(
+      () => {
+        if (!live) return
+        document.fonts.add(face)
+        // A film that is already running measures its lines again in the new face.
+        dispatchEvent(new Event(POSTER_FONT_EVENT))
+        setSettled(true)
+      },
+      () => {
+        if (live) setSettled(true)
+      },
+    )
+    return () => {
+      live = false
+      clearTimeout(done)
+    }
+  }, [])
+  return settled
 }
 
 /** Start, drawn in code: its heading and its two doors with their own words. No figure and no calendar is drawn. For the
@@ -144,18 +197,28 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
   const level = lowerOnly(kept, next)
   if (level !== kept) setKept(level)
 
+  const narrow = useNarrow()
+  const fontSettled = usePosterFont()
+  // Act 2's files are asked for once the first act has gone by 60 percent (Full only; the other levels bring both stills with the
+  // page). The film says when, and the stacked page says it when act 2 comes into view.
+  const [ahead, setAhead] = useState(false)
+  const second = level !== 'full' || ahead
   const root = useRef<HTMLElement | null>(null)
   const stage = useRef<HTMLDivElement | null>(null)
   const acts = useRef<(HTMLElement | null)[]>([])
-  // True while the motion chunk's film is lifting this page into a scrolled stage.
-  const [film, setFilm] = useState(false)
+  // True while the motion chunk's film is lifting this page into a scrolled stage; false once the film has gone, or has decided not
+  // to run (a window it does not fit, a chunk that failed): the stacked page is then the page, and shows each act's last still.
+  // Null until the chunk has said, so the first still is the one that shows while it loads.
+  const [film, setFilm] = useState<boolean | null>(null)
+  const settled = film === false
+  const stopped = useCallback(() => setFilm(false), [])
   // The motion chunk is asked for once the first act is on screen, and only at Full.
   const [armed, setArmed] = useState(false)
   useEffect(() => {
-    if (level !== 'full') return undefined
+    if (level !== 'full' || !fontSettled) return undefined
     const frame = requestAnimationFrame(() => setArmed(true))
     return () => cancelAnimationFrame(frame)
-  }, [level])
+  }, [level, fontSettled])
   // The act in view: the film reports it while it runs, and the observer below while the stacked page shows. "Stills only" keeps
   // that act in view, and the film, when it starts late, starts at it.
   const seen = useRef(0)
@@ -228,6 +291,11 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
           const half = entry.rootBounds === null ? 0 : entry.rootBounds.height / 2
           const mostly = entry.intersectionRatio >= 0.5 || (half > 0 && entry.intersectionRect.height >= half)
           const index = acts.current.findIndex((act) => act === entry.target)
+          // Act 2's files are asked for once act 1 has gone by 60 percent: act 1 has left the top of the window and 40 percent or
+          // less of it is still in view. While the film lifts the acts onto one stage they all lie at the top, and none has left it.
+          if (index === 0 && entry.boundingClientRect.top < 0 && entry.intersectionRatio <= 1 - ACT_TWO_FILES_AT) {
+            setAhead(true)
+          }
           if (mostly && index >= 0) seen.current = index
           if (entry.target === third) onLate(mostly)
         }
@@ -251,7 +319,7 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
             </h1>
             <p className={styles.sub}>{FIRST_LINE}</p>
           </div>
-          <DoorArt />
+          <Picture index={0} level={level} narrow={narrow} ready settled={settled} />
           <Foot />
         </section>
         <section ref={place(1)} className={`${styles.act} ${styles.two}`} data-act="2">
@@ -262,7 +330,7 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
             <h3 className={styles.posterSmall}>{NO_SIGN_UP}</h3>
             <p className={styles.sub}>{LIBRARY_LINE}</p>
           </div>
-          <RoomArt />
+          <Picture index={1} level={level} narrow={narrow} ready={second} settled={settled} />
           <Foot />
         </section>
         <section ref={place(2)} className={`${styles.act} ${styles.three}`} data-act="3">
@@ -277,16 +345,20 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
         </section>
       </div>
       {level === 'full' && armed ? (
-        <Quiet>
+        <Quiet onFail={stopped}>
           <Suspense fallback={null}>
             <Motion
               root={root}
               stage={stage}
               startAt={startAt}
               onFilm={setFilm}
+              running={film === true}
               onLate={onLate}
               onAct={reportAct}
               onFinish={onFinish}
+              narrow={narrow}
+              ahead={ahead}
+              onAhead={setAhead}
             />
           </Suspense>
         </Quiet>

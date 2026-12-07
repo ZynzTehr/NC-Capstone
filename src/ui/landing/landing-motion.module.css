@@ -16,12 +16,15 @@
   .film {
     position: fixed;
     inset: 0;
+    overflow: clip;
     background: var(--scene-night);
   }
 
+  /* The acts lie in one stacking context, the stage's, so the light (2) can lie between the pictures (1) and the words (3). */
   .film > section {
     position: absolute;
     inset: 0;
+    isolation: auto;
     min-height: 0;
     background: none;
   }
@@ -43,25 +46,6 @@
     opacity: var(--plate-in, 1);
   }
 
-  /* A picture takes the room its row gives it, at its own proportion, so a phone gets the whole picture and not its top. */
-  .film [data-act='1'] [data-part='art'] {
-    width: auto;
-    max-width: 100%;
-    height: 100%;
-    max-height: min(36rem, 66svh);
-    aspect-ratio: 11 / 18;
-    min-height: 0;
-  }
-
-  .film [data-act='2'] [data-part='art'] {
-    width: auto;
-    max-width: 100%;
-    height: 100%;
-    max-height: min(34rem, 66svh);
-    aspect-ratio: 3 / 4;
-    min-height: 0;
-  }
-
   /* The third act's line stays at its foot, in the same place as the other acts' lines, when the window's drawing is gone. */
   .film [data-act='3'] [data-part='foot'] {
     grid-row: 3;
@@ -72,14 +56,49 @@
     display: none;
   }
 
-  /* The light: a glow, cold and warm, and slow rays, over the plates and under the buttons. It moves only by transform and
-     opacity. */
+  /* The light: over the pictures and under the words and the buttons. The canvas draws it where WebGL is to be had, and the
+     glows and the conic rays are the same light in gradients where it is not. It moves only by transform and opacity. */
   .light {
     position: absolute;
     inset: 0;
+    z-index: 2;
     overflow: hidden;
     pointer-events: none;
     mix-blend-mode: screen;
+  }
+
+  .canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* A film of the opening page lies in its picture, between the two stills, and shows once it plays. */
+  .clip {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+  }
+
+  /* The one transition in the film: a film fades in over the still under it instead of cutting to it, because the door
+     film starts wider open than the still shows. The script still decides when it shows. */
+  :root[data-motion='full'] .clip {
+    transition: opacity var(--motion-slow) ease-out;
+  }
+
+  /* The dust over acts 2 and 3, in the light's own screen blend, when its file has been made. */
+  .dust {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
   }
 
   .glow {
@@ -118,6 +137,7 @@
   /* The frame of the window: the plaster edge and the glow behind it. The app itself is drawn over it. */
   .frame {
     position: absolute;
+    z-index: 2;
     top: 0;
     left: 0;
     border: var(--edge-field) solid var(--ink);
