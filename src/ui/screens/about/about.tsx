@@ -1,5 +1,5 @@
 // src/ui/screens/about/about.tsx
-import { useEffect, useRef, type ReactElement } from 'react'
+import type { ReactElement, RefObject } from 'react'
 import { howLongCounting } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import styles from './about.module.css'
@@ -49,20 +49,25 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
 /** About and limits, a dialog over the screen the person is on (ticket 56, stage D). It is the browser's own modal dialog,
  *  so the screen behind is inert, focus stays inside, and Escape closes it. It changes no address, no history entry and
  *  no state of the screen behind. The head stays in view; the body scrolls. Its text is in the page only while it is
- *  open. `onClose` runs when it closes, by Escape or by Close. */
-export function AboutDialog(props: { open: boolean; onClose: () => void }): ReactElement {
-  const { open, onClose } = props
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (open && dialog !== null && !dialog.open) dialog.showModal()
-  }, [open])
+ *  open. `onClose` runs when it closes, by Escape or by Close.
+ *
+ *  The browser closes the dialog at once on Escape but tells the page ("close") a moment later. A press on the opener in
+ *  that moment finds `open` still true, so the opener shows the dialog itself whenever the element is closed, from the
+ *  press. The late "close" event is then ignored: the dialog it reports on is open again. */
+export function AboutDialog(props: {
+  open: boolean
+  dialogRef: RefObject<HTMLDialogElement | null>
+  onClose: () => void
+}): ReactElement {
+  const { open, dialogRef, onClose } = props
   return (
     <dialog
       ref={dialogRef}
       className={`screen-only ${styles.dialog}`}
       aria-labelledby="about-heading"
-      onClose={onClose}
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose()
+      }}
     >
       {open ? (
         <>

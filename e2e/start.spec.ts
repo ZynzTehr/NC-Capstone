@@ -195,6 +195,25 @@ test('S3 to S6 About opens as a dialog over Start, adds no entry and leaves the 
   expect(requests).toEqual([])
 })
 
+test('S6b a press on About right after the dialog closes opens it again with its text', async ({ page, a11y }) => {
+  a11y.notApplicable('S6b repeats a state that S4 checks')
+  await page.goto('/')
+  await tabTo(page, 'About and limits')
+  await page.keyboard.press('Enter')
+  await expect(aboutDialog(page)).toBeVisible()
+  // The browser closes the dialog at once and reports "close" a moment later: close it and press the button in the same turn.
+  await page.evaluate(() => {
+    document.querySelector('dialog')?.close()
+    ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'About and limits')?.click()
+  })
+  await expect(aboutDialog(page)).toBeVisible()
+  await expect(aboutDialog(page).getByRole('heading', { level: 3 })).toHaveText(ABOUT_HEADINGS)
+  expect(await page.evaluate(() => document.querySelector('dialog')?.contains(document.activeElement))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(aboutDialog(page)).toBeHidden()
+  await expect(page.getByRole('button', { name: 'About and limits', exact: true })).toBeFocused()
+})
+
 test('S7 the dialog holds focus: Tab never reaches the screen behind it', async ({ page, a11y }) => {
   a11y.notApplicable('S7 repeats a step that S4 checks')
   await page.goto('/')

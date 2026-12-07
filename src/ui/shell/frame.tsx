@@ -1,5 +1,6 @@
 // src/ui/shell/frame.tsx
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
 import { AboutDialog } from '../screens/about/about'
@@ -81,6 +82,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   // About and limits is a dialog over the screen the person is on, from every screen and the error screen. Closing it
   // puts focus back on the control that opened it, whether or not the browser does.
   const [aboutOpen, setAboutOpen] = useState(false)
+  const aboutDialog = useRef<HTMLDialogElement>(null)
   const aboutOpener = useRef<HTMLElement | null>(null)
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
@@ -120,7 +122,10 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
             className={controls.plain}
             onClick={(event) => {
               aboutOpener.current = event.currentTarget
-              setAboutOpen(true)
+              // The text is in the page before the dialog is shown, so focus lands on Close; a dialog the browser has just
+              // closed, whose "close" has not reached the page yet, is shown again here.
+              flushSync(() => setAboutOpen(true))
+              if (aboutDialog.current !== null && !aboutDialog.current.open) aboutDialog.current.showModal()
             }}
           >
             About and limits
@@ -142,11 +147,16 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       </footer>
       <AboutDialog
         open={aboutOpen}
+        dialogRef={aboutDialog}
         onClose={() => {
           setAboutOpen(false)
           const opener = aboutOpener.current
           aboutOpener.current = null
-          if (opener !== null && opener.isConnected) opener.focus()
+          // The browser reports "close" a moment after it closes the dialog: by then it may have put focus back, and the
+          // person may have moved on. Focus returns only when it is on nothing, or still in the closed dialog.
+          const active = document.activeElement
+          const lost = active === null || active === document.body || aboutDialog.current?.contains(active) === true
+          if (opener !== null && opener.isConnected && lost) opener.focus()
         }}
       />
     </>
