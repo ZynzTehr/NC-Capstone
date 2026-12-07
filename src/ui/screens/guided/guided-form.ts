@@ -12,10 +12,12 @@ import {
   planLengthText,
   addDays,
   daysBetween,
+  MAX_INCOMES,
   MAX_PLAN_DAYS,
   type CardAccess,
   type Command,
   type CostKind,
+  type IncomeSource,
   type LocalDate,
   type PayMethod,
   type PayRepeat,
@@ -23,6 +25,7 @@ import {
   type PlanWindow,
   type Session,
 } from '../../../packages/domain'
+import { distinctNames } from '../../parts/distinct-names'
 import { amountOfDraft, type DayDraft, type MoneyDraft } from '../../parts/field-values'
 import { todayLocal } from '../../shell/today'
 import {
@@ -48,6 +51,7 @@ import {
   type FieldError,
   type IncomeDraft,
 } from '../enter/entry-form'
+import { MESSAGE_CHOOSE_KIND } from '../enter/income-words'
 import {
   BILL_GROUP,
   COST_GROUP,
@@ -63,6 +67,7 @@ import {
   FEE_GROUP,
   HAVE_HEADING,
   INCOME_BOXES,
+  INCOME_GROUP,
   INCOME_HEADING,
   OWED_HEADING,
   OWED_OPTIONS,
@@ -132,11 +137,23 @@ export type IncomeAnswer = {
   usableOn: DayDraft
   method: PayMethod
 }
+/** One item of Add another income: an income box whose kind is not given by the box. `source` and `repeats` are null until
+ *  chosen, and choosing either alone is not an answer. */
+export type ExtraIncomeAnswer = IncomeAnswer & { source: IncomeSource | null }
 export type EverydayBox = 'food' | 'transport'
 export type BillBox = 'housing' | 'phone' | 'childSupport' | 'collection' | 'creditCard'
 export type IncomeBox = keyof typeof INCOME_BOXES
 /** The id of every option of steps 2 to 5. */
-export type OptionId = 'releaseCard' | 'cash' | 'bank' | EverydayBox | 'extraCost' | BillBox | 'extraBill' | IncomeBox
+export type OptionId =
+  | 'releaseCard'
+  | 'cash'
+  | 'bank'
+  | EverydayBox
+  | 'extraCost'
+  | BillBox
+  | 'extraBill'
+  | IncomeBox
+  | 'extraIncome'
 export type GuidedAnswers = {
   bank: BankDrafts // the Bank account panel: checking and savings, each with an amount and the choice to count it
   cash: MoneyDraft
@@ -151,6 +168,7 @@ export type GuidedAnswers = {
   bills: Record<BillBox, BillAnswer | null>
   extraBills: BillAnswer[]
   income: Record<IncomeBox, IncomeAnswer | null>
+  extraIncomes: ExtraIncomeAnswer[] // [] until "Add another income" is opened and an item is added
 }
 
 const BLANK: MoneyDraft = { text: '', choice: 'typed' }
@@ -199,6 +217,9 @@ export function newIncomeAnswer(): IncomeAnswer {
     method: fresh.method,
   }
 }
+export function newExtraIncomeAnswer(): ExtraIncomeAnswer {
+  return { ...newIncomeAnswer(), source: null }
+}
 /** The id of the plan end date field, and the key of its error. */
 export const PLAN_END_ID = 'g:end'
 
@@ -217,6 +238,7 @@ export function emptyAnswers(today: LocalDate = todayLocal()): GuidedAnswers {
     bills: { housing: null, phone: null, childSupport: null, collection: null, creditCard: null },
     extraBills: [],
     income: { job: null, socialSecurity: null, unemployment: null, other: null },
+    extraIncomes: [],
   }
 }
 
@@ -224,7 +246,7 @@ export function emptyAnswers(today: LocalDate = todayLocal()): GuidedAnswers {
 
 /** True when any field of the answer differs from a fresh one. A bill's Repeats alone does not count, because it starts
  *  on a default, and an income's How often alone does not count either. Opening a panel and typing nothing is not an answer. */
-export function hasInfo(answer: MoneyDraft | CostAnswer | BillAnswer | IncomeAnswer): boolean {
+export function hasInfo(answer: MoneyDraft | CostAnswer | BillAnswer | IncomeAnswer | ExtraIncomeAnswer): boolean {
   if ('choice' in answer) return answer.choice !== 'typed' || answer.text.trim() !== ''
   if ('due' in answer) {
     return (
@@ -282,6 +304,8 @@ export function optionAnswered(answers: GuidedAnswers, id: OptionId): boolean {
       return answers.extraCosts.some(hasInfo)
     case 'extraBill':
       return answers.extraBills.some(hasInfo)
+    case 'extraIncome':
+      return answers.extraIncomes.some(hasInfo)
     case 'job':
     case 'socialSecurity':
     case 'unemployment':
@@ -296,7 +320,7 @@ const STEP_OPTIONS: Partial<Record<StepId, OptionId[]>> = {
   have: ['releaseCard', 'cash', 'bank'],
   everyday: ['food', 'transport', 'extraCost'],
   owed: [...BILL_ORDER, 'extraBill'],
-  income: INCOME_ORDER,
+  income: [...INCOME_ORDER, 'extraIncome'],
 }
 
 /** The option a person lands on when a step opens by Next or Back: the first of steps 2 to 5. Steps 1 and 6 have none, and
@@ -359,6 +383,8 @@ export function clearOption(answers: GuidedAnswers, id: OptionId): GuidedAnswers
       return { ...answers, extraCosts: [newCostAnswer()] }
     case 'extraBill':
       return { ...answers, extraBills: [newBillAnswer(BILL_REPEATS.extraBill)] }
+    case 'extraIncome':
+      return { ...answers, extraIncomes: [newExtraIncomeAnswer()] }
     case 'job':
     case 'socialSecurity':
     case 'unemployment':
@@ -424,6 +450,7 @@ export function optionOfControl(id: string): OptionId | null {
   if (id === 'g:card' || id === 'g:cardAccess' || id.startsWith('g:cardFees:')) return 'releaseCard'
   if (id.startsWith('g:extraCosts:')) return 'extraCost'
   if (id.startsWith('g:extraBills:')) return 'extraBill'
+  if (id.startsWith('g:extraIncome:')) return 'extraIncome'
   const named = /^g:(everyday|bills|income):(\w+):/.exec(id)
   const box = named?.[2]
   if (box === undefined) return null
@@ -517,12 +544,31 @@ export function rowsOf(answers: GuidedAnswers): Row[] {
   return rows.map((row, index) => ({ ...row, key: `newc${index + 1}` }))
 }
 
-/** The income boxes that hold an answer, in the order of the boxes. Each is kept: this is the list Enter's draft takes. */
-export function answeredIncomes(answers: GuidedAnswers): { box: IncomeBox; answer: IncomeAnswer }[] {
-  return INCOME_ORDER.flatMap((box) => {
+/** One income the answers hold, in the order Enter's draft takes them. `id` is the start of the id of each of its controls on
+ *  the screen. `source` is the box, or the kind an added item chose, which is null until it is chosen. */
+export type IncomeEntry = { id: string; source: IncomeSource | null; item: boolean; answer: IncomeAnswer }
+
+/** The incomes that hold an answer: the boxes in the order of the boxes, then the added items in the order of the list
+ *  (ticket 54, decision 12). This is the list Enter's draft takes. */
+export function answeredIncomes(answers: GuidedAnswers): IncomeEntry[] {
+  const boxes = INCOME_ORDER.flatMap((box): IncomeEntry[] => {
     const answer = answers.income[box]
-    return answer !== null && hasInfo(answer) ? [{ box, answer }] : []
+    return answer !== null && hasInfo(answer) ? [{ id: `g:income:${box}`, source: box, item: false, answer }] : []
   })
+  const items = answers.extraIncomes.flatMap((answer, index): IncomeEntry[] =>
+    hasInfo(answer) ? [{ id: `g:extraIncome:${index}`, source: answer.source, item: true, answer }] : [],
+  )
+  return [...boxes, ...items]
+}
+
+/** The cap of six counts the answered boxes plus the added items (ticket 54, decision 3). An added item counts as soon as it
+ *  is on the page, answered or not, so the list can never hold more than six answers. */
+export function incomesCounted(answers: GuidedAnswers): number {
+  return INCOME_ORDER.filter((box) => held(answers.income[box])).length + answers.extraIncomes.length
+}
+/** True when no income can be added: an unanswered box shows the cap line in place of its fields. */
+export function incomeCapReached(answers: GuidedAnswers): boolean {
+  return incomesCounted(answers) >= MAX_INCOMES
 }
 
 // ----- the mapping -----
@@ -582,9 +628,13 @@ export function applyGuidedAnswers(base: EntryDraft, answers: GuidedAnswers): En
   const costs: CostDraft[] = [...draft.costs]
   for (const row of rowsOf(answers)) costs.push(costDraftOf(nextCostKey(costs), row, plan))
   draft = { ...draft, costs }
-  const incomes = answeredIncomes(answers).map(({ box, answer }): IncomeDraft => ({
-    ...answer,
-    source: box,
+  const incomes = answeredIncomes(answers).map(({ source, answer }): IncomeDraft => ({
+    source,
+    repeats: answer.repeats,
+    expectedOn: answer.expectedOn,
+    amount: answer.amount,
+    usableOn: answer.usableOn,
+    method: answer.method,
     confirmed: 'unknown',
   }))
   if (incomes.length > 0) draft = { ...draft, incomes }
@@ -647,9 +697,10 @@ export function stepErrors(answers: GuidedAnswers, step: StepId): FieldError[] {
       else costErrors(row.id, row.source.answer, named, row.fixedPermitted !== undefined, errors)
     }
   } else if (step === 'income') {
-    for (const { box, answer } of answeredIncomes(answers)) {
-      if (answer.repeats === null) errors.push({ field: `g:income:${box}:repeats`, message: ERROR_HOW_OFTEN })
-      moneyError(`g:income:${box}:amount`, answer.amount, errors)
+    for (const { id, source, item, answer } of answeredIncomes(answers)) {
+      if (item && source === null) errors.push({ field: `${id}:source`, message: MESSAGE_CHOOSE_KIND })
+      if (answer.repeats === null) errors.push({ field: `${id}:repeats`, message: ERROR_HOW_OFTEN })
+      moneyError(`${id}:amount`, answer.amount, errors)
     }
   }
   return errors
@@ -686,11 +737,13 @@ function controlOf(field: string, answers: GuidedAnswers): string {
   }
   const pay = payFieldOf(field)
   if (pay !== null) {
-    // The income at this place in Enter's list is the answered box at the same place.
+    // The income at this place in Enter's list is the answered box or added item at the same place.
     const found = answeredIncomes(answers)[pay.index]
-    // A box is its own kind, and the guided start does not ask the confirmation, so both are shown on the nearest control.
-    const name = pay.name === 'confirmed' ? 'method' : pay.name === 'source' ? 'repeats' : pay.name
-    return found === undefined ? 'g:cash' : `g:income:${found.box}:${name}`
+    // A box is its own kind and an item asks it, and the guided start does not ask the confirmation, so a confirmation is
+    // shown on the nearest control and a kind that a box cannot show on How often.
+    const name =
+      pay.name === 'confirmed' ? 'method' : pay.name === 'source' && found?.item !== true ? 'repeats' : pay.name
+    return found === undefined ? 'g:cash' : `${found.id}:${name}`
   }
   switch (field) {
     case 'card':
@@ -799,7 +852,7 @@ export function guidedSummary(answers: GuidedAnswers, today: LocalDate): GuidedS
   }
   const listed = answeredIncomes(answers)
   const [only] = listed
-  if (listed.length === 1 && only !== undefined && only.box === 'job' && only.answer.repeats === 'once') {
+  if (listed.length === 1 && only !== undefined && only.source === 'job' && only.answer.repeats === 'once') {
     // A lone Pay from a job income paid once reads as it always has.
     const paid = only.answer.amount
     const amount = paid.choice === 'typed' && paid.text.trim() === '' ? "I don't know" : amountWords(paid)
@@ -807,7 +860,10 @@ export function guidedSummary(answers: GuidedAnswers, today: LocalDate): GuidedS
       `Income: ${amount}, expected ${dayWords(plan, only.answer.expectedOn)}, usable ${dayWords(plan, only.answer.usableOn)}`,
     )
   } else {
-    for (const { box, answer } of listed) lines.push(incomeLine(plan, INCOME_BOXES[box], answer))
+    // Two incomes of one kind read "Pay from a job, 1 of 2" (decision 17); an item whose kind is not chosen reads "Income".
+    const kinds = distinctNames(listed.map(({ source }) => (source === null ? INCOME_GROUP : INCOME_BOXES[source])))
+    for (const [index, { answer }] of listed.entries())
+      lines.push(incomeLine(plan, kinds[index] ?? INCOME_GROUP, answer))
   }
   return { empty: false, lines }
 }

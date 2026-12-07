@@ -27,6 +27,10 @@ export async function openOption(page: Page, label: string): Promise<void> {
   if ((await option(page, label).getAttribute('aria-expanded')) !== 'true') await option(page, label).click()
   await expect(option(page, label)).toHaveAttribute('aria-expanded', 'true')
 }
+/** The fields of one item of Add another income, named by its legend: `Income` when it is the only one, and
+ *  `Income, 2 of 3` for the second of three. The legends change with the count, so add every item before filling any. */
+export const incomeItem = (page: Page, place = 1, of = 1): Locator =>
+  page.getByRole('group', { name: of === 1 ? 'Income' : `Income, ${place} of ${of}`, exact: true })
 /** The money box inside an open panel, by the legend of its group. */
 export const amount = (page: Page, legend: string): Locator =>
   page.getByRole('textbox', { name: `${legend}: Amount in dollars`, exact: true })
@@ -172,6 +176,18 @@ export async function fillIncome(
       .getByRole('radio', { name: spec.how, exact: true })
       .check()
   }
+}
+
+/** Fills one item of Add another income inside `scope`: What kind of income first, then the fields of an income box. */
+export async function fillIncomeItem(
+  scope: Locator,
+  spec: { kind: string; expected?: string; amount?: string; usable?: string; how?: string; often?: string },
+): Promise<void> {
+  await scope
+    .getByRole('radiogroup', { name: 'What kind of income', exact: true })
+    .getByRole('radio', { name: spec.kind, exact: true })
+    .check()
+  await fillIncome(scope, spec)
 }
 
 /** The Dana-like answers of row QB1, up to step 6. Cash $40, a release card of $140 that is available, Food $6 and Bus or

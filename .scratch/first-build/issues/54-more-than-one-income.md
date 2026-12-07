@@ -17,7 +17,7 @@ A session with one one-time Pay from a job income prints and returns byte for by
 
 **Blocked by:** 53, 55
 
-**Status:** claimed
+**Status:** done
 
 **Claimed by:** claude@Zynzs-MacBook-Pro, 2026-12-06
 
@@ -515,3 +515,5 @@ Proposed, not made. The coordinator edits them.
   - The coordinator's ruling on the entry count: the count is what a person types, so What kind of income and How often count like any other answer. Dana's first entry on Enter is 29 field entries (ticket 25 measured 27) and her return on Continue is 34 (ticket 27 measured 32), both under the ceiling of 40, and both now pinned (C1 and E1).
   - Rows passing: IE1 to IE17, IN1 to IN7, IG1, IG2, IG8, IG9, IG11 (box part), IB1, IB4 to IB7, IB8a, IB9a, IB10, IB13 (Enter and Continue), IB14, and every row of stage 1 and every Dana and Renee row, unedited. Strings: J1 to J8, J13, J14, J22, J25 to J27, word for word from the table; `SEVERAL_INCOMES` and the `Not counted:` line are retired. Continue's new line 8 starts on Pay from a job and Just once, as the coordinator ruled, where the tests table said unchosen.
   - Stage 3 ("Add another income" on the guided start, IG3 to IG7, IG10, IB2, IB3, IB8b, IB9b, IB11, IB12 and the guided part of IB13) follows ticket 56 stage D. It will need the first-load limit raised.
+- Stage 3 done, 2026-12-06 ("Add another income" on the guided start, accessibility and print). Evidence: the coordinator's subagent's full `vp run check` exits 0 with 2,339 unit tests, Chromium 809 passed, WebKit 807 passed, and a first load of about 227,525 of 230,000 bytes. Reviewed by a workflow (three lenses, a skeptic per lens, two fix rounds). Rows IG3 to IG7, IG10, IG11, IB2, IB3, IB8b, IB9b, IB11, IB12 and IB13 pass; J8 to J12 and J23 are built (cut 1 was not taken: the blank sheet's line 8 is in and the blank sheet still prints 10 pages). The cap counts answered boxes plus every item on the page, so the list never holds more than six answers.
+  - For the owner's read: a session with six incomes prints a five-page week sheet (row IB11; recorded, not pinned; Dana's own sheet stays at four pages). With one "Add another income" item open, guided step 5 ends at about 916 pixels, below a window 800 or 900 pixels tall: "What kind of income" now sits beside "How often" from 64em, which saved 33 pixels, but an item's frame, legend and add button add about 115 pixels over a box, so no placement alone fits it. The coordinator kept the item exempt from the fit row GL2 with a cap of 925 pixels so it cannot grow unnoticed. Making it fit means a smaller income box or a lighter item, which is the owner's layout call and a candidate for the UI audit (ticket 61).

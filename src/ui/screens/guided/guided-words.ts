@@ -107,6 +107,12 @@ export const INCOME_BOXES = {
   other: 'Other income',
 } as const
 export const INCOME_LEGEND = 'Money I expect to receive'
+/** J9 to J12 of ticket 54: the fifth option, the name of an added item, and its two buttons. The legend of an item and the
+ *  name of its remove button take their place from `itemGroupName`: "Income, 1 of 2" and "Remove this income, 1 of 2". */
+export const ADD_INCOME_OPTION = 'Add another income'
+export const INCOME_GROUP = 'Income'
+export const ADD_INCOME = 'Add one more income'
+export const REMOVE_INCOME = 'Remove this income'
 /** G34 to G39: step 6. */
 export const READY_HEADING = 'Ready to check'
 export const READY_LINE =
@@ -180,4 +186,8 @@ export const guidedStrings = {
   Q23: PLAN_HINT,
   Q24: NEEDS_CHANGE,
   Q25: [COST_GROUP, BILL_GROUP, FEE_GROUP],
+  J9: ADD_INCOME_OPTION,
+  J10: [itemGroupName(INCOME_GROUP, 0, 1), itemGroupName(INCOME_GROUP, 0, 2)],
+  J11: ADD_INCOME,
+  J12: [REMOVE_INCOME, itemGroupName(REMOVE_INCOME, 0, 2)],
 }

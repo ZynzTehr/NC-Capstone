@@ -26,8 +26,10 @@ import {
   firstOption,
   guidedSummary,
   hasInfo,
+  incomesCounted,
   newBillAnswer,
   newCostAnswer,
+  newExtraIncomeAnswer,
   newIncomeAnswer,
   nextStep,
   nothingAnswered,
@@ -43,6 +45,7 @@ import {
   stepErrors,
   type BillAnswer,
   type CostAnswer,
+  type ExtraIncomeAnswer,
   type GuidedAnswers,
   type IncomeAnswer,
 } from './guided-form'
@@ -69,6 +72,10 @@ function bill(over: Partial<BillAnswer>, repeats: BillAnswer['repeats'] = 'once'
  *  `newIncomeAnswer()` has none chosen. */
 function income(over: Partial<IncomeAnswer>): IncomeAnswer {
   return { ...newIncomeAnswer(), repeats: 'once', ...over }
+}
+/** An added income item, with a kind and Just once chosen, so a row that builds an income runs as it would for a box. */
+function extra(over: Partial<ExtraIncomeAnswer>): ExtraIncomeAnswer {
+  return { ...newExtraIncomeAnswer(), source: 'job', repeats: 'once', ...over }
 }
 const everyday = (over: Partial<GuidedAnswers['everyday']>): GuidedAnswers['everyday'] => ({
   ...emptyAnswers().everyday,
@@ -694,6 +701,207 @@ describe('applyGuidedAnswers: income (QM25, rows IG1 to IG2, IG9)', () => {
   })
 })
 
+const twoBoxes = (): GuidedAnswers =>
+  answers({
+    income: incomes({
+      job: income({ repeats: 'everyTwoWeeks', expectedOn: day(4), amount: typed('300'), usableOn: day(5) }),
+      unemployment: income({ repeats: 'weekly', expectedOn: day(7), amount: unknown }),
+    }),
+  })
+
+describe('Add another income (ticket 54 stage 3, rows IG3 to IG7, IG10 and IG11)', () => {
+  test('a fresh item has neither a kind nor How often, and the list starts empty', () => {
+    expect(newExtraIncomeAnswer()).toEqual({ ...newIncomeAnswer(), source: null })
+    expect(newExtraIncomeAnswer().repeats).toBeNull()
+    expect(emptyAnswers(TODAY).extraIncomes).toEqual([])
+  })
+  test('IG3 the added item follows the answered boxes, in the order of the list', () => {
+    const a = {
+      ...twoBoxes(),
+      extraIncomes: [extra({ source: 'job', repeats: 'once', amount: typed('150'), expectedOn: day(9) })],
+    }
+    const draft = applied(a)
+    expect(draft.incomes.map((entry) => [entry.source, entry.repeats, entry.amount.text])).toEqual([
+      ['job', 'everyTwoWeeks', '300'],
+      ['unemployment', 'weekly', ''],
+      ['job', 'once', '150'],
+    ])
+    expect(draft.incomes.every((entry) => entry.confirmed === 'unknown')).toBe(true)
+    const sent = finishGuided(a, TODAY)
+    if (!sent.ok) throw new Error(JSON.stringify(sent.errors))
+    expect(sent.commands.filter((entry) => entry.type === 'setIncomes')).toHaveLength(1)
+    const stored = incomesOf(sent.session)
+    expect(stored).toHaveLength(3)
+    expect(stored[2]).toEqual({
+      amount: { kind: 'known', cents: 15000 },
+      expectedOn: { kind: 'known', date: '2026-12-09' },
+      usableOn: { kind: 'unknown' },
+      method: 'unknown',
+      confirmed: 'unknown',
+    })
+  })
+  test('IG3 the summary names the two incomes of one kind "1 of 2" and "2 of 2", and the other by its kind', () => {
+    const a = {
+      ...twoBoxes(),
+      extraIncomes: [extra({ source: 'job', amount: typed('150'), expectedOn: day(9) })],
+    }
+    expect(guidedSummary(a, TODAY).lines).toEqual([
+      'Plan: 14 days',
+      'Pay from a job, 1 of 2: every 2 weeks from Day 4, Fri Dec 4, amount each payment $300, usable Day 5, Sat Dec 5',
+      'Unemployment: every week from Day 7, Mon Dec 7, amount not known',
+      'Pay from a job, 2 of 2: expected Day 9, Wed Dec 9, $150',
+    ])
+  })
+  test('IG3 an added item alone, of a kind that is not a box answered, reads as a box would', () => {
+    const a = answers({
+      extraIncomes: [extra({ source: 'socialSecurity', repeats: 'monthly', amount: typed('900'), expectedOn: day(3) })],
+    })
+    expect(guidedSummary(a, TODAY).lines).toContain(
+      'Social Security or disability: every month from Day 3, Thu Dec 3, amount each payment $900',
+    )
+  })
+  test('IG3 a lone added item that is Pay from a job paid once reads as a lone job box does', () => {
+    const a = answers({ extraIncomes: [extra({ amount: typed('120'), expectedOn: day(8) })] })
+    expect(guidedSummary(a, TODAY).lines).toEqual([
+      'Plan: 14 days',
+      "Income: $120, expected Day 8, Tue Dec 8, usable I don't know",
+    ])
+  })
+  test('IG4 an item opened and left blank is not an income, and the option is not answered', () => {
+    const a = answers({ extraIncomes: [newExtraIncomeAnswer()] })
+    expect(optionAnswered(a, 'extraIncome')).toBe(false)
+    expect(applied(a)).toEqual(applied(answers()))
+    expect(nothingAnswered(a)).toBe(true)
+    expect(stepErrors(a, 'income')).toEqual([])
+  })
+  test('IG4 a kind or How often chosen alone is not an answer', () => {
+    const a = answers({ extraIncomes: [extra({ source: 'unemployment', repeats: 'weekly' })] })
+    expect(optionAnswered(a, 'extraIncome')).toBe(false)
+    expect(applied(a)).toEqual(applied(answers()))
+    expect(stepErrors(a, 'income')).toEqual([])
+  })
+  test('IG4 a day, an amount or a way of paying makes the option answered, and it counts as an answered step', () => {
+    for (const over of [
+      { amount: typed('5') },
+      { expectedOn: day(3) },
+      { method: 'cash' as const },
+      { amount: unknown },
+    ]) {
+      const a = answers({ extraIncomes: [extra(over)] })
+      expect(optionAnswered(a, 'extraIncome')).toBe(true)
+      expect(answeredCount(a)).toBe(1)
+    }
+  })
+  test('IG5 Remove on the option clears the items and leaves one blank item', () => {
+    const a = answers({ extraIncomes: [extra({ amount: typed('5') }), extra({ amount: typed('6') })] })
+    const cleared = clearOption(a, 'extraIncome')
+    expect(cleared.extraIncomes).toEqual([newExtraIncomeAnswer()])
+    expect(nothingAnswered(cleared)).toBe(true)
+  })
+  test('IG6 an added item with the amount abc: the message at its own amount, and Next stays on the step', () => {
+    const a = answers({ extraIncomes: [extra({ amount: typed('abc') })] })
+    expect(stepErrors(a, 'income')).toEqual([
+      { field: 'g:extraIncome:0:amount', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
+    ])
+    const done = finishGuided(a, TODAY)
+    if (done.ok) throw new Error('accepted')
+    expect(done.errors).toMatchObject([{ step: 'income', field: 'pay:amount', id: 'g:extraIncome:0:amount' }])
+  })
+  test('IG6 an error of the second income of the list is shown on an added item when it is the second', () => {
+    const a = {
+      ...answers({ income: incomes({ job: income({ amount: typed('50'), expectedOn: day(4) }) }) }),
+      extraIncomes: [extra({ source: 'other', amount: typed('x') })],
+    }
+    const done = finishGuided(a, TODAY)
+    if (done.ok) throw new Error('accepted')
+    expect(done.errors).toMatchObject([{ step: 'income', field: 'pay2:amount', id: 'g:extraIncome:0:amount' }])
+  })
+  test('IG7 four boxes answered and two added items: six are counted, so no add button is offered', () => {
+    const boxes = incomes({
+      job: income({ amount: typed('1') }),
+      socialSecurity: income({ amount: typed('2') }),
+      unemployment: income({ amount: typed('3') }),
+      other: income({ amount: typed('4') }),
+    })
+    const five = answers({ income: boxes, extraIncomes: [extra({ amount: typed('5') })] })
+    const six = answers({ income: boxes, extraIncomes: [extra({ amount: typed('5') }), extra({ amount: typed('6') })] })
+    expect(incomesCounted(five)).toBe(5)
+    expect(incomesCounted(six)).toBe(6)
+    const sent = finishGuided(six, TODAY)
+    if (!sent.ok) throw new Error(JSON.stringify(sent.errors))
+    expect(incomesOf(sent.session)).toHaveLength(6)
+  })
+  test('IG10 one box and five items count six; removing one item counts five again', () => {
+    const items = [1, 2, 3, 4, 5].map((n) => extra({ amount: typed(String(n)) }))
+    const a = answers({ income: incomes({ job: income({ amount: typed('9') }) }), extraIncomes: items })
+    expect(incomesCounted(a)).toBe(6)
+    expect(incomesCounted({ ...a, extraIncomes: items.slice(1) })).toBe(5)
+    // An unanswered box adds nothing to the count, and a box that is answered adds one.
+    expect(incomesCounted({ ...a, income: incomes({}) })).toBe(5)
+  })
+  test('IG10 a blank item still counts, so the add button is not offered over it', () => {
+    expect(incomesCounted(answers({ extraIncomes: [newExtraIncomeAnswer(), newExtraIncomeAnswer()] }))).toBe(2)
+    expect(incomesCounted(answers())).toBe(0)
+  })
+  test('IG11 an item with an amount and no kind: Choose what kind of income, at its kind, before How often', () => {
+    const a = answers({ extraIncomes: [extra({ source: null, repeats: null, amount: typed('50') })] })
+    expect(stepErrors(a, 'income')).toEqual([
+      { field: 'g:extraIncome:0:source', message: 'Choose what kind of income.' },
+      { field: 'g:extraIncome:0:repeats', message: 'Choose how often.' },
+    ])
+    const only = answers({ extraIncomes: [extra({ source: null, repeats: 'weekly', amount: typed('50') })] })
+    expect(stepErrors(only, 'income')).toEqual([
+      { field: 'g:extraIncome:0:source', message: 'Choose what kind of income.' },
+    ])
+    const done = finishGuided(only, TODAY)
+    if (done.ok) throw new Error('accepted')
+    expect(done.errors).toMatchObject([{ step: 'income', field: 'pay:source', id: 'g:extraIncome:0:source' }])
+  })
+  test('IG11 an item with a kind and an amount but How often not chosen: Choose how often, at its own How often', () => {
+    const a = answers({ extraIncomes: [extra({ repeats: null, amount: typed('50') })] })
+    expect(stepErrors(a, 'income')).toEqual([{ field: 'g:extraIncome:0:repeats', message: 'Choose how often.' }])
+    const done = finishGuided(a, TODAY)
+    if (done.ok) throw new Error('accepted')
+    expect(done.errors).toMatchObject([{ step: 'income', field: 'pay:repeats', id: 'g:extraIncome:0:repeats' }])
+  })
+  test('IG11 the errors of an item after a box are in the order of the page: the box, then the item', () => {
+    const a = answers({
+      income: incomes({ job: income({ amount: typed('x') }) }),
+      extraIncomes: [extra({ source: null, repeats: null, amount: typed('50') })],
+    })
+    expect(stepErrors(a, 'income').map((error) => error.field)).toEqual([
+      'g:income:job:amount',
+      'g:extraIncome:0:source',
+      'g:extraIncome:0:repeats',
+    ])
+  })
+  test('a control of an added item belongs to the option Add another income', () => {
+    expect(['g:extraIncome:0:amount', 'g:extraIncome:3:source', 'g:extraIncome:add'].map(optionOfControl)).toEqual([
+      'extraIncome',
+      'extraIncome',
+      'extraIncome',
+    ])
+  })
+  test('the errors of the items after a removed item move down one place', () => {
+    const errors = new Map([
+      ['g:income:job:amount', 'box'],
+      ['g:extraIncome:0:source', 'first'],
+      ['g:extraIncome:1:amount', 'second'],
+      ['g:extraIncome:2:repeats', 'third'],
+    ])
+    expect([...errorsAfterRemoval(errors, 'g:extraIncome:', 1)]).toEqual([
+      ['g:income:job:amount', 'box'],
+      ['g:extraIncome:0:source', 'first'],
+      ['g:extraIncome:1:repeats', 'third'],
+    ])
+  })
+  test('the answers of the added items move with the step: step 5 is answered by an item alone', () => {
+    const a = answers({ extraIncomes: [extra({ amount: typed('5') })] })
+    expect(stepAnswered(a, 'income')).toBe(true)
+    expect(firstOption(5)).toBe('job')
+  })
+})
+
 describe('the steps, counts and Remove', () => {
   test('QS1 answeredCount: nothing; cash; and food; and a bill with its due date; and an income', () => {
     const none = answers()
@@ -1210,6 +1418,10 @@ describe('the words', () => {
       Q23: 'You can change it afterwards with Change my money and costs.',
       Q24: 'Needs a change',
       Q25: ['Cost', 'Bill', 'Release card fee'],
+      J9: 'Add another income',
+      J10: ['Income', 'Income, 1 of 2'],
+      J11: 'Add one more income',
+      J12: ['Remove this income', 'Remove this income, 1 of 2'],
     })
   })
   test('G39 names the step that needs a change', () => {

@@ -48,7 +48,7 @@ const EXPECTED_FIRST_ELEVEN = [
   "5. Card (an amount, I don't know, or No card): ________",
   '6. Card access (available, unavailable or unknown): ________',
   "7. Withdrawal not yet in these balances (only when one is recorded): Day ________; Cash received ________; Fee, or I don't know ________",
-  '8. Expected pay (optional, and any part may be unknown): Day ________; Amount ________; Usable day ________; Method ________; Confirmed ________',
+  '8. Expected pay (optional, one line for each income I expect, and any part may be unknown; write more incomes under Notes by hand): Day ________; Amount ________; Usable day ________; Method ________; Confirmed ________; How often ________; Kind ________',
   "9. Cost: Label ________; Amount, or I don't know ________; One day, first and last day, through plan end, or no date ________; Can be paid by ________; Paid from ________; Kind ________; Issuer, for a card minimum ________",
 ]
 
