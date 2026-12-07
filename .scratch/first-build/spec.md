@@ -8,6 +8,15 @@ This file is longer than one read in most agent tools, so read it to the end. Op
 
 ## Revised Plan
 
+### 2026-12-06: The owner's picks from the prototypes
+
+Prototypes of four features, three directions each, are in the local team folder (`team/prototypes/2026-12-06/`). The owner said "go with the critic's picks", with three questions, answered here as the coordinator's plan:
+
+- **Credit and identity: direction B, "Questions first"** ("What brings you here?", five plain choices, each a short route of official steps), with direction A's annotated sample report folded into "See my credit report", so the section also teaches how to read a report: what each part is, what it means, and what to look for, on Dana's fictional report. A short list of the words a report uses (bureau, collection, inquiry, dispute, freeze, fraud alert) goes with it. Direction C's line-by-line sorting is a later ticket. The child support, old-debt and time-limit wording is read against primary sources before it ships.
+- **Helper: direction A, Wren, a companion in the corner**, on every screen of the app (not on the printed paper, and not over the landing page's acts), with direction C's small "?" beside the hardest words opening Wren on that word. Each screen gets its own written answers and spotlight targets.
+- **Landing page: direction C, "Doors and light"**, in three acts, ending in a door that opens into the app.
+- **Resume code: direction A, "Text and QR"**, with the owner's changes: the code is shown as plain words from a fixed list (direction B's idea), checked line by line so a typo is pointed at its line; the same code as a QR on screen and on the printed sheet; and a "Scan a code" choice in "Continue my work" that reads the QR with the device's camera inside the page, so a person can move from a computer to their phone, or from paper to a phone. A phone-only person copies the words or writes them down, and pastes or types them back. The code never goes into a web address. A short code backed by a server belongs with accounts, later.
+
 ### 2026-12-06: The freeze moves; new features after the 1-to-1 pass
 
 The owner's answers of 2026-12-06, asked as four questions:
