@@ -270,6 +270,21 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
           <span className={styles.hint}>{block.url}</span>
         </p>
       )
+    case 'code':
+      return (
+        <ol className={styles.codeLines} data-sheet-code="">
+          {block.lines.map((words, index) => (
+            <li key={index} data-sheet-row="" className={`${styles.row} ${styles.codeLine}`}>
+              <span className={styles.codeNumber}>{index + 1}</span>
+              {words.map((word, place) => (
+                <span key={place} className={styles.codeWord}>
+                  {word}{' '}
+                </span>
+              ))}
+            </li>
+          ))}
+        </ol>
+      )
     default:
       return unreachable(block)
   }

@@ -21,3 +21,13 @@
 .stacked {
   display: flex;
 }
+
+/* The note over the result of a code that holds an example's numbers: a quiet box, as the money picture's own. */
+.fictional {
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-weight: 700;
+}

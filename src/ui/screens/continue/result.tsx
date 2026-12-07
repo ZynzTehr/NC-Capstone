@@ -34,6 +34,11 @@ export function ResultView(props: {
   /** The note for a question whose cost could carry a request, keyed by cost id. */
   requestNotes: ReadonlyMap<string, string>
   onAnswer: (key: AnswerKey, answer: PastAnswerDraft) => void
+  /** The heading and the prompt: the sheet's own, or a code's. */
+  heading?: string
+  prompt?: string
+  /** A note read straight after the heading, so the one who lands on the heading hears it before the figures. */
+  note?: string
 }): ReactElement | null {
   const { session, rebuilt, plan, countedOn, questions, answers, requestNotes, onAnswer } = props
   const figures = weekSheetFigures(session)
@@ -42,8 +47,9 @@ export function ResultView(props: {
   return (
     <>
       <h2 id={RESULT_ID} tabIndex={-1} className={styles.sectionHeading}>
-        {continueWords.resultHeading}
+        {props.heading ?? continueWords.resultHeading}
       </h2>
+      {props.note === undefined ? null : <p className={resultStyles.fictional}>{props.note}</p>}
       <dl className={resultStyles.rows}>
         <Row label="Usable total">
           <ProjectedAmount money={figures.usableTotal} />
@@ -53,7 +59,7 @@ export function ResultView(props: {
         </Row>
         <Row label="First short day">{figures.firstShort}</Row>
       </dl>
-      <p>{continueWords.prompt}</p>
+      <p>{props.prompt ?? continueWords.prompt}</p>
       {repeated.length === 0 ? null : <p>{continueWords.repeated(repeated)}</p>}
       {questions.length === 0 ? null : (
         <>

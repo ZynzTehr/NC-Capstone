@@ -47,8 +47,13 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
     if (subject.options === undefined || toReturnValues(session) === null) return null
     // The copy view is for the person, so it holds the return block whatever was ticked for the printer.
     // The action lines of the chosen records are return values, so the copy holds the ones the preview holds.
+    // The words of a code are copied too when they are ticked, as lines of words to type by hand.
     const options: WeekSheetOptions = copy
-      ? { sections: ['returnBlock'], applicationFacts: [], actionIds: subject.options.actionIds ?? [] }
+      ? {
+          sections: subject.options.sections.includes('resumeCode') ? ['returnBlock', 'resumeCode'] : ['returnBlock'],
+          applicationFacts: [],
+          actionIds: subject.options.actionIds ?? [],
+        }
       : subject.options
     return weekSheet(session, options, { siteUrl: input.siteUrl, printDate: input.printDate, versions: [] })
   }

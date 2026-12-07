@@ -194,6 +194,46 @@
   border-bottom: var(--edge) solid var(--ink);
 }
 
+/* The words of a resume code: the line's number, then its four words in the serif face, one line of four to a row. */
+.codeLines {
+  max-width: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codeLine {
+  display: grid;
+  grid-template-columns: 2rem repeat(4, minmax(0, 1fr));
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  padding: var(--space-1) 0;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+}
+
+.codeNumber {
+  font-family: var(--font);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.codeWord {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media screen and (max-width: 40em) {
+  .codeLine {
+    grid-template-columns: 2rem repeat(2, minmax(0, 1fr));
+  }
+
+  .codeNumber {
+    grid-row: span 2;
+  }
+}
+
 .checklist {
   margin: var(--space-3) 0;
   padding: 0;

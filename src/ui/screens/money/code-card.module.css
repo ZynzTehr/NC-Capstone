@@ -1,0 +1,188 @@
+/* src/ui/screens/money/code-card.module.css */
+/* The resume code card (ticket 60, stage B): a raised card with a tinted head, the words in the serif face four to a line with
+   the line's number, and a tinted foot that says what a code is. Screen only: the printed week sheet carries its own copy. */
+.wrap {
+  max-width: 46rem;
+  margin-top: 2.5rem;
+}
+
+.card {
+  overflow: hidden;
+  padding: 0;
+}
+
+.head {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: var(--edge-field) dashed var(--ink);
+  background: var(--card-tint);
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.59375rem;
+}
+
+.intro {
+  margin: var(--space-1) 0 0;
+  color: var(--muted-ink);
+}
+
+.body {
+  padding: var(--space-4) var(--space-5);
+}
+
+.note {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-weight: 700;
+}
+
+.count {
+  margin: 0 0 var(--space-2);
+  color: var(--muted-ink);
+  font-weight: 700;
+}
+
+/* One tap or click selects every word. The numbers of the lines are in the block, and the reader skips them. */
+.words {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  -webkit-user-select: all;
+  user-select: all;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  line-height: 1.35;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 4.25rem repeat(4, minmax(0, 1fr));
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--edge) dashed var(--rule);
+}
+
+.line:last-child {
+  border-bottom: 0;
+}
+
+.lineLabel {
+  color: var(--muted-ink);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.word {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.select {
+  margin: 0;
+  color: var(--muted-ink);
+}
+
+.foot {
+  padding: var(--space-3) var(--space-5);
+  border-top: var(--edge) solid var(--rule);
+  background: var(--card-tint);
+}
+
+.foot p {
+  margin: 0 0 var(--space-1);
+}
+
+.warning {
+  font-weight: 700;
+}
+
+@media screen and (max-width: 40em) {
+  .head,
+  .body,
+  .foot {
+    padding-right: var(--space-4);
+    padding-left: var(--space-4);
+  }
+
+  .line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lineLabel {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The words settle in one after another when the card appears or the code changes. Only on screen, only when the device has not
+   asked for less motion, and only under the level the Motion setting chose: at Full a line rises in, at Light it fades, at Still
+   nothing moves. The delays are set by :nth-child, since no style attribute is allowed. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .line {
+    animation: line-in var(--motion-slow) ease-out backwards;
+  }
+
+  :root[data-motion='full'] .line:nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  :root[data-motion='full'] .line:nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  :root[data-motion='full'] .line:nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  :root[data-motion='full'] .line:nth-child(5) {
+    animation-delay: 240ms;
+  }
+
+  :root[data-motion='full'] .line:nth-child(6) {
+    animation-delay: 300ms;
+  }
+
+  :root[data-motion='full'] .line:nth-child(7) {
+    animation-delay: 360ms;
+  }
+
+  :root[data-motion='full'] .line:nth-child(8) {
+    animation-delay: 420ms;
+  }
+
+  :root[data-motion='full'] .line:nth-child(n + 9) {
+    animation-delay: 480ms;
+  }
+
+  :root[data-motion='light'] .line {
+    animation: line-fade var(--motion-fast) ease-out backwards;
+  }
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes line-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

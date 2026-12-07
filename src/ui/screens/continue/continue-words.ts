@@ -10,7 +10,7 @@ export const continueWords = {
     'Type the numbered values from the box "To continue on the website" on my sheet. Nothing is saved on this computer.',
   intro2: "If my balances have changed, I type today's day and today's balances from the New value column instead.",
   intro3: 'I do not type the time, the source versions or the Check line.',
-  blocked: 'Continuing from paper replaces the work on this page. Clear my work first.',
+  blocked: 'Continuing from paper or a code replaces the work on this page. Clear my work first.',
   planHeading: 'Plan dates',
   moneyHeading: 'Money counted',
   bankHeading: BANK_HEADING,

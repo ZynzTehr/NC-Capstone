@@ -53,6 +53,7 @@ import {
 } from '../domain'
 import { actionLabel, actionSummariesSection, routeVersions } from './action-summaries'
 import { handwritingSection } from './blank-week-sheet'
+import { resumeSection } from './resume-section'
 import { describeUnhandled } from './describe-unhandled'
 import type {
   Block,
@@ -73,6 +74,7 @@ export type WeekSheetSection =
   | 'requests'
   | 'actionSummaries'
   | 'returnBlock'
+  | 'resumeCode'
   | 'handwriting'
   | 'applicationSummary'
 export type ApplicationFact = 'cash' | 'card' | 'expectedPay'
@@ -638,6 +640,10 @@ export function weekSheet(
   }
   if (wanted('applicationSummary')) sections.push(applicationSection(facts, options.applicationFacts))
   if (wanted('returnBlock')) sections.push(returnBlockSection(linesOf(facts, finalFooter.versions, from)))
+  if (wanted('resumeCode')) {
+    const resume = resumeSection(facts.values, session.fictional, wanted('returnBlock'))
+    if (resume !== null) sections.push(resume)
+  }
   if (wanted('handwriting')) sections.push(handwritingSection())
   return {
     kind: 'weekSheet',

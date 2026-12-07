@@ -826,6 +826,8 @@ async function printAfterUpdate(page: Page): Promise<{ plain: number | null; agr
   await expect(
     boxes.getByRole('checkbox', { name: 'Facts for an official application (money on hand, not income)', exact: true }),
   ).not.toBeChecked()
+  // Ticket 60: a session with a request starts with the code box unticked, so the cap holds for the sheet as it starts.
+  await expect(boxes.getByRole('checkbox', { name: 'Code to continue later', exact: true })).not.toBeChecked()
   const agreed = await writeSheet(page, 'artifacts/update-from-today/v19-agreed.pdf')
   await expectCountedSheet(page)
   if (agreed !== null) expect(agreed.pages.join(' ')).toContain(squash(`Counted on${DAY_7}`))

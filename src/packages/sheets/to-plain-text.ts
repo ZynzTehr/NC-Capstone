@@ -69,6 +69,8 @@ function blockLines(block: Block): string[] {
       return block.items.map((item) => `[ ] ${item}`)
     case 'source':
       return [`${block.label}: ${block.url}`]
+    case 'code':
+      return block.lines.map((words, at) => `Line ${at + 1}: ${words.join(' ')}`)
     default:
       return unreachable(block)
   }

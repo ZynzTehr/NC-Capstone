@@ -556,12 +556,13 @@ test('J14 My week sheet offers the Requests box and prints the request lines', a
     .evaluateAll((all) =>
       all.map((box) => (box instanceof HTMLInputElement ? (box.labels?.[0]?.textContent ?? '').trim() : '')),
     )
-  expect(labels.slice(0, 6)).toEqual([
+  expect(labels.slice(0, 7)).toEqual([
     'Assets',
     'Costs and the calendar',
     'First gap and payment restrictions',
     'Requests and their terms',
     'Return values, to continue on the website',
+    'Code to continue later',
     'Handwriting space',
   ])
   await expect(boxes.getByRole('checkbox', { name: 'Requests and their terms', exact: true })).toBeChecked()
@@ -921,6 +922,12 @@ test('P2 Dana with a request and the Requests box prints on five pages or fewer'
   await saveWithoutPrinting(page)
   await backToPicture(page)
   await press(page, 'My week sheet')
+  // Ticket 60: a session with a request starts with the code box unticked, so the cap holds for the sheet as it starts.
+  await expect(
+    page
+      .getByRole('group', { name: 'What prints on my sheet' })
+      .getByRole('checkbox', { name: 'Code to continue later', exact: true }),
+  ).not.toBeChecked()
   const pdf = await previewPdf(page, 'week-sheet-with-request.pdf')
   if (pdf === null) return
   test.info().annotations.push({ type: 'pdf-pages', description: String(pdf.count) })

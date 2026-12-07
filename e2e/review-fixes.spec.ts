@@ -230,6 +230,11 @@ test('R8 the after-print line is plain when the sheet has no boxed lines', async
     .getByRole('group', { name: 'What prints on my sheet' })
     .getByRole('checkbox', { name: 'Return values, to continue on the website', exact: true })
     .uncheck()
+  // The code section is boxed too (ticket 60), so it comes off for a sheet with no boxed lines.
+  await page
+    .getByRole('group', { name: 'What prints on my sheet' })
+    .getByRole('checkbox', { name: 'Code to continue later', exact: true })
+    .uncheck()
   await press(page, 'Print this sheet')
   await expect(page.getByRole('status')).toHaveText(AFTER_PRINT_PLAIN)
 })

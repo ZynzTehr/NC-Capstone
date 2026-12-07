@@ -17,6 +17,15 @@ export {
   unlistedPlaceLabel,
   nextStepHeadingPrefix,
 } from './action-summaries'
+export {
+  RESUME_CANNOT,
+  RESUME_CHECK_NOTE,
+  RESUME_HEADING,
+  RESUME_HOW_TO,
+  RESUME_PRIVACY_NOTE,
+  resumeCountText,
+  resumeSection,
+} from './resume-section'
 export { defaultRequestWording, timingRequestSheet } from './timing-request-sheet'
 export {
   checkLine,

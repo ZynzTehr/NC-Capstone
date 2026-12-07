@@ -15,6 +15,8 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { Calendar, CalendarKey, DayList, LEGEND_ID } from './calendar'
+import { codeCard } from './code-card-model'
+import { CodeCardView } from './code-card'
 import type { KeyFlags } from './calendar-key'
 import calendarStyles from './calendar.module.css'
 import { DayPanelView } from './day-panel'
@@ -314,6 +316,7 @@ export function Money(): ReactElement | null {
   const navigate = useNavigate()
   const { session } = useSession()
   const picture = moneyPicture(session)
+  const card = codeCard(session)
   const foodFirst = useFoodFirst()
   if (picture === null) return null
   const labelOf = (id: string): string => session.costs.find((cost) => cost.id === id)?.label ?? id
@@ -375,6 +378,8 @@ export function Money(): ReactElement | null {
             </Section>
 
             {foodFirst ? null : <FoodHelpSection />}
+
+            {card === null ? null : <CodeCardView card={card} />}
 
             <div data-picture-actions="">
               <section aria-labelledby="money-next" className={styles.next}>
