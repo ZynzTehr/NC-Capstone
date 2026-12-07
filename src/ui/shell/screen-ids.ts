@@ -19,5 +19,7 @@ export const SCREEN_IDS = [
   'clear',
   'examples',
   'guided',
+  'credit',
+  'credit-route',
 ] as const
 export type ScreenId = (typeof SCREEN_IDS)[number]

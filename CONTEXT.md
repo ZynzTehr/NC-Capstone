@@ -52,6 +52,8 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Week sheet | The printable summary of balances, needs, requests and next steps |
 | Return values | The printed inputs a person re-enters to rebuild the forecast in a fresh browser |
 | Landing page | The skippable introduction in front of Start, shown at every load. It has three acts, a still version for reduced motion and a lighter one for slow devices. It is not a screen, holds no field and reads no work |
+| Credit route | An authored path of 3 or 4 official steps for one credit or identity worry, from one question's choices. It asks for nothing and stores nothing. A route whose sources the owner has not read ships withdrawn |
+| Sample report | The fictional credit report for Dana, in five parts, used to teach how to read one. It is never the person's |
 | Motion level | One of Full, Light or Still, on the page's root element as `data-motion`. The device's reduce-motion setting always wins and gives Still; otherwise the person's choice in the foot's Motion setting, and Automatic gives Full until a later stage adds hints from the browser and a frame-rate check. Held in memory only; never sent |
 
 ## Key decisions
@@ -96,6 +98,7 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | English only, no analytics, and the browser's leave-page prompt when work is in memory | The PRD's privacy section; a reload loses work | 2026-11-29 |
 | One static document, with history entries that carry a state object and no address | No inline script, Back cannot cause a reload, and the address never changes. Replaces the Pages Router decision of 2026-11-29 | 2026-11-30 |
 | Hosting on Vercel by uploading the tested `out/` folder | Deploying stays an explicit act and nothing is added to production pages | 2026-11-29 |
+| A credit and identity section: one question, official routes of 3 or 4 steps, a fictional sample report that teaches the parts of a report, and a list of words. No field, no stored answer, and an unfamiliar line is a question, never fraud. The old-debt and child support routes ship withdrawn until the owner reads their sources. Food stays a tab and becomes a quiet entry on Start | The owner picked direction B with A's sample report, and asked that the wording be read against primary sources before it ships (ticket 57) | 2026-12-06 |
 | Motion has three levels and the person can set it. The reduce-motion setting always wins and is read live; the setting is in memory and a reload resets it; Full is the only level that may fetch a moving picture; no money figure counts, rolls or slides between values, and a changed value only flashes its opacity; no dialog animates out | The owner asked to animate everything that has a purpose, and to reduce motion for weak devices and connections. Stage 1 reads the device's setting and the person's choice (ticket 62) | 2026-12-06 |
 
 ## Conventions

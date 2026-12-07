@@ -463,6 +463,10 @@ test.describe('motion is allowed by the device', () => {
       await chooseMotion(page, label)
       for (const how of ['Escape', 'Close'] as const) {
         for (const which of ['About', 'Motion'] as const) {
+          // The pointer rests where the foot button was clicked, which can be over a door of Start: a door's lift under a hover
+          // is its own transition and not the closing of a dialog. The pointer is put clear of the doors and that transition ends first.
+          await page.mouse.move(1, 1)
+          await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
           if (which === 'About') await openAbout(page)
           else await openMotion(page)
           const dialog = which === 'About' ? aboutDialog(page) : motionDialog(page)

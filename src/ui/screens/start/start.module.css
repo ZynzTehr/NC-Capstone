@@ -1,5 +1,5 @@
 /* src/ui/screens/start/start.module.css */
-/* Start, after the redesign mockup (ticket 55): a large heading, the purpose line, two doors and a quiet row. One
+/* Start, after the redesign mockup (ticket 55): a large heading, the purpose line, two doors (money and credit, ticket 57) and a quiet row that begins with food. One
    column below 64em; from 64em the frame is wide and the doors sit side by side. The type sizes, the navy door and the
    pictures are for the screen: on paper Start keeps the print colours and the type of before ticket 55. */
 
@@ -133,44 +133,44 @@
   background-color: transparent;
 }
 
-.route {
-  display: flex;
-  flex-direction: column;
-  padding: 0.375rem var(--space-2);
+/* The credit door's picture: the section's first question as a small card, then three choices as pills and "and more". */
+.question {
+  padding-top: var(--space-4);
 }
 
-.stop {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.4375rem 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.dot {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1.375rem;
-  height: 1.375rem;
-  border: var(--edge-field) solid var(--ink);
-  border-radius: 50%;
-  background: var(--card);
-  font-size: 0.75rem;
+.questionLine {
+  margin-bottom: var(--space-1);
+  font-family: var(--serif);
+  font-size: 1.25rem;
   font-weight: 700;
 }
 
-.square {
-  border-style: dashed;
-  border-radius: 0.3125rem;
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0;
+  border-top: var(--edge) dashed var(--rule);
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.apart {
-  margin-top: 0.375rem;
-  padding-top: var(--space-3);
-  border-top: var(--edge) dashed var(--rule);
+.pillDot {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.pillMore {
   color: var(--muted-ink);
+  font-weight: 400;
+}
+
+.pillDotMore {
+  border-style: dashed;
 }
 
 /* The quiet row: the other entries side by side, each a bold label with its short description beside it and a 2 pixel Ink
@@ -201,6 +201,14 @@
   color: var(--ink);
   font-weight: 700;
   text-align: left;
+}
+
+.quietIcon {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-right: 0.5rem;
+  vertical-align: middle;
 }
 
 .quietButton::after {

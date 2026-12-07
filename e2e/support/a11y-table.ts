@@ -68,6 +68,10 @@ const ROWS: Record<string, string> = {
   about: 'v v b c a v d d e f',
   examples: 'v v b c a v d d e f',
   guided: 'v v v v v n d d e f',
+  // The credit section (ticket 57) has no field, no figure and no stored answer. The question shows no outside link; a route's
+  // step with a link box is its outside-link state. A withdrawn route is proved at the package level (CV7).
+  credit: 'v a b c a v d h e f',
+  'credit-route': 'v a b c a v v h e v',
   // The opening page (ticket 59) is in front of Start at every load: no field, no figure, no work held, one state.
   landing: 'v a b c a n d d e f',
   'error-screen': 'k v b c v v d d e f',

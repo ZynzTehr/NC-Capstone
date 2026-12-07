@@ -1,17 +1,24 @@
 // src/ui/screens/start/start-entries.ts
+import { creditStartWords } from '../../../packages/content/index'
 import { isEmptySession, type Session } from '../../../packages/domain'
-import type { Subject } from '../../shell/memory'
+import type { Memory, Subject } from '../../shell/memory'
 import type { Registry, ScreenId } from '../../shell/screens'
 
 export type StartEntry = { id: string; label: string; description: string; to: ScreenId; subject?: Partial<Subject> }
 
-/** Rows 1 to 7 of the table. */
+/** The eight entries: the two doors, then food and the quiet five (ticket 57, decision 7). */
 export const startEntries: StartEntry[] = [
   {
     id: 'money',
     label: 'Work on my money',
     description: 'See what can be used and what needs to last.',
     to: 'enter',
+  },
+  {
+    id: 'credit',
+    label: creditStartWords.doorLabel,
+    description: creditStartWords.doorNote,
+    to: 'credit',
   },
   {
     id: 'food',
@@ -52,9 +59,14 @@ export const startEntries: StartEntry[] = [
   },
 ]
 
-/** The entries whose screen is registered, in list order. A dead button is never shown. */
-export function visibleEntries(entries: StartEntry[], registry: Registry): StartEntry[] {
-  return entries.filter((entry) => registry[entry.to] !== undefined)
+/** The entries whose screen is registered, in list order. A dead button is never shown. With the memory, an entry whose
+ *  screen cannot show what the entry would put in memory is left out too (the credit door, when every route is withdrawn). */
+export function visibleEntries(entries: StartEntry[], registry: Registry, memory?: Memory): StartEntry[] {
+  return entries.filter((entry) => {
+    const def = registry[entry.to]
+    if (def === undefined) return false
+    return memory === undefined || def.canShow({ ...memory, subject: { ...memory.subject, ...entry.subject } })
+  })
 }
 
 /** Where an entry opens. "Work on my money" opens the guided start while the session is empty, no Enter draft is held

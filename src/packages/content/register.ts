@@ -2,15 +2,27 @@
 import { californiaRecord } from './records/california.ts'
 import { calfreshLimitsRecord } from './records/calfresh-limits.ts'
 import { californiaCounties } from './records/counties/index.ts'
+import { creditDebtRecord } from './records/credit-debt.ts'
+import { creditIdentityRecord } from './records/credit-identity.ts'
+import { creditProtectRecord } from './records/credit-protect.ts'
+import { creditReaderRecord } from './records/credit-reader.ts'
+import { creditReportRecord } from './records/credit-report.ts'
+import { creditSupportRecord } from './records/credit-support.ts'
 import { somewhereElse } from './records/somewhere-else.ts'
 import { timingTemplateRecord } from './records/timing-template.ts'
 import type { Register } from './types.ts'
 
-/** The shipped list, in chooser order: the statewide record, the 58 counties in name order, Somewhere else, then the timing request wording, then the CalFresh limits. */
+/** The shipped list, in chooser order: the statewide record, the 58 counties in name order, Somewhere else, then the timing request wording, then the CalFresh limits, then the five credit routes and the credit reader (ticket 57). */
 export const register: Register = [
   californiaRecord,
   ...californiaCounties,
   somewhereElse,
   timingTemplateRecord,
   calfreshLimitsRecord,
+  creditReportRecord,
+  creditDebtRecord,
+  creditSupportRecord,
+  creditIdentityRecord,
+  creditProtectRecord,
+  creditReaderRecord,
 ]

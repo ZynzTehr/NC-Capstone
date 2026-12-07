@@ -14,7 +14,7 @@ const everyVisited = (): Set<string> =>
 describe('the table, rows T1 and T2', () => {
   test('T1 SCREENS is the shell ids, about, landing, error-screen and fallback, each with its ten states in order', () => {
     expect(SCREENS).toEqual([...SCREEN_IDS, 'about', 'landing', 'error-screen', 'fallback'])
-    expect(SCREENS).toHaveLength(22)
+    expect(SCREENS).toHaveLength(24)
     for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
     expect(Object.keys(TABLE)).toEqual(SCREENS)
   })

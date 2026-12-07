@@ -5,6 +5,8 @@ import type {
   CalfreshLimitsRecord,
   CountyRecord,
   CountyWay,
+  CreditReaderRecord,
+  CreditRouteRecord,
   Problem,
   RecordCore,
   RecordMeta,
@@ -136,6 +138,65 @@ function checkLimits(record: CalfreshLimitsRecord, problems: Problem[]): void {
   if (record.links.some((link) => blank(link.label))) problems.push({ kind: 'emptyText', id })
 }
 
+/** The link ids a credit route names: the one link of each step's official box. */
+function creditNamedLinks(record: CreditRouteRecord): string[] {
+  return record.steps.flatMap((step) => (step.box === undefined ? [] : [step.box.link]))
+}
+
+function hasEmptyCreditText(record: CreditRouteRecord): boolean {
+  const lines: string[] = [
+    record.title,
+    record.doneWhat,
+    ...(record.tag === undefined ? [] : [record.tag]),
+    ...record.links.map((link) => link.label),
+  ]
+  for (const step of record.steps) {
+    lines.push(step.heading, ...step.lines, ...(step.list ?? []))
+    if (step.lines.length === 0) lines.push('')
+    if (step.caution !== undefined) lines.push(step.caution)
+    if (step.fold !== undefined) lines.push(step.fold.summary, step.fold.text)
+    if (step.box !== undefined) lines.push(step.box.agency, step.box.what, step.box.linkText)
+    if (step.prompt !== undefined) lines.push(step.prompt)
+    for (const go of step.sideways ?? []) lines.push(go.label)
+  }
+  return record.steps.length === 0 || lines.some(blank)
+}
+
+function hasEmptyReaderText(record: CreditReaderRecord): boolean {
+  const { sample } = record
+  const lines: string[] = [
+    sample.tag,
+    sample.heading,
+    sample.note,
+    sample.close,
+    sample.caution,
+    sample.fictionalLine,
+    record.wordsNote,
+    ...record.links.map((link) => link.label),
+  ]
+  for (const part of sample.parts) {
+    lines.push(part.name, part.whatItIs, ...part.lines, ...part.lookFor)
+    if (part.lines.length === 0 || part.lookFor.length === 0) lines.push('')
+    if (part.note !== undefined) lines.push(part.note)
+    if (part.mark !== undefined) lines.push(part.mark.mark, part.mark.note)
+  }
+  for (const entry of record.words) lines.push(entry.word, entry.meaning)
+  return sample.parts.length === 0 || record.words.length === 0 || lines.some(blank)
+}
+
+/** True when a sideways button or a related route names a route that is not a credit route of the register, or a step the
+ *  route does not have. */
+function creditSidewaysBad(record: CreditRouteRecord, from: Register): boolean {
+  const routes = new Map<string, number>()
+  for (const other of from) if (other.kind === 'creditRoute') routes.set(other.id, other.steps.length)
+  const stepOk = (route: string, step: number): boolean => {
+    const total = routes.get(route)
+    return total !== undefined && Number.isInteger(step) && step >= 1 && step <= total
+  }
+  const sideways = record.steps.flatMap((step) => step.sideways ?? [])
+  return sideways.some((go) => !stepOk(go.route, go.step)) || record.related.some((route) => !routes.has(route))
+}
+
 /** A kind without a case above is a compile error here. */
 function unknownKind(record: never): never {
   throw new Error(`validateRegister: no case for the record ${JSON.stringify(record)}`)
@@ -179,6 +240,17 @@ export function validateRegister(from: Register = register): Problem[] {
       case 'calfreshLimits': {
         checkMeta(record, [], problems)
         checkLimits(record, problems)
+        break
+      }
+      case 'creditRoute': {
+        checkMeta(record, creditNamedLinks(record), problems)
+        if (hasEmptyCreditText(record)) problems.push({ kind: 'emptyText', id })
+        if (creditSidewaysBad(record, from)) problems.push({ kind: 'badSideways', id })
+        break
+      }
+      case 'creditReader': {
+        checkMeta(record, [], problems)
+        if (hasEmptyReaderText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
       default:

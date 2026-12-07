@@ -2,6 +2,7 @@
 // Browser suite start: rows S1 to S18, at 360 by 740, with the keyboard, Back, Forward and reload only.
 import { name } from '../app.config.ts'
 import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
+import { creditReadsConfirmed } from '../src/packages/content/records/credit-gate.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { aboutDialog, closeAbout } from './support/about-dialog.ts'
@@ -127,12 +128,13 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
   ).toBeVisible()
   await expect(page.locator('main button')).toHaveText([
     'Work on my money',
+    'Check my credit and identity',
     'Start food assistance',
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
   ])
-  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Food'])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Food', 'Credit and ID'])
   await expect(page.locator('[aria-current]')).toHaveCount(0)
   expect(page.url()).toBe(ORIGIN)
   expect(await entryState(page)).toEqual({ app: true, screen: 'start', load: expect.stringMatching(HEX16) })
@@ -376,7 +378,9 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   await expect(page.getByRole('button')).toHaveText([
     'Enter',
     'Food',
+    'Credit and ID',
     'Work on my money',
+    'Check my credit and identity',
     'Start food assistance',
     'Continue my work',
     'Try a fictional example',
@@ -388,7 +392,9 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   for (const [label, title] of [
     ['Enter', 'A few questions first'],
     ['Food', 'Choose my assistance route'],
+    ['Credit and ID', 'Credit and identity'],
     ['Work on my money', 'A few questions first'],
+    ['Check my credit and identity', 'Credit and identity'],
     ['Start food assistance', 'Choose my assistance route'],
     ['Continue my work', 'Continue my work'],
     ['Try a fictional example', 'Try a fictional example'],
@@ -491,7 +497,7 @@ test('S20 with a money picture held every tab shows and opens its screen, and th
   await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
   await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Calendar', 'Week sheet', 'Food'])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Calendar', 'Week sheet', 'Food', 'Credit and ID'])
   await expect(tab(page, 'Calendar')).toHaveAttribute('aria-current', 'page')
   await tab(page, 'Week sheet').click()
   await expect(heading(page, 'My week sheet')).toBeFocused()
@@ -527,14 +533,16 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     }),
   ).toBe(true)
   const stops: string[] = []
-  for (let step = 0; step < 9; step += 1) {
+  for (let step = 0; step < 11; step += 1) {
     await pressTab(page)
     stops.push(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))
   }
   expect(stops).toEqual([
     'Enter',
     'Food',
+    'Credit and ID',
     'Work on my money',
+    'Check my credit and identity',
     'Start food assistance',
     'Continue my work',
     'Try a fictional example',
@@ -569,7 +577,7 @@ test('S23 Start is one column below 64em, and from 64em the frame is wide and th
   await page.goto('/')
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   const doors = page.locator('main li').filter({ has: page.getByRole('heading', { level: 2 }) })
-  await expect(doors.getByRole('button')).toHaveText(['Work on my money', 'Start food assistance'])
+  await expect(doors.getByRole('button')).toHaveText(['Work on my money', 'Check my credit and identity'])
   for (const width of [360, 1023]) {
     await page.setViewportSize({ width, height: 800 })
     const main = await box(page, 'main')
@@ -631,6 +639,12 @@ test('S24 each Start description stays visible and tied to its button', async ({
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   for (const [label, note] of [
     ['Work on my money', 'See what can be used and what needs to last.'],
+    [
+      'Check my credit and identity',
+      creditReadsConfirmed
+        ? 'Get my free reports, look into a debt, and protect my name.'
+        : 'Get my free reports and protect my name.',
+    ],
     ['Start food assistance', 'Choose an official online or paper route. No money questions are asked.'],
     ['Continue my work', 'Re-enter from my paper sheet.'],
     ['Try a fictional example', 'Two made-up people.'],

@@ -22,8 +22,17 @@ export type Subject = {
   sheet: SheetSubject | null // for `sheet`
   day: string | null // the day selected on the money picture, a local date. Memory only, never in an entry state
   editCost: string | null // a cost id for Enter to open, set by "Choose cash or card". Memory only
+  credit: { route: string; step: number } | null // a credit route record id and the step it opens at, for `credit-route`. Memory only
 }
-export const emptySubject: Subject = { place: null, county: null, costId: null, sheet: null, day: null, editCost: null }
+export const emptySubject: Subject = {
+  place: null,
+  county: null,
+  costId: null,
+  sheet: null,
+  day: null,
+  editCost: null,
+  credit: null,
+}
 
 /** The subject and the session. The session is the store's, read here so a screen's `canShow` sees both. */
 export type Memory = { subject: Subject; session: Session }
@@ -92,8 +101,11 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   const [continueDraft] = useState(createContinueHolder)
   const [update] = useState(createUpdateHolder)
   const [guided] = useState(createGuidedHolder)
+  // An accepted Clear my work, a hidden document and a restored page also forget the credit route the subject names, so a Back or
+  // Forward step cannot reopen it (ticket 57, row CE8).
   const drop = useCallback(() => {
     dropWork({ entry, request, continueDraft, update, guided })
+    setSubject((current) => (current.credit === null ? current : { ...current, credit: null }))
   }, [entry, request, continueDraft, update, guided])
   const holder = useMemo(
     () => ({ memory, merge, entry, request, continueDraft, update, guided, drop }),

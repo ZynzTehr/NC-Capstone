@@ -240,7 +240,7 @@ test('SC5 the pass over the less-used screens at 320, 768, 1280 and 1440, each i
   await expectPass(page, 'examples', true)
 })
 
-test('SC6 below 64em the current tab is a pill with side room, and at 320 the four tabs still share one row', async ({
+test('SC6 below 64em the current tab is a pill with side room, and at 320 the first four tabs share one row and the fifth wraps', async ({
   page,
   a11y,
 }) => {
@@ -264,7 +264,9 @@ test('SC6 below 64em the current tab is a pill with side room, and at 320 the fo
   const tops = await nav
     .getByRole('button')
     .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)))
-  expect(tops).toHaveLength(4)
-  expect(new Set(tops).size, 'one row at 320').toBe(1)
+  // "Credit and ID" is too wide to share the row at 320: the first four tabs stay on one row and the fifth wraps below them.
+  expect(tops).toHaveLength(5)
+  expect(new Set(tops.slice(0, 4)).size, 'one row at 320').toBe(1)
+  expect(tops[4] ?? 0).toBeGreaterThan(tops[0] ?? 0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
 })

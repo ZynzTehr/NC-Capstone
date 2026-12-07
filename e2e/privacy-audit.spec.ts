@@ -643,6 +643,19 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     await expect(heading(page, START_HEADING)).toBeFocused()
   })
 
+  await guard.step('the credit section, with work held, holds and sends nothing', async () => {
+    await press(page, 'Check my credit and identity')
+    await expect(heading(page, 'Credit and identity')).toBeFocused()
+    await press(page, 'I want to see my credit report')
+    await expect(page.getByRole('heading', { level: 2, name: 'Use the one official site', exact: true })).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    expect(page.url()).toBe(origin)
+    await page.getByRole('button', { name: /Change my answer$/ }).click()
+    await expect(heading(page, 'Credit and identity')).toBeFocused()
+    await press(page, 'Back to start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+  })
+
   // Step 7 of the ticket opens the release-card guide and the bank screen. Both are deferred with ticket 20.
 
   let handed: Awaited<ReturnType<typeof handoff>> | undefined

@@ -702,7 +702,7 @@ test('K2 the walk of the error screen ends at the end of the document', async ({
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
 })
 
-test('K2b from the top of the page the walk passes the four tabs, then the screen, then the foot, in document order', async ({
+test('K2b from the top of the page the walk passes the five tabs, then the screen, then the foot, in document order', async ({
   page,
   a11y,
 }) => {
@@ -711,8 +711,8 @@ test('K2b from the top of the page the walk passes the four tabs, then the scree
   const walked = await walkStops(page, { from: 'top' })
   const names = walked.map((stop) => stop.name)
   expect(names).toEqual(await domStops(page, { from: 'top' }))
-  expect(names.slice(0, 4)).toEqual(['Enter', 'Calendar', 'Week sheet', 'Food'])
-  expect(names.slice(4)).toEqual(await domStops(page))
+  expect(names.slice(0, 5)).toEqual(['Enter', 'Calendar', 'Week sheet', 'Food', 'Credit and ID'])
+  expect(names.slice(5)).toEqual(await domStops(page))
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
   expect(walked.at(-1)?.name).toBe(await lastFootControl(page))
   await expect(page.locator('nav [aria-current="page"]')).toHaveText('Calendar')

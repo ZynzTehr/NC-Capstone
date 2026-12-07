@@ -18,7 +18,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useMotionLevel } from '../motion/motion-provider'
-import { FOOD_DOOR_LINES } from '../screens/start/door-picture'
+import { creditDoorPicture } from '../screens/start/door-picture'
 import { startEntries } from '../screens/start/start-entries'
 import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import gate from '../shell/landing-gate.module.css'
@@ -146,7 +146,8 @@ function usePosterFont(): boolean {
  *  eye alone. */
 function WindowDrawing(): ReactElement {
   const money = startEntries.find((entry) => entry.id === 'money')
-  const food = startEntries.find((entry) => entry.id === 'food')
+  const credit = startEntries.find((entry) => entry.id === 'credit')
+  const pills = creditDoorPicture().pills.slice(0, 2)
   return (
     <div className={styles.window} aria-hidden="true" data-part="window">
       <div className={styles.windowBar}>{BRAND_NAME}</div>
@@ -159,17 +160,15 @@ function WindowDrawing(): ReactElement {
             <span className={styles.cardNote}>{money?.description}</span>
           </div>
           <div className={styles.card}>
-            <span className={styles.cardTitle}>{food?.label}</span>
-            <span className={styles.cardNote}>{food?.description}</span>
+            <span className={styles.cardTitle}>{credit?.label}</span>
+            <span className={styles.cardNote}>{credit?.description}</span>
             <span className={styles.route}>
-              <span className={styles.stop}>
-                <span className={styles.dot}>1</span>
-                {FOOD_DOOR_LINES[0]}
-              </span>
-              <span className={styles.stop}>
-                <span className={styles.dot}>2</span>
-                {FOOD_DOOR_LINES[1]}
-              </span>
+              {pills.map((pill, index) => (
+                <span key={pill} className={styles.stop}>
+                  <span className={styles.dot}>{index + 1}</span>
+                  {pill}
+                </span>
+              ))}
             </span>
           </div>
         </div>
