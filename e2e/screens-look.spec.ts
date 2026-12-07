@@ -67,57 +67,80 @@ async function expectPass(page: Page, screen: string, single: boolean): Promise<
   }
 }
 
-test('SC1 My week sheet: the three figures on a card, the tick lists ruled, in the single column', async ({
-  page,
-  a11y,
-}) => {
+test('SC1 My week sheet: the ticks ruled in a column beside the paper, the lead card gone', async ({ page, a11y }) => {
   await loadDana(page)
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  const lead = page.locator('[data-sheet-lead]')
-  const look = await lead.evaluate((element) => {
-    const style = getComputedStyle(element)
-    return { fill: style.backgroundColor, radius: Number.parseFloat(style.borderTopLeftRadius) }
-  })
-  expect(look.fill).toBe('rgb(255, 253, 247)')
-  expect(look.radius).toBeGreaterThanOrEqual(12)
-  await expect(lead).toContainText('Usable total')
-  await expect(lead).toContainText('First short day')
-  const rows = page.getByRole('group', { name: 'What prints on my sheet' }).locator('label')
-  const rules = await rows.evaluateAll((labels) => labels.map((label) => getComputedStyle(label).borderBottomStyle))
+  await expect(page.locator('[data-sheet-lead]')).toHaveCount(0)
+  const group = page.getByRole('group', { name: 'What prints on my sheet' })
+  const rows = group.locator('input[type="checkbox"]').locator('xpath=..')
+  const rules = await rows.evaluateAll((items) => items.map((item) => getComputedStyle(item).borderBottomStyle))
   expect(rules.length).toBeGreaterThan(3)
   expect(rules.every((rule) => rule === 'solid')).toBe(true)
-  const legend = await page
-    .getByRole('group', { name: 'What prints on my sheet' })
-    .locator('legend')
-    .evaluate((element) => getComputedStyle(element).fontFamily)
+  const legend = await group.locator('legend').evaluate((element) => getComputedStyle(element).fontFamily)
   expect(legend).toContain('Iowan Old Style')
-  await expectPass(page, 'week-sheet', true)
+  await expectPass(page, 'week-sheet', false)
   await a11y.check('week-sheet/fictional')
 })
 
-test('SC2 About and limits: a rule under the heading and each part on a card, in the single column', async ({
+test('SC2 About and limits: a dialog of radius 18 with a sticky head, a body that scrolls, and no sideways scroll', async ({
   page,
   a11y,
 }) => {
   await openAt(page, '2026-12-01')
-  await foot(page, 'About and limits')
-  await expect(heading(page, 'About and limits')).toBeFocused()
-  const parts = page.locator('main section')
-  await expect(parts).toHaveCount(5)
-  const looks = await parts.evaluateAll((sections) =>
-    sections.map((section) => {
-      const style = getComputedStyle(section)
-      return `${style.backgroundColor} ${style.borderTopStyle}`
-    }),
-  )
-  expect(looks).toEqual(Array.from({ length: 5 }, () => 'rgb(255, 253, 247) solid'))
-  const rule = await page
-    .locator('main hr')
-    .evaluate((element) => `${getComputedStyle(element).borderTopWidth} ${getComputedStyle(element).borderTopColor}`)
-  expect(rule).toBe('2px rgb(27, 36, 51)')
-  await expectPass(page, 'about', true)
-  await a11y.check('about/empty')
+  for (const [width, height] of [
+    [1280, 900],
+    [390, 844],
+    [320, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.getByRole('contentinfo').getByRole('button', { name: 'About and limits', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'About and limits', exact: true })
+    await expect(dialog).toBeVisible()
+    const look = await dialog.evaluate((element) => {
+      const style = getComputedStyle(element)
+      const body = element.querySelector('section')
+      const head = element.querySelector('h2')?.parentElement
+      return {
+        radius: style.borderTopLeftRadius,
+        shadow: style.boxShadow,
+        width: element.getBoundingClientRect().width,
+        edge: `${style.borderTopWidth} ${style.borderTopColor}`,
+        bodyMax: body === null ? '' : getComputedStyle(body).maxHeight,
+        bodyHeight: body?.getBoundingClientRect().height ?? 0,
+        headFlex:
+          head === null || head === undefined
+            ? ''
+            : getComputedStyle(head).flexGrow === '0' && getComputedStyle(head).flexShrink === '0'
+              ? 'none'
+              : 'grows',
+        scrolls: body === null ? false : body.scrollHeight > body.clientHeight,
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+    expect(look.radius, `${width}`).toBe('18px')
+    expect(look.shadow, `${width}`).toContain('10px 10px')
+    expect(look.width, `${width}`).toBeLessThanOrEqual(640.5)
+    expect(look.edge, `${width}`).toBe('2px rgb(27, 36, 51)')
+    expect(look.headFlex, `${width}: the head is a box above the scrolling body`).toBe('none')
+    expect(look.bodyHeight, `${width}: the body is at most 70 percent of the window`).toBeLessThanOrEqual(
+      height * 0.7 + 1,
+    )
+    expect(look.scrolls, `${width}: the body scrolls`).toBe(true)
+    expect(look.sideways, `${width}`).toBe(0)
+    if (width === 1280) await a11y.check('about/empty')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+  }
+  // 200 percent text: the dialog still fits the window and the Close button is in reach.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  await page.getByRole('contentinfo').getByRole('button', { name: 'About and limits', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'About and limits', exact: true })
+  const box = await dialog.boundingBox()
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual(0)
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(900.5)
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
 })
 
 test('SC3 Continue my work: the summary takes the pencil look while it counts errors, and the plain look after a rebuild', async ({
@@ -159,8 +182,7 @@ test('SC4 the pass over the sheet screens and the food pages at 320, 768, 1280 a
   a11y.notApplicable('SC4 measures the screens; each is checked by its own suite')
   await loadDana(page)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
-  await expectPass(page, 'sheet', false)
+  await expectPass(page, 'week-sheet', false)
   await press(page, 'Copy by hand instead')
   await expect(heading(page, 'Copy by hand')).toBeFocused()
   await expectPass(page, 'copy', true)
@@ -175,11 +197,11 @@ test('SC4 the pass over the sheet screens and the food pages at 320, 768, 1280 a
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await expectPass(page, 'routes', true)
+  await expectPass(page, 'routes', false)
   await page.setViewportSize({ width: 1280, height: 800 })
   await press(page, 'Somewhere else')
   await expect(heading(page, 'Start food assistance')).toBeFocused()
-  await expectPass(page, 'somewhere else', true)
+  await expectPass(page, 'somewhere else', false)
 })
 
 test('SC5 the pass over the less-used screens at 320, 768, 1280 and 1440, each in its single column', async ({

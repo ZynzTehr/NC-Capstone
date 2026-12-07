@@ -66,7 +66,11 @@ export function Copy(): ReactElement {
         </pre>
       )}
       <div className="screen-only">
-        <button type="button" className={controls.plain} onClick={() => navigate('sheet')}>
+        <button
+          type="button"
+          className={controls.plain}
+          onClick={() => navigate(subject !== null && subject.kind === 'weekSheet' ? 'week-sheet' : 'sheet')}
+        >
           Back to the sheet
         </button>
       </div>

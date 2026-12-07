@@ -1,11 +1,11 @@
 // e2e/sheet-layout.spec.ts
 // Browser suite sheet-layout: rows SL1 to SL8 of ticket 55, stage E, the sheet preview in the redesign mockup's look.
-// The preview keeps its own screen after My week sheet (ruling 2). From 80em its controls sit in a column beside a desk
-// that holds the white paper, and the sheet on it is drawn smaller so a whole week fits; from 64em to 80em the controls
-// come first and the desk under them, with a paper wide enough for a week at full size; below 64em the controls come
-// first and a week scrolls inside its named scroll area. The page order, the screen order and the Tab order are the same
-// at every width, and on paper there is no desk, no shadow and no white box: the printed sheet is the one it was. The
-// clock is fixed at 2026-12-01 noon and window.print is stubbed.
+// Ticket 56, stage D: My week sheet is one screen. From 64em its ticks and actions sit in a column of 18.75rem beside a desk
+// that holds the white paper, and the sheet on it is drawn smaller so a whole week fits; below 64em the column comes first
+// and the desk under it, and a week scrolls inside its named scroll area. The blank sheet and the route cards keep the
+// preview screen of ticket 55, with its own two steps. The page order, the screen order and the Tab order are the same at
+// every width, and on paper there is no desk, no shadow and no white box: the printed sheet is the one it was. The clock is
+// fixed at 2026-12-01 noon and window.print is stubbed.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { domStops, walkStops } from './support/keyboard.ts'
@@ -34,7 +34,6 @@ async function openDanaPreview(page: Page): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(heading(page, 'My week sheet')).toBeFocused()
 }
 
@@ -47,13 +46,13 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-test('SL1 from 80em the controls are a column beside the desk, under the heading, and the paper is white on the desk', async ({
+test('SL1 from 64em the controls are a column beside the desk, under the heading, and the paper is white on the desk', async ({
   page,
   a11y,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openDanaPreview(page)
-  for (const width of [1440, 1280]) {
+  for (const width of [1440, 1280, 1024]) {
     await page.setViewportSize({ width, height: 800 })
     const [title, column, table, sheet] = await Promise.all(
       [heading(page, 'My week sheet'), controls(page), desk(page), paper(page)].map(boxOf),
@@ -83,7 +82,7 @@ test('SL1 from 80em the controls are a column beside the desk, under the heading
   expect(look.paper).toBe('rgb(255, 255, 255)')
   expect(look.desk).toBe('rgb(217, 211, 194)')
   expect(look.shadow).not.toBe('none')
-  await a11y.check('sheet/fictional')
+  await a11y.check('week-sheet/fictional')
 })
 
 test('SL2 below 64em the controls come first and the desk under them, with no sideways scroll', async ({
@@ -114,10 +113,16 @@ test('SL3 the Tab order is the page order at 1280 and 390: the controls, then th
     await openDanaPreview(page)
     const walked = (await walkStops(page)).map((stop) => stop.name)
     expect(walked, `${width}`).toEqual(await domStops(page))
-    expect(walked.slice(0, 4), `${width}`).toEqual([
+    // The six ticks come first, then the buttons beside the paper in the order of the screen.
+    const at = walked.indexOf('Print this sheet')
+    expect(at, `${width}: the ticks come before Print`).toBeGreaterThanOrEqual(5)
+    expect(walked.slice(at, at + 7), `${width}`).toEqual([
       'Print this sheet',
+      'Back to my money picture',
+      'Change my money and costs',
+      'Use a blank handwriting sheet',
+      'Record what happened',
       'Copy by hand instead',
-      'Change what prints',
       'Back to start',
     ])
   }
@@ -229,7 +234,7 @@ const fitOf = (page: Page) =>
     }
   })
 
-test('SL7 from 64em to 80em the controls come first, one per line, and the desk under them holds a paper a week wide', async ({
+test('SL7 from 64em to 80em the controls are beside the desk, one per line, and the desk holds a paper a week wide', async ({
   page,
   a11y,
 }) => {
@@ -240,11 +245,8 @@ test('SL7 from 64em to 80em the controls come first, one per line, and the desk 
     await page.setViewportSize({ width, height: 800 })
     const [column, table] = await Promise.all([controls(page), desk(page)].map(boxOf))
     if (column === undefined || table === undefined) throw new Error('a part is missing')
-    expect(table.y, `${width}: the desk is under the controls`).toBeGreaterThan(column.y + column.height - 1)
-    expect(
-      Math.abs(table.x - column.x),
-      `${width}: the controls and the desk start at the same edge`,
-    ).toBeLessThanOrEqual(1)
+    expect(table.x, `${width}: the desk is right of the controls`).toBeGreaterThanOrEqual(column.x + column.width + 32)
+    expect(Math.abs(table.y - column.y), `${width}: level`).toBeLessThanOrEqual(1)
     const boxes = await controls(page)
       .getByRole('button')
       .evaluateAll((elements) =>
@@ -287,4 +289,84 @@ test('SL8 from 64em a whole week shows on the paper, for Dana and the blank shee
     const narrow = await fitOf(page)
     expect(narrow.overflow[0] ?? 0, `${sheet} at 360: the week scrolls in its own area`).toBeGreaterThan(0)
   }
+})
+
+test('SL9 each tick is a bold title over a 15 pixel soft description tied to its box, and the side column sticks only while it fits', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('SL9 measures the ticks; SL1 checks the screen')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openDanaPreview(page)
+  const group = page.getByRole('group', { name: 'What prints on my sheet' })
+  const title = group.getByText('Assets', { exact: true })
+  expect(await title.evaluate((element) => getComputedStyle(element).fontWeight)).toBe('700')
+  const words = group.getByText('Counted money, and the day it was counted.', { exact: true })
+  const look = await words.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { size: style.fontSize, color: style.color }
+  })
+  expect(look.size).toBe('15px')
+  expect(look.color).toBe('rgb(72, 81, 100)')
+  // The description describes the box and is no part of its name.
+  const box = group.getByRole('checkbox', { name: 'Assets', exact: true })
+  await expect(box).toHaveAccessibleDescription('Counted money, and the day it was counted.')
+  // A row is padded 12 pixels, and a description never starts above the bottom of its title, wrapped or not.
+  const row = group.locator('small').first().locator('..')
+  expect(await row.evaluate((element) => getComputedStyle(element).paddingTop)).toBe('12px')
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    const clash = await group.evaluate((element) =>
+      [...element.querySelectorAll('small')].flatMap((description) => {
+        const label = description.previousElementSibling
+        if (label === null) return []
+        const gap = description.getBoundingClientRect().top - label.getBoundingClientRect().bottom
+        return gap < 0 ? [`${description.textContent}: ${gap}`] : []
+      }),
+    )
+    expect(clash, `${width}: a description starts inside its title`).toEqual([])
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // The side column is marked, and it is sticky only while it is no taller than the window.
+  const column = page.locator('[data-side-column]')
+  await expect(column).toHaveCount(1)
+  const fits = await column.evaluate((element) => element.getBoundingClientRect().height <= window.innerHeight)
+  const position = await column.evaluate((element) => getComputedStyle(element).position)
+  expect(position).toBe(fits ? 'sticky' : 'relative')
+  await page.setViewportSize({ width: 1280, height: 1400 })
+  await expect(column).toHaveCSS('position', 'sticky')
+  // Below 64em the ticks come first and are not sticky.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(column).toHaveCSS('position', 'static')
+})
+
+test('SL10 the fictional stamp sits on the paper on screen at 1280, 1024 and 390, clear of the words of the strip, and is not on paper', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('SL10 measures the stamp; K1 of week-sheet checks the words')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openDanaPreview(page)
+  for (const width of [1280, 1024, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const stamp = page.locator('[data-paper-stamp]')
+    await expect(stamp).toBeVisible()
+    await expect(stamp).toHaveText('FICTIONAL: DANA')
+    await expect(stamp).toHaveAttribute('aria-hidden', 'true')
+    const [mark, sheet] = await Promise.all([boxOf(stamp), boxOf(paper(page))])
+    expect(mark.x + mark.width, `${width}: inside the paper`).toBeLessThanOrEqual(sheet.x + sheet.width + 2)
+    // The stamp and the words of the strip do not overlap. The strip is a full-width block, so its words are measured
+    // with a range over its text and not the block's own box.
+    const covered = await page.locator('[data-sheet-strip]').evaluate((strip, box) => {
+      const range = document.createRange()
+      range.selectNodeContents(strip)
+      return [...range.getClientRects()].some(
+        (line) =>
+          box.y < line.bottom && box.y + box.height > line.top && box.x < line.right && box.x + box.width > line.left,
+      )
+    }, mark)
+    expect(covered, `${width}: the stamp covers the strip's words`).toBe(false)
+  }
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('[data-paper-stamp]')).toBeHidden()
 })

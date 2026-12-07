@@ -1,6 +1,7 @@
 // e2e/money-calendar.spec.ts
 // Browser suite money-calendar: rows CB1 to CB13 of ticket 42, the calendar of the money picture. Every row runs at
 // 360 by 740 unless it says otherwise, with the clock fixed at 2026-12-01 noon and window.print stubbed.
+import { openAbout } from './support/about-dialog.ts'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
@@ -335,7 +336,6 @@ test('CB8 Enter at 320 wide: the strip is one line, opens, and does not cover a 
 test('CB9 the week sheet preview carries the calendar', async ({ page, a11y }) => {
   await loadExample(page, 'Dana')
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const table = page.getByRole('table', { name: CAPTION, exact: true })
   await expect(table).toBeVisible()
@@ -345,7 +345,7 @@ test('CB9 the week sheet preview carries the calendar', async ({ page, a11y }) =
   await expect(cell).toContainText('Actual:')
   await expect(page.getByRole('heading', { name: 'Costs and calendar' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible()
-  await a11y.check('sheet/fictional')
+  await a11y.check('week-sheet/fictional')
 })
 
 test('CB10 the day and the cost to open stay out of the address, the history state and storage', async ({
@@ -435,8 +435,7 @@ test('CB12 Enter holds no instruction paragraph and no nothing-is-saved line, an
   await expect(main.getByText('Which days the calendar covers.', { exact: true })).toBeVisible()
   await expect(main.getByText('Cash and card are kept apart.', { exact: true })).toBeVisible()
   await expect(main.getByText('What must be paid in the plan.', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'About and limits' }).click()
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  await openAbout(page)
   await expect(page.getByRole('heading', { name: 'How days are counted' })).toBeVisible()
   await expect(page.getByText('A daily cost I entered through the plan end keeps going')).toBeVisible()
 })
@@ -978,7 +977,6 @@ test('CB23 the week sheet draws the plan days only, even when the picture ran on
   await typeUnknownCard(page, [FOOD6], UNSURE)
   await expect(calendar(page).getByRole('button')).toHaveCount(17)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const table = page.getByRole('table', { name: new RegExp(`^${CAPTION}`) })
   await expect(table).toBeVisible()
@@ -986,7 +984,7 @@ test('CB23 the week sheet draws the plan days only, even when the picture ran on
   await expect(table.locator('td', { hasText: 'Actual:' })).toHaveCount(14)
   await expect(table.locator('td', { hasText: `${MINUS}$2 short` })).toHaveCount(0)
   await expect(table).not.toContainText(ENDS)
-  await a11y.check('sheet/partial')
+  await a11y.check('week-sheet/partial')
 })
 
 test('CB24 not sure survives printing the week sheet: back on the picture the calendar still runs to Dec 17', async ({
@@ -997,10 +995,8 @@ test('CB24 not sure survives printing the week sheet: back on the picture the ca
   await typeUnknownCard(page, [FOOD6], UNSURE)
   await expect(calendar(page).getByRole('button')).toHaveCount(17)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   await press(page, 'Print this sheet')
   expect(await page.evaluate(() => Reflect.get(window, 'printCalls'))).toBe(1)
-  await page.goBack()
   await page.goBack()
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(calendar(page).getByRole('button')).toHaveCount(17)
@@ -1040,9 +1036,7 @@ test('CB25 not sure survives print, then an edit, then Review: the calendar stil
   await typeUnknownCard(page, [FOOD6], UNSURE)
   await expect(calendar(page).getByRole('button')).toHaveCount(17)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   await press(page, 'Print this sheet')
-  await page.goBack()
   await page.goBack()
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')

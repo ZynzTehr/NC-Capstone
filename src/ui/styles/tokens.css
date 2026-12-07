@@ -49,6 +49,8 @@
   --hatch: repeating-linear-gradient(135deg, rgb(120 50 30 / 0.17) 0 2px, transparent 2px 8px);
   --shadow-button: 0 2px 0 rgb(27 36 51 / 0.25);
   --shadow-card: 6px 6px 0 var(--ink);
+  /* The route card is a little larger than the other cards, as the mockup draws it. */
+  --shadow-route: 7px 7px 0 var(--ink);
   --shadow-dialog: 10px 10px 0 rgb(27 36 51 / 0.35);
   --shadow-sheet: 0 1px 0 #b9b19a, 0 10px 24px rgb(40 30 10 / 0.22);
   --backdrop: rgb(27 36 51 / 0.5);
@@ -83,6 +85,7 @@
   --radius-small: 0.25rem;
   --radius-card: 1rem;
   --radius-large: 1.125rem;
+  --radius-route: 1.25rem;
   --radius-dialog: var(--radius-large);
   --focus-inner: 0.125rem;
   --focus-outer: 0.1875rem;

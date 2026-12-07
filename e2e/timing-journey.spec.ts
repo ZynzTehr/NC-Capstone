@@ -565,7 +565,6 @@ test('J14 My week sheet offers the Requests box and prints the request lines', a
     'Handwriting space',
   ])
   await expect(boxes.getByRole('checkbox', { name: 'Requests and their terms', exact: true })).toBeChecked()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('heading', { level: 2, name: 'Requests', exact: true })).toBeVisible()
   const section = page.locator('section[aria-labelledby="sheet-requests"]')
   await expect(section).toContainText('$60 on Day 5, Sat Dec 5')
@@ -922,7 +921,6 @@ test('P2 Dana with a request and the Requests box prints on five pages or fewer'
   await saveWithoutPrinting(page)
   await backToPicture(page)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   const pdf = await previewPdf(page, 'week-sheet-with-request.pdf')
   if (pdf === null) return
   test.info().annotations.push({ type: 'pdf-pages', description: String(pdf.count) })
@@ -960,7 +958,6 @@ test('P4 no word of the request sheet or the week sheet breaks inside a cell', a
   await saveWithoutPrinting(page)
   await backToPicture(page)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   expect(await brokenWords(page)).toEqual([])
   await page.setViewportSize({ width: 816, height: 1056 })
   await page.emulateMedia({ media: 'print' })

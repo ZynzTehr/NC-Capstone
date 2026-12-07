@@ -1,10 +1,7 @@
 // src/ui/screens/about/about.tsx
-import type { ReactElement } from 'react'
+import { useEffect, useRef, type ReactElement } from 'react'
 import { howLongCounting } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
-import surface from '../../parts/surface.module.css'
-import { ScreenHeading } from '../../shell/screen-heading'
-import { useNavigate } from '../../shell/shell'
 import styles from './about.module.css'
 
 const SECTIONS: { heading: string; lines: string[] }[] = [
@@ -49,25 +46,46 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   },
 ]
 
-export function About(): ReactElement {
-  const navigate = useNavigate()
+/** About and limits, a dialog over the screen the person is on (ticket 56, stage D). It is the browser's own modal dialog,
+ *  so the screen behind is inert, focus stays inside, and Escape closes it. It changes no address, no history entry and
+ *  no state of the screen behind. The head stays in view; the body scrolls. Its text is in the page only while it is
+ *  open. `onClose` runs when it closes, by Escape or by Close. */
+export function AboutDialog(props: { open: boolean; onClose: () => void }): ReactElement {
+  const { open, onClose } = props
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (open && dialog !== null && !dialog.open) dialog.showModal()
+  }, [open])
   return (
-    <>
-      <ScreenHeading>About and limits</ScreenHeading>
-      <hr className={styles.rule} aria-hidden="true" />
-      {SECTIONS.map((section) => (
-        <section key={section.heading} className={`${surface.card} ${styles.part}`}>
-          <h2>{section.heading}</h2>
-          <ul>
-            {section.lines.map((line) => (
-              <li key={line}>{line}</li>
+    <dialog
+      ref={dialogRef}
+      className={`screen-only ${styles.dialog}`}
+      aria-labelledby="about-heading"
+      onClose={onClose}
+    >
+      {open ? (
+        <>
+          <div className={styles.head}>
+            <h2 id="about-heading">About and limits</h2>
+            <button type="button" className={controls.choice} onClick={() => dialogRef.current?.close()}>
+              Close
+            </button>
+          </div>
+          <section className={styles.body} aria-label="About and limits, the text" tabIndex={0}>
+            {SECTIONS.map((section) => (
+              <div key={section.heading}>
+                <h3>{section.heading}</h3>
+                <ul>
+                  {section.lines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
-        </section>
-      ))}
-      <button type="button" className={controls.primary} onClick={() => navigate('start')}>
-        Back to start
-      </button>
-    </>
+          </section>
+        </>
+      ) : null}
+    </dialog>
   )
 }

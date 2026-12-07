@@ -59,12 +59,21 @@ describe('the boxes of My week sheet', () => {
 
   test('SO5 the constants are the ones week-sheet.tsx held before the move', () => {
     expect(START_SECTIONS).toEqual(['balances', 'costs', 'firstGap', 'returnBlock', 'handwriting'])
+    // Ticket 56, stage D: the names are as they were; a box may now carry the words under its title.
     expect(SECTION_OPTIONS.slice(0, 6)).toEqual([
-      { value: 'balances', label: 'Assets' },
-      { value: 'costs', label: 'Costs and the calendar' },
+      { value: 'balances', label: 'Assets', description: 'Counted money, and the day it was counted.' },
+      {
+        value: 'costs',
+        label: 'Costs and the calendar',
+        description: 'Each day, with a line to write the real figure.',
+      },
       { value: 'firstGap', label: 'First gap and payment restrictions' },
-      { value: 'returnBlock', label: 'Return values, to continue on the website' },
-      { value: 'handwriting', label: 'Handwriting space' },
+      {
+        value: 'returnBlock',
+        label: 'Return values, to continue on the website',
+        description: 'Leave the return values off a sheet meant for a helper.',
+      },
+      { value: 'handwriting', label: 'Handwriting space', description: 'Ruled lines for notes.' },
       {
         value: 'applicationSummary',
         label: 'Facts for an official application (money on hand, not income)',

@@ -139,7 +139,6 @@ async function sheetPages(page: Page, cash: string, end: string, day1: string | 
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   if (page.context().browser()?.browserType().name() !== 'chromium') return null
   const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })

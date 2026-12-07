@@ -1,6 +1,7 @@
 // e2e/food-california.spec.ts
 // Browser suite food-california: rows K1 to K41 of ticket 40, at 360 by 740 unless a row sets its own size.
 // The clock is fixed at 2026-12-03 with page.clock.setFixedTime, except in rows K18 and K19, which set their own.
+import { openAbout } from './support/about-dialog.ts'
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { siteUrl } from '../app.config.ts'
 import { longDate } from '../src/packages/content/dates.ts'
@@ -98,6 +99,10 @@ const status = (page: Page) => page.getByRole('status')
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
 const sheetOf = (page: Page) => page.locator('[data-sheet-strip]').locator('..')
 const main = (page: Page) => page.locator('main')
+/** The summary of the proof fold on a county's card: the serif "Show the options". */
+const proofSummary = (page: Page) => main(page).locator('summary', { hasText: 'Show the options' })
+const proofFold = (page: Page) =>
+  page.locator('main details', { has: page.locator('summary', { hasText: 'Show the options' }) })
 const linkText = (text: string) => `${text} ${NEW_TAB}`
 
 async function stubPrint(page: Page): Promise<void> {
@@ -535,7 +540,7 @@ test('K10 the Sacramento fax row holds both numbers and its caution', async ({ p
   a11y.notApplicable('K10 repeats the card that K9 checks')
   await openCard(page, 'Sacramento County')
   const fax = main(page)
-    .locator('li')
+    .locator('dl > div')
     .filter({ has: page.getByText('Fax', { exact: true }) })
   await expect(fax).toContainText('(916) 854-9225')
   await expect(fax).toContainText('(916) 854-9307')
@@ -547,7 +552,7 @@ test('K10 the Sacramento fax row holds both numbers and its caution', async ({ p
 test('K11 Alpine has no mail row and Riverside has four rows with the office list', async ({ page, a11y }) => {
   a11y.notApplicable('K11 repeats the card that K9 checks')
   await openCard(page, 'Alpine County')
-  const labels = main(page).locator('li > p:first-child')
+  const labels = main(page).locator('dl > div > dt')
   await expect(labels).toHaveText(['Phone', 'Fax', 'In person', 'Paper form', 'California CalFresh line'])
   await expect(main(page).getByText('Mail', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Open BenefitsCal', { exact: false })).toBeVisible()
@@ -560,7 +565,7 @@ test('K11 Alpine has no mail row and Riverside has four rows with the office lis
   for (const index of [0, 1, 2]) await expect(offices.nth(index)).toHaveAttribute('href', RIVERSIDE_OFFICES)
   for (const row of ['Mail', 'Fax', 'In person']) {
     const item = main(page)
-      .locator('li')
+      .locator('dl > div')
       .filter({ has: page.getByText(row, { exact: true }) })
     await expect(item.getByRole('link', { name: linkText('Riverside County: office list') })).toHaveCount(1)
   }
@@ -572,8 +577,8 @@ test('K11 Alpine has no mail row and Riverside has four rows with the office lis
     'href',
     'https://rivcodpss.org/calfresh-food-assistance',
   )
-  await expect(main(page).getByRole('button', { name: 'Show the options', exact: true })).toBeVisible()
-  await main(page).getByRole('button', { name: 'Show the options', exact: true }).click()
+  await expect(proofSummary(page)).toBeVisible()
+  await proofSummary(page).click()
   await expect(main(page).getByText(S15, { exact: true })).toBeVisible()
   await expect(main(page).getByText(S16, { exact: true })).toHaveCount(0)
   await expectSourceIndex(page, [
@@ -598,7 +603,7 @@ test('K12 Lassen shows its read note and Ventura shows its mail caution only', a
   await chooseCounty(page, 'Ventura County')
   await expect(main(page).getByText(S16, { exact: true })).toHaveCount(0)
   const mail = main(page)
-    .locator('li')
+    .locator('dl > div')
     .filter({ has: page.getByText('Mail', { exact: true }) })
   await expect(mail.getByText('Confirm the full address with the county.', { exact: true })).toBeVisible()
 })
@@ -606,21 +611,19 @@ test('K12 Lassen shows its read note and Ventura shows its mail caution only', a
 test('K13 the proof fold is closed on arrival and opens and closes by keyboard', async ({ page, a11y }) => {
   a11y.notApplicable('K13 repeats the card that K9 checks')
   await openCard(page, 'San Mateo County')
-  const fold = main(page).getByRole('button', { name: 'Show the options', exact: true })
-  await expect(fold).toHaveAttribute('aria-expanded', 'false')
-  const regionId = (await fold.getAttribute('aria-controls')) ?? ''
-  expect(regionId).not.toBe('')
-  const region = page.locator(`[id="${regionId}"]`)
-  await expect(region).toBeHidden()
-  await expect(region).toHaveAttribute('hidden', '')
-  await fold.focus()
+  // A native fold: its summary is the serif "Show the options", and the proof is its body.
+  const fold = proofFold(page)
+  await expect(fold).toHaveJSProperty('open', false)
+  const body = fold.getByText(SAN_MATEO_PROOF, { exact: false })
+  await expect(body).toBeHidden()
+  await proofSummary(page).focus()
   await page.keyboard.press('Enter')
-  await expect(fold).toHaveAttribute('aria-expanded', 'true')
-  await expect(region).toBeVisible()
-  await expect(region).toContainText(SAN_MATEO_PROOF)
+  await expect(fold).toHaveJSProperty('open', true)
+  await expect(body).toBeVisible()
+  await expect(fold).toContainText(SAN_MATEO_PROOF)
   await page.keyboard.press('Space')
-  await expect(fold).toHaveAttribute('aria-expanded', 'false')
-  await expect(region).toBeHidden()
+  await expect(fold).toHaveJSProperty('open', false)
+  await expect(body).toBeHidden()
 })
 
 test('K14 every outside link on the San Mateo card is safe and has its line beneath', async ({ page, a11y }) => {
@@ -887,7 +890,7 @@ for (const viewport of [
     await page.evaluate(() => (document.documentElement.style.fontSize = ''))
     await chooseCounty(page, 'Butte County')
     await expectFits(page)
-    await main(page).getByRole('button', { name: 'Show the options', exact: true }).click()
+    await proofSummary(page).click()
     await expectFits(page)
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
     await expectFits(page)
@@ -919,10 +922,19 @@ test('K23 the whole path by keyboard, with every control reached in reading orde
   }
   expect(seen.at(-1)).toBe('Print this route card')
   expect(seen.indexOf(linkText('Open BenefitsCal'))).toBeLessThan(seen.indexOf('Show the options'))
-  expect(seen.indexOf('Show the options')).toBeLessThan(seen.indexOf('Not your county? Choose another'))
-  expect(seen.indexOf('Not your county? Choose another')).toBeLessThan(
-    seen.indexOf(linkText('Open the food bank finder')),
+  // The card's foot holds the ghost print button, then the link that chooses another county; the food bank box follows.
+  expect(seen.indexOf('Show the options')).toBeLessThan(seen.indexOf('Print this route card'))
+  await pressTab(page)
+  expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
+    'Not your county? Choose another',
   )
+  await pressTab(page)
+  expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
+    linkText('Open the food bank finder'),
+  )
+  await tabTo(page, 'Print the food checklist')
+  await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Print this route card', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(heading(page, SAN_MATEO_TITLE)).toBeFocused()
   await tabTo(page, 'Back to food assistance')
@@ -965,9 +977,8 @@ test('K25 the names and roles of the box, the list, the status line, the notice,
   await typeZip(page, '94401')
   const heading2 = card(page, 'San Mateo County')
   await expect(heading2).toHaveAttribute('tabindex', '-1')
-  const fold = page.getByRole('button', { name: 'Show the options', exact: true })
-  await expect(fold).toHaveAttribute('aria-expanded', 'false')
-  await expect(fold).toHaveAttribute('aria-controls', /./)
+  await expect(proofSummary(page)).toBeVisible()
+  await expect(proofFold(page)).toHaveJSProperty('open', false)
 })
 
 test('K27 the county list holds 58 counties by name after the placeholder', async ({ page, a11y }) => {
@@ -985,11 +996,10 @@ test('K27 the county list holds 58 counties by name after the placeholder', asyn
   expect(new Set(texts).size).toBe(59)
 })
 
-test('K28 the About screen has the section ZIP codes', async ({ page, a11y }) => {
+test('K28 the About dialog has the section ZIP codes', async ({ page, a11y }) => {
   await openStart(page)
-  await page.locator('footer').getByRole('button', { name: 'About and limits', exact: true }).click()
-  await expect(heading(page, 'About and limits')).toBeFocused()
-  await expect(page.getByRole('heading', { level: 2, name: 'ZIP codes', exact: true })).toBeVisible()
+  await openAbout(page)
+  await expect(page.getByRole('heading', { level: 3, name: 'ZIP codes', exact: true })).toBeVisible()
   await expect(
     page.getByText(
       'The ZIP list comes from US Census areas. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line. If yours is missing or looks wrong, choose your county from the list.',

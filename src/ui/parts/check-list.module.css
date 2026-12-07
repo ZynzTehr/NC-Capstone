@@ -48,8 +48,42 @@
   line-height: 1.2;
 }
 
-.ruledRow {
-  padding: var(--space-2) 0;
+/* A row of the ruled list, as the mockup's tick row: the box, a bold title and a 15 pixel soft description, and a light rule
+   under it. The title is the box's label and is 44 pixels tall, so the target is 44 by 44 (the mockup's 38 pixel row is
+   shorter); the description follows the label in the flow and sits outside it, so a title that wraps never runs into it
+   and the label's press area stays whole. */
+.tick {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3) 0;
   border-bottom: var(--edge) solid var(--rule);
-  font-weight: 600;
+}
+
+.tick > .box {
+  grid-column: 1;
+  grid-row: 1;
+  margin-top: 0.6875rem;
+}
+
+.tickTitle {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--control);
+  padding-block: var(--space-1);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tickDescription {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+  line-height: 1.3;
 }

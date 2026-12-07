@@ -1,20 +1,78 @@
 /* src/ui/screens/routes/routes.module.css */
-/* Each place is a plain card that holds its button and its lines (ticket 55, stage E). */
-.block {
-  margin: var(--space-4) 0;
-  padding: var(--space-4);
+/* The route chooser in Start's door-card look (ticket 56, stage D, row F1): the places as raised cards, two side by side
+   from 64em and one column below it. The place's name is a button stretched over its card, so the whole card opens the
+   place, while the tier and the lines stay outside the button. */
+.doors {
+  display: grid;
+  gap: 1.75rem;
+  max-width: none;
+  margin: var(--space-5) 0 var(--space-6);
+  padding: 0;
+  list-style: none;
 }
 
-.block > button {
-  margin-top: 0;
+.door {
+  position: relative;
+  padding: 1.25rem;
+  border-radius: var(--radius-large);
+}
+
+.doorHeading {
+  margin: 0 0 var(--space-2);
+  font-size: 1.75rem;
+  line-height: 1.12;
+}
+
+.doorButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.doorButton::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: var(--radius-large);
 }
 
 .tier {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   font-weight: 700;
 }
 
 .line {
   margin: 0;
   color: var(--muted-ink);
+}
+
+@media screen and (min-width: 64em) {
+  .doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .door {
+    padding: 1.625rem;
+  }
+
+  .doorHeading {
+    font-size: 2rem;
+  }
+}
+
+/* The door lifts a little under a pointer that hovers, only when the person has not asked for less motion. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .door {
+    transition:
+      transform 0.15s,
+      box-shadow 0.15s;
+  }
+
+  .door:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 8px 0 var(--ink);
+  }
 }

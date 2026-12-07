@@ -610,9 +610,10 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
 
   await guard.step('open About and limits', async () => {
     await foot(page).getByRole('button', { name: 'About and limits', exact: true }).click()
-    await expect(heading(page, 'About and limits')).toBeFocused()
-    await press(page, 'Back to start')
-    await expect(heading(page, START_HEADING)).toBeFocused()
+    await expect(page.getByRole('dialog', { name: 'About and limits', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'About and limits', exact: true })).toBeHidden()
+    await expect(heading(page, START_HEADING)).toBeVisible()
   })
 
   await guard.step('type seeded work again', async () => {
@@ -623,7 +624,7 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
 
   await guard.step('an unexpected error keeps the session', async () => {
     await armTitleThrow(page)
-    await foot(page).getByRole('button', { name: 'About and limits', exact: true }).click()
+    await foot(page).getByRole('button', { name: 'Blank sheet to print', exact: true }).click()
     await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
     await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
     expect(seedFormsIn(await page.title())).toEqual([])

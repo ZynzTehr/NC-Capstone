@@ -170,7 +170,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await page.evaluate(() => {
       window.print = () => undefined
     })
-    await page.getByRole('button', { name: 'Preview and print', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Print this sheet', exact: true }).click()
   })
@@ -184,8 +183,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
   })
 
   await guard.step('record a note', async () => {
-    await page.getByRole('button', { name: 'Change what prints', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
     await page.getByRole('button', { name: 'Record what happened', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Record what happened' })).toBeFocused()
     const choose = (legend: string, label: string) =>
@@ -215,7 +212,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
       .getByRole('group', { name: 'Which notes print', exact: true })
       .getByRole('checkbox', { name: 'Note for record 1', exact: true })
       .check()
-    await page.getByRole('button', { name: 'Preview and print', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
     await expect(page.getByText('SEED-NOTE-W9', { exact: true })).toBeVisible()
   })
@@ -299,7 +295,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     const boxes = page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox')
     const total = await boxes.count()
     for (let index = 0; index < total; index += 1) await boxes.nth(index).check()
-    await page.getByRole('button', { name: 'Preview and print', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
     const text = await page.locator('main').innerText()
     for (const printed of [
@@ -316,8 +311,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     ]) {
       expect(text, printed).toContain(printed)
     }
-    await page.goBack()
-    await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
     await page.goBack()
     await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
   })

@@ -8,7 +8,6 @@ import {
   countyChoices,
   countyView,
   printFoodChecklist,
-  printRouteCard,
   route,
   severalGroupName,
   severalHeading,
@@ -19,7 +18,6 @@ import {
   type OfficialLink,
 } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
-import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import surface from '../../parts/surface.module.css'
 import { useMemory } from '../../shell/memory'
@@ -29,6 +27,7 @@ import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import styles from './california-food.module.css'
 import { CountyCard, StateNotice } from './county-card'
+import { FoodNow } from './food-now'
 import { ZipForm } from './zip-form'
 import {
   askAnother,
@@ -91,7 +90,7 @@ export function CaliforniaFood(): ReactElement {
   return (
     <>
       <ScreenHeading>Start food assistance</ScreenHeading>
-      {'intro' in state ? <p>{state.intro[0]}</p> : null}
+      {'intro' in state ? <p className={styles.purpose}>{state.intro[0]}</p> : null}
       <ZipForm
         zip={search.zip}
         error={search.error}
@@ -140,41 +139,29 @@ export function CaliforniaFood(): ReactElement {
             state={state}
             chip={chipOf(shown)}
             onAnother={() => setSearch((current) => askAnother(current))}
+            onPrint={() => navigate('sheet', { sheet: { kind: 'routeCard', ref: shown.county } })}
           />
         ) : null}
       </div>
       {'foodNow' in state ? (
-        <section className={`${surface.inkCard} ${styles.foodNow}`} data-food-now="">
-          <h2>{state.foodNow.heading}</h2>
-          {state.foodNow.lines.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-          <ExternalLink link={state.foodNow.link} text={state.foodNow.action} variant="plain" />
-        </section>
+        <FoodNow foodNow={state.foodNow} />
       ) : showingCard ? null : (
         <StateNotice state={state} level={2} />
       )}
-      {shown.kind === 'card' && view !== null ? (
-        <button
-          type="button"
-          className={`${controls.plain} ${styles.stacked}`}
-          onClick={() => navigate('sheet', { sheet: { kind: 'routeCard', ref: shown.county } })}
-        >
-          {printRouteCard}
+      <div className={styles.extras}>
+        {'foodNow' in state ? (
+          <button
+            type="button"
+            className={controls.plain}
+            onClick={() => navigate('sheet', { sheet: { kind: 'foodNowChecklist', ref: 'california' } })}
+          >
+            {printFoodChecklist}
+          </button>
+        ) : null}
+        <button type="button" className={controls.plain} onClick={() => navigate('record')}>
+          {recordWords.title}
         </button>
-      ) : null}
-      {'foodNow' in state ? (
-        <button
-          type="button"
-          className={`${controls.plain} ${styles.stacked}`}
-          onClick={() => navigate('sheet', { sheet: { kind: 'foodNowChecklist', ref: 'california' } })}
-        >
-          {printFoodChecklist}
-        </button>
-      ) : null}
-      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('record')}>
-        {recordWords.title}
-      </button>
+      </div>
       <SourceIndex
         links={onceEach([...(view === null ? [] : view.sourceIndex), ...state.sourceIndex, zipTableSource.link])}
       />

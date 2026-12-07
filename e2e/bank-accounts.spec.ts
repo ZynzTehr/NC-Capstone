@@ -187,7 +187,6 @@ test('KB6 the printed lines of a bank session continue to the same figures and t
   const openPreview = async (): Promise<void> => {
     await press(page, 'My week sheet')
     await expect(heading(page, 'My week sheet')).toBeFocused()
-    await press(page, 'Preview and print')
     await expect(page.locator('[data-sheet-strip]')).toBeVisible()
   }
   const checkLine = () =>

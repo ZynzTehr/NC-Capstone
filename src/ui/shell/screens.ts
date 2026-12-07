@@ -1,6 +1,5 @@
 // src/ui/shell/screens.ts
 import type { ComponentType } from 'react'
-import { About } from '../screens/about/about'
 import { Clear } from '../screens/clear/clear'
 import { ContinueScreen } from '../screens/continue/continue'
 import { Copy } from '../screens/copy/copy'
@@ -65,13 +64,14 @@ export const screens: Registry = {
     Component: Guided,
     wide: true,
   },
-  routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes },
-  food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food },
+  routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes, wide: true },
+  food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food, wide: true },
   'week-sheet': {
     id: 'week-sheet',
     title: 'My week sheet',
     canShow: (memory) => toReturnValues(memory.session) !== null,
     Component: WeekSheetScreen,
+    wide: true,
   },
   sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview, wide: true },
   copy: { id: 'copy', title: 'Copy by hand', canShow: copyCanShow, Component: Copy },
@@ -94,5 +94,4 @@ export const screens: Registry = {
   request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },
   continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
-  about: { id: 'about', title: 'About and limits', canShow: () => true, Component: About },
 }

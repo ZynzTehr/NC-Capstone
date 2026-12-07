@@ -9,7 +9,7 @@ const Nothing = () => null
 function add(id: ScreenId): ScreenDef {
   return { id, title: id, canShow: () => true, Component: Nothing }
 }
-const built: Registry = { start: screens.start, about: screens.about }
+const built: Registry = { start: screens.start, clear: screens.clear }
 
 describe('visibleEntries', () => {
   test('N1 the registry of this build shows no entry', () => {

@@ -13,40 +13,40 @@ function def(id: ScreenId, canShow: boolean): ScreenDef {
   return { id, title: id, canShow: () => canShow, Component: Nothing }
 }
 
-const registry: Registry = { start: def('start', true), about: def('about', true), food: def('food', false) }
+const registry: Registry = { start: def('start', true), clear: def('clear', true), food: def('food', false) }
 const START = { screen: 'start', replace: true }
-const about = { app: true, screen: 'about', load: 'L1' }
+const clear = { app: true, screen: 'clear', load: 'L1' }
 
 describe('H1 to H10 resolveEntry', () => {
   test('H1 a null state opens Start and replaces the entry', () => {
     expect(resolveEntry(null, 'L1', memory, registry)).toEqual(START)
   })
   test('H2 a good entry is shown as it is', () => {
-    expect(resolveEntry(about, 'L1', memory, registry)).toEqual({ screen: 'about', replace: false })
+    expect(resolveEntry(clear, 'L1', memory, registry)).toEqual({ screen: 'clear', replace: false })
   })
   test('H3 an entry from an earlier load opens Start', () => {
-    expect(resolveEntry(about, 'L2', memory, registry)).toEqual(START)
+    expect(resolveEntry(clear, 'L2', memory, registry)).toEqual(START)
   })
   test('H4 an unknown screen id opens Start', () => {
-    expect(resolveEntry({ ...about, screen: 'zz-not-a-screen' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, screen: 'zz-not-a-screen' }, 'L1', memory, registry)).toEqual(START)
   })
   test('H5 a screen that is not registered opens Start', () => {
-    expect(resolveEntry({ ...about, screen: 'enter' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, screen: 'enter' }, 'L1', memory, registry)).toEqual(START)
   })
   test('H6 a screen that cannot be shown opens Start', () => {
-    expect(resolveEntry({ ...about, screen: 'food' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, screen: 'food' }, 'L1', memory, registry)).toEqual(START)
   })
   test('H7 a fourth key opens Start', () => {
-    expect(resolveEntry({ ...about, place: 'x' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, place: 'x' }, 'L1', memory, registry)).toEqual(START)
   })
   test('H8 a state that is not a plain object with a load key opens Start', () => {
-    for (const state of ['about', 7, ['app', 'about', 'L1'], { app: true, screen: 'about' }, undefined]) {
+    for (const state of ['clear', 7, ['app', 'clear', 'L1'], { app: true, screen: 'clear' }, undefined]) {
       expect(resolveEntry(state, 'L1', memory, registry)).toEqual(START)
     }
   })
   test('H9 an app value other than true opens Start', () => {
-    expect(resolveEntry({ ...about, app: 'yes' }, 'L1', memory, registry)).toEqual(START)
-    expect(resolveEntry({ ...about, app: false }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, app: 'yes' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, app: false }, 'L1', memory, registry)).toEqual(START)
   })
   test('H10 the Start entry of this load is shown and not replaced', () => {
     expect(resolveEntry({ app: true, screen: 'start', load: 'L1' }, 'L1', memory, registry)).toEqual({
@@ -57,7 +57,7 @@ describe('H1 to H10 resolveEntry', () => {
 })
 
 describe('the closed screen list', () => {
-  test('lists the 17 ids of the table, in order, then the two this build adds', () => {
+  test('lists the ids of the table that are screens, in order, then the two this build adds', () => {
     expect([...SCREEN_IDS]).toEqual([
       'start',
       'enter',
@@ -75,19 +75,20 @@ describe('the closed screen list', () => {
       'card-guide',
       'bank',
       'clear',
-      'about',
       'examples',
       'guided',
     ])
   })
   test('isScreenId accepts the ids and nothing else', () => {
-    expect(isScreenId('about')).toBe(true)
+    expect(isScreenId('start')).toBe(true)
+    // About and limits is a dialog, not a screen: no entry names it.
+    expect(isScreenId('about')).toBe(false)
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, about, enter, guided, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update and week-sheet', () => {
+  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update and week-sheet', () => {
+    // About and limits is a dialog of the frame, not a screen (ticket 56, stage D), so it is not registered.
     expect(Object.keys(screens).toSorted()).toEqual([
-      'about',
       'clear',
       'continue',
       'copy',
@@ -105,7 +106,7 @@ describe('the closed screen list', () => {
       'week-sheet',
     ])
     expect(screens.start?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
-    expect(screens.about?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(Object.keys(screens)).not.toContain('about')
     expect(screens.routes?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
     expect(screens.record?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
     expect(screens.food?.canShow({ subject: emptySubject, session: emptySession })).toBe(false)
@@ -129,7 +130,6 @@ describe('the closed screen list', () => {
     expect(screens.update?.canShow({ subject: emptySubject, session: reneeExampleSession })).toBe(true)
     expect(screens.update?.title).toBe('Update from today')
     expect(screens.start?.title).toBe('Start')
-    expect(screens.about?.title).toBe('About and limits')
     expect(screens.record?.title).toBe('Record what happened')
   })
 })
@@ -162,8 +162,8 @@ describe('the subject of ticket 42', () => {
     expect(emptySubject.editCost).toBeNull()
   })
   test('an entry that names a day or a cost is a fourth key, so neither field can be held in an entry state', () => {
-    expect(resolveEntry({ ...about, day: '2026-12-11' }, 'L1', memory, registry)).toEqual(START)
-    expect(resolveEntry({ ...about, editCost: 'c1' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, day: '2026-12-11' }, 'L1', memory, registry)).toEqual(START)
+    expect(resolveEntry({ ...clear, editCost: 'c1' }, 'L1', memory, registry)).toEqual(START)
   })
 })
 

@@ -587,16 +587,30 @@ test('Y1 the action summaries box is last and unticked, and asks for a record', 
   const records = page.getByRole('group', { name: 'Which records print', exact: true })
   await expect(records.getByRole('checkbox')).toHaveCount(2)
   await expect(records.getByRole('checkbox').first()).toHaveAccessibleName('Record 1: California, Online')
-  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
   await expect(heading(page, 'My week sheet')).toBeVisible()
   await expect(page.locator('#actionRecords-error')).toHaveText(NO_RECORD)
   await expect(records.getByRole('checkbox').first()).toBeFocused()
   // A second press with nothing changed moves focus again.
   await records.getByRole('checkbox').last().focus()
-  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
   await expect(records.getByRole('checkbox').first()).toBeFocused()
   await records.getByRole('checkbox').first().check()
   await expect(page.locator('#actionRecords-error')).toHaveCount(0)
+})
+
+test('Y1b with only action summaries ticked and no record chosen, the empty paper asks for a record', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('Y1b reads the empty paper, which is not part of the screen reader tree')
+  await danaWithTwo(page)
+  await openWeekSheetFromRecord(page)
+  for (const box of await boxes(page).getByRole('checkbox').all()) await box.uncheck()
+  await expect(page.getByText('Choose at least one part to print.', { exact: true })).toBeVisible()
+  await boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true }).check()
+  await expect(page.getByText(NO_RECORD, { exact: true }).locator('visible=true')).toHaveCount(1)
+  await expect(page.getByText('Choose at least one part to print.', { exact: true })).toHaveCount(0)
 })
 
 async function previewTwo(page: Page): Promise<void> {
@@ -606,7 +620,6 @@ async function previewTwo(page: Page): Promise<void> {
   const records = page.getByRole('group', { name: 'Which records print', exact: true })
   await records.getByRole('checkbox', { name: 'Record 1: California, Online', exact: true }).check()
   await records.getByRole('checkbox', { name: 'Record 2: Card balance return', exact: true }).check()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
 }
 
@@ -654,13 +667,9 @@ test('Y3 a note prints only when it is ticked, and never in the copy view or the
   await records.getByRole('checkbox', { name: 'Record 1: California, Online', exact: true }).check()
   const notes = page.getByRole('group', { name: 'Which notes print', exact: true })
   await expect(notes.getByRole('checkbox', { name: 'Note for record 1', exact: true })).not.toBeChecked()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   await expect(sheetOf(page)).not.toContainText('Ask about the paper form')
-  await press(page, 'Change what prints')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
   await notes.getByRole('checkbox', { name: 'Note for record 1', exact: true }).check()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   await expect(sheetOf(page)).toContainText('Ask about the paper form')
   const returned = page.locator('section[aria-labelledby="sheet-returnBlock"]')
@@ -673,7 +682,9 @@ test('Y3 a note prints only when it is ticked, and never in the copy view or the
 test('Y4 Back from the preview shows the ticks as they were, and drops a removed record', async ({ page, a11y }) => {
   a11y.notApplicable('Y4 repeats the screens that the other rows check')
   await previewTwo(page)
-  await press(page, 'Change what prints')
+  await press(page, 'Record what happened')
+  await expect(heading(page, 'Record what happened')).toBeFocused()
+  await press(page, 'Choose records to print on My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
   await expect(boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true })).toBeChecked()
   const records = page.getByRole('group', { name: 'Which records print', exact: true })
@@ -697,7 +708,6 @@ test('Y5 Dana with no record has the earlier boxes, a Record what happened butto
   await expect(boxes(page).getByRole('checkbox')).toHaveCount(6)
   await expect(boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const pdf = await writePdf(page, 'artifacts/record-what-happened/y5-dana-default.pdf')
   if (pdf !== null) expect(pdf.count).toBe(4)

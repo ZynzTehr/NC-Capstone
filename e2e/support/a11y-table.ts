@@ -3,8 +3,9 @@
 // source, and `scripts/a11y-coverage.ts` compares the cells marked visited with the labels the fixture recorded.
 import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
 
-/** The closed list of screen ids, read from the shell, with the two screens that are not in it. */
-export const SCREENS: string[] = [...SCREEN_IDS, 'error-screen', 'fallback']
+/** The closed list of screen ids, read from the shell, with the three that are not in it. About and limits is a dialog of the
+ *  frame and not a screen (ticket 56, stage D), but it has its own states, so it keeps its row. */
+export const SCREENS: string[] = [...SCREEN_IDS, 'about', 'error-screen', 'fallback']
 /** The States section of DESIGN.md. */
 export const STATES = [
   'empty',
@@ -19,13 +20,13 @@ export const STATES = [
   'outside-link',
 ] as const
 
-const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n'] as const
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p'] as const
 const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   a: 'The screen has no field or action that can fail.',
   b: 'The screen shows no money figure.',
   c: 'The screen lists no costs and no unresolved heading.',
   d: "The screen's text does not change with the age of a record or with a withdrawn record.",
-  e: 'The after-print line is shown by the sheet preview only.',
+  e: 'The after-print line is shown by the sheet preview and by My week sheet only.',
   f: 'The screen has no outside link.',
   g: 'The screen opens only when the session holds a plan and a count, so it has no empty state.',
   h: 'No control opens this state in a browser. It is proved at the package level.',
@@ -33,6 +34,7 @@ const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   k: 'With no work held, the error screen is the state error.',
   m: 'Its ticket is deferred: the screen or the export it needs is not built.',
   n: 'The screen opens only when the session is empty, so it has no fictional state.',
+  p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
 }
 export const REASONS: Record<string, string> = REASON_TEXT
 
@@ -55,8 +57,8 @@ const ROWS: Record<string, string> = {
   routes: 'v v b c a v d m e f',
   food: 'v v b c a v v h e v',
   record: 'v v v c v v d h e f',
-  'week-sheet': 'g v v c v v d d e f',
-  sheet: 'v v v v a v v m v f',
+  'week-sheet': 'g v v v v v d d v f',
+  sheet: 'v v v p a v v m v f',
   copy: 'v v v c a v d d e f',
   update: 'g v v c v v d d e f',
   continue: 'v v v c v v d d e f',

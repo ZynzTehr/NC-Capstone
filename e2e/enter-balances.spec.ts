@@ -1,6 +1,7 @@
 // e2e/enter-balances.spec.ts
 // Browser suite enter-balances: rows B1 to B21. The clock is fixed at 2026-12-01 noon. Controls are found by
 // role and name. Row B14 is the seeded journey in privacy-guard.spec.ts, and B1 to B19 all run under the guard.
+import { closeAbout, openAbout } from './support/about-dialog.ts'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
@@ -347,13 +348,15 @@ test('B15 Back and Forward keep the pages without a reload', async ({ page, a11y
   expect(await page.evaluate(() => Reflect.get(window, 'mark') as unknown)).toBe('still here')
 })
 
-test('B16 a typed value survives a visit to About and limits', async ({ page, a11y }) => {
+test('B16 a typed value survives a visit to About and limits, which opens over the screen', async ({ page, a11y }) => {
   a11y.notApplicable('B1 checks the entry screen')
   await openEntry(page)
   await amount(page, 'Cash').fill('140')
-  await press(page, 'About and limits')
-  await expect(heading(page, 'About and limits')).toBeFocused()
-  await page.goBack()
+  const before = await page.evaluate(() => history.length)
+  await openAbout(page)
+  await expect(page).toHaveTitle(`Enter money and costs - ${name}`)
+  expect(await page.evaluate(() => history.length)).toBe(before)
+  await closeAbout(page)
   await expect(heading(page, 'Enter money and costs')).toBeVisible()
   await expect(amount(page, 'Cash')).toHaveValue('140')
 })

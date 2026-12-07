@@ -68,10 +68,11 @@ async function openSheetScreen(page: Page): Promise<void> {
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
 }
 
+/** The paper is on the screen beside the ticks (ticket 56, stage D): there is no step between them. */
 async function openPreview(page: Page): Promise<void> {
-  await press(page, 'Preview and print')
-  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
+  await expect(page.locator('[data-sheet-strip]')).toBeVisible()
 }
 
 /** Writes the Letter PDF of the open preview in Chromium, the only browser with page.pdf, and notes its page count. */
@@ -171,17 +172,25 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
   await loadDana(page)
   await expect(page.getByRole('button', { name: 'My week sheet', exact: true })).toBeVisible()
   await openSheetScreen(page)
-  await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$178')
-  await expect(page.getByText('End of plan, Day 14, Mon Dec 14', { exact: true }).locator('..')).toContainText(
-    `${MINUS}$37 short`,
-  )
-  await expect(page.getByText('First short day', { exact: true }).locator('..')).toContainText(
-    `Day 11, Fri Dec 11, ${MINUS}$7 short`,
-  )
+  // The lead card of the old tick screen is gone: the paper beside the ticks shows the same three facts.
+  await expect(page.locator('[data-sheet-lead]')).toHaveCount(0)
+  await expect(sheetOf(page).locator('section[aria-labelledby="sheet-balances"]')).toContainText('Usable total')
+  await expect(sheetOf(page).locator('section[aria-labelledby="sheet-balances"]')).toContainText('$178')
+  const gap = sheetOf(page).locator('section[aria-labelledby="sheet-firstGap"]')
+  await expect(gap).toContainText('End of plan, Day 14, Mon Dec 14')
+  await expect(gap).toContainText(`${MINUS}$37 short`)
+  await expect(gap).toContainText(`Day 11, Fri Dec 11, ${MINUS}$7 short`)
   await a11y.check('week-sheet/fictional')
   await openPreview(page)
   await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My week sheet · FICTIONAL`)
   await expect(page.getByText('This is what the printer gets.', { exact: true })).toBeVisible()
+  // The rotated stamp is on the screen's paper and not on paper.
+  const stamp = page.locator('[data-paper-stamp]')
+  await expect(stamp).toHaveText('FICTIONAL: DANA')
+  expect(await stamp.evaluate((element) => getComputedStyle(element).transform)).not.toBe('none')
+  await page.emulateMedia({ media: 'print' })
+  await expect(stamp).toBeHidden()
+  await page.emulateMedia({ media: null })
   await expectFilledSheet(page)
   // A one-off cost prints under the date, with a line between its label and the figure.
   const dec1 = page.locator('[data-cal-one-off]', { hasText: 'Contact −$15' }).locator('xpath=..')
@@ -248,7 +257,7 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   expect(typed).toEqual(example)
   const typedPages = await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
   if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(PAGES)
-  await a11y.check('sheet/filled')
+  await a11y.check('week-sheet/filled')
 })
 
 // The order of lockDayOne and the print call is a unit row (L1 in print-sheet.test.ts): nothing on the page shows it.
@@ -264,7 +273,7 @@ test('K3 the first print fixes the plan dates and a print call leaves the work i
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
   await expect(page.getByLabel('Day 1: the day I counted this money')).toHaveCount(0)
-  await a11y.check('sheet/after-print')
+  await a11y.check('enter/after-print')
 })
 
 test('K4 leaving the return values off keeps them in the copy-by-hand view', async ({ page, a11y }) => {
@@ -280,7 +289,7 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
     'First gap and payment limits',
     'Notes by hand',
   ])
-  await expect(page.getByText('To continue on the website')).toHaveCount(0)
+  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'To continue on the website' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Copy by hand instead' }).click()
   await expect(heading(page, 'Copy by hand')).toBeFocused()
   const text = (await page.locator('main pre').textContent()) ?? ''
@@ -316,7 +325,8 @@ test('K6 with nothing ticked the screen stays and says so beside the list', asyn
   await loadDana(page)
   await openSheetScreen(page)
   for (const label of SECTION_LABELS) await list(page).getByRole('checkbox', { name: label, exact: true }).uncheck()
-  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
+  expect(await printCalls(page)).toBe(0)
   await expect(heading(page, 'My week sheet')).toBeVisible()
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
   await expect(list(page).getByText('Choose at least one part to print.', { exact: true })).toBeVisible()
@@ -374,7 +384,7 @@ test('K7 a cost with no known amount keeps its line in the check line and the pl
   expect(text.split('\n')).toContain(`Check: ${line}`)
 })
 
-test('K8 Back from the preview keeps the session and the ticked parts', async ({ page, a11y }) => {
+test('K8 Back from Copy by hand keeps the session and the ticked parts', async ({ page, a11y }) => {
   a11y.notApplicable('K8 repeats the screen, which K1 checks')
   await loadDana(page)
   await openSheetScreen(page)
@@ -382,17 +392,18 @@ test('K8 Back from the preview keeps the session and the ticked parts', async ({
   await openPreview(page)
   await page.getByRole('button', { name: 'Print this sheet' }).click()
   expect(await printCalls(page)).toBe(1)
-  await page.goBack()
+  await page.getByRole('button', { name: 'Copy by hand instead' }).click()
+  await expect(heading(page, 'Copy by hand')).toBeFocused()
+  await page.getByRole('button', { name: 'Back to the sheet' }).click()
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(page.getByText('End of plan, Day 14, Mon Dec 14', { exact: true }).locator('..')).toContainText(
-    `${MINUS}$37 short`,
-  )
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
   for (const label of SECTION_LABELS) {
     const box = list(page).getByRole('checkbox', { name: label, exact: true })
     if (label === 'Handwriting space') await expect(box).not.toBeChecked()
     else await expect(box).toBeChecked()
   }
   await expect(list(page).getByRole('checkbox', { name: APPLICATION_LABEL, exact: true })).not.toBeChecked()
+  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(0)
 })
 
 test('K9 every outside link is preceded by the print-or-copy line while work is held', async ({ page, a11y }) => {
@@ -619,10 +630,8 @@ for (const width of [360, 1280]) {
     await page.keyboard.press('Space')
     await tabTo(page, 'Cash on hand')
     await page.keyboard.press('Space')
-    await tabTo(page, 'Preview and print')
-    await page.keyboard.press('Enter')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
-    await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+    // The paper beside the ticks follows them: it holds the facts at once and has no notes space.
+    await expect(page).toHaveTitle(`My week sheet - ${name}`)
     await expect(page.getByText(CHECK_DANA, { exact: true })).toBeVisible()
     await expect(sheetOf(page).locator('[data-sheet-section] > h2').last()).toHaveText('To continue on the website')
     await tabTo(page, 'Print this sheet')
@@ -634,23 +643,25 @@ for (const width of [360, 1280]) {
   })
 }
 
-test('EU17 Change what prints opens My week sheet with the same boxes ticked', async ({ page, a11y }) => {
+test('EU17 the buttons beside the paper keep their order, and Copy by hand and back keep the same boxes ticked', async ({
+  page,
+  a11y,
+}) => {
   await openChosenPreview(page)
   await expect(page.locator('main').getByRole('button')).toHaveText([
     'Print this sheet',
+    'Back to my money picture',
+    'Change my money and costs',
+    'Use a blank handwriting sheet',
+    'Record what happened',
     'Copy by hand instead',
-    'Change what prints',
     'Back to start',
   ])
   await expectOwnLines(page)
-  await a11y.check('sheet/fictional')
-  await page.getByRole('button', { name: 'Print this sheet', exact: true }).focus()
-  for (const label of ['Copy by hand instead', 'Change what prints', 'Back to start']) {
-    await pressTab(page)
-    await expect(page.getByRole('button', { name: label, exact: true })).toBeFocused()
-  }
-  await page.getByRole('button', { name: 'Change what prints', exact: true }).focus()
-  await page.keyboard.press('Enter')
+  await a11y.check('week-sheet/fictional')
+  await page.getByRole('button', { name: 'Copy by hand instead', exact: true }).click()
+  await expect(heading(page, 'Copy by hand')).toBeFocused()
+  await page.getByRole('button', { name: 'Back to the sheet', exact: true }).click()
   await expect(heading(page, 'My week sheet')).toBeFocused()
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
   for (const label of SECTION_LABELS) {
@@ -667,38 +678,39 @@ test('EU17 Change what prints opens My week sheet with the same boxes ticked', a
   await expect(
     facts.getByRole('checkbox', { name: 'Expected pay, marked not received', exact: true }),
   ).not.toBeChecked()
-  await expect(page.getByText('End of plan, Day 14, Mon Dec 14', { exact: true }).locator('..')).toContainText(
-    `${MINUS}$37 short`,
-  )
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(`${MINUS}$37 short`)
 })
 
-test('EU18 Back from My week sheet shows the preview again', async ({ page, a11y }) => {
-  a11y.notApplicable('EU18 repeats the preview that EU17 checks')
+test('EU18 the paper follows the ticks as they change', async ({ page, a11y }) => {
+  a11y.notApplicable('EU18 repeats the screen that EU17 checks')
   await openChosenPreview(page)
-  await page.getByRole('button', { name: 'Change what prints', exact: true }).click()
-  await expect(page).toHaveTitle(`My week sheet - ${name}`)
-  await page.goBack()
-  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
-  await expect(page.getByRole('button', { name: 'Change what prints', exact: true })).toBeVisible()
   const summary = page.locator('section[aria-labelledby="sheet-applicationSummary"]')
   await expect(summary).toContainText('Cash on hand')
   await expect(summary).toContainText('$140')
   await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(0)
-  // The button added one entry and took none away: one more Back is the My week sheet the preview was opened from.
-  await page.goBack()
-  await expect(page).toHaveTitle(`My week sheet - ${name}`)
-  await expect(list(page).getByRole('checkbox', { name: 'Handwriting space', exact: true })).not.toBeChecked()
+  await list(page).getByRole('checkbox', { name: 'Handwriting space', exact: true }).check()
+  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(1)
+  await list(page).getByRole('checkbox', { name: APPLICATION_LABEL, exact: true }).uncheck()
+  await expect(summary).toHaveCount(0)
+  await expect(page.getByText(CHECK_DANA, { exact: true })).toBeVisible()
 })
 
-test('EU25 a part ticked after Change what prints is on the next preview', async ({ page, a11y }) => {
-  a11y.notApplicable('EU25 repeats the preview that EU17 checks')
-  await openChosenPreview(page)
-  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Change what prints', exact: true }).click()
-  await expect(page).toHaveTitle(`My week sheet - ${name}`)
-  await list(page).getByRole('checkbox', { name: 'Handwriting space', exact: true }).check()
-  await openPreview(page)
-  await expect(page.locator('[data-sheet-section] > h2', { hasText: 'Notes by hand' })).toHaveCount(1)
-  await expect(page.locator('section[aria-labelledby="sheet-applicationSummary"]')).toContainText('Cash on hand')
-  await expect(page.getByText(CHECK_DANA, { exact: true })).toBeVisible()
+test('EU25 each tick has its own words under its title, apart from its name', async ({ page, a11y }) => {
+  a11y.notApplicable('EU25 repeats the screen that K1 checks')
+  await loadDana(page)
+  await openSheetScreen(page)
+  const described = [
+    ['Assets', 'Counted money, and the day it was counted.'],
+    ['Costs and the calendar', 'Each day, with a line to write the real figure.'],
+    [RETURN_LABEL, 'Leave the return values off a sheet meant for a helper.'],
+    ['Handwriting space', 'Ruled lines for notes.'],
+  ] as const
+  for (const [label, words] of described) {
+    const box = list(page).getByRole('checkbox', { name: label, exact: true })
+    await expect(box).toHaveAccessibleDescription(words)
+    await expect(list(page).getByText(words, { exact: true })).toBeVisible()
+  }
+  await expect(
+    list(page).getByRole('checkbox', { name: 'First gap and payment restrictions', exact: true }),
+  ).toHaveAccessibleDescription('')
 })

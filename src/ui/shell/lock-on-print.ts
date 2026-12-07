@@ -3,8 +3,9 @@
 import { useEffect } from 'react'
 import { useSession } from './session-store'
 
-/** While `active` is true, a print of the page sends `lockDayOne`. The preview of a filled week sheet is the only
- *  caller that turns it on, so a blank sheet or a route card changes nothing. */
+/** While `active` is true, a print of the page sends `lockDayOne`. The preview of a filled sheet and the
+ *  week sheet's screen, while it shows a sheet on its paper, are the callers that turn it on, so a blank sheet, a route
+ *  card or an empty paper changes nothing. */
 export function useLockOnPrint(active: boolean): void {
   const { dispatch } = useSession()
   useEffect(() => {

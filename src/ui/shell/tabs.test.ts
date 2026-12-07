@@ -95,7 +95,6 @@ describe('the tabs', () => {
       bank: null,
       continue: null,
       clear: null,
-      about: null,
       examples: null,
     }
     for (const screen of SCREEN_IDS) expect(currentTab(screen), screen).toBe(parents[screen])

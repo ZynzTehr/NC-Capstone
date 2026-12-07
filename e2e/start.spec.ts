@@ -4,6 +4,7 @@ import { name } from '../app.config.ts'
 import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { aboutDialog, closeAbout } from './support/about-dialog.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -78,7 +79,8 @@ const armTitleThrow = (page: Page) =>
 async function openErrorScreen(page: Page): Promise<void> {
   await markPage(page)
   await armTitleThrow(page)
-  await tabTo(page, 'About and limits')
+  // About and limits is a dialog and changes no screen, so the foot's blank sheet is the press that changes the title.
+  await tabTo(page, 'Blank sheet to print')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
 }
@@ -151,76 +153,84 @@ test('S2 the About button shows the focus ring', async ({ page, a11y }) => {
   expect(ring.shadow).toContain('rgb(255, 255, 255)')
 })
 
-test('S3 to S6 About opens, then Back and Forward move between the screens without a reload', async ({
+test('S3 to S6 About opens as a dialog over Start, adds no entry and leaves the page where it was', async ({
   page,
   a11y,
 }) => {
   const requests = await openStart(page)
   await markPage(page)
   const before = await entryCount(page)
+  const state = await entryState(page)
   await tabTo(page, 'About and limits')
   await page.keyboard.press('Enter')
 
-  // S3
-  await expect(heading(page, 'About and limits')).toBeFocused()
-  await expect(page).toHaveTitle(`About and limits - ${name}`)
+  // S3: a modal dialog, named, with focus inside it; the address, the history, the title and the screen behind stay.
+  await expect(aboutDialog(page)).toBeVisible()
+  expect(await page.evaluate(() => document.querySelector('dialog')?.contains(document.activeElement))).toBe(true)
+  await expect(page).toHaveTitle(`Start - ${name}`)
   expect(page.url()).toBe(ORIGIN)
-  expect(await field(page, 'screen')).toBe('about')
-  expect(await entryCount(page)).toBe(before + 1)
+  expect(await entryCount(page)).toBe(before)
+  expect(await entryState(page)).toEqual(state)
   expect(requests).toEqual([])
 
   // S4
-  await expect(page.locator('main h2')).toHaveText(ABOUT_HEADINGS)
-  await expect(page.locator('main li')).toHaveText(ABOUT_LINES)
+  await expect(aboutDialog(page).getByRole('heading', { level: 2, name: 'About and limits' })).toBeVisible()
+  await expect(aboutDialog(page).getByRole('heading', { level: 3 })).toHaveText(ABOUT_HEADINGS)
+  await expect(aboutDialog(page).locator('li')).toHaveText(ABOUT_LINES)
   await a11y.check('about/filled')
 
-  // S5
-  await page.goBack()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await expect(page).toHaveTitle(`Start - ${name}`)
+  // S5: Escape closes it and focus is back on the control that opened it.
+  await page.keyboard.press('Escape')
+  await expect(aboutDialog(page)).toBeHidden()
+  await expect(page.getByRole('button', { name: 'About and limits', exact: true })).toBeFocused()
   expect(await mark(page)).toBe('still here')
-  expect(requests).toEqual([])
+  expect(await entryCount(page)).toBe(before)
 
-  // S6
-  await page.goForward()
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  // S6: Close does the same.
+  await page.keyboard.press('Enter')
+  await expect(aboutDialog(page)).toBeVisible()
+  await closeAbout(page)
+  await expect(page.getByRole('button', { name: 'About and limits', exact: true })).toBeFocused()
   expect(await mark(page)).toBe('still here')
   expect(requests).toEqual([])
 })
 
-test('S7 About and limits on About adds no entry and moves focus to the heading', async ({ page, a11y }) => {
+test('S7 the dialog holds focus: Tab never reaches the screen behind it', async ({ page, a11y }) => {
   a11y.notApplicable('S7 repeats a step that S4 checks')
   await page.goto('/')
   await tabTo(page, 'About and limits')
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'About and limits')).toBeFocused()
-  const before = await entryCount(page)
-  await tabTo(page, 'About and limits')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'About and limits')).toBeFocused()
-  expect(await entryCount(page)).toBe(before)
+  await expect(aboutDialog(page)).toBeVisible()
+  // The browser keeps focus out of the screen behind: it is in the dialog or has gone up to the browser's own controls.
+  const inside = () =>
+    page.evaluate(
+      () =>
+        document.activeElement === document.body ||
+        document.querySelector('dialog[open]')?.contains(document.activeElement) === true,
+    )
+  for (let step = 0; step < 6; step += 1) {
+    await pressTab(page)
+    expect(await inside()).toBe(true)
+  }
 })
 
-test('S8 Back to start adds an entry', async ({ page, a11y }) => {
+test('S8 Back to start adds an entry from a screen that is not Start', async ({ page, a11y }) => {
   a11y.notApplicable('S8 repeats screens that S1 and S4 check')
   await page.goto('/')
-  await tabTo(page, 'About and limits')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await expect(heading(page, 'Try a fictional example')).toBeFocused()
   const before = await entryCount(page)
-  await tabTo(page, 'Back to start')
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Back to start', exact: true }).click()
   await expect(heading(page, 'What do you need today?')).toBeFocused()
   expect(await entryCount(page)).toBe(before + 1)
   expect(await field(page, 'screen')).toBe('start')
 })
 
-test('S9 a reload on About opens Start with a new load id', async ({ page, a11y }) => {
+test('S9 a reload on a second screen opens Start with a new load id', async ({ page, a11y }) => {
   a11y.notApplicable('S9 repeats Start, which S1 checks')
   await page.goto('/')
-  await tabTo(page, 'About and limits')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await expect(heading(page, 'Try a fictional example')).toBeFocused()
   const first = await field(page, 'load')
   await page.reload()
   await expect(heading(page, 'What do you need today?')).toBeVisible()
@@ -232,9 +242,8 @@ test('S9 a reload on About opens Start with a new load id', async ({ page, a11y 
 test('S10 an entry from an earlier load opens Start', async ({ page, a11y }) => {
   a11y.notApplicable('S10 repeats Start, which S1 checks')
   await page.goto('/')
-  await tabTo(page, 'About and limits')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await expect(heading(page, 'Try a fictional example')).toBeFocused()
   await page.goBack()
   await expect(heading(page, 'What do you need today?')).toBeFocused()
   await page.reload()
@@ -265,7 +274,7 @@ test('S12 a screen that breaks shows the error screen', async ({ page, a11y }) =
   page.on('console', (message) => messages.push(`${message.type()}: ${message.text()}`))
   await openErrorScreen(page)
   await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
-  await expect(page.getByRole('button')).toHaveText(['Go back to Start', 'Reload the page'])
+  await expect(page.getByRole('button')).toHaveText(['Go back to Start', 'Reload the page', 'About and limits'])
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   expect(messages).toEqual([])
   await a11y.check('error-screen/error')
@@ -357,7 +366,6 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     ['Try a fictional example', 'Try a fictional example'],
     ['Print a blank week sheet', 'Blank week sheet'],
     ['Blank sheet to print', 'Blank week sheet'],
-    ['About and limits', 'About and limits'],
   ] as const) {
     await page.goto('/')
     await expect(heading(page, 'What do you need today?')).toBeVisible()
@@ -366,17 +374,15 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     await expect(heading(page, title)).toBeFocused()
     await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   }
-  await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
-  await expect(page.getByRole('button')).toHaveText([
-    'Enter',
-    'Food',
-    'Back to start',
-    'About and limits',
-    'Blank sheet to print',
-  ])
-  await pressTab(page)
+  // About and limits opens a dialog over the screen, so the demonstration line stays in view behind it.
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await tabTo(page, 'About and limits')
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(aboutDialog(page)).toBeVisible()
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
+  await closeAbout(page)
   await openErrorScreen(page)
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
 })
@@ -417,9 +423,9 @@ test('a screen change scrolls the window to the top', async ({ page, a11y }) => 
     window.scrollTo(0, 600)
   })
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  await tabTo(page, 'About and limits')
+  await tabTo(page, 'Blank sheet to print')
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  await expect(heading(page, 'Blank week sheet')).toBeFocused()
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
 
@@ -561,14 +567,14 @@ test('S23 Start is one column below 64em, and from 64em the frame is wide and th
   const art = await box(page, 'main li [aria-hidden="true"]')
   await page.mouse.click(art.x + art.width / 2, art.y + art.height / 2)
   await expect(heading(page, 'A few questions first')).toBeFocused()
-  // The route chooser, a screen with no wide layout, keeps the single column at 1280.
+  // The route chooser takes the wide frame (ticket 56, stage D): its two cards sit side by side at 1280.
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(heading(page, 'What do you need today?')).toBeFocused()
   const onStart = await box(page, 'header')
   await tab(page, 'Food').click()
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  expect((await box(page, 'main')).width).toBeLessThanOrEqual(36 * 16)
+  expect((await box(page, 'main')).width).toBeGreaterThan(1100)
   // The top bar is the wide bar on every screen from 64em: the name does not move when the screen changes, and the name
   // and the tabs share one row.
   const banner = await box(page, 'header')

@@ -198,7 +198,6 @@ test('IB5 the week sheet prints two line 8s, and Continue my work rebuilds the s
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   const lines = (await returnLinesOf(page)).filter((line) => line.number === '8')
   expect(lines.map((line) => line.label)).toEqual(['Expected pay', 'Expected pay'])
   expect(lines[0]?.value).toBe(
@@ -248,7 +247,6 @@ test('IB5 the week sheet prints two line 8s, and Continue my work rebuilds the s
   await press(page, 'Show my money picture')
   await expect(day(page, 'Day 4, Fri Dec 4')).toHaveAccessibleName(/pay expected from 2 incomes, not counted/)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   const again = (await returnLinesOf(page)).filter((line) => line.number === '8')
   expect(again).toEqual(lines)
   expect(await check.first().innerText()).toBe(checkText)

@@ -18,13 +18,13 @@ import {
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
-import surface from '../../parts/surface.module.css'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { recordWords } from '../record/record-words'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import { CaliforniaFood } from './california-food'
+import { FoodNow } from './food-now'
 import styles from './food.module.css'
 
 /** Blocks 1 to 4 of the screen: the heading, the place, the checked line and the warning or notice. */
@@ -107,13 +107,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
           </ul>
         </section>
       ) : null}
-      <section className={`${surface.inkCard} ${styles.foodNow}`} data-food-now="">
-        <h2>{result.foodNow.heading}</h2>
-        {result.foodNow.lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-        <ExternalLink link={result.foodNow.link} text={result.foodNow.action} variant="plain" />
-      </section>
+      <FoodNow foodNow={result.foodNow} />
       <p>{agencyLine}</p>
     </>
   )
@@ -129,10 +123,10 @@ export function Food(): ReactElement {
       {result === null ? <ScreenHeading>Start food assistance</ScreenHeading> : <Top result={result} />}
       {result !== null && 'channels' in result ? <Steps result={result} /> : null}
       {result === null || place === null ? null : (
-        <>
+        <div className={styles.extras}>
           <button
             type="button"
-            className={`${controls.plain} ${styles.stacked}`}
+            className={controls.plain}
             onClick={() => navigate('sheet', { sheet: { kind: 'routeCard', ref: place } })}
           >
             {printRouteCard}
@@ -140,16 +134,16 @@ export function Food(): ReactElement {
           {'foodNow' in result ? (
             <button
               type="button"
-              className={`${controls.plain} ${styles.stacked}`}
+              className={controls.plain}
               onClick={() => navigate('sheet', { sheet: { kind: 'foodNowChecklist', ref: place } })}
             >
               {printFoodChecklist}
             </button>
           ) : null}
-          <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('record')}>
+          <button type="button" className={controls.plain} onClick={() => navigate('record')}>
             {recordWords.title}
           </button>
-        </>
+        </div>
       )}
       {result === null ? null : <SourceIndex links={result.sourceIndex} />}
       <button type="button" className={controls.plain} onClick={() => navigate('routes')}>

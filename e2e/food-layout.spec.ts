@@ -135,16 +135,21 @@ test('FL3 the food-before-benefits part is an ink card, with or without a county
   expect((await lookOf(part)).border).toBe(INK_EDGE)
 })
 
-test('FL4 each place on the route chooser is a card that holds its button and its lines', async ({ page, a11y }) => {
+test('FL4 each place on the route chooser is a raised door card that holds its button and its lines', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('FL4 reads the look; K1 of food-california checks the chooser')
   await openChooser(page)
   for (const name of ['California · CalFresh', 'Somewhere else']) {
     const button = page.getByRole('button', { name, exact: true })
-    const card = button.locator('..')
+    const card = button.locator('xpath=ancestor::li[1]')
     const look = await lookOf(card)
-    // The 1.5 pixel rule of a plain card, which a browser may draw as 1 pixel at a pixel ratio of 1.
-    expect(look.border, name).toMatch(/^1(\.5)?px rgb\(205, 196, 174\)$/)
+    // Start's door card: the 2 pixel Ink edge, the card fill, radius 18 and the offset shadow.
+    expect(look.border, name).toBe(INK_EDGE)
     expect(look.fill, name).toBe(CARD)
+    expect(await card.evaluate((element) => getComputedStyle(element).borderTopLeftRadius), name).toBe('18px')
+    expect(await card.evaluate((element) => getComputedStyle(element).boxShadow), name).toContain('6px 6px')
     const [inner, outer] = await Promise.all([button.boundingBox(), card.boundingBox()])
     expect((inner?.x ?? 0) > (outer?.x ?? 0), name).toBe(true)
   }
@@ -154,10 +159,7 @@ test('FL4 each place on the route chooser is a card that holds its button and it
   }
 })
 
-test('FL5 the Somewhere else page keeps its single column, with its food part as an ink card', async ({
-  page,
-  a11y,
-}) => {
+test('FL5 the Somewhere else page takes the wide frame, with its food part as an ink card', async ({ page, a11y }) => {
   a11y.notApplicable('FL5 reads the look; food-entry-only checks the screen')
   await openChooser(page)
   await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
@@ -169,7 +171,9 @@ test('FL5 the Somewhere else page keeps its single column, with its food part as
     await page.setViewportSize({ width, height: 800 })
     expect(await sideways(page), `${width}`).toBe(0)
     const main = await page.locator('main').boundingBox()
-    expect(main?.width ?? 0, `${width}: the 36rem measure`).toBeLessThanOrEqual(576.5)
+    // The wide frame: the whole width of the column, up to 1136 pixels from 64em.
+    if (width === 1280) expect(main?.width ?? 0, `${width}: the wide frame`).toBeGreaterThan(1100)
+    else expect(main?.width ?? 0, `${width}: the narrow window`).toBeLessThanOrEqual(width)
   }
 })
 

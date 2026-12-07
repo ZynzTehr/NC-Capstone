@@ -13,7 +13,7 @@ const everyVisited = (): Set<string> =>
 
 describe('the table, rows T1 and T2', () => {
   test('T1 SCREENS is the shell ids then error-screen and fallback, each with its ten states in order', () => {
-    expect(SCREENS).toEqual([...SCREEN_IDS, 'error-screen', 'fallback'])
+    expect(SCREENS).toEqual([...SCREEN_IDS, 'about', 'error-screen', 'fallback'])
     expect(SCREENS).toHaveLength(21)
     for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
     expect(Object.keys(TABLE)).toEqual(SCREENS)
@@ -32,7 +32,7 @@ describe('the table, rows T1 and T2', () => {
       b: 'The screen shows no money figure.',
       c: 'The screen lists no costs and no unresolved heading.',
       d: "The screen's text does not change with the age of a record or with a withdrawn record.",
-      e: 'The after-print line is shown by the sheet preview only.',
+      e: 'The after-print line is shown by the sheet preview and by My week sheet only.',
       f: 'The screen has no outside link.',
       g: 'The screen opens only when the session holds a plan and a count, so it has no empty state.',
       h: 'No control opens this state in a browser. It is proved at the package level.',
@@ -40,6 +40,7 @@ describe('the table, rows T1 and T2', () => {
       k: 'With no work held, the error screen is the state error.',
       m: 'Its ticket is deferred: the screen or the export it needs is not built.',
       n: 'The screen opens only when the session is empty, so it has no fictional state.',
+      p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
     })
   })
 })

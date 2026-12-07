@@ -1,5 +1,6 @@
 // e2e/accessibility.spec.ts
 // Browser suite accessibility: ticket 30. Rows F plant a fault and expect the shared fixture to fail with its text.
+import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { readFileSync } from 'node:fs'
 import { linkNotWorking, longDate } from '../src/packages/content/index.ts'
 import { checkedDate } from '../src/packages/content/register-dates.ts'
@@ -343,15 +344,15 @@ test('J2 typed Dana, a request and its answer, to a printed week sheet', async (
   await tabTo(page, 'My week sheet')
   await enterTo(page, 'My week sheet', 'My week sheet')
   await expect(page.getByRole('checkbox', { name: 'Requests and their terms' })).toBeChecked()
-  await expect(page.locator('main')).toContainText(
-    'Usable total$178End of plan, Day 14, Mon Dec 14$0First short daynone inside this plan',
+  await expect(sheetOf(page).locator('section[aria-labelledby="sheet-balances"]')).toContainText('$178')
+  await expect(sheetOf(page).locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
+    'none inside this plan',
+  )
+  await expect(sheetOf(page).locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
+    'End of plan, Day 14, Mon Dec 14$0',
   )
   await checked(page, a11y, 'week-sheet/filled')
-  await tabTo(page, 'Preview and print')
-  await page.keyboard.press('Enter')
-  await expect(page.locator('main h1')).toBeFocused()
-  await expect(page).toHaveTitle(titleOf('Sheet preview'))
-  await checked(page, a11y, 'sheet/filled')
+  await expect(page).toHaveTitle(titleOf('My week sheet'))
   await printPoint(page)
   await tabTo(page, 'Print this sheet')
   await page.keyboard.press('Enter')
@@ -359,7 +360,7 @@ test('J2 typed Dana, a request and its answer, to a printed week sheet', async (
   await expect(page.getByRole('status')).toHaveText(
     'If nothing printed, copy the boxed lines by hand. Your work is still here.',
   )
-  await checked(page, a11y, 'sheet/after-print')
+  await checked(page, a11y, 'week-sheet/after-print')
 })
 
 test('J3 paper values typed through Continue my work, then Update from today', async ({ page, a11y }) => {
@@ -493,9 +494,8 @@ const WALKS: { screen: string; reach: (page: Page) => Promise<void> }[] = [
   {
     screen: 'sheet',
     reach: async (page) => {
-      await z1(page)
-      await press(page, 'My week sheet')
-      await press(page, 'Preview and print')
+      await z0(page)
+      await press(page, 'Print a blank week sheet')
     },
   },
   {
@@ -503,7 +503,6 @@ const WALKS: { screen: string; reach: (page: Page) => Promise<void> }[] = [
     reach: async (page) => {
       await z1(page)
       await press(page, 'My week sheet')
-      await press(page, 'Preview and print')
       await press(page, 'Copy by hand instead')
     },
   },
@@ -512,13 +511,6 @@ const WALKS: { screen: string; reach: (page: Page) => Promise<void> }[] = [
     reach: async (page) => {
       await z1(page)
       await press(page, 'Clear my work')
-    },
-  },
-  {
-    screen: 'about',
-    reach: async (page) => {
-      await z0(page)
-      await press(page, 'About and limits')
     },
   },
   {
@@ -587,6 +579,39 @@ for (const { screen, reach } of WALKS) {
   })
 }
 
+test('K2 the About dialog has two stops, Close and its scrolling text, and Tab stays inside it', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('K2 walks the stops, and T-A checks the cells')
+  await z0(page)
+  await openAbout(page)
+  const dialog = aboutDialog(page)
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
+  // The browser keeps focus out of the screen behind: it is in the dialog or has gone up to the browser's own controls.
+  const inside = () =>
+    page.evaluate(
+      () =>
+        document.activeElement === document.body ||
+        document.querySelector('dialog[open]')?.contains(document.activeElement) === true,
+    )
+  const names: string[] = []
+  for (let step = 0; step < 5; step += 1) {
+    names.push(
+      await page.evaluate(
+        () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '',
+      ),
+    )
+    await page.keyboard.press(page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab')
+    expect(await inside()).toBe(true)
+  }
+  expect(names.slice(0, 2)).toEqual(['Close', 'About and limits, the text'])
+  // Escape closes it and focus is back on the button that opened it.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(aboutButton(page)).toBeFocused()
+})
+
 test('K2 the walk of the error screen ends at the end of the document', async ({ page, a11y }) => {
   a11y.notApplicable('K2 walks the stops, and T-M checks the cell')
   await z1(page)
@@ -653,15 +678,16 @@ async function visit(page: Page, a11y: A11y, privacy: Guard, label: string): Pro
 
 const startOf = (page: Page) => go(page, 'Back to start', 'What do you need today?', 'Start')
 
-test('T-A the empty route chooser, food screen and About', async ({ page, a11y, guard }) => {
+test('T-A the empty route chooser, food screen and the About dialog', async ({ page, a11y, guard }) => {
   test.slow()
   await z0(page)
   await go(page, 'Start food assistance', 'Choose my assistance route', 'Choose my assistance route')
   await visit(page, a11y, guard, 'routes/empty')
   await go(page, 'California · CalFresh', 'Start food assistance', 'Start food assistance')
   await visit(page, a11y, guard, 'food/empty')
-  await go(page, 'About and limits', 'About and limits', 'About and limits')
+  await openAbout(page)
   await visit(page, a11y, guard, 'about/empty')
+  await closeAbout(page)
 })
 
 test('T-B the screens that hold work', async ({ page, a11y, guard }) => {
@@ -684,8 +710,10 @@ test('T-B the screens that hold work', async ({ page, a11y, guard }) => {
   await visit(page, a11y, guard, 'clear/filled')
   await press(page, 'Keep my work')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
-  await go(page, 'About and limits', 'About and limits', 'About and limits')
+  await openAbout(page)
   await visit(page, a11y, guard, 'about/filled')
+  await closeAbout(page)
+  await go(page, 'Choose a different place', 'Choose my assistance route', 'Choose my assistance route')
   await startOf(page)
   await go(page, 'Try a fictional example', 'Try a fictional example', 'Try a fictional example')
   await expect(page.getByText('Loading an example replaces the work on this page. Clear my work first.')).toBeVisible()
@@ -710,12 +738,16 @@ test('T-C a request, the sheet and the copy view with a cost that has no known a
   await page.getByLabel('Date I can pay', { exact: true }).fill('2026-12-15')
   await expect(page.locator('main')).toContainText('does not include: Phone, amount not known')
   await visit(page, a11y, guard, 'request/partial')
-  await go(page, 'Back to my money picture', 'Will my money last?', 'Will my money last?')
-  await go(page, 'My week sheet', 'My week sheet', 'My week sheet')
-  await press(page, 'Preview and print')
-  await expect(page).toHaveTitle(titleOf('Sheet preview'))
+  // The preview of the request is the Sheet preview screen, and it leaves the same cost out.
+  await go(page, 'Print my request', null, 'Sheet preview')
   expect(await printPoint(page)).toContain('does not include: Phone, amount not known')
   await visit(page, a11y, guard, 'sheet/partial')
+  await go(page, 'Back to my request', 'Prepare my request', 'Prepare my request')
+  await go(page, 'Back to my money picture', 'Will my money last?', 'Will my money last?')
+  await go(page, 'My week sheet', 'My week sheet', 'My week sheet')
+  await expect(page).toHaveTitle(titleOf('My week sheet'))
+  expect(await printPoint(page)).toContain('does not include: Phone, amount not known')
+  await visit(page, a11y, guard, 'week-sheet/partial')
   await go(page, 'Copy by hand instead', 'Copy by hand', 'Copy by hand')
   await visit(page, a11y, guard, 'copy/partial')
 })
@@ -724,11 +756,10 @@ test('T-D a sheet with a payment method unresolved', async ({ page, a11y, guard 
   test.slow()
   await z3(page)
   await go(page, 'My week sheet', 'My week sheet', 'My week sheet')
-  await press(page, 'Preview and print')
-  await expect(page).toHaveTitle(titleOf('Sheet preview'))
+  await expect(page).toHaveTitle(titleOf('My week sheet'))
   await expect(sheetOf(page)).toContainText('Payment method unresolved')
   await printPoint(page)
-  await visit(page, a11y, guard, 'sheet/unresolved')
+  await visit(page, a11y, guard, 'week-sheet/unresolved')
 })
 
 test('T-E the entry, request, sheet and copy screens of the fictional example', async ({ page, a11y, guard }) => {
@@ -739,15 +770,25 @@ test('T-E the entry, request, sheet and copy screens of the fictional example', 
   await go(page, 'Review my money picture', 'Will my money last?', 'Will my money last?')
   await go(page, 'Prepare a request for Family contribution', 'Prepare my request', 'Prepare my request')
   await visit(page, a11y, guard, 'request/fictional')
+  await page.getByRole('radio', { name: 'A family member', exact: true }).check()
+  await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
+  await page
+    .getByRole('group', { name: 'Part I can pay on the original day', exact: true })
+    .getByLabel('Amount in dollars')
+    .fill('23')
+  await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ label: 'A date after the plan ends' })
+  await page.getByLabel('Date I can pay', { exact: true }).fill('2026-12-15')
+  await go(page, 'Print my request', null, 'Sheet preview')
+  await visit(page, a11y, guard, 'sheet/fictional')
+  await go(page, 'Back to my request', 'Prepare my request', 'Prepare my request')
   await go(page, 'Back to my money picture', 'Will my money last?', 'Will my money last?')
   await go(page, 'My week sheet', 'My week sheet', 'My week sheet')
   for (const box of await page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox').all()) {
     await box.check()
   }
-  await press(page, 'Preview and print')
-  await expect(page).toHaveTitle(titleOf('Sheet preview'))
+  await expect(page).toHaveTitle(titleOf('My week sheet'))
   await printPoint(page)
-  await visit(page, a11y, guard, 'sheet/fictional')
+  await visit(page, a11y, guard, 'week-sheet/fictional')
   await go(page, 'Copy by hand instead', 'Copy by hand', 'Copy by hand')
   await visit(page, a11y, guard, 'copy/fictional')
 })
@@ -762,8 +803,10 @@ test('T-F the screens that open from Start with the fictional example loaded', a
   await setClock(page, FOOD_DAY)
   await go(page, 'California · CalFresh', 'Start food assistance', 'Start food assistance')
   await visit(page, a11y, guard, 'food/fictional')
-  await go(page, 'About and limits', 'About and limits', 'About and limits')
+  await openAbout(page)
   await visit(page, a11y, guard, 'about/fictional')
+  await closeAbout(page)
+  await go(page, 'Choose a different place', 'Choose my assistance route', 'Choose my assistance route')
   await startOf(page)
   await go(page, 'Try a fictional example', 'Try a fictional example', 'Try a fictional example')
   await visit(page, a11y, guard, 'examples/fictional')
@@ -780,7 +823,6 @@ test('T-I the entry screen after a sheet was printed', async ({ page, a11y, guar
   test.slow()
   await z1(page)
   await go(page, 'My week sheet', 'My week sheet', 'My week sheet')
-  await press(page, 'Preview and print')
   await press(page, 'Print this sheet')
   expect(await printCalls(page)).toBe(1)
   await startOf(page)
@@ -969,7 +1011,7 @@ test('R2 a list of boxes in error is read when focus lands on one of its boxes',
   await press(page, 'My week sheet')
   const list = page.getByRole('group', { name: 'What prints on my sheet' })
   for (const box of await list.getByRole('checkbox').all()) await box.uncheck()
-  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
   const message = page.locator('p', { hasText: /^Choose at least one part to print\.$/ })
   await expect(message).toBeVisible()
   const first = list.getByRole('checkbox').first()
@@ -1040,7 +1082,7 @@ test('L2 a week sheet with nothing ticked answers in the same status element', a
     await box.uncheck()
   }
   await markStatus(page)
-  await press(page, 'Preview and print')
+  await press(page, 'Print this sheet')
   await expect(page.getByRole('status')).toHaveText('Choose at least one part to print.')
   expect(await sameStatus(page)).toBe(true)
   await a11y.check('week-sheet/error')
@@ -1049,14 +1091,13 @@ test('L2 a week sheet with nothing ticked answers in the same status element', a
 test('L3 printing a sheet is announced in the same status element', async ({ page, a11y }) => {
   await z1(page)
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   await markStatus(page)
   await press(page, 'Print this sheet')
   await expect(page.getByRole('status')).toHaveText(
     'If nothing printed, copy the boxed lines by hand. Your work is still here.',
   )
   expect(await sameStatus(page)).toBe(true)
-  await a11y.check('sheet/after-print')
+  await a11y.check('week-sheet/after-print')
 })
 
 const L4: { screen: string; reach: (page: Page) => Promise<void>; press: string }[] = [
@@ -1109,8 +1150,6 @@ test('S4 the four main states hold under the text spacing of WCAG 1.4.12', async
   await a11y.check('picture/filled', { textSpacing: true })
   await press(page, 'My week sheet')
   await a11y.check('week-sheet/filled', { textSpacing: true })
-  await press(page, 'Preview and print')
-  await a11y.check('sheet/filled', { textSpacing: true })
 })
 
 test('P1 P2 the blank week sheet and a county route card print black on white with bracketed statuses', async ({

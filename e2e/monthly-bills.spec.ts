@@ -177,7 +177,6 @@ test('MB7 the printed line of Rent types into Continue my work and rebuilds the 
   await review(page)
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const printed = await returnLinesOf(page)
   const line = printed.find((entry) => entry.number === '9')
@@ -185,7 +184,7 @@ test('MB7 the printed line of Rent types into Continue my work and rebuilds the 
   expect(line?.value).toBe(RENT_WORDS.replace('Rent: ', ''))
   const check = page.locator('[data-sheet-section]').getByText(/^End of plan, Day \d+, .*First short day: .*\.$/)
   const printedCheck = await check.innerText()
-  await a11y.check('sheet/filled')
+  await a11y.check('week-sheet/filled')
 
   page.on('dialog', (dialog) => {
     void dialog.accept()
@@ -207,7 +206,6 @@ test('MB7 the printed line of Rent types into Continue my work and rebuilds the 
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   expect(await check.innerText()).toBe(printedCheck)
   expect(await returnLinesOf(page)).toEqual(printed)
@@ -317,7 +315,6 @@ test('MB11 a clamped first due date prints as one monthly line that names the 31
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(page.getByText('Phone: $40 on Sun Feb 28, 2027. Owed later, and not in the end figure.')).toBeVisible()
   await press(page, 'My week sheet')
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const line = (await returnLinesOf(page)).find((entry) => entry.number === '9')
   expect(line?.value).toBe(

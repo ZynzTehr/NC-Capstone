@@ -39,6 +39,23 @@
     grid-row: 2;
     min-width: 0;
   }
+
+  /* The side first, 18.75rem wide, with the rest beside it and a 2.25rem gap, as the mockup draws the week sheet. */
+  .gridLeft {
+    grid-template-columns: 18.75rem minmax(0, 1fr);
+    grid-template-rows: auto;
+    column-gap: 2.25rem;
+  }
+
+  .gridLeft .side {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .gridLeft .rest {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
 /* The measure of the room the side has: a box as tall as the window less 2rem, shut inside a box of no size, out of

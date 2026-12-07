@@ -11,10 +11,51 @@
   border: 0;
 }
 
-/* The ZIP form, an ink card as the mockup draws it (ticket 55, stage E), with the county list under a dashed rule. */
+/* The purpose line: 18 pixels in the soft ink, as the mockup draws it. */
+.purpose {
+  max-width: none;
+  margin: 0 0 var(--space-4);
+  color: var(--muted-ink);
+  font-size: 1.125rem;
+}
+
+/* The ZIP form, an ink card as the mockup draws it, up to 760 pixels wide, with the county list under a dashed rule. The
+   field and its button share a row; the help is under the field. */
 .form {
+  max-width: 47.5rem;
   margin: var(--space-4) 0 var(--space-5);
   padding: var(--space-4);
+  container-type: inline-size;
+}
+
+.zipRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.875rem 1.25rem;
+}
+
+.zipField {
+  min-width: 0;
+  margin: 0;
+}
+
+.zipField .hint {
+  margin: var(--space-1) 0 0;
+}
+
+.zipRow > button {
+  width: 100%;
+  margin-top: 0;
+}
+
+/* Beside the field the button sits level with the box, under the label's height. When the card is too narrow for both it
+   wraps under the field and keeps no margin. */
+@container (min-width: 26rem) {
+  .zipRow > button {
+    width: auto;
+    margin-top: 1.75rem;
+  }
 }
 
 .form .zip {
@@ -60,10 +101,14 @@
   border: 0;
 }
 
-/* A notice in place of a card (several counties, or a ZIP not in the list): an ink card. */
+/* A notice in place of a card (several counties, or a ZIP not in the list): the mockup's notice, radius 14 on the warm fill,
+   up to 760 pixels wide. */
 .noticeCard {
+  max-width: 47.5rem;
   margin: 0 0 var(--space-5);
-  padding: var(--space-4);
+  padding: 1.125rem 1.375rem;
+  border-radius: 0.875rem;
+  background: var(--add-fill);
 }
 
 .noticeCard h2 {
@@ -81,10 +126,15 @@
   border: 0;
 }
 
-/* A county's card: the mockup's route card, a raised card whose head and foot sit on the warm tint, each across a dashed
-   Ink rule from the ways between them. The tint keeps the card's rounded corners, so nothing is clipped to draw them. */
+/* A county's card: the mockup's route card, a raised card of radius 20 with a 7 pixel shadow, whose head and foot sit on the
+   warm tint, each across a dashed Ink rule from the ways between them. The tint keeps the card's rounded corners, so nothing
+   is clipped to draw them. The card is a container, so its phone look (smaller dots and type, a full-width print button)
+   follows its own width and not another window width. */
 .card {
   margin: var(--space-2) 0 var(--space-6);
+  border-radius: var(--radius-route);
+  box-shadow: var(--shadow-route);
+  container-type: inline-size;
 }
 
 .cardHead,
@@ -94,26 +144,45 @@
 }
 
 .cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.875rem 1.25rem;
   border-bottom: var(--edge-field) dashed var(--ink);
-  border-radius: calc(var(--radius-card) - var(--edge-field)) calc(var(--radius-card) - var(--edge-field)) 0 0;
+  border-radius: calc(var(--radius-route) - var(--edge-field)) calc(var(--radius-route) - var(--edge-field)) 0 0;
 }
 
 .cardBody {
-  padding: 0 var(--space-4) var(--space-4);
+  padding: var(--space-1) var(--space-4) var(--space-4);
 }
 
 .cardFoot {
   border-top: var(--edge-field) dashed var(--ink);
-  border-radius: 0 0 calc(var(--radius-card) - var(--edge-field)) calc(var(--radius-card) - var(--edge-field));
+  border-radius: 0 0 calc(var(--radius-route) - var(--edge-field)) calc(var(--radius-route) - var(--edge-field));
 }
 
 .cardFoot p {
   margin: 0 0 var(--space-1);
 }
 
+.footRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.footRow > button {
+  margin-top: 0;
+  margin-right: 0;
+}
+
 .cardHeading {
   margin: 0;
-  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem);
+  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.125rem);
+  line-height: 1.15;
 }
 
 .agency {
@@ -124,40 +193,131 @@
 
 .chip {
   display: inline-block;
-  margin: var(--space-3) 0 0;
-  padding: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0.125rem 0.75rem;
   border: var(--edge-card) solid var(--ink);
   border-radius: 999px;
   background: var(--field);
-  font-size: var(--text-label);
+  font-size: 0.9375rem;
   font-weight: 700;
+  line-height: 1.5;
+}
+
+/* A step of the card: a number in an Ink dot beside the part's headings. The dot is for the eye only, since the headings
+   already say what comes first. */
+.stop {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  column-gap: 0.875rem;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  margin-top: 1.25rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-action);
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.stopBody {
+  min-width: 0;
+  padding: 1.125rem 0 var(--space-2);
+}
+
+.stopBody > section + section {
+  margin-top: var(--space-5);
 }
 
 .part {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: var(--text-h3);
-  line-height: 1.3;
+  margin: 0 0 var(--space-2);
+  font-size: 1.5rem;
+  line-height: 1.25;
   font-weight: 700;
 }
 
-.others {
-  margin: 0 0 var(--space-4);
-  padding: 0;
-  list-style: none;
-}
-
-.other {
-  margin-bottom: var(--space-4);
-}
-
-.label {
+/* The ways to apply: a definition list, one column. From 64em the label has a column of 150 pixels and a dotted rule runs
+   under each row. */
+.wlist {
   margin: 0;
+  padding: 0;
+}
+
+.wrow {
+  padding: var(--space-2) 0;
+}
+
+.wrow dt {
   font-weight: 700;
+}
+
+.wrow dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wrow dd > :last-child {
+  margin-bottom: 0;
+}
+
+.stopBody > section > p {
+  max-width: none;
+}
+
+/* The proof options: a native fold with a serif summary and a plus that turns to a minus. */
+.fold {
+  margin-top: 0.875rem;
+  padding-top: var(--space-2);
+  border-top: var(--edge) solid var(--rule);
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: var(--space-1) 0;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::before {
+  content: '+' / '';
+  width: 1.375rem;
+  font-family: var(--font);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+
+.fold[open] > summary::before {
+  content: '\2212' / '';
+}
+
+.foldBody {
+  padding-top: var(--space-2);
+}
+
+.part ~ .fold {
+  margin-top: var(--space-2);
 }
 
 .caution {
   margin: 0 0 var(--space-2);
-  font-weight: 700;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
 }
 
 .warning {
@@ -168,46 +328,80 @@
   display: flex;
 }
 
-.cardFoot .checked {
-  margin: 0 0 var(--space-1);
+/* The extras under the card: a row of text links with a 22 pixel gap, as the mockup's links after a block. */
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.375rem;
+  margin-top: var(--space-4);
 }
 
-/* The food-before-benefits part: an ink card, as the mockup's small card. */
-.foodNow {
-  margin: var(--space-6) 0 var(--space-4);
-  padding: var(--space-4) var(--space-4) var(--space-2);
-}
-
-.foodNow h2 {
+.extras > button {
   margin-top: 0;
+  margin-right: 0;
+}
+
+.readNote {
+  margin: 0 0 var(--space-3);
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
 }
 
 @media screen and (min-width: 64em) {
-  .form,
-  .noticeCard,
-  .foodNow {
-    padding-right: var(--space-5);
-    padding-left: var(--space-5);
+  .form {
+    padding: 1.25rem 1.5rem;
   }
 
   .cardHead,
   .cardFoot {
-    padding: var(--space-5) var(--space-5) var(--space-4);
+    padding: 1.375rem 1.75rem;
   }
 
   .cardBody {
-    padding: 0 var(--space-5) var(--space-4);
+    padding: var(--space-1) 1.75rem 1.625rem;
+  }
+
+  .wrow {
+    display: grid;
+    grid-template-columns: 9.375rem minmax(0, 1fr);
+    gap: 0.125rem 1rem;
+    padding: 0.625rem 0;
+    border-bottom: var(--edge) dotted var(--rule);
+  }
+
+  .wrow:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* The card on a narrow screen: smaller dots and heading, and the print button across the foot. */
+@container (max-width: 40rem) {
+  .stop {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    column-gap: 0.625rem;
+  }
+
+  .dot {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .cardHeading {
+    font-size: 1.75rem;
+  }
+
+  .footRow > button {
+    width: 100%;
   }
 }
 
 /* An outside link sits close under the line that leads to it: the line keeps a small gap and the link its 44 pixel height,
    with no margin of its own above it. No word and no order changes. */
-.cardBody p:has(+ a),
-.foodNow p:has(+ a) {
+.cardBody p:has(+ a) {
   margin-bottom: var(--space-1);
 }
 
-.cardBody p + a,
-.foodNow p + a {
+.cardBody p + a {
   margin-top: 0;
 }

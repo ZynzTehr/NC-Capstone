@@ -1,7 +1,8 @@
 // src/ui/shell/frame.tsx
-import { useLayoutEffect, type ReactElement, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
+import { AboutDialog } from '../screens/about/about'
 import controls from '../parts/controls.module.css'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
@@ -13,9 +14,8 @@ import { currentTab, tabTarget, visibleTabs } from './tabs'
 
 type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject>; needsWork?: true }
 
-/** The links of the foot, in the mockup's order. "Blank sheet to print" follows them: the mockup never drew it. */
+/** The links of the foot after "About and limits", which opens the dialog, in the mockup's order. "Blank sheet to print" follows them: the mockup never drew it. */
 const footActions: FootAction[] = [
-  { label: 'About and limits', to: 'about' },
   { label: 'Clear my work', to: 'clear', needsWork: true },
   { label: 'Blank sheet to print', to: 'sheet', subject: { sheet: { kind: 'blankWeekSheet', ref: null } } },
 ]
@@ -78,6 +78,10 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const screen = useScreen()
   const error = props.error === true
   const actions = error ? [] : footActions.filter((action) => shown(action, memory))
+  // About and limits is a dialog over the screen the person is on, from every screen and the error screen. Closing it
+  // puts focus back on the control that opened it, whether or not the browser does.
+  const [aboutOpen, setAboutOpen] = useState(false)
+  const aboutOpener = useRef<HTMLElement | null>(null)
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
@@ -98,7 +102,10 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       </div>
       <div className={`${styles.column}${guided}${picture}`}>
         <main className={def?.wide === true ? undefined : styles.measure}>
-          {memory.session.fictional === null || screen === 'sheet' || screen === 'copy' ? null : (
+          {memory.session.fictional === null ||
+          screen === 'sheet' ||
+          screen === 'week-sheet' ||
+          screen === 'copy' ? null : (
             <p className="print-only">FICTIONAL</p>
           )}
           {def?.eyebrow === true ? null : <Eyebrow />}
@@ -108,6 +115,16 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       <footer className={`${styles.foot} screen-only`}>
         <div className={styles.bar}>
           <span className={styles.saved}>{SAVED_LINE}</span>
+          <button
+            type="button"
+            className={controls.plain}
+            onClick={(event) => {
+              aboutOpener.current = event.currentTarget
+              setAboutOpen(true)
+            }}
+          >
+            About and limits
+          </button>
           {actions.map((action) => (
             <button
               key={action.label}
@@ -123,6 +140,15 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           </span>
         </div>
       </footer>
+      <AboutDialog
+        open={aboutOpen}
+        onClose={() => {
+          setAboutOpen(false)
+          const opener = aboutOpener.current
+          aboutOpener.current = null
+          if (opener !== null && opener.isConnected) opener.focus()
+        }}
+      />
     </>
   )
 }

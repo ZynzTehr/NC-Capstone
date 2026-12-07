@@ -98,8 +98,7 @@ async function openPreview(page: Page): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
-  await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
 }
 
 const checkLineOf = (page: Page) =>
@@ -211,8 +210,9 @@ test('E1b the picture, the sheet and the reprinted block', async ({ page, a11y }
   ).toContainText('$0')
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(page.locator('main')).toContainText(`Usable total$70${END_LABEL}$0First short day${NONE_INSIDE}`)
-  await press(page, 'Preview and print')
+  await expect(page.locator('section[aria-labelledby="sheet-balances"]')).toContainText('$70')
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(NONE_INSIDE)
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(END_LABEL)
   const lines = await returnLinesOf(page)
   expect(lines.slice(2, 12).map((line) => `${line.number} ${line.label}`)).toEqual([
     '3 Balances counted on',
@@ -1040,10 +1040,7 @@ for (const [row, id, spec] of [
       expect(withRequests.count).toBeLessThanOrEqual(6)
       expect(withRequests.texts.join('')).toContain(squash('Request for line 11, Family contribution'))
     }
-    await page.goBack()
-    await expect(heading(page, 'My week sheet')).toBeFocused()
     await page.getByRole('checkbox', { name: 'Requests and their terms', exact: true }).uncheck()
-    await press(page, 'Preview and print')
     const without = await writePdf(page, `artifacts/paper-return/${id}-reprint-no-requests.pdf`)
     if (without !== null) expect(without.count).toBeLessThanOrEqual(5)
   })

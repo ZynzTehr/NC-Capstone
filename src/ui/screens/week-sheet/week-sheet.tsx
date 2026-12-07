@@ -1,19 +1,28 @@
 // src/ui/screens/week-sheet/week-sheet.tsx
-// My week sheet: the person chooses which parts print. This screen builds no sheet and reads no clock.
+// My week sheet: one screen. The tick list and the actions are in a column beside the paper, and the paper changes as
+// boxes are ticked, so it is the preview and the person presses Print on the same screen. The sheet is built from the
+// ticks and the session, as the printer gets it. This screen holds the ticks and builds nothing else.
 import { useEffect, useState, type ReactElement } from 'react'
 import {
   actionLabel,
-  weekSheetFigures,
   type ApplicationFact,
   type WeekSheetOptions,
+  type WeekSheetSection,
 } from '../../../packages/sheets/index'
+import { toForecastInput, toReturnValues } from '../../../packages/domain'
 import { CheckList } from '../../parts/check-list'
 import controls from '../../parts/controls.module.css'
-import surface from '../../parts/surface.module.css'
-import { ProjectedAmount } from '../../parts/projected-amount'
+import { fictionalTagText } from '../../parts/eyebrow-words'
+import { SheetView } from '../../parts/sheet-view'
+import { SideGrid } from '../../parts/side-grid'
+import { useLockOnPrint } from '../../shell/lock-on-print'
 import { useMemory } from '../../shell/memory'
+import type { ScreenId } from '../../shell/screen-ids'
+import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
+import { buildSheet } from '../preview/build-sheet'
+import { printSheet } from '../preview/print-sheet'
 import { planWeeksNotice, sectionOptionsFor, startSectionsFor } from './section-options'
 import styles from './week-sheet.module.css'
 
@@ -24,22 +33,16 @@ const FACT_OPTIONS: { value: ApplicationFact; label: string }[] = [
 ]
 const NOTHING_CHOSEN = 'Choose at least one part to print.'
 const NO_RECORD_CHOSEN = 'Choose at least one record, or untick action summaries.'
+const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
 const SECTIONS_ID = 'sections'
 const RECORDS_ID = 'actionRecords'
 const NOTES_ID = 'actionNotes'
 
-function Row(props: { label: string; children: ReactElement | string }): ReactElement {
-  return (
-    <div className={styles.row}>
-      <span className={styles.label}>{props.label}</span>
-      <span className={styles.value}>{props.children}</span>
-    </div>
-  )
-}
-
 export function WeekSheetScreen(): ReactElement | null {
   const navigate = useNavigate()
   const memory = useMemory()
+  const { session, dispatch } = useSession()
   const held = memory.subject.sheet
   const options = sectionOptionsFor(memory.session)
   const weeksNotice = planWeeksNotice(memory.session)
@@ -65,7 +68,7 @@ export function WeekSheetScreen(): ReactElement | null {
   )
   const [error, setError] = useState('')
   const [recordError, setRecordError] = useState('')
-  const figures = weekSheetFigures(memory.session)
+  const [asked, setAsked] = useState(false)
 
   // Each failed press asks for focus again, so a second press with nothing changed moves focus again.
   const [focusAsk, setFocusAsk] = useState<{ id: string; n: number } | null>(null)
@@ -81,124 +84,202 @@ export function WeekSheetScreen(): ReactElement | null {
       : [],
   )
 
-  if (figures === null) return null
+  const chosen = options.filter((option) => sections.includes(option.value)).map((option) => option.value)
+  const pickedRecords = memory.session.actionRecords.filter((record) => records.includes(record.id))
+  const withActions = chosen.includes('actionSummaries')
 
-  const preview = (): void => {
-    const chosen = options.filter((option) => sections.includes(option.value)).map((option) => option.value)
+  /** The choice for these parts, as the printer gets it. */
+  const optionsFor = (parts: WeekSheetSection[]): WeekSheetOptions => ({
+    sections: parts,
+    applicationFacts: parts.includes('applicationSummary')
+      ? FACT_OPTIONS.filter((option) => facts.includes(option.value)).map((option) => option.value)
+      : [],
+    ...(parts.includes('actionSummaries')
+      ? {
+          actionIds: pickedRecords.map((record) => record.id),
+          noteIds: pickedRecords.filter((record) => record.note !== null && notes.includes(record.id)).map((r) => r.id),
+        }
+      : {}),
+  })
+
+  // The paper beside the ticks. While the action summaries have no record chosen the paper leaves them out, and the
+  // press of Print or Copy by hand says why. The sheet is built from the session as it is now.
+  const live = chosen.filter((value) => value !== 'actionSummaries' || pickedRecords.length > 0)
+  const sheet =
+    live.length === 0 || toReturnValues(session) === null
+      ? null
+      : buildSheet({ kind: 'weekSheet', ref: null, options: optionsFor(live) }, session)
+  // A print from the browser's own menu fixes the plan dates only while there is a sheet on the paper to print.
+  useLockOnPrint(sheet !== null)
+
+  if (toReturnValues(memory.session) === null) return null
+
+  /** The choice to print or copy, or null after saying what is missing. */
+  const ready = (): WeekSheetOptions | null => {
     if (chosen.length === 0) {
       setError(NOTHING_CHOSEN)
       askFocus(SECTIONS_ID)
-      return
+      return null
     }
-    const pickedRecords = memory.session.actionRecords.filter((record) => records.includes(record.id))
-    const withActions = chosen.includes('actionSummaries')
     if (withActions && pickedRecords.length === 0) {
       setRecordError(NO_RECORD_CHOSEN)
       askFocus(RECORDS_ID)
-      return
+      return null
     }
-    const printed: WeekSheetOptions = {
-      sections: chosen,
-      applicationFacts: chosen.includes('applicationSummary')
-        ? FACT_OPTIONS.filter((option) => facts.includes(option.value)).map((option) => option.value)
-        : [],
-      ...(withActions
-        ? {
-            actionIds: pickedRecords.map((record) => record.id),
-            noteIds: pickedRecords
-              .filter((record) => record.note !== null && notes.includes(record.id))
-              .map((r) => r.id),
-          }
-        : {}),
-    }
-    navigate('sheet', { sheet: { kind: 'weekSheet', ref: null, options: printed } })
+    return optionsFor(chosen)
+  }
+
+  const print = (): void => {
+    if (ready() === null) return
+    printSheet({ filled: true, dispatch, print: () => window.print() })
+    setAsked(true)
+  }
+
+  const copyable = sheet !== null && sheet.sections.some((section) => section.copyByHand)
+  const boxed = sheet !== null && sheet.sections.some((section) => section.boxed)
+  const hasPicture = toForecastInput(memory.session) !== null
+  /** Leaving for another screen keeps the ticks in memory, so a way back to this screen finds the boxes as they were. */
+  const leave = (to: ScreenId): void => {
+    navigate(to, { sheet: { kind: 'weekSheet', ref: null, options: optionsFor(chosen) } })
   }
 
   return (
     <>
-      <ScreenHeading>My week sheet</ScreenHeading>
-      <div className={`${surface.card} ${styles.lead}`} data-sheet-lead="">
-        <Row label="Usable total">
-          <ProjectedAmount money={figures.usableTotal} />
-        </Row>
-        <Row label={figures.endLabel}>
-          <ProjectedAmount money={figures.end} />
-        </Row>
-        <Row label="First short day">{figures.firstShort}</Row>
+      <div className="screen-only">
+        <ScreenHeading>My week sheet</ScreenHeading>
+        <p className={styles.lead}>This is what the printer gets.</p>
       </div>
-      <CheckList
-        id={SECTIONS_ID}
-        legend="What prints on my sheet"
-        hint="Leave the return values off a sheet meant for a helper."
-        options={options}
-        values={sections}
-        ruled
-        onChange={(next) => {
-          setSections(next)
-          setError('')
-          if (!next.includes('actionSummaries')) setRecordError('')
-        }}
-        error={error === '' ? undefined : error}
+      <SideGrid
+        placement="left"
+        side={
+          <div className={`screen-only ${styles.side}`} data-sheet-controls="">
+            <CheckList
+              id={SECTIONS_ID}
+              legend="What prints on my sheet"
+              options={options}
+              values={sections}
+              ruled
+              onChange={(next) => {
+                setSections(next)
+                setError('')
+                setAsked(false)
+                if (!next.includes('actionSummaries')) setRecordError('')
+              }}
+              error={error === '' ? undefined : error}
+            />
+            {weeksNotice !== null && sections.includes('costs') ? <p>{weeksNotice}</p> : null}
+            {sections.includes('applicationSummary') ? (
+              <CheckList
+                id="applicationFacts"
+                legend="Which facts print"
+                ruled
+                options={FACT_OPTIONS}
+                values={facts}
+                onChange={setFacts}
+              />
+            ) : null}
+            {sections.includes('actionSummaries') ? (
+              <CheckList
+                id={RECORDS_ID}
+                legend="Which records print"
+                ruled
+                options={memory.session.actionRecords.map((record, index) => ({
+                  value: record.id,
+                  label: `Record ${index + 1}: ${actionLabel(record)}`,
+                }))}
+                values={records}
+                onChange={(next) => {
+                  setRecords(next)
+                  setRecordError('')
+                }}
+                error={recordError === '' ? undefined : recordError}
+              />
+            ) : null}
+            {sections.includes('actionSummaries') && noteOptions.length > 0 ? (
+              <CheckList
+                id={NOTES_ID}
+                legend="Which notes print"
+                ruled
+                hint="A note prints only when ticked here."
+                options={noteOptions}
+                values={notes}
+                onChange={setNotes}
+              />
+            ) : null}
+            <output className={styles.status}>
+              {error === ''
+                ? recordError === ''
+                  ? asked
+                    ? boxed
+                      ? AFTER_PRINT
+                      : AFTER_PRINT_PLAIN
+                    : ''
+                  : recordError
+                : error}
+            </output>
+            <div className={styles.actions}>
+              <button type="button" className={`${controls.primary} ${styles.print}`} onClick={print}>
+                Print this sheet
+              </button>
+              <p className={styles.closing}>
+                Keep the paper and its return values. A website address alone does not bring my work back.
+              </p>
+              {hasPicture ? (
+                <button type="button" className={controls.choice} onClick={() => leave('picture')}>
+                  Back to my money picture
+                </button>
+              ) : null}
+              <button type="button" className={controls.plain} onClick={() => leave('enter')}>
+                Change my money and costs
+              </button>
+              <button
+                type="button"
+                className={controls.plain}
+                onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
+              >
+                Use a blank handwriting sheet
+              </button>
+              <button type="button" className={controls.plain} onClick={() => leave('record')}>
+                Record what happened
+              </button>
+              {copyable ? (
+                <button
+                  type="button"
+                  className={controls.plain}
+                  onClick={() => {
+                    const chosenNow = ready()
+                    if (chosenNow !== null)
+                      navigate('copy', { sheet: { kind: 'weekSheet', ref: null, options: chosenNow } })
+                  }}
+                >
+                  Copy by hand instead
+                </button>
+              ) : null}
+              <button type="button" className={controls.plain} onClick={() => leave('start')}>
+                Back to start
+              </button>
+            </div>
+          </div>
+        }
+        rest={
+          <div className={styles.desk} data-desk="">
+            {sheet === null ? (
+              <div className={`screen-only ${styles.empty}`} aria-hidden="true">
+                {chosen.length === 0 ? NOTHING_CHOSEN : NO_RECORD_CHOSEN}
+              </div>
+            ) : (
+              <div className={styles.paper}>
+                {session.fictional === null ? null : (
+                  <span className={`screen-only ${styles.stamp}`} aria-hidden="true" data-paper-stamp="">
+                    {fictionalTagText(session.fictional)}
+                  </span>
+                )}
+                <SheetView sheet={sheet} />
+              </div>
+            )}
+          </div>
+        }
       />
-      {weeksNotice !== null && sections.includes('costs') ? <p>{weeksNotice}</p> : null}
-      {sections.includes('applicationSummary') ? (
-        <CheckList
-          id="applicationFacts"
-          legend="Which facts print"
-          ruled
-          options={FACT_OPTIONS}
-          values={facts}
-          onChange={setFacts}
-        />
-      ) : null}
-      {sections.includes('actionSummaries') ? (
-        <CheckList
-          id={RECORDS_ID}
-          legend="Which records print"
-          ruled
-          options={memory.session.actionRecords.map((record, index) => ({
-            value: record.id,
-            label: `Record ${index + 1}: ${actionLabel(record)}`,
-          }))}
-          values={records}
-          onChange={(next) => {
-            setRecords(next)
-            setRecordError('')
-          }}
-          error={recordError === '' ? undefined : recordError}
-        />
-      ) : null}
-      {sections.includes('actionSummaries') && noteOptions.length > 0 ? (
-        <CheckList
-          id={NOTES_ID}
-          legend="Which notes print"
-          ruled
-          hint="A note prints only when ticked here."
-          options={noteOptions}
-          values={notes}
-          onChange={setNotes}
-        />
-      ) : null}
-      <output className={styles.status}>{error === '' ? recordError : error}</output>
-      <button type="button" className={controls.primary} onClick={preview}>
-        Preview and print
-      </button>
-      <button
-        type="button"
-        className={`${controls.plain} ${styles.stacked}`}
-        onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
-      >
-        Use a blank handwriting sheet
-      </button>
-      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('record')}>
-        Record what happened
-      </button>
-      <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => navigate('enter')}>
-        Change my money and costs
-      </button>
-      <p className={styles.closing}>
-        Keep the paper and its return values. A website address alone does not bring my work back.
-      </p>
     </>
   )
 }

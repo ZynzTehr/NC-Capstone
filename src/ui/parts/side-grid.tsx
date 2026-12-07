@@ -23,6 +23,9 @@ export function SideGrid(props: {
   side: ReactNode
   rest: ReactNode
   restClassName?: string
+  /** 'left' puts the side first, in a column of 18.75rem, with the rest beside it: the week sheet's ticks beside the
+   *  paper. The side is first in the page too, so page order, screen order and Tab order stay the same. */
+  placement?: 'left'
 }): ReactElement {
   const side = useRef<HTMLDivElement>(null)
   // An element as tall as the window less the side's top and bottom gaps: its height is the room the side has.
@@ -82,7 +85,7 @@ export function SideGrid(props: {
   }, [fits])
 
   return (
-    <div className={grid.grid}>
+    <div className={props.placement === 'left' ? `${grid.grid} ${grid.gridLeft}` : grid.grid}>
       {props.top === undefined ? null : <div className={grid.top}>{props.top}</div>}
       <div ref={side} className={grid.side} data-side-column="" data-sticky={fits ? '' : undefined}>
         <div className={grid.probe} aria-hidden="true">

@@ -40,37 +40,39 @@ export function ZipForm(props: {
         onShow()
       }}
     >
-      <div className={fields.field}>
-        <label htmlFor={BOX} className={fields.label}>
-          {zipFieldLabel}
-        </label>
-        <p id={`${BOX}-hint`} className={fields.hint}>
-          {zipFieldHint}
-        </p>
-        <input
-          id={BOX}
-          type="text"
-          className={`${fields.input} ${styles.zip}`}
-          inputMode="numeric"
-          pattern="[0-9]{5}"
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          value={zip}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(BOX, zipFieldHint, errorText)}
-          onChange={(event) => onType(event.target.value)}
-        />
-        {errorText === undefined ? null : (
-          <p id={`${BOX}-error`} className={fields.error}>
-            {errorText}
+      <div className={styles.zipRow}>
+        <div className={`${fields.field} ${styles.zipField}`}>
+          <label htmlFor={BOX} className={fields.label}>
+            {zipFieldLabel}
+          </label>
+          <input
+            id={BOX}
+            type="text"
+            className={`${fields.input} ${styles.zip}`}
+            inputMode="numeric"
+            pattern="[0-9]{5}"
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            value={zip}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy(BOX, zipFieldHint, errorText)}
+            onChange={(event) => onType(event.target.value)}
+          />
+          <p id={`${BOX}-hint`} className={fields.hint}>
+            {zipFieldHint}
           </p>
-        )}
+          {errorText === undefined ? null : (
+            <p id={`${BOX}-error`} className={fields.error}>
+              {errorText}
+            </p>
+          )}
+        </div>
+        <button type="submit" className={controls.primary}>
+          {zipShowButton}
+        </button>
       </div>
-      <button type="submit" className={controls.primary}>
-        {zipShowButton}
-      </button>
       <div className={`${fields.field} ${styles.listField}`}>
         <label htmlFor={LIST} className={fields.label}>
           {countyListLabel}

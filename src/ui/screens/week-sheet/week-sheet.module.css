@@ -1,32 +1,19 @@
 /* src/ui/screens/week-sheet/week-sheet.module.css */
-/* The three figures at the top, on a plain card (ticket 55, stage E), the money in the serif figures of the picture. */
-.lead {
-  margin: var(--space-4) 0 var(--space-5);
-  padding: var(--space-2) var(--space-4);
-}
+/* My week sheet as one screen in the redesign mockup's look (ticket 56, stage D): the heading and a short lead, then the
+   tick list and the actions in a column of 18.75rem beside the paper on its desk. Below 64em the column comes first and the
+   paper under it, in page order; from 64em the two sit side by side (side-grid.module.css places the wrappers by
+   grid-column and grid-row only). The desk, the paper on it, its shadow, the stamp and the smaller sheet are drawn on
+   screen only: on paper the sheet prints as it did. */
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-2) 0;
-}
-
-.label {
-  flex: 1 1 12rem;
+.side {
   min-width: 0;
-  font-weight: 700;
-  overflow-wrap: anywhere;
 }
 
-.value {
-  flex: 0 1 auto;
-  max-width: 100%;
-  font-weight: 700;
-  text-align: right;
-  overflow-wrap: anywhere;
+.lead {
+  max-width: none;
+  margin: 0 0 var(--space-5);
+  color: var(--muted-ink);
+  font-size: 1.125rem;
 }
 
 /* The polite line announces the error. The error is drawn once, inside the list. */
@@ -39,16 +26,115 @@
   white-space: nowrap;
 }
 
-.closing {
+/* The actions under the ticks: a column with a 12 pixel gap, the first button the width of the column. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
   margin-top: var(--space-5);
+}
+
+.actions > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.actions > button {
+  width: 100%;
+  margin-right: 0;
+}
+
+.closing {
+  margin: 0;
   font-weight: 700;
 }
 
-.row + .row {
-  border-top: var(--edge) solid var(--rule);
+@media screen {
+  .desk {
+    padding: var(--space-2);
+    border-radius: 0.875rem;
+    background: var(--desk);
+  }
+
+  .paper {
+    position: relative;
+    max-width: 47.5rem;
+    margin: 0 auto;
+    padding: var(--space-3);
+    background: var(--sheet-fill);
+    box-shadow: var(--shadow-sheet);
+  }
+
+  /* The sheet's own top margin is the paper's padding here. */
+  .paper > :first-child {
+    margin-top: 0;
+  }
+
+  .empty {
+    margin: 0;
+    padding: var(--space-4);
+    font-weight: 700;
+  }
+
+  /* The stamp: the example's own name in a box, set a little crooked in the paper's top right corner. It is a mark for
+     the screen: the strip above the sheet and the printed line say it is fictional in words, and the stamp is hidden from
+     paper and from assistive technology. */
+  .stamp {
+    display: block;
+    width: fit-content;
+    margin: 0 0 var(--space-2) auto;
+    padding: 0.0625rem 0.5rem;
+    border: var(--edge-field) solid var(--ink);
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+    white-space: nowrap;
+    transform: rotate(-3deg);
+  }
 }
 
-/* A text button on its own line, so the three under Preview and print keep one even column at every width. */
-.stacked {
-  display: flex;
+@media screen and (min-width: 64em) {
+  .desk {
+    padding: 1.625rem;
+  }
+
+  .paper {
+    max-width: calc(49rem + 2 * 2.375rem);
+    padding: 2.125rem 1.25rem;
+  }
+
+  /* From 64em the stamp sits in the paper's top right corner, level with the strip, which is short enough to leave it room. */
+  .stamp {
+    position: absolute;
+    top: 2.125rem;
+    right: 1.25rem;
+    z-index: 1;
+    margin: 0;
+  }
+
+  /* Beside an 18.75rem column the paper is narrower than a whole week of the calendar, so the sheet on it is drawn at
+     two thirds of its size, as the mockup draws a small-type paper beside its controls. Print never matches a screen
+     query and keeps the full size. */
+  .paper > :not(.stamp) {
+    zoom: 0.65;
+  }
+}
+
+/* From 80em the column and the gap leave the paper room for four fifths of the size. The one layout breakpoint of the app
+   is 64em; this second step is the size of a drawing on this screen alone, and the stylesheet is not one that GL13 pins. */
+@media screen and (min-width: 80em) {
+  .paper {
+    padding: 2.125rem 2.375rem;
+  }
+
+  .stamp {
+    right: 2.375rem;
+  }
+
+  .paper > :not(.stamp) {
+    zoom: 0.8;
+  }
 }

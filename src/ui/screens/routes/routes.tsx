@@ -15,23 +15,27 @@ export function Routes(): ReactElement {
     <>
       <ScreenHeading>Choose my assistance route</ScreenHeading>
       <p>{chooserIntro}</p>
-      {choices.map((choice) => (
-        <div key={choice.id} className={`${surface.card} ${styles.block}`}>
-          <button
-            type="button"
-            className={controls.choice}
-            onClick={() => navigate('food', { place: choice.id, county: null })}
-          >
-            {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
-          </button>
-          <p className={styles.tier}>{choice.tierHeading}</p>
-          {choice.lines.map((line) => (
-            <p key={line} className={styles.line}>
-              {line}
-            </p>
-          ))}
-        </div>
-      ))}
+      <ul className={styles.doors}>
+        {choices.map((choice) => (
+          <li key={choice.id} className={`${surface.raised} ${styles.door}`}>
+            <h2 className={styles.doorHeading}>
+              <button
+                type="button"
+                className={styles.doorButton}
+                onClick={() => navigate('food', { place: choice.id, county: null })}
+              >
+                {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
+              </button>
+            </h2>
+            <p className={styles.tier}>{choice.tierHeading}</p>
+            {choice.lines.map((line) => (
+              <p key={line} className={styles.line}>
+                {line}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
       <h2>{releaseCardHeading}</h2>
       <p>{releaseCardLine}</p>
       <button type="button" className={controls.plain} onClick={() => navigate('start')}>

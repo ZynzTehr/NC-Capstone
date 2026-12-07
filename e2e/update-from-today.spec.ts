@@ -180,9 +180,8 @@ async function writePdf(page: Page, path: string): Promise<{ pages: string[]; co
   return { pages: pdfPageTexts(pdf).map(squash), count: total }
 }
 
-/** Presses Preview and print, waits for the sheet and writes its PDF in Chromium. */
+/** Waits for the sheet beside the ticks and writes its PDF in Chromium. */
 async function writeSheet(page: Page, path: string): Promise<{ pages: string[]; count: number } | null> {
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   return writePdf(page, path)
 }

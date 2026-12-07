@@ -1,5 +1,5 @@
 // src/ui/screens/food/county-card.tsx
-import { useId, useState, type ReactElement, type ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import {
   anotherCountyButton,
   applyOnlineHeading,
@@ -8,6 +8,7 @@ import {
   countyViewLines,
   openingNotApplyingLine,
   otherWaysHeading,
+  printRouteCard,
   proofHeading,
   proofSummary,
   type CountyView,
@@ -36,46 +37,51 @@ export function StateNotice(props: { state: RouteView; level: 2 | 3 }): ReactEle
   )
 }
 
-/** A fold the person opens. A button with aria-expanded controls a region that is hidden while it is closed. */
+/** The proof options, a native fold that is closed on arrival. The summary is the serif "Show the options". */
 function ProofFold(props: { county: CountyShown }): ReactElement {
   const { proof } = props.county
-  const [open, setOpen] = useState(false)
-  const regionId = useId()
   return (
     <section>
       <h3 className={styles.part}>{proofHeading}</h3>
-      <button
-        type="button"
-        className={`${controls.plain} ${styles.stacked}`}
-        aria-expanded={open}
-        aria-controls={regionId}
-        onClick={() => setOpen(!open)}
-      >
-        {proofSummary}
-      </button>
-      <div id={regionId} hidden={!open}>
-        {'line' in proof ? (
-          <p>{proof.line}</p>
-        ) : (
-          <>
-            {lines(proof.lines)}
-            {proof.caution === null ? null : <p className={styles.caution}>{proof.caution}</p>}
-            {proof.links.map((link) => (
-              <ExternalLink key={link.id} link={link} variant="plain" />
-            ))}
-          </>
-        )}
-      </div>
+      <details className={styles.fold}>
+        <summary>{proofSummary}</summary>
+        <div className={styles.foldBody}>
+          {'line' in proof ? (
+            <p>{proof.line}</p>
+          ) : (
+            <>
+              {lines(proof.lines)}
+              {proof.caution === null ? null : <p className={styles.caution}>{proof.caution}</p>}
+              {proof.links.map((link) => (
+                <ExternalLink key={link.id} link={link} variant="plain" />
+              ))}
+            </>
+          )}
+        </div>
+      </details>
     </section>
   )
 }
 
+/** A step of the card: a number in an Ink dot, hidden from assistive technology because the headings carry the order. */
+function Stop(props: { number: number; children: ReactNode }): ReactElement {
+  return (
+    <div className={styles.stop}>
+      <span className={styles.dot} aria-hidden="true">
+        {props.number}
+      </span>
+      <div className={styles.stopBody}>{props.children}</div>
+    </div>
+  )
+}
+
+/** A row of the ways to apply: the way in bold and what the county gives for it. */
 function Way(props: { label: string; children: ReactNode }): ReactElement {
   return (
-    <li className={styles.other}>
-      <p className={styles.label}>{props.label}</p>
-      {props.children}
-    </li>
+    <div className={styles.wrow}>
+      <dt>{props.label}</dt>
+      <dd>{props.children}</dd>
+    </div>
   )
 }
 
@@ -83,7 +89,7 @@ function channelOf(state: RouteView, id: string) {
   return 'channels' in state ? (state.channels.find((channel) => channel.id === id) ?? null) : null
 }
 
-/** Items 1 to 4: the online way, the paper and other ways, the proof fold and the read note. */
+/** Steps 1 and 2: the online way and the paper and other ways (a definition list), then the proof fold; and the read note. */
 function Ways(props: { county: CountyShown; state: RouteView }): ReactElement {
   const { county, state } = props
   const online = channelOf(state, 'online')
@@ -91,41 +97,45 @@ function Ways(props: { county: CountyShown; state: RouteView }): ReactElement {
   const line = channelOf(state, 'phone')
   return (
     <>
-      {online === null ? (
-        <StateNotice state={state} level={3} />
-      ) : (
+      <Stop number={1}>
+        {online === null ? (
+          <StateNotice state={state} level={3} />
+        ) : (
+          <section>
+            <h3 className={styles.part}>{applyOnlineHeading}</h3>
+            {lines(online.lines)}
+            <ExternalLink link={online.link} text={online.action} variant="primary" />
+          </section>
+        )}
         <section>
-          <h3 className={styles.part}>{applyOnlineHeading}</h3>
-          {lines(online.lines)}
-          <ExternalLink link={online.link} text={online.action} variant="primary" />
+          <h3 className={styles.part}>{otherWaysHeading}</h3>
+          <dl className={styles.wlist}>
+            {county.rows.map((row) => (
+              <Way key={row.id} label={row.label}>
+                {lines(row.lines)}
+                {row.caution === null ? null : <p className={styles.caution}>{row.caution}</p>}
+                {row.links.map((link) => (
+                  <ExternalLink key={link.id} link={link} variant="plain" />
+                ))}
+              </Way>
+            ))}
+            {form === null ? null : (
+              <Way label={countyViewLines.paperForm}>
+                {lines(form.lines)}
+                <ExternalLink link={form.link} text={form.action} variant="plain" />
+              </Way>
+            )}
+            {line === null ? null : <Way label={countyViewLines.stateLine}>{lines(line.lines)}</Way>}
+          </dl>
+          {county.noDetailsLine === null ? null : <p>{county.noDetailsLine}</p>}
+          <p>{county.more.text}</p>
+          <ExternalLink link={county.more.link} variant="plain" />
         </section>
-      )}
-      <section>
-        <h3 className={styles.part}>{otherWaysHeading}</h3>
-        <ul className={styles.others}>
-          {county.rows.map((row) => (
-            <Way key={row.id} label={row.label}>
-              {lines(row.lines)}
-              {row.caution === null ? null : <p className={styles.caution}>{row.caution}</p>}
-              {row.links.map((link) => (
-                <ExternalLink key={link.id} link={link} variant="plain" />
-              ))}
-            </Way>
-          ))}
-          {form === null ? null : (
-            <Way label={countyViewLines.paperForm}>
-              {lines(form.lines)}
-              <ExternalLink link={form.link} text={form.action} variant="plain" />
-            </Way>
-          )}
-          {line === null ? null : <Way label={countyViewLines.stateLine}>{lines(line.lines)}</Way>}
-        </ul>
-        {county.noDetailsLine === null ? null : <p>{county.noDetailsLine}</p>}
-        <p>{county.more.text}</p>
-        <ExternalLink link={county.more.link} variant="plain" />
-      </section>
-      <ProofFold county={county} />
-      {county.readNote === null ? null : <p>{county.readNote}</p>}
+      </Stop>
+      <Stop number={2}>
+        <ProofFold county={county} />
+      </Stop>
+      {county.readNote === null ? null : <p className={styles.readNote}>{county.readNote}</p>}
     </>
   )
 }
@@ -137,16 +147,19 @@ export function CountyCard(props: {
   state: RouteView
   chip: string | null
   onAnother: () => void
+  onPrint: () => void
 }): ReactElement {
-  const { name, county, state, chip, onAnother } = props
+  const { name, county, state, chip, onAnother, onPrint } = props
   const shown = 'rows' in county ? county : null
   return (
     <section className={`${surface.raised} ${styles.card}`} data-route-card="">
       <div className={styles.cardHead} data-card-head="">
-        <h2 tabIndex={-1} className={styles.cardHeading}>
-          {cardHeading.replaceAll('{name}', name)}
-        </h2>
-        {shown === null ? null : <p className={styles.agency}>{shown.agency}</p>}
+        <div>
+          <h2 tabIndex={-1} className={styles.cardHeading}>
+            {cardHeading.replaceAll('{name}', name)}
+          </h2>
+          {shown === null ? null : <p className={styles.agency}>{shown.agency}</p>}
+        </div>
         {chip === null ? null : <p className={styles.chip}>{chip}</p>}
       </div>
       <div className={styles.cardBody}>
@@ -157,10 +170,17 @@ export function CountyCard(props: {
       <div className={styles.cardFoot} data-card-foot="">
         <p className={styles.checked}>{county.head.checkedLine}</p>
         <p>{openingNotApplyingLine}</p>
-        <p>{countyDecidesLine}</p>
-        <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={onAnother}>
-          {anotherCountyButton}
-        </button>
+        <p>
+          <strong>{countyDecidesLine}</strong>
+        </p>
+        <div className={styles.footRow}>
+          <button type="button" className={controls.choice} onClick={onPrint}>
+            {printRouteCard}
+          </button>
+          <button type="button" className={controls.plain} onClick={onAnother}>
+            {anotherCountyButton}
+          </button>
+        </div>
       </div>
     </section>
   )

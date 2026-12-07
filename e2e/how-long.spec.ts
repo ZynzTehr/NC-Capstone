@@ -83,7 +83,6 @@ async function typeUnknownCard(page: Page, costs: CostSpec[]): Promise<void> {
 async function sheetRow(page: Page) {
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')
   return { gap, row: gap.getByText(HEADING, { exact: true }).locator('xpath=ancestor::tr[1]') }
@@ -137,7 +136,6 @@ test('L4 the sheet prints the same sentence, the rows, the carried block and the
   await typeFood(page, '300')
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')
   const how = gap.getByText(HEADING, { exact: true }).locator('xpath=ancestor::tr[1]')
@@ -145,7 +143,7 @@ test('L4 the sheet prints the same sentence, the rows, the carried block and the
   await expect(gap.getByText('Daily costs carried past the plan end', { exact: true })).toBeVisible()
   await expect(gap).toContainText('$10, each day through Sat May 29, 2027')
   await expect(gap.getByText(COUNTING, { exact: true })).toBeVisible()
-  await a11y.check('sheet/filled')
+  await a11y.check('week-sheet/filled')
   if (page.context().browser()?.browserType().name() === 'chromium') {
     const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
     const path = 'artifacts/how-long/l4-beyond-plan.pdf'
@@ -250,10 +248,9 @@ test('L10 cash runs short first: the lead says so, and the section gives the ans
   await a11y.check('picture/filled')
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(V6)
-  await a11y.check('sheet/filled')
+  await a11y.check('week-sheet/filled')
 })
 
 test('L11 the tick is a checkbox beside the date field, and ticking it hides the field', async ({ page, a11y }) => {
@@ -347,7 +344,7 @@ test('EU14 partial with no cost listed: the note, its line, then the no-costs se
   await expect(row).toContainText(`${PARTIAL} (${CARD_LINE}) ${NO_COSTS}`)
   await expect(gap.getByText('Daily costs carried past the plan end', { exact: true })).toHaveCount(0)
   await expect(gap.getByText(COUNTING, { exact: true })).toHaveCount(0)
-  await a11y.check('sheet/partial')
+  await a11y.check('week-sheet/partial')
 })
 
 test('EU15 partial and short after the plan: the note opens the section and the sheet row', async ({ page, a11y }) => {

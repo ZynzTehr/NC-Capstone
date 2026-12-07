@@ -11,7 +11,11 @@ import styles from './external-link.module.css'
 const PRINT_FIRST = 'Print or copy my work first'
 
 /** The only place an outside address becomes a link. It takes a link object from the register and nothing else. */
-export function ExternalLink(props: { link: OfficialLink; text?: string; variant: 'primary' | 'plain' }): ReactElement {
+export function ExternalLink(props: {
+  link: OfficialLink
+  text?: string
+  variant: 'primary' | 'plain' | 'ghost'
+}): ReactElement {
   const { link, text, variant } = props
   const navigate = useNavigate()
   const { session } = useSession()
@@ -34,7 +38,7 @@ export function ExternalLink(props: { link: OfficialLink; text?: string; variant
         </>
       ) : null}
       <a
-        className={variant === 'primary' ? controls.primary : controls.plain}
+        className={variant === 'primary' ? controls.primary : variant === 'ghost' ? controls.choice : controls.plain}
         href={link.url}
         target="_blank"
         rel="noopener noreferrer"

@@ -55,11 +55,11 @@ test('FR1 at 1280 the name, the screen and the foot start at x=72, in a 1136 pix
 })
 
 test('FR2 a one-column screen keeps its boxes at 36rem, left aligned at the frame edge', async ({ page, a11y }) => {
-  a11y.notApplicable('FR2 measures positions; About is checked by its own suite')
+  a11y.notApplicable('FR2 measures positions; the examples screen is checked by its own suite')
   await page.setViewportSize(DESKTOP)
   await openStart(page)
-  await foot(page).getByRole('button', { name: 'About and limits', exact: true }).click()
-  await expect(heading(page, 'About and limits')).toBeFocused()
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await expect(heading(page, 'Try a fictional example')).toBeFocused()
   const main = await boxOf(page.locator('main'))
   const logo = await boxOf(page.locator('header svg'))
   expect(main.x).toBeCloseTo(72, 0)

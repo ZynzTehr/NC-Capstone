@@ -4,14 +4,19 @@ import { timingRequestWords } from '../../../packages/content/index'
 import { calendarGrid, toForecastInput, type Session } from '../../../packages/domain'
 import { hasRequest, type WeekSheetSection } from '../../../packages/sheets/index'
 
-export type SectionOption = { value: WeekSheetSection; label: string }
+/** `description` is the line under a box's title: it says what the box prints, and it is not part of the box's name. */
+export type SectionOption = { value: WeekSheetSection; label: string; description?: string }
 
 export const SECTION_OPTIONS: SectionOption[] = [
-  { value: 'balances', label: 'Assets' },
-  { value: 'costs', label: 'Costs and the calendar' },
+  { value: 'balances', label: 'Assets', description: 'Counted money, and the day it was counted.' },
+  { value: 'costs', label: 'Costs and the calendar', description: 'Each day, with a line to write the real figure.' },
   { value: 'firstGap', label: 'First gap and payment restrictions' },
-  { value: 'returnBlock', label: 'Return values, to continue on the website' },
-  { value: 'handwriting', label: 'Handwriting space' },
+  {
+    value: 'returnBlock',
+    label: 'Return values, to continue on the website',
+    description: 'Leave the return values off a sheet meant for a helper.',
+  },
+  { value: 'handwriting', label: 'Handwriting space', description: 'Ruled lines for notes.' },
   { value: 'applicationSummary', label: 'Facts for an official application (money on hand, not income)' },
 ]
 export const START_SECTIONS: WeekSheetSection[] = ['balances', 'costs', 'firstGap', 'returnBlock', 'handwriting']

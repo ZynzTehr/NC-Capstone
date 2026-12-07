@@ -1,0 +1,65 @@
+/* src/ui/screens/food/food-now.module.css */
+/* The food-before-benefits box: an ink card with a 24 pixel heading, the text, the address written out in small soft type,
+   and the link under them. From 64em the text and the link are two columns, the link at the right. */
+.box {
+  margin: var(--space-6) 0 var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+}
+
+.text {
+  min-width: 0;
+}
+
+.text h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.text p {
+  margin: 0;
+}
+
+.text p + p {
+  margin-top: var(--space-1);
+}
+
+.text .address {
+  margin-top: var(--space-2);
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  min-width: 0;
+}
+
+.link > :is(p, a) {
+  max-width: 100%;
+}
+
+/* The line before the link and the "Link not working?" line keep their own spacing. */
+.link > p:first-child {
+  margin-top: var(--space-3);
+}
+
+@media screen and (min-width: 64em) {
+  .box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    align-items: center;
+    gap: var(--space-4) 2.5rem;
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .link {
+    justify-self: end;
+    width: 100%;
+  }
+
+  .link > a {
+    margin-top: 0;
+  }
+}

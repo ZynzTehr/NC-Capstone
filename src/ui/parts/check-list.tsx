@@ -7,7 +7,7 @@ export type CheckListProps = {
   id: string
   legend: string
   hint?: string
-  options: { value: string; label: string }[]
+  options: { value: string; label: string; description?: string }[]
   values: string[]
   onChange: (values: string[]) => void
   error?: string
@@ -30,20 +30,46 @@ export function CheckList(props: CheckListProps): ReactElement {
       aria-describedby={describedBy(id, hint, error)}
     >
       <legend className={styles.legend}>{legend}</legend>
-      {options.map((option) => (
-        <label key={option.value} className={ruled ? `${styles.option} ${styles.ruledRow}` : styles.option}>
+      {options.map((option) => {
+        const boxId = `${id}-${option.value}`
+        const descriptionId = `${boxId}-description`
+        const described = [
+          ...(option.description === undefined ? [] : [descriptionId]),
+          ...(error === undefined ? [] : [describedBy(id, hint, error) ?? '']),
+        ].join(' ')
+        const box = (
           <input
+            id={boxId}
             type="checkbox"
             className={styles.box}
             name={id}
             value={option.value}
-            aria-describedby={error === undefined ? undefined : describedBy(id, hint, error)}
+            aria-describedby={described === '' ? undefined : described}
             checked={values.includes(option.value)}
             onChange={(event) => toggle(option.value, event.currentTarget.checked)}
           />
-          {option.label}
-        </label>
-      ))}
+        )
+        // A row with a description keeps the description outside the label, so it describes the box and is not part of
+        // its name. The label still names the box, and a press on the title still ticks it.
+        return ruled ? (
+          <div key={option.value} className={styles.tick}>
+            {box}
+            <label htmlFor={boxId} className={styles.tickTitle}>
+              {option.label}
+            </label>
+            {option.description === undefined ? null : (
+              <small id={descriptionId} className={styles.tickDescription}>
+                {option.description}
+              </small>
+            )}
+          </div>
+        ) : (
+          <label key={option.value} className={styles.option}>
+            {box}
+            {option.label}
+          </label>
+        )
+      })}
       {hint === undefined ? null : (
         <p id={`${id}-hint`} className={styles.hint}>
           {hint}

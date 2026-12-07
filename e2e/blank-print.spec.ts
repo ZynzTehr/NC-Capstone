@@ -320,8 +320,7 @@ test('EU22 a blank week sheet preview gains no way back, with or without work in
   // A filled week sheet is held, then the blank sheet takes its place from the foot of the same screen.
   await page.goBack()
   await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
-  await page.getByRole('button', { name: 'Preview and print', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Change what prints', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
   await page.locator('footer').getByRole('button', { name: 'Blank sheet to print' }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   await expectNoWayBack()

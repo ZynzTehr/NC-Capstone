@@ -401,7 +401,6 @@ test('RR1 the rent line stays on this screen: the week sheet and the printed pag
   await page.emulateMedia({ media: 'screen' })
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await press(page, 'Preview and print')
   await expect(page.locator('[data-sheet-strip]')).toBeVisible()
   expect(await page.locator('body').innerText()).not.toContain('Your rent of')
   expect(await page.locator('body').innerText()).not.toContain('Counties can give help')
