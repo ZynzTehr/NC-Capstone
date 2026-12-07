@@ -1,7 +1,7 @@
 import { addDays, isLocalDate } from './dates'
 import { monthlyDates, monthlyFirstFits, monthlyOn } from './monthly'
 import { dayOf, isPlanLength } from './plan-window'
-import { danaExampleSession, reneeExampleSession } from './fixtures'
+import { exampleSessions } from './fixtures'
 import { emptySession } from './session'
 import { assertNever } from './assert-never'
 import { dropForbidden, onceOccurrences } from './return-update'
@@ -661,7 +661,7 @@ function run(session: Session, command: Command): { session: Session; createdId:
     }
     case 'loadExample':
       return {
-        session: deepCopy(command.example === 'dana' ? danaExampleSession : reneeExampleSession),
+        session: deepCopy(exampleSessions[command.example]),
         createdId: null,
       }
     case 'clear':

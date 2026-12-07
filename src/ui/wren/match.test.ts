@@ -11,6 +11,14 @@ const entryOf = (typed: string, screen: WrenScreen): string | null => {
 }
 
 describe('the matcher', () => {
+  test('MT0 each of the eight example people is found by name, plain or as a possessive, on Start and on Examples (ticket 63, X14)', () => {
+    for (const name of ['Dana', 'Renee', 'Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus']) {
+      for (const screen of ['start', 'examples'] as const) {
+        expect(entryOf(`Who is ${name}?`, screen), `${name} on ${screen}`).toBe('W09')
+        expect(entryOf(`Whose is ${name}'s`, screen), `${name}'s on ${screen}`).toBe('W09')
+      }
+    }
+  })
   test('MT1 what is day 1 on enter is W13', () => {
     expect(entryOf('what is day 1', 'enter')).toBe('W13')
   })

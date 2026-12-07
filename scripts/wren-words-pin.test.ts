@@ -33,8 +33,11 @@ const TICKET = '.scratch/first-build/issues/58-wren-helper.md'
 const text = readFileSync(TICKET, 'utf8')
 const strings = text.slice(text.indexOf('\n## Strings'), text.indexOf('\n### Answers'))
 
-/** Keywords the builder added to an entry beyond the ticket's Asked as column, each so the entry's own chip finds it. */
+/** Keywords the builder added to an entry beyond the ticket's Asked as column, each so the entry's own chip finds it. The
+ *  possessives "renee's", "tomas's" and "gus's" are there because the matcher cuts an ending only from a word of five letters
+ *  or more, and a cut possessive of those three names does not meet the name. */
 const ADDED: Record<string, string[]> = {
+  W09: ["renee's", "tomas's", "gus's"],
   W10: ['blank week sheet'],
   W29: ['total'],
   W34: ['print a sheet'],

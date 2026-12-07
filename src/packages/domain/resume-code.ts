@@ -8,7 +8,7 @@
 // words. The last line holds the rest and may be shorter, 1 to 5 data words. The data bits run on across the data words of all
 // the lines, most significant bit first:
 //   word 1:   version (4 bits) and D (6 bits). D of 63 means "63 or more": the next 8 bits are D - 63.
-//   then:     the fictional mark (2 bits), the values (see `writeValues`), then zero bits to the end of the data words.
+//   then:     the fictional mark (4 bits: 0 none, 1 to 8 the example people), the values (see `writeValues`), then zero bits to the end of the data words.
 // D is the fewest data words that hold the bits, and never less than 5, so the first line is always whole and word 1 never
 // changes what the first line is. The padding is fewer than 10 bits and every one is zero when read.
 // The check word of line k is (3a + 5b + 7c + 9d + 11e + 9k, plus 13D for lines 2 and on) mod 1024 over the line's data words.
@@ -67,7 +67,19 @@ export type ResumeCode = { ok: true; words: string[]; lines: string[][] } | { ok
 
 // ---------------------------------------------------------------- the frozen tables
 
-const FICTIONAL: readonly (ExampleId | null)[] = [null, 'dana', 'renee']
+/** The fictional mark, 4 bits: 0 none, then the eight example people in the order of the Examples screen. 9 to 15 are not read. */
+const FICTIONAL: readonly (ExampleId | null)[] = [
+  null,
+  'dana',
+  'renee',
+  'alma',
+  'tomas',
+  'wendell',
+  'noor',
+  'lena',
+  'gus',
+]
+const FICTIONAL_BITS = 4
 const ASSIGNED: readonly AssignedPocket[] = ['cash', 'card', 'bank', 'unassigned']
 const COST_KINDS: readonly CostKind[] = [
   'everyday',
@@ -747,7 +759,7 @@ function nearBitsOf(planLength: number): number {
 
 function writeValues(w: Writer, values: ReturnValues, fictional: ExampleId | null): void {
   w.section('mark')
-  writeEnum(w, FICTIONAL, fictional, 2)
+  writeEnum(w, FICTIONAL, fictional, FICTIONAL_BITS)
   w.section('planStart+length')
   const first = values.planStart
   w.write(longDay(first), 13)
@@ -799,7 +811,7 @@ function writeValues(w: Writer, values: ReturnValues, fictional: ExampleId | nul
 
 /** What is left after the values is the zero padding: fewer than a data word of bits, and every one zero. */
 function readValues(r: Reader): { values: ReturnValues; fictional: ExampleId | null } {
-  const fictional = readEnum(r, FICTIONAL, 2)
+  const fictional = readEnum(r, FICTIONAL, FICTIONAL_BITS)
   const planStart = addDays(EPOCH, r.read(13))
   const planLength = r.flag() ? r.read(8) + 1 : USUAL_LENGTH
   const c: Ctx = { first: planStart, near: nearBitsOf(planLength) }

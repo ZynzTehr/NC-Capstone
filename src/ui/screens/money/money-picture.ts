@@ -36,8 +36,8 @@ import {
   timingStatusWords,
   toForecastInput,
   assignedWords,
-  danaExampleSession,
-  reneeExampleSession,
+  exampleSessions,
+  type ExampleId,
   bankAccountLine,
   bankLinesOf,
   cardAccessWords,
@@ -255,6 +255,18 @@ const DANA_NOTE =
   'Fictional example, counted after a made-up $100 cash withdrawal with a $2 fee. This is not a fee schedule. Real fees depend on the actual card agreement.'
 const RENEE_NOTE =
   'Fictional example. It assumes the card minimum can be paid from cash with no added fee. A real issuer may not accept cash.'
+const EXAMPLE_NOTES: Record<ExampleId, string> = {
+  dana: DANA_NOTE,
+  renee: RENEE_NOTE,
+  alma: 'Fictional example. The made-up job pay is only expected, so no figure counts it. The green circle marks the day the money would be back on track if it arrives. Real pay can come late or be a different amount.',
+  tomas:
+    'Fictional example. Several made-up costs fall on the same day, so that day lists each one. The family contribution is one he chooses to make and could ask to split. Nothing here says anyone would agree.',
+  wendell:
+    'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure, and pay by direct deposit is expected, not counted. Real deposits can arrive on another day.',
+  noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
+  lena: 'Fictional example. A made-up $90 cash withdrawal with a $2 fee comes after the money was counted, so only the fee is lost. Cash can run short before the total does. This is not a fee schedule. Real fees depend on the actual card agreement.',
+  gus: 'Fictional example. Some answers are missing, so the figures say what they leave out. Entering the missing amounts fills them in.',
+}
 
 function dateText(plan: PlanWindow, value: DateValue): string {
   return value.kind === 'known' ? dayLabel(plan, value.date) : "I don't know"
@@ -349,9 +361,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 function notePart(session: Session): string | null {
   // Printing a sheet locks Day 1, which changes no figure, so the lock is not an edit.
   const unlocked: Session = { ...session, dayOneLocked: false, planLengthUnsure: false }
-  if (session.fictional === 'dana') return sameValue(unlocked, danaExampleSession) ? DANA_NOTE : null
-  if (session.fictional === 'renee') return sameValue(unlocked, reneeExampleSession) ? RENEE_NOTE : null
-  return null
+  if (session.fictional === null) return null
+  return sameValue(unlocked, exampleSessions[session.fictional]) ? EXAMPLE_NOTES[session.fictional] : null
 }
 
 /** The calendar's lines, then any line a day panel's money lines carry that the calendar's do not, each once. */

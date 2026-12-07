@@ -4,9 +4,12 @@ import type {
   Cents,
   DateValue,
   DatedCost,
+  ExampleId,
   ForecastInput,
+  IncomeExpectation,
   Installment,
   LocalDate,
+  MoneySnapshot,
   Session,
   TimingStatus,
 } from './types'
@@ -317,4 +320,153 @@ export const danaDay7MidSession: Session = {
   ...danaAgreed37Session,
   snapshot: day7Snapshot(3600),
   costs: [{ ...food, paid: ['2026-12-07'] }, bus, { ...contact, paid: ['2026-12-01'] }, contributionPaid],
+}
+
+// ----- The made-up cast for demonstrations (scratch build). Day 1 is Tue 2026-12-01, as for Dana and Renee. -----
+
+const cashCost = (
+  id: string,
+  label: string,
+  cents: Cents,
+  schedule: DatedCost['schedule'],
+  extra: Partial<DatedCost> = {},
+): DatedCost => ({
+  id,
+  label,
+  amount: known(cents),
+  schedule,
+  permitted: 'cash',
+  assigned: 'cash',
+  kind: 'everyday',
+  issuer: 'notApplicable',
+  paid: [],
+  ...extra,
+})
+const oneDay = (date: LocalDate): DatedCost['schedule'] => ({ kind: 'once', on: on(date) })
+const noCardFunds = { amount: { kind: 'notApplicable' }, access: 'unknown' } as const
+const countThe = (cash: Cents, card: MoneySnapshot['card'], bank?: MoneySnapshot['bank']): MoneySnapshot => ({
+  asOf: START,
+  time: null,
+  cash: known(cash),
+  card,
+  ...(bank === undefined ? {} : { bank }),
+})
+const cashPay = (
+  cents: Cents | null,
+  expected: LocalDate,
+  extra: Partial<IncomeExpectation> = {},
+): IncomeExpectation => ({
+  amount: cents === null ? { kind: 'unknown' } : known(cents),
+  expectedOn: on(expected),
+  usableOn: on(expected),
+  method: 'cash',
+  confirmed: 'yes',
+  ...extra,
+})
+
+/** Alma: $80 cash, no card. A $150 job pay is expected on Day 10, three days after the money runs short on Day 7. */
+export const almaExampleSession: Session = {
+  ...base,
+  fictional: 'alma',
+  snapshot: countThe(8000, noCardFunds),
+  costs: [cashCost('c1', 'Food', 800, throughPlanEnd(START)), cashCost('c2', 'Phone', 3000, oneDay('2026-12-04'))],
+  income: cashPay(15000, '2026-12-10'),
+  nextId: 3,
+}
+
+/** Tomas: $180 cash, no card. Three one-off costs on Day 5 and two on Day 9, one of them a family payment he can ask to split. */
+export const tomasExampleSession: Session = {
+  ...base,
+  fictional: 'tomas',
+  snapshot: countThe(18000, noCardFunds),
+  costs: [
+    cashCost('c1', 'Food', 600, throughPlanEnd(START)),
+    cashCost('c2', 'Phone', 2500, oneDay('2026-12-05')),
+    cashCost('c3', 'Bus', 2000, oneDay('2026-12-05')),
+    cashCost('c4', 'Contact', 1500, oneDay('2026-12-05')),
+    cashCost('c5', 'Essentials', 1200, oneDay('2026-12-09')),
+    cashCost('c6', 'Family contribution', 4000, oneDay('2026-12-09'), { kind: 'voluntaryHousehold' }),
+  ],
+  nextId: 7,
+}
+
+/** Wendell: no cash, $200 in a checking account he counts and $300 in savings he does not. Weekly pay by direct deposit. */
+export const wendellExampleSession: Session = {
+  ...base,
+  fictional: 'wendell',
+  snapshot: countThe(0, noCardFunds, {
+    checking: { amount: known(20000), counted: true },
+    savings: { amount: known(30000), counted: false },
+  }),
+  costs: [
+    cashCost('c1', 'Food', 1200, throughPlanEnd(START), { permitted: 'bank', assigned: 'bank' }),
+    cashCost('c2', 'Bus', 9000, oneDay('2026-12-06'), { permitted: 'bank', assigned: 'bank' }),
+  ],
+  income: cashPay(12000, '2026-12-04', { method: 'directDeposit', repeats: 'weekly' }),
+  nextId: 3,
+}
+
+/** Noor: a 45 day plan with $650 cash and no card. Monthly phone and rent that carry on past the plan end. */
+export const noorExampleSession: Session = {
+  ...base,
+  fictional: 'noor',
+  plan: { start: START, lengthDays: 45 },
+  snapshot: countThe(65000, noCardFunds),
+  costs: [
+    cashCost('c1', 'Food', 600, throughPlanEnd(START)),
+    cashCost('c2', 'Phone', 3000, { kind: 'monthly', dayOfMonth: 10, first: '2026-12-10' }),
+    cashCost(
+      'c3',
+      'Rent or housing',
+      30000,
+      { kind: 'monthly', dayOfMonth: 20, first: '2026-12-20' },
+      { kind: 'otherBill' },
+    ),
+  ],
+  nextId: 4,
+}
+
+/** Lena: $30 cash and $140 on a release card. She takes $90 out on Day 2 and pays a $2 fee. */
+export const lenaExampleSession: Session = {
+  ...base,
+  fictional: 'lena',
+  snapshot: countThe(3000, { amount: known(14000), access: 'available' }),
+  costs: [
+    cashCost('c2', 'Food', 1200, throughPlanEnd(START)),
+    cashCost('c3', 'Phone', 2500, oneDay('2026-12-09'), { permitted: 'card', assigned: 'card' }),
+  ],
+  withdrawals: [{ id: 'w1', on: '2026-12-02', cashReceived: 9000, fee: known(200), reflected: false }],
+  nextId: 4,
+}
+
+/** Gus: some answers are missing (card access, a phone amount, a cost's date, the pay amount) and a rent is due on Day 28. */
+export const gusExampleSession: Session = {
+  ...base,
+  fictional: 'gus',
+  snapshot: countThe(6000, { amount: known(4000), access: 'unknown' }),
+  costs: [
+    cashCost('c1', 'Food', 500, throughPlanEnd(START)),
+    { ...cashCost('c2', 'Phone', 0, oneDay('2026-12-06')), amount: { kind: 'unknown' } },
+    cashCost('c3', 'Contact', 1500, { kind: 'once', on: { kind: 'unknown' } }),
+    cashCost(
+      'c4',
+      'Rent or housing',
+      35000,
+      { kind: 'monthly', dayOfMonth: 28, first: '2026-12-28' },
+      { kind: 'otherBill' },
+    ),
+  ],
+  income: cashPay(null, '2026-12-13'),
+  nextId: 5,
+}
+
+export const exampleSessions: Record<ExampleId, Session> = {
+  dana: danaExampleSession,
+  renee: reneeExampleSession,
+  alma: almaExampleSession,
+  tomas: tomasExampleSession,
+  wendell: wendellExampleSession,
+  noor: noorExampleSession,
+  lena: lenaExampleSession,
+  gus: gusExampleSession,
 }

@@ -549,9 +549,9 @@ test.describe('a control that takes focus is not left under the dock', () => {
         await press(page, 'Continue my work')
         await expect(heading(page, 'Continue my work')).toBeFocused()
         const words = [
-          'basalt dogwood journal amber hallway bassoon',
-          'croquet shiny liin tonic dustpan fern',
-          'fancy lagoon foyer tabby bunting wetland',
+          'basalt balloon oregano lodge bloom kale',
+          'aviary juniper brusk croquet banana curious',
+          'barley oxbow bayou cradle marigold towpath',
         ]
         await page.getByLabel('My words', { exact: true }).fill(words.join('\n'))
         await press(page, 'Read my code')

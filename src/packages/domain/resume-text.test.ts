@@ -1,6 +1,6 @@
 // Unit suite resume-text: rows RP1 to RP13 of ticket 60, and the chips of decision 9. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaExampleSession, reneeExampleSession } from './fixtures'
+import { danaExampleSession, noorExampleSession, reneeExampleSession } from './fixtures'
 import {
   checkWordOf,
   dataWordsOf,
@@ -30,6 +30,8 @@ const other = (word: string | undefined, by: number): string =>
   RESUME_WORDS[(RESUME_WORDS.indexOf(word ?? '') + by) % 1024] ?? ''
 const dana = wordsOf(danaExampleSession, 'dana')
 const renee = wordsOf(reneeExampleSession, 'renee')
+/** A code whose last line is short by one word (five): since the mark became 4 bits Renee's is two whole lines. */
+const noor = wordsOf(noorExampleSession, 'noor')
 const danaValues: ReturnValues | null = toReturnValues(danaExampleSession)
 const lineText = (words: readonly string[], join = ' '): string[] => {
   const lines: string[] = []
@@ -283,46 +285,48 @@ describe('the chips and the messages', () => {
     expect(short.chips.at(-1)).toEqual({ line: 3, state: 'short', have: 5, need: 6 })
   })
 
-  test("Renee's last line has five words, so it is short at four and a sixth word is one too many", () => {
-    expect(renee).toHaveLength(11)
-    const four = analyse(renee.slice(0, 10).join(' '))
-    expect(four.outcome).toEqual({ kind: 'shortLine', line: 2, have: 4, need: 5 })
+  test("Noor's last line has five words, so it is short at four and a sixth word is one too many", () => {
+    expect(noor).toHaveLength(17)
+    const four = analyse(noor.slice(0, 16).join(' '))
+    expect(four.outcome).toEqual({ kind: 'shortLine', line: 3, have: 4, need: 5 })
     expect(four.chips).toEqual([
       { line: 1, state: 'matches', have: 6, need: 6 },
-      { line: 2, state: 'short', have: 4, need: 5 },
+      { line: 2, state: 'matches', have: 6, need: 6 },
+      { line: 3, state: 'short', have: 4, need: 5 },
     ])
-    const whole = analyse(renee.join(' '))
+    const whole = analyse(noor.join(' '))
     expect(whole.chips).toEqual([
       { line: 1, state: 'matches', have: 6, need: 6 },
-      { line: 2, state: 'matches', have: 5, need: 5 },
+      { line: 2, state: 'matches', have: 6, need: 6 },
+      { line: 3, state: 'matches', have: 5, need: 5 },
     ])
-    const extra = analyse([...renee, RESUME_WORDS[0] ?? ''].join(' '))
-    expect(extra.outcome).toEqual({ kind: 'more', total: 2 })
-    expect(extra.chips.at(-1)).toEqual({ line: 2, state: 'matches', have: 6, need: 5 })
+    const extra = analyse([...noor, RESUME_WORDS[0] ?? ''].join(' '))
+    expect(extra.outcome).toEqual({ kind: 'more', total: 3 })
+    expect(extra.chips.at(-1)).toEqual({ line: 3, state: 'matches', have: 6, need: 5 })
   })
 
-  test("Renee's whole short last line is never called short while line 1 does not check (it is open)", () => {
+  test("Noor's whole short last line is never called short while line 1 does not check (it is open)", () => {
     const cases: [string, string[]][] = [
-      ['a word not on the list in line 1', renee.map((word, at) => (at === 2 ? `${word}x` : word))],
-      ['another listed word in line 1', renee.map((word, at) => (at === 2 ? other(word, 7) : word))],
-      ['another listed word as the header', renee.map((word, at) => (at === 0 ? other(word, 3) : word))],
+      ['a word not on the list in line 1', noor.map((word, at) => (at === 2 ? `${word}x` : word))],
+      ['another listed word in line 1', noor.map((word, at) => (at === 2 ? other(word, 7) : word))],
+      ['another listed word as the header', noor.map((word, at) => (at === 0 ? other(word, 3) : word))],
     ]
     for (const [name, words] of cases) {
       const found = analyse(words.join(' '))
       const last = found.chips.at(-1)
-      expect(last, name).toEqual({ line: 2, state: 'open', have: 5, need: 6 })
+      expect(last, name).toEqual({ line: 3, state: 'open', have: 5, need: 6 })
       expect(found.chips[0]?.state, name).not.toBe('matches')
     }
-    const first = analyse(renee.map((word, at) => (at === 2 ? other(word, 7) : word)).join(' '))
+    const first = analyse(noor.map((word, at) => (at === 2 ? other(word, 7) : word)).join(' '))
     expect(first.outcome).toEqual({ kind: 'firstLine' })
     const short = analyse(
-      renee
-        .slice(0, 9)
+      noor
+        .slice(0, 15)
         .map((word, at) => (at === 2 ? other(word, 7) : word))
         .join(' '),
     )
     expect(short.chips.at(-1)?.state).toBe('open')
-    expect(analyse(renee.slice(0, 4).join(' ')).chips).toEqual([{ line: 1, state: 'short', have: 4, need: 6 }])
+    expect(analyse(noor.slice(0, 4).join(' ')).chips).toEqual([{ line: 1, state: 'short', have: 4, need: 6 }])
   })
 
   test('a long code: every chip matches, the last line is short at its own size, and a missing middle line is found', () => {

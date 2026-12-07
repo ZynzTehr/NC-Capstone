@@ -693,14 +693,14 @@ describe('the codec', () => {
     }
   })
 
-  test('RC16: Dana is 18 words in 3 lines, Renee 11 in 2, and the heavy plan 58 in 10', () => {
+  test('RC16: Dana is 18 words in 3 lines, Renee 12 in 2, and the heavy plan 58 in 10', () => {
     const dana = wordsOf(danaValues, 'dana')
     const renee = wordsOf(reneeValues, 'renee')
     const heavyWords = wordsOf(heavy(), null)
     expect(Math.ceil(dana.length / WORDS_PER_LINE)).toBe(3)
     expect(Math.ceil(renee.length / WORDS_PER_LINE)).toBe(2)
     expect(Math.ceil(heavyWords.length / WORDS_PER_LINE)).toBe(10)
-    expect([dana.length, renee.length, heavyWords.length]).toEqual([18, 11, 58])
+    expect([dana.length, renee.length, heavyWords.length]).toEqual([18, 12, 58])
   })
 
   test('RC17: 2,000 generated values each decode equal to themselves', () => {
@@ -729,9 +729,9 @@ describe('the codec', () => {
   })
 
   test("RC18: Dana's and Renee's golden codes are pinned as literal words", () => {
-    // Re-pinned once, on 2026-12-07, when the owner chose the shorter code (option C): the 36-word form of version 1 was never
-    // deployed and no reader of it is kept. The word list and its hash (RW4) are unchanged. These literals are never
-    // regenerated after this.
+    // Re-pinned on 2026-12-07 when the owner chose the shorter code (option C), and once more the same day when the fictional
+    // mark widened from 2 bits to 4 for the six new example people (ticket 63): version 1 was never deployed and no reader of
+    // an earlier form is kept. The word list and its hash (RW4) are unchanged. These literals are never regenerated after this.
     const dana = GOLDEN_DANA.split(' ')
     const renee = GOLDEN_RENEE.split(' ')
     const readDana = readOk(dana)
@@ -744,9 +744,10 @@ describe('the codec', () => {
     expect(wordsOf(reneeValues, 'renee')).toEqual(renee)
   })
 
-  test('RC19: a padding bit that is 1 and a fictional mark of 3 both read as unreadable, with no values', () => {
-    const body = resumeBody(danaValues, 'dana') ?? []
-    const words = wordsOf(danaValues, 'dana')
+  test('RC19: a padding bit that is 1 and a fictional mark of 9 to 15 all read as unreadable, with no values', () => {
+    // Renee's code, not Dana's: with the 4-bit mark Dana's values fill her 13 data words with no padding bit left.
+    const body = resumeBody(reneeValues, 'renee') ?? []
+    const words = wordsOf(reneeValues, 'renee')
     const stream = resumeStream(words)
     const paddingAt = 10 + body.length
     expect(stream.length - paddingAt).toBeGreaterThan(0)
@@ -754,10 +755,25 @@ describe('the codec', () => {
     flipped[paddingAt] = 1
     const padded = decodeResume(wordsOfStream(flipped))
     expect(padded).toEqual({ ok: false, reason: 'unreadable' })
-    const marked = [...stream]
-    marked[10] = 1
-    marked[11] = 1
-    expect(decodeResume(wordsOfStream(marked))).toEqual({ ok: false, reason: 'unreadable' })
+    // The mark is 4 bits, right after word 1's 10 bits of header. 0 is none and 1 to 8 are the eight example people.
+    for (let mark = 9; mark <= 15; mark++) {
+      const marked = [...stream]
+      for (const [at, bit] of bitsOf(mark, 4).entries()) marked[10 + at] = bit
+      expect(decodeResume(wordsOfStream(marked)), `mark ${mark}`).toEqual({ ok: false, reason: 'unreadable' })
+    }
+  })
+
+  test('RC21: the mark is 4 bits and each example person has its own number, 1 to 8 in the order of the Examples screen', () => {
+    const people: readonly ExampleId[] = ['dana', 'renee', 'alma', 'tomas', 'wendell', 'noor', 'lena', 'gus']
+    for (const [at, person] of people.entries()) {
+      const words = wordsOf(danaValues, person)
+      const stream = resumeStream(words)
+      expect(stream.slice(10, 14), person).toEqual(bitsOf(at + 1, 4))
+      const read = readOk(words)
+      expect(read.fictional, person).toBe(person)
+      expect(read.values, person).toEqual(same(danaValues))
+    }
+    expect(resumeStream(wordsOf(danaValues, null)).slice(10, 14)).toEqual([0, 0, 0, 0])
   })
 
   test('RC20: the fictional mark is carried outside the values', () => {
@@ -964,7 +980,7 @@ describe('the version', () => {
   test('RV4: data words that all match but data cut short: three costs promised, bits for none, cannot be read', () => {
     // mark 0, plan start, usual length, counted on the first day, cash $0, card $0 and access 0, no incomes, then "3 costs".
     const body = [
-      ...bitsOf(0, 2),
+      ...bitsOf(0, 4),
       ...bitsOf(334, 13),
       ...bitsOf(0, 1),
       ...bitsOf(0, 1),
@@ -1604,5 +1620,5 @@ describe('the reviewer cases: the check on big plans and on every other mistake'
 })
 
 const GOLDEN_DANA =
-  'basalt dogwood journal amber hallway bassoon croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
-const GOLDEN_RENEE = 'banyan lounge journal artist sardine marmot pennant beaver sieve donkey forest'
+  'basalt balloon oregano lodge bloom kale aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
+const GOLDEN_RENEE = 'barbell bucket oregano lovebird jonquil mesa castle dugout cobalt moth abalone jonquil'

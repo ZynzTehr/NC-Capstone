@@ -266,9 +266,9 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   // The code carries the fictional mark of the example, so it differs from the typed sheet's code in the words that hold the
   // mark and the check; every other part is the same, word for word.
   expect(codeless(typed)).toEqual(codeless(example))
-  expect(codeOf(example)).toContain('dogwood')
-  expect(codeOf(typed)).not.toContain('dogwood')
-  expect(codeOf(typed)).toContain('aglow')
+  expect(codeOf(example)).toContain('balloon')
+  expect(codeOf(typed)).not.toContain('balloon')
+  expect(codeOf(typed)).toContain('acacia')
   const typedPages = await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
   if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(PAGES)
   await a11y.check('week-sheet/filled')
@@ -320,9 +320,9 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
 })
 
 const DANA_CODE_LINES = [
-  'basalt dogwood journal amber hallway bassoon',
-  'croquet shiny lion tonic dustpan fern',
-  'fancy lagoon foyer tabby bunting wetland',
+  'basalt balloon oregano lodge bloom kale',
+  'aviary juniper brush croquet banana curious',
+  'barley oxbow bayou cradle marigold towpath',
 ]
 
 test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Dana prints 4 pages with it and 4 without', async ({

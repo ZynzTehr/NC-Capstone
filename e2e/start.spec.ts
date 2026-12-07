@@ -649,7 +649,7 @@ test('S24 each Start description stays visible and tied to its button', async ({
     ],
     ['Start food assistance', 'Choose an official online or paper route. No money questions are asked.'],
     ['Continue my work', 'Re-enter from my paper sheet.'],
-    ['Try a fictional example', 'Two made-up people.'],
+    ['Try a fictional example', 'Made-up people.'],
     ['Print a blank week sheet', 'Fill it in by hand.'],
   ] as const) {
     await expect(page.getByText(note, { exact: true })).toBeVisible()

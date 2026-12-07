@@ -7,6 +7,7 @@ import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amo
 import { helpAttr, type TargetId } from '../../wren/targets'
 import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
+import { growSteps } from './cell-height'
 import { keyEntries, type KeyFlags, type KeyMark } from './calendar-key'
 import { DEBITS, MONEY_AVAILABLE, MONEY_LEFTOVER } from './day-panel'
 import type { MoneyPicture, MonthSummary, PictureMonth } from './money-picture'
@@ -59,6 +60,10 @@ function cellClass(cell: GridCell, selected: boolean, plain: boolean): string {
   if (cell.firstShort) parts.push(styles.firstShort)
   if (cell.payExpected) parts.push(styles.pay)
   if (cell.payExpected && cell.short) parts.push(styles.tall)
+  const grow = growSteps(cell)
+  if (grow > 0) parts.push(styles[`grow${grow}`])
+  if (cell.listedCount >= CROWDED_FROM) parts.push(styles.crowded)
+  if (cell.listedCount === 1) parts.push(styles.oneCost)
   if (cell.backOnTrack) parts.push(styles.hasRing)
   if (cell.planEnd) parts.push(styles.planEnd)
   if (selected) parts.push(styles.selected)
@@ -70,6 +75,28 @@ const isPlain = (cell: GridCell): boolean =>
   cell.kind === 'day' && cell.oneOff.length === 0 && cell.monthly.length === 0 && !cell.short
 
 const SHORT_WORD = ' short'
+
+/** A day that lists this many costs or more shows one count line in place of their names on a phone; three or more show it
+ *  at every width, because two lines of names are all a wide cell holds (ticket 63, X15). */
+const CROWDED_FROM = 2
+const WIDE_NAMES_UP_TO = 2
+
+/** The count line of a crowded day: '3 costs −$60', or '3 costs' when any amount is not known. */
+function CountLine(props: { count: number; total: string | null }): ReactElement {
+  return (
+    <span className={styles.countText} data-count-line="">
+      <span className={styles.countName}>{`${props.count} costs`}</span>
+      {props.total === null ? null : (
+        <>
+          {' '}
+          <span className={styles.countAmount} data-fit="">
+            {props.total}
+          </span>
+        </>
+      )}
+    </span>
+  )
+}
 
 /** A known cost's line split into its name and its amount, so a long name can be cut short and the amount, a money figure,
  *  never is. A line with an amount that is not known is not split: it is one line, cut short with an ellipsis as a whole. */
@@ -119,11 +146,24 @@ function CellBody(props: { cell: GridCell; dayNumber: string | null; monthPrefix
       {listed.length > 0 ? (
         // Under the date, with a line between the label and the figure. The button's name already says the same words.
         <>
-          <span className={styles.oneOff}>
-            {listed.map((text) => (
-              <CostLine key={text} text={text} />
-            ))}
-          </span>
+          {cell.listedCount > WIDE_NAMES_UP_TO ? (
+            <span className={styles.oneOff}>
+              <CountLine count={cell.listedCount} total={cell.listedTotal} />
+            </span>
+          ) : (
+            <>
+              <span className={`${styles.oneOff} ${cell.listedCount >= CROWDED_FROM ? styles.wideNames : ''}`}>
+                {listed.map((text) => (
+                  <CostLine key={text} text={text} />
+                ))}
+              </span>
+              {cell.listedCount >= CROWDED_FROM ? (
+                <span className={`${styles.oneOff} ${styles.phoneCount}`}>
+                  <CountLine count={cell.listedCount} total={cell.listedTotal} />
+                </span>
+              ) : null}
+            </>
+          )}
           <span className={styles.rule} data-one-off-rule="" />
         </>
       ) : null}

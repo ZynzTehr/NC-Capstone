@@ -16,6 +16,7 @@ import {
   type Session,
 } from '../../../packages/domain'
 import { weekSheetFigures } from '../../../packages/sheets/index'
+import { resumeStream, wordsOfStream } from '../../../packages/domain'
 import { codeMessage, codeWords } from './code-words'
 import { readCode, rebuildFromCode, wordCount } from './code-form'
 
@@ -134,6 +135,17 @@ describe('a code read and rebuilt', () => {
     if (!made.ok) throw new Error('not made')
     expect(rebuildFromCode(mismatched)).toBeNull()
     expect(readCode(analyse(made.words.join(' ')))).toEqual({ ok: false, outcome: { kind: 'unreadable' } })
+  })
+
+  test('EX9: a fictional mark of 9 to 15 matches every line and cannot be read, which is the message of R44', () => {
+    const stream = resumeStream(wordsOf(danaExampleSession).split(' '))
+    for (let mark = 9; mark <= 15; mark++) {
+      const marked = [...stream]
+      for (let bit = 0; bit < 4; bit++) marked[10 + bit] = Math.floor(mark / 2 ** (3 - bit)) % 2
+      const outcome = analyse(wordsOfStream(marked).join(' ')).outcome
+      expect(outcome, `mark ${mark}`).toEqual({ kind: 'unreadable' })
+      expect(codeMessage(outcome), `mark ${mark}`).toBe(codeWords.unreadable)
+    }
   })
 
   test('the live count and the one message', () => {

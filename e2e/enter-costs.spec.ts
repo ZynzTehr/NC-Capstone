@@ -93,9 +93,9 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   // The code is the same except for the mark that says an example's numbers: two words of line 1 differ (the word that holds the
   // mark and the line's check word).
   const typedWords = await codeWords(page)
-  expect(loadedWords).toContain('bassoon')
-  expect(typedWords).toContain('steeple')
-  expect(typedWords.replace('aglow', 'dogwood').replace('steeple', 'bassoon')).toBe(loadedWords)
+  expect(loadedWords).toContain('kale')
+  expect(typedWords).toContain('bundle')
+  expect(typedWords.replace('acacia', 'balloon').replace('bundle', 'kale')).toBe(loadedWords)
   await a11y.check('picture/unresolved')
   // 27 field entries as ticket 25 measured, plus What kind of income and How often, which ticket 54 made required.
   expect(counter.count).toBe(29)

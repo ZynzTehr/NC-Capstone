@@ -15,17 +15,17 @@ import { costBox, press, typeBalances, typeDana } from './support/typed-dana.ts'
 test.use({ viewport: { width: 1280, height: 800 } })
 
 const DANA =
-  'basalt dogwood journal amber hallway bassoon croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
-const RENEE = 'banyan lounge journal artist sardine marmot pennant beaver sieve donkey forest'
+  'basalt balloon oregano lodge bloom kale aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
+const RENEE = 'barbell bucket oregano lovebird jonquil mesa castle dugout cobalt moth abalone jonquil'
 /** Dana's values with no fictional mark: a person's own numbers that equal Dana's. */
 const OWN =
-  'basalt aglow journal amber hallway steeple croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
+  'basalt acacia oregano lodge bloom bundle aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
 /** Dana's code with its version bits set to 0 and every check word made right again. */
 const EARLIER =
-  'alder dogwood journal amber hallway tofu croquet shiny lion tonic dustpan fern fancy lagoon foyer tabby bunting wetland'
+  'alder balloon oregano lodge bloom dingo aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
 /** Dana's count on Day 7 with no cost marked paid, so the costs from before Day 7 are asked about. */
 const DAY7_UNPAID =
-  'beeswax dogwood kazoo meteor astir camel mambo rhubarb bakery breeze octave ocelot banana horizon canvas curtain celery noble jaguar banana apple calico around willow rhubarb beaver macaw soap sharp fluffy abalone gypsum'
+  'beeswax balloon oriole hallway airy leek gust chowder secure anew pickle canvas drawer omelet marsh filbert aroma carrot bottle drawer lookout silk dogwood lintel valid sheep build kiln closet boot abalone gypsum'
 
 const MINUS = '−'
 const ORIGIN = 'http://127.0.0.1:4173/'
@@ -129,7 +129,7 @@ test('RS1 RS2 RS7 RS11: Dana on the money picture has the card, with her words l
 test("RS2 RS7: Renee's card, and a person's own numbers carry no example note", async ({ page, a11y }) => {
   await loadExample(page, 'Renee')
   expect(await words(page)).toEqual(linesOf(RENEE))
-  await expect(card(page).getByText('11 words in 2 lines', { exact: true })).toBeVisible()
+  await expect(card(page).getByText('12 words in 2 lines', { exact: true })).toBeVisible()
   await expect(card(page).getByText("Fictional example: these words hold an example's numbers.")).toBeVisible()
   a11y.notApplicable('the card is checked on the example picture')
 })
@@ -564,7 +564,7 @@ test('RN10: after a rebuild from a code, Clear my work leaves no word of it in t
   await expect(wordBox(page)).toHaveValue('')
   const body = await page.locator('body').innerText()
   // Every word that is only in Dana's code: none is anywhere on the page.
-  for (const word of new Set(['basalt', 'bassoon', 'croquet', 'dustpan', 'bunting', 'wetland', 'hallway', 'lagoon']))
+  for (const word of new Set(['basalt', 'balloon', 'oregano', 'lodge', 'towpath', 'marigold', 'juniper', 'aviary']))
     expect(body).not.toContain(word)
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
   a11y.notApplicable('Continue with the part is checked on the empty state')
@@ -590,7 +590,7 @@ test('RN3: a typo is pointed at, the box keeps its words, and a suggestion fixes
   await openStart(page)
   await openContinue(page)
   const lines = linesOf(DANA)
-  lines[1] = 'croquet shiny liin tonic dustpan fern'
+  lines[1] = 'aviary juniper brusk croquet banana curious'
   await wordBox(page).fill(lines.join('\n'))
   await press(page, 'Read my code')
   const message = page.getByText('Line 2, word 3 is not one of the code words. Check that word on my sheet.', {
@@ -606,7 +606,7 @@ test('RN3: a typo is pointed at, the box keeps its words, and a suggestion fixes
   await expect(chips.nth(0)).toContainText('Line 1 matches')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
   await a11y.check('continue/error')
-  await page.getByRole('button', { name: 'Use lion for line 2, word 3', exact: true }).click()
+  await page.getByRole('button', { name: 'Use brush for line 2, word 3', exact: true }).click()
   await expect(wordBox(page)).toBeFocused()
   await expect(wordBox(page)).toHaveValue(linesOf(DANA).join('\n'))
   await press(page, 'Read my code')
@@ -781,6 +781,6 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
   await page.reload()
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
-  expect(await page.evaluate(() => document.body.innerText)).not.toContain('basalt dogwood')
+  expect(await page.evaluate(() => document.body.innerText)).not.toContain('basalt balloon')
   a11y.notApplicable('the accessibility suite checks these states')
 })

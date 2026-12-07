@@ -47,7 +47,7 @@ export const startEntries: StartEntry[] = [
   {
     id: 'example',
     label: 'Try a fictional example',
-    description: 'Two made-up people.',
+    description: 'Made-up people.',
     to: 'examples',
   },
   {

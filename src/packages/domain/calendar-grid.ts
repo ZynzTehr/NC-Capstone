@@ -42,6 +42,11 @@ export type GridCell = {
   oneOff: string[]
   /** Monthly costs due on the day, written 'Rent −$600'. */
   monthly: string[]
+  /** How many cost lines the cell lists: the one-off lines and the monthly lines together. */
+  listedCount: number
+  /** What those lines come to, as '−$60', when every amount is known. Null when any amount is not known (an amount that is
+   *  not known is never added as zero) and when no line is listed. */
+  listedTotal: string | null
   /** The cell's accessible name, or the date alone for a cell that is not a button. */
   name: string
 }
@@ -107,18 +112,30 @@ export function feeLine(fee: CalendarFee): DebitLine {
   return { costId: `withdrawal-${fee.withdrawalId}`, text: `Withdrawal fee ${amount}`, link: false }
 }
 
+/** The debits a cell lists as its one-off or monthly lines. */
+function listedDebits(day: CalendarDay, list: 'oneOff' | 'monthly'): CalendarDebit[] {
+  // A cost carried onto this day from an earlier due day is owed money, not this day's one-off.
+  return day.debits.filter((d) => day[list].includes(d.costId) && d.carriedFrom === undefined)
+}
+
+/** How many lines a day lists, and their total as '−$60' when every one is a known amount. */
+function listedSummary(day: CalendarDay): { count: number; total: string | null } {
+  const lines = [...listedDebits(day, 'oneOff'), ...listedDebits(day, 'monthly')]
+  let cents = 0
+  for (const line of lines) {
+    if (line.amount.kind !== 'known') return { count: lines.length, total: null }
+    cents += line.amount.cents
+  }
+  return { count: lines.length, total: lines.length === 0 ? null : `${MINUS}${formatAmount({ kind: 'known', cents })}` }
+}
+
 function oneOffTexts(input: ForecastInput, day: CalendarDay, list: 'oneOff' | 'monthly' = 'oneOff'): string[] {
-  return (
-    day.debits
-      // A cost carried onto this day from an earlier due day is owed money, not this day's one-off.
-      .filter((d) => day[list].includes(d.costId) && d.carriedFrom === undefined)
-      .map((d) => {
-        const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
-        return d.amount.kind === 'known'
-          ? `${label} ${MINUS}${formatAmount(d.amount)}`
-          : `${label}, amount ${formatAmount(d.amount)}`
-      })
-  )
+  return listedDebits(day, list).map((d) => {
+    const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
+    return d.amount.kind === 'known'
+      ? `${label} ${MINUS}${formatAmount(d.amount)}`
+      : `${label}, amount ${formatAmount(d.amount)}`
+  })
 }
 
 function lastOfMonth(date: LocalDate): boolean {
@@ -178,6 +195,8 @@ function blankCell(cell: GridCell, month: string): GridCell {
     backOnTrack: false,
     oneOff: [],
     monthly: [],
+    listedCount: 0,
+    listedTotal: null,
     name: cell.name.split(', money left')[0] ?? cell.name,
   }
 }
@@ -287,6 +306,7 @@ export function calendarGrid(
       const cents = entry === undefined ? null : centsOf(entry.combined)
       const oneOff = entry === undefined ? [] : oneOffTexts(input, entry)
       const monthly = entry === undefined ? [] : oneOffTexts(input, entry, 'monthly')
+      const listed = entry === undefined ? { count: 0, total: null } : listedSummary(entry)
       // A calendar that runs on past the plan numbers every day it draws.
       const label =
         through === 'firstShort' && entry !== undefined
@@ -321,6 +341,8 @@ export function calendarGrid(
         backOnTrack,
         oneOff,
         monthly,
+        listedCount: listed.count,
+        listedTotal: listed.total,
         name,
       })
     }

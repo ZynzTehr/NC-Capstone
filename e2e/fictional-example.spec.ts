@@ -47,16 +47,17 @@ async function openDana(page: Page): Promise<void> {
   await load(page, 'Dana')
 }
 
-test('F1 Start offers the example and the chooser shows two load buttons', async ({ page, a11y }) => {
+test('F1 Start offers the example and the chooser shows eight load buttons', async ({ page, a11y }) => {
   a11y.notApplicable('F1 repeats the chooser, which F16 checks')
   await openStart(page)
   await expect(page.getByRole('button', { name: 'Try a fictional example' })).toBeVisible()
-  await expect(page.getByText('Two made-up people.')).toBeVisible()
+  await expect(page.getByText('Made-up people.')).toBeVisible()
   await expect(strip(page)).toHaveCount(0)
   await expect(foot(page).getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
   await openChooser(page)
   await expect(page.getByRole('button', { name: "Load Dana's example" })).toBeVisible()
   await expect(page.getByRole('button', { name: "Load Renee's example" })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Load .+'s example$/ })).toHaveCount(8)
   await expect(
     page.getByText(
       'Dana has $140 cash and $38 on a release card. Food, bus, a contact cost and a family contribution have to last 14 days.',
