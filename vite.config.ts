@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
 import { name } from './app.config.ts'
+import { NAVIGATOR_FILES } from './scripts/source-bans.ts'
 import { treeState } from './scripts/tree-state.ts'
 
 function git(...args: string[]): string {
@@ -63,6 +64,9 @@ const BANNED_GLOBALS = [
   'importScripts',
   'Image',
   'navigator',
+  // The same object as navigator under another name (lib.dom: `declare var clientInformation: Navigator`), so it is banned in every
+  // file, the files of the allowed-files table included.
+  'clientInformation',
   'showSaveFilePicker',
   'showOpenFilePicker',
   'showDirectoryPicker',
@@ -75,10 +79,11 @@ const ADDRESS_GLOBALS = ['history', 'location', 'navigation']
 const SCRIPT_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/**/*.${ext}`)
 const UI_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/**/*.${ext}`)
 const SHELL_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/shell/**/*.${ext}`)
-/** The one file that may use navigator (ticket 60, stage D, the owner's word of 2026-12-08): it asks the browser for the camera. The
- *  lint rule cannot tell navigator.mediaDevices from navigator.clipboard, so row B17 of scripts/source-bans.ts holds the line in
- *  this file: only navigator.mediaDevices.getUserMedia( and a test of navigator.mediaDevices against undefined pass there. */
-const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
+/** The files that may use the global navigator: the keys of the allowed-files table in scripts/source-bans.ts (ticket 60, stage D,
+ *  the camera; ticket 62, stage 2, the signals that choose how much moves; the owner's word of 2026-12-08 for both). The lint rule
+ *  cannot tell navigator.mediaDevices from navigator.clipboard, so row B17 of that scan holds each file to its own properties:
+ *  the table names them, and anything else fails there. */
+const NAVIGATOR_LIFTED_FILES = Object.keys(NAVIGATOR_FILES)
 /** The objects that hold every global. Banned outside the shell, so a banned name cannot be reached through an alias. */
 const HOLDER_GLOBALS = ['window', 'self', 'globalThis', 'top', 'parent', 'frames']
 const HOLDERS = ['window', 'globalThis', 'self', 'document']
@@ -155,10 +160,10 @@ export default defineConfig({
         },
       },
       {
-        // The camera file may use the global navigator and nothing else that is banned: every other name, every address global and
-        // every holder (window.navigator included) stays restricted. Applied after the two overrides above, so it wins for this
-        // file only.
-        files: [CAMERA_FILE],
+        // The files of the table may use the global navigator and nothing else that is banned: every other name, every address
+        // global and every holder (window.navigator included) stays restricted. Applied after the two overrides above, so it wins
+        // for these files only.
+        files: NAVIGATOR_LIFTED_FILES,
         rules: {
           'no-restricted-globals': [
             'error',

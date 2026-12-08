@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { findBans, importSpecifiers, testFileProblems } from './source-bans.ts'
+import { findBans, importSpecifiers, NAVIGATOR_FILES, testFileProblems } from './source-bans.ts'
 
 const UI = 'src/ui/screens/x/x.tsx'
 const CSS = 'src/ui/styles/x.css'
@@ -805,5 +805,304 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       expect(caught(CAMERA, 'const url = URL.createObjectURL(blob)', 'B25')).toBe(true)
       expect(caught(PANEL, 'const url = URL.createObjectURL(blob)', 'B25')).toBe(true)
     })
+  })
+})
+
+describe('MX4 and MX5 navigator in two files, each limited to its own properties (ticket 62, stage 2, tier 3)', () => {
+  const SIGNALS = 'src/ui/motion/device-signals.ts'
+  const CAMERA = 'src/ui/screens/continue/camera.ts'
+  // A third file: a sibling of each named file, a file with a similar name, a test beside it, the provider that calls the signals,
+  // and a few far away. None of them may name navigator at all.
+  const THIRD = [
+    'src/ui/motion/motion-provider.tsx',
+    'src/ui/motion/frame-probe.ts',
+    'src/ui/motion/device-signals.test.ts',
+    'src/ui/motion/device-signals.tsx',
+    'src/ui/motion/device-signals-extra.ts',
+    'src/ui/motion/device-signal.ts',
+    'src/ui/motion/zz-planted.ts',
+    'src/ui/screens/continue/camera.test.ts',
+    'src/ui/screens/continue/zz-planted.ts',
+    'src/ui/shell/shell.tsx',
+    'src/ui/landing/landing.tsx',
+    'src/ui/parts/sheet-view.tsx',
+    'src/packages/domain/x.ts',
+    'src/main.tsx',
+  ]
+  const OWN = [
+    'const link = navigator.connection',
+    'const memory = navigator.deviceMemory',
+    'const cores = navigator.hardwareConcurrency',
+    'get connection() { return navigator.connection },',
+    'const type = navigator.connection?.effectiveType',
+  ]
+
+  test('MX4 the table names exactly two files, each with its own properties', () => {
+    expect(NAVIGATOR_FILES).toEqual({
+      [CAMERA]: ['mediaDevices'],
+      [SIGNALS]: ['connection', 'deviceMemory', 'hardwareConcurrency'],
+    })
+  })
+  test('MX4 the three properties pass in device-signals.ts, with nothing else raised', () => {
+    for (const text of OWN) expect(ids(SIGNALS, text), text).toEqual([])
+  })
+  test('MX4 the same lines fail B17 in every other file, the camera included', () => {
+    for (const path of [CAMERA, UI, SHELL, ...THIRD]) {
+      for (const text of OWN) expect(caught(path, text, 'B17'), `${path} ${text}`).toBe(true)
+    }
+  })
+  test('MX4 the camera forms fail in device-signals.ts, which has no media devices', () => {
+    for (const text of [
+      'const stream = await navigator.mediaDevices.getUserMedia({ video: true })',
+      'if (navigator.mediaDevices === undefined) return null',
+      'const media = navigator.mediaDevices',
+    ]) {
+      expect(caught(SIGNALS, text, 'B17'), text).toBe(true)
+    }
+  })
+  test('MX4 the signals forms fail in camera.ts, which may not name connection, deviceMemory or hardwareConcurrency', () => {
+    for (const text of OWN) expect(caught(CAMERA, text, 'B17'), text).toBe(true)
+    expect(caught(CAMERA, 'const t = navigator.connection.effectiveType', 'B17')).toBe(true)
+  })
+  test('MX4 the camera keeps its two forms, as ticket 60 pinned them', () => {
+    expect(ids(CAMERA, 'const stream = await navigator.mediaDevices.getUserMedia(constraints)')).toEqual([])
+    expect(ids(CAMERA, 'if (navigator.mediaDevices === undefined) return null')).toEqual([])
+    expect(caught(CAMERA, 'const media = navigator.mediaDevices', 'B17')).toBe(true)
+  })
+
+  const PLANTED = [
+    "navigator.sendBeacon('/a', words)",
+    "navigator.serviceWorker.register('/a')",
+    'navigator.clipboard.writeText(words)',
+    'const media = navigator.mediaDevices',
+    'navigator.geolocation.getCurrentPosition(f)',
+    'const store = navigator.storage',
+    'const agent = navigator.userAgent',
+    'const platform = navigator.platform',
+    'const languages = navigator.languages',
+    "navigator['connection']",
+    "const x = navigator['x']",
+    'const n = navigator',
+    'let n; n = navigator',
+    'const { connection } = navigator',
+    'const { deviceMemory, hardwareConcurrency } = navigator',
+    'function read(nav = navigator) { return nav.connection }',
+    'const read = (nav = navigator) => nav.deviceMemory',
+    'const link = globalThis.navigator.connection',
+    'const link = self.navigator.connection',
+    'const link = window.navigator.connection',
+    'const link = top.navigator.connection',
+    'const link = (globalThis as any).navigator.connection',
+    "const link = globalThis['navigator'].connection",
+    "const link = Reflect.get(globalThis, 'navigator')",
+    'if (typeof navigator === "undefined") return',
+    'navigator?.connection',
+    'navigator?.sendBeacon(x)',
+    'const link = navigator.connectionType',
+    'const link = navigator.deviceMemoryGb',
+    'const link = navigator.connection2',
+    'const send = sendBeacon',
+    'sendBeacon(a)',
+    'beacon.sendBeacon(a)',
+    'navigator',
+  ]
+  test('MX5 every planted form fails B17 in device-signals.ts, except where it is a property it may read', () => {
+    for (const text of PLANTED) {
+      expect(caught(SIGNALS, text, 'B17') || caught(SIGNALS, text, 'B44') || caught(SIGNALS, text, 'B42'), text).toBe(
+        true,
+      )
+    }
+    // The ones that name only the global, and not one of the three properties, are B17 itself.
+    for (const text of PLANTED.filter((entry) => !/\b(?:globalThis|self|window|top)\b|Reflect/.test(entry))) {
+      expect(caught(SIGNALS, text, 'B17'), text).toBe(true)
+    }
+  })
+  test('MX5 and holders fail B17 in device-signals.ts by name, even when the property after them is its own', () => {
+    for (const text of [
+      'const link = globalThis.navigator.connection',
+      'const link = self.navigator.deviceMemory',
+      'const link = window.navigator.hardwareConcurrency',
+      'const link = globalThis?.navigator.connection',
+      'const link = frames.navigator.connection',
+    ]) {
+      expect(caught(SIGNALS, text, 'B17'), text).toBe(true)
+    }
+  })
+  test('MX5 every planted form fails in a third file', () => {
+    // The bare global, with no property after it, is held by the lint rule everywhere (planted-violations.test.ts), and the scan
+    // leaves it alone so that a word in authored text ("a benefits navigator") stays free.
+    const bare = new Set(['if (typeof navigator === "undefined") return', 'navigator'])
+    for (const path of THIRD) {
+      for (const text of PLANTED.filter((entry) => !bare.has(entry))) {
+        expect(
+          caught(path, text, 'B17') || caught(path, text, 'B44') || caught(path, text, 'B42'),
+          `${path} ${text}`,
+        ).toBe(true)
+      }
+    }
+  })
+  test('MX5 a name split over two lines fails closed in both files, and in a third file', () => {
+    const split = [
+      'const link = navigator\n  .connection',
+      'const link = navigator.\n  connection',
+      'const link = navigator?.\n  connection',
+      'const link = navigator\n  ?.connection',
+      'const link = navigator\n  [key]',
+      'const link = navigator.\n  sendBeacon(x)',
+      'const link = navigator\n  .sendBeacon(x)',
+      'const media = navigator.\n  mediaDevices',
+      'const link = globalThis.\n  navigator.connection',
+      'const link = globalThis\n  .navigator\n  .connection',
+      'const link =\n  navigator\n    .deviceMemory',
+    ]
+    for (const path of [SIGNALS, CAMERA, ...THIRD]) {
+      for (const text of split) {
+        expect(caught(path, text, 'B17') || caught(path, text, 'B44'), `${path} ${JSON.stringify(text)}`).toBe(true)
+      }
+    }
+  })
+  test('MX5 a Unicode-escaped name fails B17 in both files, where the lint lift cannot parse it', () => {
+    // The lint lift removes the bare-global rule in these two files, and an escaped identifier is the same identifier to the
+    // engine but different text to the scan, so any escape written in either file is a hit. The backslash is built here so that
+    // this file holds no escape of its own.
+    const u = String.fromCharCode(92) + 'u'
+    const escaped = [
+      `const agent = ${u}006eavigator.userAgent`,
+      `const agent = ${u}{6e}avigator.platform`,
+      `const x = ${u}006Eavigator.geolocation`,
+      `const x = ${u}006eavigator.storage`,
+      `const x = ${u}006eavigator.serviceWorker`,
+      `const x = ${u}006eavigator.userAgentData`,
+      `const x = ${u}006eavigator.languages`,
+      `const x = ${u}006eavigator.mediaDevices.enumerateDevices()`,
+      `const x = ${u}006eavigator.connection`,
+      `const x = navigator.connect${u}0069on`,
+      `const x = navigator.userA${u}0067ent`,
+      `const x = navigator.connection${u}0058`,
+    ]
+    for (const path of [SIGNALS, CAMERA]) {
+      for (const text of escaped) expect(caught(path, text, 'B17'), `${path} ${text}`).toBe(true)
+    }
+  })
+  test('MX5 the plain reads of an unlisted property fail B17 in both files', () => {
+    for (const path of [SIGNALS, CAMERA]) {
+      for (const text of [
+        'const a = navigator.userAgent',
+        'const a = navigator.x',
+        'const a = navigator.userAgentData',
+      ]) {
+        expect(caught(path, text, 'B17'), `${path} ${text}`).toBe(true)
+      }
+    }
+  })
+  test('MX5 a split that ends in a hit is reported on the line it starts', () => {
+    const hits = findBans(THIRD[0] ?? '', 'const a = 1\nconst link = navigator.\n  connection\n')
+    expect(hits.filter((hit) => hit.id === 'B17').map((hit) => hit.line)).toEqual([2])
+  })
+  test('MX5 a word in authored text is not a use, in either file or a third', () => {
+    for (const path of THIRD) {
+      expect(ids(path, 'const label = "a benefits navigator"'), path).toEqual([])
+      expect(ids(path, '// ask a benefits navigator.'), path).toEqual([])
+    }
+  })
+  test('MX5 accepted cost: a sentence that ends a line with navigator. before a line that starts with a letter is a hit', () => {
+    // The whole-file form reads raw text, comments and strings included, and errs on the blocking side. A reword clears it.
+    expect(caught(THIRD[0] ?? '', '// ask a benefits navigator.\nconst y = 1', 'B17')).toBe(true)
+    expect(ids(THIRD[0] ?? '', '// ask a benefits navigator for help.\nconst y = 1')).toEqual([])
+  })
+  test('MX5 the properties do not bring a sibling rule with them: the clipboard fails B24 in device-signals.ts too', () => {
+    expect(caught(SIGNALS, 'navigator.clipboard.readText()', 'B24')).toBe(true)
+    expect(caught(SIGNALS, 'navigator.clipboard.readText()', 'B17')).toBe(true)
+  })
+  test('MX5 the other privacy rows still hold in device-signals.ts', () => {
+    expect(caught(SIGNALS, "localStorage.setItem('a', b)", 'B1')).toBe(true)
+    expect(caught(SIGNALS, "document.cookie = 'a=b'", 'B22')).toBe(true)
+    expect(caught(SIGNALS, 'const w = window', 'B44')).toBe(true)
+    expect(caught(SIGNALS, 'window.addEventListener(a, b)', 'B44')).toBe(true)
+    expect(caught(SIGNALS, 'history.pushState(a, b)', 'B34')).toBe(true)
+    expect(caught(SIGNALS, "const m = import('./a')", 'B27')).toBe(true)
+  })
+  test('MX5 clientInformation is the same object as navigator under another name, and fails B17 in every file, the two named files included', () => {
+    const alias = [
+      'export const a = clientInformation.userAgent',
+      'clientInformation.mediaDevices.enumerateDevices()',
+      'const n = clientInformation\nexport const a = n.geolocation',
+      'const { platform } = clientInformation',
+      'const link = clientInformation.connection',
+      'const link = clientInformation?.deviceMemory',
+      "const link = clientInformation['hardwareConcurrency']",
+      'const link = clientInformation\n  .connection',
+      'const link = window.clientInformation.connection',
+      'const link = self.clientInformation.connection',
+      'const link = globalThis.clientInformation.connection',
+      'if (typeof clientInformation === "undefined") return',
+      'clientInformation',
+    ]
+    for (const path of [SIGNALS, CAMERA, UI, SHELL, ...THIRD]) {
+      for (const text of alias) expect(caught(path, text, 'B17'), `${path} ${text}`).toBe(true)
+    }
+  })
+  test('MX5 accepted cost: the bare word clientInformation is a hit in a string and in a comment too', () => {
+    // No sentence of the app uses the word; the scan errs on the blocking side rather than parse what the name is bound to; a sentence that needs the word is reworded.
+    for (const path of THIRD) {
+      expect(caught(path, 'const label = "the clientInformation of a form"', 'B17'), path).toBe(true)
+      expect(caught(path, '// the clientInformation form', 'B17'), path).toBe(true)
+    }
+  })
+  test('MX4 the real files pass the scan', () => {
+    for (const path of [SIGNALS, CAMERA]) {
+      let text: string | null = null
+      try {
+        text = readFileSync(path, 'utf8')
+      } catch {
+        // a stage that has not built the file yet
+      }
+      if (text !== null) expect(findBans(path, text), path).toEqual([])
+    }
+  })
+  test('MX4 no other file under src/ names navigator in a code form', () => {
+    for (const path of walk('src')) {
+      if (path === SIGNALS || path === CAMERA) continue
+      if (!/\.tsx?$/.test(path)) continue
+      expect(
+        findBans(path, readFileSync(path, 'utf8')).filter((hit) => hit.id === 'B17'),
+        path,
+      ).toEqual([])
+    }
+  })
+})
+
+describe('B44: a holder of the globals behind a type assertion (the coordinator, after ticket 62 stage 2)', () => {
+  const PATHS = [
+    UI,
+    SHELL,
+    'src/ui/motion/device-signals.ts',
+    'src/ui/screens/continue/camera.ts',
+    'src/packages/domain/x.ts',
+    'src/main.tsx',
+  ]
+  const FORMS = [
+    "export const ua = (window as unknown as Record<string, Navigator>)['navi' + 'gator'].userAgent",
+    "const k = ['navi', 'gator'].join('')\nexport const n = (window as unknown as Record<string, unknown>)[k]",
+    "export const s = (self as unknown as Record<string, Storage>)['local' + 'Storage']",
+    'export const g = (globalThis as unknown as { navigator: Navigator }).navigator',
+    "export const w = (\n  window\n    as unknown as Record<string, unknown>\n)['x']",
+    'export const v = (window satisfies object) as unknown',
+    "export const b = window!['navigator']",
+    'export const c = self!.navigator',
+    "const w = window as unknown as Record<string, unknown>\nexport const n = w['navi' + 'gator']",
+    'function h() {\n  return globalThis as unknown as Record<string, unknown>\n}',
+    'use(1, self as unknown)',
+  ]
+  test('a window, self or globalThis cast or asserted non-null is a hit in every file, the two table files and the shell included', () => {
+    for (const path of PATHS) {
+      for (const text of FORMS) expect(caught(path, text, 'B44'), `${path}: ${text}`).toBe(true)
+    }
+  })
+  test('a word that only ends like a holder is not a hit, and neither is a cast of something else', () => {
+    expect(ids(UI, 'export const t = itself as unknown')).not.toContain('B44')
+    expect(ids(UI, 'export const t = (value as unknown as Record<string, unknown>).x')).not.toContain('B44')
+    expect(ids(UI, 'export const t = windowSize as number')).not.toContain('B44')
+    expect(ids(UI, '// The words give way to the window as it grows.')).not.toContain('B44')
   })
 })

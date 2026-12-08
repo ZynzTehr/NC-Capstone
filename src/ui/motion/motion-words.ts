@@ -1,7 +1,8 @@
 // src/ui/motion/motion-words.ts
 // Every sentence of the Motion setting (ticket 62, strings M1 to M10). The setting says what the page chose and why in
 // words, never in numbers, and says "looks slow", never "is". It claims only what this build reads: the device's
-// reduce-motion setting and the person's choice.
+// reduce-motion setting, the hints a browser may give about the connection and the device, how fast the page draws, and
+// the person's choice.
 import type { MotionChoice, MotionLevel, Reason } from './motion-level'
 
 const LEVEL_WORD: Record<MotionLevel, string> = { full: 'Full', light: 'Light', still: 'Still' }
@@ -16,9 +17,11 @@ export const INTRO =
   'Choose how much of this site moves. This changes how a screen looks as it changes. It never changes a figure.'
 /** M4 */
 export const LEGEND = 'How much should move?'
-/** M5a: Automatic's hint in the stage that reads only the device's setting. */
-export const AUTOMATIC_HINT = "The page chooses. It follows your device's motion setting."
-/** M5a: the four choices, each a label and a hint. */
+/** M5b: Automatic's hint from stage 2, which reads the device, the connection and how fast the page draws. It says "may", because
+ *  a browser that gives no connection or memory is not read for them. (Stage 1's hint, M5a, claimed only the device's setting.) */
+export const AUTOMATIC_HINT =
+  'The page chooses. It may check your device, your connection and how fast this page draws. It does this in this page and sends nothing.'
+/** M5b and the three hints that did not change: the four choices, each a label and a hint. */
 export const CHOICES: { value: MotionChoice; label: string; hint: string }[] = [
   { value: 'auto', label: 'Automatic', hint: AUTOMATIC_HINT },
   { value: 'full', label: 'Full', hint: 'Every movement.' },

@@ -9,6 +9,7 @@ import { RESUME_WORDS } from '../src/packages/domain/resume-words.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
+import { FAST_DEVICE, stubDevice } from './support/motion.ts'
 import { openEnter } from './support/open-enter.ts'
 import { closeAbout, openAbout } from './support/about-dialog.ts'
 import { costBox, press, typeBalances, typeDana } from './support/typed-dana.ts'
@@ -478,6 +479,11 @@ test.describe('motion', () => {
 
 test.describe('motion allowed', () => {
   test.use({ reducedMotion: 'no-preference' })
+  // Automatic is read from the device and from real frames, so a busy machine could lower it mid-row. The device is stood in for
+  // (ticket 62, decision 15) and the level stays Full.
+  test.beforeEach(async ({ page }) => {
+    await stubDevice(page, FAST_DEVICE)
+  })
   test('RS10: with motion allowed the lines settle in one after another', async ({ page, a11y }) => {
     await loadExample(page)
     const delays = await cardLines(page).evaluateAll((all) =>

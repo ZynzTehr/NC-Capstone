@@ -7,6 +7,8 @@ export type BanHit = { id: string; path: string; line: number; text: string }
 type Rule = {
   id: string
   patterns: RegExp[]
+  /** Patterns read against the whole file, so a form split over two lines is still one form. The hit is on the line it starts. */
+  across?: RegExp[]
   kinds: ('code' | 'css')[]
   skip?: (path: string) => boolean
   only?: (path: string) => boolean
@@ -22,9 +24,53 @@ const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.t
 
 /** Ticket 60, stage D (the owner's word of 2026-12-08): the five narrow lifts of the resume code's square and camera. Each is
  *  one named file and one named use, and planted violations in every other file prove the ban holds there (rows RM10). */
-/** The one file that may use navigator, and only as navigator.mediaDevices.getUserMedia or a test of navigator.mediaDevices
- *  against undefined, and the one file that may call import(), and only import('jsqr'). */
 const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
+
+/** The allowed-files table for navigator (ticket 62, decision 8; rows MX4 and MX5): each file that may name the global, with the
+ *  properties it may read, and no others. A new feature that needs another property adds a row here with the owner's word and
+ *  never loosens the ban for everyone. vite.config.ts lifts the lint rule for exactly these files; this scan holds each one to
+ *  its own properties, because the lint rule cannot tell one property from another. Both files are held to a bare `navigator`
+ *  followed by `.property`, so an alias, a destructuring, a default argument, a bracket, a holder (window, self, globalThis) and
+ *  a name split over two lines each fail. Ticket 60 (the owner's word of 2026-12-08): the camera. Ticket 62 stage 2 (the
+ *  owner's word of 2026-12-08): the signals that choose how much moves. */
+export const NAVIGATOR_FILES: Readonly<Record<string, readonly string[]>> = {
+  [CAMERA_FILE]: ['mediaDevices'],
+  'src/ui/motion/device-signals.ts': ['connection', 'deviceMemory', 'hardwareConcurrency'],
+}
+
+/** A file's own properties may be narrower still: in camera.ts the lift is exactly two forms, navigator.mediaDevices.getUserMedia(
+ *  and navigator.mediaDevices compared with undefined. */
+const NAVIGATOR_FORMS: Readonly<Record<string, readonly string[]>> = {
+  [CAMERA_FILE]: [
+    String.raw`\s*\.\s*mediaDevices\s*(?:\?\.|\.)\s*getUserMedia\s*\(`,
+    String.raw`\s*\.\s*mediaDevices\s*[!=]==\s*undefined\b`,
+  ],
+}
+
+const hasNavigatorRow = (path: string): boolean => Object.hasOwn(NAVIGATOR_FILES, path)
+
+/** What may follow the word navigator in one file of the table: its properties, or its narrower forms. */
+function navigatorAllowed(path: string): string {
+  const forms = NAVIGATOR_FORMS[path]
+  if (forms !== undefined) return forms.join('|')
+  return String.raw`\s*\.\s*(?:${(NAVIGATOR_FILES[path] ?? []).join('|')})\b`
+}
+
+/** A Unicode escape in an identifier: `\u006eavigator` is the same name as navigator to the engine and different text to this scan,
+ *  and in the table's files the lint rule that would parse it is lifted. Neither file has any use for an escape, so one is a hit. */
+const IDENTIFIER_ESCAPE = /\\u\{?[0-9A-Fa-f]/
+
+/** The B17 rules of the files in the table. Every mention of the word, on any line, that is not one of the file's own forms is a
+ *  hit, so a line that breaks before the property fails closed. sendBeacon stays banned there as everywhere, and so does a
+ *  holder: any member access that ends in .navigator, on this line or the one before it, and a Unicode escape. */
+const NAVIGATOR_FILE_RULES: Rule[] = Object.keys(NAVIGATOR_FILES).map((file) => ({
+  id: 'B17',
+  patterns: [/\bsendBeacon\b/, new RegExp(String.raw`\bnavigator\b(?!${navigatorAllowed(file)})`), IDENTIFIER_ESCAPE],
+  across: [/\.\s*navigator\b/],
+  kinds: CODE,
+  only: (path: string) => path === file,
+}))
+
 /** The one file that may hold a video element (it plays the camera's stream and nothing fetched). */
 const SCAN_PANEL = 'src/ui/screens/continue/scan-panel.tsx'
 
@@ -34,25 +80,22 @@ const RULES: Rule[] = [
   { id: 'B3', patterns: [/\bindexedDB\b/], kinds: CODE },
   { id: 'B5', patterns: [/\bcaches\b/], kinds: CODE },
   { id: 'B6', patterns: [/\bcookieStore\b/], kinds: CODE },
-  // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use.
+  // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use. The scan reads one line at a time, so
+  // the forms that split the word from its property over two lines are read against the whole file. One accepted cost, on the
+  // blocking side: that whole-file form reads raw text, so a sentence that ends a line with "navigator." and is followed by a line
+  // that starts with a letter is a hit too. Reword the sentence; the per-line forms are not loosened to spare it.
   {
     id: 'B17',
     patterns: [/\b(navigator|sendBeacon)(\.(?=[A-Za-z_$])|\?\.|\[)/, /=\s*(navigator|sendBeacon)\b/, /\bsendBeacon\(/],
+    across: [/\bnavigator[ \t]*\.[ \t]*\r?\n\s*[A-Za-z_$]/, /\bnavigator[ \t]*\r?\n\s*(?:\?\.|\.(?=[A-Za-z_$])|\[)/],
     kinds: CODE,
-    skip: (path) => path === CAMERA_FILE,
+    skip: hasNavigatorRow,
   },
-  // In camera.ts the lift is exactly two forms, navigator.mediaDevices.getUserMedia( and navigator.mediaDevices compared with
-  // undefined. Every other mention of the word, on any line, is a hit, so a line that breaks before the property fails closed,
-  // and sendBeacon, the clipboard and the service worker stay banned there as everywhere.
-  {
-    id: 'B17',
-    patterns: [
-      /\bsendBeacon\b/,
-      /\bnavigator\b(?!\s*\.\s*mediaDevices\s*(?:\?\.|\.)\s*getUserMedia\s*\()(?!\s*\.\s*mediaDevices\s*[!=]==\s*undefined\b)/,
-    ],
-    kinds: CODE,
-    only: (path) => path === CAMERA_FILE,
-  },
+  ...NAVIGATOR_FILE_RULES,
+  // clientInformation is the same object as navigator under another name (lib.dom declares it as a Navigator; Chromium, WebKit and
+  // Firefox set window.clientInformation to navigator), so the word is a hit in every file, the files of the table included. A word
+  // in authored text is not code and stays free.
+  { id: 'B17', patterns: [/\bclientInformation\b/], kinds: CODE },
   { id: 'B22', patterns: [/\.cookie\b/, /\[\s*["']cookie["']\s*\]/], kinds: CODE },
   {
     id: 'B23',
@@ -74,6 +117,16 @@ const RULES: Rule[] = [
       /\b(top|parent)\s*\.\s*(localStorage|sessionStorage|indexedDB|caches|cookieStore|navigator|history|location|document|name|open|fetch)\b/,
       /\b(top|parent)\s*\[\s*["'\x60]/,
     ],
+    kinds: CODE,
+  },
+  {
+    // A holder of the globals behind a type assertion, in every file, the shell and the two navigator files included: a cast
+    // hides the holder from the dot and bracket forms above, and a key built from pieces (`['navi' + 'gator']`) hides the name
+    // from every other row. Read across lines, because the formatter can put the holder and its `as` on lines of their own.
+    id: 'B44',
+    patterns: [/\b(window|self|globalThis)\s*!(?!=)/],
+    // Only where code puts a value (after a bracket, an equals sign, a comma or return), so a sentence in a comment is not a hit.
+    across: [/(?:[(=,]|\breturn)\s*(window|self|globalThis)\s+(as|satisfies)\b/],
     kinds: CODE,
   },
   {
@@ -349,6 +402,14 @@ export function findBans(path: string, text: string): BanHit[] {
       if (rule.patterns.some((pattern) => pattern.test(line))) hit(rule.id, index)
     }
   })
+  for (const rule of RULES) {
+    if (!rule.kinds.includes(kind) || rule.skip?.(path) === true || rule.only?.(path) === false) continue
+    for (const pattern of rule.across ?? []) {
+      for (const match of text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
+        hit(rule.id, text.slice(0, match.index ?? 0).split('\n').length - 1)
+      }
+    }
+  }
 
   const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1
   // The address tokens. A token in an import path or a file name (history.ts, '../shell/history') is not a use.

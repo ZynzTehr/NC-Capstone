@@ -34,7 +34,7 @@ export type Inputs = {
 const LOW_MEMORY_GB = 2
 const LOW_MEMORY_WITH_CORES_GB = 4
 const FEW_CORES = 2
-const SLOW_FRAME_MS = 22
+export const SLOW_FRAME_MS = 22
 const VERY_SLOW_FRAME_MS = 45
 const SLOW_CONNECTIONS: readonly string[] = ['slow-2g', '2g', '3g']
 

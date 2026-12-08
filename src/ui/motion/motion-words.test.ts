@@ -1,7 +1,7 @@
 // src/ui/motion/motion-words.test.ts
-// Unit suite motion-words: rows MW1 to MW5 (ticket 62, stage 1). Every sentence of the Motion setting is the ticket's own
-// (strings M1 to M10), none promises anything about a person's device, and Automatic's hint claims only what this build
-// reads: the device's reduce-motion setting.
+// Unit suite motion-words: rows MW1 to MW5 (ticket 62). Every sentence of the Motion setting is the ticket's own (strings M1
+// to M10), none promises anything about a person's device, and Automatic's hint claims only what this build reads: from
+// stage 2 on, the device, the connection and how fast the page draws (M5b).
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../../../app.config'
 import { findBannedPhrases } from '../../packages/content/banned-phrases'
@@ -86,11 +86,13 @@ describe('the words of the Motion setting', () => {
       'Now using Still. Your device asks for less motion, so everything stays still.',
     )
   })
-  test("MW5 stage 1: Automatic's hint is M5a and says nothing about the connection, memory or the page's drawing", () => {
-    expect(AUTOMATIC_HINT).toBe("The page chooses. It follows your device's motion setting.")
-    expect(AUTOMATIC_HINT).not.toMatch(/connection|memory|draws|check/i)
+  test("MW5 stage 2: Automatic's hint is M5b, which says 'may' and that nothing is sent, and the other three hints stay", () => {
+    const M5B =
+      'The page chooses. It may check your device, your connection and how fast this page draws. It does this in this page and sends nothing.'
+    expect(AUTOMATIC_HINT).toBe(M5B)
+    expect(AUTOMATIC_HINT).toMatch(/\bmay check\b/)
     expect(CHOICES.map((choice) => [choice.value, choice.label, choice.hint])).toEqual([
-      ['auto', 'Automatic', "The page chooses. It follows your device's motion setting."],
+      ['auto', 'Automatic', M5B],
       ['full', 'Full', 'Every movement.'],
       ['light', 'Light', 'Short fades only. No sliding and no moving pictures.'],
       ['still', 'Still', 'Nothing moves.'],

@@ -4,6 +4,7 @@ import { name } from '../app.config.ts'
 import { inlineProblems } from '../scripts/export-checks.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, NOT_FOUND_HEADING, REFERRER_POLICY } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
+import { FAST_DEVICE, stubDevice } from './support/motion.ts'
 
 test('the built site loads under the policy', async ({ page, a11y }) => {
   const consoleErrors: string[] = []
@@ -89,6 +90,11 @@ test.describe('the opening page', () => {
   test.describe('a film that answers 404', () => {
     test.skip(!existsSync('out/landing/door-shut-1080.mp4'), 'the film of the door shutting has not been made yet')
     test.use({ reducedMotion: 'no-preference', extraPaths: ['/landing/door-shut-1080.mp4'] })
+    // Automatic is read from the device and from real frames, so a busy machine could lower it mid-row. The device is stood in for
+    // (ticket 62, decision 15) and the level stays Full.
+    test.beforeEach(async ({ page }) => {
+      await stubDevice(page, FAST_DEVICE)
+    })
 
     test('LB14 the poster stays: no error, no empty frame, and the film runs to the app', async ({
       page,
