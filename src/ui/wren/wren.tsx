@@ -13,9 +13,20 @@ import {
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { useMotionLevel } from '../motion/motion-provider'
-import { useMemory, useWrenHolder } from '../shell/memory'
+import { toReturnValues } from '../../packages/domain'
+import {
+  useContinueDraft,
+  useEntryDraft,
+  useGuidedDraft,
+  useMemory,
+  useRequestDraft,
+  useUpdateDraft,
+  useWrenHolder,
+} from '../shell/memory'
+import { holdsWork } from '../screens/clear/clear-work'
 import { useNavigate, useScreen } from '../shell/shell'
 import type { ScreenId } from '../shell/screen-ids'
 import { screens } from '../shell/screens'
@@ -24,7 +35,7 @@ import { findTarget } from './dom'
 import { answerFor } from './match'
 import { replyFor, replyForChip, type Facts } from './reply'
 import { Spotlight } from './spotlight'
-import type { TargetId } from './targets'
+import { guidedTargetArrives, type TargetId, type WrenScreen } from './targets'
 import type { Hop, Reply, Turn } from './wren-holder'
 import { WrenAvatar, type Pose } from './wren-avatar'
 import { WrenPanel } from './wren-panel'
@@ -66,12 +77,25 @@ function calloutOf(reply: Reply): string | null {
   return reply.kind === 'entry' ? (entryById(reply.id)?.callout ?? null) : null
 }
 
-export function Wren(): ReactElement {
+/** Wren drawn inside the About dialog (ticket 58, decision 16): its dock, panel, veil, ring and card are the dialog's own, so
+ *  they can be pressed while the page behind is inert. It is on the screen `about`, looks for its targets only inside the
+ *  dialog, and cannot take the person to another screen from there. */
+export type Inside = { dialog: RefObject<HTMLDialogElement | null>; title: string }
+
+export function Wren(props: { inside?: Inside }): ReactElement {
+  const { inside } = props
   const holder = useWrenHolder()
   const state = useSyncExternalStore(holder.subscribe, holder.read)
-  const screen = useScreen()
+  const shellScreen = useScreen()
+  const screen: WrenScreen = inside === undefined ? shellScreen : 'about'
+  const scope: ParentNode = inside?.dialog.current ?? document
   const navigate = useNavigate()
   const memory = useMemory()
+  const entryDraft = useEntryDraft()
+  const requestDraft = useRequestDraft()
+  const continueDraft = useContinueDraft()
+  const updateDraft = useUpdateDraft()
+  const guidedDraft = useGuidedDraft()
   const { level } = useMotionLevel()
   const still = level === 'still'
   const [asking, setAsking] = useState<string | null>(null)
@@ -86,10 +110,22 @@ export function Wren(): ReactElement {
   const frames = useRef<number[]>([])
 
   const facts: Facts = {
-    present: (id) => findTarget(id) !== null,
-    canShow: (to) => screens[to]?.canShow(memory) === true,
+    present: (id) => findTarget(id, scope) !== null,
+    // The page behind About is inert and About stays open, so no screen can open from inside it.
+    canShow: (to) => inside === undefined && screens[to]?.canShow(memory) === true,
+    // What a hop would find on arriving: the guided start opens on the step the person left (step 1 when nothing is held), Clear
+    // draws its button only while work is held, and Record draws its choice only once there is a return to choose records for.
+    arrives: (id) => {
+      if (!guidedTargetArrives(id, guidedDraft.read()?.step ?? 1)) return false
+      if (id === 'clear-button') {
+        const typing = requestDraft.holds() || continueDraft.holds() || updateDraft.holds() || guidedDraft.holds()
+        return holdsWork(memory.session, entryDraft.read(), typing)
+      }
+      if (id === 'record-choose') return toReturnValues(memory.session) !== null
+      return true
+    },
   }
-  const title = screens[screen]?.title ?? ''
+  const title = inside === undefined ? (screens[shellScreen]?.title ?? '') : inside.title
 
   const later = useCallback((work: () => void, ms: number): void => {
     timers.current.push(setTimeout(work, ms))
@@ -128,7 +164,7 @@ export function Wren(): ReactElement {
       const target = entry === undefined ? null : targetFor(entry, hop.to)
       let tries = 0
       const look = (): void => {
-        if (target !== null && findTarget(target) !== null) {
+        if (target !== null && findTarget(target, scope) !== null) {
           holder.replace({ ...hop.turn, reply: { ...reply, point: { kind: 'here', target } } })
           setSpot({ key: hop.turn.key, target, callout: entry?.callout ?? '' })
           return
@@ -144,7 +180,7 @@ export function Wren(): ReactElement {
       }
       look()
     },
-    [holder],
+    [holder, scope],
   )
 
   // A change of screen ends a spotlight and a look, empties the log, closes the panel, and carries one answer across a hop.
@@ -247,6 +283,36 @@ export function Wren(): ReactElement {
     holder.setOpen(false)
   }, [cancelAll, holder])
 
+  // Inside About, Escape reaches the dialog as "cancel". While Wren's panel or a spotlight is open it ends that and leaves About
+  // open; the next Escape, with nothing of Wren's open, closes About as usual (ticket 58, decision 16).
+  useEffect(() => {
+    const dialog = inside?.dialog.current
+    if (dialog === null || dialog === undefined) return undefined
+    const onCancel = (event: Event): void => {
+      if (spot !== null) {
+        event.preventDefault()
+        endSpot(spot.key)
+      } else if (state.open) {
+        event.preventDefault()
+        close()
+      }
+    }
+    // A browser may not tell the dialog about Escape while the panel, itself a dialog, is open in it, so the key is read first and,
+    // with the panel open and no spotlight (which reads its own Escape), is taken: it closes the panel and nothing else.
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || spot !== null || !state.open) return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    }
+    dialog.addEventListener('cancel', onCancel)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      dialog.removeEventListener('cancel', onCancel)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [inside, spot, state.open, endSpot, close])
+
   const answer = useCallback(
     (ask: string, reply: Reply, word: boolean): void => {
       const add = (): void => {
@@ -275,7 +341,7 @@ export function Wren(): ReactElement {
     // The page may have changed since the answer: the thing must still be there. When it is gone the button goes with it and the
     // answer stays, and focus moves to the panel's heading so it is not lost with the button.
     const target = reply.point.target
-    if (findTarget(target) === null) {
+    if (findTarget(target, scope) === null) {
       holder.replace({ ...turn, reply: { ...reply, point: null } })
       focusNext.current = 'heading'
       return
@@ -329,7 +395,13 @@ export function Wren(): ReactElement {
         />
       ) : null}
       {spot === null ? null : (
-        <Spotlight pointAt={spot.target} callout={spot.callout} smooth={!still} onEnd={() => endSpot(spot.key)} />
+        <Spotlight
+          pointAt={spot.target}
+          callout={spot.callout}
+          smooth={!still}
+          scope={scope}
+          onEnd={() => endSpot(spot.key)}
+        />
       )}
     </>
   )

@@ -13,6 +13,7 @@ import {
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
+import { helpAttr } from '../../wren/targets'
 import styles from './clear.module.css'
 import { clearWork, holdsWork } from './clear-work'
 
@@ -76,6 +77,7 @@ export function Clear(): ReactElement {
         onClick={() => {
           clearWork(dispatch, dropEntryDraft)
         }}
+        {...helpAttr('clear-button')}
       >
         Clear my work now
       </button>

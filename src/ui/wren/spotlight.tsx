@@ -16,13 +16,15 @@ export function Spotlight(props: {
   callout: string
   smooth: boolean
   onEnd: () => void
+  /** Where the target is looked for: the page, or the About dialog Wren is drawn inside. */
+  scope?: ParentNode
 }): ReactElement {
-  const { pointAt: target, callout, smooth, onEnd } = props
+  const { pointAt: target, callout, smooth, onEnd, scope } = props
   const veilRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLFieldSetElement>(null)
   const gotRef = useRef<HTMLButtonElement>(null)
-  const spot = useSpotlight({ target, smooth, onEnd, parts: { veilRef, ringRef, cardRef, gotRef } })
+  const spot = useSpotlight({ target, smooth, onEnd, scope, parts: { veilRef, ringRef, cardRef, gotRef } })
   return (
     <>
       <div ref={veilRef} className={`${styles.veil} screen-only`} data-wren="veil" />

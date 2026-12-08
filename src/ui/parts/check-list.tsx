@@ -1,5 +1,6 @@
 // src/ui/parts/check-list.tsx
 import type { ReactElement } from 'react'
+import { helpAttr, type TargetId } from '../wren/targets'
 import { describedBy } from './describe-ids'
 import styles from './check-list.module.css'
 
@@ -13,6 +14,8 @@ export type CheckListProps = {
   error?: string
   /** The week sheet's tick list, as the mockup draws it: the legend in the serif, a light rule under each row. */
   ruled?: true
+  /** The id Wren points at, set on the group's legend: a group can be taller than the window, and its ring would hide the card. */
+  help?: TargetId
 }
 
 /** A group of native checkboxes. `values` holds the ticked options, in the order of `options`. */
@@ -29,7 +32,9 @@ export function CheckList(props: CheckListProps): ReactElement {
       className={ruled ? `${styles.group} ${styles.ruled}` : styles.group}
       aria-describedby={describedBy(id, hint, error)}
     >
-      <legend className={styles.legend}>{legend}</legend>
+      <legend className={styles.legend} {...(props.help === undefined ? {} : helpAttr(props.help))}>
+        {legend}
+      </legend>
       {options.map((option) => {
         const boxId = `${id}-${option.value}`
         const descriptionId = `${boxId}-description`

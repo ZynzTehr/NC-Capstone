@@ -14,6 +14,7 @@ import { StatusChoice } from '../../parts/status-choice'
 import { holdGuided } from '../../shell/guided-slot'
 import { useEntryDraft, useGuidedDraft } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
+import { helpAttr } from '../../wren/targets'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
@@ -302,6 +303,8 @@ export function Guided(): ReactElement {
     answered: optionAnswered(answers, id),
     error: flagged.has(id),
     panel: <div className={styles.inPanel}>{panel}</div>,
+    // The bank option is the one thing Wren points at in the step "What I have" (ticket 58, guided-bank).
+    ...(id === 'bank' ? { help: 'guided-bank' as const } : {}),
   })
 
   const costOption = (box: EverydayBox): OptionSpec => {
@@ -554,7 +557,7 @@ export function Guided(): ReactElement {
       <p>{WELCOME_FIRST}</p>
       <p>{WELCOME_SECOND}</p>
       <div className={styles.plan}>
-        <div>
+        <div {...helpAttr('guided-day1')}>
           <p className={styles.planLead}>{PLAN_LEAD}</p>
           <p className={styles.planHint}>{PLAN_HINT}</p>
         </div>
@@ -741,7 +744,9 @@ export function Guided(): ReactElement {
 
   const income = (
     <>
-      <p id={INCOME_LINE_ID}>{INCOME_LINE}</p>
+      <p id={INCOME_LINE_ID} {...helpAttr('guided-income')}>
+        {INCOME_LINE}
+      </p>
       <OptionRow
         labelledBy={STEP_HEADING_ID}
         describedBy={INCOME_LINE_ID}
@@ -786,7 +791,12 @@ export function Guided(): ReactElement {
             ))}
           </div>
         </div>
-        <h2 id={STEP_HEADING_ID} tabIndex={-1} className={styles.stepHeading}>
+        <h2
+          id={STEP_HEADING_ID}
+          tabIndex={-1}
+          className={stepId === 'owed' ? `${styles.stepHeading} ${styles.stepHeadingRung}` : styles.stepHeading}
+          {...(stepId === 'owed' ? helpAttr('guided-owed') : {})}
+        >
           {stepHeading}
         </h2>
         {summary.length === 0 ? null : (
@@ -806,7 +816,12 @@ export function Guided(): ReactElement {
             {BACK}
           </button>
           {step === STEPS.length ? (
-            <button type="button" className={styles.next} onClick={none ? () => navigate('enter') : finish}>
+            <button
+              type="button"
+              className={styles.next}
+              onClick={none ? () => navigate('enter') : finish}
+              {...(none ? helpAttr('guided-skip') : {})}
+            >
               {none ? SKIP : SEE_PICTURE}
             </button>
           ) : (
@@ -818,7 +833,12 @@ export function Guided(): ReactElement {
         </div>
         {step === 1 ? (
           <div className={styles.actions}>
-            <button type="button" className={controls.choice} onClick={() => navigate('enter')}>
+            <button
+              type="button"
+              className={controls.choice}
+              onClick={() => navigate('enter')}
+              {...helpAttr('guided-skip')}
+            >
               {SKIP}
             </button>
           </div>

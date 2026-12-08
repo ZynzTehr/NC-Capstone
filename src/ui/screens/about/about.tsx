@@ -3,7 +3,14 @@ import type { ReactElement, RefObject } from 'react'
 import { howLongCounting } from '../../../packages/domain'
 import { CREDIT_HEADING, CREDIT_LINE } from '../../landing/landing-words'
 import controls from '../../parts/controls.module.css'
+import { helpAttr } from '../../wren/targets'
+import { Wren, WrenBoundary } from '../../wren/wren'
+import { aboutLine } from '../../wren/wren-words'
 import styles from './about.module.css'
+
+const TITLE = 'About and limits'
+/** The section Wren points at in W58. */
+const KEEP_OFF = 'What to keep off this site'
 
 const SECTIONS: { heading: string; lines: string[] }[] = [
   {
@@ -27,12 +34,13 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
       'There is no account and no sign-in.',
       "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
       'Closing or reloading this page loses your work. Paper is the way to keep it.',
+      aboutLine,
       'Official sites open in a new tab. They receive only what you type there yourself.',
       'The company that hosts this site keeps ordinary connection records, such as the time and the internet address of your device. They contain nothing you type.',
     ],
   },
   {
-    heading: 'What to keep off this site',
+    heading: KEEP_OFF,
     lines: [
       'The site does not ask for your name, birth date, address, Social Security number, card number or case number. Do not type them into any box.',
       'Memory is not a vault. A shared computer or a shared printer can show your work to someone else.',
@@ -63,8 +71,11 @@ export function AboutDialog(props: {
   open: boolean
   dialogRef: RefObject<HTMLDialogElement | null>
   onClose: () => void
+  /** True when Wren is drawn at all (not on the error screen). While About is open Wren is drawn inside the dialog, as its own
+   *  control, because the page behind a modal dialog is inert (ticket 58, decision 16). */
+  wren: boolean
 }): ReactElement {
-  const { open, dialogRef, onClose } = props
+  const { open, dialogRef, onClose, wren } = props
   return (
     <dialog
       ref={dialogRef}
@@ -77,14 +88,18 @@ export function AboutDialog(props: {
       {open ? (
         <>
           <div className={styles.head}>
-            <h2 id="about-heading">About and limits</h2>
+            <h2 id="about-heading">{TITLE}</h2>
             <button type="button" className={controls.choice} onClick={() => dialogRef.current?.close()}>
               Close
             </button>
           </div>
-          <section className={styles.body} aria-label="About and limits, the text" tabIndex={0}>
+          <section
+            className={wren ? `${styles.body} ${styles.bodyHelper}` : styles.body}
+            aria-label="About and limits, the text"
+            tabIndex={0}
+          >
             {SECTIONS.map((section) => (
-              <div key={section.heading}>
+              <div key={section.heading} {...(section.heading === KEEP_OFF ? helpAttr('about-keep-off') : {})}>
                 <h3>{section.heading}</h3>
                 <ul>
                   {section.lines.map((line) => (
@@ -94,6 +109,11 @@ export function AboutDialog(props: {
               </div>
             ))}
           </section>
+          {wren ? (
+            <WrenBoundary>
+              <Wren inside={{ dialog: dialogRef, title: TITLE }} />
+            </WrenBoundary>
+          ) : null}
         </>
       ) : null}
     </dialog>

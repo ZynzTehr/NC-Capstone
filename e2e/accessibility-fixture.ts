@@ -26,7 +26,7 @@ function labelProblem(label: string): string | null {
   const [screen, state, ...rest] = label.split('/')
   if (rest.length > 0 || screen === undefined || state === undefined) return `label '${label}' is not <screen>/<state>`
   if (!SCREENS.includes(screen)) return `label '${label}' names a screen that is not in the closed list`
-  // Wren, the helper in the corner (ticket 58), has four states of its own on the three screens it points on.
+  // Wren, the helper in the corner (ticket 58), has four states of its own on each screen it is on and in the About dialog.
   if ((WREN_STATES as readonly string[]).includes(state)) {
     return (WREN_SCREENS as readonly string[]).includes(screen)
       ? null

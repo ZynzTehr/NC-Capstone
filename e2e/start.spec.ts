@@ -106,6 +106,7 @@ const ABOUT_LINES = [
   'There is no account and no sign-in.',
   "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
   'Closing or reloading this page loses your work. Paper is the way to keep it.',
+  'The helper in the corner, Wren, gives written answers. It is not AI. What you type to it stays on this page and is gone when you reload.',
   'Official sites open in a new tab. They receive only what you type there yourself.',
   'The company that hosts this site keeps ordinary connection records, such as the time and the internet address of your device. They contain nothing you type.',
   'The site does not ask for your name, birth date, address, Social Security number, card number or case number. Do not type them into any box.',

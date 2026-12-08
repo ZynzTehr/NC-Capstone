@@ -3,6 +3,7 @@
 // with a check mark and the hidden words "has answers". It holds no state: the screen owns which option is open.
 import type { ReactElement, ReactNode } from 'react'
 import { CHECK_MARK, HAS_ANSWERS, NEEDS_CHANGE } from '../screens/guided/guided-words'
+import { helpAttr, type TargetId } from '../wren/targets'
 import styles from './option-row.module.css'
 
 export type OptionSpec = {
@@ -12,6 +13,8 @@ export type OptionSpec = {
   answered: boolean
   /** True when a control in the option is in error. The button says so in words, even while its panel is closed. */
   error?: boolean
+  /** The id Wren points at, set on the option's button (ticket 58). */
+  help?: TargetId
   /** The fields the option opens. Rendered only while the option is open. */
   panel: ReactNode
 }
@@ -65,6 +68,7 @@ export function OptionRow(props: OptionRowProps): ReactElement {
               aria-expanded={isOpen}
               aria-controls={isOpen ? optionPanelId(option.id) : undefined}
               onClick={() => onOpen(nextOpen(open, option.id))}
+              {...(option.help === undefined ? {} : helpAttr(option.help))}
             >
               <span className={styles.main}>
                 {option.label}

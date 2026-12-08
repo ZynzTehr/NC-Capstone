@@ -86,8 +86,25 @@ const everyWren = (): Set<string> =>
 
 describe("Wren's own cells, row AX11 of ticket 58", () => {
   const every = everyWren
-  test('AX11 the three screens each have the four states, and a full record is clean', () => {
-    expect(WREN_SCREENS).toEqual(['start', 'enter', 'picture'])
+  test('AX11 each screen Wren is on, and the About dialog, has the four states, and a full record is clean', () => {
+    expect(WREN_SCREENS).toEqual([
+      'start',
+      'guided',
+      'enter',
+      'picture',
+      'update',
+      'record',
+      'request',
+      'week-sheet',
+      'sheet',
+      'copy',
+      'continue',
+      'clear',
+      'examples',
+      'routes',
+      'food',
+      'about',
+    ])
     expect(WREN_STATES).toEqual(['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'])
     expect(wrenCoverageProblems(every())).toEqual([])
     expect(coverageProblems(new Set([...every(), ...everyVisited()]))).toEqual([])
@@ -95,10 +112,10 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
   test('AX11 a state left unchecked and a label on a screen that has none are problems', () => {
     const visited = every()
     visited.delete('picture/wren-spotlight')
-    visited.add('guided/wren-panel')
+    visited.add('credit/wren-panel')
     expect(wrenCoverageProblems(visited)).toEqual([
       'cell picture/wren-spotlight is a Wren state and was not checked',
-      'label guided/wren-panel is not a Wren cell',
+      'label credit/wren-panel is not a Wren cell',
     ])
   })
 })

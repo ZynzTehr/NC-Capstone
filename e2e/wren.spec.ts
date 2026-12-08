@@ -8,6 +8,7 @@ import { seeds } from './seeds.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { breakScreen, heading, openAt, z0, z1, z4 } from './support/a11y-states.ts'
+import { openAbout } from './support/about-dialog.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { pressTab, stopOf, tabTo } from './support/keyboard.ts'
 import { openNoteDown } from './support/note-down.ts'
@@ -1318,6 +1319,13 @@ test.describe('every screen and the targets', () => {
       reach: async (page) => {
         await z0(page)
         await press(page, 'Continue my work')
+      },
+    },
+    {
+      screen: 'about',
+      reach: async (page) => {
+        await z0(page)
+        await openAbout(page)
       },
     },
     {

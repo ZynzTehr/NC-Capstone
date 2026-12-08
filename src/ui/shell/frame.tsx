@@ -153,9 +153,9 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           </span>
         </div>
       </footer>
-      <AboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} />
+      <AboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} wren={helper} />
       <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
-      {helper ? (
+      {helper && !about.open ? (
         <WrenBoundary>
           <Wren />
         </WrenBoundary>

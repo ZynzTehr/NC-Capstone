@@ -235,6 +235,7 @@ export function Update(): ReactElement {
             <p>{updateWords.planLine(dayLabel(stored, stored.start), dayLabel(stored, end))}</p>
             <StatusChoice
               id="extend"
+              help="update-extend"
               legend={updateWords.extendLegend}
               options={[
                 { value: 'no', label: updateWords.extendNo(dayLabel(stored, end)) },

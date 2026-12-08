@@ -472,9 +472,16 @@ test.describe('motion is allowed by the device', () => {
           const dialog = which === 'About' ? aboutDialog(page) : motionDialog(page)
           if (how === 'Escape') await page.keyboard.press('Escape')
           else await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+          // A Close click leaves the pointer where the button was, which can be over a door once the dialog is gone. WebKit can
+          // start that door's lift before this read when other layout work is pending, so a lift under the pointer, outside every
+          // dialog, is left out. Anything in a dialog still counts.
           const after = await page.evaluate(() => ({
             open: document.querySelectorAll('dialog[open]').length,
-            animations: document.getAnimations().length,
+            animations: document.getAnimations().filter((animation) => {
+              const effect = animation.effect
+              const target = effect instanceof KeyframeEffect ? effect.target : null
+              return target === null || target.closest('dialog') !== null || !target.matches(':hover')
+            }).length,
             focus: (document.activeElement?.textContent ?? '').trim(),
           }))
           expect(after, `${which} by ${how} at ${label}`).toEqual({

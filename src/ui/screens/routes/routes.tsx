@@ -7,6 +7,7 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import styles from './routes.module.css'
+import { helpAttr } from '../../wren/targets'
 
 export function Routes(): ReactElement {
   const navigate = useNavigate()
@@ -15,7 +16,7 @@ export function Routes(): ReactElement {
     <>
       <ScreenHeading>Choose my assistance route</ScreenHeading>
       <p>{chooserIntro}</p>
-      <ul className={styles.doors}>
+      <ul className={styles.doors} {...helpAttr('routes-places')}>
         {choices.map((choice) => (
           <li key={choice.id} className={`${surface.raised} ${styles.door}`}>
             <h2 className={styles.doorHeading}>

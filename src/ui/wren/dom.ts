@@ -16,9 +16,10 @@ export function isDrawn(element: Element): boolean {
   return getComputedStyle(element).visibility !== 'hidden'
 }
 
-/** The drawn element that carries the target id, or null. Where two carry it, the first drawn one wins. */
-export function findTarget(id: TargetId): HTMLElement | null {
-  for (const element of document.querySelectorAll(`[data-help="${id}"]`)) {
+/** The drawn element that carries the target id, or null. Where two carry it, the first drawn one wins. `scope` is where to
+ *  look: the page, or the About dialog while Wren is drawn inside it, so Wren never rings what the modal dialog covers. */
+export function findTarget(id: TargetId, scope: ParentNode = document): HTMLElement | null {
+  for (const element of scope.querySelectorAll(`[data-help="${id}"]`)) {
     if (element instanceof HTMLElement && isDrawn(element)) return element
   }
   return null

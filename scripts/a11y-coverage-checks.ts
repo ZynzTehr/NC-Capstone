@@ -43,7 +43,7 @@ export function coverageProblems(visited: ReadonlySet<string>, table: typeof TAB
   return problems
 }
 
-/** Wren's own cells (ticket 58, row AX11): each of its four states on each of its three screens was checked, and no other
+/** Wren's own cells (ticket 58, row AX11): each of its four states on each screen it is on, and in the About dialog, was checked, and no other
  *  label names one. */
 export function wrenCoverageProblems(visited: ReadonlySet<string>): string[] {
   const problems: string[] = []

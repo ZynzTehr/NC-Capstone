@@ -20,7 +20,12 @@ const EDGE = 8
 
 /** Scrolls the page so the target is at least the margin from the top of the window and, when it is shorter than the window,
  *  from the bottom too. The scroll is smooth only when motion is allowed. */
-export function bringIntoView(element: HTMLElement, smooth: boolean): void {
+export function bringIntoView(element: HTMLElement, smooth: boolean, scope: ParentNode = document): void {
+  // Inside the About dialog the page does not scroll: the dialog's own body does, so the element is centred in it.
+  if (scope !== document) {
+    element.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' })
+    return
+  }
   const box = element.getBoundingClientRect()
   const height = innerHeight
   let by = 0
@@ -71,8 +76,10 @@ export function useSpotlight(options: {
   smooth: boolean
   onEnd: () => void
   parts: Parts
+  /** Where the target is looked for: the page, or the About dialog Wren is drawn inside. */
+  scope?: ParentNode
 }): Spotlight {
-  const { target, smooth, onEnd, parts } = options
+  const { target, smooth, onEnd, parts, scope = document } = options
   const { veilRef, ringRef, cardRef, gotRef } = parts
   const [kept, setKept] = useState(false)
   const end = useRef(onEnd)
@@ -114,9 +121,9 @@ export function useSpotlight(options: {
     own.current = true
     gotRef.current?.focus({ preventScroll: true })
     own.current = false
-    const element = findTarget(target)
-    if (element !== null) bringIntoView(element, smooth)
-  }, [target, smooth, gotRef])
+    const element = findTarget(target, scope)
+    if (element !== null) bringIntoView(element, smooth, scope)
+  }, [target, smooth, gotRef, scope])
 
   // Escape ends it, and a click on the veil ends it and does nothing else.
   useEffect(() => {
@@ -149,7 +156,7 @@ export function useSpotlight(options: {
       element?.style.setProperty(name, String(value))
     }
     const place = (): void => {
-      const element = findTarget(target)
+      const element = findTarget(target, scope)
       if (element === null) {
         end.current()
         return
@@ -181,7 +188,7 @@ export function useSpotlight(options: {
     place()
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [target, ringRef, cardRef])
+  }, [target, ringRef, cardRef, scope])
 
   return {
     kept,

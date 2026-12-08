@@ -665,7 +665,7 @@ for (const { screen, reach } of WALKS) {
   })
 }
 
-test('K2 the About dialog has two stops, Close and its scrolling text, and Tab stays inside it', async ({
+test('K2 the About dialog has three stops, Close, its scrolling text and Wren, and Tab stays inside it', async ({
   page,
   a11y,
 }) => {
@@ -691,7 +691,8 @@ test('K2 the About dialog has two stops, Close and its scrolling text, and Tab s
     await page.keyboard.press(page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab')
     expect(await inside()).toBe(true)
   }
-  expect(names.slice(0, 2)).toEqual(['Close', 'About and limits, the text'])
+  // Wren's dock is drawn inside the dialog as its own last stop (ticket 58, decision 16).
+  expect(names.slice(0, 3)).toEqual(['Close', 'About and limits, the text', 'Ask Wren, stuck on this screen?'])
   // Escape closes it and focus is back on the button that opened it.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

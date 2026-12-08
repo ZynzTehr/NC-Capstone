@@ -29,11 +29,11 @@ export const TARGET_LIST = [
   { id: 'start-example', screens: ['start'], when: ALWAYS },
   { id: 'start-blank-sheet', screens: ['start'], when: ALWAYS },
 
-  { id: 'guided-skip', screens: ['guided'], when: ALWAYS },
+  { id: 'guided-skip', screens: ['guided'], when: 'step 1, and the last step while nothing is answered' },
   { id: 'guided-day1', screens: ['guided'], when: 'the step that has the plan line' },
   { id: 'guided-owed', screens: ['guided'], when: 'the step Payments I owe' },
   { id: 'guided-income', screens: ['guided'], when: 'the income step' },
-  { id: 'guided-bank', screens: ['guided'], when: 'the bank step' },
+  { id: 'guided-bank', screens: ['guided'], when: 'the step What I have' },
 
   { id: 'enter-day1', screens: ['enter'], when: ALWAYS },
   { id: 'enter-plan-end', screens: ['enter'], when: ALWAYS },
@@ -61,7 +61,7 @@ export const TARGET_LIST = [
   { id: 'picture-record', screens: ['picture'], when: ALWAYS },
   { id: 'picture-back-on-track', screens: ['picture'], when: 'the ring is drawn' },
 
-  { id: 'update-extend', screens: ['update'], when: 'the day counted is after the plan end' },
+  { id: 'update-extend', screens: ['update'], when: 'the plan is shorter than 180 days' },
   { id: 'record-choose', screens: ['record'], when: 'a record is saved' },
   { id: 'request-print', screens: ['request'], when: 'the screen has the print button' },
   { id: 'sheet-sections', screens: ['week-sheet'], when: ALWAYS },
@@ -75,8 +75,45 @@ export const TARGET_LIST = [
 export type TargetId = (typeof TARGET_LIST)[number]['id']
 
 /** The screens whose elements carry their `data-help` marks so far. A hop is offered only to one of these: on any other screen
- *  Wren answers in words and offers no button, because it could not point there. Stage C marks the rest. */
-export const MARKED_SCREENS: readonly WrenScreen[] = ['start', 'enter', 'picture']
+ *  Wren answers in words and offers no button, because it could not point there. Every registered screen Wren has an answer
+ *  for is marked (stages B and C); the two credit screens are placed in stage F. */
+export const MARKED_SCREENS: readonly WrenScreen[] = [
+  'start',
+  'guided',
+  'enter',
+  'picture',
+  'update',
+  'record',
+  'request',
+  'week-sheet',
+  'sheet',
+  'copy',
+  'continue',
+  'clear',
+  'examples',
+  'routes',
+  'food',
+]
+
+/** The step of the guided start (counting from 1) each of its targets is drawn on. The guided start opens on the step the person
+ *  last left, or on step 1 when no answer is held, so a target is found on arriving only when its step is that one. */
+export const GUIDED_TARGET_STEP: Partial<Record<TargetId, number>> = {
+  'guided-day1': 1,
+  'guided-skip': 1,
+  'guided-bank': 2,
+  'guided-owed': 4,
+  'guided-income': 5,
+}
+
+/** The targets a person never finds drawn on arriving at a fresh guided start, because they sit on a later step. */
+export const LATER_STEP_TARGETS: readonly TargetId[] = ['guided-bank', 'guided-owed', 'guided-income']
+
+/** True when a person who arrives at the guided start, which opens on `resumeStep`, finds the target drawn. Any target that is not
+ *  one of the guided start's own is true here: the other screens have their own facts. */
+export function guidedTargetArrives(id: TargetId, resumeStep: number): boolean {
+  const step = GUIDED_TARGET_STEP[id]
+  return step === undefined || step === resumeStep
+}
 
 /** The attribute that marks an element as a target. */
 export function helpAttr(id: TargetId): { 'data-help': TargetId } {

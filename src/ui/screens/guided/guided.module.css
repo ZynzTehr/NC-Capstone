@@ -82,6 +82,11 @@
   font-size: 1.5em;
 }
 
+/* The heading of the step Payments I owe is the thing Wren rings there: room under it keeps the ring off the legend below. */
+.stepHeadingRung {
+  margin-bottom: 0.75rem;
+}
+
 /* The plan question: three first lines at one level, each with a muted line under it. Day 1's lead line has the weight of
    a field's label, as "When does this plan end?" and the tick's first sentence do. */
 .plan {
