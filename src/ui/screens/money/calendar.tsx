@@ -9,6 +9,7 @@ import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
 import { growSteps } from './cell-height'
 import { keyEntries, type KeyFlags, type KeyMark } from './calendar-key'
+import { cellEnv, watchRing } from './ring-watch'
 import { DEBITS, MONEY_AVAILABLE, MONEY_LEFTOVER } from './day-panel'
 import type { MoneyPicture, MonthSummary, PictureMonth } from './money-picture'
 
@@ -207,10 +208,23 @@ function CellBody(props: { cell: GridCell; dayNumber: string | null; monthPrefix
 
 /** The pencil ring of the first short day, the mockup's hand-drawn loop round the figure and the word, spilling past the
  *  cell. It is drawn on top of the hatch, the double border and the word short, which say the same without colour, and it
- *  is hidden from assistive technology: the day's name already says first short day. */
+ *  is hidden from assistive technology: the day's name already says first short day. At Full it is held undrawn until its
+ *  day has faded in and is on screen, then draws (ticket 61, stage 3c); the cell is watched until then and on leaving. */
 function Ring(): ReactElement {
+  const svg = useRef<SVGSVGElement>(null)
+  useLayoutEffect(() => {
+    const cell = svg.current?.closest('td')
+    return cell === null || cell === undefined ? undefined : watchRing(cellEnv(cell))
+  }, [])
   return (
-    <svg className={styles.ring} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <svg
+      ref={svg}
+      className={styles.ring}
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+    >
       <path
         className={styles.ringPath}
         pathLength={1}

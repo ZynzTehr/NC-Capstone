@@ -463,15 +463,21 @@ test.describe('with motion', () => {
       [...Array.from({ length: 21 }).keys()].map((index) => (index < 2 || index > 15 ? 0 : (index - 2) * 14)),
     )
     const ring = day(page, 'Day 11, Fri Dec 11').locator('path:visible')
+    // The ring waits for its day to be on screen and faded in (ticket 61, stage 3c, U5 B). At 1280 by 800 the first short day is on
+    // screen at once, so it draws over 330 ms, starting when its own day's fade-in is done (Day 11's is done at 290 ms).
+    await expect(ring).toHaveCount(1)
+    await expect.poll(() => ring.evaluate((path) => path.getAnimations().length)).toBe(1)
     const drawn = await ring.evaluate((path) =>
       path.getAnimations().map((a) => ({
         name: a instanceof CSSAnimation ? a.animationName : '',
         duration: a.effect?.getTiming().duration,
-        delay: a.effect?.getTiming().delay,
+        delay: Number(a.effect?.getTiming().delay),
       })),
     )
-    // The ring draws over 0.4 seconds from the page's load, with no delay of its own.
-    expect(drawn).toEqual([{ name: expect.stringMatching(/ring-draw/), duration: 400, delay: 0 }])
+    expect(drawn).toEqual([{ name: expect.stringMatching(/ring-draw/), duration: 330, delay: expect.any(Number) }])
+    // Its wait is what was left of its day's fade-in, never more.
+    expect(drawn[0]?.delay).toBeGreaterThanOrEqual(0)
+    expect(Math.round(drawn[0]?.delay ?? Number.NaN)).toBeLessThanOrEqual(290)
     // Once drawn, choosing a day does not ink the days in again.
     await page.waitForTimeout(1200)
     await day(page, 'Day 5, Sat Dec 5').click()

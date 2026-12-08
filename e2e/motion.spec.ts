@@ -301,10 +301,13 @@ test.describe('motion is allowed by the device', () => {
           expect(animation.delay, `${label} ${animation.name}`).toBe(0)
         }
       } else {
-        // Full, and Automatic with nothing to lower it: the 14 plan days ink in, as PL6 reads them, and the ring draws.
+        // Full, and Automatic with nothing to lower it: the 14 plan days ink in, as PL6 reads them, and the ring draws once its day is
+        // on screen and faded in (ticket 61, stage 3c), which it is at once in this window.
         const inked = found.days.map((names) => names.join(' ')).filter((names) => /ink-in/u.test(names))
         expect(inked, label).toHaveLength(14)
-        expect(found.rings.join(' '), label).toMatch(/ring-draw/u)
+        await expect
+          .poll(async () => (await animationsOf(page)).rings.join(' '), { message: label })
+          .toMatch(/ring-draw/u)
         expect(found.table, label).toEqual([])
       }
       if (label === 'Automatic') {
