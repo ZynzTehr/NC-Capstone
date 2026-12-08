@@ -2,7 +2,7 @@
 
 **What to build:** A known expected pay is added to the day figures from the day it can be used, so a day the pay brings back to $0 or above shows that positive figure and not a negative one. Every figure that counts pay says so on screen and on paper, says what the end of the plan reads without it, and says where a person whose pay did not come removes it or changes its day. The usable total (money on hand now) stays money received. Pay with an unknown amount or day, pay by check, pay card, another way or a way not known, and a direct deposit with no counted bank account are listed, not counted, and the screen says why. Dana and Renee do not change.
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Phase:** 3
 
@@ -144,3 +144,4 @@ About 6 to 8 hours with review: the domain change is about 35 lines in four file
 - **Review.** Three lenses, one round; 16 findings, all fixed or settled above. Fixed: a counted line under a not-counted tag, a panel naming more payments than its figure held, a headline note about pay after the plan end, `With pay` contrast on a short day (now Ink), a mixed day's tags, the sheet's runs of short days, and the Assets row for pay dated on the count day or past Day 180.
 - **Limits.** `ITEM_INCOME_LIMIT` in `e2e/guided-layout.spec.ts` went from 925 to 945 px for the longer P22 line. First load is about 283,200 bytes against 285,000, no raise. DESIGN.md line 43 was also rewritten for the circle and the bar, beside line 81 (decision 6).
 - **Still open.** On a 320-wide phone the `Counted` chip shortens to `Pay`, because the word did not fit the cell.
+- Done 2026-12-07: `vp run check` exit 0 on 0e12122 (554 files lint and types clean; 2855 unit tests; export checks; Chromium 1076 passed; WebKit 1060 passed; a11y coverage); matrix: CP1 to CP23 with CP3b, CP24 and CP24b tested; review: ticket-stage workflow, three lenses (behaviour, rules, look) on opus, one fix round; unverified: a real phone, a spoken screen-reader pass, and a pay usable past Day 180 in a browser row.

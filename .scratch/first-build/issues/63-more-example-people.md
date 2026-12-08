@@ -2,7 +2,7 @@
 
 **What to build:** Six new fictional example people on the Examples screen, each built around one idea a viewer understands in seconds, so every money feature has someone who shows it in tests and in the owner's showcase video. Also: a calendar day with more cost lines than fit its box shows one count line instead of spilling out. Also: a test that types the video's run with no example person, so the run is known to work before filming.
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Phase:** 3
 
@@ -106,3 +106,4 @@ About 4 to 6 hours with review. The feature freeze is the end of Wed Dec 9.
 - **The crowded day.** Three or more costs show the count line at every width; two show both names on a wide cell and the count line under the phone breakpoint. Review measured boxes that ran over before this change and fixed them, test first: a wide day now grows by half-rem steps from what it holds (`cell-height.ts`, `.grow1` to `.grow14`, rows CH1 to CH11 and CD4, a matrix of 1 to 3 costs by plain, first short and later short, with and without pay, at six widths). Phone rows for a pay day are 4.25rem and a short or pay day with costs 5 to 5.75rem. A first short day with ten or more dollars short no longer wraps its figure under the minus sign at about 700 px (a container query, older than this ticket). The last plan day keeps room for its Plan ends bar when it lists a cost or a Pay chip (CD5, CD6).
 - **Size.** First load 280,155 bytes after the change, over 280,000, so the limit went up one step to 285,000 in `scripts/export-checks.ts` and DESIGN.md; 280,733 after review.
 - **Still open, outside this ticket.** A person rebuilt from a code still has no on-screen fictional tag (ticket 60's behaviour; R61's note shows). Wren's dock covers part of a calendar while the page scrolls on a phone.
+- Done 2026-12-07: `vp run check` exit 0 on 4078642 (lint and types clean, unit tests, export checks, Chromium, WebKit, a11y coverage); matrix: EX1 to EX10, CD1 to CD6, CH1 to CH11, NP1, RC21 tested; review: ticket-stage workflow, three lenses (behaviour, rules, look) on opus; unverified: a real phone and a spoken screen-reader pass.
