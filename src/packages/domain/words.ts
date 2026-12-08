@@ -15,6 +15,7 @@ import type {
   CardAccess,
   CostId,
   CostKind,
+  CountedPay,
   DateValue,
   IncomeExpectation,
   IncomeSource,
@@ -137,22 +138,47 @@ export function bankAccountLine(name: keyof typeof bankAccountWords, account: Ba
   return `${bankAccountWords[name]}: ${describeBankAccount(account)}`
 }
 
-/** G40 and G41 of ticket 43: the words of the calendar's what-if mark. The mark is a ring beside the figures. It never
- *  says the money is safe, and no figure counts the income. */
+/** The words of the calendar's green circle. It marks the day the counted pay brings the money back to $0 or above. It
+ *  never says the money is safe, and the day's figure is the day's own. */
 export const backOnTrackWords = {
-  key: 'Back on track if my income arrives',
-  nameSuffix: ', back on track if my income arrives',
-  panelLabel: 'If my income arrives:',
-  /** J21 of ticket 54: the what-if's legend when a payment with no amount is left out. */
-  amountNotKnown: 'does not include: expected pay, amount not known',
-  /** J24 of ticket 54: under the what-if figure when it adds two or more payments. */
-  added: (count: number): string => `Adds the ${count} payments expected by this day.`,
+  key: 'Back at $0 or above if the pay I expect comes',
+  nameSuffix: ', back at $0 or above if the pay I expect comes',
+  panelNote: 'Back at $0 or above on this day if the pay I expect comes.',
 } as const
 
-/** J20 of ticket 54: the line of a month shown as a summary that holds later pay days, by date alone. */
-export function laterPaysLine(dates: readonly LocalDate[]): string {
-  return `Pay expected, not counted: ${dates.map((date) => formatDate(date)).join(', ')}`
+/** Where a person whose pay did not come says so: the Enter screen, behind the money picture's button. */
+export const PAY_DID_NOT_COME =
+  'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.'
+
+/** P13 and P18: the one sentence that says which expected pay counts, as the money screen, the about page and the week
+ *  sheet word it. */
+export const payCountingSentence =
+  'Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted.'
+
+/** The line of a month shown as a summary that holds later pay days, by date alone. */
+export function laterPaysLine(dates: readonly LocalDate[], counted: boolean = false): string {
+  return `Pay expected, ${counted ? 'counted' : 'not counted'}: ${dates.map((date) => formatDate(date)).join(', ')}`
 }
+
+/** P3, P6 and P10: the words of the green bar. `from` is the day the figures start to count the pay, and
+ *  `what` names the pay, 'the expected pay ($150 on Thu Dec 10)'. */
+export const countedPayWords = {
+  keyCounted: 'Pay expected, counted',
+  keyAfter: 'Green bar: figure counts the expected pay',
+  note: (from: string, what: string): string =>
+    `The green bar under a day means its figure counts ${what}, from ${from}.`,
+  paperNote: (from: string, what: string): string =>
+    `Under a day, "Counts pay" means that day's figure includes ${what}, from ${from}.`,
+  panelNoteDay: (what: string): string => `Counting ${what}.`,
+  panelNoteAfter: (from: string, what: string): string => `Counting ${what}, from ${from}.`,
+} as const
+
+/** P9: the day panel's line for the pay a day counts. */
+export const PAY_COUNTED_LABEL = 'Pay counted'
+/** P8: said once under the calendar and the day panel's pay block, only when a pay is left out. */
+export const payNotCountedNote =
+  'Pay I expect is listed and not counted when its amount or day is not known, when it is paid by check, pay card, another way or a way I do not know, when it is paid by direct deposit with no bank account counted, or when it can be used only after the 180 days counted.'
+export const NOT_COUNTED_ONE = 'Pay expected, not counted'
 
 function scheduleWords(schedule: ReturnCost['schedule'], plan: PlanWindow): string {
   switch (schedule.kind) {
@@ -219,7 +245,7 @@ export const pocketName = { cash: 'Cash', card: 'Card', bank: 'Bank' } as const
 export const howLongHeading = 'How long it lasts'
 export const howLongCarriedHeading = 'Daily costs carried past the plan end'
 export const howLongCounting =
-  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
+  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
 /** M12 of ticket 45. It follows "A cost with a date counts on that date." when a monthly cost is carried. */
 export const howLongMonthlyCounting =
   'A monthly cost keeps coming due on the same day of each month, on the last day of a shorter month, until its last due date if it has one.'
@@ -294,7 +320,10 @@ export function describeHowLong(
   plan: PlanWindow,
   labelOf: (costId: CostId) => string,
   costCount: number,
+  pay: readonly CountedPay[] = [],
 ): HowLongText {
+  /** A cover sentence that rests on counted pay says so: it holds only if that pay comes. */
+  const ifPay = ' if the pay I expect comes'
   if (how === null) {
     return {
       partialNote: null,
@@ -342,7 +371,9 @@ export function describeHowLong(
         return { partialNote, covers: `Short from Day ${outcome.firstShort.day}.`, runsShort, ...empty }
       }
       const n = outcome.lastCovered.day - how.asOfDay + 1
-      const covers = `Covers your listed costs for ${n === 1 ? '1 day' : `${n} days`}.`
+      const lastDate = outcome.lastCovered.date
+      const rests = pay.some((entry) => entry.on <= lastDate)
+      const covers = `Covers your listed costs for ${n === 1 ? '1 day' : `${n} days`}${rests ? ',' + ifPay : ''}.`
       if (dayOf(plan, outcome.firstShort.date) !== null) return { partialNote, covers, runsShort, ...empty }
       return beyond(covers, runsShort, [])
     }
@@ -350,7 +381,11 @@ export function describeHowLong(
       const leftOut = formatMoney(outcome.projected, labelOf).lines
       // With no cost listed nothing was counted against the money, so there is no answer to give.
       if (costCount === 0) return { ...empty, partialNote, covers: howLongNoCostsSheet, runsShort: null, leftOut }
-      return beyond('Covers your listed costs through the 180 days counted.', null, leftOut)
+      return beyond(
+        `Covers your listed costs through the 180 days counted${pay.length > 0 ? ',' + ifPay : ''}.`,
+        null,
+        leftOut,
+      )
     }
     default:
       return assertNever(outcome)

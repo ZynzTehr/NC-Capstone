@@ -12,6 +12,8 @@ const day = (over: Partial<CellFields> = {}): CellFields => ({
   short: false,
   firstShort: false,
   payExpected: false,
+  payCounted: false,
+  includesPay: false,
   planEnd: false,
   figure: FIGURE,
   ...over,
@@ -97,8 +99,44 @@ describe('growSteps', () => {
     }
   })
 
+  test('CH14 the last plan day under counted pay with no cost keeps room for its Plan ends bar under With pay', () => {
+    for (const short of [false, true]) {
+      const plain = day({ short, includesPay: true })
+      const last = day({ short, includesPay: true, planEnd: true })
+      expect(neededPx(last) - neededPx(plain), `${short}`).toBeGreaterThanOrEqual(20)
+      // A day that is not short still sums to under the base card; a short one (figure and word) needs the taller card.
+      if (short) expect(growSteps(last)).toBeGreaterThan(growSteps(plain))
+      expect(BASE_PX + growSteps(last) * STEP_PX, `${short}`).toBeGreaterThanOrEqual(neededPx(last) - 0.5)
+    }
+    // The pay day that counted shows no With pay, so a last day that is only that stays as it was.
+    expect(neededPx(day({ payCounted: true, includesPay: true, planEnd: true }))).toBe(neededPx(day({ planEnd: true })))
+  })
+
   test('CH10 the tallest last plan day is within the steps the stylesheet has', () => {
     const tallest = day({ listedCount: 3, short: true, firstShort: true, payExpected: true, planEnd: true })
     expect(growSteps(tallest)).toBeLessThanOrEqual(MAX_STEPS)
+  })
+
+  test('CH12 the words With pay under a later day count: a day after counted pay with two costs, or a short one, grows to hold them', () => {
+    expect(growSteps(day({ listedCount: 2 }))).toBe(0)
+    expect(growSteps(day({ listedCount: 2, includesPay: true }))).toBe(2)
+    expect(growSteps(day({ short: true }))).toBe(0)
+    expect(growSteps(day({ short: true, includesPay: true }))).toBe(1)
+    for (const listedCount of [0, 1, 2, 3]) {
+      for (const short of [false, true]) {
+        const bare = day({ listedCount, short })
+        const after = day({ listedCount, short, includesPay: true })
+        expect(neededPx(after) - neededPx(bare), `${listedCount} ${short}`).toBeCloseTo(12.1, 5)
+        expect(BASE_PX + growSteps(after) * STEP_PX, `${listedCount} ${short}`).toBeGreaterThanOrEqual(
+          neededPx(after) - 0.5,
+        )
+      }
+    }
+  })
+
+  test('CH13 the pay day that counted shows no With pay, so it needs no room for it', () => {
+    expect(neededPx(day({ payExpected: true, payCounted: true, includesPay: true }))).toBe(
+      neededPx(day({ payExpected: true })),
+    )
   })
 })

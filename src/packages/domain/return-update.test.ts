@@ -982,7 +982,7 @@ describe('return-update', () => {
     })
   })
 
-  describe('no income (row N1)', () => {
+  describe('no income in the usable total (row N1)', () => {
     it('N1 only a count changes a stored count', () => {
       const pass = (over: Partial<Extract<Command, { type: 'addCost' }>['cost']> = {}) => ({
         label: 'Pass',
@@ -1061,13 +1061,21 @@ describe('return-update', () => {
         { type: 'extendPlan', lengthDays: 21 },
       ]
       let session = DANA
+      const withoutPay = toForecastInput(DANA)
       list.forEach((command, index) => {
         const before = toForecastInput(session)
         session = okResult(session, command).session
         expect(session.snapshot?.cash).toEqual(DANA.snapshot?.cash)
         expect(session.snapshot?.card).toEqual(DANA.snapshot?.card)
         expect(forecastOf(session).usableTotal).toEqual({ kind: 'complete', cents: 17800 })
-        if (index === 1) expect(toForecastInput(session)).toEqual(before)
+        // Ticket 64: the income reaches the input only as the payment it counts, and not the usable total, and clearing it removes it.
+        if (index === 1) {
+          expect(toForecastInput(session)).toEqual({
+            ...before,
+            pay: [{ on: '2026-12-02', cents: 5000, pocket: 'cash' }],
+          })
+        }
+        if (index === 2) expect(toForecastInput(session)).toEqual(withoutPay)
       })
       expect(session.costs.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4', 'c8'])
       expect(rejected(session, answer('c4', '2026-12-05', PAID))).toEqual({ kind: 'notPastOccurrence' })

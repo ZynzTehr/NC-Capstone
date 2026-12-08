@@ -37,11 +37,11 @@ const LINES: Record<Person, string> = {
 }
 
 const NOTES: Record<Exclude<Person, 'Dana' | 'Renee'>, string> = {
-  Alma: 'Fictional example. The made-up job pay is only expected, so no figure counts it. The green circle marks the day the money would be back on track if it arrives. Real pay can come late or be a different amount.',
+  Alma: 'Fictional example. The made-up job pay is expected, and the figures from its day count it. The green circle marks the day it brings the money back to $0 or above. Real pay can come late, or be a different amount, or not come.',
   Tomas:
     'Fictional example. Several made-up costs fall on the same day, so that day lists each one. The family contribution is one he chooses to make and could ask to split. Nothing here says anyone would agree.',
   Wendell:
-    'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure, and pay by direct deposit is expected, not counted. Real deposits can arrive on another day.',
+    'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure. The made-up pay by direct deposit is expected, and the figures from each pay day count it, because the checking account is counted. Real deposits can arrive on another day.',
   Noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
   Lena: 'Fictional example. A made-up $90 cash withdrawal with a $2 fee comes after the money was counted, so only the fee is lost. Cash can run short before the total does. This is not a fee schedule. Real fees depend on the actual card agreement.',
   Gus: 'Fictional example. Some answers are missing, so the figures say what they leave out. Entering the missing amounts fills them in.',
@@ -80,7 +80,7 @@ async function load(page: Page, who: Person): Promise<void> {
 }
 
 /** Every part of a calendar box that must stay inside it, read in the browser against the box's inside edge (its border is
- *  not room): the date, the figure, the word short, the Pay chip and the count line's total. The pencil ring spills past the
+ *  not room): the date, the figure, the word short, the Pay chip, the words With pay and the count line's total. The pencil ring spills past the
  *  box by design and is not read. */
 async function boxProblems(page: Page, label: string): Promise<string[]> {
   return day(page, label).evaluate((button) => {
@@ -94,7 +94,7 @@ async function boxProblems(page: Page, label: string): Promise<string[]> {
     const top = box.top + Number.parseFloat(edge.borderTopWidth)
     const bottom = box.bottom - Number.parseFloat(edge.borderBottomWidth)
     const problems: string[] = []
-    for (const part of inner.querySelectorAll<HTMLElement>('[data-fit]')) {
+    for (const part of inner.querySelectorAll<HTMLElement>('[data-fit], [data-with-pay]')) {
       const rect = part.getBoundingClientRect()
       if (rect.width === 0) continue
       const name = (part.textContent ?? '').trim()
@@ -193,9 +193,9 @@ test('EX1 walking the eight buttons by Tab leaves none under the dock', async ({
 
 type Headline = { poster: string; sub: string; usable: string; end: string }
 const HEADLINES: Record<Exclude<Person, 'Dana' | 'Renee'>, Headline> = {
-  Alma: { poster: 'Mon Dec 7', sub: 'Day 7, −$6 short', usable: '$80', end: '−$62 short' },
+  Alma: { poster: 'Mon Dec 7', sub: 'Day 7, −$6 short', usable: '$80', end: '$88' },
   Tomas: { poster: 'Sat Dec 12', sub: 'Day 12, −$4 short', usable: '$180', end: '−$16 short' },
-  Wendell: { poster: 'Thu Dec 10', sub: 'Day 10, −$10 short', usable: '$200', end: '−$58 short' },
+  Wendell: { poster: 'Thu Dec 10', sub: 'Day 10, −$10 short', usable: '$200', end: '$62' },
   Noor: { poster: 'No short day in this plan for the costs listed.', sub: '', usable: '$650', end: '$20' },
   Lena: { poster: 'Sat Dec 12', sub: 'Day 12, −$1 short', usable: '$170', end: '−$25 short' },
   Gus: { poster: '', sub: '', usable: '$60', end: '−$10 short' },
@@ -218,33 +218,69 @@ for (const who of ['Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus'] as const) 
   })
 }
 
-test('EX3 Alma: the green ring on Dec 10, its key line, and $120 in that day panel', async ({ page, a11y }) => {
+const RING_NAME = /back at \$0 or above if the pay I expect comes$/
+
+test('EX3 Alma: the pay is in the figures from Dec 10, the green circle and the bar, and $120 in that day panel', async ({
+  page,
+  a11y,
+}) => {
   await load(page, 'Alma')
-  const rings = page.locator('main').getByRole('button', { name: /back on track if my income arrives$/ })
+  const rings = page.locator('main').getByRole('button', { name: RING_NAME })
   await expect(rings).toHaveCount(1)
-  await expect(rings).toHaveAccessibleName(/^Day 10, Thu Dec 10, /)
-  await expect(key(page)).toContainText(['Back on track if my income arrives'])
+  await expect(rings).toHaveAccessibleName(/^Day 10, Thu Dec 10, money left \$120, pay expected, counted \+\$150, /)
+  await expect(key(page)).toContainText([
+    'Pay expected, counted',
+    'Back at $0 or above if the pay I expect comes',
+    'Green bar: figure counts the expected pay',
+  ])
+  await expect(page.locator('main')).toContainText(
+    'These figures count the pay I expect, from Thu Dec 10. Without that pay, Day 14, Mon Dec 14 reads −$62 short.',
+  )
+  await expect(page.locator('main')).toContainText(
+    'The green bar under a day means its figure counts the expected pay ($150 on Thu Dec 10), from Thu Dec 10.',
+  )
+  // The bar is under Dec 10 to 14, and the words With pay are under Dec 11 to 14 on a wide cell.
+  for (const label of [
+    'Day 10, Thu Dec 10',
+    'Day 11, Fri Dec 11',
+    'Day 12, Sat Dec 12',
+    'Day 13, Sun Dec 13',
+    'Day 14, Mon Dec 14',
+  ])
+    await expect(day(page, label).locator('xpath=ancestor::td'), label).toHaveClass(/paidBar/)
+  await expect(day(page, 'Day 9, Wed Dec 9').locator('xpath=ancestor::td')).not.toHaveClass(/paidBar/)
+  await expect(page.locator('[data-with-pay]')).toHaveCount(4)
   await day(page, 'Day 10, Thu Dec 10').click()
-  await expect(dayPanel(page)).toContainText('If my income arrives: $120')
-  await expect(dayPanel(page)).toContainText(`${MINUS}$30 short`)
-  // The pay is expected, not counted: the first short day and the end figure do not hold it.
+  await expect(dayPanel(page)).toContainText('Pay counted')
+  await expect(dayPanel(page)).toContainText('+$150')
+  await expect(dayPanel(page)).toContainText('$120')
+  await expect(dayPanel(page)).toContainText('Back at $0 or above on this day if the pay I expect comes.')
+  await expect(dayPanel(page)).toContainText(
+    'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.',
+  )
+  await expect(dayPanel(page)).toContainText('Pay expected, counted.')
+  // The first short day keeps its mark, and the usable total is received money only.
   await expect(day(page, 'Day 7, Mon Dec 7')).toHaveAccessibleName(/first short day$/)
+  await expect(rowOf(page, 'Usable total')).toContainText('$80')
   await a11y.check('picture/fictional')
 })
 
-test('EX4 Wendell: the green ring on Dec 11, savings not counted, usable $200', async ({ page, a11y }) => {
+test('EX4 Wendell: the first deposit is Dec 11, short on Dec 10 and the green circle on Dec 11, savings not counted, usable $200', async ({
+  page,
+  a11y,
+}) => {
   await load(page, 'Wendell')
-  const rings = page.locator('main').getByRole('button', { name: /back on track if my income arrives$/ })
+  const rings = page.locator('main').getByRole('button', { name: RING_NAME })
   await expect(rings).toHaveCount(1)
   await expect(rings).toHaveAccessibleName(/^Day 11, Fri Dec 11, /)
   await day(page, 'Day 11, Fri Dec 11').click()
-  await expect(dayPanel(page)).toContainText('If my income arrives: $218')
-  await expect(dayPanel(page)).toContainText('Adds the 2 payments expected by this day.')
+  await expect(dayPanel(page)).toContainText('+$120')
+  await expect(dayPanel(page)).toContainText('$98')
   await expect(rowOf(page, 'Usable total')).toContainText('$200')
   const assets = page.getByRole('region', { name: 'Assets' }).or(page.locator('main'))
   await expect(assets.first()).toContainText(/Savings.*\$300.*not counted/is)
   await expect(day(page, 'Day 10, Thu Dec 10')).toHaveAccessibleName(/first short day$/)
-  // Dec 4 is a pay day that is not short: its Pay chip, three lines at 1280, stays inside the box at every width.
+  // Dec 11 is a pay day with the circle and the bar: its Pay chip stays inside the box at every width.
   for (const { width, height } of [
     { width: 320, height: 640 },
     { width: 390, height: 844 },
@@ -253,8 +289,8 @@ test('EX4 Wendell: the green ring on Dec 11, savings not counted, usable $200', 
     { width: 1280, height: 900 },
   ]) {
     await page.setViewportSize({ width, height })
-    expect(await boxProblems(page, 'Day 4, Fri Dec 4'), `Dec 4 at ${width}`).toEqual([])
     expect(await boxProblems(page, 'Day 11, Fri Dec 11'), `Dec 11 at ${width}`).toEqual([])
+    expect(await boxProblems(page, 'Day 12, Sat Dec 12'), `Dec 12 at ${width}`).toEqual([])
   }
   await a11y.check('picture/fictional')
 })
@@ -364,9 +400,9 @@ test('EX8 Gus: the figures say what they leave out, and the food help hint and i
 const ENDS: Record<Person, { usable: string; end: string; endDay: string }> = {
   Dana: { usable: '$178', end: `${MINUS}$37 short`, endDay: 'Day 14, Mon Dec 14' },
   Renee: { usable: '$150', end: `${MINUS}$30 short`, endDay: 'Day 14, Mon Dec 14' },
-  Alma: { usable: '$80', end: `${MINUS}$62 short`, endDay: 'Day 14, Mon Dec 14' },
+  Alma: { usable: '$80', end: '$88', endDay: 'Day 14, Mon Dec 14' },
   Tomas: { usable: '$180', end: `${MINUS}$16 short`, endDay: 'Day 14, Mon Dec 14' },
-  Wendell: { usable: '$200', end: `${MINUS}$58 short`, endDay: 'Day 14, Mon Dec 14' },
+  Wendell: { usable: '$200', end: '$62', endDay: 'Day 14, Mon Dec 14' },
   Noor: { usable: '$650', end: '$20', endDay: 'Day 45, Thu Jan 14' },
   Lena: { usable: '$170', end: `${MINUS}$25 short`, endDay: 'Day 14, Mon Dec 14' },
   Gus: { usable: '$60', end: `${MINUS}$10 short`, endDay: 'Day 14, Mon Dec 14' },
@@ -656,11 +692,8 @@ for (const short of [false, true] as const) {
 
 // ------------------------------------------------------------------------------------------------------ the run with no person
 
-test('NP1 the video run typed into the guided start: first short day Day 11 (−$8), the green circle on Day 13 with $76', async ({
-  page,
-  a11y,
-}) => {
-  test.slow()
+/** The video's run, typed into the guided start with no example person. `how` is the answer to How it will be paid. */
+async function typeNp1(page: Page, how: string | null): Promise<void> {
   await openGuided(page)
   await next(page)
   await arrived(page, 'What I have')
@@ -681,18 +714,128 @@ test('NP1 the video run typed into the guided start: first short day Day 11 (−
   await next(page)
   await arrived(page, 'Income')
   await openOption(page, 'Pay from a job')
-  await fillIncome(panel(page, 'Pay from a job'), { often: 'Just once', expected: 'Day 13, Sun Dec 13', amount: '100' })
+  await fillIncome(panel(page, 'Pay from a job'), {
+    often: 'Just once',
+    expected: 'Day 13, Sun Dec 13',
+    amount: '100',
+    ...(how === null ? {} : { how }),
+  })
   await expect(moneyBox(page, 'Pay from a job')).toHaveCount(0)
   await next(page)
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(tag(page)).toHaveCount(0)
+}
+
+test('NP1 the video run typed into the guided start with How it will be paid: Cash: first short day Day 11 (−$8), Day 13 $76 with the green circle and the bar, Day 14 $68', async ({
+  page,
+  a11y,
+}) => {
+  test.slow()
+  await typeNp1(page, 'Cash')
   await expect(lead(page)).toContainText('Day 11, −$8 short')
   await expect(rowOf(page, 'Usable total')).toContainText('$80')
-  const rings = page.locator('main').getByRole('button', { name: /back on track if my income arrives$/ })
+  await expect(rowOf(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$68')
+  await expect(day(page, 'Day 11, Fri Dec 11')).toHaveAccessibleName(/money left −\$8 short/)
+  await expect(day(page, 'Day 12, Sat Dec 12')).toHaveAccessibleName(/money left −\$16 short/)
+  const rings = page.locator('main').getByRole('button', { name: RING_NAME })
   await expect(rings).toHaveCount(1)
-  await expect(rings).toHaveAccessibleName(/^Day 13, Sun Dec 13, /)
+  await expect(rings).toHaveAccessibleName(/^Day 13, Sun Dec 13, money left \$76, pay expected, counted \+\$100, /)
+  await expect(day(page, 'Day 13, Sun Dec 13').locator('xpath=ancestor::td')).toHaveClass(/paidBar/)
+  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(/money left \$68, counts expected pay, plan ends$/)
+  await expect(page.locator('main')).toContainText('In the figures: counted from the day it is paid')
   await day(page, 'Day 13, Sun Dec 13').click()
-  await expect(dayPanel(page)).toContainText('If my income arrives: $76')
+  await expect(dayPanel(page)).toContainText('+$100')
+  await expect(dayPanel(page)).toContainText('$76')
   await a11y.check('picture/partial')
+})
+
+test('CP3b the same run left at I do not know: Day 11 to 14 are −$8, −$16, −$24, −$32, no circle, the pay is not counted and says why', async ({
+  page,
+  a11y,
+}) => {
+  test.slow()
+  await typeNp1(page, null)
+  await expect(lead(page)).toContainText('Day 11, −$8 short')
+  for (const [label, figure] of [
+    ['Day 11, Fri Dec 11', '−$8'],
+    ['Day 12, Sat Dec 12', '−$16'],
+    ['Day 13, Sun Dec 13', '−$24'],
+    ['Day 14, Mon Dec 14', '−$32'],
+  ] as const)
+    await expect(day(page, label)).toHaveAccessibleName(new RegExp(`money left ${figure.replace('$', '\\$')} short`))
+  await expect(page.locator('main').getByRole('button', { name: RING_NAME })).toHaveCount(0)
+  await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(/pay expected, not counted$/)
+  await expect(page.locator('[data-with-pay]')).toHaveCount(0)
+  await expect(page.locator('main')).toContainText('In the figures: not counted, how it will be paid is not known')
+  await a11y.check('picture/partial')
+})
+
+// ------------------------------------------------------------------------------------------------------ counted pay (ticket 64)
+
+test('CP17 Alma at 320, 390 and 1280: the chip fits its cell, the bar shows, With pay hides on a phone, and the last day keeps the bar and the Plan ends band apart', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('EX3 checks the picture')
+  await load(page, 'Alma')
+  const dates = [
+    'Day 10, Thu Dec 10',
+    'Day 11, Fri Dec 11',
+    'Day 12, Sat Dec 12',
+    'Day 13, Sun Dec 13',
+    'Day 14, Mon Dec 14',
+  ]
+  for (const { width, height } of [
+    { width: 320, height: 640 },
+    { width: 390, height: 844 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize({ width, height })
+    for (const label of dates) expect(await boxProblems(page, label), `${label} at ${width}`).toEqual([])
+    const bars = await page.locator('td[class*="paidBar"]').evaluateAll((cells) =>
+      cells.map((cell) => {
+        const after = getComputedStyle(cell, '::after')
+        return { content: after.content, height: after.height, background: after.backgroundColor }
+      }),
+    )
+    expect(bars, `${width} bars`).toHaveLength(5)
+    for (const bar of bars) expect(bar).toEqual({ content: '""', height: '6px', background: 'rgb(31, 107, 74)' })
+    const withPay = page.locator('[data-with-pay]')
+    if (width === 1280) await expect(withPay.first()).toBeVisible()
+    else for (const one of await withPay.all()) await expect(one).toBeHidden()
+    expect(await sideways(page), `${width} wide`).toBeLessThanOrEqual(0)
+  }
+  // At 1280 the plan's last day holds the chip-free figure, the bar above the Plan ends band, and no part reaches into the band.
+  const crossings = await day(page, 'Day 14, Mon Dec 14').evaluate((button) => {
+    const band = button.querySelector('[class*="endBar"]')
+    if (band === null) return ['no band']
+    const top = band.getBoundingClientRect().top
+    const found: string[] = []
+    for (const part of button.querySelectorAll<HTMLElement>('[data-fit], [data-cell-middle]')) {
+      const rect = part.getBoundingClientRect()
+      if (rect.width > 0 && rect.bottom > top + 0.5)
+        found.push(`'${(part.textContent ?? '').trim()}' reaches into the band`)
+    }
+    return found
+  })
+  expect(crossings).toEqual([])
+})
+
+test('CP19 Remove expected pay in Enter returns every figure to the figures without it', async ({ page, a11y }) => {
+  a11y.notApplicable('EX3 checks the picture')
+  test.slow()
+  await load(page, 'Alma')
+  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(/money left \$88/)
+  await press(page, 'Change my money and costs')
+  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  const fold = page.locator('details').filter({ hasText: 'Also note down' })
+  if ((await fold.first().getAttribute('open')) === null) await fold.first().locator('summary').click()
+  await press(page, 'Remove expected pay')
+  await press(page, 'Review my money picture')
+  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(new RegExp(`money left ${MINUS}\\$62 short`))
+  await expect(page.locator('[data-with-pay]')).toHaveCount(0)
+  await expect(page.locator('[data-headline-pay-note]')).toHaveCount(0)
+  await expect(page.locator('main').getByRole('button', { name: /back at \$0 or above/ })).toHaveCount(0)
 })

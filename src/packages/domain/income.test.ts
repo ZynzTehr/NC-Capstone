@@ -171,11 +171,12 @@ describe('pay days and payments', () => {
 
   test("ID16 pay marks start on Day 1, and only an income's own first pay day is its first", () => {
     const marks = payMarks([pay('weekly', on('2026-11-27')), pay('everyTwoWeeks', on('2026-12-04'))], FIRST)
+    // Cash pay with a known amount counts, so each mark carries the amount it adds (ticket 64).
     expect(marks.slice(0, 2)).toEqual([
-      { date: '2026-12-04', first: false },
-      { date: '2026-12-11', first: false },
+      { date: '2026-12-04', first: false, cents: 5000 },
+      { date: '2026-12-11', first: false, cents: 5000 },
     ])
-    expect(marks.filter((mark) => mark.first)).toEqual([{ date: '2026-12-04', first: true }])
+    expect(marks.filter((mark) => mark.first)).toEqual([{ date: '2026-12-04', first: true, cents: 5000 }])
     expect(marks.every((mark) => mark.date >= FIRST && mark.date <= DAY180)).toBe(true)
     expect(marks).toHaveLength(26 + 13)
   })

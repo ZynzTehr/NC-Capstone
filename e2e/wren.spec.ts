@@ -72,9 +72,9 @@ async function danaWithPay(page: Page): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
-/** $100 cash, Food $10 a day in cash from Day 1, and $50 of pay expected and usable on Day 11, which is the first short day and
- *  the day the plan is back on track if the pay arrives: the picture draws the ring and the key's "Back on track if my
- *  income arrives". The same typing as the guided start's row GB17. */
+/** $100 cash, Food $10 a day in cash from Day 1, and $50 of pay expected and usable on Day 12, counted: Day 11 is the first
+ *  short day and Day 12 the green circle's day, so the picture draws the circle, the green bar and the key's "Back at $0 or
+ *  above if the pay I expect comes". The same typing as the guided start's row GB17. */
 async function ringPicture(page: Page): Promise<void> {
   await openGuided(page)
   await next(page)
@@ -96,9 +96,9 @@ async function ringPicture(page: Page): Promise<void> {
   await arrived(page, 'Income')
   await openOption(page, 'Pay from a job')
   await fillIncome(fieldsOf(page, 'Pay from a job'), {
-    expected: 'Day 11, Fri Dec 11',
+    expected: 'Day 12, Sat Dec 12',
     amount: '50',
-    usable: 'Day 11, Fri Dec 11',
+    usable: 'Day 12, Sat Dec 12',
     how: 'Cash',
   })
   await next(page)
@@ -408,7 +408,7 @@ test.describe('the labels the answers name', () => {
     const entry = entryById('W33')
     expect(entry?.names.length ?? 0).toBeGreaterThan(0)
     for (const label of entry?.names ?? []) expect(text, label).toContain(label)
-    await expect(target(page, 'picture-back-on-track')).toHaveText('Back on track if my income arrives')
+    await expect(target(page, 'picture-back-on-track')).toHaveText('Back at $0 or above if the pay I expect comes')
   })
 })
 
@@ -907,7 +907,7 @@ test.describe('the spotlight', () => {
     expect(await target(page, 'enter-pay').isVisible()).toBe(false)
     await openWren(page)
     await askWren(page, 'expected pay')
-    await expect(log(page)).toContainText('Pay you expect is written down and is not counted.')
+    await expect(log(page)).toContainText('Yes, when it can be counted.')
     await expect(showMe(page)).toHaveCount(0)
   })
 
@@ -1406,11 +1406,33 @@ test.describe('every screen and the targets', () => {
     }
     // The mark is on the key's item for the ring, one element, and "Show me" for W33 rings it.
     await openWren(page)
-    await askWren(page, 'back on track')
-    await expect(log(page)).toContainText('Back on track if my income arrives is a what-if beside the figures.')
+    await askWren(page, 'green circle')
+    await expect(log(page)).toContainText(
+      'The green circle marks the first day the money is back at zero or above and stays there for the days drawn, with the expected pay counted.',
+    )
+    await expect(log(page)).toContainText('If the pay does not come, the figures from that day are lower.')
     await showMe(page).click()
-    await expect(card(page)).toContainText('Back on track is marked like this.')
+    await expect(card(page)).toContainText('The green circle is marked like this.')
     await expect(target(page, 'picture-back-on-track')).toBeInViewport()
+    await page.keyboard.press('Escape')
+  })
+
+  test('CP18 on a picture with counted pay, Show me for Pay expected and for the green circle each has one target, named as the key', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('CP18 reads the targets; the sweeps check the screen')
+    await ringPicture(page)
+    await expect(target(page, 'picture-key-pay')).toHaveCount(1)
+    await expect(target(page, 'picture-key-pay')).toHaveText('Pay expected, counted')
+    await expect(target(page, 'picture-back-on-track')).toHaveCount(1)
+    await expect(target(page, 'picture-back-on-track')).toHaveText('Back at $0 or above if the pay I expect comes')
+    await openWren(page)
+    await askWren(page, 'What does Pay expected mean?')
+    await expect(log(page)).toContainText('When it is counted, the figures from that day include it.')
+    await showMe(page).click()
+    await expect(card(page)).toContainText('Pay expected is marked like this.')
+    await expect(target(page, 'picture-key-pay')).toBeInViewport()
     await page.keyboard.press('Escape')
   })
 })

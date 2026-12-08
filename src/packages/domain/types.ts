@@ -99,7 +99,8 @@ export type IncomeSource = 'job' | 'socialSecurity' | 'unemployment' | 'other'
 export type PayRepeat = 'once' | 'weekly' | 'everyTwoWeeks' | 'monthly'
 /** The most expected incomes a session keeps: `income` and up to five in `moreIncome`. */
 export const MAX_INCOMES = 6
-/** Recorded and shown as not counted. It is not part of ForecastInput. `expectedOn` is the first pay day of an income
+/** Expected pay. It reaches ForecastInput only as the counted payments of `countedPayments` (known amount, cash or a
+ *  direct deposit into a counted bank account); the income record itself does not. `expectedOn` is the first pay day of an income
  *  that repeats, and `usableOn` the day its first payment can be used. `source` is absent for Pay from a job and
  *  `repeats` is absent for just once: `apply` never stores either default, so an income of today keeps its five keys. */
 export type IncomeExpectation = {
@@ -365,8 +366,13 @@ export type ConfirmedTerms = {
   payment: Cents
   extras: ReportedExtra[]
 }
-/** Plain data. It has no income expectation and no action record, by design. */
+/** One expected payment the plan counts: its known amount, on the day it can be used. A cash payment goes into the cash
+ *  pocket and a direct deposit into the bank pocket; pay that has no such pocket is not here. */
+export type CountedPay = { on: LocalDate; cents: Cents; pocket: 'cash' | 'bank' }
+/** Plain data. It holds the payments that count and no other income record, and no action record, by design. The key is
+ *  absent when nothing counts. */
 export type ForecastInput = {
+  pay?: CountedPay[]
   window: PlanWindow
   snapshot: ForecastSnapshot
   costs: DatedCost[]

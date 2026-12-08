@@ -5,6 +5,7 @@
 // that page order at every width, so the screen order and the Tab order follow the page.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { timingRequestWords } from '../../../packages/content/index'
+import { payCountingSentence } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { Eyebrow } from '../../parts/eyebrow'
 import { PICTURE_STEP } from '../../parts/eyebrow-words'
@@ -119,7 +120,9 @@ function keyFlags(picture: MoneyPicture): KeyFlags {
   return {
     short: cells.some((cell) => cell.short),
     firstShort: cells.some((cell) => cell.firstShort),
-    pay: cells.some((cell) => cell.payExpected),
+    pay: cells.some((cell) => cell.payExpected && !cell.payCounted),
+    payCounted: cells.some((cell) => cell.payCounted),
+    includesPay: cells.some((cell) => cell.includesPay),
     oneOff: cells.some((cell) => cell.oneOff.length > 0 || cell.monthly.length > 0),
     backOnTrack: cells.some((cell) => cell.backOnTrack),
     monthly: cells.some((cell) => cell.monthly.length > 0),
@@ -171,6 +174,11 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
         {lead.kind === 'figure' ? null : <EndLine figure={picture.end} />}
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} look="lead" />}
       </div>
+      {picture.headlinePayNote === null ? null : (
+        <p className={styles.payNote} data-headline-pay-note="">
+          {picture.headlinePayNote}
+        </p>
+      )}
       {picture.caveat === null ? null : (
         <p className={styles.caveat} {...helpAttr('picture-not-all-clear')}>
           {picture.caveat.map((line) => (
@@ -301,6 +309,15 @@ function Days(props: {
           <Legend id={LEGEND_ID} lines={picture.legend} className={calendarStyles.leaves} />
         </>
       )}
+      {picture.payNote.length === 0 ? null : (
+        <p className={styles.payNote} data-pay-note="">
+          {picture.payNote.map((line) => (
+            <span key={line} className={styles.caveatLine}>
+              {line}
+            </span>
+          ))}
+        </p>
+      )}
     </section>,
     <DayPanelView
       panel={panel}
@@ -373,14 +390,14 @@ export function Money(): ReactElement | null {
 
             <RequestsSection picture={picture} />
 
-            <Section id="pay" heading="Expected pay, not counted">
+            <Section id="pay" heading="Expected pay">
               {picture.pay.map((block, index) => (
                 <Fragment key={`${index}-${block.heading ?? ''}`}>
                   {block.heading === null ? null : <h3 className={styles.payHeading}>{block.heading}</h3>}
                   <Lines items={block.lines} />
                 </Fragment>
               ))}
-              <p>Expected pay is not in any figure on this page.</p>
+              <p>{payCountingSentence}</p>
             </Section>
 
             {foodFirst ? null : <FoodHelpSection />}

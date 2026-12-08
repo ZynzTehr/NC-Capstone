@@ -540,7 +540,8 @@ export function Enter(): ReactElement {
             {time}
             <Section id="pay" heading="Pay I expect" look="item" help="enter-pay">
               <p className={styles.itemHint}>
-                Expected pay is written down and not counted. The plan uses only money I have received.
+                Pay I expect counts from the day I can use it, when its amount and day are known and it is paid in cash,
+                or by direct deposit into a bank account I count. The money I have now counts only what I have received.
               </p>
               <PaySection
                 incomes={draft.incomes}

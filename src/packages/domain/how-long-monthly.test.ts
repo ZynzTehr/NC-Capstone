@@ -42,7 +42,9 @@ describe('describeHowLong with a monthly cost', () => {
     expect(words.runsShort).toBe('(Money runs short Fri Jan 1)')
     expect(words.carryClause).toBe('Monthly costs carry on past the plan end.')
     expect(words.carried).toEqual([rentCarried])
-    expect(words.counting).toContain(`A cost with a date counts on that date. ${M12} Pay I expect is not counted.`)
+    expect(words.counting).toContain(
+      `A cost with a date counts on that date. ${M12} Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted.`,
+    )
   })
 
   it('MH2 S: covers the 180 days, no short day, the same clause and carried line', () => {
@@ -71,7 +73,7 @@ describe('describeHowLong with a monthly cost', () => {
     expect(howLongCarryClause).toBe('Daily costs carry on past the plan end.')
     expect(howLongCarriedHeading).toBe('Daily costs carried past the plan end')
     expect(howLongCounting).toBe(
-      'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.',
+      'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.',
     )
   })
 

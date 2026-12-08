@@ -331,9 +331,10 @@ test('PL3c a first short day with a dagger, beside the Pay day, at 360 and 1280:
   }
 })
 
-/** $100 cash, Food $10 a day in cash, and pay of $50 expected and usable on Day 11: Day 11 is the first short day and,
- *  as the pay day, also the back-on-track day, so its date is the green ring's pill. */
-async function typePayOnFirstShortDay(page: Page): Promise<void> {
+/** $100 cash, Food $10 a day in cash, and pay of $50 expected and usable on Day 12 and counted: Day 11 is the first short day
+ *  (−$10) and Day 12, the pay day, is the green circle's day ($30). Ticket 64: the two marks can no longer share a day, since
+ *  a day the pay lifts to $0 or above is not short. */
+async function typePayAfterFirstShortDay(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await openGuided(page)
   await next(page)
@@ -350,9 +351,9 @@ async function typePayOnFirstShortDay(page: Page): Promise<void> {
   await arrived(page, 'Income')
   await openOption(page, 'Pay from a job')
   await fillIncome(panel(page, 'Pay from a job'), {
-    expected: 'Day 11, Fri Dec 11',
+    expected: 'Day 12, Sat Dec 12',
     amount: '50',
-    usable: 'Day 11, Fri Dec 11',
+    usable: 'Day 12, Sat Dec 12',
     how: 'Cash',
   })
   await next(page)
@@ -361,46 +362,23 @@ async function typePayOnFirstShortDay(page: Page): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
-/** The least distance, in pixels, from the centre line of the pencil ring a day shows to the outer edge of the green
- *  ring round its date: the date's border box with its rounded ends. Negative when the pencil runs inside it. */
-async function greenRingClearance(button: Locator): Promise<number> {
-  return button.evaluate((element) => {
-    const path = [...element.querySelectorAll('path')].find((found) => found.getClientRects().length > 0)
-    const date = element.querySelector('[data-cell-date]')
-    if (path === undefined || date === null) throw new Error('no ring shows')
-    const box = date.getBoundingClientRect()
-    const radius = Math.min(
-      Number.parseFloat(getComputedStyle(date).borderTopLeftRadius),
-      box.width / 2,
-      box.height / 2,
-    )
-    const toScreen = path.getScreenCTM()
-    if (toScreen === null) throw new Error('the ring is not drawn')
-    const length = path.getTotalLength()
-    let least = Number.POSITIVE_INFINITY
-    for (let step = 0; step <= 600; step += 1) {
-      const point = path.getPointAtLength((length * step) / 600).matrixTransform(toScreen)
-      const across = Math.abs(point.x - (box.left + box.width / 2)) - (box.width / 2 - radius)
-      const down = Math.abs(point.y - (box.top + box.height / 2)) - (box.height / 2 - radius)
-      const outside = Math.hypot(Math.max(across, 0), Math.max(down, 0)) + Math.min(Math.max(across, down), 0) - radius
-      least = Math.min(least, outside)
-    }
-    return least
-  })
-}
-
-test('PL3d a first short day that is also the back-on-track day, at 320, 360 and 1280: the pencil ring clears the green ring and every letter, chosen or not', async ({
+test('PL3d a first short day followed by the green circle day, at 320, 360 and 1280: the pencil ring clears every letter of its day, chosen or not, and the circle sits on the next day', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('PL3d reads the two rings; PL3 checks the picture')
   await page.setViewportSize({ width: 1280, height: 800 })
-  await typePayOnFirstShortDay(page)
+  await typePayAfterFirstShortDay(page)
   const first = page.getByRole('button', { name: /first short day/ })
   await expect(first).toHaveCount(1)
-  await expect(first).toHaveAccessibleName(/^Day 11, Fri Dec 11,.*back on track if my income arrives/)
+  await expect(first).toHaveAccessibleName(/^Day 11, Fri Dec 11, money left −\$10 short/)
+  await expect(first).not.toHaveAccessibleName(/back at \$0 or above/)
   await expect(first).toContainText('−$10')
-  await expect(first.locator('[data-cell-date]')).toHaveCSS('border-top-color', 'rgb(31, 107, 74)')
+  const circle = page.getByRole('button', { name: /back at \$0 or above if the pay I expect comes$/ })
+  await expect(circle).toHaveCount(1)
+  await expect(circle).toHaveAccessibleName(/^Day 12, Sat Dec 12, money left \$30.*, pay expected, counted \+\$50, /)
+  await expect(circle.locator('[data-cell-date]')).toHaveCSS('border-top-color', 'rgb(31, 107, 74)')
+  await expect(circle.locator('path:visible')).toHaveCount(0)
   for (const width of [320, 360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await first.scrollIntoViewIfNeeded()
@@ -411,8 +389,6 @@ test('PL3d a first short day that is also the back-on-track day, at 320, 360 and
         await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
       }
       const state = `${width}, ${chosen ? 'chosen' : 'not chosen'}`
-      // More than half the 2.5 pixel pencil line clear of the green ring's 3 pixel edge, and of every letter.
-      expect(await greenRingClearance(first), `${state}: the pencil clears the green ring`).toBeGreaterThan(1.75)
       const letters = await ringClearance(first)
       expect(letters.letters).toBeGreaterThanOrEqual(8)
       expect(letters.spread).toBeGreaterThan(0.9)

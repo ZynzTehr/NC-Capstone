@@ -999,7 +999,7 @@ test('QB23 step 5 describes its option group by the line above it, which no step
   await arrived(page, 'Income')
   const group = page.getByRole('group', { name: 'Income Money I expect to receive', exact: true })
   await expect(group).toHaveAccessibleDescription(
-    'Expected income is not counted in any figure. If a day runs short, the calendar can mark the day your income would cover it.',
+    'Expected income counts in the figures from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. If a day runs short, the calendar can mark the day it brings the money back to $0 or above.',
   )
   await back(page)
   await arrived(page, 'Payments I owe')
@@ -1223,7 +1223,10 @@ async function answerRing(
 const JOB = 'Pay from a job'
 const DAY_13 = 'Day 13, Sun Dec 13'
 
-test('GB17 the ring: Day 13 only, its key, its panel line and no figure changed', async ({ page, a11y }) => {
+test('GB17 the green circle: Day 13 only, its key, its panel sentence, and the $50 counted in its figure', async ({
+  page,
+  a11y,
+}) => {
   test.slow()
   await answerRing(page, { legend: JOB, amount: '50', expected: DAY_13 })
   // The release card is not answered, so each figure leaves the card out and the name says so.
@@ -1232,28 +1235,35 @@ test('GB17 the ring: Day 13 only, its key, its panel line and no figure changed'
   )
   await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(
     new RegExp(
-      `^Day 13, Sun Dec 13, money left ${MINUS}\\$30 short.*, pay expected, not counted, back on track if my income arrives$`,
+      '^Day 13, Sun Dec 13, money left \\$20.*, pay expected, counted \\+\\$50, back at \\$0 or above if the pay I expect comes$',
     ),
   )
-  await expect(page.locator('main').getByRole('button', { name: /back on track if my income arrives$/ })).toHaveCount(1)
+  await expect(
+    page.locator('main').getByRole('button', { name: /back at \$0 or above if the pay I expect comes$/ }),
+  ).toHaveCount(1)
   await expect(key(page)).toHaveText([
     'Short',
     'First short day',
-    'Pay expected, not counted',
-    'Back on track if my income arrives',
+    'Pay expected, counted',
+    'Back at $0 or above if the pay I expect comes',
+    'Green bar: figure counts the expected pay',
   ])
   expect(await ringOf(page, 'Day 13, Sun Dec 13')).toEqual({
     width: '3px',
     style: 'solid',
     colour: GREEN,
     round: true,
-    after: 'none',
+    // The only ::after of the cell is the green bar under a day that counts the pay (ticket 64); the date's ring is its border.
+    after: '""',
   })
   expect((await ringOf(page, 'Day 14, Mon Dec 14')).width).toBe('0px')
   await day(page, 'Day 13, Sun Dec 13').click()
   const open = page.locator('[data-day-panel]')
-  await expect(open).toContainText('If my income arrives: $20')
-  await expect(open).toContainText(`${MINUS}$30 short`)
+  await expect(open).toContainText('Back at $0 or above on this day if the pay I expect comes.')
+  await expect(open).toContainText('Pay counted')
+  await expect(open).toContainText('+$50')
+  await expect(open).toContainText(`${MINUS}$20 short`)
+  await expect(open).toContainText('$20')
   // The circled date takes no room from the figure: no cell clips its content at 360 or at 320.
   for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 740 })
@@ -1274,35 +1284,42 @@ test('GB17 the ring: Day 13 only, its key, its panel line and no figure changed'
   await a11y.check('picture/filled')
   const lead = await page.locator('main').innerText()
   expect(lead).toContain(`Money left at the end of Day 14, Mon Dec 14`)
-  await expect(day(page, 'Day 14, Mon Dec 14')).not.toHaveAccessibleName(/back on track/)
+  await expect(day(page, 'Day 14, Mon Dec 14')).not.toHaveAccessibleName(/back at \$0 or above/)
 })
 
-const NO_RING: [string, string, Parameters<typeof answerRing>[1]][] = [
+const NO_RING: [string, string, Parameters<typeof answerRing>[1], [string, string]][] = [
   [
     'GB18a',
     'an amount of $20, which does not carry the money back to zero',
     { legend: JOB, amount: '20', expected: DAY_13 },
+    [`${MINUS}$10 short`, `${MINUS}$20 short`],
   ],
-  ['GB18b', "an amount I don't know", { legend: JOB, amount: null, expected: DAY_13 }],
+  [
+    'GB18b',
+    "an amount I don't know",
+    { legend: JOB, amount: null, expected: DAY_13 },
+    [`${MINUS}$30 short`, `${MINUS}$40 short`],
+  ],
   [
     'GB18c',
     'Social Security expected on a date after the plan',
     { legend: 'Social Security or disability', amount: '50', expected: 'Another date', typedDate: '2026-12-20' },
+    [`${MINUS}$30 short`, `${MINUS}$40 short`],
   ],
 ]
-for (const [row, fault, income] of NO_RING) {
-  test(`${row} ${fault}: no ring, no key entry, no panel line`, async ({ page, a11y }) => {
-    a11y.notApplicable('GB17 checks the picture with the ring')
+for (const [row, fault, income, [day13, day14]] of NO_RING) {
+  test(`${row} ${fault}: no circle, no key entry, no circle sentence in the panel`, async ({ page, a11y }) => {
+    a11y.notApplicable('GB17 checks the picture with the circle')
     await answerRing(page, income)
-    await expect(page.locator('main').getByRole('button', { name: /back on track/ })).toHaveCount(0)
-    await expect(key(page)).not.toContainText(['Back on track if my income arrives'])
+    await expect(page.locator('main').getByRole('button', { name: /back at \$0 or above/ })).toHaveCount(0)
+    await expect(key(page)).not.toContainText(['Back at $0 or above if the pay I expect comes'])
     await day(page, 'Day 13, Sun Dec 13').click()
-    await expect(page.locator('[data-day-panel]')).not.toContainText('If my income arrives')
+    await expect(page.locator('[data-day-panel]')).not.toContainText('Back at $0 or above on this day')
     await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(
-      new RegExp(`^Day 14, Mon Dec 14, money left ${MINUS}\\$40 short`),
+      new RegExp(`^Day 14, Mon Dec 14, money left ${day14.replace('$', '\\$')}`),
     )
     await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(
-      new RegExp(`^Day 13, Sun Dec 13, money left ${MINUS}\\$30 short`),
+      new RegExp(`^Day 13, Sun Dec 13, money left ${day13.replace('$', '\\$')}`),
     )
   })
 }
@@ -1628,9 +1645,9 @@ const DEC_TO_JAN = {
   read: 'Assets can cover December 2026 to January 2027',
 }
 const ringCells = (page: Page) =>
-  page.locator('main').getByRole('button', { name: /back on track if my income arrives$/ })
+  page.locator('main').getByRole('button', { name: /back at \$0 or above if the pay I expect comes$/ })
 
-test('PD1 not sure: short Jan 25, the pay mark on Jan 26, the ring on Jan 27, drawn through Feb 3', async ({
+test('PD1 not sure: short Jan 25, the pay counted and marked on Jan 27 with the green circle, drawn through Feb 3', async ({
   page,
   a11y,
 }) => {
@@ -1642,19 +1659,23 @@ test('PD1 not sure: short Jan 25, the pay mark on Jan 26, the ring on Jan 27, dr
   expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
   await expect(page.locator('[data-month-bar]').getByRole('button')).toHaveText(['Dec 2026', 'Jan 2027', 'Feb 2027'])
   await monthTab(page, 'Jan 2027').click()
-  await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
-  await expect(day(page, JAN_27)).toHaveAccessibleName(/, back on track if my income arrives$/)
-  await expect(ringCells(page)).toHaveCount(1)
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, not counted')
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText(
-    'Back on track if my income arrives',
+  await expect(day(page, JAN_26)).not.toHaveAccessibleName(/pay expected/)
+  await expect(day(page, JAN_27)).toHaveAccessibleName(
+    /, pay expected, counted \+\$600, back at \$0 or above if the pay I expect comes$/,
   )
+  await expect(ringCells(page)).toHaveCount(1)
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, counted')
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText(
+    'Back at $0 or above if the pay I expect comes',
+  )
+  // February has no short day and no pay mark now, so it is a summary until it is opened.
   await monthTab(page, 'Feb 2027').click()
+  await page.getByRole('button', { name: 'More info about February 2027', exact: true }).click()
   await expect(day(page, FEB_3)).toBeVisible()
   await expect(day(page, 'Day 66, Thu Feb 4')).toHaveCount(0)
 })
 
-test('PD2 not sure, a $700 cost on Feb 2: the pay mark on Jan 26 and no ring, still drawn through Feb 3', async ({
+test('PD2 not sure, a $700 cost on Feb 2: the pay counted on Jan 27 and no circle, still drawn through Feb 3', async ({
   page,
   a11y,
 }) => {
@@ -1674,10 +1695,10 @@ test('PD2 not sure, a $700 cost on Feb 2: the pay mark on Jan 26 and no ring, st
   })
   expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
   await monthTab(page, 'Jan 2027').click()
-  await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
+  await expect(day(page, JAN_27)).toHaveAccessibleName(/, pay expected, counted \+\$600$/)
   await expect(ringCells(page)).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Key to the calendar' })).not.toContainText(
-    'Back on track if my income arrives',
+    'Back at $0 or above if the pay I expect comes',
   )
   await monthTab(page, 'Feb 2027').click()
   await expect(day(page, FEB_3)).toBeVisible()
@@ -1710,7 +1731,7 @@ const ownerBill = (legend: string, cents: string) => ({
   way: 'Needs a bank or another way',
 })
 
-test('PD9 the owner entries: usable $5,300, short Fri Feb 5, January a grid with the pay mark, no ring', async ({
+test('PD9 the owner entries: usable $5,300, short Mon Feb 15 with the deposit counted from Jan 27, January a grid with the pay mark, no circle', async ({
   page,
   a11y,
 }) => {
@@ -1729,17 +1750,17 @@ test('PD9 the owner entries: usable $5,300, short Fri Feb 5, January a grid with
   })
   await expect(page.locator('main')).toContainText('Card access: Not available')
   await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$5,300')
-  await expect(page.locator('main')).toContainText('(Money runs short Fri Feb 5)')
+  await expect(page.locator('main')).toContainText('(Money runs short Mon Feb 15)')
   await monthTab(page, 'Jan 2027').click()
   await expect(page.getByRole('button', { name: 'More info about January 2027', exact: true })).toHaveCount(0)
   await expect(
     page.getByRole('table', { name: 'Money left at the end of each day, January 2027', exact: true }),
   ).toBeVisible()
-  await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
+  await expect(day(page, JAN_27)).toHaveAccessibleName(/, pay expected, counted \+\$600$/)
   await expect(ringCells(page)).toHaveCount(0)
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, not counted')
+  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, counted')
   await expect(page.getByRole('list', { name: 'Key to the calendar' })).not.toContainText(
-    'Back on track if my income arrives',
+    'Back at $0 or above if the pay I expect comes',
   )
   await a11y.check('picture/filled')
 })

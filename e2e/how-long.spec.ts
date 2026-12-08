@@ -28,7 +28,7 @@ const UNSURE_LINE = 'Set to 14 days. The picture shows how long it lasts.'
 const V100 = 'Covers your listed costs for 100 days.'
 const RUNS100 = '(Money runs short Thu Mar 11)'
 const COUNTING =
-  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
+  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'
 const FOOD_LINE = 'Food: $10, each day through Sat May 29, 2027'
 const PARTIAL = 'These figures leave something out.'
 const NO_COSTS = "Can't tell yet. No costs listed."

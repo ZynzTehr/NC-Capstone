@@ -139,7 +139,7 @@
   background: transparent;
 }
 
-/* Back on track if my income arrives: the date number is circled in the back-on-track colour, as in the mockup. The key and the
+/* The circle (the day the counted pay brings the money back to $0 or above): the date number is circled in the circle colour, as in the mockup. The key and the
    cell's name say the same in words. */
 .hasRing .date {
   display: inline-block;
@@ -282,6 +282,48 @@
   letter-spacing: 0.02em;
 }
 
+/* The bar under every day whose figure counts the expected pay, joined from one day to the next. */
+.paidBar::after {
+  content: '';
+  position: absolute;
+  right: calc(-1 * var(--bw));
+  bottom: calc(-1 * var(--bw));
+  left: calc(-1 * var(--bw));
+  height: 6px;
+  border-radius: 0 0 4px 4px;
+  background: var(--green);
+  pointer-events: none;
+}
+
+/* The two words under a later day's figure, so the bar is not the only thing that says it. */
+.withPay {
+  width: 100%;
+  margin-top: auto;
+  color: var(--green);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* On a short day the words read in Ink: the bar's colour is 4.42 to 1 on the hatch line, below the 4.5 to 1 text needs (CP24). */
+.short .withPay {
+  color: var(--ink);
+}
+
+/* On the last plan day the bar sits above the Plan ends bar, not under it. */
+.paidBar.planEnd::after {
+  bottom: calc(20px - var(--bw));
+  border-radius: 0;
+}
+
+/* A day that counts pay keeps the dashed border of a pay day and a deep one in the circle colour. A short day keeps its Ink
+   border, as T9 says: the hatch and the word short are its marks, and the bar says it counts pay. */
+.paid:not(.short) {
+  border-color: var(--green);
+}
+
 /* Pay expected, not counted: a chip at the foot of the card. */
 .tag {
   width: 100%;
@@ -304,6 +346,18 @@
   display: none;
 }
 
+/* The chip of a counted pay, "Counted", is one long word: in a card under 44 pixels inside (a phone) it reads "Pay", as a short
+   day's chip does, and the cell's name says the rest. */
+@container (max-width: 2.75rem) {
+  .tagCounted .tagShort {
+    display: none;
+  }
+
+  .tagCounted .tagTiny {
+    display: inline;
+  }
+}
+
 /* A card narrower than 76 pixels inside (every card from 64em to about 1230 pixels, and from 641 pixels to about 770) cannot
    hold the chip in full or "Day 1" beside "Dec 1": the chip reads "Pay, not counted", as on a phone, and the day's number
    is left out. Both are in the cell's name. */
@@ -314,6 +368,11 @@
 
   .tagShort {
     display: inline;
+  }
+
+  /* A narrow card keeps the bar and the cell's name; the two words do not fit. */
+  .withPay {
+    display: none;
   }
 
   .dayNumber {
@@ -511,6 +570,20 @@
   border-style: dashed;
 }
 
+.swatch.payCounted {
+  border-style: dashed;
+  border-color: var(--green);
+}
+
+.swatch.includesPay {
+  height: 0;
+  margin-top: 3px;
+  border: 0;
+  border-top: 6px solid var(--green);
+  border-radius: 0;
+  background: none;
+}
+
 .swatch.backOnTrack {
   width: 16px;
   height: 16px;
@@ -639,6 +712,12 @@
 .summaryRow dd {
   margin: 0;
   text-align: right;
+}
+
+.summaryCredit dt,
+.summaryCredit dd {
+  color: var(--green);
+  font-weight: 700;
 }
 
 .summaryFigure {
@@ -937,6 +1016,11 @@
 
   .endBar {
     display: none;
+  }
+
+  .paidBar.planEnd::after {
+    bottom: calc(-1 * var(--bw));
+    border-radius: 0 0 4px 4px;
   }
 
   /* The loop spills as far as it does on a wide screen, so that it clears the letters of a figure in 13 pixel type; on

@@ -99,7 +99,7 @@ export const COLLECTION_LINE = 'Listing a payment here does not say you owe it. 
 /** G29 to G32: step 5. G33, which said that one income was kept and the others were not counted, is retired. */
 export const INCOME_HEADING = 'Income'
 export const INCOME_LINE =
-  'Expected income is not counted in any figure. If a day runs short, the calendar can mark the day your income would cover it.'
+  'Expected income counts in the figures from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. If a day runs short, the calendar can mark the day it brings the money back to $0 or above.'
 export const INCOME_BOXES = {
   job: 'Pay from a job',
   socialSecurity: 'Social Security or disability',
@@ -161,7 +161,7 @@ export const guidedStrings = {
   G37: NOTHING_ANSWERED,
   G38: SEE_PICTURE,
   G40: backOnTrackWords.key,
-  G41: [backOnTrackWords.nameSuffix, backOnTrackWords.panelLabel],
+  G41: [backOnTrackWords.nameSuffix, backOnTrackWords.panelNote],
   Q1: [answeredWords(0), answeredWords(1), answeredWords(3)],
   Q2: [`${BACK_ARROW} ${BACK}`, `${NEXT} ${NEXT_ARROW}`],
   Q3: [CHECK_MARK, HAS_ANSWERS],

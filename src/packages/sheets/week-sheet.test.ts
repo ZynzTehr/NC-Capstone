@@ -10,6 +10,7 @@ import {
   danaPreWithdrawalSession,
   describeHowLong,
   emptySession,
+  exampleSessions,
   fromReturnValues,
   howLong,
   howLongCounting,
@@ -1263,11 +1264,149 @@ describe('ticket 54: each income on paper', () => {
     const model = build(session)
     const tagged = calendar(model)
       .weeks.flat()
-      .filter((cell) => cell.tags.includes('Pay expected, not counted'))
+      .filter((cell) => cell.tags.includes('Pay expected, counted'))
       .map((cell) => cell.date)
     expect(tagged).toEqual(['6', '13'])
     // Dana's and Renee's sheets are pinned word for word by the unedited rows above; each keeps its one line 8.
     expect(eights(danaExampleSession)).toEqual([['Expected pay', PAY_W1]])
     expect(eights(reneeExampleSession)).toEqual([['Expected pay', 'None']])
+  })
+})
+
+// Row CP16 of ticket 64: Alma's week sheet counts her $150 pay from Dec 10, says so on paper and says where to remove it.
+describe('ticket 64: the week sheet with counted pay', () => {
+  const alma = exampleSessions.alma
+  const model = build(alma)
+  const tagsOn = (date: string): string[] =>
+    calendar(model)
+      .weeks.flat()
+      .filter((cell) => cell.date === date)
+      .flatMap((cell) => cell.tags)
+
+  test('CP16 the pay day carries Pay expected, counted, and each later day Counts pay', () => {
+    expect(tagsOn('10')).toEqual(['Pay expected, counted'])
+    for (const date of ['11', '12', '13', '14']) expect(tagsOn(date), date).toEqual(['Counts pay'])
+    for (const date of ['8', '9']) expect(tagsOn(date), date).not.toContain('Counts pay')
+    expect(dayCell(model, 14).figure).toEqual({ kind: 'money', figure: '$88', lines: [] })
+  })
+
+  test('CP16 the sentence under the calendar and where to remove the pay, then the Assets row', () => {
+    const sentences = section(model, 'costs').blocks.flatMap((block) =>
+      block.kind === 'paragraph' ? [block.text] : [],
+    )
+    expect(sentences).toContain(
+      'Under a day, "Counts pay" means that day\'s figure includes the expected pay ($150 on Thu Dec 10), from Thu Dec 10.',
+    )
+    expect(sentences).toContain(
+      'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.',
+    )
+    expect(pairs(fieldRows(model, 'balances')).map(([label]) => label)).toContain(
+      'Expected pay, in the day figures only',
+    )
+    expect(pairs(fieldRows(model, 'balances')).map(([label]) => label)).not.toContain('Expected pay, not counted')
+  })
+
+  test('CP16 the Gap rows name the short days a counted pay made up, and the Check line equals the site', () => {
+    const gapRows = pairs(fieldRows(model, 'firstGap'))
+    expect(gapRows).toContainEqual([
+      'Short at the end of Day 14, Mon Dec 14',
+      'No. The money is $0 or above, with the pay I expect counted',
+    ])
+    expect(gapRows).toContainEqual(['Short days before then', 'Mon Dec 7 to Wed Dec 9'])
+    expect(gapRows.map(([label]) => label)).not.toContain('Gap through Day 14, Mon Dec 14')
+    expect(checkLine(alma)).toBe(
+      `End of plan, Day 14, Mon Dec 14: $88. First short day: Day 7, Mon Dec 7, ${MINUS}$6 short.`,
+    )
+  })
+
+  test('CP16 a pay that is not counted keeps its old tag and its old Assets row', () => {
+    const session = run(
+      planned(snap(known(4000), noCard)),
+      { type: 'addCost', cost: cost({}) },
+      {
+        type: 'setIncome',
+        income: {
+          amount: known(8000),
+          expectedOn: { kind: 'known', date: '2026-12-06' },
+          usableOn: { kind: 'known', date: '2026-12-06' },
+          method: 'check',
+          confirmed: 'unknown',
+        },
+      },
+    )
+    const sheet = build(session)
+    expect(pairs(fieldRows(sheet, 'balances')).map(([label]) => label)).toContain('Expected pay, not counted')
+    expect(
+      calendar(sheet)
+        .weeks.flat()
+        .flatMap((cell) => cell.tags),
+    ).toContain('Pay expected, not counted')
+  })
+
+  const almaPay = exampleSessions.alma.income
+  const almaWith = (over: Partial<IncomeExpectation>): Session => {
+    if (almaPay === null) throw new Error('Alma has no pay')
+    return run(alma, { type: 'setIncome', income: { ...almaPay, ...over } })
+  }
+  const assetLabels = (session: Session): string[] =>
+    pairs(fieldRows(build(session), 'balances')).map(([label]) => label)
+
+  test('CP16 an Assets row says the pay is in the day figures only when the figures add it', () => {
+    expect(assetLabels(alma)).toContain('Expected pay, in the day figures only')
+    // No day is known, so no figure counts it, and the paper says so as the screen does.
+    const noDay = almaWith({ expectedOn: { kind: 'unknown' }, usableOn: { kind: 'unknown' } })
+    expect(assetLabels(noDay)).toContain('Expected pay, not counted')
+    expect(assetLabels(noDay)).not.toContain('Expected pay, in the day figures only')
+    // Dated the day counted, the typed balance is the truth for that day and the pay is not added.
+    const onTheDay = almaWith({
+      expectedOn: { kind: 'known', date: '2026-12-01' },
+      usableOn: { kind: 'known', date: '2026-12-01' },
+    })
+    expect(assetLabels(onTheDay)).toContain('Expected pay, not counted')
+    expect(assetLabels(onTheDay)).not.toContain('Expected pay, in the day figures only')
+    // Usable past the 180 days counted: no figure holds it.
+    const late = almaWith({
+      expectedOn: { kind: 'known', date: '2027-05-28' },
+      usableOn: { kind: 'known', date: '2027-06-02' },
+    })
+    expect(assetLabels(late)).toContain('Expected pay, not counted')
+  })
+
+  test('CP16 a Gap row beside a short day keeps what a partial end figure leaves out', () => {
+    const unknownGas = run(alma, {
+      type: 'addCost',
+      cost: cost({
+        label: 'Gas',
+        amount: { kind: 'unknown' },
+        schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-12' } },
+      }),
+    })
+    const rows = pairs(fieldRows(build(unknownGas), 'firstGap'))
+    const end = rows.find(([label]) => label === 'Short at the end of Day 14, Mon Dec 14')
+    expect(end?.[1]).toContain('No. The money is $0 or above, with the pay I expect counted (')
+    expect(end?.[1]).toContain('Gas')
+  })
+
+  test('CP16 short days that are not one run are listed run by run', () => {
+    if (almaPay === null) throw new Error('Alma has no pay')
+    const second: IncomeExpectation = {
+      ...almaPay,
+      expectedOn: { kind: 'known', date: '2026-12-13' },
+      usableOn: { kind: 'known', date: '2026-12-13' },
+    }
+    const session = run(
+      alma,
+      { type: 'setIncomes', incomes: [almaPay, second] },
+      {
+        type: 'addCost',
+        cost: cost({
+          label: 'Repair',
+          amount: known(14000),
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-11' } },
+        }),
+      },
+    )
+    const rows = pairs(fieldRows(build(session), 'firstGap'))
+    expect(rows).toContainEqual(['Short days before then', 'Mon Dec 7 to Wed Dec 9, Fri Dec 11 to Sat Dec 12'])
   })
 })

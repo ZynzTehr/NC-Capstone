@@ -9,7 +9,7 @@ import type { GridCell } from '../../../packages/domain'
 /** What the arithmetic reads of a day. */
 export type CellFields = Pick<
   GridCell,
-  'kind' | 'listedCount' | 'short' | 'firstShort' | 'payExpected' | 'planEnd' | 'figure'
+  'kind' | 'listedCount' | 'short' | 'firstShort' | 'payExpected' | 'payCounted' | 'includesPay' | 'planEnd' | 'figure'
 >
 
 /** The card's own height at 16 pixel text, in pixels: 6.125 rem. */
@@ -33,6 +33,8 @@ const FIGURE_AND_WORD_PX = 43
 const FIGURE_GAP_AFTER_NAMES_PX = 3
 const FIGURE_GAP_AFTER_DATE_PX = 8
 const PAY_CHIP_PX = 46
+/** The words With pay under a later day's figure: 0.6875 rem at a line height of 1.1. */
+const WITH_PAY_PX = 12.1
 /** The last plan day's bottom padding is 26 pixels where any other day's is 5: the Plan ends bar sits under the contents. */
 const PLAN_END_BAR_PX = 21
 
@@ -57,10 +59,12 @@ export function neededPx(cell: CellFields): number {
   const figureGap = lines > 0 ? FIGURE_GAP_AFTER_NAMES_PX : cell.short ? FIGURE_GAP_AFTER_DATE_PX : 0
   const figure = cell.figure === null ? 0 : figureGap + (cell.short ? FIGURE_AND_WORD_PX : FIGURE_PX)
   const chip = cell.payExpected ? PAY_CHIP_PX : 0
-  // A last day with neither a cost nor a Pay chip is left as it was: its figure is centred and has always cleared the bar. A
-  // Pay chip sits under the figure, so it needs the bar's room as a cost does.
-  const bar = cell.planEnd && (lines > 0 || cell.payExpected) ? PLAN_END_BAR_PX : 0
-  return 6 + border + DATE_STRIP_PX + names + figure + chip + 5 + bar + border
+  // The two words show on a day whose figure counts the pay and that is not itself the pay day that counted.
+  const withPay = cell.includesPay && !cell.payCounted ? WITH_PAY_PX : 0
+  // A last day with no cost, no Pay chip and no With pay is left as it was: its figure is centred and has always cleared the
+  // bar. A Pay chip or the words With pay sit under the figure, so they need the bar's room as a cost does.
+  const bar = cell.planEnd && (lines > 0 || cell.payExpected || withPay > 0) ? PLAN_END_BAR_PX : 0
+  return 6 + border + DATE_STRIP_PX + names + figure + chip + withPay + 5 + bar + border
 }
 
 /** The half rems a wide day grows by: 0 for a day that fits the base card. */

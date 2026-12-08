@@ -236,7 +236,7 @@ function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number,
 export type PastPlanCost = { costId: CostId; amount: Amount; through: LocalDate; every?: 'month' }
 /** What one day started with and what the forecast deducted from the combined money that day, for the day panel. The
  *  deducted total carries what that day's deductions leave out: an amount not known, a payment method not resolved or
- *  a withdrawal fee not known. Available minus debits is the day's combined figure. */
+ *  a withdrawal fee not known. Available plus the day's counted pay (`credits` of the flow) minus debits is the day's combined figure. */
 export type FlowCost = { costId: CostId; amount: Amount; carriedFrom?: LocalDate }
 export type FlowFee = { withdrawalId: WithdrawalId; amount: Amount }
 export type DayFlow = {
@@ -248,6 +248,9 @@ export type DayFlow = {
   costs: FlowCost[]
   /** The withdrawal fees that make up `debits` on this day. */
   fees: FlowFee[]
+  /** The counted pay credited to the combined money on this day, in cents. 0 when none. Available plus credits minus
+   *  debits is the day's combined figure. */
+  credits: Cents
 }
 export type LedgerRun = {
   window: { start: LocalDate; end: LocalDate; lengthDays: number }
@@ -444,6 +447,15 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
         if (fee === null) addMissing(combined, feeMissing)
       }
     }
+    let credits = 0
+    for (const pay of input.pay ?? []) {
+      // The balance typed for the day counted is the truth for that day, so a pay dated on it is not added again.
+      if (pay.on !== date || pay.on <= asOf) continue
+      credits += pay.cents
+      if (combined.state === 'live') combined.cents += pay.cents
+      if (pay.pocket === 'cash' && cash.state === 'live') cash.cents += pay.cents
+      if (pay.pocket === 'bank' && bank.state === 'live') bank.cents += pay.cents
+    }
     for (const o of applying.get(date) ?? []) {
       const route = routeOfIndex(o.costIndex)
       dayCosts.push(
@@ -483,7 +495,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       combined: combinedToday,
       ...(bank.state === 'none' ? {} : { bank: project(input, bank) }),
     })
-    flows.push({ day, available, debits: project(input, debit), costs: dayCosts, fees: dayFees })
+    flows.push({ day, available, debits: project(input, debit), costs: dayCosts, fees: dayFees, credits })
     available = combinedToday
   }
 

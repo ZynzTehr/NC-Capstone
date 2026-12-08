@@ -65,14 +65,30 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ifIncome {
-  margin: 0 0 var(--space-3);
+/* The pay a day counts, a line of the day's money, in the circle colour. */
+.creditRow dt,
+.creditRow dd {
+  color: var(--green);
+  font-weight: 700;
 }
 
-/* J24 of ticket 54: how many payments the what-if adds, under its figure. */
-.ifIncomeAdded {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
-  color: var(--muted-ink);
+/* A bar down the left of the money left on a day that counts the expected pay. */
+.band {
+  border-left: 4px solid var(--green);
+  padding-left: var(--space-2);
+}
+
+.payNote {
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--green);
+  background: var(--card-tint);
+}
+
+.ringNote {
+  margin: 0 0 var(--space-3);
+  color: var(--green);
+  font-weight: 700;
 }
 
 /* The kind above an income's lines on a day two or more incomes pay (ticket 54). */

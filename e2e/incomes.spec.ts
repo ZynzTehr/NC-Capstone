@@ -130,7 +130,7 @@ async function enterTwoOnOneDay(page: Page): Promise<void> {
 }
 
 /** The guided start with "I'm not sure", cash $550 and Food $10 every day, on step 5 with Pay from a job answered: $50 every
- *  week from Day 4, usable Day 4, paid in cash. The first short day is Mon Jan 25. */
+ *  week from Day 4, usable Day 4, paid in cash. Counted on every pay day, the money never runs short. */
 async function weeklyJobAtStepFive(page: Page): Promise<void> {
   await openGuided(page)
   await unsureTick(page).check()
@@ -152,32 +152,45 @@ async function weeklyJobAtStepFive(page: Page): Promise<void> {
   })
 }
 
-test('IB1 guided: a weekly job income marks ten pay days and the ring adds nine payments', async ({ page, a11y }) => {
+test('IB1 guided: a weekly job income of $50 in cash is counted on every pay day: the money never runs short, so no circle', async ({
+  page,
+  a11y,
+}) => {
   test.slow()
-  a11y.notApplicable('GB17 checks the picture with the ring')
+  a11y.notApplicable('GB17 checks the picture with the circle')
   await weeklyJobAtStepFive(page)
   await next(page)
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(page.locator('main')).toContainText('$550')
-  await expect(page.locator('main')).toContainText('Money runs short Mon Jan 25')
-  // The calendar is one month at a time: December holds four pay days, January five and February one.
+  await expect(page.locator('main')).not.toContainText('Money runs short')
+  await expect(page.locator('main')).toContainText(
+    'These figures count the pay I expect, from Fri Dec 4. Without that pay, Day 14, Mon Dec 14 reads $410.',
+  )
+  // The calendar is one month at a time: December holds four pay days as a grid. January and February are summaries with the
+  // credit row and their counted pay days, and open into the same grid.
   const marked = page.getByRole('button', { name: /pay expected/i })
   await expect(marked).toHaveCount(4)
   await page.getByRole('button', { name: /^Jan 2027/ }).click()
+  await expect(page.locator('main')).toContainText(
+    'Pay expected, counted: Fri Jan 1, Fri Jan 8, Fri Jan 15, Fri Jan 22, Fri Jan 29',
+  )
+  await expect(page.locator('main')).toContainText('+$250')
+  await page.getByRole('button', { name: 'More info about January 2027', exact: true }).click()
   await expect(marked).toHaveCount(5)
-  await page.getByRole('button', { name: /^Feb 2027/ }).click()
-  await expect(marked).toHaveCount(1)
-  await page.getByRole('button', { name: /^Jan 2027/ }).click()
   for (const date of ['Fri Jan 1', 'Fri Jan 8', 'Fri Jan 15', 'Fri Jan 22', 'Fri Jan 29']) {
-    await expect(day(page, `Day \\d+, ${date},`)).toHaveAccessibleName(/pay expected, not counted/)
+    await expect(day(page, `Day \\d+, ${date},`)).toHaveAccessibleName(/pay expected, counted \+\$50/)
   }
-  const ring = day(page, 'Day 60, Fri Jan 29')
-  await expect(ring).toHaveAccessibleName(/back on track if my income arrives$/)
-  await ring.click()
+  await page.getByRole('button', { name: /^Feb 2027/ }).click()
+  await expect(page.locator('main')).toContainText(
+    'Pay expected, counted: Fri Feb 5, Fri Feb 12, Fri Feb 19, Fri Feb 26',
+  )
+  await page.getByRole('button', { name: /^Jan 2027/ }).click()
+  await expect(page.locator('main').getByRole('button', { name: /back at \$0 or above/ })).toHaveCount(0)
+  await day(page, 'Day 60, Fri Jan 29').click()
   const open = page.locator('[data-day-panel]')
-  await expect(open).toContainText('If my income arrives: $400')
-  await expect(open).toContainText('Adds the 9 payments expected by this day.')
+  await expect(open).toContainText('Pay counted')
+  await expect(open).toContainText('+$50')
 })
 
 test('IB4 Enter: two incomes on one day, each answered in full, make one marked day that names both', async ({
@@ -192,12 +205,16 @@ test('IB4 Enter: two incomes on one day, each answered in full, make one marked 
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   const pay = day(page, 'Day 4, Fri Dec 4')
-  await expect(pay).toHaveAccessibleName(/pay expected from 2 incomes, not counted/)
+  await expect(pay).toHaveAccessibleName(/pay expected from 2 incomes, 1 counted/)
   await pay.click()
   const open = page.locator('[data-day-panel]')
   await expect(open.getByRole('heading', { name: 'Pay from a job', exact: true })).toBeVisible()
   await expect(open.getByRole('heading', { name: 'Unemployment', exact: true })).toBeVisible()
   await expect(open).toContainText('Amount each payment: $80')
+  // One income counts and the other, paid by pay card, does not: each has its own tag, and the one left out its sentence.
+  await expect(open.getByText('Pay expected, counted.', { exact: true })).toHaveCount(1)
+  await expect(open.getByText('Pay expected, not counted.', { exact: true })).toHaveCount(1)
+  await expect(open.getByText('This pay is not in any figure.', { exact: true })).toHaveCount(1)
   await expect(day(page, 'Day 11, Fri Dec 11')).toHaveAccessibleName(/, pay expected, not counted/)
 })
 
@@ -259,7 +276,7 @@ test('IB5 the week sheet prints two line 8s, and Continue my work rebuilds the s
   await press(page, 'Rebuild my figures')
   await expect(page.getByRole('heading', { level: 2, name: 'What my sheet rebuilds to' })).toBeFocused()
   await press(page, 'Show my money picture')
-  await expect(day(page, 'Day 4, Fri Dec 4')).toHaveAccessibleName(/pay expected from 2 incomes, not counted/)
+  await expect(day(page, 'Day 4, Fri Dec 4')).toHaveAccessibleName(/pay expected from 2 incomes, 1 counted/)
   await press(page, 'My week sheet')
   const again = (await returnLinesOf(page)).filter((line) => line.number === '8')
   expect(again).toEqual(lines)
@@ -536,12 +553,12 @@ async function addUnemploymentJan28(page: Page): Promise<void> {
   await item.getByLabel('Date I expect it', { exact: true }).fill('2027-01-28')
 }
 
-test('IB2 guided: an added Unemployment income lists under its kind and moves the ring to Jan 28 with nine payments', async ({
+test('IB2 guided: an added Unemployment income lists under its kind and is counted on Jan 28 with its $600', async ({
   page,
   a11y,
 }) => {
   test.slow()
-  a11y.notApplicable('GB17 checks the picture with the ring')
+  a11y.notApplicable('GB17 checks the picture with the circle')
   await weeklyJobAtStepFive(page)
   await addUnemploymentJan28(page)
   await expect(option(page, 'Add another income')).toContainText('has answers')
@@ -550,17 +567,18 @@ test('IB2 guided: an added Unemployment income lists under its kind and moves th
   await expect(page.getByText('Unemployment: expected Thu Jan 28, 2027, $600', { exact: true })).toBeVisible()
   await press(page, 'See my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-  const pay = section(page, 'Expected pay, not counted')
+  const pay = section(page, 'Expected pay')
   await expect(pay.getByRole('heading', { level: 3 })).toHaveText(['Pay from a job', 'Unemployment'])
   await expect(pay).toContainText('Amount each payment: $50')
   await expect(pay).toContainText('Amount: $600')
+  await expect(pay).toContainText('In the figures: counted from the day it can be used')
   await page.getByRole('button', { name: /^Jan 2027/ }).click()
-  const ring = day(page, 'Day 59, Thu Jan 28')
-  await expect(ring).toHaveAccessibleName(/back on track if my income arrives$/)
-  await ring.click()
+  const counted = day(page, 'Day 59, Thu Jan 28')
+  await expect(counted).toHaveAccessibleName(/pay expected, counted \+\$600/)
+  await counted.click()
   const open = page.locator('[data-day-panel]')
-  await expect(open).toContainText('If my income arrives: $960')
-  await expect(open).toContainText('Adds the 9 payments expected by this day.')
+  await expect(open).toContainText('Pay counted')
+  await expect(open).toContainText('+$600')
 })
 
 /** A choice of an income's box is checked. */

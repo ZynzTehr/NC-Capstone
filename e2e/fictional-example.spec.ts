@@ -123,18 +123,24 @@ test('F3 the payment methods left open are named and no pocket runs short', asyn
   }
 })
 
-test('F4 expected pay is not counted and the screen has no field', async ({ page, a11y }) => {
+test('F4 expected pay that cannot be counted is listed with its reason and the screen has no field', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('F4 repeats the picture, which F16 checks')
   await openDana(page)
-  const pay = section(page, 'Expected pay, not counted')
+  const pay = section(page, 'Expected pay')
   await expect(pay.getByRole('listitem')).toHaveText([
     'Expected on: Tue Dec 15, 2026',
     "Amount: I don't know",
     "Usable on: I don't know",
     "How it is paid: I don't know",
     'Confirmed: No',
+    'In the figures: not counted, the amount is not known',
   ])
-  await expect(pay).toContainText('Expected pay is not in any figure on this page.')
+  await expect(pay).toContainText(
+    'Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted.',
+  )
   await expect(page.getByText('Covers the costs you listed only.')).toBeVisible()
   await expect(page.getByText('Not an all-clear.')).toBeVisible()
   await expect(page.locator('main input, main textarea, main select')).toHaveCount(0)

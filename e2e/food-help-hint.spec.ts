@@ -227,7 +227,7 @@ test('FH10 Dana: her figures are unchanged and the section ends with her first s
 /** True when the section is the first of the sections the picture draws under the calendar's side column (the "rest"): nothing
  *  comes before it inside its container. */
 const isFirstOfRest = (page: Page) => section(page).evaluate((element) => element.previousElementSibling === null)
-const EXPECTED_PAY = 'Expected pay, not counted'
+const EXPECTED_PAY = 'Expected pay'
 const expectedPay = (page: Page) => page.getByRole('region', { name: EXPECTED_PAY, exact: true })
 const isBefore = (page: Page, later: string) =>
   section(page).evaluate((element, name) => {

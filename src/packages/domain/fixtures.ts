@@ -390,7 +390,8 @@ export const tomasExampleSession: Session = {
   nextId: 7,
 }
 
-/** Wendell: no cash, $200 in a checking account he counts and $300 in savings he does not. Weekly pay by direct deposit. */
+/** Wendell: no cash, $200 in a checking account he counts and $300 in savings he does not. Weekly pay by direct deposit,
+ *  the first on Day 11: the checking account is counted, so each deposit is in the day figures from its day. */
 export const wendellExampleSession: Session = {
   ...base,
   fictional: 'wendell',
@@ -402,7 +403,7 @@ export const wendellExampleSession: Session = {
     cashCost('c1', 'Food', 1200, throughPlanEnd(START), { permitted: 'bank', assigned: 'bank' }),
     cashCost('c2', 'Bus', 9000, oneDay('2026-12-06'), { permitted: 'bank', assigned: 'bank' }),
   ],
-  income: cashPay(12000, '2026-12-04', { method: 'directDeposit', repeats: 'weekly' }),
+  income: cashPay(12000, '2026-12-11', { method: 'directDeposit', repeats: 'weekly' }),
   nextId: 3,
 }
 

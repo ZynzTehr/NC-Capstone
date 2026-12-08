@@ -34,8 +34,9 @@ const SIZES = [
 test.use({ viewport: { width: 1280, height: 800 } })
 
 /** The height to Next of the one open item of Add another income, which does not fit the window (see GL2): 916 pixels in
- *  Chromium and 918 in WebKit, with little room to grow. */
-const ITEM_INCOME_LIMIT = 925
+ *  Chromium and 918 in WebKit before ticket 64, with little room to grow. Ticket 64's longer income line (P22, three lines
+ *  more at 1280) takes it to 941 in Chromium, so the limit is 945. */
+const ITEM_INCOME_LIMIT = 945
 
 /** The labels of the options of each step, in page order. */
 const STEP_OPTIONS: Record<number, string[]> = {

@@ -8,6 +8,7 @@ import fieldErrorCss from '../parts/field-error.module.css?raw'
 import optionCss from '../parts/option-row.module.css?raw'
 import controlsCss from '../parts/controls.module.css?raw'
 import assetsCardCss from '../screens/enter/assets-card.module.css?raw'
+import calendarCss from '../screens/money/calendar.module.css?raw'
 import dayPanelCss from '../screens/money/day-panel.module.css?raw'
 import moneyCss from '../screens/money/money.module.css?raw'
 import trayCss from '../screens/money/tray.module.css?raw'
@@ -140,6 +141,17 @@ describe('the calendar marks of tickets 42 and 43', () => {
     for (const surface of ['--card', '--paper', '--hatch-fill']) {
       expect(contrast(token('--green'), token(surface)), surface).toBeGreaterThanOrEqual(3)
     }
+  })
+  test('CP24 (ticket 64) the green of the bar and the words With pay, Pay counted and +$ is at least 4.5 to 1 as text on a day, the page, the card tint and a short day', () => {
+    for (const surface of ['--card', '--paper', '--card-tint', '--hatch-fill']) {
+      expect(contrast(token('--green'), token(surface)), surface).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  test('CP24b (ticket 64) With pay on a short day is Ink, because the green is under 4.5 to 1 on the hatch line', () => {
+    const line = over(translucent('--hatch'), token('--hatch-fill'))
+    expect(contrast(token('--green'), line)).toBeLessThan(4.5)
+    expect(contrast(token('--ink'), line)).toBeGreaterThanOrEqual(4.5)
+    expect(/\.short \.withPay \{\s*color: var\(--ink\);/.test(calendarCss)).toBe(true)
   })
   test('T26 the desk under the sheet preview is a darker paper that holds no text, and the paper on it is white', () => {
     expect(token('--sheet-fill')).toBe('#ffffff')

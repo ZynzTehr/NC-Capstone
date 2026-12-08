@@ -689,12 +689,15 @@ describe('applyGuidedAnswers: income (QM25, rows IG1 to IG2, IG9)', () => {
       'Other income: every month, first day not known, amount each payment $50, usable Day 9, Wed Dec 9',
     )
   })
-  test('IG9 the first short day of the Dana-like answers is the same with an income answered Just once', () => {
+  test('IG9 the Dana-like answers give the same input apart from the payment an income answered Just once adds', () => {
     const withIncome = { ...answers({ ...dana() }), income: incomes({ job: job70 }) }
     const a = finishGuided(dana(), TODAY)
     const b = finishGuided(withIncome, TODAY)
     if (!a.ok || !b.ok) throw new Error('rejected')
-    expect(toForecastInput(b.session)).toEqual(toForecastInput(a.session))
+    // Ticket 64: the income reaches the input as the payment it counts (a $70 cash pay, Dec 13 in the answers), and nothing else.
+    const { pay, ...rest } = toForecastInput(b.session) ?? {}
+    expect(pay?.map((entry) => entry.cents)).toEqual([7000])
+    expect(rest).toEqual(toForecastInput(a.session))
   })
   test('no income answered: no income', () => {
     expect(applied(answers()).incomes).toEqual([])
@@ -1381,15 +1384,18 @@ describe('the words', () => {
       G27: 'Child support is listed as a court-ordered payment. This site does not prepare a request to move it.',
       G28: 'Listing a payment here does not say you owe it. It only counts it in your plan.',
       G29: 'Income',
-      G30: 'Expected income is not counted in any figure. If a day runs short, the calendar can mark the day your income would cover it.',
+      G30: 'Expected income counts in the figures from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. If a day runs short, the calendar can mark the day it brings the money back to $0 or above.',
       G31: ['Pay from a job', 'Social Security or disability', 'Unemployment', 'Other income'],
       G32: 'Money I expect to receive',
       G34: 'Ready to check',
       G35: 'This is what your money picture will start with. You can change all of it afterwards with Change my money and costs.',
       G37: 'You have not answered anything. Nothing will be filled in.',
       G38: 'See my money picture',
-      G40: 'Back on track if my income arrives',
-      G41: [', back on track if my income arrives', 'If my income arrives:'],
+      G40: 'Back at $0 or above if the pay I expect comes',
+      G41: [
+        ', back at $0 or above if the pay I expect comes',
+        'Back at $0 or above on this day if the pay I expect comes.',
+      ],
       Q1: ['0 answered', '1 answered', '3 answered'],
       Q2: ['← Back', 'Next →'],
       Q3: ['✓', 'has answers'],

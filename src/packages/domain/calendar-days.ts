@@ -8,6 +8,7 @@ import { incomeList, payments } from './income'
 import { monthlyOn } from './monthly'
 import type {
   Amount,
+  Cents,
   CostId,
   DatedCost,
   ForecastInput,
@@ -26,6 +27,8 @@ export type CalendarDay = {
   available: Projected
   /** What the forecast deducted from the combined money on this day, with what that total leaves out. */
   debitTotal: Projected
+  /** The counted pay added to the combined money on this day, in cents. 0 on a day with none. */
+  credits: Cents
   cash: Projected
   card: Projected
   /** Costs with a single known date that falls on this day and counts. */
@@ -133,6 +136,7 @@ function daysThrough(input: ForecastInput, run: Run, lastDay: number): CalendarD
         combined: d.combined,
         available: flow.available,
         debitTotal: flow.debits,
+        credits: flow.credits,
         cash: d.cash,
         card: d.card,
         oneOff: input.costs.filter((cost) => oneOffDates(input, cost).includes(d.date)).map((cost) => cost.id),
@@ -183,13 +187,15 @@ export function lookAheadDays(input: ForecastInput): CalendarDays | null {
 
 /** One calendar month of drawn days, in three figures: the money at the start of the month's first drawn day, what the
  *  forecast deducted over the month's drawn days, and the money at the end of its last drawn day. `available` is the
- *  day before's leftover, taken from the engine's own flows. `available` minus `debits` is `leftover`. */
+ *  day before's leftover, taken from the engine's own flows. `available` plus `credits` minus `debits` is `leftover`. */
 export type MonthTotals = {
   /** The month as 'YYYY-MM'. */
   key: string
   firstDate: LocalDate
   lastDate: LocalDate
   available: Projected
+  /** The counted pay the month's drawn days add, in cents. 0 when none. Available plus credits minus debits is leftover. */
+  credits: Cents
   debits: Projected
   leftover: Projected
 }
@@ -236,6 +242,7 @@ export function monthTotals(days: CalendarDays, input: ForecastInput): MonthTota
       firstDate: first.date,
       lastDate: last.date,
       available: first.available,
+      credits: group.reduce((sum, d) => sum + d.credits, 0),
       debits: sumDebits(
         group.map((d) => d.debitTotal),
         input,

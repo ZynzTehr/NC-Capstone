@@ -2,7 +2,7 @@
 // The month calendar of the money picture: a real table, one button a day, one Tab stop and the arrow keys. When its
 // cells cannot hold their figures at the width or text size in use, the screen shows the list instead.
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { addDays, monthName, type GridCell } from '../../../packages/domain'
+import { addDays, monthName, PAY_COUNTED_LABEL, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { helpAttr, type TargetId } from '../../wren/targets'
 import controls from '../../parts/controls.module.css'
@@ -28,10 +28,14 @@ const WEEKDAYS = [
 const KEY_HELP: Partial<Record<KeyMark, TargetId>> = {
   short: 'picture-key-short',
   pay: 'picture-key-pay',
+  payCounted: 'picture-key-pay',
   backOnTrack: 'picture-back-on-track',
 }
 
-function keyHelp(mark: KeyMark): { 'data-help'?: TargetId } {
+/** Wren's "Show me" for Pay expected needs one element with the id: the counted entry takes it, and the not-counted entry
+ *  only when no counted entry is drawn. */
+function keyHelp(mark: KeyMark, bothPayEntries: boolean): { 'data-help'?: TargetId } {
+  if (mark === 'pay' && bothPayEntries) return {}
   const target = KEY_HELP[mark]
   return target === undefined ? {} : helpAttr(target)
 }
@@ -39,10 +43,12 @@ function keyHelp(mark: KeyMark): { 'data-help'?: TargetId } {
 export function CalendarKey(props: KeyFlags): ReactElement | null {
   const entries = keyEntries(props)
   if (entries.length === 0) return null
+  const bothPayEntries =
+    entries.some((entry) => entry.mark === 'pay') && entries.some((entry) => entry.mark === 'payCounted')
   return (
     <ul className={styles.key} aria-label="Key to the calendar">
       {entries.map(({ word, mark }) => (
-        <li key={word} {...keyHelp(mark)}>
+        <li key={word} {...keyHelp(mark, bothPayEntries)}>
           <span className={`${styles.swatch} ${styles[mark]}`} aria-hidden="true" />
           {word}
         </li>
@@ -59,6 +65,8 @@ function cellClass(cell: GridCell, selected: boolean, plain: boolean): string {
   if (cell.short) parts.push(styles.short)
   if (cell.firstShort) parts.push(styles.firstShort)
   if (cell.payExpected) parts.push(styles.pay)
+  if (cell.payCounted) parts.push(styles.paid)
+  if (cell.includesPay) parts.push(styles.paidBar)
   if (cell.payExpected && cell.short) parts.push(styles.tall)
   const grow = growSteps(cell)
   if (grow > 0) parts.push(styles[`grow${grow}`])
@@ -181,10 +189,15 @@ function CellBody(props: { cell: GridCell; dayNumber: string | null; monthPrefix
         </span>
       )}
       {cell.payExpected ? (
-        <span className={styles.tag} data-fit="" data-pay-chip="">
-          <span className={styles.tagLong}>Pay expected, not counted</span>
-          <span className={styles.tagShort}>Pay, not counted</span>
+        <span className={`${styles.tag} ${cell.payCounted ? styles.tagCounted : ''}`} data-fit="" data-pay-chip="">
+          <span className={styles.tagLong}>{cell.payCounted ? 'Pay, counted' : 'Pay expected, not counted'}</span>
+          <span className={styles.tagShort}>{cell.payCounted ? 'Counted' : 'Pay, not counted'}</span>
           <span className={styles.tagTiny}>Pay</span>
+        </span>
+      ) : null}
+      {cell.includesPay && !cell.payCounted ? (
+        <span className={styles.withPay} data-with-pay="">
+          With pay
         </span>
       ) : null}
       {cell.planEnd ? <span className={styles.endBar}>Plan ends</span> : null}
@@ -259,6 +272,14 @@ function MonthFigures(props: { summary: MonthSummary; laterPays: string | null }
             <DaggerFigure money={summary.available} className={styles.summaryFigure} />
           </dd>
         </div>
+        {summary.credits === null ? null : (
+          <div className={`${styles.summaryRow} ${styles.summaryCredit}`} data-month-credit="">
+            <dt>{PAY_COUNTED_LABEL}</dt>
+            <dd>
+              <span className={styles.summaryFigure}>{summary.credits}</span>
+            </dd>
+          </div>
+        )}
         <div className={styles.summaryRow}>
           <dt>{DEBITS}</dt>
           <dd>

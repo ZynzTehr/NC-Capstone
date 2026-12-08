@@ -22,7 +22,7 @@ type Person = {
   lead: { kind: string; poster: string | null; sub: string | null }
   end: string
   firstShortDate: string | null
-  ring: { date: string; figure: string; added: string | null } | null
+  ring: { date: string; figure: string } | null
   pays: string[]
   afterPlan: string | null
   runsShort: string | null
@@ -37,9 +37,9 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
   alma: {
     usable: '$80',
     lead: { kind: 'date', poster: 'Mon Dec 7', sub: 'Day 7, −$6 short' },
-    end: '−$62 short',
+    end: '$88',
     firstShortDate: '2026-12-07',
-    ring: { date: '2026-12-10', figure: '$120', added: null },
+    ring: { date: '2026-12-10', figure: '$120' },
     pays: ['2026-12-10'],
     afterPlan: null,
     runsShort: 'Cash runs short first: Day 7, Mon Dec 7',
@@ -55,11 +55,11 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
       '−$6 short',
       '−$14 short',
       '−$22 short',
-      '−$30 short',
-      '−$38 short',
-      '−$46 short',
-      '−$54 short',
-      '−$62 short',
+      '$120',
+      '$112',
+      '$104',
+      '$96',
+      '$88',
     ],
   },
   tomas: {
@@ -93,10 +93,10 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
   wendell: {
     usable: '$200',
     lead: { kind: 'date', poster: 'Thu Dec 10', sub: 'Day 10, −$10 short' },
-    end: '−$58 short',
+    end: '$62',
     firstShortDate: '2026-12-10',
-    ring: { date: '2026-12-11', figure: '$218', added: 'Adds the 2 payments expected by this day.' },
-    pays: ['2026-12-04', '2026-12-11'],
+    ring: { date: '2026-12-11', figure: '$98' },
+    pays: ['2026-12-11'],
     afterPlan: null,
     runsShort: 'Bank runs short first: Day 10, Thu Dec 10',
     code: { words: 20, lines: 4 },
@@ -116,22 +116,7 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
       '−$12',
       '−$12',
     ],
-    left: [
-      '$188',
-      '$176',
-      '$164',
-      '$152',
-      '$140',
-      '$38',
-      '$26',
-      '$14',
-      '$2',
-      '−$10 short',
-      '−$22 short',
-      '−$34 short',
-      '−$46 short',
-      '−$58 short',
-    ],
+    left: ['$188', '$176', '$164', '$152', '$140', '$38', '$26', '$14', '$2', '−$10 short', '$98', '$86', '$74', '$62'],
   },
   noor: {
     usable: '$650',
@@ -297,11 +282,11 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
 }
 
 const NOTES: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', string> = {
-  alma: 'Fictional example. The made-up job pay is only expected, so no figure counts it. The green circle marks the day the money would be back on track if it arrives. Real pay can come late or be a different amount.',
+  alma: 'Fictional example. The made-up job pay is expected, and the figures from its day count it. The green circle marks the day it brings the money back to $0 or above. Real pay can come late, or be a different amount, or not come.',
   tomas:
     'Fictional example. Several made-up costs fall on the same day, so that day lists each one. The family contribution is one he chooses to make and could ask to split. Nothing here says anyone would agree.',
   wendell:
-    'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure, and pay by direct deposit is expected, not counted. Real deposits can arrive on another day.',
+    'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure. The made-up pay by direct deposit is expected, and the figures from each pay day count it, because the checking account is counted. Real deposits can arrive on another day.',
   noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
   lena: 'Fictional example. A made-up $90 cash withdrawal with a $2 fee comes after the money was counted, so only the fee is lost. Cash can run short before the total does. This is not a fee schedule. Real fees depend on the actual card agreement.',
   gus: 'Fictional example. Some answers are missing, so the figures say what they leave out. Entering the missing amounts fills them in.',
@@ -369,17 +354,31 @@ describe('the six example people and their figures', () => {
     expect(moneyPicture(edited.session)?.fictionalNote).toBeNull()
   })
 
-  test('EX3 Alma: the green ring is on Dec 10 with "If my income arrives: $120", and no figure counts the pay', () => {
+  test('EX3 Alma: the green circle is on Dec 10 with $120, the pay of $150 is in the figures from that day, and the usable total is $80', () => {
     const picture = pictureOf('alma')
     const rings = dayCells(picture).filter((cell) => cell.backOnTrack)
     expect(rings.map((cell) => cell.date)).toEqual(['2026-12-10'])
     expect(rings[0]?.payExpected).toBe(true)
+    expect(rings[0]?.payCounted).toBe(true)
+    expect(rings[0]?.name).toContain(', pay expected, counted +$150, back at $0 or above if the pay I expect comes')
     const panel = picture.panels.find((day) => day.date === '2026-12-10')
-    expect(panel?.ifIncome).toEqual({ label: 'If my income arrives:', money: { figure: '$120', lines: [] } })
-    expect(panel?.moneyLeft.figure).toBe('−$30 short')
+    expect(panel?.moneyAvailable.figure).toBe('−$22 short')
+    expect(panel?.payCredit).toEqual({ label: 'Pay counted', text: '+$150' })
+    expect(panel?.moneyLeft.figure).toBe('$120')
+    expect(panel?.ringNote).toBe('Back at $0 or above on this day if the pay I expect comes.')
+    // The bar is under Dec 10 to 14, and the words With pay are on Dec 11 to 14.
+    expect(
+      dayCells(picture)
+        .filter((cell) => cell.includesPay)
+        .map((cell) => cell.date),
+    ).toEqual(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'])
+    expect(picture.usableTotal.figure).toBe('$80')
+    expect(picture.headlinePayNote).toBe(
+      'These figures count the pay I expect, from Thu Dec 10. Without that pay, Day 14, Mon Dec 14 reads −$62 short.',
+    )
   })
 
-  test('EX4 Wendell: the green ring is on Dec 11 and adds two weekly payments; savings are not counted', () => {
+  test('EX4 Wendell: the first deposit is Dec 11, short on Dec 10 and the circle on Dec 11; savings are not counted', () => {
     const picture = pictureOf('wendell')
     expect(
       dayCells(picture)
@@ -387,8 +386,8 @@ describe('the six example people and their figures', () => {
         .map((cell) => cell.date),
     ).toEqual(['2026-12-11'])
     const panel = picture.panels.find((day) => day.date === '2026-12-11')
-    expect(panel?.ifIncome?.money.figure).toBe('$218')
-    expect(panel?.ifIncome?.added).toBe('Adds the 2 payments expected by this day.')
+    expect(panel?.moneyLeft.figure).toBe('$98')
+    expect(panel?.payCredit).toEqual({ label: 'Pay counted', text: '+$120' })
     expect(
       dayCells(picture)
         .filter((cell) => cell.payExpected)
@@ -401,7 +400,7 @@ describe('the six example people and their figures', () => {
   })
 
   test.each(['tomas', 'noor', 'lena', 'gus'] as const)(
-    '%s: no green ring, because no job pay would put the money back',
+    '%s: no green circle, because no counted pay puts the money back',
     (id) => {
       expect(dayCells(pictureOf(id)).some((cell) => cell.backOnTrack)).toBe(false)
     },

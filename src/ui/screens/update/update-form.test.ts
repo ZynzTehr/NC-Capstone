@@ -1161,12 +1161,12 @@ describe('ticket 54: Update from today and every income', () => {
   test('IU1 one line for each income, and the line for none', () => {
     const two = { ...danaExampleSession, income: jobOnce, moreIncome: [unemploymentWeekly] }
     expect(payLinesOf(two, PLAN14)).toEqual([
-      'Expected pay, not counted: Day: Day 10, Thu Dec 10; Amount: $200; Usable day: Day 12, Sat Dec 12; Method: Check; Confirmed: Yes',
-      "Expected pay, not counted: Day: Day 4, Fri Dec 4; Amount: $80; Usable day: Day 5, Sat Dec 5; Method: Pay card; Confirmed: I don't know; How often: Every week; Kind: Unemployment",
+      'Expected pay: Day: Day 10, Thu Dec 10; Amount: $200; Usable day: Day 12, Sat Dec 12; Method: Check; Confirmed: Yes',
+      "Expected pay: Day: Day 4, Fri Dec 4; Amount: $80; Usable day: Day 5, Sat Dec 5; Method: Pay card; Confirmed: I don't know; How often: Every week; Kind: Unemployment",
     ])
     expect(payLinesOf({ ...danaExampleSession, income: null }, PLAN14)).toEqual(['No expected pay is recorded.'])
     expect(payLinesOf(danaExampleSession, PLAN14)).toEqual([
-      "Expected pay, not counted: Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
+      "Expected pay: Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
     ])
   })
 

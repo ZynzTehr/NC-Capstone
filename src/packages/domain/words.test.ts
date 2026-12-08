@@ -30,11 +30,15 @@ import {
   laterPaysLine,
   payRepeatWords,
   howLongCarryClause,
+  countedPayWords,
   howLongCounting,
   howLongHeading,
   howLongNoCostsSheet,
   howLongNoFigureSheet,
   issuerWords,
+  PAY_DID_NOT_COME,
+  payCountingSentence,
+  payNotCountedNote,
   permittedWords,
   responseKindWords,
   timingAnswerWords,
@@ -945,10 +949,35 @@ describe('ticket 54: the words of more than one income', () => {
       'Other income',
     ])
     expect(laterPaysLine(['2027-01-08', '2027-01-22'])).toBe('Pay expected, not counted: Fri Jan 8, Fri Jan 22')
+    expect(laterPaysLine(['2027-01-08', '2027-01-22'], true)).toBe('Pay expected, counted: Fri Jan 8, Fri Jan 22')
   })
 
-  test('IW5 the what-if legend for an amount left out, and the line that counts the payments added', () => {
-    expect(backOnTrackWords.amountNotKnown).toBe('does not include: expected pay, amount not known')
-    expect(backOnTrackWords.added(9)).toBe('Adds the 9 payments expected by this day.')
+  test('IW5 the words of the green circle and the pay notes are the ticket 64 strings, word for word', () => {
+    expect(backOnTrackWords.key).toBe('Back at $0 or above if the pay I expect comes')
+    expect(backOnTrackWords.nameSuffix).toBe(', back at $0 or above if the pay I expect comes')
+    expect(backOnTrackWords.panelNote).toBe('Back at $0 or above on this day if the pay I expect comes.')
+    expect(PAY_DID_NOT_COME).toBe(
+      'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.',
+    )
+    expect(payNotCountedNote).toBe(
+      'Pay I expect is listed and not counted when its amount or day is not known, when it is paid by check, pay card, another way or a way I do not know, when it is paid by direct deposit with no bank account counted, or when it can be used only after the 180 days counted.',
+    )
+    expect(payCountingSentence).toBe(
+      'Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted.',
+    )
+    expect(countedPayWords.keyCounted).toBe('Pay expected, counted')
+    expect(countedPayWords.keyAfter).toBe('Green bar: figure counts the expected pay')
+    expect(countedPayWords.note('Thu Dec 10', 'the expected pay ($150 on Thu Dec 10)')).toBe(
+      'The green bar under a day means its figure counts the expected pay ($150 on Thu Dec 10), from Thu Dec 10.',
+    )
+    expect(countedPayWords.paperNote('Thu Dec 10', 'the expected pay ($150 on Thu Dec 10)')).toBe(
+      'Under a day, "Counts pay" means that day\'s figure includes the expected pay ($150 on Thu Dec 10), from Thu Dec 10.',
+    )
+    expect(countedPayWords.panelNoteDay('the expected pay ($150 on Thu Dec 10)')).toBe(
+      'Counting the expected pay ($150 on Thu Dec 10).',
+    )
+    expect(countedPayWords.panelNoteAfter('Thu Dec 10', 'the expected pay ($150 on Thu Dec 10)')).toBe(
+      'Counting the expected pay ($150 on Thu Dec 10), from Thu Dec 10.',
+    )
   })
 })
