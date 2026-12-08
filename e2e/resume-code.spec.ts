@@ -173,11 +173,14 @@ test('RS4 RS5: no card on Start, Enter, Update, About or the sheet screen, and n
   await expect(card(page)).toHaveCount(0)
   await openAbout(page)
   await expect(card(page)).toHaveCount(0)
-  // About names the two libraries behind the square (R60), under a level 3 heading that reuses the card's name.
+  // About names the libraries behind the square (R60), under a level 3 heading that reuses the card's name.
   await expect(
-    page.getByText('Squares are drawn with qrcode (MIT licence) and read with jsQR (Apache 2.0 licence).', {
-      exact: true,
-    }),
+    page.getByText(
+      'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible()
   await closeAbout(page)
   await press(page, 'Skip to entering my money')

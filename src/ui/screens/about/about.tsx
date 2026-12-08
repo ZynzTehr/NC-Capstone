@@ -6,14 +6,16 @@ import controls from '../../parts/controls.module.css'
 import { helpAttr } from '../../wren/targets'
 import { Wren, WrenBoundary } from '../../wren/wren'
 import { aboutLine } from '../../wren/wren-words'
-import { ABOUT_QR_HEADING, ABOUT_QR_LINE } from './about-words'
+import { SiteFileLink } from '../../parts/external-link'
+import { ABOUT_LICENCES_LINK, ABOUT_LICENCES_PATH, ABOUT_QR_HEADING, ABOUT_QR_LINE } from './about-words'
 import styles from './about.module.css'
 
 const TITLE = 'About and limits'
 /** The section Wren points at in W58. */
 const KEEP_OFF = 'What to keep off this site'
 
-const SECTIONS: { heading: string; lines: string[] }[] = [
+/** `licences`: the section ends with the link to the file of third-party licences (R64), after its lines. */
+const SECTIONS: { heading: string; lines: string[]; licences?: true }[] = [
   {
     heading: 'What this site does not do',
     lines: [
@@ -32,6 +34,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   {
     heading: ABOUT_QR_HEADING,
     lines: [ABOUT_QR_LINE],
+    licences: true,
   },
   {
     heading: 'What happens to what you type',
@@ -110,6 +113,11 @@ export function AboutDialog(props: {
                   {section.lines.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
+                  {section.licences === true ? (
+                    <li>
+                      <SiteFileLink path={ABOUT_LICENCES_PATH} text={ABOUT_LICENCES_LINK} />
+                    </li>
+                  ) : null}
                 </ul>
               </div>
             ))}

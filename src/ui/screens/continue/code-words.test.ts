@@ -16,7 +16,7 @@ import {
 } from '../../../packages/sheets/index'
 import { SQUARE_NAME } from '../../parts/qr-square-words'
 import { codeCardWords } from '../money/code-card-words'
-import { ABOUT_QR_LINE } from '../about/about-words'
+import { ABOUT_LICENCES_LINK, ABOUT_QR_LINE } from '../about/about-words'
 import { RESUME_OPTION_LABEL, RESUME_OPTION_LINE } from '../week-sheet/section-options'
 import { codeMessage, codeWords } from './code-words'
 
@@ -88,6 +88,7 @@ function everyString(): [string, string][] {
     ['R58', codeWords.unsupported],
     ['R59', codeWords.statusStopped],
     ['R60', ABOUT_QR_LINE],
+    ['R64', ABOUT_LICENCES_LINK],
     ['R61', codeWords.fictional],
     ['R62', codeWords.another],
     ['R63', codeWords.resultHeading],
@@ -139,7 +140,10 @@ describe('the resume code words', () => {
     )
     expect(codeWords.unsupported).toBe('This browser cannot scan here. I can type my words instead.')
     expect(codeWords.statusStopped).toBe('The camera is off.')
-    expect(ABOUT_QR_LINE).toBe('Squares are drawn with qrcode (MIT licence) and read with jsQR (Apache 2.0 licence).')
+    expect(ABOUT_QR_LINE).toBe(
+      'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
+    )
+    expect(ABOUT_LICENCES_LINK).toBe('The licences of the code and the type this site uses')
   })
 
   test('the strings that stage D replaced are gone from every file that holds a string', () => {
