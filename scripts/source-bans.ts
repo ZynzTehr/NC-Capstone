@@ -144,9 +144,11 @@ const RULES: Rule[] = [
   {
     id: 'B31',
     patterns: [
-      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
+      // A tag name ends at anything but a name character, the end of the line included: the scan reads one line at a time, and
+      // the formatter puts a tag with several props on lines of its own, with the name alone on the first.
+      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta)(?![\w-])/,
       /\b(srcSet|ping)\s*=/,
-      /createElement\(\s*["'\x60](img|form|link|script|iframe|a)["'\x60]/,
+      /createElement\(\s*["'\x60](img|form|link|script|iframe|a|video|audio)["'\x60]/,
     ],
     kinds: CODE,
   },
@@ -154,7 +156,7 @@ const RULES: Rule[] = [
   // <source>, <picture>, srcSet or createElement, which stay banned there too.
   {
     id: 'B31',
-    patterns: [/<img[\s/>]/],
+    patterns: [/<img(?![\w-])/],
     kinds: CODE,
     skip: (path) => path.startsWith(LANDING_FOLDER),
   },
@@ -162,7 +164,7 @@ const RULES: Rule[] = [
   // address of its own: a src or a poster there is a hit, and jsx-a11y/media-has-caption holds that the element is muted.
   {
     id: 'B31',
-    patterns: [/<video[\s/>]/],
+    patterns: [/<video(?![\w-])/],
     kinds: CODE,
     skip: (path) => path.startsWith(LANDING_FOLDER) || path === SCAN_PANEL,
   },

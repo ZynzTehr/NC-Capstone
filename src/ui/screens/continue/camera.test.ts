@@ -199,10 +199,12 @@ function rig(
       }
     },
   }
-  return Object.assign(state, { camera: createCamera(env) })
+  return Object.assign(state, { camera: createCamera(env), env })
 }
 
-type Rig = RigState & { camera: Camera }
+type Rig = RigState & { camera: Camera; env: CameraEnv }
+
+const envOf = (state: Rig): CameraEnv => state.env
 
 const eventsOf = (state: Rig): CameraEvents => ({
   onLooking: () => state.events.push('looking'),
@@ -287,6 +289,20 @@ describe('RM2 and RM3 the camera does not open', () => {
     await state.camera.start(fakeVideo().video, eventsOf(state))
     expect(state.failures).toEqual(['unsupported'])
     expect(state.loads).toBe(0)
+  })
+  test('a browser that throws when asked for the camera is unsupported, nothing is thrown, and the camera can be asked again', async () => {
+    const state = rig()
+    const throwing = createCamera({
+      ...envOf(state),
+      open: () => {
+        throw new TypeError('getUserMedia is not a function')
+      },
+    })
+    await expect(throwing.start(fakeVideo().video, eventsOf(state))).resolves.toBeUndefined()
+    expect(state.failures).toEqual(['unsupported'])
+    expect(throwing.active()).toBe(false)
+    await throwing.start(fakeVideo().video, eventsOf(state))
+    expect(state.failures).toEqual(['unsupported', 'unsupported'])
   })
   test('no reader at all (no browser reader, and the library did not load) is unsupported and stops the stream', async () => {
     const state = rig({ reader: 'none' })
@@ -428,6 +444,19 @@ describe('RM5 every track is stopped, whatever stops the camera', () => {
     // The callback decides, and the camera stops straight after it; both happen in one turn, before the next frame.
     expect(stoppedWhenTold).toEqual([0, 0])
     expect(state.intervals[0]?.stopped).toBe(true)
+  })
+  test('a page that throws while the code is handed over still has its camera stopped: no track runs without a Stop button', async () => {
+    const state = rig()
+    const { tracks, tick } = await looking(state, 2)
+    state.isCode = () => {
+      throw new Error('the page failed after the code was read')
+    }
+    state.reads.push('CODE')
+    tick()
+    await later()
+    expect(tracks.map((track) => track.stopped)).toEqual([1, 1])
+    expect(state.intervals[0]?.stopped).toBe(true)
+    expect(state.camera.active()).toBe(false)
   })
   test('a frame that finishes after the camera was stopped is dropped: its text goes nowhere', async () => {
     const state = rig()

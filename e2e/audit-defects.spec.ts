@@ -569,3 +569,28 @@ test.describe('D5 headings grow with the text size', () => {
     }
   })
 })
+
+test.describe('D5 About and limits at a phone width', () => {
+  for (const width of [320, 360, 390]) {
+    test(`D5f About's Close keeps its one word on one line beside the heading, at ${width} wide`, async ({
+      page,
+      a11y,
+    }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await openAt(page, DAY_1)
+      await openAbout(page)
+      const close = aboutDialog(page).getByRole('button', { name: 'Close', exact: true })
+      const lines = await close.evaluate((button) => {
+        const range = document.createRange()
+        range.selectNodeContents(button)
+        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+        return tops.size
+      })
+      expect(lines).toBe(1)
+      const box = await close.boundingBox()
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width)
+      a11y.notApplicable('About is checked by the accessibility suite; this row measures one button')
+    })
+  }
+})

@@ -282,12 +282,12 @@ test('RZ5: the copy-by-hand view holds the heading, the lines as Line n: words, 
     '18 words in 3 lines',
     ...linesOf(DANA).map((line, index) => `Line ${index + 1}: ${line}`),
   ])
+  // Copy by hand draws no square, so its notes are R16 and R18, which speak of the words only; the printed sheet keeps R16d, R18d.
   expect(rows[at + 5]).toBe(
-    'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words, or choose Scan a code and hold this square to the camera. Capital letters, spaces and the line numbers do not matter.',
+    'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.',
   )
-  expect(rows[at + 7]).toBe(
-    'Keep this sheet private. Anyone who sees these words or this square can read the numbers in them.',
-  )
+  expect(rows[at + 7]).toBe('Keep this sheet private. Anyone who sees these words can read the numbers in them.')
+  expect(rows.slice(at).join('\n')).not.toMatch(/square|camera|scan/i)
   // The square has no place in plain text: neither its text nor its caption is there.
   expect(text).not.toContain(compactOf(DANA.split(' ')))
   expect(text).not.toContain('The same code as a square')

@@ -34,12 +34,16 @@
 }
 
 .head h2 {
+  min-width: 0;
   margin: 0;
   font-size: 1.75rem;
   line-height: 1.2;
 }
 
+/* Close keeps its one word whole: the heading beside it wraps first (a phone at 390 wide broke the word). */
 .head button {
+  flex: none;
+  white-space: nowrap;
   margin-top: 0;
   min-height: var(--control);
   padding: var(--space-1) var(--space-4);

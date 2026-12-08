@@ -25,6 +25,11 @@ export const RESUME_CHECK_NOTE =
 /** R18d (stage D; it replaced R18). */
 export const RESUME_PRIVACY_NOTE =
   'Keep this sheet private. Anyone who sees these words or this square can read the numbers in them.'
+/** R16 and R18, the stage C notes, which speak of the words only: the Copy by hand view prints these, because it has no square. */
+export const RESUME_HOW_TO_WORDS =
+  'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.'
+export const RESUME_PRIVACY_NOTE_WORDS =
+  'Keep this sheet private. Anyone who sees these words can read the numbers in them.'
 /** R19: printed under the square. */
 export const RESUME_SQUARE_CAPTION = 'The same code as a square'
 
@@ -44,9 +49,9 @@ export function resumeSection(
     ? [
         paragraph(resumeCountText(code.words.length, code.lines.length)),
         { kind: 'code', lines: code.lines, square: compactOf(code.words) },
-        paragraph(RESUME_HOW_TO),
+        { kind: 'paragraph', text: RESUME_HOW_TO, copyText: RESUME_HOW_TO_WORDS },
         paragraph(RESUME_CHECK_NOTE),
-        paragraph(RESUME_PRIVACY_NOTE),
+        { kind: 'paragraph', text: RESUME_PRIVACY_NOTE, copyText: RESUME_PRIVACY_NOTE_WORDS },
       ]
     : [paragraph(RESUME_CANNOT)]
   return { id: 'resumeCode', heading: RESUME_HEADING, boxed: true, copyByHand: true, blocks }

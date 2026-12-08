@@ -725,6 +725,40 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
         expect(caught(path, VIDEO, 'B31'), path).toBe(true)
       }
     })
+    test('a media tag whose name ends its line, as the formatter lays out a tag with several props, fails B31 in every other file', () => {
+      for (const path of [UI, CAMERA, SQUARE, ...ELSEWHERE.filter((p) => !p.startsWith('src/ui/landing/'))]) {
+        expect(caught(path, '(\n  <video\n    muted\n    ref={r}\n  />\n)', 'B31'), path).toBe(true)
+        expect(caught(path, '(\n  <img\n    alt=""\n  />\n)', 'B31'), path).toBe(true)
+        for (const tag of [
+          'picture',
+          'source',
+          'audio',
+          'iframe',
+          'embed',
+          'object',
+          'script',
+          'link',
+          'style',
+          'base',
+          'meta',
+        ]) {
+          expect(caught(path, `(\n  <${tag}\n    title="a"\n  />\n)`, 'B31'), `${tag} in ${path}`).toBe(true)
+        }
+      }
+      expect(caught(PANEL, '(\n  <img\n    alt=""\n  />\n)', 'B31')).toBe(true)
+      expect(caught(PANEL, '(\n  <audio\n    muted\n  />\n)', 'B31')).toBe(true)
+    })
+    test('a longer name that only starts like a media tag is not a hit', () => {
+      expect(ids(UI, '<videoFrame />')).toEqual([])
+      expect(ids(UI, '<image-box />')).toEqual([])
+      expect(ids(UI, '<imgs />')).toEqual([])
+    })
+    test('createElement of a video or an audio fails B31 in every file, the scan panel and the landing folder too', () => {
+      for (const path of [UI, PANEL, CAMERA, 'src/ui/landing/landing.tsx']) {
+        expect(caught(path, "const v = document.createElement('video')", 'B31'), path).toBe(true)
+        expect(caught(path, 'const a = document.createElement("audio")', 'B31'), path).toBe(true)
+      }
+    })
     test('an address on the scan panel video, and every other media element there, still fail B31', () => {
       for (const text of [
         '<video src="/a.mp4" muted />',

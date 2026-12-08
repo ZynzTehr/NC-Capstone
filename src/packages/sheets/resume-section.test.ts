@@ -19,6 +19,8 @@ import {
   RESUME_CHECK_NOTE,
   RESUME_HEADING,
   RESUME_HOW_TO,
+  RESUME_HOW_TO_WORDS,
+  RESUME_PRIVACY_NOTE_WORDS,
   RESUME_PRIVACY_NOTE,
   RESUME_SQUARE_CAPTION,
   resumeCountText,
@@ -201,7 +203,7 @@ describe('the code on the week sheet', () => {
     ).not.toContain('resumeCode')
   })
 
-  test('RZ5: the plain-text view has the heading, the lines as Line n: words, and the three notes, with no square', () => {
+  test('RZ5: the plain-text view has the heading, the lines as Line n: words, and the three notes, with no square and no word of one', () => {
     const text = toPlainText(build(danaExampleSession))
     const section = text.slice(text.indexOf('My code to continue later'))
     const lines = cardWords(danaExampleSession).lines
@@ -209,10 +211,18 @@ describe('the code on the week sheet', () => {
       'My code to continue later',
       '18 words in 3 lines',
       ...lines.map((words, at) => `Line ${at + 1}: ${words.join(' ')}`),
-      RESUME_HOW_TO,
+      RESUME_HOW_TO_WORDS,
       RESUME_CHECK_NOTE,
-      RESUME_PRIVACY_NOTE,
+      RESUME_PRIVACY_NOTE_WORDS,
     ])
+    // Copy by hand draws no square, so its notes are R16 and R18, which do not speak of one (the printed sheet keeps R16d, R18d).
+    expect(RESUME_HOW_TO_WORDS).toBe(
+      'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.',
+    )
+    expect(RESUME_PRIVACY_NOTE_WORDS).toBe(
+      'Keep this sheet private. Anyone who sees these words can read the numbers in them.',
+    )
+    expect(section).not.toMatch(/square|camera|scan/i)
     // The text of the square is not in the plain-text view, and neither is the caption that is drawn under it.
     expect(text).not.toContain(squareBlock(build(danaExampleSession)))
     expect(text).not.toContain(RESUME_SQUARE_CAPTION)

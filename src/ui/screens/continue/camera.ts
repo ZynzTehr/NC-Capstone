@@ -148,7 +148,13 @@ export function createCamera(env: CameraEnv): Camera {
     if (phase !== 'idle') return
     phase = 'opening'
     const mine = ++generation
-    const asked = env.open()
+    // A browser that has media devices but cannot open them can throw here, at once: that is the same as having none.
+    let asked: Promise<MediaStream> | null
+    try {
+      asked = env.open()
+    } catch {
+      asked = null
+    }
     if (asked === null) {
       phase = 'idle'
       events.onFailure('unsupported')
@@ -221,11 +227,13 @@ export function createCamera(env: CameraEnv): Camera {
       reader({ canvas, context, width: size.width, height: size.height })
         .then((text) => {
           if (text === null || mine !== generation) return
-          let isCode = false
+          // The camera stops after a code, and also when the page throws while it is handed the text: the page may already have
+          // taken the Stop button away, so no track is left running without a way to stop it.
+          let stops = true
           try {
-            isCode = events.onText(text)
+            stops = events.onText(text)
           } finally {
-            if (isCode) stop()
+            if (stops) stop()
           }
         })
         .catch(() => undefined)

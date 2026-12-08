@@ -39,7 +39,9 @@ export type LineValue = { label: string | null; cell: Cell }
 export type NumberedLine = { number: number; label: string; hint: string | null; values: LineValue[] }
 
 export type Block =
-  | { kind: 'paragraph'; text: string }
+  /** `copyText`, when given, is what the Copy by hand view prints in place of `text`: for a paragraph that speaks of something
+   *  drawn on paper that the plain text cannot carry, such as the resume code's square. */
+  | { kind: 'paragraph'; text: string; copyText?: string }
   | { kind: 'fields'; heading: string | null; rows: FieldRow[] }
   /** The numbered return lines. newValuesColumn adds one empty box per line for a changed value. */
   | { kind: 'numbered'; lines: NumberedLine[]; newValuesColumn: boolean }
