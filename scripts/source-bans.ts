@@ -32,7 +32,9 @@ const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
  *  its own properties, because the lint rule cannot tell one property from another. Both files are held to a bare `navigator`
  *  followed by `.property`, so an alias, a destructuring, a default argument, a bracket, a holder (window, self, globalThis) and
  *  a name split over two lines each fail. Ticket 60 (the owner's word of 2026-12-08): the camera. Ticket 62 stage 2 (the
- *  owner's word of 2026-12-08): the signals that choose how much moves. */
+ *  owner's word of 2026-12-08): the signals that choose how much moves. The row names top-level properties only: what
+ *  device-signals.ts reads of `connection` (saveData, effectiveType and its change listener) is held by MG6's recording proxy in
+ *  device-signals.test.ts, not by this scan. */
 export const NAVIGATOR_FILES: Readonly<Record<string, readonly string[]>> = {
   [CAMERA_FILE]: ['mediaDevices'],
   'src/ui/motion/device-signals.ts': ['connection', 'deviceMemory', 'hardwareConcurrency'],
@@ -91,6 +93,16 @@ const RULES: Rule[] = [
     kinds: CODE,
     skip: hasNavigatorRow,
   },
+  // navigator read as a property of any other value (an event's target cast to Window, a function's result, an object's field) or
+  // by its name as a key: outside the table it is a hit, whatever holds it, and read across lines (the tier 3 review of ticket 62
+  // stage 2, finding F1). The table files have their own rule for the same forms.
+  {
+    id: 'B17',
+    patterns: [/\[\s*["'\x60]navigator["'\x60]\s*\]/],
+    across: [/\.\s*navigator\b/],
+    kinds: CODE,
+    skip: hasNavigatorRow,
+  },
   ...NAVIGATOR_FILE_RULES,
   // clientInformation is the same object as navigator under another name (lib.dom declares it as a Navigator; Chromium, WebKit and
   // Firefox set window.clientInformation to navigator), so the word is a hit in every file, the files of the table included. A word
@@ -128,6 +140,30 @@ const RULES: Rule[] = [
     // Only where code puts a value (after a bracket, an equals sign, a comma or return), so a sentence in a comment is not a hit.
     across: [/(?:[(=,]|\breturn)\s*(window|self|globalThis)\s+(as|satisfies)\b/],
     kinds: CODE,
+  },
+  {
+    // A holder of the globals handed on as a value, in every file, the table files included (the tier 3 review of ticket 62 stage
+    // 2, finding F2): returned, put in an array or an object, chosen by a condition, spread, or assigned across lines. Once a holder
+    // is a plain value, a key built from pieces reaches any global with no name to match. A holder followed by a dot is a property
+    // read, which the rows above judge; a key named window (the forecast's length in days) is not the global. Anything cast to
+    // Window or to the type of a holder is a hit for the same reason. Building code from text (eval, Function, a constructor) is a
+    // hit too: the policy blocks it on the live site, and this keeps it out of the source as well (finding F4).
+    id: 'B44',
+    patterns: [/\beval\s*\(/, /\bnew\s+Function\b/, /(?<![\w$.])Function\s*\(/, /\.\s*constructor\s*\(/],
+    across: [/\bas\s+(?:Window\b|typeof\s+(?:globalThis|window|self)\b)/],
+    kinds: CODE,
+  },
+  {
+    // The value positions, under src/ui/ only: outside it lint's no-restricted-globals already bans every holder as a global, and a
+    // local binding named window (the forecast's days) is the domain's own word.
+    id: 'B44',
+    patterns: [],
+    across: [
+      /(?:=>|\breturn\b|[[(=?:]|\.\.\.)\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.))/,
+      /[{,]\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.|:))/,
+    ],
+    kinds: CODE,
+    only: (path) => path.startsWith('src/ui/'),
   },
   {
     // window is allowed only for print() under src/ui/, so any other code form of it is a hit. The shell has its own rule.

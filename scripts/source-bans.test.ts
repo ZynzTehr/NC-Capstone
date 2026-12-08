@@ -1106,3 +1106,77 @@ describe('B44: a holder of the globals behind a type assertion (the coordinator,
     expect(ids(UI, '// The words give way to the window as it grows.')).not.toContain('B44')
   })
 })
+
+describe('The tier 3 review of ticket 62 stage 2: a window value or a navigator read through another holder (the coordinator)', () => {
+  const OTHERS = [UI, SHELL, 'src/packages/domain/x.ts', 'src/main.tsx', 'src/ui/motion/motion-provider.tsx']
+  const TABLE = ['src/ui/motion/device-signals.ts', 'src/ui/screens/continue/camera.ts']
+  test('F1: navigator read as a property of any other value is a hit in every file outside the table', () => {
+    for (const path of OTHERS) {
+      for (const text of [
+        "addEventListener('resize', (e) => {\n  const n = (e.currentTarget as Window).navigator\n})",
+        'export const n = getW().navigator',
+        'export const n = h.w\n  .navigator',
+        'export const n = h?.navigator',
+        "export const n = h['navigator']",
+      ]) {
+        expect(caught(path, text, 'B17'), `${path}: ${text}`).toBe(true)
+      }
+    }
+  })
+  test('F2: a window, self or globalThis value handed on, or anything cast to Window, is a hit in every file, the table files included', () => {
+    // Outside src/ui/ lint bans every holder as a global (no-restricted-globals in vite.config.ts), so the scan reads these under src/ui/.
+    for (const path of [UI, SHELL, 'src/ui/motion/motion-provider.tsx', ...TABLE]) {
+      for (const text of [
+        "const getW = () => window\nexport const ua = getW()[['navi', 'gator'].join('')]",
+        'function w() {\n  return self\n}',
+        'export const all = [window]',
+        'export const box = { w: window }',
+        'export const box = { window }',
+        'export const pick = (yes: boolean) => (yes ? window : null)',
+        'export const copy = { ...globalThis }',
+        'export const w =\n  window',
+        'export const all = Object.values(\n  window,\n)',
+        "addEventListener('resize', (e) => {\n  const w = e.currentTarget as Window\n})",
+        'export const g = thing as typeof globalThis',
+      ]) {
+        expect(caught(path, text, 'B44'), `${path}: ${text}`).toBe(true)
+      }
+    }
+  })
+  test('F2: the shapes the real code uses are not hits', () => {
+    expect(ids(SHELL, "return () => window.removeEventListener('popstate', handler)")).toEqual([])
+    for (const text of ['print: () => window.print()', '// Note the window as it grows.']) {
+      expect(ids(UI, text), text).toEqual([])
+    }
+    // The forecast's input has a field named window (its length in days); a key is not the global.
+    for (const text of [
+      'export const input = {\n  window: 14,\n  start: 1,\n}',
+      'return {\n  window: run.window,\n}',
+    ]) {
+      expect(ids('src/packages/domain/x.ts', text), text).toEqual([])
+    }
+  })
+  test('F2: a cast to Window is a hit outside src/ui/ too, and a local named window in the domain is not', () => {
+    for (const path of ['src/packages/domain/x.ts', 'src/main.tsx']) {
+      expect(caught(path, 'export const w = thing as Window', 'B44'), path).toBe(true)
+    }
+    expect(
+      ids(
+        'src/packages/domain/x.ts',
+        'const { window, days } = result\nexport const r = walk({\n  window,\n  days,\n})',
+      ),
+    ).toEqual([])
+  })
+  test('F4: building code from text is a hit in every file', () => {
+    for (const path of [...OTHERS, ...TABLE]) {
+      for (const text of [
+        'export const f = new Function("return 1")',
+        'export const f = Function("return 1")',
+        'export const f = (() => 0).constructor("return 1")',
+        'export const v = eval("1")',
+      ]) {
+        expect(caught(path, text, 'B44'), `${path}: ${text}`).toBe(true)
+      }
+    }
+  })
+})
