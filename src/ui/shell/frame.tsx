@@ -21,12 +21,24 @@ import { useNavigate, useScreen } from './shell'
 import { screens, type ScreenId } from './screens'
 import { currentTab, tabTarget, visibleTabs } from './tabs'
 
-type FootAction = { label: string; to: ScreenId; subject?: Partial<Subject>; needsWork?: true }
+type FootAction = {
+  label: string
+  to: ScreenId
+  subject?: Partial<Subject>
+  needsWork?: true
+  /** Screens that have their own button for the same thing, so the foot leaves the link out there (ticket 61, stage 3b, U2 A). */
+  notOn?: readonly ScreenId[]
+}
 
 /** The links of the foot after "About and limits", which opens the dialog, in the mockup's order. "Blank sheet to print" follows them: the mockup never drew it. */
 const footActions: FootAction[] = [
   { label: 'Clear my work', to: 'clear', needsWork: true },
-  { label: 'Blank sheet to print', to: 'sheet', subject: { sheet: { kind: 'blankWeekSheet', ref: null } } },
+  {
+    label: 'Blank sheet to print',
+    to: 'sheet',
+    subject: { sheet: { kind: 'blankWeekSheet', ref: null } },
+    notOn: ['start', 'enter', 'picture', 'week-sheet'],
+  },
 ]
 
 /** The foot's two fixed lines: the bold one, and the demonstration line at the right (its words are in
@@ -35,7 +47,8 @@ const footActions: FootAction[] = [
 const SAVED_LINE = 'Nothing is saved. Reloading clears it.'
 
 /** An action is shown when its screen can show what the action would put in memory. */
-function shown(action: FootAction, memory: Memory): boolean {
+function shown(action: FootAction, memory: Memory, screen: ScreenId): boolean {
+  if (action.notOn?.includes(screen) === true) return false
   const def = screens[action.to]
   if (action.needsWork === true && isEmptySession(memory.session)) return false
   return def !== undefined && def.canShow({ ...memory, subject: { ...memory.subject, ...action.subject } })
@@ -87,7 +100,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const navigate = useNavigate()
   const screen = useScreen()
   const error = props.error === true
-  const actions = error ? [] : footActions.filter((action) => shown(action, memory))
+  const actions = error ? [] : footActions.filter((action) => shown(action, memory, screen))
   // About and limits and Motion are dialogs over the screen the person is on, from every screen and the error screen.
   // Closing one puts focus back on the control that opened it, whether or not the browser does.
   const about = useModalDialog()

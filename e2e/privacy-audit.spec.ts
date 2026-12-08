@@ -624,7 +624,8 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
 
   await guard.step('an unexpected error keeps the session', async () => {
     await armTitleThrow(page)
-    await foot(page).getByRole('button', { name: 'Blank sheet to print', exact: true }).click()
+    // The picture has its own blank-sheet button, and the foot has no link there (ticket 61, stage 3b, U2 A).
+    await page.getByRole('button', { name: 'Print a blank week sheet', exact: true }).click()
     await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
     await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
     expect(seedFormsIn(await page.title())).toEqual([])

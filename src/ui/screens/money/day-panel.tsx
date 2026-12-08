@@ -3,7 +3,7 @@
 // day chosen it shows that day: its money left (available, debits and leftover) and its itemized debits, under a way back.
 // A polite live region holds both, so a change is announced once.
 import { Fragment, type ReactElement, type Ref } from 'react'
-import { howLongHeading } from '../../../packages/domain'
+import { CHANGE_PAY_BUTTON, howLongHeading } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { helpAttr } from '../../wren/targets'
@@ -93,9 +93,10 @@ function DayView(props: {
   labelOf: (costId: string) => string
   onChoose: (costId: string) => void
   onAddCost: () => void
+  onChangePay: () => void
   onBack: () => void
 }): ReactElement {
-  const { panel, labelOf, onChoose, onAddCost, onBack } = props
+  const { panel, labelOf, onChoose, onAddCost, onChangePay, onBack } = props
   const parts = splitHeading(panel.heading)
   return (
     <section className={styles.panel} aria-labelledby="money-day-heading" data-day-panel="">
@@ -146,6 +147,9 @@ function DayView(props: {
       {panel.payNote === null ? null : (
         <p className={styles.payNote} data-pay-note="">
           {panel.payNote}
+          <button type="button" className={`${controls.choice} screen-only`} onClick={onChangePay}>
+            {CHANGE_PAY_BUTTON}
+          </button>
         </p>
       )}
       {panel.ringNote === null ? null : <p className={styles.ringNote}>{panel.ringNote}</p>}
@@ -218,15 +222,24 @@ export function DayPanelView(props: {
   onChoose: (costId: string) => void
   /** Opens Enter with an added cost: one day chosen and this day filled in. */
   onAddCost: () => void
+  /** Opens Enter at its Pay I expect part. */
+  onChangePay: () => void
   onBack: () => void
 }): ReactElement {
-  const { panel, picture, headingRef, asksForDay, labelOf, onChoose, onAddCost, onBack } = props
+  const { panel, picture, headingRef, asksForDay, labelOf, onChoose, onAddCost, onChangePay, onBack } = props
   return (
     <div aria-live="polite" aria-atomic="true">
       {panel === null ? (
         <HowLongView picture={picture} headingRef={headingRef} asksForDay={asksForDay} />
       ) : (
-        <DayView panel={panel} labelOf={labelOf} onChoose={onChoose} onAddCost={onAddCost} onBack={onBack} />
+        <DayView
+          panel={panel}
+          labelOf={labelOf}
+          onChoose={onChoose}
+          onAddCost={onAddCost}
+          onChangePay={onChangePay}
+          onBack={onBack}
+        />
       )}
     </div>
   )

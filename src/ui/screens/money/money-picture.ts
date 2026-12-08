@@ -17,7 +17,7 @@ import {
   laterPaysLine,
   payMarks,
   payWhatOf,
-  PAY_DID_NOT_COME,
+  PAY_DID_NOT_COME_SCREEN,
   payReachDates,
   payments,
   payRepeatWords,
@@ -685,7 +685,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     const note = cell.payCounted
       ? countedPayWords.panelNoteDay(what)
       : countedPayWords.panelNoteAfter(formatDate(firstCounted.date), what)
-    return `${note} ${PAY_DID_NOT_COME}`
+    return `${note} ${PAY_DID_NOT_COME_SCREEN}`
   }
   // The note says what the end of the plan reads without the pay, so it shows only when counted pay falls on or before
   // the plan end: a pay after it moves no figure of the plan.

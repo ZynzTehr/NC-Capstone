@@ -1353,7 +1353,7 @@ describe('the words', () => {
     expect(guidedStrings).not.toHaveProperty('G12')
   })
   test('QW6b the answered mark, the counter and Remove say nothing that means safe', () => {
-    for (const text of [...guidedStrings.Q1, ...guidedStrings.Q3, ...guidedStrings.Q4, guidedStrings.G30]) {
+    for (const text of [...guidedStrings.Q1, ...guidedStrings.Q3, ...guidedStrings.Q4, ...guidedStrings.G30]) {
       for (const word of ['safe', 'covered', 'fine', 'all set', 'guaranteed', 'you are']) {
         expect(text.toLowerCase(), text).not.toContain(word)
       }
@@ -1384,7 +1384,13 @@ describe('the words', () => {
       G27: 'Child support is listed as a court-ordered payment. This site does not prepare a request to move it.',
       G28: 'Listing a payment here does not say you owe it. It only counts it in your plan.',
       G29: 'Income',
-      G30: 'Expected income counts in the figures from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. If a day runs short, the calendar can mark the day it brings the money back to $0 or above.',
+      // Ticket 61, stage 3b (U4 B): the lead line, the two items that must both be true, and the calendar sentence apart.
+      G30: [
+        'Expected income counts in the figures from the day I can use it, when both are true:',
+        'its amount and day are known',
+        'it is cash, or a direct deposit into a bank account I count',
+        'If a day runs short, the calendar can mark the day it brings the money back to $0 or above.',
+      ],
       G31: ['Pay from a job', 'Social Security or disability', 'Unemployment', 'Other income'],
       G32: 'Money I expect to receive',
       G34: 'Ready to check',

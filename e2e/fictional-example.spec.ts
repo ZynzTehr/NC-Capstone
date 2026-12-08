@@ -130,7 +130,7 @@ test('F4 expected pay that cannot be counted is listed with its reason and the s
   a11y.notApplicable('F4 repeats the picture, which F16 checks')
   await openDana(page)
   const pay = section(page, 'Expected pay')
-  await expect(pay.getByRole('listitem')).toHaveText([
+  await expect(pay.getByRole('list').first().getByRole('listitem')).toHaveText([
     'Expected on: Tue Dec 15, 2026',
     "Amount: I don't know",
     "Usable on: I don't know",
@@ -138,9 +138,13 @@ test('F4 expected pay that cannot be counted is listed with its reason and the s
     'Confirmed: No',
     'In the figures: not counted, the amount is not known',
   ])
-  await expect(pay).toContainText(
-    'Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted.',
-  )
+  // Ticket 61, stage 3b (U4 B): the rule is a lead line and two items, then the other-pay line.
+  await expect(pay).toContainText('Pay I expect counts from the day I can use it, when both are true:')
+  await expect(pay.locator('li').filter({ hasText: 'its amount and day are known' })).toHaveCount(1)
+  await expect(
+    pay.locator('li').filter({ hasText: 'it is cash, or a direct deposit into a bank account I count' }),
+  ).toHaveCount(1)
+  await expect(pay).toContainText('Other pay is listed, not counted, with its reason.')
   await expect(page.getByText('Covers the costs you listed only.')).toBeVisible()
   await expect(page.getByText('Not an all-clear.')).toBeVisible()
   await expect(page.locator('main input, main textarea, main select')).toHaveCount(0)

@@ -5,13 +5,13 @@
 // that page order at every width, so the screen order and the Tab order follow the page.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { timingRequestWords } from '../../../packages/content/index'
-import { payCountingSentence } from '../../../packages/domain'
+import { CHANGE_PAY_BUTTON, PAY_DID_NOT_COME_SCREEN, payNotCountedScreen, payRuleWords } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { Eyebrow } from '../../parts/eyebrow'
 import { PICTURE_STEP } from '../../parts/eyebrow-words'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { SideGrid } from '../../parts/side-grid'
-import { useMemory } from '../../shell/memory'
+import { PAY_NAMED, useMemory } from '../../shell/memory'
 import { helpAttr } from '../../wren/targets'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
@@ -246,6 +246,16 @@ function Days(props: {
         <>
           {lead}
           {calendar}
+          <div className={styles.sheetRow}>
+            <button
+              type="button"
+              className={controls.primary}
+              {...helpAttr('picture-sheet')}
+              onClick={() => navigate('week-sheet')}
+            >
+              My week sheet
+            </button>
+          </div>
         </>
       }
       side={
@@ -316,6 +326,17 @@ function Days(props: {
               {line}
             </span>
           ))}
+          {picture.payNote.includes(PAY_DID_NOT_COME_SCREEN) ? (
+            <span className={`${styles.caveatLine} screen-only`}>
+              <button
+                type="button"
+                className={controls.choice}
+                onClick={() => navigate('enter', { editCost: PAY_NAMED })}
+              >
+                {CHANGE_PAY_BUTTON}
+              </button>
+            </span>
+          ) : null}
         </p>
       )}
     </section>,
@@ -327,6 +348,7 @@ function Days(props: {
       labelOf={labelOf}
       onChoose={(costId) => navigate('enter', { day: panel?.date ?? null, editCost: costId })}
       onAddCost={() => navigate('enter', { day: panel?.date ?? null, editCost: 'new' })}
+      onChangePay={() => navigate('enter', { editCost: PAY_NAMED })}
       onBack={() => {
         backToHeading.current = true
         setSelected(null)
@@ -397,7 +419,13 @@ export function Money(): ReactElement | null {
                   <Lines items={block.lines} />
                 </Fragment>
               ))}
-              <p>{payCountingSentence}</p>
+              <p>{payRuleWords.lead}</p>
+              <ul className={styles.ruleList}>
+                {payRuleWords.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              {picture.payNote.includes(payNotCountedScreen) ? null : <p>{payRuleWords.others}</p>}
             </Section>
 
             {foodFirst ? null : <FoodHelpSection />}
@@ -420,14 +448,6 @@ export function Money(): ReactElement | null {
                     onClick={() => navigate('routes')}
                   >
                     Start food assistance
-                  </button>
-                  <button
-                    type="button"
-                    className={controls.primary}
-                    {...helpAttr('picture-sheet')}
-                    onClick={() => navigate('week-sheet')}
-                  >
-                    My week sheet
                   </button>
                 </div>
               </section>

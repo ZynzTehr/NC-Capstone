@@ -55,16 +55,22 @@ test('P1 Start offers the blank sheet and opens the preview with nothing typed',
   await openStart(page)
   await expect(page.getByRole('button', { name: 'Print a blank week sheet' })).toBeVisible()
   await expect(page.getByText('Fill it in by hand.')).toBeVisible()
-  await expect(page.locator('footer').getByRole('button', { name: 'Blank sheet to print' })).toBeVisible()
+  // Start has its own row, so the foot leaves its link out here (ticket 61, stage 3b, U2 A).
+  await expect(page.locator('footer').getByRole('button', { name: 'Blank sheet to print' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   expect(page.url()).toBe(ORIGIN)
   await expect(page).toHaveTitle(`Sheet preview - ${name}`)
 })
 
-test('P1 the foot action opens the preview from any screen', async ({ page, a11y }) => {
+test('P1 the foot action opens the preview from a screen with no blank-sheet button of its own', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('P1 repeats the preview, which P10 checks')
   await openStart(page)
+  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await expect(heading(page, 'Try a fictional example')).toBeFocused()
   await page.locator('footer').getByRole('button', { name: 'Blank sheet to print' }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
 })
@@ -317,11 +323,11 @@ test('EU22 a blank week sheet preview gains no way back, with or without work in
   await page.locator('main').getByRole('button', { name: 'Print a blank week sheet', exact: true }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   await expectNoWayBack()
-  // A filled week sheet is held, then the blank sheet takes its place from the foot of the same screen.
+  // A filled week sheet is held, then the blank sheet takes its place from the week sheet's own button (the foot has no link there).
   await page.goBack()
   await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
-  await page.locator('footer').getByRole('button', { name: 'Blank sheet to print' }).click()
+  await page.locator('main').getByRole('button', { name: 'Use a blank handwriting sheet', exact: true }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   await expectNoWayBack()
 })

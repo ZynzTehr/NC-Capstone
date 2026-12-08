@@ -22,9 +22,11 @@ export type Subject = {
   costId: string | null // a cost id, for `request`
   sheet: SheetSubject | null // for `sheet`
   day: string | null // the day selected on the money picture, a local date. Memory only, never in an entry state
-  editCost: string | null // a cost id for Enter to open, set by "Choose cash or card". Memory only
+  editCost: string | null // a cost id for Enter to open, set by "Choose cash or card", or PAY_NAMED for the Pay I expect part. Memory only
   credit: { route: string; step: number } | null // a credit route record id and the step it opens at, for `credit-route`. Memory only
 }
+/** The value of `editCost` that opens Enter at its Pay I expect part (ticket 61, stage 3b, U3 A), beside 'cash' and 'new'. */
+export const PAY_NAMED = 'pay'
 export const emptySubject: Subject = {
   place: null,
   county: null,

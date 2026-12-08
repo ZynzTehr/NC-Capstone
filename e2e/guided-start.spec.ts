@@ -998,8 +998,9 @@ test('QB23 step 5 describes its option group by the line above it, which no step
   for (let step = 1; step < 5; step += 1) await next(page)
   await arrived(page, 'Income')
   const group = page.getByRole('group', { name: 'Income Money I expect to receive', exact: true })
+  // Ticket 61, stage 3b (U4 B): the line is a lead, two items and the calendar sentence, and the group is described by all four.
   await expect(group).toHaveAccessibleDescription(
-    'Expected income counts in the figures from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. If a day runs short, the calendar can mark the day it brings the money back to $0 or above.',
+    /^Expected income counts in the figures from the day I can use it, when both are true:\s*its amount and day are known\s*it is cash, or a direct deposit into a bank account I count\s*If a day runs short, the calendar can mark the day it brings the money back to \$0 or above\.$/,
   )
   await back(page)
   await arrived(page, 'Payments I owe')

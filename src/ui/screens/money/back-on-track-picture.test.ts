@@ -44,8 +44,8 @@ const BOT = withIncome(danaExampleSession, pay(7000, '2026-12-13'))
 
 const keyWords = (flags: Parameters<typeof keyEntries>[0]) => keyEntries(flags).map((entry) => entry.word)
 
-const PAY_DID_NOT_COME =
-  'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.'
+// Ticket 61, stage 3b (U3 A): the screen's own words; the paper keeps the old sentence.
+const PAY_DID_NOT_COME = 'If it does not come, remove it or change its day.'
 
 describe('the money picture and the green circle', () => {
   test('CK5 Dana with $70 on Day 13: the panel of Day 13 has the circle sentence, and no other panel does', () => {

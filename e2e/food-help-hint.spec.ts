@@ -124,13 +124,14 @@ async function loadDana(page: Page, today = '2026-12-01'): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
-/** The section sits below the calendar's heading and above the button that opens the week sheet, wherever the picture puts it. */
+/** The section sits below the calendar's heading and above the Next step button, wherever the picture puts it. My week sheet is
+ *  not the mark any more: it moved up under the calendar (ticket 61, stage 3b, U1 C). */
 async function expectBetweenCalendarAndSheetActions(page: Page): Promise<void> {
   const calendar = await page
     .getByRole('heading', { level: 2, name: 'Money left at the end of each day', exact: true })
     .boundingBox()
   const here = await section(page).boundingBox()
-  const after = await page.getByRole('button', { name: 'My week sheet', exact: true }).boundingBox()
+  const after = await page.getByRole('button', { name: 'Start food assistance', exact: true }).boundingBox()
   expect(calendar?.y).toBeLessThan(here?.y ?? 0)
   expect(here?.y).toBeLessThan(after?.y ?? 0)
 }

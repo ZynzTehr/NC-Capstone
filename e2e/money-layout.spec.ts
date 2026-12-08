@@ -86,7 +86,7 @@ async function inPageOrder(locators: Locator[]): Promise<boolean> {
   return true
 }
 
-/** The parts of the picture in the page order every width keeps. */
+/** The parts of the picture, as boxes. */
 const parts = (page: Page): Locator[] => [
   lead(page),
   region(page, CAPTION),
@@ -94,7 +94,17 @@ const parts = (page: Page): Locator[] => [
   region(page, 'How long it lasts'),
   region(page, 'Payment method unresolved'),
   region(page, 'Food help you can ask for'),
+]
+
+/** The parts in the page order every width keeps. My week sheet sits straight under the calendar (ticket 61, stage 3b, U1 C). */
+const pageOrder = (page: Page): Locator[] => [
+  lead(page),
+  region(page, CAPTION),
   page.getByRole('button', { name: 'My week sheet', exact: true }),
+  region(page, 'Assets'),
+  region(page, 'How long it lasts'),
+  region(page, 'Payment method unresolved'),
+  region(page, 'Food help you can ask for'),
 ]
 
 test('PL1 Dana at 1280 and 1024: the lead and the calendar on the left, the Assets tray then How long it lasts beside them, and the rest under the calendar', async ({
@@ -103,7 +113,7 @@ test('PL1 Dana at 1280 and 1024: the lead and the calendar on the left, the Asse
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await loadDana(page)
-  expect(await inPageOrder(parts(page))).toBe(true)
+  expect(await inPageOrder(pageOrder(page))).toBe(true)
   for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: 800 })
     const [top, card, tray, how, unresolved] = await Promise.all(parts(page).slice(0, 5).map(boxOf))
@@ -133,7 +143,7 @@ test('PL2 below 64em the parts stack in page order, and the food help never come
   await loadDana(page)
   for (const width of [1023, 390, 360]) {
     await page.setViewportSize({ width, height: 800 })
-    const boxes = await Promise.all(parts(page).map(boxOf))
+    const boxes = await Promise.all(pageOrder(page).map(boxOf))
     for (let index = 1; index < boxes.length; index += 1) {
       expect(boxes[index]?.y ?? 0, `${width}: part ${index} is below part ${index - 1}`).toBeGreaterThan(
         boxes[index - 1]?.y ?? 0,
@@ -497,28 +507,23 @@ test.describe('with motion', () => {
   })
 })
 
-test('PL8 the ways on keep their order: Start food assistance, My week sheet, then the five links', async ({
-  page,
-  a11y,
-}) => {
+test('PL8 the ways on keep their order: Start food assistance, then the five links', async ({ page, a11y }) => {
   a11y.notApplicable('PL8 reads the order of the buttons; PL1 checks the picture')
   await page.setViewportSize({ width: 1280, height: 800 })
   await loadDana(page)
+  // Ticket 61, stage 3b (U1 C): My week sheet moved up under the calendar, so the Next step box holds Start food assistance alone.
   await expect(page.locator('[data-picture-actions] button')).toHaveText([
     'Start food assistance',
-    'My week sheet',
     'Print a blank week sheet',
     'Update from today',
     'Record what happened',
     'Change my money and costs',
     'Back to start',
   ])
-  // The two buttons sit side by side after "Next step", and the links are under them.
+  // The button is under the Next step box's line, and the links are under it.
   const food = await boxOf(page.getByRole('button', { name: 'Start food assistance', exact: true }))
-  const sheet = await boxOf(page.getByRole('button', { name: 'My week sheet', exact: true }))
   const blank = await boxOf(page.getByRole('button', { name: 'Print a blank week sheet', exact: true }))
-  expect(sheet.x).toBeGreaterThan(food.x + food.width)
-  expect(blank.y).toBeGreaterThan(sheet.y + sheet.height - 1)
+  expect(blank.y).toBeGreaterThan(food.y + food.height - 1)
 })
 
 const sideColumn = (page: Page) => page.locator('[data-side-column]')

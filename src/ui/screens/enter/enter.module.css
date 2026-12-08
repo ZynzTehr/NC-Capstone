@@ -170,6 +170,21 @@
   font-size: 0.9375rem;
 }
 
+/* The counted-pay rule as two items that must both be true (ticket 61, stage 3b, U4 B). */
+.itemHint p {
+  margin: var(--space-1) 0;
+}
+
+.ruleList {
+  margin: var(--space-1) 0;
+  padding: 0 0 0 1.25rem;
+  list-style: disc;
+}
+
+.ruleList li {
+  margin: 0.15rem 0;
+}
+
 .timeItem input {
   width: min(11.875rem, 100%);
 }

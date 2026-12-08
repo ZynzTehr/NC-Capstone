@@ -81,8 +81,9 @@ const armTitleThrow = (page: Page) =>
 async function openErrorScreen(page: Page): Promise<void> {
   await markPage(page)
   await armTitleThrow(page)
-  // About and limits is a dialog and changes no screen, so the foot's blank sheet is the press that changes the title.
-  await tabTo(page, 'Blank sheet to print')
+  // About and limits is a dialog and changes no screen, so the blank sheet is the press that changes the title. Start's own row
+  // is the control now: the foot leaves its link out where the page has its own button (ticket 61, stage 3b, U2 A).
+  await tabTo(page, 'Print a blank week sheet')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
 }
@@ -389,7 +390,6 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Try a fictional example',
     'Print a blank week sheet',
     'About and limits',
-    'Blank sheet to print',
     'Motion: Still',
   ])
   for (const [label, title] of [
@@ -402,7 +402,6 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     ['Continue my work', 'Continue my work'],
     ['Try a fictional example', 'Try a fictional example'],
     ['Print a blank week sheet', 'Blank week sheet'],
-    ['Blank sheet to print', 'Blank week sheet'],
   ] as const) {
     await page.goto('/')
     await expect(heading(page, 'What do you need today?')).toBeVisible()
@@ -420,6 +419,10 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   await closeAbout(page)
+  // Focus is back on the foot's About button, which comes after Start's own blank-sheet button, so the walk starts again from the top
+  // (ticket 61, stage 3b, U2 A: the foot's blank-sheet link, which followed About, is gone from Start).
+  await page.goto('/')
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
   await openErrorScreen(page)
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
 })
@@ -460,7 +463,10 @@ test('a screen change scrolls the window to the top', async ({ page, a11y }) => 
     window.scrollTo(0, 600)
   })
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  await tabTo(page, 'Blank sheet to print')
+  await tabTo(page, 'Print a blank week sheet')
+  // Focusing the button may have moved the window up to it; put the window back down before the key, so the 0 below is the screen change's.
+  await page.evaluate(() => window.scrollTo(0, 600))
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
@@ -553,7 +559,7 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     'Try a fictional example',
     'Print a blank week sheet',
     'About and limits',
-    'Blank sheet to print',
+    'Motion: Still',
   ])
 })
 

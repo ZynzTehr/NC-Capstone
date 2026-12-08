@@ -172,6 +172,28 @@ output.summary:not(:empty) {
   display: block;
 }
 
+/* The counted-pay rule as two items that must both be true (ticket 61, stage 3b, U4 B). It keeps the spacing of the prototype:
+   0.25rem between its lines, and nothing under it, as the one paragraph had. */
+.incomeLine {
+  max-width: 65ch;
+  margin: 0;
+}
+
+.incomeLine p {
+  margin: 0.25rem 0;
+}
+
+.ruleList {
+  margin: 0.25rem 0 0.25rem 1.25rem;
+  padding: 0;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+
+.ruleList li {
+  margin: 0.15rem 0;
+}
+
 .summaryList {
   max-width: none;
   margin: 0 0 var(--space-4);

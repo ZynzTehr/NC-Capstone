@@ -422,8 +422,8 @@ test.describe('motion is allowed by the device', () => {
     await page.emulateMedia({ media: 'print' })
     await nothingMoves(page, 'the week sheet')
     await page.emulateMedia({ media: 'screen' })
-    await motionButton(page).scrollIntoViewIfNeeded()
-    await page.locator('footer').getByRole('button', { name: 'Blank sheet to print', exact: true }).click()
+    // The week sheet has its own blank-sheet button, and the foot has no link there (ticket 61, stage 3b, U2 A).
+    await page.getByRole('button', { name: 'Use a blank handwriting sheet', exact: true }).click()
     await expect(heading(page, 'Blank week sheet')).toBeFocused()
     await page.emulateMedia({ media: 'print' })
     await nothingMoves(page, 'the blank sheet')

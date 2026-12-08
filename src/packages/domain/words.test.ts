@@ -36,9 +36,12 @@ import {
   howLongNoCostsSheet,
   howLongNoFigureSheet,
   issuerWords,
+  CHANGE_PAY_BUTTON,
   PAY_DID_NOT_COME,
-  payCountingSentence,
+  PAY_DID_NOT_COME_SCREEN,
   payNotCountedNote,
+  payNotCountedScreen,
+  payRuleWords,
   permittedWords,
   responseKindWords,
   timingAnswerWords,
@@ -962,9 +965,17 @@ describe('ticket 54: the words of more than one income', () => {
     expect(payNotCountedNote).toBe(
       'Pay I expect is listed and not counted when its amount or day is not known, when it is paid by check, pay card, another way or a way I do not know, when it is paid by direct deposit with no bank account counted, or when it can be used only after the 180 days counted.',
     )
-    expect(payCountingSentence).toBe(
-      'Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted.',
-    )
+    // Ticket 61, stage 3b (U4 B): the one long counting sentence became a lead line and two items, so its pin is these.
+    expect(payRuleWords.lead).toBe('Pay I expect counts from the day I can use it, when both are true:')
+    expect(payRuleWords.items).toEqual([
+      'its amount and day are known',
+      'it is cash, or a direct deposit into a bank account I count',
+    ])
+    expect(payRuleWords.others).toBe('Other pay is listed, not counted, with its reason.')
+    expect(payNotCountedScreen).toBe('Pay I expect that is not counted is listed under Expected pay, with its reason.')
+    // U3 A: the screen's own words under the calendar and in the Day panel; the paper keeps PAY_DID_NOT_COME above.
+    expect(PAY_DID_NOT_COME_SCREEN).toBe('If it does not come, remove it or change its day.')
+    expect(CHANGE_PAY_BUTTON).toBe('Change or remove expected pay')
     expect(countedPayWords.keyCounted).toBe('Pay expected, counted')
     expect(countedPayWords.keyAfter).toBe('Green bar: figure counts the expected pay')
     expect(countedPayWords.note('Thu Dec 10', 'the expected pay ($150 on Thu Dec 10)')).toBe(

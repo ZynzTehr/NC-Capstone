@@ -150,10 +150,20 @@ export const backOnTrackWords = {
 export const PAY_DID_NOT_COME =
   'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.'
 
-/** P13 and P18: the one sentence that says which expected pay counts, as the money screen, the about page and the week
- *  sheet word it. */
-export const payCountingSentence =
-  'Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted.'
+/** Ticket 61, stage 3b (U3 A): the screen's own second line of the note under the calendar and of the Day panel's note,
+ *  and the label of the button beside it. The paper keeps PAY_DID_NOT_COME above, because paper has no button. */
+export const PAY_DID_NOT_COME_SCREEN = 'If it does not come, remove it or change its day.'
+export const CHANGE_PAY_BUTTON = 'Change or remove expected pay'
+
+/** P13 and P18, as ticket 61 (U4 B, the owner's pick of 2026-12-08) words them: the rule of which expected pay counts is a lead line
+ *  and two items that must both be true, on the money screen, on Enter and on guided step 5. `others` follows the list on a
+ *  picture where no left-out pay is drawn under the calendar. The long old sentence is gone from those three places; About and
+ *  limits (`howLongCounting`), Wren's W16 and the continue and update words still carry the old form, for the owner. */
+export const payRuleWords = {
+  lead: 'Pay I expect counts from the day I can use it, when both are true:',
+  items: ['its amount and day are known', 'it is cash, or a direct deposit into a bank account I count'],
+  others: 'Other pay is listed, not counted, with its reason.',
+} as const
 
 /** The line of a month shown as a summary that holds later pay days, by date alone. */
 export function laterPaysLine(dates: readonly LocalDate[], counted: boolean = false): string {
@@ -178,6 +188,8 @@ export const PAY_COUNTED_LABEL = 'Pay counted'
 /** P8: said once under the calendar and the day panel's pay block, only when a pay is left out. */
 export const payNotCountedNote =
   'Pay I expect is listed and not counted when its amount or day is not known, when it is paid by check, pay card, another way or a way I do not know, when it is paid by direct deposit with no bank account counted, or when it can be used only after the 180 days counted.'
+/** U4 B: the screen's one line under the calendar when a pay is left out. The paper keeps `payNotCountedNote`. */
+export const payNotCountedScreen = 'Pay I expect that is not counted is listed under Expected pay, with its reason.'
 export const NOT_COUNTED_ONE = 'Pay expected, not counted'
 
 function scheduleWords(schedule: ReturnCost['schedule'], plan: PlanWindow): string {

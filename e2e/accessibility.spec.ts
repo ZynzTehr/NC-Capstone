@@ -551,7 +551,7 @@ test('K1 the entry screen with one withdrawal has its 33 stops in order, each wi
     'Review my money picture',
     'Print a blank week sheet',
     'About and limits',
-    'Blank sheet to print',
+    // Ticket 61, stage 3b, U2 A: Enter has its own Print a blank week sheet, so the foot has no Blank sheet to print here.
     // Ticket 62: the Motion button is last of the foot's links.
     'Motion: Still',
     // Ticket 61, stage 3a, D3: this walk is at 360 wide, below 40em, where the dock is not drawn and Ask Wren is in the top bar,

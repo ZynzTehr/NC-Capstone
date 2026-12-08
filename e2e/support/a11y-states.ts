@@ -108,7 +108,7 @@ export const z6 = (page: Page) => openAt(page, '2026-12-01')
 /** Z7: Dana's example on the first day the record `timing-request` is stale, so Day 1 is that day. */
 export const z7 = (page: Page) => loadExample(page, firstStaleDay('timing-request'), "Dana's example")
 
-/** Plants the one title failure and presses the foot's blank sheet with the keyboard (About and limits is a dialog and
+/** Plants the one title failure and presses the blank sheet's button with the keyboard (About and limits is a dialog and
  *  changes no title), as `openErrorScreen` of
  *  `e2e/start.spec.ts` does. The error screen then shows. */
 export async function breakScreen(page: Page): Promise<void> {
@@ -129,7 +129,8 @@ export async function breakScreen(page: Page): Promise<void> {
   })
   for (let step = 0; step < 90; step += 1) {
     await page.keyboard.press(page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab')
-    if ((await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())) === 'Blank sheet to print')
+    // Start, the picture and Enter have their own blank-sheet button, and the foot has no link there (ticket 61, stage 3b, U2 A).
+    if ((await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())) === 'Print a blank week sheet')
       break
   }
   await page.keyboard.press('Enter')
