@@ -14,7 +14,14 @@ import { formatAmount, formatMoney } from './format-money'
 import type { PayMark } from './income'
 import { dayLabel, dayOf, numberedDayLabel } from './plan-window'
 import type { CostId, DatedCost, ForecastInput, LocalDate, MoneyText, Projected, UnresolvedWhy } from './types'
-import { backOnTrackWords, unresolvedWords } from './words'
+import {
+  backOnTrackWords,
+  countedPayWords,
+  NOT_COUNTED_ONE,
+  PAY_DID_NOT_COME,
+  payNotCountedNote,
+  unresolvedWords,
+} from './words'
 
 export type GridCell = {
   date: LocalDate
@@ -31,17 +38,27 @@ export type GridCell = {
   /** The plan's last day. Always false when the grid runs to the first short day. */
   planEnd: boolean
   payExpected: boolean
+  /** Pay is counted on this day: the day's figure holds the amount of a payment. */
+  payCounted: boolean
+  /** What the day adds, as '+$150', or null. */
+  payText: string | null
+  /** The day's figure counts expected pay: the day is the day of the first counted payment among the drawn days, or later. */
+  includesPay: boolean
   /** How many incomes pay on the day. 0 on a day with no pay mark. */
   payCount: number
   /** The day is an income's first pay day, or the pay day of an income paid once. */
   firstPay: boolean
-  /** The one day expected income, if it arrived, would carry the money back to zero or above for every drawn day that
-   *  follows. A what-if beside the figures: no figure counts the income. */
+  /** The one day the counted pay carries the money back to zero or above for every drawn day that follows. */
   backOnTrack: boolean
   /** One-off costs of the day, written 'Contact −$15'. */
   oneOff: string[]
   /** Monthly costs due on the day, written 'Rent −$600'. */
   monthly: string[]
+  /** How many cost lines the cell lists: the one-off lines and the monthly lines together. */
+  listedCount: number
+  /** What those lines come to, as '−$60', when every amount is known. Null when any amount is not known (an amount that is
+   *  not known is never added as zero) and when no line is listed. */
+  listedTotal: string | null
   /** The cell's accessible name, or the date alone for a cell that is not a button. */
   name: string
 }
@@ -55,6 +72,13 @@ export type CalendarGrid = {
   weeks: GridCell[][]
   /** Each distinct line the figures carry, in the order they first appear. */
   legend: string[]
+  /** The sentences under the calendar about expected pay: what the figures count and from which day, how a pay that does
+   *  not come is corrected, and what is not counted. Empty when no pay is marked in the days drawn. */
+  payNote: string[]
+  /** The same sentences worded for paper, which has no colour: the green bar is the words Counts pay. */
+  payNotePaper: string[]
+  /** What the counted pay is called in a sentence, 'the expected pay ($150 on Thu Dec 10)', or null when none counts. */
+  payWhat: string | null
 }
 
 const MINUS = '−'
@@ -107,18 +131,30 @@ export function feeLine(fee: CalendarFee): DebitLine {
   return { costId: `withdrawal-${fee.withdrawalId}`, text: `Withdrawal fee ${amount}`, link: false }
 }
 
+/** The debits a cell lists as its one-off or monthly lines. */
+function listedDebits(day: CalendarDay, list: 'oneOff' | 'monthly'): CalendarDebit[] {
+  // A cost carried onto this day from an earlier due day is owed money, not this day's one-off.
+  return day.debits.filter((d) => day[list].includes(d.costId) && d.carriedFrom === undefined)
+}
+
+/** How many lines a day lists, and their total as '−$60' when every one is a known amount. */
+function listedSummary(day: CalendarDay): { count: number; total: string | null } {
+  const lines = [...listedDebits(day, 'oneOff'), ...listedDebits(day, 'monthly')]
+  let cents = 0
+  for (const line of lines) {
+    if (line.amount.kind !== 'known') return { count: lines.length, total: null }
+    cents += line.amount.cents
+  }
+  return { count: lines.length, total: lines.length === 0 ? null : `${MINUS}${formatAmount({ kind: 'known', cents })}` }
+}
+
 function oneOffTexts(input: ForecastInput, day: CalendarDay, list: 'oneOff' | 'monthly' = 'oneOff'): string[] {
-  return (
-    day.debits
-      // A cost carried onto this day from an earlier due day is owed money, not this day's one-off.
-      .filter((d) => day[list].includes(d.costId) && d.carriedFrom === undefined)
-      .map((d) => {
-        const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
-        return d.amount.kind === 'known'
-          ? `${label} ${MINUS}${formatAmount(d.amount)}`
-          : `${label}, amount ${formatAmount(d.amount)}`
-      })
-  )
+  return listedDebits(day, list).map((d) => {
+    const label = input.costs.find((c) => c.id === d.costId)?.label ?? d.costId
+    return d.amount.kind === 'known'
+      ? `${label} ${MINUS}${formatAmount(d.amount)}`
+      : `${label}, amount ${formatAmount(d.amount)}`
+  })
 }
 
 function lastOfMonth(date: LocalDate): boolean {
@@ -154,6 +190,8 @@ export type GridMonth = {
   /** The drawn pay days of the month that are not an income's first pay day, in order, each once. A month shown as a
    *  summary lists them in one line (`laterPaysLine`). */
   laterPays: LocalDate[]
+  /** The ones of `laterPays` whose pay is counted. */
+  laterPaysCounted: LocalDate[]
 }
 
 /** A month's grid names its own first day, 'Jan 1', and writes every other date as its day number: the days of the
@@ -173,11 +211,16 @@ function blankCell(cell: GridCell, month: string): GridCell {
     firstShort: false,
     planEnd: false,
     payExpected: false,
+    payCounted: false,
+    payText: null,
+    includesPay: false,
     payCount: 0,
     firstPay: false,
     backOnTrack: false,
     oneOff: [],
     monthly: [],
+    listedCount: 0,
+    listedTotal: null,
     name: cell.name.split(', money left')[0] ?? cell.name,
   }
 }
@@ -204,7 +247,8 @@ export function gridMonths(grid: CalendarGrid): GridMonth[] {
       dates: mine.map((cell) => cell.date),
       holdsFirstShort: mine.some((cell) => cell.firstShort),
       holdsPayMark: mine.some((cell) => cell.firstPay || cell.backOnTrack),
-      laterPays: mine.filter((cell) => cell.payExpected && !cell.firstPay).map((cell) => cell.date),
+      laterPays: mine.filter((cell) => cell.payExpected && !cell.firstPay && !cell.payCounted).map((cell) => cell.date),
+      laterPaysCounted: mine.filter((cell) => cell.payCounted && !cell.firstPay).map((cell) => cell.date),
     }
   })
 }
@@ -227,6 +271,20 @@ const MONTHS_FULL = [
  *  or null. A plain date is a first pay day, as the one day of an income paid once. */
 export type PayOn = LocalDate | readonly (LocalDate | PayMark)[] | null
 
+/** A pay mark the figures count: it carries an amount and its day is after the day the money was counted. */
+export function isCounted(mark: PayMark, asOf: LocalDate): boolean {
+  return mark.cents !== undefined && mark.date > asOf
+}
+
+/** What a sentence calls the counted payments given, in date order: 'the expected pay ($150 on Thu Dec 10)' for one, or
+ *  'the 7 expected payments'. Give it only the payments the sentence is about. */
+export function payWhatOf(counted: readonly PayMark[]): string {
+  const only = counted.length === 1 ? counted[0] : undefined
+  return only === undefined
+    ? `the ${counted.length} expected payments`
+    : `the expected pay (${formatAmount({ kind: 'known', cents: only.cents ?? 0 })} on ${formatDate(only.date)})`
+}
+
 /** Null when there is no figure to draw. `payOn` is the days expected pay is noted for (`PayOn`). `through` says which
  *  days are drawn: the plan's days, or "I'm not sure" with its run to the first short day and no mark of a plan end.
  *  `markedOn` is the back-on-track day, or null; `reachOn` is the pay day the days must reach (`payReachDate`), or null.
@@ -245,6 +303,7 @@ export function calendarGrid(
   const lastDay = days[days.length - 1]
   if (firstDay === undefined || lastDay === undefined) return null
   const plan = input.window
+  const asOf = input.snapshot.asOf
   const byDate = new Map(days.map((d) => [d.date, d]))
   const marks: PayMark[] = (payOn === null ? [] : typeof payOn === 'string' ? [payOn] : payOn).map((mark) =>
     typeof mark === 'string' ? { date: mark, first: true } : mark,
@@ -270,6 +329,7 @@ export function calendarGrid(
   const gridEnd = addDays(lastDay.date, 6 - weekdayOf(lastDay.date))
   const weeks: GridCell[][] = []
   const legend: string[] = []
+  let includes = false
   for (let weekStart = gridStart; weekStart <= gridEnd; weekStart = addDays(weekStart, 7)) {
     const week: GridCell[] = []
     for (let i = 0; i < 7; i++) {
@@ -287,6 +347,7 @@ export function calendarGrid(
       const cents = entry === undefined ? null : centsOf(entry.combined)
       const oneOff = entry === undefined ? [] : oneOffTexts(input, entry)
       const monthly = entry === undefined ? [] : oneOffTexts(input, entry, 'monthly')
+      const listed = entry === undefined ? { count: 0, total: null } : listedSummary(entry)
       // A calendar that runs on past the plan numbers every day it draws.
       const label =
         through === 'firstShort' && entry !== undefined
@@ -300,8 +361,19 @@ export function calendarGrid(
         if (figure.lines.length > 0) name += ', leaves something out'
         if (first) name += ', first short day'
       }
-      if (paying.length > 1) name += `, pay expected from ${paying.length} incomes, not counted`
-      else if (payExpected) name += ', pay expected, not counted'
+      // A pay dated on the day counted or before it is not added (the typed balance is the truth for that day).
+      const countedHere = paying.filter((mark) => isCounted(mark, asOf)).length
+      const payText =
+        entry !== undefined && entry.credits > 0 ? `+${formatAmount({ kind: 'known', cents: entry.credits })}` : null
+      if (payText !== null) includes = true
+      const includesPay = entry !== undefined && includes
+      const payCounted = countedHere > 0 && payText !== null
+      if (paying.length > 1) {
+        name += `, pay expected from ${paying.length} incomes, ${countedHere === paying.length ? 'counted' : countedHere === 0 ? 'not counted' : `${countedHere} counted`}`
+      } else if (payExpected) {
+        name += payCounted ? `, pay expected, counted ${payText}` : `, ${NOT_COUNTED_ONE.toLowerCase()}`
+      }
+      if (includesPay && !payCounted) name += ', counts expected pay'
       if (backOnTrack) name += backOnTrackWords.nameSuffix
       if (oneOff.length > 0) name += `, one-off cost: ${oneOff.join('; ')}`
       if (monthly.length > 0) name += `, monthly cost: ${monthly.join('; ')}`
@@ -316,20 +388,43 @@ export function calendarGrid(
         firstShort: first,
         planEnd: through === 'plan' && date === planEndDate,
         payExpected,
+        payCounted,
+        payText,
+        includesPay,
         payCount: paying.length,
         firstPay: paying.some((mark) => mark.first),
         backOnTrack,
         oneOff,
         monthly,
+        listedCount: listed.count,
+        listedTotal: listed.total,
         name,
       })
     }
     weeks.push(week)
+  }
+  const drawnPay = marks.filter((mark) => byDate.has(mark.date))
+  const payNote: string[] = []
+  const payNotePaper: string[] = []
+  const firstCredit = days.find((d) => d.credits > 0)
+  let payWhat: string | null = null
+  if (firstCredit !== undefined) {
+    const countedMarks = drawnPay.filter((mark) => isCounted(mark, asOf)).toSorted((a, b) => (a.date < b.date ? -1 : 1))
+    payWhat = payWhatOf(countedMarks)
+    payNote.push(countedPayWords.note(formatDate(firstCredit.date), payWhat), PAY_DID_NOT_COME)
+    payNotePaper.push(countedPayWords.paperNote(formatDate(firstCredit.date), payWhat), PAY_DID_NOT_COME)
+  }
+  if (drawnPay.some((mark) => !isCounted(mark, asOf))) {
+    payNote.push(payNotCountedNote)
+    payNotePaper.push(payNotCountedNote)
   }
   return {
     caption: captionOf(firstDay.date, headingEnd),
     captionEnds: captionEndsOf(firstDay.date, headingEnd),
     weeks,
     legend,
+    payNote,
+    payNotePaper,
+    payWhat,
   }
 }

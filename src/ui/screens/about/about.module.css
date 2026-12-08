@@ -72,3 +72,9 @@
 .body li + li {
   margin-top: var(--space-1);
 }
+
+/* Wren's dock sits at the bottom right of the window, over the lower corner of this box. The extra room lets the last lines
+   scroll clear of it (ticket 58). */
+.bodyHelper {
+  padding-bottom: calc(var(--space-5) + 4rem);
+}

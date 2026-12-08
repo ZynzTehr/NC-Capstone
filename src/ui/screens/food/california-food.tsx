@@ -75,10 +75,12 @@ export function CaliforniaFood(): ReactElement {
   const choices = useMemo(() => countyChoices(), [])
   const resultRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLSelectElement>(null)
+  const zipRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (search.focus.target === 'result') resultRef.current?.querySelector<HTMLElement>('h2')?.focus()
     if (search.focus.target === 'list') listRef.current?.focus()
+    if (search.focus.target === 'zip') zipRef.current?.focus()
   }, [search.focus])
 
   if (state === null) throw new Error('the statewide record is missing')
@@ -97,6 +99,7 @@ export function CaliforniaFood(): ReactElement {
         list={search.list}
         choices={choices}
         listRef={listRef}
+        zipRef={zipRef}
         onType={(text) => setSearch((current) => typeZip(current, text))}
         onShow={() => setSearch((current) => pressShow(current))}
         onList={(id) => setSearch((current) => chooseFromList(current, id))}

@@ -4,7 +4,10 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
 
-const RUNTIME = ['react', 'react-dom']
+// Ticket 59 stage B: gsap (ScrollTrigger ships inside it) for the opening page's film, approved by the owner by name on
+// 2026-12-06 ("assets and libraries.. you can bring this into the app itself too") and recorded in the ticket's Comments. It
+// loads only in the landing's motion chunk, and scripts/source-bans.ts lets only that one file import it.
+const RUNTIME = ['react', 'react-dom', 'gsap']
 const DEVELOPMENT = [
   'vite-plus',
   '@vitejs/plugin-react',

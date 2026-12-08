@@ -831,7 +831,9 @@ test('F4 a loaded example blocks the screen until Clear my work', async ({ page,
   await press(page, 'Back to start')
   await openContinue(page)
   await expect(
-    page.getByText('Continuing from paper replaces the work on this page. Clear my work first.', { exact: true }),
+    page.getByText('Continuing from paper or a code replaces the work on this page. Clear my work first.', {
+      exact: true,
+    }),
   ).toBeVisible()
   await expect(page.locator('main').getByRole('button')).toHaveText(['Clear my work', 'Back to start'])
   await expect(LINE1(page)).toHaveCount(0)
@@ -869,7 +871,9 @@ test('F6 a session changed on the Enter screen blocks the screen', async ({ page
   await press(page, 'Back to start')
   await openContinue(page)
   await expect(
-    page.getByText('Continuing from paper replaces the work on this page. Clear my work first.', { exact: true }),
+    page.getByText('Continuing from paper or a code replaces the work on this page. Clear my work first.', {
+      exact: true,
+    }),
   ).toBeVisible()
   await expect(LINE1(page)).toHaveCount(0)
 })
@@ -910,6 +914,9 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
   await openStart(page)
   await openContinue(page)
   expect(await tabStops(page)).toEqual([
+    'My words',
+    'Read my code',
+    'Clear the words',
     'Line 1: Plan start, Day 1',
     'Line 2: Plan length',
     'Amount in dollars',
@@ -1035,6 +1042,9 @@ for (const [row, id, spec] of [
     a11y.notApplicable('P1 repeats the screens that E1 and A1 check')
     await typeAndRebuild(page, spec)
     await openPreview(page)
+    // Ticket 60: a session with a request starts with the code box unticked, so the caps hold for the sheet as it starts.
+    const code = page.getByRole('checkbox', { name: 'Code to continue later', exact: true })
+    await expect(code).not.toBeChecked()
     const withRequests = await writePdf(page, `artifacts/paper-return/${id}-reprint.pdf`)
     if (withRequests !== null) {
       expect(withRequests.count).toBeLessThanOrEqual(6)
@@ -1043,5 +1053,11 @@ for (const [row, id, spec] of [
     await page.getByRole('checkbox', { name: 'Requests and their terms', exact: true }).uncheck()
     const without = await writePdf(page, `artifacts/paper-return/${id}-reprint-no-requests.pdf`)
     if (without !== null) expect(without.count).toBeLessThanOrEqual(5)
+    // The pages with the code ticked by hand are noted, not capped.
+    await page.getByRole('checkbox', { name: 'Requests and their terms', exact: true }).check()
+    await code.check()
+    const withCode = await writePdf(page, `artifacts/paper-return/${id}-reprint-with-code.pdf`)
+    if (withCode !== null)
+      test.info().annotations.push({ type: 'pdf-pages-with-code', description: String(withCode.count) })
   })
 }

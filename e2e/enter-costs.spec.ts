@@ -49,8 +49,14 @@ const mainText = (page: Page): Promise<string> =>
     }
     // The tag over the heading, which only a fictional example carries.
     for (const tag of copy.querySelectorAll('[data-fictional-tag]')) tag.remove()
+    // The words of the code (ticket 60) carry the fictional mark of an example in two of their words, so they are read apart.
+    for (const words of copy.querySelectorAll('[data-code-words]')) words.remove()
     return copy.textContent
   })
+
+/** The words of the resume code card as one line of text. */
+const codeWords = (page: Page): Promise<string> =>
+  page.locator('[data-code-words]').evaluate((list) => (list.textContent ?? '').replaceAll(/\s+/g, ' ').trim())
 
 async function loadDana(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
@@ -64,6 +70,7 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   await loadDana(page)
   await expect(strip(page)).toHaveText('FICTIONAL: DANA')
   const loaded = await mainText(page)
+  const loadedWords = await codeWords(page)
   await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
@@ -83,6 +90,12 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   ])
   await expect(strip(page)).toHaveCount(0)
   expect(await mainText(page)).toBe(loaded)
+  // The code is the same except for the mark that says an example's numbers: two words of line 1 differ (the word that holds the
+  // mark and the line's check word).
+  const typedWords = await codeWords(page)
+  expect(loadedWords).toContain('kale')
+  expect(typedWords).toContain('bundle')
+  expect(typedWords.replace('acacia', 'balloon').replace('bundle', 'kale')).toBe(loadedWords)
   await a11y.check('picture/unresolved')
   // 27 field entries as ticket 25 measured, plus What kind of income and How often, which ticket 54 made required.
   expect(counter.count).toBe(29)

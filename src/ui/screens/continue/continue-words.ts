@@ -10,7 +10,7 @@ export const continueWords = {
     'Type the numbered values from the box "To continue on the website" on my sheet. Nothing is saved on this computer.',
   intro2: "If my balances have changed, I type today's day and today's balances from the New value column instead.",
   intro3: 'I do not type the time, the source versions or the Check line.',
-  blocked: 'Continuing from paper replaces the work on this page. Clear my work first.',
+  blocked: 'Continuing from paper or a code replaces the work on this page. Clear my work first.',
   planHeading: 'Plan dates',
   moneyHeading: 'Money counted',
   bankHeading: BANK_HEADING,
@@ -22,7 +22,8 @@ export const continueWords = {
   requestsHeading: 'Requests',
   actionsHeading: 'Action summaries',
   withdrawalsIntro: 'Line 7 lists a withdrawal that these balances do not include yet. Add one for each line 7 row.',
-  payIntro: 'Line 8 is expected pay. It is written down and not counted. The plan uses only money I have received.',
+  payIntro:
+    'Line 8 is expected pay. It counts from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. The money I have now counts only what I have received.',
   /** J22: under the line 8 intro, whatever the number of incomes. */
   payOrder: 'Add one for each line 8 row, in the order on my sheet.',
   costsIntro:

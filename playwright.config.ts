@@ -20,7 +20,17 @@ export default defineConfig({
   // `test.use({ reducedMotion: 'no-preference' })`.
   use: { baseURL: liveUrl ?? 'http://127.0.0.1:4173', trace: 'retain-on-failure', reducedMotion: 'reduce' },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The opening page draws its light in WebGL (ticket 59, stage C). Headless Chromium on a Mac, on its default OpenGL
+        // backend, prints a "GPU stall due to ReadPixels" performance warning at the first WebGL canvas of every browser
+        // process, and the privacy guard fails any console warning. The Metal backend prints nothing. This changes the test
+        // browser's graphics backend only; the guard is as it was.
+        launchOptions: { args: process.platform === 'darwin' ? ['--use-angle=metal'] : [] },
+      },
+    },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer:

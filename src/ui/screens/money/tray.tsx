@@ -4,6 +4,7 @@
 import type { ReactElement } from 'react'
 import { howLongCarriedHeadingOfText } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { helpAttr } from '../../wren/targets'
 import styles from './tray.module.css'
 import type { MoneyPicture } from './money-picture'
 
@@ -48,7 +49,7 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
         <p key={line}>{line}</p>
       ))}
       {picture.withdrawalsNotCounted.length > 0 ? <Lines items={picture.withdrawalsNotCounted} /> : null}
-      <div className={`${styles.row} ${styles.total}`}>
+      <div className={`${styles.row} ${styles.total}`} {...helpAttr('picture-usable')}>
         <span className={styles.label}>Usable total</span>
         {tray.usableDagger ? (
           <DaggerFigure money={picture.usableTotal} />

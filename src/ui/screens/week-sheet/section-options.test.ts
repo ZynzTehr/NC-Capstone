@@ -1,6 +1,13 @@
 // Unit suite section-options: rows SO1 to SO3 and SO5 of ticket 17. Row SO4 needs the card bill session of ticket 18, which is not built.
 import { describe, expect, test } from 'vite-plus/test'
-import { apply, danaAsked37Session, danaExampleSession, emptySession, type Session } from '../../../packages/domain'
+import {
+  apply,
+  danaAsked37Session,
+  danaExampleSession,
+  emptySession,
+  type ActionRecord,
+  type Session,
+} from '../../../packages/domain'
 import {
   SECTION_OPTIONS,
   START_SECTIONS,
@@ -14,11 +21,12 @@ const values = (session: Parameters<typeof sectionOptionsFor>[0]) =>
 
 describe('the boxes of My week sheet', () => {
   test('SO1 no request, no Requests box', () => {
-    expect(values(danaExampleSession).slice(0, 6)).toEqual([
+    expect(values(danaExampleSession).slice(0, 7)).toEqual([
       'balances',
       'costs',
       'firstGap',
       'returnBlock',
+      'resumeCode',
       'handwriting',
       'applicationSummary',
     ])
@@ -27,12 +35,13 @@ describe('the boxes of My week sheet', () => {
 
   test('SO2 a request adds the box after First gap and before the return values', () => {
     const list = sectionOptionsFor(danaAsked37Session)
-    expect(list.slice(0, 7).map((entry) => entry.value)).toEqual([
+    expect(list.slice(0, 8).map((entry) => entry.value)).toEqual([
       'balances',
       'costs',
       'firstGap',
       'requests',
       'returnBlock',
+      'resumeCode',
       'handwriting',
       'applicationSummary',
     ])
@@ -45,8 +54,10 @@ describe('the boxes of My week sheet', () => {
       'costs',
       'firstGap',
       'returnBlock',
+      'resumeCode',
       'handwriting',
     ])
+    // Ticket 60: a session with a request starts with the code unticked, so its sheet keeps the owner's page cap.
     expect(startSectionsFor(danaAsked37Session)).toEqual([
       'balances',
       'costs',
@@ -58,9 +69,9 @@ describe('the boxes of My week sheet', () => {
   })
 
   test('SO5 the constants are the ones week-sheet.tsx held before the move', () => {
-    expect(START_SECTIONS).toEqual(['balances', 'costs', 'firstGap', 'returnBlock', 'handwriting'])
+    expect(START_SECTIONS).toEqual(['balances', 'costs', 'firstGap', 'returnBlock', 'resumeCode', 'handwriting'])
     // Ticket 56, stage D: the names are as they were; a box may now carry the words under its title.
-    expect(SECTION_OPTIONS.slice(0, 6)).toEqual([
+    expect(SECTION_OPTIONS.slice(0, 7)).toEqual([
       { value: 'balances', label: 'Assets', description: 'Counted money, and the day it was counted.' },
       {
         value: 'costs',
@@ -72,6 +83,12 @@ describe('the boxes of My week sheet', () => {
         value: 'returnBlock',
         label: 'Return values, to continue on the website',
         description: 'Leave the return values off a sheet meant for a helper.',
+      },
+      {
+        value: 'resumeCode',
+        label: 'Code to continue later',
+        description:
+          'My words, made from the same values as the return values. Leave them off a sheet meant for a helper.',
       },
       { value: 'handwriting', label: 'Handwriting space', description: 'Ruled lines for notes.' },
       {
@@ -94,6 +111,28 @@ describe('the boxes of My week sheet', () => {
       },
     }
     expect(values(withCardBill)).toContain('requests')
+  })
+
+  test('SO3b a session with a record starts with the code unticked, and the box is still offered', () => {
+    const record: ActionRecord = {
+      id: 'a1',
+      subject: 'cardBalanceReturn',
+      routeId: null,
+      channel: null,
+      started: { reported: true, on: { kind: 'unknown' } },
+      submitted: { reported: true, on: { kind: 'unknown' } },
+      evidenceHeld: true,
+      verificationRequested: { reported: false, on: { kind: 'unknown' } },
+      response: { reported: false, on: { kind: 'unknown' } },
+      issued: 'yes',
+      usable: 'no',
+      access: 'unavailable',
+      note: null,
+    }
+    const withRecord: Session = { ...danaExampleSession, actionRecords: [record] }
+    expect(startSectionsFor(withRecord)).not.toContain('resumeCode')
+    expect(values(withRecord)).toContain('resumeCode')
+    expect(startSectionsFor(danaExampleSession)).toContain('resumeCode')
   })
 })
 

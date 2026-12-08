@@ -6,8 +6,16 @@ import { Fragment, type ReactElement, type Ref } from 'react'
 import { howLongHeading } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { helpAttr } from '../../wren/targets'
 import styles from './day-panel.module.css'
-import { PAY_EXPECTED_TAG, type DayPanel, type MoneyPicture, type PictureFigure } from './money-picture'
+import {
+  PAY_EXPECTED_COUNTED_TAG,
+  PAY_EXPECTED_TAG,
+  type DayPanel,
+  type PayBlock,
+  type MoneyPicture,
+  type PictureFigure,
+} from './money-picture'
 
 export const CHOOSE_WORDS = 'Choose cash or card'
 export const MONEY_AVAILABLE = 'Money available'
@@ -17,7 +25,17 @@ export const CHOOSE_A_DAY = 'Choose a day on the calendar to see its money and c
 export const BACK_TO_HOW_LONG = 'Back to how long it lasts'
 export const ADD_ON_THIS_DAY = 'Add a cost on this day'
 export const HOW_LONG_LEGEND_ID = 'money-howlong-legend'
-const PAY_NOT_COUNTED = 'Expected pay is not in any figure on this page.'
+const PAY_NOT_COUNTED = 'This pay is not in any figure.'
+
+function PayLines(props: { block: PayBlock }): ReactElement {
+  return (
+    <ul className={styles.debits}>
+      {props.block.lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  )
+}
 
 function FigureRow(props: { figure: PictureFigure }): ReactElement {
   return (
@@ -38,7 +56,7 @@ function HowLongView(props: {
   const how = picture.howLong
   return (
     <>
-      <section className={styles.panel} aria-labelledby="money-howlong">
+      <section className={styles.panel} aria-labelledby="money-howlong" {...helpAttr('picture-howlong')}>
         <h2 id="money-howlong" ref={headingRef} tabIndex={-1} className={styles.heading}>
           {howLongHeading}
         </h2>
@@ -101,26 +119,36 @@ function DayView(props: {
             <DaggerFigure money={panel.moneyAvailable} className={styles.lineFigure} />
           </dd>
         </div>
+        {panel.payCredit === null ? null : (
+          <div className={`${styles.moneyRow} ${styles.creditRow}`} data-pay-credit="">
+            <dt>{panel.payCredit.label}</dt>
+            <dd>
+              <span className={styles.lineFigure}>{panel.payCredit.text}</span>
+            </dd>
+          </div>
+        )}
         <div className={styles.moneyRow}>
           <dt>{DEBITS}</dt>
           <dd>
             <DaggerFigure money={panel.debitsTotal} className={styles.lineFigure} />
           </dd>
         </div>
-        <div className={styles.moneyRow}>
+        <div
+          className={`${styles.moneyRow} ${panel.includesPay ? styles.band : ''}`}
+          data-pay-band={panel.includesPay ? '' : undefined}
+        >
           <dt>{MONEY_LEFTOVER}</dt>
           <dd>
             <DaggerFigure money={panel.moneyLeft} className={styles.moneyFigure} />
           </dd>
         </div>
       </dl>
-      {panel.ifIncome === null ? null : (
-        <p className={styles.ifIncome}>
-          {`${panel.ifIncome.label} `}
-          <DaggerFigure money={panel.ifIncome.money} className={styles.lineFigure} />
+      {panel.payNote === null ? null : (
+        <p className={styles.payNote} data-pay-note="">
+          {panel.payNote}
         </p>
       )}
-      {panel.ifIncome?.added === undefined ? null : <p className={styles.ifIncomeAdded}>{panel.ifIncome.added}</p>}
+      {panel.ringNote === null ? null : <p className={styles.ringNote}>{panel.ringNote}</p>}
       <h3 className={styles.subHeading}>Debits</h3>
       <p className={styles.gloss}>(Money leaving on this day)</p>
       {panel.noCosts === null ? (
@@ -146,18 +174,30 @@ function DayView(props: {
       )}
       {panel.pay === null ? null : (
         <div className={styles.pay}>
-          <p className={styles.payTag}>{PAY_EXPECTED_TAG}.</p>
-          {panel.pay.map((block, index) => (
-            <Fragment key={`${index}-${block.heading ?? ''}`}>
-              {block.heading === null ? null : <h3 className={styles.payHeading}>{block.heading}</h3>}
-              <ul className={styles.debits}>
-                {block.lines.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </Fragment>
-          ))}
-          <p>{PAY_NOT_COUNTED}</p>
+          {/* A day on which one income counts and another does not tags each income and says so for the one left out. */}
+          {panel.payCounts.includes(true) && panel.payCounts.includes(false) ? (
+            panel.pay.map((block, index) => (
+              <Fragment key={`${index}-${block.heading ?? ''}`}>
+                <p className={styles.payTag}>
+                  {panel.payCounts[index] === true ? PAY_EXPECTED_COUNTED_TAG : PAY_EXPECTED_TAG}.
+                </p>
+                {block.heading === null ? null : <h3 className={styles.payHeading}>{block.heading}</h3>}
+                <PayLines block={block} />
+                {panel.payCounts[index] === true ? null : <p>{PAY_NOT_COUNTED}</p>}
+              </Fragment>
+            ))
+          ) : (
+            <>
+              <p className={styles.payTag}>{panel.payTag ?? PAY_EXPECTED_TAG}.</p>
+              {panel.pay.map((block, index) => (
+                <Fragment key={`${index}-${block.heading ?? ''}`}>
+                  {block.heading === null ? null : <h3 className={styles.payHeading}>{block.heading}</h3>}
+                  <PayLines block={block} />
+                </Fragment>
+              ))}
+              {panel.payCredit === null ? <p>{PAY_NOT_COUNTED}</p> : null}
+            </>
+          )}
         </div>
       )}
       <button type="button" className={`${controls.choice} ${styles.addCost}`} onClick={onAddCost}>

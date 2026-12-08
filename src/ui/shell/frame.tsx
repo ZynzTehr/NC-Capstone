@@ -1,12 +1,21 @@
 // src/ui/shell/frame.tsx
-import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
+import { MotionDialog } from '../motion/motion-dialog'
+import { useMotionLevel } from '../motion/motion-provider'
+import { footLabel } from '../motion/motion-words'
 import { AboutDialog } from '../screens/about/about'
+import { helpAttr } from '../wren/targets'
+import { Wren, WrenBoundary } from '../wren/wren'
+import { wrenShown } from '../wren/wren-shown'
 import controls from '../parts/controls.module.css'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
+import { DEMONSTRATION_LINE } from './demonstration-line'
+import { useLandingOpen } from './landing-gate'
+import { useModalDialog } from './modal-dialog'
 import { useEntryDraft, useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
 import { screens, type ScreenId } from './screens'
@@ -20,10 +29,10 @@ const footActions: FootAction[] = [
   { label: 'Blank sheet to print', to: 'sheet', subject: { sheet: { kind: 'blankWeekSheet', ref: null } } },
 ]
 
-/** The foot's two fixed lines: the bold one, and the demonstration line at the right. The same words are in the plain
- *  page that index.html holds for a browser without scripts. */
+/** The foot's two fixed lines: the bold one, and the demonstration line at the right (its words are in
+ *  demonstration-line.ts, which the opening page reads too). The same words are in the plain page that index.html holds for
+ *  a browser without scripts. */
 const SAVED_LINE = 'Nothing is saved. Reloading clears it.'
-const DEMONSTRATION_LINE = 'Demonstration build, fictional examples, not yet reviewed for public use'
 
 /** An action is shown when its screen can show what the action would put in memory. */
 function shown(action: FootAction, memory: Memory): boolean {
@@ -60,6 +69,7 @@ function Tabs(): ReactElement {
           type="button"
           className={styles.tab}
           aria-current={tab.id === current ? 'page' : undefined}
+          {...(tab.id === 'food' ? helpAttr('tab-food') : tab.id === 'week-sheet' ? helpAttr('tab-week-sheet') : {})}
           onClick={() => navigate(tabTarget(tab.id, memory.session, screens, enterDraft.read() !== null, screen))}
         >
           {tab.label}
@@ -78,15 +88,23 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const screen = useScreen()
   const error = props.error === true
   const actions = error ? [] : footActions.filter((action) => shown(action, memory))
-  // About and limits is a dialog over the screen the person is on, from every screen and the error screen. Closing it
-  // puts focus back on the control that opened it, whether or not the browser does.
-  const [aboutOpen, setAboutOpen] = useState(false)
-  const aboutOpener = useRef<HTMLElement | null>(null)
+  // About and limits and Motion are dialogs over the screen the person is on, from every screen and the error screen.
+  // Closing one puts focus back on the control that opened it, whether or not the browser does.
+  const about = useModalDialog()
+  const motion = useModalDialog()
+  const { level } = useMotionLevel()
+  // Wren, the helper in the corner, is drawn on every screen but not while the opening page is open and not on the error screen.
+  const landingOpen = useLandingOpen()
+  const helper = wrenShown(screen, landingOpen, error)
+  // Below 40em Ask Wren is a button in the top bar, after the screen tabs, and the dock is not drawn (ticket 61, stage 3a, D3). The
+  // slot is its place in the bar; Wren draws the button into it, so the page order is the Tab order.
+  const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
   const guided = !error && screen === 'guided' ? ` ${styles.guided}` : ''
   const picture = !error && screen === 'picture' ? ` ${styles.picture}` : ''
+  const withHelper = helper ? ` ${styles.withHelper}` : ''
   return (
     <>
       <div className={`${styles.top} screen-only`}>
@@ -97,10 +115,15 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
               {name}
             </span>
           </header>
-          {error ? null : <Tabs />}
+          {error ? null : (
+            <div className={styles.barEnd}>
+              <Tabs />
+              {helper ? <span ref={setAskSlot} className={styles.askSlot} /> : null}
+            </div>
+          )}
         </div>
       </div>
-      <div className={`${styles.column}${guided}${picture}`}>
+      <div className={`${styles.column}${guided}${picture}${withHelper}`}>
         <main className={def?.wide === true ? undefined : styles.measure}>
           {memory.session.fictional === null ||
           screen === 'sheet' ||
@@ -112,17 +135,12 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           {props.children}
         </main>
       </div>
-      <footer className={`${styles.foot} screen-only`}>
+      <footer className={`${styles.foot} screen-only${helper ? ` ${styles.footHelper}` : ''}`}>
         <div className={styles.bar}>
-          <span className={styles.saved}>{SAVED_LINE}</span>
-          <button
-            type="button"
-            className={controls.plain}
-            onClick={(event) => {
-              aboutOpener.current = event.currentTarget
-              setAboutOpen(true)
-            }}
-          >
+          <span className={styles.saved} {...helpAttr('foot-saved')}>
+            {SAVED_LINE}
+          </span>
+          <button type="button" className={controls.plain} onClick={about.show}>
             About and limits
           </button>
           {actions.map((action) => (
@@ -135,20 +153,21 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
               {action.label}
             </button>
           ))}
+          <button type="button" className={controls.plain} onClick={motion.show}>
+            {footLabel(level)}
+          </button>
           <span id="demonstration-notice" className={styles.demonstration}>
             {DEMONSTRATION_LINE}
           </span>
         </div>
       </footer>
-      <AboutDialog
-        open={aboutOpen}
-        onClose={() => {
-          setAboutOpen(false)
-          const opener = aboutOpener.current
-          aboutOpener.current = null
-          if (opener !== null && opener.isConnected) opener.focus()
-        }}
-      />
+      <AboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} wren={helper} />
+      <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
+      {helper && !about.open ? (
+        <WrenBoundary>
+          <Wren bar={askSlot} />
+        </WrenBoundary>
+      ) : null}
     </>
   )
 }

@@ -134,6 +134,15 @@ function firstShortDate(session: Session): LocalDate | null {
   return found !== null && found.outcome.kind === 'short' ? found.outcome.firstShort.date : null
 }
 
+/** Whether the money picture draws "Food help you can ask for" first among its sections (ticket 57, stage 4): when the person's
+ *  own numbers compare under the official limits. That is a CalFresh line that says the income is under the limit, any help
+ *  within 3 days line, or a rent line. The limit alone, a stale limit and a short day alone leave the section where it sits.
+ *  It reads the hint and nothing else, so it changes no figure and no word. */
+export function foodComesFirst(hint: FoodHelpHint | null): boolean {
+  if (hint === null) return false
+  return hint.calfresh === 'underLimit' || hint.threeDays !== null || hint.rent !== undefined
+}
+
 /** Null when no part shows, so the section is absent. The short day part does not depend on the limits record. */
 export function foodHelpHint(session: Session, gate: FoodHelpGate): FoodHelpHint | null {
   let calfresh: FoodHelpHint['calfresh'] = null

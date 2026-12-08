@@ -2,9 +2,11 @@
 // Browser suite start: rows S1 to S18, at 360 by 740, with the keyboard, Back, Forward and reload only.
 import { name } from '../app.config.ts'
 import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
+import { creditReadsConfirmed } from '../src/packages/content/records/credit-gate.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { aboutDialog, closeAbout } from './support/about-dialog.ts'
+import { pinMotion } from './support/motion.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -87,6 +89,7 @@ async function openErrorScreen(page: Page): Promise<void> {
 
 const ABOUT_HEADINGS = [
   'What this site does not do',
+  'The opening page',
   'What happens to what you type',
   'What to keep off this site',
   'How days are counted',
@@ -99,14 +102,16 @@ const ABOUT_LINES = [
   'It does not decide whether you are eligible for anything, and it does not promise help.',
   'It does not rank legal obligations or interpret court orders.',
   'It uses no AI.',
+  'The pictures and short films on the opening page were made with an AI tool. The site itself uses no AI.',
   'There is no account and no sign-in.',
   "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
   'Closing or reloading this page loses your work. Paper is the way to keep it.',
+  'The helper in the corner, Wren, gives written answers. It is not AI. What you type to it stays on this page and is gone when you reload.',
   'Official sites open in a new tab. They receive only what you type there yourself.',
   'The company that hosts this site keeps ordinary connection records, such as the time and the internet address of your device. They contain nothing you type.',
   'The site does not ask for your name, birth date, address, Social Security number, card number or case number. Do not type them into any box.',
   'Memory is not a vault. A shared computer or a shared printer can show your work to someone else.',
-  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect is not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.',
+  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.',
   'The ZIP list comes from US Census areas. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line. If yours is missing or looks wrong, choose your county from the list.',
   "The list is built from the US Census Bureau's 2020 ZCTA to County Relationship File. A ZIP code is not an address. The one you type stays on this device.",
 ]
@@ -124,12 +129,13 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
   ).toBeVisible()
   await expect(page.locator('main button')).toHaveText([
     'Work on my money',
+    'Check my credit and identity',
     'Start food assistance',
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
   ])
-  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Food'])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Food', 'Credit and ID'])
   await expect(page.locator('[aria-current]')).toHaveCount(0)
   expect(page.url()).toBe(ORIGIN)
   expect(await entryState(page)).toEqual({ app: true, screen: 'start', load: expect.stringMatching(HEX16) })
@@ -193,6 +199,25 @@ test('S3 to S6 About opens as a dialog over Start, adds no entry and leaves the 
   await expect(page.getByRole('button', { name: 'About and limits', exact: true })).toBeFocused()
   expect(await mark(page)).toBe('still here')
   expect(requests).toEqual([])
+})
+
+test('S6b a press on About right after the dialog closes opens it again with its text', async ({ page, a11y }) => {
+  a11y.notApplicable('S6b repeats a state that S4 checks')
+  await page.goto('/')
+  await tabTo(page, 'About and limits')
+  await page.keyboard.press('Enter')
+  await expect(aboutDialog(page)).toBeVisible()
+  // The browser closes the dialog at once and reports "close" a moment later: close it and press the button in the same turn.
+  await page.evaluate(() => {
+    document.querySelector('dialog')?.close()
+    ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'About and limits')?.click()
+  })
+  await expect(aboutDialog(page)).toBeVisible()
+  await expect(aboutDialog(page).getByRole('heading', { level: 3 })).toHaveText(ABOUT_HEADINGS)
+  expect(await page.evaluate(() => document.querySelector('dialog')?.contains(document.activeElement))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(aboutDialog(page)).toBeHidden()
+  await expect(page.getByRole('button', { name: 'About and limits', exact: true })).toBeFocused()
 })
 
 test('S7 the dialog holds focus: Tab never reaches the screen behind it', async ({ page, a11y }) => {
@@ -274,7 +299,12 @@ test('S12 a screen that breaks shows the error screen', async ({ page, a11y }) =
   page.on('console', (message) => messages.push(`${message.type()}: ${message.text()}`))
   await openErrorScreen(page)
   await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
-  await expect(page.getByRole('button')).toHaveText(['Go back to Start', 'Reload the page', 'About and limits'])
+  await expect(page.getByRole('button')).toHaveText([
+    'Go back to Start',
+    'Reload the page',
+    'About and limits',
+    'Motion: Still',
+  ])
   await expect(page.getByText(DEMONSTRATION_LINE)).toBeVisible()
   expect(messages).toEqual([])
   await a11y.check('error-screen/error')
@@ -349,18 +379,25 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
   await expect(page.getByRole('button')).toHaveText([
     'Enter',
     'Food',
+    'Credit and ID',
+    // Ticket 61, stage 3a, D3: below 40em Ask Wren is in the top bar after the tabs, and the dock is not drawn.
+    'Ask Wren',
     'Work on my money',
+    'Check my credit and identity',
     'Start food assistance',
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
     'About and limits',
     'Blank sheet to print',
+    'Motion: Still',
   ])
   for (const [label, title] of [
     ['Enter', 'A few questions first'],
     ['Food', 'Choose my assistance route'],
+    ['Credit and ID', 'Credit and identity'],
     ['Work on my money', 'A few questions first'],
+    ['Check my credit and identity', 'Credit and identity'],
     ['Start food assistance', 'Choose my assistance route'],
     ['Continue my work', 'Continue my work'],
     ['Try a fictional example', 'Try a fictional example'],
@@ -463,7 +500,7 @@ test('S20 with a money picture held every tab shows and opens its screen, and th
   await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
   await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
   await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Calendar', 'Week sheet', 'Food'])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Calendar', 'Week sheet', 'Food', 'Credit and ID'])
   await expect(tab(page, 'Calendar')).toHaveAttribute('aria-current', 'page')
   await tab(page, 'Week sheet').click()
   await expect(heading(page, 'My week sheet')).toBeFocused()
@@ -499,14 +536,18 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     }),
   ).toBe(true)
   const stops: string[] = []
-  for (let step = 0; step < 9; step += 1) {
+  for (let step = 0; step < 12; step += 1) {
     await pressTab(page)
     stops.push(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))
   }
   expect(stops).toEqual([
     'Enter',
     'Food',
+    'Credit and ID',
+    // Ticket 61, stage 3a, D3: Ask Wren is the next stop after the tabs below 40em, in the top bar.
+    'Ask Wren',
     'Work on my money',
+    'Check my credit and identity',
     'Start food assistance',
     'Continue my work',
     'Try a fictional example',
@@ -541,7 +582,7 @@ test('S23 Start is one column below 64em, and from 64em the frame is wide and th
   await page.goto('/')
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   const doors = page.locator('main li').filter({ has: page.getByRole('heading', { level: 2 }) })
-  await expect(doors.getByRole('button')).toHaveText(['Work on my money', 'Start food assistance'])
+  await expect(doors.getByRole('button')).toHaveText(['Work on my money', 'Check my credit and identity'])
   for (const width of [360, 1023]) {
     await page.setViewportSize({ width, height: 800 })
     const main = await box(page, 'main')
@@ -603,9 +644,15 @@ test('S24 each Start description stays visible and tied to its button', async ({
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   for (const [label, note] of [
     ['Work on my money', 'See what can be used and what needs to last.'],
+    [
+      'Check my credit and identity',
+      creditReadsConfirmed
+        ? 'Get my free reports, look into a debt, and protect my name.'
+        : 'Get my free reports and protect my name.',
+    ],
     ['Start food assistance', 'Choose an official online or paper route. No money questions are asked.'],
     ['Continue my work', 'Re-enter from my paper sheet.'],
-    ['Try a fictional example', 'Two made-up people.'],
+    ['Try a fictional example', 'Made-up people.'],
     ['Print a blank week sheet', 'Fill it in by hand.'],
   ] as const) {
     await expect(page.getByText(note, { exact: true })).toBeVisible()
@@ -618,6 +665,7 @@ test.describe('with motion allowed', () => {
   test('S25 a door lifts under the pointer when motion is allowed', async ({ page, a11y }) => {
     a11y.notApplicable('S25 reads a hover style; S1 checks Start')
     await page.goto('/')
+    await pinMotion(page, 'full')
     const door = page
       .locator('main li')
       .filter({ has: page.getByRole('heading', { level: 2 }) })

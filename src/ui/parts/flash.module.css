@@ -1,13 +1,15 @@
 /* src/ui/parts/flash.module.css */
-/* A value that changes in place flashes once, from faint to full, as in the redesign mockup (ticket 55). Only when the
-   person has not asked for less motion, and only on screen. Two classes take turns, so a second change starts the flash
-   again. */
+/* A value that changes in place flashes once, from faint to full, as in the redesign mockup (ticket 55). At Full and at
+   Light (a flash is opacity only), when the device has not asked for less motion, and only on screen. Two classes take
+   turns, so a second change starts the flash again. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .odd {
+  :root[data-motion='full'] .odd,
+  :root[data-motion='light'] .odd {
     animation: flash-odd 0.15s ease-out;
   }
 
-  .even {
+  :root[data-motion='full'] .even,
+  :root[data-motion='light'] .even {
     animation: flash-even 0.15s ease-out;
   }
 }

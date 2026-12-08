@@ -71,9 +71,9 @@ export const updateWords = {
     `Costs due on ${day}. Tick each one I have already paid. A cost I leave unticked is still counted.`,
   payHeading: 'Before my pay arrives',
   payStep:
-    'A next step: ask my employer how I will be paid and the first day I can use the money. Expected pay is not counted until it is in a balance I type here.',
+    'A next step: ask my employer how I will be paid and the first day I can use the money. A pay from before the day I count again is not added again. If a pay did not come, choose Change my costs, then under Pay I expect choose Remove expected pay or change its day.',
   payNone: 'No expected pay is recorded.',
-  payRecorded: (words: string): string => `Expected pay, not counted: ${words}`,
+  payRecorded: (words: string): string => `Expected pay: ${words}`,
   primary: 'Update my money picture',
   changeCosts: 'Change my costs',
   back: 'Back to my money picture',

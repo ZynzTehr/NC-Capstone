@@ -16,8 +16,13 @@ test.use({ viewport: { width: 360, height: 740 } })
 const MINUS = '−'
 const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
 const PLAN_LINE = 'Plan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)'
-/** The printed page count of Dana's sheet, measured: 4 before ticket 42 and 4 after it. The owner's hope was 2. */
+/** The printed page count of Dana's sheet, measured: 4 before ticket 42 and 4 after it. The owner's hope was 2. With the code
+ *  ticked, as it starts, the sheet printed 5 pages in the Chromium PDF in ticket 60, stage C (the code's section is a whole box
+ *  and moved to a page of its own). The shorter code of 2026-12-07 (3 lines, not 9) and a tighter print layout of its section
+ *  bring it back to 4, the same as with the box unticked (row RZ7). */
 const PAGES = 4
+const PAGES_WITHOUT_CODE = 4
+const RESUME_LABEL = 'Code to continue later'
 const CHECK_DANA = `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short. First short day: Day 11, Fri Dec 11, ${MINUS}$7 short.`
 const CHECK_LINE = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
 const RETURN_LABEL = 'Return values, to continue on the website'
@@ -27,6 +32,7 @@ const SECTION_LABELS = [
   'Costs and the calendar',
   'First gap and payment restrictions',
   RETURN_LABEL,
+  RESUME_LABEL,
   'Handwriting space',
 ]
 const FAMILY_LINE =
@@ -214,7 +220,7 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
     const first = pageOf(pages, caption)
     expect(pages[first]).toContain(squash('SunMonTueWedThuFriSat'))
     expect(pages[first]).toContain(squash('Actual:'))
-    // Page count (CS5): the sheet printed 4 pages before ticket 42 and prints 4 now.
+    // Page count (CS5): the sheet printed 4 pages before ticket 42 and 4 after it, and still does with the code ticked (row RZ7).
     expect(pages.length).toBeLessThanOrEqual(PAGES)
     // The return block is taller than a page here. No Check line is left without value rows above it.
     expect(pageOf(pages, 'To continue on the website')).toBeLessThan(pageOf(pages, 'compare the Check line'))
@@ -232,6 +238,9 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
     expect(pageOf(pages, 'Household payment I choose to make', true)).toBe(check)
   }
 })
+
+const codeless = (all: string[]) => all.filter((text) => !text.startsWith('My code to continue later'))
+const codeOf = (all: string[]) => all.find((text) => text.startsWith('My code to continue later')) ?? ''
 
 test('K2 Dana typed through the entry screen gives the same sheet, without FICTIONAL', async ({ page, a11y }) => {
   await loadDana(page)
@@ -253,8 +262,13 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   await expectFilledSheet(page)
   // The whole sheet: balances, cost lines, day-by-day figures, first gap, return block and notes, word for word.
   const typed = await sectionTexts(page)
-  expect(typed).toHaveLength(6)
-  expect(typed).toEqual(example)
+  expect(typed).toHaveLength(7)
+  // The code carries the fictional mark of the example, so it differs from the typed sheet's code in the words that hold the
+  // mark and the check; every other part is the same, word for word.
+  expect(codeless(typed)).toEqual(codeless(example))
+  expect(codeOf(example)).toContain('balloon')
+  expect(codeOf(typed)).not.toContain('balloon')
+  expect(codeOf(typed)).toContain('acacia')
   const typedPages = await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
   if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(PAGES)
   await a11y.check('week-sheet/filled')
@@ -287,6 +301,7 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
     'Assets',
     'Costs and calendar',
     'First gap and payment limits',
+    'My code to continue later',
     'Notes by hand',
   ])
   await expect(page.locator('[data-sheet-section] > h2', { hasText: 'To continue on the website' })).toHaveCount(0)
@@ -302,6 +317,35 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
   await expect(head).toHaveText('FICTIONAL')
   expect(await head.evaluate((el) => getComputedStyle(el).display)).toBe('table-header-group')
   expect(text.split('\n')).toContain(`Check: ${CHECK_DANA}`)
+})
+
+const DANA_CODE_LINES = [
+  'basalt balloon oregano lodge bloom kale',
+  'aviary juniper brush croquet banana curious',
+  'barley oxbow bayou cradle marigold towpath',
+]
+
+test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Dana prints 4 pages with it and 4 without', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('K1 checks the screen and the preview')
+  await loadDana(page)
+  await openSheetScreen(page)
+  await openPreview(page)
+  const withCode = await writePdf(page, 'artifacts/week-sheet/rz7-dana-with-code.pdf')
+  if (withCode !== null) {
+    expect(withCode).toHaveLength(PAGES)
+    const at = pageOf(withCode, 'My code to continue later')
+    // No line of words is split across a page, and the strip is on the page that holds them.
+    for (const line of DANA_CODE_LINES) expect(pageOf(withCode, line)).toBe(at)
+    expect(withCode[at]).toContain(squash('FICTIONAL'))
+    expect(withCode[at]).toContain(squash('18 words in 3 lines'))
+    expect(withCode[at]).not.toMatch(/square|QR|camera/i)
+  }
+  await list(page).getByRole('checkbox', { name: RESUME_LABEL, exact: true }).uncheck()
+  const without = await writePdf(page, 'artifacts/week-sheet/rz7-dana-without-code.pdf')
+  if (without !== null) expect(without).toHaveLength(PAGES_WITHOUT_CODE)
 })
 
 test('K5 the application facts print only when chosen', async ({ page, a11y }) => {
@@ -633,7 +677,7 @@ for (const width of [360, 1280]) {
     // The paper beside the ticks follows them: it holds the facts at once and has no notes space.
     await expect(page).toHaveTitle(`My week sheet - ${name}`)
     await expect(page.getByText(CHECK_DANA, { exact: true })).toBeVisible()
-    await expect(sheetOf(page).locator('[data-sheet-section] > h2').last()).toHaveText('To continue on the website')
+    await expect(sheetOf(page).locator('[data-sheet-section] > h2').last()).toHaveText('My code to continue later')
     await tabTo(page, 'Print this sheet')
     await page.keyboard.press('Enter')
     expect(await printCalls(page)).toBe(1)

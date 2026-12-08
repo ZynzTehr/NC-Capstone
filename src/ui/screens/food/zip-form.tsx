@@ -13,6 +13,7 @@ import { describedBy } from '../../parts/describe-ids'
 import surface from '../../parts/surface.module.css'
 import fields from '../../parts/text-field.module.css'
 import styles from './california-food.module.css'
+import { helpAttr } from '../../wren/targets'
 
 const BOX = 'zip-code'
 const LIST = 'county-list'
@@ -28,8 +29,9 @@ export function ZipForm(props: {
   onShow: () => void
   onList: (id: string) => void
   listRef: Ref<HTMLSelectElement>
+  zipRef: Ref<HTMLInputElement>
 }): ReactElement {
-  const { zip, error, list, choices, onType, onShow, onList, listRef } = props
+  const { zip, error, list, choices, onType, onShow, onList, listRef, zipRef } = props
   const errorText = error ? zipFieldError : undefined
   return (
     <form
@@ -41,12 +43,13 @@ export function ZipForm(props: {
       }}
     >
       <div className={styles.zipRow}>
-        <div className={`${fields.field} ${styles.zipField}`}>
+        <div className={`${fields.field} ${styles.zipField}`} {...helpAttr('food-zip')}>
           <label htmlFor={BOX} className={fields.label}>
             {zipFieldLabel}
           </label>
           <input
             id={BOX}
+            ref={zipRef}
             type="text"
             className={`${fields.input} ${styles.zip}`}
             inputMode="numeric"

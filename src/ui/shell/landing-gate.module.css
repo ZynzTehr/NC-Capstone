@@ -1,0 +1,155 @@
+/* src/ui/shell/landing-gate.module.css */
+/* The gate of the opening page (ticket 59): the dark plate, the brand chip and the two buttons that are on screen from the
+   first frame, drawn in plain CSS so they show before any other chunk has loaded. */
+
+/* While the opening page is open the app is mounted under it: one window tall, hidden from the eye and from assistive
+   technology, so it adds no scroll height. */
+.appLayer {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* No z-index, so the page makes no stacking context of its own: at the Full level the app layer, which the film lifts into a
+   window, sits between the page's scenes and its buttons, and the buttons (z-index 3) stay above it. */
+.landing {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--scene-night);
+  color: var(--paper);
+}
+
+.brandRow {
+  position: absolute;
+  top: var(--space-3);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding-left: var(--space-3);
+  pointer-events: none;
+  /* A container, so the width below is measured in the person's own rem and a larger text size gives the chip up sooner. */
+  container-type: inline-size;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--scene-shadow);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* The chip gives way to the buttons when the row is narrower than 38 rem, which a bigger text size makes sooner than a
+   window does; its name is in the page's region and in the window's drawing. */
+@container (max-width: 38rem) {
+  .brand {
+    display: none;
+  }
+}
+
+.logo {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.logoSheet {
+  fill: var(--card);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.logoLines {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* The buttons stay on screen the whole way down. The row spans the window, passes pointer events through its gaps, and
+   wraps on a narrow window, so the buttons are never cut. */
+.chrome {
+  position: fixed;
+  z-index: 3;
+  top: var(--space-3);
+  left: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.pill {
+  pointer-events: auto;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--scene-shadow);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pill:hover {
+  background: var(--paper-2);
+}
+
+/* The global ring draws its pale inner line as a box shadow, which .pill's own shadow would replace, so both are drawn here. */
+.pill:focus-visible {
+  box-shadow:
+    0 0 0 var(--focus-inner) var(--field),
+    3px 3px 0 var(--scene-shadow);
+}
+
+.skipOpen {
+  /* A pale edge: the navy fill is under 3 to 1 against the dark plates, so the edge is what shows the button. */
+  border-color: var(--field);
+  background: var(--primary);
+  color: var(--on-action);
+}
+
+.skipOpen:hover {
+  background: var(--primary-hover);
+}
+
+/* An arrow drawn with two borders. It carries no text, so assistive technology reads the button's words only. */
+.arrow {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-top: 2px solid currentcolor;
+  border-right: 2px solid currentcolor;
+  transform: rotate(45deg);
+}
+
+/* A browser print while the opening page is open prints the app as it prints today and nothing of the opening page. */
+@media print {
+  .landing {
+    display: none;
+  }
+
+  .appLayer {
+    position: static;
+    height: auto;
+    overflow: visible;
+    visibility: visible;
+  }
+}

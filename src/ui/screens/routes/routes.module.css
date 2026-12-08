@@ -4,6 +4,7 @@
    place, while the tier and the lines stay outside the button. */
 .doors {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.75rem;
   max-width: none;
   margin: var(--space-5) 0 var(--space-6);
@@ -13,13 +14,14 @@
 
 .door {
   position: relative;
+  min-width: 0;
   padding: 1.25rem;
   border-radius: var(--radius-large);
 }
 
 .doorHeading {
   margin: 0 0 var(--space-2);
-  font-size: 1.75rem;
+  font-size: max(var(--floor-h2), min(1.75rem, 8.75vw));
   line-height: 1.12;
 }
 
@@ -63,15 +65,16 @@
   }
 }
 
-/* The door lifts a little under a pointer that hovers, only when the person has not asked for less motion. */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .door {
+/* The door lifts a little under a pointer that hovers, at Full only, and only when the device has not asked for less motion
+   (ticket 62). Light and Still leave it still. */
+@media screen and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .door {
     transition:
       transform 0.15s,
       box-shadow 0.15s;
   }
 
-  .door:hover {
+  :root[data-motion='full'] .door:hover {
     transform: translate(-2px, -2px);
     box-shadow: 8px 8px 0 var(--ink);
   }

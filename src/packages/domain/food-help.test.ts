@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
 import {
+  foodComesFirst,
   foodHelpHint,
   incomeThisMonth,
   moneyOnHand,
@@ -596,5 +597,43 @@ describe('ticket 54: income this month over every income', () => {
   test('IF11 Dana and Renee: not known and not known', () => {
     expect(incomeThisMonth(danaExampleSession)).toBeNull()
     expect(incomeThisMonth(reneeExampleSession)).toBeNull()
+  })
+})
+
+const hintOf = (calfresh: FoodHelpHint['calfresh'], over: Partial<FoodHelpHint> = {}): FoodHelpHint => ({
+  calfresh,
+  threeDays: null,
+  shortOn: null,
+  ...over,
+})
+
+describe('food comes first on the money picture (ticket 57, stage 4, rows FH1 to FH4)', () => {
+  test('FH1 a CalFresh line that says the income is under the limit puts food first', () => {
+    expect(foodComesFirst(hintOf('underLimit'))).toBe(true)
+  })
+  test('FH2 the limit alone, a stale limit, no CalFresh part and a short day alone leave the section in place', () => {
+    expect(foodComesFirst(hintOf('limitOnly'))).toBe(false)
+    expect(foodComesFirst(hintOf('stale'))).toBe(false)
+    expect(foodComesFirst(hintOf(null))).toBe(false)
+    expect(foodComesFirst(hintOf(null, { shortOn: '2026-12-11' }))).toBe(false)
+    expect(foodComesFirst(hintOf('limitOnly', { shortOn: '2026-12-11' }))).toBe(false)
+  })
+  test('FH3 any help-within-3-days line, and a rent line, put food first', () => {
+    expect(foodComesFirst(hintOf('limitOnly', { threeDays: 'incomeUnder' }))).toBe(true)
+    expect(foodComesFirst(hintOf('limitOnly', { threeDays: 'incomeUnknown' }))).toBe(true)
+    expect(foodComesFirst(hintOf('limitOnly', { rent: { kind: 'handOnly', rentCents: 60_000, cents: 40_000 } }))).toBe(
+      true,
+    )
+    expect(foodComesFirst(hintOf(null, { threeDays: 'incomeUnder' }))).toBe(true)
+  })
+  test('FH4 no hint is no section, so nothing comes first', () => {
+    expect(foodComesFirst(null)).toBe(false)
+  })
+  test('FH6 it reads the hint and nothing else: Dana and Renee keep their place, and the hint is what it was', () => {
+    expect(foodComesFirst(hint(danaExampleSession))).toBe(false)
+    expect(foodComesFirst(hint(reneeExampleSession))).toBe(false)
+    expect(foodComesFirst(hint(session({})))).toBe(true)
+    expect(foodComesFirst(hint(session({ income: pay(120) })))).toBe(true)
+    expect(foodComesFirst(foodHelpHint(session({ cash: known(50_000), income: pay(3000) }), CURRENT))).toBe(false)
   })
 })

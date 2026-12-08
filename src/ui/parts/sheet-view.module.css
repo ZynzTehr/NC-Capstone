@@ -95,7 +95,9 @@
 .field {
   display: grid;
   border-bottom: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* Two columns, the label and its value, until a column would be under 6.5 rem: then one under the other, so a word keeps its
+     line at 320 wide with large text (ticket 61, stage 3a, D5). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   gap: var(--space-3);
   align-items: start;
   padding: var(--space-1) 0;
@@ -194,6 +196,62 @@
   border-bottom: var(--edge) solid var(--ink);
 }
 
+/* The words of a resume code: the line's number, then its six words in the serif face, one row of six on paper and where the
+   block is wide enough, two rows of three where it is not, and three rows of two with the number above them on a phone. */
+.codeLines {
+  max-width: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+  container: code / inline-size;
+}
+
+.codeLine {
+  display: grid;
+  grid-template-columns: 2rem repeat(6, minmax(0, 1fr));
+  gap: 0 var(--space-2);
+  align-items: baseline;
+  padding: var(--space-1) 0;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+}
+
+.codeNumber {
+  font-family: var(--font);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.codeWord {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media screen {
+  @container code (width < 44rem) {
+    .codeLine {
+      grid-template-columns: 2rem repeat(3, minmax(0, 1fr));
+    }
+
+    .codeNumber {
+      grid-row: span 2;
+    }
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .codeLine {
+    /* Two words across, and one when a word would have under 5.5 rem: 320 wide with large text. Never three: a column is at least 42 percent. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(5.5rem, 42%)), 1fr));
+  }
+
+  .codeNumber {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
 .checklist {
   margin: var(--space-3) 0;
   padding: 0;
@@ -213,6 +271,26 @@
   width: 5mm;
   height: 5mm;
   border: var(--edge) solid var(--ink);
+}
+
+/* The printed credit route (ticket 57). Its section headings already name each table, so a table's caption stays for assistive
+   technology and is not drawn twice. A checklist item of the parts of a report runs to several lines, so its box sits by the
+   first line, not the middle. */
+.route .caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.route .item {
+  align-items: flex-start;
+}
+
+.route .box {
+  margin-top: calc((1lh - 5mm) / 2);
 }
 
 /* The calendar: one cell a day, Sunday first, with a line to write the real figure. A short day is a heavy border,
@@ -418,6 +496,25 @@
     padding: 2mm;
   }
 
+  /* The section of the resume code (the class is on the section for these rules only) and its words take a little less height
+     on paper: Dana's sheet with the code ticked then prints on the same 4 pages as without it. */
+  .codeLines {
+    margin: 1mm 0;
+  }
+
+  .codeLine {
+    padding: 0.5mm 0;
+    line-height: 1.3;
+  }
+
+  .codeSection .heading {
+    margin: 1mm 0;
+  }
+
+  .codeSection .paragraph {
+    margin: 1mm 0;
+  }
+
   .strip {
     border-width: 0 0 1px;
   }
@@ -502,6 +599,30 @@
 
   .fields {
     break-inside: avoid;
+  }
+
+  /* The printed credit route fits one page, two for the report route: closer paragraphs and blank rows that are still
+     tall enough to write in. */
+  .route .paragraph,
+  .route .writeIn,
+  .route .checklist {
+    margin: 1mm 0;
+  }
+
+  .route .section {
+    margin-bottom: 3mm;
+  }
+
+  .route .table td {
+    padding: 0.5mm 2mm;
+  }
+
+  .route .blank {
+    min-height: 6mm;
+  }
+
+  .route .ruled {
+    min-height: 6.5mm;
   }
 
   .values {

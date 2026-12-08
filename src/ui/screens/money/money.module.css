@@ -115,6 +115,21 @@
   display: block;
 }
 
+/* The expected pay the figures count, said once under the calendar. */
+.payNote {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--green);
+  background: var(--card-tint);
+}
+
+.payNote .caveatLine + .caveatLine {
+  margin-top: var(--space-1);
+  padding-left: 0;
+  border-left: 0;
+  font-weight: 400;
+}
+
 /* The look of the redesign mockup (ticket 55), on screen only. The calendar's day cards print as they are drawn: a
    browser print of the picture is not one of the product's printed pages (ticket 56, decision 6). */
 @media screen {

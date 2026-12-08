@@ -10,6 +10,7 @@ export type SheetKind =
   | 'timingRequest'
   | 'hardshipRequest'
   | 'cardGuide'
+  | 'creditRoute'
 
 /** One value on a sheet. Plain text only, never markup.
  *  money: a figure from the domain's formatMoney, with the lines that name what it leaves out.
@@ -51,6 +52,8 @@ export type Block =
   | { kind: 'checklist'; items: string[] }
   /** An official page, printed with its address written out. */
   | { kind: 'source'; label: string; url: string }
+  /** The words of a resume code, one array of words for each numbered line (ticket 60). */
+  | { kind: 'code'; lines: string[][] }
 
 export type SheetSection = {
   id: string

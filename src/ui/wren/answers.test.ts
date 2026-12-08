@@ -1,0 +1,211 @@
+// Unit suite answers: rows AN1 to AN4 and AN7 of ticket 58, and ST1, ST2, ST4 to ST7 over the written answers. Row AN8 (the
+// strings are exactly the ticket's tables) is in scripts/wren-words-pin.test.ts, which may read the ticket's file.
+import { describe, expect, test } from 'vite-plus/test'
+import { name } from '../../../app.config'
+import { findBannedPhrases } from '../../packages/content/banned-phrases'
+import { SCREEN_IDS } from '../shell/screen-ids'
+import { chipsOf, ENTRIES, entryById, pointedScreens, suggestedFor, targetFor, type Entry } from './answers'
+import { guardFor } from './match'
+import { targetOnScreen, type WrenScreen } from './targets'
+
+const SCREENS: readonly WrenScreen[] = [...SCREEN_IDS, 'about']
+
+/** Every sentence an entry shows: its chip, its lines and its spotlight line. */
+const shown = (entry: Entry): string[] => [
+  entry.chip,
+  ...entry.answer,
+  ...(entry.callout === null ? [] : [entry.callout]),
+]
+
+describe('the written answers', () => {
+  test('AN2 the ids are W01 to W58, once each', () => {
+    const ids = ENTRIES.map((entry) => entry.id)
+    expect(ids).toEqual(Array.from({ length: 58 }, (_, at) => `W${String(at + 1).padStart(2, '0')}`))
+  })
+  test('AN1 every entry is for registry ids or any, and every target is in the list and on a screen the entry lists', () => {
+    for (const entry of ENTRIES) {
+      if (entry.screens !== 'any') {
+        expect(entry.screens.length, entry.id).toBeGreaterThan(0)
+        for (const screen of entry.screens) expect(SCREENS, entry.id).toContain(screen)
+      }
+      const { target } = entry
+      if (target === null) continue
+      if (typeof target === 'string') {
+        if (entry.screens === 'any') expect(targetOnScreen(target, 'start'), entry.id).toBe(true)
+        else
+          expect(
+            entry.screens.some((screen) => targetOnScreen(target, screen)),
+            entry.id,
+          ).toBe(true)
+      } else {
+        for (const [screen, id] of Object.entries(target)) {
+          expect(entry.screens === 'any' ? [] : entry.screens, `${entry.id} ${screen}`).toContain(screen)
+          const named = SCREENS.find((known) => known === screen)
+          expect(named, `${entry.id} ${screen}`).toBeDefined()
+          expect(named !== undefined && targetOnScreen(id, named), `${entry.id} ${id}`).toBe(true)
+        }
+      }
+    }
+  })
+  test('AN3 one to three lines of at most 200 characters, a chip of at most 60 and a callout of at most 50', () => {
+    for (const entry of ENTRIES) {
+      expect(entry.answer.length, entry.id).toBeGreaterThanOrEqual(1)
+      expect(entry.answer.length, entry.id).toBeLessThanOrEqual(3)
+      for (const line of entry.answer) expect(line.length, entry.id).toBeLessThanOrEqual(200)
+      expect(entry.chip.length, entry.id).toBeLessThanOrEqual(60)
+      expect(entry.callout?.length ?? 0, entry.id).toBeLessThanOrEqual(50)
+      expect(entry.callout === null, `${entry.id} callout and target agree`).toBe(entry.target === null)
+    }
+  })
+  test('AN4 each screen has four suggested questions, as the table says', () => {
+    const table: Record<string, string[]> = {
+      start: ['W06', 'W07', 'W08', 'W02'],
+      guided: ['W11', 'W12', 'W14', 'W15'],
+      enter: ['W18', 'W14', 'W23', 'W22'],
+      picture: ['W26', 'W28', 'W30', 'W34'],
+      update: ['W39', 'W40', 'W14', 'W02'],
+      record: ['W41', 'W42', 'W02', 'W03'],
+      request: ['W43', 'W44', 'W02', 'W05'],
+      'week-sheet': ['W45', 'W46', 'W47', 'W02'],
+      sheet: ['W48', 'W46', 'W47', 'W02'],
+      copy: ['W49', 'W47', 'W02', 'W05'],
+      continue: ['W50', 'W51', 'W47', 'W02'],
+      clear: ['W52', 'W02', 'W47', 'W05'],
+      examples: ['W09', 'W02', 'W06', 'W05'],
+      routes: ['W53', 'W54', 'W56', 'W02'],
+      food: ['W55', 'W54', 'W56', 'W02'],
+      about: ['W57', 'W58', 'W02', 'W01'],
+    }
+    for (const screen of SCREENS) {
+      const chips = suggestedFor(screen)
+      expect(chips, screen).toHaveLength(4)
+      expect(chips, screen).toEqual(table[screen] ?? ['W02', 'W03', 'W05', 'W01'])
+      for (const id of chips) {
+        const entry = entryById(id)
+        expect(entry, id).toBeDefined()
+      }
+      for (const id of chipsOf(screen)) expect(entryById(id), id).toBeDefined()
+    }
+  })
+  test('AN4 a screen with no entries of its own is filled from the any entries', () => {
+    expect(suggestedFor('credit')).toEqual(['W02', 'W03', 'W05', 'W01'])
+  })
+  test('a target is read for the screen asked, from a map, a single id or none', () => {
+    const w13 = entryById('W13')
+    const w46 = entryById('W46')
+    const w02 = entryById('W02')
+    expect(w13 && targetFor(w13, 'enter')).toBe('enter-day1')
+    expect(w13 && targetFor(w13, 'guided')).toBe('guided-day1')
+    expect(w13 && targetFor(w13, 'picture')).toBeNull()
+    expect(w46 && targetFor(w46, 'sheet')).toBe('sheet-print')
+    expect(w46 && targetFor(w46, 'enter')).toBeNull()
+    expect(w02 && targetFor(w02, 'picture')).toBe('foot-saved')
+    expect(w13 && pointedScreens(w13)).toEqual(['guided', 'enter'])
+  })
+})
+
+/** The labels the site shows that an answer may name. A label an answer names must be in the entry's `names`, unless it is
+ *  on another screen or on the paper, and then it is listed here with that entry. */
+const LABELS = [
+  'Skip to entering my money',
+  'Change my money and costs',
+  'My week sheet',
+  'Week sheet',
+  'Print this sheet',
+  'Start food assistance',
+  'Update from today',
+  'Record what happened',
+  'Show as a list',
+  'Choose records to print on My week sheet',
+  'Extend my plan',
+  'Add a cost',
+  "I'm not sure",
+  "I don't know",
+  'Usable total',
+  'Card access',
+  'Can be paid by',
+  'Cash only',
+  'Card only',
+  'Cash or card',
+  'Bank only',
+  'Needs a bank or another way',
+  'Back at $0 or above',
+  'Pay expected',
+  'Prepare my request',
+  'Food',
+  'Try a fictional example',
+  'Continue my work',
+  'To continue on the website',
+  'New value',
+  'Check line',
+  'Day 1',
+]
+const ELSEWHERE: Record<string, string[]> = {
+  W13: ['Change my money and costs'],
+  W45: ['Continue my work'],
+  W47: ['Continue my work'],
+  W50: ['To continue on the website'],
+  W51: ['New value', 'Check line'],
+}
+
+describe('the labels an answer names', () => {
+  test('AN7 every label a line names is listed in names, or is on another screen or on the paper', () => {
+    for (const entry of ENTRIES) {
+      const text = entry.answer.join(' ')
+      for (const label of LABELS) {
+        if (!text.includes(label)) continue
+        const listed = entry.names.some((held) => held.includes(label) || label.includes(held))
+        expect(listed || (ELSEWHERE[entry.id] ?? []).includes(label), `${entry.id} names ${label}`).toBe(true)
+      }
+    }
+  })
+  test('AN7 every listed name is in the entry text', () => {
+    for (const entry of ENTRIES) {
+      const text = [...shown(entry)].join(' ')
+      // W33 lists the key's label, Back at $0 or above, which ST2 keeps out of an answer for its dollar sign; ST3 in
+      // e2e/wren.spec.ts finds it on the page instead.
+      for (const label of entry.names) {
+        if (entry.id === 'W33' && label === 'Back at $0 or above') continue
+        expect(text, `${entry.id} lists ${label}`).toContain(label)
+      }
+    }
+  })
+})
+
+describe('the words of the answers', () => {
+  const all = ENTRIES.flatMap((entry) => shown(entry).map((text, at) => ({ id: `${entry.id}.${at}`, text, entry })))
+  test('ST1 the banned-phrase guard finds nothing in any chip, line or spotlight line', () => {
+    for (const { id, text } of all) expect(findBannedPhrases(text), id).toEqual([])
+  })
+  test('ST2 no string holds a dollar sign or a digit other than the 1 of Day 1, 180 and 14', () => {
+    for (const { id, text } of all) {
+      expect(text, id).not.toContain('$')
+      expect(text.replaceAll('Day 1', '').replaceAll('180', '').replaceAll('14', ''), id).not.toMatch(/\d/)
+    }
+  })
+  test('ST4 the working name is in no string', () => {
+    for (const { id, text } of all) expect(text.toLowerCase(), id).not.toContain(name.toLowerCase())
+  })
+  test('ST5 no string holds a phone-shaped number, a web address, or the words fee, fees or deadline', () => {
+    for (const { id, text } of all) {
+      expect(text, id).not.toMatch(/\d{3}[-. )]*\d{3,4}/)
+      expect(text.toLowerCase(), id).not.toMatch(/http|www\.|\bfees?\b|\bdeadline\b/)
+    }
+  })
+  test('ST6 no string says a person qualifies, is eligible, is approved, is safe, owes, or should pay or acknowledge', () => {
+    const patterns = /qualif|eligib|approv|\bowe|must pay|should pay|acknowledge|\bsafe\b/i
+    const allowed = ['W15', 'W56']
+    for (const { id, text, entry } of all) {
+      if (allowed.includes(entry.id)) continue
+      expect(text, id).not.toMatch(patterns)
+    }
+    expect(entryById('W15')?.answer.join(' ')).toContain('does not say you owe it')
+    expect(entryById('W56')?.answer.join(' ')).toBe('The agency decides eligibility and timing. This site does not.')
+  })
+  test('ST7 no string says the app', () => {
+    for (const { id, text } of all) expect(text.toLowerCase(), id).not.toMatch(/\bthe app\b|\bthis app\b/)
+  })
+  test('OG8 no chip holds a word the guard answers, so a chip is never refused', () => {
+    for (const entry of ENTRIES) expect(guardFor(entry.chip), entry.id).toBeNull()
+  })
+})

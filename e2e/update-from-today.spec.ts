@@ -699,14 +699,14 @@ test('V14 a day outside the plan: before the last count, after the end, and 21 d
 test('V15 the pay step is shown, with the recorded pay words, and changes no figure', async ({ page, a11y }) => {
   a11y.notApplicable('V15 repeats the screens that V1 checks')
   const step =
-    'A next step: ask my employer how I will be paid and the first day I can use the money. Expected pay is not counted until it is in a balance I type here.'
+    'A next step: ask my employer how I will be paid and the first day I can use the money. A pay from before the day I count again is not added again. If a pay did not come, choose Change my costs, then under Pay I expect choose Remove expected pay or change its day.'
   await loadDana(page, '2026-12-07')
   await press(page, 'Update from today')
   await expect(page.getByRole('heading', { name: 'Before my pay arrives', exact: true })).toBeVisible()
   await expect(page.getByText(step, { exact: true })).toBeVisible()
   await expect(
     page.getByText(
-      "Expected pay, not counted: Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
+      "Expected pay: Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
       { exact: true },
     ),
   ).toBeVisible()
@@ -826,6 +826,8 @@ async function printAfterUpdate(page: Page): Promise<{ plain: number | null; agr
   await expect(
     boxes.getByRole('checkbox', { name: 'Facts for an official application (money on hand, not income)', exact: true }),
   ).not.toBeChecked()
+  // Ticket 60: a session with a request starts with the code box unticked, so the cap holds for the sheet as it starts.
+  await expect(boxes.getByRole('checkbox', { name: 'Code to continue later', exact: true })).not.toBeChecked()
   const agreed = await writeSheet(page, 'artifacts/update-from-today/v19-agreed.pdf')
   await expectCountedSheet(page)
   if (agreed !== null) expect(agreed.pages.join(' ')).toContain(squash(`Counted on${DAY_7}`))

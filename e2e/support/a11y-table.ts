@@ -5,7 +5,7 @@ import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
 
 /** The closed list of screen ids, read from the shell, with the three that are not in it. About and limits is a dialog of the
  *  frame and not a screen (ticket 56, stage D), but it has its own states, so it keeps its row. */
-export const SCREENS: string[] = [...SCREEN_IDS, 'about', 'error-screen', 'fallback']
+export const SCREENS: string[] = [...SCREEN_IDS, 'about', 'landing', 'error-screen', 'fallback']
 /** The States section of DESIGN.md. */
 export const STATES = [
   'empty',
@@ -19,6 +19,29 @@ export const STATES = [
   'after-print',
   'outside-link',
 ] as const
+
+/** Wren's own states (ticket 58): the dock at rest, the panel open, an answer with its button, and the spotlight. They are
+ *  checked on every screen Wren is on and in the About dialog (stage C), and each is a label `<screen>/<state>`. The two credit
+ *  screens join them in stage F. */
+export const WREN_SCREENS = [
+  'start',
+  'guided',
+  'enter',
+  'picture',
+  'update',
+  'record',
+  'request',
+  'week-sheet',
+  'sheet',
+  'copy',
+  'continue',
+  'clear',
+  'examples',
+  'routes',
+  'food',
+  'about',
+] as const
+export const WREN_STATES = ['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'] as const
 
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p'] as const
 const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
@@ -55,7 +78,8 @@ const ROWS: Record<string, string> = {
   request: 'v v v c v v v h e f',
   'card-bill': 'm m m c m m m m e m',
   routes: 'v v b c a v d m e f',
-  food: 'v v b c a v v h e v',
+  // Ticket 61, stage 3a, D2: the ZIP error moves focus to the ZIP box, so food/error is a state of its own, visited by audit-defects.spec.ts.
+  food: 'v v b c v v v h e v',
   record: 'v v v c v v d h e f',
   'week-sheet': 'g v v v v v d d v f',
   sheet: 'v v v p a v v m v f',
@@ -68,6 +92,12 @@ const ROWS: Record<string, string> = {
   about: 'v v b c a v d d e f',
   examples: 'v v b c a v d d e f',
   guided: 'v v v v v n d d e f',
+  // The credit section (ticket 57) has no field, no figure and no stored answer. The question shows no outside link; a route's
+  // step with a link box is its outside-link state. A withdrawn route is proved at the package level (CV7).
+  credit: 'v a b c a v d h e f',
+  'credit-route': 'v a b c a v v h e v',
+  // The opening page (ticket 59) is in front of Start at every load: no field, no figure, no work held, one state.
+  landing: 'v a b c a n d d e f',
   'error-screen': 'k v b c v v d d e f',
   fallback: 'j j j j j j j j j v',
 }

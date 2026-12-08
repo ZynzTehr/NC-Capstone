@@ -64,10 +64,64 @@
   border-color: var(--ink);
 }
 
-/* A short day that is also a pay day holds the chip "Pay expected, not counted" in full under its figure and the word
-   short, so its row is taller than a card of 98 pixels; the other days of the row stretch with it. */
-.tall {
-  height: 8.5rem;
+/* A day whose contents are more than a card of 98 pixels holds (two lines of costs and the word short, the Pay chip in full,
+   the first short day's double border) is taller, by half a rem a step. cell-height.ts adds up the contents and picks the
+   step, so a figure is inside its box at every width; the other days of the row stretch with it. A phone has its own
+   heights below, which come later and win. */
+.grow1 {
+  height: calc(6.125rem + 0.5rem);
+}
+
+.grow2 {
+  height: calc(6.125rem + 1rem);
+}
+
+.grow3 {
+  height: calc(6.125rem + 1.5rem);
+}
+
+.grow4 {
+  height: calc(6.125rem + 2rem);
+}
+
+.grow5 {
+  height: calc(6.125rem + 2.5rem);
+}
+
+.grow6 {
+  height: calc(6.125rem + 3rem);
+}
+
+.grow7 {
+  height: calc(6.125rem + 3.5rem);
+}
+
+.grow8 {
+  height: calc(6.125rem + 4rem);
+}
+
+.grow9 {
+  height: calc(6.125rem + 4.5rem);
+}
+
+.grow10 {
+  height: calc(6.125rem + 5rem);
+}
+
+.grow11 {
+  height: calc(6.125rem + 5.5rem);
+}
+
+.grow12 {
+  height: calc(6.125rem + 6rem);
+}
+
+.grow13 {
+  height: calc(6.125rem + 6.5rem);
+}
+
+.grow14 {
+  height: calc(6.125rem + 7rem);
 }
 
 /* A day outside the plan: no card, no edge, a faint date. */
@@ -85,7 +139,7 @@
   background: transparent;
 }
 
-/* Back on track if my income arrives: the date number is circled in the back-on-track colour, as in the mockup. The key and the
+/* The circle (the day the counted pay brings the money back to $0 or above): the date number is circled in the circle colour, as in the mockup. The key and the
    cell's name say the same in words. */
 .hasRing .date {
   display: inline-block;
@@ -228,6 +282,48 @@
   letter-spacing: 0.02em;
 }
 
+/* The bar under every day whose figure counts the expected pay, joined from one day to the next. */
+.paidBar::after {
+  content: '';
+  position: absolute;
+  right: calc(-1 * var(--bw));
+  bottom: calc(-1 * var(--bw));
+  left: calc(-1 * var(--bw));
+  height: 6px;
+  border-radius: 0 0 4px 4px;
+  background: var(--green);
+  pointer-events: none;
+}
+
+/* The two words under a later day's figure, so the bar is not the only thing that says it. */
+.withPay {
+  width: 100%;
+  margin-top: auto;
+  color: var(--green);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* On a short day the words read in Ink: the bar's colour is 4.42 to 1 on the hatch line, below the 4.5 to 1 text needs (CP24). */
+.short .withPay {
+  color: var(--ink);
+}
+
+/* On the last plan day the bar sits above the Plan ends bar, not under it. */
+.paidBar.planEnd::after {
+  bottom: calc(20px - var(--bw));
+  border-radius: 0;
+}
+
+/* A day that counts pay keeps the dashed border of a pay day and a deep one in the circle colour. A short day keeps its Ink
+   border, as T9 says: the hatch and the word short are its marks, and the bar says it counts pay. */
+.paid:not(.short) {
+  border-color: var(--green);
+}
+
 /* Pay expected, not counted: a chip at the foot of the card. */
 .tag {
   width: 100%;
@@ -250,6 +346,18 @@
   display: none;
 }
 
+/* The chip of a counted pay, "Counted", is one long word: in a card under 44 pixels inside (a phone) it reads "Pay", as a short
+   day's chip does, and the cell's name says the rest. */
+@container (max-width: 2.75rem) {
+  .tagCounted .tagShort {
+    display: none;
+  }
+
+  .tagCounted .tagTiny {
+    display: inline;
+  }
+}
+
 /* A card narrower than 76 pixels inside (every card from 64em to about 1230 pixels, and from 641 pixels to about 770) cannot
    hold the chip in full or "Day 1" beside "Dec 1": the chip reads "Pay, not counted", as on a phone, and the day's number
    is left out. Both are in the cell's name. */
@@ -262,8 +370,24 @@
     display: inline;
   }
 
+  /* A narrow card keeps the bar and the cell's name; the two words do not fit. */
+  .withPay {
+    display: none;
+  }
+
   .dayNumber {
     display: none;
+  }
+}
+
+/* The first short day's double border leaves a card of about 68 pixels (from 641 pixels to about 770) 44 pixels of room, less
+   than "−$20" needs beside the figure's own 4 pixel margin and 2 pixel padding, so a figure of two digits wrapped under its
+   minus sign. The figure takes that margin and padding as room. A phone's figure has none to give up, so it is unchanged. */
+@container (max-width: 4.75rem) {
+  .firstShort .middle {
+    margin-left: 0;
+    padding-right: 0;
+    padding-left: 0;
   }
 }
 
@@ -303,6 +427,27 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A day that lists more costs than fit shows one count line, "3 costs −$60" or "3 costs" when an amount is not known, in
+   place of the names. The count and the total are two parts so that a narrow cell wraps between them and never cuts either;
+   the total is a figure and is never cut. Two costs show both names on a wide cell and the count line on a phone, so the
+   phone's copy waits here until the phone rules switch it on. */
+.countText {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.countName,
+.countAmount {
+  flex: none;
+}
+
+.phoneCount {
+  display: none;
 }
 
 /* The line between the label and the figure. */
@@ -423,6 +568,20 @@
 
 .swatch.pay {
   border-style: dashed;
+}
+
+.swatch.payCounted {
+  border-style: dashed;
+  border-color: var(--green);
+}
+
+.swatch.includesPay {
+  height: 0;
+  margin-top: 3px;
+  border: 0;
+  border-top: 6px solid var(--green);
+  border-radius: 0;
+  background: none;
 }
 
 .swatch.backOnTrack {
@@ -555,6 +714,12 @@
   text-align: right;
 }
 
+.summaryCredit dt,
+.summaryCredit dd {
+  color: var(--green);
+  font-weight: 700;
+}
+
 .summaryFigure {
   font-family: var(--serif);
   font-size: 1.25rem;
@@ -662,8 +827,12 @@
     border-radius: 6px;
   }
 
-  /* A short day that is also a pay day holds a line more than a card of 56 pixels can, so its row is 88 pixels tall; the
-     other days of the row stretch with it. */
+  /* A pay day holds the chip under its figure, which a card of 56 pixels cannot, so its row is 68 pixels tall; a short day that
+     is also a pay day holds a line more, so its row is 88 pixels tall. The other days of the row stretch with it. */
+  .pay {
+    height: 4.25rem;
+  }
+
   .tall {
     height: 5.5rem;
   }
@@ -730,6 +899,47 @@
     font-size: 0.5625rem;
     line-height: 1.1;
     text-align: center;
+  }
+
+  /* On a phone two costs and more are the count line, centred, and the cell is taller by the line it wraps to, as a pay day
+     that is short is, so the day's figure stays inside its box. */
+  .wideNames {
+    display: none;
+  }
+
+  .phoneCount {
+    display: block;
+  }
+
+  .countText {
+    justify-content: center;
+    column-gap: 0.2em;
+  }
+
+  .crowded {
+    height: 4.5rem;
+  }
+
+  /* One cost is one line, which a short day or a pay day on a phone still needs a little more room for. */
+  .oneCost.pay,
+  .oneCost.short {
+    height: 5rem;
+  }
+
+  .oneCost.tall {
+    height: 5.5rem;
+  }
+
+  .crowded.pay {
+    height: 5.75rem;
+  }
+
+  .crowded.short {
+    height: 5.5rem;
+  }
+
+  .crowded.tall {
+    height: 6.5rem;
   }
 
   .rule {
@@ -808,6 +1018,11 @@
     display: none;
   }
 
+  .paidBar.planEnd::after {
+    bottom: calc(-1 * var(--bw));
+    border-radius: 0 0 4px 4px;
+  }
+
   /* The loop spills as far as it does on a wide screen, so that it clears the letters of a figure in 13 pixel type; on
      the back-on-track day the figure sits a little lower, so that it also clears the ring round the date. */
   .hasRing .middle {
@@ -868,19 +1083,35 @@
   }
 }
 
-/* The days ink in when a month's grid first appears, one plan day after another 14 milliseconds apart from Day 1, and the
-   ring then draws itself round the first short day over 0.4 seconds, as in the mockup. Days outside the plan do not
-   animate. Only on screen and only when the person has not asked for less motion. A grid that stays on the page does not
-   ink in again: choosing a day or showing the list changes no animation. */
+/* At Full the days ink in when a month's grid first appears, one plan day after another 14 milliseconds apart from Day 1,
+   and the ring then draws itself round the first short day over 0.4 seconds, as in the mockup. Days outside the plan do
+   not animate. At Light the whole grid fades in once over 150 milliseconds and the ring appears with it. At Still nothing
+   moves. Only on screen, only when the device has not asked for less motion, and only under the level the Motion setting
+   chose (ticket 62, decision 9). A grid that stays on the page does not move again: choosing a day or showing the list
+   changes no animation. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .table[data-month-grid] .day {
+  :root[data-motion='full'] .table[data-month-grid] .day {
     animation: ink-in 0.15s ease-out both;
     animation-delay: calc(var(--i, 0) * 14ms);
   }
 
-  .ringPath {
+  :root[data-motion='full'] .ringPath {
     stroke-dasharray: 1;
-    animation: ring-draw 0.4s ease-out both;
+    animation: ring-draw var(--motion-slow) ease-out both;
+  }
+
+  :root[data-motion='light'] .table[data-month-grid] {
+    animation: grid-fade 150ms ease-out both;
+  }
+}
+
+@keyframes grid-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }
 

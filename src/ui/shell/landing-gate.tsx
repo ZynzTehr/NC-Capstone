@@ -1,0 +1,125 @@
+// src/ui/shell/landing-gate.tsx
+// The gate of the opening page (ticket 59). It is in the first load and draws the dark plate, the brand chip, "Skip to the
+// app" and the Motion button at once; the page itself is a lazy chunk that arrives after. The app is mounted under it,
+// inert, so Start is ready when the page ends. The page is not a screen: it adds nothing to Back, changes no address, and holds no field and no work.
+import {
+  Component,
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useReducer,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+import { MotionDialog } from '../motion/motion-dialog'
+import { useMotionLevel } from '../motion/motion-provider'
+import { footLabel } from '../motion/motion-words'
+import { BRAND_NAME, OPEN_LABEL, SKIP_LABEL, WELCOME_TITLE } from '../landing/landing-words'
+import styles from './landing-gate.module.css'
+import { gateState } from './landing-gate-state'
+import { useModalDialog } from './modal-dialog'
+
+const Landing = lazy(() => import('../landing/landing'))
+
+const OpenContext = createContext(false)
+
+/** True until the opening page ends. The helper reads it and draws nothing while it is true. */
+export function useLandingOpen(): boolean {
+  return useContext(OpenContext)
+}
+
+/** A page that fails to load or to draw ends itself, and the person sees the app. No error is shown. */
+class Failsafe extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+  override componentDidCatch(): void {
+    this.props.onFail()
+  }
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+/** The mark beside the name, as the frame draws it. */
+function Logo(): ReactElement {
+  return (
+    <svg className={styles.logo} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect className={styles.logoSheet} x="5" y="3" width="22" height="26" rx="3" />
+      <path className={styles.logoLines} d="M10 11h12M10 16h12M10 21h7" />
+    </svg>
+  )
+}
+
+export function LandingGate(props: { children: ReactNode }): ReactElement {
+  const [state, send] = useReducer(gateState, 'open')
+  const [late, setLate] = useState(false)
+  const motion = useModalDialog()
+  const { level } = useMotionLevel()
+  const open = state === 'open'
+  const skip = useCallback(() => send('skip'), [])
+  const finish = useCallback(() => send('finish'), [])
+  const failed = useCallback(() => send('chunk-failed'), [])
+
+  // The shell sets the title only when its own title changes, so the gate saves it, writes the welcome title, and puts the
+  // saved one back when the page ends.
+  useEffect(() => {
+    if (!open) return undefined
+    const saved = document.title
+    document.title = WELCOME_TITLE
+    return () => {
+      document.title = saved
+    }
+  }, [open])
+
+  // When the page ends, the app starts at its top and Start's heading takes focus, as the shell does on a screen change.
+  useEffect(() => {
+    if (open) return
+    document.documentElement.scrollTop = 0
+    const heading = document.querySelector('main h1')
+    if (heading instanceof HTMLElement) heading.focus()
+  }, [open])
+
+  return (
+    <OpenContext value={open}>
+      <div
+        className={open ? styles.appLayer : undefined}
+        inert={open}
+        aria-hidden={open ? true : undefined}
+        data-app-layer={open ? '' : undefined}
+      >
+        {props.children}
+      </div>
+      {open ? (
+        <div className={styles.landing} data-landing-open="">
+          <div className={styles.brandRow} data-landing-brand="">
+            <span className={styles.brand}>
+              <Logo />
+              {BRAND_NAME}
+            </span>
+          </div>
+          <div className={styles.chrome} data-landing-chrome="">
+            <button type="button" className={`${styles.pill} ${late ? styles.skipOpen : ''}`} onClick={skip}>
+              {late ? OPEN_LABEL : SKIP_LABEL}
+              <span className={styles.arrow} aria-hidden="true" />
+            </button>
+            <button type="button" className={styles.pill} onClick={motion.show}>
+              {footLabel(level)}
+            </button>
+          </div>
+          <Failsafe onFail={failed}>
+            <Suspense fallback={null}>
+              <Landing onLate={setLate} onFinish={finish} />
+            </Suspense>
+          </Failsafe>
+          <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
+        </div>
+      ) : null}
+    </OpenContext>
+  )
+}

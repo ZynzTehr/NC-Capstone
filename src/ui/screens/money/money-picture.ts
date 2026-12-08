@@ -4,15 +4,24 @@ import { timingRequestWords } from '../../../packages/content/index'
 import {
   backOnTrackOf,
   backOnTrackWords,
+  bankCountedIn,
+  canBeCounted,
+  countsInFigures,
+  countedPayWords,
+  PAY_COUNTED_LABEL,
   calendarDays,
   calendarGrid,
   incomesOf,
+  livePay,
   incomeSourceWords,
   laterPaysLine,
   payMarks,
+  payWhatOf,
+  PAY_DID_NOT_COME,
   payReachDates,
   payments,
   payRepeatWords,
+  type Payment,
   repeatOf,
   sourceOf,
   gridMonths,
@@ -24,6 +33,8 @@ import {
   numberedDayLabel,
   formatDate,
   describeHowLong,
+  LOOK_AHEAD_DAYS,
+  addDays,
   ordinal,
   forecast,
   formatAmount,
@@ -36,8 +47,8 @@ import {
   timingStatusWords,
   toForecastInput,
   assignedWords,
-  danaExampleSession,
-  reneeExampleSession,
+  exampleSessions,
+  type ExampleId,
   bankAccountLine,
   bankLinesOf,
   cardAccessWords,
@@ -118,15 +129,24 @@ export type DayPanel = {
   debits: PanelDebit[]
   /** On a day expected pay is noted for, the lines of each income paid on it, with that payment's own days; else null. */
   pay: PayBlock[] | null
-  /** The what-if of the one back-on-track day: its money left with every counted payment due by it added once. Null on
-   *  every other day. It is a line beside the figures and never in them. `money` carries J21 when a payment with no
-   *  amount was left out. `added` is J24, present only when two or more payments were added. */
-  ifIncome: { label: string; money: MoneyText; added?: string } | null
+  /** For each block of `pay`, whether the figures count that payment. Empty when `pay` is null. */
+  payCounts: boolean[]
+  /** What the day adds, '+$150', with its label, on a day that counts pay; else null. */
+  payCredit: { label: string; text: string } | null
+  /** The sentence that says this figure counts expected pay, with where to correct it, on a day that counts pay or follows
+   *  one; else null. */
+  payNote: string | null
+  /** The day's figure counts expected pay. */
+  includesPay: boolean
+  /** The tag over the pay lines: counted or not counted. Null when no pay is marked on the day. */
+  payTag: string | null
+  /** On the one green-circle day, the sentence that says so; else null. */
+  ringNote: string | null
 }
 
 /** The three lines of a month shown as a summary, in the day panel's labels: the money at the start of the month's first
  *  drawn day, what the month's drawn days deduct (below zero), and the money at the end of its last drawn day. */
-export type MonthSummary = { available: MoneyText; debits: MoneyText; leftover: MoneyText }
+export type MonthSummary = { available: MoneyText; credits: string | null; debits: MoneyText; leftover: MoneyText }
 
 /** One calendar month of the drawn days. The first month, any month with a short day and any month that holds the
  *  pay-expected day or the back-on-track day always show as the full grid, and have no summary. Every other month shows as its summary, and opens into the same grid. */
@@ -228,6 +248,11 @@ export type MoneyPicture = {
   placeholderRange: string | null
   /** The calendar's legend, one line each, each starting with the dagger. */
   legend: string[]
+  /** Under the headline: the figures count the expected pay, from its day, and what the end of the plan is without it. Null
+   *  when no pay counts. */
+  headlinePayNote: string | null
+  /** The sentences under the calendar about the expected pay it counts and does not count, and where to correct it. */
+  payNote: string[]
   /** The calendar as one row a day, the list a screen reader gets and the person can ask for. */
   listDays: PictureFigure[]
   panels: DayPanel[]
@@ -255,6 +280,18 @@ const DANA_NOTE =
   'Fictional example, counted after a made-up $100 cash withdrawal with a $2 fee. This is not a fee schedule. Real fees depend on the actual card agreement.'
 const RENEE_NOTE =
   'Fictional example. It assumes the card minimum can be paid from cash with no added fee. A real issuer may not accept cash.'
+const EXAMPLE_NOTES: Record<ExampleId, string> = {
+  dana: DANA_NOTE,
+  renee: RENEE_NOTE,
+  alma: 'Fictional example. The made-up job pay is expected, and the figures from its day count it. The green circle marks the day it brings the money back to $0 or above. Real pay can come late, or be a different amount, or not come.',
+  tomas:
+    'Fictional example. Several made-up costs fall on the same day, so that day lists each one. The family contribution is one he chooses to make and could ask to split. Nothing here says anyone would agree.',
+  wendell:
+    'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure. The made-up pay by direct deposit is expected, and the figures from each pay day count it, because the checking account is counted. Real deposits can arrive on another day.',
+  noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
+  lena: 'Fictional example. A made-up $90 cash withdrawal with a $2 fee comes after the money was counted, so only the fee is lost. Cash can run short before the total does. This is not a fee schedule. Real fees depend on the actual card agreement.',
+  gus: 'Fictional example. Some answers are missing, so the figures say what they leave out. Entering the missing amounts fills them in.',
+}
 
 function dateText(plan: PlanWindow, value: DateValue): string {
   return value.kind === 'known' ? dayLabel(plan, value.date) : "I don't know"
@@ -271,16 +308,77 @@ function payHeadings(incomes: readonly IncomeExpectation[]): (string | null)[] {
   return distinctNames(incomes.map((income) => incomeSourceWords[sourceOf(income)]))
 }
 
+/** P12: whether the figures count an income, and when not, why. `paid` is the one payment a day panel names. A payment
+ *  counts only when its amount is known, it lands in a pocket, it has a day it can be used inside the days counted, and
+ *  that day is after the day the money was counted. A payment with no known day it can be used counts from its pay day,
+ *  and its line says so. */
+function inFigures(
+  income: IncomeExpectation,
+  input: ForecastInput,
+  paid: Payment | null = null,
+): { counted: boolean; line: string } {
+  const lead = 'In the figures: '
+  if (income.amount.kind !== 'known') return { counted: false, line: `${lead}not counted, the amount is not known` }
+  switch (income.method) {
+    case 'unknown':
+      return { counted: false, line: `${lead}not counted, how it will be paid is not known` }
+    case 'check':
+    case 'payCard':
+    case 'other':
+      return { counted: false, line: `${lead}not counted, it is paid by check, pay card or another way` }
+    case 'directDeposit':
+      if (!bankCountedIn(input)) return { counted: false, line: `${lead}not counted, no bank account is counted` }
+      break
+    case 'cash':
+      break
+  }
+  const first = input.window.start
+  const asOf = input.snapshot.asOf
+  const pastLimit = `${lead}not counted, it can be used only after the 180 days counted`
+  const list = payments(income, first)
+  if (list.length === 0) {
+    // No payment has a day inside the days counted: no day is known, or every date it has is outside them.
+    const dates = [income.expectedOn, income.usableOn].flatMap((value) => (value.kind === 'known' ? [value.date] : []))
+    if (dates.length === 0) return { counted: false, line: `${lead}not counted, the day it can be used is not known` }
+    return {
+      counted: false,
+      line: dates.some((date) => date > addDays(first, LOOK_AHEAD_DAYS - 1))
+        ? pastLimit
+        : `${lead}not counted, it is before the day I counted`,
+    }
+  }
+  const days = list.filter((pay) => canBeCounted(pay, first)).map((pay) => pay.day)
+  if (paid !== null ? !canBeCounted(paid, first) : days.length === 0) return { counted: false, line: pastLimit }
+  const day = paid?.day ?? days.find((date) => date > asOf) ?? days[days.length - 1] ?? asOf
+  if (day > asOf) {
+    const from = income.usableOn.kind === 'known' ? 'the day it can be used' : 'the day it is paid'
+    return { counted: true, line: `${lead}counted from ${from}` }
+  }
+  return {
+    counted: false,
+    line:
+      day === asOf
+        ? `${lead}not counted, it is on the day I counted`
+        : `${lead}not counted, it is before the day I counted`,
+  }
+}
+
 /** The lines of one income. An income paid once keeps the five lines of today. A repeating one names its first pay day
  *  and first usable day, how often and the amount of each payment (J17); `payment` gives the days of one payment in
  *  their place (J18). */
 function incomeLines(
   plan: PlanWindow,
   income: IncomeExpectation,
+  input: ForecastInput,
   payment: { payDay: string; usableDay: string | null } | null = null,
+  paid: Payment | null = null,
 ): string[] {
   const repeats = repeatOf(income)
-  const tail = [`How it is paid: ${payMethodWords[income.method]}`, `Confirmed: ${triWords[income.confirmed]}`]
+  const tail = [
+    `How it is paid: ${payMethodWords[income.method]}`,
+    `Confirmed: ${triWords[income.confirmed]}`,
+    inFigures(income, input, paid).line,
+  ]
   if (repeats === 'once') {
     return [
       `Expected on: ${dateText(plan, income.expectedOn)}`,
@@ -349,23 +447,17 @@ function sameValue(a: unknown, b: unknown): boolean {
 function notePart(session: Session): string | null {
   // Printing a sheet locks Day 1, which changes no figure, so the lock is not an edit.
   const unlocked: Session = { ...session, dayOneLocked: false, planLengthUnsure: false }
-  if (session.fictional === 'dana') return sameValue(unlocked, danaExampleSession) ? DANA_NOTE : null
-  if (session.fictional === 'renee') return sameValue(unlocked, reneeExampleSession) ? RENEE_NOTE : null
-  return null
+  if (session.fictional === null) return null
+  return sameValue(unlocked, exampleSessions[session.fictional]) ? EXAMPLE_NOTES[session.fictional] : null
 }
 
 /** The calendar's lines, then any line a day panel's money lines carry that the calendar's do not, each once. */
 function legendOf(calendarLines: string[], panels: DayPanel[], months: PictureMonth[]): string[] {
   const lines = [...calendarLines]
-  const summaries = months.flatMap((month) => (month.summary === null ? [] : Object.values(month.summary)))
-  const figures = [
-    ...panels.flatMap((panel) => [
-      panel.moneyAvailable,
-      panel.debitsTotal,
-      ...(panel.ifIncome === null ? [] : [panel.ifIncome.money]),
-    ]),
-    ...summaries,
-  ]
+  const summaries = months.flatMap((month) =>
+    month.summary === null ? [] : [month.summary.available, month.summary.debits, month.summary.leftover],
+  )
+  const figures = [...panels.flatMap((panel) => [panel.moneyAvailable, panel.debitsTotal]), ...summaries]
   for (const figure of figures) for (const line of figure.lines) if (!lines.includes(line)) lines.push(line)
   return lines.map((line) => `† ${line}`)
 }
@@ -380,14 +472,17 @@ export const NOT_ALL_CLEAR = 'Not an all-clear.'
 export const CALENDAR_HEADING = 'Money left at the end of each day'
 export const NO_COSTS_THIS_DAY = 'No costs this day.'
 export const PAY_EXPECTED_TAG = 'Pay expected, not counted'
+export const PAY_EXPECTED_COUNTED_TAG = 'Pay expected, counted'
 export const FIRST_SHORT_AFTER_PLAN = 'First short day after the plan'
 export const FIRST_SHORT_LABEL = 'First short day'
 
-function noShortFor(result: ForecastResult): string {
+function noShortFor(result: ForecastResult, restsOnPay: boolean): string {
   switch (result.endBalance.kind) {
     case 'complete':
     case 'none':
-      return 'No short day in this plan for the costs listed.'
+      return restsOnPay
+        ? 'No short day in this plan for the costs listed, if the pay I expect comes.'
+        : 'No short day in this plan for the costs listed.'
     case 'partial':
       // The same sentence opens a partial answer under "How long my money lasts". That answer's figure runs on past
       // the plan end, so either can show without the other.
@@ -512,27 +607,40 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   const pay: PayBlock[] =
     incomes.length === 0
       ? [{ heading: null, lines: [NO_PAY] }]
-      : incomes.map((income, index) => ({ heading: headings[index] ?? null, lines: incomeLines(plan, income) }))
-  /** The blocks of the incomes paid on a date, each with that payment's own days, or null when none is. */
-  const payOnDay = (date: string): PayBlock[] | null => {
-    const blocks = incomes.flatMap((income, index): PayBlock[] => {
-      const found = payments(income, input.window.start).find((payment) => payment.payDay === date)
-      if (found === undefined || found.payDay === null) return []
+      : incomes.map((income, index) => ({ heading: headings[index] ?? null, lines: incomeLines(plan, income, input) }))
+  /** The blocks of the incomes paid on a date, each with that payment's own days, and whether the figures count each
+   *  payment, or null when no income is paid on it. */
+  const payOnDay = (date: string): { blocks: PayBlock[]; counted: boolean[] } | null => {
+    const blocks: PayBlock[] = []
+    const counted: boolean[] = []
+    incomes.forEach((income, index) => {
+      const counts = countsInFigures(income, bankCountedIn(input))
+      const found = payments(income, input.window.start).find((payment) =>
+        counts ? payment.day === date : payment.payDay === date,
+      )
+      if (found === undefined || found.payDay === null) return
       const own = repeatOf(income) === 'once' ? null : { payDay: found.payDay, usableDay: found.usableDay }
-      return [{ heading: headings[index] ?? null, lines: incomeLines(plan, income, own) }]
+      blocks.push({ heading: headings[index] ?? null, lines: incomeLines(plan, income, input, own, found) })
+      counted.push(inFigures(income, input, found).counted)
     })
-    return blocks.length === 0 ? null : blocks
+    return blocks.length === 0 ? null : { blocks, counted }
   }
 
   const fore = howLong(input)
-  // The what-if mark. Under "I'm not sure" the days run on through the marked day. No figure reads the income.
+  // The green circle. Under "I'm not sure" the days run on through the marked day. The counted pay is already in the figures.
   const mark = backOnTrackOf(input, through, incomes)
   const markedOn = mark === null ? null : mark.date
   const reachOn = payReachDates(input, incomes)
   const daysList = calendarDays(input, through, markedOn, reachOn)
   const cashKnown = snapshot.cash.kind === 'known'
   // What the lead can say. No figure with no cash, or no cost and no short day, is "I can't tell yet."
-  let noShortLine = firstShort === null ? noShortFor(result) : null
+  let noShortLine =
+    firstShort === null
+      ? noShortFor(
+          result,
+          livePay(input).some((entry) => entry.on <= result.window.end),
+        )
+      : null
   let leadHelp: string | null = null
   let leadAction: LeadAction | null = null
   let placeholder: string | null = null
@@ -549,9 +657,9 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     placeholder = PLACEHOLDER_COST
     draw = false
   }
-  const payOn = payMarks(incomes, input.window.start)
+  const payOn = payMarks(incomes, input.window.start, bankCountedIn(input))
   const calendar = draw ? calendarGrid(input, payOn, label, through, markedOn, reachOn) : null
-  const how = describeHowLong(fore, plan, label, session.costs.length)
+  const how = describeHowLong(fore, plan, label, session.costs.length, livePay(input))
   // The lead's figure stops at the plan end. A first short day after it is told here, in the figure the count found.
   let firstShortAfterPlan: PictureFigure | null = null
   if (
@@ -565,16 +673,28 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       money: money(fore.outcome.projected),
     }
   }
-  const ifIncome = (): DayPanel['ifIncome'] => {
-    if (mark === null) return null
-    const figure = money(mark.whatIf)
-    // A payment with no amount is left out, and the figure says so (J21). The engine's own lines never name income.
-    const shown =
-      mark.amountNotKnown === true ? { ...figure, lines: [...figure.lines, backOnTrackWords.amountNotKnown] } : figure
-    const added = mark.added ?? 1
-    return added > 1
-      ? { label: backOnTrackWords.panelLabel, money: shown, added: backOnTrackWords.added(added) }
-      : { label: backOnTrackWords.panelLabel, money: shown }
+  const countedCells = calendar === null ? [] : calendar.weeks.flat().filter((cell) => cell.payCounted)
+  const firstCounted = countedCells[0]
+  const payNoteFor = (cell: GridCell): string | null => {
+    if (!cell.includesPay || firstCounted === undefined) return null
+    // What the panel counts is the payments on or before its own day, not every payment the calendar draws.
+    const upTo = payOn
+      .filter((paid) => paid.cents !== undefined && paid.date > snapshot.asOf && paid.date <= cell.date)
+      .toSorted((a, b) => (a.date < b.date ? -1 : 1))
+    const what = payWhatOf(upTo)
+    const note = cell.payCounted
+      ? countedPayWords.panelNoteDay(what)
+      : countedPayWords.panelNoteAfter(formatDate(firstCounted.date), what)
+    return `${note} ${PAY_DID_NOT_COME}`
+  }
+  // The note says what the end of the plan reads without the pay, so it shows only when counted pay falls on or before
+  // the plan end: a pay after it moves no figure of the plan.
+  let headlinePayNote: string | null = null
+  if (firstCounted !== undefined && firstCounted.date <= result.window.end) {
+    const { pay: _removed, ...withoutPay } = input
+    const bare = forecast(withoutPay)
+    const without = money(bare.endBalance)
+    headlinePayNote = `These figures count the pay I expect, from ${formatDate(firstCounted.date)}. Without that pay, ${at(planEnd)} reads ${without.figure}.`
   }
   const panels: DayPanel[] = []
   if (calendar !== null && daysList !== null) {
@@ -582,6 +702,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       if (cell.kind !== 'day' || cell.figure === null) continue
       const entry = daysList.find((d) => d.date === cell.date)
       if (entry === undefined) continue
+      const paying = cell.payExpected ? payOnDay(cell.date) : null
       panels.push({
         date: cell.date,
         heading: drawnAt(cell.date),
@@ -590,8 +711,13 @@ export function moneyPicture(session: Session): MoneyPicture | null {
         moneyLeft: cell.figure,
         noCosts: entry.debits.length === 0 && entry.fees.length === 0 ? NO_COSTS_THIS_DAY : null,
         debits: panelDebits(cell.date, entry.fees, entry.debits, input),
-        pay: cell.payExpected ? payOnDay(cell.date) : null,
-        ifIncome: cell.backOnTrack ? ifIncome() : null,
+        pay: paying?.blocks ?? null,
+        payCounts: paying?.counted ?? [],
+        payCredit: cell.payCounted && cell.payText !== null ? { label: PAY_COUNTED_LABEL, text: cell.payText } : null,
+        payNote: payNoteFor(cell),
+        includesPay: cell.includesPay,
+        payTag: !cell.payExpected ? null : cell.payCounted ? PAY_EXPECTED_COUNTED_TAG : PAY_EXPECTED_TAG,
+        ringNote: cell.backOnTrack ? backOnTrackWords.panelNote : null,
       })
     }
   }
@@ -617,10 +743,18 @@ export function moneyPicture(session: Session): MoneyPicture | null {
                 ? null
                 : {
                     available: money(total.available),
+                    credits: total.credits === 0 ? null : `+${formatAmount({ kind: 'known', cents: total.credits })}`,
                     debits: formatDebits(total.debits, label),
                     leftover: money(total.leftover),
                   },
-            laterPays: summarized && month.laterPays.length > 0 ? laterPaysLine(month.laterPays) : null,
+            laterPays: summarized
+              ? [
+                  month.laterPaysCounted.length > 0 ? laterPaysLine(month.laterPaysCounted, true) : null,
+                  month.laterPays.length > 0 ? laterPaysLine(month.laterPays) : null,
+                ]
+                  .filter((line) => line !== null)
+                  .join('. ') || null
+              : null,
           }
         })
   const usable = money(result.usableTotal)
@@ -678,6 +812,8 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     placeholder,
     placeholderRange: placeholder === null ? null : `${formatDate(result.window.start)} to ${formatDate(planEnd)}.`,
     legend: calendar === null ? [] : legendOf(calendar.legend, panels, months),
+    payNote: calendar === null ? [] : calendar.payNote,
+    headlinePayNote,
     listDays:
       calendar === null || daysList === null
         ? []

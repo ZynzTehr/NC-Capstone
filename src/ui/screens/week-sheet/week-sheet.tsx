@@ -25,6 +25,7 @@ import { buildSheet } from '../preview/build-sheet'
 import { printSheet } from '../preview/print-sheet'
 import { planWeeksNotice, sectionOptionsFor, startSectionsFor } from './section-options'
 import styles from './week-sheet.module.css'
+import { helpAttr } from '../../wren/targets'
 
 const FACT_OPTIONS: { value: ApplicationFact; label: string }[] = [
   { value: 'cash', label: 'Cash on hand' },
@@ -155,6 +156,7 @@ export function WeekSheetScreen(): ReactElement | null {
           <div className={`screen-only ${styles.side}`} data-sheet-controls="">
             <CheckList
               id={SECTIONS_ID}
+              help="sheet-sections"
               legend="What prints on my sheet"
               options={options}
               values={sections}
@@ -218,7 +220,12 @@ export function WeekSheetScreen(): ReactElement | null {
                 : error}
             </output>
             <div className={styles.actions}>
-              <button type="button" className={`${controls.primary} ${styles.print}`} onClick={print}>
+              <button
+                type="button"
+                className={`${controls.primary} ${styles.print}`}
+                onClick={print}
+                {...helpAttr('sheet-print')}
+              >
                 Print this sheet
               </button>
               <p className={styles.closing}>

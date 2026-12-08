@@ -2,19 +2,23 @@
 // The Continue my work screen. A person types the numbered values of a printed sheet, one box at a time. Nothing is
 // parsed, stored or loaded from a file, and nothing typed reaches the session until Rebuild my figures is pressed and
 // every check passes.
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import {
+  analyse,
   cardAccessWords,
   dayLabel,
   MAX_ACTIONS,
   MAX_INCOMES,
   planWindow,
+  replaceWord,
   type CardAccess,
+  type ExampleId,
   type PastOccurrence,
   type PlanWindow,
   type ReturnReplay,
   type ReturnValues,
   type Session,
+  type TypedWord,
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
@@ -47,6 +51,9 @@ import { ADD_PAY_ID, PaySection } from '../enter/pay-section'
 import { distinctNames } from '../../parts/distinct-names'
 import { ActionBlockView, OwedBlock, TimingBlockView, WithdrawalBlock } from './blocks'
 import { canContinue } from './can-continue'
+import { readCode } from './code-form'
+import { CODE_ERROR_ID, CODE_ID, CodePanel } from './code-panel'
+import { codeMessage, codeWords } from './code-words'
 import {
   changeCostRow,
   commandsFor,
@@ -82,7 +89,16 @@ type Shown = {
   replay: ReturnReplay
   questions: PastOccurrence[]
   answers: ReadonlyMap<AnswerKey, PastAnswerDraft>
+  /** The plan of the rebuilt values: from the boxes for a typed sheet, from the code's own dates for a code. */
+  plan: PlanWindow
+  /** True when the figures were rebuilt from a code, which has no boxes and no request notes. */
+  fromCode: boolean
+  /** The example the code says it holds, when it says so. */
+  fictional: ExampleId | null
 }
+
+/** A code has no request notes: the notes read the boxes' cost rows, which a code leaves empty. */
+const NO_NOTES: ReadonlyMap<string, string> = new Map()
 
 function Section(props: { id: string; heading: string; line?: string; children: ReactNode }): ReactElement {
   return (
@@ -124,6 +140,9 @@ function ContinueForm(): ReactElement {
   const [summary, setSummary] = useState('')
   const [openCost, setOpenCost] = useState<string[]>([])
   const [shown, setShown] = useState<Shown | null>(null)
+  // The words of "Use my code" live here only: never in the slot, the address, the title or storage.
+  const [codeText, setCodeText] = useState('')
+  const [codeProblem, setCodeProblem] = useState<string | null>(null)
   const [addErrors, setAddErrors] = useState<{ timing: boolean; owed: boolean }>({ timing: false, owed: false })
   const pendingFocus = useRef<string | null>(null)
 
@@ -266,9 +285,62 @@ function ContinueForm(): ReactElement {
     stored.current = last
     holder.write({ draft, stored: last })
     setErrors(new Map())
-    setShown({ values: built.values, replay: built.replay, questions: built.questions, answers })
+    setShown({
+      values: built.values,
+      replay: built.replay,
+      questions: built.questions,
+      answers,
+      plan: { start: built.values.planStart, lengthDays: built.values.planLength },
+      fromCode: false,
+      fictional: null,
+    })
     setSummary(continueWords.rebuilt)
     pendingFocus.current = RESULT_ID
+  }
+
+  // ---- the code
+  // Read once for each change of the words, not on every keystroke in a box below.
+  const analysis = useMemo(() => analyse(codeText), [codeText])
+  const changeCode = (next: string): void => {
+    setCodeText(next)
+    setCodeProblem(null)
+  }
+  const readTheCode = (): void => {
+    const found = readCode(analysis)
+    if (!found.ok) {
+      setCodeProblem(codeMessage(found.outcome))
+      pendingFocus.current = CODE_ERROR_ID
+      return
+    }
+    const { rebuilt, plan: codePlan, fictional } = found
+    // The same send as the boxes: a failed send clears the session and says so.
+    const last = send(commandsFor(rebuilt.replay.commands, rebuilt.questions, new Map(), fictional))
+    if (last === null) {
+      stored.current = null
+      holder.write({ draft, stored: null })
+      setShown(null)
+      setCodeProblem(continueWords.saveFailed)
+      pendingFocus.current = CODE_ERROR_ID
+      return
+    }
+    stored.current = last
+    holder.write({ draft, stored: last })
+    setCodeProblem(null)
+    setShown({
+      values: rebuilt.values,
+      replay: rebuilt.replay,
+      questions: rebuilt.questions,
+      answers: new Map(),
+      plan: codePlan,
+      fromCode: true,
+      fictional,
+    })
+    setSummary(codeWords.read47)
+    pendingFocus.current = RESULT_ID
+  }
+  const useSuggestion = (word: TypedWord, replacement: string): void => {
+    changeCode(replaceWord(codeText, word.start, word.end, replacement))
+    pendingFocus.current = CODE_ID
   }
   const showErrors = (list: FieldError[]): void => {
     setErrors(new Map(list.map((error) => [error.field, error.message])))
@@ -287,7 +359,7 @@ function ContinueForm(): ReactElement {
   const answer = (key: AnswerKey, given: PastAnswerDraft): void => {
     if (shown === null) return
     const answers = new Map(shown.answers).set(key, given)
-    const last = send(commandsFor(shown.replay.commands, shown.questions, answers))
+    const last = send(commandsFor(shown.replay.commands, shown.questions, answers, shown.fictional))
     if (last === null) {
       failSave()
       return
@@ -298,10 +370,10 @@ function ContinueForm(): ReactElement {
     setSummary(continueWords.updated)
   }
 
-  if (shown !== null && plan !== null) {
+  if (shown !== null) {
     const base = shown.replay.result.ok ? shown.replay.result.session : null
     const notes = new Map<string, string>()
-    if (base !== null) {
+    if (base !== null && !shown.fromCode) {
       for (const [costId, found] of questionsWithoutRequest(draft, base, shown.questions))
         notes.set(costId, continueWords.noRequestNote(found.line, found.label))
     }
@@ -311,12 +383,15 @@ function ContinueForm(): ReactElement {
         <ResultView
           session={session}
           rebuilt={base ?? session}
-          plan={plan}
+          plan={shown.plan}
           countedOn={shown.values.countedOn}
           questions={shown.questions}
           answers={shown.answers}
-          requestNotes={notes}
+          requestNotes={shown.fromCode ? NO_NOTES : notes}
           onAnswer={answer}
+          heading={shown.fromCode ? codeWords.resultHeading : continueWords.resultHeading}
+          prompt={shown.fromCode ? codeWords.prompt : continueWords.prompt}
+          note={shown.fromCode && shown.fictional !== null ? codeWords.fictional : undefined}
         />
         <output className={enter.summary}>{summary}</output>
         <button type="button" className={controls.primary} onClick={() => navigate('picture')}>
@@ -328,10 +403,10 @@ function ContinueForm(): ReactElement {
           onClick={() => {
             setShown(null)
             setSummary('')
-            pendingFocus.current = 'start'
+            pendingFocus.current = shown.fromCode ? CODE_ID : 'start'
           }}
         >
-          {continueWords.change}
+          {shown.fromCode ? codeWords.another : continueWords.change}
         </button>
       </>
     )
@@ -353,6 +428,18 @@ function ContinueForm(): ReactElement {
   return (
     <>
       <ScreenHeading>{continueWords.heading}</ScreenHeading>
+      <CodePanel
+        text={codeText}
+        analysis={analysis}
+        message={codeProblem}
+        onChange={changeCode}
+        onRead={readTheCode}
+        onClear={() => {
+          changeCode('')
+          pendingFocus.current = CODE_ID
+        }}
+        onSuggest={useSuggestion}
+      />
       <p>{continueWords.intro1}</p>
       <p>{continueWords.intro2}</p>
       <p>{continueWords.intro3}</p>

@@ -11,6 +11,7 @@ import { useNavigate } from '../../shell/shell'
 import { buildSheet, noHeld, wayBack, type HeldInputs } from './build-sheet'
 import { printSheet } from './print-sheet'
 import styles from './preview.module.css'
+import { helpAttr } from '../../wren/targets'
 
 const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
 const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
@@ -52,7 +53,12 @@ export function Preview(): ReactElement {
         <p>{filled ? 'This is what the printer gets.' : 'This is what the printer gets. The sheet prints whole.'}</p>
       </div>
       <div className={`screen-only ${styles.controls}`} data-sheet-controls="">
-        <button type="button" className={`${controls.primary} ${styles.print}`} onClick={print}>
+        <button
+          type="button"
+          className={`${controls.primary} ${styles.print}`}
+          onClick={print}
+          {...helpAttr('sheet-print')}
+        >
           Print this sheet
         </button>
         {copyable ? (

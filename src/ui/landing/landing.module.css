@@ -1,0 +1,421 @@
+/* src/ui/landing/landing.module.css */
+/* The opening page (ticket 59): three acts stacked as screens, each a dark plate drawn in CSS. Every colour is a token of
+   tokens.css. Poster type is Anton once the font file arrives (stage C) and Impact until then. Pictures sit in a grid cell
+   beside the words and come after them in the page, so the page order is the Tab order. Motion appears once, in the gated
+   block at the foot: the Light level's fade. */
+.root {
+  --poster: Anton, Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;
+  overflow-x: clip;
+  background: var(--scene-night);
+  color: var(--paper);
+}
+
+/* One screen at least. The words stand over the act's picture: at the left in act 1, at the right in act 2 and in the middle in
+   act 3, so no act repeats the one before it. A phone stacks them, the words at the top. */
+.act {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 7rem var(--space-4) var(--space-4);
+}
+
+@media (min-width: 48em) {
+  .act {
+    padding: 6rem var(--space-6) var(--space-4);
+  }
+}
+
+.stage {
+  display: block;
+}
+
+/* Each act's plate is a custom property as well as its background, so the film (stage B) can draw the same plate on a layer
+   of its own and fade it over the act below. The plate is what shows where a picture's file has not been made. */
+.one {
+  /* How far the pavement rises from the foot of the act. */
+  --horizon: 6.1rem;
+  --plate: linear-gradient(
+    var(--scene-wall-top),
+    var(--scene-wall) calc(100% - var(--horizon)),
+    var(--scene-pavement) calc(100% - var(--horizon)),
+    var(--scene-night)
+  );
+  background: var(--plate);
+}
+
+.two {
+  --plate:
+    radial-gradient(ellipse 42% 62% at 28% 52%, var(--scene-glow-warm), transparent 70%),
+    linear-gradient(var(--scene-warm-wall), var(--scene-warm-dark));
+  background: var(--plate);
+}
+
+.three {
+  grid-template-rows: auto 1fr auto;
+  --plate:
+    radial-gradient(ellipse 58% 52% at 50% 64%, var(--scene-glow-warm), transparent 72%),
+    linear-gradient(var(--scene-night), var(--scene-warm-dark));
+  background: var(--plate);
+}
+
+/* The words. They stand over the light and the picture, on a scrim of their own: a dark, soft-edged layer that keeps every line
+   at 4.5 to 1 over the lightest thing in any picture (rows LC8 and LB18). */
+.text {
+  position: relative;
+  z-index: 3;
+  max-width: 40rem;
+}
+
+.text::before {
+  content: '';
+  position: absolute;
+  /* Less than the act's own side padding (1rem here), so the scrim reaches no further than the act and adds no sideways scroll. */
+  inset: -1.25rem -0.9rem;
+  z-index: -1;
+  border-radius: 1.75rem;
+  background: var(--scene-scrim-photo);
+  /* A blurred edge, not a panel: the scrim is whole under the words and melts into the picture beyond. */
+  filter: blur(0.7rem);
+}
+
+@media (min-width: 48em) {
+  .text::before {
+    /* The act's side padding is 2rem here, and the words lie 1.5rem or more inside the scrim, so the door beside them shows no box. */
+    inset: -2.5rem -1.5rem -2.5rem -2rem;
+    border-radius: 3rem;
+    filter: blur(1.1rem);
+  }
+}
+
+.poster,
+.posterSmall {
+  margin: 0;
+  font-family: var(--poster);
+  font-weight: 400;
+  letter-spacing: 0.004em;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--paper);
+}
+
+.poster {
+  font-size: clamp(3rem, 9vw, 8rem);
+}
+
+/* Act 2: "Free." is the act, so it fills its side of the screen and the line under it stays well below it. */
+.two .poster {
+  font-size: clamp(4.5rem, 26vw, 13rem);
+}
+
+@media (min-width: 48em) {
+  .one .text {
+    max-width: min(34rem, 38vw);
+  }
+
+  .one .poster {
+    font-size: clamp(3rem, 7.4vw, 7rem);
+  }
+
+  .two .text {
+    max-width: min(38rem, 36vw);
+  }
+
+  .two .poster {
+    font-size: clamp(5rem, 15vw, 13rem);
+  }
+}
+
+.posterSmall {
+  margin-top: 0.15em;
+  font-size: clamp(2rem, 4.6vw, 4.25rem);
+}
+
+.sub {
+  max-width: 30ch;
+  margin: 1.1rem 0 0;
+  font-family: var(--serif);
+  font-size: clamp(1.1875rem, 1.9vw, 1.625rem);
+  font-style: italic;
+  line-height: 1.38;
+  color: var(--paper);
+}
+
+/* A window under 500 pixels tall (a phone on its side): the posters scale with the smaller of the width and the height, so no
+   line is cut. The film runs only while every line is whole inside the window, and otherwise the stacked page stays. */
+@media (max-height: 31.25em) {
+  .poster {
+    font-size: clamp(2.25rem, min(9vw, 17vh), 8rem);
+  }
+
+  .two .poster {
+    font-size: clamp(3rem, min(15vw, 30vh), 13rem);
+  }
+
+  .posterSmall {
+    font-size: clamp(1.5rem, min(4.6vw, 9vh), 4.25rem);
+  }
+}
+
+/* Act 1: the words at the left, the door behind, a little to the right of them. */
+.one .text {
+  align-self: center;
+}
+
+/* A phone: the words stand at the top of the act, over the plate, and the picture takes the lower part. */
+@media (max-width: 47.99em) {
+  .one .text,
+  .two .text {
+    align-self: start;
+  }
+}
+
+/* Act 2: the words at the right, set flush right, and the room behind, from its left. */
+@media (min-width: 48em) {
+  .two .text {
+    justify-self: end;
+    text-align: right;
+  }
+
+  .two .sub {
+    margin-left: auto;
+  }
+}
+
+.three .text {
+  justify-self: center;
+  text-align: center;
+}
+
+.three .sub {
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* The demonstration notice at the foot of every act, on a scrim of its own, as the words have, so every pixel of its box keeps 4.5
+   to 1 over any picture and any light. */
+.foot {
+  position: relative;
+  z-index: 3;
+  grid-column: 1 / -1;
+  align-self: end;
+  justify-self: center;
+  max-width: none;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--paper);
+}
+
+.foot::before {
+  content: '';
+  position: absolute;
+  inset: -0.35rem -0.9rem;
+  z-index: -1;
+  border-radius: 1rem;
+  background: var(--scene-scrim-photo);
+  box-shadow: 0 0 1rem 0.75rem var(--scene-scrim-photo);
+}
+
+/* The pictures (stage C): the owner's stills, full-bleed behind the words, over the act's own plate, which shows wherever a file
+   has not been made or has not arrived. The stacking inside an act is fixed here, so the page order stays the Tab order and the
+   words are always over the light: the picture 1, the film's light 2 (the motion chunk), the words and their scrim 3. */
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  isolation: isolate;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+/* The second still comes in over the first by a number the film writes (the shut door; the reading room). It is not drawn at
+   the other levels, which hold one still. */
+.next {
+  z-index: 2;
+  opacity: var(--next-in, 0);
+}
+
+/* Where the film is not running (a window it does not fit, or a chunk that did not arrive) the stacked Full page holds each act's
+   last still, as the other levels do. The film writes its own number over this while it runs, and takes it away when it goes. */
+.art[data-settled] {
+  --next-in: 1;
+}
+
+/* The dusk over the picture, so the pale walls and the lit room sit with the dark of the app's scenes, and a foot that lets the
+   demonstration line stand on dark. The words' own scrims are what the contrast rows measure. */
+.tint {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background:
+    linear-gradient(transparent 70%, var(--scene-scrim-photo)), linear-gradient(var(--scene-tint), var(--scene-tint));
+}
+
+/* A phone: the picture takes the lower part of the act, and the words stand on the act's plate above it, so a tall screen shows
+   the door and not a thin slice of wall behind the words. The top of the picture melts into the plate. */
+@media (max-width: 47.99em) {
+  .art {
+    top: auto;
+    height: 62%;
+    -webkit-mask-image: linear-gradient(transparent, var(--ink) 28%);
+    mask-image: linear-gradient(transparent, var(--ink) 28%);
+  }
+}
+
+/* The window: the plaster frame of act 3 and Start inside it, lit from behind. It stands between the words and the foot, at the
+   centre of the act. */
+.window {
+  position: relative;
+  z-index: 3;
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(90vw, 100%);
+  max-width: 56rem;
+  overflow: clip;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5rem var(--scene-plaster-dark),
+    0 0 5rem 1rem var(--scene-glow-warm);
+  color: var(--ink);
+}
+
+@media (min-width: 64em) {
+  .window {
+    width: 62vw;
+  }
+}
+
+.windowBar {
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--edge) solid var(--rule);
+  background: var(--header-fill);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.windowBody {
+  padding: var(--space-5);
+  background-color: var(--paper);
+  background-image: var(--texture);
+  background-size: var(--texture-size);
+}
+
+.startHeading {
+  font-family: var(--serif);
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.startPurpose {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--muted-ink);
+  font-size: 1rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 40em) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--edge-card) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+
+.cardMoney {
+  background: var(--primary);
+  color: var(--on-action);
+}
+
+.cardTitle {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cardNote {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.route {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.stop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* A browser print while the opening page is open prints nothing of it: the gate hides its wrapper. */
+
+/* The Light level's reveal: an act comes in with a short fade as it enters the window. Opacity only, 150 milliseconds or
+   less, no travel, no delay. Both gates, and the page's own level, so "Stills only" stops it. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .root[data-level='light'] .act:not([data-seen]),
+  :root[data-motion='light'] .root[data-level='light'] .act:not([data-seen]) {
+    opacity: 0;
+  }
+
+  :root[data-motion='full'] .root[data-level='light'] .act,
+  :root[data-motion='light'] .root[data-level='light'] .act {
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+  }
+}

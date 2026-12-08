@@ -51,6 +51,7 @@ import {
   type TermsDraft,
 } from './request-form'
 import styles from './request.module.css'
+import { helpAttr } from '../../wren/targets'
 
 const ANSWER_ORDER: TimingStatus[] = ['drafted', 'asked', 'agreedInFull', 'agreedInPart', 'refused', 'noAnswer']
 const SHAPE_ORDER: RequestShape[] = ['split', 'moveAll']
@@ -374,7 +375,7 @@ function RequestForm(props: FormProps): ReactElement {
         ) : null}
       </Section>
 
-      <button type="button" className={controls.primary} onClick={() => send('print')}>
+      <button type="button" className={controls.primary} onClick={() => send('print')} {...helpAttr('request-print')}>
         {timingRequestWords.print}
       </button>
 

@@ -85,7 +85,10 @@ test('FR3 the bar is 67 pixels tall at 1280, and on a phone the tabs take a row 
   const name = await boxOf(page.locator('header'))
   const tabs = await boxOf(page.getByRole('navigation', { name: 'Screens' }))
   expect(tabs.y).toBeGreaterThanOrEqual(name.y + name.height)
-  expect(tabs.width).toBeGreaterThan(PHONE.width - 40)
+  // Ask Wren shares the row with the tabs below 40em (ticket 61, stage 3a, D3): together they span it, in that order.
+  const ask = await boxOf(page.locator('[data-wren="bar"]'))
+  expect(ask.x).toBeGreaterThanOrEqual(tabs.x + tabs.width - 1)
+  expect(tabs.width + ask.width).toBeGreaterThan(PHONE.width * 0.6)
 })
 
 test('FR4 the foot is one row: the bold line, the links in the mockup order, the demonstration line at the right', async ({
@@ -101,16 +104,17 @@ test('FR4 the foot is one row: the bold line, the links in the mockup order, the
     'About and limits',
     'Clear my work',
     'Blank sheet to print',
+    'Motion: Still',
     DEMONSTRATION,
   ])
   const boxes = await Promise.all((await row.all()).map((item) => boxOf(item)))
-  // With work held the row holds four items besides the demonstration line, which no longer fits beside them at 1280, so it
-  // wraps to a row of its own at the right. The four share one row.
-  const middles = boxes.slice(0, 4).map((box) => box.y + box.height / 2)
+  // With work held the row holds five items besides the demonstration line, which no longer fits beside them at 1280, so it
+  // wraps to a row of its own at the right. The five share one row (ticket 62 added the Motion button, last of the links).
+  const middles = boxes.slice(0, 5).map((box) => box.y + box.height / 2)
   expect(Math.max(...middles) - Math.min(...middles), 'the bold line and the links share a row').toBeLessThanOrEqual(1)
-  const demonstration = boxes[4]
+  const demonstration = boxes[5]
   expect((demonstration?.x ?? 0) + (demonstration?.width ?? 0)).toBeCloseTo(1208, 0)
-  for (const box of boxes.slice(1, 4)) expect(box.height).toBeGreaterThanOrEqual(44)
+  for (const box of boxes.slice(1, 5)) expect(box.height).toBeGreaterThanOrEqual(44)
   expect(await row.first().evaluate((element) => getComputedStyle(element).fontWeight)).toBe('700')
   await page.setViewportSize(PHONE)
   const phone = await Promise.all((await row.all()).map((item) => boxOf(item)))
@@ -127,14 +131,16 @@ test('FR5 the foot offers Clear my work only with work held, and keeps the demon
     'Nothing is saved. Reloading clears it.',
     'About and limits',
     'Blank sheet to print',
+    'Motion: Still',
     DEMONSTRATION,
   ])
   await expect(page.getByText(DEMONSTRATION, { exact: true })).toBeVisible()
-  // On a blank page the whole row fits on one line at 1280, the demonstration line at the right edge.
+  // On a blank page at 1280 the bold line and the three links share one row, and the demonstration line is at the right
+  // edge, on that row or on a row of its own (ticket 62 added the Motion button, last of the links).
   await page.setViewportSize(DESKTOP)
   const boxes = await Promise.all((await foot(page).locator(':scope > div > *').all()).map((item) => boxOf(item)))
-  const middles = boxes.map((box) => box.y + box.height / 2)
-  expect(Math.max(...middles) - Math.min(...middles), 'one row').toBeLessThanOrEqual(1)
+  const middles = boxes.slice(0, 4).map((box) => box.y + box.height / 2)
+  expect(Math.max(...middles) - Math.min(...middles), 'the bold line and the links share a row').toBeLessThanOrEqual(1)
   const last = boxes.at(-1)
   expect((last?.x ?? 0) + (last?.width ?? 0)).toBeCloseTo(1208, 0)
 })
@@ -224,12 +230,12 @@ test('FR9 Start: the doors carry their foot lines and pictures, hidden from assi
   await page.setViewportSize(DESKTOP)
   await openStart(page)
   const money = page.getByRole('button', { name: 'Work on my money', exact: true })
-  const food = page.getByRole('button', { name: 'Start food assistance', exact: true })
+  const credit = page.getByRole('button', { name: 'Check my credit and identity', exact: true })
   await expect(money).toBeVisible()
-  await expect(food).toBeVisible()
+  await expect(credit).toBeVisible()
   const doors = page.locator('main ul').first().locator('> li')
   await expect(doors.nth(0).getByText('Start with my money →')).toBeVisible()
-  await expect(doors.nth(1).getByText('See the ways to apply →')).toBeVisible()
+  await expect(doors.nth(1).getByText('Answer one question →')).toBeVisible()
   const art = doors.nth(0).locator('[aria-hidden="true"]').first()
   await expect(art).toContainText('December 2026')
   await expect(art).toContainText('FICTIONAL: DANA')
@@ -258,23 +264,25 @@ test('FR10 Start: the quiet entries are one inline row with a 2 pixel Ink rule u
   await page.setViewportSize(DESKTOP)
   await openStart(page)
   const items = page.locator('main ul').nth(1).locator('> li')
-  await expect(items).toHaveCount(3)
-  await expect(items.nth(0)).toContainText('Continue my work')
-  const rule = await items.nth(1).evaluate((element) => {
+  await expect(items).toHaveCount(4)
+  await expect(items.nth(0)).toContainText('Start food assistance')
+  await expect(items.nth(1)).toContainText('Continue my work')
+  const rule = await items.nth(2).evaluate((element) => {
     const css = getComputedStyle(element)
     return { width: css.borderBottomWidth, colour: css.borderBottomColor, display: css.display }
   })
   expect(rule).toEqual({ width: '2px', colour: 'rgb(27, 36, 51)', display: 'flex' })
-  const label = items.nth(1).getByRole('button', { name: 'Try a fictional example', exact: true })
+  const label = items.nth(2).getByRole('button', { name: 'Try a fictional example', exact: true })
   expect(await label.evaluate((element) => getComputedStyle(element).fontSize)).toBe('18px')
   expect(await label.evaluate((element) => getComputedStyle(element).fontWeight)).toBe('700')
-  const one = await boxOf(items.nth(0))
-  const two = await boxOf(items.nth(1))
+  // Food's entry is long (its label and its description), so it may stand on a row of its own; the next two share one.
+  const one = await boxOf(items.nth(1))
+  const two = await boxOf(items.nth(2))
   expect(Math.abs(one.y - two.y)).toBeLessThanOrEqual(1)
   expect(two.x - (one.x + one.width)).toBeCloseTo(28, 0)
   await page.setViewportSize(PHONE)
   const phone = await Promise.all((await items.all()).map((item) => boxOf(item)))
   expect(new Set(phone.map((box) => Math.round(box.x))).size, 'one column').toBe(1)
-  const note = items.nth(1).locator('span')
+  const note = items.nth(2).locator('span')
   expect(await note.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe('underline')
 })

@@ -404,3 +404,127 @@ describe('final pass: code forms only, print allowed, extra bans', () => {
     expect(ids(UI, 'const d: Document = x')).toEqual([])
   })
 })
+
+describe('LR3 gsap in the motion chunk only (ticket 59, stage B)', () => {
+  const MOTION = 'src/ui/landing/landing-motion.tsx'
+  const GSAP = "import { gsap } from 'gsap'"
+  const TRIGGER = "import { ScrollTrigger } from 'gsap/ScrollTrigger'"
+
+  test('LR3 gsap and gsap/ScrollTrigger pass in landing-motion.tsx, with neither I4 nor I5 raised', () => {
+    expect(ids(MOTION, GSAP)).toEqual([])
+    expect(ids(MOTION, TRIGGER)).toEqual([])
+    expect(ids(MOTION, `${GSAP}\n${TRIGGER}`)).toEqual([])
+  })
+  test('LR3 the same imports fail I4 and I5 in the page and in a screen', () => {
+    for (const path of [
+      'src/ui/landing/landing.tsx',
+      'src/ui/screens/start/start.tsx',
+      'src/ui/landing/landing-film.ts',
+    ]) {
+      for (const text of [GSAP, TRIGGER]) {
+        expect(caught(path, text, 'I4'), `${path} ${text}`).toBe(true)
+        expect(caught(path, text, 'I5'), `${path} ${text}`).toBe(true)
+      }
+    }
+  })
+  test('LR3 another gsap file and every other package fail I4 and I5 in landing-motion.tsx', () => {
+    for (const text of [
+      "import x from 'gsap/Flip'",
+      "import x from 'gsap/all'",
+      "import x from 'gsap/dist/gsap'",
+      "import x from 'gsap/ScrollTrigger.js'",
+      "import x from 'three'",
+      "import x from 'motion'",
+      "import x from 'lodash'",
+    ]) {
+      expect(caught(MOTION, text, 'I4'), text).toBe(true)
+      expect(caught(MOTION, text, 'I5'), text).toBe(true)
+    }
+  })
+  test('LR3 any other package under src/ui/landing/ fails, and so does gsap in a file with a similar name', () => {
+    for (const path of [
+      'src/ui/landing/light-canvas.tsx',
+      'src/ui/landing/landing-motion.ts',
+      'src/ui/landing/landing-motion.test.tsx',
+    ]) {
+      expect(caught(path, GSAP, 'I4'), path).toBe(true)
+      expect(caught(path, GSAP, 'I5'), path).toBe(true)
+    }
+  })
+})
+
+describe('LR1 and LR4 the narrow lifts of the opening page (ticket 59)', () => {
+  const GATE = 'src/ui/shell/landing-gate.tsx'
+  const PAGE = 'src/ui/landing/landing.tsx'
+  const LAZY = "const Landing = lazy(() => import('../landing/landing'))"
+
+  test('LR1 a planted import() in Start fails B27, and the real ones in the gate and the page pass', () => {
+    expect(count('src/ui/screens/start/start.tsx', "const m = import('./x')", 'B27')).toBe(1)
+    expect(ids(GATE, LAZY)).toEqual([])
+    expect(ids(PAGE, "const Motion = lazy(() => import('./landing-motion'))")).toEqual([])
+  })
+  test('LR1b a third file with import() fails B27, a neighbour of the page included', () => {
+    for (const path of [
+      'src/ui/shell/shell.tsx',
+      'src/ui/landing/landing-motion.tsx',
+      'src/ui/landing/light-canvas.tsx',
+    ]) {
+      expect(count(path, LAZY, 'B27'), path).toBe(1)
+    }
+  })
+  test('LR1d in the gate and the page only a literal relative path may be imported', () => {
+    for (const path of [GATE, PAGE]) {
+      for (const text of [
+        'const m = import(path)',
+        'const m = import(`./x${value}`)',
+        "const m = import('./a' + b)",
+        "const m = import('https://x.example/a.js')",
+        "const m = import('/x')",
+        "const m = import('pkg')",
+      ]) {
+        expect(count(path, text, 'B27'), `${path} ${text}`).toBeGreaterThan(0)
+      }
+      expect(ids(path, 'const m = import("../landing/landing")')).toEqual([])
+    }
+  })
+  test('LR1c the real gate and page files hold no ban', () => {
+    for (const path of [GATE, PAGE]) expect(findBans(path, readFileSync(path, 'utf8')), path).toEqual([])
+  })
+  test('LR4 picture, source, srcSet, a style attribute and url( stay banned under src/ui/landing/', () => {
+    const tsx = 'src/ui/landing/landing.tsx'
+    expect(count(tsx, '<source src="/a" />', 'B31')).toBe(1)
+    expect(count(tsx, '<picture>x</picture>', 'B31')).toBe(1)
+    expect(count(tsx, '<span srcSet="a" />', 'B31')).toBe(1)
+    expect(count(tsx, "<p style={{ color: 'red' }}>x</p>", 'B30')).toBe(1)
+    expect(count('src/ui/landing/landing.module.css', 'a { background: url(/a.png) }', 'B32')).toBe(1)
+  })
+})
+
+describe('LR2 pictures and films under src/ui/landing/ only, and only from the manifest (ticket 59, stage C)', () => {
+  const LANDING = 'src/ui/landing/landing.tsx'
+  test('a src that is not a manifest entry fails, a literal path and a variable alike', () => {
+    expect(count(LANDING, '<video src={userPath} muted />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src="/other.png" alt="" />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src={`/landing/${name}.webp`} alt="" />', 'B31')).toBe(1)
+    expect(count(LANDING, '<video poster="/landing/a.webp" muted />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src={path} alt="" />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src={OTHER_FILES.doorAjar2048} alt="" />', 'B31')).toBe(1)
+  })
+  test('a src or poster read from LANDING_FILES passes, by name or by key', () => {
+    expect(ids(LANDING, '<img src={LANDING_FILES.doorShutLast1024} alt="" />')).toEqual([])
+    expect(ids(LANDING, '<img src={LANDING_FILES[picture.base]} alt="" />')).toEqual([])
+    expect(
+      ids(LANDING, '<video src={LANDING_FILES.doorShut1080} poster={LANDING_FILES.doorAjar2048} muted />'),
+    ).toEqual([])
+  })
+  test('an image or a film anywhere else fails B31, even with a manifest entry', () => {
+    for (const path of ['src/ui/screens/start/start.tsx', 'src/ui/shell/frame.tsx', 'src/ui/parts/sheet-view.tsx']) {
+      expect(count(path, '<img src={LANDING_FILES.doorShutLast1024} alt="" />', 'B31'), path).toBe(1)
+      expect(count(path, '<video src={LANDING_FILES.doorShut1080} muted />', 'B31'), path).toBe(1)
+    }
+    expect(count('src/ui/screens/about/about.tsx', '<img src="/a.png" alt="" />', 'B31')).toBe(1)
+  })
+  test('createElement of an image stays banned under src/ui/landing/', () => {
+    expect(count(LANDING, "const a = document.createElement('img')", 'B31')).toBe(1)
+  })
+})

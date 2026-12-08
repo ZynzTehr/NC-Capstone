@@ -48,13 +48,12 @@ function returnLines(): NumberedLine[] {
       'Cash received',
       "Fee, or I don't know",
     ]),
-    multi(8, 'Expected pay', 'optional, and any part may be unknown', [
-      'Day',
-      'Amount',
-      'Usable day',
-      'Method',
-      'Confirmed',
-    ]),
+    multi(
+      8,
+      'Expected pay',
+      'optional, one line for each income I expect, and any part may be unknown; write more incomes under Notes by hand',
+      ['Day', 'Amount', 'Usable day', 'Method', 'Confirmed', 'How often', 'Kind'],
+    ),
     ...Array.from({ length: 8 }, (_, index) => multi(9 + index, 'Cost', null, COST_VALUES)),
   ]
 }

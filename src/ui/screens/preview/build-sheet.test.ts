@@ -2,6 +2,7 @@
 // Rows for sheetCanShow and copyCanShow, row EU16 of ticket 38 for wayBack, and rows U3 to U6 of ticket 40.
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
+import { creditReadsConfirmed } from '../../../packages/content/records/credit-gate.ts'
 import { firstStaleDay } from '../../../packages/content/register-dates.ts'
 import {
   apply,
@@ -272,5 +273,32 @@ describe('the request sheet, rows B1 to B6 of ticket 17', () => {
       danaAsked37Session,
     )
     expect(week.footer.versions).toEqual([])
+  })
+})
+
+const credit = (ref: string | null): SheetSubject => ({ kind: 'creditRoute', ref })
+
+describe('the printed credit route (ticket 57, stage 4)', () => {
+  test('PR1 a ready route builds, with the title and the route in the footer; a null, an unknown and a food id build nothing', () => {
+    vi.setSystemTime(new Date('2026-12-07T12:00:00'))
+    expect(sheetCanShow(memoryFor(credit('credit-identity')))).toBe(true)
+    const sheet = buildSheet(credit('credit-identity'), emptySession)
+    expect(sheet.kind).toBe('creditRoute')
+    expect(sheet.title).toBe('My credit and identity route')
+    expect(sheet.footer.versions).toEqual([{ id: 'credit-identity', version: 1 }])
+    for (const ref of [null, 'credit-nowhere', 'california', 'credit-reader']) {
+      expect(sheetCanShow(memoryFor(credit(ref))), String(ref)).toBe(false)
+    }
+  })
+  test("PR3 a route that is stale has no sheet, the owner's gate holds, and the copy screen can show the steps and the places", () => {
+    vi.setSystemTime(new Date('2026-12-07T12:00:00'))
+    expect(sheetCanShow(memoryFor(credit('credit-debt')))).toBe(creditReadsConfirmed)
+    expect(sheetCanShow(memoryFor(credit('credit-support')))).toBe(creditReadsConfirmed)
+    expect(copyCanShow(memoryFor(credit('credit-report')))).toBe(true)
+    vi.setSystemTime(new Date(`${firstStaleDay('credit-report')}T12:00:00`))
+    expect(sheetCanShow(memoryFor(credit('credit-report')))).toBe(false)
+  })
+  test('the preview of a credit route has no way back of its own, and no label to check', () => {
+    expect(wayBack(credit('credit-report'))).toBeNull()
   })
 })

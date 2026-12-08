@@ -1,6 +1,6 @@
 // scripts/a11y-coverage-checks.ts
 // Compares the labels the shared accessibility fixture recorded with the table of screens by states.
-import { REASONS, STATES, TABLE } from '../e2e/support/a11y-table.ts'
+import { REASONS, STATES, TABLE, WREN_SCREENS, WREN_STATES } from '../e2e/support/a11y-table.ts'
 
 /** One label per non-empty line, trimmed. */
 export function parseVisited(text: string): Set<string> {
@@ -25,6 +25,8 @@ export function coverageProblems(visited: ReadonlySet<string>, table: typeof TAB
   }
   for (const label of visited) {
     const [screen, state] = label.split('/')
+    // A state of Wren's is read by wrenCoverageProblems.
+    if (WREN_STATES.some((own) => own === state)) continue
     const known = STATES.find((entry) => entry === state)
     const cell = screen === undefined || known === undefined ? undefined : table[screen]?.[known]
     if (cell === undefined) problems.push(`label ${label} is not a cell`)
@@ -37,6 +39,24 @@ export function coverageProblems(visited: ReadonlySet<string>, table: typeof TAB
       const cell = row[state]
       if (cell !== 'v' && REASONS[cell] === undefined) problems.push(`cell ${screen}/${state} has no reason`)
     }
+  }
+  return problems
+}
+
+/** Wren's own cells (ticket 58, row AX11): each of its four states on each screen it is on, and in the About dialog, was checked, and no other
+ *  label names one. */
+export function wrenCoverageProblems(visited: ReadonlySet<string>): string[] {
+  const problems: string[] = []
+  for (const screen of WREN_SCREENS) {
+    for (const state of WREN_STATES) {
+      if (!visited.has(`${screen}/${state}`))
+        problems.push(`cell ${screen}/${state} is a Wren state and was not checked`)
+    }
+  }
+  for (const label of visited) {
+    const [screen, state] = label.split('/')
+    if (!WREN_STATES.some((own) => own === state)) continue
+    if (!WREN_SCREENS.some((own) => own === screen)) problems.push(`label ${label} is not a Wren cell`)
   }
   return problems
 }

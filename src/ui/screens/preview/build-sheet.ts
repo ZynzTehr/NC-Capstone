@@ -1,10 +1,19 @@
 // src/ui/screens/preview/build-sheet.ts
 import { siteUrl } from '../../../../app.config'
-import { countyChoices, countyView, route, timingTemplate, type RequestRoleId } from '../../../packages/content/index'
+import {
+  countyChoices,
+  countyView,
+  creditReader,
+  creditRoute,
+  route,
+  timingTemplate,
+  type RequestRoleId,
+} from '../../../packages/content/index'
 import { toReturnValues, type Session } from '../../../packages/domain'
 import {
   blankWeekSheet,
   countyCardSheet,
+  creditRouteSheet,
   describeUnhandled,
   foodChecklistSheet,
   routeCardSheet,
@@ -38,8 +47,13 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
     if (subject.options === undefined || toReturnValues(session) === null) return null
     // The copy view is for the person, so it holds the return block whatever was ticked for the printer.
     // The action lines of the chosen records are return values, so the copy holds the ones the preview holds.
+    // The words of a code are copied too when they are ticked, as lines of words to type by hand.
     const options: WeekSheetOptions = copy
-      ? { sections: ['returnBlock'], applicationFacts: [], actionIds: subject.options.actionIds ?? [] }
+      ? {
+          sections: subject.options.sections.includes('resumeCode') ? ['returnBlock', 'resumeCode'] : ['returnBlock'],
+          applicationFacts: [],
+          actionIds: subject.options.actionIds ?? [],
+        }
       : subject.options
     return weekSheet(session, options, { siteUrl: input.siteUrl, printDate: input.printDate, versions: [] })
   }
@@ -58,6 +72,12 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
         versions: [{ id: template.head.id, version: template.head.version }],
       },
     )
+  }
+  if (subject.kind === 'creditRoute') {
+    // The printed credit route: a ready route only. A stale or withdrawn route, an unknown id and a food id build nothing.
+    if (subject.ref === null) return null
+    const view = creditRoute(subject.ref, input.printDate)
+    return view === null ? null : creditRouteSheet(view, creditReader(input.printDate), input)
   }
   if (subject.kind !== 'routeCard' && subject.kind !== 'foodNowChecklist') return null
   if (subject.ref === null) return null
@@ -136,6 +156,10 @@ export function wayBack(subject: SheetSubject | null): WayBack | null {
         return { label: 'Back to food assistance', to: 'food', subject: { place: 'california', county: null } }
       }
       return { label: 'Back to food assistance', to: 'food', subject: { place: subject.ref } }
+    case 'creditRoute':
+      // The route is still in memory (the subject's `credit`), and the browser's Back returns to it at the step it was opened on.
+      // The done screen is never an entry point (a step past the last is read as the last), so Back does not land on it.
+      return null
     case 'blankWeekSheet':
     case 'assistanceWorksheet':
     case 'timingRequest':

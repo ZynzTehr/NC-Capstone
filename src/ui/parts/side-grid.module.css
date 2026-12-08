@@ -58,7 +58,8 @@
   }
 }
 
-/* The measure of the room the side has: a box as tall as the window less 2rem, shut inside a box of no size, out of
+/* The measure of the room the side has: a box as tall as the window less 2rem (and less the room Wren's dock keeps at the
+   bottom right, when it is drawn: frame.module.css sets --wren-room from 64em), shut inside a box of no size, out of
    sight and out of reach, so it adds nothing to the page. */
 .probe {
   position: absolute;
@@ -73,5 +74,5 @@
 
 .room {
   width: 0;
-  height: calc(100vh - 2 * var(--space-4));
+  height: calc(100vh - 2 * var(--space-4) - var(--wren-room, 0rem));
 }

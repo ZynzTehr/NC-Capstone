@@ -14,6 +14,7 @@ import { StatusChoice } from '../../parts/status-choice'
 import { holdGuided } from '../../shell/guided-slot'
 import { useEntryDraft, useGuidedDraft } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
+import { helpAttr } from '../../wren/targets'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
@@ -38,9 +39,11 @@ import {
   finishGuided,
   firstOption,
   guidedSummary,
+  incomeCapReached,
   INCOME_ORDER,
   newBillAnswer,
   newCostAnswer,
+  newExtraIncomeAnswer,
   newIncomeAnswer,
   nextStep,
   nothingAnswered,
@@ -55,15 +58,19 @@ import {
   type BillBox,
   type CostAnswer,
   type EverydayBox,
+  type ExtraIncomeAnswer,
   type GuidedAnswers,
   type IncomeAnswer,
   type IncomeBox,
   type OptionId,
 } from './guided-form'
+import { INCOME_CAP_LINE } from '../enter/income-words'
 import {
   ADD_BILL,
   ADD_CARD_FEE,
   ADD_COST,
+  ADD_INCOME,
+  ADD_INCOME_OPTION,
   answeredWords,
   BACK,
   BACK_ARROW,
@@ -78,6 +85,7 @@ import {
   FEE_GROUP,
   HAVE_OPTIONS,
   INCOME_BOXES,
+  INCOME_GROUP,
   INCOME_LEGEND,
   INCOME_LINE,
   itemGroupName,
@@ -92,6 +100,7 @@ import {
   REMOVE_BILL,
   REMOVE_COST,
   REMOVE_FEE,
+  REMOVE_INCOME,
   removeWords,
   SCREEN_HEADING,
   SEE_PICTURE,
@@ -131,6 +140,8 @@ function errorPrefixes(id: OptionId): string[] {
     case 'unemployment':
     case 'other':
       return [`g:income:${id}:`]
+    case 'extraIncome':
+      return ['g:extraIncome:']
     default:
       return [`g:bills:${id}:`]
   }
@@ -292,6 +303,8 @@ export function Guided(): ReactElement {
     answered: optionAnswered(answers, id),
     error: flagged.has(id),
     panel: <div className={styles.inPanel}>{panel}</div>,
+    // The bank option is the one thing Wren points at in the step "What I have" (ticket 58, guided-bank).
+    ...(id === 'bank' ? { help: 'guided-bank' as const } : {}),
   })
 
   const costOption = (box: EverydayBox): OptionSpec => {
@@ -440,6 +453,8 @@ export function Guided(): ReactElement {
       </>,
     )
 
+  // A box with no answer, opened when six incomes are counted, shows the cap line in place of its fields (decision 3).
+  const capLine = <p className={styles.cap}>{INCOME_CAP_LINE}</p>
   const incomeOption = (box: IncomeBox): OptionSpec => {
     const answer = answers.income[box] ?? newIncomeAnswer()
     const id = `g:income:${box}`
@@ -447,6 +462,7 @@ export function Guided(): ReactElement {
       keep({ ...answers, income: { ...answers.income, [box]: { ...answer, ...patch } } })
       clear([`${id}:${field}`])
     }
+    if (!optionAnswered(answers, box) && incomeCapReached(answers)) return spec(box, INCOME_BOXES[box], capLine)
     return spec(
       box,
       INCOME_BOXES[box],
@@ -467,6 +483,73 @@ export function Guided(): ReactElement {
     )
   }
 
+  /** The items of Add another income: always at least one, so the panel stays usable. */
+  const incomeItems: ExtraIncomeAnswer[] =
+    answers.extraIncomes.length === 0 ? [newExtraIncomeAnswer()] : answers.extraIncomes
+  const incomeLegends = incomeItems.map((_, index) => itemGroupName(INCOME_GROUP, index, incomeItems.length))
+  const extraIncomeOption = (): OptionSpec =>
+    spec(
+      'extraIncome',
+      ADD_INCOME_OPTION,
+      <>
+        {incomeItems.map((item, index) => {
+          const id = `g:extraIncome:${index}`
+          return (
+            <fieldset key={`income${index}`} className={styles.fields}>
+              <legend className={styles.fieldsLegend}>{incomeLegends[index]}</legend>
+              <IncomeFields
+                idOf={(name) => `${id}:${name}`}
+                income={item}
+                plan={plan}
+                errors={errors}
+                kind
+                confirm={false}
+                className={`${styles.cols} ${styles.income}`}
+                onChange={(patch, name) => {
+                  keep({
+                    ...answers,
+                    extraIncomes: incomeItems.map((entryItem, at) =>
+                      at === index ? { ...entryItem, ...patch } : entryItem,
+                    ),
+                  })
+                  clear([`${id}:${name}`])
+                }}
+              >
+                <button
+                  type="button"
+                  className={`${controls.plain} ${styles.panelButtons}`}
+                  aria-label={itemGroupName(REMOVE_INCOME, index, incomeItems.length)}
+                  onClick={() => {
+                    const rest = incomeItems.filter((_, at) => at !== index)
+                    keep({ ...answers, extraIncomes: rest.length === 0 ? [newExtraIncomeAnswer()] : rest })
+                    keepErrors(errorsAfterRemoval(errors, 'g:extraIncome:', index, rest.length > 0))
+                    pendingFocus.current = 'g:extraIncome:add'
+                  }}
+                >
+                  {REMOVE_INCOME}
+                </button>
+              </IncomeFields>
+            </fieldset>
+          )
+        })}
+        {incomeCapReached(answers) ? (
+          capLine
+        ) : (
+          <button
+            type="button"
+            id="g:extraIncome:add"
+            className={`${controls.plain} ${styles.panelButtons}`}
+            onClick={() => {
+              keep({ ...answers, extraIncomes: [...incomeItems, newExtraIncomeAnswer()] })
+              pendingFocus.current = `g:extraIncome:${incomeItems.length}:source`
+            }}
+          >
+            {ADD_INCOME}
+          </button>
+        )}
+      </>,
+    )
+
   // ----- the steps -----
 
   const welcome = (
@@ -474,7 +557,7 @@ export function Guided(): ReactElement {
       <p>{WELCOME_FIRST}</p>
       <p>{WELCOME_SECOND}</p>
       <div className={styles.plan}>
-        <div>
+        <div {...helpAttr('guided-day1')}>
           <p className={styles.planLead}>{PLAN_LEAD}</p>
           <p className={styles.planHint}>{PLAN_HINT}</p>
         </div>
@@ -661,14 +744,16 @@ export function Guided(): ReactElement {
 
   const income = (
     <>
-      <p id={INCOME_LINE_ID}>{INCOME_LINE}</p>
+      <p id={INCOME_LINE_ID} {...helpAttr('guided-income')}>
+        {INCOME_LINE}
+      </p>
       <OptionRow
         labelledBy={STEP_HEADING_ID}
         describedBy={INCOME_LINE_ID}
         legend={INCOME_LEGEND}
         open={open}
         onOpen={openOption}
-        options={INCOME_ORDER.map(incomeOption)}
+        options={[...INCOME_ORDER.map(incomeOption), extraIncomeOption()]}
       />
     </>
   )
@@ -706,7 +791,12 @@ export function Guided(): ReactElement {
             ))}
           </div>
         </div>
-        <h2 id={STEP_HEADING_ID} tabIndex={-1} className={styles.stepHeading}>
+        <h2
+          id={STEP_HEADING_ID}
+          tabIndex={-1}
+          className={stepId === 'owed' ? `${styles.stepHeading} ${styles.stepHeadingRung}` : styles.stepHeading}
+          {...(stepId === 'owed' ? helpAttr('guided-owed') : {})}
+        >
           {stepHeading}
         </h2>
         {summary.length === 0 ? null : (
@@ -726,7 +816,12 @@ export function Guided(): ReactElement {
             {BACK}
           </button>
           {step === STEPS.length ? (
-            <button type="button" className={styles.next} onClick={none ? () => navigate('enter') : finish}>
+            <button
+              type="button"
+              className={styles.next}
+              onClick={none ? () => navigate('enter') : finish}
+              {...(none ? helpAttr('guided-skip') : {})}
+            >
               {none ? SKIP : SEE_PICTURE}
             </button>
           ) : (
@@ -738,7 +833,12 @@ export function Guided(): ReactElement {
         </div>
         {step === 1 ? (
           <div className={styles.actions}>
-            <button type="button" className={controls.choice} onClick={() => navigate('enter')}>
+            <button
+              type="button"
+              className={controls.choice}
+              onClick={() => navigate('enter')}
+              {...helpAttr('guided-skip')}
+            >
               {SKIP}
             </button>
           </div>

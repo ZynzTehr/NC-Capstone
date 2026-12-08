@@ -10,6 +10,7 @@ import {
   planLengthUnsureLabel,
   planLengthUnsureNote,
 } from '../../packages/domain'
+import { helpAttr, type TargetId } from '../wren/targets'
 import { DateField } from './date-field'
 import { invalidProps } from './field-error'
 import styles from './plan-end-field.module.css'
@@ -29,6 +30,8 @@ export type PlanEndFieldProps = {
   /** For a row where the tick stands level with other first lines: its first sentence takes the weight of a field's label,
    *  and its top is the top of the first line. */
   level?: boolean
+  /** The ids Wren points at: the date field, and the "I'm not sure" tick and its note (ticket 58). */
+  help?: { end: TargetId; unsure: TargetId }
 }
 
 /** The tick's words as two lines: the first sentence, then the rest muted. The label keeps its full text. */
@@ -46,7 +49,7 @@ const describedByIds = (...ids: (string | null)[]): string | undefined => {
 export const unsureNoteId = (id: string): string => `${id}-unsure-note`
 
 export function PlanEndField(props: PlanEndFieldProps): ReactElement {
-  const { id, start, end, unsure, onEnd, onUnsure, error, unsureError, level } = props
+  const { id, start, end, unsure, onEnd, onUnsure, error, unsureError, level, help } = props
   const valid = isLocalDate(start)
   const lines = unsureLines()
   return (
@@ -61,9 +64,13 @@ export function PlanEndField(props: PlanEndFieldProps): ReactElement {
           max={valid ? addDays(start, MAX_PLAN_DAYS - 1) : undefined}
           onChange={onEnd}
           error={error}
+          help={help?.end}
         />
       )}
-      <div className={level === true ? styles.unsureLevel : styles.unsure}>
+      <div
+        className={level === true ? styles.unsureLevel : styles.unsure}
+        {...(help === undefined ? {} : helpAttr(help.unsure))}
+      >
         <div {...invalidProps(styles.tick, unsureError)}>
           <input
             id={`${id}-unsure`}

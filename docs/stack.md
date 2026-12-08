@@ -6,12 +6,12 @@ The decisions for the first build. The owner replaced the first stack on 2026-11
 
 | Layer | Decision | Why | Revisit when |
 | --- | --- | --- | --- |
-| Framework | React and TypeScript, with no framework router | The app is one document with no server, routes, images or fonts | None expected |
+| Framework | React and TypeScript, with no framework router | The app is one document with no server or routes. Its only pictures, films and font belong to the opening page (ADR 0004) | None expected |
 | Build | Vite+, the `vp` command, building static files into `out/` from one hand-written `index.html` | One tool for build, tests, lint and format. A Vite build links its script and stylesheet as files, so a strict policy needs no hashes | Experiment 1 fails. Fallback is plain Vite with Vitest |
 | Navigation | Screens switch in memory. The app writes its own history entries with a state object and no address | Nothing is requested after the first load, Back and Forward cannot cause a reload, and the address never changes | None expected |
-| Policy | A response header from the host: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'` | A `<meta>` policy cannot carry `frame-ancestors` | An inline script or style appears in the build |
+| Policy | A response header from the host: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; media-src 'self'; font-src 'self'` | A `<meta>` policy cannot carry `frame-ancestors`. The last three directives were added on 2026-12-07 for the opening page, and allow files from the site's own address only | An inline script or style appears in the build |
 | Hosting | Vercel, by uploading the tested `out/` folder from the command line to one fixed production address | Deploying is an explicit act. Headers apply to static files | Fallback is Cloudflare Pages with a `_headers` file |
-| Styling | Plain CSS with CSS Modules and custom properties, the system font stack, no images | Print needs hand-written `@media print`, and `style-src 'self'` rules out inline styles | None expected |
+| Styling | Plain CSS with CSS Modules and custom properties, the system font stack, and no image, film or font file outside `public/landing/` (ADR 0004) | Print needs hand-written `@media print`, and `style-src 'self'` rules out inline styles | None expected |
 | Unit tests | Vitest, through `vp test` | Vite+ bundles it | None expected |
 | Browser tests | Playwright with Chromium required and WebKit best-effort, plus `@axe-core/playwright` | It records and aborts requests, reads storage, fixes the clock, emulates print and writes PDFs | None expected |
 | Lint and format | Oxlint and Oxfmt, through `vp check` | Vite+ bundles them | Experiment 2 fails |
@@ -110,6 +110,19 @@ Playwright's WebKit (the `webkit-2388` build in the local cache) starts on this 
 ### The request that needs `img-src 'self'` (ticket 02), 2026-11-30
 
 No request needed it. The guard recorded every request the built page makes in Chromium and in WebKit: the document, one script and one stylesheet, and nothing else. Neither browser requested `/favicon.ico`, and neither logged a console error. The owner removed the allowance from the policy on 2026-11-30.
+
+### The allowance returns, narrower (ticket 59, stage C), 2026-12-07
+
+The opening page (ADR 0004) has pictures, films and one font. On 2026-12-07 the owner said "yes, change the policy", and the policy gained `img-src 'self'; media-src 'self'; font-src 'self'` at its end. Nothing else in it changed: no `data:`, no `blob:`, no other address, and `default-src 'none'` still blocks everything not named. `public/vercel.json` and `scripts/policy.ts` carry the same string, and row LX9 (`scripts/header-file.test.ts`) pins both. Two checks changed with it, with the same word: serve-out answers byte ranges for a `.mp4` (WebKit will not play a film from a server that cannot), and the privacy guard allows a `206` response for a `.mp4` under `/landing/` and for nothing else (self-test G52). The guard still fails any console warning and any request outside the export.
+
+### What is under `public/landing/` (ticket 59, stage C), 2026-12-07
+
+- Pictures, from the owner's four stills of 2026-12-06 (2752 by 1536, made in Gemini; the prompts are in ticket 59 and the assets log). The steel door is the opening picture; the street door was not used. Each is encoded with `cwebp -q 78 -m 6` at 2048 and at 1024 wide: `door-ajar` 47,670 and 13,754 bytes, `library-doors` 76,136 and 27,260, `library-room` 95,228 and 37,904. The limits are 250,000 and 90,000 (rows LX3, LM6). The masters stay out of the repository. The reading room shows small sign-shaped objects and four or five monitors where the list asked for three; it is used, and noted for the owner's read.
+- The poster font Anton, one latin subset of 12,004 bytes, loaded with the `FontFace` API from the still chunk, because the export check forbids `@font-face` and `url(` in a stylesheet. Anton is under the SIL Open Font License 1.1 (copyright 2020 The Anton Project Authors). The licence text, read on 2026-12-07 from the Google Fonts repository (`ofl/anton/OFL.txt`), is kept beside this file as `docs/licences/anton-OFL.txt`.
+- No film is in the folder yet. A slot for each film is built: it appears when its file is in the folder at the next build, with no change to the code, and until then its act shows its still.
+- Encoding for the films, when they come: `ffmpeg -i source.mp4 -t 5 -an -vf scale=1920:-2 -c:v libx264 -crf 28 -preset slow -pix_fmt yuv420p -movflags +faststart NAME-1080.mp4`, and `scale=960:-2` with `-crf 30` for the 540 file. The limits are 2,500,000 and 800,000 bytes.
+- The export check holds the kinds and sizes (rows LX3 to LX7): outside `out/landing/` no image, film or font file; inside it only `.webp`, `.mp4` and `.woff2`; no file over 2,500,000 bytes; the folder at 10,000,000 or less.
+- Test browser: headless Chromium on a Mac prints a "GPU stall due to ReadPixels" warning at the first WebGL canvas of each browser process, on its default OpenGL backend, and the guard fails any console warning. `playwright.config.ts` starts the Chromium project with `--use-angle=metal` on macOS, which prints nothing. It changes the test browser's graphics backend and nothing the guard reads.
 
 ## Sources
 

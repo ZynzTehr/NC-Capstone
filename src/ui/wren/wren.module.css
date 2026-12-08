@@ -1,0 +1,586 @@
+/* src/ui/wren/wren.module.css */
+/* Wren, the helper in the corner (ticket 58). Every colour is a token. Nothing here is drawn on paper: each Wren element also
+   has the screen-only class. Motion is stage E's, and sits only behind prefers-reduced-motion: no-preference. */
+
+/* The drawing. Each class reads a token, so the SVG carries no style. */
+.outline {
+  stroke: var(--ink);
+}
+.inkFill {
+  fill: var(--ink);
+}
+.lightFill {
+  fill: var(--card);
+}
+.eyeUp {
+  fill: var(--card);
+  stroke: var(--ink);
+}
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+}
+.paper {
+  fill: var(--wren-wing);
+}
+.fold {
+  fill: var(--paper-2);
+}
+.pencilLine {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-linecap: round;
+}
+.tail {
+  fill: var(--wren-body);
+}
+.body {
+  fill: var(--wren-body);
+}
+.belly {
+  fill: var(--wren-belly);
+}
+.beak {
+  fill: var(--wren-beak);
+}
+.mark {
+  fill: none;
+  stroke: var(--ink);
+  stroke-opacity: 0.4;
+}
+.legs {
+  fill: none;
+  stroke: var(--ink);
+}
+.blush {
+  fill: var(--pencil);
+  fill-opacity: 0.38;
+}
+.thread {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.5 7;
+}
+
+/* The dock: a pill at the bottom right with the drawing and two lines. At 40em and narrower it is the drawing alone in a
+   round button, as large as a thumb needs. It keeps a gap from the edges and the phone's safe area. */
+.dock {
+  position: fixed;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0 var(--space-4) 0 var(--space-1);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow:
+    var(--shadow-button),
+    4px 4px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+}
+.dock:hover {
+  background: var(--paper-2);
+}
+.dock:focus-visible {
+  box-shadow:
+    0 0 0 var(--focus-inner) var(--field),
+    4px 4px 0 var(--ink);
+}
+.dock[hidden] {
+  display: none;
+}
+.dockLabel {
+  display: block;
+}
+.dockSub {
+  display: block;
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.face {
+  display: grid;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-right: var(--space-3);
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--paper-2);
+}
+.face svg {
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-top: 0.25rem;
+}
+/* Below 40em the dock is not drawn: Ask Wren is a button in the top bar, beside the screen tabs (ticket 61, stage 3a, D3, on the
+   owner's word, which changes ticket 58, decision 17). Inside the About dialog the page and its bar are inert, so the dock stays
+   there as the drawing alone in a round button. */
+@media (max-width: 40em) {
+  .dock {
+    display: none;
+  }
+  .dock.inside:not([hidden]) {
+    display: flex;
+    width: 3.5rem;
+    height: 3.5rem;
+    min-height: 3.5rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .dock.inside .face {
+    width: 3rem;
+    height: 3rem;
+    margin: 0;
+  }
+  .dock.inside .face svg {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .dockLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Wren's dock is fixed at the bottom right (ticket 58). A control that takes focus is scrolled to above the dock, never under it: the
+   dock's height, its gap from the edge and its shadow, and the phone's safe area. Below 40em the dock is not drawn (Ask Wren is in the
+   top bar), so there is nothing to keep clear of. */
+@media not all and (max-width: 40em) {
+  :global(html):has(:global([data-wren='dock'])) {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The top bar's Ask Wren: a pill beside the screen tabs, drawn below 40em by the frame's slot. It keeps its place while the panel
+   is open, so the bar does not move. It has no motion. */
+.askBar {
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.askBar:hover {
+  background: var(--paper-2);
+}
+.askBar[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+/* The panel: a non-modal dialog at the bottom right, over the dock's place. On a phone it spans the width and is at most
+   70 percent of the window high, so the top 30 percent of the page stays in view. */
+.panel {
+  position: fixed;
+  /* A dialog's own sheet pins both sides: the left is let go, so the panel sits at the right. */
+  left: auto;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 25rem;
+  max-width: calc(100vw - 1rem);
+  height: min(41.25rem, 100dvh - 2.5rem);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-large);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+.panel[hidden] {
+  display: none;
+}
+@media (max-width: 40em) {
+  .panel {
+    right: var(--space-2);
+    left: var(--space-2);
+    bottom: max(var(--space-2), env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    height: min(calc(70dvh - var(--space-2)), 40rem);
+  }
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--edge-field) solid var(--ink);
+  background: var(--paper-2);
+}
+.head .face {
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: 0;
+  border: var(--edge-field) solid var(--ink);
+  background: var(--card);
+}
+.head .face svg {
+  width: 3.375rem;
+  height: 3.375rem;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+}
+.title h2 {
+  margin: 0;
+  font-size: 1.3125rem;
+}
+.where {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.close {
+  flex: none;
+  justify-content: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+}
+.close:hover {
+  background: var(--field);
+}
+.close svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.notice {
+  flex: none;
+  margin: 0;
+  max-width: none;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--edge) solid var(--rule);
+  background: var(--row-fill);
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+}
+/* When the head and the notice take no more than a third of the panel (read in wren-panel.tsx), the notice stays under the head,
+   so "Written answers, not AI" is always in view. Otherwise, as at a large text size, it scrolls with the log, which needs the
+   room. */
+.noticeStays {
+  position: sticky;
+  top: var(--wren-head, 0);
+  z-index: 1;
+}
+
+/* The panel is the one box that scrolls, so every part is reachable by keyboard from the controls inside it. Its head stays at the
+   top, so Close is always in view; the log, the questions and the box scroll under it. Nothing else sticks: a foot that stayed
+   would leave no room for the log at a large text size. */
+.log {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 7rem;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+/* One question and its answer: the question on the right, the answer on the left, with a gap between them. */
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.bubble {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: var(--space-3);
+  border: var(--edge-card) solid var(--ink);
+  border-radius: 0.875rem 0.875rem 0.875rem 0.25rem;
+  background: var(--field);
+  box-shadow: 2px 2px 0 var(--ink);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bubble p {
+  margin: 0;
+  max-width: none;
+}
+.bubble p + p {
+  margin-top: var(--space-2);
+}
+.mine {
+  align-self: flex-end;
+  border-radius: 0.875rem 0.875rem 0.25rem 0.875rem;
+  background: var(--primary);
+  box-shadow: none;
+  color: var(--on-action);
+}
+.tag {
+  display: block;
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.cannot {
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+}
+.thinking {
+  align-self: flex-start;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted-ink);
+}
+.dots {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.dots i {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--muted-ink);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.small {
+  justify-content: center;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-4);
+  border: var(--edge-field) solid var(--primary);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--primary);
+  font-weight: 700;
+  text-align: center;
+}
+.small:hover {
+  background: var(--ghost-hover);
+}
+.solid {
+  background: var(--primary);
+  color: var(--on-action);
+}
+.solid:hover {
+  background: var(--primary-hover);
+}
+
+.foot {
+  flex: none;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: var(--edge-field) solid var(--ink);
+  background: var(--card);
+}
+.chipBox {
+  min-width: 0;
+}
+.chipHeading {
+  margin: 0 var(--space-1) var(--space-1);
+  max-width: none;
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  min-height: var(--control);
+  padding: var(--space-1) var(--space-4);
+  border: var(--edge-card) solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.96875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+}
+.chip:hover {
+  background: var(--paper-2);
+}
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.label {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  max-width: none;
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.box {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+.form .small {
+  min-height: 3rem;
+}
+
+/* Wren draws nothing on paper. */
+@media print {
+  .dock,
+  .panel,
+  .veil,
+  .ring,
+  .spot {
+    display: none !important;
+  }
+}
+
+/* The spotlight: a veil that takes the click, a ring round the target whose large soft shadow dims the rest of the page, and a
+   card that holds the drawing, one line and two buttons. The ring and card are placed from custom properties the code
+   sets one by one, never by an attribute. */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: transparent;
+  cursor: pointer;
+}
+.ring {
+  position: fixed;
+  z-index: 51;
+  left: calc(var(--wren-x, 0) * 1px);
+  top: calc(var(--wren-y, 0) * 1px);
+  width: calc(var(--wren-w, 0) * 1px);
+  height: calc(var(--wren-h, 0) * 1px);
+  border: 4px solid var(--pencil);
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 200vmax var(--backdrop);
+  pointer-events: none;
+}
+.spot {
+  position: fixed;
+  z-index: 52;
+  left: calc(var(--wren-card-x, 0) * 1px);
+  top: calc(var(--wren-card-y, 0) * 1px);
+  display: flex;
+  gap: var(--space-3);
+  width: 21.25rem;
+  max-width: calc(100vw - 1.25rem);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+.spot .face {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0;
+}
+.say {
+  margin: 0;
+  max-width: none;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.spotBody {
+  flex: 1;
+  min-width: 0;
+}
+.spotButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.countdown {
+  margin: var(--space-2) 0 0;
+  max-width: none;
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+}
+@media (forced-colors: active) {
+  .ring {
+    border-color: Highlight;
+    box-shadow: none;
+  }
+  .dock,
+  .panel,
+  .spot,
+  .chip,
+  .close,
+  .small {
+    border-color: CanvasText;
+  }
+}

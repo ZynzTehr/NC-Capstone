@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { REASONS, SCREENS, STATES, TABLE } from '../e2e/support/a11y-table.ts'
+import { REASONS, SCREENS, STATES, TABLE, WREN_SCREENS, WREN_STATES } from '../e2e/support/a11y-table.ts'
 import { SCREEN_IDS } from '../src/ui/shell/screen-ids.ts'
-import { coverageProblems, parseVisited } from './a11y-coverage-checks.ts'
+import { coverageProblems, parseVisited, wrenCoverageProblems } from './a11y-coverage-checks.ts'
 
 const everyVisited = (): Set<string> =>
   new Set(
@@ -12,9 +12,9 @@ const everyVisited = (): Set<string> =>
   )
 
 describe('the table, rows T1 and T2', () => {
-  test('T1 SCREENS is the shell ids then error-screen and fallback, each with its ten states in order', () => {
-    expect(SCREENS).toEqual([...SCREEN_IDS, 'about', 'error-screen', 'fallback'])
-    expect(SCREENS).toHaveLength(21)
+  test('T1 SCREENS is the shell ids, about, landing, error-screen and fallback, each with its ten states in order', () => {
+    expect(SCREENS).toEqual([...SCREEN_IDS, 'about', 'landing', 'error-screen', 'fallback'])
+    expect(SCREENS).toHaveLength(24)
     for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
     expect(Object.keys(TABLE)).toEqual(SCREENS)
   })
@@ -78,6 +78,45 @@ describe('parseVisited and coverageProblems, rows U1 to U6', () => {
     const table = structuredClone(TABLE)
     Reflect.set(table['start'] ?? {}, 'partial', 'z')
     expect(coverageProblems(everyVisited(), table)).toEqual(['cell start/partial has no reason'])
+  })
+})
+
+const everyWren = (): Set<string> =>
+  new Set(WREN_SCREENS.flatMap((screen) => WREN_STATES.map((state) => `${screen}/${state}`)))
+
+describe("Wren's own cells, row AX11 of ticket 58", () => {
+  const every = everyWren
+  test('AX11 each screen Wren is on, and the About dialog, has the four states, and a full record is clean', () => {
+    expect(WREN_SCREENS).toEqual([
+      'start',
+      'guided',
+      'enter',
+      'picture',
+      'update',
+      'record',
+      'request',
+      'week-sheet',
+      'sheet',
+      'copy',
+      'continue',
+      'clear',
+      'examples',
+      'routes',
+      'food',
+      'about',
+    ])
+    expect(WREN_STATES).toEqual(['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'])
+    expect(wrenCoverageProblems(every())).toEqual([])
+    expect(coverageProblems(new Set([...every(), ...everyVisited()]))).toEqual([])
+  })
+  test('AX11 a state left unchecked and a label on a screen that has none are problems', () => {
+    const visited = every()
+    visited.delete('picture/wren-spotlight')
+    visited.add('credit/wren-panel')
+    expect(wrenCoverageProblems(visited)).toEqual([
+      'cell picture/wren-spotlight is a Wren state and was not checked',
+      'label credit/wren-panel is not a Wren cell',
+    ])
   })
 })
 

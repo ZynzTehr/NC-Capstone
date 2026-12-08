@@ -76,7 +76,9 @@ const OWNER = run(
 )
 
 describe('the money picture and the pay day', () => {
-  test('PD9 the owner entries: usable $5,300, short Fri Feb 5, January a grid with the pay mark, no ring', () => {
+  test('PD9 the owner entries: usable $5,300, the deposit counted from Jan 27 moves the first short day to Mon Feb 15, no circle', () => {
+    // Ticket 64: the checking account is counted, so the $600 direct deposit is in the figures from the day it can be used;
+    // the money was not short before it, so there is no circle.
     const picture = need(OWNER)
     expect(picture.usableTotal).toEqual({ figure: '$5,300', lines: [] })
     expect(picture.cardAccess).toBe('Card access: Not available')
@@ -84,14 +86,15 @@ describe('the money picture and the pay day', () => {
       cells(picture)
         .filter((cell) => cell.firstShort)
         .map((cell) => cell.date),
-    ).toEqual(['2027-02-05'])
+    ).toEqual(['2027-02-15'])
     expect(picture.months.map((month) => [month.key, month.summary === null])).toEqual([
       ['2026-12', true],
       ['2027-01', true],
       ['2027-02', true],
     ])
     const marked = cells(picture).filter((cell) => cell.payExpected)
-    expect(marked.map((cell) => cell.date)).toEqual(['2027-01-26'])
+    expect(marked.map((cell) => cell.date)).toEqual(['2027-01-27'])
+    expect(marked.every((cell) => cell.payCounted)).toBe(true)
     expect(cells(picture).some((cell) => cell.backOnTrack)).toBe(false)
   })
 

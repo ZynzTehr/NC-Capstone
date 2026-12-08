@@ -99,7 +99,7 @@ export const COLLECTION_LINE = 'Listing a payment here does not say you owe it. 
 /** G29 to G32: step 5. G33, which said that one income was kept and the others were not counted, is retired. */
 export const INCOME_HEADING = 'Income'
 export const INCOME_LINE =
-  'Expected income is not counted in any figure. If a day runs short, the calendar can mark the day your income would cover it.'
+  'Expected income counts in the figures from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. If a day runs short, the calendar can mark the day it brings the money back to $0 or above.'
 export const INCOME_BOXES = {
   job: 'Pay from a job',
   socialSecurity: 'Social Security or disability',
@@ -107,6 +107,12 @@ export const INCOME_BOXES = {
   other: 'Other income',
 } as const
 export const INCOME_LEGEND = 'Money I expect to receive'
+/** J9 to J12 of ticket 54: the fifth option, the name of an added item, and its two buttons. The legend of an item and the
+ *  name of its remove button take their place from `itemGroupName`: "Income, 1 of 2" and "Remove this income, 1 of 2". */
+export const ADD_INCOME_OPTION = 'Add another income'
+export const INCOME_GROUP = 'Income'
+export const ADD_INCOME = 'Add one more income'
+export const REMOVE_INCOME = 'Remove this income'
 /** G34 to G39: step 6. */
 export const READY_HEADING = 'Ready to check'
 export const READY_LINE =
@@ -155,7 +161,7 @@ export const guidedStrings = {
   G37: NOTHING_ANSWERED,
   G38: SEE_PICTURE,
   G40: backOnTrackWords.key,
-  G41: [backOnTrackWords.nameSuffix, backOnTrackWords.panelLabel],
+  G41: [backOnTrackWords.nameSuffix, backOnTrackWords.panelNote],
   Q1: [answeredWords(0), answeredWords(1), answeredWords(3)],
   Q2: [`${BACK_ARROW} ${BACK}`, `${NEXT} ${NEXT_ARROW}`],
   Q3: [CHECK_MARK, HAS_ANSWERS],
@@ -180,4 +186,8 @@ export const guidedStrings = {
   Q23: PLAN_HINT,
   Q24: NEEDS_CHANGE,
   Q25: [COST_GROUP, BILL_GROUP, FEE_GROUP],
+  J9: ADD_INCOME_OPTION,
+  J10: [itemGroupName(INCOME_GROUP, 0, 1), itemGroupName(INCOME_GROUP, 0, 2)],
+  J11: ADD_INCOME,
+  J12: [REMOVE_INCOME, itemGroupName(REMOVE_INCOME, 0, 2)],
 }

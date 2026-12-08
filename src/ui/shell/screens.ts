@@ -3,6 +3,9 @@ import type { ComponentType } from 'react'
 import { Clear } from '../screens/clear/clear'
 import { ContinueScreen } from '../screens/continue/continue'
 import { Copy } from '../screens/copy/copy'
+import { creditCanShow, creditRouteCanShow } from '../screens/credit/can-show'
+import { Credit } from '../screens/credit/credit'
+import { CreditRoute } from '../screens/credit/credit-route'
 import { Enter } from '../screens/enter/enter'
 import { Examples } from '../screens/examples/examples'
 import { Food } from '../screens/food/food'
@@ -19,6 +22,7 @@ import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
 import { Update } from '../screens/update/update'
 import { WeekSheetScreen } from '../screens/week-sheet/week-sheet'
+import { creditStartWords } from '../../packages/content/index'
 import { isEmptySession, toForecastInput, toReturnValues } from '../../packages/domain'
 import type { Memory } from './memory'
 import { SCREEN_IDS, type ScreenId } from './screen-ids'
@@ -94,4 +98,20 @@ export const screens: Registry = {
   request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },
   continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
+  credit: {
+    id: 'credit',
+    title: creditStartWords.titleQuestion,
+    canShow: creditCanShow,
+    Component: Credit,
+    wide: true,
+    eyebrow: true,
+  },
+  'credit-route': {
+    id: 'credit-route',
+    title: creditStartWords.titleRoute,
+    canShow: creditRouteCanShow,
+    Component: CreditRoute,
+    wide: true,
+    eyebrow: true,
+  },
 }

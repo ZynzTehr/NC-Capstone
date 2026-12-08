@@ -121,6 +121,15 @@ const COUNTY_IDS = [
   'ca-yolo',
   'ca-yuba',
 ]
+/** The ids of the six credit records of ticket 57, appended after the CalFresh limits. */
+const CREDIT_IDS = [
+  'credit-report',
+  'credit-debt',
+  'credit-support',
+  'credit-identity',
+  'credit-protect',
+  'credit-reader',
+]
 const ADDRESSES_LIMITS = [
   'https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2026/I-40_26.pdf',
   'https://cdss.ca.gov/Portals/9/CalFreshOutreach/CalFreshEligibilityBasics_InteractiveSlideDeck.pdf',
@@ -143,8 +152,15 @@ describe('the shipped register', () => {
   test('RG1 the ids, in order', () => {
     const ids = register.map((record) => record.id)
     expect(COUNTY_IDS).toHaveLength(58)
-    expect(ids).toEqual(['california', ...COUNTY_IDS, 'somewhere-else', 'timing-request', 'calfresh-limits'])
-    expect(ids).toHaveLength(62)
+    expect(ids).toEqual([
+      'california',
+      ...COUNTY_IDS,
+      'somewhere-else',
+      'timing-request',
+      'calfresh-limits',
+      ...CREDIT_IDS,
+    ])
+    expect(ids).toHaveLength(68)
     for (const record of register) {
       const entryOnly = record.id === 'somewhere-else' || record.id === 'timing-request'
       expect(record.tier, record.id).toBe(entryOnly ? 'entryOnly' : 'maintainedGuide')
@@ -156,6 +172,12 @@ describe('the shipped register', () => {
       ...californiaRecords.map((record) => ('primarySource' in record ? record.primarySource : '')),
       'state-directory',
       'acin-i-40-26',
+      'cfpb-free-reports',
+      'cfpb-time-limit',
+      'ca-child-support',
+      'ftc-report-identity-theft',
+      'ftc-freezes-alerts',
+      'cfpb-credit-report',
     ])
   })
 
@@ -166,7 +188,11 @@ describe('the shipped register', () => {
 
   test('RG9 the addresses of the records that are not California and not a county', () => {
     const addresses = register.flatMap((record) =>
-      'links' in record && record.kind !== 'county' && record.id !== 'california'
+      'links' in record &&
+      record.kind !== 'county' &&
+      record.kind !== 'creditRoute' &&
+      record.kind !== 'creditReader' &&
+      record.id !== 'california'
         ? record.links.map((link) => link.url)
         : [],
     )
@@ -200,10 +226,16 @@ describe('the shipped register', () => {
         for (const [childKey, child] of Object.entries(value)) collect(child, childKey)
       }
     }
-    // The CalFresh limits record names an official notice by its number, so it is read by its own tests.
+    // The CalFresh limits record names an official notice by its number, so it is read by its own tests. The credit records hold
+    // the sample's years and amounts and the CFPB's days, and are read by credit-content.test.ts (CC4, CC10).
     collect(
       register.filter(
-        (record) => record.kind !== 'county' && record.kind !== 'calfreshLimits' && record.id !== 'california',
+        (record) =>
+          record.kind !== 'county' &&
+          record.kind !== 'calfreshLimits' &&
+          record.kind !== 'creditRoute' &&
+          record.kind !== 'creditReader' &&
+          record.id !== 'california',
       ),
       '',
     )

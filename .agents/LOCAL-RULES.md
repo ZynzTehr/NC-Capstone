@@ -20,7 +20,7 @@ Read [authored content](rules/authored-content.md) when changing guides, request
 
 - `MyNewAgent/` is a stale reference copy of the toolkit. Never read, search or edit it. The active toolkit is `.agents/`.
 - The toolkit is private and this repository is public. Never force-add an ignored path, and never copy toolkit text into a tracked file.
-- One writer per checkout. Implementers work in this checkout on `integrate/first-build` and commit there. There are no worktree workers and no ticket branches.
+- One writer per checkout. Implementers work in this checkout on `second-build` (the owner's word, 2026-12-06) and commit there. There are no worktree workers and no ticket branches.
 - After each ticket the coordinator reruns the ticket's named check and the project check command, runs the tier review on `<Baseline>...HEAD`, then commits the ticket file as `Done NN: <title>`.
 - Ticket claims are written `claude@local`, not the machine name.
 

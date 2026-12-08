@@ -1,5 +1,6 @@
 // vite.config.ts
 import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
@@ -18,6 +19,15 @@ function buildCommit(): string {
 
 function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+/** The files in public/landing/, for src/ui/landing/landing-assets.ts. A file made later is found at the next build. */
+function landingFiles(): string[] {
+  return existsSync('public/landing')
+    ? readdirSync('public/landing')
+        .filter((entry) => !entry.startsWith('.'))
+        .toSorted()
+    : []
 }
 
 /** Writes the name into the document and adds the build-commit meta tag. */
@@ -75,13 +85,20 @@ function bannedProperties(names: string[]) {
 
 export default defineConfig({
   base: '/',
+  define: { LANDING_FILE_NAMES: JSON.stringify(landingFiles()) },
   plugins: [tailwindcss(), react(), documentValues()],
   build: {
     outDir: 'out',
     emptyOutDir: true,
     assetsInlineLimit: 0,
     sourcemap: false,
-    modulePreload: { polyfill: false },
+    // A lazy chunk's only script dependency is the entry, which is already loaded, so preloading it again only made
+    // WebKit warn that a preloaded script went unused, and the privacy guard fails any console warning. Its CSS is
+    // still fetched before the chunk runs.
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies: (_file, deps) => deps.filter((dep) => dep.endsWith('.css')),
+    },
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.{ts,tsx}'],
@@ -134,9 +151,11 @@ export default defineConfig({
         },
       },
       {
-        // A scrollable region must be reachable by keyboard, so a section may take a tab stop in these two files and
-        // nowhere else: the sheet's tables and the body of the About dialog, which has no control of its own to scroll by.
-        files: ['src/ui/parts/sheet-view.tsx', 'src/ui/screens/about/about.tsx'],
+        // A scrollable region must be reachable by keyboard, so a section may take a tab stop in these three files and
+        // nowhere else: the sheet's tables, the body of the About dialog, which has no control of its own to scroll by,
+        // and the body of the Motion dialog (ticket 62), whose last lines lie below its last radio when the text is large
+        // and an arrow key on a radio changes the choice instead of scrolling.
+        files: ['src/ui/parts/sheet-view.tsx', 'src/ui/screens/about/about.tsx', 'src/ui/motion/motion-dialog.tsx'],
         rules: {
           'jsx-a11y/no-noninteractive-tabindex': [
             'error',

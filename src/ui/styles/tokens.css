@@ -41,6 +41,12 @@
   --error-fill: #fff1ec;
   /* The focus ring. */
   --focus: #1d4ed8;
+  /* Wren, the helper in the corner (ticket 58): the tawny body, the cream belly, the wing that is a folded sheet, and the
+     beak. The ink, the pencil red and the card colour of the page draw the rest. */
+  --wren-body: #c98f58;
+  --wren-belly: #f3dcb8;
+  --wren-wing: #fffdf7;
+  --wren-beak: #c79a1b;
 
   /* The page's faint dotted texture, the hatch of a short day, and the shadows. CSS gradients only, no image file. */
   --texture: radial-gradient(rgb(27 36 51 / 0.045) 1px, transparent 1.2px);
@@ -56,6 +62,40 @@
   --backdrop: rgb(27 36 51 / 0.5);
   --ghost-hover: rgb(36 59 107 / 0.08);
   --header-fill: rgb(244 239 228 / 0.92);
+
+  /* The opening page (ticket 59): its dark scenes, drawn in CSS. Pale text on a scene is --paper; row LC1 to LC4 of
+     src/ui/landing/landing-contrast.test.ts proves it against the lightest thing behind it. */
+  --scene-night: #0f1522;
+  --scene-wall: #1f2e44;
+  --scene-wall-top: #172235;
+  --scene-steel: #3b4e6a;
+  --scene-steel-dark: #2a3a53;
+  --scene-cold: #cfe6ff;
+  --scene-pavement: #0b1220;
+  --scene-warm-wall: #2d1f13;
+  --scene-warm-dark: #1c130b;
+  --scene-oak: #7c5126;
+  --scene-oak-dark: #52341a;
+  --scene-amber: #f2b45a;
+  --scene-amber-deep: #c9822b;
+  --scene-room: #e2b66c;
+  --scene-shelf: #5c3b1d;
+  --scene-screen: #bcd6f2;
+  --scene-lamp: #1f8a4f;
+  --scene-plaster: #d8cfbb;
+  --scene-plaster-dark: #6d6252;
+  /* The dark layer behind a line of text on a scene, so the line keeps its contrast over the lightest thing in the plate. */
+  --scene-scrim: rgb(10 14 24 / 0.86);
+  --scene-scrim-warm: rgb(20 12 6 / 0.86);
+  /* The scrim of a line of words over one of the owner's pictures (ticket 59, stage C): dark enough that pale text keeps 4.5 to 1
+     over the lightest pixel a picture can put behind it (row LC8). The tint is the dusk laid over a whole picture. */
+  --scene-scrim-photo: rgb(10 14 24 / 0.78);
+  --scene-tint: rgb(10 14 24 / 0.3);
+  --scene-glow: rgb(207 230 255 / 0.35);
+  --scene-glow-warm: rgb(242 180 90 / 0.4);
+  /* The slow rays of the film's light (ticket 59, stage B): a warm white at low strength, drawn over the plates. */
+  --scene-ray: rgb(255 244 214 / 0.14);
+  --scene-shadow: rgb(0 0 0 / 0.5);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -89,4 +129,9 @@
   --radius-dialog: var(--radius-large);
   --focus-inner: 0.125rem;
   --focus-outer: 0.1875rem;
+
+  /* How long motion takes (ticket 62). Light keeps to the fast one: a short fade, never travel. */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 400ms;
 }

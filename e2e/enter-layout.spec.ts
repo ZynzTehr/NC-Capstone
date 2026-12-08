@@ -8,6 +8,7 @@
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { domStops, walkStops } from './support/keyboard.ts'
+import { pinMotion } from './support/motion.ts'
 import { NOTE_DOWN, noteDownFold, openNoteDown } from './support/note-down.ts'
 import { openEnter } from './support/open-enter.ts'
 import { press } from './support/typed-dana.ts'
@@ -247,7 +248,8 @@ test('EL6 with the keyboard the fold opens and shuts on Enter, and Tab order equ
   const narrow = (await walkStops(page)).map((stop) => stop.name)
   // Below 40rem the strip that opens Assets so far is the one stop more; the rest are the same, in the same order.
   expect(narrow[0]).toMatch(/^Assets so far/)
-  expect(narrow.slice(1)).toEqual(opened)
+  // At 360 the dock is not drawn (ticket 61, stage 3a, D3: Ask Wren is in the top bar, before the screen), so it is not the last stop.
+  expect(narrow.slice(1)).toEqual(opened.filter((stop) => !stop.startsWith('Ask Wren')))
   await noteDownFold(page).locator('summary').focus()
   await page.keyboard.press('Space')
   await expect(noteDownFold(page)).not.toHaveAttribute('open')
@@ -369,6 +371,7 @@ test.describe('with motion', () => {
   }) => {
     a11y.notApplicable('EL10 reads the animations; EL1 checks the entry screen')
     await openDana(page)
+    await pinMotion(page, 'full')
     await expect(page.locator('#enter-assets-card')).toContainText('Usable total')
     expect(await totalAnimation(page)).toBe('none')
     await amountIn(page, 'Cash').fill('150')

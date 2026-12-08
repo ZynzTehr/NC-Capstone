@@ -4,6 +4,28 @@
 *::after {
   box-sizing: border-box;
 }
+/* Spacing never takes more than its share of a narrow window: each step is its rem or its share of the window's width, whichever is
+   less. At 320 wide with 100 percent text and at 640 wide with 200 percent text the two are equal, so nothing there changes; at 320
+   wide with 200 percent text the steps halve, so a word has room and does not break letter by letter (ticket 61, stage 3a, D5). */
+:root {
+  --space-1: min(0.25rem, 1.25vw);
+  --space-2: min(0.5rem, 2.5vw);
+  --space-3: min(0.75rem, 3.75vw);
+  --space-4: min(1rem, 5vw);
+  --space-5: min(1.5rem, 7.5vw);
+  --space-6: min(2rem, 10vw);
+  --space-7: min(3rem, 15vw);
+  /* A heading's share of the window may cap its size so a long word fits, but never below these floors: the floors are in rem, so
+     a heading still grows with the person's text size and is never smaller than the text under it. On paper there is no floor. */
+  --floor-h1: 0px;
+  --floor-h2: 0px;
+}
+@media screen {
+  :root {
+    --floor-h1: calc(var(--text-body) * 1.5);
+    --floor-h2: calc(var(--text-body) * 1.2);
+  }
+}
 html {
   font-family: var(--font);
   font-size: 100%;
@@ -28,14 +50,19 @@ h3 {
   letter-spacing: -0.01em;
   overflow-wrap: break-word;
 }
+/* A string with no space in it (a web address) that is wider than its box breaks inside the string and does not push the page wider. */
+main {
+  overflow-wrap: break-word;
+}
 h1 {
   margin: 0 0 var(--space-4);
-  font-size: var(--text-h1);
+  /* The share of the window caps the size where the text is large and the window narrow, so a word fits, down to the floor. */
+  font-size: max(var(--floor-h1), min(var(--text-h1), 10.7vw));
   line-height: 1.12;
 }
 h2 {
   margin: var(--space-6) 0 var(--space-3);
-  font-size: var(--text-h2);
+  font-size: max(var(--floor-h2), min(var(--text-h2), 6.9vw));
   line-height: 1.2;
 }
 h3 {

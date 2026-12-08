@@ -252,7 +252,7 @@ test('EM6 Also note down: a serif 18 pixel summary, and three items each with a 
     await style(page.getByText('Printed on your sheet so you know when you counted.', { exact: false }), 'fontSize'),
   ).toEqual({ fontSize: '15px' })
   expect(
-    await style(page.getByText('Expected pay is written down and not counted.', { exact: false }), 'fontSize'),
+    await style(page.getByText('Pay I expect counts from the day I can use it', { exact: false }), 'fontSize'),
   ).toEqual({
     fontSize: '15px',
   })

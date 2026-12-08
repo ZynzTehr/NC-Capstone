@@ -25,21 +25,22 @@ const ids = (memory: Memory, registry: Registry, draft = false): TabId[] =>
   visibleTabs(memory, registry, draft).map((tab) => tab.id)
 
 describe('the tabs', () => {
-  test('TB1 the four tabs keep the mockup words and order', () => {
+  test('TB1 the five tabs: the four of the mockup, then Credit and ID', () => {
     expect(TABS.map((tab) => [tab.id, tab.label])).toEqual([
       ['enter', 'Enter'],
       ['calendar', 'Calendar'],
       ['week-sheet', 'Week sheet'],
       ['food', 'Food'],
+      ['credit', 'Credit and ID'],
     ])
   })
   test('TB2 with nothing held: Enter opens the guided start, Food opens the routes, and Calendar and Week sheet are hidden', () => {
-    expect(ids(nothing, screens)).toEqual(['enter', 'food'])
+    expect(ids(nothing, screens)).toEqual(['enter', 'food', 'credit'])
     expect(tabTarget('enter', emptySession, screens, false)).toBe('guided')
     expect(tabTarget('food', emptySession, screens, false)).toBe('routes')
   })
   test('TB3 an Enter draft that was not reviewed sends Enter to Enter, as Work on my money does', () => {
-    expect(ids(nothing, screens, true)).toEqual(['enter', 'food'])
+    expect(ids(nothing, screens, true)).toEqual(['enter', 'food', 'credit'])
     expect(tabTarget('enter', emptySession, screens, true)).toBe('enter')
   })
   test('TB9 the tab of the section a person is already in keeps them where they are', () => {
@@ -54,16 +55,17 @@ describe('the tabs', () => {
     expect(tabTarget('food', emptySession, screens, false, 'food')).toBe('routes')
   })
   test('TB4 work with no money picture yet: Enter opens Enter, and Calendar and Week sheet stay hidden', () => {
-    expect(ids(planOnly, screens)).toEqual(['enter', 'food'])
+    expect(ids(planOnly, screens)).toEqual(['enter', 'food', 'credit'])
     expect(tabTarget('enter', planOnly.session, screens, false)).toBe('enter')
   })
   test('TB5 with a money picture every tab shows and each opens its screen', () => {
-    expect(ids(dana, screens)).toEqual(['enter', 'calendar', 'week-sheet', 'food'])
+    expect(ids(dana, screens)).toEqual(['enter', 'calendar', 'week-sheet', 'food', 'credit'])
     expect(TABS.map((tab) => tabTarget(tab.id, danaExampleSession, screens, false))).toEqual([
       'enter',
       'picture',
       'week-sheet',
       'routes',
+      'credit',
     ])
   })
   test('TB6 a tab whose screen is not registered or cannot show is hidden, never shown dead', () => {
@@ -90,6 +92,8 @@ describe('the tabs', () => {
       copy: 'week-sheet',
       routes: 'food',
       food: 'food',
+      credit: 'credit',
+      'credit-route': 'credit',
       'card-bill': null,
       'card-guide': null,
       bank: null,
@@ -99,11 +103,24 @@ describe('the tabs', () => {
     }
     for (const screen of SCREEN_IDS) expect(currentTab(screen), screen).toBe(parents[screen])
   })
-  test('TB8 the tab of a screen is one of the four tabs or none', () => {
+  test('TB8 the tab of a screen is one of the five tabs or none', () => {
     const known = TABS.map((tab) => tab.id)
     for (const screen of SCREEN_IDS) {
       const tab = currentTab(screen)
       if (tab !== null) expect(known).toContain(tab)
     }
+  })
+  test('TB10 the credit tab is current on both credit screens, and opens the question from any screen', () => {
+    expect(currentTab('credit')).toBe('credit')
+    expect(currentTab('credit-route')).toBe('credit')
+    for (const from of SCREEN_IDS) {
+      expect(tabTarget('credit', emptySession, screens, false, from), from).toBe('credit')
+      expect(tabTarget('credit', danaExampleSession, screens, true, from), from).toBe('credit')
+    }
+  })
+  test('ST6 a credit tab whose question cannot show is hidden, never shown dead', () => {
+    const registry: Registry = { start: def('start', true), enter: def('enter', true), credit: def('credit', false) }
+    expect(ids(nothing, registry)).toEqual(['enter'])
+    expect(ids(nothing, { ...registry, credit: def('credit', true) })).toEqual(['enter', 'credit'])
   })
 })

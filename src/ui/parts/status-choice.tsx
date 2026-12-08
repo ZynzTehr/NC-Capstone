@@ -1,6 +1,7 @@
 // src/ui/parts/status-choice.tsx
 import type { ReactElement } from 'react'
 import { describedBy } from './describe-ids'
+import { helpAttr, type TargetId } from '../wren/targets'
 import { invalidProps } from './field-error'
 import styles from './status-choice.module.css'
 
@@ -22,16 +23,18 @@ export type StatusChoiceProps = {
    *  their arrow keys are the same native controls; the focus ring is drawn on the segment. A disabled option's note is
    *  written under the box, not inside its segment. */
   look?: 'segments'
+  /** The id Wren points at, set on the group's outer box (ticket 58). */
+  help?: TargetId
 }
 
 export function StatusChoice(props: StatusChoiceProps): ReactElement {
-  const { id, legend, hint, options, value, onChange, error, describedByIds = [], across, look } = props
+  const { id, legend, hint, options, value, onChange, error, describedByIds = [], across, look, help } = props
   const layout = look === 'segments' ? styles.segments : across === true ? styles.across : undefined
   const described = [describedBy(id, hint, error), ...describedByIds].filter((x) => x !== undefined).join(' ')
   /** The group's hint and error, repeated on each option while the group is in error. */
   const inError = error === undefined ? undefined : describedBy(id, hint, error)
   return (
-    <div {...invalidProps(styles.wrap, error)}>
+    <div {...invalidProps(styles.wrap, error)} {...(help === undefined ? {} : helpAttr(help))}>
       <fieldset
         id={id}
         className={styles.group}
@@ -63,7 +66,7 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
                   }
                   onChange={() => onChange(option.value)}
                 />
-                {option.label}
+                <span className={styles.optionLabel}>{option.label}</span>
               </label>
               {option.note === undefined || look === 'segments' ? null : (
                 <p id={`${id}-${option.value}-note`} className={styles.note}>

@@ -57,7 +57,7 @@ describe('H1 to H10 resolveEntry', () => {
 })
 
 describe('the closed screen list', () => {
-  test('lists the ids of the table that are screens, in order, then the two this build adds', () => {
+  test('lists the ids of the table that are screens, in order, then the ones this build adds', () => {
     expect([...SCREEN_IDS]).toEqual([
       'start',
       'enter',
@@ -77,6 +77,8 @@ describe('the closed screen list', () => {
       'clear',
       'examples',
       'guided',
+      'credit',
+      'credit-route',
     ])
   })
   test('isScreenId accepts the ids and nothing else', () => {
@@ -86,12 +88,14 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update and week-sheet', () => {
+  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update, week-sheet, credit and credit-route', () => {
     // About and limits is a dialog of the frame, not a screen (ticket 56, stage D), so it is not registered.
     expect(Object.keys(screens).toSorted()).toEqual([
       'clear',
       'continue',
       'copy',
+      'credit',
+      'credit-route',
       'enter',
       'examples',
       'food',

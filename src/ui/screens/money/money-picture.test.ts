@@ -19,7 +19,6 @@ import {
   type SnapshotInput,
 } from '../../../packages/domain'
 import {
-  backOnTrackWords,
   calendarDays,
   describeHowLong,
   describePay,
@@ -159,6 +158,7 @@ describe('moneyPicture, Dana', () => {
           "Usable on: I don't know",
           "How it is paid: I don't know",
           'Confirmed: No',
+          'In the figures: not counted, the amount is not known',
         ],
       },
     ])
@@ -967,6 +967,7 @@ describe('moneyPicture, the calendar', () => {
           "Usable on: I don't know",
           "How it is paid: I don't know",
           'Confirmed: No',
+          'In the figures: not counted, the amount is not known',
         ],
       },
     ])
@@ -1580,6 +1581,7 @@ const withoutDays = (picture: MoneyPicture): unknown => ({
   months: [],
   listDays: [],
   panels: [],
+  payNote: [],
   legend: [],
   tabStop: null,
   firstShortAfterPlan: null,
@@ -2173,6 +2175,7 @@ describe('ticket 54: the picture with more than one income', () => {
     'Usable on: Day 12, Sat Dec 12',
     'How it is paid: Check',
     'Confirmed: Yes',
+    'In the figures: not counted, it is paid by check, pay card or another way',
   ]
   const foodDaily: CostInput = {
     label: 'Food',
@@ -2213,11 +2216,12 @@ describe('ticket 54: the picture with more than one income', () => {
     confirmed: 'unknown',
   })
 
-  test('IM1 Dana: one block with no heading and the five lines of today', () => {
+  test('IM1 Dana: one block with no heading, the five lines of today and the line that says it is not counted', () => {
     const blocks = need(danaExampleSession).pay
     expect(blocks).toHaveLength(1)
     expect(blocks[0]?.heading).toBeNull()
-    expect(blocks[0]?.lines).toHaveLength(5)
+    expect(blocks[0]?.lines).toHaveLength(6)
+    expect(blocks[0]?.lines.at(-1)).toBe('In the figures: not counted, the amount is not known')
   })
 
   test('IM2 no income: one block that says so', () => {
@@ -2236,6 +2240,7 @@ describe('ticket 54: the picture with more than one income', () => {
           'First usable day: Day 5, Sat Dec 5',
           'How it is paid: Pay card',
           "Confirmed: I don't know",
+          'In the figures: not counted, it is paid by check, pay card or another way',
         ],
       },
     ])
@@ -2252,7 +2257,9 @@ describe('ticket 54: the picture with more than one income', () => {
     const lone: IncomeExpectation = { ...once(10000, '2026-12-06'), source: 'socialSecurity' }
     const blocks = need(sessionOf(4000, false, [lone])).pay
     expect(blocks.map((block) => block.heading)).toEqual(['Social Security or disability'])
-    expect(blocks[0]?.lines).toHaveLength(5)
+    expect(blocks[0]?.lines).toHaveLength(6)
+    // A cash pay with a known amount and day counts, and the line says so (ticket 64, P12).
+    expect(blocks[0]?.lines.at(-1)).toBe('In the figures: counted from the day it can be used')
   })
 
   test('IM5 a day two incomes pay lists both; a later payment shows its own days', () => {
@@ -2262,44 +2269,48 @@ describe('ticket 54: the picture with more than one income', () => {
       'Pay from a job, 2 of 2',
     ])
     const later = need(sessionOf(4000, false, [weekly(8000, '2026-12-06', '2026-12-07')]))
-    const lines = panelOf(later, '2026-12-13').pay?.[0]?.lines ?? []
+    // The pay counts on the day it can be used, Dec 14, so that is the day whose panel holds its lines.
+    const lines = panelOf(later, '2026-12-14').pay?.[0]?.lines ?? []
     expect(lines).toContain('Expected on: Day 13, Sun Dec 13')
     expect(lines).toContain('Amount each payment: $80')
     expect(lines).toContain('Usable on: Day 14, Mon Dec 14')
-    expect(panelOf(later, '2026-12-14').pay).toBeNull()
+    expect(lines.at(-1)).toBe('In the figures: counted from the day it can be used')
+    expect(panelOf(later, '2026-12-13').pay).toBeNull()
   })
 
-  test('IM6 the ring with an amount left out: $560 with a dagger, and the legend of J21', () => {
+  test('IM6 the circle with an amount left out: the pay with no amount is not counted, never as $0, and the figure is complete', () => {
     const picture = need(sessionOf(55000, true, [once(null, '2027-01-26'), once(60000, '2027-01-28')]))
-    const ring = panelOf(picture, '2027-01-28').ifIncome
-    expect(ring?.label).toBe('If my income arrives:')
-    expect(ring?.money).toEqual({ figure: '$560', lines: ['does not include: expected pay, amount not known'] })
-    expect(ring?.added).toBeUndefined()
-    expect(picture.legend).toContain('† does not include: expected pay, amount not known')
+    const day = panelOf(picture, '2027-01-28')
+    expect(day.ringNote).toBe('Back at $0 or above on this day if the pay I expect comes.')
+    expect(day.moneyLeft).toEqual({ figure: '$560', lines: [] })
+    expect(day.payCredit).toEqual({ label: 'Pay counted', text: '+$600' })
+    expect(picture.legend).toEqual([])
+    const left = panelOf(picture, '2027-01-26')
+    expect(left.payTag).toBe('Pay expected, not counted')
+    expect(left.payCredit).toBeNull()
+    expect(left.pay?.[0]?.lines.at(-1)).toBe('In the figures: not counted, the amount is not known')
   })
 
-  test('IM7 a month shown as a summary lists its later pay days', () => {
+  test('IM7 a month shown as a summary lists its later pay days as counted, with the credit row', () => {
     const picture = need(
       sessionOf(400000, true, [{ ...weekly(5000, '2026-12-04', '2026-12-04'), usableOn: { kind: 'unknown' } }]),
     )
     const january = picture.months.find((month) => month.key === '2027-01')
     expect(january?.summary).not.toBeNull()
-    expect(january?.laterPays).toBe(
-      'Pay expected, not counted: Fri Jan 1, Fri Jan 8, Fri Jan 15, Fri Jan 22, Fri Jan 29',
-    )
+    expect(january?.summary?.credits).toBe('+$250')
+    expect(january?.laterPays).toBe('Pay expected, counted: Fri Jan 1, Fri Jan 8, Fri Jan 15, Fri Jan 22, Fri Jan 29')
     expect(picture.months[0]?.laterPays).toBeNull()
   })
 
-  test('IM8 the ring that adds nine payments says so; a ring that adds one does not', () => {
-    const picture = need(sessionOf(55000, true, [weekly(5000, '2026-12-04', '2026-12-04')]))
-    const ring = panelOf(picture, '2027-01-29').ifIncome
-    expect(ring?.money).toEqual({ figure: '$400', lines: [] })
-    expect(ring?.added).toBe('Adds the 9 payments expected by this day.')
+  test('IM8 a weekly pay shows its credit on each pay day; the circle sentence is on the one day, the figure is its own', () => {
     const one = need(sessionOf(4000, false, [weekly(8000, '2026-12-06', '2026-12-06')]))
-    expect(panelOf(one, '2026-12-06').ifIncome).toEqual({
-      label: 'If my income arrives:',
-      money: { figure: '$60', lines: [] },
-    })
+    const day6 = panelOf(one, '2026-12-06')
+    expect(day6.ringNote).toBe('Back at $0 or above on this day if the pay I expect comes.')
+    expect(day6.moneyLeft).toEqual({ figure: '$60', lines: [] })
+    expect(day6.payCredit).toEqual({ label: 'Pay counted', text: '+$80' })
+    expect(panelOf(one, '2026-12-13').payCredit).toEqual({ label: 'Pay counted', text: '+$80' })
+    expect(panelOf(one, '2026-12-13').ringNote).toBeNull()
+    expect(panelOf(one, '2026-12-08').payCredit).toBeNull()
   })
 
   test('IW4 the words of more than one income promise nothing', () => {
@@ -2311,9 +2322,11 @@ describe('ticket 54: the picture with more than one income', () => {
       ...Object.values(incomeSourceWords),
       describePay(IW2, plan),
       laterPaysLine(['2027-01-08', '2027-01-22']),
-      backOnTrackWords.amountNotKnown,
-      backOnTrackWords.added(9),
-      ', pay expected from 2 incomes, not counted',
+      laterPaysLine(['2027-01-08', '2027-01-22'], true),
+      ', pay expected from 2 incomes, counted',
+      ', pay expected from 2 incomes, 1 counted',
+      ', pay expected, counted +$80',
+      ', counts expected pay',
     ]
     for (const text of texts) {
       expect(findBannedPhrases(text), text).toEqual([])

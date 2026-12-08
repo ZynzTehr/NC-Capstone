@@ -1,0 +1,206 @@
+/* src/ui/screens/continue/code-panel.module.css */
+/* The "Use my code" part (ticket 60, stage B): a box for the words, a count, one chip for each line and the one message. The
+   words of a chip are the person's own, and the words "not a code word" carry the mark, never colour alone. */
+.field {
+  margin: 0 0 var(--space-3);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.box {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  min-height: 8rem;
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.count {
+  margin: var(--space-1) 0 0;
+  color: var(--muted-ink);
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge-field) solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.chipText {
+  font-size: 0.9375rem;
+}
+
+.chipWords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--serif);
+}
+
+.word {
+  min-width: 0;
+}
+
+/* On a phone the six words of a line sit two to a row, three rows, the same shape as the code card and the sheet. */
+@media (max-width: 40em) {
+  .chipWords {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.typed {
+  font-weight: 600;
+}
+
+.unlisted strong {
+  font-family: var(--font);
+  font-size: 0.9375rem;
+}
+
+.none {
+  display: block;
+  font-family: var(--font);
+  font-size: 0.9375rem;
+}
+
+.matches {
+  border-color: var(--green);
+}
+
+.check {
+  border-color: var(--pencil);
+  background: var(--hatch-fill);
+  background-image: var(--hatch);
+}
+
+.short {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+
+.open {
+  border-color: var(--rule);
+}
+
+.suggest {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.suggestion {
+  min-width: var(--control);
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-4);
+  border: var(--edge-field) solid var(--primary);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--primary);
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.suggestion:hover {
+  background: var(--ghost-hover);
+}
+
+.message {
+  margin: var(--space-2) 0 0;
+  font-weight: 700;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+.buttons > button {
+  margin-right: 0;
+}
+
+/* A line's chip fills in as it matches: the edge draws in and the card fill settles. Only on screen, only when the device
+   has not asked for less motion, and only under the level the Motion setting chose (Full and Light). The class is added when the
+   line starts to match, so the animation plays then and not at every keystroke. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .matches {
+    animation: chip-fill var(--motion-slow) ease-out;
+  }
+
+  :root[data-motion='light'] .matches {
+    animation: chip-fade var(--motion-fast) ease-out;
+  }
+}
+
+@keyframes chip-fill {
+  from {
+    background: var(--cell-fill);
+    transform: scale(0.97);
+  }
+
+  to {
+    background: var(--card);
+    transform: none;
+  }
+}
+
+@keyframes chip-fade {
+  from {
+    opacity: 0.6;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

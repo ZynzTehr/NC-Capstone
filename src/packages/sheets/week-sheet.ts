@@ -24,8 +24,11 @@ import {
   howLongHeading,
   howLongNoFigureSheet,
   incomesOf,
+  livePay,
   installmentsInEffect,
   payMarks,
+  addsToFigures,
+  bankCountedIn,
   planLengthText,
   pocketName,
   returnLineNumbers,
@@ -53,6 +56,7 @@ import {
 } from '../domain'
 import { actionLabel, actionSummariesSection, routeVersions } from './action-summaries'
 import { handwritingSection } from './blank-week-sheet'
+import { resumeSection } from './resume-section'
 import { describeUnhandled } from './describe-unhandled'
 import type {
   Block,
@@ -73,6 +77,7 @@ export type WeekSheetSection =
   | 'requests'
   | 'actionSummaries'
   | 'returnBlock'
+  | 'resumeCode'
   | 'handwriting'
   | 'applicationSummary'
 export type ApplicationFact = 'cash' | 'card' | 'expectedPay'
@@ -109,6 +114,9 @@ const ASSETS_HEADING = 'Assets'
 const COSTS_HEADING = 'Costs and calendar'
 const CALENDAR_CAPTION = 'Money left at the end of each day'
 const PAY_TAG = 'Pay expected, not counted'
+/** The tag of a pay day that counts, and of each later day whose figure counts the pay. */
+const PAY_COUNTED_TAG = 'Pay expected, counted'
+const COUNTS_PAY_TAG = 'Counts pay'
 
 /** The incomes the return values hold, in the order printed. */
 const incomesOfValues = (values: ReturnValues): IncomeExpectation[] =>
@@ -135,7 +143,7 @@ function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts
   const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
   const how = howLong(input)
   // Every pay day of every income. The grid tags those it draws.
-  const payOn = payMarks(incomesOf(session), input.window.start)
+  const payOn = payMarks(incomesOf(session), input.window.start, bankCountedIn(input))
   return {
     session,
     values,
@@ -146,6 +154,7 @@ function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts
       { start: values.planStart, lengthDays: values.planLength },
       labelOf,
       input.costs.length,
+      livePay(input),
     ),
     hasHowLong: how !== null,
     grid: calendarGrid(input, payOn, labelOf),
@@ -339,8 +348,16 @@ function balancesSection(facts: Facts, session: Session): SheetSection {
     const line = withdrawalNotCounted(plan, found.on)
     list.push(row(line.label, text(line.value)))
   }
+  const bankCounted = values.bank?.checking?.counted === true || values.bank?.savings?.counted === true
   for (const income of incomesOfValues(values))
-    list.push(row('Expected pay, not counted', text(describePay(income, plan))))
+    list.push(
+      row(
+        addsToFigures(income, plan.start, bankCounted, values.countedOn)
+          ? 'Expected pay, in the day figures only'
+          : 'Expected pay, not counted',
+        text(describePay(income, plan)),
+      ),
+    )
   return section('balances', ASSETS_HEADING, [rows(list)])
 }
 
@@ -350,7 +367,8 @@ function calendarCells(grid: CalendarGrid): CalendarCell[][] {
       if (cell.kind === 'before') return { date: null, figure: null, tags: [], oneOff: [], actualLine: false }
       const tags: string[] = []
       if (cell.firstShort) tags.push('First short day')
-      if (cell.payExpected) tags.push(PAY_TAG)
+      if (cell.payExpected) tags.push(cell.payCounted ? PAY_COUNTED_TAG : PAY_TAG)
+      if (cell.includesPay && !cell.payCounted) tags.push(COUNTS_PAY_TAG)
       return {
         date: cell.dateText,
         figure: cell.figure === null ? null : { kind: 'money', figure: cell.figure.figure, lines: cell.figure.lines },
@@ -379,20 +397,23 @@ function costsSection(facts: Facts): SheetSection {
             legend: grid.legend.map((line) => `† ${line}`),
           },
         ]
-  return section('costs', COSTS_HEADING, [...costBlocks, ...calendar])
+  const payNotes: Block[] = grid === null ? [] : grid.payNotePaper.map((line) => paragraph(line))
+  return section('costs', COSTS_HEADING, [...costBlocks, ...calendar, ...payNotes])
+}
+
+/** What a partial end figure leaves out, each line in brackets after a space, or nothing when the figure is complete. */
+function leftOutLines(facts: Facts): string {
+  const { result, labelOf } = facts
+  if (result.endBalance.kind === 'complete') return ''
+  return formatMoney(result.endBalance, labelOf)
+    .lines.map((line) => ` (${line})`)
+    .join('')
 }
 
 function gapText(facts: Facts): string {
-  const { result, labelOf } = facts
+  const { result } = facts
   if (result.gapCents === null) return NO_FIGURE
-  const amount = formatAmount(known(result.gapCents))
-  if (result.endBalance.kind === 'complete') return amount
-  return (
-    amount +
-    formatMoney(result.endBalance, labelOf)
-      .lines.map((line) => ` (${line})`)
-      .join('')
-  )
+  return formatAmount(known(result.gapCents)) + leftOutLines(facts)
 }
 
 /** Paper has no way to say "not entered", so a blank amount reads as the return line reads it. */
@@ -400,12 +421,50 @@ function paperAmount(amount: Amount): string {
   return formatAmount(amount.kind === 'notEntered' ? { kind: 'unknown' } : amount)
 }
 
+/** Each run of short days, as 'Mon Dec 7 to Wed Dec 9' or the one day, joined by commas, so that a day between two runs
+ *  that was not short is not listed as one. */
+function shortDaysText(facts: Facts): string {
+  const { result } = facts
+  const runs: { first: LocalDate; last: LocalDate }[] = []
+  let open: { first: LocalDate; last: LocalDate } | null = null
+  for (const day of result.days) {
+    const isShort = day.combined.kind !== 'unavailable' && day.combined.kind !== 'none' && day.combined.cents < 0
+    if (!isShort) {
+      open = null
+      continue
+    }
+    if (open === null) {
+      open = { first: day.date, last: day.date }
+      runs.push(open)
+    } else {
+      open.last = day.date
+    }
+  }
+  if (runs.length === 0) return 'none'
+  return runs
+    .map((run) =>
+      run.first === run.last ? formatDate(run.first) : `${formatDate(run.first)} to ${formatDate(run.last)}`,
+    )
+    .join(', ')
+}
+
 function firstGapSection(facts: Facts): SheetSection {
   const { result, plan, labelOf } = facts
   const lastDay = dayLabel(plan, result.window.end)
+  const shortThenRecovered = result.firstShortDay !== null && result.gapCents === 0
   const list: FieldRow[] = [
     row(endLabel(facts), moneyCell(result.endBalance, facts)),
-    row(`Gap through ${lastDay}`, text(gapText(facts))),
+    // A short day that counted pay later made up leaves no gap at the end, so a $0 gap beside a short day would mislead:
+    // the row then says what it holds and a second row lists the short days.
+    ...(shortThenRecovered
+      ? [
+          row(
+            `Short at the end of ${lastDay}`,
+            text(`No. The money is $0 or above, with the pay I expect counted${leftOutLines(facts)}`),
+          ),
+          row('Short days before then', text(shortDaysText(facts))),
+        ]
+      : [row(`Gap through ${lastDay}`, text(gapText(facts)))]),
     row('First short day', text(firstShortText(facts))),
   ]
   const pocket = result.pocketShortfall
@@ -638,6 +697,10 @@ export function weekSheet(
   }
   if (wanted('applicationSummary')) sections.push(applicationSection(facts, options.applicationFacts))
   if (wanted('returnBlock')) sections.push(returnBlockSection(linesOf(facts, finalFooter.versions, from)))
+  if (wanted('resumeCode')) {
+    const resume = resumeSection(facts.values, session.fictional, wanted('returnBlock'))
+    if (resume !== null) sections.push(resume)
+  }
   if (wanted('handwriting')) sections.push(handwritingSection())
   return {
     kind: 'weekSheet',

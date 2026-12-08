@@ -1,6 +1,6 @@
 // src/ui/parts/sheet-view.tsx
 // The only code that draws a sheet, on screen and on paper.
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { name } from '../../../app.config'
 import {
   describeUnhandled,
@@ -20,11 +20,24 @@ function unreachable(value: never): never {
   throw new Error(`unhandled sheet value: ${describeUnhandled(value)}`)
 }
 
+/** A negative amount in a line of words keeps its sign and its figure on one line, at 320 wide with large text too. */
+function keepAmounts(text: string): ReactNode[] {
+  return text.split(/([−-]\$[\d,.]+)/).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className={styles.noBreak}>
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  )
+}
+
 function CellView(props: { cell: Cell }): ReactElement {
   const { cell } = props
   switch (cell.kind) {
     case 'text':
-      return <span>{cell.text}</span>
+      return <span>{keepAmounts(cell.text)}</span>
     case 'money':
       return <ProjectedAmount money={{ figure: cell.figure, lines: cell.lines }} />
     case 'tag':
@@ -270,14 +283,30 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
           <span className={styles.hint}>{block.url}</span>
         </p>
       )
+    case 'code':
+      return (
+        <ol className={styles.codeLines} data-sheet-code="">
+          {block.lines.map((words, index) => (
+            <li key={index} data-sheet-row="" className={`${styles.row} ${styles.codeLine}`}>
+              <span className={styles.codeNumber}>{index + 1}</span>
+              {words.map((word, place) => (
+                <span key={place} className={styles.codeWord}>
+                  {word}{' '}
+                </span>
+              ))}
+            </li>
+          ))}
+        </ol>
+      )
     default:
       return unreachable(block)
   }
 }
 
-/** The costs section holds the day-by-day table, which breaks between rows and repeats its header. The blank sheet
+/** The costs section holds the day-by-day table, which breaks between rows and repeats its header. So does the printed credit
+ *  route's table of lines I am unsure of (ticket 57), so the report route's sheet fits two pages; its log never splits. The blank sheet
  *  also lets its return block break, to keep its page count. A filled return block is whole when it fits a page. */
-const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs']
+const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs', 'unsure']
 
 function SectionView(props: { section: SheetSection; filled: boolean }): ReactElement {
   const { section } = props
@@ -286,7 +315,7 @@ function SectionView(props: { section: SheetSection; filled: boolean }): ReactEl
     <section
       aria-labelledby={headingId}
       data-sheet-section=""
-      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
+      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${section.id === 'resumeCode' ? styles.codeSection : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
     >
       <h2 id={headingId} className={styles.heading}>
         {section.heading}
@@ -303,7 +332,7 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
   const { footer } = sheet
   const room = footerRoom(footer)
   return (
-    <div className={styles.sheet}>
+    <div className={`${styles.sheet} ${sheet.kind === 'creditRoute' ? styles.route : ''}`}>
       <div data-sheet-strip="" className={styles.strip}>
         {[name, sheet.title, ...(sheet.fictional ? ['FICTIONAL'] : [])].join(' · ')}
       </div>

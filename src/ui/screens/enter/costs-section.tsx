@@ -19,6 +19,7 @@ import { distinctNames } from '../../parts/distinct-names'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
+import { helpAttr } from '../../wren/targets'
 import { EVERYDAY_OPTIONS, OWED_OPTIONS } from '../guided/guided-words'
 import {
   BANK_COST_NOTE,
@@ -147,10 +148,12 @@ function OpenCost(props: {
   dayOfMonthField: boolean
   look: 'stage' | undefined
   adding: boolean
+  /** The first open cost of Enter carries the id Wren points at for "Can be paid by" (ticket 58). */
+  pointer: boolean
 }): ReactElement {
   const { cost, plan, errors, onChange, onClose, cardUsable, bankCounted, lock, onOpenRequest, boxName, openName } =
     props
-  const { dayOfMonthField, look, adding } = props
+  const { dayOfMonthField, look, adding, pointer } = props
   const stage = look === 'stage'
   const segments = stage ? ({ look: 'segments' } as const) : {}
   const base = `c:${cost.key}`
@@ -266,6 +269,7 @@ function OpenCost(props: {
       <StatusChoice
         id={field('permitted')}
         legend="Can be paid by"
+        help={pointer ? 'enter-permitted' : undefined}
         options={PERMITTED_ORDER.map((value) => ({ value, label: permittedWords[value] }))}
         value={cost.permitted}
         {...segments}
@@ -377,6 +381,8 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
   const rows = distinctNames(costs.map(nameOf))
   const openRows = distinctNames(costs.filter((cost) => open.includes(cost.key)).map(() => 'Cost'))
   let openIndex = 0
+  // Only the first open cost carries Wren's mark for "Can be paid by": the same words repeat in each open cost.
+  const firstOpen = costs.find((cost) => open.includes(cost.key))?.key
   return (
     <>
       {costs.length === 0 ? null : (
@@ -402,6 +408,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
                 dayOfMonthField={props.dayOfMonthField === true}
                 look={look}
                 adding={isAdding}
+                pointer={stage && cost.key === firstOpen}
                 openName={lock === null ? '' : LOCK_WORDS[lock].openName(rowName)}
               />
             ) : null
@@ -480,6 +487,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
         type="button"
         id={ADD_ID}
         className={look === undefined ? controls.plain : controls.choice}
+        {...(stage ? helpAttr('enter-add-cost') : {})}
         onClick={onAdd}
       >
         Add a cost

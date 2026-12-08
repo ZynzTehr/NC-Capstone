@@ -643,6 +643,24 @@ describe('the questions', () => {
     expect(commandsFor(commands, q.result.questions, new Map())).toHaveLength(1 + commands.length)
   })
 
+  test('BD1-D1b commandsFor carries the example of a code right after clear, and is what it was with none', () => {
+    const q = figures(q1())
+    const { commands } = q.result.replay
+    const none = commandsFor(commands, q.result.questions, new Map())
+    expect(commandsFor(commands, q.result.questions, new Map(), null)).toEqual(none)
+    const marked = commandsFor(commands, q.result.questions, new Map(), 'dana')
+    expect(marked[0]).toEqual({ type: 'clear' })
+    expect(marked[1]).toEqual({ type: 'markFictional', example: 'dana' })
+    expect(marked.slice(2)).toEqual(none.slice(1))
+    let session: Session = emptySession
+    for (const command of marked) {
+      const next = apply(session, command)
+      if (!next.ok) throw new Error('rejected ' + next.rejection.kind)
+      session = next.session
+    }
+    expect(session.fictional).toBe('dana')
+  })
+
   test('the answers rebuild the session: Q2, Q3, Q4, Q5 and Q6', () => {
     const q = figures(q1())
     const questions: PastOccurrence[] = q.result.questions

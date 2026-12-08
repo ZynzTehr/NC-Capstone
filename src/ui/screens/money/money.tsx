@@ -5,20 +5,24 @@
 // that page order at every width, so the screen order and the Tab order follow the page.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { timingRequestWords } from '../../../packages/content/index'
+import { payCountingSentence } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { Eyebrow } from '../../parts/eyebrow'
 import { PICTURE_STEP } from '../../parts/eyebrow-words'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { SideGrid } from '../../parts/side-grid'
 import { useMemory } from '../../shell/memory'
+import { helpAttr } from '../../wren/targets'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { Calendar, CalendarKey, DayList, LEGEND_ID } from './calendar'
+import { codeCard } from './code-card-model'
+import { CodeCardView } from './code-card'
 import type { KeyFlags } from './calendar-key'
 import calendarStyles from './calendar.module.css'
 import { DayPanelView } from './day-panel'
-import { FoodHelpSection } from './food-help'
+import { FoodHelpSection, useFoodFirst } from './food-help'
 import styles from './money.module.css'
 import { moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
 import { Tray } from './tray'
@@ -116,7 +120,9 @@ function keyFlags(picture: MoneyPicture): KeyFlags {
   return {
     short: cells.some((cell) => cell.short),
     firstShort: cells.some((cell) => cell.firstShort),
-    pay: cells.some((cell) => cell.payExpected),
+    pay: cells.some((cell) => cell.payExpected && !cell.payCounted),
+    payCounted: cells.some((cell) => cell.payCounted),
+    includesPay: cells.some((cell) => cell.includesPay),
     oneOff: cells.some((cell) => cell.oneOff.length > 0 || cell.monthly.length > 0),
     backOnTrack: cells.some((cell) => cell.backOnTrack),
     monthly: cells.some((cell) => cell.monthly.length > 0),
@@ -168,8 +174,13 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
         {lead.kind === 'figure' ? null : <EndLine figure={picture.end} />}
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} look="lead" />}
       </div>
+      {picture.headlinePayNote === null ? null : (
+        <p className={styles.payNote} data-headline-pay-note="">
+          {picture.headlinePayNote}
+        </p>
+      )}
       {picture.caveat === null ? null : (
-        <p className={styles.caveat}>
+        <p className={styles.caveat} {...helpAttr('picture-not-all-clear')}>
           {picture.caveat.map((line) => (
             <span key={line} className={styles.caveatLine}>
               {line}
@@ -267,7 +278,12 @@ function Days(props: {
           {picture.calendarHeading}
         </h2>
         {fits ? (
-          <button type="button" className={controls.plain} onClick={() => setAsList(!asList)}>
+          <button
+            type="button"
+            className={controls.plain}
+            {...helpAttr('picture-list-toggle')}
+            onClick={() => setAsList(!asList)}
+          >
             {asList ? SHOW_CALENDAR : SHOW_LIST}
           </button>
         ) : null}
@@ -293,6 +309,15 @@ function Days(props: {
           <Legend id={LEGEND_ID} lines={picture.legend} className={calendarStyles.leaves} />
         </>
       )}
+      {picture.payNote.length === 0 ? null : (
+        <p className={styles.payNote} data-pay-note="">
+          {picture.payNote.map((line) => (
+            <span key={line} className={styles.caveatLine}>
+              {line}
+            </span>
+          ))}
+        </p>
+      )}
     </section>,
     <DayPanelView
       panel={panel}
@@ -314,6 +339,8 @@ export function Money(): ReactElement | null {
   const navigate = useNavigate()
   const { session } = useSession()
   const picture = moneyPicture(session)
+  const card = codeCard(session)
+  const foodFirst = useFoodFirst()
   if (picture === null) return null
   const labelOf = (id: string): string => session.costs.find((cost) => cost.id === id)?.label ?? id
 
@@ -328,6 +355,7 @@ export function Money(): ReactElement | null {
         tray={<Tray picture={picture} />}
         rest={
           <>
+            {foodFirst ? <FoodHelpSection /> : null}
             {picture.unresolved.length > 0 ? (
               <Section id="unresolved" heading="Payment method unresolved">
                 <Lines items={picture.unresolved} />
@@ -362,17 +390,19 @@ export function Money(): ReactElement | null {
 
             <RequestsSection picture={picture} />
 
-            <Section id="pay" heading="Expected pay, not counted">
+            <Section id="pay" heading="Expected pay">
               {picture.pay.map((block, index) => (
                 <Fragment key={`${index}-${block.heading ?? ''}`}>
                   {block.heading === null ? null : <h3 className={styles.payHeading}>{block.heading}</h3>}
                   <Lines items={block.lines} />
                 </Fragment>
               ))}
-              <p>Expected pay is not in any figure on this page.</p>
+              <p>{payCountingSentence}</p>
             </Section>
 
-            <FoodHelpSection />
+            {foodFirst ? null : <FoodHelpSection />}
+
+            {card === null ? null : <CodeCardView card={card} />}
 
             <div data-picture-actions="">
               <section aria-labelledby="money-next" className={styles.next}>
@@ -383,10 +413,20 @@ export function Money(): ReactElement | null {
                   <p className={styles.nextLine}>Official ways to apply for food assistance. No money questions.</p>
                 </div>
                 <div className={styles.nextButtons}>
-                  <button type="button" className={controls.choice} onClick={() => navigate('routes')}>
+                  <button
+                    type="button"
+                    className={controls.choice}
+                    {...helpAttr('picture-food')}
+                    onClick={() => navigate('routes')}
+                  >
                     Start food assistance
                   </button>
-                  <button type="button" className={controls.primary} onClick={() => navigate('week-sheet')}>
+                  <button
+                    type="button"
+                    className={controls.primary}
+                    {...helpAttr('picture-sheet')}
+                    onClick={() => navigate('week-sheet')}
+                  >
                     My week sheet
                   </button>
                 </div>
@@ -399,13 +439,28 @@ export function Money(): ReactElement | null {
                 >
                   Print a blank week sheet
                 </button>
-                <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('update')}>
+                <button
+                  type="button"
+                  className={`${controls.plain} screen-only`}
+                  {...helpAttr('picture-update')}
+                  onClick={() => navigate('update')}
+                >
                   Update from today
                 </button>
-                <button type="button" className={`${controls.plain} screen-only`} onClick={() => navigate('record')}>
+                <button
+                  type="button"
+                  className={`${controls.plain} screen-only`}
+                  {...helpAttr('picture-record')}
+                  onClick={() => navigate('record')}
+                >
                   Record what happened
                 </button>
-                <button type="button" className={controls.plain} onClick={() => navigate('enter')}>
+                <button
+                  type="button"
+                  className={controls.plain}
+                  {...helpAttr('picture-change')}
+                  onClick={() => navigate('enter')}
+                >
                   Change my money and costs
                 </button>
                 <button type="button" className={controls.plain} onClick={() => navigate('start')}>

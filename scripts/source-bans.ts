@@ -15,6 +15,11 @@ type Rule = {
 const CODE: ('code' | 'css')[] = ['code']
 const BOTH: ('code' | 'css')[] = ['code', 'css']
 
+/** The two files that may call import(): the gate, which loads the opening page, and the page, which loads its motion chunk. */
+const LANDING_FOLDER = 'src/ui/landing/'
+
+const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
+
 const RULES: Rule[] = [
   { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE },
   { id: 'B2', patterns: [/\bsessionStorage\b/], kinds: CODE },
@@ -83,7 +88,20 @@ const RULES: Rule[] = [
   { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
   { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
   { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?file\b/], kinds: CODE },
-  { id: 'B27', patterns: [/\bimport\s*\(/], kinds: CODE },
+  // Ticket 59: the opening page is a lazy chunk. Exactly two files may load a chunk, and every specifier is a literal path.
+  {
+    id: 'B27',
+    patterns: [/\bimport\s*\(/],
+    kinds: CODE,
+    skip: (path) => LAZY_LOADERS.includes(path),
+  },
+  // In those two files the lift is narrow: the only import() is one with a quoted relative path and nothing else inside.
+  {
+    id: 'B27',
+    patterns: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[^"'\x60$\\\n]+\1\s*\))/],
+    kinds: CODE,
+    only: (path) => LAZY_LOADERS.includes(path),
+  },
   { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/, /\.submit\s*\(/], kinds: CODE },
   {
     id: 'B29',
@@ -97,11 +115,27 @@ const RULES: Rule[] = [
   {
     id: 'B31',
     patterns: [
-      /<(img|picture|source|video|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
+      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
       /\b(srcSet|ping)\s*=/,
       /createElement\(\s*["'\x60](img|form|link|script|iframe|a)["'\x60]/,
     ],
     kinds: CODE,
+  },
+  // Ticket 59, stage C (the owner's word of 2026-12-07): <img> and <video> are allowed under src/ui/landing/ and nowhere else. Not
+  // <source>, <picture>, srcSet or createElement, which stay banned there too.
+  {
+    id: 'B31',
+    patterns: [/<(img|video)[\s/>]/],
+    kinds: CODE,
+    skip: (path) => path.startsWith(LANDING_FOLDER),
+  },
+  // In that folder every src and poster is read from the one manifest, so no address a person typed can reach a picture or a film.
+  // The manifest holds only same-origin paths under /landing/ (src/ui/landing/landing-assets.ts, rows LM5 and LR2).
+  {
+    id: 'B31',
+    patterns: [/\b(src|poster)\s*=(?!\s*\{\s*LANDING_FILES(?:\.[A-Za-z0-9]+|\[[^\]\n]+\])\s*\})/],
+    kinds: CODE,
+    only: (path) => path.startsWith(LANDING_FOLDER),
   },
   // Record 0003: the only stylesheet import is Tailwind's theme or utilities, which the build compiles in place.
   {
@@ -178,6 +212,17 @@ export function importSpecifiers(text: string): string[] {
 
 const UI_PACKAGES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client']
 
+/** The allowed-packages table (ticket 59, decision 22; rows LR3): the one file that may import a package other than React, and
+ *  the exact specifiers it may import. Both I4 and I5 are lifted for these and for nothing else, so a sibling file, another
+ *  file of the gsap package or any other package still fails. The motion chunk is the only place the library is loaded. */
+const ALLOWED_PACKAGES: Readonly<Record<string, readonly string[]>> = {
+  'src/ui/landing/landing-motion.tsx': ['gsap', 'gsap/ScrollTrigger'],
+}
+
+function isAllowedPackage(path: string, specifier: string): boolean {
+  return ALLOWED_PACKAGES[path]?.includes(specifier) === true
+}
+
 function resolveFrom(path: string, specifier: string): string {
   return posix.normalize(posix.join(posix.dirname(path), specifier))
 }
@@ -214,11 +259,13 @@ function importProblems(path: string, text: string): { id: string; specifier: st
       const insidePackages = relative && (isInside(resolved, 'src/packages') || isConfig(resolved))
       if (!insidePackages || specifier.endsWith('.css')) add('I3')
     } else if (path.startsWith('src/ui/') || path === 'src/main.tsx') {
-      const allowed = relative ? isInside(resolved, 'src') || isConfig(resolved) : UI_PACKAGES.includes(specifier)
+      const allowed = relative
+        ? isInside(resolved, 'src') || isConfig(resolved)
+        : UI_PACKAGES.includes(specifier) || isAllowedPackage(path, specifier)
       if (!allowed) add('I4')
     }
     const outside = relative && ['e2e', 'scripts', 'docs'].some((folder) => isInside(resolved, folder))
-    const strangePackage = !relative && !UI_PACKAGES.includes(specifier)
+    const strangePackage = !relative && !UI_PACKAGES.includes(specifier) && !isAllowedPackage(path, specifier)
     if (outside || specifier.endsWith('.json') || strangePackage) add('I5')
   }
   return problems

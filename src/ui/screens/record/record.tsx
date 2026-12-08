@@ -15,6 +15,7 @@ import { canAdd, draftOfRecord, newRecordDraft, recordRow, submitRecord, type Re
 import { ActionFields } from './action-fields'
 import { fillWords, recordWords } from './record-words'
 import styles from './record.module.css'
+import { helpAttr } from '../../wren/targets'
 
 const LIST_HEADING = 'rec-list-heading'
 /** The errors that go away when the control with this id changes. A new subject or place also clears what hangs from it. */
@@ -181,7 +182,12 @@ export function RecordScreen(): ReactElement {
             </>
           ) : null}
           {hasReturn ? (
-            <button type="button" className={controls.plain} onClick={() => navigate('week-sheet')}>
+            <button
+              type="button"
+              className={controls.plain}
+              onClick={() => navigate('week-sheet')}
+              {...helpAttr('record-choose')}
+            >
               {recordWords.chooseRecords}
             </button>
           ) : (

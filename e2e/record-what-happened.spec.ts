@@ -643,6 +643,9 @@ test('Y2 the preview holds the action lines, and the sheet prints on at most 5 p
   const lines = page.locator('section[aria-labelledby="sheet-returnBlock"] tr[data-sheet-row] > td:first-child')
   await expect(lines).toHaveText(Array.from({ length: 14 }, (_, index) => String(index + 1)))
   await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: california v1')
+  // Ticket 60: a session with a record starts with the code box unticked, so the cap holds for the sheet as it starts. The pages
+  // with the code ticked by hand are noted afterwards.
+  await expect(boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true })).not.toBeChecked()
   const pdf = await writePdf(page, 'artifacts/record-what-happened/y2-dana-records.pdf')
   if (pdf !== null) {
     expect(pdf.count).toBeLessThanOrEqual(PAGE_CAP)
@@ -651,6 +654,10 @@ test('Y2 the preview holds the action lines, and the sheet prints on at most 5 p
       expect(text).toContain('FICTIONAL')
     }
   }
+  await boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true }).check()
+  const withCode = await writePdf(page, 'artifacts/record-what-happened/y2-dana-records-with-code.pdf')
+  if (withCode !== null)
+    test.info().annotations.push({ type: 'pdf-pages-with-code', description: String(withCode.count) })
 })
 
 test('Y3 a note prints only when it is ticked, and never in the copy view or the return lines', async ({
@@ -697,7 +704,7 @@ test('Y4 Back from the preview shows the ticks as they were, and drops a removed
   await expect(records.getByRole('checkbox', { checked: true })).toHaveCount(1)
 })
 
-test('Y5 Dana with no record has the earlier boxes, a Record what happened button and a 4 page sheet', async ({
+test('Y5 Dana with no record has the earlier boxes and the code box, a Record what happened button and a 4 page sheet, 4 without the code', async ({
   page,
   a11y,
 }) => {
@@ -705,12 +712,17 @@ test('Y5 Dana with no record has the earlier boxes, a Record what happened butto
   await loadDana(page)
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(boxes(page).getByRole('checkbox')).toHaveCount(6)
+  await expect(boxes(page).getByRole('checkbox')).toHaveCount(7)
   await expect(boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
+  // Ticket 60: the code box is ticked as the sheet starts, and Dana's sheet prints 4 pages with it and 4 without (it was 5 with it
+  // before the shorter code of 2026-12-07).
   const pdf = await writePdf(page, 'artifacts/record-what-happened/y5-dana-default.pdf')
   if (pdf !== null) expect(pdf.count).toBe(4)
+  await boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true }).uncheck()
+  const without = await writePdf(page, 'artifacts/record-what-happened/y5-dana-default-no-code.pdf')
+  if (without !== null) expect(without.count).toBe(4)
 })
 
 test('Y6 the copy-by-hand view holds the action lines and not the section', async ({ page, a11y }) => {

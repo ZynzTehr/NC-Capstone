@@ -13,6 +13,7 @@ import { leaveHandlers } from './leave-rules'
 import { dropWork } from './memory'
 import { createRequestHolder } from './request-slot'
 import { createUpdateHolder } from './update-slot'
+import { createWrenHolder } from '../wren/wren-holder'
 import { newUpdateDraft } from '../screens/update/update-form'
 
 function written() {
@@ -21,6 +22,9 @@ function written() {
   const continueDraft = createContinueHolder()
   const update = createUpdateHolder()
   const guided = createGuidedHolder()
+  const wren = createWrenHolder()
+  wren.setOpen(true)
+  wren.add({ ask: 'plan end', word: false, reply: { kind: 'none' } })
   guided.write({ answers: emptyAnswers(), step: 3 })
   continueDraft.write({ draft: newContinueDraft(), stored: null })
   update.write({ draft: newUpdateDraft(danaExampleSession, '2026-12-07'), session: danaExampleSession })
@@ -32,7 +36,8 @@ function written() {
     continueDraft,
     update,
     guided,
-    drop: () => dropWork({ entry, request, continueDraft, update, guided }),
+    wren,
+    drop: () => dropWork({ entry, request, continueDraft, update, guided, wren }),
   }
 }
 
@@ -105,6 +110,15 @@ describe('dropWork', () => {
     const rejected = written()
     clearWork(refuse, rejected.drop)
     expect(rejected.update.holds()).toBe(true)
+  })
+
+  test('DW7 dropWork empties what was typed to Wren, so Clear my work and a leave end its log (ticket 58, PV2)', () => {
+    const { wren, drop } = written()
+    expect(wren.read().log).toHaveLength(1)
+    expect(wren.read().open).toBe(true)
+    drop()
+    expect(wren.read().log).toEqual([])
+    expect(wren.read().open).toBe(false)
   })
 
   test('GL6 dropWork empties the guided holder, and the leave rules and Clear reach it', () => {

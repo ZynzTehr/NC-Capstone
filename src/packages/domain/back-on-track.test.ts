@@ -1,10 +1,12 @@
-// Unit suite back-on-track: rows BT1 to BT14 of ticket 43. Expected values are literals.
+// Unit suite back-on-track: rows BT1 to BT17 of ticket 43, rewritten for ticket 64 (expected pay counts in the day figures).
+// Expected values are literals. A pay is in the days the circle reads, so each test builds the input with the pay in it.
 import { describe, expect, test } from 'vite-plus/test'
 import { backOnTrack, backOnTrackOf } from './back-on-track'
 import { calendarDays, type CalendarDays } from './calendar-days'
 import { danaExampleSession, danaOriginal, reneeExampleSession, reneeOriginal } from './fixtures'
 import { forecast } from './forecast'
 import { howLong } from './how-long'
+import { countedPayments, livePay } from './income'
 import { toForecastInput } from './to-forecast-input'
 import { describeHowLong } from './words'
 import type { Amount, DatedCost, DateValue, ForecastInput, IncomeExpectation, Session } from './types'
@@ -15,16 +17,30 @@ const unknownDay: DateValue = { kind: 'unknown' }
 function income(amount: Amount, expectedOn: DateValue, usableOn: DateValue): IncomeExpectation {
   return { amount, expectedOn, usableOn, method: 'cash', confirmed: 'unknown' }
 }
-function need(input: ForecastInput): CalendarDays {
-  const days = calendarDays(input)
-  if (days === null) throw new Error('calendarDays gave null')
-  return days
+/** The input with the payments the incomes count in it, as `toForecastInput` builds them. */
+function withPay(base: ForecastInput, incomes: IncomeExpectation[], bankCounted: boolean = false): ForecastInput {
+  const pay = countedPayments(incomes, base.window.start, bankCounted)
+  const bank = bankCounted ? { bank: { checking: { amount: known(0), counted: true } } } : {}
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, ...bank },
+    ...(pay.length === 0 ? {} : { pay }),
+  }
+}
+function days(input: ForecastInput): CalendarDays {
+  const list = calendarDays(input)
+  if (list === null) throw new Error('calendarDays gave null')
+  return list
+}
+/** The circle of one income on the plan's days. */
+function circle(one: IncomeExpectation, base: ForecastInput = danaOriginal, bankCounted: boolean = false) {
+  return backOnTrack(days(withPay(base, [one], bankCounted)))
 }
 const idOf = (id: string): string => id
-const dana = need(danaOriginal)
-const renee = need(reneeOriginal)
-const cents = (days: CalendarDays, day: number): number => {
-  const entry = days.find((d) => d.day === day)
+const dana = days(danaOriginal)
+const renee = days(reneeOriginal)
+const cents = (list: CalendarDays, day: number): number => {
+  const entry = list.find((d) => d.day === day)
   if (entry === undefined || (entry.combined.kind !== 'complete' && entry.combined.kind !== 'partial')) {
     throw new Error('no figure')
   }
@@ -32,94 +48,87 @@ const cents = (days: CalendarDays, day: number): number => {
 }
 
 describe('backOnTrack', () => {
-  test('BT1 usable and expected on Day 13: the mark is Day 13 and the cover lasts to Day 14', () => {
-    const mark = backOnTrack(dana, income(known(7000), on('2026-12-13'), on('2026-12-13')))
-    expect(mark).toEqual({
-      day: 13,
-      date: '2026-12-13',
-      payOn: '2026-12-13',
-      whatIf: { kind: 'complete', cents: 4300 },
-    })
+  test('BT1 usable and expected on Day 13: the circle is Day 13 with its own figure, and Day 14 stays above zero', () => {
+    const input = withPay(danaOriginal, [income(known(7000), on('2026-12-13'), on('2026-12-13'))])
+    const list = days(input)
+    expect(backOnTrack(list)).toEqual({ day: 13, date: '2026-12-13', figure: { kind: 'complete', cents: 4300 } })
     // Day 14: -$37 plus $70 is $33, still zero or above.
-    expect(cents(dana, 14) + 7000).toBe(3300)
+    expect(cents(list, 14)).toBe(3300)
+    expect(cents(list, 12)).toBe(-1700)
   })
 
   test('BT2 usable day unknown: the expected day is used', () => {
-    expect(backOnTrack(dana, income(known(7000), on('2026-12-13'), unknownDay))).toEqual({
+    expect(circle(income(known(7000), on('2026-12-13'), unknownDay))).toEqual({
       day: 13,
       date: '2026-12-13',
-      payOn: '2026-12-13',
-      whatIf: { kind: 'complete', cents: 4300 },
+      figure: { kind: 'complete', cents: 4300 },
     })
   })
 
   test('BT3 the usable day wins over an earlier expected day', () => {
-    expect(backOnTrack(dana, income(known(7000), on('2026-12-12'), on('2026-12-13')))).toEqual({
+    expect(circle(income(known(7000), on('2026-12-12'), on('2026-12-13')))).toEqual({
       day: 13,
       date: '2026-12-13',
-      payOn: '2026-12-13',
-      whatIf: { kind: 'complete', cents: 4300 },
+      figure: { kind: 'complete', cents: 4300 },
     })
   })
 
-  test('BT4 pay on the first short day itself: the mark is that day', () => {
-    expect(backOnTrack(dana, income(known(7000), on('2026-12-11'), on('2026-12-11')))).toEqual({
-      day: 11,
-      date: '2026-12-11',
-      payOn: '2026-12-11',
-      whatIf: { kind: 'complete', cents: 6300 },
-    })
-    expect(cents(dana, 14) + 7000).toBe(3300)
+  test('BT4 pay on the first short day itself: no day is short, so there is no circle (it flipped in ticket 64)', () => {
+    const list = days(withPay(danaOriginal, [income(known(7000), on('2026-12-11'), on('2026-12-11'))]))
+    expect(cents(list, 11)).toBe(6300)
+    expect(list.every((d) => cents(list, d.day) >= 0)).toBe(true)
+    expect(backOnTrack(list)).toBeNull()
   })
 
-  test('BT5 an amount that is unknown, not entered or not applicable gives no mark', () => {
-    expect(backOnTrack(dana, income({ kind: 'unknown' }, on('2026-12-13'), on('2026-12-13')))).toBeNull()
-    expect(backOnTrack(dana, income({ kind: 'notEntered' }, on('2026-12-13'), on('2026-12-13')))).toBeNull()
-    expect(backOnTrack(dana, income({ kind: 'notApplicable' }, on('2026-12-13'), on('2026-12-13')))).toBeNull()
+  test('BT5 an amount that is unknown, not entered or not applicable counts nothing and gives no circle', () => {
+    for (const amount of [{ kind: 'unknown' }, { kind: 'notEntered' }, { kind: 'notApplicable' }] as const) {
+      const one = income(amount, on('2026-12-13'), on('2026-12-13'))
+      expect(countedPayments([one], '2026-12-01', true)).toEqual([])
+      expect(circle(one)).toBeNull()
+    }
   })
 
-  test('BT6 a pay that does not carry the money back to zero gives no mark', () => {
-    expect(backOnTrack(dana, income(known(1000), on('2026-12-13'), on('2026-12-13')))).toBeNull()
+  test('BT6 a pay that does not carry the money back to zero gives no circle', () => {
+    expect(circle(income(known(1000), on('2026-12-13'), on('2026-12-13')))).toBeNull()
   })
 
-  test('BT7 a pay that covers Day 13 and is used up by Day 14 gives no mark', () => {
-    expect(backOnTrack(dana, income(known(3000), on('2026-12-13'), on('2026-12-13')))).toBeNull()
+  test('BT7 a pay that covers Day 13 and is used up by Day 14 gives no circle', () => {
+    expect(circle(income(known(3000), on('2026-12-13'), on('2026-12-13')))).toBeNull()
   })
 
-  test('BT8 a what-if of exactly zero is a mark', () => {
-    expect(backOnTrack(dana, income(known(3700), on('2026-12-14'), on('2026-12-14')))).toEqual({
+  test('BT8 a day of exactly zero is a circle', () => {
+    expect(circle(income(known(3700), on('2026-12-14'), on('2026-12-14')))).toEqual({
       day: 14,
       date: '2026-12-14',
-      payOn: '2026-12-14',
-      whatIf: { kind: 'complete', cents: 0 },
+      figure: { kind: 'complete', cents: 0 },
     })
   })
 
-  test('BT9 a pay day before the first short day gives no mark', () => {
-    expect(backOnTrack(dana, income(known(7000), on('2026-12-05'), on('2026-12-05')))).toBeNull()
+  test('BT9 a pay day before the first short day gives no circle: no day runs short at all', () => {
+    expect(circle(income(known(7000), on('2026-12-05'), on('2026-12-05')))).toBeNull()
   })
 
-  test('BT10 a pay day after the last drawn day, or before the first, gives no mark', () => {
-    expect(backOnTrack(dana, income(known(7000), on('2026-12-16'), on('2026-12-16')))).toBeNull()
-    expect(backOnTrack(dana, income(known(7000), on('2026-11-30'), on('2026-11-30')))).toBeNull()
+  test('BT10 a pay day after the last drawn day, or before the first, gives no circle', () => {
+    expect(circle(income(known(7000), on('2026-12-16'), on('2026-12-16')))).toBeNull()
+    expect(circle(income(known(7000), on('2026-11-30'), on('2026-11-30')))).toBeNull()
   })
 
-  test('BT11 Renee: short from Day 12, pay of $40 on Day 13 marks Day 13', () => {
-    expect(backOnTrack(renee, income(known(4000), on('2026-12-13'), on('2026-12-13')))).toEqual({
+  test('BT11 Renee: short from Day 12, pay of $40 on Day 13 gives the circle on Day 13', () => {
+    expect(circle(income(known(4000), on('2026-12-13'), on('2026-12-13')), reneeOriginal)).toEqual({
       day: 13,
       date: '2026-12-13',
-      payOn: '2026-12-13',
-      whatIf: { kind: 'complete', cents: 2000 },
+      figure: { kind: 'complete', cents: 2000 },
     })
-    expect(cents(renee, 14) + 4000).toBe(1000)
+    const list = days(withPay(reneeOriginal, [income(known(4000), on('2026-12-13'), on('2026-12-13'))]))
+    expect(cents(list, 14)).toBe(1000)
   })
 
-  test('BT12 no income, and no known day, give no mark', () => {
-    expect(backOnTrack(dana, null)).toBeNull()
-    expect(backOnTrack(dana, income(known(7000), unknownDay, unknownDay))).toBeNull()
+  test('BT12 no income, and no known day, give no circle', () => {
+    expect(backOnTrack(dana)).toBeNull()
+    expect(circle(income(known(7000), unknownDay, unknownDay))).toBeNull()
   })
 
-  test("BT13 a day that leaves something out gives a partial what-if with the day's own lines", () => {
+  test("BT13 a day that leaves something out gives a partial figure with the day's own lines", () => {
     const phone: DatedCost = {
       id: 'c9',
       label: 'Phone',
@@ -131,42 +140,53 @@ describe('backOnTrack', () => {
       issuer: 'notApplicable',
       paid: [],
     }
-    const days = need({ ...danaOriginal, costs: [...danaOriginal.costs, phone] })
-    const mark = backOnTrack(days, income(known(7000), on('2026-12-13'), on('2026-12-13')))
-    const day13 = days.find((d) => d.day === 13)
+    const list = days(
+      withPay({ ...danaOriginal, costs: [...danaOriginal.costs, phone] }, [
+        income(known(7000), on('2026-12-13'), on('2026-12-13')),
+      ]),
+    )
+    const mark = backOnTrack(list)
+    const day13 = list.find((d) => d.day === 13)
     if (mark === null || day13 === undefined || day13.combined.kind !== 'partial') throw new Error('no partial mark')
-    expect(mark.whatIf.kind).toBe('partial')
-    if (mark.whatIf.kind !== 'partial') throw new Error('not partial')
-    expect(mark.whatIf.missing).toEqual(day13.combined.missing)
-    expect(mark.whatIf.cents).toBe(day13.combined.cents + 7000)
+    expect(mark.figure).toEqual(day13.combined)
+    expect(mark.figure.kind).toBe('partial')
+    expect(day13.combined.cents).toBe(4300)
   })
 
-  test('BT14 expected pay changes no figure of the forecast, how long it lasts or the calendar', () => {
+  test('BT14 a counted pay changes the figures from its day only; the usable total and the days before it do not move', () => {
     const pay = income(known(7000), on('2026-12-13'), on('2026-12-13'))
     for (const example of [danaExampleSession, reneeExampleSession]) {
-      const withPay: Session = { ...example, income: pay }
+      const withIncome: Session = { ...example, income: pay }
       const without: Session = { ...example, income: null }
-      const a = toForecastInput(withPay)
+      const a = toForecastInput(withIncome)
       const b = toForecastInput(without)
       if (a === null || b === null) throw new Error('no forecast input')
-      expect(forecast(a)).toEqual(forecast(b))
-      expect(howLong(a)).toEqual(howLong(b))
-      expect(calendarDays(a)).toEqual(calendarDays(b))
+      expect(a.pay).toEqual([{ on: '2026-12-13', cents: 7000, pocket: 'cash' }])
+      expect(b.pay).toBeUndefined()
+      expect(forecast(a).usableTotal).toEqual(forecast(b).usableTotal)
       const plan = { start: '2026-12-01', lengthDays: 14 } as const
-      expect(describeHowLong(howLong(a), plan, idOf, 4)).toEqual(describeHowLong(howLong(b), plan, idOf, 4))
+      // The sentence that follows the figures reads the same pay: a short answer does not rest on it.
+      expect(describeHowLong(howLong(a), plan, idOf, 4, livePay(a))).toEqual(describeHowLong(howLong(b), plan, idOf, 4))
+      const [da, db] = [days(a), days(b)]
+      expect(da.slice(0, 12)).toEqual(db.slice(0, 12))
+      expect(da.find((d) => d.day === 13)?.credits).toBe(7000)
     }
-    // The Dana and Renee table values, unchanged.
+    // The Dana and Renee table values without income, unchanged.
     expect(dana.map((d) => cents(dana, d.day))).toEqual([
       15300, 14300, 13300, 12300, 5300, 4300, 3300, 2300, 1300, 300, -700, -1700, -2700, -3700,
     ])
     expect(renee.map((d) => cents(renee, d.day)).slice(8)).toEqual([2000, 1000, 0, -1000, -2000, -3000])
   })
 
-  test('BT15 income paid into a bank, with no bank account counted, is not counted, and cash, card, a check, other and unknown still are', () => {
+  test('BT15 only cash, and direct deposit into a counted bank account, count: check, pay card, other and unknown do not', () => {
     const base = income(known(7000), on('2026-12-13'), on('2026-12-13'))
-    expect(backOnTrack(dana, { ...base, method: 'directDeposit' })).toBeNull()
-    for (const method of ['cash', 'payCard', 'check', 'other', 'unknown'] as const) {
-      expect(backOnTrack(dana, { ...base, method })?.date, method).toBe('2026-12-13')
+    expect(circle({ ...base, method: 'cash' })?.date).toBe('2026-12-13')
+    // No bank account is counted: a direct deposit is listed and not counted.
+    expect(circle({ ...base, method: 'directDeposit' })).toBeNull()
+    expect(countedPayments([{ ...base, method: 'directDeposit' }], '2026-12-01', false)).toEqual([])
+    for (const method of ['payCard', 'check', 'other', 'unknown'] as const) {
+      expect(countedPayments([{ ...base, method }], '2026-12-01', true), method).toEqual([])
+      expect(circle({ ...base, method }, danaOriginal, true), method).toBeNull()
     }
     expect(backOnTrackOf(danaOriginal, 'plan', { ...base, method: 'directDeposit' })).toBeNull()
     expect(
@@ -174,27 +194,46 @@ describe('backOnTrack', () => {
     ).toBeNull()
   })
 
-  test('BT16 income paid into a bank rings when a bank account is counted toward the plan', () => {
+  test('BT16 income paid into a bank gets a circle when a bank account is counted toward the plan', () => {
     const base = { ...income(known(7000), on('2026-12-13'), on('2026-12-13')), method: 'directDeposit' as const }
-    expect(backOnTrack(dana, base, true)?.date).toBe('2026-12-13')
-    expect(backOnTrack(dana, base, false)).toBeNull()
-    expect(backOnTrack(dana, base)).toBeNull()
+    expect(circle(base, danaOriginal, true)?.date).toBe('2026-12-13')
+    expect(circle(base, danaOriginal, false)).toBeNull()
+    expect(countedPayments([base], '2026-12-01', true)).toEqual([{ on: '2026-12-13', cents: 7000, pocket: 'bank' }])
   })
 
-  test('BT17 the pay day is the later of the expected and usable days: the mark is never before the pay-expected day', () => {
-    // $70 on its own marks Day 13 (BT1). Expected Dec 14 with usable Dec 12 is counted from Dec 14, the later day.
-    const early = backOnTrack(dana, income(known(7000), on('2026-12-14'), on('2026-12-12')))
-    expect(early).toMatchObject({ date: '2026-12-14', payOn: '2026-12-14' })
+  test('BT17 the pay day is the later of the expected and usable days: the circle is never before it', () => {
+    // $70 on its own is the circle on Day 13 (BT1). Expected Dec 14 with usable Dec 12 is counted from Dec 14, the later day.
+    expect(circle(income(known(7000), on('2026-12-14'), on('2026-12-12')))).toMatchObject({ date: '2026-12-14' })
     // Usable after expected is the pay day, as before.
-    expect(backOnTrack(dana, income(known(7000), on('2026-12-12'), on('2026-12-14')))).toMatchObject({
-      date: '2026-12-14',
-      payOn: '2026-12-14',
-    })
+    expect(circle(income(known(7000), on('2026-12-12'), on('2026-12-14')))).toMatchObject({ date: '2026-12-14' })
+  })
+
+  test('BT18 money short again after the pay: no second circle, and none when it never recovers', () => {
+    // $70 on Day 13 then a cost of $80 on Day 14: Day 13 is back, Day 14 is short again, so the final run is empty.
+    const bigCost: DatedCost = {
+      id: 'c8',
+      label: 'Repair',
+      amount: known(8000),
+      schedule: { kind: 'once', on: on('2026-12-14') },
+      permitted: 'cash',
+      assigned: 'cash',
+      kind: 'everyday',
+      issuer: 'notApplicable',
+      paid: [],
+    }
+    const list = days(
+      withPay({ ...danaOriginal, costs: [...danaOriginal.costs, bigCost] }, [
+        income(known(7000), on('2026-12-13'), on('2026-12-13')),
+      ]),
+    )
+    expect(cents(list, 13)).toBe(4300)
+    expect(cents(list, 14)).toBeLessThan(0)
+    expect(backOnTrack(list)).toBeNull()
   })
 })
 
-describe('ticket 54: income is in no figure', () => {
-  test('IR9 no income, one income and six repeating incomes give the same forecast, count and calendar days', () => {
+describe('ticket 64: the income is in the figures only as counted pay', () => {
+  test('IR9 no income gives no pay key; one and six repeating incomes give pay and move no figure before the first pay day', () => {
     const one: IncomeExpectation = income(known(7000), on('2026-12-13'), on('2026-12-13'))
     const repeats = ['weekly', 'everyTwoWeeks', 'monthly', 'weekly', 'everyTwoWeeks', 'monthly'] as const
     const six: IncomeExpectation[] = repeats.map((repeat, i) => ({
@@ -215,12 +254,15 @@ describe('ticket 54: income is in no figure', () => {
       })
       const [none, ...rest] = inputs
       if (none === undefined) throw new Error('no input')
+      expect('pay' in none).toBe(false)
       for (const input of rest) {
-        expect(input).toEqual(none)
-        expect(forecast(input)).toEqual(forecast(none))
-        expect(howLong(input)).toEqual(howLong(none))
-        expect(calendarDays(input)).toEqual(calendarDays(none))
-        expect(calendarDays(input, 'firstShort')).toEqual(calendarDays(none, 'firstShort'))
+        const { pay, ...bare } = input
+        expect(pay?.length).toBeGreaterThan(0)
+        expect(bare).toEqual(none)
+        // The usable total is money received: no pay is in it.
+        expect(forecast(input).usableTotal).toEqual(forecast(none).usableTotal)
+        // No pay is dated before Dec 3, so the days before it are the days without pay.
+        expect(calendarDays(input)?.slice(0, 1)).toEqual(calendarDays(none)?.slice(0, 1))
       }
     }
   })

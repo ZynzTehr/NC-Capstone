@@ -1,0 +1,100 @@
+// src/ui/wren/answers/any.ts
+// The entries of ticket 58's Answers tables for any screen. Words only: no figure, no date, no outside rule.
+import type { Entry } from './types'
+
+export const ANY_ENTRIES: readonly Entry[] = [
+  {
+    id: 'W01',
+    screens: 'any',
+    chip: 'Who are you?',
+    answer: [
+      'I am Wren, a small guide drawn for this site. I am not a person and I am not AI.',
+      'My answers are written ahead of time. I only know this site: what each box means and where things are.',
+    ],
+    callout: null,
+    target: null,
+    keywords: [
+      'who are you',
+      'what are you',
+      'are you a person',
+      'are you ai',
+      'are you a robot',
+      'are you human',
+      'wren',
+    ],
+    names: [],
+  },
+  {
+    id: 'W02',
+    screens: 'any',
+    chip: 'Is anything saved or sent?',
+    answer: [
+      "No. What you type stays in this browser tab's memory and is gone when you reload.",
+      'There is no account. What you type to me stays on this page too.',
+    ],
+    callout: 'Nothing is saved. Reloading clears it.',
+    target: 'foot-saved',
+    keywords: [
+      'saved',
+      'sent',
+      'private',
+      'privacy',
+      'stored',
+      'who sees',
+      'tracking',
+      'reload',
+      'lose my work',
+      'account',
+    ],
+    names: [],
+  },
+  {
+    id: 'W03',
+    screens: 'any',
+    chip: 'Where is food help?',
+    answer: [
+      'Food is in the top bar. It opens a list of places where you can apply. Pick yours to see the official ways to apply.',
+      'Opening a link is not applying.',
+    ],
+    callout: 'Food is in the top bar.',
+    target: 'tab-food',
+    keywords: ['food', 'hungry', 'eat', 'groceries', 'snap', 'calfresh', 'food stamps', 'food help'],
+    names: ['Food'],
+  },
+  {
+    id: 'W04',
+    screens: 'any',
+    chip: 'I am stuck',
+    answer: [
+      'That is all right. Tell me what you are trying to do, in your own words, or pick a question below.',
+      'One or two words work too.',
+    ],
+    callout: null,
+    target: null,
+    keywords: [
+      'help',
+      'stuck',
+      'lost',
+      'confused',
+      'hello',
+      'hi',
+      'what do i do',
+      'where do i start',
+      'i dont understand',
+    ],
+    names: [],
+  },
+  {
+    id: 'W05',
+    screens: 'any',
+    chip: 'Where do I print my sheet?',
+    answer: [
+      'My week sheet is the paper you can print. Its tab, Week sheet, is in the top bar once you have entered your money.',
+      'Nothing is saved here, so the paper is how you come back.',
+    ],
+    callout: 'Week sheet is in the top bar.',
+    target: 'tab-week-sheet',
+    keywords: ['print', 'paper', 'sheet', 'week sheet', 'take with me', 'come back', 'keep my work'],
+    names: ['My week sheet', 'Week sheet'],
+  },
+]

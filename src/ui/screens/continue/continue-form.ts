@@ -14,6 +14,7 @@ import {
   type CostId,
   type CostInput,
   type DateValue,
+  type ExampleId,
   type Installment,
   type IncomeExpectation,
   type LocalDate,
@@ -887,9 +888,16 @@ export function commandsFor(
   commands: readonly Command[],
   questions: readonly PastOccurrence[],
   answers: ReadonlyMap<AnswerKey, PastAnswerDraft>,
+  fictional: ExampleId | null = null,
 ): Command[] {
   const asOf = asOfOf(commands)
-  const list: Command[] = [{ type: 'clear' }, ...commands]
+  // A code that holds an example's mark keeps it: the mark goes in right after the clear, so every screen and the paper say the
+  // figures are made up (ticket 61, stage 3a, D1).
+  const list: Command[] = [
+    { type: 'clear' },
+    ...(fictional === null ? [] : [{ type: 'markFictional', example: fictional } as const]),
+    ...commands,
+  ]
   for (const question of questions) {
     const given = answers.get(answerKey(question))
     if (given === undefined) continue

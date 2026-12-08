@@ -8,6 +8,16 @@ This file is longer than one read in most agent tools, so read it to the end. Op
 
 ## Revised Plan
 
+### 2026-12-06: The owner's picks from the prototypes
+
+Prototypes of four features, three directions each, are in the local team folder (`team/prototypes/2026-12-06/`). The owner said "go with the critic's picks", with three questions, answered here as the coordinator's plan:
+
+- **Credit and identity: direction B, "Questions first"** ("What brings you here?", five plain choices, each a short route of official steps), with direction A's annotated sample report folded into "See my credit report", so the section also teaches how to read a report: what each part is, what it means, and what to look for, on Dana's fictional report. A short list of the words a report uses (bureau, collection, inquiry, dispute, freeze, fraud alert) goes with it. Direction C's line-by-line sorting is a later ticket. The child support, old-debt and time-limit wording is read against primary sources before it ships.
+- **Helper: direction A, Wren, a companion in the corner**, on every screen of the app (not on the printed paper, and not over the landing page's acts), with direction C's small "?" beside the hardest words opening Wren on that word. Each screen gets its own written answers and spotlight targets.
+- **Landing page: direction C, "Doors and light"**, in three acts, ending in a door that opens into the app.
+- **Resume code: direction A, "Text and QR"**, with the owner's changes: the code is shown as plain words from a fixed list (direction B's idea), checked line by line so a typo is pointed at its line; the same code as a QR on screen and on the printed sheet; and a "Scan a code" choice in "Continue my work" that reads the QR with the device's camera inside the page, so a person can move from a computer to their phone, or from paper to a phone. A phone-only person copies the words or writes them down, and pastes or types them back. The code never goes into a web address. A short code backed by a server belongs with accounts, later.
+- **Libraries:** the owner approved `qrcode` (to draw the QR) and `jsQR` (to read one with the camera where the browser has no reader of its own) for the resume code: "yes, add qrcode and jsQR". They are added by the resume code's ticket, not before.
+
 ### 2026-12-06: The freeze moves; new features after the 1-to-1 pass
 
 The owner's answers of 2026-12-06, asked as four questions:
@@ -488,7 +498,7 @@ type Projected = { kind: 'complete'; cents } | { kind: 'partial'; cents; missing
 - A `notApplicable` amount arises only for the card amount, as "No card". It is the one representation of having no card, so card funds have no separate no-card kind. `apply` rejects it on every other amount, and it is never read as zero. Card access that was not answered is unknown. With no card, access is not asked.
 - A money snapshot holds the as-of date, an optional time, the cash amount and the card funds with their access. The time is printed and never used in arithmetic. Arithmetic uses the date and the paid marks for that day, which are recorded on each cost.
 - A withdrawal holds its date, the cash received, the fee as an `Amount` and whether a snapshot already reflects it.
-- An income expectation holds an amount, expected and usable dates, a method and whether it is confirmed. Any of them may be unknown. It is recorded and shown as not counted.
+- An income expectation holds an amount, expected and usable dates, a method and whether it is confirmed. Any of them may be unknown. From the owner's decision of 2026-12-07 (ticket 64) it counts in the day figures from the day it can be used when its amount and day are known and it is paid in cash or by direct deposit into a counted bank account; any other pay is recorded, listed and not counted, and the screen says why.
 - An action record holds the route and channel, the date started, the reported submission or request date or unknown, whether evidence is held, whether a verification request was reported and its date or unknown, the response and its date, issued, usable and access status, and one optional free-text note that prints only when selected and is never re-entered.
 - `everyday` is the cost kind for food, transport and contact. It enters neither request template.
 - The later installment of a timing request is the deferred amount and its date.
@@ -502,7 +512,7 @@ type Projected = { kind: 'complete'; cents } | { kind: 'partial'; cents; missing
 ### Forecast rules
 
 - The session stores facts, and `forecast` derives every occurrence and balance from them. Nothing is applied by mutating a schedule, so the order of events cannot apply a change twice or lose the original.
-- Money enters only through a snapshot. No command adds income. Income expectations and action records are not part of the forecast's input type, so expected pay and pending or approved aid cannot reach a balance.
+- Money enters only through a snapshot. No command adds income. Action records are not part of the forecast's input type, and an income expectation reaches it only as the payments it counts (`pay`: a known amount, on the day it can be used, into cash or a counted bank account; ticket 64, 2026-12-07), never into the usable total, so pending or approved aid and pay that is not counted cannot reach a balance.
 - `forecast` takes a snapshot, the plan window, the costs, the withdrawals, the effective installments and the confirmed hardship terms as plain data, and `toForecastInput` builds that data from a session. Tickets 16, 18 and 26 own the rules that produce the last two and the return snapshot.
 - Day 1 is the first snapshot's as-of date, and that date is the plan start. At first entry it is one field, not two, and the person can correct it until Day 1 locks. Open Points gives the reading for what locks it. The plan window is 14 days, or a fixed 21 days for delayed pay. Its start and end dates are stored and printed. A later snapshot has its own as-of date and never moves them.
 - A 14 day plan is extended to 21 only when the person confirms it, after the added days are shown. Ticket 26 owns the rule and ticket 28 the step, with a case in `update-from-today`. A daily cost entered "through plan end" follows the extension. A daily cost with a fixed last day does not. Dana's food and bus costs are entered through plan end, so the PRD's 21 day row includes $70 of Day 15 to 21 essentials.

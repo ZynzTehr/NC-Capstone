@@ -1,0 +1,207 @@
+/* src/ui/landing/landing-motion.module.css */
+/* The film of the opening page (ticket 59, stage B), at the Full level only. The motion chunk lifts the page's own markup into
+   one stage that stays fixed while the track under it supplies the scroll, and GSAP's ScrollTrigger turns the scroll into one
+   smoothed number the film draws from. Nothing here is a CSS transition or animation: every moving part is written by the
+   script, which starts only at Full and only while the device allows motion. The layout below is under the same media query,
+   so a device that has just asked for less motion gets the stacked page back at once.
+   The three acts lie one over another and the first is at the bottom, so the acts keep their order in the page, which is the
+   Tab order. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* The track: the scroll length of the film, three acts of 170 viewport heights and one more screen for the end. */
+  .track {
+    height: 610vh;
+  }
+
+  /* The stage is the page's one fixed element besides its buttons, marked as chrome while the film runs. */
+  .film {
+    position: fixed;
+    inset: 0;
+    overflow: clip;
+    background: var(--scene-night);
+  }
+
+  /* The acts lie in one stacking context, the stage's, so the light (2) can lie between the pictures (1) and the words (3). */
+  .film > section {
+    position: absolute;
+    inset: 0;
+    isolation: auto;
+    min-height: 0;
+    background: none;
+  }
+
+  /* On a phone the buttons wrap onto a second row, so the words start lower. */
+  @media (max-width: 47.99em) {
+    .film > section {
+      padding-top: 8.25rem;
+    }
+  }
+
+  /* Each act's plate is drawn on a layer of its own, so it can fade in over the act below without fading the act's words. */
+  .film > section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--plate);
+    opacity: var(--plate-in, 1);
+  }
+
+  /* The third act's line stays at its foot, in the same place as the other acts' lines, when the window's drawing is gone. */
+  .film [data-act='3'] [data-part='foot'] {
+    grid-row: 3;
+  }
+
+  /* The real app is the window, so the page's own drawing of it is out of the way. */
+  .film [data-part='window'] {
+    display: none;
+  }
+
+  /* The light: over the pictures and under the words and the buttons. The canvas draws it where WebGL is to be had, and the
+     glows and the conic rays are the same light in gradients where it is not. It moves only by transform and opacity. */
+  .light {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    pointer-events: none;
+    mix-blend-mode: screen;
+  }
+
+  .canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* A film of the opening page lies in its picture, between the two stills, and shows once it plays. */
+  .clip {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+  }
+
+  /* The one transition in the film: a film fades in over the still under it instead of cutting to it, because the door
+     film starts wider open than the still shows. The script still decides when it shows. */
+  :root[data-motion='full'] .clip {
+    transition: opacity var(--motion-slow) ease-out;
+  }
+
+  /* The dust over acts 2 and 3, in the light's own screen blend, when its file has been made. */
+  .dust {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+  }
+
+  .glow {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 90vmax;
+    height: 90vmax;
+    margin: -45vmax 0 0 -45vmax;
+    border-radius: 50%;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .glowCold {
+    background: radial-gradient(closest-side, var(--scene-glow), transparent);
+  }
+
+  .glowWarm {
+    background: radial-gradient(closest-side, var(--scene-glow-warm), transparent);
+  }
+
+  .rays {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 160vmax;
+    height: 160vmax;
+    margin: -80vmax 0 0 -80vmax;
+    background: repeating-conic-gradient(var(--scene-ray) 0deg 3deg, transparent 3deg 11deg);
+    mask-image: radial-gradient(closest-side, var(--ink), transparent 72%);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  /* The frame of the window: the plaster edge and the glow behind it. The app itself is drawn over it. */
+  .frame {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 0;
+    border: var(--edge-field) solid var(--ink);
+    border-radius: var(--radius-card);
+    background: var(--paper);
+    box-shadow:
+      0 0 0 0.5rem var(--scene-plaster-dark),
+      0 0 5rem 1rem var(--scene-glow-warm);
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  /* The demonstration line, pinned over the growing window and the app to the end of the film. It has a plate of its own, ink
+     with a pale edge, so it reads against the cream of the app and the dark of the scenes alike. It is under the buttons
+     (z-index 3), over the app layer (1), and takes no pointer events. It is shown only while the film runs. */
+  .pinned {
+    display: none;
+    position: fixed;
+    z-index: 2;
+    bottom: var(--space-3);
+    left: 50%;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--space-3));
+    margin: 0;
+    padding: var(--space-1) var(--space-4);
+    transform: translateX(-50%);
+    border: var(--edge-field) solid var(--paper);
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .pinned[data-landing-chrome] {
+    display: block;
+  }
+
+  /* The app layer, lifted out of its flow into a window over the stage: under the buttons, over the scenes. The script sets
+     its place, its size and how much of it shows. */
+  .layer {
+    position: fixed;
+    z-index: 1;
+    /* The cream page, as the body draws it: the app's own screens are transparent over it. */
+    background-color: var(--paper);
+    background-image: var(--texture);
+    background-size: var(--texture-size);
+    transform-origin: 0 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+}
+
+/* A print takes the app as it prints today and nothing of the film. */
+@media print {
+  .layer {
+    position: static !important;
+    transform: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}

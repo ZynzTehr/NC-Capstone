@@ -2,11 +2,13 @@
 // The month calendar of the money picture: a real table, one button a day, one Tab stop and the arrow keys. When its
 // cells cannot hold their figures at the width or text size in use, the screen shows the list instead.
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { addDays, monthName, type GridCell } from '../../../packages/domain'
+import { addDays, monthName, PAY_COUNTED_LABEL, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { helpAttr, type TargetId } from '../../wren/targets'
 import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
-import { keyEntries, type KeyFlags } from './calendar-key'
+import { growSteps } from './cell-height'
+import { keyEntries, type KeyFlags, type KeyMark } from './calendar-key'
 import { DEBITS, MONEY_AVAILABLE, MONEY_LEFTOVER } from './day-panel'
 import type { MoneyPicture, MonthSummary, PictureMonth } from './money-picture'
 
@@ -22,13 +24,31 @@ const WEEKDAYS = [
   ['Sat', 'Saturday', 'S'],
 ] as const
 
+/** The marks of the key that Wren points at (ticket 58). */
+const KEY_HELP: Partial<Record<KeyMark, TargetId>> = {
+  short: 'picture-key-short',
+  pay: 'picture-key-pay',
+  payCounted: 'picture-key-pay',
+  backOnTrack: 'picture-back-on-track',
+}
+
+/** Wren's "Show me" for Pay expected needs one element with the id: the counted entry takes it, and the not-counted entry
+ *  only when no counted entry is drawn. */
+function keyHelp(mark: KeyMark, bothPayEntries: boolean): { 'data-help'?: TargetId } {
+  if (mark === 'pay' && bothPayEntries) return {}
+  const target = KEY_HELP[mark]
+  return target === undefined ? {} : helpAttr(target)
+}
+
 export function CalendarKey(props: KeyFlags): ReactElement | null {
   const entries = keyEntries(props)
   if (entries.length === 0) return null
+  const bothPayEntries =
+    entries.some((entry) => entry.mark === 'pay') && entries.some((entry) => entry.mark === 'payCounted')
   return (
     <ul className={styles.key} aria-label="Key to the calendar">
       {entries.map(({ word, mark }) => (
-        <li key={word}>
+        <li key={word} {...keyHelp(mark, bothPayEntries)}>
           <span className={`${styles.swatch} ${styles[mark]}`} aria-hidden="true" />
           {word}
         </li>
@@ -45,7 +65,13 @@ function cellClass(cell: GridCell, selected: boolean, plain: boolean): string {
   if (cell.short) parts.push(styles.short)
   if (cell.firstShort) parts.push(styles.firstShort)
   if (cell.payExpected) parts.push(styles.pay)
+  if (cell.payCounted) parts.push(styles.paid)
+  if (cell.includesPay) parts.push(styles.paidBar)
   if (cell.payExpected && cell.short) parts.push(styles.tall)
+  const grow = growSteps(cell)
+  if (grow > 0) parts.push(styles[`grow${grow}`])
+  if (cell.listedCount >= CROWDED_FROM) parts.push(styles.crowded)
+  if (cell.listedCount === 1) parts.push(styles.oneCost)
   if (cell.backOnTrack) parts.push(styles.hasRing)
   if (cell.planEnd) parts.push(styles.planEnd)
   if (selected) parts.push(styles.selected)
@@ -57,6 +83,28 @@ const isPlain = (cell: GridCell): boolean =>
   cell.kind === 'day' && cell.oneOff.length === 0 && cell.monthly.length === 0 && !cell.short
 
 const SHORT_WORD = ' short'
+
+/** A day that lists this many costs or more shows one count line in place of their names on a phone; three or more show it
+ *  at every width, because two lines of names are all a wide cell holds (ticket 63, X15). */
+const CROWDED_FROM = 2
+const WIDE_NAMES_UP_TO = 2
+
+/** The count line of a crowded day: '3 costs −$60', or '3 costs' when any amount is not known. */
+function CountLine(props: { count: number; total: string | null }): ReactElement {
+  return (
+    <span className={styles.countText} data-count-line="">
+      <span className={styles.countName}>{`${props.count} costs`}</span>
+      {props.total === null ? null : (
+        <>
+          {' '}
+          <span className={styles.countAmount} data-fit="">
+            {props.total}
+          </span>
+        </>
+      )}
+    </span>
+  )
+}
 
 /** A known cost's line split into its name and its amount, so a long name can be cut short and the amount, a money figure,
  *  never is. A line with an amount that is not known is not split: it is one line, cut short with an ellipsis as a whole. */
@@ -106,11 +154,24 @@ function CellBody(props: { cell: GridCell; dayNumber: string | null; monthPrefix
       {listed.length > 0 ? (
         // Under the date, with a line between the label and the figure. The button's name already says the same words.
         <>
-          <span className={styles.oneOff}>
-            {listed.map((text) => (
-              <CostLine key={text} text={text} />
-            ))}
-          </span>
+          {cell.listedCount > WIDE_NAMES_UP_TO ? (
+            <span className={styles.oneOff}>
+              <CountLine count={cell.listedCount} total={cell.listedTotal} />
+            </span>
+          ) : (
+            <>
+              <span className={`${styles.oneOff} ${cell.listedCount >= CROWDED_FROM ? styles.wideNames : ''}`}>
+                {listed.map((text) => (
+                  <CostLine key={text} text={text} />
+                ))}
+              </span>
+              {cell.listedCount >= CROWDED_FROM ? (
+                <span className={`${styles.oneOff} ${styles.phoneCount}`}>
+                  <CountLine count={cell.listedCount} total={cell.listedTotal} />
+                </span>
+              ) : null}
+            </>
+          )}
           <span className={styles.rule} data-one-off-rule="" />
         </>
       ) : null}
@@ -128,10 +189,15 @@ function CellBody(props: { cell: GridCell; dayNumber: string | null; monthPrefix
         </span>
       )}
       {cell.payExpected ? (
-        <span className={styles.tag} data-fit="" data-pay-chip="">
-          <span className={styles.tagLong}>Pay expected, not counted</span>
-          <span className={styles.tagShort}>Pay, not counted</span>
+        <span className={`${styles.tag} ${cell.payCounted ? styles.tagCounted : ''}`} data-fit="" data-pay-chip="">
+          <span className={styles.tagLong}>{cell.payCounted ? 'Pay, counted' : 'Pay expected, not counted'}</span>
+          <span className={styles.tagShort}>{cell.payCounted ? 'Counted' : 'Pay, not counted'}</span>
           <span className={styles.tagTiny}>Pay</span>
+        </span>
+      ) : null}
+      {cell.includesPay && !cell.payCounted ? (
+        <span className={styles.withPay} data-with-pay="">
+          With pay
         </span>
       ) : null}
       {cell.planEnd ? <span className={styles.endBar}>Plan ends</span> : null}
@@ -206,6 +272,14 @@ function MonthFigures(props: { summary: MonthSummary; laterPays: string | null }
             <DaggerFigure money={summary.available} className={styles.summaryFigure} />
           </dd>
         </div>
+        {summary.credits === null ? null : (
+          <div className={`${styles.summaryRow} ${styles.summaryCredit}`} data-month-credit="">
+            <dt>{PAY_COUNTED_LABEL}</dt>
+            <dd>
+              <span className={styles.summaryFigure}>{summary.credits}</span>
+            </dd>
+          </div>
+        )}
         <div className={styles.summaryRow}>
           <dt>{DEBITS}</dt>
           <dd>
@@ -361,6 +435,7 @@ export function Calendar(props: {
                     <td
                       key={cell.date}
                       className={cellClass(cell, own, isPlain(cell))}
+                      {...(cell.firstShort ? helpAttr('picture-first-short') : {})}
                       ref={(element) => element?.style.setProperty('--i', String(delay))}
                     >
                       {cell.kind === 'day' ? (

@@ -84,7 +84,7 @@ describe('card access', () => {
     }
   })
 
-  it('C2 an action record and an income expectation never reach the input', () => {
+  it('C2 an action record never reaches the input, and an income reaches it only as the payment it counts', () => {
     const record: ActionRecord = {
       id: 'a1',
       subject: 'cardBalanceReturn',
@@ -111,7 +111,12 @@ describe('card access', () => {
         confirmed: 'yes',
       },
     }
-    expect(toForecastInput(more)).toEqual(toForecastInput(c1))
+    // Ticket 64: the action record never reaches the input; the income does, only as the payment it counts, and never
+    // in the usable total.
+    expect(toForecastInput(more)).toEqual({
+      ...toForecastInput(c1),
+      pay: [{ on: '2026-12-02', cents: 5000, pocket: 'cash' }],
+    })
     expect(forecastOf(more).usableTotal).toEqual({ kind: 'complete', cents: 0 })
   })
 

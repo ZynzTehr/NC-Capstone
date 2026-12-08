@@ -144,7 +144,76 @@ export type CalfreshLimitsRecord = RecordMeta & {
   expeditedWithinDays: number
 }
 
-export type ContentRecord = RouteRecord | CountyRecord | TimingTemplateRecord | CalfreshLimitsRecord
+/** A sideways button inside a credit route: the label, the id of another credit route and a 1-based step of it. */
+export type CreditGo = { label: string; route: string; step: number }
+/** The "Official route" box of a credit step. `link` is the id of one of the record's links. */
+export type CreditBox = { agency: string; what: string; linkText: string; link: string }
+/** One step of a credit route. A `reader` step and a `words` step hold only their heading and lead in `lines`: their parts
+ *  and words come from the reader record. */
+export type CreditStep = {
+  kind: 'text' | 'reader' | 'words'
+  heading: string
+  lines: string[]
+  list?: string[]
+  caution?: string
+  fold?: { summary: string; text: string }
+  box?: CreditBox
+  prompt?: string
+  sideways?: CreditGo[]
+}
+
+/** One of the five credit routes (ticket 57): a short path of official steps for one worry. It holds no figure of the
+ *  person's and asks for nothing. */
+export type CreditRouteRecord = RecordMeta & {
+  kind: 'creditRoute'
+  /** The route's heading, and its label in the "Your route" list. */
+  title: string
+  /** A small tag beside the title, or absent. */
+  tag?: string
+  /** The words after "Those are the steps for" on the done screen. */
+  doneWhat: string
+  steps: CreditStep[]
+  /** The ids of the routes the done screen offers next, in order. Each is a credit route. */
+  related: string[]
+}
+
+/** One part of the fictional sample report. */
+export type CreditSamplePart = {
+  id: string
+  name: string
+  whatItIs: string
+  lines: string[]
+  lookFor: string[]
+  /** Dana's pencil mark beside one sample line (a 0-based index of `lines`). */
+  mark?: { line: number; mark: string; note: string }
+  note?: string
+}
+
+/** The reader: the parts of a credit report on a fictional sample, and the six words (ticket 57). It is steps 3 and 4 of
+ *  the report route and goes stale on its own date. */
+export type CreditReaderRecord = RecordMeta & {
+  kind: 'creditReader'
+  sample: {
+    tag: string
+    heading: string
+    note: string
+    parts: CreditSamplePart[]
+    close: string
+    caution: string
+    /** The line under the sample on every screen that shows it. */
+    fictionalLine: string
+  }
+  words: { word: string; meaning: string }[]
+  wordsNote: string
+}
+
+export type ContentRecord =
+  | RouteRecord
+  | CountyRecord
+  | TimingTemplateRecord
+  | CalfreshLimitsRecord
+  | CreditRouteRecord
+  | CreditReaderRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -242,6 +311,66 @@ export type TimingTemplateView =
   | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceNote: string }
 export type ReadyTimingTemplate = Extract<TimingTemplateView, { view: 'ready' }>
 
+// ----- credit views -----
+
+export type CreditChoice = { id: string; label: string; line: string; tag: string | null }
+
+export type CreditHead = {
+  id: string
+  version: number
+  title: string
+  tag: string | null
+  checked: ContentDate
+  /** 'Official sources checked December 6 2026.' */
+  checkedLine: string
+}
+
+export type CreditBoxView = { agency: string; what: string; linkText: string; link: OfficialLink }
+
+export type CreditReaderReady = {
+  view: 'ready'
+  id: string
+  version: number
+  checkedLine: string
+  sample: CreditReaderRecord['sample']
+  words: CreditReaderRecord['words']
+  wordsNote: string
+  sourceIndex: OfficialLink[]
+}
+export type CreditReaderView =
+  | CreditReaderReady
+  | { view: 'staleFallback'; warning: string; sourceIndex: OfficialLink[] }
+  | { view: 'withdrawn'; notice: string; sourceIndex: OfficialLink[] }
+
+type CreditStepBase = {
+  heading: string
+  lines: string[]
+  prompt: string | null
+  /** The sideways buttons whose route is not withdrawn. Empty hides the prompt too. */
+  sideways: CreditGo[]
+}
+export type CreditStepView =
+  | (CreditStepBase & {
+      kind: 'text'
+      list: string[] | null
+      caution: string | null
+      fold: { summary: string; text: string } | null
+      box: CreditBoxView | null
+    })
+  | (CreditStepBase & { kind: 'reader' | 'words'; reader: CreditReaderView })
+
+export type CreditRouteView =
+  | {
+      view: 'ready'
+      head: CreditHead
+      doneWhat: string
+      steps: CreditStepView[]
+      related: CreditGo[]
+      sourceIndex: OfficialLink[]
+    }
+  | { view: 'staleFallback'; head: CreditHead; warning: string; sourceIndex: OfficialLink[] }
+  | { view: 'withdrawn'; head: CreditHead; notice: string; sourceIndex: OfficialLink[] }
+
 export type ZipLookup =
   | { kind: 'incomplete' }
   | { kind: 'unknown'; zip: string }
@@ -263,6 +392,7 @@ export type Problem =
   | { kind: 'tierStatusMismatch'; id: string }
   | { kind: 'firstChannelNotOnline'; id: string }
   | { kind: 'emptyText'; id: string }
+  | { kind: 'badSideways'; id: string }
   | { kind: 'badValidThrough'; id: string }
   | { kind: 'badFigure'; id: string }
   | { kind: 'stale'; id: string; checked: ContentDate; daysOld: number } // checkContent only

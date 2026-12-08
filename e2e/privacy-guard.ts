@@ -235,7 +235,14 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           }
           const allowed404 =
             parsed !== null && (parsed.pathname === '/favicon.ico' || extraPaths.includes(parsed.pathname))
-          if (response.status() !== 200 && !(response.status() === 404 && allowed404)) {
+          // A film is answered in ranges (ticket 59, stage C, the owner's word of 2026-12-07): a 206 is no problem for a .mp4 under
+          // /landing/, and for nothing else.
+          const rangedFilm =
+            parsed !== null &&
+            response.status() === 206 &&
+            parsed.pathname.startsWith('/landing/') &&
+            parsed.pathname.endsWith('.mp4')
+          if (response.status() !== 200 && !rangedFilm && !(response.status() === 404 && allowed404)) {
             add('response-status', `${response.status()} ${url}`)
           }
           const headers = await response.allHeaders()

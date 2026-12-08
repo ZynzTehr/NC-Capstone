@@ -23,7 +23,7 @@ export function ProjectedAmount(props: { money: MoneyText }): ReactElement {
 export function ProjectedFigure(props: { money: MoneyText }): ReactElement {
   return (
     <strong className={styles.inlineFigure} data-projected-inline="">
-      {props.money.figure}
+      <span className={styles.whole}>{props.money.figure}</span>
     </strong>
   )
 }
@@ -49,7 +49,7 @@ export function DaggerFigure(props: { money: MoneyText; className?: string }): R
   const { figure, lines } = props.money
   return (
     <strong className={props.className ?? styles.inlineFigure} data-projected-dagger="">
-      {figure}
+      <span className={styles.whole}>{figure}</span>
       {lines.length > 0 ? (
         <>
           <wbr />

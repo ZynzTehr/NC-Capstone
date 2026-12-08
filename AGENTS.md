@@ -16,7 +16,7 @@ A free static website for people in their first week home after release: usable 
 
 - Get the owner's word in the current conversation before a push, a merge to `main`, a deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, or sending repository text to another vendor's command line. An earlier approval does not carry over.
 - This repository is public and the agent toolkit is private. Never force-add an ignored path, and never copy text from `.agents/` (other than `LOCAL-RULES.md` and `rules/`) or `docs/agents/` into a tracked file.
-- Build tickets one at a time in this checkout on `integrate/first-build`. Use no worktrees and no ticket branches.
+- Build tickets one at a time in this checkout on `second-build`, the owner's branch for the work after the 1-to-1 pass (2026-12-06; `integrate/first-build` and `main` hold everything before it). Use no worktrees and no ticket branches.
 - Never read, search or edit `MyNewAgent/`; it is a stale copy of the toolkit. The active one is `.agents/`.
 - Treat the Dana and Renee tables in the PRD as test oracles. When a test disagrees, stop and ask the owner instead of editing the expected value.
 

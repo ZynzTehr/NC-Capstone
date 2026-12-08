@@ -107,12 +107,19 @@ describe('blankWeekSheet', () => {
     expect(block.lines.map((line) => line.number)).toEqual(Array.from({ length: 16 }, (_, index) => index + 1))
     expect(block.lines[0]).toMatchObject({ label: 'Plan start, Day 1', hint: 'a date' })
     expect(block.lines[6]?.values.map((value) => value.label)).toEqual(['Day', 'Cash received', "Fee, or I don't know"])
+    // J23 of ticket 54: one line for each income, with How often and Kind as two more write-in parts.
+    expect(block.lines[7]).toMatchObject({
+      label: 'Expected pay',
+      hint: 'optional, one line for each income I expect, and any part may be unknown; write more incomes under Notes by hand',
+    })
     expect(block.lines[7]?.values.map((value) => value.label)).toEqual([
       'Day',
       'Amount',
       'Usable day',
       'Method',
       'Confirmed',
+      'How often',
+      'Kind',
     ])
     for (const line of block.lines.slice(8)) {
       expect(line.label).toBe('Cost')

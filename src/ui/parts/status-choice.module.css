@@ -59,11 +59,18 @@
 
 .option {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   min-height: var(--control);
   min-width: var(--control);
   padding: var(--space-1) 0;
+}
+
+.optionLabel {
+  flex: 1 1 0;
+  /* The label keeps its longest word whole: a word that does not fit beside the radio goes under it (ticket 61, stage 3a, D5). */
+  overflow-wrap: break-word;
 }
 
 .radio {
@@ -125,9 +132,11 @@
   background: var(--field);
 }
 
+/* The segments are one row of words that never go under a radio: the radio is not seen there. */
 .segments .option {
   position: relative;
   flex: 1 1 auto;
+  flex-wrap: nowrap;
   justify-content: center;
   min-width: var(--control);
   min-height: 2.875rem;
@@ -135,6 +144,10 @@
   font-size: clamp(0.9375rem, 0.7rem + 0.6vw, 1rem);
   font-weight: 700;
   text-align: center;
+}
+
+.segments .optionLabel {
+  flex: 0 1 auto;
 }
 
 .segments .radio {

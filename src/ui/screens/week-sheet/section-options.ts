@@ -7,6 +7,11 @@ import { hasRequest, type WeekSheetSection } from '../../../packages/sheets/inde
 /** `description` is the line under a box's title: it says what the box prints, and it is not part of the box's name. */
 export type SectionOption = { value: WeekSheetSection; label: string; description?: string }
 
+/** R14: the tick box of the code and the line under it. */
+export const RESUME_OPTION_LABEL = 'Code to continue later'
+export const RESUME_OPTION_LINE =
+  'My words, made from the same values as the return values. Leave them off a sheet meant for a helper.'
+
 export const SECTION_OPTIONS: SectionOption[] = [
   { value: 'balances', label: 'Assets', description: 'Counted money, and the day it was counted.' },
   { value: 'costs', label: 'Costs and the calendar', description: 'Each day, with a line to write the real figure.' },
@@ -16,10 +21,22 @@ export const SECTION_OPTIONS: SectionOption[] = [
     label: 'Return values, to continue on the website',
     description: 'Leave the return values off a sheet meant for a helper.',
   },
+  {
+    value: 'resumeCode',
+    label: RESUME_OPTION_LABEL,
+    description: RESUME_OPTION_LINE,
+  },
   { value: 'handwriting', label: 'Handwriting space', description: 'Ruled lines for notes.' },
   { value: 'applicationSummary', label: 'Facts for an official application (money on hand, not income)' },
 ]
-export const START_SECTIONS: WeekSheetSection[] = ['balances', 'costs', 'firstGap', 'returnBlock', 'handwriting']
+export const START_SECTIONS: WeekSheetSection[] = [
+  'balances',
+  'costs',
+  'firstGap',
+  'returnBlock',
+  'resumeCode',
+  'handwriting',
+]
 
 export const ACTION_OPTION: SectionOption = {
   value: 'actionSummaries',
@@ -42,9 +59,13 @@ export function sectionOptionsFor(session: Session): SectionOption[] {
   return session.actionRecords.length > 0 ? [...withRequest, ACTION_OPTION] : withRequest
 }
 
-/** The boxes ticked when no choice is held. */
+/** The boxes ticked when no choice is held. A session with a request or a record starts with the code unticked: its sheet
+ *  is longer, and the code would take it past the owner's page caps. The return values on it carry the same work, and the
+ *  box can still be ticked. */
 export function startSectionsFor(session: Session): WeekSheetSection[] {
-  return hasRequest(session) ? [...START_SECTIONS, 'requests'] : START_SECTIONS
+  const longer = hasRequest(session) || session.actionRecords.length > 0
+  const start = longer ? START_SECTIONS.filter((section) => section !== 'resumeCode') : START_SECTIONS
+  return hasRequest(session) ? [...start, 'requests'] : start
 }
 
 /** The most week rows a calendar prints without a notice. */

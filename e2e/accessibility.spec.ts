@@ -125,6 +125,85 @@ for (const { row, fault, html, styles, text } of FAULTS) {
   })
 }
 
+/** Rows FX1 to FX4 (ticket 59): the fixture's three narrow changes for the opening page, and what stays banned. */
+const FIXED = { position: 'fixed', bottom: '0', left: '0' }
+test('FX1 a fixed element with no chrome mark fails, as it always has', async ({ page, a11y }) => {
+  await openStart(page)
+  await plant(page, '<div data-landing-open></div><div id="planted">Planted</div>', FIXED)
+  await expect(a11y.check('start/empty')).rejects.toThrow(/fixed or sticky element: div/)
+})
+
+test('FX2 a fixed chrome element passes while the opening page is open and fails when it is not', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await plant(page, '<div id="planted" data-landing-chrome>Planted</div>', FIXED)
+  await expect(a11y.check('start/empty')).rejects.toThrow(/fixed or sticky element: div/)
+  await page.evaluate(() =>
+    document.querySelector('main')?.insertAdjacentHTML('beforeend', '<div data-landing-open></div>'),
+  )
+  await a11y.check('start/empty')
+})
+
+test('FX3 a level 1 heading inside an inert layer is not counted, and a second live one fails', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await plant(page, '<div inert><h1>Second, in the inert layer</h1></div>')
+  await a11y.check('start/empty')
+  await plant(page, '<h1>Second, live</h1>')
+  await expect(a11y.check('start/empty')).rejects.toThrow(/2 level 1 headings, not 1/)
+})
+
+test('FX4 a chrome element over a focused button fails and names the button', async ({ page, a11y }) => {
+  await openStart(page)
+  await page.getByRole('button', { name: 'Start food assistance', exact: true }).focus()
+  await plant(page, '<div data-landing-open></div><div id="planted" data-landing-chrome>Planted</div>', {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '100vw',
+    height: '100vh',
+    // Like the page's own buttons the planted chrome has a z-index: the fixture judges what lies on top, not a box.
+    zIndex: '50',
+  })
+  await expect(a11y.check('start/empty')).rejects.toThrow(
+    /control covered by the opening page's chrome: button 'Start food assistance'/,
+  )
+  // The same element under the button, as the film's stage is, covers nothing.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#planted')?.style.setProperty('z-index', '-1')
+  })
+  await a11y.check('start/empty')
+})
+
+test('FX4b a chrome element with no pointer events in front of a focused button fails; behind it, it passes', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await page.getByRole('button', { name: 'Start food assistance', exact: true }).focus()
+  // Most of the opening page's own chrome has pointer events off, so a hit test would see straight through it.
+  await plant(page, '<div data-landing-open></div><div id="planted" data-landing-chrome>Planted</div>', {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '100vw',
+    height: '100vh',
+    zIndex: '50',
+    pointerEvents: 'none',
+  })
+  await expect(a11y.check('start/empty')).rejects.toThrow(
+    /control covered by the opening page's chrome: button 'Start food assistance'/,
+  )
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#planted')?.style.setProperty('z-index', '-1')
+  })
+  await a11y.check('start/empty')
+})
+
 /** Runs the fixture on the open screen and expects the same control to have focus afterwards (row J4). */
 async function checked(page: Page, a11y: A11y, label: string, options?: { textSpacing?: boolean }): Promise<void> {
   const before = await stopOf(page)
@@ -431,7 +510,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   )
 })
 
-test('K1 the entry screen with one withdrawal has its 31 stops in order, each with a ring', async ({ page, a11y }) => {
+test('K1 the entry screen with one withdrawal has its 33 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
@@ -473,13 +552,21 @@ test('K1 the entry screen with one withdrawal has its 31 stops in order, each wi
     'Print a blank week sheet',
     'About and limits',
     'Blank sheet to print',
+    // Ticket 62: the Motion button is last of the foot's links.
+    'Motion: Still',
+    // Ticket 61, stage 3a, D3: this walk is at 360 wide, below 40em, where the dock is not drawn and Ask Wren is in the top bar,
+    // before the screen. Motion is the last stop; at 1280 the dock is (EL6).
   ])
   expect(stops.filter((stop) => !stop.ring)).toEqual([])
 })
 
-/** The text of the last link or button of the foot, where a walk through the page ends. */
-const lastFootControl = async (page: Page): Promise<string> =>
-  (await page.locator('footer a[href], footer button').last().innerText()).trim()
+/** The name of the last stop of a screen, where a walk through the page ends: Wren's dock, which comes after the foot (ticket 58),
+ *  or the foot's last link or button where no dock is drawn: the error screen, and every screen below 40em, where Ask Wren is in
+ *  the top bar instead (ticket 61, stage 3a, D3). */
+const lastFootControl = async (page: Page): Promise<string> => {
+  const last = page.locator('footer a[href], footer button, [data-wren="dock"]').locator('visible=true').last()
+  return ((await last.getAttribute('aria-label')) ?? (await last.innerText())).trim()
+}
 
 /** The screens of row K2 that are built, each with how it is reached. Mouse clicks may be used to arrive. */
 const WALKS: { screen: string; reach: (page: Page) => Promise<void> }[] = [
@@ -579,7 +666,7 @@ for (const { screen, reach } of WALKS) {
   })
 }
 
-test('K2 the About dialog has two stops, Close and its scrolling text, and Tab stays inside it', async ({
+test('K2 the About dialog has three stops, Close, its scrolling text and Wren, and Tab stays inside it', async ({
   page,
   a11y,
 }) => {
@@ -605,7 +692,8 @@ test('K2 the About dialog has two stops, Close and its scrolling text, and Tab s
     await page.keyboard.press(page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab')
     expect(await inside()).toBe(true)
   }
-  expect(names.slice(0, 2)).toEqual(['Close', 'About and limits, the text'])
+  // Wren's dock is drawn inside the dialog as its own last stop (ticket 58, decision 16).
+  expect(names.slice(0, 3)).toEqual(['Close', 'About and limits, the text', 'Ask Wren, stuck on this screen?'])
   // Escape closes it and focus is back on the button that opened it.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
@@ -621,7 +709,7 @@ test('K2 the walk of the error screen ends at the end of the document', async ({
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
 })
 
-test('K2b from the top of the page the walk passes the four tabs, then the screen, then the foot, in document order', async ({
+test('K2b from the top of the page the walk passes the five tabs, Ask Wren, then the screen, then the foot, in document order', async ({
   page,
   a11y,
 }) => {
@@ -630,8 +718,16 @@ test('K2b from the top of the page the walk passes the four tabs, then the scree
   const walked = await walkStops(page, { from: 'top' })
   const names = walked.map((stop) => stop.name)
   expect(names).toEqual(await domStops(page, { from: 'top' }))
-  expect(names.slice(0, 4)).toEqual(['Enter', 'Calendar', 'Week sheet', 'Food'])
-  expect(names.slice(4)).toEqual(await domStops(page))
+  // Ticket 61, stage 3a, D3: at 360 wide Ask Wren is the stop after the five tabs, in the top bar, and the dock is not drawn.
+  expect(names.slice(0, 6)).toEqual([
+    'Enter',
+    'Calendar',
+    'Week sheet',
+    'Food',
+    'Credit and ID',
+    'Ask Wren, stuck on this screen?',
+  ])
+  expect(names.slice(6)).toEqual(await domStops(page))
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
   expect(walked.at(-1)?.name).toBe(await lastFootControl(page))
   await expect(page.locator('nav [aria-current="page"]')).toHaveText('Calendar')
