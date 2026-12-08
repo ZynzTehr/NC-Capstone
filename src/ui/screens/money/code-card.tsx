@@ -6,6 +6,7 @@
 import type { ReactElement } from 'react'
 import { RESUME_CANNOT, resumeCountText } from '../../../packages/sheets/index'
 import controls from '../../parts/controls.module.css'
+import { QrSquare } from '../../parts/qr-square'
 import { useNavigate } from '../../shell/shell'
 import surface from '../../parts/surface.module.css'
 import { codeCardWords } from './code-card-words'
@@ -58,6 +59,7 @@ export function CodeCardView(props: { card: CodeCard }): ReactElement {
               <p className={styles.count}>{resumeCountText(card.words, card.lines.length)}</p>
               <Words lines={card.lines} />
               <p className={styles.select}>{codeCardWords.select}</p>
+              <QrSquare text={card.square} caption={codeCardWords.square} className={styles.square} />
             </>
           )}
           <button type="button" className={controls.choice} onClick={() => navigate('week-sheet')}>

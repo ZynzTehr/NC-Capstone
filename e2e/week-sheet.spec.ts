@@ -20,8 +20,13 @@ const PLAN_LINE = 'Plan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 
  *  ticked, as it starts, the sheet printed 5 pages in the Chromium PDF in ticket 60, stage C (the code's section is a whole box
  *  and moved to a page of its own). The shorter code of 2026-12-07 (3 lines, not 9) and a tighter print layout of its section
  *  bring it back to 4, the same as with the box unticked (row RZ7). */
-const PAGES = 4
 const PAGES_WITHOUT_CODE = 4
+/** Ticket 60, stage D: with the code ticked, as it starts, Dana's sheet prints 5 pages again. The wording of the printed how-to now
+ *  mentions the camera and the square (R16d, a line longer), which alone takes the one spare line of page 4 (4 pages with the old
+ *  wording and no square, 5 with the new wording and none), and the square itself (40 mm across, beside the three notes) takes more.
+ *  Only "Notes by hand" moves, to page 5. The brief was to report it and not to shrink other parts, so the owner decides (ticket 60,
+ *  Question 8). Without the code it is 4, as it was. */
+const PAGES = 5
 const RESUME_LABEL = 'Code to continue later'
 const CHECK_DANA = `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short. First short day: Day 11, Fri Dec 11, ${MINUS}$7 short.`
 const CHECK_LINE = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
@@ -220,7 +225,7 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
     const first = pageOf(pages, caption)
     expect(pages[first]).toContain(squash('SunMonTueWedThuFriSat'))
     expect(pages[first]).toContain(squash('Actual:'))
-    // Page count (CS5): the sheet printed 4 pages before ticket 42 and 4 after it, and still does with the code ticked (row RZ7).
+    // Page count (CS5): the sheet printed 4 pages before ticket 42 and 4 after it; with the code ticked it is 5 since stage D of ticket 60 (row RZ7).
     expect(pages.length).toBeLessThanOrEqual(PAGES)
     // The return block is taller than a page here. No Check line is left without value rows above it.
     expect(pageOf(pages, 'To continue on the website')).toBeLessThan(pageOf(pages, 'compare the Check line'))
@@ -325,7 +330,7 @@ const DANA_CODE_LINES = [
   'barley oxbow bayou cradle marigold towpath',
 ]
 
-test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Dana prints 4 pages with it and 4 without', async ({
+test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Dana prints 5 pages with it (a page more since stage D, for the owner) and 4 without', async ({
   page,
   a11y,
 }) => {
@@ -341,7 +346,8 @@ test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Da
     for (const line of DANA_CODE_LINES) expect(pageOf(withCode, line)).toBe(at)
     expect(withCode[at]).toContain(squash('FICTIONAL'))
     expect(withCode[at]).toContain(squash('18 words in 3 lines'))
-    expect(withCode[at]).not.toMatch(/square|QR|camera/i)
+    // Stage D: the square and its caption are in the section on the same page as the words.
+    expect(withCode[at]).toContain(squash('The same code as a square'))
   }
   await list(page).getByRole('checkbox', { name: RESUME_LABEL, exact: true }).uncheck()
   const without = await writePdf(page, 'artifacts/week-sheet/rz7-dana-without-code.pdf')

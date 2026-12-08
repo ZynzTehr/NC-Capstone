@@ -147,3 +147,53 @@ describe('tabIndex 0 is allowed on a section in the sheet view and nowhere else'
     expect(result.status).toBe(0)
   })
 })
+
+describe('RM10 navigator.mediaDevices in one file only, and a muted video only (ticket 60, stage D)', () => {
+  const MEDIA = 'const stream = await navigator.mediaDevices.getUserMedia({ video: true })\nexport { stream }\n'
+  test('navigator.mediaDevices fails no-restricted-globals in any other file, beside camera.ts or far away', () => {
+    for (const path of [
+      'src/ui/screens/continue/zz-planted.ts',
+      'src/ui/screens/continue/zz-planted.tsx',
+      'src/ui/screens/continue/camera-planted.ts',
+      'src/ui/parts/zz-planted.ts',
+      'src/ui/shell/zz-planted.ts',
+      'src/zz-planted.ts',
+    ]) {
+      const result = lint(path, MEDIA)
+      expect(result.status, path).not.toBe(0)
+      expect(result.output, path).toContain('no-restricted-globals')
+      expect(result.output, path).toContain("'navigator'")
+    }
+  })
+  test('window.navigator is still restricted, so the one file cannot reach it by a holder either', () => {
+    const result = lint(PLANTED, 'const media = window.navigator.mediaDevices\nexport { media }\n')
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("'window.navigator' is restricted")
+  })
+  test('the real camera.ts passes lint, which is the lift working on its one file', () => {
+    const result = spawnSync('vp', ['lint', 'src/ui/screens/continue/camera.ts'], { encoding: 'utf8' })
+    const output = `${result.stdout}${result.stderr}`
+    expect(output).not.toContain('no-restricted-globals')
+    expect(result.status, output).toBe(0)
+  })
+  test('the lift in vite.config.ts names that one file and removes navigator and nothing else', () => {
+    const config = readFileSync('vite.config.ts', 'utf8')
+    expect(config.match(/src\/ui\/screens\/continue\/camera\.ts/g)).toHaveLength(1)
+    const lift = /files: \[CAMERA_FILE\][\s\S]*?\n {6}\},/.exec(config)?.[0] ?? ''
+    expect(lift).toContain("BANNED_GLOBALS.filter((banned) => banned !== 'navigator')")
+    expect(lift.match(/'navigator'/g)).toHaveLength(1)
+  })
+  test('a video with no muted attribute fails jsx-a11y/media-has-caption, and a muted one passes it', () => {
+    const bare = lint(
+      'src/ui/screens/continue/zz-planted.tsx',
+      'export function Planted() {\n  return <video aria-label="x" />\n}\n',
+    )
+    expect(bare.status).not.toBe(0)
+    expect(bare.output).toContain('media-has-caption')
+    const muted = lint(
+      'src/ui/screens/continue/zz-planted.tsx',
+      'export function Planted() {\n  return <video aria-label="x" muted playsInline />\n}\n',
+    )
+    expect(muted.output).not.toContain('media-has-caption')
+  })
+})

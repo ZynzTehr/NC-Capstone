@@ -11,6 +11,7 @@ import {
   MAX_INCOMES,
   planWindow,
   replaceWord,
+  type Analysis,
   type CardAccess,
   type ExampleId,
   type PastOccurrence,
@@ -305,8 +306,9 @@ function ContinueForm(): ReactElement {
     setCodeText(next)
     setCodeProblem(null)
   }
-  const readTheCode = (): void => {
-    const found = readCode(analysis)
+  // `status` is what the result says: R47 for words that were typed or pasted, R54 for a square the camera read.
+  const readFrom = (read: Analysis, status: string): void => {
+    const found = readCode(read)
     if (!found.ok) {
       setCodeProblem(codeMessage(found.outcome))
       pendingFocus.current = CODE_ERROR_ID
@@ -335,8 +337,17 @@ function ContinueForm(): ReactElement {
       fromCode: true,
       fictional,
     })
-    setSummary(codeWords.read47)
+    setSummary(status)
     pendingFocus.current = RESULT_ID
+  }
+  const readTheCode = (): void => readFrom(analysis, codeWords.read47)
+  // The camera read a square that is this site's own code: its words go in the box, so "Use a different code" finds them there,
+  // and the code is read at once. The camera is already off.
+  const scanned = (words: string[]): void => {
+    const text = words.join(' ')
+    setCodeText(text)
+    setCodeProblem(null)
+    readFrom(analyse(text), codeWords.statusRead)
   }
   const useSuggestion = (word: TypedWord, replacement: string): void => {
     changeCode(replaceWord(codeText, word.start, word.end, replacement))
@@ -439,6 +450,7 @@ function ContinueForm(): ReactElement {
           pendingFocus.current = CODE_ID
         }}
         onSuggest={useSuggestion}
+        onScanned={scanned}
       />
       <p>{continueWords.intro1}</p>
       <p>{continueWords.intro2}</p>

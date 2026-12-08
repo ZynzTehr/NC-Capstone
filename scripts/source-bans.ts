@@ -20,6 +20,14 @@ const LANDING_FOLDER = 'src/ui/landing/'
 
 const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
 
+/** Ticket 60, stage D (the owner's word of 2026-12-08): the five narrow lifts of the resume code's square and camera. Each is
+ *  one named file and one named use, and planted violations in every other file prove the ban holds there (rows RM10). */
+/** The one file that may use navigator, and only as navigator.mediaDevices.getUserMedia or a test of navigator.mediaDevices
+ *  against undefined, and the one file that may call import(), and only import('jsqr'). */
+const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
+/** The one file that may hold a video element (it plays the camera's stream and nothing fetched). */
+const SCAN_PANEL = 'src/ui/screens/continue/scan-panel.tsx'
+
 const RULES: Rule[] = [
   { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE },
   { id: 'B2', patterns: [/\bsessionStorage\b/], kinds: CODE },
@@ -31,6 +39,19 @@ const RULES: Rule[] = [
     id: 'B17',
     patterns: [/\b(navigator|sendBeacon)(\.(?=[A-Za-z_$])|\?\.|\[)/, /=\s*(navigator|sendBeacon)\b/, /\bsendBeacon\(/],
     kinds: CODE,
+    skip: (path) => path === CAMERA_FILE,
+  },
+  // In camera.ts the lift is exactly two forms, navigator.mediaDevices.getUserMedia( and navigator.mediaDevices compared with
+  // undefined. Every other mention of the word, on any line, is a hit, so a line that breaks before the property fails closed,
+  // and sendBeacon, the clipboard and the service worker stay banned there as everywhere.
+  {
+    id: 'B17',
+    patterns: [
+      /\bsendBeacon\b/,
+      /\bnavigator\b(?!\s*\.\s*mediaDevices\s*(?:\?\.|\.)\s*getUserMedia\s*\()(?!\s*\.\s*mediaDevices\s*[!=]==\s*undefined\b)/,
+    ],
+    kinds: CODE,
+    only: (path) => path === CAMERA_FILE,
   },
   { id: 'B22', patterns: [/\.cookie\b/, /\[\s*["']cookie["']\s*\]/], kinds: CODE },
   {
@@ -93,7 +114,7 @@ const RULES: Rule[] = [
     id: 'B27',
     patterns: [/\bimport\s*\(/],
     kinds: CODE,
-    skip: (path) => LAZY_LOADERS.includes(path),
+    skip: (path) => LAZY_LOADERS.includes(path) || path === CAMERA_FILE,
   },
   // In those two files the lift is narrow: the only import() is one with a quoted relative path and nothing else inside.
   {
@@ -101,6 +122,14 @@ const RULES: Rule[] = [
     patterns: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[^"'\x60$\\\n]+\1\s*\))/],
     kinds: CODE,
     only: (path) => LAZY_LOADERS.includes(path),
+  },
+  // In camera.ts the only import() is import('jsqr') with nothing else inside, and no static import of the package, so the reader
+  // is a lazy chunk and never in the first load.
+  {
+    id: 'B27',
+    patterns: [/\bimport\s*\((?!\s*(["'])jsqr\1\s*\))/, /\bfrom\s*["']jsqr["']/, /\bimport\s+["']jsqr["']/],
+    kinds: CODE,
+    only: (path) => path === CAMERA_FILE,
   },
   { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/, /\.submit\s*\(/], kinds: CODE },
   {
@@ -125,9 +154,23 @@ const RULES: Rule[] = [
   // <source>, <picture>, srcSet or createElement, which stay banned there too.
   {
     id: 'B31',
-    patterns: [/<(img|video)[\s/>]/],
+    patterns: [/<img[\s/>]/],
     kinds: CODE,
     skip: (path) => path.startsWith(LANDING_FOLDER),
+  },
+  // Ticket 60, stage D: the camera's view is a <video> in the scan panel, which plays a stream the page was handed. It has no
+  // address of its own: a src or a poster there is a hit, and jsx-a11y/media-has-caption holds that the element is muted.
+  {
+    id: 'B31',
+    patterns: [/<video[\s/>]/],
+    kinds: CODE,
+    skip: (path) => path.startsWith(LANDING_FOLDER) || path === SCAN_PANEL,
+  },
+  {
+    id: 'B31',
+    patterns: [/\b(src|poster)\s*=/],
+    kinds: CODE,
+    only: (path) => path === SCAN_PANEL,
   },
   // In that folder every src and poster is read from the one manifest, so no address a person typed can reach a picture or a film.
   // The manifest holds only same-origin paths under /landing/ (src/ui/landing/landing-assets.ts, rows LM5 and LR2).
@@ -217,6 +260,11 @@ const UI_PACKAGES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/clien
  *  file of the gsap package or any other package still fails. The motion chunk is the only place the library is loaded. */
 const ALLOWED_PACKAGES: Readonly<Record<string, readonly string[]>> = {
   'src/ui/landing/landing-motion.tsx': ['gsap', 'gsap/ScrollTrigger'],
+  // Ticket 60, stage D: the square is drawn by qrcode in one component and its test, and read back by jsqr in the same test. The
+  // camera names jsqr in an import() only (row B27 holds the form), so the reader is a lazy chunk.
+  'src/ui/parts/qr-square.tsx': ['qrcode'],
+  'src/ui/parts/qr-square.test.ts': ['qrcode', 'jsqr'],
+  'src/ui/screens/continue/camera.ts': ['jsqr'],
 }
 
 function isAllowedPackage(path: string, specifier: string): boolean {

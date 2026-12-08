@@ -1,9 +1,10 @@
 // e2e/resume-code.spec.ts
-// Browser suite resume-code (ticket 60, stages B and C): the code card on the money picture, "Use my code" in Continue my work,
-// the words on the week sheet and the privacy rows, under the privacy guard and the accessibility fixture, with the clock fixed
-// at 2026-12-01 noon and window.print stubbed. The words of Dana's and Renee's codes are the golden literals of
+// Browser suite resume-code (ticket 60, stages B to D): the code card on the money picture, "Use my code" in Continue my work,
+// the words and the square on the week sheet, "Scan a code" with a camera the test supplies, and the privacy rows, under the
+// privacy guard and the accessibility fixture, with the clock fixed at 2026-12-01 noon and window.print stubbed. The words of Dana's and Renee's codes are the golden literals of
 // src/packages/domain/resume-code.test.ts (the 18-word form of 2026-12-07: lines of six, the last line short).
 import { name } from '../app.config.ts'
+import { compactOf } from '../src/packages/domain/resume-code.ts'
 import { RESUME_WORDS } from '../src/packages/domain/resume-words.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
@@ -29,7 +30,6 @@ const DAY7_UNPAID =
 
 const MINUS = '−'
 const ORIGIN = 'http://127.0.0.1:4173/'
-const NOT_BUILT = /square|QR code|camera|scan/i
 
 const linesOf = (text: string): string[] => {
   const each = text.split(' ')
@@ -111,9 +111,10 @@ test('RS1 RS2 RS7 RS11: Dana on the money picture has the card, with her words l
     ),
   ).toBeVisible()
   await expect(
-    inCard.getByText('Anyone who sees these words can read the numbers in them. They are not a password.', {
-      exact: true,
-    }),
+    inCard.getByText(
+      'Anyone who sees these words or this square can read the numbers in them. They are not a password.',
+      { exact: true },
+    ),
   ).toBeVisible()
   await expect(
     inCard.getByText('If I change a number, the words change too. I copy or print them again.', { exact: true }),
@@ -122,7 +123,6 @@ test('RS1 RS2 RS7 RS11: Dana on the money picture has the card, with her words l
     inCard.getByText("Fictional example: these words hold an example's numbers.", { exact: true }),
   ).toBeVisible()
   await expect(inCard.getByRole('button', { name: 'Put them on my week sheet', exact: true })).toBeVisible()
-  expect(await inCard.innerText()).not.toMatch(NOT_BUILT)
   await a11y.check('picture/fictional')
 })
 
@@ -166,25 +166,31 @@ test('RS4 RS5: no card on Start, Enter, Update, About or the sheet screen, and n
   a11y,
 }) => {
   await openStart(page)
-  await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
   await press(page, 'Work on my money')
   await expect(page.getByRole('button', { name: 'Skip to entering my money', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
   await openAbout(page)
-  await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
+  // About names the two libraries behind the square (R60), under a level 3 heading that reuses the card's name.
+  await expect(
+    page.getByText('Squares are drawn with qrcode (MIT licence) and read with jsQR (Apache 2.0 licence).', {
+      exact: true,
+    }),
+  ).toBeVisible()
   await closeAbout(page)
   await press(page, 'Skip to entering my money')
-  await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
   await typeDana(page, entryCounter())
-  await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
   await press(page, 'Review my money picture')
   await expect(card(page)).toBeVisible()
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(page.getByRole('heading', { level: 2, name: 'Keep my place' })).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to my money picture', exact: true }).click()
   await press(page, 'Update from today')
-  await expect(page.getByRole('heading', { level: 2, name: 'Keep my place' })).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
   a11y.notApplicable('the card is checked on the example picture')
 })
 
@@ -240,7 +246,7 @@ test('RS9: Put them on my week sheet opens the sheet with the code ticked and on
   const box = page.getByRole('checkbox', { name: 'Code to continue later', exact: true })
   await expect(box).toBeChecked()
   await expect(
-    page.getByText('My words, made from the same values as the return values.', { exact: false }),
+    page.getByText('My words and a square, made from the same values as the return values.', { exact: false }),
   ).toBeVisible()
   const section = page.locator('section[aria-labelledby="sheet-resumeCode"]')
   await expect(section.getByRole('heading', { level: 2, name: 'My code to continue later' })).toBeVisible()
@@ -253,7 +259,6 @@ test('RS9: Put them on my week sheet opens the sheet with the code ticked and on
       .join(' '),
   )
   expect(text).toEqual(linesOf(DANA))
-  expect(await section.innerText()).not.toMatch(NOT_BUILT)
   await box.uncheck()
   await expect(section).toHaveCount(0)
   await a11y.check('week-sheet/fictional')
@@ -278,10 +283,14 @@ test('RZ5: the copy-by-hand view holds the heading, the lines as Line n: words, 
     ...linesOf(DANA).map((line, index) => `Line ${index + 1}: ${line}`),
   ])
   expect(rows[at + 5]).toBe(
-    'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.',
+    'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words, or choose Scan a code and hold this square to the camera. Capital letters, spaces and the line numbers do not matter.',
   )
-  expect(rows[at + 7]).toBe('Keep this sheet private. Anyone who sees these words can read the numbers in them.')
-  expect(text).not.toMatch(NOT_BUILT)
+  expect(rows[at + 7]).toBe(
+    'Keep this sheet private. Anyone who sees these words or this square can read the numbers in them.',
+  )
+  // The square has no place in plain text: neither its text nor its caption is there.
+  expect(text).not.toContain(compactOf(DANA.split(' ')))
+  expect(text).not.toContain('The same code as a square')
   await a11y.check('copy/fictional')
 })
 
@@ -783,4 +792,633 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
   await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
   expect(await page.evaluate(() => document.body.innerText)).not.toContain('basalt balloon')
   a11y.notApplicable('the accessibility suite checks these states')
+})
+
+// ================================================================ stage D: the square and Scan a code
+
+const COMPACT_DANA = compactOf(DANA.split(' '))
+const SQUARE_NAME = 'A square code that holds the same numbers as the words'
+const SQUARE_CAPTION = 'The same code as a square'
+const CARD_CAPTION = 'The same code as a square. Continue my work can read it with a camera.'
+const NOT_A_CODE = 'ZZ-TEXT-OF-ANOTHER-SQUARE-9X'
+
+type Square = { size: number; path: string }
+
+const squares = (page: Page, scope: string) => page.locator(`${scope} svg[data-qr-square]`)
+
+/** The drawing of a square as the page shows it: the size in modules and the one path of its dark modules. */
+async function readSquare(page: Page, scope: string): Promise<Square> {
+  return squares(page, scope)
+    .first()
+    .evaluate((svg) => ({
+      size: Number((svg.getAttribute('viewBox') ?? '').split(' ')[2]),
+      path: svg.querySelector('path')?.getAttribute('d') ?? '',
+    }))
+}
+
+/** Puts a camera of the test's own in the place of the device: a canvas that draws the square, and is the stream. It counts
+ *  the asks and writes the state of every track to data attributes of the page, so a row reads them without a global. */
+async function installCamera(page: Page, options: { square: Square | null; refuse: string | null }): Promise<void> {
+  await page.evaluate(({ square, refuse }) => {
+    const root = document.documentElement
+    root.dataset['cameraAsks'] = '0'
+    root.dataset['cameraTracks'] = ''
+    const tracks: MediaStreamTrack[] = []
+    const publish = (): void => {
+      root.dataset['cameraTracks'] = tracks.map((track) => track.readyState).join(',')
+    }
+    // On the prototype, not on the instance: WebKit may hand the page a new wrapper of the media devices object, which has lost a property
+    // set on the old one.
+    MediaDevices.prototype.getUserMedia = (): Promise<MediaStream> => {
+      root.dataset['cameraAsks'] = String(Number(root.dataset['cameraAsks']) + 1)
+      if (refuse !== null) return Promise.reject(new DOMException('refused for the test', refuse))
+      const scale = 8
+      const canvas = document.createElement('canvas')
+      canvas.width = (square?.size ?? 40) * scale
+      canvas.height = (square?.size ?? 40) * scale
+      const context = canvas.getContext('2d')
+      let frame = 0
+      const draw = (): void => {
+        if (context === null) return
+        context.fillStyle = '#ffffff'
+        context.fillRect(0, 0, canvas.width, canvas.height)
+        context.fillStyle = '#000000'
+        for (const run of (square?.path ?? '').matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) {
+          context.fillRect(Number(run[1]) * scale, Number(run[2]) * scale, Number(run[3]) * scale, scale)
+        }
+        // A small dot that moves across the empty margin in the corner, so that every frame differs from the last: a browser that
+        // sends no frame for a picture that has not changed (WebKit) still has a picture to play. The margin is white by design.
+        frame += 1
+        context.fillRect(2 + (frame % 20), 2, 3, 3)
+      }
+      draw()
+      const timer = setInterval(draw, 60)
+      const stream = canvas.captureStream(15)
+      for (const track of stream.getTracks()) {
+        tracks.push(track)
+        const stop = track.stop.bind(track)
+        track.stop = () => {
+          clearInterval(timer)
+          stop()
+          publish()
+        }
+      }
+      publish()
+      return Promise.resolve(stream)
+    }
+  }, options)
+}
+
+/** The browser's own reader: absent, present with qr_code, or present without it. The text it finds is read from the page each
+ *  time, so a row can change it while the camera looks; a text of 'throw' makes a frame fail. */
+async function installDetector(page: Page, kind: 'none' | 'qr' | 'noqr', found = ''): Promise<void> {
+  await page.evaluate(
+    ({ kind: which, found: finds }) => {
+      document.documentElement.dataset['detectText'] = finds
+      if (which === 'none') {
+        Reflect.deleteProperty(window, 'BarcodeDetector')
+        return
+      }
+      const formats = which === 'qr' ? ['qr_code', 'aztec'] : ['ean_13']
+      Reflect.set(
+        window,
+        'BarcodeDetector',
+        class {
+          static getSupportedFormats(): Promise<string[]> {
+            return Promise.resolve(formats)
+          }
+          detect(): Promise<{ rawValue: string }[]> {
+            const current = document.documentElement.dataset['detectText'] ?? ''
+            if (current === 'throw') return Promise.reject(new Error('a frame that cannot be read'))
+            return Promise.resolve(current === '' ? [] : [{ rawValue: current }])
+          }
+        },
+      )
+    },
+    { kind, found },
+  )
+}
+
+const cameraAsks = async (page: Page): Promise<number> =>
+  Number(await page.locator('html').getAttribute('data-camera-asks'))
+const trackStates = async (page: Page): Promise<string> =>
+  (await page.locator('html').getAttribute('data-camera-tracks')) ?? ''
+
+async function clearWork(page: Page): Promise<void> {
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
+  await press(page, 'Clear my work now')
+  await press(page, 'Back to start')
+}
+
+/** Dana's example, its square read off the card, the work cleared, and Continue open with a camera of the test's own. */
+async function openScanning(
+  page: Page,
+  options: { refuse?: string; blank?: boolean; detector?: 'none' | 'qr' | 'noqr'; text?: string } = {},
+): Promise<Square> {
+  await loadExample(page)
+  const square = await readSquare(page, '[data-code-card]')
+  await clearWork(page)
+  await openContinue(page)
+  await installCamera(page, { square: options.blank === true ? null : square, refuse: options.refuse ?? null })
+  await installDetector(page, options.detector ?? 'none', options.text)
+  return square
+}
+
+const scanButton = (page: Page) => page.getByRole('button', { name: 'Scan a code', exact: true })
+const stopButton = (page: Page) => page.getByRole('button', { name: 'Stop the camera', exact: true })
+const video = (page: Page) => page.locator('video[aria-label="Camera view for reading a code"]')
+const status = (page: Page) => page.locator('[data-scan-panel] [data-scan-status]')
+
+const CAMERA_NOTE =
+  'The camera is only used to read the square. This page does not record or send what it sees. My browser will ask me first.'
+const RESULT = (page: Page) => page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })
+
+test.describe('the square', () => {
+  test('RQ3 RS1: on the card the square follows the words, is an svg that is a named picture, and is never an image or a data address', async ({
+    page,
+    a11y,
+  }) => {
+    await loadExample(page)
+    const inCard = card(page)
+    const drawing = squares(page, '[data-code-card]')
+    await expect(drawing).toHaveCount(1)
+    await expect(drawing).toHaveAttribute('role', 'img')
+    await expect(inCard.getByRole('img', { name: SQUARE_NAME, exact: true })).toBeVisible()
+    await expect(drawing.locator('title')).toHaveText(SQUARE_NAME)
+    await expect(inCard.getByText(CARD_CAPTION, { exact: true })).toBeVisible()
+    // The square comes after the words and their selection line, in the page's order, and before the warning.
+    const order = await inCard.evaluate((el) => {
+      const at = (selector: string): number => {
+        const found = el.querySelector(selector)
+        return found === null ? -1 : [...el.querySelectorAll('*')].indexOf(found)
+      }
+      return { words: at('[data-code-words]'), square: at('[data-qr-square]'), warning: at('p[class*="warning"]') }
+    })
+    expect(order.words).toBeGreaterThan(-1)
+    expect(order.square).toBeGreaterThan(order.words)
+    expect(order.warning).toBeGreaterThan(order.square)
+    // No <img>, no <image>, no address of any kind in the picture.
+    await expect(inCard.locator('img, image, picture, canvas, object, embed')).toHaveCount(0)
+    const markup = await drawing.evaluate((svg) => svg.outerHTML)
+    expect(markup).not.toMatch(/data:|https?:|href|src=|url\(/i)
+    expect(markup).toContain('<path')
+    // The square holds only ink on its own paper: two colours, the ink token and the sheet's white.
+    const colours = await drawing.evaluate((svg) => ({
+      modules: getComputedStyle(svg.querySelector('path') ?? svg).fill,
+      paper: getComputedStyle(svg.querySelector('rect') ?? svg).fill,
+    }))
+    expect(colours).toEqual({ modules: 'rgb(27, 36, 51)', paper: 'rgb(255, 255, 255)' })
+    // RS8 stays true: a tap on the words selects the words, and the square is not part of the selection.
+    await expect(
+      inCard.getByText('Anyone who sees these words or this square can read', { exact: false }),
+    ).toBeVisible()
+    await a11y.check('picture/fictional')
+  })
+
+  test('RQ3: a person with no plan, and numbers that cannot be coded, get no square', async ({ page, a11y }) => {
+    await openStart(page, '2025-12-31T12:00:00')
+    await openEnter(page)
+    await typeBalances(page, entryCounter(), '50', '20')
+    await press(page, 'Review my money picture')
+    await expect(heading(page, 'Will my money last?')).toBeFocused()
+    await expect(card(page)).toBeVisible()
+    await expect(squares(page, '[data-code-card]')).toHaveCount(0)
+    await expect(card(page).getByText('The same code as a square', { exact: false })).toHaveCount(0)
+    await expect(card(page).getByText('this square', { exact: false })).toHaveCount(0)
+    a11y.notApplicable('the card is checked on the example picture')
+  })
+
+  test('RQ5 RZ2: on the sheet the square follows the words with its caption, is at least 40 mm across in print, and is ink on white', async ({
+    page,
+    a11y,
+  }) => {
+    await loadExample(page)
+    await press(page, 'Put them on my week sheet')
+    await expect(heading(page, 'My week sheet')).toBeFocused()
+    const section = page.locator('section[aria-labelledby="sheet-resumeCode"]')
+    await expect(squares(page, 'section[aria-labelledby="sheet-resumeCode"]')).toHaveCount(1)
+    const lines = (await section.innerText())
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '')
+    // The order of the section: the heading, the count, the numbered words, the square's caption, then the three notes.
+    const at = (text: string): number => lines.findIndex((line) => line.startsWith(text))
+    const indexes = [
+      at('My code to continue later'),
+      at('18 words in 3 lines'),
+      at('To continue, go to the website address'),
+      at('The last word of each line checks that line.'),
+      at('Keep this sheet private.'),
+    ]
+    expect(indexes.every((index) => index >= 0)).toBe(true)
+    expect(indexes).toEqual(indexes.toSorted((a, b) => a - b))
+    const caption = at(SQUARE_CAPTION)
+    expect(caption).toBeGreaterThan(indexes[1] ?? 0)
+    expect(caption).toBeLessThan(indexes[2] ?? 0)
+    expect(lines[at('To continue, go to the website address')]).toContain(
+      'Scan a code and hold this square to the camera',
+    )
+    expect(lines[at('Keep this sheet private.')]).toBe(
+      'Keep this sheet private. Anyone who sees these words or this square can read the numbers in them.',
+    )
+    // The square is the same drawing as the card's, because both are the same code.
+    const onSheet = await readSquare(page, 'section[aria-labelledby="sheet-resumeCode"]')
+    await press(page, 'Back to my money picture')
+    expect(await readSquare(page, '[data-code-card]')).toEqual(onSheet)
+    await press(page, 'My week sheet')
+    await expect(heading(page, 'My week sheet')).toBeFocused()
+    // On paper.
+    await page.emulateMedia({ media: 'print' })
+    const printed = await squares(page, 'section[aria-labelledby="sheet-resumeCode"]').evaluate((svg) => {
+      const rect = svg.getBoundingClientRect()
+      return {
+        widthMm: (rect.width / 96) * 25.4,
+        heightMm: (rect.height / 96) * 25.4,
+        modules: getComputedStyle(svg.querySelector('path') ?? svg).fill,
+        paper: getComputedStyle(svg.querySelector('rect') ?? svg).fill,
+      }
+    })
+    expect(printed.widthMm).toBeGreaterThanOrEqual(40)
+    expect(printed.heightMm).toBeGreaterThanOrEqual(40)
+    expect(printed.modules).toBe('rgb(27, 36, 51)')
+    expect(printed.paper).toBe('rgb(255, 255, 255)')
+    await page.emulateMedia({ media: 'screen' })
+    await a11y.check('week-sheet/fictional')
+  })
+
+  test('RQ5: a large square (the class a longer code gets) prints at 64 mm on the sheet, not held to the width of the first column', async ({
+    page,
+    a11y,
+  }) => {
+    await loadExample(page)
+    await press(page, 'Put them on my week sheet')
+    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await page.emulateMedia({ media: 'print' })
+    const printed = await squares(page, 'section[aria-labelledby="sheet-resumeCode"]').evaluate((svg) => {
+      // A code of more than 50 words is not on any example, so the sheet's own square is given the class that such a code gets,
+      // read from the stylesheet (the print rule that sets 64 mm), and measured where it sits.
+      const names = new Set<string>()
+      const visit = (rules: CSSRuleList): void => {
+        for (const rule of Array.from(rules)) {
+          if (rule instanceof CSSStyleRule && rule.style.width === '64mm') {
+            for (const match of rule.selectorText.matchAll(/\.([\w-]+)/g)) names.add(match[1] ?? '')
+          } else if (rule instanceof CSSGroupingRule) visit(rule.cssRules)
+        }
+      }
+      for (const sheet of Array.from(document.styleSheets)) visit(sheet.cssRules)
+      for (const className of names) svg.classList.add(className)
+      const rect = svg.getBoundingClientRect()
+      return { found: names.size, widthMm: (rect.width / 96) * 25.4, heightMm: (rect.height / 96) * 25.4 }
+    })
+    expect(printed.found).toBe(1)
+    expect(printed.widthMm).toBeGreaterThan(60)
+    expect(printed.heightMm).toBeGreaterThan(60)
+    await page.emulateMedia({ media: 'screen' })
+    a11y.notApplicable('the sheet is checked on the example')
+  })
+
+  test('RZ8 RQ3: the sheet that cannot be coded has no square either', async ({ page, a11y }) => {
+    await openStart(page, '2025-12-31T12:00:00')
+    await openEnter(page)
+    await typeBalances(page, entryCounter(), '50', '20')
+    await press(page, 'Review my money picture')
+    await press(page, 'My week sheet')
+    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await expect(squares(page, 'main')).toHaveCount(0)
+    a11y.notApplicable('the sheet is checked on the example')
+  })
+})
+
+test.describe('Scan a code', () => {
+  test('RM1 RB3: a square on the camera is read within 5 seconds; the note comes first, the camera is off after, and the figures are Dana’s', async ({
+    page,
+    a11y,
+  }) => {
+    const requests: { method: string; url: string }[] = []
+    page.on('request', (request) => requests.push({ method: request.method(), url: request.url() }))
+    await openScanning(page)
+    // Before anything is pressed: the note is on the screen, the browser has not been asked, and the reader has not been fetched.
+    await expect(page.getByText(CAMERA_NOTE, { exact: true })).toBeVisible()
+    await expect(scanButton(page)).toBeVisible()
+    expect(await cameraAsks(page)).toBe(0)
+    expect(requests.filter((request) => request.url.includes('/assets/jsQR-'))).toHaveLength(0)
+    await expect(page.getByText('or choose Scan a code to read the square.', { exact: false })).toBeVisible()
+    await scanButton(page).click()
+    await expect(video(page)).toBeVisible()
+    await expect(
+      page.getByText('Point the camera at the square on my sheet or screen. Hold it still.', { exact: true }),
+    ).toBeVisible()
+    await expect(stopButton(page)).toBeFocused()
+    await expect(video(page)).toHaveJSProperty('muted', true)
+    await expect(video(page)).toHaveAttribute('playsinline', '')
+    expect(await cameraAsks(page)).toBe(1)
+    await expect(RESULT(page)).toBeFocused({ timeout: 5000 })
+    await expect(page.getByText('Code read. The camera is off.', { exact: true })).toBeVisible()
+    // The camera is off: every track ended, and the picture of it is gone.
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+    await expect(video(page)).toHaveCount(0)
+    // The result is the one a typed code gives (RN1).
+    const rows = figures(page).locator('> div')
+    await expect(rows.nth(0)).toContainText('$178')
+    await expect(rows.nth(1)).toContainText(`${MINUS}$37 short`)
+    await expect(rows.nth(2)).toContainText(`Day 11, Fri Dec 11, ${MINUS}$7 short`)
+    await expect(
+      page.getByText("Fictional example: these figures come from an example's code.", { exact: true }),
+    ).toBeVisible()
+    // RB3: the reader was asked for once, on the press, as a same-origin GET with no query string, and no other request left the page.
+    const reader = requests.filter((request) => request.url.includes('/assets/jsQR-'))
+    expect(reader).toHaveLength(1)
+    for (const request of requests) {
+      expect(request.method, request.url).toBe('GET')
+      const address = new URL(request.url)
+      expect(address.origin, request.url).toBe(new URL(ORIGIN).origin)
+      expect(address.search, request.url).toBe('')
+    }
+    expect(requests.filter((request) => /qrcode|qr-square/i.test(request.url))).toHaveLength(0)
+    // The words went into the box, as a typed code would have, and Use a different code finds them there.
+    await press(page, 'Use a different code')
+    await expect(wordBox(page)).toBeFocused()
+    await expect(wordBox(page)).toHaveValue(DANA)
+    a11y.notApplicable('the result and the scanning view are checked in their own rows')
+  })
+
+  test('RM7: a browser reader that lists qr_code reads the square and the library is never fetched', async ({
+    page,
+    a11y,
+  }) => {
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    await openScanning(page, { detector: 'qr', text: COMPACT_DANA })
+    await scanButton(page).click()
+    await expect(RESULT(page)).toBeFocused({ timeout: 5000 })
+    expect(requests.filter((url) => url.includes('/assets/jsQR-'))).toHaveLength(0)
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+    a11y.notApplicable('the result is checked on Dana’s code')
+  })
+
+  test('RM7: a browser reader without qr_code sends the page to the library, fetched once', async ({ page, a11y }) => {
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    await openScanning(page, { detector: 'noqr', text: COMPACT_DANA })
+    await scanButton(page).click()
+    await expect(RESULT(page)).toBeFocused({ timeout: 5000 })
+    expect(requests.filter((url) => url.includes('/assets/jsQR-'))).toHaveLength(1)
+    a11y.notApplicable('the result is checked on Dana’s code')
+  })
+
+  test('RM2: a camera that is refused, missing or busy says one thing, leaves the words box as it was, and can be tried again', async ({
+    page,
+    a11y,
+  }) => {
+    const first = await openScanning(page, { refuse: 'NotAllowedError' })
+    expect(first.size).toBeGreaterThan(20)
+    await wordBox(page).fill('basalt balloon')
+    for (const refusal of ['NotAllowedError', 'NotFoundError', 'NotReadableError']) {
+      await installCamera(page, { square: null, refuse: refusal })
+      await scanButton(page).click()
+      await expect(status(page)).toHaveText(
+        'The camera did not open. It may be blocked for this site, or this device may have none. I can type my words instead.',
+        { timeout: 5000 },
+      )
+      await expect(scanButton(page)).toBeFocused()
+      await expect(video(page)).toHaveCount(0)
+      await expect(wordBox(page)).toHaveValue('basalt balloon')
+      await wordBox(page).fill(`basalt balloon ${refusal.length}`)
+      await wordBox(page).fill('basalt balloon')
+    }
+    // Typing still works after all that: the whole of Dana's words read.
+    await wordBox(page).fill(DANA)
+    await press(page, 'Read my code')
+    await expect(RESULT(page)).toBeFocused()
+    a11y.notApplicable('the refusal is checked below')
+  })
+
+  test('RM2 RM11: the refusal is a polite status in words and passes axe at the three sizes', async ({
+    page,
+    a11y,
+  }) => {
+    await openScanning(page, { refuse: 'NotAllowedError' })
+    await scanButton(page).click()
+    await expect(status(page)).toContainText('The camera did not open.', { timeout: 5000 })
+    await a11y.check('continue/error')
+  })
+
+  test('RM3: a page with no media devices says so on the press, and nothing is thrown', async ({ page, a11y }) => {
+    await openScanning(page)
+    await page.evaluate(() => {
+      Object.defineProperty(Navigator.prototype, 'mediaDevices', { get: () => undefined, configurable: true })
+    })
+    await scanButton(page).click()
+    await expect(status(page)).toHaveText('This browser cannot scan here. I can type my words instead.')
+    await expect(scanButton(page)).toBeFocused()
+    await expect(wordBox(page)).toBeEditable()
+    a11y.notApplicable('the message is the same status line as the refusal')
+  })
+
+  test('RM4 RM9: a square that is not a code is dropped unseen and the camera goes on; a frame that fails is skipped; then the code is read', async ({
+    page,
+    guard,
+    a11y,
+  }) => {
+    await openScanning(page, { detector: 'qr', text: NOT_A_CODE })
+    await guard.step('scan a square that is another thing', async () => {
+      await scanButton(page).click()
+      await expect(status(page)).toHaveText(
+        'That square is not a code from this site. Point the camera at the square on my sheet.',
+        { timeout: 5000 },
+      )
+      await expect(stopButton(page)).toBeVisible()
+      expect(await trackStates(page)).toMatch(/^live(,live)*$/)
+      // Its text is nowhere on the page.
+      const body = await page.locator('body').innerText()
+      expect(body).not.toContain(NOT_A_CODE)
+      expect(await page.evaluate(() => document.body.innerHTML)).not.toContain('ZZ-TEXT-OF-ANOTHER')
+      expect(await page.locator('textarea').inputValue()).toBe('')
+    })
+    await guard.step('a frame the reader cannot parse', async () => {
+      await installDetector(page, 'qr', 'throw')
+      await page.waitForTimeout(600)
+      // The status is as it was: nothing is said about a frame that did not read, and the camera is still looking.
+      await expect(stopButton(page)).toBeVisible()
+      expect(await trackStates(page)).toMatch(/^live(,live)*$/)
+    })
+    await guard.step('a real code arrives', async () => {
+      await installDetector(page, 'qr', COMPACT_DANA)
+      await expect(RESULT(page)).toBeFocused({ timeout: 5000 })
+    })
+    a11y.notApplicable('the scanning view is checked in its own row')
+  })
+
+  test('RM4: a square that is a code of this site but damaged is not read either, and nothing of it is shown', async ({
+    page,
+    a11y,
+  }) => {
+    // The last two characters changed: the line's check word no longer matches.
+    const damaged = `${COMPACT_DANA.slice(0, -2)}00`
+    await openScanning(page, { detector: 'qr', text: damaged })
+    await scanButton(page).click()
+    await expect(status(page)).toHaveText(
+      'That square is not a code from this site. Point the camera at the square on my sheet.',
+      { timeout: 5000 },
+    )
+    expect(await page.locator('body').innerText()).not.toContain(damaged)
+    await stopButton(page).click()
+    a11y.notApplicable('the status is checked in the other rows')
+  })
+
+  test('RM5: Stop the camera, leaving Continue and the page being hidden each stop every track and clear the picture', async ({
+    page,
+    a11y,
+  }) => {
+    await openScanning(page, { blank: true })
+    // Stop the camera.
+    await scanButton(page).click()
+    await expect(status(page)).toHaveText('Looking for a code.', { timeout: 5000 })
+    expect(await trackStates(page)).toMatch(/^live(,live)*$/)
+    await stopButton(page).click()
+    await expect(status(page)).toHaveText('The camera is off.')
+    await expect(scanButton(page)).toBeFocused()
+    await expect(video(page)).toHaveCount(0)
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+    // Leaving Continue while it looks.
+    await installCamera(page, { square: null, refuse: null })
+    await scanButton(page).click()
+    await expect(status(page)).toHaveText('Looking for a code.', { timeout: 5000 })
+    expect(await trackStates(page)).toMatch(/^live(,live)*$/)
+    await press(page, 'Back to start')
+    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+    // The page being hidden.
+    await openContinue(page)
+    await installCamera(page, { square: null, refuse: null })
+    await scanButton(page).click()
+    await expect(status(page)).toHaveText('Looking for a code.', { timeout: 5000 })
+    expect(await trackStates(page)).toMatch(/^live(,live)*$/)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+    await expect(status(page)).toHaveText('The camera is off.')
+    await expect(video(page)).toHaveCount(0)
+    a11y.notApplicable('the scanning view is checked in its own row')
+  })
+
+  test('RM8: two presses in the same moment open one camera', async ({ page, a11y }) => {
+    await openScanning(page, { blank: true })
+    await scanButton(page).evaluate((button) => {
+      if (button instanceof HTMLButtonElement) {
+        button.click()
+        button.click()
+      }
+    })
+    await expect(video(page)).toBeVisible()
+    await page.waitForTimeout(400)
+    expect(await cameraAsks(page)).toBe(1)
+    expect((await trackStates(page)).split(',').length).toBeGreaterThan(0)
+    await stopButton(page).click()
+    a11y.notApplicable('the scanning view is checked in its own row')
+  })
+
+  test('RM11: while the camera looks, the screen passes axe at the three sizes, the video is named and muted, and the status is polite', async ({
+    page,
+    a11y,
+  }) => {
+    await openScanning(page, { blank: true })
+    // The live region is in the accessibility tree before the press (not display:none, not hidden), so the first message is announced.
+    await expect(status(page)).toHaveText('')
+    await expect(status(page)).toHaveAttribute('aria-live', 'polite')
+    expect(await status(page).evaluate((element) => getComputedStyle(element).display)).not.toBe('none')
+    expect(await status(page).evaluate((element) => getComputedStyle(element).visibility)).toBe('visible')
+    expect(
+      await status(page).evaluate((element) => element.closest('[hidden], [aria-hidden="true"], [inert]')),
+    ).toBeNull()
+    await scanButton(page).click()
+    await expect(status(page)).toHaveText('Looking for a code.', { timeout: 5000 })
+    await expect(video(page)).toBeVisible()
+    await expect(video(page)).toHaveJSProperty('muted', true)
+    await expect(video(page)).toHaveAttribute('playsinline', '')
+    await expect(video(page)).not.toHaveAttribute('controls', /.*/)
+    await expect(video(page)).not.toHaveAttribute('autoplay', /.*/)
+    // The status is a polite live region that is on the page before it is written, not an alert and not a second output.
+    await expect(status(page)).toHaveAttribute('aria-live', 'polite')
+    await expect(page.locator('main output')).toHaveCount(1)
+    await expect(page.locator('[role="alert"], [aria-live="assertive"]')).toHaveCount(0)
+    // Tab walks from the words box to Read my code, Clear the words and Stop the camera: the order of the page.
+    await wordBox(page).focus()
+    await expect(wordBox(page)).toBeFocused()
+    // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
+    const tab = page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab'
+    for (const label of ['Read my code', 'Clear the words', 'Stop the camera']) {
+      await page.keyboard.press(tab)
+      await expect(page.getByRole('button', { name: label, exact: true })).toBeFocused()
+    }
+    await a11y.check('continue/empty')
+    await stopButton(page).click()
+  })
+})
+
+test.describe('the privacy rows with the square', () => {
+  test('RB1 RB2 RB4: the compact text and the words reach no address, title, state, storage, request or console, in a full pass with the camera', async ({
+    page,
+    guard,
+    a11y,
+  }) => {
+    const needles = [
+      ...new Set(DANA.split(' ').filter((entry) => entry.length >= 5)),
+      COMPACT_DANA.toLowerCase(),
+      COMPACT_DANA.slice(0, 12).toLowerCase(),
+    ]
+    const seen: string[] = []
+    const requests: string[] = []
+    const logged: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    page.on('console', (message) => logged.push(message.text()))
+    const sweep = async (): Promise<void> => {
+      expect(page.url()).toBe(ORIGIN)
+      const state = await page.evaluate(() => history.state as unknown)
+      const held = await page.evaluate(() => ({
+        local: Object.entries(localStorage),
+        session: Object.entries(sessionStorage),
+        cookie: document.cookie,
+        windowName: window.name,
+      }))
+      expect(held).toEqual({ local: [], session: [], cookie: '', windowName: '' })
+      seen.push(page.url(), JSON.stringify(state), await page.title(), JSON.stringify(held))
+    }
+    await guard.step('the card and the sheet draw the square', async () => {
+      await loadExample(page)
+      await expect(squares(page, '[data-code-card]')).toHaveCount(1)
+      await sweep()
+      await press(page, 'Put them on my week sheet')
+      await expect(squares(page, 'section[aria-labelledby="sheet-resumeCode"]')).toHaveCount(1)
+      await sweep()
+    })
+    await guard.step('scan it in Continue', async () => {
+      await page.reload()
+      await expect(heading(page, 'What do you need today?')).toBeVisible()
+      await loadExample(page)
+      const square = await readSquare(page, '[data-code-card]')
+      await clearWork(page)
+      await openContinue(page)
+      await installCamera(page, { square, refuse: null })
+      await installDetector(page, 'none')
+      await scanButton(page).click()
+      await expect(RESULT(page)).toBeFocused({ timeout: 5000 })
+      await sweep()
+    })
+    for (const url of requests) {
+      const address = new URL(url)
+      expect(address.origin, url).toBe(new URL(ORIGIN).origin)
+      expect(address.search, url).toBe('')
+      seen.push(decodeURIComponent(url))
+    }
+    expect(logged).toEqual([])
+    const everything = seen.join('\n').toLowerCase()
+    expect(needles.filter((word) => everything.includes(word))).toEqual([])
+    await page.reload()
+    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    expect(await page.evaluate(() => document.body.innerHTML)).not.toContain('<svg role="img"')
+    a11y.notApplicable('the accessibility suite checks these states')
+  })
 })

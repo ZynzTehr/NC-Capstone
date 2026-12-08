@@ -8,6 +8,7 @@ import controls from '../../parts/controls.module.css'
 import { errorSummaryClass } from '../../parts/field-error'
 import surface from '../../parts/surface.module.css'
 import { codeWords } from './code-words'
+import { ScanPanel } from './scan-panel'
 import styles from './code-panel.module.css'
 
 export const CODE_ID = 'code-words'
@@ -72,6 +73,8 @@ export function CodePanel(props: {
   onRead: () => void
   onClear: () => void
   onSuggest: (word: TypedWord, replacement: string) => void
+  /** The words of a square the camera read, which is a code of this site. */
+  onScanned: (words: string[]) => void
 }): ReactElement {
   const { text, analysis, message } = props
   const { outcome, words, chips } = analysis
@@ -152,6 +155,7 @@ export function CodePanel(props: {
           {codeWords.clear}
         </button>
       </div>
+      <ScanPanel onCode={props.onScanned} />
     </section>
   )
 }

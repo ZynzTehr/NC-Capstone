@@ -75,6 +75,10 @@ const ADDRESS_GLOBALS = ['history', 'location', 'navigation']
 const SCRIPT_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/**/*.${ext}`)
 const UI_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/**/*.${ext}`)
 const SHELL_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/shell/**/*.${ext}`)
+/** The one file that may use navigator (ticket 60, stage D, the owner's word of 2026-12-08): it asks the browser for the camera. The
+ *  lint rule cannot tell navigator.mediaDevices from navigator.clipboard, so row B17 of scripts/source-bans.ts holds the line in
+ *  this file: only navigator.mediaDevices.getUserMedia( and a test of navigator.mediaDevices against undefined pass there. */
+const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
 /** The objects that hold every global. Banned outside the shell, so a banned name cannot be reached through an alias. */
 const HOLDER_GLOBALS = ['window', 'self', 'globalThis', 'top', 'parent', 'frames']
 const HOLDERS = ['window', 'globalThis', 'self', 'document']
@@ -138,6 +142,27 @@ export default defineConfig({
           'no-restricted-globals': [
             'error',
             ...BANNED_GLOBALS,
+            ...ADDRESS_GLOBALS,
+            ...HOLDER_GLOBALS.filter((holder) => holder !== 'window'),
+          ],
+          'no-restricted-properties': [
+            'error',
+            ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),
+            { object: 'window', property: 'open' },
+            { object: 'globalThis', property: 'open' },
+            { object: 'self', property: 'open' },
+          ],
+        },
+      },
+      {
+        // The camera file may use the global navigator and nothing else that is banned: every other name, every address global and
+        // every holder (window.navigator included) stays restricted. Applied after the two overrides above, so it wins for this
+        // file only.
+        files: [CAMERA_FILE],
+        rules: {
+          'no-restricted-globals': [
+            'error',
+            ...BANNED_GLOBALS.filter((banned) => banned !== 'navigator'),
             ...ADDRESS_GLOBALS,
             ...HOLDER_GLOBALS.filter((holder) => holder !== 'window'),
           ],

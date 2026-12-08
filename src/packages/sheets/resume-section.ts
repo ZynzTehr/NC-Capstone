@@ -1,7 +1,7 @@
 // src/packages/sheets/resume-section.ts
 // The resume code's words that the money picture's card and the printed week sheet say once (ticket 60, strings R3 and R11),
 // and the section of the sheet that carries the code.
-import { encodeResume, type ExampleId, type ReturnValues } from '../domain'
+import { compactOf, encodeResume, type ExampleId, type ReturnValues } from '../domain'
 import type { Block, SheetSection } from './types'
 
 /** R3. */
@@ -16,16 +16,19 @@ const paragraph = (text: string): Block => ({ kind: 'paragraph', text })
 
 /** R15 */
 export const RESUME_HEADING = 'My code to continue later'
-/** R16 */
+/** R16d (stage D; it replaced R16, which did not mention the square). */
 export const RESUME_HOW_TO =
-  'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.'
+  'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words, or choose Scan a code and hold this square to the camera. Capital letters, spaces and the line numbers do not matter.'
 /** R17 */
 export const RESUME_CHECK_NOTE =
   'The last word of each line checks that line. If the site points to a line, read that line again on this paper.'
-/** R18 */
-export const RESUME_PRIVACY_NOTE = 'Keep this sheet private. Anyone who sees these words can read the numbers in them.'
+/** R18d (stage D; it replaced R18). */
+export const RESUME_PRIVACY_NOTE =
+  'Keep this sheet private. Anyone who sees these words or this square can read the numbers in them.'
+/** R19: printed under the square. */
+export const RESUME_SQUARE_CAPTION = 'The same code as a square'
 
-/** The boxed section that carries the code: the count, the numbered lines of words, how to use them, what the last word of a
+/** The boxed section that carries the code: the count, the numbered lines of words and the square after them, how to use them, what the last word of a
  *  line does and a note to keep the sheet private. The code is made from the same return values as the return block, so
  *  the two never disagree. Numbers that cannot be coded give R11 in the place of the words, and nothing is cut down. R11 says
  *  the sheet still prints the numbers, which is the return block's work: with that block off, a sheet that cannot be coded
@@ -40,7 +43,7 @@ export function resumeSection(
   const blocks: Block[] = code.ok
     ? [
         paragraph(resumeCountText(code.words.length, code.lines.length)),
-        { kind: 'code', lines: code.lines },
+        { kind: 'code', lines: code.lines, square: compactOf(code.words) },
         paragraph(RESUME_HOW_TO),
         paragraph(RESUME_CHECK_NOTE),
         paragraph(RESUME_PRIVACY_NOTE),

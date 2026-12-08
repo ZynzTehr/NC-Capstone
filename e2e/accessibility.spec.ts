@@ -235,7 +235,10 @@ async function expectPrintClean(page: Page): Promise<string> {
       for (const element of [sheet, ...sheet.querySelectorAll('*')]) {
         const style = getComputedStyle(element)
         const tag = element.tagName.toLowerCase()
-        if (['img', 'svg', 'canvas'].includes(tag)) problems.push(`${tag} inside the sheet`)
+        // The one drawing a sheet may hold is the resume code's square (ticket 60, stage D): inline paths in the ink on white, never a
+        // picture file. Its own elements are checked like any other, and any other img, svg or canvas is still a problem.
+        const inSquare = element.closest('svg[data-qr-square]') !== null
+        if (['img', 'svg', 'canvas'].includes(tag) && !inSquare) problems.push(`${tag} inside the sheet`)
         if (style.color !== 'rgb(0, 0, 0)') problems.push(`${tag} colour ${style.color}`)
         if (!['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'].includes(style.backgroundColor)) {
           problems.push(`${tag} background ${style.backgroundColor}`)

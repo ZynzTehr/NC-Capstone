@@ -9,6 +9,8 @@ import {
   FIRST_LOAD_LIMIT_BYTES,
   inlineProblems,
   landingProblems,
+  scanChunkProblems,
+  staticLoads,
 } from './export-checks.ts'
 
 const OUT = 'out'
@@ -50,6 +52,17 @@ for (const asset of assets) {
   else problems.push(`${asset}: listed by ${indexPath} but missing from ${OUT}/`)
 }
 
+// A script of the first load may import another file by a static import (the bundler puts the helpers that two chunks share in
+// one file). That file is fetched with the first load, so it is counted in it and is not a lazy chunk.
+const imported = staticLoads(
+  loaded.filter((path) => path.endsWith('.js')).map((path) => path.split('\\').join('/')),
+  (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null),
+)
+for (const path of imported) {
+  loaded.push(path)
+  assets.push(`/${path.slice(`${OUT}/`.length)}`)
+}
+
 let total = 0
 for (const path of loaded) {
   const bytes = gzipBytes(path)
@@ -62,6 +75,13 @@ if (total > FIRST_LOAD_LIMIT_BYTES)
 problems.push(
   ...landingProblems(
     loaded.map((path) => ({ path, text: readFileSync(path, 'utf8') })),
+    assets,
+    files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) })),
+  ),
+)
+
+problems.push(
+  ...scanChunkProblems(
     assets,
     files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) })),
   ),

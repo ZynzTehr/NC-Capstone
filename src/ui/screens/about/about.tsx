@@ -6,6 +6,7 @@ import controls from '../../parts/controls.module.css'
 import { helpAttr } from '../../wren/targets'
 import { Wren, WrenBoundary } from '../../wren/wren'
 import { aboutLine } from '../../wren/wren-words'
+import { ABOUT_QR_HEADING, ABOUT_QR_LINE } from './about-words'
 import styles from './about.module.css'
 
 const TITLE = 'About and limits'
@@ -27,6 +28,10 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   {
     heading: CREDIT_HEADING,
     lines: [CREDIT_LINE],
+  },
+  {
+    heading: ABOUT_QR_HEADING,
+    lines: [ABOUT_QR_LINE],
   },
   {
     heading: 'What happens to what you type',

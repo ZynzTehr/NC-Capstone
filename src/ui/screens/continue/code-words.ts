@@ -1,7 +1,8 @@
 // src/ui/screens/continue/code-words.ts
-// Every fixed string of the "Use my code" part of Continue my work (ticket 60, strings R20 to R24, R26 to R49 and R61 to R63).
+// Every fixed string of the "Use my code" part of Continue my work (ticket 60, strings R20 to R59 and R61 to R63).
 // Strings and small functions only, so a test can read them all. A message never carries a word the person typed: it holds
-// numbers only, and the code words of a suggestion. R25 and R50 to R60 belong to a later stage and are not here.
+// numbers only, and the code words of a suggestion.
+// R60 is About's, in about.tsx.
 import type { Outcome } from '../../../packages/domain'
 
 /** The numbers of lines as words: "3", "3 and 5", "3, 4 and 5". */
@@ -14,9 +15,9 @@ function listOf(numbers: readonly number[]): string {
 export const codeWords = {
   /** R20 */
   heading: 'Use my code',
-  /** R21 */
+  /** R21d (stage D; it replaced R21, which did not mention the camera) */
   intro:
-    'Type or paste the words from my sheet. Capital letters, spaces and line numbers do not matter. Nothing is saved on this computer.',
+    'Type or paste the words from my sheet, or choose Scan a code to read the square. Capital letters, spaces and line numbers do not matter. Nothing is saved on this computer.',
   /** R22 */
   label: 'My words',
   /** R23 */
@@ -77,6 +78,30 @@ export const codeWords = {
   /** R46 */
   later:
     'This code was made by a different version of this site and cannot be read here. My printed sheet still has my numbers: I can type its values instead.',
+  /** R25 */
+  scan: 'Scan a code',
+  /** R50: before the camera, what it does. */
+  cameraNote:
+    'The camera is only used to read the square. This page does not record or send what it sees. My browser will ask me first.',
+  /** R51: while the camera looks. */
+  looking: 'Point the camera at the square on my sheet or screen. Hold it still.',
+  /** R52 */
+  stop: 'Stop the camera',
+  /** R53: the status while it looks. */
+  statusLooking: 'Looking for a code.',
+  /** R54: the status when a code is read by the camera. */
+  statusRead: 'Code read. The camera is off.',
+  /** R55: the camera view's accessible name. */
+  viewName: 'Camera view for reading a code',
+  /** R56: a square that is not a code of this site. */
+  notCode: 'That square is not a code from this site. Point the camera at the square on my sheet.',
+  /** R57: the camera did not open. */
+  refused:
+    'The camera did not open. It may be blocked for this site, or this device may have none. I can type my words instead.',
+  /** R58: the browser cannot scan here. */
+  unsupported: 'This browser cannot scan here. I can type my words instead.',
+  /** R59: the status when the camera is stopped. */
+  statusStopped: 'The camera is off.',
   /** R47 */
   read47: 'My code was read.',
   /** R48 */

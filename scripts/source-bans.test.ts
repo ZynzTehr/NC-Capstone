@@ -528,3 +528,248 @@ describe('LR2 pictures and films under src/ui/landing/ only, and only from the m
     expect(count(LANDING, "const a = document.createElement('img')", 'B31')).toBe(1)
   })
 })
+
+describe('RM10 the five narrow exceptions of the square and the camera (ticket 60, stage D, tier 3)', () => {
+  const CAMERA = 'src/ui/screens/continue/camera.ts'
+  const PANEL = 'src/ui/screens/continue/scan-panel.tsx'
+  const SQUARE = 'src/ui/parts/qr-square.tsx'
+  const SQUARE_TEST = 'src/ui/parts/qr-square.test.ts'
+  // Every other place a person could plant the same text: a sibling of each named file, a file with a similar name, a test file
+  // beside it, the screen that mounts it, and a few far away.
+  const ELSEWHERE = [
+    'src/ui/screens/continue/continue.tsx',
+    'src/ui/screens/continue/code-panel.tsx',
+    'src/ui/screens/continue/camera.tsx',
+    'src/ui/screens/continue/camera.test.ts',
+    'src/ui/screens/continue/camera-extra.ts',
+    'src/ui/screens/continue/cameras.ts',
+    'src/ui/screens/continue/scan-panel.test.tsx',
+    'src/ui/screens/continue/scan-panel-two.tsx',
+    'src/ui/screens/money/code-card.tsx',
+    'src/ui/parts/qr-square.test.tsx',
+    'src/ui/parts/qr-square-two.tsx',
+    'src/ui/parts/sheet-view.tsx',
+    'src/ui/shell/shell.tsx',
+    'src/ui/landing/landing.tsx',
+    'src/packages/domain/x.ts',
+    'src/packages/sheets/x.ts',
+    'src/main.tsx',
+  ]
+
+  describe('B17: navigator.mediaDevices.getUserMedia in camera.ts, and nothing else of navigator anywhere', () => {
+    const ALLOWED = [
+      "const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })",
+      'const stream = await navigator.mediaDevices?.getUserMedia(constraints)',
+      'if (navigator.mediaDevices === undefined) return null',
+      'if (navigator.mediaDevices !== undefined) go()',
+    ]
+    test('the four forms the camera uses pass in camera.ts, with nothing else raised', () => {
+      for (const text of ALLOWED) expect(ids(CAMERA, text), text).toEqual([])
+    })
+    test('the same lines fail B17 in every other file', () => {
+      for (const path of [UI, SHELL, PANEL, SQUARE, ...ELSEWHERE]) {
+        for (const text of ALLOWED) expect(caught(path, text, 'B17'), `${path} ${text}`).toBe(true)
+      }
+    })
+    test('every other use of navigator fails B17 in camera.ts too', () => {
+      for (const text of [
+        'navigator.clipboard.writeText(words)',
+        "navigator.sendBeacon('/a', words)",
+        "navigator.serviceWorker.register('/a')",
+        'const agent = navigator.userAgent',
+        'const n = navigator',
+        'const media = navigator.mediaDevices',
+        'const { mediaDevices } = navigator',
+        "const media = navigator['mediaDevices']",
+        'const stream = await navigator.mediaDevices.getDisplayMedia({ video: true })',
+        'const list = await navigator.mediaDevices.enumerateDevices()',
+        "navigator.mediaDevices.addEventListener('devicechange', f)",
+        'if (typeof navigator === "undefined") return',
+        'navigator?.mediaDevices?.getUserMedia(x)',
+        'navigator',
+        'const stream = await navigator.mediaDevices.getUserMedia(x), other = navigator.clipboard',
+        'beacon.sendBeacon(a)',
+        'const send = sendBeacon',
+        'sendBeacon(a)',
+      ]) {
+        expect(caught(CAMERA, text, 'B17'), text).toBe(true)
+      }
+    })
+    test('a line that names navigator and breaks before the property fails closed', () => {
+      expect(caught(CAMERA, 'const media = navigator\n  .mediaDevices', 'B17')).toBe(true)
+      expect(caught(CAMERA, 'const stream = await navigator.mediaDevices\n  .getUserMedia(x)', 'B17')).toBe(true)
+    })
+    test('the clipboard fails its own row too', () => {
+      expect(caught(CAMERA, 'navigator.clipboard.readText()', 'B24')).toBe(true)
+    })
+    test('a word in a comment is not a use of the global, as before', () => {
+      expect(ids(CAMERA, '// the camera is asked for in one place')).toEqual([])
+      expect(ids(UI, 'const label = "a benefits navigator"')).toEqual([])
+    })
+  })
+
+  describe("B27: import('jsqr') in camera.ts, and no other import() there or anywhere new", () => {
+    const LAZY = "const reader = await import('jsqr')"
+    test("import('jsqr') passes in camera.ts, with neither I4 nor I5 raised, in either quote", () => {
+      expect(ids(CAMERA, LAZY)).toEqual([])
+      expect(ids(CAMERA, 'const reader = await import("jsqr")')).toEqual([])
+      expect(ids(CAMERA, "const reader = import('jsqr').then((m) => m.default)")).toEqual([])
+    })
+    test("the same import('jsqr') fails B27, I4 and I5 in every other file", () => {
+      for (const path of [UI, PANEL, SQUARE, SQUARE_TEST, ...ELSEWHERE]) {
+        expect(caught(path, LAZY, 'B27'), path).toBe(true)
+        // The square test may import the package, as the next test says, but it may not import it lazily.
+        if (path === SQUARE_TEST) continue
+        expect(caught(path, LAZY, 'I5'), path).toBe(true)
+        if (path.startsWith('src/ui/')) expect(caught(path, LAZY, 'I4'), path).toBe(true)
+      }
+    })
+    test('any other import() in camera.ts fails B27', () => {
+      for (const text of [
+        'const m = import(path)',
+        "const m = import('jsqr/dist/jsQR')",
+        "const m = import('qrcode')",
+        "const m = import('./other')",
+        "const m = import('../parts/qr-square')",
+        "const m = import('https://x.example/a.js')",
+        "const m = import('jsqr' + other)",
+        'const m = import(`jsqr`)',
+        "const m = import('jsqr', { with: {} })",
+        "const m = import('JSQR')",
+      ]) {
+        expect(caught(CAMERA, text, 'B27'), text).toBe(true)
+      }
+    })
+    test('a static import of jsqr in camera.ts fails B27, so the reader cannot reach the first load', () => {
+      expect(caught(CAMERA, "import jsQR from 'jsqr'", 'B27')).toBe(true)
+      expect(caught(CAMERA, "import type { QRCode } from 'jsqr'", 'B27')).toBe(true)
+      expect(caught(CAMERA, "export { default } from 'jsqr'", 'B27')).toBe(true)
+    })
+    test('the gate and the page keep their own narrow lift, and camera.ts does not give it to anyone', () => {
+      expect(ids('src/ui/shell/landing-gate.tsx', "const L = lazy(() => import('../landing/landing'))")).toEqual([])
+      expect(caught('src/ui/shell/landing-gate.tsx', LAZY, 'B27')).toBe(true)
+      expect(caught(CAMERA, "const L = lazy(() => import('../landing/landing'))", 'B27')).toBe(true)
+    })
+  })
+
+  describe('I4 and I5: jsqr in camera.ts and qr-square.test.ts, qrcode in qr-square.tsx and qr-square.test.ts', () => {
+    const JSQR = "import jsQR from 'jsqr'"
+    const QRCODE = "import { create } from 'qrcode'"
+    test('jsqr is imported statically only by the square test', () => {
+      expect(ids(SQUARE_TEST, JSQR)).toEqual([])
+      // camera.ts may name the package, but only in import(): a static import there fails B27 instead.
+      expect(ids(CAMERA, JSQR)).toEqual(['B27'])
+      for (const path of [PANEL, SQUARE, ...ELSEWHERE.filter((p) => p !== SQUARE_TEST)]) {
+        if (path.startsWith('src/packages/')) continue
+        expect(caught(path, JSQR, 'I5'), path).toBe(true)
+        expect(caught(path, JSQR, 'I4'), path).toBe(true)
+      }
+    })
+    test('qrcode passes in the square and its test, with neither row raised', () => {
+      expect(ids(SQUARE, QRCODE)).toEqual([])
+      expect(ids(SQUARE_TEST, QRCODE)).toEqual([])
+      expect(ids(SQUARE, "import type { QrCode } from 'qrcode'")).toEqual([])
+    })
+    test('qrcode fails I4 and I5 in every other file, camera.ts and the sheet view included', () => {
+      for (const path of [CAMERA, PANEL, UI, ...ELSEWHERE.filter((p) => p !== SQUARE_TEST)]) {
+        if (path.startsWith('src/packages/')) continue
+        expect(caught(path, QRCODE, 'I4'), path).toBe(true)
+        expect(caught(path, QRCODE, 'I5'), path).toBe(true)
+      }
+    })
+    test('jsqr is not allowed in the square, and qrcode is not allowed in the camera', () => {
+      expect(caught(SQUARE, JSQR, 'I4')).toBe(true)
+      expect(caught(SQUARE, JSQR, 'I5')).toBe(true)
+      expect(caught(CAMERA, QRCODE, 'I4')).toBe(true)
+      expect(caught(CAMERA, QRCODE, 'I5')).toBe(true)
+    })
+    test('another file of either package, a deep path or another package fails in the named files', () => {
+      for (const text of [
+        "import x from 'qrcode/lib/browser'",
+        "import x from 'qrcode/lib/core/qrcode'",
+        "import x from 'qrcode/build/qrcode.js'",
+        "import x from 'jsqr/dist/jsQR'",
+        "import x from 'jsqr/dist/jsQR.js'",
+        "import x from 'pngjs'",
+        "import x from 'dijkstrajs'",
+        "import x from 'yargs'",
+        "import x from 'qr-code'",
+        "import x from 'lodash'",
+      ]) {
+        for (const path of [SQUARE, SQUARE_TEST]) {
+          expect(caught(path, text, 'I4'), `${path} ${text}`).toBe(true)
+          expect(caught(path, text, 'I5'), `${path} ${text}`).toBe(true)
+        }
+        expect(caught(CAMERA, text, 'I5'), `${CAMERA} ${text}`).toBe(true)
+      }
+    })
+    test('the gsap lift is untouched', () => {
+      expect(ids('src/ui/landing/landing-motion.tsx', "import { gsap } from 'gsap'")).toEqual([])
+      expect(caught(CAMERA, "import { gsap } from 'gsap'", 'I5')).toBe(true)
+      expect(caught(SQUARE, "import { gsap } from 'gsap'", 'I5')).toBe(true)
+    })
+  })
+
+  describe('B31: <video> in scan-panel.tsx and under the landing folder only', () => {
+    const VIDEO = '<video ref={videoRef} muted playsInline aria-label="x" />'
+    test('a muted video passes in the scan panel, with nothing else raised', () => {
+      expect(ids(PANEL, VIDEO)).toEqual([])
+      expect(ids(PANEL, '<video\n  ref={videoRef}\n  muted\n/>')).toEqual([])
+    })
+    test('the same video fails B31 in every other file', () => {
+      for (const path of [UI, CAMERA, SQUARE, ...ELSEWHERE.filter((p) => !p.startsWith('src/ui/landing/'))]) {
+        if (path.startsWith('src/packages/')) {
+          expect(caught(path, VIDEO, 'B31'), path).toBe(true)
+          continue
+        }
+        expect(caught(path, VIDEO, 'B31'), path).toBe(true)
+      }
+    })
+    test('an address on the scan panel video, and every other media element there, still fail B31', () => {
+      for (const text of [
+        '<video src="/a.mp4" muted />',
+        '<video src={url} muted />',
+        '<video poster="/a.webp" muted />',
+        '<video muted src={stream} />',
+        '<img src="/a.png" alt="" />',
+        '<img alt="" />',
+        '<audio muted />',
+        '<source src="/a.mp4" />',
+        '<picture>x</picture>',
+        '<iframe title="a" />',
+        '<embed />',
+        '<object />',
+        '<span srcSet="a" />',
+        "const a = document.createElement('img')",
+      ]) {
+        expect(caught(PANEL, text, 'B31'), text).toBe(true)
+      }
+    })
+    test('the opening page keeps its own lift', () => {
+      expect(ids('src/ui/landing/landing.tsx', '<video src={LANDING_FILES.doorShut1080} muted />')).toEqual([])
+      expect(caught('src/ui/landing/landing.tsx', '<video src="/a.mp4" muted />', 'B31')).toBe(true)
+    })
+  })
+
+  describe('the real files hold no ban', () => {
+    test('camera.ts, scan-panel.tsx, qr-square.tsx and the square test pass the scan', () => {
+      for (const path of [CAMERA, PANEL, SQUARE, SQUARE_TEST]) {
+        let text: string | null = null
+        try {
+          text = readFileSync(path, 'utf8')
+        } catch {
+          // a stage that has not built the file yet
+        }
+        if (text !== null) expect(findBans(path, text), path).toEqual([])
+      }
+    })
+  })
+
+  describe('the camera file holds none of the names that keep a picture or send one', () => {
+    test('the scan finds MediaRecorder, ImageCapture, toDataURL, toBlob, createObjectURL and FileReader as hits only in a test of camera.ts', () => {
+      // These names are listed in camera.test.ts (RM6), which reads camera.ts itself. Here: createObjectURL is a scan row everywhere.
+      expect(caught(CAMERA, 'const url = URL.createObjectURL(blob)', 'B25')).toBe(true)
+      expect(caught(PANEL, 'const url = URL.createObjectURL(blob)', 'B25')).toBe(true)
+    })
+  })
+})

@@ -52,8 +52,9 @@ export type Block =
   | { kind: 'checklist'; items: string[] }
   /** An official page, printed with its address written out. */
   | { kind: 'source'; label: string; url: string }
-  /** The words of a resume code, one array of words for each numbered line (ticket 60). */
-  | { kind: 'code'; lines: string[][] }
+  /** The words of a resume code, one array of words for each numbered line, and the same code in its compact spelling, which is
+   *  drawn as a square (ticket 60, stage D). The square's text is never in the plain-text view. */
+  | { kind: 'code'; lines: string[][]; square: string }
 
 export type SheetSection = {
   id: string

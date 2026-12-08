@@ -989,6 +989,38 @@ export function encodeResume(values: ReturnValues, fictional: ExampleId | null):
   }
 }
 
+// ---------------------------------------------------------------- the square's text (stage D)
+
+const COMPACT_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUV'
+
+/** The text a square holds: each word as two characters, its number on the list (0 to 1,023) as two base-32 digits from
+ *  `0-9A-V`, with nothing between them. Capitals and digits only, so a square can hold it in its alphanumeric mode. It is the
+ *  same code as the words, spelt shorter; it is never a web address. A word that is not on the list gives `00`, which a
+ *  caller never passes: the words of a code made by `encodeResume` are all on it. */
+export function compactOf(words: readonly string[]): string {
+  return words
+    .map((word) => {
+      const number = resumeWordNumber(word) ?? 0
+      return `${COMPACT_DIGITS[Math.floor(number / 32)] ?? '0'}${COMPACT_DIGITS[number % 32] ?? '0'}`
+    })
+    .join('')
+}
+
+/** The words of a compact text, or null when the text is not one: empty, an odd length, or any character outside `0-9A-V`.
+ *  Nothing is trimmed or lower-cased: text from a square is read exactly, and a text that is anything else is not a code of this
+ *  site. The words still have to pass `decodeResume`, which holds the checks. */
+export function wordsOfCompact(text: string): string[] | null {
+  if (text === '' || text.length % 2 !== 0) return null
+  const words: string[] = []
+  for (let at = 0; at < text.length; at += 2) {
+    const high = COMPACT_DIGITS.indexOf(text.charAt(at))
+    const low = COMPACT_DIGITS.indexOf(text.charAt(at + 1))
+    if (high < 0 || low < 0) return null
+    words.push(resumeWord(high * 32 + low))
+  }
+  return words
+}
+
 /** What a list of word numbers is, judged in this order: a short first line, a first line that does not check, the
  *  version, the number of lines against the words, each line, then the numbers inside. A later version may have another
  *  structure, so nothing past the version is judged for one. Every number must be on the list. */

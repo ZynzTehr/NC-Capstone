@@ -7,7 +7,10 @@ import { describe, expect, test } from 'vite-plus/test'
 // Ticket 59 stage B: gsap (ScrollTrigger ships inside it) for the opening page's film, approved by the owner by name on
 // 2026-12-06 ("assets and libraries.. you can bring this into the app itself too") and recorded in the ticket's Comments. It
 // loads only in the landing's motion chunk, and scripts/source-bans.ts lets only that one file import it.
-const RUNTIME = ['react', 'react-dom', 'gsap']
+// Ticket 60 stage D (the owner's word of 2026-12-08, "yes, build stage D"): qrcode (MIT) draws the resume code's square and
+// jsqr (Apache-2.0) reads it from the camera. qrcode is in the first load, only its encoder; jsqr loads on the press of Scan a
+// code, by a dynamic import in one file. scripts/source-bans.ts lets only the named files import either.
+const RUNTIME = ['react', 'react-dom', 'gsap', 'qrcode', 'jsqr']
 const DEVELOPMENT = [
   'vite-plus',
   '@vitejs/plugin-react',
@@ -137,6 +140,37 @@ describe('no-model-sdk', () => {
       root['dependencies'] = { ...record(root['dependencies']), zod: '4.0.0' }
     })
     expect(allowlistProblems(bad, lock, tracked, workspace)).not.toEqual([])
+  })
+  test('A2b qrcode and jsqr are the two allowed additions, and each is needed: removing either is a problem', () => {
+    expect(allowlistProblems(pkg, lock, tracked, workspace)).toEqual([])
+    expect(record(record(pkg)['dependencies'])['qrcode']).toBe('1.5.4')
+    expect(record(record(pkg)['dependencies'])['jsqr']).toBe('1.4.0')
+    for (const gone of ['qrcode', 'jsqr']) {
+      const bad = withDeps((root) => {
+        const rest = { ...record(root['dependencies']) }
+        delete rest[gone]
+        root['dependencies'] = rest
+      })
+      expect(allowlistProblems(bad, lock, tracked, workspace), gone).not.toEqual([])
+    }
+  })
+  test('A2c every model package still fails as a runtime dependency next to the two', () => {
+    for (const name of ['openai', 'anthropic', '@anthropic-ai/sdk', '@google/generative-ai', 'ai', 'langchain']) {
+      const bad = withDeps((root) => {
+        root['dependencies'] = { ...record(root['dependencies']), [name]: '1.0.0' }
+      })
+      expect(allowlistProblems(bad, lock, tracked, workspace), name).not.toEqual([])
+    }
+  })
+  test('A2d a range or a tag on qrcode or jsqr is a problem: each is pinned to an exact version', () => {
+    for (const name of ['qrcode', 'jsqr']) {
+      for (const version of ['^1.0.0', '~1.0.0', 'latest', '>=1.0.0']) {
+        const bad = withDeps((root) => {
+          root['dependencies'] = { ...record(root['dependencies']), [name]: version }
+        })
+        expect(allowlistProblems(bad, lock, tracked, workspace), `${name} ${version}`).not.toEqual([])
+      }
+    }
   })
   test('A3 a removed runtime package is a problem', () => {
     const bad = withDeps((root) => {

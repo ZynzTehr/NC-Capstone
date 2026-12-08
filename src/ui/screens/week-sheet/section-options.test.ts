@@ -88,7 +88,7 @@ describe('the boxes of My week sheet', () => {
         value: 'resumeCode',
         label: 'Code to continue later',
         description:
-          'My words, made from the same values as the return values. Leave them off a sheet meant for a helper.',
+          'My words and a square, made from the same values as the return values. Leave them off a sheet meant for a helper.',
       },
       { value: 'handwriting', label: 'Handwriting space', description: 'Ruled lines for notes.' },
       {
