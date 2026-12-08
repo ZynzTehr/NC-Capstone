@@ -26,6 +26,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A figure is never broken between its sign and its amount, however narrow the room (ticket 61, stage 3a, D5). */
+.whole {
+  white-space: nowrap;
+}
+
 .inlineLines {
   display: block;
   color: var(--ink);

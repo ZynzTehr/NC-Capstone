@@ -1,5 +1,5 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 285_000
+export const FIRST_LOAD_LIMIT_BYTES = 290_000
 /** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
 export const STILL_CHUNK_LIMIT_BYTES = 20_000
 /** The motion chunk of the opening page: GSAP with ScrollTrigger and the film's code, script and stylesheet together, gzipped

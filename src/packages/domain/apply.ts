@@ -664,6 +664,8 @@ function run(session: Session, command: Command): { session: Session; createdId:
         session: deepCopy(exampleSessions[command.example]),
         createdId: null,
       }
+    case 'markFictional':
+      return { session: { ...session, fictional: command.example }, createdId: null }
     case 'clear':
       return { session: deepCopy(emptySession), createdId: null }
     case 'assignCost': {

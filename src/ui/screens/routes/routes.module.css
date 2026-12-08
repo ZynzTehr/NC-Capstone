@@ -4,6 +4,7 @@
    place, while the tier and the lines stay outside the button. */
 .doors {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.75rem;
   max-width: none;
   margin: var(--space-5) 0 var(--space-6);
@@ -13,13 +14,14 @@
 
 .door {
   position: relative;
+  min-width: 0;
   padding: 1.25rem;
   border-radius: var(--radius-large);
 }
 
 .doorHeading {
   margin: 0 0 var(--space-2);
-  font-size: 1.75rem;
+  font-size: max(var(--floor-h2), min(1.75rem, 8.75vw));
   line-height: 1.12;
 }
 

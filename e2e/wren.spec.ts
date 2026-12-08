@@ -470,7 +470,9 @@ test.describe('the dock covers nothing', () => {
     { width: 640, height: 800, text200: false },
     { width: 1280, height: 800, text200: false },
   ]) {
-    test(`DK12 and AX6 at ${width} by ${height}${text200 ? ' at 200 percent text' : ''} the dock is a ${width <= 640 ? 'round button' : 'pill'} and covers no link or button at the end of the page`, async ({
+    // Ticket 61, stage 3a, D3 (the owner's yes of 2026-12-08, which changes ticket 58, decision 17): at 640 and narrower the round dock is
+    // gone and Ask Wren is a button in the top bar; above 640 the dock is the pill. Neither covers a link or a button.
+    test(`DK12 and AX6 at ${width} by ${height}${text200 ? ' at 200 percent text' : ''} ${width <= 640 ? 'Ask Wren is in the top bar and no dock is drawn' : 'the dock is a pill'} and nothing covers a link or button at the end of the page`, async ({
       page,
       a11y,
     }) => {
@@ -482,8 +484,10 @@ test.describe('the dock covers nothing', () => {
         const at = (await dock(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
         expect(at.width).toBeGreaterThanOrEqual(44)
         expect(at.height).toBeGreaterThanOrEqual(44)
-        if (width <= 640) expect(Math.round(at.width)).toBe(Math.round(at.height))
-        else expect(at.width).toBeGreaterThan(at.height)
+        if (width <= 640) {
+          await expect(page.locator('[data-wren="dock"]')).toBeHidden()
+          await expect(page.locator('[data-wren="bar"]')).toBeVisible()
+        } else expect(at.width).toBeGreaterThan(at.height)
         // Each control is scrolled into view the way a person reaches it, and the element at its centre must be that control. The
         // foot is taller than the window at 200 percent text on a phone, so its first controls are scrolled to, not seen at once.
         const covered = await page.evaluate(() => {
@@ -517,7 +521,8 @@ async function underDock(page: Page): Promise<string[]> {
     const read = await page.evaluate(() => {
       const active = document.activeElement
       const corner = document.querySelector('[data-wren="dock"]')
-      if (active === null || corner === null) return null
+      // Below 40em the dock is not drawn (ticket 61, stage 3a, D3): there is nothing for a control to be under.
+      if (active === null || corner === null || corner.getClientRects().length === 0) return null
       const at = active.getBoundingClientRect()
       const near = corner.getBoundingClientRect()
       return {

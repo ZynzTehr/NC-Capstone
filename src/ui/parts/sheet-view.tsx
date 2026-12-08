@@ -1,6 +1,6 @@
 // src/ui/parts/sheet-view.tsx
 // The only code that draws a sheet, on screen and on paper.
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { name } from '../../../app.config'
 import {
   describeUnhandled,
@@ -20,11 +20,24 @@ function unreachable(value: never): never {
   throw new Error(`unhandled sheet value: ${describeUnhandled(value)}`)
 }
 
+/** A negative amount in a line of words keeps its sign and its figure on one line, at 320 wide with large text too. */
+function keepAmounts(text: string): ReactNode[] {
+  return text.split(/([−-]\$[\d,.]+)/).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className={styles.noBreak}>
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  )
+}
+
 function CellView(props: { cell: Cell }): ReactElement {
   const { cell } = props
   switch (cell.kind) {
     case 'text':
-      return <span>{cell.text}</span>
+      return <span>{keepAmounts(cell.text)}</span>
     case 'money':
       return <ProjectedAmount money={{ figure: cell.figure, lines: cell.lines }} />
     case 'tag':

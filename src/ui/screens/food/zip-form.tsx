@@ -29,8 +29,9 @@ export function ZipForm(props: {
   onShow: () => void
   onList: (id: string) => void
   listRef: Ref<HTMLSelectElement>
+  zipRef: Ref<HTMLInputElement>
 }): ReactElement {
-  const { zip, error, list, choices, onType, onShow, onList, listRef } = props
+  const { zip, error, list, choices, onType, onShow, onList, listRef, zipRef } = props
   const errorText = error ? zipFieldError : undefined
   return (
     <form
@@ -48,6 +49,7 @@ export function ZipForm(props: {
           </label>
           <input
             id={BOX}
+            ref={zipRef}
             type="text"
             className={`${fields.input} ${styles.zip}`}
             inputMode="numeric"

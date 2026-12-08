@@ -73,13 +73,13 @@ function CreditArt(): ReactElement {
       {picture.pills.map((pill) => (
         <div key={pill} className={styles.pill}>
           <span className={styles.pillDot} />
-          {pill}
+          <span className={styles.pillLabel}>{pill}</span>
         </div>
       ))}
       {picture.more === null ? null : (
         <div className={`${styles.pill} ${styles.pillMore}`}>
           <span className={`${styles.pillDot} ${styles.pillDotMore}`} />
-          {picture.more}
+          <span className={styles.pillLabel}>{picture.more}</span>
         </div>
       )}
     </div>

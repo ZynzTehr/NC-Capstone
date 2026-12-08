@@ -66,7 +66,7 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
                   }
                   onChange={() => onChange(option.value)}
                 />
-                {option.label}
+                <span className={styles.optionLabel}>{option.label}</span>
               </label>
               {option.note === undefined || look === 'segments' ? null : (
                 <p id={`${id}-${option.value}-note`} className={styles.note}>

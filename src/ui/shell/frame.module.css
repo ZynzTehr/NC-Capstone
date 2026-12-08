@@ -92,6 +92,19 @@
   gap: var(--space-1);
 }
 
+/* The tabs and, below 40em, Ask Wren after them: one group, so the bar's order on the page is its Tab order. Ask Wren's place is
+   empty and not drawn from 40em, where the dock is drawn instead. */
+.barEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.askSlot {
+  display: none;
+}
+
 .tab {
   justify-content: center;
   padding: 0 clamp(0.375rem, 6vw - 0.8rem, 0.6875rem);
@@ -188,8 +201,21 @@
   .brand {
     font-size: 1.1875rem;
   }
-  .tabs {
+  .barEnd {
     flex-basis: 100%;
+  }
+  /* While Wren's panel is open on a phone it covers the lower part of the window, so the page keeps that much room under its last
+     line: a control that takes focus from the keyboard at the end of the page can be moved above the panel (ticket 61, stage 3a, D4).
+     The panel is 70 percent of the window less its gap, and at most 40 rem. */
+  :global(body):has(:global([data-wren='panel']:not([hidden]))) {
+    padding-bottom: min(calc(70dvh - var(--space-2)), 40rem);
+  }
+  .askSlot {
+    display: flex;
+  }
+  /* No dock is drawn here, so the foot keeps its own room and no more. */
+  .footHelper {
+    padding-bottom: 2.5rem;
   }
 }
 
@@ -200,7 +226,7 @@
 /* The guided start's heading keeps the mockup's smaller size, and the card sits straight under it. */
 .guided h1 {
   margin-bottom: 0;
-  font-size: 2.125rem;
+  font-size: max(var(--floor-h1), min(2.125rem, 10.6vw));
 }
 
 @media print {

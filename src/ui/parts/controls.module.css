@@ -17,6 +17,8 @@
   font-weight: 700;
   text-align: center;
   text-decoration: none;
+  /* A web address too long for the line breaks inside itself and does not push the page wider (ticket 61, stage 3a, D5). */
+  overflow-wrap: anywhere;
 }
 .primary:hover {
   border-color: var(--primary-hover);
@@ -44,6 +46,7 @@
   font-weight: 700;
   text-align: center;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 .choice:hover {
   background: var(--ghost-hover);

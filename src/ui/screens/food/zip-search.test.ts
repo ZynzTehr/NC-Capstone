@@ -68,7 +68,7 @@ describe('the box and the list', () => {
     expect(state.list).toBe('')
   })
 
-  test('a press with fewer than five digits shows the error and changes nothing else', () => {
+  test('a press with fewer than five digits shows the error, moves focus to the ZIP box and changes nothing else', () => {
     const base = chooseFromList(startSearch(null), 'ca-alameda')
     const withDigits = typed(base, '944')
     const pressed = pressShow(withDigits)
@@ -76,7 +76,8 @@ describe('the box and the list', () => {
     expect(pressed.shown).toEqual(withDigits.shown)
     expect(pressed.zip).toBe('944')
     expect(pressed.list).toBe(withDigits.list)
-    expect(pressed.focus.target).toBe('none')
+    // Ticket 61, stage 3a, D2 (the owner's yes of 2026-12-08): the error is read when focus goes to the box, so the press asks for it.
+    expect(pressed.focus.target).toBe('zip')
     expect(typed(pressed, '9440').error).toBe(false)
   })
 

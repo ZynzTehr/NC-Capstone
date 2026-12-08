@@ -95,7 +95,9 @@
 .field {
   display: grid;
   border-bottom: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* Two columns, the label and its value, until a column would be under 6.5 rem: then one under the other, so a word keeps its
+     line at 320 wide with large text (ticket 61, stage 3a, D5). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   gap: var(--space-3);
   align-items: start;
   padding: var(--space-1) 0;
@@ -240,7 +242,8 @@
 
 @media screen and (max-width: 40em) {
   .codeLine {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Two words across, and one when a word would have under 5.5 rem: 320 wide with large text. Never three: a column is at least 42 percent. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(5.5rem, 42%)), 1fr));
   }
 
   .codeNumber {

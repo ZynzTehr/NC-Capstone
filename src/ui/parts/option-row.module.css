@@ -99,7 +99,7 @@
 .panel {
   min-width: 0;
   margin: var(--space-3) 0 0;
-  padding: var(--space-3) 0.875rem;
+  padding: var(--space-3) min(0.875rem, 4.4vw);
   border: var(--edge-card) solid var(--rule);
   border-radius: var(--radius);
 }

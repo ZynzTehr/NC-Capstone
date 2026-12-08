@@ -135,7 +135,11 @@ test('EX1 the Examples screen: eight buttons in order, each with its line, and t
     { width: 1280, height: 900 },
   ]) {
     await page.setViewportSize({ width, height })
-    await expect(dock(page)).toBeVisible()
+    // Below 40em the dock is not drawn and Ask Wren is a button in the top bar; from 40em the dock is (ticket 61, stage 3a, D3).
+    if (width <= 640) {
+      await expect(dock(page)).toBeHidden()
+      await expect(page.locator('[data-wren="bar"]')).toBeVisible()
+    } else await expect(dock(page)).toBeVisible()
     const result = await page.evaluate(() => {
       const near = document.querySelector('[data-wren="dock"]')?.getBoundingClientRect()
       const covered: string[] = []

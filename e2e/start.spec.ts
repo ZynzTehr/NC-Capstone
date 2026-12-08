@@ -380,6 +380,8 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Enter',
     'Food',
     'Credit and ID',
+    // Ticket 61, stage 3a, D3: below 40em Ask Wren is in the top bar after the tabs, and the dock is not drawn.
+    'Ask Wren',
     'Work on my money',
     'Check my credit and identity',
     'Start food assistance',
@@ -389,8 +391,6 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'About and limits',
     'Blank sheet to print',
     'Motion: Still',
-    // Ticket 58: Wren's dock, last in the page.
-    'Ask Wren Stuck on this screen?',
   ])
   for (const [label, title] of [
     ['Enter', 'A few questions first'],
@@ -536,7 +536,7 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     }),
   ).toBe(true)
   const stops: string[] = []
-  for (let step = 0; step < 11; step += 1) {
+  for (let step = 0; step < 12; step += 1) {
     await pressTab(page)
     stops.push(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))
   }
@@ -544,6 +544,8 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     'Enter',
     'Food',
     'Credit and ID',
+    // Ticket 61, stage 3a, D3: Ask Wren is the next stop after the tabs below 40em, in the top bar.
+    'Ask Wren',
     'Work on my money',
     'Check my credit and identity',
     'Start food assistance',

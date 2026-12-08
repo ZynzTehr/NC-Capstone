@@ -554,16 +554,17 @@ test('K1 the entry screen with one withdrawal has its 33 stops in order, each wi
     'Blank sheet to print',
     // Ticket 62: the Motion button is last of the foot's links.
     'Motion: Still',
-    // Ticket 58: Wren's dock is the last stop of the page.
-    'Ask Wren, stuck on this screen?',
+    // Ticket 61, stage 3a, D3: this walk is at 360 wide, below 40em, where the dock is not drawn and Ask Wren is in the top bar,
+    // before the screen. Motion is the last stop; at 1280 the dock is (EL6).
   ])
   expect(stops.filter((stop) => !stop.ring)).toEqual([])
 })
 
 /** The name of the last stop of a screen, where a walk through the page ends: Wren's dock, which comes after the foot (ticket 58),
- *  or the foot's last link or button on the error screen, which has no dock. */
+ *  or the foot's last link or button where no dock is drawn: the error screen, and every screen below 40em, where Ask Wren is in
+ *  the top bar instead (ticket 61, stage 3a, D3). */
 const lastFootControl = async (page: Page): Promise<string> => {
-  const last = page.locator('footer a[href], footer button, [data-wren="dock"]').last()
+  const last = page.locator('footer a[href], footer button, [data-wren="dock"]').locator('visible=true').last()
   return ((await last.getAttribute('aria-label')) ?? (await last.innerText())).trim()
 }
 
@@ -708,7 +709,7 @@ test('K2 the walk of the error screen ends at the end of the document', async ({
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
 })
 
-test('K2b from the top of the page the walk passes the five tabs, then the screen, then the foot, in document order', async ({
+test('K2b from the top of the page the walk passes the five tabs, Ask Wren, then the screen, then the foot, in document order', async ({
   page,
   a11y,
 }) => {
@@ -717,8 +718,16 @@ test('K2b from the top of the page the walk passes the five tabs, then the scree
   const walked = await walkStops(page, { from: 'top' })
   const names = walked.map((stop) => stop.name)
   expect(names).toEqual(await domStops(page, { from: 'top' }))
-  expect(names.slice(0, 5)).toEqual(['Enter', 'Calendar', 'Week sheet', 'Food', 'Credit and ID'])
-  expect(names.slice(5)).toEqual(await domStops(page))
+  // Ticket 61, stage 3a, D3: at 360 wide Ask Wren is the stop after the five tabs, in the top bar, and the dock is not drawn.
+  expect(names.slice(0, 6)).toEqual([
+    'Enter',
+    'Calendar',
+    'Week sheet',
+    'Food',
+    'Credit and ID',
+    'Ask Wren, stuck on this screen?',
+  ])
+  expect(names.slice(6)).toEqual(await domStops(page))
   expect(walked.filter((stop) => !stop.ring)).toEqual([])
   expect(walked.at(-1)?.name).toBe(await lastFootControl(page))
   await expect(page.locator('nav [aria-current="page"]')).toHaveText('Calendar')

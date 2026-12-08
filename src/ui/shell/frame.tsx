@@ -1,5 +1,5 @@
 // src/ui/shell/frame.tsx
-import { useLayoutEffect, type ReactElement, type ReactNode } from 'react'
+import { useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
 import { MotionDialog } from '../motion/motion-dialog'
@@ -96,6 +96,9 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   // Wren, the helper in the corner, is drawn on every screen but not while the opening page is open and not on the error screen.
   const landingOpen = useLandingOpen()
   const helper = wrenShown(screen, landingOpen, error)
+  // Below 40em Ask Wren is a button in the top bar, after the screen tabs, and the dock is not drawn (ticket 61, stage 3a, D3). The
+  // slot is its place in the bar; Wren draws the button into it, so the page order is the Tab order.
+  const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
@@ -112,7 +115,12 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
               {name}
             </span>
           </header>
-          {error ? null : <Tabs />}
+          {error ? null : (
+            <div className={styles.barEnd}>
+              <Tabs />
+              {helper ? <span ref={setAskSlot} className={styles.askSlot} /> : null}
+            </div>
+          )}
         </div>
       </div>
       <div className={`${styles.column}${guided}${picture}${withHelper}`}>
@@ -157,7 +165,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
       {helper && !about.open ? (
         <WrenBoundary>
-          <Wren />
+          <Wren bar={askSlot} />
         </WrenBoundary>
       ) : null}
     </>

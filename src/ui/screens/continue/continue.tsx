@@ -314,7 +314,7 @@ function ContinueForm(): ReactElement {
     }
     const { rebuilt, plan: codePlan, fictional } = found
     // The same send as the boxes: a failed send clears the session and says so.
-    const last = send(commandsFor(rebuilt.replay.commands, rebuilt.questions, new Map()))
+    const last = send(commandsFor(rebuilt.replay.commands, rebuilt.questions, new Map(), fictional))
     if (last === null) {
       stored.current = null
       holder.write({ draft, stored: null })
@@ -359,7 +359,7 @@ function ContinueForm(): ReactElement {
   const answer = (key: AnswerKey, given: PastAnswerDraft): void => {
     if (shown === null) return
     const answers = new Map(shown.answers).set(key, given)
-    const last = send(commandsFor(shown.replay.commands, shown.questions, answers))
+    const last = send(commandsFor(shown.replay.commands, shown.questions, answers, shown.fictional))
     if (last === null) {
       failSave()
       return

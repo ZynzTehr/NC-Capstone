@@ -15,6 +15,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useMotionLevel } from '../motion/motion-provider'
 import { toReturnValues } from '../../packages/domain'
 import {
@@ -61,6 +62,11 @@ export class WrenBoundary extends Component<{ children: ReactNode }, { failed: b
   }
 }
 
+/** The control that opens the panel where the person is: the dock when it is drawn, else the top bar's button. */
+function opener(corner: HTMLButtonElement | null, top: HTMLButtonElement | null): HTMLButtonElement | null {
+  return corner !== null && getComputedStyle(corner).display !== 'none' ? corner : top
+}
+
 type Mood = 'glad' | 'unsure' | 'pointing' | null
 type Spot = { key: number; target: TargetId; callout: string }
 
@@ -82,8 +88,8 @@ function calloutOf(reply: Reply): string | null {
  *  dialog, and cannot take the person to another screen from there. */
 export type Inside = { dialog: RefObject<HTMLDialogElement | null>; title: string }
 
-export function Wren(props: { inside?: Inside }): ReactElement {
-  const { inside } = props
+export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): ReactElement {
+  const { inside, bar } = props
   const holder = useWrenHolder()
   const state = useSyncExternalStore(holder.subscribe, holder.read)
   const shellScreen = useScreen()
@@ -102,10 +108,16 @@ export function Wren(props: { inside?: Inside }): ReactElement {
   const [spot, setSpot] = useState<Spot | null>(null)
   const [mood, setMood] = useState<Mood>(null)
   const dock = useRef<HTMLButtonElement>(null)
+  // Below 40em the dock is not drawn and Ask Wren is a button in the top bar (ticket 61, stage 3a, D3). The frame gives the place
+  // for it, and the button is drawn into that place from here, so it opens the same panel and gives it back its focus.
+  const barButton = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // What to focus once the next render has drawn it: the heading when the panel was opened, the dock when it was closed, or
   // the "Show me" that was pressed when the spotlight ends.
   const focusNext = useRef<'heading' | 'dock' | number | null>(null)
+  // Whether the last input was a key or a press: a close with the pointer gives the focus back without moving the page, so the place
+  // Wren pointed at stays in view; a close with the keyboard brings the control into view, where the focus is seen (ticket 61, 3a, D3).
+  const byKey = useRef(true)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const frames = useRef<number[]>([])
 
@@ -203,7 +215,8 @@ export function Wren(props: { inside?: Inside }): ReactElement {
     const next = focusNext.current
     if (next === null) return
     if (next === 'heading' && state.open && spot === null) heading.current?.focus()
-    else if (next === 'dock' && !state.open) dock.current?.focus()
+    else if (next === 'dock' && !state.open)
+      opener(dock.current, barButton.current)?.focus(byKey.current ? undefined : { preventScroll: true })
     else if (typeof next === 'number' && state.open && spot === null) {
       const button = document.querySelector(`[data-show="${next}"]`)
       if (button instanceof HTMLElement) button.focus()
@@ -221,14 +234,20 @@ export function Wren(props: { inside?: Inside }): ReactElement {
     let waiting = 0
     let expire: ReturnType<typeof setTimeout> | undefined
     // Only a focus the keyboard moved: a press with the pointer is left alone, so the page does not move under a click.
-    let byKey = true
-    const clear = (at: HTMLElement): void => {
+    // What the page is kept clear of: the open panel's box, or the dock's. Below 40em the dock is not drawn, and its box is empty.
+    const keepOut = (): DOMRect | null => {
+      const open = document.querySelector('[data-wren="panel"]')
+      if (open instanceof HTMLElement && !open.hidden) return open.getBoundingClientRect()
       const corner = dock.current
-      if (corner === null || corner.hidden || document.activeElement !== at) return
+      return corner === null || corner.hidden ? null : corner.getBoundingClientRect()
+    }
+    const clear = (at: HTMLElement): void => {
+      if (document.activeElement !== at) return
+      const near = keepOut()
+      if (near === null) return
       const box = at.getBoundingClientRect()
-      const near = corner.getBoundingClientRect()
       if (box.left >= near.right || box.right <= near.left || box.top >= near.bottom || box.bottom <= near.top) return
-      // A control as tall as the window above the dock has no room to clear it: it is left where the browser put it.
+      // A control as tall as the window above the dock or the panel has no room to clear it: it is left where the browser put it.
       if (box.height > near.top - 2 * DOCK_GAP) return
       scrollBy({ top: Math.min(box.bottom - near.top + DOCK_GAP, box.top), behavior: 'instant' })
     }
@@ -239,14 +258,14 @@ export function Wren(props: { inside?: Inside }): ReactElement {
       })
     }
     const onKey = (): void => {
-      byKey = true
+      byKey.current = true
     }
     const onPointer = (): void => {
-      byKey = false
+      byKey.current = false
     }
     const onFocus = (event: FocusEvent): void => {
       const at = event.target
-      if (!byKey || !(at instanceof HTMLElement) || at.closest('[data-wren]') !== null) return
+      if (!byKey.current || !(at instanceof HTMLElement) || at.closest('[data-wren]') !== null) return
       pending = at
       clearTimeout(expire)
       expire = setTimeout(() => {
@@ -360,10 +379,27 @@ export function Wren(props: { inside?: Inside }): ReactElement {
     spot !== null ? 'pointing' : !state.open ? 'rest' : asking !== null ? 'thinking' : (mood ?? 'listening')
   return (
     <>
+      {bar === undefined || bar === null
+        ? null
+        : createPortal(
+            <button
+              ref={barButton}
+              type="button"
+              className={`${styles.askBar} screen-only`}
+              aria-label={dockWords.name}
+              data-wren="bar"
+              aria-expanded={state.open}
+              hidden={state.open || spot !== null}
+              onClick={open}
+            >
+              {dockWords.lead}
+            </button>,
+            bar,
+          )}
       <button
         ref={dock}
         type="button"
-        className={`${styles.dock} screen-only`}
+        className={`${styles.dock}${inside === undefined ? '' : ` ${styles.inside}`} screen-only`}
         aria-label={dockWords.name}
         data-wren="dock"
         aria-expanded={state.open}

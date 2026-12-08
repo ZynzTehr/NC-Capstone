@@ -248,7 +248,8 @@ test('EL6 with the keyboard the fold opens and shuts on Enter, and Tab order equ
   const narrow = (await walkStops(page)).map((stop) => stop.name)
   // Below 40rem the strip that opens Assets so far is the one stop more; the rest are the same, in the same order.
   expect(narrow[0]).toMatch(/^Assets so far/)
-  expect(narrow.slice(1)).toEqual(opened)
+  // At 360 the dock is not drawn (ticket 61, stage 3a, D3: Ask Wren is in the top bar, before the screen), so it is not the last stop.
+  expect(narrow.slice(1)).toEqual(opened.filter((stop) => !stop.startsWith('Ask Wren')))
   await noteDownFold(page).locator('summary').focus()
   await page.keyboard.press('Space')
   await expect(noteDownFold(page)).not.toHaveAttribute('open')

@@ -46,8 +46,11 @@ async function read(page: Page): Promise<Read> {
     if (label === '') label = active.getAttribute('aria-label') ?? (active.textContent ?? '').trim()
     const style = getComputedStyle(active)
     const legend = active.closest('fieldset')?.querySelector(':scope > legend')
-    // The last stop of the page, where a walk ends: Wren's dock when it is drawn (ticket 58), else the foot's last link or button.
-    const footControls = document.querySelectorAll('footer a[href], footer button, [data-wren="dock"]')
+    // The last stop of the page, where a walk ends: Wren's dock when it is drawn (ticket 58; below 40em it is not drawn and Ask Wren
+    // is in the top bar, ticket 61, stage 3a), else the foot's last link or button.
+    const footControls = [...document.querySelectorAll('footer a[href], footer button, [data-wren="dock"]')].filter(
+      (control) => control.getClientRects().length > 0,
+    )
     return {
       last: footControls.length > 0 && footControls[footControls.length - 1] === active,
       name: label,

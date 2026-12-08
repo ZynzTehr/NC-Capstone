@@ -10,9 +10,9 @@ export type Shown =
   | { kind: 'several'; zip: string; counties: string[] }
   | { kind: 'unknown'; zip: string }
 
-/** Where focus goes after the change: the heading of the result, the county list, or nowhere. Each change makes a new
- *  request, so a second move to the same target is still a move. */
-export type FocusRequest = { target: 'none' | 'result' | 'list' }
+/** Where focus goes after the change: the heading of the result, the county list, the ZIP box, or nowhere. Each change makes a
+ *  new request, so a second move to the same target is still a move. */
+export type FocusRequest = { target: 'none' | 'result' | 'list' | 'zip' }
 
 export type Search = {
   /** The box. Digits only, at most five. */
@@ -72,9 +72,10 @@ export function typeZip(state: Search, text: string): Search {
   return next(state, { zip, error: false, shown: withoutZipResult(state.shown) }, 'none')
 }
 
-/** The button, or Enter in the box. Fewer than five digits shows the error and changes nothing else. */
+/** The button, or Enter in the box. Fewer than five digits shows the error and changes nothing else, and focus goes to the box,
+ *  whose description holds the error, so a screen reader says it (ticket 61, stage 3a, D2). */
 export function pressShow(state: Search): Search {
-  if (state.zip.length < 5) return next(state, { error: true }, 'none')
+  if (state.zip.length < 5) return next(state, { error: true }, 'zip')
   return lookedUp(state, state.zip, 'result')
 }
 

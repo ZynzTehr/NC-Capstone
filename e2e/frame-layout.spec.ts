@@ -85,7 +85,10 @@ test('FR3 the bar is 67 pixels tall at 1280, and on a phone the tabs take a row 
   const name = await boxOf(page.locator('header'))
   const tabs = await boxOf(page.getByRole('navigation', { name: 'Screens' }))
   expect(tabs.y).toBeGreaterThanOrEqual(name.y + name.height)
-  expect(tabs.width).toBeGreaterThan(PHONE.width - 40)
+  // Ask Wren shares the row with the tabs below 40em (ticket 61, stage 3a, D3): together they span it, in that order.
+  const ask = await boxOf(page.locator('[data-wren="bar"]'))
+  expect(ask.x).toBeGreaterThanOrEqual(tabs.x + tabs.width - 1)
+  expect(tabs.width + ask.width).toBeGreaterThan(PHONE.width * 0.6)
 })
 
 test('FR4 the foot is one row: the bold line, the links in the mockup order, the demonstration line at the right', async ({

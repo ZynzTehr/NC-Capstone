@@ -78,7 +78,8 @@ const ROWS: Record<string, string> = {
   request: 'v v v c v v v h e f',
   'card-bill': 'm m m c m m m m e m',
   routes: 'v v b c a v d m e f',
-  food: 'v v b c a v v h e v',
+  // Ticket 61, stage 3a, D2: the ZIP error moves focus to the ZIP box, so food/error is a state of its own, visited by audit-defects.spec.ts.
+  food: 'v v b c v v v h e v',
   record: 'v v v c v v d h e f',
   'week-sheet': 'g v v v v v d d v f',
   sheet: 'v v v p a v v m v f',

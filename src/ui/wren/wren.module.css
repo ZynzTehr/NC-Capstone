@@ -123,8 +123,15 @@
   height: 3.25rem;
   margin-top: 0.25rem;
 }
+/* Below 40em the dock is not drawn: Ask Wren is a button in the top bar, beside the screen tabs (ticket 61, stage 3a, D3, on the
+   owner's word, which changes ticket 58, decision 17). Inside the About dialog the page and its bar are inert, so the dock stays
+   there as the drawing alone in a round button. */
 @media (max-width: 40em) {
   .dock {
+    display: none;
+  }
+  .dock.inside:not([hidden]) {
+    display: flex;
     width: 3.5rem;
     height: 3.5rem;
     min-height: 3.5rem;
@@ -132,12 +139,12 @@
     justify-content: center;
     border-radius: 50%;
   }
-  .dock .face {
+  .dock.inside .face {
     width: 3rem;
     height: 3rem;
     margin: 0;
   }
-  .dock .face svg {
+  .dock.inside .face svg {
     width: 2.75rem;
     height: 2.75rem;
   }
@@ -150,6 +157,36 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+/* Wren's dock is fixed at the bottom right (ticket 58). A control that takes focus is scrolled to above the dock, never under it: the
+   dock's height, its gap from the edge and its shadow, and the phone's safe area. Below 40em the dock is not drawn (Ask Wren is in the
+   top bar), so there is nothing to keep clear of. */
+@media not all and (max-width: 40em) {
+  :global(html):has(:global([data-wren='dock'])) {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The top bar's Ask Wren: a pill beside the screen tabs, drawn below 40em by the frame's slot. It keeps its place while the panel
+   is open, so the bar does not move. It has no motion. */
+.askBar {
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.askBar:hover {
+  background: var(--paper-2);
+}
+.askBar[hidden] {
+  display: inline-flex;
+  visibility: hidden;
 }
 
 /* The panel: a non-modal dialog at the bottom right, over the dock's place. On a phone it spans the width and is at most

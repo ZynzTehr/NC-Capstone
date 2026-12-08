@@ -15,7 +15,7 @@
 .stage {
   min-width: 0;
   margin: 0 0 1.125rem;
-  padding: var(--space-4) clamp(1rem, 0.4rem + 2.2vw, 1.5rem);
+  padding: var(--space-4) clamp(min(1rem, 5vw), 0.4rem + 2.2vw, 1.5rem);
   overflow-wrap: anywhere;
 }
 
@@ -51,12 +51,16 @@
    assistive technology: the heading names the stage. */
 .stageHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0.875rem;
+  gap: var(--space-2) 0.875rem;
   margin: 0 0 0.875rem;
 }
 
+/* The heading and its line take the room beside the number, and go under it when that room is under 9 rem: a 320 pixel phone at
+   large text, where a word would otherwise break letter by letter (ticket 61, stage 3a, D5). */
 .stageHead > div {
+  flex: 1 1 9rem;
   min-width: 0;
 }
 
@@ -88,6 +92,7 @@
 .foldSummary {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control);
@@ -166,7 +171,7 @@
 }
 
 .timeItem input {
-  width: 11.875rem;
+  width: min(11.875rem, 100%);
 }
 
 /* A field group of the mockup: the section's heading is the group's label, in a field label's type, with no rule above it. */

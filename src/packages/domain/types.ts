@@ -271,6 +271,9 @@ export type Command =
   | { type: 'answerPast'; costId: CostId; date: LocalDate; answer: PastAnswer }
   | { type: 'extendPlan'; lengthDays: number }
   | { type: 'loadExample'; example: ExampleId }
+  /** Puts the example's mark on the session and changes nothing else: a person rebuilt from an example's code is shown as the
+   *  example is, on the screen and on paper (ticket 61, stage 3a, D1). `clear` ends it, as it ends a loaded example's. */
+  | { type: 'markFictional'; example: ExampleId }
   | { type: 'clear' }
 
 export type FieldName =
