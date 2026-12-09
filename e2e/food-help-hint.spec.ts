@@ -20,7 +20,7 @@ const S1 = 'Food help you can ask for'
 const S2 = 'For one person who buys and makes food on their own.'
 const S3 = 'CalFresh'
 const S4 =
-  'From what you entered, your expected income this month is under the CalFresh limit for one person: $2,660 a month before taxes (California Department of Social Services, from Oct 1, 2026).'
+  'From what you entered, your expected income this month is under the CalFresh limit for one person. The limit is $2,660 a month before taxes (California Department of Social Services, from Oct 1, 2026).'
 const S5 =
   'For one person, the CalFresh limit is $2,660 a month before taxes (California Department of Social Services, from Oct 1, 2026).'
 const S6 = 'Only the county decides who gets CalFresh. Applying is free.'

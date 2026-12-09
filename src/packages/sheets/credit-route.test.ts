@@ -24,7 +24,7 @@ const P5 = ['Date', 'Who I spoke to', 'What they said', 'Date on their notice']
 const P6 = 'Write dates exactly as they appear on a letter. This sheet works out nothing.'
 const P7 = 'Do not write account numbers or your Social Security number on this sheet.'
 const P8 =
-  'Self-prepared. Nothing is saved. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.'
+  'Self-prepared. Nothing is kept. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.'
 const P9 = 'The parts of a report'
 const P11 = 'Lines I am unsure of'
 const P12 = ['Which report', 'The line, in my words', 'Mine, not sure or ask', 'Date I looked']

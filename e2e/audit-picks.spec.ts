@@ -102,7 +102,9 @@ for (const size of [
       await load(page, 'Dana')
       const next = page.locator('section[aria-labelledby="money-next"]')
       await expect(next.getByRole('button')).toHaveText(['Start food assistance'])
-      await expect(next).toContainText('Official ways to apply for food assistance. No money questions.')
+      await expect(next).toContainText(
+        'See the official ways to apply for food assistance. This step asks no money questions.',
+      )
       a11y.notApplicable('BD1-U1a checks the same picture')
     })
 
@@ -218,7 +220,7 @@ test.describe('U3 A the button in the pay-did-not-come note', () => {
     await expect(page.getByRole('button', { name: PAY_BUTTON })).toHaveCount(0)
   })
 
-  test('BD3-U3c the button opens Enter with Also note down open and focus on Pay I expect, from the note and from the panel', async ({
+  test('BD3-U3c the button opens Enter with Also add open and focus on Pay I expect, from the note and from the panel', async ({
     page,
     a11y,
   }) => {

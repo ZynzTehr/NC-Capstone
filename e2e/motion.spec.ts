@@ -124,7 +124,7 @@ const SCREENS: { name: string; reach: (page: Page) => Promise<void> }[] = [
   {
     name: 'Enter',
     reach: async (page) => {
-      await press(page, 'Skip to entering my money')
+      await press(page, 'Skip the questions and enter my money')
       await expect(heading(page, 'Enter money and costs')).toBeFocused()
     },
   },

@@ -1,6 +1,6 @@
 // src/packages/content/strings.ts
 // The fixed strings. {date} is replaced with longDate(checked). No function builds a sentence any other way.
-export const tierHeadingMaintained = 'Reviewed application navigation'
+export const tierHeadingMaintained = 'Checked steps for applying'
 export const tierHeadingEntryOnly = 'Official starting point only'
 export const checkedLine = 'Official sources checked {date}.'
 export const noMoneyLine = 'You can start here without entering any money.'
@@ -20,9 +20,9 @@ export const linkNotWorking =
   'Link not working? The official addresses are written out under Official sources on this page.'
 export const sourcesHeading = 'Official sources'
 export const sourcesIntro = "If a link does not open, type the address into the browser's address bar."
-export const releaseCardHeading = 'Release-card coverage is separate'
+export const releaseCardHeading = 'Your release card is separate from food assistance'
 export const releaseCardLine =
-  'A place on this list covers food assistance only. Check your own card and agreement for the fees that apply.'
+  'This list is only for food assistance. For card fees, check your own card and its agreement.'
 export const chooserIntro = 'Pick the place where you will apply. No money questions are asked.'
 export const applyOnlineHeading = 'Apply on the official website'
 export const entryOnlyHeading = 'Find the official starting point'
@@ -47,7 +47,7 @@ export const proofSummary = 'Show the options'
 // The California food screen: the ZIP box, the county list, the choice among counties and the card. {zip} is the five
 // digits as typed and {name} is the county's name.
 export const zipFieldLabel = 'ZIP code'
-export const zipFieldHint = 'Stays on this device. Nothing is saved or sent.'
+export const zipFieldHint = 'Stays on this device. Nothing is kept or sent.'
 export const zipShowButton = 'Show the ways to apply'
 export const countyListLabel = 'Choose my county instead'
 export const countyListFirst = 'Choose a county'
@@ -57,7 +57,7 @@ export const severalLine = 'ZIP code {zip} is in more than one county.'
 export const severalGroupName = 'Counties'
 export const unknownHeading = 'ZIP code {zip} is not in the California list.'
 export const unknownLine =
-  'This page covers California. Choose your county from the list above and the ways to apply appear.'
+  'This page covers California only. Choose your county from the list above to see the ways to apply. Living somewhere else? Use Choose a different place.'
 export const cardHeading = 'CalFresh, {name}'
 export const chipZip = 'ZIP {zip}'
 export const chipChose = 'You chose this county'

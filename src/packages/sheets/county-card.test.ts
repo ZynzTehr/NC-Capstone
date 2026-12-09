@@ -121,7 +121,7 @@ describe('countyCardSheet', () => {
     const text = read(sheet)
     expectInOrder(text, [
       'Food assistance route: San Mateo County, California · CalFresh',
-      'Reviewed application navigation',
+      'Checked steps for applying',
       `Official sources checked ${longDate(checkedDate('ca-san-mateo'))}.`,
       'County of San Mateo Human Services Agency',
       'Ways to apply',

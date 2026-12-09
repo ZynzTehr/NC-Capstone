@@ -169,7 +169,7 @@ test('RS4 RS5: no card on Start, Enter, Update, About or the sheet screen, and n
   await openStart(page)
   await expect(card(page)).toHaveCount(0)
   await press(page, 'Work on my money')
-  await expect(page.getByRole('button', { name: 'Skip to entering my money', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Skip the questions and enter my money', exact: true })).toBeVisible()
   await expect(card(page)).toHaveCount(0)
   await openAbout(page)
   await expect(card(page)).toHaveCount(0)
@@ -183,7 +183,7 @@ test('RS4 RS5: no card on Start, Enter, Update, About or the sheet screen, and n
     ),
   ).toBeVisible()
   await closeAbout(page)
-  await press(page, 'Skip to entering my money')
+  await press(page, 'Skip the questions and enter my money')
   await expect(card(page)).toHaveCount(0)
   await typeDana(page, entryCounter())
   await expect(card(page)).toHaveCount(0)
@@ -677,9 +677,12 @@ test('RN7: with work in memory Continue says so, with no code part and no boxes'
   await press(page, 'Back to start')
   await page.getByRole('button', { name: 'Continue my work', exact: true }).click()
   await expect(
-    page.getByText('Continuing from paper or a code replaces the work on this page. Clear my work first.', {
-      exact: true,
-    }),
+    page.getByText(
+      'Continuing from paper or a code replaces the work on this page. To keep that work, print my week sheet first. Then clear my work.',
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Use my code' })).toHaveCount(0)
   await expect(page.getByLabel('Line 1: Plan start, Day 1', { exact: true })).toHaveCount(0)

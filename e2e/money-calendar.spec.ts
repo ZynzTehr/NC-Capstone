@@ -434,7 +434,10 @@ test('CB12 Enter holds no instruction paragraph and no nothing-is-saved line, an
   const main = page.locator('main')
   await expect(main).not.toContainText('Type what I have now')
   await expect(main).not.toContainText('Nothing is saved')
-  await expect(main.getByText("What you have now and what you must pay. Not sure? Choose I don't know.")).toBeVisible()
+  await expect(main).not.toContainText('Nothing is kept')
+  await expect(
+    main.getByText("Add the money I have now and the costs I need to cover. Not sure? Choose I don't know."),
+  ).toBeVisible()
   await expect(main.getByText('Which days the calendar covers.', { exact: true })).toBeVisible()
   await expect(main.getByText('Cash and card are kept apart.', { exact: true })).toBeVisible()
   await expect(main.getByText('What must be paid in the plan.', { exact: true })).toBeVisible()

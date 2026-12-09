@@ -592,7 +592,7 @@ test('Q9 the same request answered Paid gives the end figure of E1', async ({ pa
 
 const LINE1 = (page: Page) => page.getByLabel('Line 1: Plan start, Day 1', { exact: true })
 const LINE3 = (page: Page) => page.getByLabel('Line 3: Balances counted on', { exact: true })
-const FOUR = '4 things to fix. Nothing was saved yet.'
+const FOUR = '4 things to fix. Nothing is kept yet.'
 const MSG_CASH = "Enter the amount for line 4, or choose I don't know."
 const MSG_CARD = "Enter the amount for line 5, or choose I don't know or No card."
 const MSG_ACCESS = 'Choose what line 6 says.'
@@ -638,7 +638,7 @@ test('R3 the parse messages show beside their boxes', async ({ page, a11y }) => 
   await press(page, 'Rebuild my figures')
   await expect(page.getByText('Enter an amount in dollars, such as 12 or 12.50.', { exact: true })).toBeVisible()
   await expect(page.getByText('Use no more than two digits after the point.', { exact: true })).toBeVisible()
-  await expect(summary(page)).toHaveText('2 things to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('2 things to fix. Nothing is kept yet.')
 })
 
 test('R4 a request whose cost row was removed stays, and Rebuild works again once the cost is back', async ({
@@ -683,13 +683,13 @@ test('R5 a request block reports only the boxes it shows', async ({ page, a11y }
   await press(page, 'Add a request to move a payment')
   await press(page, 'Rebuild my figures')
   await expect(page.getByText('Choose the cost line for this request.', { exact: true })).toBeVisible()
-  await expect(summary(page)).toHaveText('1 thing to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('1 thing to fix. Nothing is kept yet.')
   await expect(page.getByText('Choose the status on my sheet.', { exact: true })).toHaveCount(0)
   await pick(page, 'Which cost line is it for?', 'Line 11: Family contribution')
   await press(page, 'Rebuild my figures')
   await expect(page.getByText('Choose the status on my sheet.', { exact: true })).toBeVisible()
   await expect(page.getByText('Choose how it was proposed.', { exact: true })).toBeVisible()
-  await expect(summary(page)).toHaveText('2 things to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('2 things to fix. Nothing is kept yet.')
   await pick(page, 'Status on my sheet', '[AGREED TO SOMETHING DIFFERENT] They agreed to something different')
   await pick(page, 'How was it proposed?', 'Part on the original day, the rest later')
   await press(page, 'Rebuild my figures')
@@ -700,13 +700,13 @@ test('R5 a request block reports only the boxes it shows', async ({ page, a11y }
   ]) {
     await expect(page.getByText(message, { exact: true })).toBeVisible()
   }
-  await expect(summary(page)).toHaveText('3 things to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('3 things to fix. Nothing is kept yet.')
   await pick(page, 'How was part of it agreed?', 'Part on the original day, the rest later')
   await press(page, 'Rebuild my figures')
   for (const message of ['Enter the agreed amount paid on the original day.', 'Choose the agreed later day.']) {
     await expect(page.getByText(message, { exact: true })).toBeVisible()
   }
-  await expect(summary(page)).toHaveText('4 things to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('4 things to fix. Nothing is kept yet.')
 })
 
 test('R8 a still owed day before the count and a counts on day before it', async ({ page, a11y }) => {
@@ -721,7 +721,7 @@ test('R8 a still owed day before the count and a counts on day before it', async
   await press(page, 'Rebuild my figures')
   await expect(page.getByText('Choose a day before the day I counted.', { exact: true })).toBeVisible()
   await expect(page.getByText('Choose the day I counted, or a later day.', { exact: true })).toBeVisible()
-  await expect(summary(page)).toHaveText('2 things to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('2 things to fix. Nothing is kept yet.')
 })
 
 test('R9 a withdrawal needs a card that can be used', async ({ page, a11y }) => {
@@ -831,9 +831,12 @@ test('F4 a loaded example blocks the screen until Clear my work', async ({ page,
   await press(page, 'Back to start')
   await openContinue(page)
   await expect(
-    page.getByText('Continuing from paper or a code replaces the work on this page. Clear my work first.', {
-      exact: true,
-    }),
+    page.getByText(
+      'Continuing from paper or a code replaces the work on this page. To keep that work, print my week sheet first. Then clear my work.',
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible()
   await expect(page.locator('main').getByRole('button')).toHaveText(['Clear my work', 'Back to start'])
   await expect(LINE1(page)).toHaveCount(0)
@@ -871,9 +874,12 @@ test('F6 a session changed on the Enter screen blocks the screen', async ({ page
   await press(page, 'Back to start')
   await openContinue(page)
   await expect(
-    page.getByText('Continuing from paper or a code replaces the work on this page. Clear my work first.', {
-      exact: true,
-    }),
+    page.getByText(
+      'Continuing from paper or a code replaces the work on this page. To keep that work, print my week sheet first. Then clear my work.',
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible()
   await expect(LINE1(page)).toHaveCount(0)
 })

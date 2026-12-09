@@ -1086,7 +1086,7 @@ describe('moneyPicture, the calendar', () => {
       'Daily costs carry on past the plan end.',
       'These figures leave something out.',
       'Total costs (4)',
-      "What you have now and what you must pay. Not sure? Choose I don't know.",
+      "Add the money I have now and the costs I need to cover. Not sure? Choose I don't know.",
       'Which days the calendar covers.',
       'Cash and card are kept apart.',
       'What must be paid in the plan.',

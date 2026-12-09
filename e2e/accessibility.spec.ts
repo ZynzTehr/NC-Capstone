@@ -368,7 +368,7 @@ test('J2 typed Dana, a request and its answer, to a printed week sheet', async (
   await openAt(page, '2026-12-01')
   await tabTo(page, 'Work on my money')
   await enterTo(page, 'A few questions first', 'A few questions first')
-  await tabTo(page, 'Skip to entering my money')
+  await tabTo(page, 'Skip the questions and enter my money')
   await enterTo(page, 'Enter money and costs', 'Enter money and costs')
   await checked(page, a11y, 'enter/empty')
   await typeAt(page, 'Amount in dollars', '140')
@@ -441,7 +441,7 @@ test('J2 typed Dana, a request and its answer, to a printed week sheet', async (
   await page.keyboard.press('Enter')
   expect(await printCalls(page)).toBe(2)
   await expect(page.getByRole('status')).toHaveText(
-    'If nothing printed, copy the boxed lines by hand. Your work is still here.',
+    'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.',
   )
   await checked(page, a11y, 'week-sheet/after-print')
 })
@@ -540,8 +540,8 @@ test('K1 the entry screen with one withdrawal has its 33 stops in order, each wi
     'Amount in dollars',
     "I don't know",
     'Count this money toward my plan',
-    // Ticket 55: the time, the expected pay and the withdrawals are in the "Also note down" fold, in the mockup's order.
-    'Also note down optional',
+    // Ticket 55: the time, the expected pay and the withdrawals are in the "Also add" fold, in the mockup's order.
+    'Also add (optional): time I counted, pay I expect, cash I took out',
     'Time I counted it (optional)',
     'Add pay I expect',
     'Day I took the cash out',
@@ -1097,10 +1097,12 @@ test('N5 repeated blocks on Continue my work are told apart', async ({ page, a11
 test('R1 a choice group in error is read when focus lands on one of its radios', async ({ page, a11y }) => {
   await enterWithOpenQuestion(page)
   await press(page, 'Review my money picture')
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
   const message = page.getByText('Say whether the balances already include this withdrawal.', { exact: true })
   await expect(message).toBeVisible()
-  const group = page.getByRole('radiogroup', { name: 'Do the balances above already include this withdrawal?' })
+  const group = page.getByRole('radiogroup', {
+    name: 'Do my cash and card amounts above already include this withdrawal?',
+  })
   await expect(group).toHaveAttribute('aria-invalid', 'true')
   const first = group.getByRole('radio', { name: 'Yes, already included', exact: true })
   await expect(first).toBeFocused()
@@ -1142,7 +1144,7 @@ test('R3 a choice group with no error leaves its radios without a description', 
 })
 
 /** The pattern of the summary line of an entry screen with errors. */
-const SUMMARY = /^\d+ things? to fix\. Nothing was saved yet\.$/
+const SUMMARY = /^\d+ things? to fix\. Nothing is kept yet\.$/
 
 async function markStatus(page: Page): Promise<void> {
   await expect(page.getByRole('status')).toHaveCount(1)
@@ -1200,7 +1202,7 @@ test('L3 printing a sheet is announced in the same status element', async ({ pag
   await markStatus(page)
   await press(page, 'Print this sheet')
   await expect(page.getByRole('status')).toHaveText(
-    'If nothing printed, copy the boxed lines by hand. Your work is still here.',
+    'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.',
   )
   expect(await sameStatus(page)).toBe(true)
   await a11y.check('week-sheet/after-print')
@@ -1223,7 +1225,7 @@ const L4: { screen: string; reach: (page: Page) => Promise<void>; press: string 
       await press(page, 'California · CalFresh')
       await press(page, 'Record what happened')
     },
-    press: 'Save this record',
+    press: 'Write this record down',
   },
   {
     screen: 'continue',

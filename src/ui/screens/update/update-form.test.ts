@@ -402,7 +402,10 @@ describe('R: the withdrawal questions', () => {
     const rows = updateRows(draft({ day: day(1), card: { text: '', choice: 'noCard' } }), danaPreWithdrawalSession)
     expect(rows.asksReplace).toBe(true)
     expect(rows.sameDay).toEqual([
-      { id: 'w5', legend: 'Do the balances above already include the withdrawal of $100 on Day 1, Tue Dec 1?' },
+      {
+        id: 'w5',
+        legend: 'Do my cash and card amounts above already include the withdrawal of $100 on Day 1, Tue Dec 1?',
+      },
     ])
     expect(rows.future).toEqual([])
   })
@@ -806,7 +809,7 @@ describe('M: messages and words', () => {
       field: 'card',
       message: 'Enter an amount from $0 to $999,999.99.',
     })
-    const generic = 'This could not be saved. Check this part and try again.'
+    const generic = 'This did not work. Check this part and try again.'
     expect(at({ kind: 'reflectedNotAnswered' })).toEqual({ field: 'day', message: generic })
     expect(
       updateRejectionError({ kind: 'planAlreadyLong' }, { type: 'extendPlan', lengthDays: 21 }, danaExampleSession),
@@ -827,8 +830,8 @@ describe('M: messages and words', () => {
   })
 
   test('M3 the summary', () => {
-    expect(errorSummary(1)).toBe('1 thing to fix. Nothing was saved yet.')
-    expect(errorSummary(3)).toBe('3 things to fix. Nothing was saved yet.')
+    expect(errorSummary(1)).toBe('1 thing to fix. Nothing is kept yet.')
+    expect(errorSummary(3)).toBe('3 things to fix. Nothing is kept yet.')
   })
 
   test('a session with no plan or no count is refused', () => {

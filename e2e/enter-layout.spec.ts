@@ -2,7 +2,7 @@
 // Browser suite enter-layout: rows EL1 to EL12 of ticket 55, stage D, Enter in the redesign mockup's layout. From 64em
 // Enter is two columns: the stage cards on the left and Assets so far beside them, which comes first in the page. Below
 // 64em the same parts stack in the same page order. The three stage cards keep every section's level 2 heading, with the
-// stage numbers hidden from assistive technology. "Also note down" is a native fold that holds the time counted, the
+// stage numbers hidden from assistive technology. "Also add" is a native fold that holds the time counted, the
 // expected pay and the withdrawals. The money boxes take a $ and their ticks are pills, and Card access is a segmented
 // control: all of them the same native controls with the same names. The clock is fixed at 2026-12-01 noon.
 import { expect, test } from './accessibility-fixture.ts'
@@ -165,7 +165,7 @@ test('EL3 three stage cards, every section a level 2 heading, and the stage numb
   expect(await sameCard('Costs I need to cover', 'Money I have now')).toBe(false)
 })
 
-test('EL4 Also note down is shut on an empty screen and holds the time counted, the expected pay and the withdrawals', async ({
+test('EL4 Also add is shut on an empty screen and holds the time counted, the expected pay and the withdrawals', async ({
   page,
   a11y,
 }) => {
@@ -174,7 +174,7 @@ test('EL4 Also note down is shut on an empty screen and holds the time counted, 
   const fold = noteDownFold(page)
   await expect(fold).not.toHaveAttribute('open')
   await expect(fold.locator('summary')).toHaveText(NOTE_DOWN)
-  await expect(fold.locator('summary small')).toHaveText('optional')
+  await expect(fold.locator('summary small')).toHaveText('(optional)')
   // The three are in the fold, out of sight and out of the Tab order while it is shut.
   for (const id of ['time', 'add-pay', 'add-withdrawal']) {
     const inner = fold.locator(`[id="${id}"]`)
@@ -190,7 +190,7 @@ test('EL4 Also note down is shut on an empty screen and holds the time counted, 
   await a11y.check('enter/empty')
 })
 
-test('EL5 Also note down opens on arrival when it holds an answer, and on Review when a field in it has an error', async ({
+test('EL5 Also add opens on arrival when it holds an answer, and on Review when a field in it has an error', async ({
   page,
   a11y,
 }) => {
@@ -210,7 +210,7 @@ test('EL5 Also note down opens on arrival when it holds an answer, and on Review
   await noteDownFold(page).locator('summary').click()
   await expect(noteDownFold(page)).not.toHaveAttribute('open')
   await press(page, 'Review my money picture')
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
   await expect(noteDownFold(page)).toHaveAttribute('open', '')
   await expect(page.getByRole('radio', { name: 'Yes, already included', exact: true })).toBeFocused()
   // An error outside the fold leaves it as the person left it.
@@ -396,7 +396,7 @@ test('EL11 with no errors the buttons sit close under the last stage card, and t
     expect(gap, `${width}: the gap under the last card`).toBeLessThanOrEqual(32)
     await amountIn(page, 'Cash').fill('abc')
     await press(page, 'Review my money picture')
-    const summary = page.locator('main output').filter({ hasText: /to fix. Nothing was saved yet./ })
+    const summary = page.locator('main output').filter({ hasText: /to fix. Nothing is kept yet./ })
     // Review moved focus and scrolled the page, so the card is measured again. Ticket 56, row E24: the summary sits inside the
     // costs card, under its heading and above its costs, and the buttons stay under the card.
     const [after, filled, moved, title] = [

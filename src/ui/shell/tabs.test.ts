@@ -44,7 +44,7 @@ describe('the tabs', () => {
     expect(tabTarget('enter', emptySession, screens, true)).toBe('enter')
   })
   test('TB9 the tab of the section a person is already in keeps them where they are', () => {
-    // After "Skip to entering my money" nothing is held yet, so "Work on my money" would reopen the guided start. The
+    // After "Skip the questions and enter my money" nothing is held yet, so "Work on my money" would reopen the guided start. The
     // Enter tab is the current tab on Enter and must not send the person back to the questions they skipped.
     expect(tabTarget('enter', emptySession, screens, false, 'enter')).toBe('enter')
     expect(tabTarget('enter', emptySession, screens, false, 'guided')).toBe('guided')

@@ -21,7 +21,7 @@ export type OptionSpec = {
 }
 
 export type OptionRowProps = {
-  /** The line that names the row, such as "Choose everything that applies." */
+  /** The line that names the row, such as "Pick each one that applies, then fill it in." */
   legend: string
   options: OptionSpec[]
   /** The id of the open option, or null when none is open. */

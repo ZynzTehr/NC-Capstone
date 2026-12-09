@@ -20,11 +20,11 @@ export const MONEY_ENTRIES: readonly Entry[] = [
     id: 'W12',
     screens: ['guided'],
     chip: 'Can I skip these questions?',
-    answer: ['Yes. Skip to entering my money opens the full form instead.'],
+    answer: ['Yes. Skip the questions and enter my money opens the full form instead.'],
     callout: 'Press this to skip the questions.',
     target: { guided: 'guided-skip' },
     keywords: ['skip', 'skip questions', 'full form', 'type it myself', 'too many questions', 'enter myself'],
-    names: ['Skip to entering my money'],
+    names: ['Skip the questions and enter my money'],
   },
   {
     id: 'W13',
@@ -324,7 +324,7 @@ export const MONEY_ENTRIES: readonly Entry[] = [
     chip: 'How do I print a sheet?',
     answer: [
       'Press My week sheet. You choose what goes on the paper, then print it.',
-      'Nothing is saved here, so the paper is how you come back.',
+      'Nothing is kept here, so the paper is how you come back.',
     ],
     callout: 'Press this to make your paper sheet.',
     target: 'picture-sheet',

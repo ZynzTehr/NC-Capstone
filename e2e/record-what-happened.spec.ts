@@ -288,7 +288,7 @@ test('K4 a card record changes no balance, and only a new count adds the money',
   await openRecord(page)
   await page.getByRole('button', { name: 'Change record 1', exact: true }).click()
   await choose(page, 'Has a check or transfer been issued?', 'Yes')
-  await page.getByRole('button', { name: 'Save this record', exact: true }).click()
+  await page.getByRole('button', { name: 'Write this record down', exact: true }).click()
   await expect(summary(page)).toHaveText('Record 1 saved.')
   await backToPicture(page)
   await expect(usableRow(page)).toContainText('$0')
@@ -347,9 +347,9 @@ test('K6 an approved, issued and usable answer changes no figure on Dana', async
 
 test('K7 each missing answer shows beside its field and moves focus there', async ({ page, a11y }) => {
   await openEmptyRecord(page)
-  const save = page.getByRole('button', { name: 'Save this record', exact: true })
+  const save = page.getByRole('button', { name: 'Write this record down', exact: true })
   await save.click()
-  await expect(summary(page)).toHaveText('1 thing to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('1 thing to fix. Nothing is kept yet.')
   await expect(radios(page, 'What is this about?').getByRole('radio').first()).toBeFocused()
   await expect(page.getByText('Choose what this is about.', { exact: true })).toBeVisible()
   await expect(radios(page, 'What is this about?')).toHaveAttribute('aria-invalid', 'true')
@@ -357,13 +357,13 @@ test('K7 each missing answer shows beside its field and moves focus there', asyn
   await choose(page, 'What is this about?', SUBJECT_LABEL.assistance)
   await expect(page.getByText('Choose what this is about.', { exact: true })).toHaveCount(0)
   await save.click()
-  await expect(summary(page)).toHaveText('1 thing to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('1 thing to fix. Nothing is kept yet.')
   await expect(page.getByText('Choose the place.', { exact: true })).toBeVisible()
   await expect(radios(page, 'Which place?')).toHaveAttribute('aria-invalid', 'true')
   await expect(radios(page, 'Which place?').getByRole('radio').first()).toBeFocused()
   await choose(page, 'Which place?', 'California')
   await save.click()
-  await expect(summary(page)).toHaveText('1 thing to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('1 thing to fix. Nothing is kept yet.')
   await expect(page.getByText('Choose how, or choose Not sure.', { exact: true })).toBeVisible()
   await expect(radios(page, 'How did I do it?')).toHaveAttribute('aria-invalid', 'true')
   await expect(radios(page, 'How did I do it?').getByRole('radio').first()).toBeFocused()
@@ -404,7 +404,7 @@ test('K10 a record is changed one fact at a time and removed at once', async ({ 
   await expect(page.getByRole('heading', { level: 2, name: 'Change record 1', exact: true })).toBeVisible()
   await expect(radios(page, 'What is this about?').getByRole('radio').first()).toBeFocused()
   await choose(page, 'Did I start it?', 'No')
-  await page.getByRole('button', { name: 'Save this record', exact: true }).click()
+  await page.getByRole('button', { name: 'Write this record down', exact: true }).click()
   await expect(summary(page)).toHaveText('Record 1 saved.')
   await expect(recordOf(page, 1)).toContainText('Started: No; Reported submitted: Yes, date not known')
   await page.getByRole('button', { name: 'Remove record 1', exact: true }).click()
@@ -455,7 +455,12 @@ test('K12 Clear my work drops the record', async ({ page, a11y }) => {
 test('K13 the keyboard reaches every control in order, each with a focus ring', async ({ page, a11y }) => {
   a11y.notApplicable('K13 repeats the screens that K1 and K7 check')
   await openEmptyRecord(page)
-  expect(await tabStops(page)).toEqual(['What is this about?', 'Save this record', 'Back to start', 'About and limits'])
+  expect(await tabStops(page)).toEqual([
+    'What is this about?',
+    'Write this record down',
+    'Back to start',
+    'About and limits',
+  ])
   await choose(page, 'What is this about?', SUBJECT_LABEL.assistance)
   expect(await tabStops(page)).toEqual([
     'What is this about?',
@@ -468,7 +473,7 @@ test('K13 the keyboard reaches every control in order, each with a focus ring', 
     'Has the benefit been issued?',
     'Can I use it now?',
     'Note (optional)',
-    'Save this record',
+    'Write this record down',
     'Back to start',
     'About and limits',
   ])
@@ -479,8 +484,8 @@ test('K14 every state passes the accessibility fixture', async ({ page, a11y }) 
   await a11y.check('record/empty')
   await saveRecord(page, HELP_RECORD, 1)
   await a11y.check('record/filled')
-  await page.getByRole('button', { name: 'Save this record', exact: true }).click()
-  await expect(summary(page)).toHaveText('1 thing to fix. Nothing was saved yet.')
+  await page.getByRole('button', { name: 'Write this record down', exact: true }).click()
+  await expect(summary(page)).toHaveText('1 thing to fix. Nothing is kept yet.')
   await a11y.check('record/error')
 })
 
@@ -511,9 +516,9 @@ test('K17 six records fill the form away, and a saved record can still change', 
   await openDanaRecord(page)
   for (let n = 1; n <= 6; n += 1) await saveRecord(page, { subject: 'card' }, n)
   await expect(main(page).getByText(FULL, { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save this record', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Write this record down', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Change record 1', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Save this record', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Write this record down', exact: true })).toBeVisible()
 })
 
 /** With the focus on a day list, chooses the option by keyboard alone and asserts the chosen text. ArrowDown opens the
@@ -568,7 +573,7 @@ test('K19 K2 with the keyboard alone at 360 wide', async ({ page, a11y }) => {
   await page.keyboard.press('ArrowUp')
   await reach('Day I submitted or handed it in')
   await chooseByKeyboard(page, 'Day I submitted or handed it in', 'Date not known')
-  await reach('Save this record')
+  await reach('Write this record down')
   await page.keyboard.press('Enter')
   await expect(summary(page)).toHaveText('Record 1 saved.')
   await expect(recordOf(page, 1)).toContainText(T1)

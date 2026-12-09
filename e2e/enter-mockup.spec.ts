@@ -91,9 +91,12 @@ test('EM1 the stage cards: 22 by 24 pixels of padding, 18 between, a 34 pixel nu
   const number = region(page, 'Plan dates').locator('[aria-hidden="true"]').first()
   const circle = await boxOf(number)
   expect([circle.width, circle.height]).toEqual([34, 34])
-  const intro = page.getByText("What you have now and what you must pay. Not sure? Choose I don't know.", {
-    exact: true,
-  })
+  const intro = page.getByText(
+    "Add the money I have now and the costs I need to cover. Not sure? Choose I don't know.",
+    {
+      exact: true,
+    },
+  )
   expect(await style(intro, 'fontSize')).toEqual({ fontSize: '18px' })
   const side = await boxOf(page.locator('#enter-assets-card'))
   const first = await boxOf(card)
@@ -231,12 +234,12 @@ test('EM5 Card access is a segmented control: a 2 pixel Ink frame, 46 pixels tal
   await a11y.check('enter/filled')
 })
 
-test('EM6 Also note down: a serif 18 pixel summary, and three items each with a serif 20 pixel title and a 15 pixel hint, the time box 190 pixels', async ({
+test('EM6 Also add: a serif 18 pixel summary, and three items each with a serif 20 pixel title and a 15 pixel hint, the time box 190 pixels', async ({
   page,
   a11y,
 }) => {
   await openDana(page)
-  const summary = page.getByText('Also note down', { exact: false }).first()
+  const summary = page.getByText('Also add', { exact: false }).first()
   expect(await style(summary, 'fontSize', 'fontWeight')).toEqual({ fontSize: '18px', fontWeight: '700' })
   const items = ['Pay I expect', 'Cash I took out of the card']
   for (const title of items) {

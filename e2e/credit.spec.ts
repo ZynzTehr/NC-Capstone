@@ -207,7 +207,7 @@ test('RS1 to RS8 each live route is walked from step 1 to the done screen withou
     await expect(stepHeading(page, 'That is the route.')).toBeFocused()
     await expect(
       page.getByText(
-        `Those are the steps for ${route.doneWhat}. Nothing you did here was saved or sent. Come back when you have an answer.`,
+        `Those are the steps for ${route.doneWhat}. Nothing you did here was kept or sent. Come back when you have an answer.`,
         { exact: true },
       ),
     ).toBeVisible()
@@ -981,7 +981,7 @@ test('PR1 the done screen prints each live route: its steps as numbers, its offi
     ).toBeVisible()
     await expect(
       sheet.getByText(
-        'Self-prepared. Nothing is saved. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.',
+        'Self-prepared. Nothing is kept. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.',
         { exact: true },
       ),
     ).toBeVisible()

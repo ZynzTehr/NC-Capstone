@@ -286,7 +286,7 @@ export function Guided(): ReactElement {
     }
     for (const command of result.commands) {
       if (!dispatch(command).ok) {
-        setSummary(['This could not be saved. Check the form and try again.'])
+        setSummary(['Your money picture could not be made. Check your answers on each step and try again.'])
         return
       }
     }

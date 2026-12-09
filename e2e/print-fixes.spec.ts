@@ -95,7 +95,7 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
       expect(text, control).not.toContain(squash(control))
     }
     // The heading and the line of the Next step section point at a button that does not print, so they do not print either.
-    for (const words of ['Next step', 'Official ways to apply for food assistance.']) {
+    for (const words of ['Next step', 'See the official ways to apply for food assistance.']) {
       expect(text, words).not.toContain(squash(words))
     }
   })

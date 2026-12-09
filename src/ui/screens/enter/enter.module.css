@@ -1,5 +1,5 @@
 /* src/ui/screens/enter/enter.module.css */
-/* Enter as the redesign mockup draws it (ticket 55, stage D): three numbered stage cards, the "Also note down" fold in
+/* Enter as the redesign mockup draws it (ticket 55, stage D): three numbered stage cards, the "Also add" fold in
    the second, the error summary and the two buttons under them. The sections in a card keep their level 2 headings. The
    shared section look of Continue my work is in parts/surface.module.css. */
 
@@ -82,7 +82,7 @@
   font-weight: 700;
 }
 
-/* "Also note down": a native fold under a rule, its summary in the serif at 18 pixels with "optional" in small muted text. */
+/* "Also add": a native fold under a rule, its summary in the serif at 18 pixels with "(optional)" in small muted text. */
 .fold {
   margin-top: 0.875rem;
   padding-top: 0.625rem;
@@ -92,7 +92,6 @@
 .foldSummary {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control);
@@ -132,6 +131,11 @@
 
 .fold[open] > .foldSummary::after {
   display: none;
+}
+
+.foldSummary > span {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .foldSummary small {

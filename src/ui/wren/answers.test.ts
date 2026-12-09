@@ -113,7 +113,7 @@ describe('the written answers', () => {
 /** The labels the site shows that an answer may name. A label an answer names must be in the entry's `names`, unless it is
  *  on another screen or on the paper, and then it is listed here with that entry. */
 const LABELS = [
-  'Skip to entering my money',
+  'Skip the questions and enter my money',
   'Change my money and costs',
   'My week sheet',
   'Week sheet',
@@ -151,12 +151,12 @@ const LABELS = [
 const ELSEWHERE: Record<string, string[]> = {
   W13: ['Change my money and costs'],
   W45: ['Continue my work'],
-  W47: ['Continue my work'],
+  W47: ['Continue my work', 'Scan a code'],
   // W70 is for Continue and the money picture: the picture has neither label, so the labels are not in its names. e2e/wren-phone-pdf.spec.ts
   // reads both on Continue. W72's Copy by hand is a label of the Copy by hand screen, not of the sheets and the request.
   W70: ['Continue my work', 'Scan a code'],
   W72: ['Copy by hand'],
-  W50: ['To continue on the website'],
+  W50: ['To continue on the website', 'Scan a code'],
   W51: ['New value', 'Check line'],
 }
 

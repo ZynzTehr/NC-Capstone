@@ -17,7 +17,7 @@ export const foodHelpHintWords = {
   calfreshHeading: 'CalFresh',
   /** S4. The person's income is known and under the limit. */
   incomeUnder:
-    'From what you entered, your expected income this month is under the CalFresh limit for one person: $2,660 a month before taxes (California Department of Social Services, from Oct 1, 2026).',
+    'From what you entered, your expected income this month is under the CalFresh limit for one person. The limit is $2,660 a month before taxes (California Department of Social Services, from Oct 1, 2026).',
   /** S5. The person's income this month is not known. */
   limitOnly:
     'For one person, the CalFresh limit is $2,660 a month before taxes (California Department of Social Services, from Oct 1, 2026).',

@@ -191,7 +191,7 @@ test.describe('PH4 the code on Continue (W73)', () => {
     await noButton(page)
     await askWren(page, 'numbered values')
     await expect(log(page)).toContainText(
-      'Type the numbered values from the box "To continue on the website" on your sheet.',
+      'You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
     )
   })
 })

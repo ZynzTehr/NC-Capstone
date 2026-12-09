@@ -42,7 +42,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     screens: ['week-sheet', 'sheet', 'copy', 'continue', 'clear'],
     chip: 'How do I come back to my work?',
     answer: [
-      'The site keeps nothing. Bring the sheet back, open Continue my work on Start, and type its numbered values.',
+      'The site keeps nothing. Bring your sheet back, open Continue my work on Start, and type the words of its code, or choose Scan a code. You can also type its numbered values.',
     ],
     callout: null,
     target: null,
@@ -74,7 +74,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     screens: ['continue'],
     chip: 'How do I use my sheet here?',
     answer: [
-      'Type the numbered values from the box "To continue on the website" on your sheet. Nothing is saved on this computer.',
+      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
     ],
     callout: null,
     target: null,
@@ -108,7 +108,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     names: [],
   },
   // The four answers the owner approved on 2026-12-08 (ticket 58, stage answers-2). W59 to W69 are kept: W61 to W67 are the credit
-  // entries of stage F. W50 stays as it is, because it is about the box of numbered values; W73 is the entry for the code.
+  // entries of stage F. W47 and W50 name the words of the code and Scan a code, and keep the numbered values as the second way; W73 is the entry for the code.
   {
     id: 'W70',
     screens: ['continue', 'picture'],

@@ -45,7 +45,7 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
     expect(entry?.screens).toEqual(['week-sheet', 'sheet', 'copy', 'request'])
     expect(entry?.target).toEqual({ 'week-sheet': 'sheet-print', sheet: 'sheet-print', request: 'request-print' })
   })
-  test('W73 tells how to use the code on Continue, and W50 about the numbered values stays as it was', () => {
+  test('W73 tells how to use the code on Continue, and W50 says the words of the code, Scan a code and the numbered values', () => {
     const entry = entryById('W73')
     expect(entry?.chip).toBe('How do I use my code?')
     expect(entry?.answer).toEqual([D])
@@ -53,7 +53,7 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
     expect(entry?.target).toBeNull()
     expect(entry?.screens).toEqual(['continue'])
     expect(entryById('W50')?.answer).toEqual([
-      'Type the numbered values from the box "To continue on the website" on your sheet. Nothing is saved on this computer.',
+      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
     ])
     expect(entryById('W50')?.chip).toBe('How do I use my sheet here?')
   })

@@ -409,7 +409,7 @@ test('J8 a move inside the plan changes no figure, and the list starts after the
 test('J9 the checks say what to fix, beside the field, and nothing is saved', async ({ page, a11y }) => {
   await openDanaRequest(page)
   await press(page, 'Print my request')
-  await expect(summary(page)).toHaveText('2 things to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('2 things to fix. Nothing is kept yet.')
   await expect(page.getByText('Choose who I am asking.', { exact: true })).toBeVisible()
   await expect(page.getByText('Choose how I would pay.', { exact: true })).toBeVisible()
   for (const legend of ['Who I am asking', 'How I would pay']) {
@@ -998,7 +998,7 @@ test('A1 the empty request screen', async ({ page, a11y }) => {
 test('A2 the request screen with errors, and its refusal', async ({ page, a11y }) => {
   await openDanaRequest(page)
   await press(page, 'Print my request')
-  await expect(summary(page)).toHaveText('2 things to fix. Nothing was saved yet.')
+  await expect(summary(page)).toHaveText('2 things to fix. Nothing is kept yet.')
   await a11y.check('request/error')
 })
 

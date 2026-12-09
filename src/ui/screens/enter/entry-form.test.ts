@@ -413,8 +413,8 @@ describe('the unsure choice after Review', () => {
 
 describe('errorSummary', () => {
   test('one and several', () => {
-    expect(errorSummary(1)).toBe('1 thing to fix. Nothing was saved yet.')
-    expect(errorSummary(3)).toBe('3 things to fix. Nothing was saved yet.')
+    expect(errorSummary(1)).toBe('1 thing to fix. Nothing is kept yet.')
+    expect(errorSummary(3)).toBe('3 things to fix. Nothing is kept yet.')
   })
 })
 

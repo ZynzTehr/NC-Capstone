@@ -101,7 +101,7 @@ test('B5 a typing mistake shows a message and changes nothing else', async ({ pa
   await expect(heading(page, 'Enter money and costs')).toBeVisible()
   await expect(page.getByText('Enter an amount in dollars, such as 12 or 12.50.')).toBeVisible()
   await expect(amount(page, 'Cash')).toHaveAttribute('aria-invalid', 'true')
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
   await expect(amount(page, 'Cash')).toBeFocused()
   await expect(amount(page, 'Money on my release card')).toHaveValue('38')
   await expect(page.getByLabel('Time I counted it (optional)', { exact: true })).toHaveValue('9:30 am')
@@ -210,7 +210,7 @@ test.describe('at 360 pixels wide', () => {
         return { name: text.trim(), ring: style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth) }
       })
     const tabTo = async (label: string): Promise<void> => {
-      // 40: from the foot of the page round to Review, past the three stops "Also note down" opens (ticket 55).
+      // 40: from the foot of the page round to Review, past the three stops "Also add" opens (ticket 55).
       for (let step = 0; step < 40; step += 1) {
         await page.keyboard.press(key)
         if ((await stop()).name === label) return
@@ -220,11 +220,11 @@ test.describe('at 360 pixels wide', () => {
     await tabTo('Work on my money')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'A few questions first')).toBeFocused()
-    await tabTo('Skip to entering my money')
+    await tabTo('Skip the questions and enter my money')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
 
-    // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these. "Also note down" is
+    // Walk Tab through the whole screen. Every stop has a ring, and the stops are exactly these. "Also add" is
     // opened with Enter when Tab reaches it (ticket 55), so the walk still passes every field of the form.
     const expected = [
       'Assets so far: nothing counted yetShow, Show assets so far',
@@ -243,7 +243,7 @@ test.describe('at 360 pixels wide', () => {
       'Amount in dollars',
       "I don't know",
       'Count this money toward my plan',
-      'Also note down optional',
+      'Also add (optional): time I counted, pay I expect, cash I took out',
       'Time I counted it (optional)',
       'Add pay I expect',
       'Add a withdrawal',
@@ -264,7 +264,8 @@ test.describe('at 360 pixels wide', () => {
       if (seen.length === 5) await page.keyboard.type('140')
       if (seen.length === 7) await page.keyboard.type('38')
       if (here.name === 'Available') await page.keyboard.press('Space')
-      if (here.name === 'Also note down optional') await page.keyboard.press('Enter')
+      if (here.name === 'Also add (optional): time I counted, pay I expect, cash I took out')
+        await page.keyboard.press('Enter')
     }
     expect(seen).toEqual(expected)
 
@@ -284,13 +285,13 @@ test('B20 a typed date that is the count date asks the question', async ({ page,
   await page.getByLabel('Date I took the cash out', { exact: true }).fill('2026-12-01')
   await amount(page, 'Cash I received').fill('100')
   const question = page.getByRole('radiogroup', {
-    name: 'Do the balances above already include this withdrawal?',
+    name: 'Do my cash and card amounts above already include this withdrawal?',
     exact: true,
   })
   await expect(question).toBeVisible()
   await press(page, 'Review my money picture')
   await expect(page.getByText('Say whether the balances already include this withdrawal.')).toBeVisible()
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
   await expect(question.getByRole('radio', { name: 'Yes, already included', exact: true })).toBeFocused()
   await a11y.check('enter/error')
   await choose(page, 'Yes, already included')

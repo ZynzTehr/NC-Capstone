@@ -7,7 +7,8 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
 const ORIGIN = 'http://127.0.0.1:4173/'
-const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const AFTER_PRINT =
+  'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 const DANA_END = 'Money left at the end of Day 14, Mon Dec 14'
 
 const DIRECTORY = 'https://www.usa.gov/state-social-services'

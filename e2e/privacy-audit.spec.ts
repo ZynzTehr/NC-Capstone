@@ -261,7 +261,7 @@ test('J7 a seed typed into a money box shows an error and no message holds it', 
   await openEnter(page)
   await typeSeed(amountIn(page, 'Cash'), 'SEED-LABEL-KQ7')
   await press(page, 'Review my money picture')
-  await expect(page.getByText(/^\d+ things? to fix\. Nothing was saved yet\.$/)).toBeVisible()
+  await expect(page.getByText(/^\d+ things? to fix\. Nothing is kept yet\.$/)).toBeVisible()
   expect(await seedsInText(page, true)).toEqual([])
   expect(await seedsInText(page)).toEqual(['SEED-LABEL-KQ7'])
   expect(await guard.problems()).toEqual([])
@@ -361,7 +361,7 @@ test.describe('the leave rules and the draft slot', () => {
     await typeGuidedIncome(page)
     // The answers are held while the person skips to Enter and builds a session there, so Clear my work has them to drop.
     for (let step = 5; step > 1; step -= 1) await press(page, 'Back')
-    await press(page, 'Skip to entering my money')
+    await press(page, 'Skip the questions and enter my money')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
     await typeSeed(amountIn(page, 'Cash'), '731.19')
     await review(page)

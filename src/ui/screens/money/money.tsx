@@ -469,7 +469,9 @@ export function Money(): ReactElement | null {
                   <h2 id="money-next" className={styles.nextHeading}>
                     Next step
                   </h2>
-                  <p className={styles.nextLine}>Official ways to apply for food assistance. No money questions.</p>
+                  <p className={styles.nextLine}>
+                    See the official ways to apply for food assistance. This step asks no money questions.
+                  </p>
                 </div>
                 <div className={`${styles.nextButtons} screen-only`}>
                   <button

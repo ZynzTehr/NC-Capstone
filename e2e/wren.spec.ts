@@ -55,7 +55,7 @@ const DAY_1 = '2026-12-01'
 /** Start, with the clock of Day 1. */
 const openStart = (page: Page) => openAt(page, DAY_1)
 
-/** Enter with nothing typed: Start, then Work on my money, then Skip to entering my money. */
+/** Enter with nothing typed: Start, then Work on my money, then Skip the questions and enter my money. */
 async function enterEmpty(page: Page): Promise<void> {
   await openAt(page, DAY_1)
   await openEnter(page)
@@ -908,7 +908,7 @@ test.describe('the spotlight', () => {
   test('SP12 a target that is in the page and hidden has no Show me', async ({ page, a11y }) => {
     a11y.notApplicable('SP12 reads the buttons; SP1 checks the spotlight')
     await enterEmpty(page)
-    // The expected pay is in the fold "Also note down", shut at first: its section is in the page and has no size.
+    // The expected pay is in the fold "Also add", shut at first: its section is in the page and has no size.
     await expect(target(page, 'enter-pay')).toHaveCount(1)
     expect(await target(page, 'enter-pay').isVisible()).toBe(false)
     await openWren(page)

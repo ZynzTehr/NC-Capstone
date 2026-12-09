@@ -52,7 +52,7 @@ export async function typeBalances(page: Page, c: EntryCounter, cash: string, ca
 }
 
 export async function typePay(page: Page, c: EntryCounter, date = '2026-12-15'): Promise<void> {
-  // On Enter the pay is in the "Also note down" fold (ticket 55); Continue my work has no fold.
+  // On Enter the pay is in the "Also add" fold (ticket 55); Continue my work has no fold.
   if ((await noteDownFold(page).count()) > 0) await openNoteDown(page)
   await press(page, 'Add pay I expect')
   const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })

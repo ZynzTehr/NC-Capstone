@@ -60,7 +60,7 @@ export const creditStartWords = {
 export const creditRouteWords = {
   stepOf: 'Step {n} of {total}',
   listHeading: 'Your route',
-  listNote: 'Only the steps for your answer are shown. Nothing here is saved.',
+  listNote: 'Only the steps for your answer are shown. Nothing here is kept.',
   pickDifferent: 'Pick a different question',
   changeAnswer: 'Change my answer',
   back: 'Back',
@@ -69,8 +69,7 @@ export const creditRouteWords = {
   officialLabel: 'Official route',
   openNote: 'Opening a link does not file or change anything.',
   doneHeading: 'That is the route.',
-  doneLine:
-    'Those are the steps for {what}. Nothing you did here was saved or sent. Come back when you have an answer.',
+  doneLine: 'Those are the steps for {what}. Nothing you did here was kept or sent. Come back when you have an answer.',
   keepHeading: 'Want to keep the steps on paper?',
   printButton: 'Print this route with a blank log',
   relatedHeading: 'Something else on your mind?',
@@ -87,7 +86,7 @@ export const creditPrintWords = {
   logNote: 'Write dates exactly as they appear on a letter. This sheet works out nothing.',
   noAccountNumbers: 'Do not write account numbers or your Social Security number on this sheet.',
   footLine:
-    'Self-prepared. Nothing is saved. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.',
+    'Self-prepared. Nothing is kept. A line you do not know is a question, not a finding. This sheet decides nothing about what is yours.',
   partsHeading: 'The parts of a report',
   unsureHeading: 'Lines I am unsure of',
   unsureColumns: ['Which report', 'The line, in my words', 'Mine, not sure or ask', 'Date I looked'],

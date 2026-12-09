@@ -34,7 +34,8 @@ const FACT_OPTIONS: { value: ApplicationFact; label: string }[] = [
 ]
 const NOTHING_CHOSEN = 'Choose at least one part to print.'
 const NO_RECORD_CHOSEN = 'Choose at least one record, or untick action summaries.'
-const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const AFTER_PRINT =
+  'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
 const SECTIONS_ID = 'sections'
 const RECORDS_ID = 'actionRecords'

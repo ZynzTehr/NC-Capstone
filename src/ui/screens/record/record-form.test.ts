@@ -34,7 +34,7 @@ import {
 const PLAN: PlanWindow = { start: '2026-12-01', lengthDays: 14 }
 const unknownDay = { kind: 'unknown' } as const
 const notDone = { reported: false, on: unknownDay } as const
-const FORM_ERROR = { field: 'rec:form', message: 'This could not be saved. Check the form and try again.' }
+const FORM_ERROR = { field: 'rec:form', message: 'This did not work. Check the form and try again.' }
 
 const helpInput = (over: Partial<ActionInput> = {}): ActionInput => ({
   subject: 'assistance',

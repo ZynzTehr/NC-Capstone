@@ -17,7 +17,7 @@ export const WELCOME_FIRST = 'Looking at your money plainly is a good place to b
 export const WELCOME_SECOND =
   'A few questions will start your money picture. Skip any of them. You can change every answer afterwards with Change my money and costs.'
 /** G6 to G8 and Q2: the buttons. The arrows are text characters that a screen reader does not read. */
-export const SKIP = 'Skip to entering my money'
+export const SKIP = 'Skip the questions and enter my money'
 export const NEXT = 'Next'
 export const BACK = 'Back'
 export const BACK_ARROW = '←'
@@ -32,7 +32,7 @@ export const REMOVE = 'Remove'
 export const removeWords = (option: string): string => `${REMOVE} ${option}`
 /** G9, G10 and Q7: step 2. */
 export const HAVE_HEADING = 'What I have'
-export const CHOOSE_ALL = 'Choose everything that applies.'
+export const CHOOSE_ALL = 'Pick each one that applies, then fill it in.'
 export const HAVE_OPTIONS = { releaseCard: 'Release card', cash: 'Cash', bank: 'Bank account' } as const
 /** Q22 and Q23: the plan line of step 1, one sentence to a line. They replace G13. */
 export const PLAN_LEAD = 'Day 1 is today, the day you count this money.'

@@ -123,7 +123,7 @@ Every screen is designed in each state that can occur on it.
 - Fictional. The strip reads FICTIONAL on screen and on every printed page.
 - Stale content. More than 30 days since the source was checked. Detailed steps are replaced by the warning and the official source.
 - Withdrawn route. Closed to new use, with the official source index.
-- After print. One neutral line: "If nothing printed, copy the boxed lines by hand. Your work is still here."
+- After print. One neutral line: "If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here."
 - Outside link. Each one says it opens the official site in a new tab, and carries a "Link not working?" line that points to the source index.
 
 ## Print

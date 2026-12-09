@@ -287,7 +287,7 @@ describe('routes and route', () => {
       id: 'california',
       place: 'California',
       program: 'CalFresh',
-      tierHeading: 'Reviewed application navigation',
+      tierHeading: 'Checked steps for applying',
       lines: [
         "Enter your ZIP code or choose your county. You see the ways to apply that the county's own page states.",
       ],

@@ -80,5 +80,5 @@ export function planWeeksNotice(session: Session): string | null {
   if (grid === null) return null
   const weeks = grid.weeks.length
   if (weeks <= SIX_WEEKS) return null
-  return `This plan is ${session.plan.lengthDays} days, so the calendar prints ${weeks} weeks. Clear Costs and the calendar to print fewer pages.`
+  return `This plan is ${session.plan.lengthDays} days, so the calendar prints ${weeks} weeks. To print fewer pages, untick Costs and the calendar.`
 }
