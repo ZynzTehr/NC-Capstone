@@ -491,6 +491,11 @@
     break-inside: auto;
   }
 
+  /* One way to apply: its name, its lines, its caution and its source stay on one page when they fit one. */
+  .way {
+    break-inside: avoid;
+  }
+
   .row,
   .ruled,
   .item {

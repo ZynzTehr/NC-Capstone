@@ -703,8 +703,9 @@ test('J20 the suggested wording and a removed request', async ({ page, a11y }) =
     page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }),
   ).not.toBeChecked()
   await expect(answers(page).getByRole('radio', { name: 'I have not asked yet', exact: true })).toBeChecked()
-  await expect(roleRadio(page, 'A family member')).toBeChecked()
-  await expect(roleRadio(page, 'A family member')).toBeFocused()
+  // The choices of the removed request leave the screen with it, and focus goes to the message (review-24 F5, row PF4a).
+  await expect(roleRadio(page, 'A family member')).not.toBeChecked()
+  await expect(summary(page)).toBeFocused()
 })
 
 test('J21 the agreed part has its own errors, and a change of answer clears them', async ({ page, a11y }) => {

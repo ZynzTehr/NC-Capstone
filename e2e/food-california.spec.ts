@@ -1242,7 +1242,7 @@ async function pagesOfCard(page: Page, browserName: string, county: string): Pro
   return writePdf(page, browserName, file)
 }
 
-test('K39 the longest cards print on at most 5 pages and the shortest on at most 3, split no section and fit at 320 pixels', async ({
+test('K39 the longest cards print on at most 5 pages and the shortest on at most 3, split no section but the ways to apply and fit at 320 pixels', async ({
   page,
   browserName,
   a11y,
@@ -1254,12 +1254,19 @@ test('K39 the longest cards print on at most 5 pages and the shortest on at most
       expect(pages, county).toBeLessThanOrEqual(county === 'San Bernardino County' ? 3 : 5)
     }
     await page.emulateMedia({ media: 'print' })
+    // Every section is whole but the ways to apply, which are about a page long and break between their ways, so page 1 is
+    // not left almost empty (review-12 F-10, row PF3 of print-fixes).
     const splits = await page
       .locator('[data-sheet-section]')
       .evaluateAll((sections) =>
-        sections.filter((section) => getComputedStyle(section).breakInside !== 'avoid').map((section) => section.id),
+        sections
+          .filter((section) => getComputedStyle(section).breakInside !== 'avoid')
+          .map((section) => section.getAttribute('aria-labelledby')),
       )
-    expect(splits, county).toEqual([])
+    expect(
+      splits.filter((id) => id !== 'sheet-ways'),
+      county,
+    ).toEqual([])
     // Back to the browser's own media, so the next PDF is made in print media.
     await page.emulateMedia({ media: null })
     await page.setViewportSize({ width: 320, height: 640 })

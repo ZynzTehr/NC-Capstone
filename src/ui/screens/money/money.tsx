@@ -273,7 +273,7 @@ function Days(props: {
         <>
           {lead}
           {calendar}
-          <div className={styles.sheetRow}>
+          <div className={`${styles.sheetRow} screen-only`}>
             <button
               type="button"
               className={controls.primary}
@@ -317,7 +317,7 @@ function Days(props: {
         {fits ? (
           <button
             type="button"
-            className={controls.plain}
+            className={`${controls.plain} screen-only`}
             {...helpAttr('picture-list-toggle')}
             onClick={() => setAsList(!asList)}
           >
@@ -326,7 +326,7 @@ function Days(props: {
         ) : null}
       </div>
       {fits ? null : (
-        <p ref={doesNotFit} tabIndex={-1}>
+        <p ref={doesNotFit} tabIndex={-1} className="screen-only">
           {DOES_NOT_FIT}
         </p>
       )}
@@ -464,14 +464,14 @@ export function Money(): ReactElement | null {
             {card === null ? null : <CodeCardView card={card} />}
 
             <div data-picture-actions="">
-              <section aria-labelledby="money-next" className={styles.next}>
+              <section aria-labelledby="money-next" className={`${styles.next} screen-only`}>
                 <div>
                   <h2 id="money-next" className={styles.nextHeading}>
                     Next step
                   </h2>
                   <p className={styles.nextLine}>Official ways to apply for food assistance. No money questions.</p>
                 </div>
-                <div className={styles.nextButtons}>
+                <div className={`${styles.nextButtons} screen-only`}>
                   <button
                     type="button"
                     className={controls.choice}
@@ -482,7 +482,7 @@ export function Money(): ReactElement | null {
                   </button>
                 </div>
               </section>
-              <div className={styles.linkRow}>
+              <div className={`${styles.linkRow} screen-only`}>
                 <button
                   type="button"
                   className={controls.plain}

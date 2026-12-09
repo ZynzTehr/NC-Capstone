@@ -1184,3 +1184,52 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* On paper (review-12 F-08 and F-09). A month of the calendar is not cut in two, and neither is a week of it, so a month that
+   does not fit the rest of a page starts on the next one. The list of days breaks between its rows, as it must to stay inside
+   the three pages of the picture. The hatch of a short day is never under its words: the dense
+   hatch of paper would read as a line struck through them, so on a day it is a band along the cell's foot, and on a
+   row of the list it is a strip at the row's left edge, with the words clear of it. The heavy border, the bold type and the
+   word short still say it without colour. */
+@media print {
+  .table,
+  .month {
+    break-inside: avoid;
+  }
+
+  /* The key under a month stays with it. */
+  .table {
+    break-after: avoid;
+  }
+
+  .table tr,
+  .list tr {
+    break-inside: avoid;
+  }
+
+  .caption {
+    break-after: avoid;
+  }
+
+  /* The key's swatch is drawn as the day is, so the key shows what the calendar does. */
+  .short,
+  .firstShort,
+  .swatch.short,
+  .swatch.firstShort {
+    background:
+      var(--hatch) bottom / 100% 0.375rem no-repeat,
+      var(--hatch-fill);
+  }
+
+  .list .shortRow th,
+  .list .shortRow td {
+    background: none;
+  }
+
+  .list .shortRow th {
+    padding-left: 1.25rem;
+    background:
+      var(--hatch) left center / 0.75rem 100% no-repeat,
+      var(--hatch-fill);
+  }
+}
