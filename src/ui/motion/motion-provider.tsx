@@ -130,6 +130,9 @@ const liveDeps: DeviceDeps = { readLive, onSignalsChange, probe: liveProbe, afte
 /** Jumps every running animation of the page to its end. A change of level calls this, so a screen already in view is
  *  not faded or inked in a second time by the new level's rules. A running animation is left at its end state. */
 function finishAnimations(): void {
+  // The new level's rules are applied first, so a transition the change itself starts is in the list and is finished too
+  // (WebKit could start one after the loop, about 1 run in 40 of MB19, before this).
+  void document.documentElement.getBoundingClientRect()
   for (const animation of document.getAnimations()) {
     try {
       animation.finish()

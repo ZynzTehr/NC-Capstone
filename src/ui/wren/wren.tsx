@@ -35,6 +35,7 @@ import { screens } from '../shell/screens'
 import { entryById, targetFor } from './answers'
 import { findTarget } from './dom'
 import { answerFor } from './match'
+import { breatheOnce } from '../motion/moves'
 import { replyFor, replyForChip, type Facts } from './reply'
 import { Spotlight } from './spotlight'
 import { guidedTargetArrives, type TargetId, type WrenScreen } from './targets'
@@ -220,6 +221,9 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     if (arrived !== null) arrive(arrived)
   }, [screen, holder, arrive, cancelAll])
   useEffect(() => cancelAll, [cancelAll])
+  // The dock breathes once per visit, at Full only (ticket 62, stage 3). Nothing loops, and the flag is not on the dock, which is drawn
+  // again whenever a dialog closes.
+  useEffect(() => breatheOnce(() => dock.current), [])
 
   // After a render that drew what was asked for, focus goes there.
   useEffect(() => {

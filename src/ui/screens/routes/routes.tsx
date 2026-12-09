@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { chooserIntro, releaseCardHeading, releaseCardLine, routes } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import surface from '../../parts/surface.module.css'
+import { growing, growInto } from '../../motion/grow-into'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
@@ -23,7 +24,13 @@ export function Routes(): ReactElement {
               <button
                 type="button"
                 className={styles.doorButton}
-                onClick={() => navigate('food', { place: choice.id, county: null })}
+                onClick={(event) => {
+                  // The card grows into the window as the screen changes (ticket 62, stage 3); a press while it runs does nothing.
+                  if (growing()) return
+                  const card = event.currentTarget.closest('li')
+                  if (card !== null) growInto(card, 'card')
+                  navigate('food', { place: choice.id, county: null })
+                }}
               >
                 {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
               </button>

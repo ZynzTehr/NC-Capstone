@@ -10,17 +10,20 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useReducer,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from 'react'
 import { MotionDialog } from '../motion/motion-dialog'
 import { useMotionLevel } from '../motion/motion-provider'
+import { arrive } from '../motion/moves'
 import { footLabel } from '../motion/motion-words'
 import { BRAND_NAME, OPEN_LABEL, SKIP_LABEL, WELCOME_TITLE } from '../landing/landing-words'
 import styles from './landing-gate.module.css'
-import { gateState } from './landing-gate-state'
+import { gateState, type GateEvent } from './landing-gate-state'
 import { useModalDialog } from './modal-dialog'
 
 const Landing = lazy(() => import('../landing/landing'))
@@ -61,10 +64,17 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
   const [late, setLate] = useState(false)
   const motion = useModalDialog()
   const { level } = useMotionLevel()
+  const layer = useRef<HTMLDivElement>(null)
   const open = state === 'open'
-  const skip = useCallback(() => send('skip'), [])
-  const finish = useCallback(() => send('finish'), [])
-  const failed = useCallback(() => send('chunk-failed'), [])
+  // What ended the page, the first event only. A film that ends by scrolling ends with the app already on view at full size.
+  const endedBy = useRef<GateEvent | null>(null)
+  const end = useCallback((event: GateEvent) => {
+    endedBy.current ??= event
+    send(event)
+  }, [])
+  const skip = useCallback(() => end('skip'), [end])
+  const finish = useCallback(() => end('finish'), [end])
+  const failed = useCallback(() => end('chunk-failed'), [end])
 
   // The shell sets the title only when its own title changes, so the gate saves it, writes the welcome title, and puts the
   // saved one back when the page ends.
@@ -75,6 +85,14 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
     return () => {
       document.title = saved
     }
+  }, [open])
+
+  // When the page ends, the app arrives (ticket 62, stage 3): it was mounted under the page, so a mount rule has run where nobody
+  // could see it, and the page's exit is what starts the arrival. It is laid down before the first paint of the app, so there is no
+  // frame of the finished screen. Nothing waits on it: focus and the scroll below are as they were. When the film ended by scrolling
+  // the app was already on view, so it does not arrive again.
+  useLayoutEffect(() => {
+    if (!open && layer.current !== null) arrive(layer.current, endedBy.current === 'finish')
   }, [open])
 
   // When the page ends, the app starts at its top and Start's heading takes focus, as the shell does on a screen change.
@@ -88,6 +106,7 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
   return (
     <OpenContext value={open}>
       <div
+        ref={layer}
         className={open ? styles.appLayer : undefined}
         inert={open}
         aria-hidden={open ? true : undefined}

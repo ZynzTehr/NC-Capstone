@@ -62,3 +62,27 @@ describe('MW5 Automatic claims only what the build reads', () => {
     expect(words.includes(M5A)).toBe(!probes && !reads)
   })
 })
+
+describe('MX3 and MP6 imperative motion goes through one file, with no library and no style written', () => {
+  const sources = walk('src').filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
+  test('only src/ui/motion/play.ts calls .animate(', () => {
+    const callers = sources.filter((path) => /\.animate\(/.test(readFileSync(path, 'utf8')))
+    expect(callers).toEqual(['src/ui/motion/play.ts'])
+  })
+  test("no file under src imports the Motion library (ticket 62, Question 1: the browser's own animate)", () => {
+    for (const path of sources) {
+      expect(readFileSync(path, 'utf8'), path).not.toMatch(/from\s*['"]motion(\/[^'"]*)?['"]/)
+    }
+  })
+  test('the files of src/ui/motion/ write no style attribute, no style element and no inline style', () => {
+    for (const path of sources.filter((file) => file.startsWith('src/ui/motion/'))) {
+      const text = readFileSync(path, 'utf8').replaceAll(/\/\/.*$/gm, '')
+      expect(text, path).not.toMatch(/\.style\b|cssText|setAttribute\(\s*['"]style|createElement\(\s*['"]style/)
+    }
+  })
+  test('the two growths make their surface with a class and a node of their own, and send it nowhere', () => {
+    const text = readFileSync('src/ui/motion/grow-into.ts', 'utf8')
+    expect(text).toContain("setAttribute('aria-hidden', 'true')")
+    expect(text).not.toMatch(/\b(fetch|localStorage|sessionStorage|indexedDB|history|location|cookie)\b\s*[.([=]/)
+  })
+})

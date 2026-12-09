@@ -1,8 +1,9 @@
 // src/ui/parts/option-row.tsx
 // A row of option buttons that open their fields below the whole row, one at a time, so the row never breaks. An option that holds information is green
 // with a check mark and the hidden words "has answers". It holds no state: the screen owns which option is open.
-import type { ReactElement, ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { CHECK_MARK, HAS_ANSWERS, NEEDS_CHANGE } from '../screens/guided/guided-words'
+import { grow } from '../motion/play'
 import { helpAttr, type TargetId } from '../wren/targets'
 import styles from './option-row.module.css'
 
@@ -46,6 +47,18 @@ export const OPTION_ROW_LEGEND_ID = 'g:option-row-legend'
 export function OptionRow(props: OptionRowProps): ReactElement {
   const { legend, options, open, onOpen, labelledBy, describedBy } = props
   const openOption = options.find((option) => option.id === open)
+  // A panel that a press has opened grows to its height (ticket 62, stage 3). A panel that is on the page when a step arrives, that
+  // an error opens, or that holds a field in error when it is pressed open is not grown: the step arrives with its own motion, an
+  // error shows at once, and the screen scrolls that field into view at once, so the panel must not still be changing size.
+  // Closing is at once.
+  const panel = useRef<HTMLFieldSetElement>(null)
+  const pressed = useRef<string | null>(null)
+  const flagged = openOption?.error === true
+  useLayoutEffect(() => {
+    const press = pressed.current
+    pressed.current = null
+    if (open !== null && press === open && !flagged && panel.current !== null) void grow(panel.current)
+  }, [open, flagged])
   return (
     <fieldset
       className={styles.group}
@@ -67,7 +80,10 @@ export function OptionRow(props: OptionRowProps): ReactElement {
               className={classes}
               aria-expanded={isOpen}
               aria-controls={isOpen ? optionPanelId(option.id) : undefined}
-              onClick={() => onOpen(nextOpen(open, option.id))}
+              onClick={() => {
+                pressed.current = option.id
+                onOpen(nextOpen(open, option.id))
+              }}
               {...(option.help === undefined ? {} : helpAttr(option.help))}
             >
               <span className={styles.main}>
@@ -87,7 +103,7 @@ export function OptionRow(props: OptionRowProps): ReactElement {
         })}
       </div>
       {openOption === undefined ? null : (
-        <fieldset id={optionPanelId(openOption.id)} className={styles.panel} aria-label={openOption.label}>
+        <fieldset ref={panel} id={optionPanelId(openOption.id)} className={styles.panel} aria-label={openOption.label}>
           {openOption.panel}
         </fieldset>
       )}

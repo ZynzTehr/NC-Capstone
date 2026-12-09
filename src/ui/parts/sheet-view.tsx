@@ -1,6 +1,6 @@
 // src/ui/parts/sheet-view.tsx
 // The only code that draws a sheet, on screen and on paper.
-import type { ReactElement, ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { name } from '../../../app.config'
 import {
   describeUnhandled,
@@ -12,6 +12,7 @@ import {
   type SheetModel,
   type SheetSection,
 } from '../../packages/sheets/index'
+import { grow } from '../motion/play'
 import { footerRoom, footerText } from './footer-text'
 import { DaggerFigure, ProjectedAmount } from './projected-amount'
 import { QrSquare } from './qr-square'
@@ -331,14 +332,20 @@ function wayGroups(blocks: Block[]): Block[][] {
   return groups
 }
 
-function SectionView(props: { section: SheetSection; filled: boolean }): ReactElement {
+function SectionView(props: { section: SheetSection; filled: boolean; settled: RefObject<boolean> }): ReactElement {
   const { section } = props
   const headingId = `sheet-${section.id}`
+  const box = useRef<HTMLElement>(null)
+  // A part that arrives after the sheet is on the page grows into place (ticket 62, stage 3). Its mount is after the sheet's own.
+  useLayoutEffect(() => {
+    if (props.settled.current && box.current !== null) void grow(box.current)
+  }, [props.settled])
   const view = (block: Block, index: number): ReactElement => (
     <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} filled={props.filled} />
   )
   return (
     <section
+      ref={box}
       aria-labelledby={headingId}
       data-sheet-section=""
       className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${section.id === 'resumeCode' ? styles.codeSection : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
@@ -361,6 +368,12 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
   const { sheet } = props
   const { footer } = sheet
   const room = footerRoom(footer)
+  // A part that is ticked on after the sheet is on the page grows into place on the paper (ticket 62, stage 3); the parts a sheet
+  // arrives with do not, and taking one off is at once. The sheet's text and print are as they were.
+  const settled = useRef(false)
+  useLayoutEffect(() => {
+    settled.current = true
+  }, [])
   return (
     <div
       className={`${styles.sheet} ${sheet.kind === 'creditRoute' ? styles.route : ''} ${sheet.kind === 'timingRequest' ? styles.request : ''}`}
@@ -378,7 +391,12 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
           <tr>
             <td>
               {sheet.sections.map((section) => (
-                <SectionView key={section.id} section={section} filled={sheet.kind !== 'blankWeekSheet'} />
+                <SectionView
+                  key={section.id}
+                  section={section}
+                  filled={sheet.kind !== 'blankWeekSheet'}
+                  settled={settled}
+                />
               ))}
             </td>
           </tr>

@@ -1114,6 +1114,9 @@ test.describe('the film', () => {
       await expect(skip(page)).toBeVisible()
       await skip(page).click()
       await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+      // Skip starts the app's arrival, which rises Start from 8 pixels low: the box is read once it has arrived. The film's own end
+      // starts none (the app was already on view), so its box is the resting one at once.
+      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
       const afterSkip = await startHeading(page).boundingBox()
       for (const key of ['x', 'y', 'width', 'height'] as const) {
         expect(afterFilm?.[key] ?? Number.NaN, `${width} ${key}`).toBeCloseTo(afterSkip?.[key] ?? Number.NaN, 0)

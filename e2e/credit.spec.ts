@@ -809,7 +809,14 @@ async function installReader(page: Page): Promise<void> {
         const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null
         return {
           // The build gives a keyframe a hashed name such as `_rise-in_lje8w_1`; the name read here is the one the stylesheet wrote.
-          name: animation instanceof CSSAnimation ? animation.animationName.replace(/^_(.+)_[a-z0-9]+_\d+$/, '$1') : '',
+          // A script's animation reports its id (the growth of a door has one). A transition has none and reports ''; one that changes
+          // colour only (a button under the pointer) reports `colour-transition`, which the rows leave out.
+          name:
+            animation instanceof CSSAnimation
+              ? animation.animationName.replace(/^_(.+)_[a-z0-9]+_\d+$/, '$1')
+              : animation instanceof CSSTransition && [...properties].every((key) => /color$/iu.test(key))
+                ? 'colour-transition'
+                : animation.id,
           delay: Number(timing?.delay),
           duration: Number(timing?.duration),
           properties: [...properties].toSorted(),
@@ -828,7 +835,12 @@ function clickAndRead(control: Clickable): Promise<Moving[]> {
     await new Promise((done) => requestAnimationFrame(done))
     await new Promise((done) => requestAnimationFrame(done))
     const found: Moving[] = Reflect.apply(Reflect.get(window, 'readAnimations'), window, [])
-    return found
+    // The section's own motion is what these rows read. Only the shared arrival of every screen (`screen-in` at Full, `screen-fade` at
+    // Light), the growth of a door into the window (`door-grow`, `door-fade`) and a colour-only transition of a control are left out:
+    // they are ticket 62 stage 3's, and its rows (e2e/motion-polished.spec.ts) read them. Every other animation, a transition that
+    // moves or a script's, stays under these rows.
+    const OTHERS = new Set(['screen-in', 'screen-fade', 'door-grow', 'door-fade', 'colour-transition'])
+    return found.filter((entry) => !OTHERS.has(entry.name))
   })
 }
 const namesOf = (found: Moving[]): string[] => found.map((entry) => entry.name)

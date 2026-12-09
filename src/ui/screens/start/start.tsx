@@ -6,6 +6,7 @@ import controls from '../../parts/controls.module.css'
 import { Tag } from '../../parts/eyebrow'
 import surface from '../../parts/surface.module.css'
 import { Icon } from '../credit/icons'
+import { growing, growInto } from '../../motion/grow-into'
 import { helpAttr, type TargetId } from '../../wren/targets'
 import { useEntryDraft, useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -99,6 +100,13 @@ export function Start(): ReactElement {
   const [signUpOpen, setSignUpOpen] = useState(false)
   const open = (entry: StartEntry): void =>
     navigate(targetOf(entry, session, screens, enterDraft.read() !== null), entry.subject)
+  // A door grows into the window as the screen changes (ticket 62, stage 3): the screen changes at once, under the growth, and a
+  // press while it runs does not navigate again. The door's box is read before the screen changes.
+  const openDoor = (entry: StartEntry, door: HTMLElement | null): void => {
+    if (growing()) return
+    if (door !== null) growInto(door, entry.id === 'money' ? 'primary' : 'card')
+    open(entry)
+  }
   return (
     <>
       <div className={styles.hero}>
@@ -122,7 +130,7 @@ export function Start(): ReactElement {
                   className={styles.doorButton}
                   aria-describedby={`start-${entry.id}-note`}
                   {...helpOf(entry.id)}
-                  onClick={() => open(entry)}
+                  onClick={(event) => openDoor(entry, event.currentTarget.closest('li'))}
                 >
                   {entry.label}
                 </button>

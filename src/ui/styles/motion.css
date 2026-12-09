@@ -1,0 +1,177 @@
+/* src/ui/styles/motion.css */
+/* The motion that every screen shares (ticket 62, stage 3: the Polished direction the owner picked on 2026-12-08). One strong
+   ease-out for what arrives and a plainer one for a state that changes, the times in tokens.css, and a handful of answers to the hand.
+   Every rule sits under both gates (ticket 62, decision 9): the media query that keeps a page whose script has not run, and a device
+   that has just turned on "reduce", still, and the level the person's setting chose. Still has no rule at all. Light is a short fade of
+   opacity or colour, 150 ms or less, with no travel and no delay. Nothing here loops, and nothing that carries an amount travels
+   once it is on the page: a figure that changes keeps the flash it has (flash.module.css). Print is untouched: every rule is `screen`.
+   The heights of an option, a new cost and a part of the paper are measured in script (src/ui/motion/play.ts). */
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+}
+
+@keyframes screen-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lead-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-dialog-rise)) scale(0.98);
+  }
+}
+
+@keyframes dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+@keyframes panel-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* Every screen change: the new screen fades in and rises a little. A screen is keyed afresh on every change (shell.tsx), so the
+     keyframes run on arrival and on nothing else. The money picture's own parts, below, are the one exception: its lead has a
+     stagger of its own. The app is mounted under the opening page, hidden (src/ui/shell/landing-gate.tsx marks its layer), and a
+     screen there does not move: the rule starts to match when the page ends and the mark goes, and that is the app's arrival.
+     Nothing under the page is moved while the page measures its film by the boxes of the app. */
+  :root[data-motion='full'] main:not([data-app-layer] main) > :not(:has([data-lead])) {
+    animation: screen-in var(--motion-screen) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='light'] main:not([data-app-layer] main) > * {
+    animation: screen-fade var(--motion-fast) var(--motion-ease-state) backwards;
+  }
+
+  /* A door or a card that grew into the window (grow-into.ts) has covered the old screen already: the new one waits for the
+     surface to be most of the way there and then fades in as it fades out. The mark is on the root for that long. */
+  :root[data-motion='full'][data-grow] main:not([data-app-layer] main) > :not(:has([data-lead])) {
+    animation-delay: calc(var(--motion-into) * 0.7);
+  }
+
+  /* The money picture: the poster date rises first and each line under it follows a little after the one before. The rest of the
+     picture arrives after the lead, as one. */
+  :root[data-motion='full'] [data-lead] > * {
+    animation: lead-in var(--motion-lead) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='full'] [data-lead] > :nth-child(n + 3) {
+    animation-delay: var(--motion-gap);
+  }
+
+  :root[data-motion='full'] [data-lead] > :nth-child(n + 4) {
+    animation-delay: calc(2 * var(--motion-gap));
+  }
+
+  :root[data-motion='full'] [data-lead] > :nth-child(n + 5) {
+    animation-delay: calc(3 * var(--motion-gap));
+  }
+
+  :root[data-motion='full'] main > :has([data-lead]) > :not(:has([data-lead])),
+  :root[data-motion='full'] main > :has([data-lead]) > :has([data-lead]) > :not([data-lead]) {
+    animation: screen-in var(--motion-screen) var(--motion-ease) calc(3 * var(--motion-gap)) backwards;
+  }
+
+  /* The day panel and the fold hold money, so they only fade, on the same curve: nothing that carries an amount travels. */
+  :root[data-motion='full'] [data-day-panel],
+  :root[data-motion='full'] section[aria-labelledby='money-howlong'],
+  :root[data-motion='full'] details[open] > :not(summary) {
+    animation: screen-fade var(--motion-lead) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='light'] [data-day-panel],
+  :root[data-motion='light'] section[aria-labelledby='money-howlong'],
+  :root[data-motion='light'] details[open] > :not(summary) {
+    animation: screen-fade var(--motion-fast) var(--motion-ease-state) backwards;
+  }
+
+  /* Dialogs open with a fade, a 6 pixel rise and a scale from 98 percent. They close at once (decision 11): only [open] animates. */
+  :root[data-motion='full'] dialog[open]:not([data-wren]) {
+    animation: dialog-in var(--motion-dialog) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='light'] dialog[open]:not([data-wren]) {
+    animation: dialog-fade var(--motion-fast) var(--motion-ease-state) backwards;
+  }
+
+  :root[data-motion='full'] dialog[open]:not([data-wren])::backdrop {
+    animation: dialog-fade var(--motion-dialog) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='light'] dialog[open]:not([data-wren])::backdrop {
+    animation: dialog-fade var(--motion-fast) var(--motion-ease-state) backwards;
+  }
+
+  /* Wren's panel grows out of the dock's corner, at Full only; at Light it fades. */
+  :root[data-motion='full'] [data-wren='panel']:not([hidden]) {
+    transform-origin: 100% 100%;
+    animation: panel-in var(--motion-screen) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='light'] [data-wren='panel']:not([hidden]) {
+    animation: panel-fade var(--motion-fast) var(--motion-ease-state) backwards;
+  }
+
+  /* A field answers the hand: its edge and a soft halo ease in. The focus ring itself (base.css) is an outline, never delayed or
+     replaced: the halo is a shadow beside it. */
+  :root[data-motion='full'] :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    transition:
+      border-color var(--motion-control) var(--motion-ease),
+      background-color var(--motion-control) var(--motion-ease),
+      box-shadow var(--motion-halo) var(--motion-ease);
+  }
+
+  :root[data-motion='full'] :is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
+    box-shadow:
+      0 0 0 var(--focus-inner) var(--field),
+      0 0 0 0.5625rem var(--halo);
+  }
+
+  :root[data-motion='light'] :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    transition:
+      border-color var(--motion-fast) var(--motion-ease-state),
+      background-color var(--motion-fast) var(--motion-ease-state);
+  }
+
+  /* A box answers the press: its colour eases, and it sinks while it is held and settles back. */
+  :root[data-motion='full'] :is(input[type='checkbox'], input[type='radio']) {
+    transition:
+      background-color var(--motion-control) var(--motion-ease),
+      border-color var(--motion-control) var(--motion-ease),
+      transform 120ms var(--motion-ease);
+  }
+
+  :root[data-motion='full'] :is(input[type='checkbox'], input[type='radio']):not(:disabled):active {
+    transform: scale(0.86);
+  }
+
+  :root[data-motion='light'] :is(input[type='checkbox'], input[type='radio']) {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease-state),
+      border-color var(--motion-fast) var(--motion-ease-state);
+  }
+}
