@@ -24,6 +24,8 @@ let marked = 0
 
 /** The end of the growth that is running now, or null. Each growth has its own, so a late timer of an earlier one cannot end this one. */
 let current: (() => void) | null = null
+/** How long the surface takes presses, so a double press on a door does not press the screen under it. */
+const PRESS_GUARD_MS = 250
 
 /** True while a door is growing. A press that comes in this time does not navigate again. */
 export function growing(): boolean {
@@ -45,6 +47,9 @@ export function growInto(door: HTMLElement, tone: Tone): void {
   // A press on the surface is taken and goes no further: it does not move focus off the new screen's heading.
   surface.addEventListener('mousedown', (event) => event.preventDefault())
   document.body.append(surface)
+  // It takes presses only for a double press's time: after that a press goes through to the new screen, so a quick, meant press on
+  // it is never lost while the surface fades.
+  const through = setTimeout(() => surface.classList.add(styles['through'] ?? ''), PRESS_GUARD_MS)
   const root = document.documentElement
   const began = performance.now()
   const mine = ++marked
@@ -58,6 +63,7 @@ export function growInto(door: HTMLElement, tone: Tone): void {
     if (over) return
     over = true
     clearTimeout(timer)
+    clearTimeout(through)
     surface.remove()
     if (current === finish) current = null
     // The mark delays the new screen's arrival (motion.css). Taking it off while that arrival runs would change the delay of a
