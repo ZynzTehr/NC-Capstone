@@ -396,6 +396,14 @@ test.describe('review fixes: every code can fail', () => {
     expect(has(await guard.problems(), 'response-referrer-policy')).toBe(true)
   })
 
+  test('G34b response-permissions-policy', async ({ page, guard }) => {
+    await changeDocument(page, (headers) =>
+      Object.fromEntries(Object.entries(headers).filter(([key]) => key !== 'permissions-policy')),
+    )
+    await page.goto('/')
+    expect(has(await guard.problems(), 'response-permissions-policy')).toBe(true)
+  })
+
   test.describe('a host that sets a cookie', () => {
     test.use({ baseURL: 'http://127.0.0.1:4392' })
     let host: Server | undefined

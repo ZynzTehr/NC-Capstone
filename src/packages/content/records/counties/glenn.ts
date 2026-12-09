@@ -14,7 +14,7 @@ export const caGlenn: CountyRecord = {
       url: 'https://www.countyofglenn.net/government/departments/health-human-services/social-services/public-assistance/calfresh',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

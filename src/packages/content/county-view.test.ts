@@ -238,7 +238,12 @@ describe('checkContent', () => {
         checkContent(today, from).filter((p) => p.id === id)
       expect(problemsOf(checkedDate(id)), id).toEqual([])
       expect(problemsOf(lastCurrentDay(id)), id).toEqual([])
-      expect(problemsOf(firstStaleDay(id)), id).toEqual([{ kind: 'stale', id, checked: checkedDate(id), daysOld: 31 }])
+      // A withdrawn record (Siskiyou and Yuba since 2026-12-09) is never reported stale.
+      const stale =
+        californiaRecords.find((record) => record.id === id)?.withdrawn === true
+          ? []
+          : [{ kind: 'stale', id, checked: checkedDate(id), daysOld: 31 }]
+      expect(problemsOf(firstStaleDay(id)), id).toEqual(stale)
       expect(problemsOf(firstStaleDay(id), withdrawn), id).toEqual([])
     }
     const early = checkContent('2026-12-02', californiaRecords)

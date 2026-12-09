@@ -647,7 +647,7 @@ test('Y2 the preview holds the action lines, and the sheet prints on at most 5 p
   await expect(summaries).toContainText('Money that becomes usable counts only after I count my balances again.')
   const lines = page.locator('section[aria-labelledby="sheet-returnBlock"] tr[data-sheet-row] > td:first-child')
   await expect(lines).toHaveText(Array.from({ length: 14 }, (_, index) => String(index + 1)))
-  await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: california v1')
+  await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: california v2')
   // Ticket 60: a session with a record starts with the code box unticked, so the cap holds for the sheet as it starts. The pages
   // with the code ticked by hand are noted afterwards.
   await expect(boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true })).not.toBeChecked()
@@ -655,7 +655,7 @@ test('Y2 the preview holds the action lines, and the sheet prints on at most 5 p
   if (pdf !== null) {
     expect(pdf.count).toBeLessThanOrEqual(PAGE_CAP)
     for (const text of pdf.pages) {
-      expect(text).toContain(squash('Versions: california v1'))
+      expect(text).toContain(squash('Versions: california v2'))
       expect(text).toContain('FICTIONAL')
     }
   }

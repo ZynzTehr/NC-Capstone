@@ -19,7 +19,7 @@ export const caInyo: CountyRecord = {
       url: 'https://www.inyocounty.us/sites/default/files/2024-06/Inyo%20County%20-%20Methods%20to%20Apply%20Poster%206.2024%20%28002%29.pdf',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

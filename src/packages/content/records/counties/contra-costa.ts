@@ -11,7 +11,7 @@ export const caContraCosta: CountyRecord = {
     { id: 'page', label: 'Contra Costa County: CalFresh page', url: 'https://ehsd.org/benefit-programs/calfresh/' },
     { id: 'offices', label: 'Contra Costa County: office list', url: 'https://ehsd.org/overview/find-an-office/' },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

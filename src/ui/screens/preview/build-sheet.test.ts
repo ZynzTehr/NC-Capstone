@@ -72,7 +72,7 @@ describe('sheetCanShow', () => {
     ])
     expect(sheet.footer.versions).toEqual([
       { id: 'ca-san-mateo', version: 1 },
-      { id: 'california', version: 1 },
+      { id: 'california', version: 2 },
     ])
     expect(toPlainText(sheet)).toBe('')
   })

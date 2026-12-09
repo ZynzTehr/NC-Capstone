@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 import { refusals, type Preflight } from './deploy-preflight.ts'
 import { outHash } from './out-hash.ts'
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE } from './policy.ts'
+import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY } from './policy.ts'
 
 const HEAD = 'abc1234'
 const HTML = `<html translate="no"><head><meta name="robots" content="noindex" /><meta name="build-commit" content="${HEAD}"></head><body><p>${DEMONSTRATION_LINE}</p></body></html>`
@@ -17,6 +17,7 @@ const HEADER_FILE = JSON.stringify({
       headers: [
         { key: 'Content-Security-Policy', value: CONTENT_SECURITY_POLICY },
         { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Permissions-Policy', value: PERMISSIONS_POLICY },
       ],
     },
   ],
@@ -56,6 +57,12 @@ describe('refusals', () => {
     ).not.toEqual([])
     expect(refused({ headerFileText: HEADER_FILE.replace('Referrer-Policy', 'X-Other') })).not.toEqual([])
     expect(refused({ headerFileText: null })).not.toEqual([])
+  })
+  test('P6b the Permissions-Policy is missing, loosened or names another origin', () => {
+    expect(refused({ headerFileText: HEADER_FILE.replace('Permissions-Policy', 'X-Other') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('camera=(self)', 'camera=*') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('microphone=()', 'microphone=(self)') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('geolocation=(), ', '') })).not.toEqual([])
   })
   test('P7 the document lacks the line or the tag', () => {
     expect(refused({ documentHtml: HTML.replace(DEMONSTRATION_LINE, '') })).not.toEqual([])

@@ -4,7 +4,7 @@ import type { CountyRecord } from '../../types.ts'
 export const caSiskiyou: CountyRecord = {
   kind: 'county',
   id: 'ca-siskiyou',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'page',
   links: [
@@ -19,7 +19,7 @@ export const caSiskiyou: CountyRecord = {
       url: 'https://www.siskiyoucounty.gov/eta/page/calfresh-frequently-asked-questions',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',
@@ -29,7 +29,7 @@ export const caSiskiyou: CountyRecord = {
     channels: ['phone', 'mail', 'fax', 'in-person', 'proof-return'],
   },
   tier: 'maintainedGuide',
-  withdrawn: false,
+  withdrawn: true,
   name: 'Siskiyou County',
   place: 'Siskiyou County, California',
   program: 'CalFresh',

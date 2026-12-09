@@ -24,7 +24,7 @@ export const caFresno: CountyRecord = {
       url: 'https://www.fresnocountyca.gov/Departments/Social-Services/Assistance-Programs/Locations-and-Services',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

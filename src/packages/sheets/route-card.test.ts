@@ -81,7 +81,7 @@ describe('foodChecklistSheet', () => {
       'Public food services are separate from this site. No stock, appointment, delivery or acceptance is guaranteed.',
     ])
     expect(read(sheet)).not.toContain('Second Harvest')
-    expect(sheet.footer.versions).toEqual([{ id: 'california', version: 1 }])
+    expect(sheet.footer.versions).toEqual([{ id: 'california', version: 2 }])
   })
 
   test('SH7 the checklist for Somewhere else', () => {

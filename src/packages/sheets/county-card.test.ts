@@ -21,8 +21,7 @@ const input = { siteUrl: 'site.invalid', printDate: '2026-12-03' }
 const TODAY = '2026-12-03'
 
 const S5 = '1-877-847-3663'
-const S6 =
-  'The state lists this line under How to Apply, By Phone. The state lists help in English, Spanish, Cantonese, Vietnamese, Korean and Russian. For speech or hearing assistance, dial 711.'
+const S6 = 'The state lists this line under How to Apply, By Phone.'
 const S3 = 'The state says BenefitsCal is available in all 58 California counties.'
 const S10 = 'CF 285, Application for CalFresh Benefits, from the state:'
 const S11 =
@@ -158,7 +157,7 @@ describe('countyCardSheet', () => {
       ...input,
       versions: [
         { id: 'ca-san-mateo', version: 1 },
-        { id: 'california', version: 1 },
+        { id: 'california', version: 2 },
       ],
     })
   })
@@ -214,7 +213,7 @@ describe('countyCardSheet', () => {
     expect(textOf(section(riverside, 'status').blocks)).not.toContain(S16)
     expect(riverside.footer.versions).toEqual([
       { id: 'ca-riverside', version: 1 },
-      { id: 'california', version: 1 },
+      { id: 'california', version: 2 },
     ])
   })
 

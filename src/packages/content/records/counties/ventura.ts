@@ -4,14 +4,14 @@ import type { CountyRecord } from '../../types.ts'
 export const caVentura: CountyRecord = {
   kind: 'county',
   id: 'ca-ventura',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'page',
   links: [
     {
       id: 'page',
       label: 'Ventura County: CalFresh page',
-      url: 'https://venturacounty.gov/human-services-agency/how-to-apply-for-calfresh',
+      url: 'https://venturacounty.gov/human-services-agency/main-homepage/how-to-apply-for-calfresh/',
     },
     {
       id: 'offices',
@@ -24,7 +24,7 @@ export const caVentura: CountyRecord = {
       url: 'https://venturacounty.gov/human-services-agency/hsa-contact-us/',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

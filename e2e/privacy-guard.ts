@@ -1,7 +1,7 @@
 // e2e/privacy-guard.ts
 import { readdirSync } from 'node:fs'
 import { test as base, expect, type Page, type Request, type Response } from '@playwright/test'
-import { CONTENT_SECURITY_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
+import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
 import { seeds, seedSearchForms } from './seeds.ts'
 
 export type Guard = {
@@ -249,6 +249,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           if (parsed !== null && parsed.origin === siteOrigin) {
             if (headers['content-security-policy'] !== CONTENT_SECURITY_POLICY) add('response-policy', url)
             if (headers['referrer-policy'] !== REFERRER_POLICY) add('response-referrer-policy', url)
+            if (headers['permissions-policy'] !== PERMISSIONS_POLICY) add('response-permissions-policy', url)
           }
           if (headers['set-cookie'] !== undefined) add('response-set-cookie', url)
         })

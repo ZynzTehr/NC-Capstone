@@ -1,7 +1,7 @@
 // scripts/deploy-preflight.ts
 import { buildCommitOf, hasNoindex } from './deployed-checks.ts'
 import { readHeaderFile } from './header-file.ts'
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, REFERRER_POLICY } from './policy.ts'
+import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY, REFERRER_POLICY } from './policy.ts'
 
 export type Preflight = {
   porcelain: string // git status --porcelain
@@ -40,6 +40,9 @@ export function refusals(input: Preflight): string[] {
       }
       if (pairs.find((pair) => pair.key === 'Referrer-Policy')?.value !== REFERRER_POLICY) {
         reasons.push('out/vercel.json Referrer-Policy is missing or differs')
+      }
+      if (pairs.find((pair) => pair.key === 'Permissions-Policy')?.value !== PERMISSIONS_POLICY) {
+        reasons.push('out/vercel.json Permissions-Policy is missing or differs from the expected policy')
       }
     } catch (error) {
       reasons.push(`out/vercel.json is unsupported: ${error instanceof Error ? error.message : String(error)}`)

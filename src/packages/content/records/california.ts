@@ -5,7 +5,7 @@ import type { RouteRecord } from '../types.ts'
 export const californiaRecord: RouteRecord = {
   kind: 'route',
   id: 'california',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'state-calfresh',
   links: [
@@ -46,7 +46,7 @@ export const californiaRecord: RouteRecord = {
       url: 'https://cdss.ca.gov/inforesources/cdss-programs/calfresh-outreach/getcalfresh-transition',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',
@@ -76,10 +76,7 @@ export const californiaRecord: RouteRecord = {
       id: 'phone',
       kind: 'phone',
       label: 'By phone',
-      lines: [
-        '1-877-847-3663',
-        'The state lists this line under How to Apply, By Phone. The state lists help in English, Spanish, Cantonese, Vietnamese, Korean and Russian. For speech or hearing assistance, dial 711.',
-      ],
+      lines: ['1-877-847-3663', 'The state lists this line under How to Apply, By Phone.'],
       action: 'Open the state CalFresh page',
       link: 'state-calfresh',
     },
