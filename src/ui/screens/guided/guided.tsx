@@ -2,7 +2,7 @@
 // The guided start: a few optional questions before the money picture, one panel to a step, in the style of a quiz card.
 // It builds an Enter draft and creates the session through Enter's own commands. Nothing typed here reaches a URL, a
 // history state, storage or a request.
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { cardAccessWords, type CardAccess, type PlanWindow } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { errorSummaryClass } from '../../parts/field-error'
@@ -13,6 +13,7 @@ import { PlanEndField } from '../../parts/plan-end-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { holdGuided } from '../../shell/guided-slot'
 import { useEntryDraft, useGuidedDraft } from '../../shell/memory'
+import { slideStep } from '../../motion/moves'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { helpAttr } from '../../wren/targets'
 import { useSession } from '../../shell/session-store'
@@ -167,6 +168,21 @@ export function Guided(): ReactElement {
   // The control to focus once the next render has put it on the page: a step's heading, or the first control in error.
   const pendingFocus = useRef<string | null>(null)
 
+  // A step that changes slides in from the side the person travelled from (ticket 62, stage 3). The screen's own arrival is a CSS rule
+  // on the screen; a step is the same element before and after, so its arrival is made here, after the step is on the page and
+  // focus is already where it goes. The first step of a visit arrives with the screen.
+  // A step that a refused finish takes the person to shows its errors at once, with no travel: errors never slide in.
+  const panelBox = useRef<HTMLDivElement>(null)
+  const shownStep = useRef(step)
+  const withoutSlide = useRef(false)
+  useLayoutEffect(() => {
+    const from = shownStep.current
+    shownStep.current = step
+    const quiet = withoutSlide.current
+    withoutSlide.current = false
+    if (from !== step && !quiet && panelBox.current !== null) slideStep(panelBox.current, step > from ? 1 : -1)
+  }, [step])
+
   // The option just opened, when it holds a field in error: its first such field is scrolled into view once it is on the
   // page. Focus stays on the option.
   const pendingScroll = useRef<string | null>(null)
@@ -261,6 +277,7 @@ export function Guided(): ReactElement {
       setErrors(new Map(result.errors.map((error) => [error.id, error.message])))
       const at = STEPS.findIndex((entryStep) => entryStep.id === first.step) + 1
       setSummary([needsChangeLine(at), errorSummary(result.errors.length)])
+      withoutSlide.current = at !== step
       setStep(at)
       setOpen(optionOfControl(first.id))
       holdGuided(holder, { answers, step: at })
@@ -793,8 +810,8 @@ export function Guided(): ReactElement {
   return (
     <div className={styles.screen}>
       <ScreenHeading>{SCREEN_HEADING}</ScreenHeading>
-      <div className={styles.panel}>
-        <div className={styles.header}>
+      <div ref={panelBox} className={styles.panel}>
+        <div className={styles.header} data-stays="">
           <output className={styles.progress}>{progressLine(step)}</output>
           <span className={styles.count}>{answeredWords(answeredCount(answers))}</span>
           <div className={styles.bar} aria-hidden="true">
@@ -815,7 +832,7 @@ export function Guided(): ReactElement {
           {stepHeading}
         </h2>
         {summary.length === 0 ? null : (
-          <output className={`${styles.summary} ${errorSummaryClass}`}>
+          <output className={`${styles.summary} ${errorSummaryClass}`} data-stays="">
             {summary.map((line) => (
               <span key={line} className={styles.summaryLine}>
                 {line}
@@ -825,7 +842,7 @@ export function Guided(): ReactElement {
         )}
         {body}
         {/* Layout in Tailwind (ADR 0003): Back at the left, Next at the right, wrapping on a narrow screen. */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:mt-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:mt-3" data-stays="">
           <button type="button" className={styles.back} onClick={onBack}>
             <span aria-hidden="true">{BACK_ARROW}</span>
             {BACK}

@@ -19,6 +19,7 @@ import { distinctNames } from '../../parts/distinct-names'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
+import { growIn } from '../../motion/play'
 import { helpAttr } from '../../wren/targets'
 import { EVERYDAY_OPTIONS, OWED_OPTIONS } from '../guided/guided-words'
 import {
@@ -415,8 +416,9 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
             // Enter keeps the row's head in place while its fields are open beneath it. A cost that "Add a cost" just made has
             // no row to keep: it is the dashed box alone. Continue my work shows the fields in place of the row.
             if (isAdding || (!stage && isOpen)) {
+              // A cost that "Add a cost" has just made grows into place (ticket 62, stage 3); removing one is at once.
               return (
-                <li key={cost.key} className={styles.costItem}>
+                <li key={cost.key} ref={isAdding ? growIn : undefined} className={styles.costItem}>
                   {edit}
                 </li>
               )

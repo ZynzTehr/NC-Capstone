@@ -120,7 +120,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const withHelper = helper ? ` ${styles.withHelper}` : ''
   return (
     <>
-      <div className={`${styles.top} screen-only`}>
+      <div className={`${styles.top} screen-only`} data-frame="top">
         <div className={styles.bar}>
           <header className={styles.banner}>
             <span className={styles.brand}>
@@ -148,7 +148,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           {props.children}
         </main>
       </div>
-      <footer className={`${styles.foot} screen-only${helper ? ` ${styles.footHelper}` : ''}`}>
+      <footer className={`${styles.foot} screen-only${helper ? ` ${styles.footHelper}` : ''}`} data-frame="foot">
         <div className={styles.bar}>
           <span className={styles.saved} {...helpAttr('foot-saved')}>
             {SAVED_LINE}

@@ -1,0 +1,26 @@
+/* src/ui/motion/grow-into.module.css */
+/* The surface of a door or a card that grows to fill the window (ticket 62, stage 3). It is one flat colour over the whole window, from
+   its top left corner, and the script moves and scales it by transform from the door's own box. It carries no text and no border. It
+   takes the presses of the window while it runs, so a second press lands on it and not on the screen under it. */
+.surface {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  transform-origin: 0 0;
+  pointer-events: auto;
+}
+
+/* The lead door is navy, the others are cards. */
+.primary {
+  background: var(--primary);
+}
+
+.card {
+  background: var(--card);
+}
+
+@media print {
+  .surface {
+    display: none;
+  }
+}

@@ -165,6 +165,22 @@ function passLandingAfterLoads(page: Page): void {
   }
 }
 
+/** Waits for the page's animations that have an end (an arrival, a growth, a fade) to finish, so a size or a colour is read from the
+ *  page as it stays and not from a frame of its arrival (ticket 62, stage 3): a box in the middle of a move reads a fraction of a
+ *  pixel short. An animation that never ends is left running. */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) =>
+          Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Number.POSITIVE_INFINITY),
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  )
+}
+
 export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
   /** Only the opening page's own suite sets this to true. Every other suite starts past the opening page. */
   landing: [false, { option: true }],
@@ -359,6 +375,7 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
               await page.setViewportSize({ width: condition.width, height: condition.height })
               if (condition.text200) await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
               const where = `${condition.width}x${condition.height}${condition.text200 ? ' at 200% text' : ''}`
+              await settle(page)
               problems.push(...(await run(`${label} at ${where}`, false)))
               await page.evaluate((size) => (document.documentElement.style.fontSize = size), font)
             }
@@ -369,6 +386,7 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
                 sheet.replaceSync(css)
                 document.adoptedStyleSheets = [sheet]
               }, TEXT_SPACING_CSS)
+              await settle(page)
               problems.push(...(await run(`${label} at 360x740 with text spacing`, true)))
             }
           } finally {

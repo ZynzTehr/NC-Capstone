@@ -416,4 +416,37 @@ describe('the tokens as written', () => {
   test('T27 the signature token is the ring of the first short day: 330 ms, under the 900 ms limit (ticket 61, stage 3c)', () => {
     expect(time('--motion-signature')).toBe(330)
   })
+  test('T28 the shared language of the Polished direction: the times are in milliseconds, one curve for what arrives, and the halo is the focus colour (ticket 62, stage 3)', () => {
+    const times = [
+      '--motion-screen',
+      '--motion-lead',
+      '--motion-step',
+      '--motion-grow',
+      '--motion-control',
+      '--motion-halo',
+      '--motion-press',
+      '--motion-dialog',
+      '--motion-frame',
+      '--motion-foot',
+      '--motion-gap',
+      '--motion-into',
+    ].map(time)
+    expect(times).toEqual([220, 280, 240, 220, 160, 200, 90, 200, 260, 320, 60, 340])
+    // Nothing a person waits on is longer than half a second, and a door's growth is the 300 to 400 ms the owner asked for.
+    expect(Math.max(...times)).toBeLessThan(500)
+    expect(time('--motion-into')).toBeGreaterThanOrEqual(300)
+    expect(time('--motion-into')).toBeLessThanOrEqual(400)
+    expect(tokensCss).toMatch(/--motion-ease:\s*cubic-bezier\(0\.22, 1, 0\.36, 1\);/)
+    // The travel is small: a rise of 8 pixels, a step's 16 and a dialog's 6.
+    expect(tokensCss).toMatch(/--motion-rise:\s*8px;/)
+    expect(tokensCss).toMatch(/--motion-travel:\s*16px;/)
+    expect(tokensCss).toMatch(/--motion-dialog-rise:\s*6px;/)
+  })
+  test('T29 the halo round a field is the focus colour at 13 percent, not a colour of its own; the ring beside it is as it was', () => {
+    expect(tokensCss).toMatch(/--halo:\s*color-mix\(in srgb, var\(--focus\) 13%, transparent\);/)
+    // The halo is decoration beside the outline, never in place of it: the ring's own colour keeps 3 to 1 against a field and the page.
+    expect(contrast(token('--focus'), token('--field'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--focus'), token('--paper'))).toBeGreaterThanOrEqual(3)
+    expect(baseCss).toMatch(/:focus-visible\s*\{[^}]*outline:\s*var\(--focus-outer\) solid var\(--focus\)/)
+  })
 })

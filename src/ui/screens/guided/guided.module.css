@@ -583,3 +583,58 @@ button.add {
   color: var(--muted-ink);
   font-size: var(--text-label);
 }
+
+/* The guided start's own motion (ticket 62, stage 3). The step slides in from the side the person travelled from (moves.ts). The
+   bar's fill eases and Back and Next answer the hand; an error summary fades in at once, with no travel and no delay. Light fades
+   the summary and leaves the rest as it was. */
+@keyframes summary-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .segment {
+    transition:
+      background-color var(--motion-step) var(--motion-ease),
+      border-color var(--motion-step) var(--motion-ease);
+  }
+
+  :root[data-motion='full'] .back {
+    transition:
+      background-color var(--motion-control) var(--motion-ease),
+      transform var(--motion-press) var(--motion-ease);
+  }
+
+  :root[data-motion='full'] .back:not(:disabled):active {
+    transform: scale(0.985);
+  }
+
+  :root[data-motion='full'] .next {
+    transition:
+      background-color var(--motion-control) var(--motion-ease),
+      border-color var(--motion-control) var(--motion-ease),
+      box-shadow var(--motion-control) var(--motion-ease),
+      transform var(--motion-press) var(--motion-ease);
+  }
+
+  :root[data-motion='full'] .next:not(:disabled):active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  :root[data-motion='full'] output.summary:not(:empty) {
+    animation: summary-fade var(--motion-base) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='light'] output.summary:not(:empty) {
+    animation: summary-fade var(--motion-fast) var(--motion-ease-state) backwards;
+  }
+
+  :root[data-motion='light'] .back,
+  :root[data-motion='light'] .next {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease-state),
+      border-color var(--motion-fast) var(--motion-ease-state);
+  }
+}

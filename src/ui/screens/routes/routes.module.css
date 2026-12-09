@@ -65,17 +65,22 @@
   }
 }
 
-/* The door lifts a little under a pointer that hovers, at Full only, and only when the device has not asked for less motion
-   (ticket 62). Light and Still leave it still. */
+/* The door answers the hand at Full, where the device can hover and has not asked for less motion (ticket 62): it lifts under a
+   pointer on the shared curve and presses down like a key when it is pressed. Light and Still leave it still. */
 @media screen and (hover: hover) and (prefers-reduced-motion: no-preference) {
   :root[data-motion='full'] .door {
     transition:
-      transform 0.15s,
-      box-shadow 0.15s;
+      transform var(--motion-dialog) var(--motion-ease),
+      box-shadow var(--motion-dialog) var(--motion-ease);
   }
 
   :root[data-motion='full'] .door:hover {
     transform: translate(-2px, -2px);
     box-shadow: 8px 8px 0 var(--ink);
+  }
+
+  :root[data-motion='full'] .door:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 var(--ink);
   }
 }

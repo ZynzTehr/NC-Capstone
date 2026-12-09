@@ -760,6 +760,9 @@ test.describe('the hints and the probe leave nothing behind (stage 2)', () => {
 /** Axe over the open dialog, the 44 by 44 targets, one live status line, no sideways scroll and no two controls with one
  *  name. */
 async function dialogIsSound(page: Page, where: string): Promise<void> {
+  // The dialog opens with a 200 ms fade and rise at Full (ticket 62, stage 3). Axe reads the colours of a dialog that has settled, as a
+  // person does: it waits for the opening to end first.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
   const axe = await new AxeBuilder({ page }).include('dialog[open]').withTags(TAGS).analyze()
   expect(
     axe.violations.map((violation) => `${violation.id}: ${violation.help}`),

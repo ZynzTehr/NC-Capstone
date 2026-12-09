@@ -71,3 +71,34 @@
 * + .plain {
   margin-top: var(--space-3);
 }
+
+/* A button answers the hand (ticket 62, stage 3, the Polished direction): its colour eases, and a primary button sinks 2 pixels into
+   its own edge while it is held. Light eases the colour alone, and Still changes at once. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .primary {
+    transition:
+      background-color var(--motion-control) var(--motion-ease),
+      border-color var(--motion-control) var(--motion-ease),
+      box-shadow var(--motion-control) var(--motion-ease),
+      transform var(--motion-press) var(--motion-ease);
+  }
+
+  :root[data-motion='full'] .primary:not(:disabled):active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  :root[data-motion='full'] .choice {
+    transition:
+      background-color var(--motion-control) var(--motion-ease),
+      border-color var(--motion-control) var(--motion-ease),
+      color var(--motion-control) var(--motion-ease);
+  }
+
+  :root[data-motion='light'] .primary,
+  :root[data-motion='light'] .choice {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease-state),
+      border-color var(--motion-fast) var(--motion-ease-state);
+  }
+}

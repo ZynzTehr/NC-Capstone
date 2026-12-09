@@ -143,4 +143,27 @@
   /* The one drawn moment, the pencil ring of the first short day: it starts when its day has faded in, so it is short enough to end
      within 900 ms of the screen showing even for a first short day on the 31st (570 + 330). */
   --motion-signature: 330ms;
+  /* The shared language of the Polished direction (ticket 62, stage 3; the owner's pick of 2026-12-08). One strong ease-out for a
+     thing that arrives and a plainer one for a state that changes; the times of a screen, a step, a panel, a control, a press and a
+     dialog; and the travel: a small rise, the side step of a guided step and the rise of a dialog. Light uses --motion-fast alone. */
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-state: ease-out;
+  --motion-screen: 220ms;
+  --motion-lead: 280ms;
+  --motion-step: 240ms;
+  --motion-grow: 220ms;
+  --motion-control: 160ms;
+  --motion-halo: 200ms;
+  --motion-press: 90ms;
+  --motion-dialog: 200ms;
+  --motion-frame: 260ms;
+  --motion-foot: 320ms;
+  --motion-gap: 60ms;
+  --motion-into: 340ms;
+  --motion-rise: 8px;
+  --motion-travel: 16px;
+  --motion-dialog-rise: 6px;
+  /* The soft halo that eases in round a field that has focus. It is the focus colour at 13 percent: decoration beside the
+     focus ring, which stays as it was and is never delayed. */
+  --halo: color-mix(in srgb, var(--focus) 13%, transparent);
 }
