@@ -89,6 +89,19 @@
 
 /* The plan question: three first lines at one level, each with a muted line under it. Day 1's lead line has the weight of
    a field's label, as "When does this plan end?" and the tick's first sentence do. */
+/* The welcome's two lines end with a thin rule, so the reading part is set apart from the first question (the owner,
+   2026-12-08). A border, not an underline, so nothing looks like a link; the plan's own margin is the space under it. */
+.welcomeIntro {
+  /* Room under the step's heading, which has no margin of its own (the owner, 2026-12-08: heading, words, rule, question). */
+  margin-top: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--edge) solid var(--rule);
+}
+
+.welcomeIntro > p:last-child {
+  margin-bottom: 0;
+}
+
 .plan {
   margin-top: var(--space-5);
 }

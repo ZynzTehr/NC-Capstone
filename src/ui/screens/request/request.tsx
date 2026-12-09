@@ -56,6 +56,7 @@ import { helpAttr } from '../../wren/targets'
 const ANSWER_ORDER: TimingStatus[] = ['drafted', 'asked', 'agreedInFull', 'agreedInPart', 'refused', 'noAnswer']
 const SHAPE_ORDER: RequestShape[] = ['split', 'moveAll']
 const ROLE_ID = 'req:role'
+const STATUS_ID = 'req:status'
 const WORDING_ID = 'req:wording'
 const ANSWER_ID = 'req:answer'
 const AGREED_PREFIX = 'req:agreed:'
@@ -272,13 +273,16 @@ function RequestForm(props: FormProps): ReactElement {
       }
       latest = result.session
     }
-    const next = startingDraft(latest, costId, { draft, session })
+    // The choices of the removed request leave the screen with it: the form starts again as it does for a cost with none. The
+    // person's own words are theirs and the removed request never held them, so they stay.
+    const next = { ...startingDraft(latest, costId, null), wording: draft.wording }
     setDraft(next)
     holder.write(costId, { draft: next, session: latest })
     setErrors(new Map())
     setSummary('')
     setStatus(timingRequestWords.removed)
-    pendingFocus.current = ROLE_ID
+    // Focus goes to the message, which brings it into view where the person pressed.
+    pendingFocus.current = STATUS_ID
   }
 
   const wordingText = wordingOf(draft, original, proposed, template.wording)
@@ -419,7 +423,9 @@ function RequestForm(props: FormProps): ReactElement {
         ) : null}
       </Section>
 
-      <output className={styles.status}>{summary === '' ? status : summary}</output>
+      <output id={STATUS_ID} tabIndex={-1} className={styles.status}>
+        {summary === '' ? status : summary}
+      </output>
       <button type="button" className={`${controls.plain} ${styles.stacked}`} onClick={() => send('save')}>
         {timingRequestWords.save}
       </button>

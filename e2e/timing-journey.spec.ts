@@ -29,6 +29,10 @@ const E7_LINE = 'End of plan, Day 14, Mon Dec 14: $23. First short day: none ins
 const E8_LINE = E1_ORIGINAL
 const H1_TEXT =
   'Hello. I am asking about the $60 I planned to pay on Sat Dec 5, 2026. Could I pay $23 on Sat Dec 5, 2026 and the remaining $37 on Tue Dec 15, 2026? The total stays the same. Thank you.'
+const ANSWER_HINT =
+  'Until they answer, your plan keeps the original terms. An agreed change still leaves the money owed.'
+const SHEET_CLOSING =
+  'Nothing changes until someone agrees. When they answer, open this request on the website and choose their answer.'
 const AFTER_PRINT = 'If nothing printed, your work is still here.'
 const KEPT = 'The original terms stay in place and my work is kept. Help is not guaranteed.'
 const AGREED_TERMS = 'These terms were agreed. Choose another answer to change them.'
@@ -159,7 +163,7 @@ async function reachK2(page: Page): Promise<void> {
   await typeSplit37(page)
   await chooseAnswer(page, 'I asked and have no answer yet')
   await saveWithoutPrinting(page)
-  await chooseAnswer(page, 'They agreed to part of it')
+  await chooseAnswer(page, 'They agreed to something different')
   await typeAgreedSplit(page, '40')
 }
 
@@ -191,10 +195,19 @@ test('J1 the first request, from the money picture to an agreement', async ({ pa
   await expect(page.getByText(E1_PROPOSED, { exact: true })).toBeVisible()
   await expect(page.getByText(ZERO_IF_AGREED, { exact: true })).toBeVisible()
   await expect(wording(page)).toHaveValue(H1_TEXT)
+  // Review-24 F6: the hint under the answers and the answer that is not the one asked for.
+  await expect(page.getByText(ANSWER_HINT, { exact: true })).toBeVisible()
+  await expect(
+    answers(page).getByRole('radio', { name: 'They agreed to something different', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('They agreed to part of it', { exact: true })).toHaveCount(0)
 
   await press(page, 'Print my request')
   await expect(heading(page, 'My request')).toBeFocused()
   await expect(page).toHaveTitle(`Sheet preview - ${name}`)
+  // Review-24 F4: the sheet's last line says how to bring the answer back, and its checklist uses the same answer.
+  await expect(page.getByText(SHEET_CLOSING, { exact: true })).toBeVisible()
+  await expect(page.getByText('They agreed to something different', { exact: true })).toBeVisible()
   await expect(page.locator('main').getByText('[DRAFTED]', { exact: true })).toBeVisible()
   await press(page, 'Print this sheet')
   expect(await printCalls(page)).toBe(1)
@@ -209,9 +222,9 @@ test('J1 the first request, from the money picture to an agreement', async ({ pa
 
   await chooseAnswer(page, 'I asked and have no answer yet')
   await saveWithoutPrinting(page)
-  await expect(page.getByText('Status: [PENDING]', { exact: true })).toBeVisible()
+  await expect(page.getByText('Status: [WAITING FOR AN ANSWER]', { exact: true })).toBeVisible()
   await backToPicture(page)
-  await expect(page.getByText(`${FAMILY} [PENDING]`, { exact: true })).toBeVisible()
+  await expect(page.getByText(`${FAMILY} [WAITING FOR AN ANSWER]`, { exact: true })).toBeVisible()
   await expect(
     page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
   ).toContainText(`${MINUS}$37 short`)
@@ -245,7 +258,7 @@ test('J2 an agreement in part with the PRD figures', async ({ page, a11y }) => {
   await typeSplit37(page)
   await chooseAnswer(page, 'I asked and have no answer yet')
   await saveWithoutPrinting(page)
-  await chooseAnswer(page, 'They agreed to part of it')
+  await chooseAnswer(page, 'They agreed to something different')
   await typeAgreedSplit(page, '40')
   await saveWithoutPrinting(page)
   await backToPicture(page)
@@ -259,7 +272,7 @@ test('J2 an agreement in part with the PRD figures', async ({ page, a11y }) => {
       exact: true,
     }),
   ).toBeVisible()
-  await expect(page.getByText(`${FAMILY} [AGREED IN PART]`, { exact: true })).toBeVisible()
+  await expect(page.getByText(`${FAMILY} [AGREED TO SOMETHING DIFFERENT]`, { exact: true })).toBeVisible()
   await expect(page.getByText(ZERO_IN_EFFECT, { exact: true })).toHaveCount(0)
 
   await openRequest(page, FAMILY)
@@ -570,7 +583,7 @@ test('J14 My week sheet offers the Requests box and prints the request lines', a
   const section = page.locator('section[aria-labelledby="sheet-requests"]')
   await expect(section).toContainText('$60 on Day 5, Sat Dec 5')
   await expect(section).toContainText('$23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026')
-  await expect(section).toContainText('[PENDING]')
+  await expect(section).toContainText('[WAITING FOR AN ANSWER]')
   await expect(section).toContainText(E1_ORIGINAL)
   await expect(section).toContainText(E1_PROPOSED)
   await expect(section).toContainText(ZERO_IF_AGREED)
@@ -636,7 +649,7 @@ test('J16 every field is private and the names are the closed list', async ({ pa
     'I have not asked yet',
     'I asked and have no answer yet',
     'They agreed to what I asked',
-    'They agreed to part of it',
+    'They agreed to something different',
     'They said no',
     'I have stopped waiting for an answer',
     'They agreed to part now and the rest on a later day',
@@ -703,14 +716,15 @@ test('J20 the suggested wording and a removed request', async ({ page, a11y }) =
     page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }),
   ).not.toBeChecked()
   await expect(answers(page).getByRole('radio', { name: 'I have not asked yet', exact: true })).toBeChecked()
-  await expect(roleRadio(page, 'A family member')).toBeChecked()
-  await expect(roleRadio(page, 'A family member')).toBeFocused()
+  // The choices of the removed request leave the screen with it, and focus goes to the message (review-24 F5, row PF4a).
+  await expect(roleRadio(page, 'A family member')).not.toBeChecked()
+  await expect(summary(page)).toBeFocused()
 })
 
 test('J21 the agreed part has its own errors, and a change of answer clears them', async ({ page, a11y }) => {
   a11y.notApplicable('checked by A1 to A7')
   await openDanaRequest(page)
-  await chooseAnswer(page, 'They agreed to part of it')
+  await chooseAnswer(page, 'They agreed to something different')
   await press(page, 'Save without printing')
   const shape = page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true })
   await expect(page.getByText('Choose how I would pay.', { exact: true })).toBeVisible()
@@ -718,7 +732,7 @@ test('J21 the agreed part has its own errors, and a change of answer clears them
   await expect(shape).toBeFocused()
   await chooseAnswer(page, 'They said no')
   await expect(page.getByText('Choose what they agreed to.', { exact: true })).toHaveCount(0)
-  await chooseAnswer(page, 'They agreed to part of it')
+  await chooseAnswer(page, 'They agreed to something different')
   await expect(page.getByText('Choose what they agreed to.', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Choose how I would pay.', { exact: true })).toBeVisible()
 })
@@ -794,7 +808,7 @@ test('K2 Tab walks the request screen with every control open', async ({ page, a
     'Date I can pay',
     'My request, in my own words',
     'Print my request',
-    'They agreed to part of it',
+    'They agreed to something different',
     'They agreed to part now and the rest on a later day',
     'Amount in dollars',
     'Day they agreed to for the rest',
@@ -898,7 +912,7 @@ async function previewPdf(page: Page, path: string) {
   return writePdf(page, `artifacts/timing-journey/${path}`)
 }
 
-test('P1 the request sheet prints on one page with its footer', async ({ page, a11y }) => {
+test('P1 the request sheet prints on at most two pages with its footer', async ({ page, a11y }) => {
   a11y.notApplicable('checked by A5')
   await openDanaRequest(page)
   await typeSplit37(page)

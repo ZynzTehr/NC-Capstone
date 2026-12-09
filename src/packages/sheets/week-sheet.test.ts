@@ -848,7 +848,7 @@ describe('weekSheet, requests (ticket 17)', () => {
       ['Original', '$60 on Day 5, Sat Dec 5'],
       ['Proposed', PROPOSED_37],
       ['In effect', '$60 on Day 5, Sat Dec 5 (not paid)'],
-      ['Status', '[PENDING]'],
+      ['Status', '[WAITING FOR AN ANSWER]'],
       ['If nothing changes', E1_ORIGINAL],
       ['If this is agreed in full', E1_PROPOSED],
     ])
@@ -909,7 +909,7 @@ describe('weekSheet, requests (ticket 17)', () => {
       ['Proposed', PROPOSED_37],
       ['Agreed', '$40 on Day 5, Sat Dec 5; $20 on Tue Dec 15, 2026'],
       ['In effect', '$40 on Day 5, Sat Dec 5 (not paid); $20 on Tue Dec 15, 2026 (not paid)'],
-      ['Status', '[AGREED IN PART]'],
+      ['Status', '[AGREED TO SOMETHING DIFFERENT]'],
     ])
     expect(paragraphs(requests)).toEqual([timingRequestWords.weekClosing])
   })
@@ -954,7 +954,7 @@ describe('weekSheet, requests (ticket 17)', () => {
       number: '13',
       label: 'Request for line 12, Family contribution',
       value:
-        'Status: [PENDING]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)',
+        'Status: [WAITING FOR AN ANSWER]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)',
     })
     expect(found[13]?.label).toBe('Source versions')
     expect(found[14]?.label).toBe('Check')
@@ -990,7 +990,7 @@ describe('weekSheet, requests (ticket 17)', () => {
   test('W10 the copy-by-hand text carries the request line before the source versions', () => {
     const text = toPlainText(build(danaAsked37Session, WITH))
     const line =
-      '13. Request for line 12, Family contribution: Status: [PENDING]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)'
+      '13. Request for line 12, Family contribution: Status: [WAITING FOR AN ANSWER]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)'
     expect(text).toContain(line)
     expect(text.indexOf(line)).toBeLessThan(text.indexOf('Source versions'))
   })

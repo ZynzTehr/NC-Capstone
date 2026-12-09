@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import guidedCss from '../screens/guided/guided.module.css?raw'
 import fieldErrorCss from '../parts/field-error.module.css?raw'
 import optionCss from '../parts/option-row.module.css?raw'
+import sheetViewCss from '../parts/sheet-view.module.css?raw'
 import controlsCss from '../parts/controls.module.css?raw'
 import assetsCardCss from '../screens/enter/assets-card.module.css?raw'
 import calendarCss from '../screens/money/calendar.module.css?raw'
@@ -159,6 +160,15 @@ describe('the calendar marks of tickets 42 and 43', () => {
     expect(contrast(token('--ink'), token('--desk'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('--focus'), token('--desk'))).toBeGreaterThanOrEqual(3)
     expect(tokensCss).toMatch(/--shadow-sheet: [^;]*;/)
+  })
+  test('T26b the shade at the edge of a wide part of the sheet preview is the control edge, 3 to 1 or more against the paper, and no colour is mixed in the stylesheet', () => {
+    expect(contrast(token('--control-edge'), token('--sheet-fill'))).toBeGreaterThanOrEqual(3)
+    expect(sheetViewCss).toMatch(/linear-gradient\(to right, var\(--control-edge\), transparent\)/)
+    expect(sheetViewCss).toMatch(/linear-gradient\(to left, var\(--control-edge\), transparent\)/)
+    expect(sheetViewCss).not.toContain('color-mix')
+    const shade = /@media screen \{\s*\.scroller \{[^}]*\}/.exec(sheetViewCss)?.[0] ?? ''
+    expect(shade).toContain('var(--sheet-fill)')
+    expect(shade).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/)
   })
   test('T15 the pencil ring of a later stage is at least 3 to 1 against a day, the page and a short day', () => {
     for (const surface of ['--card', '--paper', '--hatch-fill']) {

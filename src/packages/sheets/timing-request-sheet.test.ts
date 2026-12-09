@@ -1,5 +1,5 @@
 // src/packages/sheets/timing-request-sheet.test.ts
-// Unit suite timing-request-sheet: rows H1 to H16, R1 to R13 and C9 of ticket 17. Expected values are literals from the
+// Unit suite timing-request-sheet: rows H1 to H16, R1 to R14 and C9 of ticket 17. Expected values are literals from the
 // PRD's Dana table or sums worked in the ticket's rows from their own inputs.
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../content/banned-phrases'
@@ -21,6 +21,8 @@ import {
   danaPartAgreed20Session,
   danaRefused37Session,
   emptySession,
+  timingAnswerWords,
+  timingStatusWords,
   type Amount,
   type Command,
   type Installment,
@@ -271,7 +273,7 @@ describe('the request sheet', () => {
       ['Who I am asking', 'A family member', null],
       ['Original', '$60 on Sat Dec 5, 2026', null],
       ['What I am asking for', '$23 on Sat Dec 5, 2026; $37 on Tue Dec 15, 2026', null],
-      ['Status', 'PENDING', null],
+      ['Status', 'WAITING FOR AN ANSWER', null],
       ['In effect now', '$60 on Sat Dec 5, 2026 (not paid)', null],
     ])
     expect(rows[3]?.cell.kind).toBe('tag')
@@ -327,12 +329,12 @@ describe('the request sheet', () => {
     expect(answer.blocks).toEqual([
       {
         kind: 'checklist',
-        items: ['They agreed to what I asked', 'They agreed to part of it', 'They said no', 'No answer yet'],
+        items: ['They agreed to what I asked', 'They agreed to something different', 'They said no', 'No answer yet'],
       },
       { kind: 'writeIn', label: 'What was agreed, in my words', lines: 2 },
       {
         kind: 'paragraph',
-        text: 'Nothing changes until someone agrees. To update the plan, record the answer on the website.',
+        text: 'Nothing changes until someone agrees. When they answer, open this request on the website and choose their answer.',
       },
     ])
   })
@@ -348,7 +350,7 @@ describe('the request sheet', () => {
   })
   test('R9 agreed in part', () => {
     const rows = fieldRows(section(sheetOf(danaPartAgreed20Session), 'payment').blocks[0])
-    expect(cellText(rows[3])).toBe('AGREED IN PART')
+    expect(cellText(rows[3])).toBe('AGREED TO SOMETHING DIFFERENT')
     expect(cellText(rows[2])).toBe('$23 on Sat Dec 5, 2026; $37 on Tue Dec 15, 2026')
     expect(cellText(rows[4])).toBe('$40 on Sat Dec 5, 2026 (not paid); $20 on Tue Dec 15, 2026 (not paid)')
   })
@@ -375,6 +377,17 @@ describe('the request sheet', () => {
       for (const text of [...allTexts(model), model.title, JSON.stringify(model.footer)]) {
         expect(text).not.toMatch(/Day \d/)
       }
+    }
+  })
+  test('R14 the changed tags and answer are not banned and say nothing about part or pending', () => {
+    for (const text of [
+      timingStatusWords.asked,
+      timingStatusWords.agreedInPart,
+      timingAnswerWords.asked,
+      timingAnswerWords.agreedInPart,
+    ]) {
+      expect(findBannedPhrases(text), text).toEqual([])
+      expect(text, text).not.toMatch(/\bpart of it\b|\bpending\b|\bin part\b/i)
     }
   })
   test('C9 a stale view puts its warning first, a fresh view does not', () => {

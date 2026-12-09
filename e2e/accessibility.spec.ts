@@ -216,13 +216,14 @@ const STATUS_WORDS = [
   'DRAFTED',
   'ASKED',
   'PENDING',
+  'WAITING FOR AN ANSWER',
   'OFFERED',
   'ACCEPTED',
   'CONFIRMED',
   'REFUSED',
   'NO ANSWER',
   'AGREED IN FULL',
-  'AGREED IN PART',
+  'AGREED TO SOMETHING DIFFERENT',
 ]
 
 async function expectPrintClean(page: Page): Promise<string> {

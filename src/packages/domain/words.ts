@@ -407,9 +407,9 @@ export function describeHowLong(
 /** The word in the brackets of a request's status tag. The screen, the money picture and the sheets all use it. */
 export const timingStatusWords: Record<TimingStatus, string> = {
   drafted: 'DRAFTED',
-  asked: 'PENDING',
+  asked: 'WAITING FOR AN ANSWER',
   agreedInFull: 'AGREED IN FULL',
-  agreedInPart: 'AGREED IN PART',
+  agreedInPart: 'AGREED TO SOMETHING DIFFERENT',
   refused: 'REFUSED',
   noAnswer: 'NO ANSWER',
 }
@@ -418,7 +418,7 @@ export const timingAnswerWords: Record<TimingStatus, string> = {
   drafted: 'I have not asked yet',
   asked: 'I asked and have no answer yet',
   agreedInFull: 'They agreed to what I asked',
-  agreedInPart: 'They agreed to part of it',
+  agreedInPart: 'They agreed to something different',
   refused: 'They said no',
   noAnswer: 'I have stopped waiting for an answer',
 }

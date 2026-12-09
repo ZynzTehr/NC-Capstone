@@ -25,6 +25,16 @@ const WEEKDAYS = [
   ['Sat', 'Saturday', 'S'],
 ] as const
 
+/** How much of a phone card a figure needs, in em, at about 0.62 em a character and 0.32 em for a comma (with a margin over the
+ *  system font's digits). A figure of three digits or less keeps the mockup's 13 pixels; a longer one is set smaller to stay
+ *  inside its card, down to the size of an earlier build, never below. Only a phone's cards use these classes. */
+function figureSize(figure: string): string {
+  const commas = figure.split(',').length - 1
+  const em = (figure.length - commas) * 0.62 + commas * 0.32
+  if (em <= 3.1) return ''
+  return (em <= 3.5 ? styles.figureMid : styles.figureLong) ?? ''
+}
+
 /** The marks of the key that Wren points at (ticket 58). */
 const KEY_HELP: Partial<Record<KeyMark, TargetId>> = {
   short: 'picture-key-short',
@@ -180,7 +190,7 @@ function CellBody(props: { cell: GridCell; dayNumber: string | null; monthPrefix
         <span className={styles.middle} data-cell-middle="">
           {cell.firstShort ? <Ring /> : null}
           <span data-fit="">
-            <DaggerFigure money={money} className={styles.figureText} />
+            <DaggerFigure money={money} className={`${styles.figureText} ${figureSize(money.figure)}`} />
           </span>
           {short ? (
             <span className={styles.word} data-fit="">
@@ -456,6 +466,7 @@ export function Calendar(props: {
                         <button
                           type="button"
                           className={styles.button}
+                          data-date={cell.date}
                           ref={(element) => {
                             if (element === null) refs.current.delete(cell.date)
                             else refs.current.set(cell.date, element)

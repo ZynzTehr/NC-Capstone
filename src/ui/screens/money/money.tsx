@@ -224,6 +224,10 @@ function Days(props: {
   const showList = asList || !fits
   const howHeading = useRef<HTMLHeadingElement>(null)
   const backToHeading = useRef(false)
+  // How many times a day has been chosen, and how many of those choices have been brought into view. A choice is a change of
+  // state even when it is the day already chosen, so each one is seen once and none is left over for a later render.
+  const [chose, setChose] = useState(0)
+  const brought = useRef(0)
 
   useEffect(() => {
     if (focusLine.current && !fits) {
@@ -232,11 +236,34 @@ function Days(props: {
     }
   })
 
-  // After the way back, focus goes to the heading that replaced the day's panel.
+  // Where the panel is not beside the calendar (under 64em), the chosen day's panel is a screen below it, after the week sheet
+  // button and Assets. Choosing a day brings the panel up and puts focus on its heading, so the choice shows. The panel's own
+  // "Back to how long it lasts" is the way back. From 64em the panel is beside the grid and nothing moves (review of 2026-12-08, F-02).
+  useEffect(() => {
+    if (chose === brought.current) return
+    brought.current = chose
+    if (panel === null) return
+    if (matchMedia('(min-width: 64em)').matches) return
+    const heading = document.getElementById('money-day-heading')
+    heading?.closest('section')?.scrollIntoView({ block: 'start' })
+    heading?.focus({ preventScroll: true })
+  })
+
+  // After the way back, focus goes to the heading that replaced the day's panel. Where that heading is a screen below the grid
+  // (under 64em) focus goes to the day's own button in the grid instead, which brings the calendar back into view; the area
+  // still shows How long it lasts, so the label stays true (review of 2026-12-08, finding 1 of round 2).
+  const backToDay = useRef<string | null>(null)
   useEffect(() => {
     if (backToHeading.current && panel === null) {
       backToHeading.current = false
-      howHeading.current?.focus()
+      const date = backToDay.current
+      backToDay.current = null
+      const button =
+        date === null || showList
+          ? null
+          : document.querySelector<HTMLButtonElement>(`table[data-month-grid] button[data-date="${date}"]`)
+      if (button === null) howHeading.current?.focus()
+      else button.focus()
     }
   })
 
@@ -246,7 +273,7 @@ function Days(props: {
         <>
           {lead}
           {calendar}
-          <div className={styles.sheetRow}>
+          <div className={`${styles.sheetRow} screen-only`}>
             <button
               type="button"
               className={controls.primary}
@@ -290,7 +317,7 @@ function Days(props: {
         {fits ? (
           <button
             type="button"
-            className={controls.plain}
+            className={`${controls.plain} screen-only`}
             {...helpAttr('picture-list-toggle')}
             onClick={() => setAsList(!asList)}
           >
@@ -299,14 +326,17 @@ function Days(props: {
         ) : null}
       </div>
       {fits ? null : (
-        <p ref={doesNotFit} tabIndex={-1}>
+        <p ref={doesNotFit} tabIndex={-1} className="screen-only">
           {DOES_NOT_FIT}
         </p>
       )}
       <Calendar
         picture={picture}
         selected={panel?.date ?? null}
-        onSelect={setSelected}
+        onSelect={(date) => {
+          setChose((count) => count + 1)
+          setSelected(date)
+        }}
         onClear={() => setSelected(null)}
         onFit={onFit}
         hidden={showList}
@@ -351,6 +381,7 @@ function Days(props: {
       onChangePay={() => navigate('enter', { editCost: PAY_NAMED })}
       onBack={() => {
         backToHeading.current = true
+        backToDay.current = matchMedia('(min-width: 64em)').matches ? null : selected
         setSelected(null)
       }}
     />,
@@ -433,14 +464,14 @@ export function Money(): ReactElement | null {
             {card === null ? null : <CodeCardView card={card} />}
 
             <div data-picture-actions="">
-              <section aria-labelledby="money-next" className={styles.next}>
+              <section aria-labelledby="money-next" className={`${styles.next} screen-only`}>
                 <div>
                   <h2 id="money-next" className={styles.nextHeading}>
                     Next step
                   </h2>
                   <p className={styles.nextLine}>Official ways to apply for food assistance. No money questions.</p>
                 </div>
-                <div className={styles.nextButtons}>
+                <div className={`${styles.nextButtons} screen-only`}>
                   <button
                     type="button"
                     className={controls.choice}
@@ -451,7 +482,7 @@ export function Money(): ReactElement | null {
                   </button>
                 </div>
               </section>
-              <div className={styles.linkRow}>
+              <div className={`${styles.linkRow} screen-only`}>
                 <button
                   type="button"
                   className={controls.plain}

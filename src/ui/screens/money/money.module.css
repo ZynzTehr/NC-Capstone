@@ -514,3 +514,20 @@
     margin-top: 0.625rem;
   }
 }
+
+/* On paper (review-12 F-08). Each Cash and card row is not cut across two pages: a row keeps its label, its figure and its
+   note together. The calendar's own rules are in calendar.module.css. */
+@media print {
+  .calendarHead {
+    break-after: avoid;
+  }
+
+  .dlRow,
+  .row {
+    break-inside: avoid;
+  }
+
+  .sectionHeading {
+    break-after: avoid;
+  }
+}

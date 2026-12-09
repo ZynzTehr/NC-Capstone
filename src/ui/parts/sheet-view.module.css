@@ -114,6 +114,21 @@
   overflow-x: auto;
 }
 
+/* On screen a part wider than the window shows that it scrolls: a shade at each edge that has more behind it. The two shades
+   are fixed to the box and the two covers in the paper's own colour move with the content, so a shade is hidden where the
+   content has come to that edge, and there is none at all where nothing scrolls. No words, no script; the region is still a
+   tab stop with a name. The shade is the control edge, 3 to 1 or more against the paper (row T26b). Paper has no scroll box and
+   no shade (print.css and the print rule below). */
+@media screen {
+  .scroller {
+    background:
+      linear-gradient(to right, var(--sheet-fill) 30%, transparent) 0 0 / 2rem 100% no-repeat local,
+      linear-gradient(to left, var(--sheet-fill) 30%, transparent) 100% 0 / 2rem 100% no-repeat local,
+      linear-gradient(to right, var(--control-edge), transparent) 0 0 / 0.75rem 100% no-repeat scroll,
+      linear-gradient(to left, var(--control-edge), transparent) 100% 0 / 0.75rem 100% no-repeat scroll;
+  }
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -474,6 +489,11 @@
 
   .breaks {
     break-inside: auto;
+  }
+
+  /* One way to apply: its name, its lines, its caution and its source stay on one page when they fit one. */
+  .way {
+    break-inside: avoid;
   }
 
   .row,

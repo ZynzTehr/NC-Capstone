@@ -313,12 +313,30 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
 
 /** The costs section holds the day-by-day table, which breaks between rows and repeats its header. So does the printed credit
  *  route's table of lines I am unsure of (ticket 57), so the report route's sheet fits two pages; its log never splits. The blank sheet
- *  also lets its return block break, to keep its page count. A filled return block is whole when it fits a page. */
-const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs', 'unsure']
+ *  also lets its return block break, to keep its page count. A filled return block is whole when it fits a page. The ways to apply
+ *  of a food route card are about a page long, so the section starts on page 1 and breaks between its ways (a way is whole when it
+ *  fits a page), and page 1 does not stand almost empty (review-12 F-10). */
+const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs', 'unsure', 'ways']
+
+/** The blocks of the ways to apply, one run for each way: a name on its own, then its lines, its caution and its source. A way is
+ *  kept on one page when it fits one. */
+function wayGroups(blocks: Block[]): Block[][] {
+  const groups: Block[][] = []
+  for (const block of blocks) {
+    const opensWay = block.kind === 'fields' && block.heading !== null && block.rows.length === 0
+    const last = groups.at(-1)
+    if (opensWay || last === undefined) groups.push([block])
+    else last.push(block)
+  }
+  return groups
+}
 
 function SectionView(props: { section: SheetSection; filled: boolean }): ReactElement {
   const { section } = props
   const headingId = `sheet-${section.id}`
+  const view = (block: Block, index: number): ReactElement => (
+    <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} filled={props.filled} />
+  )
   return (
     <section
       aria-labelledby={headingId}
@@ -328,9 +346,13 @@ function SectionView(props: { section: SheetSection; filled: boolean }): ReactEl
       <h2 id={headingId} className={styles.heading}>
         {section.heading}
       </h2>
-      {section.blocks.map((block, index) => (
-        <BlockView key={`${index}-${block.kind}`} block={block} heading={section.heading} filled={props.filled} />
-      ))}
+      {section.id === 'ways'
+        ? wayGroups(section.blocks).map((group, at) => (
+            <div key={at} data-sheet-way="" className={styles.way}>
+              {group.map(view)}
+            </div>
+          ))
+        : section.blocks.map(view)}
     </section>
   )
 }

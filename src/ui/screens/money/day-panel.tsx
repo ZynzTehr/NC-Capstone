@@ -103,7 +103,7 @@ function DayView(props: {
       <button type="button" className={`${controls.plain} ${styles.back}`} onClick={onBack}>
         {BACK_TO_HOW_LONG}
       </button>
-      <h2 id="money-day-heading" className={styles.heading} aria-label={panel.heading}>
+      <h2 id="money-day-heading" className={styles.heading} aria-label={panel.heading} tabIndex={-1}>
         {parts === null ? (
           panel.heading
         ) : (

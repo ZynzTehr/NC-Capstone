@@ -152,6 +152,13 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     timers.current = []
     frames.current = []
   }, [])
+  // Closes the panel and leaves focus where it is, as Escape does from anywhere on the page.
+  const closeQuiet = useCallback((): void => {
+    cancelAll()
+    setAsking(null)
+    setMood(null)
+    holder.setOpen(false)
+  }, [cancelAll, holder])
   // A pointing mood stays while its button is there; any other shows for a moment and goes back to listening.
   const showMood = useCallback(
     (next: Mood): void => {
@@ -245,12 +252,16 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
       const corner = dock.current
       return corner === null || corner.hidden ? null : corner.getBoundingClientRect()
     }
+    const covered = (at: HTMLElement, near: DOMRect): boolean => {
+      const box = at.getBoundingClientRect()
+      return !(box.left >= near.right || box.right <= near.left || box.top >= near.bottom || box.bottom <= near.top)
+    }
     const clear = (at: HTMLElement): void => {
       if (document.activeElement !== at) return
       const near = keepOut()
       if (near === null) return
       const box = at.getBoundingClientRect()
-      if (box.left >= near.right || box.right <= near.left || box.top >= near.bottom || box.bottom <= near.top) return
+      if (!covered(at, near)) return
       // A control as tall as the window above the dock or the panel has no room to clear it: it is left where the browser put it.
       if (box.height > near.top - 2 * DOCK_GAP) return
       scrollBy({ top: Math.min(box.bottom - near.top + DOCK_GAP, box.top), behavior: 'instant' })
@@ -273,7 +284,29 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
       pending = at
       clearTimeout(expire)
       expire = setTimeout(() => {
+        // Scrolling could not bring the control out from under the open panel (it is in a column that stays in view, or it is
+        // beside the panel): the panel closes and focus stays on the control, so the control is never hidden (WCAG 2.4.11).
+        const near = keepOut()
+        // Keyboard focus only: a control a pointer pressed was in sight to be pressed, and closing the panel under a click would take
+        // away the answer the person is reading (row SP11).
+        const stuck =
+          pending !== null &&
+          document.activeElement === pending &&
+          pending.matches(':focus-visible') &&
+          near !== null &&
+          covered(pending, near)
+        const kept = pending
         pending = null
+        if (stuck && kept !== null && document.querySelector('[data-wren="panel"]') !== null) {
+          // Only the panel is shut: an answer still on its way is not cancelled, and joins the log when it arrives.
+          holder.setOpen(false)
+          pending = kept
+          clearTimeout(expire)
+          expire = setTimeout(() => {
+            pending = null
+          }, 250)
+          settle()
+        }
       }, 250)
       settle()
     }
@@ -292,7 +325,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
       cancelAnimationFrame(waiting)
       clearTimeout(expire)
     }
-  }, [])
+  }, [holder])
 
   const open = useCallback((): void => {
     focusNext.current = 'heading'
@@ -335,6 +368,20 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
       document.removeEventListener('keydown', onKey, true)
     }
   }, [inside, spot, state.open, endSpot, close])
+
+  // Escape closes the open panel wherever focus is on the page, and focus stays where it was. Inside the panel its own handler closes
+  // it and gives focus to the dock; in a dialog of its own (Motion) Escape belongs to that dialog; a spotlight reads its own Escape.
+  useEffect(() => {
+    if (inside !== undefined || !state.open || spot !== null) return undefined
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const from = event.target instanceof Element ? event.target.closest('dialog') : null
+      if (from !== null || document.querySelector('dialog:modal') !== null) return
+      closeQuiet()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [inside, state.open, spot, closeQuiet])
 
   const answer = useCallback(
     (ask: string, reply: Reply, word: boolean): void => {
