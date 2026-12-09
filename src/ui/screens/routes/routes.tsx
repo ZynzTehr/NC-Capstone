@@ -28,7 +28,7 @@ export function Routes(): ReactElement {
                   // The card grows into the window as the screen changes (ticket 62, stage 3); a press while it runs does nothing.
                   if (growing()) return
                   const card = event.currentTarget.closest('li')
-                  if (card !== null) growInto(card, 'card')
+                  if (card !== null) growInto(card)
                   navigate('food', { place: choice.id, county: null })
                 }}
               >

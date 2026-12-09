@@ -1,7 +1,8 @@
 // e2e/motion-polished.spec.ts
 // Browser suite motion-polished: the rows of ticket 62, stage 3 (the Polished direction the owner picked on 2026-12-08, built on the
 // browser's own element.animate and no library), and the owner's growth: a door of Start and a card of the food chooser grow into the
-// window. Rows MB11, MB15, MB16, MB17, MB20 (the opening), MB10 (play under the policy) and the growth's own rows G1 to G8. The
+// window. Rows MB11, MB15, MB16, MB17, MB20 (the opening), MB10 (play under the policy) and the growth's own rows G1 to G10 (stage 3b:
+// the surface is a copy of the door's or card's own box, scaled up about its centre until it covers the window). The
 // default of every suite is reduced motion, which is Still, so a row about motion opts in with `reducedMotion: 'no-preference'` and
 // stubs a fast device, because the suite runs in parallel on a busy machine. The clock is 2026-12-01 09:00 and window.print is
 // stubbed. Run on the built `out/` folder, in Chromium and WebKit.
@@ -37,6 +38,7 @@ async function openStart(page: Page): Promise<void> {
 declare global {
   interface Window {
     grew?: Grew
+    sampled?: Promise<Sampled>
     figures?: { texts: Set<string>; moved: string[]; frames: number }
     costWatch?: { focusAt: number | null; growState: string }
     violations?: string[]
@@ -80,6 +82,7 @@ type Grew = {
   removedAt: number | null
   animations: { id: string; properties: string[]; duration: number; delay: number }[]
   firstTransform: string
+  lastTransform: string
   size: { width: number; height: number }
   hidden: boolean
   historyBefore: number
@@ -96,6 +99,7 @@ async function arm(page: Page): Promise<void> {
       removedAt: null as number | null,
       animations: [] as { id: string; properties: string[]; duration: number; delay: number }[],
       firstTransform: '',
+      lastTransform: '',
       size: { width: 0, height: 0 },
       hidden: false,
       historyBefore: history.length,
@@ -131,11 +135,12 @@ async function arm(page: Page): Promise<void> {
     new MutationObserver((records) => {
       for (const record of records) {
         for (const node of record.addedNodes) {
-          if (node instanceof HTMLElement && node.parentElement === document.body && node.childElementCount === 0) {
+          if (node instanceof Element && node.parentElement === document.body && node.childElementCount === 0) {
             surface = node
             seen.addedAt = performance.now()
             seen.hidden = node.getAttribute('aria-hidden') === 'true'
-            seen.size = { width: node.offsetWidth, height: node.offsetHeight }
+            const box = node.getBoundingClientRect()
+            seen.size = { width: box.width, height: box.height }
             const SKIP = new Set(['offset', 'easing', 'composite', 'computedOffset'])
             seen.animations = node.getAnimations().map((animation) => {
               const properties = new Set<string>()
@@ -143,8 +148,11 @@ async function arm(page: Page): Promise<void> {
                 for (const frame of animation.effect.getKeyframes()) {
                   for (const key of Object.keys(frame)) if (!SKIP.has(key)) properties.add(key)
                 }
-                const first = animation.effect.getKeyframes()[0]
-                if (animation.id === 'door-grow') seen.firstTransform = String(first?.['transform'] ?? '')
+                const frames = animation.effect.getKeyframes()
+                if (animation.id === 'door-grow') {
+                  seen.firstTransform = String(frames[0]?.['transform'] ?? '')
+                  seen.lastTransform = String(frames.at(-1)?.['transform'] ?? '')
+                }
               }
               return {
                 id: animation.id,
@@ -182,6 +190,168 @@ async function recordAnimations(page: Page): Promise<void> {
       requestAnimationFrame(look)
     }
     requestAnimationFrame(look)
+  })
+}
+
+/** True to within a pixel. */
+function near(a: number, b: number): void {
+  expect(Math.abs(a - b)).toBeLessThanOrEqual(1)
+}
+
+/** The first frame, the middle and the last frame of a growth, read by pausing it. */
+type Sampled = {
+  pressed: Look
+  first: Look
+  last: Look
+  middle: { edgeVisible: boolean }
+  /** At the instant the fade begins, and at the end of the growth: the window is inside the fill, with the border and the rounded
+   *  corners (both at their scaled size) out of sight. */
+  fadeCoversCorners: boolean
+  lastCoversCorners: boolean
+  hidden: boolean
+  text: string
+  animations: { id: string; properties: string[] }[]
+}
+type Look = {
+  rect: { left: number; top: number; right: number; bottom: number; width: number; height: number }
+  borderWidth: number
+  borderColor: string
+  radius: number[]
+  background: string
+  shadow: string
+  opacity: number
+}
+
+/** Presses with `press` and reads the pressed box and the surface it makes: the surface is paused at its first frame and read after
+ *  the browser has settled its hover, then moved to the middle and to the end of the growth, then cancelled. */
+async function sampleGrowth(page: Page, act: () => Promise<unknown>): Promise<Sampled> {
+  await page.evaluate(() => {
+    // `browser` is a name for the browser's own window here: the two helpers read it, which keeps them inside this function (they run in
+    // the page, and cannot be moved out to be shared).
+    const browser = window
+    const look = (element: Element): Look => {
+      const box = element.getBoundingClientRect()
+      const style = browser.getComputedStyle(element)
+      return {
+        rect: {
+          left: box.left,
+          top: box.top,
+          right: box.right,
+          bottom: box.bottom,
+          width: box.width,
+          height: box.height,
+        },
+        borderWidth: parseFloat(style.borderTopWidth),
+        borderColor: style.borderTopColor,
+        radius: [
+          style.borderTopLeftRadius,
+          style.borderTopRightRadius,
+          style.borderBottomRightRadius,
+          style.borderBottomLeftRadius,
+        ].map(parseFloat),
+        background: style.backgroundColor,
+        shadow: style.boxShadow,
+        opacity: Number(style.opacity),
+      }
+    }
+    const frame = (): Promise<void> =>
+      new Promise((done) => browser.requestAnimationFrame(() => browser.requestAnimationFrame(() => done())))
+    let pressed: Look | null = null
+    document.addEventListener(
+      'click',
+      (event) => {
+        const box = event.target instanceof Element ? event.target.closest('li') : null
+        if (box !== null) pressed = look(box)
+      },
+      true,
+    )
+    window.sampled = new Promise<Sampled>((done) => {
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (!(node instanceof Element) || node.parentElement !== document.body || node.childElementCount !== 0)
+              continue
+            void (async () => {
+              const animations = node.getAnimations()
+              for (const animation of animations) {
+                animation.pause()
+                animation.currentTime = 0
+              }
+              await frame()
+              const first = look(node)
+              const grow = animations.find((animation) => animation.id === 'door-grow')
+              const length = Number(grow?.effect?.getTiming().duration)
+              const fade = animations.find((animation) => animation.id === 'door-fade')
+              for (const animation of animations) animation.currentTime = length * 0.3
+              await frame()
+              const middle = look(node)
+              // The instant the fade begins: the edge must already be gone, or a rule of ink clings to the window's side as it fades.
+              for (const animation of animations) animation.currentTime = Number(fade?.effect?.getTiming().delay)
+              await frame()
+              const atFade = look(node)
+              for (const animation of animations) animation.currentTime = length
+              await frame()
+              const last = look(node)
+              const w = document.documentElement.clientWidth
+              const h = document.documentElement.clientHeight
+              // The window's four corners are inside the box's padding box with its rounded corners. The computed border and radius
+              // are the unscaled ones (a transform is not in a computed style), so they are scaled by how far the box has grown.
+              const coversCorners = (at: Look): boolean => {
+                const scale = at.rect.width / first.rect.width
+                const border = at.borderWidth * scale
+                const radius = (at.radius[0] ?? 0) * scale
+                const inner = Math.max(0, radius - border)
+                const left = at.rect.left + border
+                const right = at.rect.right - border
+                const top = at.rect.top + border
+                const bottom = at.rect.bottom - border
+                const corner = (x: number, y: number): boolean => {
+                  const cx = Math.min(Math.max(x, left + inner), right - inner)
+                  const cy = Math.min(Math.max(y, top + inner), bottom - inner)
+                  return x >= left && x <= right && y >= top && y <= bottom && Math.hypot(x - cx, y - cy) <= inner
+                }
+                return corner(0, 0) && corner(w, 0) && corner(0, h) && corner(w, h)
+              }
+              const properties = animations.map((animation) => {
+                const found = new Set<string>()
+                if (animation.effect instanceof KeyframeEffect) {
+                  for (const keyframe of animation.effect.getKeyframes()) {
+                    for (const key of Object.keys(keyframe)) {
+                      if (!['offset', 'easing', 'composite', 'computedOffset'].includes(key)) found.add(key)
+                    }
+                  }
+                }
+                return { id: animation.id, properties: [...found].toSorted() }
+              })
+              const result: Sampled = {
+                pressed: pressed ?? first,
+                first,
+                last,
+                middle: {
+                  edgeVisible:
+                    (middle.rect.left > 0 && middle.rect.left < w) ||
+                    (middle.rect.top > 0 && middle.rect.top < h) ||
+                    (middle.rect.right > 0 && middle.rect.right < w) ||
+                    (middle.rect.bottom > 0 && middle.rect.bottom < h),
+                },
+                fadeCoversCorners: coversCorners(atFade),
+                lastCoversCorners: coversCorners(last),
+                hidden: node.getAttribute('aria-hidden') === 'true',
+                text: node.textContent ?? '',
+                animations: properties,
+              }
+              for (const animation of animations) animation.cancel()
+              done(result)
+            })()
+          }
+        }
+      }).observe(document.body, { childList: true })
+    })
+  })
+  await act()
+  return page.evaluate(() => {
+    if (window.sampled === undefined) throw new Error('the growth was not armed')
+    return window.sampled
   })
 }
 
@@ -230,20 +400,27 @@ for (const size of SIZES) {
           await expect.poll(async () => (await grew(page)).removedAt, { timeout: 3000 }).not.toBeNull()
           return grew(page)
         })()
-        // The surface was made, hidden from assistive technology, as large as the window, and moved and scaled from the door's box.
+        // The surface was made, hidden from assistive technology, the size of the door's own box, and placed at that box by transform:
+        // its first frame is `translate(left, top)` at the scale of 1, and its last scale is more than the window needs.
         expect(seen.addedAt).not.toBeNull()
         expect(seen.hidden).toBe(true)
         const window = await page.evaluate(() => ({
           width: document.documentElement.clientWidth,
           height: document.documentElement.clientHeight,
         }))
-        expect(seen.size).toEqual(window)
-        const from = parts(seen.firstTransform)
         expect(seen.door).not.toBeNull()
+        expect(Math.abs(seen.size.width - (seen.door?.width ?? 0))).toBeLessThanOrEqual(1)
+        expect(Math.abs(seen.size.height - (seen.door?.height ?? 0))).toBeLessThanOrEqual(1)
+        const from = parts(seen.firstTransform)
         expect(from[0]).toBeCloseTo(seen.door?.left ?? -1, 1)
         expect(from[1]).toBeCloseTo(seen.door?.top ?? -1, 1)
-        expect(from[2]).toBeCloseTo((seen.door?.width ?? 0) / window.width, 3)
-        expect(from[3]).toBeCloseTo((seen.door?.height ?? 0) / window.height, 3)
+        expect(from[2]).toBeCloseTo(1, 2)
+        expect(from[3]).toBeCloseTo(1, 2)
+        const to = parts(seen.lastTransform)
+        expect(to[0]).toBeCloseTo(seen.door?.left ?? -1, 1)
+        expect(to[1]).toBeCloseTo(seen.door?.top ?? -1, 1)
+        expect((to[2] ?? 0) * (seen.door?.width ?? 0)).toBeGreaterThan(window.width)
+        expect((to[2] ?? 0) * (seen.door?.height ?? 0)).toBeGreaterThan(window.height)
         // Transform and opacity only, and gone within 450 ms.
         const ids = seen.animations.map((animation) => animation.id).toSorted()
         expect(ids).toEqual(['door-fade', 'door-grow'])
@@ -264,7 +441,7 @@ for (const size of SIZES) {
         expect(arrival?.delay).toBeGreaterThan(150)
         expect(await page.locator('main h1').evaluate((element) => element === document.activeElement)).toBe(true)
         // The surface is gone, and the mark with it.
-        expect(await page.evaluate(() => document.body.querySelectorAll(':scope > div:empty').length)).toBe(0)
+        expect(await page.evaluate(() => document.body.querySelectorAll(':scope > canvas').length)).toBe(0)
         await expect(page.locator('html')).not.toHaveAttribute('data-grow', /.*/u)
         expect(seen.historyBefore + 1).toBe(await page.evaluate(() => history.length))
       })
@@ -304,7 +481,7 @@ for (const size of SIZES) {
           frames.push({
             delays,
             mark: 'grow' in document.documentElement.dataset,
-            surface: document.body.querySelector(':scope > div:empty') !== null,
+            surface: document.body.querySelector(':scope > canvas') !== null,
           })
           if (performance.now() - started < 900) requestAnimationFrame(look)
         }
@@ -355,8 +532,112 @@ for (const size of SIZES) {
       await expect.poll(async () => (await grew(page)).addedAt).not.toBeNull()
       await chooseMotion(page, 'Still')
       await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
-      expect(await page.evaluate(() => document.body.querySelectorAll(':scope > div:empty').length)).toBe(0)
+      expect(await page.evaluate(() => document.body.querySelectorAll(':scope > canvas').length)).toBe(0)
     })
+
+    for (const target of [
+      { label: 'Work on my money', where: 'start' },
+      { label: 'Check my credit and identity', where: 'start' },
+      { label: 'California · CalFresh', where: 'routes' },
+      { label: 'Somewhere else', where: 'routes' },
+    ] as const) {
+      test(`G10 "${target.label}": the surface is a copy of the pressed box (rect, border, radius, colour, shadow) and ends covering the window`, async ({
+        page,
+        a11y,
+      }) => {
+        a11y.notApplicable('G10 reads the first and last frame of the growth')
+        if (target.where === 'routes') await openRoutes(page)
+        const button = page.getByRole('button', { name: target.label, exact: true })
+        // A person rests the pointer on a door before pressing it: the hover is settled when the press comes.
+        await button.hover()
+        await page.waitForTimeout(400)
+        const seen = await sampleGrowth(page, () => button.click())
+        const window = await page.evaluate(() => ({
+          width: document.documentElement.clientWidth,
+          height: document.documentElement.clientHeight,
+        }))
+        // First frame: the same box as the pressed element, within 1 pixel, with its border and its radius.
+        near(seen.first.rect.left, seen.pressed.rect.left)
+        near(seen.first.rect.top, seen.pressed.rect.top)
+        near(seen.first.rect.width, seen.pressed.rect.width)
+        near(seen.first.rect.height, seen.pressed.rect.height)
+        expect(seen.pressed.borderWidth).toBeGreaterThan(0)
+        near(seen.first.borderWidth, seen.pressed.borderWidth)
+        expect(seen.pressed.radius.every((one) => one > 0)).toBe(true)
+        seen.first.radius.forEach((one, index) => near(one, seen.pressed.radius[index] ?? -99))
+        // Its colour, its edge colour and its shadow are the element's own, from the same classes.
+        expect(seen.first.background).toBe(seen.pressed.background)
+        expect(seen.first.borderColor).toBe(seen.pressed.borderColor)
+        expect(seen.first.shadow).toBe(seen.pressed.shadow)
+        expect(seen.first.opacity).toBe(1)
+        // It is hidden from assistive technology and holds no text.
+        expect(seen.hidden).toBe(true)
+        expect(seen.text).toBe('')
+        // Last frame of the growth: it covers the window, past its own border and rounded corners.
+        expect(seen.last.rect.left).toBeLessThan(0)
+        expect(seen.last.rect.top).toBeLessThan(0)
+        expect(seen.last.rect.right).toBeGreaterThan(window.width)
+        expect(seen.last.rect.bottom).toBeGreaterThan(window.height)
+        expect(seen.lastCoversCorners).toBe(true)
+        // And it already did when the fade began, so the edge has left the screen before it fades and no rule of ink is left clinging
+        // to a side of the window.
+        expect(seen.fadeCoversCorners).toBe(true)
+        // Transform and opacity only.
+        for (const animation of seen.animations) {
+          expect(['opacity', 'transform'], animation.id).toEqual(expect.arrayContaining(animation.properties))
+        }
+        // At the middle of the growth the box has an edge on the screen (it is not a wash): its left or top edge is inside the window.
+        expect(seen.middle.edgeVisible).toBe(true)
+      })
+
+      test(`G11 "${target.label}": pressed and held, the copy shows the shadow of the pressed box and not the resting one`, async ({
+        page,
+        a11y,
+      }) => {
+        a11y.notApplicable('G11 reads the first frame of the growth')
+        if (target.where === 'routes') await openRoutes(page)
+        const button = page.getByRole('button', { name: target.label, exact: true })
+        await button.hover()
+        await page.waitForTimeout(400)
+        // A real press holds the button for a while: the box has pressed down (its shadow shrinks) by the time it is let go.
+        const seen = await sampleGrowth(page, async () => {
+          await page.mouse.down()
+          await page.waitForTimeout(350)
+          await page.mouse.up()
+        })
+        near(seen.first.rect.left, seen.pressed.rect.left)
+        near(seen.first.rect.top, seen.pressed.rect.top)
+        expect(seen.first.shadow).toBe(seen.pressed.shadow)
+      })
+
+      test(`G12 "${target.label}": a second press on the copy does not change its shadow`, async ({ page, a11y }) => {
+        a11y.notApplicable('G12 reads the shadow of the copy through a double press')
+        if (target.where === 'routes') await openRoutes(page)
+        const button = page.getByRole('button', { name: target.label, exact: true })
+        await button.hover()
+        await page.waitForTimeout(400)
+        const at = await button.boundingBox()
+        expect(at).not.toBeNull()
+        const x = (at?.x ?? 0) + (at?.width ?? 0) / 2
+        const y = (at?.y ?? 0) + (at?.height ?? 0) / 2
+        const shadow = (): Promise<string | null> =>
+          page.evaluate(() => {
+            const copy = document.body.querySelector(':scope > canvas')
+            return copy === null ? null : getComputedStyle(copy).boxShadow
+          })
+        await button.click()
+        // The pointer is over the copy now: it moves a little so the browser settles its hover, then presses and lets go.
+        await page.mouse.move(x + 1, y)
+        const resting = await shadow()
+        await page.mouse.down()
+        const held = await shadow()
+        await page.mouse.up()
+        const released = await shadow()
+        expect(resting).not.toBeNull()
+        expect(held).toBe(resting)
+        expect(released).toBe(resting)
+      })
+    }
   })
 }
 
