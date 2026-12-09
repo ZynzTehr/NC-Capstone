@@ -68,6 +68,9 @@ export function cellEnv(cell: HTMLElement): RingEnv {
         : (onReport) => {
             const observer = new IntersectionObserver(
               (entries) => {
+                // Laid out for paper, the whole picture can be 'on screen': that is not the person scrolling to the day, so the
+                // ring stays held for the screen (row MO7 (b)).
+                if (typeof matchMedia === 'function' && matchMedia('print').matches) return
                 for (const entry of entries)
                   onReport({ intersecting: entry.isIntersecting, ratio: entry.intersectionRatio })
               },
