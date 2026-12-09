@@ -28,6 +28,19 @@
   font: inherit;
 }
 
+/* A box that cannot be used, such as a date with "I don't know the date" ticked: its label stays in place in the muted ink (the hint
+   already is), and the box is drawn quietly with the same size, so nothing around it moves. */
+.muted {
+  color: var(--muted-ink);
+}
+
+.input:disabled {
+  border-color: var(--muted-ink);
+  background: var(--paper-2);
+  color: var(--muted-ink);
+  cursor: not-allowed;
+}
+
 /* A field in error: a thicker pencil edge. The words under it carry the meaning. */
 .input[aria-invalid='true'] {
   border-width: var(--focus-outer);

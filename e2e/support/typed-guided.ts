@@ -75,9 +75,16 @@ export async function arrived(page: Page, title: string): Promise<void> {
   else await expect(option(page, first)).toBeFocused()
 }
 
-/** Presses Next from step 1 to the step with this heading. */
+const STEP_TITLES = ['A few questions first', 'What I have', 'Everyday costs', 'Payments I owe', 'Income']
+
+/** Presses Next from step 1 to the step with this heading. Each step on the way is waited for before the press that leaves it,
+ *  because a press that lands while the step before it is still arriving can be lost (seen about once in 40 runs in WebKit). */
 export async function toStep(page: Page, n: number, title: string): Promise<void> {
-  for (let at = 1; at < n; at += 1) await next(page)
+  for (let at = 1; at < n; at += 1) {
+    await next(page)
+    const passing = STEP_TITLES[at]
+    if (at < n - 1 && passing !== undefined) await arrived(page, passing)
+  }
   await arrived(page, title)
 }
 

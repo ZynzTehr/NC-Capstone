@@ -19,6 +19,9 @@ export type DayPickerProps = {
   unknownLabel?: string
   planEndLabel?: string
   error?: string
+  /** Called with the field's outer box when it is put on the page and with null when it is taken off. Its identity must not change
+   *  from one render to the next. */
+  rootRef?: (element: HTMLDivElement | null) => void
 }
 
 const NONE = 'none'
@@ -53,11 +56,11 @@ function draftOfSelect(text: string): DayDraft {
 }
 
 export function DayPicker(props: DayPickerProps): ReactElement {
-  const { id, label, plan, from, value, onChange, otherDate, unknownLabel, planEndLabel, error } = props
+  const { id, label, plan, from, value, onChange, otherDate, unknownLabel, planEndLabel, error, rootRef } = props
   const hint = plan === null ? 'Enter Day 1 first.' : props.hint
   const days = plan === null ? [] : planWindow(plan).days.filter((entry) => from === undefined || entry.date >= from)
   return (
-    <div {...invalidProps(styles.field, error)}>
+    <div {...invalidProps(styles.field, error)} {...(rootRef === undefined ? {} : { ref: rootRef })}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>

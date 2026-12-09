@@ -18,15 +18,24 @@ export type DateFieldProps = {
   max?: string
   /** Written under the field, inside its highlight when it is in error, such as the tick that goes with a date. */
   children?: ReactNode
+  /** The box cannot be used: its label and hint are muted and its value is not shown. Nothing moves; the tick under it is still used. */
+  disabled?: boolean
+  /** Called with the field's outer box when it is put on the page and with null when it is taken off, such as the growth a field
+   *  that appears takes. Its identity must not change from one render to the next. */
+  rootRef?: (element: HTMLDivElement | null) => void
   /** The id Wren points at, set on the field's outer box (ticket 58). */
   help?: TargetId
 }
 
 export function DateField(props: DateFieldProps): ReactElement {
-  const { id, label, hint, value, onChange, error, min, max, children, help } = props
+  const { id, label, hint, value, onChange, error, min, max, children, help, disabled, rootRef } = props
   return (
-    <div {...invalidProps(styles.field, error)} {...(help === undefined ? {} : helpAttr(help))}>
-      <label htmlFor={id} className={styles.label}>
+    <div
+      {...invalidProps(styles.field, error)}
+      {...(help === undefined ? {} : helpAttr(help))}
+      {...(rootRef === undefined ? {} : { ref: rootRef })}
+    >
+      <label htmlFor={id} className={disabled === true ? `${styles.label} ${styles.muted}` : styles.label}>
         {label}
       </label>
       {hint === undefined ? null : (
@@ -38,7 +47,8 @@ export function DateField(props: DateFieldProps): ReactElement {
         id={id}
         type="date"
         className={styles.input}
-        value={value}
+        value={disabled === true ? '' : value}
+        disabled={disabled}
         min={min}
         max={max}
         autoComplete="off"

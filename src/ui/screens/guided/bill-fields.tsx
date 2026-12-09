@@ -77,20 +77,17 @@ export function BillFields(props: BillFieldsProps): ReactElement {
           onChange={(amount) => set({ amount }, 'amount')}
           error={errors.get(field('amount'))}
         />
-        {answer.dueUnknown ? (
-          <div>{dateTick}</div>
-        ) : (
-          <DateField
-            id={field('due')}
-            label={DATE_LABELS.bill}
-            hint={DUE_HINT}
-            value={answer.due}
-            onChange={(due) => set({ due }, 'due')}
-            error={errors.get(field('due'))}
-          >
-            {dateTick}
-          </DateField>
-        )}
+        <DateField
+          id={field('due')}
+          label={DATE_LABELS.bill}
+          hint={DUE_HINT}
+          value={answer.due}
+          onChange={(due) => set({ due }, 'due')}
+          error={answer.dueUnknown ? undefined : errors.get(field('due'))}
+          disabled={answer.dueUnknown}
+        >
+          {dateTick}
+        </DateField>
         <StatusChoice
           id={field('repeats')}
           legend={HOW_OFTEN}
