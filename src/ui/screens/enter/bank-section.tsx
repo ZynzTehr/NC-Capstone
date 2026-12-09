@@ -24,7 +24,7 @@ export type BankFieldsProps = {
   /** From a width of 64em each amount box and its tick sit on one line, as on the guided start. */
   inline?: boolean
   /** Enter's look of the redesign mockup (ticket 55): the $ before each amount and the ticks as pills. */
-  look?: 'stage'
+  look?: 'stage' | 'panel'
 }
 
 export function BankFields(props: BankFieldsProps): ReactElement {
@@ -47,7 +47,7 @@ export function BankFields(props: BankFieldsProps): ReactElement {
               onChange={(amount) => onChange({ ...bank, [name]: { ...account, amount } }, field)}
               error={errors.get(field)}
             />
-            <label className={look === undefined ? styles.option : `${styles.option} ${pillClass}`}>
+            <label className={look === 'stage' ? `${styles.option} ${pillClass}` : styles.option}>
               <input
                 type="checkbox"
                 className={styles.box}

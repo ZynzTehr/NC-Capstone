@@ -292,7 +292,7 @@ export function Guided(): ReactElement {
   const removeButton = (id: OptionId, label: string): ReactElement => (
     <button
       type="button"
-      className={`${controls.plain} ${styles.panelButtons}`}
+      className={`${controls.plain} ${styles.panelButtons} ${styles.remove}`}
       aria-label={removeWords(label)}
       onClick={() => remove(id)}
     >
@@ -355,7 +355,7 @@ export function Guided(): ReactElement {
           >
             <button
               type="button"
-              className={`${controls.plain} ${styles.panelButtons}`}
+              className={`${controls.plain} ${styles.panelButtons} ${styles.remove}`}
               onClick={() => {
                 const rest = costItems.filter((_, at) => at !== index)
                 keep({ ...answers, extraCosts: rest.length === 0 ? [newCostAnswer()] : rest })
@@ -370,7 +370,7 @@ export function Guided(): ReactElement {
         <button
           type="button"
           id="g:extraCosts:add"
-          className={`${controls.plain} ${styles.panelButtons}`}
+          className={`${controls.plain} ${styles.panelButtons} ${styles.add}`}
           onClick={() => {
             keep({ ...answers, extraCosts: [...costItems, newCostAnswer()] })
             pendingFocus.current = `g:extraCosts:${costItems.length}:name`
@@ -426,7 +426,7 @@ export function Guided(): ReactElement {
           >
             <button
               type="button"
-              className={`${controls.plain} ${styles.panelButtons}`}
+              className={`${controls.plain} ${styles.panelButtons} ${styles.remove}`}
               onClick={() => {
                 const rest = billItems.filter((_, at) => at !== index)
                 keep({
@@ -444,7 +444,7 @@ export function Guided(): ReactElement {
         <button
           type="button"
           id="g:extraBills:add"
-          className={`${controls.plain} ${styles.panelButtons}`}
+          className={`${controls.plain} ${styles.panelButtons} ${styles.add}`}
           onClick={() => {
             keep({ ...answers, extraBills: [...billItems, newBillAnswer(BILL_REPEATS.extraBill)] })
             pendingFocus.current = `g:extraBills:${billItems.length}:name`
@@ -476,6 +476,7 @@ export function Guided(): ReactElement {
           errors={errors}
           kind={false}
           confirm={false}
+          look="panel"
           className={`${styles.cols} ${styles.income}`}
           onChange={(patch, name) => change(patch, name)}
         >
@@ -506,6 +507,7 @@ export function Guided(): ReactElement {
                 errors={errors}
                 kind
                 confirm={false}
+                look="panel"
                 className={`${styles.cols} ${styles.income}`}
                 onChange={(patch, name) => {
                   keep({
@@ -519,7 +521,7 @@ export function Guided(): ReactElement {
               >
                 <button
                   type="button"
-                  className={`${controls.plain} ${styles.panelButtons}`}
+                  className={`${controls.plain} ${styles.panelButtons} ${styles.remove}`}
                   aria-label={itemGroupName(REMOVE_INCOME, index, incomeItems.length)}
                   onClick={() => {
                     const rest = incomeItems.filter((_, at) => at !== index)
@@ -540,7 +542,7 @@ export function Guided(): ReactElement {
           <button
             type="button"
             id="g:extraIncome:add"
-            className={`${controls.plain} ${styles.panelButtons}`}
+            className={`${controls.plain} ${styles.panelButtons} ${styles.add}`}
             onClick={() => {
               keep({ ...answers, extraIncomes: [...incomeItems, newExtraIncomeAnswer()] })
               pendingFocus.current = `g:extraIncome:${incomeItems.length}:source`
@@ -604,6 +606,7 @@ export function Guided(): ReactElement {
             label="Money on my release card"
             value={answers.card}
             allowUnknown
+            look="panel"
             onChange={(value) => {
               keep({ ...answers, card: value })
               clear(['g:card'])
@@ -638,7 +641,7 @@ export function Guided(): ReactElement {
           >
             <button
               type="button"
-              className={`${controls.plain} ${styles.panelButtons}`}
+              className={`${controls.plain} ${styles.panelButtons} ${styles.remove}`}
               onClick={() => {
                 keep({ ...answers, cardFees: answers.cardFees.filter((_, at) => at !== index) })
                 keepErrors(errorsAfterRemoval(errors, 'g:cardFees:', index))
@@ -652,7 +655,7 @@ export function Guided(): ReactElement {
         <button
           type="button"
           id="g:cardFees:add"
-          className={`${controls.plain} ${styles.panelButtons}`}
+          className={`${controls.plain} ${styles.panelButtons} ${styles.add}`}
           onClick={() => {
             keep({ ...answers, cardFees: [...answers.cardFees, newCostAnswer()] })
             pendingFocus.current = `g:cardFees:${answers.cardFees.length}:amount`
@@ -683,6 +686,7 @@ export function Guided(): ReactElement {
                   label="Cash"
                   value={answers.cash}
                   allowUnknown
+                  look="panel"
                   onChange={(value) => {
                     keep({ ...answers, cash: value })
                     clear(['g:cash'])
@@ -704,6 +708,7 @@ export function Guided(): ReactElement {
                   errors={errors}
                   hint={false}
                   idPrefix="g:"
+                  look="panel"
                   onChange={(bank, field) => {
                     keep({ ...answers, bank })
                     clear([field])

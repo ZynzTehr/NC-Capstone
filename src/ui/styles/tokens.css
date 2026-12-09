@@ -104,6 +104,12 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
+  /* The fields of the guided start (ticket 61, stage 3d): one box width for a money, date or day box, a wider one for a name,
+     the gap under a field, and the gap between a label and its box. */
+  --field-w: 14rem;
+  --field-w-wide: 20rem;
+  --form-gap: 1rem;
+  --label-gap: 0.25rem;
 
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;

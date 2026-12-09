@@ -679,4 +679,15 @@
   .values {
     min-width: 0;
   }
+
+  /* The printed timing request is one page when it is asked and waiting for an answer: "The answer I received" stays under the other
+     sections with a little less air between them and above their headings, and no word is cut (ticket 24's ruling of 2026-12-08,
+     built in ticket 61, stage 3d). The longer closing line had pushed that section to a second page by a few lines. */
+  .request .section {
+    margin-bottom: 2mm;
+  }
+
+  .request .heading {
+    margin: 2mm 0 1.5mm;
+  }
 }

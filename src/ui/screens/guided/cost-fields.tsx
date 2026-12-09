@@ -117,6 +117,7 @@ export function CostFields(props: CostFieldsProps): ReactElement {
           label={AMOUNT_LABEL}
           value={answer.amount}
           allowUnknown
+          look="panel"
           onChange={(amount) => set({ amount }, 'amount')}
           error={errors.get(field('amount'))}
         />
