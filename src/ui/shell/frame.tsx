@@ -118,6 +118,20 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const guided = !error && screen === 'guided' ? ` ${styles.guided}` : ''
   const picture = !error && screen === 'picture' ? ` ${styles.picture}` : ''
   const withHelper = helper ? ` ${styles.withHelper}` : ''
+  // A fictional example's screens print FICTIONAL on every page (authored-content rule 5). A real table header is repeated on every
+  // printed page by every browser that prints tables, which a page margin box is not, so the screens that print as a picture sit in a
+  // presentation table whose header holds the line. The table is around `main`, not inside it, so the motion rules that read
+  // `main > *` and the order of the page are unchanged; on screen every part of it is a plain block. The choice depends on the
+  // screen only, never on whether the session is fictional, so the tree does not change when the Clear screen empties the session.
+  // The sheets, the week sheet and the copy-by-hand screen print their own pages and have no line.
+  const fictional = memory.session.fictional !== null
+  const plain = screen === 'sheet' || screen === 'week-sheet' || screen === 'copy'
+  const mainRegion = (
+    <main className={def?.wide === true ? undefined : styles.measure}>
+      {def?.eyebrow === true ? null : <Eyebrow />}
+      {props.children}
+    </main>
+  )
   return (
     <>
       <div className={`${styles.top} screen-only`} data-frame="top">
@@ -137,16 +151,22 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
         </div>
       </div>
       <div className={`${styles.column}${guided}${picture}${withHelper}`}>
-        <main className={def?.wide === true ? undefined : styles.measure}>
-          {memory.session.fictional === null ||
-          screen === 'sheet' ||
-          screen === 'week-sheet' ||
-          screen === 'copy' ? null : (
-            <p className="print-only">FICTIONAL</p>
-          )}
-          {def?.eyebrow === true ? null : <Eyebrow />}
-          {props.children}
-        </main>
+        {plain ? (
+          mainRegion
+        ) : (
+          <table role="presentation" className={styles.run}>
+            <thead className={styles.runHead}>
+              <tr>
+                <td>{fictional ? <p className="print-only">FICTIONAL</p> : null}</td>
+              </tr>
+            </thead>
+            <tbody className={styles.runBody}>
+              <tr>
+                <td className={styles.runCell}>{mainRegion}</td>
+              </tr>
+            </tbody>
+          </table>
+        )}
       </div>
       <footer className={`${styles.foot} screen-only${helper ? ` ${styles.footHelper}` : ''}`} data-frame="foot">
         <div className={styles.bar}>

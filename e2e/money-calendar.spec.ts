@@ -176,7 +176,9 @@ test('CB2 the keyboard: one Tab stop, arrows by day and week, Enter selects, Tab
   // so focus goes back to the day first.
   await day(page, 'Day 5, Sat Dec 5').focus()
   await page.keyboard.press('Tab')
-  expect(await page.evaluate(() => document.activeElement?.closest('table') ?? null)).toBeNull()
+  expect(
+    await page.evaluate(() => document.activeElement?.closest('table:not([role="presentation"])') ?? null),
+  ).toBeNull()
 })
 
 test('CB3 Show as a list: 15 rows, no aria-pressed, focus stays, and the way back keeps the day', async ({

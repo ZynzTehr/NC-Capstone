@@ -251,8 +251,8 @@ test('EX3 Alma: the pay is in the figures from Dec 10, the green circle and the 
     'Day 13, Sun Dec 13',
     'Day 14, Mon Dec 14',
   ])
-    await expect(day(page, label).locator('xpath=ancestor::td'), label).toHaveClass(/paidBar/)
-  await expect(day(page, 'Day 9, Wed Dec 9').locator('xpath=ancestor::td')).not.toHaveClass(/paidBar/)
+    await expect(day(page, label).locator('xpath=ancestor::td[1]'), label).toHaveClass(/paidBar/)
+  await expect(day(page, 'Day 9, Wed Dec 9').locator('xpath=ancestor::td[1]')).not.toHaveClass(/paidBar/)
   await expect(page.locator('[data-with-pay]')).toHaveCount(4)
   await day(page, 'Day 10, Thu Dec 10').click()
   await expect(dayPanel(page)).toContainText('Pay counted')
@@ -745,7 +745,7 @@ test('NP1 the video run typed into the guided start with How it will be paid: Ca
   const rings = page.locator('main').getByRole('button', { name: RING_NAME })
   await expect(rings).toHaveCount(1)
   await expect(rings).toHaveAccessibleName(/^Day 13, Sun Dec 13, money left \$76, pay expected, counted \+\$100, /)
-  await expect(day(page, 'Day 13, Sun Dec 13').locator('xpath=ancestor::td')).toHaveClass(/paidBar/)
+  await expect(day(page, 'Day 13, Sun Dec 13').locator('xpath=ancestor::td[1]')).toHaveClass(/paidBar/)
   await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(/money left \$68, counts expected pay, plan ends$/)
   await expect(page.locator('main')).toContainText('In the figures: counted from the day it is paid')
   await day(page, 'Day 13, Sun Dec 13').click()

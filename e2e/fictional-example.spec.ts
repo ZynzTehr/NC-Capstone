@@ -311,7 +311,7 @@ test('F2b the picture prints with the word FICTIONAL, and the sheet preview does
   a11y.notApplicable('F2b repeats the picture, which F16 checks')
   await openDana(page)
   await page.emulateMedia({ media: 'print' })
-  const line = page.locator('main .print-only')
+  const line = page.locator('.print-only')
   await expect(line).toBeVisible()
   await expect(line).toHaveText('FICTIONAL')
   await page.emulateMedia({ media: 'screen' })
