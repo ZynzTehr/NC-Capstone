@@ -179,7 +179,7 @@ describe('the notice of a long calendar', () => {
 
   test('EM5 180 days says the number of weeks', () => {
     expect(planWeeksNotice(planOf('2026-12-01', 180))).toBe(
-      'This plan is 180 days, so the calendar prints 26 weeks. Clear Costs and the calendar to print fewer pages.',
+      'This plan is 180 days, so the calendar prints 26 weeks. To print fewer pages, untick Costs and the calendar.',
     )
   })
 
@@ -187,7 +187,7 @@ describe('the notice of a long calendar', () => {
     // Dec 1 is a Tuesday and weeks start on Sunday: 40 days from it fill six week rows, and 41 days reach a seventh.
     expect(planWeeksNotice(planOf('2026-12-01', 40))).toBeNull()
     expect(planWeeksNotice(planOf('2026-12-01', 43))).toBe(
-      'This plan is 43 days, so the calendar prints 7 weeks. Clear Costs and the calendar to print fewer pages.',
+      'This plan is 43 days, so the calendar prints 7 weeks. To print fewer pages, untick Costs and the calendar.',
     )
   })
 })

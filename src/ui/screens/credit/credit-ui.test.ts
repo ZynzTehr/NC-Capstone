@@ -51,7 +51,7 @@ describe('the words the code fills', () => {
   })
   test("RS7 the done line is the ticket's with the route's own words", () => {
     expect(doneLine('getting and reading your free reports')).toBe(
-      'Those are the steps for getting and reading your free reports. Nothing you did here was saved or sent. Come back when you have an answer.',
+      'Those are the steps for getting and reading your free reports. Nothing you did here was kept or sent. Come back when you have an answer.',
     )
   })
 })

@@ -90,7 +90,7 @@ export const ANY_ENTRIES: readonly Entry[] = [
     chip: 'Where do I print my sheet?',
     answer: [
       'My week sheet is the paper you can print. Its tab, Week sheet, is in the top bar once you have entered your money.',
-      'Nothing is saved here, so the paper is how you come back.',
+      'Nothing is kept here, so the paper is how you come back.',
     ],
     callout: 'Week sheet is in the top bar.',
     target: 'tab-week-sheet',

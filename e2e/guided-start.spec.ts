@@ -376,7 +376,7 @@ test('QF4 a fee with only an amount is refused at Next on step 2, with focus on 
   await fillCost(page.getByRole('group', { name: 'Release card fee', exact: true }), { amount: '2' })
   await next(page)
   await expect(page.getByText('Choose how often.', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.', { exact: true })).toBeVisible()
   await expect(progress(page)).toHaveText('Step 2 of 6')
   await expect(
     page.getByRole('radiogroup', { name: 'How often', exact: true }).getByRole('radio').first(),
@@ -400,7 +400,7 @@ test('QB15 an option whose panel is closed says it needs a change, and the marke
   await openOption(page, 'Bus or transport')
   await fillCost(panel(page, 'Bus or transport'), { amount: '4' })
   await next(page)
-  await expect(page.getByText('4 things to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  await expect(page.getByText('4 things to fix. Nothing is kept yet.', { exact: true })).toBeVisible()
   // The first error's panel opens. The other option is closed and says it needs a change, in words and in its name.
   await expect(option(page, 'Food')).toHaveAttribute('aria-expanded', 'true')
   await expect(option(page, 'Bus or transport')).toHaveAttribute('aria-expanded', 'false')
@@ -529,13 +529,13 @@ test('QB8 Back and Next keep the answers, and put focus on the first option', as
   await expect(heading(page, 'What do you need today?')).toBeVisible()
 })
 
-test('GB3 Skip to entering my money opens an empty Enter, and the browser Back returns to step 1', async ({
+test('GB3 Skip the questions and enter my money opens an empty Enter, and the browser Back returns to step 1', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('QB10 checks the guided start and B1 the entry screen')
   await openGuided(page)
-  await press(page, 'Skip to entering my money')
+  await press(page, 'Skip the questions and enter my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await expect(amountIn(page, 'Cash')).toHaveValue('')
   await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
@@ -697,7 +697,7 @@ test('QB10 the guided start passes axe empty, filled and with an error', async (
   await fillCost(page.getByRole('group', { name: 'Release card fee', exact: true }), { amount: '2' })
   await next(page)
   await expect(page.getByText('Choose how often.', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.', { exact: true })).toBeVisible()
   await a11y.check('guided/error')
 })
 
@@ -1005,7 +1005,7 @@ test('QB23 step 5 describes its option group by the line above it, which no step
   await back(page)
   await arrived(page, 'Payments I owe')
   await expect(
-    page.getByRole('group', { name: 'Payments I owe Choose everything that applies.', exact: true }),
+    page.getByRole('group', { name: 'Payments I owe Pick each one that applies, then fill it in.', exact: true }),
   ).not.toHaveAccessibleDescription(/./)
 })
 
@@ -1024,9 +1024,9 @@ test('QB22 a refused Next still puts focus on the first field in error, and the 
   await typeAmount(page, 'Cash', '40')
   // Each of steps 2 to 5 names its option group by the step heading and then its legend, joined as the browser joins two labels, with no new words.
   const names = [
-    'What I have Choose everything that applies.',
-    'Everyday costs Choose everything that applies.',
-    'Payments I owe Choose everything that applies.',
+    'What I have Pick each one that applies, then fill it in.',
+    'Everyday costs Pick each one that applies, then fill it in.',
+    'Payments I owe Pick each one that applies, then fill it in.',
     'Income Money I expect to receive',
   ]
   for (const [at, name] of names.entries()) {
@@ -1090,7 +1090,7 @@ test("QB13 an unanswered cost stops Next on its own step, with Enter's words, an
   await expect(stepHeading(page, 'Everyday costs')).toBeVisible()
   await expect(page.getByText('Choose how often.', { exact: true })).toBeVisible()
   await expect(page.getByText('Choose how this can be paid.', { exact: true })).toBeVisible()
-  await expect(page.getByText('2 things to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 things to fix. Nothing is kept yet.', { exact: true })).toBeVisible()
   await expect(progress(page)).toHaveText('Step 3 of 6')
   await expect(
     panel(page, 'Food').getByRole('radiogroup', { name: 'How often', exact: true }).getByRole('radio').first(),
@@ -1122,7 +1122,7 @@ test('QE5 a due date before Day 1 is refused at the finish, on its own step, bes
   await expect(
     page.getByText('Step 4 needs a change before your money picture can show.', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.', { exact: true })).toBeVisible()
   await expect(page.getByText('This date is before Day 1. Choose Day 1 or later.', { exact: true })).toBeVisible()
   await expect(option(page, 'Rent or housing')).toHaveAttribute('aria-expanded', 'true')
   await expect(panel(page, 'Rent or housing').getByLabel('Due date', { exact: true })).toBeFocused()
@@ -1131,7 +1131,7 @@ test('QE5 a due date before Day 1 is refused at the finish, on its own step, bes
 test('GB14 a draft left in Enter is dropped when the guided start creates the session', async ({ page, a11y }) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
-  await press(page, 'Skip to entering my money')
+  await press(page, 'Skip the questions and enter my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await amountIn(page, 'Cash').fill('55')
   await page.goBack()
@@ -1367,7 +1367,7 @@ test('GB20 an Enter draft that was typed and not reviewed opens Enter again, not
 }) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
-  await press(page, 'Skip to entering my money')
+  await press(page, 'Skip the questions and enter my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await amountIn(page, 'Cash').fill('55')
   await page.goBack()
@@ -1521,11 +1521,14 @@ test('QB18 the plan question counts on step 1: a date or the tick makes "1 answe
   await answered(page, 2)
 })
 
-test('QB19 Skip to entering my money on step 1 skips without checking the plan end date', async ({ page, a11y }) => {
+test('QB19 Skip the questions and enter my money on step 1 skips without checking the plan end date', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('QB15 checks the guided start with its plan question')
   await openGuided(page)
   await setPlanEnd(page, '2027-05-30')
-  await press(page, 'Skip to entering my money')
+  await press(page, 'Skip the questions and enter my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 })
 

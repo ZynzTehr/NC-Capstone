@@ -113,7 +113,7 @@ export function Start(): ReactElement {
         <ScreenHeading>What do you need today?</ScreenHeading>
         <p className={styles.purpose}>No account, personal phone or AI needed.</p>
         <p className={styles.intro}>
-          Nothing you type is saved. Closing or reloading this page loses your work, so print or copy what you need
+          Nothing you type is kept. Closing or reloading this page loses your work, so print or copy what you need
           before you leave.
         </p>
       </div>

@@ -7,7 +7,8 @@ import type { Page } from './privacy-guard.ts'
 test.use({ viewport: { width: 360, height: 740 } })
 
 const ORIGIN = 'http://127.0.0.1:4173/'
-const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const AFTER_PRINT =
+  'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 const NOT_INCLUDED = 'does not include: Food, not assigned to cash or card; Contact, not assigned to cash or card'
 const DANA_END = 'Money left at the end of Day 14, Mon Dec 14'
 

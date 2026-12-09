@@ -9,7 +9,7 @@ export const HELP_ENTRIES: readonly Entry[] = [
     chip: 'What is this screen for?',
     answer: [
       "Type what you have now. Leave a box blank, or choose I don't know, when you are not sure.",
-      'This count replaces your last one. Nothing is saved on this computer.',
+      'This count replaces your last one. Nothing is kept on this device.',
     ],
     callout: null,
     target: null,

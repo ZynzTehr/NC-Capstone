@@ -833,7 +833,7 @@ test('CP19 Remove expected pay in Enter returns every figure to the figures with
   await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(/money left \$88/)
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  const fold = page.locator('details').filter({ hasText: 'Also note down' })
+  const fold = page.locator('details').filter({ hasText: 'Also add' })
   if ((await fold.first().getAttribute('open')) === null) await fold.first().locator('summary').click()
   await press(page, 'Remove expected pay')
   await press(page, 'Review my money picture')

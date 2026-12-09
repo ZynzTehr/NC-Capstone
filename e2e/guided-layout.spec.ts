@@ -74,7 +74,7 @@ async function boxOf(locator: ReturnType<Page['locator']>): Promise<Box> {
 async function heightToNext(page: Page): Promise<number> {
   return page.evaluate(() => {
     const buttons = [...document.querySelectorAll('main button')].filter((b) =>
-      /^(Next|See my money picture|Skip to entering my money)/.test(b.textContent ?? ''),
+      /^(Next|See my money picture|Skip the questions and enter my money)/.test(b.textContent ?? ''),
     )
     const button = buttons.at(-1)
     if (button === undefined) throw new Error('no primary button')
@@ -437,7 +437,7 @@ for (const size of [
     await openOption(page, 'Rent or housing')
     await fillBill(panel(page, 'Rent or housing'), { amount: '600' })
     await next(page)
-    await expect(page.getByText('2 things to fix. Nothing was saved yet.', { exact: true })).toBeVisible()
+    await expect(page.getByText('2 things to fix. Nothing is kept yet.', { exact: true })).toBeVisible()
     const marked = '[data-needs-change]'
     await expect(page.locator(marked)).toHaveCount(2)
     for (const found of await look(page, marked)) {
@@ -448,7 +448,7 @@ for (const size of [
     }
     // The summary takes the same look.
     const summary = await page
-      .getByText('2 things to fix. Nothing was saved yet.', { exact: true })
+      .getByText('2 things to fix. Nothing is kept yet.', { exact: true })
       .locator('xpath=ancestor-or-self::output[1]')
       .evaluate((element) => {
         const style = getComputedStyle(element)
@@ -526,7 +526,7 @@ test("GL6 Enter keeps its own look for a field in error: the pencil box, not the
   await openEnter(page)
   await amount(page, 'Cash').fill('abc')
   await press(page, 'Review my money picture')
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
   const found = await look(page, '[data-needs-change]')
   expect(found.length).toBe(1)
   expect(found[0]?.edges).toEqual(['2px', '2px', '2px', '2px'])
@@ -597,7 +597,7 @@ test('GL9 from 64em the guided column is up to 75rem wide and centred, and so is
   const column = await boxOf(page.locator('main'))
   expect(Math.abs(notice.x + notice.width - (column.x + column.width))).toBeLessThanOrEqual(1)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await press(page, 'Skip to entering my money')
+  await press(page, 'Skip the questions and enter my money')
   await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
   // Ticket 55, stage D: Enter is a wide screen too, two columns from 64em, so its column is the guided start's.
   const enterMain = await boxOf(page.locator('main'))

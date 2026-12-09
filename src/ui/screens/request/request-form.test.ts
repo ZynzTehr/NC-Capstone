@@ -574,7 +574,7 @@ describe('rejections', () => {
       'The amount of this payment is $0, so there is nothing to move or split.',
     )
     expect(rejectionMessage({ kind: 'dateInvalid', field: 'on' })).toBe('Enter a real date.')
-    expect(rejectionMessage({ kind: 'labelEmpty' })).toBe('This could not be saved. Check the form and try again.')
+    expect(rejectionMessage({ kind: 'labelEmpty' })).toBe('This did not work. Check the form and try again.')
   })
 
   test('Q2 the field of a rejection from the terms', () => {

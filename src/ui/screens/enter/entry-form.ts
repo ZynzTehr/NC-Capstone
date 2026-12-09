@@ -508,7 +508,7 @@ export function setWithdrawalDay(draft: EntryDraft, session: Session, key: strin
 }
 
 export function errorSummary(count: number): string {
-  return count === 1 ? '1 thing to fix. Nothing was saved yet.' : `${count} things to fix. Nothing was saved yet.`
+  return count === 1 ? '1 thing to fix. Nothing is kept yet.' : `${count} things to fix. Nothing is kept yet.`
 }
 
 const MESSAGE_NOT_A_NUMBER = 'Enter an amount in dollars, such as 12 or 12.50.'
@@ -519,7 +519,7 @@ export const MESSAGE_RANGE = 'Enter an amount from $0 to $999,999.99.'
 const MESSAGE_START_IN_USE =
   'Day 1 cannot change while costs or withdrawals are listed. Remove them first, or clear my work and start again.'
 export const MESSAGE_REFLECTED = 'Say whether the balances already include this withdrawal.'
-export const MESSAGE_GENERIC = 'This could not be saved. Check this part and try again.'
+export const MESSAGE_GENERIC = 'This did not work. Check this part and try again.'
 
 export function parseMessage(error: 'notANumber' | 'negative' | 'tooManyDecimals' | 'tooLarge'): string {
   switch (error) {

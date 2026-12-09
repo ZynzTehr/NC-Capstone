@@ -7,7 +7,7 @@ import { BANK_HEADING, BANK_LINE } from '../enter/entry-form'
 export const updateWords = {
   heading: 'Update from today',
   intro:
-    "Type what I have now. Leave a box blank, or choose I don't know, when I am not sure. Nothing is saved on this computer.",
+    "Type what I have now. Leave a box blank, or choose I don't know, when I am not sure. Nothing is kept on this device.",
   replacesLine: 'This count replaces my last one. The plan end date stays the same unless I extend the plan below.',
   lastCount: (label: string): string => `My last count: ${label}.`,
   dayHeading: 'Day of this count',
@@ -46,7 +46,7 @@ export const updateWords = {
   bankLine: BANK_LINE,
   withdrawalsHeading: 'Cash I took out of the card',
   sameDayLegend: (amount: string, day: string): string =>
-    `Do the balances above already include the withdrawal of ${amount} on ${day}?`,
+    `Do my cash and card amounts above already include the withdrawal of ${amount} on ${day}?`,
   futureLegend: (amount: string, day: string): string => `What should I do with the withdrawal of ${amount} on ${day}?`,
   futureKeep: 'Keep it listed, not counted',
   futureRemove: 'Take it off my list',
@@ -71,12 +71,12 @@ export const updateWords = {
     `Costs due on ${day}. Tick each one I have already paid. A cost I leave unticked is still counted.`,
   payHeading: 'Before my pay arrives',
   payStep:
-    'A next step: ask my employer how I will be paid and the first day I can use the money. A pay from before the day I count again is not added again. If a pay did not come, choose Change my costs, then under Pay I expect choose Remove expected pay or change its day.',
+    'Ask my employer how I will be paid and the first day I can use the money. Pay from before this count is not added again. If pay did not come, choose Change my costs, then under Pay I expect choose Remove expected pay or change its day.',
   payNone: 'No expected pay is recorded.',
   payRecorded: (words: string): string => `Expected pay: ${words}`,
   primary: 'Update my money picture',
   changeCosts: 'Change my costs',
   back: 'Back to my money picture',
   amountNotKnown: 'amount not known',
-  saveFailed: 'This could not be saved. Check the form and try again.',
+  saveFailed: 'This did not work. Check the form and try again.',
 }

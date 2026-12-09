@@ -14,7 +14,8 @@ import { openEnter } from './support/open-enter.ts'
 test.use({ viewport: { width: 360, height: 740 } })
 
 const MINUS = '−'
-const AFTER_PRINT = 'If nothing printed, copy the boxed lines by hand. Your work is still here.'
+const AFTER_PRINT =
+  'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 const PLAN_LINE = 'Plan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)'
 /** The printed page count of Dana's sheet, measured: 4 before ticket 42 and 4 after it. The owner's hope was 2. With the code
  *  ticked, as it starts, the sheet printed 5 pages in the Chromium PDF in ticket 60, stage C (the code's section is a whole box

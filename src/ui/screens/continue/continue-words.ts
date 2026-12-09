@@ -7,10 +7,11 @@ import { BANK_HEADING, BANK_LINE } from '../enter/entry-form'
 export const continueWords = {
   heading: 'Continue my work',
   intro1:
-    'Type the numbered values from the box "To continue on the website" on my sheet. Nothing is saved on this computer.',
+    'Or type the numbered values from the box "To continue on the website" on my sheet. Nothing is kept on this device.',
   intro2: "If my balances have changed, I type today's day and today's balances from the New value column instead.",
   intro3: 'I do not type the time, the source versions or the Check line.',
-  blocked: 'Continuing from paper or a code replaces the work on this page. Clear my work first.',
+  blocked:
+    'Continuing from paper or a code replaces the work on this page. To keep that work, print my week sheet first. Then clear my work.',
   planHeading: 'Plan dates',
   moneyHeading: 'Money counted',
   bankHeading: BANK_HEADING,
@@ -39,7 +40,7 @@ export const continueWords = {
   rebuild: 'Rebuild my figures',
   rebuilt: 'My figures are rebuilt from my sheet.',
   updated: 'My figures are updated.',
-  saveFailed: 'This could not be saved. Check the form and try again.',
+  saveFailed: 'This did not work. Check the form and try again.',
   resultHeading: 'What my sheet rebuilds to',
   prompt:
     "Compare these figures with the Check line on my sheet. If I typed the printed values unchanged, a difference means I mistyped a value. If I typed today's values, the figures can differ.",
@@ -107,5 +108,5 @@ export const continueWords = {
   questionLegend: (label: string, amount: string, day: string): string => `${label}, ${amount}, due ${day}`,
   lineName: (n: number, name: string): string => `Line ${n}: ${name}`,
   noRequestNote: (n: number, name: string): string =>
-    `Line ${n}, ${name}: If my sheet has a line that starts "Request for line ${n}", I left it off. Choose Change my values and add it, so the part my sheet moves to a later day is counted.`,
+    `Line ${n}, ${name}: My sheet may have a line that starts "Request for line ${n}". I have not added it. Choose Change my values and add it, so the part my sheet moves to a later day is counted.`,
 }

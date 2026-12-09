@@ -186,7 +186,7 @@ test('C6 a typing mistake in a cost opens its row and keeps everything typed', a
   await expect(field).toHaveAttribute('aria-invalid', 'true')
   await expect(field).toBeFocused()
   await expect(box.getByText('Enter an amount in dollars, such as 12 or 12.50.')).toBeVisible()
-  await expect(page.getByText('1 thing to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
   await expect(costRows(page)).toHaveCount(4)
   await expect(costRows(page).nth(0)).toContainText(FOOD_WORDS)
   await expect(costRows(page).nth(2)).toContainText('Contact')
@@ -277,7 +277,7 @@ test('C13 every error a cost can give has a field on the page, with the message 
   await press(page, 'Close this cost')
   await expect(costBox(page)).toHaveCount(0)
   await press(page, 'Review my money picture')
-  await stays('Choose the day, or choose No date yet.', day, '2 things to fix. Nothing was saved yet.')
+  await stays('Choose the day, or choose No date yet.', day, '2 things to fix. Nothing is kept yet.')
   await expect(box.getByText('Choose how this can be paid.', { exact: true })).toBeVisible()
   await expect(box.getByRole('radiogroup', { name: 'Can be paid by' })).toHaveAttribute('aria-invalid', 'true')
   await a11y.check('enter/error')
@@ -290,7 +290,7 @@ test('C13 every error a cost can give has a field on the page, with the message 
   await stays(
     'Write what this cost is.',
     box.getByLabel('What it is', { exact: true }),
-    '1 thing to fix. Nothing was saved yet.',
+    '1 thing to fix. Nothing is kept yet.',
   )
   await box.getByLabel('What it is', { exact: true }).fill('x'.repeat(60))
   await expect(box.getByLabel('What it is', { exact: true })).toHaveValue('x'.repeat(60))
@@ -298,10 +298,10 @@ test('C13 every error a cost can give has a field on the page, with the message 
   // A typed date: empty, then before Day 1.
   await day.selectOption({ label: 'A date after the plan ends' })
   await press(page, 'Review my money picture')
-  await stays('Enter the date.', day, '1 thing to fix. Nothing was saved yet.')
+  await stays('Enter the date.', day, '1 thing to fix. Nothing is kept yet.')
   await box.getByLabel('Date', { exact: true }).fill('2026-11-30')
   await press(page, 'Review my money picture')
-  await stays('This date is before Day 1. Choose Day 1 or later.', day, '1 thing to fix. Nothing was saved yet.')
+  await stays('This date is before Day 1. Choose Day 1 or later.', day, '1 thing to fix. Nothing is kept yet.')
 
   // Every day: no first day, then a last day before the first.
   await box.getByRole('radio', { name: 'Every day', exact: true }).check()
@@ -309,7 +309,7 @@ test('C13 every error a cost can give has a field on the page, with the message 
   await stays(
     'Choose the first day.',
     box.getByLabel('First day', { exact: true }),
-    '1 thing to fix. Nothing was saved yet.',
+    '1 thing to fix. Nothing is kept yet.',
   )
   await box.getByLabel('First day', { exact: true }).selectOption({ label: 'Day 10, Thu Dec 10' })
   await box.getByLabel('Last day', { exact: true }).selectOption({ label: 'Day 5, Sat Dec 5' })
@@ -317,7 +317,7 @@ test('C13 every error a cost can give has a field on the page, with the message 
   await stays(
     'The last day is before the first day.',
     box.getByLabel('Last day', { exact: true }),
-    '1 thing to fix. Nothing was saved yet.',
+    '1 thing to fix. Nothing is kept yet.',
   )
   await box.getByLabel('Last day', { exact: true }).selectOption({ label: 'Day 12, Sat Dec 12' })
   await review(page)
@@ -344,7 +344,7 @@ test('C14 two mistakes in two closed rows open both rows and show both messages'
   await press(page, 'Close this cost')
   await expect(costBox(page)).toHaveCount(0)
   await press(page, 'Review my money picture')
-  await expect(page.getByText('2 things to fix. Nothing was saved yet.')).toBeVisible()
+  await expect(page.getByText('2 things to fix. Nothing is kept yet.')).toBeVisible()
   await expect(costBox(page)).toHaveCount(2)
   await expect(page.getByText('Enter an amount in dollars, such as 12 or 12.50.')).toHaveCount(2)
   const food = costBox(page)
@@ -445,7 +445,7 @@ test.describe('at 360 pixels wide', () => {
     await tabTo('Work on my money')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'A few questions first')).toBeFocused()
-    await tabTo('Skip to entering my money')
+    await tabTo('Skip the questions and enter my money')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
 
@@ -458,8 +458,8 @@ test.describe('at 360 pixels wide', () => {
     await page.keyboard.press('Space')
     await expect(page.getByRole('radio', { name: 'Available', exact: true })).toBeChecked()
 
-    // Expected pay, in the "Also note down" fold of ticket 55, opened with the Enter key.
-    await tabTo('Also note down optional')
+    // Expected pay, in the "Also add" fold of ticket 55, opened with the Enter key.
+    await tabTo('Also add (optional): time I counted, pay I expect, cash I took out')
     await page.keyboard.press('Enter')
     await tabTo('Add pay I expect')
     await page.keyboard.press('Enter')
@@ -561,7 +561,7 @@ test.describe('at 360 pixels wide', () => {
       'Amount in dollars',
       "I don't know",
       'Count this money toward my plan',
-      'Also note down optional',
+      'Also add (optional): time I counted, pay I expect, cash I took out',
       'Time I counted it (optional)',
       'Pay from a job',
       'Just once',

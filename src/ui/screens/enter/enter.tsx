@@ -75,7 +75,7 @@ import surface from '../../parts/surface.module.css'
 import { SideGrid } from '../../parts/side-grid'
 import { transferOf } from './transfer'
 
-const INTRO = "What you have now and what you must pay. Not sure? Choose I don't know."
+const INTRO = "Add the money I have now and the costs I need to cover. Not sure? Choose I don't know."
 const PLAN_LINE = 'Which days the calendar covers.'
 const MONEY_LINE = 'Cash and card are kept apart.'
 export const COSTS_LINE = 'What must be paid in the plan.'
@@ -98,7 +98,7 @@ function Section(props: {
   line?: string
   /** The stage number of the redesign mockup, drawn beside the heading of a stage card's first section. */
   num?: string
-  /** `item` draws the section as one of the three short items in "Also note down": a serif 20 pixel title and a 15 pixel
+  /** `item` draws the section as one of the three short items in "Also add": a serif 20 pixel title and a 15 pixel
    *  hint. `group` draws it as a field group of the mockup: its heading in a field label's type, with no rule above it. */
   look?: 'item' | 'group'
   /** The id Wren points at, set on the section (ticket 58). */
@@ -151,7 +151,7 @@ function Stage(props: { children: ReactNode }): ReactElement {
   return <div className={`${surface.card} ${styles.stage}`}>{props.children}</div>
 }
 
-/** The fields "Also note down" holds: the time counted, the expected pay and the withdrawals. */
+/** The fields "Also add" holds: the time counted, the expected pay and the withdrawals. */
 const inFold = (field: string): boolean => field === 'time' || field.startsWith('w:') || payFieldOf(field) !== null
 
 export function Enter(): ReactElement {
@@ -200,7 +200,7 @@ export function Enter(): ReactElement {
     return choosing && first !== undefined ? `Editing ${nameOfCost(first.label)}.` : ''
   })
   const { draft } = slot
-  // "Also note down" opens on arrival when it holds an answer, and on Review when a field in it has an error. Otherwise
+  // "Also add" opens on arrival when it holds an answer, and on Review when a field in it has an error. Otherwise
   // it is closed until the person opens it, and it stays as they leave it.
   const [noteOpen, setNoteOpen] = useState(
     () =>
@@ -314,7 +314,7 @@ export function Enter(): ReactElement {
     for (const command of result.commands) {
       const done = dispatch(command)
       if (!done.ok) {
-        setSummary('This could not be saved. Check the form and try again.')
+        setSummary('This did not work. Check the form and try again.')
         return
       }
     }
@@ -416,7 +416,7 @@ export function Enter(): ReactElement {
             {asksReflected(draft, session, w) ? (
               <StatusChoice
                 id={`${base}:reflected`}
-                legend="Do the balances above already include this withdrawal?"
+                legend="Do my cash and card amounts above already include this withdrawal?"
                 options={[
                   { value: 'yes', label: reflectedWords.yes },
                   { value: 'no', label: reflectedWords.no },
@@ -555,7 +555,9 @@ export function Enter(): ReactElement {
 
         <details className={styles.fold} open={noteOpen} onToggle={(event) => setNoteOpen(event.currentTarget.open)}>
           <summary className={styles.foldSummary}>
-            Also note down <small>optional</small>
+            <span>
+              Also add <small>(optional)</small>: time I counted, pay I expect, cash I took out
+            </span>
           </summary>
           <div className={styles.foldBody}>
             {time}

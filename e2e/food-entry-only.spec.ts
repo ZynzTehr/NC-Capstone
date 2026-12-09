@@ -91,11 +91,11 @@ test('F2 the route chooser lists California and Somewhere else', async ({ page, 
     page.getByText('Open the USAGov state agency directory. Local steps are not reviewed here.'),
   ).toBeVisible()
   await expect(page.getByText('This choice is for places outside California.')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Release-card coverage is separate' })).toBeVisible()
   await expect(
-    page.getByText(
-      'A place on this list covers food assistance only. Check your own card and agreement for the fees that apply.',
-    ),
+    page.getByRole('heading', { level: 2, name: 'Your release card is separate from food assistance' }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('This list is only for food assistance. For card fees, check your own card and its agreement.'),
   ).toBeVisible()
   expect(page.url()).toBe(ORIGIN)
   await a11y.check('routes/filled')

@@ -22,7 +22,7 @@ const CHOOSER_ONE =
 const CHOOSER_ELSEWHERE_ONE = 'Open the USAGov state agency directory. Local steps are not reviewed here.'
 const CHOOSER_ELSEWHERE_TWO = 'This choice is for places outside California.'
 const PURPOSE = 'Enter your ZIP code to see the official ways to apply.'
-const ZIP_HINT = 'Stays on this device. Nothing is saved or sent.'
+const ZIP_HINT = 'Stays on this device. Nothing is kept or sent.'
 const FOOD_LINE =
   'The California Association of Food Banks lists food banks to reach out to. It is a nonprofit, not a state agency. Food, a visit or acceptance is not promised.'
 const S3 = 'The state says BenefitsCal is available in all 58 California counties.'
@@ -316,17 +316,17 @@ test('K1 the chooser lists California and Somewhere else', async ({ page, a11y }
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
   await expect(page.locator('main button')).toHaveText(['California · CalFresh', 'Somewhere else', 'Back to start'])
-  await expect(page.getByText('Reviewed application navigation', { exact: true })).toBeVisible()
+  await expect(page.getByText('Checked steps for applying', { exact: true })).toBeVisible()
   await expect(page.getByText(CHOOSER_ONE, { exact: true })).toBeVisible()
   await expect(page.getByText('Official starting point only', { exact: true })).toBeVisible()
   await expect(page.getByText(CHOOSER_ELSEWHERE_ONE, { exact: true })).toBeVisible()
   await expect(page.getByText(CHOOSER_ELSEWHERE_TWO, { exact: true })).toBeVisible()
   await expect(page.getByText('This choice also covers every other California county.')).toHaveCount(0)
-  await expect(page.getByRole('heading', { level: 2, name: 'Release-card coverage is separate' })).toBeVisible()
   await expect(
-    page.getByText(
-      'A place on this list covers food assistance only. Check your own card and agreement for the fees that apply.',
-    ),
+    page.getByRole('heading', { level: 2, name: 'Your release card is separate from food assistance' }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('This list is only for food assistance. For card fees, check your own card and its agreement.'),
   ).toBeVisible()
   expect(await entryState(page)).toEqual({ app: true, screen: 'routes', load: expect.stringMatching(/^[a-f0-9]{16}$/) })
   await a11y.check('routes/empty')
@@ -456,7 +456,7 @@ test('K7 a ZIP the list does not hold says so and points to the county list', as
     ).toBeVisible()
     await expect(
       page.getByText(
-        'This page covers California. Choose your county from the list above and the ways to apply appear.',
+        'This page covers California only. Choose your county from the list above to see the ways to apply. Living somewhere else? Use Choose a different place.',
         { exact: true },
       ),
     ).toBeVisible()
@@ -691,7 +691,7 @@ test('K16 the route card of San Mateo County previews and prints', async ({ page
   expect(page.url()).toBe('http://127.0.0.1:4173/')
   const parts = [
     SAN_MATEO_TITLE,
-    'Reviewed application navigation',
+    'Checked steps for applying',
     checkedLineOf('ca-san-mateo'),
     'County of San Mateo Human Services Agency',
     'Ways to apply',

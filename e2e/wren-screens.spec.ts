@@ -291,7 +291,7 @@ test.describe('every target of the rest of the screens is on the page once, with
     await next(page)
     await expect(page.getByRole('heading', { level: 2, name: 'Ready to check' })).toBeFocused()
     await expect(target(page, 'guided-skip')).toHaveCount(1)
-    await expect(target(page, 'guided-skip')).toHaveText('Skip to entering my money')
+    await expect(target(page, 'guided-skip')).toHaveText('Skip the questions and enter my money')
   })
 
   test('TG3 the guided start has no skip on the last step once something is answered', async ({ page, a11y }) => {
@@ -411,7 +411,7 @@ test.describe('another screen, from the rest of the screens', () => {
   }) => {
     await z0(page)
     await press(page, 'Work on my money')
-    await press(page, 'Skip to entering my money')
+    await press(page, 'Skip the questions and enter my money')
     await expect(heading(page, 'Enter money and costs')).toBeFocused()
     const entries = await page.evaluate(() => history.length)
     await openWren(page)

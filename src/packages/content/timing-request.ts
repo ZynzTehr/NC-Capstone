@@ -55,7 +55,7 @@ export const timingRequestWords = {
   food: 'Open food help',
   saved: 'Saved.',
   removed: 'The request was removed. The original terms are in place.',
-  notSaved: 'This could not be saved. Check the form and try again.',
+  notSaved: 'This did not work. Check the form and try again.',
   pictureHeading: 'Ask to move or split a payment',
   pictureIntro: 'A request changes nothing until someone agrees. Money moved to a later day is still owed.',
   prepare: 'Prepare a request for {label}',
@@ -108,7 +108,7 @@ export const timingRejectionWords = {
   timingRequestAgreed: 'These terms were agreed. Choose another answer first, then change them.',
   costHasRequest: 'This cost has a request. Remove the request first to change its amount, day or kind.',
   unknownCost: 'This payment is no longer in my list.',
-  saveFailed: 'This could not be saved. Check the form and try again.',
+  saveFailed: 'This did not work. Check the form and try again.',
 }
 
 /** {date} is replaced with longDate(checked). */

@@ -152,7 +152,7 @@ test('EB5 the week sheet of a 180 day plan: the notice, and the pages it prints'
   await expect(heading(page, 'My week sheet')).toBeFocused()
   await expect(
     page.getByText(
-      'This plan is 180 days, so the calendar prints 26 weeks. Clear Costs and the calendar to print fewer pages.',
+      'This plan is 180 days, so the calendar prints 26 weeks. To print fewer pages, untick Costs and the calendar.',
       { exact: true },
     ),
   ).toBeVisible()

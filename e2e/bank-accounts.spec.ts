@@ -271,7 +271,7 @@ test('KB7 the bank amounts and the choice live in memory only, through Enter, th
   expect(await seedsOnPage(page)).toEqual([CHECKING_SEED, SAVINGS_SEED])
   // Enter, then Update from today.
   await press(page, 'Back')
-  await press(page, 'Skip to entering my money')
+  await press(page, 'Skip the questions and enter my money')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   const c = entryCounter()
   await typeBalances(page, c, '40', null)

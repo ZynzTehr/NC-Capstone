@@ -108,7 +108,7 @@ const ABOUT_LINES = [
   'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
   'The licences of the code and the type this site uses (opens in a new tab)',
   'There is no account and no sign-in.',
-  "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
+  "What you type stays in this browser tab's memory. It is not kept and it is not sent anywhere.",
   'Closing or reloading this page loses your work. Paper is the way to keep it.',
   'The helper in the corner, Wren, gives written answers. It is not AI. What you type to it stays on this page and is gone when you reload.',
   'Official sites open in a new tab. They receive only what you type there yourself.',
@@ -135,7 +135,7 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
   await expect(page.getByText('No account, personal phone or AI needed.')).toBeVisible()
   await expect(
     page.getByText(
-      'Nothing you type is saved. Closing or reloading this page loses your work, so print or copy what you need before you leave.',
+      'Nothing you type is kept. Closing or reloading this page loses your work, so print or copy what you need before you leave.',
     ),
   ).toBeVisible()
   await expect(page.locator('main button')).toHaveText([
@@ -650,7 +650,7 @@ test('S28 after skipping the questions, the Enter tab keeps the person on Enter'
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   await tab(page, 'Enter').click()
   await expect(heading(page, 'A few questions first')).toBeFocused()
-  await page.getByRole('button', { name: 'Skip to entering my money', exact: true }).click()
+  await page.getByRole('button', { name: 'Skip the questions and enter my money', exact: true }).click()
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await expect(tab(page, 'Enter')).toHaveAttribute('aria-current', 'page')
   await tab(page, 'Enter').click()

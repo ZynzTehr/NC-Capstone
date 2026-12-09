@@ -71,7 +71,7 @@ async function answerFact(page: Page, key: keyof typeof DAY_LABELS, kind: Kind, 
   await page.getByLabel(dateLabel, { exact: true }).fill(answer.typed)
 }
 
-/** Fills the form from the first field to the note. It does not press Save this record. */
+/** Fills the form from the first field to the note. It does not press Write this record down. */
 export async function typeRecord(page: Page, spec: RecordSpec): Promise<void> {
   const { subject: kind } = spec
   await choose(page, 'What is this about?', SUBJECT_LABEL[kind])
@@ -91,10 +91,10 @@ export async function typeRecord(page: Page, spec: RecordSpec): Promise<void> {
   if (spec.note !== undefined) await page.getByLabel('Note (optional)', { exact: true }).fill(spec.note)
 }
 
-/** Types the record and presses Save this record, then waits for the line `Record <n> saved.`. */
+/** Types the record and presses Write this record down, then waits for the line `Record <n> saved.`. */
 export async function saveRecord(page: Page, spec: RecordSpec, n: number): Promise<void> {
   await typeRecord(page, spec)
-  await page.getByRole('button', { name: 'Save this record', exact: true }).click()
+  await page.getByRole('button', { name: 'Write this record down', exact: true }).click()
   await expect(page.locator('main output')).toHaveText(`Record ${n} saved.`)
 }
 

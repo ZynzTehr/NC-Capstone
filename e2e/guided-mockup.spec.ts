@@ -79,7 +79,7 @@ test('GM2 Back, Next, Skip and the options: Back has a control edge and is 48 ta
   })
   const nextButton = page.getByRole('button', { name: /^Next/ })
   expect(await style(nextButton, 'paddingTop', 'paddingLeft')).toEqual({ paddingTop: '10px', paddingLeft: '22px' })
-  const skip = page.getByRole('button', { name: 'Skip to entering my money', exact: true })
+  const skip = page.getByRole('button', { name: 'Skip the questions and enter my money', exact: true })
   expect(await style(skip, 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'color')).toEqual({
     backgroundColor: 'rgba(0, 0, 0, 0)',
     borderTopColor: PRIMARY,
@@ -170,7 +170,7 @@ test('GM6 on a phone the step heading is 25.5 pixels, the options are 48 tall an
   await openGuided(page)
   await toStep(page, 3, 'Everyday costs')
   expect(await style(stepHeading(page, 'Everyday costs'), 'fontSize')).toEqual({ fontSize: '25.5px' })
-  const legend = page.getByText('Choose everything that applies.', { exact: true })
+  const legend = page.getByText('Pick each one that applies, then fill it in.', { exact: true })
   expect(await style(legend, 'marginBottom')).toEqual({ marginBottom: '6px' })
   expect(Math.round((await boxOf(page.locator('main').getByRole('button', { name: /^Food/ }))).height)).toBe(48)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)

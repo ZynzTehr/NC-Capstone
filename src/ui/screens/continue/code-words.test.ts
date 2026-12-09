@@ -121,7 +121,7 @@ describe('the resume code words', () => {
     )
     expect(RESUME_SQUARE_CAPTION).toBe('The same code as a square')
     expect(codeWords.intro).toBe(
-      'Type or paste the words from my sheet, or choose Scan a code to read the square. Capital letters, spaces and line numbers do not matter. Nothing is saved on this computer.',
+      'Type or paste the words from my sheet, or choose Scan a code to read the square. Capital letters, spaces and line numbers do not matter. Nothing is kept on this device.',
     )
     expect(codeWords.scan).toBe('Scan a code')
     expect(codeWords.cameraNote).toBe(

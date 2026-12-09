@@ -27,7 +27,7 @@ const FAMILY_23 = 'Family contribution, $23, due Day 5, Sat Dec 5'
 const TODAYS = "Which of today's costs are paid?"
 const REPLACE_DAY_1 = `Replace my count from ${DAY_1} with these numbers`
 const REPLACE_DAY_7 = `Replace my count from ${DAY_7} with these numbers`
-const ONE_THING = '1 thing to fix. Nothing was saved yet.'
+const ONE_THING = '1 thing to fix. Nothing is kept yet.'
 const END_14 = `Money left at the end of ${DAY_14}`
 const END_21 = `Money left at the end of ${DAY_21}`
 const NO_SHORT_DAY = 'No short day in this plan for the costs listed.'
@@ -542,7 +542,7 @@ test('V12 a withdrawal dated the day of the count is asked about every time', as
   await review(page)
   await expect(usableRow(page)).toContainText('$180')
   await expectEnd(page, END_14, '$178')
-  const withdrawal = 'Do the balances above already include the withdrawal of $100 on Day 1, Tue Dec 1?'
+  const withdrawal = 'Do my cash and card amounts above already include the withdrawal of $100 on Day 1, Tue Dec 1?'
   const tickReplace = () =>
     group(page, 'Same day as my last count').getByRole('checkbox', { name: REPLACE_DAY_1 }).check()
   await press(page, 'Update from today')
@@ -699,7 +699,7 @@ test('V14 a day outside the plan: before the last count, after the end, and 21 d
 test('V15 the pay step is shown, with the recorded pay words, and changes no figure', async ({ page, a11y }) => {
   a11y.notApplicable('V15 repeats the screens that V1 checks')
   const step =
-    'A next step: ask my employer how I will be paid and the first day I can use the money. A pay from before the day I count again is not added again. If a pay did not come, choose Change my costs, then under Pay I expect choose Remove expected pay or change its day.'
+    'Ask my employer how I will be paid and the first day I can use the money. Pay from before this count is not added again. If pay did not come, choose Change my costs, then under Pay I expect choose Remove expected pay or change its day.'
   await loadDana(page, '2026-12-07')
   await press(page, 'Update from today')
   await expect(page.getByRole('heading', { name: 'Before my pay arrives', exact: true })).toBeVisible()
