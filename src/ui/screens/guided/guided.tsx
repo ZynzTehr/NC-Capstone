@@ -556,8 +556,10 @@ export function Guided(): ReactElement {
 
   const welcome = (
     <>
-      <p>{WELCOME_FIRST}</p>
-      <p>{WELCOME_SECOND}</p>
+      <div className={styles.welcomeIntro}>
+        <p>{WELCOME_FIRST}</p>
+        <p>{WELCOME_SECOND}</p>
+      </div>
       <div className={styles.plan}>
         <div {...helpAttr('guided-day1')}>
           <p className={styles.planLead}>{PLAN_LEAD}</p>
