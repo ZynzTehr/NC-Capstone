@@ -42,6 +42,18 @@ const ITEM_INCOME_LIMIT = 945
  *  and 71 to 95 in WebKit, which sets the same lines a little taller. The owner's pick was shown on a phone and a desktop mock,
  *  not against this row; the room is that growth and no more, and is the coordinator's to confirm or to take back. */
 const RULE_LIST_ROOM: Record<string, number> = { chromium: 70, webkit: 100 }
+/** Ticket 61, stage 3d (alignment option A, the owner's pick of 2026-12-08): a Remove has a line of its own under the fields
+ *  (44 pixels), the rows of fields have a gap of 1 rem between them and a hint is under its box. On step 5 that is 35 pixels
+ *  more with one open income, 43 with Every week and 47 with Every month (Chromium; the same in WebKit, to 2 pixels), over the room
+ *  the counted-pay rule took. The prototype was measured on arrival at 883 pixels (Chromium) and this build reaches 879. The room is
+ *  that growth and no more, and is the coordinator's to confirm or to take back. It also lifts the cap of the one open item of Add
+ *  another income (945 plus the room): 1065 in Chromium and 1095 in WebKit, over 1040 and 1067 measured. */
+const FIELD_ALIGN_ROOM: Record<string, number> = { chromium: 50, webkit: 50 }
+/** Ticket 61, stage 3d: one open item of Add another cost or Add another bill is a ruled section with its name on a row of its own
+ *  over the amount, the choice and the day, a Remove and an Add of their own, so it no longer fits the window (765 and 789
+ *  pixels before). It is held to the height it has, as the item of Add another income is, so it cannot grow unnoticed:
+ *  928 and 968 in Chromium, 929 and 969 in WebKit. */
+const ITEM_LIMIT: Record<string, number> = { 'Add another cost': 935, 'Add another bill': 975 }
 
 /** The labels of the options of each step, in page order. */
 const STEP_OPTIONS: Record<number, string[]> = {
@@ -207,7 +219,7 @@ test('GL2 page heights to the Next button, every step and option, at 1280 by 800
   await openOption(page, 'Bus or transport')
   await take(3, 'Bus or transport')
   await openOption(page, 'Add another cost')
-  await take(3, 'Add another cost')
+  await take(3, 'Add another cost', 'none')
   await press(page, 'Add one more cost')
   await take(3, 'Add another cost, two', 'none')
 
@@ -215,7 +227,7 @@ test('GL2 page heights to the Next button, every step and option, at 1280 by 800
   await take(4, 'no option open')
   for (const label of STEP_OPTIONS[4] ?? []) {
     await openOption(page, label)
-    await take(4, label)
+    await take(4, label, label === 'Add another bill' ? 'none' : 'both')
   }
   await press(page, 'Add one more bill')
   await take(4, 'Add another bill, two', 'none')
@@ -251,8 +263,14 @@ test('GL2 page heights to the Next button, every step and option, at 1280 by 800
 
   mkdirSync('artifacts', { recursive: true })
   writeFileSync(`artifacts/guided-heights-${testInfo.project.name}.json`, `${JSON.stringify(rows, null, 2)}\n`)
-  const roomFor = RULE_LIST_ROOM[testInfo.project.name] ?? 0
+  const roomFor = (RULE_LIST_ROOM[testInfo.project.name] ?? 0) + (FIELD_ALIGN_ROOM[testInfo.project.name] ?? 0)
   for (const row of rows) {
+    const itemLimit = row.step === 3 || row.step === 4 ? ITEM_LIMIT[row.what] : undefined
+    if (itemLimit !== undefined) {
+      for (const [size, height] of Object.entries(row.heights)) {
+        expect(height, `step ${row.step}, ${row.what}, ${size}`).toBeLessThanOrEqual(itemLimit)
+      }
+    }
     if (row.step === 5 && row.what === 'Add another income') {
       for (const [size, height] of Object.entries(row.heights)) {
         expect(height, `step 5, Add another income, ${size}`).toBeLessThanOrEqual(ITEM_INCOME_LIMIT + roomFor)

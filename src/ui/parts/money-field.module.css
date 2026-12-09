@@ -190,3 +190,27 @@ label.pill:has(input:checked) {
 label.pill:hover:not(:has(input:checked)) {
   background: var(--paper-2);
 }
+
+/* The guided start's box (ticket 61, stage 3d): the $ sits inside the left edge of the box, and the box, its ticks and its message
+   are one column. The sign is a sibling of the box, so the box, its error and its words keep one parent. The box takes its
+   size and its edge from the guided start's own rules, which leave room for the sign on the left. */
+.panelEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.panelEntry > .input {
+  grid-area: 1 / 1;
+}
+
+.panelSign {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: center;
+  justify-self: start;
+  margin-inline-start: 0.75rem;
+  color: var(--muted-ink);
+  font-weight: 700;
+  pointer-events: none;
+}

@@ -362,7 +362,9 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
   const { footer } = sheet
   const room = footerRoom(footer)
   return (
-    <div className={`${styles.sheet} ${sheet.kind === 'creditRoute' ? styles.route : ''}`}>
+    <div
+      className={`${styles.sheet} ${sheet.kind === 'creditRoute' ? styles.route : ''} ${sheet.kind === 'timingRequest' ? styles.request : ''}`}
+    >
       <div data-sheet-strip="" className={styles.strip}>
         {[name, sheet.title, ...(sheet.fictional ? ['FICTIONAL'] : [])].join(' · ')}
       </div>

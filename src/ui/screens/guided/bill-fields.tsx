@@ -73,6 +73,7 @@ export function BillFields(props: BillFieldsProps): ReactElement {
           label={creditCard === true ? CARD_BILL_AMOUNT : AMOUNT_LABEL}
           value={answer.amount}
           allowUnknown
+          look="panel"
           onChange={(amount) => set({ amount }, 'amount')}
           error={errors.get(field('amount'))}
         />

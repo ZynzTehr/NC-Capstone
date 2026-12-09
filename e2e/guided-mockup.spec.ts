@@ -56,11 +56,12 @@ test('GM1 the card is 1120 pixels wide at 80, straight under its heading, with 1
   // The intro runs the width of the card.
   const second = await boxOf(page.getByText('A few questions will start your money picture.', { exact: false }))
   expect(second.width).toBeGreaterThan(900)
-  // The end date is as wide as its content and 52 pixels tall.
+  // The end date is a standard 44 pixel box, 14 rem wide, like every other field (ticket 61, stage 3d, the owner's pick of
+  // 2026-12-08: it was as wide as its content and 52 pixels tall; row AL6 of guided-align.spec.ts checks its edge).
   const date = await boxOf(page.getByLabel('When does this plan end?'))
-  expect(date.height).toBeGreaterThanOrEqual(52)
-  expect(date.height).toBeLessThanOrEqual(54)
-  expect(date.width).toBeLessThan(200)
+  expect(date.height).toBeGreaterThanOrEqual(44)
+  expect(date.height).toBeLessThanOrEqual(45)
+  expect(date.width).toBeCloseTo(224, 0)
   await a11y.check('guided/empty')
 })
 
@@ -131,7 +132,7 @@ test('GM3 a box in a panel has a 1.5 pixel soft edge, a radius of 8, 44 pixels a
   })
 })
 
-test('GM4 the income option lays its three fields in columns of 14 rem, 13 rem and the rest, and Remove has the fourth', async ({
+test('GM4 the income option lays its three fields in columns of 14 rem, 14 rem and the rest, and Remove has a line of its own', async ({
   page,
   a11y,
 }) => {
@@ -140,12 +141,12 @@ test('GM4 the income option lays its three fields in columns of 14 rem, 13 rem a
   await toStep(page, 5, 'Income')
   await openOption(page, 'Pay from a job')
   const row = panel(page, 'Pay from a job').locator('xpath=.//div[contains(@class, "income")]')
-  // Ticket 54 stage 2: How often takes a row of its own and How it will be paid sits under the three fields with Remove at
-  // its right, in a fourth track. The second track holds "Amount each payment" on one line, and the third takes the rest so
-  // the hint under Day I can use it wraps to two lines and step 5 still fits the window with How often answered (GL2).
+  // Ticket 54 stage 2: How often takes a row of its own and How it will be paid sits under the three fields. Ticket 61, stage 3d
+  // (the owner's pick of 2026-12-08): every box is one width, 14 rem, so the first two tracks are 224 pixels, the third takes the
+  // rest, and Remove is no longer a fourth track: it has a line of its own under the fields (rows AL4 of guided-align.spec.ts).
   const columns = ((await style(row, 'gridTemplateColumns')).gridTemplateColumns ?? '').split(' ')
-  expect(columns.slice(0, 2)).toEqual(['224px', '208px'])
-  expect(columns).toHaveLength(4)
+  expect(columns.slice(0, 2)).toEqual(['224px', '224px'])
+  expect(columns).toHaveLength(3)
 })
 
 test('GM5 the step 6 list runs the width of the card', async ({ page, a11y }) => {

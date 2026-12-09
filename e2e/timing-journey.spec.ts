@@ -912,7 +912,10 @@ async function previewPdf(page: Page, path: string) {
   return writePdf(page, `artifacts/timing-journey/${path}`)
 }
 
-test('P1 the request sheet prints on at most two pages with its footer', async ({ page, a11y }) => {
+test('P1 the request sheet, asked and waiting for an answer, prints on one page with its footer', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('checked by A5')
   await openDanaRequest(page)
   await typeSplit37(page)
@@ -922,7 +925,9 @@ test('P1 the request sheet prints on at most two pages with its footer', async (
   const pdf = await previewPdf(page, 'request.pdf')
   if (pdf === null) return
   test.info().annotations.push({ type: 'pdf-pages', description: String(pdf.count) })
-  expect(pdf.count).toBeLessThanOrEqual(2)
+  // Ticket 24's ruling of 2026-12-08: the longer closing line had moved "The answer I received" to a second page; a print-only
+  // spacing change (ticket 61, stage 3d) brings it back, so the asked state is one page again, as the cap before the words was.
+  expect(pdf.count).toBe(1)
   const text = pdf.texts.join(' ')
   expect(text).toContain(squash('Versions: timing-request v1'))
   expect(text).toContain(squash('Self-prepared and user-reported'))

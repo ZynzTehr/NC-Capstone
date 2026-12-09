@@ -61,8 +61,9 @@ export type IncomeFieldsProps = {
   kind: boolean
   /** Asks the confirmation. Off on the guided start. */
   confirm: boolean
-  /** Enter's look: the choices as the mockup's segmented control, and the amount with its $ and its pill. */
-  look?: 'stage'
+  /** Enter's look: the choices as the mockup's segmented control, and the amount with its $ and its pill. The guided start's
+   *  look ('panel') keeps the radios and draws the amount with its $ inside the box and its ticks plain. */
+  look?: 'stage' | 'panel'
   /** The class of the box the fields sit in, in place of the two columns of Enter and Continue. The guided start gives its own. */
   className?: string
   /** Written last inside the box, such as the guided box's Remove button. */
@@ -117,7 +118,7 @@ export function IncomeFields(props: IncomeFieldsProps): ReactElement {
         label={amountLabel(income.repeats)}
         value={income.amount}
         allowUnknown
-        {...(stage ? { look: 'stage' as const } : {})}
+        {...(look === undefined ? {} : { look })}
         onChange={(value) => onChange({ amount: value }, 'amount')}
         error={error('amount')}
       />
