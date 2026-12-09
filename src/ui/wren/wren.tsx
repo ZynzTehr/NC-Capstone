@@ -287,7 +287,14 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
         // Scrolling could not bring the control out from under the open panel (it is in a column that stays in view, or it is
         // beside the panel): the panel closes and focus stays on the control, so the control is never hidden (WCAG 2.4.11).
         const near = keepOut()
-        const stuck = pending !== null && document.activeElement === pending && near !== null && covered(pending, near)
+        // Keyboard focus only: a control a pointer pressed was in sight to be pressed, and closing the panel under a click would take
+        // away the answer the person is reading (row SP11).
+        const stuck =
+          pending !== null &&
+          document.activeElement === pending &&
+          pending.matches(':focus-visible') &&
+          near !== null &&
+          covered(pending, near)
         const kept = pending
         pending = null
         if (stuck && kept !== null && document.querySelector('[data-wren="panel"]') !== null) {
