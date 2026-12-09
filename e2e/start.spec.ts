@@ -85,7 +85,7 @@ async function openErrorScreen(page: Page): Promise<void> {
   // is the control now: the foot leaves its link out where the page has its own button (ticket 61, stage 3b, U2 A).
   await tabTo(page, 'Print a blank week sheet')
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
+  await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
 }
 
 const ABOUT_HEADINGS = [
@@ -115,7 +115,14 @@ const ABOUT_LINES = [
   'The company that hosts this site keeps ordinary connection records, such as the time and the internet address of your device. They contain nothing you type.',
   'The site does not ask for your name, birth date, address, Social Security number, card number or case number. Do not type them into any box.',
   'Memory is not a vault. A shared computer or a shared printer can show your work to someone else.',
-  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date. Pay I expect counts from the day I can use it when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. Other pay is listed and not counted. The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.',
+  // The counted-pay rule is the lead line and two items of the money picture (ticket 61, stage 3e). The text of an item that holds a
+  // list is its own words and the list's, with nothing between them.
+  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date.',
+  'Pay I expect counts from the day I can use it, when both are true:its amount and day are knownit is cash, or a direct deposit into a bank account I count',
+  'its amount and day are known',
+  'it is cash, or a direct deposit into a bank account I count',
+  'Other pay is listed, not counted, with its reason.',
+  'The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.',
   'The ZIP list comes from US Census areas. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line. If yours is missing or looks wrong, choose your county from the list.',
   "The list is built from the US Census Bureau's 2020 ZCTA to County Relationship File. A ZIP code is not an address. The one you type stays on this device.",
 ]
@@ -138,6 +145,8 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
+    // Ticket 61, stage 3e: Sign up, the last of the quiet row.
+    'Sign up',
   ])
   await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Food', 'Credit and ID'])
   await expect(page.locator('[aria-current]')).toHaveCount(0)
@@ -392,6 +401,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
+    'Sign up',
     'About and limits',
     'Motion: Still',
   ])
@@ -545,7 +555,7 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     }),
   ).toBe(true)
   const stops: string[] = []
-  for (let step = 0; step < 12; step += 1) {
+  for (let step = 0; step < 13; step += 1) {
     await pressTab(page)
     stops.push(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))
   }
@@ -561,6 +571,7 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     'Continue my work',
     'Try a fictional example',
     'Print a blank week sheet',
+    'Sign up',
     'About and limits',
     'Motion: Still',
   ])

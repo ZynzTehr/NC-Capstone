@@ -5,7 +5,18 @@ import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
 
 /** The closed list of screen ids, read from the shell, with the three that are not in it. About and limits is a dialog of the
  *  frame and not a screen (ticket 56, stage D), but it has its own states, so it keeps its row. */
-export const SCREENS: string[] = [...SCREEN_IDS, 'about', 'landing', 'error-screen', 'fallback']
+export const SCREENS: string[] = [
+  ...SCREEN_IDS,
+  'about',
+  'landing',
+  'error-screen',
+  'fallback',
+  // The pages a person meets when the app does not start (ticket 61, stage 3e): the static not-found page, and the two notes in
+  // index.html's root for a browser with scripts off and for a load that did not finish.
+  'not-found',
+  'no-script',
+  'load-failed',
+]
 /** The States section of DESIGN.md. */
 export const STATES = [
   'empty',
@@ -43,7 +54,7 @@ export const WREN_SCREENS = [
 ] as const
 export const WREN_STATES = ['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'] as const
 
-const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p'] as const
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p', 'q'] as const
 const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   a: 'The screen has no field or action that can fail.',
   b: 'The screen shows no money figure.',
@@ -58,6 +69,7 @@ const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   m: 'Its ticket is deferred: the screen or the export it needs is not built.',
   n: 'The screen opens only when the session is empty, so it has no fictional state.',
   p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
+  q: 'This static page has one state and holds nothing a person can change.',
 }
 export const REASONS: Record<string, string> = REASON_TEXT
 
@@ -100,6 +112,10 @@ const ROWS: Record<string, string> = {
   landing: 'v a b c a n d d e f',
   'error-screen': 'k v b c v v d d e f',
   fallback: 'j j j j j j j j j v',
+  // Static pages with one state each (ticket 61, stage 3e). Their words are the owner's; none holds a field or a figure.
+  'not-found': 'v q q q q q q q q q',
+  'no-script': 'v q q q q q q q q q',
+  'load-failed': 'v q q q q q q q q q',
 }
 
 function cellOf(letter: string | undefined, where: string): Cell {

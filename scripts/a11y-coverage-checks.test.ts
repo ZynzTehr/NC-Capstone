@@ -12,9 +12,18 @@ const everyVisited = (): Set<string> =>
   )
 
 describe('the table, rows T1 and T2', () => {
-  test('T1 SCREENS is the shell ids, about, landing, error-screen and fallback, each with its ten states in order', () => {
-    expect(SCREENS).toEqual([...SCREEN_IDS, 'about', 'landing', 'error-screen', 'fallback'])
-    expect(SCREENS).toHaveLength(24)
+  test('T1 SCREENS is the shell ids, about, landing, error-screen, fallback and the three static pages, each with its ten states in order', () => {
+    expect(SCREENS).toEqual([
+      ...SCREEN_IDS,
+      'about',
+      'landing',
+      'error-screen',
+      'fallback',
+      'not-found',
+      'no-script',
+      'load-failed',
+    ])
+    expect(SCREENS).toHaveLength(27)
     for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
     expect(Object.keys(TABLE)).toEqual(SCREENS)
   })
@@ -41,6 +50,7 @@ describe('the table, rows T1 and T2', () => {
       m: 'Its ticket is deferred: the screen or the export it needs is not built.',
       n: 'The screen opens only when the session is empty, so it has no fictional state.',
       p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
+      q: 'This static page has one state and holds nothing a person can change.',
     })
   })
 })

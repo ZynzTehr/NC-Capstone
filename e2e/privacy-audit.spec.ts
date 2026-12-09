@@ -626,7 +626,7 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     await armTitleThrow(page)
     // The picture has its own blank-sheet button, and the foot has no link there (ticket 61, stage 3b, U2 A).
     await page.getByRole('button', { name: 'Print a blank week sheet', exact: true }).click()
-    await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
+    await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
     await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
     expect(seedFormsIn(await page.title())).toEqual([])
     await press(page, 'Go back to Start')

@@ -1,5 +1,5 @@
 // src/ui/screens/start/start.tsx
-import { useMemo, type ReactElement } from 'react'
+import { useMemo, useState, type ReactElement } from 'react'
 import { creditStartWords } from '../../../packages/content/index'
 import { toForecastInput } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
@@ -14,6 +14,7 @@ import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { creditDoorPicture, moneyDoorPicture } from './door-picture'
 import styles from './start.module.css'
+import { SIGN_UP_LABEL, SIGN_UP_NOTE, SIGN_UP_TAG } from './signup-words'
 import { startEntries, targetOf, visibleEntries, type StartEntry } from './start-entries'
 
 /** The two entries drawn as doors. Every other entry is a quiet line under them, in list order, with food the first of them. */
@@ -94,6 +95,8 @@ export function Start(): ReactElement {
   const entries = visibleEntries(startEntries, screens, memory)
   const doors = entries.filter((entry) => DOORS.includes(entry.id))
   const quiet = entries.filter((entry) => !DOORS.includes(entry.id))
+  // Sign up (ticket 61, stage 3e): a button that shows a note, and nothing else. It keeps no state beyond whether the note is open.
+  const [signUpOpen, setSignUpOpen] = useState(false)
   const open = (entry: StartEntry): void =>
     navigate(targetOf(entry, session, screens, enterDraft.read() !== null), entry.subject)
   return (
@@ -135,27 +138,43 @@ export function Start(): ReactElement {
           ))}
         </ul>
       ) : null}
-      {quiet.length > 0 ? (
-        <ul className={styles.quiet}>
-          {quiet.map((entry) => (
-            <li key={entry.id} className={styles.quietItem}>
-              <button
-                type="button"
-                className={styles.quietButton}
-                aria-describedby={`start-${entry.id}-note`}
-                {...helpOf(entry.id)}
-                onClick={() => open(entry)}
-              >
-                {entry.id === 'food' ? <Icon name="plate" className={styles.quietIcon} /> : null}
-                {entry.label}
-              </button>
-              <span id={`start-${entry.id}-note`} className={styles.quietNote}>
-                {entry.description}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ul className={styles.quiet}>
+        {quiet.map((entry) => (
+          <li key={entry.id} className={styles.quietItem}>
+            <button
+              type="button"
+              className={styles.quietButton}
+              aria-describedby={`start-${entry.id}-note`}
+              {...helpOf(entry.id)}
+              onClick={() => open(entry)}
+            >
+              {entry.id === 'food' ? <Icon name="plate" className={styles.quietIcon} /> : null}
+              {entry.label}
+            </button>
+            <span id={`start-${entry.id}-note`} className={styles.quietNote}>
+              {entry.description}
+            </span>
+          </li>
+        ))}
+        <li className={`${styles.quietItem} screen-only`}>
+          <button
+            type="button"
+            className={styles.quietButton}
+            aria-expanded={signUpOpen}
+            aria-controls="start-sign-up-note"
+            aria-describedby="start-sign-up-tag"
+            onClick={() => setSignUpOpen((now) => !now)}
+          >
+            {SIGN_UP_LABEL}
+          </button>
+          <span id="start-sign-up-tag" className={styles.signUpTag}>
+            <Tag>{SIGN_UP_TAG}</Tag>
+          </span>
+        </li>
+      </ul>
+      <output id="start-sign-up-note" className={`${styles.signUpStatus} screen-only`}>
+        {signUpOpen ? <span className={styles.signUpNote}>{SIGN_UP_NOTE}</span> : null}
+      </output>
       {toForecastInput(session) === null ? null : (
         <button type="button" className={controls.plain} onClick={() => navigate('picture')}>
           Back to my money picture

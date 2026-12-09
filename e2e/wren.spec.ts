@@ -645,7 +645,7 @@ test.describe('privacy, print and the build', () => {
     await expect(dock(page)).toHaveCount(0)
     await expect(panel(page)).toHaveCount(0)
     await expect(heading(page, 'What do you need today?')).toBeVisible()
-    await expect(heading(page, 'Something went wrong on this screen')).toHaveCount(0)
+    await expect(heading(page, 'Sorry, this screen hit a snag')).toHaveCount(0)
   })
 
   test('PR1 and PR2 every Wren element is screen only and draws nothing on paper', async ({ page, a11y }) => {

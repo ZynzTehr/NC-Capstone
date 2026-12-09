@@ -101,6 +101,9 @@ export default defineConfig({
     emptyOutDir: true,
     assetsInlineLimit: 0,
     sourcemap: false,
+    // Two documents: the app's and the not-found page (404.html, ticket 61 stage 3e), which takes the site's name from the same plugin
+    // and holds no script. Vite writes each at the top of out/ under its own name.
+    rollupOptions: { input: { index: 'index.html', '404': '404.html' } },
     // A lazy chunk's only script dependency is the entry, which is already loaded, so preloading it again only made
     // WebKit warn that a preloaded script went unused, and the privacy guard fails any console warning. Its CSS is
     // still fetched before the chunk runs.

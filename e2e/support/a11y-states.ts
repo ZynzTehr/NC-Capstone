@@ -134,7 +134,7 @@ export async function breakScreen(page: Page): Promise<void> {
       break
   }
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
+  await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
 }
 
 export const titleOf = (screenTitle: string): string => `${screenTitle} - ${name}`

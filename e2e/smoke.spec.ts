@@ -4,6 +4,8 @@ import { name } from '../app.config.ts'
 import { inlineProblems } from '../scripts/export-checks.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, NOT_FOUND_HEADING, REFERRER_POLICY } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
+import type { Page } from './privacy-guard.ts'
+import { heading } from './support/a11y-states.ts'
 import { aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { FAST_DEVICE, stubDevice } from './support/motion.ts'
 
@@ -61,21 +63,114 @@ test('the demonstration line shows and the head says noindex', async ({ page, a1
   await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
 })
 
-test.describe('a path that does not exist', () => {
-  test.use({ extraPaths: ['/no-such-page'] })
+// Rows EP1 to EP3 of ticket 61, stage 3e (the owner's answers of 2026-12-08, ticket 35): the not-found page in the site's look, at 390 and
+// 1280 wide. They are here because only this file may list a path for the guard to allow, and the page answers 404.
+const PAPER = 'rgb(244, 239, 228)'
+const PRIMARY = 'rgb(36, 59, 107)'
+const WHITE = 'rgb(255, 255, 255)'
+const NOT_FOUND_TEXT =
+  'The address may have a typo, or the page has moved. Nothing you typed into this site was sent anywhere.'
 
-  test('shows the static 404 page', async ({ page, a11y }) => {
-    a11y.notApplicable('static 404 document')
-    const response = await page.goto('/no-such-page')
-    expect(response?.status()).toBe(404)
-    expect(response?.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
-    expect(response?.headers()['referrer-policy']).toBe(REFERRER_POLICY)
-    await expect(page.getByRole('heading', { level: 1, name: NOT_FOUND_HEADING })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', '/')
-    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
-    expect(inlineProblems('out/404.html', readFileSync('out/404.html', 'utf8'))).toEqual([])
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 900 },
+] as const) {
+  test.describe(`a path that does not exist, at ${size.width} wide`, () => {
+    test.use({ extraPaths: ['/no-such-page'], viewport: size })
+
+    test('EP1 the not-found page has the site look, the owner words, the name and logo, Wren small and a primary link to the start', async ({
+      page,
+      a11y,
+    }) => {
+      await page.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+          Reflect.set(window, 'cspViolation', `${event.violatedDirective} ${event.blockedURI}`)
+        })
+      })
+      const response = await page.goto('/no-such-page')
+      expect(response?.status()).toBe(404)
+      expect(response?.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
+      expect(response?.headers()['referrer-policy']).toBe(REFERRER_POLICY)
+      expect(inlineProblems('out/404.html', readFileSync('out/404.html', 'utf8'))).toEqual([])
+      await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+      await expect(page).toHaveTitle('Page not found')
+      await expect(page.getByRole('heading', { level: 1, name: NOT_FOUND_HEADING })).toBeVisible()
+      await expect(page.locator('main')).toContainText(NOT_FOUND_TEXT)
+      await expect(page.getByRole('banner')).toHaveText(name)
+      await expect(page.getByRole('banner').locator('svg[aria-hidden="true"]')).toHaveCount(1)
+      const wren = page.locator('main svg[data-pose]')
+      await expect(wren).toHaveCount(1)
+      await expect(wren).toHaveAttribute('aria-hidden', 'true')
+      const wrenBox = await wren.boundingBox()
+      expect(wrenBox?.width ?? 999).toBeLessThanOrEqual(112)
+      expect(wrenBox?.width ?? 0).toBeGreaterThanOrEqual(48)
+      await expect(page.getByText(DEMONSTRATION_LINE.replace('D', 'd'), { exact: true })).toBeVisible()
+
+      // The look: the paper page, the serif heading, and the link drawn as the primary button.
+      const look = await page.evaluate(() => {
+        const link = document.querySelector('main a')
+        const box = link?.getBoundingClientRect()
+        const h1 = document.querySelector('h1')
+        const linkStyle = link === null ? null : getComputedStyle(link)
+        return {
+          page: getComputedStyle(document.body).backgroundColor,
+          font: h1 === null ? '' : getComputedStyle(h1).fontFamily,
+          link: {
+            background: linkStyle?.backgroundColor,
+            color: linkStyle?.color,
+            height: box?.height ?? 0,
+            width: box?.width ?? 0,
+          },
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          sheets: document.styleSheets.length,
+        }
+      })
+      expect(look.page).toBe(PAPER)
+      expect(look.font).toContain('Iowan')
+      expect(look.link.background).toBe(PRIMARY)
+      expect(look.link.color).toBe(WHITE)
+      expect(look.link.height).toBeGreaterThanOrEqual(44)
+      expect(look.link.width).toBeGreaterThanOrEqual(44)
+      expect(look.sideways).toBe(0)
+      expect(look.sheets).toBe(1)
+      const link = page.getByRole('link', { name: 'Go to the start', exact: true })
+      await expect(link).toHaveAttribute('href', '/')
+      await expect(page.getByRole('link')).toHaveCount(1)
+      // The words change no old line: the old heading and link are gone.
+      await expect(page.getByText('Page not found', { exact: true })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Go to the start page' })).toHaveCount(0)
+      expect(await page.evaluate(() => Reflect.get(window, 'cspViolation'))).toBeUndefined()
+      await a11y.check('not-found/empty')
+    })
+
+    test('EP2 the link goes to the start page, which opens', async ({ page, a11y }) => {
+      a11y.notApplicable('EP2 follows the link of EP1 to Start, which S1 checks')
+      await page.goto('/no-such-page')
+      await page.getByRole('link', { name: 'Go to the start', exact: true }).click()
+      await expect(page).toHaveURL(/\/$/)
+      await expect(heading(page, 'What do you need today?')).toBeVisible()
+    })
+
+    test('EP3 the stylesheet is the site own file, served with both headers, and is the only thing the page fetches besides itself', async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('EP3 reads the requests of the page of EP1')
+      const fetched: string[] = []
+      page.on('response', (response) => {
+        const path = new URL(response.url()).pathname
+        if (path !== '/favicon.ico')
+          fetched.push(`${path} ${response.status()} ${response.headers()['content-type'] ?? ''}`)
+      })
+      await page.goto('/no-such-page')
+      await expect(page.getByRole('heading', { level: 1, name: NOT_FOUND_HEADING })).toBeVisible()
+      expect(fetched).toEqual([
+        '/no-such-page 404 text/html; charset=utf-8',
+        '/not-found.css 200 text/css; charset=utf-8',
+      ])
+    })
   })
-})
+}
 
 // LC4 and LC5 of ticket 60 (the licences stage). They live here because only this file and the guard's own may list a path for the
 // guard to allow (rule T3): the window that About's link opens is at /third-party-licences.txt, which the guard otherwise names as a
@@ -229,5 +324,67 @@ test.describe('the opening page', () => {
       await expect(page.locator('[data-landing-open]')).toHaveCount(0, { timeout: 15_000 })
       expect(errors).toEqual([])
     })
+  })
+})
+
+// Rows EP13 and EP14 of ticket 61, stage 3e, round 2: the not-found page keeps its words whole at 320 wide with text at 200 percent (Wren
+// moves above the heading instead of squeezing it), and its top bar is as tall as the app's.
+/** The width of the widest word of the heading against the width the heading has: no word is broken inside. */
+async function wordRoom(page: Page): Promise<{ widest: number; room: number; sideways: number }> {
+  return page.evaluate(() => {
+    const h1 = document.querySelector('main h1')
+    if (h1 === null) return { widest: 0, room: 0, sideways: 0 }
+    let widest = 0
+    for (const word of (h1.textContent ?? '').split(/\s+/)) {
+      const probe = document.createElement('span')
+      probe.textContent = word
+      probe.style.cssText = 'position:absolute;white-space:nowrap;visibility:hidden'
+      h1.append(probe)
+      widest = Math.max(widest, probe.getBoundingClientRect().width)
+      probe.remove()
+    }
+    return {
+      widest,
+      room: h1.getBoundingClientRect().width,
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }
+  })
+}
+
+test.describe('a path that does not exist, narrow and large', () => {
+  test.use({ extraPaths: ['/no-such-page'] })
+
+  for (const width of [320, 390]) {
+    test(`EP13 at ${width} wide with text at 200 percent no word of the heading is broken, and nothing scrolls sideways`, async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('EP13 repeats the not-found page, which EP1 checks')
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto('/no-such-page')
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+      const fit = await wordRoom(page)
+      expect(fit.widest).toBeGreaterThan(0)
+      expect(fit.room).toBeGreaterThanOrEqual(fit.widest)
+      expect(fit.sideways).toBe(0)
+    })
+  }
+
+  test("EP14 the not-found page's banner is as tall as the app's, within a pixel", async ({ page, a11y }) => {
+    a11y.notApplicable('EP14 compares two bars')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const app = await page
+      .locator('header')
+      .first()
+      .evaluate((header) => header.getBoundingClientRect().height)
+    await page.goto('/no-such-page')
+    const missing = await page
+      .locator('header')
+      .first()
+      .evaluate((header) => header.getBoundingClientRect().height)
+    expect(app).toBeGreaterThan(0)
+    expect(Math.abs(app - missing)).toBeLessThanOrEqual(1)
   })
 })
