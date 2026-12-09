@@ -17,11 +17,11 @@ export const REGION_NAME = `Introduction to ${name}`
 export const WELCOME_TITLE = `Welcome - ${name}`
 
 /** L6: act 1, the page's level 1 heading. */
-export const DOOR_SHUTS = 'The door shuts behind you.'
+export const DOOR_OPENS = 'The door opens ahead of you.'
 /** L7, L7a, L7b: act 1's line under it. The owner's answer to Question 1 is L7, so no first-screen line names the place. */
-export const FIRST_LINE_PLAIN = 'Coming home starts with a sound like that.'
-export const FIRST_LINE_JAIL_OR_PRISON = 'Coming home after jail or prison starts with a sound like that.'
-export const FIRST_LINE_PRISON = 'Coming home after prison starts with a sound like that.'
+export const FIRST_LINE_PLAIN = 'Coming home starts with a door like that.'
+export const FIRST_LINE_JAIL_OR_PRISON = 'Coming home after jail or prison starts with a door like that.'
+export const FIRST_LINE_PRISON = 'Coming home after prison starts with a door like that.'
 export const FIRST_LINE_OPTIONS: readonly string[] = [FIRST_LINE_PLAIN, FIRST_LINE_JAIL_OR_PRISON, FIRST_LINE_PRISON]
 /** The live line: exactly one of the three. */
 export const FIRST_LINE = FIRST_LINE_PLAIN
@@ -56,7 +56,7 @@ export const EVERY_LINE: readonly string[] = [
   BRAND_NAME,
   REGION_NAME,
   WELCOME_TITLE,
-  DOOR_SHUTS,
+  DOOR_OPENS,
   ...FIRST_LINE_OPTIONS,
   FREE,
   NO_SIGN_UP,

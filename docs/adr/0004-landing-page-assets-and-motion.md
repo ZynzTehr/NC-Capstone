@@ -4,7 +4,7 @@ status: accepted
 
 # The opening page: pictures, films, a font and a motion library, in front of the app
 
-The site opens on a skippable page of three acts (ticket 59): a steel door that shuts, a library door that opens on "Free. No sign-up. No account.", and a window onto Start that grows until it is the app. It is not a screen. It adds no history entry, changes no address, holds no field and reads no work. Decided by the owner on 2026-12-06 and 2026-12-07, in these words: "assets and libraries.. you can bring this into the app itself too", "go with the steel door", "yes, change the policy", and "i read the terms, go ahead and add them".
+The site opens on a skippable page of three acts (ticket 59): a steel door that shuts (reworked on 2026-12-08: it opens, and a walk into the light leads to a suburban library), a library door that opens on "Free. No sign-up. No account." (reworked on 2026-12-08 as well: the words stand over the suburban library with its doors shut, and the doors then cross, through warm light and without words, into the reading room), and a window onto Start that grows until it is the app. It is not a screen. It adds no history entry, changes no address, holds no field and reads no work. Decided by the owner on 2026-12-06 and 2026-12-07, in these words: "assets and libraries.. you can bring this into the app itself too", "go with the steel door", "yes, change the policy", and "i read the terms, go ahead and add them".
 
 ## The policy
 
@@ -34,4 +34,4 @@ Kept: privacy (the page holds no field and reads no work; nothing typed reaches 
 
 - The export holds image, film and font files under `out/landing/` and nowhere else, within limits the export check reads (250,000 bytes for a still at 2048 wide, 90,000 at 1024, 2,500,000 for a film at 1080, 800,000 at 540, 10,000,000 for the folder).
 - A page of this kind makes headless Chromium on a Mac print a graphics-driver warning, which the guard fails; the test browser uses ANGLE's Metal backend there (see `docs/stack.md`).
-- The films (the door shutting, the library doors opening, the dust) are not made yet. The page is complete without them.
+- The films (the door shutting, the library doors opening, the dust) were not made yet when this was written. The door film now exists, as the door opening (the rework of 2026-12-08, see `docs/stack.md`); the film of the library doors opening and the dust are not made. The page is complete without them.

@@ -17,12 +17,14 @@ function file(name: string): string | undefined {
 }
 
 export const LANDING_FILES = {
-  doorAjar2048: file('door-ajar-2048.webp'),
-  doorAjar1024: file('door-ajar-1024.webp'),
-  doorShut1080: file('door-shut-1080.mp4'),
-  doorShut540: file('door-shut-540.mp4'),
-  doorShutLast2048: file('door-shut-last-2048.webp'),
-  doorShutLast1024: file('door-shut-last-1024.webp'),
+  doorOpenFirst2048: file('door-open-first-2048.webp'),
+  doorOpenFirst1024: file('door-open-first-1024.webp'),
+  doorOpen1080: file('door-open-1080.mp4'),
+  doorOpen540: file('door-open-540.mp4'),
+  doorOpenLast2048: file('door-open-last-2048.webp'),
+  doorOpenLast1024: file('door-open-last-1024.webp'),
+  suburbLibrary2048: file('suburb-library-2048.webp'),
+  suburbLibrary1024: file('suburb-library-1024.webp'),
   libraryDoors2048: file('library-doors-2048.webp'),
   libraryDoors1024: file('library-doors-1024.webp'),
   libraryOpen1080: file('library-open-1080.mp4'),
@@ -41,12 +43,14 @@ export type FileKey = keyof typeof LANDING_FILES
 
 /** The file names this page knows, which row LM5 compares with the folder. */
 export const KNOWN_FILE_NAMES: readonly string[] = [
-  'door-ajar-2048.webp',
-  'door-ajar-1024.webp',
-  'door-shut-1080.mp4',
-  'door-shut-540.mp4',
-  'door-shut-last-2048.webp',
-  'door-shut-last-1024.webp',
+  'door-open-first-2048.webp',
+  'door-open-first-1024.webp',
+  'door-open-1080.mp4',
+  'door-open-540.mp4',
+  'door-open-last-2048.webp',
+  'door-open-last-1024.webp',
+  'suburb-library-2048.webp',
+  'suburb-library-1024.webp',
   'library-doors-2048.webp',
   'library-doors-1024.webp',
   'library-open-1080.mp4',
@@ -58,36 +62,36 @@ export const KNOWN_FILE_NAMES: readonly string[] = [
   'anton-latin.woff2',
 ]
 
-/** What one act shows: a still under everything, a second still that comes in over it, and a film that plays between them. Each
- *  is a key of the manifest, or null when the act has none at this level. Whether the file is there is the manifest's answer. */
-export type Picture = { base: FileKey; next: FileKey | null; clip: FileKey | null }
-
-const exists = (key: FileKey): boolean => LANDING_FILES[key] !== undefined
+/** What one act shows: a still under everything, a second still that comes in over it (`mid`, when the act has three), a last still
+ *  that comes in over those, and a film that plays between the last two. Each is a key of the manifest, or null when the act has
+ *  none at this level. Whether the file is there is the manifest's answer. */
+export type Picture = { base: FileKey; mid: FileKey | null; next: FileKey | null; clip: FileKey | null }
 
 /** The pictures of act 1 (index 0) or act 2 (index 1) at a level.
- *  - still and light: one still, at 1024. Act 1 is the closed door when its file is there, and the door ajar until then. Act 2 is
- *    the reading room.
- *  - full: act 1 is the door ajar, then the film of it shutting, then the closed door. Act 2 is the library doors, then the film
- *    of them opening, then the reading room. A phone takes the 1024 stills and the 540 films. */
+ *  - still and light: one still, at 1024. Act 1 is the door open on the light, act 2 the suburban library.
+ *  - full: act 1 is the door as it is first seen, closed, then the film of it opening, then the open door, which the film ends on
+ *    and which the page then zooms through. Act 2 is the suburban library, then its doors in daylight (the move toward them is a
+ *    scale of the first still), then the reading room, with a slot for a film of the doors opening that plays between those two.
+ *    A phone takes the 1024 stills and the 540 films. */
 export function pictureFor(index: 0 | 1, level: LandingLevel, narrow: boolean): Picture {
   if (level !== 'full') {
     return index === 0
-      ? { base: exists('doorShutLast1024') ? 'doorShutLast1024' : 'doorAjar1024', next: null, clip: null }
-      : { base: 'libraryRoom1024', next: null, clip: null }
+      ? { base: 'doorOpenLast1024', mid: null, next: null, clip: null }
+      : { base: 'suburbLibrary1024', mid: null, next: null, clip: null }
   }
   if (index === 0) {
     return narrow
-      ? { base: 'doorAjar1024', next: 'doorShutLast1024', clip: 'doorShut540' }
-      : { base: 'doorAjar2048', next: 'doorShutLast2048', clip: 'doorShut1080' }
+      ? { base: 'doorOpenFirst1024', mid: null, next: 'doorOpenLast1024', clip: 'doorOpen540' }
+      : { base: 'doorOpenFirst2048', mid: null, next: 'doorOpenLast2048', clip: 'doorOpen1080' }
   }
   return narrow
-    ? { base: 'libraryDoors1024', next: 'libraryRoom1024', clip: 'libraryOpen540' }
-    : { base: 'libraryDoors2048', next: 'libraryRoom2048', clip: 'libraryOpen1080' }
+    ? { base: 'suburbLibrary1024', mid: 'libraryDoors1024', next: 'libraryRoom1024', clip: 'libraryOpen540' }
+    : { base: 'suburbLibrary2048', mid: 'libraryDoors2048', next: 'libraryRoom2048', clip: 'libraryOpen1080' }
 }
 
 /** The paths of the files a picture holds that are in the folder. */
 function pathsOf(picture: Picture): string[] {
-  return [picture.base, picture.next, picture.clip]
+  return [picture.base, picture.mid, picture.next, picture.clip]
     .filter((key): key is FileKey => key !== null)
     .map((key) => LANDING_FILES[key])
     .filter((path): path is string => path !== undefined)

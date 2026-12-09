@@ -24,10 +24,12 @@ export type Clip = {
 /** How far the second still of an act is in over the first. `state` is the film's state, or null when the act has no film (its file
  *  has not been made, or its video is not on the page). With no film, or a film that failed, the scroll's own number brings the
  *  still in. A film that is there and has not started holds the still out, so the first still (the poster) is what shows until the
- *  film plays; while it plays the still is out under it; and once it has ended the still is whole, which is the film's last frame. */
-export function nextStill(state: ClipState | null, scroll: number): number {
-  if (state === null || state === 'failed') return scroll
-  return state === 'ended' ? 1 : 0
+ *  film plays; while it plays the still is out under it; and once it has ended the still is whole, which is the film's last frame.
+ *  `held` is a number the scroll alone insists on whatever the film does (0 for none): the still is never less than it, so a person
+ *  who has scrolled past what the film was to show is not left on the poster. */
+export function nextStill(state: ClipState | null, scroll: number, held = 0): number {
+  const own = state === null || state === 'failed' ? scroll : state === 'ended' ? 1 : 0
+  return Math.max(own, held)
 }
 
 export function createClip(video: ClipVideo, onState: (state: ClipState) => void): Clip {

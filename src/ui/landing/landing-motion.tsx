@@ -19,7 +19,19 @@ import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import { windowFraction } from './landing-acts'
 import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT } from './landing-assets'
 import { createClip, nextStill, type Clip } from './landing-clip'
-import { ACT_TWO_CLIP_AT, filmAt, SECOND_ACT_AT, THIRD_ACT_AT, type Film } from './landing-film'
+import {
+  actTwoClipAt,
+  coverPoint,
+  DOORS_IN_SUBURB,
+  DOORS_STRAIGHT_ON,
+  DOORWAY,
+  filmAt,
+  objectPositionX,
+  SECOND_ACT_AT,
+  STILL_ASPECT,
+  THIRD_ACT_AT,
+  type Film,
+} from './landing-film'
 import styles from './landing-motion.module.css'
 import { LightCanvas, type LightHandle } from './light-canvas'
 
@@ -35,14 +47,8 @@ const WINDOW_MARGIN = 0.02
 const EDGE = 2
 /** The film of act 1 starts this long after the page shows, in milliseconds (ticket 59, the three acts). */
 const FIRST_CLIP_DELAY = 500
-/** Where the place of the light lies in each picture, as shares of the picture's width and height: the gap of the steel door,
- *  and the glass of the library doors. A phone's picture is cut to the door, which moves the gap toward the right. */
-const SPOT_DOOR = { wide: { x: 0.575, y: 0.5 }, narrow: { x: 0.68, y: 0.5 } } as const
-const SPOT_LIBRARY = { x: 0.5, y: 0.4 } as const
-/** Where, on the track, the scroll alone brings the closed door in over the open one, when act 1 has no film of the door shutting. */
+/** Where, on the track, the scroll alone brings the open door in over the closed one, when act 1 has no film of the door opening. */
 const DOOR_MIX: readonly [number, number] = [0.05, 0.14]
-/** How far the pictures move toward the viewer over the whole film. */
-const PUSH_IN = 0.2
 
 type Props = {
   root: RefObject<HTMLElement | null>
@@ -68,6 +74,19 @@ type Props = {
 }
 
 type Part = { section: HTMLElement; text: HTMLElement; art: HTMLElement | null; foot: HTMLElement }
+type Point = { x: number; y: number }
+/** The places the film lays its pictures and its light by, in the pixels of the screen, taken again whenever the page is measured. */
+type Spots = {
+  /** The doorway of act 1's open door, which is where the walk into the light goes and where the light is. */
+  doorway: Point
+  /** The library's doors in the suburban still, and where they are carried to: the middle of the still of the doors straight on. */
+  suburb: Point
+  straightOn: Point
+}
+
+/** The still of `layer` in an act's picture, when it is on the page. */
+const layerOf = (part: Part | undefined, layer: 'base' | 'mid' | 'next'): HTMLElement | null =>
+  part?.art?.querySelector<HTMLElement>(`[data-layer="${layer}"]`) ?? null
 
 /** The page's own markup, by the `data-part` marks of landing.tsx. Null when any of it is missing, and then there is no film. */
 function readParts(stage: HTMLElement): Part[] | null {
@@ -108,7 +127,7 @@ function ClipSlot(props: {
       ref={slot}
       className={styles.clip}
       src={LANDING_FILES[picture.clip]}
-      poster={LANDING_FILES[picture.base]}
+      poster={LANDING_FILES[picture.mid ?? picture.base]}
       muted
       playsInline
       preload="auto"
@@ -157,7 +176,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
     const pinned = pin.current
     if (rootElement === null || stageElement === null || layer === null) return undefined
     if (cold === null || warm === null || sweep === null || edge === null || pinned === null) return undefined
-    // A film that is not to be shows the stacked page for good, with each act's last still (the shut door, the reading room).
+    // A film that is not to be shows the stacked page for good, with each act's one still (the open door, the suburban library).
     const decline = (): undefined => {
       onFilm(false)
       return undefined
@@ -224,7 +243,8 @@ export default function LandingMotion(props: Props): ReactElement | null {
     // and of the window at rest. They are taken again whenever ScrollTrigger refreshes, which it does on a resize.
     let width = layer.offsetWidth
     let height = layer.offsetHeight
-    let centres: { x: number; y: number }[] = []
+    let spots: Spots = { doorway: { x: 0, y: 0 }, suburb: { x: 0, y: 0 }, straightOn: { x: 0, y: 0 } }
+    let windowCentre: Point = { x: 0, y: 0 }
     let rest = { x: 0, y: 0, width: 0, height: 0 }
     const measure = (): void => {
       width = layer.offsetWidth
@@ -241,18 +261,29 @@ export default function LandingMotion(props: Props): ReactElement | null {
         width: restWidth,
         height: restHeight,
       }
-      // The light sits where the picture's own light is: the gap of the steel door, the glass of the library doors.
-      const place = (element: HTMLElement | null, at: { x: number; y: number }): { x: number; y: number } => {
-        const box = element?.getBoundingClientRect()
-        return box === undefined
-          ? { x: width / 2, y: height / 2 }
-          : { x: box.left + box.width * at.x, y: box.top + box.height * at.y }
+      // The places are worked out from the pictures' layout boxes, which a transform does not change, and the way `cover` fills them.
+      const spot = (element: HTMLElement | null, aspect: number, x: number, point: { u: number; v: number }): Point => {
+        if (element === null) return { x: width / 2, y: height / 2 }
+        const place = coverPoint(
+          { width: element.offsetWidth, height: element.offsetHeight },
+          aspect,
+          { x, y: 0.5 },
+          point,
+        )
+        return { x: element.offsetLeft + place.x, y: element.offsetTop + place.y }
       }
-      centres = [
-        place(parts[0]?.art ?? null, narrow ? SPOT_DOOR.narrow : SPOT_DOOR.wide),
-        place(parts[1]?.art ?? null, SPOT_LIBRARY),
-        { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 },
-      ]
+      // The suburb's cut is whatever the stylesheet gives it at this window (a phone, or any window taller than it is wide, moves it
+      // to the right so the doors stay in view), read from the act's own frame, which is on the page before act 2's files are, so the
+      // film and the stylesheet cannot disagree.
+      const suburbFrame = parts[1]?.art
+      const suburbX =
+        suburbFrame == null ? 0.5 : objectPositionX(getComputedStyle(suburbFrame).getPropertyValue('--suburb-cut'))
+      spots = {
+        doorway: spot(parts[0]?.art ?? null, STILL_ASPECT, 0.5, DOORWAY),
+        suburb: spot(parts[1]?.art ?? null, STILL_ASPECT, suburbX, DOORS_IN_SUBURB),
+        straightOn: spot(parts[1]?.art ?? null, STILL_ASPECT, 0.5, DOORS_STRAIGHT_ON),
+      }
+      windowCentre = { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 }
     }
 
     // The stage is fixed and does not scroll, so what an act does not show on it is out of reach. The film runs only while every
@@ -319,10 +350,11 @@ export default function LandingMotion(props: Props): ReactElement | null {
         aheadSent = true
         onAhead(true)
       }
-      // Act 2's film starts when the act has gone by 35 percent, plays once, and goes back to its poster when the person scrolls
-      // up to before the act.
-      if (p >= ACT_TWO_CLIP_AT) clipOf(1)?.play()
-      else if (p < SECOND_ACT_AT) clipOf(1)?.reset()
+      // Act 2's film (the library doors opening, when its file has been made) starts when the daylight doors are whole, plays once,
+      // and goes back to its poster, those doors, when the person scrolls up to before they come in.
+      const secondClip = actTwoClipAt(p)
+      if (secondClip === 'play') clipOf(1)?.play()
+      else if (secondClip === 'reset') clipOf(1)?.reset()
       // Act 1's film, once its half second is up, starts whenever it is there and has not started (a video that came later).
       if (opened) clipOf(0)?.play()
       // The second still of each act comes in over the first. Where there is no film (not made, refused, or failed) the scroll alone
@@ -335,23 +367,76 @@ export default function LandingMotion(props: Props): ReactElement | null {
         put(part.section, '--plate-in', fixed(film.plate[index] ?? 0))
         if (part.art !== null) {
           put(part.art, 'opacity', fixed(film.art[index] ?? 0))
-          put(part.art, 'transform', `scale(${fixed(1 + PUSH_IN * film.push)})`)
           if (index < 2) {
             const state = (index === 0 ? clipOf(0) : clipOf(1))?.state() ?? null
-            put(part.art, '--next-in', fixed(nextStill(state, mixes[index] ?? 0)))
+            // The open door is held in by the scroll before the walk into the light, so the walk never goes into a door that is
+            // still opening (the film runs on time, the scroll does not).
+            put(part.art, '--next-in', fixed(nextStill(state, mixes[index] ?? 0, index === 0 ? film.opened : 0)))
             const video = videos.current[index]
             if (video !== null && video !== undefined)
               put(video, 'opacity', state === 'playing' || state === 'ended' ? '1' : '0')
           }
         }
       })
+      // Act 1: the walk into the light. The whole picture of the open door grows about its doorway, toward the viewer.
+      const door = parts[0]?.art
+      if (door != null) {
+        put(
+          door,
+          'transform-origin',
+          `${fixed(spots.doorway.x - door.offsetLeft)}px ${fixed(spots.doorway.y - door.offsetTop)}px`,
+        )
+        put(door, 'transform', `scale(${fixed(film.scale.door)})`)
+        put(door, '--tint-in', fixed(film.tint))
+      }
+      // Act 2: the move toward the closed doors. The suburban still grows about its doors while they are carried to the middle of
+      // the screen, where the still of the doors straight on lies; that still comes in over it and pushes in a little as the doors
+      // open, and the reading room comes in over both and settles. No file has to be there for the scroll alone to do all of it.
+      const second = parts[1]
+      if (second?.art != null) {
+        const art = second.art
+        const local = (point: Point): string =>
+          `${fixed(point.x - art.offsetLeft)}px ${fixed(point.y - art.offsetTop)}px`
+        const base = layerOf(second, 'base')
+        if (base !== null) {
+          put(base, 'transform-origin', local(spots.suburb))
+          put(
+            base,
+            'transform',
+            `translate(${fixed((spots.straightOn.x - spots.suburb.x) * film.centre)}px, ${fixed((spots.straightOn.y - spots.suburb.y) * film.centre)}px) scale(${fixed(film.scale.base)})`,
+          )
+        }
+        const doors = layerOf(second, 'mid')
+        if (doors !== null) {
+          put(doors, 'opacity', fixed(film.doors))
+          put(doors, 'transform-origin', local(spots.straightOn))
+          put(doors, 'transform', `scale(${fixed(film.scale.doors)})`)
+        }
+        // A film of the doors opening, when there is one, is the doors' own picture: it pushes in as they do.
+        const opening = videos.current[1]
+        if (opening !== null && opening !== undefined) {
+          put(opening, 'transform-origin', local(spots.straightOn))
+          put(opening, 'transform', `scale(${fixed(film.scale.doors)})`)
+        }
+        const room = layerOf(second, 'next')
+        if (room !== null) {
+          put(room, 'transform-origin', local(spots.straightOn))
+          put(room, 'transform', `scale(${fixed(film.scale.room)})`)
+        }
+      }
 
-      // The light follows the picture that is in: the door's edge, the reading room, the window.
-      const weights = [film.art[0], film.art[1], film.window.shown]
-      const total = weights.reduce((sum, weight) => sum + weight, 0) || 1
+      // The light follows the picture that is in: the doorway, then the library's doors as the move toward them brings them to the
+      // middle, then the window.
+      const library = {
+        x: spots.suburb.x + (spots.straightOn.x - spots.suburb.x) * film.centre,
+        y: spots.suburb.y + (spots.straightOn.y - spots.suburb.y) * film.centre,
+      }
+      const places = [spots.doorway, library, windowCentre]
       const at = (axis: 'x' | 'y'): number =>
-        weights.reduce((sum, weight, index) => sum + weight * (centres[index]?.[axis] ?? 0), 0) / total
+        film.spot.reduce((sum, weight, index) => sum + weight * (places[index]?.[axis] ?? 0), 0)
       const spot = `translate(${fixed(at('x'))}px, ${fixed(at('y'))}px)`
+      // The glows of the CSS light spread as the canvas's do.
+      const spread = `${spot} scale(${fixed(1 + 0.8 * film.bloom)})`
       const strength = film.light * (0.2 + 0.8 * film.warmth) * 0.7
       // The canvas draws the light when it can. Where it cannot (no WebGL, a shader that will not build, a lost context) the CSS
       // gradients below are the light.
@@ -363,9 +448,10 @@ export default function LandingMotion(props: Props): ReactElement | null {
           warmth: film.warmth,
           rays: strength,
           angle: (film.push * 70 * Math.PI) / 180,
+          grow: film.bloom,
         }) ?? false
-      put(cold, 'transform', spot)
-      put(warm, 'transform', spot)
+      put(cold, 'transform', spread)
+      put(warm, 'transform', spread)
       put(cold, 'opacity', live ? '0' : fixed(film.light * (1 - film.warmth)))
       put(warm, 'opacity', live ? '0' : fixed(film.light * film.warmth))
       put(sweep, 'transform', `${spot} rotate(${fixed(film.push * 70)}deg)`)

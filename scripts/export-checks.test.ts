@@ -182,10 +182,10 @@ describe('the opening page files (ticket 59, stage C)', () => {
     expect(
       fileProblems([
         ...BASE,
-        landing('door-ajar-2048.webp', STILL_2048_LIMIT_BYTES),
-        landing('door-ajar-1024.webp', STILL_1024_LIMIT_BYTES),
-        landing('door-shut-1080.mp4', CLIP_1080_LIMIT_BYTES),
-        landing('door-shut-540.mp4', CLIP_540_LIMIT_BYTES),
+        landing('door-open-first-2048.webp', STILL_2048_LIMIT_BYTES),
+        landing('door-open-first-1024.webp', STILL_1024_LIMIT_BYTES),
+        landing('door-open-1080.mp4', CLIP_1080_LIMIT_BYTES),
+        landing('door-open-540.mp4', CLIP_540_LIMIT_BYTES),
         landing('anton-latin.woff2', 12_004),
       ]),
     ).toEqual([])
@@ -200,10 +200,10 @@ describe('the opening page files (ticket 59, stage C)', () => {
   })
   test('LX4 a 1080 clip over 2,500,000 bytes and a 540 clip over 800,000 fail', () => {
     expect(
-      has(fileProblems([...BASE, landing('door-shut-1080.mp4', CLIP_1080_LIMIT_BYTES + 1)]), 'door-shut-1080.mp4'),
+      has(fileProblems([...BASE, landing('door-open-1080.mp4', CLIP_1080_LIMIT_BYTES + 1)]), 'door-open-1080.mp4'),
     ).toBe(true)
     expect(
-      has(fileProblems([...BASE, landing('door-shut-540.mp4', CLIP_540_LIMIT_BYTES + 1)]), 'door-shut-540.mp4'),
+      has(fileProblems([...BASE, landing('door-open-540.mp4', CLIP_540_LIMIT_BYTES + 1)]), 'door-open-540.mp4'),
     ).toBe(true)
   })
   test('LX5 a file over 2,500,000 bytes under out/landing/ fails, and so does a folder over 10,000,000', () => {

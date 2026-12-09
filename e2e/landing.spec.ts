@@ -7,7 +7,7 @@ import { DEMONSTRATION_LINE } from '../src/ui/shell/demonstration-line.ts'
 import {
   COME_IN,
   DAY_ONE,
-  DOOR_SHUTS,
+  DOOR_OPENS,
   FIRST_LINE,
   FREE,
   LIBRARY_LINE,
@@ -17,6 +17,7 @@ import {
   SKIP_LABEL,
   WELCOME_TITLE,
 } from '../src/ui/landing/landing-words.ts'
+import { DOORS_IN_SUBURB, STILL_ASPECT } from '../src/ui/landing/landing-film.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { coveringChrome } from './support/chrome-cover.ts'
@@ -50,6 +51,61 @@ const act = (page: Page, number: number) => page.locator(`[data-act="${number}"]
 async function show(page: Page, number: number): Promise<void> {
   await act(page, number).scrollIntoViewIfNeeded()
   await page.evaluate((index) => document.querySelector(`[data-act="${index}"]`)?.scrollIntoView(), number)
+}
+
+/** Where the library's doors are in the suburban still of act 2 right now, in the window's pixels, worked out from the picture's own
+ *  box (transform included), its computed cut (`object-position`) and the way `cover` fills it. */
+const suburbDoors = (page: Page): Promise<{ x: number; y: number }> =>
+  page.evaluate(
+    ([aspect, u, v]) => {
+      const image = document.querySelector<HTMLElement>('[data-act="2"] [data-layer="base"]')
+      if (image === null) return { x: Number.NaN, y: Number.NaN }
+      const box = image.getBoundingClientRect()
+      const scaleX = box.width / image.offsetWidth
+      const scaleY = box.height / image.offsetHeight
+      const [cutX = '50%', cutY = '50%'] = getComputedStyle(image).objectPosition.split(' ')
+      const width = Math.max(image.offsetWidth, image.offsetHeight * (aspect ?? 1))
+      const height = width / (aspect ?? 1)
+      return {
+        x: box.left + ((image.offsetWidth - width) * (parseFloat(cutX) / 100) + (u ?? 0) * width) * scaleX,
+        y: box.top + ((image.offsetHeight - height) * (parseFloat(cutY) / 100) + (v ?? 0) * height) * scaleY,
+      }
+    },
+    [STILL_ASPECT, DOORS_IN_SUBURB.u, DOORS_IN_SUBURB.v],
+  )
+
+/** Act 2 at a level that holds stills (Light, Still): the suburban library at 1024, the words at the top left over its open sky, and the
+ *  library's doors in the picture's right half and inside the window. */
+async function expectSuburbAct(page: Page, width: number, height: number, level: string): Promise<void> {
+  await show(page, 2)
+  await page.waitForTimeout(400)
+  const picture = await page.evaluate(() => {
+    const images = [...document.querySelectorAll<HTMLImageElement>('[data-act="2"] img')]
+    return images.map((image) => ({
+      file: new URL(image.src).pathname,
+      done: image.complete && image.naturalWidth > 0,
+      opacity: Number(getComputedStyle(image).opacity),
+    }))
+  })
+  expect(picture, level).toEqual([{ file: '/landing/suburb-library-1024.webp', done: true, opacity: 1 }])
+  const lines = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-act="2"] [data-part="text"] > *')].map((node) => {
+      const { left, right, bottom } = node.getBoundingClientRect()
+      return { heading: /^H[1-6]$/.test(node.tagName), left, right, bottom }
+    }),
+  )
+  expect(lines.length, `${level} lines`).toBe(3)
+  for (const line of lines) {
+    expect(line.left, `${level} left`).toBeLessThan(width / 3)
+    expect(line.right, `${level} inside the left half on a wide screen`).toBeLessThanOrEqual(
+      width > 640 ? width / 2 : width,
+    )
+    if (line.heading)
+      expect(line.bottom, `${level} the headings above the middle of the screen`).toBeLessThan(height * 0.5)
+  }
+  const doors = await suburbDoors(page)
+  expect(doors.x, `${level} doors clear of the words' side`).toBeGreaterThan(width * 0.4)
+  expect(doors.x, `${level} doors inside the window`).toBeLessThan(width * 0.95)
 }
 
 const channel = (value: number): number => {
@@ -225,7 +281,7 @@ test.describe('the still version', () => {
         ),
       )
     const foot = DEMONSTRATION_LINE
-    expect(texts[0]).toEqual([DOOR_SHUTS, FIRST_LINE, foot])
+    expect(texts[0]).toEqual([DOOR_OPENS, FIRST_LINE, foot])
     expect(texts[1]).toEqual([FREE, NO_SIGN_UP, LIBRARY_LINE, foot])
     expect(texts[2]?.slice(0, 2)).toEqual([COME_IN, DAY_ONE])
     expect(texts[2]?.at(-1)).toBe(foot)
@@ -250,7 +306,7 @@ test.describe('the still version', () => {
     [1280, 800],
     [390, 844],
   ] as const) {
-    test(`LM1 at Still, at ${width} wide, the page asks for the closed door (the open one until its file is made), the reading room and the font, all at 1024, and no film`, async ({
+    test(`LM1 at Still, at ${width} wide, the page asks for the open door, the suburban library and the font, all at 1024, and no film`, async ({
       page,
       a11y,
     }) => {
@@ -260,9 +316,10 @@ test.describe('the still version', () => {
       await page.setViewportSize({ width, height })
       await open(page)
       await page.waitForLoadState('networkidle')
-      const door = made('door-shut-last-1024.webp') ? 'door-shut-last-1024.webp' : 'door-ajar-1024.webp'
       expect(landingPaths(requests).toSorted()).toEqual(
-        [door, 'library-room-1024.webp', 'anton-latin.woff2'].toSorted().map((file) => `/landing/${file}`),
+        ['door-open-last-1024.webp', 'suburb-library-1024.webp', 'anton-latin.woff2']
+          .toSorted()
+          .map((file) => `/landing/${file}`),
       )
       // Each picture is on its act, with no alternative text, and the act's plate stays under it.
       const pictures = await page.locator('[data-act] img').evaluateAll((images) =>
@@ -287,6 +344,23 @@ test.describe('the still version', () => {
           }),
         )
         .toBe(true)
+    })
+  }
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [820, 1180],
+  ] as const) {
+    test(`LB27 at Still, at ${width} wide, act 2 is the suburban library with its words at the top left over the open sky and its doors in view`, async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('LB4 runs the check; this row reads the boxes of the act')
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await expect(page.locator('main[data-level="still"]')).toBeVisible()
+      await expectSuburbAct(page, width, height, `still ${width}`)
     })
   }
 
@@ -382,7 +456,7 @@ test.describe('the still version', () => {
       .getByRole('heading')
       .evaluateAll((nodes) => nodes.map((node) => [Number(node.tagName.slice(1)), (node.textContent ?? '').trim()]))
     expect(headings).toEqual([
-      [1, DOOR_SHUTS],
+      [1, DOOR_OPENS],
       [2, FREE],
       [3, NO_SIGN_UP],
       [2, COME_IN],
@@ -530,6 +604,23 @@ test.describe('the light version', () => {
     await expect(startHeading(page)).toBeFocused()
   })
 
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    test(`LB27 at Light, at ${width} wide, act 2 is the suburban library with its words at the top left over the open sky and its doors in view`, async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('LB4 runs the check; this row reads the boxes of the act')
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await chooseOnLanding(page, 'Light')
+      await expect(page.locator('main[data-level="light"]')).toBeVisible()
+      await expectSuburbAct(page, width, height, `light ${width}`)
+    })
+  }
+
   test('LV8 the level only goes down within a visit: Light then Full leaves the page at light', async ({
     page,
     a11y,
@@ -641,11 +732,37 @@ const filmOf = (page: Page, number: number) =>
     }
   }, number)
 
-/** How far act `number`'s second still (the shut door, the reading room) is in over its first, as the film writes it. */
+/** How far act `number`'s second still (the open door, the reading room) is in over its first, as the film writes it. */
 const nextIn = (page: Page, number: number) =>
   page.evaluate((index) => {
     const art = document.querySelector<HTMLElement>(`[data-act="${index}"] [data-part="art"]`)
     return art === null ? Number.NaN : Number(art.style.getPropertyValue('--next-in'))
+  }, number)
+
+/** What the stills of an act's picture show now, as the film writes it: the opacity and the scale of the act's picture as a whole and of
+ *  each still in it (`base`, `mid`, `next`), and the source file of each, or null when the still is not on the page. */
+type Still = { opacity: number; scale: number; file: string } | null
+const layersOf = (page: Page, number: number) =>
+  page.evaluate((index) => {
+    const art = document.querySelector(`[data-act="${index}"] [data-part="art"]`)
+    const read = (layer: string | null): Still => {
+      const element = layer === null ? art : (art?.querySelector(`[data-layer="${layer}"]`) ?? null)
+      if (element === null) return null
+      const style = getComputedStyle(element)
+      const matrix = /^matrix\(([^)]+)\)$/.exec(style.transform)
+      const scale = matrix === null ? 1 : Number((matrix[1] ?? '1').split(',')[0])
+      return {
+        opacity: Number(style.opacity),
+        scale,
+        file: element instanceof HTMLImageElement ? new URL(element.src).pathname : '',
+      }
+    }
+    return {
+      art: read(null),
+      base: read('base'),
+      mid: read('mid'),
+      next: read('next'),
+    }
   }, number)
 
 /** True when this browser plays H.264 in MP4, which the films are. A build that does not cannot show the film, and those rows
@@ -934,7 +1051,7 @@ test.describe('the film', () => {
     await page.waitForLoadState('networkidle')
     expect(requests.some((path) => /\/assets\/landing-motion-[^/]+\.js$/.test(path))).toBe(true)
     expect(requests.some((path) => /\/assets\/landing-[A-Za-z0-9_-]+\.js$/.test(path))).toBe(true)
-    const first = ['door-ajar-2048.webp', 'door-shut-1080.mp4', 'door-shut-last-2048.webp', 'anton-latin.woff2']
+    const first = ['door-open-first-2048.webp', 'door-open-1080.mp4', 'door-open-last-2048.webp', 'anton-latin.woff2']
     expect(landingPaths(requests).toSorted()).toEqual(wide(first).toSorted())
     // The picture of act 1 is on screen, from the manifest.
     await expect(page.locator('[data-act="1"] img').first()).toHaveJSProperty('complete', true)
@@ -943,10 +1060,17 @@ test.describe('the film', () => {
     await stopAt(page, 0.15)
     await page.waitForLoadState('networkidle')
     expect(landingPaths(requests)).toEqual([])
-    // Past it, act 2's files: its two stills and its film, whichever have been made.
+    // Past it, act 2's files: the suburban library, its doors in daylight and the reading room, and the film of the doors opening
+    // and the dust, whichever have been made (neither has, so a file dropped into the folder under its name is asked for here).
     await stopAt(page, 0.25)
     await page.waitForLoadState('networkidle')
-    const second = ['library-doors-2048.webp', 'library-open-1080.mp4', 'library-room-2048.webp', 'dust-1080.mp4']
+    const second = [
+      'suburb-library-2048.webp',
+      'library-doors-2048.webp',
+      'library-open-1080.mp4',
+      'library-room-2048.webp',
+      'dust-1080.mp4',
+    ]
     expect(landingPaths(requests).toSorted()).toEqual(wide(second).toSorted())
     // Every path is a file of the built export, with no query.
     for (const path of landingPaths(requests)) expect(made(path.replace('/landing/', ''))).toBe(true)
@@ -1225,10 +1349,15 @@ test.describe('the film', () => {
     await page.waitForLoadState('networkidle')
     await expect(page.locator('video')).toHaveCount(0)
     await expect(page.locator('canvas')).toHaveCount(0)
-    // The reading room is the picture of act 2 here, as it is at the other levels, and not the closed doors under it.
-    const second = page.locator('[data-act="2"] [data-part="art"] img').nth(1)
-    await expect(second).toHaveJSProperty('complete', true)
-    expect(await second.evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
+    // The suburban library is the picture of act 2 here, as it is at the other levels: its doors and the reading room are the film's
+    // walk, and are not drawn or asked for on the stacked page.
+    const pictures = page.locator('[data-act="2"] [data-part="art"] img')
+    await expect(pictures).toHaveCount(1)
+    await expect(pictures.first()).toHaveJSProperty('complete', true)
+    expect(await pictures.first().evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
+    expect(
+      await pictures.first().evaluate((element) => new URL(element.getAttribute('src') ?? '', location.href).pathname),
+    ).toMatch(/^\/landing\/suburb-library-/)
   })
 
   test('LB6d at 200 percent text every line is whole, in the film where it runs and on the stacked page where it does not, at 390 by 844 and 1280 by 800', async ({
@@ -1543,15 +1672,16 @@ test.describe('the film', () => {
       a11y.notApplicable('LB5 runs the check; this row samples the pixels behind each line')
       await page.setViewportSize({ width, height })
       await openFilm(page)
-      // The stops of ticket 59's film, and with the owner's pictures in, the last whole-words frame on each side of every handover:
+      // The stops of ticket 59's film, and with the owner's pictures in, the last whole-words frame on each side of every handover
+      // (act 2's words stand over the suburb until the walk to the doors begins at 0.5, and act 3's come after the room):
       // the words are full and the picture is as near as it comes to the one it is handing over to.
       for (const [p, number] of [
         [0, 1],
         [0.17, 1],
         [0.235, 1],
         [0.33, 2],
+        [0.45, 2],
         [0.5, 2],
-        [0.565, 2],
         [0.66, 3],
         [0.83, 3],
       ] as const) {
@@ -1644,7 +1774,7 @@ test.describe('the film', () => {
     browserName,
     a11y,
   }) => {
-    test.skip(!made('door-shut-1080.mp4'), 'the film of the door shutting has not been made yet')
+    test.skip(!made('door-open-1080.mp4'), 'the film of the door opening has not been made yet')
     test.skip(browserName !== 'chromium', 'a film is read in Chromium only')
     test.setTimeout(90_000)
     a11y.notApplicable('LB5 runs the check; this row reads the film')
@@ -1656,7 +1786,7 @@ test.describe('the film', () => {
     await expect.poll(async () => (await filmOf(page, 1))?.paused, { timeout: 5000 }).toBe(false)
     await expect.poll(async () => (await filmOf(page, 1))?.opacity).toBe(1)
     await expect.poll(async () => (await filmOf(page, 1))?.ended, { timeout: 20_000 }).toBe(true)
-    // It holds its last frame: it does not play again and is still shown, and the closed door's still lies over it.
+    // It holds its last frame: it does not play again and is still shown, and the open door's still lies over it.
     await page.waitForTimeout(500)
     expect(await filmOf(page, 1)).toMatchObject({ paused: true, ended: true, opacity: 1 })
     await expect(page.locator('[data-act="1"] video')).toHaveAttribute('aria-hidden', 'true')
@@ -1664,7 +1794,7 @@ test.describe('the film', () => {
     await expect(page.locator('[data-act="1"] video')).toHaveJSProperty('controls', false)
   })
 
-  test('LB7c the film of act 2 starts when the act passes 35 percent and goes back to its poster when the person scrolls above the act', async ({
+  test('LB7c the film of act 2 starts when the daylight doors are whole and goes back to its poster, those doors, when the person scrolls above them', async ({
     page,
     browserName,
     a11y,
@@ -1680,11 +1810,11 @@ test.describe('the film', () => {
     await page.waitForLoadState('networkidle')
     expect(await filmOf(page, 2)).toMatchObject({ paused: true, opacity: 0 })
     // While the film has not started, the reading room is not in: the doors (the poster) stay, at every point up to the start.
-    for (const p of [0.34, 0.4, 0.44]) {
+    for (const p of [0.34, 0.4, 0.44, 0.52]) {
       await stopAt(page, p)
       expect(await nextIn(page, 2), `p ${p}`).toBe(0)
     }
-    await stopAt(page, 0.5)
+    await stopAt(page, 0.58)
     await expect.poll(async () => (await filmOf(page, 2))?.paused, { timeout: 5000 }).toBe(false)
     await stopAt(page, 0.1)
     await expect.poll(async () => (await filmOf(page, 2))?.paused).toBe(true)
@@ -1704,16 +1834,16 @@ test.describe('the film', () => {
     await openFilm(page)
     test.skip(!(await playsH264(page)), 'this browser build does not play H.264')
     // Past the start and back at once, before the film has had time to buffer, then past it again.
-    await stopAt(page, 0.5)
+    await stopAt(page, 0.58)
     await stopAt(page, 0.1)
     await expect.poll(async () => (await filmOf(page, 2))?.paused).toBe(true)
-    await stopAt(page, 0.5)
+    await stopAt(page, 0.58)
     await expect.poll(async () => (await filmOf(page, 2))?.paused, { timeout: 8000 }).toBe(false)
     await expect.poll(async () => (await filmOf(page, 2))?.opacity).toBe(1)
   })
 
   test.describe('a film that cannot be had', () => {
-    test.skip(!made('door-shut-1080.mp4'), 'the film of the door shutting has not been made yet')
+    test.skip(!made('door-open-1080.mp4'), 'the film of the door opening has not been made yet')
     test('LB14b a film the browser will not play (NotAllowedError) leaves the poster and raises no error', async ({
       page,
       browserName,
@@ -1738,6 +1868,184 @@ test.describe('the film', () => {
       await runToTheApp(page)
       expect(errors).toEqual([])
     })
+  })
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    test(`LB22 act 1 is the door opening, and the way out of it is a walk into the light: the open door grows toward the viewer at ${width} wide, the words go, and the suburb comes in through the light`, async ({
+      page,
+      a11y,
+    }) => {
+      test.setTimeout(90_000)
+      a11y.notApplicable('LB5 runs the check; this row reads the zoom')
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      const size = width > 640 ? '2048' : '1024'
+      // The picture of act 1 is the door as first seen, and the open door over it once the film has played.
+      const rest = await layersOf(page, 1)
+      expect(rest.base?.file).toBe(`/landing/door-open-first-${size}.webp`)
+      expect(rest.next?.file).toBe(`/landing/door-open-last-${size}.webp`)
+      expect(rest.art?.scale).toBe(1)
+      // Before the walk the door is at its own size.
+      await stopAt(page, 0.1)
+      expect((await layersOf(page, 1)).art?.scale).toBe(1)
+      // The walk speeds up toward the light: each stop is larger than the one before, and the last is several times the first.
+      const scales: number[] = []
+      for (const p of [0.2, 0.24, 0.28, 0.31]) {
+        await stopAt(page, p)
+        scales.push((await layersOf(page, 1)).art?.scale ?? 0)
+      }
+      for (const [index, scale] of scales.entries())
+        expect(scale, `stop ${index}`).toBeGreaterThan(index === 0 ? 1 : (scales[index - 1] ?? 0))
+      expect(scales.at(-1) ?? 0).toBeGreaterThan(3)
+      // Act 1's words are gone before the doorway fills the screen, and the suburban library is in by the end of the walk.
+      const late = await stopAt(page, 0.31)
+      expect(late.words[0]?.opacity).toBe(0)
+      await stopAt(page, 0.33)
+      const suburb = await layersOf(page, 2)
+      expect(suburb.art?.opacity).toBeGreaterThan(0.95)
+      expect(suburb.base?.file).toBe(`/landing/suburb-library-${size}.webp`)
+    })
+
+    test(`LB23 act 2 is the suburban library with its doors shut: its words stand at the top left over the open sky at ${width} wide, and the library is in the picture's right half`, async ({
+      page,
+      a11y,
+    }) => {
+      test.setTimeout(90_000)
+      a11y.notApplicable('LB5 runs the check; this row reads the boxes of the words')
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      const now = await stopAt(page, 0.42)
+      expect(now.words[1]?.opacity).toBeGreaterThan(0.99)
+      const boxes = now.words[1]?.boxes ?? []
+      expect(boxes.length).toBe(2)
+      for (const box of boxes) {
+        // The top left: the words start in the left third of the screen and end above its middle line.
+        expect(box.left, 'left').toBeLessThan(width / 3)
+        expect(box.right, 'inside the left half on a wide screen').toBeLessThanOrEqual(width > 640 ? width / 2 : width)
+        expect(box.bottom, 'above the middle of the screen').toBeLessThan(height * 0.5)
+      }
+      // The suburb is whole, with its doors not yet in: the doors and the room are not drawn over it.
+      const layers = await layersOf(page, 2)
+      expect(layers.base).toMatchObject({ opacity: 1 })
+      expect(layers.base?.scale).toBeGreaterThanOrEqual(1)
+      expect(layers.mid?.opacity ?? 0).toBe(0)
+      expect(layers.next?.opacity ?? 0).toBe(0)
+    })
+
+    test(`LB24 act 2 ends in a move toward the shut library doors, the doors in daylight, and a cross through warm light into the reading room at ${width} wide`, async ({
+      page,
+      a11y,
+    }) => {
+      test.setTimeout(90_000)
+      a11y.notApplicable('LB5 runs the check; this row reads the pictures of the walk')
+      const requests: string[] = []
+      page.on('request', (request) => requests.push(new URL(request.url()).pathname))
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      const size = width > 640 ? '2048' : '1024'
+      // The move toward the doors: the suburb grows, stop by stop, and the words go with it.
+      await stopAt(page, 0.45)
+      const before = (await layersOf(page, 2)).base?.scale ?? 0
+      const near = await stopAt(page, 0.53)
+      const closer = (await layersOf(page, 2)).base?.scale ?? 0
+      expect(closer).toBeGreaterThan(before)
+      expect(closer).toBeGreaterThan(2)
+      expect(near.words[1]?.opacity).toBeLessThan(0.1)
+      // The doors in daylight come in over it when it has nearly arrived, with the room not yet there.
+      await stopAt(page, 0.57)
+      const doors = await layersOf(page, 2)
+      expect(doors.base?.scale).toBeGreaterThan(3)
+      expect(doors.mid).toMatchObject({ opacity: 1, file: `/landing/library-doors-${size}.webp` })
+      expect(doors.next?.opacity ?? 0).toBeLessThan(0.1)
+      // The warm light peaks between the doors and the room: the canvas draws it, or the CSS light does. With no film of the doors
+      // opening (none has been made) the scroll alone brings the room in; a film, when one is dropped in, holds the room out until it
+      // has played, so these two stops are for the page as it is now and LF26 holds the film's own timing.
+      const noFilm = !made('library-open-1080.mp4')
+      await stopAt(page, 0.583)
+      const flood = await layersOf(page, 2)
+      if (noFilm) {
+        expect(flood.next?.opacity ?? 0).toBeGreaterThan(0.1)
+        expect(flood.next?.opacity ?? 1).toBeLessThan(0.95)
+      }
+      // Then the reading room is whole, over the doors, and settles; no file of a film of the doors opening is asked for (none has
+      // been made), and the room's own still is the one that shows.
+      await stopAt(page, 0.61)
+      const room = await layersOf(page, 2)
+      if (noFilm) {
+        expect(room.next).toMatchObject({ opacity: 1, file: `/landing/library-room-${size}.webp` })
+        expect(room.next?.scale).toBeGreaterThan(1)
+        expect(requests.filter((path) => path.includes('library-open'))).toEqual([])
+      }
+      // Scrolling back up takes the film back through it: the doors, then the suburb alone.
+      await stopAt(page, 0.45)
+      const back = await layersOf(page, 2)
+      expect(back.mid?.opacity ?? 0).toBe(0)
+      expect(back.next?.opacity ?? 0).toBe(0)
+    })
+  }
+
+  for (const [width, height] of [
+    [744, 1133],
+    [820, 1180],
+  ] as const) {
+    test(`LB25 on a tablet held upright, ${width} by ${height}, the library's doors are in view at rest and the move toward them brings them to the middle`, async ({
+      page,
+      a11y,
+    }) => {
+      test.setTimeout(90_000)
+      a11y.notApplicable('LB5 runs the check; this row reads where the doors are')
+      await page.setViewportSize({ width, height })
+      await openFilm(page)
+      // At rest the doors are in the right half and inside the window, not at its edge or past it.
+      await stopAt(page, 0.4)
+      const rest = await suburbDoors(page)
+      expect(rest.x, 'doors at rest, right half').toBeGreaterThan(width * 0.5)
+      expect(rest.x, 'doors at rest, inside').toBeLessThan(width * 0.95)
+      // The move toward them keeps them on screen and ends with them at the middle, where the doors still comes in.
+      let last = rest.x
+      for (const p of [0.46, 0.5, 0.54]) {
+        await stopAt(page, p)
+        const now = await suburbDoors(page)
+        expect(now.x, `doors at p ${p}`).toBeGreaterThan(0)
+        expect(now.x, `doors at p ${p}`).toBeLessThan(width)
+        expect(now.x, `doors at p ${p} move toward the middle`).toBeLessThanOrEqual(last + 1)
+        last = now.x
+      }
+      await stopAt(page, 0.555)
+      const arrived = await suburbDoors(page)
+      expect(Math.abs(arrived.x - width / 2), 'doors at the middle').toBeLessThan(width * 0.05)
+      expect(Math.abs(arrived.y - height / 2), 'doors at the middle, down').toBeLessThan(height * 0.1)
+    })
+  }
+
+  test('LB26 a person who scrolls while the film of the door is still opening is shown the open door before the walk into the light begins', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row reads the pictures of act 1')
+    // A film that plays and never ends, in any browser: the film is "playing", as it is for its first five seconds.
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        setTimeout(() => this.dispatchEvent(new Event('playing')), 0)
+        return Promise.resolve()
+      }
+    })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    await expect.poll(async () => (await filmOf(page, 1))?.opacity, { timeout: 5000 }).toBe(1)
+    // While the film plays and the scroll is early, the open door's still is out and the film shows.
+    await stopAt(page, 0.05)
+    expect(await nextIn(page, 1)).toBe(0)
+    // Just before the walk it comes in over the film, and from the walk's start it is whole, so the walk is into the light.
+    await stopAt(page, 0.2)
+    expect(await nextIn(page, 1)).toBe(1)
+    expect((await layersOf(page, 1)).art?.scale).toBeGreaterThan(1)
+    await stopAt(page, 0.1)
+    expect(await nextIn(page, 1)).toBe(0)
   })
 
   test('LB19 at Full every fixed element is the opening page chrome and no control is under another element', async ({
