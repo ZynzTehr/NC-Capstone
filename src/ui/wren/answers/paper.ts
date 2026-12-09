@@ -1,5 +1,5 @@
 // src/ui/wren/answers/paper.ts
-// The entries of ticket 58's Answers tables for the week sheet, the sheet preview, Copy by hand, Continue and Clear. Words only: no figure, no date, no outside rule.
+// The entries of ticket 58's Answers tables for the week sheet, the sheet preview, Copy by hand, Continue and Clear, and the four of stage answers-2 (phone, PDF, no printer, the code), which also reach the money picture and the request. Words only: no figure, no date, no outside rule.
 import type { Entry } from './types'
 
 export const PAPER_ENTRIES: readonly Entry[] = [
@@ -106,5 +106,72 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     target: { clear: 'clear-button' },
     keywords: ['clear', 'clear my work', 'delete', 'erase', 'start over', 'remove my work'],
     names: [],
+  },
+  // The four answers the owner approved on 2026-12-08 (ticket 58, stage answers-2). W59 to W69 are kept: W61 to W67 are the credit
+  // entries of stage F. W50 stays as it is, because it is about the box of numbered values; W73 is the entry for the code.
+  {
+    id: 'W70',
+    screens: ['continue', 'picture'],
+    chip: 'How do I move my work to my phone?',
+    answer: [
+      'On your phone, open this site and choose Continue my work, then Scan a code. Point it at the square on this screen or your sheet.',
+    ],
+    callout: 'Press this to scan a code.',
+    // The money picture has no target: the code card's square is not pressed, and no approved line fits it.
+    target: { continue: 'continue-scan' },
+    // Phrases, not single words: a bare move, transfer or phone took other entries' questions (moving a cost, a bank transfer).
+    keywords: [
+      'get this on my phone',
+      'to my phone',
+      'continue on my phone',
+      'move my work',
+      'transfer my work',
+      'other device',
+      'scan a code',
+      'scan the code',
+      'qr',
+    ],
+    names: [],
+  },
+  {
+    id: 'W71',
+    screens: ['week-sheet', 'sheet'],
+    chip: 'How do I save it as a PDF?',
+    answer: [
+      'Press Print this sheet, then choose Save as PDF as the printer. On a shared computer, delete the file when you are done.',
+    ],
+    callout: 'Press this to print.',
+    target: 'sheet-print',
+    keywords: ['pdf', 'a pdf', 'save a pdf', 'save as pdf', 'save it as a pdf', 'save it as a file', 'download'],
+    names: ['Print this sheet'],
+  },
+  {
+    id: 'W72',
+    screens: ['week-sheet', 'sheet', 'copy', 'request'],
+    chip: "I don't have a printer",
+    answer: ['At a library, ask a library worker to help you print. Or use Copy by hand to write the lines down.'],
+    callout: 'Press this to print.',
+    target: { 'week-sheet': 'sheet-print', sheet: 'sheet-print', request: 'request-print' },
+    keywords: [
+      'no printer',
+      'i have no printer',
+      'dont have a printer',
+      'library',
+      'librarian',
+      'print at the library',
+      'where can i print',
+      'where to print',
+    ],
+    names: [],
+  },
+  {
+    id: 'W73',
+    screens: ['continue'],
+    chip: 'How do I use my code?',
+    answer: ['Type the words from your sheet, or choose Scan a code to read its square.'],
+    callout: null,
+    target: null,
+    keywords: ['use my code', 'i do with my words'],
+    names: ['Scan a code'],
   },
 ]

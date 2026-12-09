@@ -1084,8 +1084,9 @@
 }
 
 /* At Full the days ink in when a month's grid first appears, one plan day after another 14 milliseconds apart from Day 1,
-   and the ring then draws itself round the first short day over 0.4 seconds, as in the mockup. Days outside the plan do
-   not animate. At Light the whole grid fades in once over 150 milliseconds and the ring appears with it. At Still nothing
+   and the ring then draws itself round the first short day over 330 milliseconds, from the moment its day has faded in and
+   is on screen (the mockup drew it for 0.4 seconds from the load; the owner picked this on 2026-12-08, ticket 61, U5 B). Days
+   outside the plan do not animate. At Light the whole grid fades in once over 150 milliseconds and the ring appears with it. At Still nothing
    moves. Only on screen, only when the device has not asked for less motion, and only under the level the Motion setting
    chose (ticket 62, decision 9). A grid that stays on the page does not move again: choosing a day or showing the list
    changes no animation. */
@@ -1095,9 +1096,17 @@
     animation-delay: calc(var(--i, 0) * 14ms);
   }
 
-  :root[data-motion='full'] .ringPath {
+  /* The ring is held undrawn while its day is not on screen, and draws once it is, after the day's own fade-in has run out.
+     The marks are set by ring-watch.ts; without it, or where the browser has no observer, nothing here matches and the
+     ring is simply there. */
+  :root[data-motion='full'] [data-ring-watch] .ringPath {
     stroke-dasharray: 1;
-    animation: ring-draw var(--motion-slow) ease-out both;
+    stroke-dashoffset: 1;
+  }
+
+  :root[data-motion='full'] [data-ring-seen] .ringPath {
+    stroke-dasharray: 1;
+    animation: ring-draw var(--motion-signature) ease-out var(--ring-wait, 0ms) both;
   }
 
   :root[data-motion='light'] .table[data-month-grid] {

@@ -259,9 +259,9 @@ test('EX3 Alma: the pay is in the figures from Dec 10, the green circle and the 
   await expect(dayPanel(page)).toContainText('+$150')
   await expect(dayPanel(page)).toContainText('$120')
   await expect(dayPanel(page)).toContainText('Back at $0 or above on this day if the pay I expect comes.')
-  await expect(dayPanel(page)).toContainText(
-    'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.',
-  )
+  // Ticket 61, stage 3b (U3 A): the panel's own words, and the button beside them.
+  await expect(dayPanel(page)).toContainText('If it does not come, remove it or change its day.')
+  await expect(dayPanel(page).getByRole('button', { name: 'Change or remove expected pay' })).toBeVisible()
   await expect(dayPanel(page)).toContainText('Pay expected, counted.')
   // The first short day keeps its mark, and the usable total is received money only.
   await expect(day(page, 'Day 7, Mon Dec 7')).toHaveAccessibleName(/first short day$/)

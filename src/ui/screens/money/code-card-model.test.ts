@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
+  compactOf,
   danaExampleSession,
   emptySession,
   encodeResume,
@@ -29,7 +30,15 @@ describe('the code card', () => {
     const code = encodeResume(values, 'dana')
     if (!code.ok) throw new Error('no code')
     const card = codeCard(danaExampleSession)
-    expect(card).toEqual({ kind: 'words', lines: code.lines, words: 18, fictional: true })
+    expect(card).toEqual({
+      kind: 'words',
+      lines: code.lines,
+      words: 18,
+      square: compactOf(code.words),
+      fictional: true,
+    })
+    // Stage D: the square holds the same code in its compact spelling, worked by hand from Dana's golden words.
+    expect(card).toMatchObject({ square: '2F22JGG633E71PE64075267D2CJO2K6SH2SO' })
   })
 
   test('RS4: no plan, or a plan with no count, is no card', () => {

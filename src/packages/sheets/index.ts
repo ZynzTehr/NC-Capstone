@@ -23,6 +23,7 @@ export {
   RESUME_HEADING,
   RESUME_HOW_TO,
   RESUME_PRIVACY_NOTE,
+  RESUME_SQUARE_CAPTION,
   resumeCountText,
   resumeSection,
 } from './resume-section'

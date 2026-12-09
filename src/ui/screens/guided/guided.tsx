@@ -87,7 +87,9 @@ import {
   INCOME_BOXES,
   INCOME_GROUP,
   INCOME_LEGEND,
-  INCOME_LINE,
+  INCOME_AFTER,
+  INCOME_ITEMS,
+  INCOME_LEAD,
   itemGroupName,
   NEXT,
   NEXT_ARROW,
@@ -744,9 +746,15 @@ export function Guided(): ReactElement {
 
   const income = (
     <>
-      <p id={INCOME_LINE_ID} {...helpAttr('guided-income')}>
-        {INCOME_LINE}
-      </p>
+      <div id={INCOME_LINE_ID} className={styles.incomeLine} {...helpAttr('guided-income')}>
+        <p>{INCOME_LEAD}</p>
+        <ul className={styles.ruleList}>
+          {INCOME_ITEMS.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <p>{INCOME_AFTER}</p>
+      </div>
       <OptionRow
         labelledBy={STEP_HEADING_ID}
         describedBy={INCOME_LINE_ID}

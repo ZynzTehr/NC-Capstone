@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { name } from '../../../app.config'
 import {
   describeUnhandled,
+  RESUME_SQUARE_CAPTION,
   type Block,
   type Cell,
   type LineValue,
@@ -13,6 +14,7 @@ import {
 } from '../../packages/sheets/index'
 import { footerRoom, footerText } from './footer-text'
 import { DaggerFigure, ProjectedAmount } from './projected-amount'
+import { QrSquare } from './qr-square'
 import styles from './sheet-view.module.css'
 
 /** A kind this file does not draw is a compile error here, and an error at run time. */
@@ -285,18 +287,24 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
       )
     case 'code':
       return (
-        <ol className={styles.codeLines} data-sheet-code="">
-          {block.lines.map((words, index) => (
-            <li key={index} data-sheet-row="" className={`${styles.row} ${styles.codeLine}`}>
-              <span className={styles.codeNumber}>{index + 1}</span>
-              {words.map((word, place) => (
-                <span key={place} className={styles.codeWord}>
-                  {word}{' '}
-                </span>
-              ))}
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className={styles.codeLines} data-sheet-code="">
+            {block.lines.map((words, index) => (
+              <li key={index} data-sheet-row="" className={`${styles.row} ${styles.codeLine}`}>
+                <span className={styles.codeNumber}>{index + 1}</span>
+                {words.map((word, place) => (
+                  <span key={place} className={styles.codeWord}>
+                    {word}{' '}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ol>
+          {/* The same code as a square, after the words and never split from its caption (stage D, R19). */}
+          <div data-sheet-row="" className={styles.codeSquare}>
+            <QrSquare text={block.square} caption={RESUME_SQUARE_CAPTION} />
+          </div>
+        </>
       )
     default:
       return unreachable(block)

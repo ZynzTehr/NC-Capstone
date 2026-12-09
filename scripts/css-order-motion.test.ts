@@ -9,7 +9,9 @@
 // wrappers instead.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
+import printCss from '../src/ui/styles/print.css?raw'
 import tokensCss from '../src/ui/styles/tokens.css?raw'
+import calendarCss from '../src/ui/screens/money/calendar.module.css?raw'
 
 type Declaration = { property: string; value: string; selector: string; atRules: string[] }
 
@@ -348,5 +350,97 @@ describe('order and motion in the stylesheets', () => {
       '.e display: contents',
     ])
     expect(reordering('.a { display: grid; grid-column: 2; grid-row: 1 / span 2 }')).toEqual([])
+  })
+})
+
+// Ticket 61, stage 3c (the owner's pick U5 B): the first short day's ring is drawn when its day has faded in and is on screen.
+// Rows BD5-U5i and MO4 to MO7 (a). MO1 is these suites as they stand; MO5 (b) is arithmetic on the tokens.
+const RING_GATES = '@media screen and (prefers-reduced-motion: no-preference)'
+const timeOf = (name: string): number =>
+  times(`x ${new RegExp(`${name}:\\s*([^;]+);`).exec(tokensCss)?.[1] ?? ''}`, tokensCss)[0] ?? Number.NaN
+
+describe('the ring of the first short day (ticket 61, stage 3c)', () => {
+  const rules = declarations(calendarCss).filter(({ selector }) => selector.includes('.ringPath'))
+  test('BD5-U5i the ring is held only under [data-ring-watch] and drawn only under [data-ring-seen], inside both gates', () => {
+    expect(rules.length).toBeGreaterThan(0)
+    for (const rule of rules.filter((entry) => isMotion(entry) || entry.property.startsWith('stroke-dash'))) {
+      const where = `${rule.selector} ${rule.property}`
+      if (!rule.selector.includes('[data-ring-')) continue
+      expect(
+        rule.atRules.some((at) => at.startsWith(RING_GATES)),
+        `${where}: the media query`,
+      ).toBe(true)
+      expect(rule.selector.startsWith(":root[data-motion='full']"), `${where}: the level`).toBe(true)
+    }
+    const animated = rules.filter(isMotion)
+    expect(animated.length).toBeGreaterThan(0)
+    for (const rule of animated) {
+      expect(rule.selector, `${rule.selector} ${rule.property}: only a ring that was seen is drawn`).toContain(
+        '[data-ring-seen]',
+      )
+    }
+    const hidden = rules.filter((rule) => rule.property === 'stroke-dashoffset' && rule.value === '1')
+    expect(hidden.length).toBeGreaterThan(0)
+    for (const rule of hidden) {
+      expect(rule.selector, `${rule.selector}: only a ring that is watched is held undrawn`).toContain(
+        '[data-ring-watch]',
+      )
+      expect(rule.atRules.some((at) => at.startsWith(RING_GATES))).toBe(true)
+    }
+    expect(motionOutsideGates(calendarCss)).toEqual([])
+  })
+  test('BD5-U5i the drawing takes the signature duration and waits as long as its day still has to fade in', () => {
+    const shorthand = rules.find((rule) => rule.property === 'animation')
+    expect(shorthand?.value).toContain('ring-draw var(--motion-signature)')
+    expect(shorthand?.value).toContain('var(--ring-wait, 0ms)')
+  })
+  test("MO5 (a) the ring uses the duration tokens, and the signature token fits its category and is the ring's 330 ms", () => {
+    for (const rule of rules.filter(isMotion)) {
+      const literal = rule.value.replaceAll(/var\([^)]*\)/g, '').match(/(?<![\w.-])\d*\.?\d+m?s\b/g)
+      expect(literal, `${rule.selector} ${rule.property}: ${rule.value}`).toBeNull()
+    }
+    expect(timeOf('--motion-signature')).toBe(330)
+    expect(timeOf('--motion-signature')).toBeLessThanOrEqual(900)
+    expect(timeOf('--motion-fast')).toBeLessThanOrEqual(200)
+    expect(timeOf('--motion-base')).toBeLessThanOrEqual(200)
+    expect(timeOf('--motion-slow')).toBeLessThanOrEqual(400)
+  })
+  test('MO5 (b) for any day of a 31-day grid the ring, started the moment its day has faded in, is done within 900 ms', () => {
+    const inkMs = 150
+    const stepMs = 14
+    for (let index = 0; index <= 30; index += 1) {
+      expect(index * stepMs + inkMs + timeOf('--motion-signature')).toBeLessThanOrEqual(900)
+    }
+  })
+  test('MO6 the ring animates only its stroke offset', () => {
+    const frames = declarations(calendarCss).filter(({ atRules }) => atRules.includes('@keyframes ring-draw'))
+    expect(frames.length).toBeGreaterThan(0)
+    expect([...new Set(frames.map(({ property }) => property))]).toEqual(['stroke-dashoffset'])
+  })
+})
+
+/** The one test for an animation that never ends: the longhand count or the shorthand, so the real check and its planted proof share it. */
+const endless = ({ property, value }: { property: string; value: string }): boolean =>
+  (property === 'animation-iteration-count' && value.includes('infinite')) ||
+  (property === 'animation' && /\binfinite\b/.test(value))
+
+describe('what no motion may do (ticket 61, rows MO4 and MO7 (a))', () => {
+  test('MO4 no stylesheet repeats an animation without end', () => {
+    const found = stylesheets().flatMap((file) =>
+      declarations(readFileSync(file, 'utf8'))
+        .filter(endless)
+        .map(({ selector, property, value }) => `${file}: ${selector} ${property}: ${value}`),
+    )
+    expect(found).toEqual([])
+  })
+  test('MO4 planted: both forms of an endless animation are found', () => {
+    const planted = declarations('.a { animation: spin 1s infinite; } .b { animation-iteration-count: infinite; }')
+    expect(planted.filter(endless)).toHaveLength(2)
+    expect(
+      declarations('.c { animation: spin 1s 3; } .d { animation-iteration-count: 2; }').filter(endless),
+    ).toHaveLength(0)
+  })
+  test('MO7 (a) print.css has no transition, animation or keyframes', () => {
+    expect(printCss).not.toMatch(/\b(transition|animation)\b|@keyframes/)
   })
 })

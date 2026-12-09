@@ -704,7 +704,7 @@ test('Y4 Back from the preview shows the ticks as they were, and drops a removed
   await expect(records.getByRole('checkbox', { checked: true })).toHaveCount(1)
 })
 
-test('Y5 Dana with no record has the earlier boxes and the code box, a Record what happened button and a 4 page sheet, 4 without the code', async ({
+test('Y5 Dana with no record has the earlier boxes and the code box, a Record what happened button and a 5 page sheet, 4 without the code', async ({
   page,
   a11y,
 }) => {
@@ -716,10 +716,11 @@ test('Y5 Dana with no record has the earlier boxes and the code box, a Record wh
   await expect(boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
-  // Ticket 60: the code box is ticked as the sheet starts, and Dana's sheet prints 4 pages with it and 4 without (it was 5 with it
-  // before the shorter code of 2026-12-07).
+  // Ticket 60: the code box is ticked as the sheet starts, and Dana's sheet prints 5 pages with it and 4 without. It was 4 with it
+  // after the shorter code of 2026-12-07 and is 5 again since stage D (the printed how-to names the square and the camera, and the
+  // square is drawn): reported to the owner, week-sheet.spec.ts RZ7 and ticket 60 Question 8.
   const pdf = await writePdf(page, 'artifacts/record-what-happened/y5-dana-default.pdf')
-  if (pdf !== null) expect(pdf.count).toBe(4)
+  if (pdf !== null) expect(pdf.count).toBe(5)
   await boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true }).uncheck()
   const without = await writePdf(page, 'artifacts/record-what-happened/y5-dana-default-no-code.pdf')
   if (without !== null) expect(without.count).toBe(4)

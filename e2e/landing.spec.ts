@@ -21,6 +21,7 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { coveringChrome } from './support/chrome-cover.ts'
 import { pressTab } from './support/keyboard.ts'
+import { FAST_DEVICE, stubDevice } from './support/motion.ts'
 import { readPng } from './support/png-pixels.ts'
 
 test.use({ landing: true })
@@ -752,6 +753,11 @@ const wide = (files: string[]): string[] => files.filter(made).map((file) => `/l
 
 test.describe('the film', () => {
   test.use({ reducedMotion: 'no-preference' })
+  // Automatic is read from the device and from real frames, so a busy machine could lower it mid-row. The device is stood in for
+  // (ticket 62, decision 15) and the level stays Full.
+  test.beforeEach(async ({ page }) => {
+    await stubDevice(page, FAST_DEVICE)
+  })
 
   test('LB3 at Full Tab stops at Skip, then the Motion button, then Stills only, and nothing in the app layer takes focus', async ({
     page,

@@ -177,7 +177,6 @@ test('L6 a long label wraps inside the region and adds no control', async ({ pag
   // The ways on sit together at the foot of the picture (ticket 55), in the same order.
   await expect(page.locator('[data-picture-actions] button')).toHaveText([
     'Start food assistance',
-    'My week sheet',
     'Print a blank week sheet',
     'Update from today',
     'Record what happened',

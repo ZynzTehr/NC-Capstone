@@ -97,6 +97,10 @@
   color: var(--muted-ink);
 }
 
+.square {
+  margin-top: var(--space-4);
+}
+
 .foot {
   padding: var(--space-3) var(--space-5);
   border-top: var(--edge) solid var(--rule);

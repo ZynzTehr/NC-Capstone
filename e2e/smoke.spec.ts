@@ -4,6 +4,8 @@ import { name } from '../app.config.ts'
 import { inlineProblems } from '../scripts/export-checks.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, NOT_FOUND_HEADING, REFERRER_POLICY } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
+import { aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
+import { FAST_DEVICE, stubDevice } from './support/motion.ts'
 
 test('the built site loads under the policy', async ({ page, a11y }) => {
   const consoleErrors: string[] = []
@@ -75,6 +77,105 @@ test.describe('a path that does not exist', () => {
   })
 })
 
+// LC4 and LC5 of ticket 60 (the licences stage). They live here because only this file and the guard's own may list a path for the
+// guard to allow (rule T3): the window that About's link opens is at /third-party-licences.txt, which the guard otherwise names as a
+// wrong address. Chromium only: WebKit wraps a plain-text file in `<pre style="...">`, and the policy's `style-src 'self'` refuses that
+// attribute, so the guard names a violation and a console error in WebKit's own viewer. The policy is the owner's; the finding is
+// reported in ticket 60. LC3 in e2e/licences.spec.ts reads the same file in both browsers without opening a window.
+test.describe('the licences file opened in a window of its own', () => {
+  test.use({ extraPaths: ['/third-party-licences.txt'] })
+  const R64 = 'The licences of the code and the type this site uses (opens in a new tab)'
+
+  test('LC4 About links to the file, which opens in a window with its text, under the site headers', async ({
+    page,
+    context,
+    browserName,
+    a11y,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      "WebKit's own text viewer breaks the policy's style-src (reported in ticket 60)",
+    )
+    a11y.notApplicable('LC4 reads the window the link opens; e2e/licences.spec.ts checks About with the link')
+    await page.goto('/')
+    await openAbout(page)
+    const answered = context.waitForEvent(
+      'response',
+      (candidate) => new URL(candidate.url()).pathname === '/third-party-licences.txt',
+    )
+    const opened = context.waitForEvent('page')
+    await aboutDialog(page).getByRole('link', { name: R64, exact: true }).click()
+    const popup = await opened
+    const response = await answered
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
+    expect(response.headers()['referrer-policy']).toBe(REFERRER_POLICY)
+    await popup.waitForLoadState()
+    expect(new URL(popup.url()).pathname).toBe('/third-party-licences.txt')
+    const shown = await popup.evaluate(() => document.body.innerText)
+    for (const entry of [
+      'react\nVersion: 19.3.1',
+      'qrcode\nVersion: 1.5.4',
+      'jsqr\nVersion: 1.4.0',
+      'gsap\nVersion: 3.15.1',
+      'Anton\nVersion: 2.116',
+    ]) {
+      expect(shown, entry).toContain(entry)
+    }
+    await popup.close()
+  })
+
+  test('LC5 opening it changes nothing on the page behind: no entry, no state, no title, no opener, no referrer', async ({
+    page,
+    context,
+    browserName,
+    a11y,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      "WebKit's own text viewer breaks the policy's style-src (reported in ticket 60)",
+    )
+    a11y.notApplicable('LC5 reads the page behind the link, which e2e/licences.spec.ts checks')
+    const requests: { url: string; referer: string | undefined }[] = []
+    const pending: Promise<void>[] = []
+    context.on('request', (request) => {
+      if (new URL(request.url()).pathname !== '/third-party-licences.txt') return
+      pending.push(
+        request.allHeaders().then((headers) => {
+          requests.push({ url: request.url(), referer: headers['referer'] })
+        }),
+      )
+    })
+    await page.goto('/')
+    await page.evaluate(() => {
+      Object.defineProperty(window, 'mark', { value: 'still here', configurable: true })
+    })
+    await openAbout(page)
+    const read = () =>
+      page.evaluate(() => ({
+        length: history.length,
+        state: history.state as unknown,
+        title: document.title,
+        url: location.href,
+      }))
+    const before = await read()
+    const opened = context.waitForEvent('page')
+    await aboutDialog(page).getByRole('link', { name: R64, exact: true }).click()
+    const popup = await opened
+    await popup.waitForLoadState()
+    expect(await popup.evaluate(() => window.opener as unknown)).toBeNull()
+    await popup.close()
+    await page.bringToFront()
+    await Promise.all(pending)
+    expect(requests).toHaveLength(1)
+    expect(requests[0]?.referer).toBeUndefined()
+    await expect(aboutDialog(page)).toBeVisible()
+    expect(await page.evaluate(() => Reflect.get(window, 'mark') as unknown)).toBe('still here')
+    expect(await read()).toEqual(before)
+    await closeAbout(page)
+  })
+})
+
 test.describe('the opening page', () => {
   test.use({ landing: true })
 
@@ -89,6 +190,11 @@ test.describe('the opening page', () => {
   test.describe('a film that answers 404', () => {
     test.skip(!existsSync('out/landing/door-shut-1080.mp4'), 'the film of the door shutting has not been made yet')
     test.use({ reducedMotion: 'no-preference', extraPaths: ['/landing/door-shut-1080.mp4'] })
+    // Automatic is read from the device and from real frames, so a busy machine could lower it mid-row. The device is stood in for
+    // (ticket 62, decision 15) and the level stays Full.
+    test.beforeEach(async ({ page }) => {
+      await stubDevice(page, FAST_DEVICE)
+    })
 
     test('LB14 the poster stays: no error, no empty frame, and the film runs to the app', async ({
       page,

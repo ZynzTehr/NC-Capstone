@@ -7,11 +7,16 @@ import {
   firstLoadAssets,
   inlineProblems,
   isMotionChunk,
+  isScanChunk,
   isStillChunk,
   LANDING_FILE_LIMIT_BYTES,
   LANDING_FOLDER_LIMIT_BYTES,
   landingProblems,
   MOTION_CHUNK_LIMIT_BYTES,
+  SCAN_CHUNK_LIMIT_BYTES,
+  scanChunkProblems,
+  staticImportsOf,
+  staticLoads,
   STILL_1024_LIMIT_BYTES,
   STILL_2048_LIMIT_BYTES,
   STILL_CHUNK_LIMIT_BYTES,
@@ -243,5 +248,69 @@ describe('the opening page files (ticket 59, stage C)', () => {
     ]) {
       expect(has(fileProblems([...BASE, { path, bytes: 10 }]), 'outside out/landing/'), path).toBe(true)
     }
+  })
+})
+
+describe('the scan chunk and the files the first load imports (ticket 60, stage D)', () => {
+  const FIRST = { path: 'out/assets/index-a.js', bytes: 100 }
+  const SCAN = { path: 'out/assets/jsQR-Ab3dEf9h.js', bytes: 100 }
+
+  test('RB6 the scan chunk is the jsQR script under assets/, and nothing else is', () => {
+    expect(isScanChunk('out/assets/jsQR-Ab3dEf9h.js')).toBe(true)
+    expect(isScanChunk('assets/jsQR-Ab3dEf9h.js')).toBe(true)
+    expect(isScanChunk('out/assets/jsQR-Ab3dEf9h.css')).toBe(false)
+    expect(isScanChunk('out/assets/jsQR.js')).toBe(false)
+    expect(isScanChunk('out/assets/jsqr-Ab3dEf9h.js')).toBe(false)
+    expect(isScanChunk('out/assets/index-Ab3dEf9h.js')).toBe(false)
+    expect(isScanChunk('out/assets/landing-Ab3dEf9h.js')).toBe(false)
+    expect(isScanChunk('out/assets/x/jsQR-Ab3dEf9h.js')).toBe(false)
+  })
+  test('RB6 the scan chunk may be absent from the document, present in the export and within its limit', () => {
+    expect(SCAN_CHUNK_LIMIT_BYTES).toBe(55_000)
+    expect(scanChunkProblems(['/assets/index-a.js'], [FIRST, SCAN])).toEqual([])
+    expect(scanChunkProblems([], [FIRST, { ...SCAN, bytes: SCAN_CHUNK_LIMIT_BYTES }])).toEqual([])
+  })
+  test('RB6 over its limit, missing, or loaded by the first load all fail', () => {
+    expect(has(scanChunkProblems([], [FIRST, { ...SCAN, bytes: SCAN_CHUNK_LIMIT_BYTES + 1 }]), 'scan chunk')).toBe(true)
+    expect(has(scanChunkProblems([], [FIRST]), 'no scan chunk')).toBe(true)
+    expect(has(scanChunkProblems(['/assets/jsQR-Ab3dEf9h.js'], [FIRST, SCAN]), 'first load loads the scan chunk')).toBe(
+      true,
+    )
+    expect(
+      has(scanChunkProblems(['/assets/index-a.js', 'assets/jsQR-Ab3dEf9h.js'], [FIRST, SCAN]), 'loads the scan chunk'),
+    ).toBe(true)
+  })
+  test('the lazy-chunk check lets the scan chunk through (it has its own limit) and still fails any other lazy chunk', () => {
+    const built = [{ path: 'out/assets/landing-a.js', bytes: 100 }, ...MOTION]
+    expect(landingProblems([], [], [...built, SCAN])).toEqual([])
+    expect(has(landingProblems([], [], [...built, { path: 'out/assets/other-a.js', bytes: 1 }]), 'neither')).toBe(true)
+    expect(has(landingProblems([], [], [...built, { path: 'out/assets/jsQR-a.css', bytes: 1 }]), 'neither')).toBe(true)
+  })
+  test('a file the first load imports by a static import is read from its text, not from a dynamic import', () => {
+    expect(staticImportsOf('import{r as e,t}from"./rolldown-runtime-hePW80VL.js";var n=1')).toEqual([
+      './rolldown-runtime-hePW80VL.js',
+    ])
+    expect(staticImportsOf('import"./a.js";import{x}from"../b.js";export{y}from"./c.js";export*from"./d.js"')).toEqual([
+      './a.js',
+      '../b.js',
+      './c.js',
+      './d.js',
+    ])
+    expect(staticImportsOf("import a from './e.js'\nimport * as f from './f.js'")).toEqual(['./e.js', './f.js'])
+    expect(staticImportsOf('const m=import("./jsQR-x.js");import(`./y.js`);import("./z.js").then(f)')).toEqual([])
+    expect(staticImportsOf('const s="import x from ./a.js";var t=`from "./b.js"`')).toEqual([])
+    expect(staticImportsOf('import"/assets/a.js";import{x}from"https://x.test/a.js";import{x}from"pkg"')).toEqual([])
+  })
+  test('the files a first-load file imports are found through the files they import, once each', () => {
+    const files: Record<string, string> = {
+      'out/assets/index-a.js': 'import{r}from"./runtime-b.js";import"./other-c.js";const m=import("./jsQR-d.js")',
+      'out/assets/runtime-b.js': 'import{z}from"./other-c.js";export{z}',
+      'out/assets/other-c.js': 'export const z=1',
+      'out/assets/jsQR-d.js': 'import{r}from"./runtime-b.js"',
+    }
+    const found = staticLoads(['out/assets/index-a.js'], (path) => files[path] ?? null)
+    expect(found).toEqual(['out/assets/runtime-b.js', 'out/assets/other-c.js'])
+    expect(found).not.toContain('out/assets/jsQR-d.js')
+    expect(staticLoads(['out/assets/missing.js'], (path) => files[path] ?? null)).toEqual([])
   })
 })

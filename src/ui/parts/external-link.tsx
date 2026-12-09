@@ -50,3 +50,16 @@ export function ExternalLink(props: {
     </>
   )
 }
+
+/** A link to a file of this site's own origin (the licences file, ticket 60), by a root path with no query. It is here because this
+ *  file is the one place the source scan lets an anchor be written. It opens in a new tab with no opener and no referrer, so the work
+ *  in this page stays where it is: leaving in the same tab would lose it. It is not an outside address, so it takes no register
+ *  link, no "official site" note and no warning to print first. */
+export function SiteFileLink(props: { path: string; text: string }): ReactElement {
+  const { path, text } = props
+  return (
+    <a className={controls.plain} href={path} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+      {text}
+    </a>
+  )
+}

@@ -403,4 +403,7 @@ describe('the tokens as written', () => {
     expect([time('--motion-fast'), time('--motion-base'), time('--motion-slow')]).toEqual([120, 180, 400])
     expect(time('--motion-fast')).toBeLessThanOrEqual(150)
   })
+  test('T27 the signature token is the ring of the first short day: 330 ms, under the 900 ms limit (ticket 61, stage 3c)', () => {
+    expect(time('--motion-signature')).toBe(330)
+  })
 })

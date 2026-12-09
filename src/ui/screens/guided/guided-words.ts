@@ -3,7 +3,7 @@
 // Q1 to Q23 of ticket 44). The calendar's two (G40, G41) are `backOnTrackWords` in the domain, listed here so one table
 // holds all of them. Fields, labels and options Enter already has are reused from Enter and not written again. No string
 // names a fee, an amount, a brand or an office, none tells the person to hurry, and none says the money is safe.
-import { backOnTrackWords } from '../../../packages/domain'
+import { backOnTrackWords, payRuleWords } from '../../../packages/domain'
 
 /** G1: the heading of the screen and its page title. */
 export const SCREEN_HEADING = 'A few questions first'
@@ -98,8 +98,11 @@ export const CHILD_SUPPORT_LINE =
 export const COLLECTION_LINE = 'Listing a payment here does not say you owe it. It only counts it in your plan.'
 /** G29 to G32: step 5. G33, which said that one income was kept and the others were not counted, is retired. */
 export const INCOME_HEADING = 'Income'
-export const INCOME_LINE =
-  'Expected income counts in the figures from the day I can use it, when its amount and day are known and it is paid in cash, or by direct deposit into a bank account I count. If a day runs short, the calendar can mark the day it brings the money back to $0 or above.'
+/** G30, as ticket 61 (U4 B) words it: a lead line, the two items that must both be true, and the calendar sentence on its own. */
+export const INCOME_LEAD = 'Expected income counts in the figures from the day I can use it, when both are true:'
+export const INCOME_ITEMS = payRuleWords.items
+export const INCOME_AFTER =
+  'If a day runs short, the calendar can mark the day it brings the money back to $0 or above.'
 export const INCOME_BOXES = {
   job: 'Pay from a job',
   socialSecurity: 'Social Security or disability',
@@ -153,7 +156,7 @@ export const guidedStrings = {
   G27: CHILD_SUPPORT_LINE,
   G28: COLLECTION_LINE,
   G29: INCOME_HEADING,
-  G30: INCOME_LINE,
+  G30: [INCOME_LEAD, ...INCOME_ITEMS, INCOME_AFTER],
   G31: Object.values(INCOME_BOXES),
   G32: INCOME_LEGEND,
   G34: READY_HEADING,

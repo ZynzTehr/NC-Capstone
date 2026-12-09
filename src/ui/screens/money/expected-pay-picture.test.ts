@@ -70,10 +70,9 @@ const cell = (picture: MoneyPicture, date: string) => {
   return found
 }
 const payLines = (picture: MoneyPicture): string[] => picture.pay.flatMap((block) => block.lines)
-const REMOVE =
-  'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.'
-const NOT_COUNTED_NOTE =
-  'Pay I expect is listed and not counted when its amount or day is not known, when it is paid by check, pay card, another way or a way I do not know, when it is paid by direct deposit with no bank account counted, or when it can be used only after the 180 days counted.'
+// Ticket 61, stage 3b (U3 A and U4 B): the screen's own words. The paper keeps the old sentences (P8 and the removal line).
+const REMOVE = 'If it does not come, remove it or change its day.'
+const NOT_COUNTED_NOTE = 'Pay I expect that is not counted is listed under Expected pay, with its reason.'
 
 describe('the no-person run (CP3, CP3b)', () => {
   test('CP3 with Cash: Day 11 is −$8, Day 13 is $76 with the circle and the bar, Day 14 is $68, usable $80', () => {

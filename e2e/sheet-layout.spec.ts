@@ -169,7 +169,7 @@ test('SL5 the blank sheet takes the same desk and column, and the sheet stays th
   a11y.notApplicable('SL5 measures the layout; the blank sheet is checked in blank-print')
   await page.setViewportSize({ width: 1280, height: 800 })
   await openStart(page)
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Blank sheet to print', exact: true }).click()
+  await page.getByRole('button', { name: 'Print a blank week sheet', exact: true }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   const [column, table] = await Promise.all([controls(page), desk(page)].map(boxOf))
   if (column === undefined || table === undefined) throw new Error('a part is missing')
@@ -273,7 +273,7 @@ test('SL8 from 64em a whole week shows on the paper, for Dana and the blank shee
   for (const sheet of ['Dana', 'blank']) {
     if (sheet === 'blank') {
       await page.setViewportSize({ width: 1280, height: 800 })
-      await page.getByRole('contentinfo').getByRole('button', { name: 'Blank sheet to print', exact: true }).click()
+      await page.getByRole('button', { name: 'Use a blank handwriting sheet', exact: true }).click()
       await expect(heading(page, 'Blank week sheet')).toBeFocused()
     }
     for (const width of [1024, 1280, 1440]) {

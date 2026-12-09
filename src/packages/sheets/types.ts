@@ -39,7 +39,9 @@ export type LineValue = { label: string | null; cell: Cell }
 export type NumberedLine = { number: number; label: string; hint: string | null; values: LineValue[] }
 
 export type Block =
-  | { kind: 'paragraph'; text: string }
+  /** `copyText`, when given, is what the Copy by hand view prints in place of `text`: for a paragraph that speaks of something
+   *  drawn on paper that the plain text cannot carry, such as the resume code's square. */
+  | { kind: 'paragraph'; text: string; copyText?: string }
   | { kind: 'fields'; heading: string | null; rows: FieldRow[] }
   /** The numbered return lines. newValuesColumn adds one empty box per line for a changed value. */
   | { kind: 'numbered'; lines: NumberedLine[]; newValuesColumn: boolean }
@@ -52,8 +54,9 @@ export type Block =
   | { kind: 'checklist'; items: string[] }
   /** An official page, printed with its address written out. */
   | { kind: 'source'; label: string; url: string }
-  /** The words of a resume code, one array of words for each numbered line (ticket 60). */
-  | { kind: 'code'; lines: string[][] }
+  /** The words of a resume code, one array of words for each numbered line, and the same code in its compact spelling, which is
+   *  drawn as a square (ticket 60, stage D). The square's text is never in the plain-text view. */
+  | { kind: 'code'; lines: string[][]; square: string }
 
 export type SheetSection = {
   id: string

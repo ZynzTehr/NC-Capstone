@@ -134,4 +134,7 @@
   --motion-fast: 120ms;
   --motion-base: 180ms;
   --motion-slow: 400ms;
+  /* The one drawn moment, the pencil ring of the first short day: it starts when its day has faded in, so it is short enough to end
+     within 900 ms of the screen showing even for a first short day on the 31st (570 + 330). */
+  --motion-signature: 330ms;
 }

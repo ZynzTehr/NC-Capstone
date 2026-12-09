@@ -1290,6 +1290,16 @@ describe('ticket 64: the week sheet with counted pay', () => {
     expect(dayCell(model, 14).figure).toEqual({ kind: 'money', figure: '$88', lines: [] })
   })
 
+  test('BD4-U4e the paper keeps the long not-counted sentence of P8 for a pay that is left out, and the old removal sentence', () => {
+    const gus = build(exampleSessions.gus)
+    const sentences = section(gus, 'costs').blocks.flatMap((block) => (block.kind === 'paragraph' ? [block.text] : []))
+    expect(sentences).toContain(
+      'Pay I expect is listed and not counted when its amount or day is not known, when it is paid by check, pay card, another way or a way I do not know, when it is paid by direct deposit with no bank account counted, or when it can be used only after the 180 days counted.',
+    )
+    expect(sentences.join(' ')).not.toContain('is listed under Expected pay, with its reason')
+    expect(sentences.join(' ')).not.toContain('Change or remove expected pay')
+  })
+
   test('CP16 the sentence under the calendar and where to remove the pay, then the Assets row', () => {
     const sentences = section(model, 'costs').blocks.flatMap((block) =>
       block.kind === 'paragraph' ? [block.text] : [],

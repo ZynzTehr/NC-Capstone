@@ -1,0 +1,47 @@
+/* src/ui/screens/continue/scan-panel.module.css */
+/* "Scan a code" (ticket 60, stage D): a note about what the camera does, the button, and while the camera looks a framed camera picture with
+   one line of help and Stop the camera. The frame is at most 24rem wide so it never causes a sideways scroll at 320. */
+.scan {
+  margin: var(--space-3) 0 0;
+}
+
+.note {
+  margin: 0 0 var(--space-2);
+  max-width: 40rem;
+  color: var(--muted-ink);
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 24rem;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--ink);
+}
+
+.point {
+  margin: 0;
+}
+
+/* The status stays in the page, never display: none, even while it is empty, so a screen reader already has the region when its first
+   words arrive and says them; an empty line takes no room (no margin, no height). */
+.status {
+  display: block;
+  max-width: 40rem;
+  margin: var(--space-2) 0 0;
+  font-weight: 700;
+}
+
+.status:empty {
+  margin: 0;
+}

@@ -28,6 +28,7 @@ import {
   useWrenHolder,
 } from '../shell/memory'
 import { holdsWork } from '../screens/clear/clear-work'
+import { canContinue } from '../screens/continue/can-continue'
 import { useNavigate, useScreen } from '../shell/shell'
 import type { ScreenId } from '../shell/screen-ids'
 import { screens } from '../shell/screens'
@@ -126,7 +127,8 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     // The page behind About is inert and About stays open, so no screen can open from inside it.
     canShow: (to) => inside === undefined && screens[to]?.canShow(memory) === true,
     // What a hop would find on arriving: the guided start opens on the step the person left (step 1 when nothing is held), Clear
-    // draws its button only while work is held, and Record draws its choice only once there is a return to choose records for.
+    // draws its button only while work is held, Record draws its choice only once there is a return to choose records for, and Continue
+    // draws Scan a code only while it can take work.
     arrives: (id) => {
       if (!guidedTargetArrives(id, guidedDraft.read()?.step ?? 1)) return false
       if (id === 'clear-button') {
@@ -134,6 +136,8 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
         return holdsWork(memory.session, entryDraft.read(), typing)
       }
       if (id === 'record-choose') return toReturnValues(memory.session) !== null
+      // Continue draws Scan a code only when the session is empty or is the one Continue stored; otherwise it draws Clear my work first.
+      if (id === 'continue-scan') return canContinue(memory.session, continueDraft.read())
       return true
     },
   }

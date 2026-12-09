@@ -61,6 +61,27 @@
   overflow-wrap: anywhere;
 }
 
+/* My week sheet, the picture's one primary button, sits straight under the calendar (ticket 61, stage 3b, U1 C). */
+.sheetRow {
+  margin-top: var(--space-4);
+}
+
+.sheetRow > button {
+  margin: 0;
+}
+
+/* The counted-pay rule as two items that must both be true (ticket 61, stage 3b, U4 B). */
+.ruleList {
+  margin: var(--space-1) 0 var(--space-3);
+  padding: 0 0 0 1.25rem;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+
+.ruleList li {
+  margin: 0.15rem 0;
+}
+
 /* The kind above an income's lines when two or more are listed (ticket 54). */
 .payHeading {
   margin: var(--space-3) 0 var(--space-1);

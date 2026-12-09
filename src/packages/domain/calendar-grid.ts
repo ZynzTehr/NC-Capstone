@@ -19,7 +19,9 @@ import {
   countedPayWords,
   NOT_COUNTED_ONE,
   PAY_DID_NOT_COME,
+  PAY_DID_NOT_COME_SCREEN,
   payNotCountedNote,
+  payNotCountedScreen,
   unresolvedWords,
 } from './words'
 
@@ -411,11 +413,11 @@ export function calendarGrid(
   if (firstCredit !== undefined) {
     const countedMarks = drawnPay.filter((mark) => isCounted(mark, asOf)).toSorted((a, b) => (a.date < b.date ? -1 : 1))
     payWhat = payWhatOf(countedMarks)
-    payNote.push(countedPayWords.note(formatDate(firstCredit.date), payWhat), PAY_DID_NOT_COME)
+    payNote.push(countedPayWords.note(formatDate(firstCredit.date), payWhat), PAY_DID_NOT_COME_SCREEN)
     payNotePaper.push(countedPayWords.paperNote(formatDate(firstCredit.date), payWhat), PAY_DID_NOT_COME)
   }
   if (drawnPay.some((mark) => !isCounted(mark, asOf))) {
-    payNote.push(payNotCountedNote)
+    payNote.push(payNotCountedScreen)
     payNotePaper.push(payNotCountedNote)
   }
   return {

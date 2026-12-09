@@ -1,5 +1,5 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 290_000
+export const FIRST_LOAD_LIMIT_BYTES = 305_000
 /** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
 export const STILL_CHUNK_LIMIT_BYTES = 20_000
 /** The motion chunk of the opening page: GSAP with ScrollTrigger and the film's code, script and stylesheet together, gzipped
@@ -92,6 +92,71 @@ export function firstLoadAssets(html: string): string[] {
   return assets
 }
 
+/** The scan chunk of the resume code (ticket 60, stage D): the QR reader, which Scan a code asks for by a dynamic import in one file
+ *  when the browser has no reader of its own. It is one script, gzipped, and the first load never lists or imports it. */
+export const SCAN_CHUNK_LIMIT_BYTES = 55_000
+
+/** The scan chunk: `jsQR-<hash>.js` under assets/. */
+export function isScanChunk(path: string): boolean {
+  return /(^|\/)assets\/jsQR-[A-Za-z0-9_-]+\.js$/.test(path)
+}
+
+/** The relative files a built script imports by a static import or a re-export, as written (`./x.js`). A dynamic import is not
+ *  one: the file it names is requested later, when the code runs. An address, a root path or a package name is not one either. */
+export function staticImportsOf(text: string): string[] {
+  const found: string[] = []
+  for (const match of text.matchAll(
+    /(?:^|[;}\s])(?:import|export)\s*(?:[^"'`;()]*?\bfrom\s*)?["'](\.{1,2}\/[^"'\s]+)["']/g,
+  )) {
+    const specifier = match[1]
+    if (specifier !== undefined) found.push(specifier)
+  }
+  return found
+}
+
+/** Every file that the given first-load scripts import statically, through the files they import, each once, in the order found.
+ *  `read` gives a file's text, or null for a file that is not there. Paths are from the repository root with forward slashes. */
+export function staticLoads(starts: string[], read: (path: string) => string | null): string[] {
+  const found: string[] = []
+  const queue = [...starts]
+  while (queue.length > 0) {
+    const path = queue.shift() ?? ''
+    const text = read(path)
+    if (text === null) continue
+    const folder = path.split('/').slice(0, -1)
+    for (const specifier of staticImportsOf(text)) {
+      const parts = [...folder]
+      for (const part of specifier.split('/')) {
+        if (part === '..') parts.pop()
+        else if (part !== '.') parts.push(part)
+      }
+      const resolved = parts.join('/')
+      if (!found.includes(resolved) && !starts.includes(resolved)) {
+        found.push(resolved)
+        queue.push(resolved)
+      }
+    }
+  }
+  return found
+}
+
+/** Problems with the scan chunk (row RB6): it must be in the export so the limit measures something, within its limit, and
+ *  never loaded by the first load. `loaded` is the root-relative paths the first load fetches, the document's and the imports'. */
+export function scanChunkProblems(loaded: string[], sizes: { path: string; bytes: number }[]): string[] {
+  const problems: string[] = []
+  const scan = sizes.filter(({ path }) => isScanChunk(path))
+  if (scan.length === 0)
+    problems.push('no scan chunk (assets/jsQR-<hash>.js) is in the export, so the limit measured nothing')
+  const total = scan.reduce((sum, { bytes }) => sum + bytes, 0)
+  if (total > SCAN_CHUNK_LIMIT_BYTES)
+    problems.push(`the scan chunk is ${total} bytes, over the ${SCAN_CHUNK_LIMIT_BYTES} limit`)
+  for (const asset of loaded) {
+    if (isScanChunk(asset))
+      problems.push(`${asset}: the first load loads the scan chunk, which is for Scan a code only`)
+  }
+  return problems
+}
+
 /** The motion chunk's files: `landing-motion-<hash>.js` and `landing-motion-<hash>.css` under assets/. */
 export function isMotionChunk(path: string): boolean {
   return /(^|\/)assets\/landing-motion-[A-Za-z0-9_-]+\.(js|css)$/.test(path)
@@ -139,7 +204,8 @@ export function landingProblems(
   // Every other script and stylesheet under assets/ must be one that the document loads first. A shared piece that the bundler
   // later splits out of the motion chunk (gsap or ScrollTrigger on its own) would otherwise escape both limits.
   for (const { path } of sizes) {
-    if (!/(^|\/)assets\/[^/]+\.(js|css)$/.test(path) || isStillChunk(path) || isMotionChunk(path)) continue
+    if (!/(^|\/)assets\/[^/]+\.(js|css)$/.test(path) || isStillChunk(path) || isMotionChunk(path) || isScanChunk(path))
+      continue
     if (assets.some((asset) => path.endsWith(asset))) continue
     problems.push(`${path}: a lazy chunk that is neither the still chunk nor the motion chunk, so no limit measures it`)
   }

@@ -295,7 +295,7 @@ W3 label pairs, mockup then app:
 | # | Mockup | App | Kind |
 |---|---|---|---|
 | M1 | Days ink in over 0.15s with a delay of 14ms per plan day (Day 1 at 0ms); days outside the plan do not animate (l.229, 340, 1162) | Delay = week × 98ms + weekday × 14ms (calendar.module.css:585-603), so Day 1 starts at 28ms | MOTION |
-| M2 | The ring draws over 0.4s from page load (l.348) | Starts 150ms after its own day inks in | MOTION |
+| M2 | The ring draws over 0.4s from page load (l.348) | Draws over 330ms once its own day has faded in and is on screen (the owner's pick U5 B, 2026-12-08, ticket 61 stage 3c; at Light and Still, and where the browser has no observer, it is there complete). Was: starts 150ms after its own day inks in | MOTION |
 | M3 | Flash only on Enter's side values (l.1365) | Also on the picture's day panel | MOTION |
 | M4 | Door lift and the caret's turn | Same | none |
 | M5 | Day border turns Ink on hover (l.231) | Not checked | n/a |

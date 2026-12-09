@@ -41,3 +41,67 @@ export async function pinMotion(page: Page, level: 'full'): Promise<void> {
   await chooseMotion(page, 'Full')
   await expect(page.locator('html')).toHaveAttribute('data-motion', level)
 }
+
+/** A device as the page may see it. `effectiveType` and `saveData` make the connection object a browser such as Chrome gives; a
+ *  `null` connection leaves it out, as Safari and Firefox do. `frameGapMs` is the gap the page's requestAnimationFrame reports
+ *  between frames. */
+export type Device = {
+  effectiveType: string | null
+  saveData: boolean
+  deviceMemory: number | null
+  hardwareConcurrency: number
+  frameGapMs: number
+}
+
+/** A fast device on a fast connection with every hint a browser can give: the level is Full. */
+export const FAST_DEVICE: Device = {
+  effectiveType: '4g',
+  saveData: false,
+  deviceMemory: 8,
+  hardwareConcurrency: 8,
+  frameGapMs: 16.7,
+}
+
+/** Stands in for the browser's three hints and for the gaps between frames, before any script of the page runs. The suite runs in
+ *  parallel on a busy machine, where a real probe would read a slow page and turn Full into Light, so a row that is not about
+ *  the probe gives the page frames 16.7 ms apart (ticket 62, decision 15). Frames are still real frames; only the time each one
+ *  reports is the stand-in's, and every callback of one frame is given the same time. */
+export async function stubDevice(page: Page, device: Device): Promise<void> {
+  // The page's clock is fixed first: Playwright's clock replaces requestAnimationFrame when it is installed, and a stand-in
+  // that was put in place before it would be replaced too.
+  await page.clock.setFixedTime(new Date('2026-12-01T09:00:00'))
+  await page.addInitScript((stub) => {
+    // A hint that is null is defined as absent, not left alone: Chromium on 127.0.0.1 reports the machine's own connection and
+    // memory, so a null that left them in place would test the host and not the browser the row names (Safari, Firefox).
+    const hints: Record<string, unknown> = {
+      hardwareConcurrency: stub.hardwareConcurrency,
+      connection:
+        stub.effectiveType === null
+          ? undefined
+          : Object.assign(new EventTarget(), { effectiveType: stub.effectiveType, saveData: stub.saveData }),
+      deviceMemory: stub.deviceMemory ?? undefined,
+    }
+    for (const [name, value] of Object.entries(hints)) {
+      Object.defineProperty(navigator, name, { get: () => value, configurable: true })
+    }
+    const real = window.requestAnimationFrame.bind(window)
+    let seen = -1
+    let fake = 0
+    window.requestAnimationFrame = (callback) =>
+      real((time) => {
+        if (time !== seen) {
+          seen = time
+          fake += stub.frameGapMs
+        }
+        callback(fake)
+      })
+  }, device)
+}
+
+/** Opens the dialog and reads the status line, which is a sentence for the level and a sentence for why. Closes the dialog again. */
+export async function statusOf(page: Page): Promise<string> {
+  await openMotion(page)
+  const text = (await motionDialog(page).getByRole('status').textContent()) ?? ''
+  await closeMotion(page)
+  return text
+}

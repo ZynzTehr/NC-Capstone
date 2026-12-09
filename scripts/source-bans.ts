@@ -7,6 +7,8 @@ export type BanHit = { id: string; path: string; line: number; text: string }
 type Rule = {
   id: string
   patterns: RegExp[]
+  /** Patterns read against the whole file, so a form split over two lines is still one form. The hit is on the line it starts. */
+  across?: RegExp[]
   kinds: ('code' | 'css')[]
   skip?: (path: string) => boolean
   only?: (path: string) => boolean
@@ -20,18 +22,92 @@ const LANDING_FOLDER = 'src/ui/landing/'
 
 const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
 
+/** Ticket 60, stage D (the owner's word of 2026-12-08): the five narrow lifts of the resume code's square and camera. Each is
+ *  one named file and one named use, and planted violations in every other file prove the ban holds there (rows RM10). */
+const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
+
+/** The allowed-files table for navigator (ticket 62, decision 8; rows MX4 and MX5): each file that may name the global, with the
+ *  properties it may read, and no others. A new feature that needs another property adds a row here with the owner's word and
+ *  never loosens the ban for everyone. vite.config.ts lifts the lint rule for exactly these files; this scan holds each one to
+ *  its own properties, because the lint rule cannot tell one property from another. Both files are held to a bare `navigator`
+ *  followed by `.property`, so an alias, a destructuring, a default argument, a bracket, a holder (window, self, globalThis) and
+ *  a name split over two lines each fail. Ticket 60 (the owner's word of 2026-12-08): the camera. Ticket 62 stage 2 (the
+ *  owner's word of 2026-12-08): the signals that choose how much moves. The row names top-level properties only: what
+ *  device-signals.ts reads of `connection` (saveData, effectiveType and its change listener) is held by MG6's recording proxy in
+ *  device-signals.test.ts, not by this scan. */
+export const NAVIGATOR_FILES: Readonly<Record<string, readonly string[]>> = {
+  [CAMERA_FILE]: ['mediaDevices'],
+  'src/ui/motion/device-signals.ts': ['connection', 'deviceMemory', 'hardwareConcurrency'],
+}
+
+/** A file's own properties may be narrower still: in camera.ts the lift is exactly two forms, navigator.mediaDevices.getUserMedia(
+ *  and navigator.mediaDevices compared with undefined. */
+const NAVIGATOR_FORMS: Readonly<Record<string, readonly string[]>> = {
+  [CAMERA_FILE]: [
+    String.raw`\s*\.\s*mediaDevices\s*(?:\?\.|\.)\s*getUserMedia\s*\(`,
+    String.raw`\s*\.\s*mediaDevices\s*[!=]==\s*undefined\b`,
+  ],
+}
+
+const hasNavigatorRow = (path: string): boolean => Object.hasOwn(NAVIGATOR_FILES, path)
+
+/** What may follow the word navigator in one file of the table: its properties, or its narrower forms. */
+function navigatorAllowed(path: string): string {
+  const forms = NAVIGATOR_FORMS[path]
+  if (forms !== undefined) return forms.join('|')
+  return String.raw`\s*\.\s*(?:${(NAVIGATOR_FILES[path] ?? []).join('|')})\b`
+}
+
+/** A Unicode escape in an identifier: `\u006eavigator` is the same name as navigator to the engine and different text to this scan,
+ *  and in the table's files the lint rule that would parse it is lifted. Neither file has any use for an escape, so one is a hit. */
+const IDENTIFIER_ESCAPE = /\\u\{?[0-9A-Fa-f]/
+
+/** The B17 rules of the files in the table. Every mention of the word, on any line, that is not one of the file's own forms is a
+ *  hit, so a line that breaks before the property fails closed. sendBeacon stays banned there as everywhere, and so does a
+ *  holder: any member access that ends in .navigator, on this line or the one before it, and a Unicode escape. */
+const NAVIGATOR_FILE_RULES: Rule[] = Object.keys(NAVIGATOR_FILES).map((file) => ({
+  id: 'B17',
+  patterns: [/\bsendBeacon\b/, new RegExp(String.raw`\bnavigator\b(?!${navigatorAllowed(file)})`), IDENTIFIER_ESCAPE],
+  across: [/\.\s*navigator\b/],
+  kinds: CODE,
+  only: (path: string) => path === file,
+}))
+
+/** The one file that may hold a video element (it plays the camera's stream and nothing fetched). */
+const SCAN_PANEL = 'src/ui/screens/continue/scan-panel.tsx'
+
 const RULES: Rule[] = [
   { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE },
   { id: 'B2', patterns: [/\bsessionStorage\b/], kinds: CODE },
   { id: 'B3', patterns: [/\bindexedDB\b/], kinds: CODE },
   { id: 'B5', patterns: [/\bcaches\b/], kinds: CODE },
   { id: 'B6', patterns: [/\bcookieStore\b/], kinds: CODE },
-  // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use.
+  // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use. The scan reads one line at a time, so
+  // the forms that split the word from its property over two lines are read against the whole file. One accepted cost, on the
+  // blocking side: that whole-file form reads raw text, so a sentence that ends a line with "navigator." and is followed by a line
+  // that starts with a letter is a hit too. Reword the sentence; the per-line forms are not loosened to spare it.
   {
     id: 'B17',
     patterns: [/\b(navigator|sendBeacon)(\.(?=[A-Za-z_$])|\?\.|\[)/, /=\s*(navigator|sendBeacon)\b/, /\bsendBeacon\(/],
+    across: [/\bnavigator[ \t]*\.[ \t]*\r?\n\s*[A-Za-z_$]/, /\bnavigator[ \t]*\r?\n\s*(?:\?\.|\.(?=[A-Za-z_$])|\[)/],
     kinds: CODE,
+    skip: hasNavigatorRow,
   },
+  // navigator read as a property of any other value (an event's target cast to Window, a function's result, an object's field) or
+  // by its name as a key: outside the table it is a hit, whatever holds it, and read across lines (the tier 3 review of ticket 62
+  // stage 2, finding F1). The table files have their own rule for the same forms.
+  {
+    id: 'B17',
+    patterns: [/\[\s*["'\x60]navigator["'\x60]\s*\]/],
+    across: [/\.\s*navigator\b/],
+    kinds: CODE,
+    skip: hasNavigatorRow,
+  },
+  ...NAVIGATOR_FILE_RULES,
+  // clientInformation is the same object as navigator under another name (lib.dom declares it as a Navigator; Chromium, WebKit and
+  // Firefox set window.clientInformation to navigator), so the word is a hit in every file, the files of the table included. A word
+  // in authored text is not code and stays free.
+  { id: 'B17', patterns: [/\bclientInformation\b/], kinds: CODE },
   { id: 'B22', patterns: [/\.cookie\b/, /\[\s*["']cookie["']\s*\]/], kinds: CODE },
   {
     id: 'B23',
@@ -54,6 +130,40 @@ const RULES: Rule[] = [
       /\b(top|parent)\s*\[\s*["'\x60]/,
     ],
     kinds: CODE,
+  },
+  {
+    // A holder of the globals behind a type assertion, in every file, the shell and the two navigator files included: a cast
+    // hides the holder from the dot and bracket forms above, and a key built from pieces (`['navi' + 'gator']`) hides the name
+    // from every other row. Read across lines, because the formatter can put the holder and its `as` on lines of their own.
+    id: 'B44',
+    patterns: [/\b(window|self|globalThis)\s*!(?!=)/],
+    // Only where code puts a value (after a bracket, an equals sign, a comma or return), so a sentence in a comment is not a hit.
+    across: [/(?:[(=,]|\breturn)\s*(window|self|globalThis)\s+(as|satisfies)\b/],
+    kinds: CODE,
+  },
+  {
+    // A holder of the globals handed on as a value, in every file, the table files included (the tier 3 review of ticket 62 stage
+    // 2, finding F2): returned, put in an array or an object, chosen by a condition, spread, or assigned across lines. Once a holder
+    // is a plain value, a key built from pieces reaches any global with no name to match. A holder followed by a dot is a property
+    // read, which the rows above judge; a key named window (the forecast's length in days) is not the global. Anything cast to
+    // Window or to the type of a holder is a hit for the same reason. Building code from text (eval, Function, a constructor) is a
+    // hit too: the policy blocks it on the live site, and this keeps it out of the source as well (finding F4).
+    id: 'B44',
+    patterns: [/\beval\s*\(/, /\bnew\s+Function\b/, /(?<![\w$.])Function\s*\(/, /\.\s*constructor\s*\(/],
+    across: [/\bas\s+(?:Window\b|typeof\s+(?:globalThis|window|self)\b)/],
+    kinds: CODE,
+  },
+  {
+    // The value positions, under src/ui/ only: outside it lint's no-restricted-globals already bans every holder as a global, and a
+    // local binding named window (the forecast's days) is the domain's own word.
+    id: 'B44',
+    patterns: [],
+    across: [
+      /(?:=>|\breturn\b|[[(=?:]|\.\.\.)\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.))/,
+      /[{,]\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.|:))/,
+    ],
+    kinds: CODE,
+    only: (path) => path.startsWith('src/ui/'),
   },
   {
     // window is allowed only for print() under src/ui/, so any other code form of it is a hit. The shell has its own rule.
@@ -93,7 +203,7 @@ const RULES: Rule[] = [
     id: 'B27',
     patterns: [/\bimport\s*\(/],
     kinds: CODE,
-    skip: (path) => LAZY_LOADERS.includes(path),
+    skip: (path) => LAZY_LOADERS.includes(path) || path === CAMERA_FILE,
   },
   // In those two files the lift is narrow: the only import() is one with a quoted relative path and nothing else inside.
   {
@@ -101,6 +211,14 @@ const RULES: Rule[] = [
     patterns: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[^"'\x60$\\\n]+\1\s*\))/],
     kinds: CODE,
     only: (path) => LAZY_LOADERS.includes(path),
+  },
+  // In camera.ts the only import() is import('jsqr') with nothing else inside, and no static import of the package, so the reader
+  // is a lazy chunk and never in the first load.
+  {
+    id: 'B27',
+    patterns: [/\bimport\s*\((?!\s*(["'])jsqr\1\s*\))/, /\bfrom\s*["']jsqr["']/, /\bimport\s+["']jsqr["']/],
+    kinds: CODE,
+    only: (path) => path === CAMERA_FILE,
   },
   { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/, /\.submit\s*\(/], kinds: CODE },
   {
@@ -115,9 +233,11 @@ const RULES: Rule[] = [
   {
     id: 'B31',
     patterns: [
-      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta)[\s/>]/,
+      // A tag name ends at anything but a name character, the end of the line included: the scan reads one line at a time, and
+      // the formatter puts a tag with several props on lines of its own, with the name alone on the first.
+      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta)(?![\w-])/,
       /\b(srcSet|ping)\s*=/,
-      /createElement\(\s*["'\x60](img|form|link|script|iframe|a)["'\x60]/,
+      /createElement\(\s*["'\x60](img|form|link|script|iframe|a|video|audio)["'\x60]/,
     ],
     kinds: CODE,
   },
@@ -125,9 +245,23 @@ const RULES: Rule[] = [
   // <source>, <picture>, srcSet or createElement, which stay banned there too.
   {
     id: 'B31',
-    patterns: [/<(img|video)[\s/>]/],
+    patterns: [/<img(?![\w-])/],
     kinds: CODE,
     skip: (path) => path.startsWith(LANDING_FOLDER),
+  },
+  // Ticket 60, stage D: the camera's view is a <video> in the scan panel, which plays a stream the page was handed. It has no
+  // address of its own: a src or a poster there is a hit, and jsx-a11y/media-has-caption holds that the element is muted.
+  {
+    id: 'B31',
+    patterns: [/<video(?![\w-])/],
+    kinds: CODE,
+    skip: (path) => path.startsWith(LANDING_FOLDER) || path === SCAN_PANEL,
+  },
+  {
+    id: 'B31',
+    patterns: [/\b(src|poster)\s*=/],
+    kinds: CODE,
+    only: (path) => path === SCAN_PANEL,
   },
   // In that folder every src and poster is read from the one manifest, so no address a person typed can reach a picture or a film.
   // The manifest holds only same-origin paths under /landing/ (src/ui/landing/landing-assets.ts, rows LM5 and LR2).
@@ -217,6 +351,11 @@ const UI_PACKAGES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/clien
  *  file of the gsap package or any other package still fails. The motion chunk is the only place the library is loaded. */
 const ALLOWED_PACKAGES: Readonly<Record<string, readonly string[]>> = {
   'src/ui/landing/landing-motion.tsx': ['gsap', 'gsap/ScrollTrigger'],
+  // Ticket 60, stage D: the square is drawn by qrcode in one component and its test, and read back by jsqr in the same test. The
+  // camera names jsqr in an import() only (row B27 holds the form), so the reader is a lazy chunk.
+  'src/ui/parts/qr-square.tsx': ['qrcode'],
+  'src/ui/parts/qr-square.test.ts': ['qrcode', 'jsqr'],
+  'src/ui/screens/continue/camera.ts': ['jsqr'],
 }
 
 function isAllowedPackage(path: string, specifier: string): boolean {
@@ -299,6 +438,14 @@ export function findBans(path: string, text: string): BanHit[] {
       if (rule.patterns.some((pattern) => pattern.test(line))) hit(rule.id, index)
     }
   })
+  for (const rule of RULES) {
+    if (!rule.kinds.includes(kind) || rule.skip?.(path) === true || rule.only?.(path) === false) continue
+    for (const pattern of rule.across ?? []) {
+      for (const match of text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
+        hit(rule.id, text.slice(0, match.index ?? 0).split('\n').length - 1)
+      }
+    }
+  }
 
   const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1
   // The address tokens. A token in an import path or a file name (history.ts, '../shell/history') is not a use.

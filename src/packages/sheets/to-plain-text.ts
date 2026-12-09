@@ -30,7 +30,7 @@ const hinted = (label: string, hint: string | null): string => (hint === null ? 
 function blockLines(block: Block): string[] {
   switch (block.kind) {
     case 'paragraph':
-      return [block.text]
+      return [block.copyText ?? block.text]
     case 'fields':
       return [
         ...(block.heading === null ? [] : [block.heading]),

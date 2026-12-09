@@ -49,7 +49,7 @@ type Row = { id: string; chip: string; answer: string[]; callout: string | null;
 function rows(): Row[] {
   return text
     .split('\n')
-    .filter((line) => /^\| W[0-5]\d \|/.test(line))
+    .filter((line) => /^\| W(?:[0-5]\d|7[0-3]) \|/.test(line))
     .map((line) => {
       const [id = '', chip = '', answer = '', callout = '', target = '', asked = ''] = line
         .split('|')
@@ -75,9 +75,9 @@ const idsIn = (cell: string): string[] =>
       )
 
 describe('the answers are the ticket tables, word for word', () => {
-  test('AN2 the ticket holds W01 to W58 and the code holds the same ids, in order', () => {
+  test('AN2 the ticket holds W01 to W58 and W70 to W73 (its stage answers-2 table, in the Comments) and the code holds the same ids, in order', () => {
     expect(rows().map((row) => row.id)).toEqual(ENTRIES.map((entry) => entry.id))
-    expect(rows()).toHaveLength(58)
+    expect(rows()).toHaveLength(62)
   })
   test('AN8 each chip, answer line and spotlight line is the ticket text, and each ticket keyword is kept', () => {
     for (const row of rows()) {

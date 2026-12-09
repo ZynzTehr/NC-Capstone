@@ -917,6 +917,7 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
     'My words',
     'Read my code',
     'Clear the words',
+    'Scan a code',
     'Line 1: Plan start, Day 1',
     'Line 2: Plan length',
     'Amount in dollars',

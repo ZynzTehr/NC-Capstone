@@ -7,10 +7,10 @@ import { hasRequest, type WeekSheetSection } from '../../../packages/sheets/inde
 /** `description` is the line under a box's title: it says what the box prints, and it is not part of the box's name. */
 export type SectionOption = { value: WeekSheetSection; label: string; description?: string }
 
-/** R14: the tick box of the code and the line under it. */
+/** R14 and R14d (stage D): the tick box of the code and the line under it. */
 export const RESUME_OPTION_LABEL = 'Code to continue later'
 export const RESUME_OPTION_LINE =
-  'My words, made from the same values as the return values. Leave them off a sheet meant for a helper.'
+  'My words and a square, made from the same values as the return values. Leave them off a sheet meant for a helper.'
 
 export const SECTION_OPTIONS: SectionOption[] = [
   { value: 'balances', label: 'Assets', description: 'Counted money, and the day it was counted.' },

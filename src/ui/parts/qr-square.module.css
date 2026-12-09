@@ -1,0 +1,53 @@
+/* src/ui/parts/qr-square.module.css */
+/* The resume code's square (ticket 60, stage D): the darkest ink of the tokens on the sheet's own paper colour, so a camera reads it
+   from a screen and from paper. The colours are tokens (rows RQ5 and RQ6). The paper colour is part of the square: it is the quiet
+   zone a reader needs, so it stays plain whatever the page colour behind it is. */
+.figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.square {
+  display: block;
+  width: 14rem;
+  max-width: 100%;
+  height: auto;
+  /* A hairline edge so the paper shows against the card, as a sheet shows on the desk. */
+  outline: 1px solid var(--control-edge);
+}
+
+.large {
+  width: 18rem;
+}
+
+.paper {
+  fill: var(--sheet-fill);
+}
+
+.modules {
+  fill: var(--ink);
+}
+
+.caption {
+  margin: 0;
+  max-width: 28rem;
+}
+
+/* On paper the square is at least 40 mm across, quiet zone included, and the larger squares take more. */
+@media print {
+  .square {
+    width: 42mm;
+    outline: none;
+  }
+
+  .large {
+    width: 64mm;
+  }
+
+  .caption {
+    max-width: 44mm;
+  }
+}

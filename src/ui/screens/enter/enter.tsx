@@ -7,6 +7,7 @@ import {
   forecast,
   isLocalDate,
   MAX_INCOMES,
+  payRuleWords,
   planWindow,
   reflectedWords,
   toForecastInput,
@@ -27,7 +28,7 @@ import { PlanEndField } from '../../parts/plan-end-field'
 import { ProjectedFigure, ProjectedLines } from '../../parts/projected-amount'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
-import { useEntryDraft, useMemory, type EntryDraftSlot } from '../../shell/memory'
+import { PAY_NAMED, useEntryDraft, useMemory, type EntryDraftSlot } from '../../shell/memory'
 import { helpAttr, type TargetId } from '../../wren/targets'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
@@ -81,6 +82,8 @@ export const COSTS_LINE = 'What must be paid in the plan.'
 const BACK_TO_PICTURE = 'Back to my money picture'
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
 const ADD_WITHDRAWAL_ID = 'add-withdrawal'
+/** The Pay I expect heading, which takes focus when the money picture's button opens Enter at it (ticket 61, stage 3b, U3 A). */
+const PAY_ID = 'enter-pay'
 const BLANK_MONEY: MoneyDraft = { text: '', choice: 'typed' }
 
 const nameOfCost = (label: string): string => (label.trim() === '' ? 'New cost' : label)
@@ -100,9 +103,15 @@ function Section(props: {
   look?: 'item' | 'group'
   /** The id Wren points at, set on the section (ticket 58). */
   help?: TargetId
+  /** The heading can take focus, for "Change or remove expected pay" on the money picture (ticket 61, stage 3b, U3 A). */
+  focusHeading?: boolean
   children: ReactNode
 }): ReactElement {
-  const heading = <h2 id={`enter-${props.id}`}>{props.heading}</h2>
+  const heading = (
+    <h2 id={`enter-${props.id}`} {...(props.focusHeading === true ? { tabIndex: -1 } : {})}>
+      {props.heading}
+    </h2>
+  )
   const line = props.line === undefined ? null : <p className={styles.line}>{props.line}</p>
   return (
     <section
@@ -178,7 +187,13 @@ export function Enter(): ReactElement {
   const [openCost, setOpenCost] = useState<string[]>(() => (startKey === null ? [] : [startKey]))
   // The field to focus once the next render has put it on the page.
   const pendingFocus = useRef<string | null>(
-    startKey !== null ? `c:${startKey}:${named === 'new' ? 'label' : 'assigned'}` : named === 'cash' ? 'cash' : null,
+    startKey !== null
+      ? `c:${startKey}:${named === 'new' ? 'label' : 'assigned'}`
+      : named === 'cash'
+        ? 'cash'
+        : named === PAY_NAMED
+          ? PAY_ID
+          : null,
   )
   const [status, setStatus] = useState(() => {
     const first = slot.draft.costs.find((cost) => cost.key === startKey)
@@ -188,7 +203,11 @@ export function Enter(): ReactElement {
   // "Also note down" opens on arrival when it holds an answer, and on Review when a field in it has an error. Otherwise
   // it is closed until the person opens it, and it stays as they leave it.
   const [noteOpen, setNoteOpen] = useState(
-    () => slot.draft.time.trim() !== '' || slot.draft.incomes.length > 0 || slot.draft.withdrawals.length > 0,
+    () =>
+      named === PAY_NAMED ||
+      slot.draft.time.trim() !== '' ||
+      slot.draft.incomes.length > 0 ||
+      slot.draft.withdrawals.length > 0,
   )
 
   useEffect(() => {
@@ -196,6 +215,8 @@ export function Enter(): ReactElement {
     if (key === null) return
     pendingFocus.current = null
     focusField(key)
+    // The shell scrolls a screen to its top after a field has taken focus, so the part a button named is brought into view after that.
+    if (key === PAY_ID) setTimeout(() => document.getElementById(key)?.scrollIntoView({ block: 'start' }), 0)
   })
 
   const keep = (next: EntryDraftSlot): void => {
@@ -538,11 +559,16 @@ export function Enter(): ReactElement {
           </summary>
           <div className={styles.foldBody}>
             {time}
-            <Section id="pay" heading="Pay I expect" look="item" help="enter-pay">
-              <p className={styles.itemHint}>
-                Pay I expect counts from the day I can use it, when its amount and day are known and it is paid in cash,
-                or by direct deposit into a bank account I count. The money I have now counts only what I have received.
-              </p>
+            <Section id="pay" heading="Pay I expect" look="item" help="enter-pay" focusHeading>
+              <div className={styles.itemHint}>
+                <p>{payRuleWords.lead}</p>
+                <ul className={styles.ruleList}>
+                  {payRuleWords.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <p>The money I have now counts only what I have received.</p>
+              </div>
               <PaySection
                 incomes={draft.incomes}
                 plan={plan}

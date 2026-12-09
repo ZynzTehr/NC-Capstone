@@ -147,3 +147,117 @@ describe('tabIndex 0 is allowed on a section in the sheet view and nowhere else'
     expect(result.status).toBe(0)
   })
 })
+
+describe('RM10 navigator.mediaDevices in one file only, and a muted video only (ticket 60, stage D)', () => {
+  const MEDIA = 'const stream = await navigator.mediaDevices.getUserMedia({ video: true })\nexport { stream }\n'
+  test('navigator.mediaDevices fails no-restricted-globals in any other file, beside camera.ts or far away', () => {
+    for (const path of [
+      'src/ui/screens/continue/zz-planted.ts',
+      'src/ui/screens/continue/zz-planted.tsx',
+      'src/ui/screens/continue/camera-planted.ts',
+      'src/ui/parts/zz-planted.ts',
+      'src/ui/shell/zz-planted.ts',
+      'src/zz-planted.ts',
+    ]) {
+      const result = lint(path, MEDIA)
+      expect(result.status, path).not.toBe(0)
+      expect(result.output, path).toContain('no-restricted-globals')
+      expect(result.output, path).toContain("'navigator'")
+    }
+  })
+  test('window.navigator is still restricted, so the one file cannot reach it by a holder either', () => {
+    const result = lint(PLANTED, 'const media = window.navigator.mediaDevices\nexport { media }\n')
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("'window.navigator' is restricted")
+  })
+  test('the real camera.ts passes lint, which is the lift working on its one file', () => {
+    const result = spawnSync('vp', ['lint', 'src/ui/screens/continue/camera.ts'], { encoding: 'utf8' })
+    const output = `${result.stdout}${result.stderr}`
+    expect(output).not.toContain('no-restricted-globals')
+    expect(result.status, output).toBe(0)
+  })
+  test('the lift in vite.config.ts names the files of the allowed-files table, and removes navigator and nothing else', () => {
+    const config = readFileSync('vite.config.ts', 'utf8')
+    // The files are named once, in the table of scripts/source-bans.ts, and the config reads that table.
+    expect(config).not.toMatch(/src\/ui\/screens\/continue\/camera\.ts/)
+    expect(config).not.toMatch(/src\/ui\/motion\/device-signals\.ts/)
+    expect(config).toContain("import { NAVIGATOR_FILES } from './scripts/source-bans.ts'")
+    expect(config.match(/Object\.keys\(NAVIGATOR_FILES\)/g)).toHaveLength(1)
+    const lift = /files: NAVIGATOR_LIFTED_FILES[\s\S]*?\n {6}\},/.exec(config)?.[0] ?? ''
+    expect(lift).toContain("BANNED_GLOBALS.filter((banned) => banned !== 'navigator')")
+    expect(lift.match(/'navigator'/g)).toHaveLength(1)
+    expect(config.match(/NAVIGATOR_LIFTED_FILES/g)).toHaveLength(2)
+  })
+  test('a video with no muted attribute fails jsx-a11y/media-has-caption, and a muted one passes it', () => {
+    const bare = lint(
+      'src/ui/screens/continue/zz-planted.tsx',
+      'export function Planted() {\n  return <video aria-label="x" />\n}\n',
+    )
+    expect(bare.status).not.toBe(0)
+    expect(bare.output).toContain('media-has-caption')
+    const muted = lint(
+      'src/ui/screens/continue/zz-planted.tsx',
+      'export function Planted() {\n  return <video aria-label="x" muted playsInline />\n}\n',
+    )
+    expect(muted.output).not.toContain('media-has-caption')
+  })
+})
+
+describe('MX4 and MX5 navigator in the signals file only, with every other form restricted (ticket 62, stage 2)', () => {
+  const SIGNALS = 'src/ui/motion/device-signals.ts'
+  const OWN = 'const link = navigator.connection\nexport { link }\n'
+  test('navigator fails no-restricted-globals in every other file, beside device-signals.ts or far away', () => {
+    for (const path of [
+      'src/ui/motion/zz-planted.ts',
+      'src/ui/motion/zz-planted.tsx',
+      'src/ui/motion/device-signals-planted.ts',
+      'src/ui/motion/device-signals.planted.ts',
+      'src/ui/screens/continue/zz-planted.ts',
+      'src/ui/parts/zz-planted.ts',
+      'src/ui/shell/zz-planted.ts',
+      'src/zz-planted.ts',
+    ]) {
+      const result = lint(path, OWN)
+      expect(result.status, path).not.toBe(0)
+      expect(result.output, path).toContain('no-restricted-globals')
+      expect(result.output, path).toContain("'navigator'")
+    }
+  })
+  test('the holders of navigator are still restricted, so the one file cannot reach it by an alias of the page', () => {
+    for (const holder of ['window', 'globalThis', 'self']) {
+      const result = lint(PLANTED, `const link = ${holder}.navigator.connection\nexport { link }\n`)
+      expect(result.status, holder).not.toBe(0)
+      expect(result.output, holder).toMatch(/restricted/)
+    }
+  })
+  test('clientInformation, the navigator under another name, fails lint in other files (the two files of the table are held by B17 in source-bans.test.ts; the lint helper deletes its file, so it never plants over a real one)', () => {
+    for (const path of ['src/ui/motion/zz-planted.ts', 'src/ui/screens/continue/zz-planted.ts', 'src/zz-planted.ts']) {
+      const result = lint(path, 'const link = clientInformation.connection\nexport { link }\n')
+      expect(result.status, path).not.toBe(0)
+      expect(result.output, path).toContain('no-restricted-globals')
+      expect(result.output, path).toContain("'clientInformation'")
+    }
+  })
+  test('window.clientInformation and the other holders fail lint', () => {
+    for (const holder of ['window', 'globalThis', 'self']) {
+      const result = lint(PLANTED, `const link = ${holder}.clientInformation.connection\nexport { link }\n`)
+      expect(result.status, holder).not.toBe(0)
+      expect(result.output, holder).toMatch(/restricted/)
+    }
+  })
+  test('the real device-signals.ts passes lint, which is the lift working on its one file', () => {
+    const result = spawnSync('vp', ['lint', SIGNALS], { encoding: 'utf8' })
+    const output = `${result.stdout}${result.stderr}`
+    expect(output).not.toContain('no-restricted-globals')
+    expect(result.status, output).toBe(0)
+  })
+  test('the file reads no property of navigator but its three, by the scan the lint rule hands the line to', () => {
+    const text = readFileSync(SIGNALS, 'utf8')
+    const forms = [...text.matchAll(/\bnavigator\b[^\n]{0,24}/g)].map((match) => match[0].replace(/[^\w.].*$/, ''))
+    expect([...new Set(forms)].toSorted()).toEqual([
+      'navigator.connection',
+      'navigator.deviceMemory',
+      'navigator.hardwareConcurrency',
+    ])
+  })
+})
