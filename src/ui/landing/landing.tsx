@@ -22,14 +22,14 @@ import { creditDoorPicture } from '../screens/start/door-picture'
 import { startEntries } from '../screens/start/start-entries'
 import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import gate from '../shell/landing-gate.module.css'
-import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT } from './landing-assets'
+import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT, type FileKey } from './landing-assets'
 import { landingLevel, lowerOnly, type LandingLevel } from './landing-level'
 import styles from './landing.module.css'
 import {
   BRAND_NAME,
   COME_IN,
   DAY_ONE,
-  DOOR_SHUTS,
+  DOOR_OPENS,
   FIRST_LINE,
   FREE,
   LIBRARY_LINE,
@@ -60,35 +60,48 @@ class Quiet extends Component<{ children: ReactNode; onFail: () => void }, { fai
   }
 }
 
-/** The picture of act 1 or act 2: a still under everything and, at Full, a second still that comes in over it (the shut door; the
- *  reading room), full-bleed behind the words. Every file is read from the manifest, so a file that has not been made leaves
- *  the act's own plate (a gradient of the stylesheet) where its picture would be. The film (Full, stage C) lays its clip
- *  between the two. For the eye alone: the pictures have no alternative text, because the words carry the meaning. */
+/** The picture of act 1 or act 2, full-bleed behind the words: a still under everything and, at Full, the stills that come in over
+ *  it (act 1: the open door after the door as it is first seen; act 2: the library's doors in daylight, then the reading room,
+ *  after the suburban library). Every file is read from the manifest, so a file that has not been made leaves the act's own plate
+ *  (a gradient of the stylesheet) where its picture would be. The film (Full) lays its clip between the last two stills. Each still
+ *  carries its place in the stack as `data-layer`, which the film scales and fades by. `layers` is true while the film runs: act 2's
+ *  doors and room are the film's walk and are not drawn, or asked for, on the stacked page, which shows the suburb. For the eye
+ *  alone: the pictures have no alternative text, because the words carry the meaning. */
 function Picture(props: {
   index: 0 | 1
   level: LandingLevel
   narrow: boolean
   ready: boolean
   settled: boolean
+  layers: boolean
 }): ReactElement {
-  const { index, level, narrow, ready, settled } = props
+  const { index, level, narrow, ready, settled, layers } = props
   const picture = pictureFor(index, level, narrow)
-  const base = LANDING_FILES[picture.base]
-  const next = picture.next === null ? undefined : LANDING_FILES[picture.next]
+  const still = (key: FileKey | null, layer: 'base' | 'mid' | 'next'): ReactElement | null => {
+    if (key === null || LANDING_FILES[key] === undefined) return null
+    const shown = layer === 'base' ? ready : index === 0 ? ready : ready && layers
+    if (!shown) return null
+    const classes = [
+      styles.pic,
+      layer === 'next' ? styles.next : '',
+      index === 1 && layer === 'base' ? styles.suburb : '',
+    ]
+    return (
+      <img
+        className={classes.filter((name) => name !== '').join(' ')}
+        src={LANDING_FILES[key]}
+        alt=""
+        decoding="async"
+        draggable={false}
+        data-layer={layer}
+      />
+    )
+  }
   return (
     <div className={styles.art} aria-hidden="true" data-part="art" data-settled={settled ? '' : undefined}>
-      {ready && base !== undefined ? (
-        <img className={styles.pic} src={LANDING_FILES[picture.base]} alt="" decoding="async" draggable={false} />
-      ) : null}
-      {ready && picture.next !== null && next !== undefined ? (
-        <img
-          className={`${styles.pic} ${styles.next}`}
-          src={LANDING_FILES[picture.next]}
-          alt=""
-          decoding="async"
-          draggable={false}
-        />
-      ) : null}
+      {still(picture.base, 'base')}
+      {still(picture.mid, 'mid')}
+      {still(picture.next, 'next')}
       <span className={styles.tint} />
     </div>
   )
@@ -314,11 +327,11 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
         <section ref={place(0)} className={`${styles.act} ${styles.one}`} data-act="1">
           <div className={styles.text} data-part="text">
             <h1 className={styles.poster} tabIndex={-1}>
-              {DOOR_SHUTS}
+              {DOOR_OPENS}
             </h1>
             <p className={styles.sub}>{FIRST_LINE}</p>
           </div>
-          <Picture index={0} level={level} narrow={narrow} ready settled={settled} />
+          <Picture index={0} level={level} narrow={narrow} ready settled={settled} layers />
           <Foot />
         </section>
         <section ref={place(1)} className={`${styles.act} ${styles.two}`} data-act="2">
@@ -329,7 +342,7 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
             <h3 className={styles.posterSmall}>{NO_SIGN_UP}</h3>
             <p className={styles.sub}>{LIBRARY_LINE}</p>
           </div>
-          <Picture index={1} level={level} narrow={narrow} ready={second} settled={settled} />
+          <Picture index={1} level={level} narrow={narrow} ready={second} settled={settled} layers={film === true} />
           <Foot />
         </section>
         <section ref={place(2)} className={`${styles.act} ${styles.three}`} data-act="3">

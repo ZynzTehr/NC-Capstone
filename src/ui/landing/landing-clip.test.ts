@@ -151,4 +151,12 @@ describe('LB7c the second still of an act waits for a film that is there', () =>
     expect(nextStill('playing', 0.7)).toBe(0)
     expect(nextStill('ended', 0)).toBe(1)
   })
+  test('a still the scroll holds in (the open door before the walk into the light) is whole whatever the film does, and never less than the film says', () => {
+    for (const state of [null, 'idle', 'playing', 'failed', 'ended'] as const) {
+      expect(nextStill(state, 0, 1)).toBe(1)
+      expect(nextStill(state, 0.2, 0)).toBe(nextStill(state, 0.2))
+    }
+    expect(nextStill('playing', 0, 0.4)).toBe(0.4)
+    expect(nextStill('ended', 0, 0.4)).toBe(1)
+  })
 })

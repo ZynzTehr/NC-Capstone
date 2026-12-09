@@ -11,7 +11,7 @@ import {
   CREDIT_HEADING,
   CREDIT_LINE,
   DAY_ONE,
-  DOOR_SHUTS,
+  DOOR_OPENS,
   EVERY_LINE,
   FIRST_LINE,
   FIRST_LINE_OPTIONS,
@@ -32,8 +32,8 @@ describe('the words of the opening page', () => {
     expect(BRAND_NAME).toBe(name)
     expect(REGION_NAME).toBe(`Introduction to ${name}`)
     expect(WELCOME_TITLE).toBe(`Welcome - ${name}`)
-    expect(DOOR_SHUTS).toBe('The door shuts behind you.')
-    expect(FIRST_LINE).toBe('Coming home starts with a sound like that.')
+    expect(DOOR_OPENS).toBe('The door opens ahead of you.')
+    expect(FIRST_LINE).toBe('Coming home starts with a door like that.')
     expect(FREE).toBe('Free.')
     expect(NO_SIGN_UP).toBe('No sign-up. No account.')
     expect(LIBRARY_LINE).toBe("Made to work in a library computer's browser. Nothing you type leaves the page.")
@@ -49,7 +49,7 @@ describe('the words of the opening page', () => {
     for (const text of [...EVERY_LINE, DEMONSTRATION_LINE]) expect(findBannedPhrases(text), text).toEqual([])
   })
   test('LS4 each line of L6 to L13 is 80 characters or fewer and does not end in a dagger or a dash', () => {
-    for (const text of [DOOR_SHUTS, FIRST_LINE, FREE, NO_SIGN_UP, LIBRARY_LINE, COME_IN, DAY_ONE]) {
+    for (const text of [DOOR_OPENS, FIRST_LINE, FREE, NO_SIGN_UP, LIBRARY_LINE, COME_IN, DAY_ONE]) {
       expect(text.length, text).toBeLessThanOrEqual(80)
       expect(text, text).not.toMatch(/[†‡–—-]$/u)
     }

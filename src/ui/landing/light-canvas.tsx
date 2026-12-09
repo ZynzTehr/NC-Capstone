@@ -1,6 +1,6 @@
 // src/ui/landing/light-canvas.tsx
 // The light of the film (ticket 59, stage C): one fullscreen triangle and one fragment shader in raw WebGL, no library and no
-// texture. It draws a glow and slow rays that follow the picture in view, cold at the steel door and warm in the library, over
+// texture. It draws a glow and slow rays that follow the picture in view, cold at the shut steel door, warm as it opens and in the library, over
 // the pictures and under the words. It belongs to the motion chunk, which lays it over the pictures with a screen blend.
 //
 // The film writes into it, it never runs a loop of its own: `draw(state)` is called from the film's own update and draws once.
@@ -23,6 +23,8 @@ export type LightState = {
   rays: number
   /** How far the rays have turned, in radians. */
   angle: number
+  /** How far the light has spread, 0 (a point) to 1 (the whole screen): the glow's radii are multiplied by up to 4.5. */
+  grow: number
 }
 
 export type LightHandle = {
@@ -33,12 +35,12 @@ export type LightHandle = {
 const VERTEX = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'
 
 const FRAGMENT = `precision mediump float;
-uniform vec2 uRes;uniform vec2 uSpot;uniform vec3 uCol;uniform float uAmt;uniform float uRays;uniform float uAngle;
+uniform vec2 uRes;uniform vec2 uSpot;uniform vec3 uCol;uniform float uAmt;uniform float uRays;uniform float uAngle;uniform float uGrow;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
-  vec2 d=p-uSpot;float r=length(d);float sc=uRes.y;
+  vec2 d=p-uSpot;float r=length(d);float sc=uRes.y*(1.+uGrow*3.5);
   float g=.42*exp(-r/(sc*.05))+.24*exp(-r/(sc*.16))+.12*exp(-r/(sc*.48));
   float a=atan(d.y,d.x)+uAngle;
   vec2 c=vec2(cos(a),sin(a));
@@ -90,7 +92,7 @@ function setUp(canvas: HTMLCanvasElement): Setup | null {
   gl.enableVertexAttribArray(place)
   gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0)
   const uniforms: Record<string, WebGLUniformLocation | null> = {}
-  for (const name of ['uRes', 'uSpot', 'uCol', 'uAmt', 'uRays', 'uAngle']) {
+  for (const name of ['uRes', 'uSpot', 'uCol', 'uAmt', 'uRays', 'uAngle', 'uGrow']) {
     uniforms[name] = gl.getUniformLocation(program, name)
   }
   return { gl, uniforms }
@@ -137,6 +139,7 @@ export function LightCanvas(props: {
       gl.uniform1f(uniforms['uAmt'] ?? null, Math.min(1, Math.max(0, state.amount)))
       gl.uniform1f(uniforms['uRays'] ?? null, Math.min(1, Math.max(0, state.rays)))
       gl.uniform1f(uniforms['uAngle'] ?? null, state.angle)
+      gl.uniform1f(uniforms['uGrow'] ?? null, Math.min(1, Math.max(0, state.grow)))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       return true
     }

@@ -10,8 +10,8 @@
   color: var(--paper);
 }
 
-/* One screen at least. The words stand over the act's picture: at the left in act 1, at the right in act 2 and in the middle in
-   act 3, so no act repeats the one before it. A phone stacks them, the words at the top. */
+/* One screen at least. The words stand over the act's picture: at the left in act 1, at the top left over the open sky in act 2
+   and in the middle in act 3. A phone stacks them, the words at the top. */
 .act {
   position: relative;
   isolation: isolate;
@@ -177,15 +177,11 @@
   }
 }
 
-/* Act 2: the words at the right, set flush right, and the room behind, from its left. */
+/* Act 2: the words at the top left, over the open sky of the suburban library, which stands in the right half of its picture. */
 @media (min-width: 48em) {
   .two .text {
-    justify-self: end;
-    text-align: right;
-  }
-
-  .two .sub {
-    margin-left: auto;
+    align-self: start;
+    justify-self: start;
   }
 }
 
@@ -235,6 +231,9 @@
   isolation: isolate;
   overflow: clip;
   pointer-events: none;
+  /* How far the suburban still is cut to the right, as `object-position` has it. The picture's own element may not be on the page yet
+     when the film is measured, so the film reads this number from the picture's frame, which always is. */
+  --suburb-cut: 50%;
 }
 
 .pic {
@@ -246,7 +245,7 @@
   object-position: 50% 50%;
 }
 
-/* The second still comes in over the first by a number the film writes (the shut door; the reading room). It is not drawn at
+/* The second still comes in over the first by a number the film writes (the open door; the reading room). It is not drawn at
    the other levels, which hold one still. */
 .next {
   z-index: 2;
@@ -267,6 +266,8 @@
   z-index: 3;
   background:
     linear-gradient(transparent 70%, var(--scene-scrim-photo)), linear-gradient(var(--scene-tint), var(--scene-tint));
+  /* The walk into the light lets the tint go (the film writes the number), so the doorway is light and not dull. */
+  opacity: var(--tint-in, 1);
 }
 
 /* A phone: the picture takes the lower part of the act, and the words stand on the act's plate above it, so a tall screen shows
@@ -278,6 +279,30 @@
     -webkit-mask-image: linear-gradient(transparent, var(--ink) 28%);
     mask-image: linear-gradient(transparent, var(--ink) 28%);
   }
+}
+
+/* Act 2 on a phone: the picture is the whole screen, not the lower part, so the words stand on the sky at the top and the library's
+   doors are at the right of what shows. */
+@media (max-width: 47.99em) {
+  .two .art {
+    top: 0;
+    height: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* The suburb is cut to its doors from the right (78 percent) on a phone and on any window that is no wider than it is tall, such as
+   a tablet held upright, where the middle cut would draw the library's doors at the very edge or past it. The film reads the number
+   from `--suburb-cut` (getComputedStyle), so it places the walk to the doors by whatever cut this gives. */
+@media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
+  .art {
+    --suburb-cut: 78%;
+  }
+}
+
+.suburb {
+  object-position: var(--suburb-cut) 50%;
 }
 
 /* The window: the plaster frame of act 3 and Start inside it, lit from behind. It stands between the words and the foot, at the

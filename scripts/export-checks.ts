@@ -260,7 +260,7 @@ function kindOf(path: string): string {
 }
 
 /** Problems with the kinds, sizes and places of the export's files (rows LX3 to LX7). `files` is every file of `out/`, with its
- *  path from the repository root (`out/landing/door-ajar-2048.webp`) and its size on disk. */
+ *  path from the repository root (`out/landing/door-open-first-2048.webp`) and its size on disk. */
 export function fileProblems(files: { path: string; bytes: number }[]): string[] {
   const problems: string[] = []
   let folder = 0

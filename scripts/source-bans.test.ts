@@ -508,19 +508,19 @@ describe('LR2 pictures and films under src/ui/landing/ only, and only from the m
     expect(count(LANDING, '<img src={`/landing/${name}.webp`} alt="" />', 'B31')).toBe(1)
     expect(count(LANDING, '<video poster="/landing/a.webp" muted />', 'B31')).toBe(1)
     expect(count(LANDING, '<img src={path} alt="" />', 'B31')).toBe(1)
-    expect(count(LANDING, '<img src={OTHER_FILES.doorAjar2048} alt="" />', 'B31')).toBe(1)
+    expect(count(LANDING, '<img src={OTHER_FILES.doorOpenFirst2048} alt="" />', 'B31')).toBe(1)
   })
   test('a src or poster read from LANDING_FILES passes, by name or by key', () => {
-    expect(ids(LANDING, '<img src={LANDING_FILES.doorShutLast1024} alt="" />')).toEqual([])
+    expect(ids(LANDING, '<img src={LANDING_FILES.doorOpenLast1024} alt="" />')).toEqual([])
     expect(ids(LANDING, '<img src={LANDING_FILES[picture.base]} alt="" />')).toEqual([])
     expect(
-      ids(LANDING, '<video src={LANDING_FILES.doorShut1080} poster={LANDING_FILES.doorAjar2048} muted />'),
+      ids(LANDING, '<video src={LANDING_FILES.doorOpen1080} poster={LANDING_FILES.doorOpenFirst2048} muted />'),
     ).toEqual([])
   })
   test('an image or a film anywhere else fails B31, even with a manifest entry', () => {
     for (const path of ['src/ui/screens/start/start.tsx', 'src/ui/shell/frame.tsx', 'src/ui/parts/sheet-view.tsx']) {
-      expect(count(path, '<img src={LANDING_FILES.doorShutLast1024} alt="" />', 'B31'), path).toBe(1)
-      expect(count(path, '<video src={LANDING_FILES.doorShut1080} muted />', 'B31'), path).toBe(1)
+      expect(count(path, '<img src={LANDING_FILES.doorOpenLast1024} alt="" />', 'B31'), path).toBe(1)
+      expect(count(path, '<video src={LANDING_FILES.doorOpen1080} muted />', 'B31'), path).toBe(1)
     }
     expect(count('src/ui/screens/about/about.tsx', '<img src="/a.png" alt="" />', 'B31')).toBe(1)
   })
@@ -780,7 +780,7 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       }
     })
     test('the opening page keeps its own lift', () => {
-      expect(ids('src/ui/landing/landing.tsx', '<video src={LANDING_FILES.doorShut1080} muted />')).toEqual([])
+      expect(ids('src/ui/landing/landing.tsx', '<video src={LANDING_FILES.doorOpen1080} muted />')).toEqual([])
       expect(caught('src/ui/landing/landing.tsx', '<video src="/a.mp4" muted />', 'B31')).toBe(true)
     })
   })

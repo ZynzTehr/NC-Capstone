@@ -188,8 +188,8 @@ test.describe('the opening page', () => {
   // LB14, the 404 run. It lives here because only this file and the guard's own may list a path for the guard to allow
   // (rule T3), and a film that answers 404 is exactly that. It skips until the film of the door shutting has been made.
   test.describe('a film that answers 404', () => {
-    test.skip(!existsSync('out/landing/door-shut-1080.mp4'), 'the film of the door shutting has not been made yet')
-    test.use({ reducedMotion: 'no-preference', extraPaths: ['/landing/door-shut-1080.mp4'] })
+    test.skip(!existsSync('out/landing/door-open-1080.mp4'), 'the film of the door opening has not been made yet')
+    test.use({ reducedMotion: 'no-preference', extraPaths: ['/landing/door-open-1080.mp4'] })
     // Automatic is read from the device and from real frames, so a busy machine could lower it mid-row. The device is stood in for
     // (ticket 62, decision 15) and the level stays Full.
     test.beforeEach(async ({ page }) => {
@@ -206,7 +206,7 @@ test.describe('the opening page', () => {
       a11y.notApplicable('the opening page is checked by e2e/landing.spec.ts')
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
-      await page.route('**/landing/door-shut-1080.mp4', (route) =>
+      await page.route('**/landing/door-open-1080.mp4', (route) =>
         route.fulfill({
           status: 404,
           body: '',
