@@ -1,6 +1,6 @@
 // scripts/lab-run-report.test.ts
-// Unit suite lab-run-report: rows J1 to J7 of ticket 12, read against the owner's budgets of 2026-12-08 (400,000 bytes with gzip, 10 requests,
-// largest contentful paint 3,000 ms on the lab profile). The pair rows of J3 pin each limit exactly: at the limit is over, one under passes.
+// Unit suite lab-run-report: rows J1 to J7 of ticket 12, read against the owner's budgets of 2026-12-09 (650,000 bytes with gzip, 15 requests,
+// largest contentful paint 3,300 ms on the lab profile). The pair rows of J3 pin each limit exactly: at the limit is over, one under passes.
 import { describe, expect, test } from 'vite-plus/test'
 import { BUDGETS, INTERACTIONS, judge, requestsClean, type RunResult } from './lab-run-report.ts'
 
@@ -25,8 +25,8 @@ function run(over: Partial<RunResult> = {}): RunResult {
 }
 
 describe('the budgets', () => {
-  test('the owner raised them on 2026-12-08: 400,000 bytes, 10 requests, 3,000 ms; interaction and shift are as the ticket had them', () => {
-    expect(BUDGETS).toEqual({ firstLoadBytes: 400_000, requests: 10, lcpMs: 3000, inpMs: 200, cls: 0.1 })
+  test('the owner raised them on 2026-12-09: 650,000 bytes, 15 requests, 3,300 ms; interaction and shift are as the ticket had them', () => {
+    expect(BUDGETS).toEqual({ firstLoadBytes: 650_000, requests: 15, lcpMs: 3300, inpMs: 200, cls: 0.1 })
   })
 })
 
@@ -54,30 +54,30 @@ describe('judge', () => {
     const verdict = (over: Partial<RunResult>) => judge([run(over)]).verdicts
     expect(verdict({ lcpMs: BUDGETS.lcpMs - 1 }).lcp).toBe('pass')
     expect(verdict({ lcpMs: BUDGETS.lcpMs }).lcp).toBe('overrun')
-    expect(verdict({ lcpMs: 2999 }).lcp).toBe('pass')
-    expect(verdict({ lcpMs: 3000 }).lcp).toBe('overrun')
+    expect(verdict({ lcpMs: 3299 }).lcp).toBe('pass')
+    expect(verdict({ lcpMs: 3300 }).lcp).toBe('overrun')
     expect(verdict({ inpMs: 199 }).inp).toBe('pass')
     expect(verdict({ inpMs: 200 }).inp).toBe('overrun')
     expect(verdict({ cls: 0.0999 }).cls).toBe('pass')
     expect(verdict({ cls: 0.1 }).cls).toBe('overrun')
-    expect(verdict({ wireBytes: 400_000 }).size).toBe('pass')
-    expect(verdict({ wireBytes: 400_001 }).size).toBe('overrun')
+    expect(verdict({ wireBytes: 650_000 }).size).toBe('pass')
+    expect(verdict({ wireBytes: 650_001 }).size).toBe('overrun')
     // A value that rounds up to its limit is compared after rounding.
-    expect(verdict({ lcpMs: 2999.6 }).lcp).toBe('overrun')
-    expect(judge([run({ lcpMs: 2999.6 })]).lcpMs).toBe(3000)
+    expect(verdict({ lcpMs: 3299.6 }).lcp).toBe('overrun')
+    expect(judge([run({ lcpMs: 3299.6 })]).lcpMs).toBe(3300)
     expect(judge([run({ inpMs: 199.6 })]).inpMs).toBe(200)
   })
 
-  test('J4 requests: the document, a script, a stylesheet, images and a font are clean up to ten; a fetch, a second document, an eleventh or none is not', () => {
+  test('J4 requests: the document, a script, a stylesheet, images and a font are clean up to fifteen; a fetch, a second document, a sixteenth or none is not', () => {
     expect(requestsClean(GOOD_REQUESTS)).toBe(true)
     expect(requestsClean([...GOOD_REQUESTS, { type: 'media', path: '/landing/a.mp4' }])).toBe(true)
     const ten = [
       ...GOOD_REQUESTS,
-      ...Array.from({ length: 5 }, (_, index) => ({ type: 'image', path: `/landing/${index}.webp` })),
+      ...Array.from({ length: 10 }, (_, index) => ({ type: 'image', path: `/landing/${index}.webp` })),
     ]
-    expect(ten).toHaveLength(10)
+    expect(ten).toHaveLength(15)
     expect(requestsClean(ten)).toBe(true)
-    expect(requestsClean([...ten, { type: 'image', path: '/landing/eleven.webp' }])).toBe(false)
+    expect(requestsClean([...ten, { type: 'image', path: '/landing/sixteen.webp' }])).toBe(false)
     expect(requestsClean([...GOOD_REQUESTS, { type: 'fetch', path: '/data.json' }])).toBe(false)
     expect(requestsClean([...GOOD_REQUESTS, { type: 'xhr', path: '/data.json' }])).toBe(false)
     expect(requestsClean([...GOOD_REQUESTS, { type: 'other', path: '/ping' }])).toBe(false)
@@ -93,7 +93,7 @@ describe('judge', () => {
         lcpMs: 3500,
         inpMs: 400,
         cls: 0.3,
-        wireBytes: 500_000,
+        wireBytes: 700_000,
         requests: [...GOOD_REQUESTS, { type: 'fetch', path: '/x' }],
       }),
     ])

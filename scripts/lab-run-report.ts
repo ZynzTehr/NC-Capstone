@@ -1,7 +1,8 @@
 // scripts/lab-run-report.ts
 // The pure parts of the lab run (ticket 12). The budgets are the owner's of 2026-12-08, which replaced the ticket's own (200,000 bytes,
 // three requests, 2,500 ms) after the opening page, its pictures and its font were added.
-export const BUDGETS = { firstLoadBytes: 400_000, requests: 10, lcpMs: 3000, inpMs: 200, cls: 0.1 } as const
+/** The owner's budgets of 2026-12-09 ("option 2": raised to fit the opening page). */
+export const BUDGETS = { firstLoadBytes: 650_000, requests: 15, lcpMs: 3300, inpMs: 200, cls: 0.1 } as const
 
 /** The eight taps of a lab run, in order. Each is a button name and the heading that must show before the next tap. */
 export const INTERACTIONS: readonly { press: string; heading: string }[] = [
