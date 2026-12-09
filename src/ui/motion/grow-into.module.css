@@ -1,31 +1,42 @@
 /* src/ui/motion/grow-into.module.css */
-/* The surface of a door or a card that grows to fill the window (ticket 62, stage 3). It is one flat colour over the whole window, from
-   its top left corner, and the script moves and scales it by transform from the door's own box. It carries no text and no border. It
-   takes the presses of the window for the first 250 ms, so a double press lands on it and not on the screen under it. */
-.surface {
+/* The copy of a door or a card that grows to fill the window (ticket 62, stage 3 and 3b). grow-into.ts makes a <canvas> (nothing drawn on it) that carries the
+   pressed box's own classes, so its colour, border, radius and shadow are the box's, and gives it the box's width and height as
+   attributes. This sheet only places it. It is fixed at the window's top left corner, and the script moves it to the box's place and
+   scales it about its centre by transform. It carries no text. It takes the presses of the window for the first 250 ms, so a double
+   press lands on it and not on the screen under it.
+
+   `.copy.copy` is two classes on purpose: a door's own classes set `position: relative`, `display: flex`, a padding and a gap, and
+   they come from other sheets, so this one has to win by weight and not by order. The door's transitions are turned off with
+   `!important`, because a transition would run over the script's transform (a transition beats an animation in the cascade).
+   Nothing here stops the door's lift under a pointer: the door sheets' hover and press rules say `:not(canvas)` for the lift (a
+   transform) and for the shadow alike, so a copy under the pointer is never lifted or pressed, and the shadow it shows is the one
+   the script wrote down at the press in `data-held` (`hover`, `active` or none), which the same sheets read for the shadow only.
+   The copy exists only at Full, so that rule sits under both gates like every motion rule. */
+.copy.copy {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: 50;
-  transform-origin: 0 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  transform-origin: 50% 50%;
   pointer-events: auto;
 }
 
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .copy.copy {
+    transition: none !important;
+  }
+}
+
 /* After a double press's time, presses go through to the new screen. */
-.through {
+.copy.through {
   pointer-events: none;
 }
 
-/* The lead door is navy, the others are cards. */
-.primary {
-  background: var(--primary);
-}
-
-.card {
-  background: var(--card);
-}
-
 @media print {
-  .surface {
+  .copy.copy {
     display: none;
   }
 }

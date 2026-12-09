@@ -363,13 +363,22 @@
       box-shadow var(--motion-dialog) var(--motion-ease);
   }
 
-  :root[data-motion='full'] .door:hover {
+  :root[data-motion='full'] .door:not(canvas):hover {
     transform: translate(-2px, -2px);
+  }
+
+  :root[data-motion='full'] .door:not(canvas):active {
+    transform: translate(2px, 2px);
+  }
+
+  /* The copy that grows from a door (a canvas, motion/grow-into) takes the shadow its door had at the press, by data-held. */
+  :root[data-motion='full'] .door:not(canvas):hover,
+  :root[data-motion='full'] .door[data-held='hover'] {
     box-shadow: 8px 8px 0 var(--ink);
   }
 
-  :root[data-motion='full'] .door:active {
-    transform: translate(2px, 2px);
+  :root[data-motion='full'] .door:not(canvas):active,
+  :root[data-motion='full'] .door[data-held='active'] {
     box-shadow: 2px 2px 0 var(--ink);
   }
 }

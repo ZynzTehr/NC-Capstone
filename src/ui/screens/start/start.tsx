@@ -104,7 +104,7 @@ export function Start(): ReactElement {
   // press while it runs does not navigate again. The door's box is read before the screen changes.
   const openDoor = (entry: StartEntry, door: HTMLElement | null): void => {
     if (growing()) return
-    if (door !== null) growInto(door, entry.id === 'money' ? 'primary' : 'card')
+    if (door !== null) growInto(door)
     open(entry)
   }
   return (
