@@ -1,8 +1,9 @@
 // src/ui/screens/guided/cost-fields.tsx
 // The fields of a cost the guided start asks: a card fee, Food, Bus or transport, or an added cost. Amount, How often, the
 // date and Can be paid by, with Enter's labels where Enter has them. It holds no state.
-import type { ReactElement, ReactNode } from 'react'
+import { useCallback, useEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { permittedWords, type PermittedMethod, type PlanWindow } from '../../../packages/domain'
+import { grow } from '../../motion/play'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
 import { MoneyField } from '../../parts/money-field'
@@ -24,7 +25,7 @@ import {
 
 const HOW_OFTEN_ORDER: ('daily' | 'monthly' | 'once')[] = ['daily', 'monthly', 'once']
 
-/** "I don't know the date": ticked, the cost has no date yet and the date field is not asked. */
+/** "I don't know the date": ticked, the cost has no date yet and the date field is muted and its box disabled. */
 export function UnknownDateTick(props: {
   id: string
   checked: boolean
@@ -91,6 +92,15 @@ export function CostFields(props: CostFieldsProps): ReactElement {
   const field = (name: string): string => `${id}:${name}`
   const set = (patch: Partial<CostAnswer>, ...clear: string[]): void =>
     onChange({ ...answer, ...patch }, clear.map(field))
+  // The field that How often brings in grows in with the panel growth, and only when How often was just chosen: a field that is
+  // already chosen is not grown again when its panel opens or the step is drawn.
+  const chosen = useRef(false)
+  useEffect(() => {
+    chosen.current = false
+  })
+  const growNew = useCallback((element: HTMLDivElement | null): void => {
+    if (element !== null && chosen.current) void grow(element)
+  }, [])
   const dateTick = (
     <UnknownDateTick
       id={field('dateUnknown')}
@@ -127,7 +137,10 @@ export function CostFields(props: CostFieldsProps): ReactElement {
           across
           options={HOW_OFTEN_ORDER.map((value) => ({ value, label: HOW_OFTEN_OPTIONS[value] }))}
           value={answer.when}
-          onChange={(value) => set({ when: pick(HOW_OFTEN_ORDER, value) }, 'when', 'first', 'date')}
+          onChange={(value) => {
+            chosen.current = true
+            set({ when: pick(HOW_OFTEN_ORDER, value) }, 'when', 'first', 'date')
+          }}
           error={errors.get(field('when'))}
         />
         {answer.when === 'daily' ? (
@@ -138,23 +151,22 @@ export function CostFields(props: CostFieldsProps): ReactElement {
             value={answer.first}
             onChange={(first) => set({ first }, 'first')}
             error={errors.get(field('first'))}
+            rootRef={growNew}
           />
         ) : null}
         {answer.when === 'monthly' || answer.when === 'once' ? (
-          answer.dateUnknown ? (
-            <div>{dateTick}</div>
-          ) : (
-            <DateField
-              id={field('date')}
-              label={DATE_LABELS[answer.when]}
-              hint={answer.when === 'monthly' ? DUE_HINT : undefined}
-              value={answer.date}
-              onChange={(date) => set({ date }, 'date')}
-              error={errors.get(field('date'))}
-            >
-              {dateTick}
-            </DateField>
-          )
+          <DateField
+            id={field('date')}
+            label={DATE_LABELS[answer.when]}
+            hint={answer.when === 'monthly' ? DUE_HINT : undefined}
+            value={answer.date}
+            onChange={(date) => set({ date }, 'date')}
+            error={answer.dateUnknown ? undefined : errors.get(field('date'))}
+            disabled={answer.dateUnknown}
+            rootRef={growNew}
+          >
+            {dateTick}
+          </DateField>
         ) : null}
       </div>
       <div className={styles.foot}>
