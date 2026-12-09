@@ -4,7 +4,7 @@ import type { CountyRecord } from '../../types.ts'
 export const caSolano: CountyRecord = {
   kind: 'county',
   id: 'ca-solano',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'page',
   links: [
@@ -24,14 +24,14 @@ export const caSolano: CountyRecord = {
       url: 'https://www.solanocounty.gov/government/health-social-services-hss/employment-eligibility/benefitscal',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',
     county: 'Solano County',
     facility: null,
     program: 'CalFresh',
-    channels: ['phone', 'mail', 'fax', 'in-person', 'proof-return'],
+    channels: ['phone', 'fax', 'in-person', 'proof-return'],
   },
   tier: 'maintainedGuide',
   withdrawn: false,
@@ -48,12 +48,7 @@ export const caSolano: CountyRecord = {
     source: 'page',
     caution: null,
   },
-  mail: {
-    lines: ['Solano County Health and Social Services Department, PO Box 12000, Vallejo, CA 94590'],
-    links: [],
-    source: 'page',
-    caution: null,
-  },
+  mail: null,
   fax: {
     lines: ['eFax address EEfax@SolanoCounty.gov (the current county pages give no fax number)'],
     links: [],

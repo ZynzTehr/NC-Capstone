@@ -24,7 +24,7 @@ export const caSanDiego: CountyRecord = {
       url: 'https://www.sandiegocounty.gov/content/sdc/hhsa/programs/ssp/food_stamps/family_resource_centers.html',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

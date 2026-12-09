@@ -19,7 +19,7 @@ export const caKern: CountyRecord = {
       url: 'https://www.kcdhs.org/about-dhs/about-us/office-hours-and-locations',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

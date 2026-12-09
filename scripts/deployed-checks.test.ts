@@ -1,10 +1,14 @@
 // scripts/deployed-checks.test.ts
 import { describe, expect, test } from 'vite-plus/test'
 import { assetProblems, documentProblems, type Fetched, notFoundProblems } from './deployed-checks.ts'
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE } from './policy.ts'
+import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY } from './policy.ts'
 
 const COMMIT = 'abc1234'
-const HEADERS = { 'content-security-policy': CONTENT_SECURITY_POLICY, 'referrer-policy': 'no-referrer' }
+const HEADERS = {
+  'content-security-policy': CONTENT_SECURITY_POLICY,
+  'referrer-policy': 'no-referrer',
+  'permissions-policy': PERMISSIONS_POLICY,
+}
 const BODY = `<!doctype html><html lang="en" translate="no"><head><meta name="robots" content="noindex" /><meta name="build-commit" content="${COMMIT}"></head><body><p>${DEMONSTRATION_LINE}</p></body></html>`
 const doc = (change: Partial<Fetched> = {}): Fetched => ({
   url: 'https://x.example/',
@@ -40,6 +44,15 @@ describe('documentProblems', () => {
   test('D5 no referrer policy', () => {
     expect(bad({ headers: without(doc().headers, 'referrer-policy') })).not.toEqual([])
   })
+  test('D5b no Permissions-Policy, or one that differs', () => {
+    expect(bad({ headers: without(doc().headers, 'permissions-policy') })).not.toEqual([])
+    expect(
+      bad({
+        headers: { ...doc().headers, 'permissions-policy': PERMISSIONS_POLICY.replace('camera=(self)', 'camera=*') },
+      }),
+    ).not.toEqual([])
+    expect(bad({ headers: { ...doc().headers, 'permissions-policy': 'camera=(self)' } })).not.toEqual([])
+  })
   test('D6 a cookie', () => {
     expect(bad({ headers: { ...doc().headers, 'set-cookie': 'a=b' } })).not.toEqual([])
   })
@@ -71,6 +84,7 @@ describe('assetProblems', () => {
     expect(assetProblems(asset)).toEqual([])
     expect(assetProblems({ ...asset, status: 404 })).not.toEqual([])
     expect(assetProblems({ ...asset, headers: {} })).not.toEqual([])
+    expect(assetProblems({ ...asset, headers: without(asset.headers, 'permissions-policy') })).not.toEqual([])
   })
 })
 
@@ -81,6 +95,7 @@ describe('notFoundProblems', () => {
   })
   test('D14 no policy, no heading', () => {
     expect(notFoundProblems(missing({ headers: {} }))).not.toEqual([])
+    expect(notFoundProblems(missing({ headers: without(missing().headers, 'permissions-policy') }))).not.toEqual([])
     expect(notFoundProblems(missing({ body: NOT_FOUND_BODY.replace("This page isn't here", '') }))).not.toEqual([])
   })
 })

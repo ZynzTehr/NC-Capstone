@@ -819,7 +819,7 @@ test.describe('Page caps at 360 by 740', () => {
         // No owner decision names a cap for several added sections: the count is measured and reported, never asserted.
         test.info().annotations.push({ type: 'sum-of-approved-caps', description: 'cap-k3.pdf: 6' })
         recordPages(pdf, 'cap-k3.pdf')
-        expectPaper(pdf, { fictional: true, versions: 'Versions:californiav1' })
+        expectPaper(pdf, { fictional: true, versions: 'Versions:californiav2' })
       }
       await expectSheetFigures(page, pdf, CHECK_FULL)
       // P6: the copy-by-hand view builds its Source versions row by a separate call. A difference is a finding, not a failure.

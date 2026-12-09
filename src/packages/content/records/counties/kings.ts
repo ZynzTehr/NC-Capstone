@@ -14,7 +14,7 @@ export const caKings: CountyRecord = {
       url: 'https://www.countyofkingsca.gov/departments/human-services-agency/benefit-services-division/health-care-benefits/calfresh-snap',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

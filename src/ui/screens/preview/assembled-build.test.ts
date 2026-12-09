@@ -323,7 +323,7 @@ describe('assembled build, the sheet', () => {
       `12. Request for line 10, Family contribution: Status: [AGREED IN FULL]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $23 on Day 5, Sat Dec 5 (not paid); $37 on Tue Dec 15, 2026 (not paid)`,
       '13. California, Online: ',
       '14. Card balance return: ',
-      'Source versions: california, version 1',
+      'Source versions: california, version 2',
       `Check: ${END}${MINUS}$3 short. First short day: Day 14, Mon Dec 14, ${MINUS}$3 short.`,
       'After re-entering these values, compare the Check line with what the website shows.',
     ]
@@ -348,10 +348,10 @@ describe('assembled build, the sheet', () => {
       session,
     )
     // The timing request record is on neither. The help record's route is the one version, and the card record names none.
-    expect(model.footer.versions).toEqual([{ id: 'california', version: 1 }])
+    expect(model.footer.versions).toEqual([{ id: 'california', version: 2 }])
     const rows = returnLines(session, model.footer.versions, { actionIds: ['a4', 'a5'] })
-    expect(rows?.find((row) => row.label === 'Source versions')?.value).toBe('california, version 1')
-    expect(rowText(sectionOf(model, 'returnBlock'), 'Source versions')).toBe('california, version 1')
+    expect(rows?.find((row) => row.label === 'Source versions')?.value).toBe('california, version 2')
+    expect(rowText(sectionOf(model, 'returnBlock'), 'Source versions')).toBe('california, version 2')
   })
 
   test('U6 a sheet with no version lists none, and the footer has no Versions part', () => {
@@ -510,7 +510,7 @@ describe('assembled build, the sheet', () => {
       { ...EVERY, actionIds: ['a4', 'a5'] },
       { siteUrl, printDate: '2026-12-02', versions: [] },
     )
-    expect(model.footer.versions).toEqual([{ id: 'california', version: 1 }])
+    expect(model.footer.versions).toEqual([{ id: 'california', version: 2 }])
     expect(footerRoom(model.footer)).toBe('three')
   })
 })

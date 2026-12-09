@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, test } from 'vite-plus/test'
-import { CONTENT_SECURITY_POLICY, REFERRER_POLICY } from './policy.ts'
+import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, REFERRER_POLICY } from './policy.ts'
 
 const SCRIPT = resolve('scripts/serve-out.ts')
 const PORT = 4391
@@ -101,6 +101,7 @@ describe('serve-out reads out/vercel.json', () => {
     expect(res.status).toBe(200)
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
     expect(res.headers['cache-control']).toBe('no-store')
   })
   test('H6 a missing path gets the 404 page and both headers', async () => {
@@ -109,6 +110,7 @@ describe('serve-out reads out/vercel.json', () => {
     expect(res.body).toBe('<p>missing page</p>')
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
   })
   test('H7 /vercel.json is a 404', async () => {
     expect((await get('/vercel.json')).status).toBe(404)
@@ -118,6 +120,7 @@ describe('serve-out reads out/vercel.json', () => {
     expect(res.status).toBe(405)
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
   })
   test('H9 a path outside out/ is a 404', async () => {
     for (const path of ['/../package.json', '/%2e%2e/package.json']) {
@@ -174,6 +177,7 @@ describe('serve-out answers the files of the opening page (ticket 59, stage C)',
     const res = await getRaw('/landing/a.mp4', { Range: 'bytes=0-9' })
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
   })
 })
 
@@ -212,6 +216,7 @@ describe('serve-out with SERVE_OUT_GZIP=1 (the lab run)', () => {
     expect(script.headers['vary']).toBe('Accept-Encoding')
     expect(script.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(script.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(script.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
     expect(gunzipSync(script.body).toString()).toBe(SCRIPT_BODY)
     expect(script.body.length).toBeLessThan(SCRIPT_BODY.length)
     const page = await gz('/', 'GET', { 'Accept-Encoding': 'gzip' })
@@ -220,6 +225,7 @@ describe('serve-out with SERVE_OUT_GZIP=1 (the lab run)', () => {
     expect(page.headers['vary']).toBe('Accept-Encoding')
     expect(page.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(page.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(page.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
     expect(gunzipSync(page.body).toString()).toBe('<p>index</p>')
     // A picture, a film and a font are already compressed, so they go as they are.
     const picture = await gz('/landing/a.webp', 'GET', { 'Accept-Encoding': 'gzip' })

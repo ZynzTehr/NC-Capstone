@@ -220,7 +220,7 @@ describe('the week sheet with action summaries', () => {
     expect(lines[12]).toEqual({ number: 13, label: 'California, Online', value: T1 })
     expect(lines[13]).toEqual({ number: 14, label: 'Card balance return', value: T2 })
     const model = build(BOTH)
-    expect(sourceVersions(model)).toBe('california, version 1')
+    expect(sourceVersions(model)).toBe('california, version 2')
     const printed = sectionOf(model, 'returnBlock').blocks.find((b) => b.kind === 'fields')
     expect(textOf(rowsOf(printed).find((r) => r.label === 'Check')!)).toBe(CHECK_DANA)
   })
@@ -229,12 +229,12 @@ describe('the week sheet with action summaries', () => {
     const text = toPlainText(build(BOTH))
     expect(text).toContain(`13. California, Online: ${T1}`)
     expect(text).toContain(`14. Card balance return: ${T2}`)
-    expect(text).toContain('Source versions: california, version 1')
+    expect(text).toContain('Source versions: california, version 2')
     expect(text).not.toContain('Action summaries')
   })
 
   test('H6 the footer gains the route version once', () => {
-    expect(build(BOTH).footer.versions).toEqual([{ id: 'california', version: 1 }])
+    expect(build(BOTH).footer.versions).toEqual([{ id: 'california', version: 2 }])
     const already = { ...FOOTER, versions: [{ id: 'california', version: 1 }] }
     expect(build(BOTH, SIX, already).footer.versions).toEqual([{ id: 'california', version: 1 }])
     const none = build(BOTH, { ...SIX, actionIds: undefined })
@@ -319,13 +319,13 @@ describe('the week sheet with action summaries', () => {
     const two = add(danaExampleSession, help(), help({ channel: 'phone' }))
     const model = build(two, { ...SIX, actionIds: ['a5', 'a6'] })
     expect(nextSteps(model)).toHaveLength(1)
-    expect(model.footer.versions).toEqual([{ id: 'california', version: 1 }])
+    expect(model.footer.versions).toEqual([{ id: 'california', version: 2 }])
   })
 
   test('H14 two routes print two next steps, in order', () => {
     const two = add(danaExampleSession, help(), help({ routeId: 'somewhere-else', channel: 'directory' }))
     const model = build(two, { ...SIX, actionIds: ['a5', 'a6'] })
-    expect(sourceVersions(model)).toBe('california, version 1; somewhere-else, version 2')
+    expect(sourceVersions(model)).toBe('california, version 2; somewhere-else, version 2')
     expect(nextSteps(model).map((b) => (b.kind === 'fields' ? b.heading : null))).toEqual([
       'Next official step: California',
       'Next official step: Somewhere else',
@@ -336,10 +336,10 @@ describe('the week sheet with action summaries', () => {
     const one = add(danaExampleSession, help())
     const footer = { ...FOOTER, versions: [{ id: 'hardship-request', version: 1 }] }
     const model = build(one, { ...SIX, actionIds: ['a5'] }, footer)
-    expect(sourceVersions(model)).toBe('hardship-request, version 1; california, version 1')
+    expect(sourceVersions(model)).toBe('hardship-request, version 1; california, version 2')
     expect(model.footer.versions).toEqual([
       { id: 'hardship-request', version: 1 },
-      { id: 'california', version: 1 },
+      { id: 'california', version: 2 },
     ])
   })
 
@@ -347,10 +347,10 @@ describe('the week sheet with action summaries', () => {
     const one = add(danaExampleSession, help())
     const footer = { ...FOOTER, versions: [{ id: 'card-guide', version: 1 }] }
     const model = build(one, { ...SIX, actionIds: ['a5'] }, footer)
-    expect(sourceVersions(model)).toBe('card-guide, version 1; california, version 1')
+    expect(sourceVersions(model)).toBe('card-guide, version 1; california, version 2')
     expect(model.footer.versions).toEqual([
       { id: 'card-guide', version: 1 },
-      { id: 'california', version: 1 },
+      { id: 'california', version: 2 },
     ])
   })
 
@@ -369,7 +369,7 @@ describe('the week sheet with action summaries', () => {
     const printed = sectionOf(model, 'returnBlock').blocks.find((b) => b.kind === 'fields')
     const rows = rowsOf(printed)
     expect(rows.map((r) => r.label)).toEqual(['Source versions', 'Check'])
-    expect(textOf(rows[0]!)).toBe('california, version 1')
+    expect(textOf(rows[0]!)).toBe('california, version 2')
     expect(textOf(rows[1]!)).toBe(checkLine(session))
   })
 })

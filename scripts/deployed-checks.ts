@@ -1,5 +1,11 @@
 // scripts/deployed-checks.ts
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, NOT_FOUND_HEADING, REFERRER_POLICY } from './policy.ts'
+import {
+  CONTENT_SECURITY_POLICY,
+  DEMONSTRATION_LINE,
+  NOT_FOUND_HEADING,
+  PERMISSIONS_POLICY,
+  REFERRER_POLICY,
+} from './policy.ts'
 
 export type Fetched = { url: string; status: number; headers: Record<string, string>; body: string } // header names in lower case
 
@@ -25,6 +31,9 @@ function policyProblems(res: Fetched): string[] {
   const policy = res.headers['content-security-policy']
   if (policy === undefined) problems.push('no content-security-policy header')
   else if (policy !== CONTENT_SECURITY_POLICY) problems.push('content-security-policy differs from the expected policy')
+  const permissions = res.headers['permissions-policy']
+  if (permissions === undefined) problems.push('no permissions-policy header')
+  else if (permissions !== PERMISSIONS_POLICY) problems.push('permissions-policy differs from the expected policy')
   if (res.headers['set-cookie'] !== undefined) problems.push('a set-cookie header is present')
   return problems
 }

@@ -2,7 +2,13 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { inlineProblems } from '../scripts/export-checks.ts'
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, NOT_FOUND_HEADING, REFERRER_POLICY } from '../scripts/policy.ts'
+import {
+  CONTENT_SECURITY_POLICY,
+  DEMONSTRATION_LINE,
+  NOT_FOUND_HEADING,
+  PERMISSIONS_POLICY,
+  REFERRER_POLICY,
+} from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { heading } from './support/a11y-states.ts'
@@ -29,6 +35,7 @@ test('the built site loads under the policy', async ({ page, a11y }) => {
   const response = await page.goto('/')
   expect(response?.status()).toBe(200)
   expect(response?.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
+  expect(response?.headers()['permissions-policy']).toBe(PERMISSIONS_POLICY)
 
   const html = page.locator('html')
   await expect(html).toHaveAttribute('lang', 'en')
@@ -91,6 +98,7 @@ for (const size of [
       expect(response?.status()).toBe(404)
       expect(response?.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
       expect(response?.headers()['referrer-policy']).toBe(REFERRER_POLICY)
+      expect(response?.headers()['permissions-policy']).toBe(PERMISSIONS_POLICY)
       expect(inlineProblems('out/404.html', readFileSync('out/404.html', 'utf8'))).toEqual([])
       await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
       await expect(page).toHaveTitle('Page not found')
@@ -305,7 +313,11 @@ test.describe('the opening page', () => {
         route.fulfill({
           status: 404,
           body: '',
-          headers: { 'Content-Security-Policy': CONTENT_SECURITY_POLICY, 'Referrer-Policy': REFERRER_POLICY },
+          headers: {
+            'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+            'Referrer-Policy': REFERRER_POLICY,
+            'Permissions-Policy': PERMISSIONS_POLICY,
+          },
         }),
       )
       await page.setViewportSize({ width: 1280, height: 800 })

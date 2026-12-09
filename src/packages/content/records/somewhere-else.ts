@@ -19,7 +19,7 @@ export const somewhereElse: RouteRecord = {
       url: 'https://www.usa.gov/emergency-food-assistance',
     },
   ],
-  checked: '2026-11-25',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'directoryEntry',
   applicability: { state: null, county: null, facility: null, program: null, channels: ['directory'] },
   tier: 'entryOnly',

@@ -14,6 +14,10 @@ const GETCALFRESH_ADDRESS = 'https://cdss.ca.gov/inforesources/cdss-programs/cal
 const S16 =
   'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
 
+/** The records the 2026-12-09 reads of ticket 32 changed: each one's version is 2, and the two whose addresses were all 404 are withdrawn. */
+const RAISED_ON_1209 = ['ca-placer', 'ca-siskiyou', 'ca-solano', 'ca-ventura', 'ca-yuba']
+const WITHDRAWN_ON_1209 = ['ca-siskiyou', 'ca-yuba']
+
 const county = (id: string): CountyRecord => {
   const found = californiaCounties.find((record) => record.id === id)
   if (found === undefined) throw new Error(`no county ${id}`)
@@ -189,7 +193,7 @@ describe('CA3 to CA6 the statewide record', () => {
     expect(californiaRecord).toEqual({
       kind: 'route',
       id: 'california',
-      version: 1,
+      version: 2,
       owner: 'project owner',
       primarySource: 'state-calfresh',
       links: [
@@ -260,10 +264,7 @@ describe('CA3 to CA6 the statewide record', () => {
           id: 'phone',
           kind: 'phone',
           label: 'By phone',
-          lines: [
-            '1-877-847-3663',
-            'The state lists this line under How to Apply, By Phone. The state lists help in English, Spanish, Cantonese, Vietnamese, Korean and Russian. For speech or hearing assistance, dial 711.',
-          ],
+          lines: ['1-877-847-3663', 'The state lists this line under How to Apply, By Phone.'],
           action: 'Open the state CalFresh page',
           link: 'state-calfresh',
         },
@@ -387,8 +388,8 @@ describe('CA7 to CA10 the 58 county records', () => {
         parent: 'california',
         program: 'CalFresh',
         owner: 'project owner',
-        version: 1,
-        withdrawn: false,
+        version: RAISED_ON_1209.includes(record.id) ? 2 : 1,
+        withdrawn: WITHDRAWN_ON_1209.includes(record.id),
       })
       expect(record.place).toBe(`${record.name}, California`)
       expect(record.id).toBe(
@@ -487,7 +488,7 @@ describe('CA7 to CA10 the 58 county records', () => {
       'ca-imperial',
     ]) {
       expect(county(id).readNote, id).toBeNull()
-      expect(county(id).version, id).toBe(1)
+      expect(county(id).version, id).toBe(RAISED_ON_1209.includes(id) ? 2 : 1)
     }
   })
 })
@@ -626,7 +627,7 @@ const PINNED: Pinned[] = [
     field: 'mail',
     lines: ['County of Ventura Human Services Agency L#5290, 855 Partridge Dr., Ventura, CA 93003-9565'],
     links: [],
-    source: 'https://venturacounty.gov/human-services-agency/how-to-apply-for-calfresh',
+    source: 'https://venturacounty.gov/human-services-agency/main-homepage/how-to-apply-for-calfresh/',
     caution: 'Confirm the full address with the county.',
   },
   {
@@ -872,7 +873,7 @@ describe('CA12 the pinned values', () => {
     for (const [id, agency] of agencies) {
       expect(county(id)).toMatchObject({ agency, version: 1 })
     }
-    for (const pin of PINNED) expect(county(pin.id)).toMatchObject({ version: 1 })
+    for (const pin of PINNED) expect(county(pin.id)).toMatchObject({ version: RAISED_ON_1209.includes(pin.id) ? 2 : 1 })
   })
 })
 
@@ -881,8 +882,9 @@ const wayJson = (record: CountyRecord, field: Field) => JSON.stringify(wayOf(rec
 
 describe('CA13 to CA15 what is held and what is absent', () => {
   test('CA13 the number of records holding each way', () => {
+    // Solano lost its mail line on 2026-12-09, because its cited page no longer shows the PO box. Placer kept every way.
     expect(countHeld('phone')).toBe(58)
-    expect(countHeld('mail')).toBe(50)
+    expect(countHeld('mail')).toBe(49)
     expect(countHeld('fax')).toBe(57)
     expect(countHeld('inPerson')).toBe(57)
     expect(countHeld('proofReturn')).toBe(29)
@@ -905,7 +907,7 @@ describe('CA13 to CA15 what is held and what is absent', () => {
     expect(county('ca-san-bernardino').fax).toBeNull()
     expect(county('ca-tulare').inPerson).toBeNull()
     expect(californiaCounties.filter((record) => record.proofReturn === null)).toHaveLength(29)
-    expect(californiaCounties.filter((record) => record.mail === null)).toHaveLength(8)
+    expect(californiaCounties.filter((record) => record.mail === null)).toHaveLength(9)
   })
 
   test('CA15 the values the verifier removed are absent', () => {
@@ -1284,5 +1286,44 @@ describe('CA19 the 26 values that held an address', () => {
     for (const moved of row.moved) expect(urlOf(record, moved.id)).toBe(moved.url)
     expect(urlOf(record, way.source)).toBe(row.source)
     for (const line of way.lines) expect(line).not.toContain('://')
+  })
+})
+
+describe('CA20 what the reads of 2026-12-09 changed (ticket 32)', () => {
+  test('the state page no longer lists the phone languages or the 711 line, so the phone channel quotes neither', () => {
+    const phone = californiaRecord.channels.find((channel) => channel.id === 'phone')
+    expect(phone?.lines).toEqual(['1-877-847-3663', 'The state lists this line under How to Apply, By Phone.'])
+    expect(JSON.stringify(californiaRecord)).not.toMatch(/Cantonese|Vietnamese|Korean|Russian|711/)
+  })
+
+  test('Solano has no mail line, because its cited page shows no PO box', () => {
+    const solano = county('ca-solano')
+    expect(solano.mail).toBeNull()
+    expect(JSON.stringify(solano)).not.toMatch(/12000|PO Box/)
+    expect(solano.applicability.channels).toEqual(['phone', 'fax', 'in-person', 'proof-return'])
+  })
+
+  test('Placer keeps every way, and its first address is the page the old one now lands on', () => {
+    const placer = county('ca-placer')
+    expect(placer.links.map((link) => link.id)).toEqual(['page', 'source-a'])
+    expect(urlOf(placer, 'source-a')).toBe('https://www.placer.ca.gov/2096/Human-Services')
+    expect(placer.phone?.source).toBe('source-a')
+    expect(placer.mail?.source).toBe('source-a')
+    expect(placer.inPerson?.source).toBe('source-a')
+    expect(placer.proofReturn?.source).toBe('source-a')
+    expect(placer.applicability.channels).toEqual(['phone', 'mail', 'fax', 'in-person', 'proof-return'])
+    expect(JSON.stringify(placer)).not.toContain('5209')
+  })
+
+  test('Ventura names the page its how-to-apply address now lands on', () => {
+    expect(urlOf(county('ca-ventura'), 'page')).toBe(
+      'https://venturacounty.gov/human-services-agency/main-homepage/how-to-apply-for-calfresh/',
+    )
+  })
+
+  test('Siskiyou and Yuba are withdrawn, at version 2 and dated 2026-12-09', () => {
+    for (const id of ['ca-siskiyou', 'ca-yuba']) {
+      expect(county(id), id).toMatchObject({ withdrawn: true, version: 2, checked: '2026-12-09' })
+    }
   })
 })

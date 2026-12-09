@@ -4,7 +4,7 @@ import type { CountyRecord } from '../../types.ts'
 export const caPlacer: CountyRecord = {
   kind: 'county',
   id: 'ca-placer',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'page',
   links: [
@@ -12,10 +12,10 @@ export const caPlacer: CountyRecord = {
     {
       id: 'source-a',
       label: 'Placer County: page for phone, mail, in person and proof',
-      url: 'https://www.placer.ca.gov/5209/Food-Healthcare-Financial-or-Housing-Ass',
+      url: 'https://www.placer.ca.gov/2096/Human-Services',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

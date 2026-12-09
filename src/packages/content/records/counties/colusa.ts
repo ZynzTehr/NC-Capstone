@@ -15,7 +15,7 @@ export const caColusa: CountyRecord = {
       url: 'https://countyofcolusaca.gov/DocumentCenter/View/16185/Self-Service-Bifold',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

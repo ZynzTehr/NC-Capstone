@@ -1,0 +1,71 @@
+// src/packages/content/recheck.test.ts
+// Row S10 of ticket 32, as narrowed on 2026-12-09: the records read on 2026-12-09 (by Claude in Chrome, on the owner's instruction,
+// not by the owner) are dated on or after that day, and the others keep a floor, so a record added later with an old date fails.
+import { describe, expect, test } from 'vite-plus/test'
+import { register } from './register.ts'
+
+/** The records of Tables 1 and 1b that the reads of 2026-12-09 reached and answered: confirmed, corrected or withdrawn. */
+const readOn1209 = [
+  'california',
+  'somewhere-else',
+  ...[
+    'alameda',
+    'amador',
+    'butte',
+    'colusa',
+    'contra-costa',
+    'del-norte',
+    'el-dorado',
+    'fresno',
+    'glenn',
+    'imperial',
+    'inyo',
+    'kern',
+    'kings',
+    'los-angeles',
+    'marin',
+    'merced',
+    'napa',
+    'nevada',
+    'orange',
+    'placer',
+    'riverside',
+    'san-bernardino',
+    'san-diego',
+    'san-francisco',
+    'san-luis-obispo',
+    'santa-barbara',
+    'santa-clara',
+    'shasta',
+    'siskiyou',
+    'solano',
+    'sonoma',
+    'tehama',
+    'trinity',
+    'tulare',
+    'tuolumne',
+    'ventura',
+    'yuba',
+  ].map((county) => `ca-${county}`),
+]
+
+/** The only record that has no outside address, so the reads of 2026-12-09 did not reach it: its read by the owner is open. */
+const OWNER_READ_OPEN = 'timing-request'
+
+describe('S10 the checked dates after the reads of 2026-12-09', () => {
+  test('every record that was read on 2026-12-09 is dated on or after that day', () => {
+    for (const id of readOn1209) {
+      const record = register.find((candidate) => candidate.id === id)
+      expect(record, id).toBeDefined()
+      expect((record?.checked ?? '') >= '2026-12-09', `${id} ${record?.checked}`).toBe(true)
+    }
+  })
+
+  test('no other record is dated before 2026-12-03, except the one whose read by the owner is open', () => {
+    for (const record of register) {
+      if (readOn1209.includes(record.id)) continue
+      const floor = record.id === OWNER_READ_OPEN ? '2026-11-25' : '2026-12-03'
+      expect(record.checked >= floor, `${record.id} ${record.checked}`).toBe(true)
+    }
+  })
+})

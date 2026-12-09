@@ -14,7 +14,7 @@ export const caTulare: CountyRecord = {
       url: 'https://tchhsa.org/eng/human-services/calfresh-nutrition-assistance',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

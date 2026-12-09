@@ -27,8 +27,7 @@ const FOOD_LINE =
   'The California Association of Food Banks lists food banks to reach out to. It is a nonprofit, not a state agency. Food, a visit or acceptance is not promised.'
 const S3 = 'The state says BenefitsCal is available in all 58 California counties.'
 const S5 = '1-877-847-3663'
-const S6 =
-  'The state lists this line under How to Apply, By Phone. The state lists help in English, Spanish, Cantonese, Vietnamese, Korean and Russian. For speech or hearing assistance, dial 711.'
+const S6 = 'The state lists this line under How to Apply, By Phone.'
 const S10 = 'CF 285, Application for CalFresh Benefits, from the state:'
 const S12 = "For other ways, check the county's CalFresh page:"
 const S15 = "This county's page does not say how to send proof. Ask the county how it takes proof."
@@ -731,7 +730,7 @@ test('K16 the route card of San Mateo County previews and prints', async ({ page
   const footer = page.locator('[data-sheet-footer]')
   await expect(footer).toContainText(siteUrl)
   await expect(footer).toContainText(`Print date: ${TODAY}`)
-  await expect(footer).toContainText('Versions: ca-san-mateo v1, california v1')
+  await expect(footer).toContainText('Versions: ca-san-mateo v1, california v2')
   await expect(main(page).getByRole('button')).toHaveText([
     'Print this sheet',
     'Back to food assistance',

@@ -15,7 +15,7 @@ export const caTuolumne: CountyRecord = {
       url: 'https://www.tuolumnecounty.ca.gov/608/How-to-Apply-for-Public-Assistance',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

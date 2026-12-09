@@ -8,8 +8,9 @@ import { dueLine, dueRows, parseArgs, runCheckContent } from './check-content-op
 
 const base = californiaRecords.find((record) => record.id === 'california')
 if (base === undefined) throw new Error('the statewide record is missing')
-/** The 59 California records at one date written here, for the rows that are about ties and about the script's options. */
-const atOneDate: Register = californiaRecords.map((record) => ({ ...record, checked: '2026-12-03' }))
+/** The 59 California records at one date written here and none withdrawn (Siskiyou and Yuba are withdrawn in the shipped register
+ *  since 2026-12-09), for the rows that are about ties and about the script's options. */
+const atOneDate: Register = californiaRecords.map((record) => ({ ...record, checked: '2026-12-03', withdrawn: false }))
 /** The day on which the record has that many days left. */
 const todayFor = (id: string, daysLeft: number) => addDays(lastCurrentDay(id), -daysLeft)
 const lineFor = (id: string, daysLeft: number, due: boolean) =>

@@ -10,7 +10,7 @@ export const caDelNorte: CountyRecord = {
   links: [
     { id: 'page', label: 'Del Norte County: CalFresh page', url: 'https://www.co.del-norte.ca.us/DHHS-PA-CalFresh-1' },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',
