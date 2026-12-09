@@ -690,7 +690,7 @@ test('R5 a request block reports only the boxes it shows', async ({ page, a11y }
   await expect(page.getByText('Choose the status on my sheet.', { exact: true })).toBeVisible()
   await expect(page.getByText('Choose how it was proposed.', { exact: true })).toBeVisible()
   await expect(summary(page)).toHaveText('2 things to fix. Nothing was saved yet.')
-  await pick(page, 'Status on my sheet', '[AGREED IN PART] They agreed to part of it')
+  await pick(page, 'Status on my sheet', '[AGREED TO SOMETHING DIFFERENT] They agreed to something different')
   await pick(page, 'How was it proposed?', 'Part on the original day, the rest later')
   await press(page, 'Rebuild my figures')
   for (const message of [

@@ -1132,7 +1132,7 @@ describe('the requests of the picture, rows RM1 to RM8 of ticket 17', () => {
 
   test('RM2 an asked and a drafted request change no figure', () => {
     for (const [session, tag] of [
-      [danaAsked37Session, '[PENDING]'],
+      [danaAsked37Session, '[WAITING FOR AN ANSWER]'],
       [danaDrafted20Session, '[DRAFTED]'],
     ] as const) {
       const picture = need(session)

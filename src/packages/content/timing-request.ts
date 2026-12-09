@@ -40,7 +40,7 @@ export const timingRequestWords = {
   answerHeading: 'The answer',
   statusLine: 'Status: {tag}',
   answerLegend: 'What answer did I receive?',
-  answerHint: 'Pending leaves the original terms in place. An agreed change still leaves the money owed.',
+  answerHint: 'Until they answer, your plan keeps the original terms. An agreed change still leaves the money owed.',
   agreedLegend: 'What they agreed to',
   agreedSplit: 'They agreed to part now and the rest on a later day',
   agreedMove: 'They agreed to all of it on a later day',
@@ -83,9 +83,10 @@ export const timingRequestWords = {
   sheetWordingHeading: 'What I am asking',
   sheetWordsWriteIn: 'My words',
   sheetAnswerHeading: 'The answer I received',
-  sheetAnswers: ['They agreed to what I asked', 'They agreed to part of it', 'They said no', 'No answer yet'],
+  sheetAnswers: ['They agreed to what I asked', 'They agreed to something different', 'They said no', 'No answer yet'],
   sheetWriteIn: 'What was agreed, in my words',
-  sheetClosing: 'Nothing changes until someone agrees. To update the plan, record the answer on the website.',
+  sheetClosing:
+    'Nothing changes until someone agrees. When they answer, open this request on the website and choose their answer.',
 }
 
 /** One line for each rejection a timing request can meet. `timingAmountZero` is the line for `amountInvalid` on `amount`. */

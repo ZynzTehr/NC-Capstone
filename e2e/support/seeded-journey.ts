@@ -119,7 +119,7 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
       .fill('129.38')
     await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ index: 1 })
     await page.getByLabel('My request, in my own words', { exact: true }).fill('SEED-WORDS-V2')
-    await page.getByRole('radio', { name: 'They agreed to part of it', exact: true }).check()
+    await page.getByRole('radio', { name: 'They agreed to something different', exact: true }).check()
     await page.getByRole('radio', { name: 'They agreed to part now and the rest on a later day', exact: true }).check()
     await page
       .getByRole('group', { name: 'Part they agreed to on the original day', exact: true })
@@ -273,7 +273,7 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
       .check()
     await block
       .getByRole('radiogroup', { name: 'Status on my sheet', exact: true })
-      .getByRole('radio', { name: '[PENDING] I asked and have no answer yet', exact: true })
+      .getByRole('radio', { name: '[WAITING FOR AN ANSWER] I asked and have no answer yet', exact: true })
       .check()
     await block
       .getByRole('radiogroup', { name: 'How was it proposed?', exact: true })
