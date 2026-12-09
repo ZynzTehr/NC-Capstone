@@ -2,11 +2,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { readHeaderFile } from './header-file.ts'
 
 const OUT = resolve('out')
 const HOST = '127.0.0.1'
 const PORT = Number(process.env['PORT'] ?? 4173)
+/** The lab run (ticket 12) serves text compressed, as the live host does. Off by default, so the server that check starts is unchanged. */
+const GZIP = process.env['SERVE_OUT_GZIP'] === '1'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -70,8 +73,12 @@ const server = createServer((request, response) => {
     return
   }
   const send = (status: number, type: string, body: Buffer | string) => {
-    response.writeHead(status, { ...headers, 'Content-Type': type })
-    response.end(method === 'HEAD' ? undefined : body)
+    const accepted = request.headers['accept-encoding']
+    const acceptsGzip = typeof accepted === 'string' && /\bgzip\b/.test(accepted)
+    const gzip = GZIP && status === 200 && type.startsWith('text/') && acceptsGzip
+    const encoded = gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}
+    response.writeHead(status, { ...headers, 'Content-Type': type, ...encoded })
+    response.end(method === 'HEAD' ? undefined : gzip ? gzipSync(body, { level: 9 }) : body)
   }
   const notFound = () => {
     const page = resolve(OUT, '404.html')

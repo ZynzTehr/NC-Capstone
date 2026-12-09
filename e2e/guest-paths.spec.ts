@@ -1,5 +1,7 @@
 // e2e/guest-paths.spec.ts
-// Browser suite guest-paths: rows G1 to G10, the paths a person can finish with nothing typed.
+// Browser suite guest-paths: rows G1 to G10, the paths a person can finish with nothing typed. G3 went with a place the owner removed
+// (ticket 40); its number is not reused. The opening page is passed by the shared fixture, and Start now has two doors, a quiet row
+// with Sign up, and food help is by ZIP code or county: the ZIP box is the one optional input, and G2 and G10 use the county list.
 // The clock is fixed at 2026-12-02 and window.print is stubbed. Controls are found by role and name.
 import { longDate, register } from '../src/packages/content/index.ts'
 import { checkedDate } from '../src/packages/content/register-dates.ts'
@@ -20,6 +22,9 @@ const CALIFORNIA = 'California · CalFresh'
 const COUNTY = 'San Mateo County'
 const COUNTY_PAGE = countyPage('ca-san-mateo')
 const ELSEWHERE = 'Somewhere else'
+/** What Sign up shows when pressed (ticket 61, stage 3e): a note, with no form, no field and no request. */
+const SIGN_UP_NOTE =
+  "Accounts are coming after the demonstration. You don't need one now: this site keeps nothing you type."
 
 /** The address of a county's own CalFresh page, read from the register. */
 function countyPage(id: string): string {
@@ -223,6 +228,11 @@ test.describe('guest paths at 360px', () => {
       expect(page.url()).toBe(ORIGIN)
       seenStates.push(await entryState(page))
     }
+    await visit()
+    // Sign up on Start shows its note and asks for nothing: no field appears, and the request and storage checks at the foot of
+    // this row cover it.
+    await press(page, 'Sign up')
+    await expect(page.getByText(SIGN_UP_NOTE)).toBeVisible()
     await visit()
 
     // G1

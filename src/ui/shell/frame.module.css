@@ -259,10 +259,55 @@
   font-size: max(var(--floor-h1), min(2.125rem, 10.6vw));
 }
 
+/* The run table is around the screen only to repeat the FICTIONAL line at the top of every printed page (authored-content rule 5). On
+   screen it is plain blocks and its header is not drawn. */
+.run,
+.runBody,
+.runBody > tr,
+.runCell {
+  display: block;
+  padding: 0;
+}
+
+.runHead {
+  display: none;
+}
+
 @media print {
   .column {
     max-width: none;
     margin: 0;
+    padding: 0;
+  }
+
+  .run {
+    display: table;
+    width: 100%;
+  }
+
+  .runHead {
+    display: table-header-group;
+  }
+
+  .runHead > tr {
+    display: table-row;
+  }
+
+  .runHead td {
+    display: table-cell;
+    padding: 0;
+  }
+
+  .runBody {
+    display: table-row-group;
+  }
+
+  .runBody > tr {
+    display: table-row;
+  }
+
+  .runCell {
+    display: table-cell;
     padding: 0;
   }
 }

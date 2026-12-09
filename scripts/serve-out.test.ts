@@ -4,13 +4,18 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, test } from 'vite-plus/test'
 import { CONTENT_SECURITY_POLICY, REFERRER_POLICY } from './policy.ts'
 
 const SCRIPT = resolve('scripts/serve-out.ts')
 const PORT = 4391
+/** The second server of the gzip rows. Ticket 29's row T2 is to use 4392 in this file. */
+const GZIP_PORT = 4393
 const dir = mkdtempSync(join(tmpdir(), 'serve-out-'))
 let server: ChildProcess | undefined
+/** A script of 2,000 bytes that a gzip server can shrink. */
+const SCRIPT_BODY = '0123456789'.repeat(200)
 
 function get(
   path: string,
@@ -29,12 +34,14 @@ function get(
   })
 }
 
-function getRaw(
+function getRawAt(
+  port: number,
   path: string,
+  method = 'GET',
   headers: Record<string, string> = {},
 ): Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }> {
   return new Promise((done, fail) => {
-    const req = request({ host: '127.0.0.1', port: PORT, path, method: 'GET', headers }, (res) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
       const chunks: Buffer[] = []
       res.on('data', (chunk: Buffer) => chunks.push(chunk))
       res.on('end', () => done({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }))
@@ -44,12 +51,18 @@ function getRaw(
   })
 }
 
+const getRaw = (path: string, headers: Record<string, string> = {}) => getRawAt(PORT, path, 'GET', headers)
+const gz = (path: string, method = 'GET', headers: Record<string, string> = {}) =>
+  getRawAt(GZIP_PORT, path, method, headers)
+
 /** A film of 100 bytes, each byte its own place, so a range can be read off the body. */
 const FILM = Buffer.from(Array.from({ length: 100 }, (_, index) => index))
 
 beforeAll(async () => {
   mkdirSync(join(dir, 'out'))
   mkdirSync(join(dir, 'out', 'landing'))
+  mkdirSync(join(dir, 'out', 'assets'))
+  writeFileSync(join(dir, 'out', 'assets', 'a.js'), SCRIPT_BODY)
   writeFileSync(join(dir, 'out', 'landing', 'a.mp4'), FILM)
   writeFileSync(join(dir, 'out', 'landing', 'a.webp'), FILM)
   writeFileSync(join(dir, 'out', 'landing', 'a.woff2'), FILM)
@@ -59,7 +72,7 @@ beforeAll(async () => {
   copyFileSync('public/vercel.json', join(dir, 'out', 'vercel.json'))
   server = spawn('node', [SCRIPT], {
     cwd: dir,
-    env: { ...process.env, PORT: String(PORT) },
+    env: { ...process.env, PORT: String(PORT), SERVE_OUT_GZIP: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   await new Promise<void>((done, fail) => {
@@ -161,5 +174,71 @@ describe('serve-out answers the files of the opening page (ticket 59, stage C)',
     const res = await getRaw('/landing/a.mp4', { Range: 'bytes=0-9' })
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
+  })
+})
+
+describe('serve-out without SERVE_OUT_GZIP (the server that check starts)', () => {
+  test('H10 a request that accepts gzip still gets the plain file and no content-encoding', async () => {
+    const res = await getRaw('/assets/a.js', { 'Accept-Encoding': 'gzip' })
+    expect(res.status).toBe(200)
+    expect(res.headers['content-encoding']).toBeUndefined()
+    expect(res.body.toString()).toBe(SCRIPT_BODY)
+  })
+})
+
+describe('serve-out with SERVE_OUT_GZIP=1 (the lab run)', () => {
+  let gzipServer: ChildProcess | undefined
+
+  beforeAll(async () => {
+    gzipServer = spawn('node', [SCRIPT], {
+      cwd: dir,
+      env: { ...process.env, PORT: String(GZIP_PORT), SERVE_OUT_GZIP: '1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    await new Promise<void>((done, fail) => {
+      gzipServer?.stdout?.on('data', () => done())
+      gzipServer?.on('exit', () => fail(new Error('serve-out exited')))
+    })
+  })
+
+  afterAll(() => {
+    gzipServer?.kill()
+  })
+
+  test('H11 a script and the page come back gzipped, with Vary and both policy headers, and unzip to the file', async () => {
+    const script = await gz('/assets/a.js', 'GET', { 'Accept-Encoding': 'gzip' })
+    expect(script.status).toBe(200)
+    expect(script.headers['content-encoding']).toBe('gzip')
+    expect(script.headers['vary']).toBe('Accept-Encoding')
+    expect(script.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
+    expect(script.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(gunzipSync(script.body).toString()).toBe(SCRIPT_BODY)
+    expect(script.body.length).toBeLessThan(SCRIPT_BODY.length)
+    const page = await gz('/', 'GET', { 'Accept-Encoding': 'gzip' })
+    expect(page.status).toBe(200)
+    expect(page.headers['content-encoding']).toBe('gzip')
+    expect(page.headers['vary']).toBe('Accept-Encoding')
+    expect(page.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
+    expect(page.headers['referrer-policy']).toBe(REFERRER_POLICY)
+    expect(gunzipSync(page.body).toString()).toBe('<p>index</p>')
+    // A picture, a film and a font are already compressed, so they go as they are.
+    const picture = await gz('/landing/a.webp', 'GET', { 'Accept-Encoding': 'gzip' })
+    expect(picture.headers['content-encoding']).toBeUndefined()
+    expect(picture.body.equals(FILM)).toBe(true)
+  })
+
+  test('H12 no Accept-Encoding gets the plain bytes; a HEAD has the header and no body; the 404 is not encoded', async () => {
+    const plain = await gz('/assets/a.js')
+    expect(plain.status).toBe(200)
+    expect(plain.headers['content-encoding']).toBeUndefined()
+    expect(plain.body.toString()).toBe(SCRIPT_BODY)
+    const head = await gz('/assets/a.js', 'HEAD', { 'Accept-Encoding': 'gzip' })
+    expect(head.status).toBe(200)
+    expect(head.headers['content-encoding']).toBe('gzip')
+    expect(head.body.length).toBe(0)
+    const missing = await gz('/no-such-page', 'GET', { 'Accept-Encoding': 'gzip' })
+    expect(missing.status).toBe(404)
+    expect(missing.headers['content-encoding']).toBeUndefined()
+    expect(missing.body.toString()).toBe('<p>missing page</p>')
   })
 })
