@@ -3,7 +3,7 @@
 // before Gate 3", item 4). Each row names the audit card (F01 to F29), reads the file that holds the string, and checks
 // that the new text is there and the old text is gone. The word tables are also imported where they are exported, so the
 // text a person reads is checked and not only the source. It lives in scripts/ because a test under src/ may not import node:fs.
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
@@ -242,10 +242,14 @@ describe('the word tables, word for word', () => {
 
 /** Every file of src that a person's words can sit in: not a test, not a style sheet. */
 function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return sourceFiles(path)
-    return /\.(ts|tsx)$/.test(name) && !/\.(test|spec)\./.test(name) ? [path] : []
+  // One listing with the kind of each entry, and no file the planted-violations test writes and deletes while this runs (zz-planted),
+  // so a file that is gone before it is read cannot fail the sweep.
+  return readdirSync(dir, { withFileTypes: true }).flatMap((item) => {
+    const path = join(dir, item.name)
+    if (item.isDirectory()) return sourceFiles(path)
+    return /\.(ts|tsx)$/.test(item.name) && !/\.(test|spec)\./.test(item.name) && !item.name.startsWith('zz-planted')
+      ? [path]
+      : []
   })
 }
 
