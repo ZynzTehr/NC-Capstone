@@ -14,3 +14,11 @@ export const ABOUT_QR_LINE =
 export const ABOUT_LICENCES_LINK = 'The licences of the code and the type this site uses (opens in a new tab)'
 /** Where the file is served from: the site's own root, the same origin. public/third-party-licences.txt is copied there by the build. */
 export const ABOUT_LICENCES_PATH = '/third-party-licences.txt'
+
+/** The words of "How days are counted" that stay when the counted-pay rule becomes the lead line and two items of ticket 61 (U4 B,
+ *  `payRuleWords`, the owner's answer 6 of 2026-12-08, ticket 35): the sentences before the rule and the ones after it, cut from
+ *  `howLongCounting` word for word (the paper and the picture keep that sentence whole). */
+export const COUNTING_BEFORE =
+  'A daily cost I entered through the plan end keeps going at the same amount each day. A daily cost with its own last day stops on that day. A cost with a date counts on that date.'
+export const COUNTING_AFTER =
+  'The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.'

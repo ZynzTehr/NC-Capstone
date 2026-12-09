@@ -7,4 +7,4 @@ export const CONTENT_SECURITY_POLICY =
 
 export const REFERRER_POLICY = 'no-referrer'
 export const DEMONSTRATION_LINE = 'Demonstration build, fictional examples, not yet reviewed for public use'
-export const NOT_FOUND_HEADING = 'Page not found'
+export const NOT_FOUND_HEADING = "This page isn't here"

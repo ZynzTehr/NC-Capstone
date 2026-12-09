@@ -289,7 +289,8 @@ test('FR10 Start: the quiet entries are one inline row with a 2 pixel Ink rule u
   await page.setViewportSize(DESKTOP)
   await openStart(page)
   const items = page.locator('main ul').nth(1).locator('> li')
-  await expect(items).toHaveCount(4)
+  // Four entries and, since ticket 61 stage 3e, Sign up as the last of the row.
+  await expect(items).toHaveCount(5)
   await expect(items.nth(0)).toContainText('Start food assistance')
   await expect(items.nth(1)).toContainText('Continue my work')
   const rule = await items.nth(2).evaluate((element) => {

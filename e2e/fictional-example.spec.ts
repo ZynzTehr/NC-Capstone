@@ -290,7 +290,7 @@ test('F11 a screen that throws keeps the session', async ({ page, a11y }) => {
   ).toBeVisible()
   await expect(food).not.toContainText('$2,660')
   await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
-  await expect(heading(page, 'Something went wrong on this screen')).toBeFocused()
+  await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
   await page.evaluate(() => {
     const saved: PropertyDescriptor | undefined = Reflect.get(window, 'savedGetter')
     const dates: object = Object.getPrototypeOf(new Date())

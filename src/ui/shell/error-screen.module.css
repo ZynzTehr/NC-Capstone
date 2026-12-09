@@ -1,4 +1,28 @@
 /* src/ui/shell/error-screen.module.css */
+/* Wren, small, beside the heading (ticket 61, stage 3e). The drawing is for the eye alone and is hidden from assistive
+   technology; it comes first in the page and takes no tab stop. */
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+/* The heading's basis is the width it needs, so with large text in a narrow window the row wraps and Wren sits above the heading
+   before a word of it is broken. */
+.title > h1 {
+  flex: 1 1 11rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.wren {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
 .help {
   margin: 0 0 var(--space-4);
   color: var(--muted-ink);

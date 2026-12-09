@@ -251,6 +251,28 @@
   font-size: var(--text-label);
 }
 
+/* Sign up (ticket 61, stage 3e): its small tag sits where the other entries have their note, and the note it opens comes under the
+   row, in the quiet type with the Ink rule at its left. The button stays a quiet one: nothing here is a strong button. */
+.signUpTag {
+  display: inline-flex;
+  align-items: center;
+}
+
+.signUpStatus {
+  display: block;
+}
+
+.signUpNote {
+  display: block;
+  max-width: 40rem;
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-3);
+  border-left: var(--edge-field) solid var(--ink);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
 @media screen {
   .hero h1 {
     font-size: clamp(2.5rem, 9vw, 3.25rem);
@@ -323,6 +345,12 @@
   }
   .quietNote {
     display: block;
+  }
+  /* The flex gap is gone with the block, so the Coming soon tag sits under its label as the other entries' notes do. */
+  .signUpTag {
+    display: flex;
+    width: fit-content;
+    margin-top: var(--space-1);
   }
 }
 

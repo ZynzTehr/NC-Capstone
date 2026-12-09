@@ -1,0 +1,100 @@
+/* The notes in index.html's root for a page that did not start (ticket 61, stage 3e). Tokens copied from tokens.css, kept equal by scripts/static-pages.test.ts. */
+:root {
+  --paper: #f4efe4;
+  --card: #fffdf7;
+  --field: #ffffff;
+  --ink: #1b2433;
+  --primary: #243b6b;
+  --primary-hover: #1b2f58;
+  --on-action: #ffffff;
+  --focus: #1d4ed8;
+  --shadow-button: 0 2px 0 rgb(27 36 51 / 0.25);
+  --shadow-card: 6px 6px 0 var(--ink);
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --edge-field: 2px;
+  --radius: 0.625rem;
+  --radius-card: 1rem;
+  --focus-inner: 0.125rem;
+  --focus-outer: 0.1875rem;
+}
+.boot-note,
+.load-failed-card {
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  max-width: 34rem;
+  margin: 1.5rem auto 2rem;
+  padding: 1rem 1.25rem;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font: 1.0625rem/1.5 var(--font);
+}
+.boot-note p,
+.load-failed-card p {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.load-failed-card .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 2.75rem;
+  min-height: 3rem;
+  margin: 0.75rem 0 0;
+  padding: 0.625rem 1.375rem;
+  border: var(--edge-field) solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-action);
+  box-shadow: var(--shadow-button);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.load-failed-card .primary:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+.load-failed-card .primary:focus-visible {
+  outline: var(--focus-outer) solid var(--focus);
+  outline-offset: var(--focus-inner);
+  box-shadow:
+    0 0 0 var(--focus-inner) var(--field),
+    var(--shadow-button);
+}
+/* Hidden from the eye and from assistive technology and taking no room, then shown about 8 seconds in. The reveal is gated on the range
+   syntax of media queries, which a browser knows from Safari 16.4 (the build's oldest Safari), Chrome 104 and Firefox 63: a browser older
+   than that cannot run the app, and the older-browser notice below is the right word for it, so the connection advice never shows there.
+   Where the gate holds, the animation runs with scripts on or off (a browser that does not know the scripting feature still shows it),
+   and only the query for scripts off takes the note away. The note comes before the older-browser notice, so it is read first; nothing
+   shows at first, and the notice does not move until it shows. */
+.load-failed {
+  max-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+@media (width >= 0px) {
+  .load-failed {
+    animation-name: load-failed-show;
+    animation-duration: 1ms;
+    animation-delay: 8s;
+    animation-fill-mode: forwards;
+  }
+}
+@keyframes load-failed-show {
+  to {
+    max-height: 100rem;
+    overflow: visible;
+    visibility: visible;
+  }
+}
+@media (scripting: none) {
+  .load-failed {
+    display: none;
+  }
+}

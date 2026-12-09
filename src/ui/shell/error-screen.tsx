@@ -5,7 +5,9 @@ import { name, siteUrl } from '../../../app.config'
 import { toCopyText, weekSheet } from '../../packages/sheets/index'
 import controls from '../parts/controls.module.css'
 import { RELOAD_WARNING } from '../parts/reload-warning'
+import { WrenAvatar } from '../wren/wren-avatar'
 import styles from './error-screen.module.css'
+import { ERROR_HEADING, errorTitle } from './error-screen-words'
 import { Frame } from './frame'
 import { reloadPage } from './history'
 import { ScreenHeading } from './screen-heading'
@@ -41,7 +43,7 @@ export function ErrorScreen(props: { reset: () => void }): ReactElement {
 
   useEffect(() => {
     try {
-      document.title = `Something went wrong - ${name}`
+      document.title = errorTitle(name)
     } catch {
       // A failing title write must not throw again.
     }
@@ -51,7 +53,10 @@ export function ErrorScreen(props: { reset: () => void }): ReactElement {
 
   return (
     <Frame error>
-      <ScreenHeading>Something went wrong on this screen</ScreenHeading>
+      <div className={styles.title}>
+        <WrenAvatar pose="unsure" className={`${styles.wren} screen-only`} />
+        <ScreenHeading>{ERROR_HEADING}</ScreenHeading>
+      </div>
       <p>Your work is still in this tab.</p>
       <h2 className={styles.returnHeading}>My return values</h2>
       {text.kind === 'text' ? (

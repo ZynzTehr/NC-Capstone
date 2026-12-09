@@ -16,7 +16,7 @@ const doc = (change: Partial<Fetched> = {}): Fetched => ({
 const without = (headers: Record<string, string>, key: string) =>
   Object.fromEntries(Object.entries(headers).filter(([name]) => name !== key))
 const NOT_FOUND_BODY =
-  '<html><head><meta name="robots" content="noindex" /></head><body><h1>Page not found</h1></body></html>'
+  '<html><head><meta name="robots" content="noindex" /></head><body><h1>This page isn\'t here</h1></body></html>'
 const missing = (change: Partial<Fetched> = {}): Fetched => ({
   url: 'https://x.example/nope',
   status: 404,
@@ -81,6 +81,6 @@ describe('notFoundProblems', () => {
   })
   test('D14 no policy, no heading', () => {
     expect(notFoundProblems(missing({ headers: {} }))).not.toEqual([])
-    expect(notFoundProblems(missing({ body: BODY.replace('Page not found', '') }))).not.toEqual([])
+    expect(notFoundProblems(missing({ body: NOT_FOUND_BODY.replace("This page isn't here", '') }))).not.toEqual([])
   })
 })

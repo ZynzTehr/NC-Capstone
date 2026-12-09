@@ -5,9 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>%APP_NAME%</title>
+    <link rel="stylesheet" href="/boot.css" />
   </head>
   <body>
     <div id="root">
+      <noscript>
+        <div class="boot-note">
+          <p>This site needs JavaScript to work. Turn it on in your browser's settings, then reload. Nothing you type here leaves your device.</p>
+        </div>
+      </noscript>
+      <div class="load-failed">
+        <div class="load-failed-card">
+          <p>This page didn't load all the way. Check your connection, then try again.</p>
+          <a class="primary" href="/">Try again</a>
+        </div>
+      </div>
       <div class="fallback">
         <h1>%APP_NAME%</h1>
         <p>The task buttons have not started in this browser.</p>

@@ -1,21 +1,32 @@
 // src/ui/screens/about/about.tsx
 import type { ReactElement, RefObject } from 'react'
-import { howLongCounting } from '../../../packages/domain'
+import { payRuleWords } from '../../../packages/domain'
 import { CREDIT_HEADING, CREDIT_LINE } from '../../landing/landing-words'
 import controls from '../../parts/controls.module.css'
 import { helpAttr } from '../../wren/targets'
 import { Wren, WrenBoundary } from '../../wren/wren'
 import { aboutLine } from '../../wren/wren-words'
 import { SiteFileLink } from '../../parts/external-link'
-import { ABOUT_LICENCES_LINK, ABOUT_LICENCES_PATH, ABOUT_QR_HEADING, ABOUT_QR_LINE } from './about-words'
+import {
+  ABOUT_LICENCES_LINK,
+  ABOUT_LICENCES_PATH,
+  ABOUT_QR_HEADING,
+  ABOUT_QR_LINE,
+  COUNTING_AFTER,
+  COUNTING_BEFORE,
+} from './about-words'
 import styles from './about.module.css'
 
 const TITLE = 'About and limits'
 /** The section Wren points at in W58. */
 const KEEP_OFF = 'What to keep off this site'
 
+/** The counted-pay rule as the money picture and Enter word it (ticket 61, U4 B): a lead line that holds a list of two items. */
+const PAY_RULE = { lead: payRuleWords.lead, items: payRuleWords.items } as const
+type Line = string | typeof PAY_RULE
+
 /** `licences`: the section ends with the link to the file of third-party licences (R64), after its lines. */
-const SECTIONS: { heading: string; lines: string[]; licences?: true }[] = [
+const SECTIONS: { heading: string; lines: readonly Line[]; licences?: true }[] = [
   {
     heading: 'What this site does not do',
     lines: [
@@ -56,7 +67,7 @@ const SECTIONS: { heading: string; lines: string[]; licences?: true }[] = [
   },
   {
     heading: 'How days are counted',
-    lines: [howLongCounting],
+    lines: [COUNTING_BEFORE, PAY_RULE, payRuleWords.others, COUNTING_AFTER],
   },
   {
     heading: 'ZIP codes',
@@ -110,9 +121,20 @@ export function AboutDialog(props: {
               <div key={section.heading} {...(section.heading === KEEP_OFF ? helpAttr('about-keep-off') : {})}>
                 <h3>{section.heading}</h3>
                 <ul>
-                  {section.lines.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
+                  {section.lines.map((line) =>
+                    typeof line === 'string' ? (
+                      <li key={line}>{line}</li>
+                    ) : (
+                      <li key={line.lead}>
+                        {line.lead}
+                        <ul>
+                          {line.items.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </li>
+                    ),
+                  )}
                   {section.licences === true ? (
                     <li>
                       <SiteFileLink path={ABOUT_LICENCES_PATH} text={ABOUT_LICENCES_LINK} />
