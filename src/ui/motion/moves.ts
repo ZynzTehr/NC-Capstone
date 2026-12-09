@@ -83,7 +83,16 @@ export function breatheOnce(dock: () => HTMLElement | null): () => void {
   if (breathed || levelNow() !== 'full') return () => undefined
   const id = setTimeout(() => {
     const element = dock()
-    if (breathed || element === null || element.getClientRects().length === 0) return
+    // The level is read again when the breath is due: a change to Light or Still in the 1.6 s wait means no breath.
+    // Nor while a dialog covers the page (About, Motion): the dock is behind it, and the person is busy there.
+    if (
+      breathed ||
+      levelNow() !== 'full' ||
+      document.querySelector('dialog:modal') !== null ||
+      element === null ||
+      element.getClientRects().length === 0
+    )
+      return
     breathed = true
     void play(element, [{ transform: 'none' }, { transform: 'scale(1.045)' }, { transform: 'none' }], {
       id: 'dock-breath',

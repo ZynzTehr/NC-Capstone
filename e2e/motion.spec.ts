@@ -459,9 +459,22 @@ test.describe('motion is allowed by the device', () => {
       await openMotion(page)
       await motionChoice(page, label).check()
       // Read at once, before the dialog is closed: nothing the change started may be running.
-      const states = await page.evaluate(() => document.getAnimations().map((animation) => animation.playState))
+      const states = await page.evaluate(() =>
+        document.getAnimations().map((animation) => {
+          const effect = animation.effect
+          const target = effect instanceof KeyframeEffect ? effect.target : null
+          const name =
+            animation instanceof CSSAnimation
+              ? animation.animationName
+              : animation instanceof CSSTransition
+                ? `transition ${animation.transitionProperty}`
+                : 'script'
+          const where = target instanceof Element ? `${target.tagName.toLowerCase()}.${target.className}` : 'none'
+          return { state: animation.playState, what: `${name} on ${where}` }
+        }),
+      )
       expect(
-        states.filter((state) => state !== 'finished'),
+        states.filter((one) => one.state !== 'finished').map((one) => one.what),
         `after choosing ${label}`,
       ).toEqual([])
       await closeMotion(page)
