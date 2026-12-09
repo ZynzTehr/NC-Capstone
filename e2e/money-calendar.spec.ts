@@ -172,6 +172,9 @@ test('CB2 the keyboard: one Tab stop, arrows by day and week, Enter selects, Tab
   await expect(panel(page).getByRole('heading', { name: 'Day 5, Sat Dec 5' })).toBeVisible()
   await expect(panel(page)).toContainText('$53')
   await expect(stops).toHaveCount(1)
+  // Under 64em the choice puts focus on the panel's heading (ticket 12, fixes-A, row RA2); the walk is about leaving the grid,
+  // so focus goes back to the day first.
+  await day(page, 'Day 5, Sat Dec 5').focus()
   await page.keyboard.press('Tab')
   expect(await page.evaluate(() => document.activeElement?.closest('table') ?? null)).toBeNull()
 })
@@ -911,10 +914,12 @@ test('CB33 choosing a day shows its panel, and Back to how long it lasts returns
   await day(page, 'Day 8, Tue Dec 8').focus()
   await page.keyboard.press('Space')
   await expect(open.getByRole('heading', { name: 'Day 8, Tue Dec 8' })).toBeVisible()
-  // The way back clears the choice, and focus goes to the heading of the answer.
+  // The way back clears the choice and the area shows the answer. At 360 the answer is a screen below the grid, so focus goes
+  // to the day that was chosen, and the heading of the answer is where it goes from 64em (review of 2026-12-08, F-02).
   await open.getByRole('button', { name: BACK, exact: true }).click()
   await expect(panel(page)).toHaveCount(0)
-  await expect(howLong(page).getByRole('heading', { name: HOW_LONG, exact: true })).toBeFocused()
+  await expect(howLong(page).getByRole('heading', { name: HOW_LONG, exact: true })).toBeVisible()
+  await expect(day(page, 'Day 8, Tue Dec 8')).toBeFocused()
   await expect(page.getByText(CHOOSE_A_DAY, { exact: true })).toBeVisible()
   // The same day can be chosen again after the way back.
   await day(page, 'Day 5, Sat Dec 5').click()
@@ -1437,6 +1442,9 @@ test('CB43 opening or choosing a month whose figures carry a dagger does not cha
   // A change of fit with focus in the calendar moves focus to the line that says why the list stands in.
   await monthButton(page, 'Dec 2026').click()
   await day(page, 'Day 5, Sat Dec 5').click()
+  // Under 64em, choosing a day brings its panel up and puts focus on the panel's heading (ticket 12, fixes-A, row RA2). The test is
+  // about focus in the calendar, so focus goes back to the day.
+  await day(page, 'Day 5, Sat Dec 5').focus()
   await page.setViewportSize({ width: 640, height: 800 })
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
   await expect(doesNotFit).toBeVisible()

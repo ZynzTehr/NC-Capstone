@@ -901,6 +901,34 @@
     text-align: center;
   }
 
+  /* A cost's name stands over its amount, so the name has the card's whole width: "Contact" is whole in a card 44 pixels wide and
+     a longer name is cut short with an ellipsis, as the mockup cuts it. The amount, a figure, is never cut. The date's line, the
+     card's top padding and the two lines' spacing give up a pixel or two so the date, the name, the amount and the figure stay
+     in a card of 56 pixels (review of 2026-12-08, F-03). */
+  .oneOffText {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .oneOffName {
+    max-width: 100%;
+  }
+
+  .oneCost .inner {
+    padding-top: calc(1px + var(--bw));
+  }
+
+  .oneCost .date {
+    line-height: 1;
+  }
+
+  .oneCost .oneOff {
+    margin-top: 0;
+    padding-bottom: 0;
+    line-height: 1;
+  }
+
   /* On a phone two costs and more are the count line, centred, and the cell is taller by the line it wraps to, as a pay day
      that is short is, so the day's figure stays inside its box. */
   .wideNames {
@@ -991,8 +1019,19 @@
     line-height: 1;
   }
 
-  .figureText span {
+  /* Only the dagger is smaller: a figure keeps the mockup's 13 pixels (review of 2026-12-08, F-04) while it fits its card. A
+     figure of four digits or more is set to the card's width, and the longest to 9.75 pixels, the size it had before, so a
+     balance of $1,000 or more still leaves the calendar whole and no figure is cut. */
+  .figureText wbr + span {
     font-size: 0.75em;
+  }
+
+  .figureMid {
+    font-size: max(0.609375rem, min(0.8125rem, 96cqw / 3.5));
+  }
+
+  .figureLong {
+    font-size: 0.609375rem;
   }
 
   .short .word {

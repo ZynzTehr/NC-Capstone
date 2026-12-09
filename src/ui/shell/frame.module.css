@@ -201,8 +201,23 @@
   .brand {
     font-size: 1.1875rem;
   }
+  /* The tabs and Ask Wren run on as one line of words would, so Ask Wren shares the last row of the tabs instead of standing on a
+     row of its own: the four tabs, then Credit and ID with Ask Wren, at 320 and up. The page order is the Tab order, with no
+     reordering and no display: contents. The row is a gap wider than the bar so that the gap after the last item is not counted
+     against the room (review of 2026-12-08, review 24 F2). */
   .barEnd {
-    flex-basis: 100%;
+    display: block;
+    flex: 0 0 calc(100% + var(--space-1));
+  }
+
+  .tabs {
+    display: inline;
+  }
+
+  .tab,
+  .askSlot {
+    margin: 0 var(--space-1) var(--space-1) 0;
+    vertical-align: top;
   }
   /* While Wren's panel is open on a phone it covers the lower part of the window, so the page keeps that much room under its last
      line: a control that takes focus from the keyboard at the end of the page can be moved above the panel (ticket 61, stage 3a, D4).
@@ -211,7 +226,7 @@
     padding-bottom: min(calc(70dvh - var(--space-2)), 40rem);
   }
   .askSlot {
-    display: flex;
+    display: inline-flex;
   }
   /* No dock is drawn here, so the foot keeps its own room and no more. */
   .footHelper {

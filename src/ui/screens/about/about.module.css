@@ -11,6 +11,9 @@
   background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-dialog);
+  /* The dialog is the container its head is sized by, so the head answers to the text size (a root font size at 200 percent,
+     or the browser's own setting) and not only to the window. */
+  container-type: inline-size;
 }
 
 /* A column: the head is a box of its own above the body, so it stays in view while only the body scrolls. A rule on the
@@ -81,4 +84,25 @@
    scroll clear of it (ticket 58). */
 .bodyHelper {
   padding-bottom: calc(var(--space-5) + 4rem);
+}
+
+/* A dialog under 14 text-widths wide (a phone at 150 percent text or more): the title stands above Close, each on a line of
+   its own, and the text under them keeps the room, so the body shows and scrolls instead of one syllable to a line (review of
+   2026-12-08, F-01). The head's padding and the title's size come down so the body has the most of the window. */
+@container (max-width: 14em) {
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .head h2 {
+    font-size: 1.5rem;
+  }
+
+  .body {
+    padding-right: var(--space-4);
+    padding-left: var(--space-4);
+  }
 }
