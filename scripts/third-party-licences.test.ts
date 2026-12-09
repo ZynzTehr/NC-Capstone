@@ -289,7 +289,7 @@ describe('the licences file served with the site', () => {
     expect(ABOUT_LICENCES_PATH).toBe('/third-party-licences.txt')
     expect(existsSync(`public${ABOUT_LICENCES_PATH}`)).toBe(true)
     expect(FILE_PATH).toBe(`public${ABOUT_LICENCES_PATH}`)
-    expect(ABOUT_LICENCES_LINK).toBe('The licences of the code and the type this site uses')
+    expect(ABOUT_LICENCES_LINK).toBe('The licences of the code and the type this site uses (opens in a new tab)')
     expect(findBannedPhrases(ABOUT_LICENCES_LINK)).toEqual([])
   })
 })

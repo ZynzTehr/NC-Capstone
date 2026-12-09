@@ -18,9 +18,15 @@ const shown = (entry: Entry): string[] => [
 ]
 
 describe('the written answers', () => {
-  test('AN2 the ids are W01 to W58, once each', () => {
+  test('AN2 the ids are W01 to W58 and W70 to W73 (the stage answers-2 entries), once each', () => {
     const ids = ENTRIES.map((entry) => entry.id)
-    expect(ids).toEqual(Array.from({ length: 58 }, (_, at) => `W${String(at + 1).padStart(2, '0')}`))
+    expect(ids).toEqual([
+      ...Array.from({ length: 58 }, (_, at) => `W${String(at + 1).padStart(2, '0')}`),
+      'W70',
+      'W71',
+      'W72',
+      'W73',
+    ])
   })
   test('AN1 every entry is for registry ids or any, and every target is in the list and on a screen the entry lists', () => {
     for (const entry of ENTRIES) {
@@ -135,6 +141,8 @@ const LABELS = [
   'Food',
   'Try a fictional example',
   'Continue my work',
+  'Scan a code',
+  'Copy by hand',
   'To continue on the website',
   'New value',
   'Check line',
@@ -144,6 +152,10 @@ const ELSEWHERE: Record<string, string[]> = {
   W13: ['Change my money and costs'],
   W45: ['Continue my work'],
   W47: ['Continue my work'],
+  // W70 is for Continue and the money picture: the picture has neither label, so the labels are not in its names. e2e/wren-phone-pdf.spec.ts
+  // reads both on Continue. W72's Copy by hand is a label of the Copy by hand screen, not of the sheets and the request.
+  W70: ['Continue my work', 'Scan a code'],
+  W72: ['Copy by hand'],
   W50: ['To continue on the website'],
   W51: ['New value', 'Check line'],
 }

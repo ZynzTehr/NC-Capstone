@@ -143,7 +143,7 @@ describe('the resume code words', () => {
     expect(ABOUT_QR_LINE).toBe(
       'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
     )
-    expect(ABOUT_LICENCES_LINK).toBe('The licences of the code and the type this site uses')
+    expect(ABOUT_LICENCES_LINK).toBe('The licences of the code and the type this site uses (opens in a new tab)')
   })
 
   test('the strings that stage D replaced are gone from every file that holds a string', () => {

@@ -11,7 +11,7 @@ import { tabTo } from './support/keyboard.ts'
 const PATH = '/third-party-licences.txt'
 
 const R60 = 'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).'
-const R64 = 'The licences of the code and the type this site uses'
+const R64 = 'The licences of the code and the type this site uses (opens in a new tab)'
 const link = (page: Page) => aboutDialog(page).getByRole('link', { name: R64, exact: true })
 
 for (const size of [

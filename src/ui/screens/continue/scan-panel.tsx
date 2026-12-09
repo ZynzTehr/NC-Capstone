@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import controls from '../../parts/controls.module.css'
 import { errorSummaryClass } from '../../parts/field-error'
+import { helpAttr } from '../../wren/targets'
 import { pageCamera, type Camera, type CameraEvents, type ScanFailure } from './camera'
 import { codeWords } from './code-words'
 import { wordsOfSquare } from './scan-text'
@@ -115,7 +116,14 @@ export function ScanPanel(props: { onCode: (words: string[]) => void }): ReactEl
           </button>
         </div>
       ) : (
-        <button ref={scanButton} id={SCAN_ID} type="button" className={controls.choice} onClick={press}>
+        <button
+          ref={scanButton}
+          id={SCAN_ID}
+          type="button"
+          className={controls.choice}
+          onClick={press}
+          {...helpAttr('continue-scan')}
+        >
           {codeWords.scan}
         </button>
       )}

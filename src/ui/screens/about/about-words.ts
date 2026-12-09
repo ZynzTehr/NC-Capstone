@@ -10,7 +10,7 @@ export const ABOUT_QR_HEADING = codeCardWords.heading
 /** R60 */
 export const ABOUT_QR_LINE =
   'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).'
-/** R64: the link's words. */
-export const ABOUT_LICENCES_LINK = 'The licences of the code and the type this site uses'
+/** R64: the link's words. It opens a new tab, and its words say so (the owner's word, 2026-12-08). */
+export const ABOUT_LICENCES_LINK = 'The licences of the code and the type this site uses (opens in a new tab)'
 /** Where the file is served from: the site's own root, the same origin. public/third-party-licences.txt is copied there by the build. */
 export const ABOUT_LICENCES_PATH = '/third-party-licences.txt'

@@ -700,7 +700,7 @@ test('K2 the About dialog has four stops, Close, its scrolling text, the licence
   expect(names.slice(0, 4)).toEqual([
     'Close',
     'About and limits, the text',
-    'The licences of the code and the type this site uses',
+    'The licences of the code and the type this site uses (opens in a new tab)',
     'Ask Wren, stuck on this screen?',
   ])
   // Escape closes it and focus is back on the button that opened it.

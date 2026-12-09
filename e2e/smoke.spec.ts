@@ -84,7 +84,7 @@ test.describe('a path that does not exist', () => {
 // reported in ticket 60. LC3 in e2e/licences.spec.ts reads the same file in both browsers without opening a window.
 test.describe('the licences file opened in a window of its own', () => {
   test.use({ extraPaths: ['/third-party-licences.txt'] })
-  const R64 = 'The licences of the code and the type this site uses'
+  const R64 = 'The licences of the code and the type this site uses (opens in a new tab)'
 
   test('LC4 About links to the file, which opens in a window with its text, under the site headers', async ({
     page,

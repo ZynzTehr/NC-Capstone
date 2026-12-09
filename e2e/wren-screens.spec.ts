@@ -141,7 +141,7 @@ const STAGES: Stage[] = [
       await expect(heading(page, 'Continue my work')).toBeFocused()
     },
     chip: 'W02',
-    targets: [...EVERY],
+    targets: [...EVERY, 'continue-scan'],
     tab: false,
   },
   {

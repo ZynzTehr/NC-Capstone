@@ -106,7 +106,7 @@ const ABOUT_LINES = [
   'It uses no AI.',
   'The pictures and short films on the opening page were made with an AI tool. The site itself uses no AI.',
   'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
-  'The licences of the code and the type this site uses',
+  'The licences of the code and the type this site uses (opens in a new tab)',
   'There is no account and no sign-in.',
   "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
   'Closing or reloading this page loses your work. Paper is the way to keep it.',
