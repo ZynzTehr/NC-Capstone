@@ -68,6 +68,23 @@ export function CalendarKey(props: KeyFlags): ReactElement | null {
   )
 }
 
+const GROW_CLASSES: readonly (string | undefined)[] = [
+  styles.grow1,
+  styles.grow2,
+  styles.grow3,
+  styles.grow4,
+  styles.grow5,
+  styles.grow6,
+  styles.grow7,
+  styles.grow8,
+  styles.grow9,
+  styles.grow10,
+  styles.grow11,
+  styles.grow12,
+  styles.grow13,
+  styles.grow14,
+]
+
 function cellClass(cell: GridCell, selected: boolean, plain: boolean): string {
   const parts = [styles.cell]
   if (cell.kind !== 'day') parts.push(styles.muted)
@@ -80,7 +97,8 @@ function cellClass(cell: GridCell, selected: boolean, plain: boolean): string {
   if (cell.includesPay) parts.push(styles.paidBar)
   if (cell.payExpected && cell.short) parts.push(styles.tall)
   const grow = growSteps(cell)
-  if (grow > 0) parts.push(styles[`grow${grow}`])
+  const growClass = grow > 0 ? GROW_CLASSES[grow - 1] : undefined
+  if (growClass !== undefined) parts.push(growClass)
   if (cell.listedCount >= CROWDED_FROM) parts.push(styles.crowded)
   if (cell.listedCount === 1) parts.push(styles.oneCost)
   if (cell.backOnTrack) parts.push(styles.hasRing)

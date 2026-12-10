@@ -115,6 +115,7 @@ export function timingRequestSheet(
     },
   ]
   if (branches !== null && branches.zeroLine !== null) changes.push(paragraph(branches.zeroLine))
+  if (branches !== null && branches.payNote !== null) changes.push(paragraph(branches.payNote.paper))
 
   const answer: Block[] = [
     { kind: 'checklist', items: [...timingRequestWords.sheetAnswers] },

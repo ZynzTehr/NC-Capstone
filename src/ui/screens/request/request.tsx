@@ -10,6 +10,7 @@ import {
 } from '../../../packages/content/index'
 import {
   addDays,
+  CHANGE_PAY_BUTTON,
   dayLabel,
   describeInstallments,
   findTimingRequest,
@@ -28,7 +29,7 @@ import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
 import { StatusChoice } from '../../parts/status-choice'
 import { TextArea } from '../../parts/text-area'
-import { useMemory, useRequestDraft } from '../../shell/memory'
+import { PAY_NAMED, useMemory, useRequestDraft } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
@@ -346,6 +347,18 @@ function RequestForm(props: FormProps): ReactElement {
             <p>{branches.proposed}</p>
           </div>
           {branches.zeroLine === null ? null : <p>{branches.zeroLine}</p>}
+          {branches.payNote === null ? null : (
+            <p>
+              {branches.payNote.screen}{' '}
+              <button
+                type="button"
+                className={controls.plain}
+                onClick={() => navigate('enter', { editCost: PAY_NAMED })}
+              >
+                {CHANGE_PAY_BUTTON}
+              </button>
+            </p>
+          )}
         </Section>
       )}
 

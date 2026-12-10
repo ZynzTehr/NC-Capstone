@@ -661,8 +661,10 @@ test('Y2 the preview holds the action lines, and the sheet prints on at most 5 p
   }
   await boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true }).check()
   const withCode = await writePdf(page, 'artifacts/record-what-happened/y2-dana-records-with-code.pdf')
-  if (withCode !== null)
+  if (withCode !== null) {
     test.info().annotations.push({ type: 'pdf-pages-with-code', description: String(withCode.count) })
+    for (const text of withCode.pages) expect(text).toContain(squash('Self-prepared and user-reported'))
+  }
 })
 
 test('Y3 a note prints only when it is ticked, and never in the copy view or the return lines', async ({
@@ -728,7 +730,10 @@ test('Y5 Dana with no record has the earlier boxes and the code box, a Record wh
   if (pdf !== null) expect(pdf.count).toBe(5)
   await boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true }).uncheck()
   const without = await writePdf(page, 'artifacts/record-what-happened/y5-dana-default-no-code.pdf')
-  if (without !== null) expect(without.count).toBe(4)
+  if (without !== null) {
+    expect(without.count).toBe(4)
+    for (const text of without.pages) expect(text).toContain(squash('Self-prepared and user-reported'))
+  }
 })
 
 test('Y6 the copy-by-hand view holds the action lines and not the section', async ({ page, a11y }) => {

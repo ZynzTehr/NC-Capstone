@@ -350,3 +350,45 @@ describe('a day with one counted pay and one that is not (review finding 8)', ()
     expect(cell(picture, '2026-12-13').name).toContain('pay expected from 2 incomes, 1 counted')
   })
 })
+
+describe('Gate 3 blockers L1-B2 and L1-B3', () => {
+  test('L1-B2 counted pay with unknown expectedOn and known usableOn keeps its panel block and Confirmed: No', () => {
+    const usableOnly: IncomeExpectation = {
+      amount: known(10000),
+      expectedOn: { kind: 'unknown' },
+      usableOn: on('2026-12-10'),
+      method: 'cash',
+      confirmed: 'no',
+    }
+    const single = need(runOn(np1('cash'), { type: 'setIncome', income: usableOnly }))
+    const dec10Single = panel(single, '2026-12-10')
+    expect(dec10Single.payCounts).toEqual([true])
+    expect(dec10Single.pay?.[0]?.lines).toContain('Confirmed: No')
+    expect(dec10Single.pay?.[0]?.lines.at(-1)).toBe('In the figures: counted from the day it can be used')
+
+    const checkSameDay: IncomeExpectation = {
+      amount: known(5000),
+      expectedOn: on('2026-12-10'),
+      usableOn: { kind: 'unknown' },
+      method: 'check',
+      confirmed: 'unknown',
+    }
+    const mixed = need(runOn(np1('cash'), { type: 'setIncomes', incomes: [usableOnly, checkSameDay] }))
+    const dec10Mixed = panel(mixed, '2026-12-10')
+    expect(dec10Mixed.payCounts).toEqual([true, false])
+    expect(dec10Mixed.pay?.map((block) => block.lines.at(-1))).toEqual([
+      'In the figures: counted from the day it can be used',
+      'In the figures: not counted, it is paid by check, pay card or another way',
+    ])
+  })
+
+  test('L1-B3 headlinePayNote includes the missing lines when the end balance without pay is partial', () => {
+    const partial = runOn(np1('cash'), {
+      type: 'setSnapshot',
+      snapshot: { time: null, cash: known(8000), card: { amount: known(4000), access: 'unknown' } },
+    })
+    expect(need(partial).headlinePayNote).toBe(
+      'These figures count the pay I expect, from Sun Dec 13. Without that pay, Day 14, Mon Dec 14 reads −$32 short (does not include: card money, access not confirmed).',
+    )
+  })
+})

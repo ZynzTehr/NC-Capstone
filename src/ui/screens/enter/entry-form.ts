@@ -454,6 +454,7 @@ export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: numbe
   const after = asOfFor({ ...draft, start, lengthDays }, storedStart)
   const follows =
     isLocalDate(start) && (isLocalDate(draft.start) ? allowedEnd(draft.start, draft.end) : isLocalDate(draft.end))
+  const locked = session === undefined ? null : lockedByRequest(session)
   return {
     ...draft,
     start,
@@ -469,12 +470,16 @@ export function setDraftPlan(draft: EntryDraft, start: string, lengthDays: numbe
       expectedOn: keepIfInside(plan, income.expectedOn),
       usableOn: keepIfInside(plan, income.usableOn),
     })),
-    costs: draft.costs.map((cost) => ({
-      ...cost,
-      on: keepIfInside(plan, cost.on),
-      first: keepIfInside(plan, cost.first),
-      last: keepIfInside(plan, cost.last),
-    })),
+    costs: draft.costs.map((cost) =>
+      cost.id !== null && locked?.has(cost.id) === true
+        ? cost
+        : {
+            ...cost,
+            on: keepIfInside(plan, cost.on),
+            first: keepIfInside(plan, cost.first),
+            last: keepIfInside(plan, cost.last),
+          },
+    ),
   }
 }
 

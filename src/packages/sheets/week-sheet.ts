@@ -25,6 +25,8 @@ import {
   howLongNoFigureSheet,
   incomesOf,
   livePay,
+  PAY_DID_NOT_COME,
+  PAY_DID_NOT_COME_SCREEN,
   installmentsInEffect,
   payMarks,
   addsToFigures,
@@ -131,9 +133,28 @@ type Facts = {
   howLong: HowLongText
   /** False when no figure can be worked out, so the how-long row says so in its own words. */
   hasHowLong: boolean
+  /** Earliest counted expected pay date inside the plan window, or null when no plan figure counts pay. */
+  planPayFrom: LocalDate | null
+  /** Earliest counted expected pay date anywhere in the 180-day count, or null when no figure counts pay. */
+  anyPayFrom: LocalDate | null
   grid: CalendarGrid | null
   labelOf: (costId: CostId) => string
 }
+
+/** Earliest date among sorted/unsorted counted pay entries, or null when empty. */
+function earliestPayDate(entries: readonly { on: LocalDate }[]): LocalDate | null {
+  let first: LocalDate | null = null
+  for (const entry of entries) {
+    if (first === null || entry.on < first) first = entry.on
+  }
+  return first
+}
+
+const countedPayPaperNote = (from: LocalDate, dated = false): string =>
+  `These figures count the pay I expect, from ${dated ? withYear(from) : formatDate(from)}. ${PAY_DID_NOT_COME}`
+
+const countedPayScreenNote = (from: LocalDate): string =>
+  `These figures count the pay I expect, from ${formatDate(from)}. ${PAY_DID_NOT_COME_SCREEN}`
 
 /** The facts for the session with the given forecast result, or null when there are no return values. */
 function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts = {}): Facts | null {
@@ -142,6 +163,9 @@ function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts
   if (values === null || input === null) return null
   const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
   const how = howLong(input)
+  const live = livePay(input)
+  const planPayFrom = earliestPayDate(live.filter((entry) => entry.on <= result.window.end))
+  const anyPayFrom = earliestPayDate(live)
   // Every pay day of every income. The grid tags those it draws.
   const payOn = payMarks(incomesOf(session), input.window.start, bankCountedIn(input))
   return {
@@ -154,9 +178,11 @@ function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts
       { start: values.planStart, lengthDays: values.planLength },
       labelOf,
       input.costs.length,
-      livePay(input),
+      live,
     ),
     hasHowLong: how !== null,
+    planPayFrom,
+    anyPayFrom,
     grid: calendarGrid(input, payOn, labelOf),
     labelOf,
   }
@@ -528,6 +554,13 @@ function firstGapSection(facts: Facts): SheetSection {
     })
   }
   if (how.counting !== null) blocks.push(paragraph(how.counting))
+  if (facts.planPayFrom !== null) {
+    blocks.push(paragraph(countedPayPaperNote(facts.planPayFrom)))
+  } else if (facts.anyPayFrom !== null && how.covers.includes('if the pay I expect comes')) {
+    blocks.push(
+      paragraph(`How long it lasts counts the pay I expect, from ${formatDate(facts.anyPayFrom)}. ${PAY_DID_NOT_COME}`),
+    )
+  }
   blocks.push(
     paragraph('This is a list of the needs I entered, not an all-clear result. A figure marked short is unmet need.'),
   )
@@ -595,6 +628,8 @@ export type RequestBranches = {
   /** The same text as `proposed`, with every day written as a full date. */
   proposedDates: string
   zeroLine: string | null
+  /** Counted expected pay disclosure and removal note when counted pay enters the plan window, else null. */
+  payNote: { screen: string; paper: string } | null
 }
 
 const isZeroBuffer = (figure: Projected): boolean =>
@@ -628,6 +663,13 @@ export function requestBranches(
     originalDates: checkText(without, true),
     proposedDates: checkText(withProposed, true),
     zeroLine: isZeroBuffer(zeroFigure) ? zeroText : null,
+    payNote:
+      without.planPayFrom === null
+        ? null
+        : {
+            screen: countedPayScreenNote(without.planPayFrom),
+            paper: countedPayPaperNote(without.planPayFrom, true),
+          },
   }
 }
 
@@ -661,6 +703,9 @@ function requestsSection(facts: Facts): SheetSection {
     } else {
       blocks.push(paragraph(timingRequestWords.weekKept))
     }
+  }
+  if (session.timingRequests.length > 0 && facts.planPayFrom !== null) {
+    blocks.push(paragraph(countedPayPaperNote(facts.planPayFrom)))
   }
   if (session.timingRequests.length > 0) blocks.push(paragraph(timingRequestWords.weekClosing))
   return section('requests', timingRequestWords.weekHeading, blocks)
@@ -718,6 +763,7 @@ export type WeekSheetFigures = {
   endLabel: string
   end: MoneyText
   firstShort: string
+  payNote: string | null
 }
 
 export function weekSheetFigures(session: Session): WeekSheetFigures | null {
@@ -728,5 +774,6 @@ export function weekSheetFigures(session: Session): WeekSheetFigures | null {
     endLabel: endLabel(facts),
     end: formatMoney(facts.result.endBalance, facts.labelOf),
     firstShort: firstShortText(facts),
+    payNote: facts.planPayFrom === null ? null : countedPayPaperNote(facts.planPayFrom),
   }
 }

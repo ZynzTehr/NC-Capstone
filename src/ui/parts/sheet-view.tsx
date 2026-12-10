@@ -13,7 +13,7 @@ import {
   type SheetSection,
 } from '../../packages/sheets/index'
 import { grow } from '../motion/play'
-import { footerRoom, footerText } from './footer-text'
+import { footerText } from './footer-text'
 import { DaggerFigure, ProjectedAmount } from './projected-amount'
 import { QrSquare } from './qr-square'
 import styles from './sheet-view.module.css'
@@ -367,7 +367,6 @@ function SectionView(props: { section: SheetSection; filled: boolean; settled: R
 export function SheetView(props: { sheet: SheetModel }): ReactElement {
   const { sheet } = props
   const { footer } = sheet
-  const room = footerRoom(footer)
   // A part that is ticked on after the sheet is on the page grows into place on the paper (ticket 62, stage 3); the parts a sheet
   // arrives with do not, and taking one off is at once. The sheet's text and print are as they were.
   const settled = useRef(false)
@@ -403,13 +402,14 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
         </tbody>
         <tfoot className={styles.wrapperFoot}>
           <tr>
-            <td aria-hidden="true" className={`${styles.spacerBottom} ${styles[room]}`} />
+            <td className={styles.footerCell}>
+              <div data-sheet-footer="" className={styles.footer}>
+                {footerText(footer)}
+              </div>
+            </td>
           </tr>
         </tfoot>
       </table>
-      <div data-sheet-footer="" className={styles.footer}>
-        {footerText(footer)}
-      </div>
     </div>
   )
 }
