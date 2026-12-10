@@ -220,7 +220,12 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           const headers = await request.allHeaders()
           if (headers['referer'] !== undefined) add('request-referer', url)
           if (headers['cookie'] !== undefined) add('request-cookie', url)
-          for (const value of Object.values(headers)) scanSeeds('a request header', value)
+          // The one header skipped: WebKit's own random id for a media request, which the page does not set and cannot fill; its hex
+          // digits can spell a numeric seed by chance (2026-12-09, '…6F1B8C412770' and seed 412.77). Every other header is read (G52).
+          for (const [name, value] of Object.entries(headers)) {
+            if (name.toLowerCase() === 'x-playback-session-id') continue
+            scanSeeds('a request header', value)
+          }
         })
       })
 
