@@ -374,6 +374,19 @@ test.describe('review fixes: every code can fail', () => {
     expect(has(found, 'request-cookie')).toBe(true)
   })
 
+  test("G52 the browser's own random media playback id is not read for seeds, and every other header still is (owner, 2026-12-09)", async ({
+    page,
+    guard,
+  }) => {
+    // WebKit sends a random X-Playback-Session-Id with each media request; on 2026-12-09 one held the digits 41277 (seed 412.77).
+    await page.setExtraHTTPHeaders({ 'x-playback-session-id': '20ADC756-2143-4B87-AD36-6F1B8C412770' })
+    await page.goto('/')
+    expect(has(await guard.problems(), 'seed')).toBe(false)
+    await page.setExtraHTTPHeaders({ 'x-other-id': '20ADC756-2143-4B87-AD36-6F1B8C412770' })
+    await page.goto('/')
+    expect(has(await guard.problems(), 'seed')).toBe(true)
+  })
+
   test('G32 request-method and request-body', async ({ page, guard }) => {
     await changeDocument(page, permissive)
     await page.goto('/')
