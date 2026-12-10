@@ -4,22 +4,23 @@ import { describe, expect, test } from 'vite-plus/test'
 import { windowFraction } from './landing-acts'
 import {
   actTwoClipAt,
-  ACT_TWO_CLIP_AT,
   coverPoint,
   DOOR_SCALE,
   DOOR_ZOOM,
-  DOORS_IN,
   filmAt,
   GROWTH_AT,
-  objectPositionX,
-  OPEN_PUSH,
+  RELEASE_PER_SECOND,
   ROOM_IN,
   SECOND_ACT_AT,
+  shownProgress,
   smooth,
   THIRD_ACT_AT,
-  WALK,
-  WALK_SCALE,
+  WALK_AT,
+  WALK_END,
+  WALK_RESET_BELOW,
+  WALK_SECONDS,
   WORDS_HOLD_TO,
+  type Walk,
 } from './landing-film'
 
 const STEPS = 2000
@@ -52,12 +53,12 @@ describe('the film', () => {
     }
   })
 
-  test('LF3 the stage is never empty: no stretch without words is longer than 3 percent of the track, except the walk to the library doors, which has no words and is all picture and at most a tenth of the track', () => {
+  test('LF3 the stage is never empty: no stretch without words is longer than 3 percent of the track, except the film’s last stretch to the room, which has no words and is all picture and at most a fifth of the track', () => {
     // Before the walk begins (act 2's words go at WORDS_HOLD_TO) the words are always there but for the short joins.
     expect(longestQuiet(0, WORDS_HOLD_TO)).toBeLessThanOrEqual(0.03)
-    // The walk (the move toward the doors, the doors opening on the room) is the one stretch the words give way for, and it ends
-    // before the window grows.
-    expect(longestQuiet(WORDS_HOLD_TO, GROWTH_AT)).toBeLessThanOrEqual(0.1)
+    // The camera's last stretch (up to the doors, the doors opening on the room, 9.5 of the film's 13.67 seconds) is the one stretch
+    // the words give way for, and it ends before the window grows. The film fills it, one take.
+    expect(longestQuiet(WORDS_HOLD_TO, GROWTH_AT)).toBeLessThanOrEqual(0.2)
     // A stretch without words always has a picture: the old one is going or the new one is coming, and the join is short.
     for (const p of grid) {
       const film = filmAt(p, false)
@@ -71,7 +72,7 @@ describe('the film', () => {
       expect(filmAt(0, narrow).words).toEqual([1, 0, 0])
       expect(filmAt(0.17, narrow).words).toEqual([1, 0, 0])
       expect(filmAt(SECOND_ACT_AT, narrow).words).toEqual([0, 1, 0])
-      expect(filmAt(0.5, narrow).words).toEqual([0, 1, 0])
+      expect(filmAt(WORDS_HOLD_TO, narrow).words).toEqual([0, 1, 0])
       expect(filmAt(THIRD_ACT_AT, narrow).words).toEqual([0, 0, 1])
       expect(filmAt(0.83, narrow).words).toEqual([0, 0, 1])
     }
@@ -109,30 +110,36 @@ describe('the film', () => {
     expect(filmAt(GROWTH_AT, false).late).toBe(true)
     expect(filmAt(1, true).late).toBe(true)
     expect(filmAt(THIRD_ACT_AT, false).window.shown).toBe(1)
-    expect(filmAt(0.5, false).window.shown).toBe(0)
+    expect(filmAt(WALK_END, false).window.shown).toBe(0)
   })
 
   test('LF8 the light never reaches full strength, so no frame is pure white, and every number stays between 0 and 1', () => {
     for (const p of grid) {
       const film = filmAt(p, false)
       expect(film.light).toBeLessThanOrEqual(0.85 + 1e-9)
-      for (const value of [film.light, film.warmth, film.push, film.leaves, ...film.words, ...film.art, ...film.foot]) {
+      for (const value of [
+        film.light,
+        film.warmth,
+        film.push,
+        film.leaves,
+        film.bloom,
+        ...film.words,
+        ...film.art,
+        ...film.foot,
+      ]) {
         expect(value).toBeGreaterThanOrEqual(0)
         expect(value).toBeLessThanOrEqual(1)
       }
     }
   })
 
-  test('LF9 the reading room comes in over the daylight doors only after the doors are whole, and stays to the end of act 2', () => {
+  test('LF9 with no film the room comes in over the sidewalk by the scroll alone, and is whole by the film’s end and stays to the end of act 2', () => {
     expect(filmAt(0.2, false).leaves).toBe(0)
     expect(filmAt(SECOND_ACT_AT, false).leaves).toBe(0)
-    expect(filmAt(0.5, false).leaves).toBe(0)
+    expect(filmAt(WALK_AT, false).leaves).toBe(0)
     expect(filmAt(ROOM_IN[1], false).leaves).toBe(1)
+    expect(ROOM_IN[1]).toBe(WALK_END)
     expect(filmAt(0.9, false).leaves).toBe(1)
-    for (const p of grid) {
-      const film = filmAt(p, false)
-      if (film.leaves > 0) expect(film.doors, `p ${p}`).toBe(1)
-    }
   })
 
   test('LF11 the brand chip stays whole until the window grows and is gone before the app’s own name shows', () => {
@@ -199,21 +206,21 @@ describe('the film', () => {
     // It speeds up (a step toward the light, then faster): the second half of the zoom covers more than the first.
     const middle = filmAt((DOOR_ZOOM[0] + DOOR_ZOOM[1]) / 2, false).scale.door
     expect(middle - 1).toBeLessThan((DOOR_SCALE - 1) / 2)
-    // The door's picture has gone before the zoom ends, and the suburb is whole after it: the two cross inside the zoom.
-    expect(filmAt(DOOR_ZOOM[1], false).art[0]).toBe(0)
-    expect(filmAt(DOOR_ZOOM[1] + 0.01, false).art[1]).toBe(1)
+    // The sidewalk is whole under the light before the door's picture goes, and the door's picture is gone just after the zoom.
+    expect(filmAt(DOOR_ZOOM[1] - 0.015, false).art[1]).toBe(1)
+    expect(filmAt(DOOR_ZOOM[1] + 0.01, false).art[0]).toBe(0)
     expect(filmAt(DOOR_ZOOM[0], false).art[0]).toBe(1)
   })
 
-  test('LF16 the warm light grows to fill the screen as the door is crossed, without ever being pure white, and settles on the suburb', () => {
+  test('LF16 the warm light grows to fill the screen as the door is crossed, without ever being pure white, and settles on the sidewalk', () => {
     const start = filmAt(0, false)
     const peak = filmAt(DOOR_ZOOM[1] - 0.015, false)
     expect(peak.light).toBeGreaterThanOrEqual(0.8)
     expect(peak.light).toBeLessThanOrEqual(0.85 + 1e-9)
     expect(peak.warmth).toBeGreaterThanOrEqual(0.95)
     expect(start.light).toBeLessThan(0.2)
-    // Once the suburb is whole the light is a little sun, not a flood.
-    expect(filmAt(SECOND_ACT_AT + 0.03, false).light).toBeLessThanOrEqual(0.2)
+    // Once the sidewalk is whole the light is a little sun, not a flood.
+    expect(filmAt(WALK_AT, false).light).toBeLessThanOrEqual(0.2)
     // Up to the crossing the light only grows.
     let last = 0
     for (const p of grid) {
@@ -222,57 +229,6 @@ describe('the film', () => {
       expect(light, `p ${p}`).toBeGreaterThanOrEqual(last - 1e-12)
       last = light
     }
-  })
-
-  test('LF17 act 2 shows the suburban library, then its doors, then the reading room, in that order and one after the other', () => {
-    // The suburb alone while its words are up.
-    for (const p of [SECOND_ACT_AT + 0.02, 0.4, 0.45, WORDS_HOLD_TO]) {
-      const film = filmAt(p, false)
-      expect(film.doors, `p ${p}`).toBe(0)
-      expect(film.leaves, `p ${p}`).toBe(0)
-      expect(film.art[1], `p ${p}`).toBe(1)
-    }
-    // The words stay whole until the walk begins.
-    expect(filmAt(WORDS_HOLD_TO, false).words).toEqual([0, 1, 0])
-    // The doors come in only once the move toward them has nearly arrived.
-    for (const p of grid) {
-      const film = filmAt(p, false)
-      if (film.doors > 0) expect(film.scale.base, `p ${p}`).toBeGreaterThanOrEqual(0.9 * WALK_SCALE)
-    }
-    expect(filmAt(DOORS_IN[0], false).doors).toBe(0)
-    expect(filmAt(DOORS_IN[1], false).doors).toBe(1)
-    expect(filmAt(ROOM_IN[0], false).leaves).toBe(0)
-    expect(ROOM_IN[0]).toBeGreaterThanOrEqual(DOORS_IN[1])
-  })
-
-  test('LF18 the move toward the closed doors grows, brings the doors to the middle, and never goes back', () => {
-    for (const narrow of [false, true]) {
-      expect(filmAt(WALK[0], narrow).scale.base).toBe(1)
-      expect(filmAt(WALK[0], narrow).centre).toBe(0)
-      expect(filmAt(WALK[1], narrow).scale.base).toBeCloseTo(WALK_SCALE, 10)
-      expect(filmAt(WALK[1], narrow).centre).toBe(1)
-      let scale = 1
-      let centre = 0
-      for (const p of grid) {
-        const film = filmAt(p, narrow)
-        expect(film.scale.base, `p ${p}`).toBeGreaterThanOrEqual(scale - 1e-12)
-        expect(film.centre, `p ${p}`).toBeGreaterThanOrEqual(centre - 1e-12)
-        scale = film.scale.base
-        centre = film.centre
-      }
-    }
-    // The doors push in slowly as they open, and the room settles after them: both only grow, from 1.
-    expect(filmAt(DOORS_IN[0], false).scale.doors).toBe(1)
-    expect(filmAt(ROOM_IN[1], false).scale.doors).toBeCloseTo(1 + OPEN_PUSH, 10)
-    expect(filmAt(ROOM_IN[0], false).scale.room).toBe(1)
-  })
-
-  test('LF19 the light of the doors opening is a warm flood that peaks between the doors and the room, and hands over to act 3', () => {
-    const peak = filmAt((DOORS_IN[1] + ROOM_IN[1]) / 2, false)
-    expect(peak.light).toBeGreaterThanOrEqual(0.75)
-    expect(peak.warmth).toBeGreaterThanOrEqual(0.95)
-    // The flood is over before the window comes in, so act 3's own light takes over from a settled room.
-    expect(filmAt(ROOM_IN[1] + 0.03, false).light).toBeLessThan(peak.light)
   })
 
   test('LF20 coverPoint is where a point of a picture lies once it fills a box as `object-fit: cover` draws it', () => {
@@ -291,30 +247,22 @@ describe('the film', () => {
     expect(right.x).toBeLessThan(centred.x)
   })
 
-  test('LF21 the light is at the doorway through the walk into it, then at the library doors, then at the window, and its shares make 1', () => {
-    expect(filmAt(0, false).spot).toEqual([1, 0, 0])
-    expect(filmAt(DOOR_ZOOM[1] - 0.015, false).spot).toEqual([1, 0, 0])
-    const doors = filmAt(DOORS_IN[1], false).spot
-    expect(doors[1]).toBe(1)
-    expect(filmAt(THIRD_ACT_AT + 0.02, false).spot).toEqual([0, 0, 1])
+  test('LF21 the light is at the doorway through the walk into it and at the window once act 3 comes in, and its shares make 1', () => {
+    expect(filmAt(0, false).spot).toEqual([1, 0])
+    expect(filmAt(WALK_END, false).spot).toEqual([1, 0])
+    expect(filmAt(THIRD_ACT_AT + 0.02, false).spot).toEqual([0, 1])
     for (const p of grid) {
-      const [a, b, c] = filmAt(p, false).spot
-      expect(a + b + c, `p ${p}`).toBeCloseTo(1, 10)
-      expect(Math.min(a, b, c), `p ${p}`).toBeGreaterThanOrEqual(0)
+      const [a, b] = filmAt(p, false).spot
+      expect(a + b, `p ${p}`).toBeCloseTo(1, 10)
+      expect(Math.min(a, b), `p ${p}`).toBeGreaterThanOrEqual(0)
     }
   })
 
-  test('LF22 the light spreads to fill the screen at the end of the walk into it and again at the doors opening, and is a point at rest', () => {
+  test('LF22 the light spreads to fill the screen at the end of the walk into it, and is a point at rest', () => {
     expect(filmAt(0, false).bloom).toBe(0)
     expect(filmAt(DOOR_ZOOM[1] - 0.015, false).bloom).toBe(1)
-    expect(filmAt(0.45, false).bloom).toBe(0)
-    expect(filmAt((DOORS_IN[1] + ROOM_IN[1]) / 2, false).bloom).toBeGreaterThanOrEqual(0.9)
+    expect(filmAt(WALK_AT, false).bloom).toBe(0)
     expect(filmAt(THIRD_ACT_AT + 0.05, false).bloom).toBe(0)
-    for (const p of grid) {
-      const { bloom } = filmAt(p, false)
-      expect(bloom).toBeGreaterThanOrEqual(0)
-      expect(bloom).toBeLessThanOrEqual(1)
-    }
   })
 
   test('LF23 the tint over the open door lets go as the light grows, but never all the way, so no frame is pure white', () => {
@@ -329,7 +277,7 @@ describe('the film', () => {
 
   test('LF10 the act that is more than half in is the one the "Stills only" press keeps in view', () => {
     expect(filmAt(0, false).act).toBe(0)
-    expect(filmAt(0.5, false).act).toBe(1)
+    expect(filmAt(WALK_AT + 0.05, false).act).toBe(1)
     expect(filmAt(0.8, false).act).toBe(2)
   })
 
@@ -355,25 +303,147 @@ describe('the film', () => {
     }
   })
 
-  test('LF25 the cut of a picture is read from the object position the stylesheet gives it, so the film and the stylesheet cannot part', () => {
-    expect(objectPositionX('78% 50%')).toBe(0.78)
-    expect(objectPositionX(' 78%')).toBe(0.78)
-    expect(objectPositionX('50% 50%')).toBe(0.5)
-    expect(objectPositionX('0% 100%')).toBe(0)
-    expect(objectPositionX('left center')).toBe(0)
-    expect(objectPositionX('right top')).toBe(1)
-    expect(objectPositionX('center')).toBe(0.5)
-    // A value the film cannot read (a length, or nothing) is the middle, which is the default cut.
-    expect(objectPositionX('12px 3px')).toBe(0.5)
-    expect(objectPositionX('')).toBe(0.5)
+  test('LF25 the walk film is told to play from its start, to go back to its poster above it, and is left alone in the hair between', () => {
+    expect(actTwoClipAt(WALK_AT)).toBe('play')
+    expect(actTwoClipAt(0.9)).toBe('play')
+    expect(actTwoClipAt(WALK_RESET_BELOW - 0.001)).toBe('reset')
+    expect(actTwoClipAt(0)).toBe('reset')
+    for (const p of [WALK_RESET_BELOW, (WALK_RESET_BELOW + WALK_AT) / 2, WALK_AT - 0.001])
+      expect(actTwoClipAt(p), `p ${p}`).toBe('hold')
+  })
+})
+
+// The rework of 2026-12-09: act 2 is one film, a walk along the sidewalk to the library, the doors opening and the reading room.
+// These are the rows of its order, its joins and its words.
+const walk = (state: Walk['state'], fraction = 0, since = 0): Walk => ({ state, fraction, since })
+const firstWhole = (index: number): number => grid.find((p) => (filmAt(p, false).words[index] ?? 0) > 0.99) ?? 2
+const wordsAt = (seconds: number): number =>
+  filmAt(shownProgress(1, walk('playing', seconds / WALK_SECONDS)), false).words[1] ?? 0
+
+describe('the walk film', () => {
+  test('LW1 the acts and the walk lie in order: the door, the light, the sidewalk, the film, the room, the window', () => {
+    const order = [
+      0,
+      DOOR_ZOOM[0],
+      DOOR_ZOOM[1],
+      SECOND_ACT_AT,
+      WALK_AT,
+      WORDS_HOLD_TO,
+      WALK_END,
+      THIRD_ACT_AT,
+      GROWTH_AT,
+      1,
+    ]
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+    // Which act is in view follows that order, and the film lies wholly inside act 2.
+    const seen: number[] = []
+    for (const p of grid) {
+      const index = filmAt(p, false).act
+      if (seen.at(-1) !== index) seen.push(index)
+    }
+    expect(seen).toEqual([0, 1, 2])
+    expect(filmAt(WALK_AT, false).act).toBe(1)
+    expect(filmAt(WALK_END, false).act).toBe(1)
+    // The words in order: act 1, act 2, act 3, each coming in after the one before has gone.
+    expect(firstWhole(0)).toBeLessThan(firstWhole(1))
+    expect(firstWhole(1)).toBeLessThan(firstWhole(2))
   })
 
-  test('LF26 the film of act 2 starts when the daylight doors are whole, is left alone while they come in, and goes back to its poster above them', () => {
-    expect(actTwoClipAt(ACT_TWO_CLIP_AT)).toBe('play')
-    expect(actTwoClipAt(0.9)).toBe('play')
-    expect(actTwoClipAt(DOORS_IN[0] - 0.001)).toBe('reset')
-    expect(actTwoClipAt(0)).toBe('reset')
-    for (const p of [DOORS_IN[0], (DOORS_IN[0] + ACT_TWO_CLIP_AT) / 2, ACT_TWO_CLIP_AT - 0.001])
-      expect(actTwoClipAt(p), `p ${p}`).toBe('hold')
+  test('LW2 no frame between the light and the sidewalk shows neither: a picture is whole at every progress, and the light then fades off the first frame', () => {
+    for (const narrow of [false, true]) {
+      for (const p of grid) {
+        if (p < DOOR_ZOOM[0] || p > WALK_AT) continue
+        const film = filmAt(p, narrow)
+        // The sidewalk is whole before the open door goes, so at no progress is the stage between two half pictures.
+        expect(film.art[0] === 1 || film.art[1] === 1, `p ${p}: art ${film.art[0]} ${film.art[1]}`).toBe(true)
+      }
+    }
+    // The light only falls from the end of the zoom to the film's first frame, and is a faint glow when the film starts.
+    let last = 1
+    for (const p of grid) {
+      if (p < DOOR_ZOOM[1] - 0.015 || p > WALK_AT) continue
+      const { light } = filmAt(p, false)
+      expect(light, `p ${p}`).toBeLessThanOrEqual(last + 1e-12)
+      last = light
+    }
+    expect(filmAt(WALK_AT, false).light).toBeLessThanOrEqual(0.15)
+    // The sidewalk is whole, with the light at half strength or more, so the light fades off a picture that is already there.
+    const half = grid.find((p) => p >= DOOR_ZOOM[1] - 0.015 && filmAt(p, false).light < 0.5) ?? 2
+    expect(filmAt(half, false).art[1]).toBe(1)
+  })
+
+  test('LW3 the film’s first frame is what the page shows when it starts: the scroll alone says up to WALK_AT, and the film waits there', () => {
+    expect(shownProgress(0.2, walk('idle'))).toBe(0.2)
+    expect(shownProgress(WALK_AT, walk('idle'))).toBe(WALK_AT)
+    expect(shownProgress(0.9, walk('idle'))).toBe(WALK_AT)
+    expect(shownProgress(WALK_AT, walk('playing', 0))).toBe(WALK_AT)
+  })
+
+  test('LW4 while the film plays the page follows its clock, whatever the scroll does, and never runs ahead of it', () => {
+    let last = 0
+    for (let step = 0; step <= 100; step += 1) {
+      const fraction = step / 100
+      const shown = shownProgress(1, walk('playing', fraction))
+      expect(shown).toBe(shownProgress(WALK_AT, walk('playing', fraction)))
+      expect(shown).toBeGreaterThanOrEqual(last)
+      expect(shown).toBeLessThanOrEqual(WALK_END)
+      last = shown
+    }
+    expect(shownProgress(0.5, walk('playing', 1))).toBeCloseTo(WALK_END, 12)
+    expect(WALK_SECONDS).toBeGreaterThan(13)
+  })
+
+  test('LW5 the film’s last frame meets the come-in picture: when it ends the page shows the room whole, and with no film the scroll reaches the same room', () => {
+    const ended = filmAt(shownProgress(WALK_AT, walk('ended', 1, 0)), false)
+    expect(ended.art[1]).toBe(1)
+    expect(ended.leaves).toBe(1)
+    expect(ended.words).toEqual([0, 0, 0])
+    expect(ended.window.shown).toBe(0)
+    expect(filmAt(WALK_END, false).leaves).toBe(1)
+    // The room is whole at the film's end and the window is not yet there: the room is on screen alone, then the window comes.
+    expect(filmAt(WALK_END, false).art[1]).toBe(1)
+  })
+
+  test('LW6 after the film the picture catches up with a scroll that ran ahead, never faster than the release, never backwards, and stops at the scroll', () => {
+    expect(shownProgress(0.3, walk('ended', 1, 5))).toBe(WALK_END)
+    expect(shownProgress(WALK_END, walk('ended', 1, 0))).toBe(WALK_END)
+    expect(shownProgress(0.9, walk('ended', 1, 0))).toBe(WALK_END)
+    expect(shownProgress(0.9, walk('ended', 1, 1))).toBeCloseTo(WALK_END + RELEASE_PER_SECOND, 12)
+    expect(shownProgress(0.6, walk('ended', 1, 100))).toBe(0.6)
+    let last = 0
+    for (let tenth = 0; tenth <= 100; tenth += 1) {
+      const shown = shownProgress(1, walk('ended', 1, tenth / 10))
+      expect(shown).toBeGreaterThanOrEqual(last)
+      if (tenth > 0) expect(shown - last).toBeLessThanOrEqual(RELEASE_PER_SECOND / 10 + 1e-12)
+      last = shown
+    }
+    expect(last).toBe(1)
+  })
+
+  test('LW7 with no film, or a film that failed, the scroll alone says', () => {
+    for (const state of [null, 'failed'] as const) {
+      for (const p of [0, 0.2, 0.5, 0.9, 1]) expect(shownProgress(p, walk(state, 0.5, 3))).toBe(p)
+    }
+  })
+
+  test('LW8 the words are whole while the sky is open at the top left, and gone before the facade fills the top', () => {
+    for (const seconds of [0, 1, 2, 3, 4]) expect(wordsAt(seconds), `${seconds} s`).toBe(1)
+    expect(wordsAt(7)).toBe(0)
+    expect(wordsAt(13.67)).toBe(0)
+    // And never any other act's words over the film.
+    for (let step = 0; step <= 100; step += 1) {
+      const film = filmAt(shownProgress(1, walk('playing', step / 100)), false)
+      expect(film.words[0]).toBe(0)
+      expect(film.words[2]).toBe(0)
+    }
+  })
+
+  test('LW9 nothing but the film moves act 2’s picture: the sidewalk and the room are whole and unscaled from the light to the window', () => {
+    for (const p of grid) {
+      if (p < DOOR_ZOOM[1] + 0.01 || p > THIRD_ACT_AT - 0.1) continue
+      const film = filmAt(p, false)
+      expect(film.art[1], `p ${p}`).toBe(1)
+      expect(Object.keys(film.scale)).toEqual(['door'])
+    }
   })
 })

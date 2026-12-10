@@ -177,7 +177,7 @@
   }
 }
 
-/* Act 2: the words at the top left, over the open sky of the suburban library, which stands in the right half of its picture. */
+/* Act 2: the words at the top left, over the open sky of the sidewalk, with the library off to the right. */
 @media (min-width: 48em) {
   .two .text {
     align-self: start;
@@ -231,9 +231,6 @@
   isolation: isolate;
   overflow: clip;
   pointer-events: none;
-  /* How far the suburban still is cut to the right, as `object-position` has it. The picture's own element may not be on the page yet
-     when the film is measured, so the film reads this number from the picture's frame, which always is. */
-  --suburb-cut: 50%;
 }
 
 .pic {
@@ -281,8 +278,7 @@
   }
 }
 
-/* Act 2 on a phone: the picture is the whole screen, not the lower part, so the words stand on the sky at the top and the library's
-   doors are at the right of what shows. */
+/* Act 2 on a phone: the picture is the whole screen, not the lower part, so the words stand on the sky at the top. */
 @media (max-width: 47.99em) {
   .two .art {
     top: 0;
@@ -292,17 +288,20 @@
   }
 }
 
-/* The suburb is cut to its doors from the right (78 percent) on a phone and on any window that is no wider than it is tall, such as
-   a tablet held upright, where the middle cut would draw the library's doors at the very edge or past it. The film reads the number
-   from `--suburb-cut` (getComputedStyle), so it places the walk to the doors by whatever cut this gives. */
-@media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
-  .art {
-    --suburb-cut: 78%;
-  }
+/* The walk's first frame, the sidewalk, has the library off to its right edge. The film and its last frame are cut from the middle,
+   as the film is drawn, so the film's own camera is what the person sees. A still page (Still, Light, or the stacked page when the
+   film does not run) on a phone, or in any window no wider than it is tall, is cut to the right so the library's doors are in view
+   and not past the edge of the cover. */
+.sidewalk {
+  object-position: var(--sidewalk-cut, 50%) 50%;
 }
 
-.suburb {
-  object-position: var(--suburb-cut) 50%;
+@media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
+  .root[data-level='still'] .sidewalk,
+  .root[data-level='light'] .sidewalk,
+  .art[data-settled] .sidewalk {
+    --sidewalk-cut: 95%;
+  }
 }
 
 /* The window: the plaster frame of act 3 and Start inside it, lit from behind. It stands between the words and the foot, at the

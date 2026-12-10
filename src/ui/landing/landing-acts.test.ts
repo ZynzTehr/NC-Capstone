@@ -2,6 +2,7 @@
 // Unit suite landing-acts: rows LA1 to LA8 (ticket 59).
 import { describe, expect, test } from 'vite-plus/test'
 import { actAt, actProgress, windowFraction } from './landing-acts'
+import { DOOR_ZOOM, GROWTH_AT, SECOND_ACT_AT, THIRD_ACT_AT, WALK_AT, WALK_END } from './landing-film'
 
 describe('progress and the window', () => {
   test('LA1 to LA4 progress is clamped to 0 and 1', () => {
@@ -40,5 +41,17 @@ describe('progress and the window', () => {
         last = value
       }
     }
+  })
+  test('LA9 the act order: the door and its zoom are act 1, the walk film from the sidewalk to the room lies inside act 2, and the window is act 3', () => {
+    expect(actAt(DOOR_ZOOM[0]).index).toBe(0)
+    expect(actAt(DOOR_ZOOM[1] - 0.001).index).toBe(0)
+    expect(actAt(SECOND_ACT_AT).index).toBe(1)
+    expect(actAt(WALK_AT).index).toBe(1)
+    expect(actAt(WALK_END).index).toBe(1)
+    expect(actAt(THIRD_ACT_AT).index).toBe(2)
+    expect(actAt(GROWTH_AT).index).toBe(2)
+    // The film starts after act 2 has begun and ends before act 3 has, and the light is off it by the time it starts.
+    expect(SECOND_ACT_AT).toBeLessThan(WALK_AT)
+    expect(WALK_END).toBeLessThan(THIRD_ACT_AT)
   })
 })

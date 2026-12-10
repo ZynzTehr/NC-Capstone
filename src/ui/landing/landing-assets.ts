@@ -23,14 +23,12 @@ export const LANDING_FILES = {
   doorOpen540: file('door-open-540.mp4'),
   doorOpenLast2048: file('door-open-last-2048.webp'),
   doorOpenLast1024: file('door-open-last-1024.webp'),
-  suburbLibrary2048: file('suburb-library-2048.webp'),
-  suburbLibrary1024: file('suburb-library-1024.webp'),
-  libraryDoors2048: file('library-doors-2048.webp'),
-  libraryDoors1024: file('library-doors-1024.webp'),
-  libraryOpen1080: file('library-open-1080.mp4'),
-  libraryOpen540: file('library-open-540.mp4'),
-  libraryRoom2048: file('library-room-2048.webp'),
-  libraryRoom1024: file('library-room-1024.webp'),
+  libraryWalkFirst2048: file('library-walk-first-2048.webp'),
+  libraryWalkFirst1024: file('library-walk-first-1024.webp'),
+  libraryWalk1080: file('library-walk-1080.mp4'),
+  libraryWalk540: file('library-walk-540.mp4'),
+  libraryWalkLast2048: file('library-walk-last-2048.webp'),
+  libraryWalkLast1024: file('library-walk-last-1024.webp'),
   dust1080: file('dust-1080.mp4'),
   dust540: file('dust-540.mp4'),
   antonLatin: file('anton-latin.woff2'),
@@ -49,14 +47,12 @@ export const KNOWN_FILE_NAMES: readonly string[] = [
   'door-open-540.mp4',
   'door-open-last-2048.webp',
   'door-open-last-1024.webp',
-  'suburb-library-2048.webp',
-  'suburb-library-1024.webp',
-  'library-doors-2048.webp',
-  'library-doors-1024.webp',
-  'library-open-1080.mp4',
-  'library-open-540.mp4',
-  'library-room-2048.webp',
-  'library-room-1024.webp',
+  'library-walk-first-2048.webp',
+  'library-walk-first-1024.webp',
+  'library-walk-1080.mp4',
+  'library-walk-540.mp4',
+  'library-walk-last-2048.webp',
+  'library-walk-last-1024.webp',
   'dust-1080.mp4',
   'dust-540.mp4',
   'anton-latin.woff2',
@@ -68,16 +64,16 @@ export const KNOWN_FILE_NAMES: readonly string[] = [
 export type Picture = { base: FileKey; mid: FileKey | null; next: FileKey | null; clip: FileKey | null }
 
 /** The pictures of act 1 (index 0) or act 2 (index 1) at a level.
- *  - still and light: one still, at 1024. Act 1 is the door open on the light, act 2 the suburban library.
+ *  - still and light: one still, at 1024. Act 1 is the door open on the light, act 2 the sidewalk with the library off to the side.
  *  - full: act 1 is the door as it is first seen, closed, then the film of it opening, then the open door, which the film ends on
- *    and which the page then zooms through. Act 2 is the suburban library, then its doors in daylight (the move toward them is a
- *    scale of the first still), then the reading room, with a slot for a film of the doors opening that plays between those two.
- *    A phone takes the 1024 stills and the 540 films. */
+ *    and which the page then zooms through. Act 2 is the first frame of the walk film (the sidewalk), the film itself (sidewalk,
+ *    path, doors opening, reading room, one take) and its last frame (the reading room, the picture of "Come in"). A phone takes
+ *    the 1024 stills and the 540 films. */
 export function pictureFor(index: 0 | 1, level: LandingLevel, narrow: boolean): Picture {
   if (level !== 'full') {
     return index === 0
       ? { base: 'doorOpenLast1024', mid: null, next: null, clip: null }
-      : { base: 'suburbLibrary1024', mid: null, next: null, clip: null }
+      : { base: 'libraryWalkFirst1024', mid: null, next: null, clip: null }
   }
   if (index === 0) {
     return narrow
@@ -85,8 +81,8 @@ export function pictureFor(index: 0 | 1, level: LandingLevel, narrow: boolean): 
       : { base: 'doorOpenFirst2048', mid: null, next: 'doorOpenLast2048', clip: 'doorOpen1080' }
   }
   return narrow
-    ? { base: 'suburbLibrary1024', mid: 'libraryDoors1024', next: 'libraryRoom1024', clip: 'libraryOpen540' }
-    : { base: 'suburbLibrary2048', mid: 'libraryDoors2048', next: 'libraryRoom2048', clip: 'libraryOpen1080' }
+    ? { base: 'libraryWalkFirst1024', mid: null, next: 'libraryWalkLast1024', clip: 'libraryWalk540' }
+    : { base: 'libraryWalkFirst2048', mid: null, next: 'libraryWalkLast2048', clip: 'libraryWalk1080' }
 }
 
 /** The paths of the files a picture holds that are in the folder. */
