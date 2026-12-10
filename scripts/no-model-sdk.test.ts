@@ -56,8 +56,8 @@ const MODEL_SCOPES = [
 ]
 /** Ticket 01 put the Vite+ overrides in pnpm-workspace.yaml, so package.json holds none. */
 const RECORDED_OVERRIDES: unknown = undefined
-/** pnpm-workspace.yaml must hold exactly these lines: the two overrides from ticket 01 and nothing else. */
-const RECORDED_WORKSPACE = ['overrides:', '  vite@*: npm:@voidzero-dev/vite-plus-core@1.2.0', '  vitest@*: 5.0.4']
+/** pnpm-workspace.yaml must hold exactly these lines: the two overrides from ticket 01 (updated in Batch E for PS-01/PS-08) and nothing else. */
+const RECORDED_WORKSPACE = ['overrides:', '  vite@*: npm:@voidzero-dev/vite-plus-core@1.6.0', '  vitest@*: 5.1.0']
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -129,6 +129,15 @@ const withDeps = (change: (root: Record<string, unknown>) => void): unknown => {
   const copy = record(JSON.parse(JSON.stringify(pkg)))
   change(copy)
   return copy
+}
+
+function semverAtLeast(actual: string, min: [number, number, number]): boolean {
+  const parts = actual.split('.').map(Number)
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return false
+  const [maj = 0, minV = 0, pat = 0] = parts
+  if (maj !== min[0]) return maj > min[0]
+  if (minV !== min[1]) return minV > min[1]
+  return pat >= min[2]
 }
 
 describe('no-model-sdk', () => {
@@ -229,10 +238,20 @@ describe('no-model-sdk', () => {
       `${workspace}patchedDependencies:\n  react-dom: patches/react-dom.patch\n`,
       `${workspace}catalog:\n  react: 19.0.0\n`,
       `${workspace}onlyBuiltDependencies:\n  - esbuild\n`,
-      workspace.replace('5.0.4', '5.0.5'),
+      workspace.replace('5.1.0', '5.1.1'),
     ]
     for (const text of bad) expect(allowlistProblems(pkg, lock, tracked, text)).not.toEqual([])
     expect(allowlistProblems(pkg, lock, tracked, `# a comment\n${workspace}`)).toEqual([])
+  })
+  test('A11b (PS-01, PS-08) vite-plus and vitest stay at or above their patched floors', () => {
+    const rawVitePlus = record(record(pkg)['devDependencies'])['vite-plus']
+    const vitePlus = typeof rawVitePlus === 'string' ? rawVitePlus : ''
+    expect(semverAtLeast(vitePlus, [1, 5, 1])).toBe(true)
+    const vitestMatch = workspace.match(/vitest@\*:\s*(\d+\.\d+\.\d+)/)
+    expect(vitestMatch?.[1]).toBeDefined()
+    expect(semverAtLeast(vitestMatch?.[1] ?? '', [5, 0, 5])).toBe(true)
+    expect(lock).toContain(`vite-plus@${vitePlus}`)
+    expect(lock).toContain(`vitest@${vitestMatch?.[1] ?? ''}`)
   })
   test('A8b the added model scopes are problems', () => {
     for (const name of ['@openai/agents', '@modelcontextprotocol/sdk', '@mlc-ai/web-llm']) {
