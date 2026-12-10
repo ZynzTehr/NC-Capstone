@@ -1,14 +1,15 @@
 // scripts/deploy-preflight.ts
 import { buildCommitOf, hasNoindex } from './deployed-checks.ts'
 import { brandFileProblems } from './export-checks.ts'
-import { readHeaderFile } from './header-file.ts'
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY, REFERRER_POLICY } from './policy.ts'
+import { readHeaderRules } from './header-file.ts'
+import { DEMONSTRATION_LINE, EXPECTED_HEADER_RULES } from './policy.ts'
 
 export type Preflight = {
   porcelain: string // git status --porcelain
   head: string // git rev-parse --short HEAD
   siteUrl: string
   vercelProject: string
+  vercelScope: string
   documentHtml: string | null // out/index.html, or null when missing
   notFoundHtml: string | null // out/404.html
   headerFileText: string | null // out/vercel.json
@@ -25,6 +26,7 @@ export function refusals(input: Preflight): string[] {
     reasons.push('siteUrl in app.config.ts is the placeholder or is not an https origin with no path')
   }
   if (input.vercelProject === '') reasons.push('vercelProject in scripts/deploy-config.ts is empty')
+  if (input.vercelScope === '') reasons.push('vercelScope in scripts/deploy-config.ts is empty')
   if (input.documentHtml === null) reasons.push('out/index.html is missing')
   else {
     if (buildCommitOf(input.documentHtml) !== input.head) {
@@ -36,15 +38,25 @@ export function refusals(input: Preflight): string[] {
   if (input.headerFileText === null) reasons.push('out/vercel.json is missing')
   else {
     try {
-      const pairs = readHeaderFile(input.headerFileText)
-      if (pairs.find((pair) => pair.key === 'Content-Security-Policy')?.value !== CONTENT_SECURITY_POLICY) {
-        reasons.push('out/vercel.json Content-Security-Policy differs from the expected policy')
+      const rules = readHeaderRules(input.headerFileText)
+      if (rules.length !== EXPECTED_HEADER_RULES.length) {
+        reasons.push('out/vercel.json header rule count differs from the expected policy')
       }
-      if (pairs.find((pair) => pair.key === 'Referrer-Policy')?.value !== REFERRER_POLICY) {
-        reasons.push('out/vercel.json Referrer-Policy is missing or differs')
-      }
-      if (pairs.find((pair) => pair.key === 'Permissions-Policy')?.value !== PERMISSIONS_POLICY) {
-        reasons.push('out/vercel.json Permissions-Policy is missing or differs from the expected policy')
+      for (const expectedRule of EXPECTED_HEADER_RULES) {
+        const foundRule = rules.find((rule) => rule.source === expectedRule.source)
+        if (foundRule === undefined) {
+          reasons.push(`out/vercel.json lacks header rule for ${expectedRule.source}`)
+          continue
+        }
+        if (foundRule.headers.length !== expectedRule.headers.length) {
+          reasons.push(`out/vercel.json header count for ${expectedRule.source} differs from the expected policy`)
+        }
+        for (const expectedHeader of expectedRule.headers) {
+          const foundHeader = foundRule.headers.find((pair) => pair.key === expectedHeader.key)
+          if (foundHeader?.value !== expectedHeader.value) {
+            reasons.push(`out/vercel.json ${expectedHeader.key} for ${expectedRule.source} is missing or differs`)
+          }
+        }
       }
     } catch (error) {
       reasons.push(`out/vercel.json is unsupported: ${error instanceof Error ? error.message : String(error)}`)

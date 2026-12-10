@@ -149,8 +149,12 @@ describe('statusLine', () => {
       'Showing the ways to apply for Alameda County.',
     )
     expect(statusLine({ kind: 'several', zip: '96161', counties: ['ca-nevada', 'ca-placer'] }, names)).toBe(
-      'ZIP code 96161 is in more than one county. Choose your county.',
+      'That ZIP code is in more than one county. Choose your county.',
     )
-    expect(statusLine({ kind: 'unknown', zip: '90000' }, names)).toBe('ZIP code 90000 is not in the California list.')
+    expect(statusLine({ kind: 'unknown', zip: '90000' }, names)).toBe('That ZIP code is not in the California list.')
+    expect(statusLine({ kind: 'several', zip: '96161', counties: ['ca-nevada', 'ca-placer'] }, names)).not.toContain(
+      '96161',
+    )
+    expect(statusLine({ kind: 'unknown', zip: '90000' }, names)).not.toContain('90000')
   })
 })

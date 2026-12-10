@@ -380,8 +380,9 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
   const { firstLine, look, adding = null } = props
   const stage = look === 'stage'
   const rows = distinctNames(costs.map(nameOf))
-  const openRows = distinctNames(costs.filter((cost) => open.includes(cost.key)).map(() => 'Cost'))
-  let openIndex = 0
+  const openKeys = costs.filter((cost) => open.includes(cost.key)).map((cost) => cost.key)
+  const openRows = distinctNames(openKeys.map(() => 'Cost'))
+  const openBoxNames = new Map(openKeys.map((key, index) => [key, openRows[index] ?? 'Cost']))
   // Only the first open cost carries Wren's mark for "Can be paid by": the same words repeat in each open cost.
   const firstOpen = costs.find((cost) => open.includes(cost.key))?.key
   return (
@@ -393,7 +394,7 @@ export function CostsSection(props: CostsSectionProps): ReactElement {
             const rowName = rows[index] ?? nameOf(cost)
             const isOpen = open.includes(cost.key)
             const isAdding = stage && isOpen && adding === cost.key
-            const boxName = isOpen ? (openRows[openIndex++] ?? 'Cost') : 'Cost'
+            const boxName = isOpen ? (openBoxNames.get(cost.key) ?? 'Cost') : 'Cost'
             const edit = isOpen ? (
               <OpenCost
                 cost={cost}

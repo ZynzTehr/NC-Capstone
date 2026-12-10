@@ -73,6 +73,16 @@ describe('the Wren holder', () => {
     expect(state.log).toEqual([])
     expect(state.hop).toBeNull()
   })
+  test('PS-12 drop increments drops counter while keeping screen, so Wren cancels pending timers and spotlight', () => {
+    const holder = createWrenHolder()
+    holder.enter('clear')
+    expect(holder.read().drops).toBe(0)
+    holder.drop()
+    expect(holder.read().drops).toBe(1)
+    expect(holder.read().screen).toBe('clear')
+    holder.drop()
+    expect(holder.read().drops).toBe(2)
+  })
   test('HD6 a full log arms no leave prompt: only the session does', () => {
     const holder = createWrenHolder()
     for (let at = 0; at < 20; at += 1) holder.add(turn(`ssn ${at}`))

@@ -2,8 +2,15 @@
 // The foot's two dialogs, About and limits and Motion, open and close the same way (ticket 56, stage D; ticket 62). A
 // dialog's text is in the page only while it is open. Closing puts focus back on the control that opened it, whether or
 // not the browser does.
-import { useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { createContext, useContext, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+
+/** True while a top-layer modal dialog (About and limits or Motion) is open over the active screen (PS-11). */
+export const ModalOpenContext = createContext(false)
+
+export function useModalOpen(): boolean {
+  return useContext(ModalOpenContext)
+}
 
 export type ModalDialog = {
   open: boolean

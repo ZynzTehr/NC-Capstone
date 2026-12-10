@@ -97,9 +97,10 @@ test('R2 Clear my work offers to clear an unreviewed draft after the work was cl
   await expect(heading(page, 'Clear my work')).toBeVisible()
   await press(page, 'Clear my work now')
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
+  // Security audit PS-02: Clear rotates the load id so earlier history entries resolve to Start rather than reopening prior screens.
   await page.goForward()
-  await page.goForward()
-  await page.goForward()
+  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeVisible()
   await expect(amountIn(page, 'Cash')).toHaveValue('')
 })

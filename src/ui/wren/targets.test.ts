@@ -1,7 +1,9 @@
 // Unit suite targets: row TG1 of ticket 58. The browser rows TG2 to TG4 are in e2e/wren.spec.ts.
 import { describe, expect, test } from 'vite-plus/test'
 import { SCREEN_IDS } from '../shell/screen-ids'
-import { helpAttr, TARGET_LIST, targetOnScreen } from './targets'
+import { guidedTargetArrives, helpAttr, TARGET_LIST, targetOnScreen, type TargetId } from './targets'
+
+const unsafeTarget = (value: unknown): value is TargetId => typeof value === 'string'
 
 describe('the closed target list', () => {
   test('TG1 every id has a screen or every screen, and always or a state', () => {
@@ -25,5 +27,11 @@ describe('the closed target list', () => {
   })
   test('helpAttr gives the one attribute', () => {
     expect(helpAttr('start-money')).toEqual({ 'data-help': 'start-money' })
+  })
+  test('PS-17 guidedTargetArrives ignores Object.prototype keys', () => {
+    for (const key of ['__proto__', 'constructor', 'toString']) {
+      if (!unsafeTarget(key)) continue
+      expect(guidedTargetArrives(key, 1)).toBe(true)
+    }
   })
 })

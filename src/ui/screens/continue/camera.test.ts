@@ -467,6 +467,15 @@ describe('RM5 every track is stopped, whatever stops the camera', () => {
     await later()
     expect(state.texts).toEqual([])
   })
+  test('PS-11 start does not open the camera when the page is already hidden', async () => {
+    const state = rig()
+    const hiddenCam = createCamera({ ...envOf(state), isHidden: () => true })
+    await hiddenCam.start(fakeVideo().video, eventsOf(state))
+    expect(state.opens).toBe(0)
+    expect(state.loads).toBe(0)
+    expect(state.events).toEqual(['ended'])
+    expect(hiddenCam.active()).toBe(false)
+  })
 })
 
 describe('RM8 two presses give one camera and one loop', () => {

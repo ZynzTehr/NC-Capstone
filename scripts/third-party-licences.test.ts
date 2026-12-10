@@ -25,7 +25,8 @@ import {
 const committed = (): string => readFileSync(FILE_PATH, 'utf8')
 
 type Shipped = { versions: Set<string>; files: Set<string> }
-type Build = { packages: Map<string, Shipped>; assetSources: string[] }
+type BuiltChunk = { fileName: string; code: string; packages: Set<string> }
+type Build = { packages: Map<string, Shipped>; assetSources: string[]; chunks: BuiltChunk[] }
 
 /** The package folder in a module id, or null when the id is not inside node_modules. A module's id holds the package's folder after
  *  the last `/node_modules/`. */
@@ -48,6 +49,7 @@ async function shippedBuild(): Promise<Build> {
     const result = await build({ logLevel: 'silent', mode: 'production', build: { write: false } })
     const packages = new Map<string, Shipped>()
     const assetSources: string[] = []
+    const chunks: BuiltChunk[] = []
     for (const part of Array.isArray(result) ? result : [result]) {
       if (!('output' in part)) continue
       for (const output of part.output) {
@@ -57,17 +59,20 @@ async function shippedBuild(): Promise<Build> {
           }
           continue
         }
+        const chunkPackages = new Set<string>()
         for (const id of Object.keys(output.modules)) {
           const found = packageOfId(id)
           if (found === null) continue
+          chunkPackages.add(found.name)
           const entry = packages.get(found.name) ?? { versions: new Set<string>(), files: new Set<string>() }
           entry.versions.add(readPackageJson(found.dir).version)
           entry.files.add(found.file)
           packages.set(found.name, entry)
         }
+        chunks.push({ fileName: output.fileName, code: output.code, packages: chunkPackages })
       }
     }
-    return { packages, assetSources }
+    return { packages, assetSources, chunks }
   } finally {
     if (before === undefined) delete process.env['NODE_ENV']
     else process.env['NODE_ENV'] = before
@@ -301,6 +306,16 @@ describe('the licences file served with the site', () => {
     // No font file of it is in public/ (the entry is for outlines), so TL4 has nothing to hold it to.
     expect(fontFiles('public').filter((file) => /atkinson/i.test(file))).toEqual([])
   })
+
+  test('TL15 (PS-09) the built chunk that bundles gsap keeps the verbatim GreenSock license notice', async () => {
+    const { chunks } = await shippedBuild()
+    const gsapChunks = chunks.filter((chunk) => chunk.packages.has('gsap'))
+    expect(gsapChunks.length).toBeGreaterThan(0)
+    for (const chunk of gsapChunks) {
+      expect(chunk.code, chunk.fileName).toContain('@license Copyright 2008-2026, GreenSock. All rights reserved.')
+      expect(chunk.code, chunk.fileName).toContain('https://gsap.com/standard-license')
+    }
+  }, 60_000)
 
   test("TL10 About's link goes to the file, and its words pass the banned phrases", () => {
     expect(ABOUT_LICENCES_PATH).toBe('/third-party-licences.txt')

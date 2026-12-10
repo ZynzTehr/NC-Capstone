@@ -86,10 +86,13 @@ describe('B34 history, location and navigation outside the shell', () => {
     expect(result.output).toContain("'window.history' is restricted")
     expect(result.output).toContain("'window.location' is restricted")
   })
-  test('the same text in the shell is not caught by B34', () => {
-    const result = lint('src/ui/shell/zz-planted.ts', text)
-    expect(result.output).not.toContain("Unexpected use of 'history'")
-    expect(result.output).not.toContain("Unexpected use of 'location'")
+  test('the same text in another shell file is now caught by B34 (PS-05), while real history.ts passes', () => {
+    const planted = lint('src/ui/shell/zz-planted.ts', text)
+    expect(planted.status).not.toBe(0)
+    expect(planted.output).toContain("Unexpected use of 'history'")
+    expect(planted.output).toContain("Unexpected use of 'location'")
+    const real = spawnSync('vp', ['lint', 'src/ui/shell/history.ts'], { encoding: 'utf8' })
+    expect(real.status, `${real.stdout}${real.stderr}`).toBe(0)
   })
 })
 
@@ -113,19 +116,55 @@ describe('review fixes: other script extensions and aliased holders', () => {
     expect(result.status).not.toBe(0)
     expect(result.output).toContain("Unexpected use of 'window'")
   })
-  test('B window.print() is allowed under src/ui, window.localStorage is not', () => {
-    const allowed = lint(PLANTED, 'window.print()\nprint()\n')
-    expect(allowed.output).not.toContain('restricted')
+  test('B window is now restricted in generic src/ui files (PS-05), while real print files pass', () => {
+    const generic = lint(PLANTED, 'window.print()\n')
+    expect(generic.status).not.toBe(0)
+    expect(generic.output).toContain("Unexpected use of 'window'")
     const banned = lint(PLANTED, 'window.localStorage\n')
     expect(banned.output).toContain("'window.localStorage' is restricted")
+    for (const file of ['src/ui/screens/week-sheet/week-sheet.tsx', 'src/ui/screens/preview/preview.tsx']) {
+      const real = spawnSync('vp', ['lint', file], { encoding: 'utf8' })
+      expect(real.status, `${file}: ${real.stdout}${real.stderr}`).toBe(0)
+    }
   })
   test('E a local variable named top is not the global', () => {
     const result = lint(PLANTED, 'const top = [1, 2, 3]\nexport const first = top[0]\n')
     expect(result.output).not.toContain('restricted')
   })
-  test('the shell may still use window', () => {
-    const result = lint('src/ui/shell/zz-planted.ts', "window.addEventListener('popstate', () => undefined)\n")
-    expect(result.output).not.toContain("Unexpected use of 'window'")
+  test('PS-05 arbitrary shell files cannot use window or other holders, while real listener files pass', () => {
+    for (const holder of ['window', 'self', 'globalThis', 'top', 'parent', 'frames']) {
+      const result = lint('src/ui/shell/zz-planted.ts', `const w = ${holder}\nexport { w }\n`)
+      expect(result.status, holder).not.toBe(0)
+      expect(result.output, holder).toContain(`Unexpected use of '${holder}'`)
+    }
+    for (const file of ['src/ui/shell/history.ts', 'src/ui/shell/leave-rules.ts', 'src/ui/shell/lock-on-print.ts']) {
+      const real = spawnSync('vp', ['lint', file], { encoding: 'utf8' })
+      expect(real.status, `${file}: ${real.stdout}${real.stderr}`).toBe(0)
+    }
+  })
+  test('PS-05 newly banned globals and document properties fail lint, while landing.tsx may use FontFace', () => {
+    for (const [name, code] of [
+      ['opener', 'export const o = opener\n'],
+      ['open', "open('/x')\n"],
+      ['postMessage', "postMessage('x', '*')\n"],
+      ['MessageChannel', 'export const c = new MessageChannel()\n'],
+      ['Audio', "export const a = new Audio('/x')\n"],
+      ['FontFace', "export const f = new FontFace('a', 'url(/x)')\n"],
+      ['DOMParser', 'export const d = new DOMParser()\n'],
+      ['Function', "export const fn = Function('return 1')\n"],
+      ['ReportingObserver', 'export const r = ReportingObserver\n'],
+    ] as const) {
+      const result = lint(PLANTED, code)
+      expect(result.status, name).not.toBe(0)
+      expect(result.output, name).toContain(`Unexpected use of '${name}'`)
+    }
+    for (const prop of ['cookie', 'defaultView', 'write', 'writeln']) {
+      const result = lint(PLANTED, `export const v = document.${prop}\n`)
+      expect(result.status, prop).not.toBe(0)
+      expect(result.output, prop).toContain(`'document.${prop}' is restricted`)
+    }
+    const landing = spawnSync('vp', ['lint', 'src/ui/landing/landing.tsx'], { encoding: 'utf8' })
+    expect(landing.status, `${landing.stdout}${landing.stderr}`).toBe(0)
   })
 })
 

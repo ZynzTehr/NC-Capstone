@@ -56,6 +56,8 @@ export function seedFormsIn(text: string): string[] {
 }
 
 const STATE_KEYS = ['app', 'screen', 'load']
+const LOAD_ID_PATTERN = /^[0-9a-f]{16}$/
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function stateProblem(state: unknown): string | null {
   if (state === null) return null
@@ -68,7 +70,7 @@ function stateProblem(state: unknown): string | null {
   if (Reflect.get(state, 'app') !== true) return 'history.state.app is not true'
   if (typeof screen !== 'string' || !/^[a-z][a-z-]{0,39}$/.test(screen))
     return 'history.state.screen has the wrong form'
-  if (typeof load !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(load)) return 'history.state.load has the wrong form'
+  if (typeof load !== 'string' || !LOAD_ID_PATTERN.test(load)) return 'history.state.load has the wrong form'
   return null
 }
 
@@ -133,8 +135,15 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
   autoCheck: [true, { option: true }],
   extraPaths: [[], { option: true }],
   guard: [
-    async ({ context, page, baseURL, autoCheck, extraPaths }, use, testInfo) => {
+    async ({ context, page, baseURL, autoCheck, extraPaths, browserName }, use, testInfo) => {
       const siteOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin
+      const isSiteOrigin = (url: string): boolean => {
+        try {
+          return new URL(url).origin === siteOrigin
+        } catch {
+          return false
+        }
+      }
       const outFiles = new Set<string>()
       filesUnder('out', '/', outFiles)
       const seen = new Set<string>()
@@ -220,10 +229,16 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           const headers = await request.allHeaders()
           if (headers['referer'] !== undefined) add('request-referer', url)
           if (headers['cookie'] !== undefined) add('request-cookie', url)
-          // The one header skipped: WebKit's own random id for a media request, which the page does not set and cannot fill; its hex
-          // digits can spell a numeric seed by chance (2026-12-09, '…6F1B8C412770' and seed 412.77). Every other header is read (G52).
+          // The one header skipped (PS-06): WebKit's own random UUID on a /landing/*.mp4 media request only, which the page does
+          // not set and cannot fill; its hex digits can spell a numeric seed by chance (2026-12-09, '…6F1B8C412770' and 412.77).
+          const isWebkitFilm =
+            browserName === 'webkit' &&
+            parsed !== null &&
+            sameOrigin &&
+            parsed.pathname.startsWith('/landing/') &&
+            parsed.pathname.endsWith('.mp4')
           for (const [name, value] of Object.entries(headers)) {
-            if (name.toLowerCase() === 'x-playback-session-id') continue
+            if (isWebkitFilm && name.toLowerCase() === 'x-playback-session-id' && UUID_PATTERN.test(value)) continue
             scanSeeds('a request header', value)
           }
         })
@@ -275,17 +290,32 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
             listedPath = false
           }
           const listed404 = listedPath && message.text().startsWith('Failed to load resource')
-          if (!listed404 && (message.type() === 'error' || message.type() === 'warning')) {
+          // Fail on every console type (log, info, debug, warn, error, etc.) except listed404 (PS-06).
+          if (!listed404) {
             add('console', `${message.type()}: ${message.text()}`)
           }
           scanSeeds('a console message', message.text())
+          const args = message.args()
+          if (args.length > 0) {
+            track('console-args', async () => {
+              for (const arg of args) {
+                let text = ''
+                try {
+                  text = JSON.stringify(await arg.jsonValue()) ?? ''
+                } catch {
+                  text = ''
+                }
+                if (text !== '') scanSeeds('a console argument', text)
+              }
+            })
+          }
         })
         target.on('pageerror', (error) => add('page-error', error.message))
         target.on('framenavigated', (frame) => {
           if (frame.parentFrame() !== null) return
           const url = frame.url()
           // A window the app opened to another host is aborted and sits on an error page. Only its own host matters.
-          if (target === page || url.startsWith(siteOrigin)) addressProblem(add, url)
+          if (target === page || isSiteOrigin(url)) addressProblem(add, url)
         })
       }
       watch(page)
@@ -311,7 +341,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
               if (bad !== null) add('history-state', bad)
               if (first === 'first' && typeof state === 'object' && state !== null) {
                 const written: unknown = Reflect.get(state, 'load')
-                if (typeof written === 'string') ownLoadIds.add(written)
+                if (typeof written === 'string' && LOAD_ID_PATTERN.test(written)) ownLoadIds.add(written)
               }
               scanSeeds('a history.state write', stateTextForSeeds(detail, ownLoadIds))
             }
@@ -360,7 +390,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
         if (cookies.length > 0) addNow('storage-cookie', `${cookies.length} cookie(s) in the context`)
         if (context.serviceWorkers().length > 0) addNow('storage-service-worker', 'a worker is running')
         for (const target of context.pages()) {
-          if (!target.url().startsWith(siteOrigin)) continue
+          if (!isSiteOrigin(target.url())) continue
           const state = await readPage(target)
           if (state === null) {
             addNow('page-read', 'the page could not be read, so its storage was not checked')

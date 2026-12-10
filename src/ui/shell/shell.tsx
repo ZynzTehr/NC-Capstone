@@ -6,8 +6,8 @@ import { ErrorScreen } from './error-screen'
 import { Frame } from './frame'
 import { useLeaveRules } from './leave-rules'
 import { LandingGate, useLandingOpen } from './landing-gate'
-import { goBack, makeLoadId, onEntry, pushEntry, replaceWithStart, writeFirstEntry } from './history'
-import { MemoryProvider, useMemory, useMergeSubject, type Subject } from './memory'
+import { goBack, makeLoadId, onEntry, pushEntry, replaceEntry, replaceWithStart } from './history'
+import { MemoryProvider, useDropCount, useMemory, useMergeSubject, type Subject } from './memory'
 import { resolveEntry } from './resolve-entry'
 import { screens, type ScreenId } from './screens'
 import { SessionProvider } from './session-store'
@@ -80,11 +80,24 @@ function stepTo(current: View, screen: ScreenId): View {
 function ShellBody(): ReactElement {
   const memory = useMemory()
   const mergeSubject = useMergeSubject()
-  const [loadId] = useState(makeLoadId)
+  const dropCount = useDropCount()
+  const lastDrop = useRef(dropCount)
+  const [loadId, setLoadId] = useState(makeLoadId)
   const [view, setView] = useState<View>({ screen: 'start', serial: 0 })
+  const currentScreen = useRef<ScreenId>(view.screen)
 
   useEffect(() => {
-    writeFirstEntry(loadId)
+    currentScreen.current = view.screen
+  }, [view.screen])
+
+  useEffect(() => {
+    if (dropCount === lastDrop.current) return
+    lastDrop.current = dropCount
+    setLoadId(makeLoadId())
+  }, [dropCount])
+
+  useEffect(() => {
+    replaceEntry(currentScreen.current, loadId)
   }, [loadId])
 
   useEffect(

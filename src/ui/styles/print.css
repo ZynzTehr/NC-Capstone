@@ -68,9 +68,9 @@
     font-size: 12pt;
   }
 
-  /* R3: everything that is not the sheet. */
+  /* R3: everything that is not the sheet. Important so module rules imported after this file cannot put a hidden control back on paper. */
   .screen-only {
-    display: none;
+    display: none !important;
   }
 
   .print-only {

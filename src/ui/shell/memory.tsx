@@ -76,6 +76,8 @@ type Holder = {
   update: UpdateDraftHolder
   guided: GuidedHolder
   wren: WrenHolder
+  draftHeld: boolean
+  dropCount: number
   drop: () => void
 }
 
@@ -101,29 +103,49 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
     },
     [subject, latest],
   )
-  // The draft changes with each keystroke, so it is held beside the memory and not in it. It is never a prop
-  // or a state of the memory, and a read of it does not draw anything again.
-  const [entry] = useState(createEntryHolder)
-  const [request] = useState(createRequestHolder)
-  const [continueDraft] = useState(createContinueHolder)
-  const [update] = useState(createUpdateHolder)
-  const [guided] = useState(createGuidedHolder)
-  const [wren] = useState(createWrenHolder)
-  // An accepted Clear my work, a hidden document and a restored page also forget the credit route the subject names, so a Back or
-  // Forward step cannot reopen it (ticket 57, row CE8).
+  // The draft changes with each keystroke, so it is held beside the memory and not in it. Only transitions between empty
+  // and held notify React so the foot's Clear my work stays in step without redrawing on every keystroke (PS-03).
+  const [draftHeld, setDraftHeld] = useState(false)
+  const [dropCount, setDropCount] = useState(0)
+  const [holders] = useState<WorkHolders>(() => {
+    const sync = (): void =>
+      setDraftHeld(
+        entry.read() !== null || request.holds() || continueDraft.holds() || update.holds() || guided.holds(),
+      )
+    const entry = createEntryHolder(sync)
+    const request = createRequestHolder(sync)
+    const continueDraft = createContinueHolder(sync)
+    const update = createUpdateHolder(sync)
+    const guided = createGuidedHolder(sync)
+    const wren = createWrenHolder()
+    return { entry, request, continueDraft, update, guided, wren }
+  })
+  // An accepted Clear my work, a hidden document and a restored page forget the entire subject (sheet, place, county,
+  // costId, credit, day, editCost) and bump dropCount so earlier Back/Forward entries resolve to Start (PS-02, CE8).
   const drop = useCallback(() => {
-    dropWork({ entry, request, continueDraft, update, guided, wren })
-    setSubject((current) => (current.credit === null ? current : { ...current, credit: null }))
-  }, [entry, request, continueDraft, update, guided, wren])
+    dropWork(holders)
+    setSubject(emptySubject)
+    setDropCount((count) => count + 1)
+  }, [holders])
   const holder = useMemo(
-    () => ({ memory, merge, entry, request, continueDraft, update, guided, wren, drop }),
-    [memory, merge, entry, request, continueDraft, update, guided, wren, drop],
+    () => ({ memory, merge, ...holders, draftHeld, dropCount, drop }),
+    [memory, merge, holders, draftHeld, dropCount, drop],
   )
   return <HolderContext value={holder}>{props.children}</HolderContext>
 }
 
 export function useMemory(): Memory {
   return useHolder().memory
+}
+
+/** True while any draft holder (Enter, Request, Continue, Update, Guided) holds unsaved typing. */
+export function useDraftHeld(): boolean {
+  return useHolder().draftHeld
+}
+
+/** Incremented on every accepted Clear or leave drop, so the shell can rotate loadId. */
+export function useDropCount(): number {
+  return useHolder().dropCount
 }
 
 /** For the shell's `navigate` alone: the subject changes only through it. */

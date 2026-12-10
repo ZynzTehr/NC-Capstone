@@ -32,7 +32,7 @@ export function targetFor(entry: Entry, screen: WrenScreen): TargetId | null {
   const { target } = entry
   if (target === null) return null
   if (typeof target === 'string') return targetOnScreen(target, screen) ? target : null
-  return target[screen] ?? null
+  return Object.hasOwn(target, screen) ? (target[screen] ?? null) : null
 }
 
 /** The screens an entry points at something on, in the order the entry lists them. */
@@ -66,7 +66,7 @@ const OWN: Partial<Record<WrenScreen, readonly string[]>> = {
 
 /** The four questions a screen suggests: its own, filled from the "any" entries when it has fewer than four. */
 export function suggestedFor(screen: WrenScreen): string[] {
-  const chosen = [...(OWN[screen] ?? [])]
+  const chosen = Object.hasOwn(OWN, screen) ? [...(OWN[screen] ?? [])] : []
   for (const id of FILL) if (chosen.length < 4 && !chosen.includes(id)) chosen.push(id)
   return chosen
 }

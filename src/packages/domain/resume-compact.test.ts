@@ -2,11 +2,31 @@
 // two base-32 digits (0-9A-V) of its number on the list, with nothing between them. Expected values are literals or are
 // worked out by the formula written in the test, never by the function under test.
 import { describe, expect, test } from 'vite-plus/test'
-import { compactOf, decodeResume, encodeResume, resumeWordNumber, wordsOfCompact } from './resume-code'
+import {
+  compactOf,
+  decodeResume,
+  encodeResume,
+  MAX_RESUME_LINES,
+  resumeWordNumber,
+  WORDS_PER_LINE,
+  wordsOfCompact,
+} from './resume-code'
 import { danaExampleSession, reneeExampleSession } from './fixtures'
-import { toReturnValues } from './return-values'
+import { toReturnValues, type ReturnValues } from './return-values'
 import { RESUME_WORDS } from './resume-words'
 import type { ExampleId, Session } from './types'
+
+const toBits = (words: readonly string[]): number[] => {
+  const data: number[] = []
+  for (let i = 0; i < words.length; i += 6) {
+    const chunk = words.slice(i, i + 6)
+    for (const word of chunk.slice(0, -1)) {
+      const n = resumeWordNumber(word) ?? 0
+      for (let b = 9; b >= 0; b -= 1) data.push((n >> b) & 1)
+    }
+  }
+  return data
+}
 
 const wordsOf = (session: Session, fictional: ExampleId | null): string[] => {
   const values = toReturnValues(session)
@@ -105,5 +125,63 @@ describe('RQ1 the square text', () => {
   test('a long text is cut by nothing: a hundred words read back', () => {
     const many = Array.from({ length: 100 }, (_, at) => RESUME_WORDS[(at * 37) % 1024] ?? '')
     expect(wordsOfCompact(compactOf(many))).toEqual(many)
+  })
+
+  test('PS-14 wordsOfCompact rejects text longer than the maximum code length', () => {
+    const maxChars = MAX_RESUME_LINES * WORDS_PER_LINE * 2
+    expect(wordsOfCompact('00'.repeat(maxChars / 2))).toHaveLength(maxChars / 2)
+    expect(wordsOfCompact('00'.repeat(maxChars / 2 + 1))).toBeNull()
+    expect(wordsOfCompact('0'.repeat(100_000))).toBeNull()
+  })
+
+  test('PS-14 decodeResume rejects a crafted monthly schedule with dayOfMonth 0', () => {
+    const base = toReturnValues(reneeExampleSession)
+    if (base === null) throw new Error('no renee')
+    const make = (dayOfMonth: number): ReturnValues => ({
+      ...base,
+      planStart: '2026-02-20',
+      countedOn: '2026-02-20',
+      costs: [
+        {
+          line: 9,
+          label: 'Food',
+          amount: { kind: 'known', cents: 100 },
+          schedule: { kind: 'monthly', first: '2026-02-28', dayOfMonth },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'everyday',
+          issuer: 'notApplicable',
+        },
+      ],
+    })
+    const enc31 = encodeResume(make(31), null)
+    const enc30 = encodeResume(make(30), null)
+    expect(enc31.ok && enc30.ok).toBe(true)
+    if (!enc31.ok || !enc30.ok) return
+    const s31 = toBits(enc31.words)
+    const s30 = toBits(enc30.words)
+    const lsb = s31.findIndex((bit, at) => bit !== s30[at])
+    expect(lsb).toBeGreaterThan(10)
+    const s0 = [...s31]
+    for (let b = lsb - 4; b <= lsb; b += 1) s0[b] = 0
+    const dataWords: number[] = []
+    for (let at = 0; at < s0.length; at += 10) {
+      let value = 0
+      for (let b = 0; b < 10; b += 1) value = (value << 1) | (s0[at + b] ?? 0)
+      dataWords.push(value)
+    }
+    const weights = [3, 5, 7, 9, 11]
+    const total = dataWords.length
+    const crafted: string[] = []
+    for (let line = 1, at = 0; at < total; line += 1, at += 5) {
+      const own = dataWords.slice(at, at + 5)
+      let sum = 9 * line + (line >= 2 ? 13 * total : 0)
+      own.forEach((n, idx) => {
+        sum += (weights[idx] ?? 0) * n
+      })
+      for (const n of own) crafted.push(RESUME_WORDS[n] ?? '')
+      crafted.push(RESUME_WORDS[sum & 1023] ?? '')
+    }
+    expect(decodeResume(crafted).ok).toBe(false)
   })
 })

@@ -52,4 +52,21 @@ describe('treeState counts ignored files the build would copy', () => {
     expect(treeState(dir)).toContain('public/a.txt')
     rmSync(dir, { recursive: true, force: true })
   })
+  test('PS-07 root .env* files and ignored 404.html / vercel.json dirty treeState, while .env.example stays clean', () => {
+    for (const file of ['.env', '.env.local', '.env.production', '404.html']) {
+      const dir = repo()
+      writeFileSync(join(dir, '.gitignore'), 'zz-planted.*\n.env\n.env.*\n404.html\nout/\n')
+      execFileSync('git', ['add', '.gitignore'], { cwd: dir })
+      execFileSync('git', ['commit', '-q', '-m', 'ignore'], { cwd: dir })
+      writeFileSync(join(dir, file), 'VITE_SECRET=1\n')
+      expect(treeState(dir), file).toContain(file)
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const cleanDir = repo()
+    writeFileSync(join(cleanDir, '.env.example'), 'EXAMPLE=1\n')
+    execFileSync('git', ['add', '-f', '.env.example'], { cwd: cleanDir })
+    execFileSync('git', ['commit', '-q', '-m', 'example'], { cwd: cleanDir })
+    expect(treeState(cleanDir)).toBe('')
+    rmSync(cleanDir, { recursive: true, force: true })
+  })
 })

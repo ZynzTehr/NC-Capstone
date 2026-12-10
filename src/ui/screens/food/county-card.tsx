@@ -160,7 +160,7 @@ export function CountyCard(props: {
           </h2>
           {shown === null ? null : <p className={styles.agency}>{shown.agency}</p>}
         </div>
-        {chip === null ? null : <p className={styles.chip}>{chip}</p>}
+        {chip === null ? null : <p className={`${styles.chip} screen-only`}>{chip}</p>}
       </div>
       <div className={styles.cardBody}>
         {'warning' in county && county.warning !== null ? <p className={styles.warning}>{county.warning}</p> : null}

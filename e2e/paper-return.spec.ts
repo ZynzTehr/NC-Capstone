@@ -782,7 +782,11 @@ test('F1 typed values survive Back to start and return, and nothing was stored',
   await amountIn(page, 'Line 4: Cash').fill('32')
   await addCost(page, entryCounter(), { label: 'Food', amount: '6', day: 'Day 3, Thu Dec 3', permitted: 'Cash only' })
   await press(page, 'Back to start')
-  await expect(page.getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
+  // Security audit PS-03: an unsaved draft shows Clear my work in the foot, while no session has been stored (no Calendar tab).
+  await expect(page.getByRole('button', { name: 'Clear my work' })).toHaveCount(1)
+  await expect(
+    page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Calendar', exact: true }),
+  ).toHaveCount(0)
   await openContinue(page)
   await expect(LINE1(page)).toHaveValue('2026-12-01')
   await expect(amountIn(page, 'Line 4: Cash')).toHaveValue('32')

@@ -16,8 +16,8 @@ import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
 import { DEMONSTRATION_LINE } from './demonstration-line'
 import { useLandingOpen } from './landing-gate'
-import { useModalDialog } from './modal-dialog'
-import { useEntryDraft, useMemory, type Memory, type Subject } from './memory'
+import { ModalOpenContext, useModalDialog } from './modal-dialog'
+import { useDraftHeld, useEntryDraft, useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
 import { screens, type ScreenId } from './screens'
 import { currentTab, tabTarget, visibleTabs } from './tabs'
@@ -48,10 +48,10 @@ const footActions: FootAction[] = [
 const SAVED_LINE = 'Nothing is saved. Reloading clears it.'
 
 /** An action is shown when its screen can show what the action would put in memory. */
-function shown(action: FootAction, memory: Memory, screen: ScreenId): boolean {
+function shown(action: FootAction, memory: Memory, screen: ScreenId, draftHeld: boolean): boolean {
   if (action.notOn?.includes(screen) === true) return false
   const def = screens[action.to]
-  if (action.needsWork === true && isEmptySession(memory.session)) return false
+  if (action.needsWork === true && isEmptySession(memory.session) && !draftHeld) return false
   return def !== undefined && def.canShow({ ...memory, subject: { ...memory.subject, ...action.subject } })
 }
 
@@ -87,10 +87,11 @@ function Tabs(): ReactElement {
  *  The error screen leaves out the tabs and the foot's links, and keeps the single column. */
 export function Frame(props: { children: ReactNode; error?: true }): ReactElement {
   const memory = useMemory()
+  const draftHeld = useDraftHeld()
   const navigate = useNavigate()
   const screen = useScreen()
   const error = props.error === true
-  const actions = error ? [] : footActions.filter((action) => shown(action, memory, screen))
+  const actions = error ? [] : footActions.filter((action) => shown(action, memory, screen, draftHeld))
   // About and limits and Motion are dialogs over the screen the person is on, from every screen and the error screen.
   // Closing one puts focus back on the control that opened it, whether or not the browser does.
   const about = useModalDialog()
@@ -119,7 +120,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const mainRegion = (
     <main className={def?.wide === true ? undefined : styles.measure}>
       {def?.eyebrow === true ? null : <Eyebrow />}
-      {props.children}
+      <ModalOpenContext value={about.open || motion.open}>{props.children}</ModalOpenContext>
     </main>
   )
   return (

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { siteUrl } from '../app.config.ts'
 import { refusals } from './deploy-preflight.ts'
-import { vercelProject } from './deploy-config.ts'
+import { deployArgs, vercelProject, vercelScope } from './deploy-config.ts'
 import { outHash } from './out-hash.ts'
 import { treeState } from './tree-state.ts'
 
@@ -33,6 +33,7 @@ const reasons = refusals({
   head,
   siteUrl,
   vercelProject,
+  vercelScope,
   documentHtml: readOrNull('out/index.html'),
   notFoundHtml: readOrNull('out/404.html'),
   headerFileText: readOrNull('out/vercel.json'),
@@ -58,13 +59,9 @@ try {
 
 let deployment = ''
 try {
-  deployment = execFileSync(
-    'vercel',
-    ['deploy', './out', '--prod', '--yes', '--project', vercelProject, '--create-if-missing'],
-    {
-      encoding: 'utf8',
-    },
-  ).trim()
+  deployment = execFileSync('vercel', deployArgs(vercelProject, vercelScope), {
+    encoding: 'utf8',
+  }).trim()
 } catch (error) {
   const output =
     error instanceof Error && 'stdout' in error

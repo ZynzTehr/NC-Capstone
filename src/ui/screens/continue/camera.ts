@@ -8,6 +8,7 @@
 // the canvas is cleared and set to 0 by 0 when the camera stops. The text of a square goes to one callback, which says whether it
 // is a code of this site; nothing here stores, shows, logs or sends it. Every track of the stream is stopped when a code is read,
 // when the person stops the camera, when the page is hidden, when a track ends by itself and when the screen is left.
+import { onPageHide } from '../../shell/leave-rules'
 
 /** The most frames read in a second. */
 export const FRAMES_PER_SECOND = 8
@@ -44,6 +45,8 @@ export type CameraEnv = {
   every: (milliseconds: number, run: () => void) => () => void
   /** Calls `run` when the page is hidden, until the returned function is called. */
   whenHidden: (run: () => void) => () => void
+  /** True when the page is already hidden before opening the camera (PS-11). */
+  isHidden?: () => boolean
 }
 
 export type Camera = {
@@ -146,6 +149,10 @@ export function createCamera(env: CameraEnv): Camera {
 
   const start = async (video: HTMLVideoElement, events: CameraEvents): Promise<void> => {
     if (phase !== 'idle') return
+    if (env.isHidden?.() === true) {
+      events.onEnded()
+      return
+    }
     phase = 'opening'
     const mine = ++generation
     // A browser that has media devices but cannot open them can throw here, at once: that is the same as having none.
@@ -264,31 +271,39 @@ export function pageCamera(): Camera {
       navigator.mediaDevices === undefined
         ? null
         : navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }),
-    loadReader: () =>
-      chooseReader({
+    loadReader: () => {
+      let detectorInstance: BarcodeDetector | null = null
+      return chooseReader({
         detector:
           typeof BarcodeDetector === 'undefined'
             ? null
             : {
                 formats: () => BarcodeDetector.getSupportedFormats(),
                 read: async (frame) => {
-                  const found = await new BarcodeDetector({ formats: ['qr_code'] }).detect(frame.canvas)
+                  detectorInstance ??= new BarcodeDetector({ formats: ['qr_code'] })
+                  const found = await detectorInstance.detect(frame.canvas)
                   return found[0]?.rawValue ?? null
                 },
               },
         importJsqr: async () => (await import('jsqr')).default,
-      }),
+      })
+    },
     makeCanvas: () => document.createElement('canvas'),
     every: (milliseconds, run) => {
       const id = setInterval(run, milliseconds)
       return () => clearInterval(id)
     },
+    isHidden: () => document.hidden,
     whenHidden: (run) => {
       const listener = (): void => {
         if (document.hidden) run()
       }
       document.addEventListener('visibilitychange', listener)
-      return () => document.removeEventListener('visibilitychange', listener)
+      const unPageHide = onPageHide(run)
+      return () => {
+        document.removeEventListener('visibilitychange', listener)
+        unPageHide()
+      }
     },
   })
 }

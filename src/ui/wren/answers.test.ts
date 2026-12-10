@@ -9,6 +9,7 @@ import { guardFor } from './match'
 import { targetOnScreen, type WrenScreen } from './targets'
 
 const SCREENS: readonly WrenScreen[] = [...SCREEN_IDS, 'about']
+const unsafeKey = (value: unknown): value is WrenScreen => typeof value === 'string'
 
 /** Every sentence an entry shows: its chip, its lines and its spotlight line. */
 const shown = (entry: Entry): string[] => [
@@ -219,5 +220,14 @@ describe('the words of the answers', () => {
   })
   test('OG8 no chip holds a word the guard answers, so a chip is never refused', () => {
     for (const entry of ENTRIES) expect(guardFor(entry.chip), entry.id).toBeNull()
+  })
+  test('PS-17 suggestedFor and targetFor ignore Object.prototype keys', () => {
+    const w13 = entryById('W13')
+    expect(w13).toBeDefined()
+    for (const key of ['__proto__', 'constructor', 'toString']) {
+      if (!unsafeKey(key)) continue
+      expect(suggestedFor(key)).toEqual(['W02', 'W03', 'W05', 'W01'])
+      expect(w13 && targetFor(w13, key)).toBeNull()
+    }
   })
 })

@@ -743,3 +743,25 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
   const listed: unknown = Reflect.get(Object(written), 'requests')
   expect(Reflect.get(Object(written), 'requestCount')).toBe(Array.isArray(listed) ? listed.length : -1)
 })
+
+test.describe('the opening page in privacy-audit and audit:live (PS-06)', () => {
+  test.use({ landing: true, reducedMotion: 'no-preference' })
+
+  test('L1 the opening page loads cleanly under the privacy guard with zero off-origin requests, then enters Start', async ({
+    page,
+    guard,
+    baseURL,
+  }) => {
+    const audit = await watchAudit(page)
+    const siteOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin
+    await page.goto('/')
+    await expect(page.locator('[data-landing-open]')).toBeVisible()
+    await expect(page.locator('[data-act="1"]')).toBeVisible()
+    await expect(page.locator('[data-landing-chrome] button').first()).toBeVisible()
+    expect(audit.attempts).toEqual([])
+    expect(audit.requests.filter((req) => new URL(req.url).origin !== siteOrigin)).toEqual([])
+    await page.locator('[data-landing-chrome] button').first().click()
+    await expect(heading(page, START_HEADING)).toBeVisible()
+    expect(await guard.problems()).toEqual([])
+  })
+})

@@ -13,15 +13,19 @@ export type UpdateDraftHolder = {
   holds: () => boolean
 }
 
-export function createUpdateHolder(): UpdateDraftHolder {
+export function createUpdateHolder(onChange?: () => void): UpdateDraftHolder {
   let slot: UpdateDraftSlot | null = null
   return {
     read: () => slot,
     write: (next) => {
+      const had = slot !== null
       slot = next
+      if (!had) onChange?.()
     },
     drop: () => {
+      if (slot === null) return
       slot = null
+      onChange?.()
     },
     holds: () => slot !== null,
   }

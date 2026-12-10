@@ -15,7 +15,9 @@
 // Every weight is odd, so a change to any single word of a line changes the sum by an odd weight times a non-zero
 // difference, which is never 0 mod 1024. Line 1 has no term for D because D is inside word 1 and a second change from the
 // same word could cancel the first. Neighbouring weights differ by 2, so a swap of two neighbouring data words is missed only
-// when the two differ by exactly 512, and a swap of a line's last data word with its check word about 1 time in 256. Only a
+// when the two differ by exactly 512 (1 time in 1,023 for distinct pairs). Swapping a line's last data word with its check
+// word slips at 7/1,023 (~1 time in 146) on a 4-word last line, and 11 exact (D, k) geometries give Line 1 and Line k the
+// same check offset (when 9*(k - 1) + 13*D == 0 mod 1024). A stronger check belongs to a future code version 2. Only a
 // change to one word is guaranteed to be caught, and nothing on a screen or on paper should claim more than that. One
 // string still does and waits for a ruling: R38 (code-words.ts) says that one word of the line is different.
 import { assertNever } from './assert-never'
@@ -557,6 +559,7 @@ function readSchedule(r: Reader, c: Ctx): ReturnSchedule {
   const start = readDay(r, c)
   const last = r.flag() ? readDay(r, c) : undefined
   const dayOfMonth = r.flag() ? (r.flag() ? r.read(5) : dayOfMonthOf(start)) : undefined
+  if (dayOfMonth === 0) throw new Unreadable()
   return {
     kind: 'monthly',
     first: start,
@@ -1010,7 +1013,7 @@ export function compactOf(words: readonly string[]): string {
  *  Nothing is trimmed or lower-cased: text from a square is read exactly, and a text that is anything else is not a code of this
  *  site. The words still have to pass `decodeResume`, which holds the checks. */
 export function wordsOfCompact(text: string): string[] | null {
-  if (text === '' || text.length % 2 !== 0) return null
+  if (text === '' || text.length % 2 !== 0 || text.length > MAX_RESUME_LINES * WORDS_PER_LINE * 2) return null
   const words: string[] = []
   for (let at = 0; at < text.length; at += 2) {
     const high = COMPACT_DIGITS.indexOf(text.charAt(at))

@@ -109,9 +109,9 @@ export function statusLine(shown: Shown, nameOf: (id: string) => string): string
     case 'card':
       return statusOne.replaceAll('{name}', nameOf(shown.county))
     case 'several':
-      return statusSeveral.replaceAll('{zip}', shown.zip)
+      return statusSeveral
     case 'unknown':
-      return statusUnknown.replaceAll('{zip}', shown.zip)
+      return statusUnknown
     default:
       return ''
   }

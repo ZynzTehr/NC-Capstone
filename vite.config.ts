@@ -1,6 +1,6 @@
 // vite.config.ts
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
@@ -71,31 +71,76 @@ const BANNED_GLOBALS = [
   'showOpenFilePicker',
   'showDirectoryPicker',
   'eval',
+  'Function',
   'console',
+  'opener',
+  'open',
+  'postMessage',
+  'MessageChannel',
+  'Audio',
+  'FontFace',
+  'DOMParser',
+  'ReportingObserver',
 ]
-/** Group 3: the address and history. Allowed in src/ui/shell/, which the scan then holds to rows B35 to B37. */
+/** Group 3: the address and history. Lifted only in src/ui/shell/history.ts (PS-05), which the scan holds to B35–B37. */
 const ADDRESS_GLOBALS = ['history', 'location', 'navigation']
-/** Every script extension, so a file type the scan does not know is still linted. */
-const SCRIPT_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/**/*.${ext}`)
-const UI_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/**/*.${ext}`)
-const SHELL_FILES = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/ui/shell/**/*.${ext}`)
+/** Every script extension under src/ plus app.config.ts (PS-05), so no shipped code file escapes lint. */
+const SCRIPT_FILES = [
+  'app.config.ts',
+  ...['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `src/**/*.${ext}`),
+]
+/** The five files that legitimately use `window` (for print() or window event listeners; PS-05). */
+const WINDOW_LIFTED_FILES = [
+  'src/ui/shell/history.ts',
+  'src/ui/shell/leave-rules.ts',
+  'src/ui/shell/lock-on-print.ts',
+  'src/ui/screens/week-sheet/week-sheet.tsx',
+  'src/ui/screens/preview/preview.tsx',
+]
+const HISTORY_LIFTED_FILES = ['src/ui/shell/history.ts']
+const FONT_FACE_LIFTED_FILES = ['src/ui/landing/landing.tsx']
 /** The files that may use the global navigator: the keys of the allowed-files table in scripts/source-bans.ts (ticket 60, stage D,
  *  the camera; ticket 62, stage 2, the signals that choose how much moves; the owner's word of 2026-12-08 for both). The lint rule
  *  cannot tell navigator.mediaDevices from navigator.clipboard, so row B17 of that scan holds each file to its own properties:
  *  the table names them, and anything else fails there. */
 const NAVIGATOR_LIFTED_FILES = Object.keys(NAVIGATOR_FILES)
-/** The objects that hold every global. Banned outside the shell, so a banned name cannot be reached through an alias. */
+/** The objects that hold every global. Every holder except `window` in the five named files stays banned everywhere under src/. */
 const HOLDER_GLOBALS = ['window', 'self', 'globalThis', 'top', 'parent', 'frames']
-const HOLDERS = ['window', 'globalThis', 'self', 'document']
+const HOLDERS = ['window', 'globalThis', 'self', 'top', 'parent', 'frames', 'opener', 'document']
 
 function bannedProperties(names: string[]) {
-  return HOLDERS.flatMap((object) => names.map((property) => ({ object, property })))
+  return [
+    ...HOLDERS.flatMap((object) => names.map((property) => ({ object, property }))),
+    { object: 'document', property: 'cookie' },
+    { object: 'document', property: 'defaultView' },
+    { object: 'document', property: 'write' },
+    { object: 'document', property: 'writeln' },
+  ]
+}
+
+/** Keeps GSAP's verbatim license header on any built chunk that bundles gsap, without adding bytes to the first load (PS-09). */
+function gsapLicenceBanner(): Plugin {
+  const source = readFileSync('node_modules/gsap/gsap-core.js', 'utf8')
+  const match = /\/\*![\s\S]*?\*\//.exec(source)
+  if (match === null) throw new Error('gsapLicenceBanner: GreenSock license header not found in gsap-core.js')
+  const banner = `${match[0]}\n`
+  return {
+    name: 'gsap-licence-banner',
+    generateBundle(_options, bundle) {
+      for (const item of Object.values(bundle)) {
+        if (item.type !== 'chunk') continue
+        const hasGsap = Object.keys(item.modules).some((id) => id.includes('/node_modules/gsap/'))
+        if (hasGsap && !item.code.startsWith(banner)) item.code = banner + item.code
+      }
+    },
+  }
 }
 
 export default defineConfig({
   base: '/',
+  envDir: false,
   define: { LANDING_FILE_NAMES: JSON.stringify(landingFiles()) },
-  plugins: [tailwindcss(), react(), documentValues()],
+  plugins: [tailwindcss(), react(), documentValues(), gsapLicenceBanner()],
   build: {
     outDir: 'out',
     emptyOutDir: true,
@@ -134,18 +179,13 @@ export default defineConfig({
         files: SCRIPT_FILES,
         rules: {
           'no-restricted-globals': ['error', ...BANNED_GLOBALS, ...ADDRESS_GLOBALS, ...HOLDER_GLOBALS],
-          'no-restricted-properties': [
-            'error',
-            ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),
-            { object: 'window', property: 'open' },
-            { object: 'globalThis', property: 'open' },
-            { object: 'self', property: 'open' },
-          ],
+          'no-restricted-properties': ['error', ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS])],
         },
       },
       {
-        // src/ui/ may call window.print(). Every other use of window is held by the scan, and its properties by the rules above.
-        files: UI_FILES,
+        // Only the five files that call window.print() or attach window listeners may name `window` (PS-05).
+        // Every other holder (self, globalThis, top, parent, frames) stays banned everywhere.
+        files: WINDOW_LIFTED_FILES,
         rules: {
           'no-restricted-globals': [
             'error',
@@ -153,18 +193,25 @@ export default defineConfig({
             ...ADDRESS_GLOBALS,
             ...HOLDER_GLOBALS.filter((holder) => holder !== 'window'),
           ],
-          'no-restricted-properties': [
+          'no-restricted-properties': ['error', ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS])],
+        },
+      },
+      {
+        // Only src/ui/landing/landing.tsx may construct FontFace for the local Anton poster font (PS-05).
+        files: FONT_FACE_LIFTED_FILES,
+        rules: {
+          'no-restricted-globals': [
             'error',
-            ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),
-            { object: 'window', property: 'open' },
-            { object: 'globalThis', property: 'open' },
-            { object: 'self', property: 'open' },
+            ...BANNED_GLOBALS.filter((banned) => banned !== 'FontFace'),
+            ...ADDRESS_GLOBALS,
+            ...HOLDER_GLOBALS,
           ],
+          'no-restricted-properties': ['error', ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS])],
         },
       },
       {
         // The files of the table may use the global navigator and nothing else that is banned: every other name, every address
-        // global and every holder (window.navigator included) stays restricted. Applied after the two overrides above, so it wins
+        // global and every holder (window.navigator included) stays restricted. Applied after the overrides above, so it wins
         // for these files only.
         files: NAVIGATOR_LIFTED_FILES,
         rules: {
@@ -172,15 +219,9 @@ export default defineConfig({
             'error',
             ...BANNED_GLOBALS.filter((banned) => banned !== 'navigator'),
             ...ADDRESS_GLOBALS,
-            ...HOLDER_GLOBALS.filter((holder) => holder !== 'window'),
+            ...HOLDER_GLOBALS,
           ],
-          'no-restricted-properties': [
-            'error',
-            ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS]),
-            { object: 'window', property: 'open' },
-            { object: 'globalThis', property: 'open' },
-            { object: 'self', property: 'open' },
-          ],
+          'no-restricted-properties': ['error', ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS])],
         },
       },
       {
@@ -197,16 +238,16 @@ export default defineConfig({
         },
       },
       {
-        files: SHELL_FILES,
+        // Only src/ui/shell/history.ts may use history, location and window (PS-05). navigation and all other holders stay banned.
+        files: HISTORY_LIFTED_FILES,
         rules: {
-          'no-restricted-globals': ['error', ...BANNED_GLOBALS],
-          'no-restricted-properties': [
+          'no-restricted-globals': [
             'error',
-            ...bannedProperties(BANNED_GLOBALS),
-            { object: 'window', property: 'open' },
-            { object: 'globalThis', property: 'open' },
-            { object: 'self', property: 'open' },
+            ...BANNED_GLOBALS,
+            'navigation',
+            ...HOLDER_GLOBALS.filter((holder) => holder !== 'window'),
           ],
+          'no-restricted-properties': ['error', ...bannedProperties([...BANNED_GLOBALS, 'navigation'])],
         },
       },
     ],

@@ -13,16 +13,20 @@ export type RequestDraftHolder = {
   drop: () => void
 }
 
-export function createRequestHolder(): RequestDraftHolder {
+export function createRequestHolder(onChange?: () => void): RequestDraftHolder {
   const slots = new Map<CostId, RequestDraftSlot>()
   return {
     read: (costId) => slots.get(costId) ?? null,
     write: (costId, slot) => {
+      const had = slots.size > 0
       slots.set(costId, slot)
+      if (!had) onChange?.()
     },
     holds: () => slots.size > 0,
     drop: () => {
+      if (slots.size === 0) return
       slots.clear()
+      onChange?.()
     },
   }
 }

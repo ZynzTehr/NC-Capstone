@@ -1,5 +1,5 @@
 // scripts/check-export.ts
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import {
@@ -16,11 +16,15 @@ import {
 
 const OUT = 'out'
 
-function listFiles(dir: string): string[] {
+function listFiles(dir: string, symlinks: string[]): string[] {
   const files: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) files.push(...listFiles(path))
+    if (entry.isSymbolicLink()) {
+      symlinks.push(path)
+      continue
+    }
+    if (entry.isDirectory()) files.push(...listFiles(path, symlinks))
     else files.push(path)
   }
   return files
@@ -38,7 +42,9 @@ if (!existsSync(indexPath)) {
   process.exit(1)
 }
 
-const files = listFiles(OUT)
+const symlinks: string[] = []
+const files = listFiles(OUT, symlinks)
+for (const link of symlinks) problems.push(`${link}: symlink in the export`)
 for (const file of files) {
   if (file.endsWith('.html')) problems.push(...inlineProblems(file, readFileSync(file, 'utf8')))
   if (file.endsWith('.css')) problems.push(...cssProblems(file, readFileSync(file, 'utf8')))
@@ -89,7 +95,7 @@ problems.push(
 )
 
 problems.push(...brandFileProblems(files.map((path) => ({ path }))))
-problems.push(...fileProblems(files.map((path) => ({ path: path.split('\\').join('/'), bytes: statSync(path).size }))))
+problems.push(...fileProblems(files.map((path) => ({ path: path.split('\\').join('/'), bytes: lstatSync(path).size }))))
 
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem)

@@ -39,7 +39,9 @@ export function defaultRequestWording(
     rest: money(last.cents),
     later: fullDate(last.on),
   }
-  return template.replaceAll(/\{([a-z]+)\}/g, (whole, name: string) => values[name] ?? whole)
+  return template.replaceAll(/\{([a-z]+)\}/g, (whole, name: string) =>
+    Object.hasOwn(values, name) ? (values[name] ?? whole) : whole,
+  )
 }
 
 const text = (value: string): FieldRow['cell'] => ({ kind: 'text', text: value })

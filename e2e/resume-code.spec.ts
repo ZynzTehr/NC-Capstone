@@ -1368,6 +1368,80 @@ test.describe('Scan a code', () => {
     await a11y.check('continue/empty')
     await stopButton(page).click()
   })
+
+  test('PS-11: Escape stops an active camera and returns focus to Scan a code; opening About or Motion stops the camera too', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('the scanning view and both dialogs are checked by their own rows')
+    await openScanning(page, { blank: true })
+    await scanButton(page).click()
+    await expect(video(page)).toBeVisible()
+    await expect(stopButton(page)).toBeFocused()
+    expect(await trackStates(page)).toMatch(/^live(,live)*$/)
+
+    // Escape stops camera and returns focus to Scan a code.
+    await page.keyboard.press('Escape')
+    await expect(video(page)).toHaveCount(0)
+    await expect(scanButton(page)).toBeFocused()
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+
+    // Opening About stops an active camera immediately.
+    await scanButton(page).click()
+    await expect(video(page)).toBeVisible()
+    await page.getByRole('contentinfo').getByRole('button', { name: 'About and limits', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'About and limits', exact: true })).toBeVisible()
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'About and limits', exact: true })).toHaveCount(0)
+
+    // Opening Motion stops an active camera immediately.
+    await scanButton(page).click()
+    await expect(video(page)).toBeVisible()
+    await page
+      .getByRole('contentinfo')
+      .getByRole('button', { name: /^Motion:/ })
+      .click()
+    await expect(page.getByRole('dialog', { name: 'Motion', exact: true })).toBeVisible()
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+    await page.keyboard.press('Escape')
+
+    // pagehide stops an active camera immediately.
+    await scanButton(page).click()
+    await expect(video(page)).toBeVisible()
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    await expect(video(page)).toHaveCount(0)
+    expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
+  })
+
+  test('PS-14: Use a different code clears the applied session while leaving the words in the box', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('continue states are checked by RN1 and RN16')
+    await openStart(page)
+    await openContinue(page)
+    await wordBox(page).fill(DANA)
+    await press(page, 'Read my code')
+    await expect(RESULT(page)).toBeFocused()
+    await expect(
+      page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }),
+    ).toBeVisible()
+    await press(page, 'Use a different code')
+    await expect(wordBox(page)).toBeFocused()
+    await expect(wordBox(page)).toHaveValue(DANA)
+    // Applied session was cleared: Clear my work is gone from footer, and Calendar tab disappears.
+    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(
+      0,
+    )
+    await expect(
+      page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Calendar', exact: true }),
+    ).toHaveCount(0)
+    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
+    await expect(
+      page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Calendar', exact: true }),
+    ).toHaveCount(0)
+  })
 })
 
 test.describe('the privacy rows with the square', () => {
