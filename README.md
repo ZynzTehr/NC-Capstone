@@ -214,7 +214,7 @@ This is a demonstration build. What it did not verify is listed here, so that no
 - Content is checked by hand. Each record carries the date it was checked. More than 30 days after that date, the site shows a warning. For a maintained route it also shows the official source in place of the steps.
 - There is no live monitoring of any source.
 - The site reads the device's date, because it makes no request for the time. A wrong device date can make content look fresh or stale when it is not.
-- The demonstration build holds no withdrawn record. The view that replaces a withdrawn record's steps with a notice and its official sources is tested in unit tests only. No browser test reaches that state.
+- Some records are withdrawn: two credit routes, and the Siskiyou and Yuba county records, whose official pages no longer load. A withdrawn record shows a notice and its official sources in place of its steps. That view is tested in unit tests, and the credit browser test checks that withdrawn routes are left out.
 - Safari moves through links and buttons with Tab only after "Press Tab to highlight each item on a webpage" is turned on in Safari's Advanced settings. The WebKit browser tests press Option+Tab for the same reason.
 - In WebKit, three privacy-guard cases are marked as expected to fail, each with its reason in `e2e/privacy-guard.spec.ts`: G9, where WebKit refuses the storage API on a local address, G19, where WebKit sends a Referer on a scripted popup navigation, and G46, where the window closes before the request is seen.
 - A person who comes back with a printed sheet types its numbered values in again, because nothing is saved. That follows from the privacy design, and the site does not work around it.

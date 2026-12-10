@@ -10,7 +10,7 @@ export const caSierra: CountyRecord = {
   links: [
     { id: 'page', label: 'Sierra County: CalFresh page', url: 'https://www.sierracounty.ca.gov/306/Public-Assistance' },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction (the row S5 retry), not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

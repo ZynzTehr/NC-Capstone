@@ -11,7 +11,7 @@ export const caHumboldt: CountyRecord = {
     { id: 'page', label: 'Humboldt County: CalFresh page', url: 'https://humboldtgov.org/519/CalFresh' },
     { id: 'source-a', label: 'Humboldt County: page for proof', url: 'https://humboldtgov.org/332/Social-Services' },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction (the row S5 retry), not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',

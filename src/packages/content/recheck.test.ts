@@ -4,12 +4,14 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { register } from './register.ts'
 
-/** The records of Tables 1 and 1b that the reads of 2026-12-09 reached and answered: confirmed, corrected or withdrawn. */
+/** The records of Tables 1 and 1b that the reads of 2026-12-09 reached and answered: confirmed, corrected or withdrawn, with the
+ *  row S5 retry at 17:02 to 17:05 (Alpine, Humboldt, Sierra, Sutter). */
 const readOn1209 = [
   'california',
   'somewhere-else',
   ...[
     'alameda',
+    'alpine',
     'amador',
     'butte',
     'colusa',
@@ -18,6 +20,7 @@ const readOn1209 = [
     'el-dorado',
     'fresno',
     'glenn',
+    'humboldt',
     'imperial',
     'inyo',
     'kern',
@@ -37,9 +40,11 @@ const readOn1209 = [
     'santa-barbara',
     'santa-clara',
     'shasta',
+    'sierra',
     'siskiyou',
     'solano',
     'sonoma',
+    'sutter',
     'tehama',
     'trinity',
     'tulare',

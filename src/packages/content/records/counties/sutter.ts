@@ -14,7 +14,7 @@ export const caSutter: CountyRecord = {
       url: 'https://www.sutter.gov/government/county-departments/health-and-human-services/employment-and-eligibility-services-branch/calfresh-program',
     },
   ],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction (the row S5 retry), not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',
