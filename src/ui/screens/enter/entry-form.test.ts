@@ -1224,4 +1224,21 @@ describe('bank accounts (ticket 46)', () => {
     expect(accepted(flipped, first).commands.map((c) => c.type)).toEqual(['setSnapshot'])
     expect(usableOf(accepted(flipped, first).session)).toEqual({ kind: 'complete', cents: 4000 })
   })
+
+  test('Gate 3 L1-B1: clearing or moving Day 1 keeps a request-locked cost date intact so Enter can still finish', () => {
+    const start = toEntryDraft(danaAsked37Session, '2026-12-01')
+    const cleared = setDraftPlan(start, '', start.lengthDays, danaAsked37Session)
+    expect(cleared.costs.find((c) => c.id === 'c4')?.on).toEqual({ kind: 'day', date: '2026-12-05' })
+    const movedOut = setDraftPlan(cleared, '2026-12-06', start.lengthDays, danaAsked37Session)
+    expect(movedOut.costs.find((c) => c.id === 'c4')?.on).toEqual({ kind: 'day', date: '2026-12-05' })
+    const restored = setDraftPlan(movedOut, '2026-12-01', start.lengthDays, danaAsked37Session)
+    const errors = failed(restored, danaAsked37Session)
+    expect(errors.some((e) => e.field.startsWith('c:c4:'))).toBe(false)
+    // Restoring only the visible unlocked costs lets Enter submit cleanly with no error on hidden locked c4.
+    const fixedUnlocked: EntryDraft = {
+      ...restored,
+      costs: restored.costs.map((c) => (c.id === 'c4' ? c : (start.costs.find((orig) => orig.id === c.id) ?? c))),
+    }
+    expect(accepted(fixedUnlocked, danaAsked37Session).commands).toEqual([])
+  })
 })

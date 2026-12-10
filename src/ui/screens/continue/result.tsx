@@ -59,6 +59,7 @@ export function ResultView(props: {
         </Row>
         <Row label="First short day">{figures.firstShort}</Row>
       </dl>
+      {figures.payNote === null ? null : <p>{figures.payNote}</p>}
       <p>{props.prompt ?? continueWords.prompt}</p>
       {repeated.length === 0 ? null : <p>{continueWords.repeated(repeated)}</p>}
       {questions.length === 0 ? null : (

@@ -404,4 +404,30 @@ describe('the request sheet', () => {
     expect(defaultRequestWording(original, split37, raw)).toBe('Keep {constructor} and {__proto__}.')
     expect(defaultRequestWording(original, moveAll, raw)).toBe('Keep {constructor} and {__proto__}.')
   })
+  test('Gate 3 L1-B4: requestBranches and timingRequestSheet disclose counted pay and removal without day numbers', () => {
+    expect(branches(danaAsked37Session, split37).payNote).toBeNull()
+    const withPay = run(danaAsked37Session, {
+      type: 'setIncome',
+      income: {
+        amount: { kind: 'known', cents: 10000 },
+        expectedOn: { kind: 'known', date: '2026-12-10' },
+        usableOn: { kind: 'known', date: '2026-12-10' },
+        method: 'cash',
+        confirmed: 'no',
+      },
+    })
+    const found = branches(withPay, split37)
+    expect(found.payNote).toEqual({
+      screen:
+        'These figures count the pay I expect, from Thu Dec 10. If it does not come, remove it or change its day.',
+      paper:
+        'These figures count the pay I expect, from Thu Dec 10, 2026. If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.',
+    })
+    const model = sheetOf(withPay)
+    const paragraphs = section(model, 'changes').blocks.flatMap((b) => (b.kind === 'paragraph' ? [b.text] : []))
+    expect(paragraphs).toContain(found.payNote?.paper)
+    for (const text of [...allTexts(model), model.title, JSON.stringify(model.footer)]) {
+      expect(text).not.toMatch(/Day \d/)
+    }
+  })
 })

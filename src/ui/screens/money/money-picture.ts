@@ -618,8 +618,11 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       const found = payments(income, input.window.start).find((payment) =>
         counts ? payment.day === date : payment.payDay === date,
       )
-      if (found === undefined || found.payDay === null) return
-      const own = repeatOf(income) === 'once' ? null : { payDay: found.payDay, usableDay: found.usableDay }
+      if (found === undefined) return
+      const own =
+        repeatOf(income) === 'once' || found.payDay === null
+          ? null
+          : { payDay: found.payDay, usableDay: found.usableDay }
       blocks.push({ heading: headings[index] ?? null, lines: incomeLines(plan, income, input, own, found) })
       counted.push(inFigures(income, input, found).counted)
     })
@@ -694,7 +697,8 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     const { pay: _removed, ...withoutPay } = input
     const bare = forecast(withoutPay)
     const without = money(bare.endBalance)
-    headlinePayNote = `These figures count the pay I expect, from ${formatDate(firstCounted.date)}. Without that pay, ${at(planEnd)} reads ${without.figure}.`
+    const leftOut = without.lines.map((line) => ` (${line})`).join('')
+    headlinePayNote = `These figures count the pay I expect, from ${formatDate(firstCounted.date)}. Without that pay, ${at(planEnd)} reads ${without.figure}${leftOut}.`
   }
   const panels: DayPanel[] = []
   if (calendar !== null && daysList !== null) {

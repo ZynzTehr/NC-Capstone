@@ -1072,6 +1072,7 @@ for (const [row, id, spec] of [
     if (withCode !== null) {
       test.info().annotations.push({ type: 'pdf-pages-with-code', description: String(withCode.count) })
       expect(withCode.count).toBeLessThanOrEqual(7)
+      for (const text of withCode.texts) expect(text).toContain(squash('Self-prepared and user-reported'))
     }
   })
 }

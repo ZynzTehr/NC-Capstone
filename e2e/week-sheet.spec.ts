@@ -352,7 +352,10 @@ test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Da
   }
   await list(page).getByRole('checkbox', { name: RESUME_LABEL, exact: true }).uncheck()
   const without = await writePdf(page, 'artifacts/week-sheet/rz7-dana-without-code.pdf')
-  if (without !== null) expect(without).toHaveLength(PAGES_WITHOUT_CODE)
+  if (without !== null) {
+    expect(without).toHaveLength(PAGES_WITHOUT_CODE)
+    for (const text of without) expect(text).toContain(squash('Self-prepared and user-reported'))
+  }
 })
 
 test('K5 the application facts print only when chosen', async ({ page, a11y }) => {

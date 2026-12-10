@@ -33,21 +33,22 @@
   overflow-wrap: anywhere;
 }
 
-/* The wrapper table only reserves room for the fixed strip and footer on paper. On screen it is plain blocks. */
+/* The wrapper table reserves room for the strip and repeats the footer on every printed page. On screen it is plain blocks. */
 .wrapper,
 .wrapper > tbody,
 .wrapper > tbody > tr,
 .wrapper > tbody > tr > td,
 .wrapperHead,
-.wrapperFoot {
+.wrapperFoot,
+.wrapperFoot > tr,
+.footerCell {
   display: block;
   width: 100%;
   padding: 0;
   border: 0;
 }
 
-.spacerTop,
-.spacerBottom {
+.spacerTop {
   display: none;
 }
 
@@ -396,25 +397,24 @@
     margin: 0;
   }
 
-  /* R13, the default mechanism: the strip and the footer are fixed to every page. */
-  .strip,
-  .footer {
+  /* R13: the strip is fixed at the top of every page; the footer repeats via the wrapper tfoot so scrolled prints keep it. */
+  .strip {
     position: fixed;
+    top: 0;
     left: 0;
     right: 0;
     margin: 0;
     background: #fff;
-  }
-
-  .strip {
-    top: 0;
     height: 10mm;
     overflow: hidden;
   }
 
   .footer {
-    bottom: 0;
+    margin: 0;
+    padding-top: 1.5mm;
+    background: #fff;
     line-height: 1.2;
+    overflow: visible;
   }
 
   .wrapper {
@@ -426,7 +426,8 @@
     display: table-row-group;
   }
 
-  .wrapper > tbody > tr {
+  .wrapper > tbody > tr,
+  .wrapperFoot > tr {
     display: table-row;
   }
 
@@ -442,28 +443,19 @@
     display: table-footer-group;
   }
 
-  .spacerTop,
-  .spacerBottom {
+  .spacerTop {
     display: table-cell;
     padding: 0;
     border: 0;
-  }
-
-  .spacerTop {
     height: 10mm;
   }
 
-  /* Three lines of footer at 12pt and a line height of 1.2 are about 15.5mm. The spacer adds 1.5mm of air above the rule. */
-  .three {
+  .footerCell {
+    display: table-cell;
     height: 17mm;
-  }
-
-  .five {
-    height: 28mm;
-  }
-
-  .eight {
-    height: 44mm;
+    padding: 1.5mm 0 0;
+    border: 0;
+    vertical-align: bottom;
   }
 
   .heading {

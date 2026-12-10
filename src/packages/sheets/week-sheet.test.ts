@@ -1419,4 +1419,33 @@ describe('ticket 64: the week sheet with counted pay', () => {
     const rows = pairs(fieldRows(build(session), 'firstGap'))
     expect(rows).toContainEqual(['Short days before then', 'Mon Dec 7 to Wed Dec 9, Fri Dec 11 to Sat Dec 12'])
   })
+
+  test('Gate 3 L1-B4: counted-pay disclosure and removal stay on First gap, Requests and weekSheetFigures when Costs is unticked', () => {
+    const removal =
+      'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.'
+    const noCosts = build(alma, { sections: ['balances', 'firstGap'], applicationFacts: [] })
+    const firstGapText = section(noCosts, 'firstGap').blocks.flatMap((b) => (b.kind === 'paragraph' ? [b.text] : []))
+    expect(firstGapText).toContain(`These figures count the pay I expect, from Thu Dec 10. ${removal}`)
+
+    const danaWithPay = run(danaAsked37Session, {
+      type: 'setIncome',
+      income: {
+        amount: known(10000),
+        expectedOn: { kind: 'known', date: '2026-12-10' },
+        usableOn: { kind: 'known', date: '2026-12-10' },
+        method: 'cash',
+        confirmed: 'no',
+      },
+    })
+    const requestsOnly = build(danaWithPay, { sections: ['requests'], applicationFacts: [] })
+    const reqText = section(requestsOnly, 'requests').blocks.flatMap((b) => (b.kind === 'paragraph' ? [b.text] : []))
+    expect(reqText).toContain(`These figures count the pay I expect, from Thu Dec 10. ${removal}`)
+
+    expect(weekSheetFigures(alma)?.payNote).toBe(`These figures count the pay I expect, from Thu Dec 10. ${removal}`)
+    expect(weekSheetFigures(danaAgreed37Session)?.payNote).toBeNull()
+    const danaFirstGap = section(build(danaAgreed37Session), 'firstGap').blocks.flatMap((b) =>
+      b.kind === 'paragraph' ? [b.text] : [],
+    )
+    expect(danaFirstGap.join(' ')).not.toContain('Remove expected pay')
+  })
 })
