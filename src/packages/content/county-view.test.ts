@@ -11,8 +11,6 @@ const S12 = "For other ways, check the county's CalFresh page:"
 const S13 = "For other ways, find your county's office on the state's county list:"
 const S14 = "This county's own phone, mail, fax and office details are not in our checked list."
 const S15 = "This county's page does not say how to send proof. Ask the county how it takes proof."
-const S16 =
-  'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
 const staleSteps = (id: string) =>
   `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`
 const WITHDRAWN = 'This route is closed to new use on this site. The official sources are listed below.'
