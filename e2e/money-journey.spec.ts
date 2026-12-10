@@ -541,7 +541,8 @@ for (const size of SIZES) {
         await expect(page.locator('[data-sheet-footer]')).toHaveText(WEEK_FOOTER)
         await expect(page.locator('[data-sheet-strip]')).not.toContainText('FICTIONAL')
         // The boxes as the app starts them: a session with a request starts with the resume code unticked, to hold the owner's
-        // page caps of 2026-12-08. D13 is 6 pages. The count with the code ticked is recorded and not asserted (owner question).
+        // page caps of 2026-12-08 (D13 is 6 pages without the code). On 2026-12-09 the owner accepted 7 pages for D13 with the
+        // resume code ticked.
         const pdf = await pdfOf(page, `dana-week-sheet-agreed-37${suffix}.pdf`)
         if (pdf !== null) {
           recordPages(pdf, `dana-week-sheet-agreed-37${suffix}.pdf`)
@@ -555,6 +556,7 @@ for (const size of SIZES) {
         const withCode = await pdfOf(page, `dana-week-sheet-agreed-37-code${suffix}.pdf`)
         if (withCode !== null) {
           recordPages(withCode, `dana-week-sheet-agreed-37-code${suffix}.pdf`)
+          expect(withCode.count).toBeLessThanOrEqual(7)
           expectPaper(withCode, { fictional: false, versions: null })
         }
         await expectSheetFigures(page, withCode, CHECK_FULL, { square: true })
