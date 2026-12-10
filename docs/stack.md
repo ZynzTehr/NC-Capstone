@@ -121,10 +121,10 @@ The opening page (ADR 0004) has pictures, films and one font. On 2026-12-07 the 
 - The poster font Anton, one latin subset of 12,004 bytes, loaded with the `FontFace` API from the still chunk, because the export check forbids `@font-face` and `url(` in a stylesheet. Anton is under the SIL Open Font License 1.1 (copyright 2020 The Anton Project Authors). The licence text, read on 2026-12-07 from the Google Fonts repository (`ofl/anton/OFL.txt`), is kept beside this file as `docs/licences/anton-OFL.txt`.
 - No film is in the folder yet. A slot for each film is built: it appears when its file is in the folder at the next build, with no change to the code, and until then its act shows its still.
 - Encoding for the films, when they come: `ffmpeg -i source.mp4 -t 5 -an -vf scale=1920:-2 -c:v libx264 -crf 28 -preset slow -pix_fmt yuv420p -movflags +faststart NAME-1080.mp4`, and `scale=960:-2` with `-crf 30` for the 540 file. The limits are 2,500,000 and 800,000 bytes.
-- The export check holds the kinds and sizes (rows LX3 to LX7): outside `out/landing/` no image, film or font file; inside it only `.webp`, `.mp4` and `.woff2`; no file over 2,500,000 bytes; the folder at 10,000,000 or less.
+- The export check holds the kinds and sizes (rows LX3 to LX7): outside `out/landing/` no image, film or font file (brand files aside); inside it only `.webp`, `.mp4` and `.woff2`; no file over 2,500,000 bytes; the folder at 10,000,000 or less. (Superseded by the 2026-12-09 walk film limits below.)
 - Test browser: headless Chromium on a Mac prints a "GPU stall due to ReadPixels" warning at the first WebGL canvas of each browser process, on its default OpenGL backend, and the guard fails any console warning. `playwright.config.ts` starts the Chromium project with `--use-angle=metal` on macOS, which prints nothing. It changes the test browser's graphics backend and nothing the guard reads.
 
-### The opening page reworked: what is under `public/landing/` now (ticket 59, rework), 2026-12-08
+### The opening page reworked (ticket 59, rework), 2026-12-08 (superseded below)
 
 After a focus test the owner reworked the opening: the door opens instead of shutting, a walk into the light leads to a suburban library, a move toward its doors leads through warm light into the reading room. Files, all AI-made (About's credit line still holds), from the session's media log (`.scratch/first-build/team/landing-2026-12-09/LOG.md`):
 
@@ -134,6 +134,16 @@ After a focus test the owner reworked the opening: the door opens instead of shu
 - Removed, no longer used: `door-shut-1080.mp4`, `door-shut-540.mp4`, `door-shut-last` (both sizes), `door-ajar` (both sizes), and the film made for the dusk doors, `library-open-1080.mp4` and `library-open-540.mp4`. They stay in git history. A film of the daylight doors opening has not been made: when it is, it goes in under the same `library-open` names and the manifest takes it with no change to the code (it plays between the doors and the room, and the scroll alone does the cross until then).
 - Folder total 2,071,274 bytes (3,693,502 before). No limit was raised: every file is inside its limit, and the landing's own chunks are inside theirs.
 - The zoom through the open door, the move toward the closed doors and the cross through warm light are done in code (`landing-film.ts`, `landing-motion.tsx`): a scale and a shift of the stills, and the light of `light-canvas.tsx` spread across the screen.
+
+### The walk film: what is under `public/landing/` now (ticket 59, walk film), 2026-12-09
+
+On 2026-12-09 the owner replaced the second half of the opening page with one continuous walk film: the sidewalk with the library to the side, the walk up the path, the oak doors opening and the reading room. Files under `public/landing/` (all AI-made, as About states; folder total 8,975,640 bytes):
+
+- `door-open-1080.mp4` (1,083,065 bytes) and `door-open-540.mp4` (179,847 bytes), with `door-open-first` (121,826 at 2048; 35,472 at 1024) and `door-open-last` (89,758 at 2048; 29,902 at 1024).
+- `library-walk-1080.mp4` (5,637,959 bytes) and `library-walk-540.mp4` (1,274,689 bytes), with `library-walk-first` (250,790 at 2048; 88,896 at 1024) and `library-walk-last` (121,740 at 2048; 49,692 at 1024).
+- `anton-latin.woff2` (12,004 bytes), unchanged.
+- Removed: `suburb-library`, `library-doors` and `library-room` (both 2048 and 1024 stills). They stay in git history.
+- Export limits in `scripts/export-checks.ts` (raised on the owner's word of 2026-12-08): 2048 stills 260,000 bytes (was 250,000); 1024 stills 90,000 bytes (unchanged); 1080 films 6,000,000 bytes (was 2,500,000); 540 films 1,400,000 bytes (was 800,000); single file under `out/landing/` 6,000,000 bytes (was 2,500,000); folder total 10,000,000 bytes (unchanged). These replace the stage C limits above.
 
 ### The third-party licences file (ticket 60, 2026-12-08)
 

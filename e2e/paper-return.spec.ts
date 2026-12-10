@@ -1041,12 +1041,13 @@ test('L2 closed cost rows read their line numbers and a request offers its cost 
   ).toBeChecked()
 })
 
-// Row P1: the owner accepted 6 pages with the Requests box ticked and 5 with it unticked ("Accept 6 and 5 for now").
+// Row P1: the owner accepted 6 pages with the Requests box ticked and 5 with it unticked ("Accept 6 and 5 for now"),
+// and on 2026-12-09 accepted 7 pages for the with-code reprint, with the resume code ticked.
 for (const [row, id, spec] of [
   ['E1', 'e1-dana-day7', E1],
   ['E2', 'e2-dana-day7-mid', E2],
 ] as const) {
-  test(`P1 the reprint of ${row} holds at most 6 pages, and 5 with Requests and their terms unticked`, async ({
+  test(`P1 the reprint of ${row} holds at most 6 pages, 5 with Requests and their terms unticked, and 7 with the resume code ticked`, async ({
     page,
     a11y,
   }) => {
@@ -1064,11 +1065,13 @@ for (const [row, id, spec] of [
     await page.getByRole('checkbox', { name: 'Requests and their terms', exact: true }).uncheck()
     const without = await writePdf(page, `artifacts/paper-return/${id}-reprint-no-requests.pdf`)
     if (without !== null) expect(without.count).toBeLessThanOrEqual(5)
-    // The pages with the code ticked by hand are noted, not capped.
+    // Owner's word of 2026-12-09: 7 pages accepted for the with-code reprint, with the resume code ticked.
     await page.getByRole('checkbox', { name: 'Requests and their terms', exact: true }).check()
     await code.check()
     const withCode = await writePdf(page, `artifacts/paper-return/${id}-reprint-with-code.pdf`)
-    if (withCode !== null)
+    if (withCode !== null) {
       test.info().annotations.push({ type: 'pdf-pages-with-code', description: String(withCode.count) })
+      expect(withCode.count).toBeLessThanOrEqual(7)
+    }
   })
 }
