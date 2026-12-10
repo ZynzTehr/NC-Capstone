@@ -5,6 +5,7 @@ import { openAbout } from './support/about-dialog.ts'
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { siteUrl } from '../app.config.ts'
 import { longDate } from '../src/packages/content/dates.ts'
+import { withdrawnNotice } from '../src/packages/content/strings.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
@@ -595,10 +596,14 @@ test('K11 Alpine has no mail row and Riverside has four rows with the office lis
   ])
 })
 
-test('K12 Lassen shows its read note and Ventura shows its mail caution only', async ({ page, a11y }) => {
+test("K12 Lassen, withdrawn on the owner's word of 2026-12-09, shows the withdrawn notice and no read note, and Ventura shows its mail caution only", async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('K12 repeats the card that K9 checks')
   await openCard(page, 'Lassen County')
-  await expect(main(page).getByText(S16, { exact: true })).toBeVisible()
+  await expect(main(page).getByText(withdrawnNotice, { exact: true })).toBeVisible()
+  await expect(main(page).getByText(S16, { exact: true })).toHaveCount(0)
   await chooseCounty(page, 'Ventura County')
   await expect(main(page).getByText(S16, { exact: true })).toHaveCount(0)
   const mail = main(page)

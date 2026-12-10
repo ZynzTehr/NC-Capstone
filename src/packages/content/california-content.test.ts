@@ -15,8 +15,9 @@ const S16 =
   'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
 
 /** The records the 2026-12-09 reads of ticket 32 changed: each one's version is 2, and the two whose addresses were all 404 are withdrawn. */
-const RAISED_ON_1209 = ['ca-placer', 'ca-siskiyou', 'ca-solano', 'ca-ventura', 'ca-yuba']
-const WITHDRAWN_ON_1209 = ['ca-siskiyou', 'ca-yuba']
+const RAISED_ON_1209 = ['ca-placer', 'ca-siskiyou', 'ca-solano', 'ca-ventura', 'ca-yuba', 'ca-lassen']
+/** Siskiyou and Yuba: every address a 404 on 2026-12-09. Lassen: never reached on 2026-12-09, withdrawn on the owner's word. */
+const WITHDRAWN_ON_1209 = ['ca-siskiyou', 'ca-yuba', 'ca-lassen']
 
 const county = (id: string): CountyRecord => {
   const found = californiaCounties.find((record) => record.id === id)

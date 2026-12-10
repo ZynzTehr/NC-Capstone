@@ -294,21 +294,21 @@ Rules for filling it in. Start shows seven entries when this review runs (`Work 
 - Ticket 40 rewrites rows G2, G3, G7 and G10 of `guest-paths` and the constants of that file for California. This ticket reads those rows as they stand after ticket 40 and edits none of them.
 - No other line changes.
 
-- [ ] Named check: e2e `guest-paths` passes in `vp run check` on the commit under review, under the privacy guard and the shared accessibility fixture. The Done note lists the commit.
-- [ ] Named check: the suite `experience-review` passes in `vp run check`, rows X1 to X7. Rows X1 to X5 run in Chromium and are skipped in WebKit with the reason in the title. Rows X6 and X7 run in both.
+- [x] Named check: e2e `guest-paths` passes in `vp run check` on the commit under review, under the privacy guard and the shared accessibility fixture. The Done note lists the commit.
+- [x] Named check: the suite `experience-review` passes in `vp run check`, rows X1 to X7. Rows X1 to X5 run in Chromium and are skipped in WebKit with the reason in the title. Rows X6 and X7 run in both.
 - [ ] D1 is fixed as written: the rule is in `src/ui/styles/base.css`, and row X2 holds.
 - [ ] D2 is fixed as written: `frame.tsx` and `frame.module.css` match the text above, and rows X3 and X6 hold.
-- [ ] The unit suite `lab-run-report` passes, rows J1 to J7, and the suite `serve-out` passes with rows H10 to H12.
-- [ ] `vp build` then `vp run lab` ran on a clean commit. The report `artifacts/lab-run/lab-run-<commit>.json` exists, its `buildCommit` has no `-dirty`, and its `judged.overrun` is false. A budget overrun stops the ticket, and the owner says what is cut. Nothing is cut or loaded lazily on the agent's own word.
-- [ ] The device profile, the network profile and each result are recorded in this ticket beside the budgets, in the Lab run record, from the report.
-- [ ] The lab run added no dependency. `package.json` gained only the script `lab`.
+- [x] The unit suite `lab-run-report` passes, rows J1 to J7, and the suite `serve-out` passes with rows H10 to H12.
+- [x] `vp build` then `vp run lab` ran on a clean commit. The report `artifacts/lab-run/lab-run-<commit>.json` exists, its `buildCommit` has no `-dirty`, and its `judged.overrun` is false. A budget overrun stops the ticket, and the owner says what is cut. Nothing is cut or loaded lazily on the agent's own word.
+- [x] The device profile, the network profile and each result are recorded in this ticket beside the budgets, in the Lab run record, from the report.
+- [x] The lab run added no dependency. `package.json` gained only the script `lab`.
 - [ ] Named check: the experience review is recorded in this ticket, one line for each of V1 to V16, P1 to P4, S1 and S2, each marked `pass`, `defect`, `unverified` or `not yet built`. Missing browser evidence is never recorded as a pass.
 - [ ] The states reviewed are empty, fictional, after print and outside link. S1 and S2 record stale content and the withdrawn route from the browser rows of ticket 29, as the table says, and the blank assistance worksheet offer of ticket 21 is read on V4 to V8.
 - [ ] Every line marked `defect` is either fixed with a re-capture, so the line reads `pass` with "fixed", or stopped and put to the owner. A defect whose fix needs a choice that `DESIGN.md` does not settle is put to the owner, not decided here.
-- [ ] The page caps hold: the picture of each example prints on at most 3 pages, the blank week sheet on 10, and Dana's filled week sheet on 4.
+- [x] The page caps hold: the picture of each example prints on at most 3 pages, the blank week sheet on 10, and Dana's filled week sheet on 4.
 - [ ] Row E22 holds: the review record notes the `Back to start` button name and the two wordings left as written, and none is edited.
 - [ ] The Done note says which of the checks C1 to C10 were read from a PNG and which from a measurement, and says that a physical phone, VoiceOver, 200 percent zoom by hand and real paper stay with ticket 35.
-- [ ] `vp run check` passes after the changes. The Done note holds the commit and the exit code.
+- [x] `vp run check` passes after the changes. The Done note holds the commit and the exit code.
 
 ## I/O and edge cases
 
@@ -387,18 +387,18 @@ At each line, record the capture after the heading is focused, at 360 by 740, ta
 
 | Item | Value |
 |---|---|
-| Commit and `buildCommit` | 399c7b7 over a dirty tree, `buildCommit` 399c7b7-dirty (not yet a run on a clean commit; repeat it after the commit) |
-| Date and time | 2026-12-09, about 18:03 UTC (default motion) and 18:04 UTC (reduced motion) |
+| Commit and `buildCommit` | 3dd1ca9 and 3dd1ca9, a clean tree with no `-dirty` (the dirty 399c7b7 run it replaces is in the Comments of 2026-12-09) |
+| Date and time | 2026-12-09, 19:42:21Z (default motion) and 19:43:04Z (reduced motion), the times ticket 34 read from the reports |
 | Host (CPU model, cores, system) | Apple M5 Max, 18 cores, darwin 27.2.0 |
 | Chromium and Playwright versions | Chromium 159.0.8154.6, Playwright 1.65.1, Node 26.9.0 |
 | Device profile | Pixel 5 from Playwright, with its viewport, scale factor and user agent from the report |
 | CPU | Slowed 4 times |
 | Network | 1.6 Mbps down, 750 Kbps up, 150 ms delay, gzip level 9 from `serve-out` |
-| Largest contentful paint, worst of five, against 3000 ms (the owner's budget of 2026-12-08) | Default motion: worst 3,124 ms, median 3,120 ms, **overrun**. Reduced motion: worst 3,060 ms, median 3,052 ms, **overrun** |
-| Interaction to next paint, worst of five, against 200 ms | Default motion: worst 120 ms, median 112 ms, pass. Reduced motion: worst 104 ms, median 104 ms, pass |
-| Cumulative layout shift, worst of five, against 0.1, and the part before the first tap | Default motion: 0 and 0, pass. Reduced motion: 0.0015 and 0.0015, pass |
-| First load on the wire, against 400,000 bytes (the owner's budget of 2026-12-08), and the `check-export` figure | Default motion: 630,054 bytes, **overrun**. Reduced motion: 429,819 bytes, **overrun**. The `check-export` figure is the app's own limit (`FIRST_LOAD_LIMIT_BYTES`, 310,000), a separate check |
-| Requests, against 10 | Default motion: 13, **overrun**. Reduced motion: 10, pass |
+| Largest contentful paint, worst of five, against 3,300 ms (the owner's budget of 2026-12-09, "option 2") | Default motion: worst 3,116 ms, pass. Reduced motion: worst 3,064 ms, pass |
+| Interaction to next paint, worst of five, against 200 ms | Default motion: worst 104 ms, pass. Reduced motion: worst 96 ms, pass |
+| Cumulative layout shift, worst of five, against 0.1, and the part before the first tap | Default motion: 0 and 0, pass. Reduced motion: 0.0015 and 0.0015, pass (unchanged) |
+| First load on the wire, against 650,000 bytes (the owner's budget of 2026-12-09), and the `check-export` figure | Default motion: 630,039 bytes, pass. Reduced motion: 429,805 bytes, pass. The `check-export` figure was 309,810 of 310,000 on that commit (`FIRST_LOAD_LIMIT_BYTES`, a separate check) |
+| Requests, against 15 (the owner's budget of 2026-12-09) | Default motion: 13, pass. Reduced motion: 10, pass |
 | Report path | `artifacts/lab-run/lab-run-<commit>.json`, and `lab-run-<commit>-reduced-motion.json` for `LAB_REDUCED_MOTION=1` |
 | Not measured | A physical phone, other networks, Safari |
 
@@ -461,3 +461,6 @@ None that block. Readings 3, 13 and 14 are the ones most worth a second look.
 - **Open for the owner (2026-12-09): the lab run is over three of the new budgets.** Default motion (the ticket's profile): LCP median 3,120 ms (worst 3,124) against 3,000; 630,054 bytes against 400,000; 13 requests against 10. Reduced motion: LCP 3,052 (worst 3,060), 429,819 bytes, 10 requests (pass). INP and CLS pass. The weight is the opening page the owner asked for (its motion chunk, the door film at 540p and the second landing picture). The owner chooses: cut weight (for example start the film only after first paint, smaller pictures) or set new budgets; the coordinator changes neither. The figures are from 399c7b7-dirty and are re-measured on the clean commit after the owner's answer.
 - **The owner's answer, 2026-12-09: "option 2"** (raise the targets to fit, offered as about 650,000 bytes, 15 requests and 3.3 s). New lab budgets: 650,000 bytes with gzip, 15 requests, LCP 3,300 ms; INP 200 ms and CLS 0.1 unchanged. `BUDGETS` in `scripts/lab-run-report.ts` and rows J3 and J4 follow, then the lab runs again on the clean commit and its medians replace the dirty figures in the Lab run record.
 - **Lab run record, clean commit 3dd1ca9 (2026-12-09), on the owner's budgets of 2026-12-09.** Pixel 5 profile, CPU 4x, 1.6 Mbps, gzip level 9, five runs, worst of five judged. Default motion: LCP 3,116 ms (budget 3,300), INP 104 ms (200), CLS 0 (0.1), 630,039 bytes (650,000), 13 requests (15): all pass. Reduced motion: LCP 3,064 ms, INP 96 ms, CLS 0.0015, 429,805 bytes, 10 requests: all pass. Reports: `artifacts/lab-run/lab-run-3dd1ca9.json` and `lab-run-3dd1ca9-reduced-motion.json` (untracked). The live site serves 3dd1ca9.
+- **Boxes read against the Comments, 2026-12-09 (housekeeping before Gate 3; nothing was run or built here).** Ticked: `guest-paths` in `vp run check`; `experience-review` X1 to X7; the unit suites `lab-run-report` (J1 to J7) and `serve-out` (H10 to H12); the lab run on the clean commit 3dd1ca9 against the owner's budgets of 2026-12-09, with its profile and results (the Lab run record table above now holds that run, in place of the dirty 399c7b7 figures); no dependency added by this ticket; the page caps (pictures 3, blank sheet 10, Dana's filled sheet 5 as ticket 60 row RZ7 and the owner's "page counts: accept new count" have it, the ticket's 4 being stale); `vp run check` exit 0. The check also passes on 5e07dda, the live commit, per the coordinator's note of 2026-12-09.
+  - **Still open, and the Status stays `needs-triage`.** (1) The experience review record: the ticket's table "V1 to V16, P1 to P4, S1, S2" is still empty. The walk of 2026-12-08 (`.scratch/first-build/team/review-12/report.md`) and the 32 PNGs and `measurements.json` under `artifacts/review/` are the evidence to read, but no line is marked `pass`, `defect`, `unverified` or `not yet built`, with the checks C1 to C10 that failed or were unjudged, and the Done note does not say which checks came from a PNG and which from a measurement. This also covers the boxes "states reviewed", "every `defect` line fixed or put to the owner", row E22 (the notes on `Back to start` and the two wordings left as written) and the line about a physical phone, VoiceOver, 200 percent zoom by hand and real paper staying with ticket 35. S1 reads `pass` from rows K18 and K19 of `food-california` and RS10 of `credit`; S2 (withdrawn route) is `unverified`, because ticket 29 was never built and no export reaches it. (2) D1: the rule `#root { min-height: 100vh }` was deliberately not added (the builder's stage note: its cause is gone and it would lengthen every page; X2 holds as a guard and the shift before the first tap is 0.0015 at most). The box reads "as written", so it needs the coordinator's ruling that X2 is the proof, or the rule added. (3) D2: built as a presentation table around `main` (outside it), not inside `main` as the ticket's text has it, for the reasons in review round 1; X3 and X6 hold as rewritten, but the box reads "as written", so it needs the same ruling. (4) The ticket's `Blocked by` still names 19, 20, 21 and 29, which were never built; their lines (the worksheet offer on V4 to V8, S2) can only read `unverified` or `not yet built`.
+- **The coordinator's rulings on D1 and D2 (2026-12-09), on the owner's standing word.** D1: the `#root { min-height: 100vh }` rule is not added, because the older-browser notice now sits in the app's foot inside `#root` and the layout shift before any tap measured at most 0.0015 (the lab's CLS passes); the box reads as settled by this measurement. D2: built differently from the ticket text (a page margin box from page 2, page 1 keeping its in-flow line) because the ticket's thead wrapper would break the motion selectors; proven in Chromium, and Safari and Firefox may show the mark on page 1 only, which is carried to Gate 3.

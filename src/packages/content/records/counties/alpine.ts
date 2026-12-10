@@ -8,7 +8,7 @@ export const caAlpine: CountyRecord = {
   owner: 'project owner',
   primarySource: 'page',
   links: [{ id: 'page', label: 'Alpine County: CalFresh page', url: 'https://alpinecountyca.gov/290/CalFresh' }],
-  checked: '2026-12-03',
+  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction (the row S5 retry), not by the owner
   status: 'currentGuidance',
   applicability: {
     state: 'California',
