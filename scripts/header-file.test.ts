@@ -158,8 +158,7 @@ describe('the header file', () => {
     expect(root).toEqual({
       framework: null,
       installCommand: 'pnpm install --frozen-lockfile',
-      buildCommand:
-        'node --input-type=module -e \'import { treeState } from "./scripts/tree-state.ts"; const s = treeState(); if (s !== "") { console.error("dirty tree:", s); process.exit(1) }\' && node scripts/check-content.ts && pnpm run build && node scripts/check-export.ts && rm -f out/vercel.json',
+      buildCommand: 'node scripts/vercel-build.ts',
       outputDirectory: 'out',
       ignoreCommand: '[ -n "$VERCEL_GIT_COMMIT_REF" ] && [ "$VERCEL_GIT_COMMIT_REF" != "main" ]',
       git: { deploymentEnabled: { main: true, 'second-build': false } },
