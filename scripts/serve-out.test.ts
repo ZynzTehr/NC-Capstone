@@ -1,6 +1,6 @@
 // scripts/serve-out.test.ts
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -69,6 +69,9 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'out', 'index.html'), '<p>index</p>')
   writeFileSync(join(dir, 'out', '404.html'), '<p>missing page</p>')
   writeFileSync(join(dir, 'package.json'), '{"secret":true}')
+  symlinkSync(join(dir, 'package.json'), join(dir, 'out', 'outside-link.json'))
+  symlinkSync(join(dir, 'out', 'index.html'), join(dir, 'out', 'inside-link.html'))
+  symlinkSync(dir, join(dir, 'out', 'dir-link'))
   copyFileSync('public/vercel.json', join(dir, 'out', 'vercel.json'))
   server = spawn('node', [SCRIPT], {
     cwd: dir,
@@ -112,8 +115,19 @@ describe('serve-out reads out/vercel.json', () => {
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
     expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
   })
-  test('H7 /vercel.json is a 404', async () => {
-    expect((await get('/vercel.json')).status).toBe(404)
+  test('H7 /vercel.json is a 404 regardless of letter case (PS-16)', async () => {
+    for (const path of ['/vercel.json', '/VERCEL.JSON', '/Vercel.Json']) {
+      const res = await get(path)
+      expect(res.status, path).toBe(404)
+      expect(res.body, path).not.toContain('Content-Security-Policy')
+    }
+  })
+  test('PS-16 symlinks inside out/ are refused with 404', async () => {
+    for (const path of ['/outside-link.json', '/inside-link.html', '/dir-link/package.json']) {
+      const res = await get(path)
+      expect(res.status, path).toBe(404)
+      expect(res.body, path).not.toContain('secret')
+    }
   })
   test('H8 POST / is a 405 with both headers', async () => {
     const res = await get('/', 'POST')

@@ -15,7 +15,9 @@
 // Every weight is odd, so a change to any single word of a line changes the sum by an odd weight times a non-zero
 // difference, which is never 0 mod 1024. Line 1 has no term for D because D is inside word 1 and a second change from the
 // same word could cancel the first. Neighbouring weights differ by 2, so a swap of two neighbouring data words is missed only
-// when the two differ by exactly 512, and a swap of a line's last data word with its check word about 1 time in 256. Only a
+// when the two differ by exactly 512 (1 time in 1,023 for distinct pairs). Swapping a line's last data word with its check
+// word slips at 7/1,023 (~1 time in 146) on a 4-word last line, and 11 exact (D, k) geometries give Line 1 and Line k the
+// same check offset (when 9*(k - 1) + 13*D == 0 mod 1024). A stronger check belongs to a future code version 2. Only a
 // change to one word is guaranteed to be caught, and nothing on a screen or on paper should claim more than that. One
 // string still does and waits for a ruling: R38 (code-words.ts) says that one word of the line is different.
 import { assertNever } from './assert-never'

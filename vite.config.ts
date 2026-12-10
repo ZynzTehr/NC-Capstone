@@ -1,6 +1,6 @@
 // vite.config.ts
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
@@ -92,10 +92,28 @@ function bannedProperties(names: string[]) {
   return HOLDERS.flatMap((object) => names.map((property) => ({ object, property })))
 }
 
+/** Keeps GSAP's verbatim license header on any built chunk that bundles gsap, without adding bytes to the first load (PS-09). */
+function gsapLicenceBanner(): Plugin {
+  const source = readFileSync('node_modules/gsap/gsap-core.js', 'utf8')
+  const match = /\/\*![\s\S]*?\*\//.exec(source)
+  if (match === null) throw new Error('gsapLicenceBanner: GreenSock license header not found in gsap-core.js')
+  const banner = `${match[0]}\n`
+  return {
+    name: 'gsap-licence-banner',
+    generateBundle(_options, bundle) {
+      for (const item of Object.values(bundle)) {
+        if (item.type !== 'chunk') continue
+        const hasGsap = Object.keys(item.modules).some((id) => id.includes('/node_modules/gsap/'))
+        if (hasGsap && !item.code.startsWith(banner)) item.code = banner + item.code
+      }
+    },
+  }
+}
+
 export default defineConfig({
   base: '/',
   define: { LANDING_FILE_NAMES: JSON.stringify(landingFiles()) },
-  plugins: [tailwindcss(), react(), documentValues()],
+  plugins: [tailwindcss(), react(), documentValues(), gsapLicenceBanner()],
   build: {
     outDir: 'out',
     emptyOutDir: true,

@@ -1,7 +1,7 @@
 // scripts/serve-out.ts
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, resolve, sep } from 'node:path'
+import { extname, relative, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { readHeaderFile } from './header-file.ts'
 
@@ -51,6 +51,9 @@ if (!existsSync(resolve(OUT, 'index.html'))) {
   process.exit(1)
 }
 
+const OUT_REAL = realpathSync(OUT)
+const HEADER_FILE_LOWER = resolve(OUT_REAL, 'vercel.json').toLowerCase()
+
 let fileHeaders: Record<string, string> = {}
 try {
   const pairs = readHeaderFile(readFileSync(resolve(OUT, 'vercel.json'), 'utf8'))
@@ -62,8 +65,22 @@ try {
   process.exit(1)
 }
 
-function isFile(path: string): boolean {
-  return existsSync(path) && statSync(path).isFile()
+function isSafeFile(target: string): boolean {
+  if (!target.startsWith(OUT + sep)) return false
+  if (target.toLowerCase() === resolve(OUT, 'vercel.json').toLowerCase()) return false
+  try {
+    let cursor = OUT
+    for (const part of relative(OUT, target).split(sep)) {
+      if (part === '' || part === '.') continue
+      cursor = resolve(cursor, part)
+      if (lstatSync(cursor).isSymbolicLink()) return false
+    }
+    if (!lstatSync(target).isFile()) return false
+    const real = realpathSync(target)
+    return real.startsWith(OUT_REAL + sep) && real.toLowerCase() !== HEADER_FILE_LOWER
+  } catch {
+    return false
+  }
 }
 
 const server = createServer((request, response) => {
@@ -84,8 +101,15 @@ const server = createServer((request, response) => {
   }
   const notFound = () => {
     const page = resolve(OUT, '404.html')
-    if (isFile(page)) send(404, 'text/html; charset=utf-8', readFileSync(page))
-    else send(404, 'text/plain; charset=utf-8', 'Not found')
+    if (isSafeFile(page)) {
+      try {
+        send(404, 'text/html; charset=utf-8', readFileSync(page))
+        return
+      } catch {
+        // Fall through to plain text if 404.html cannot be read.
+      }
+    }
+    send(404, 'text/plain; charset=utf-8', 'Not found')
   }
 
   let path: string
@@ -96,12 +120,18 @@ const server = createServer((request, response) => {
     return
   }
   const target = resolve(OUT, path === '/' ? 'index.html' : `.${path}`)
-  if (!target.startsWith(OUT + sep) || target === resolve(OUT, 'vercel.json') || !isFile(target)) {
+  if (!isSafeFile(target)) {
     notFound()
     return
   }
   const type = TYPES[extname(target).toLowerCase()] ?? 'application/octet-stream'
-  const body = readFileSync(target)
+  let body: Buffer
+  try {
+    body = readFileSync(target)
+  } catch {
+    send(500, 'text/plain; charset=utf-8', 'Read error')
+    return
+  }
   // WebKit will not play a film from a server that cannot answer a byte range, so a film's file does. Nothing else is ranged.
   if (extname(target).toLowerCase() === '.mp4') {
     headers['Accept-Ranges'] = 'bytes'

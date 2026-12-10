@@ -39,7 +39,7 @@ Three layers hold this, and each one is tested.
 2. A response-header policy. The host sends a Content-Security-Policy, set in `public/vercel.json`, that allows scripts and styles from the site's own origin and nothing else: no network requests, no framing and no form posts.
 3. A browser guard. Every browser test runs under a fixture that aborts requests to other hosts and checks the requests, the address, the history state, storage and the console after each step. One journey types made-up values and searches for them everywhere. A second suite, `privacy-audit`, runs that journey over every screen. It runs inside `check` against the built export, and it can be run against the live address.
 
-The runtime dependencies are `react` and `react-dom`, and a test holds the dependency list. There is no analytics, no error reporting and no AI client.
+The runtime dependencies are `react`, `react-dom`, `qrcode`, `jsqr` and `gsap`, and a test holds the dependency list. Each shipped package and font is listed with its version and licence in `public/third-party-licences.txt`. There is no analytics, no error reporting and no AI client.
 
 ## Run it
 
