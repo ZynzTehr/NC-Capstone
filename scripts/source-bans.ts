@@ -463,7 +463,8 @@ export function findBans(path: string, text: string): BanHit[] {
     }
     lines.forEach((line, index) => {
       const writes = /\b(pushState|replaceState)\b/.test(line)
-      if (writes && !/^\s*history\.(pushState|replaceState)\([^,()]+, ''\)\s*;?\s*$/.test(line)) hit('B36', index)
+      if (writes && !/^\s*history\.(pushState|replaceState)\([^,()]+, ''(?:, '\/')?\)\s*;?\s*$/.test(line))
+        hit('B36', index)
     })
     for (const match of text.matchAll(tokens('location'))) {
       if (!/^\s*\.\s*reload\(\)/.test(after(match))) hit('B37', lineOf(match.index ?? 0))

@@ -35,9 +35,10 @@ export type WrenState = {
   open: boolean
   log: readonly Turn[]
   hop: Hop | null
+  drops: number
 }
 
-const EMPTY: WrenState = { screen: null, open: false, log: [], hop: null }
+const EMPTY: WrenState = { screen: null, open: false, log: [], hop: null, drops: 0 }
 
 export type WrenHolder = {
   read: () => WrenState
@@ -88,11 +89,11 @@ export function createWrenHolder(): WrenHolder {
     enter: (screen) => {
       if (state.screen === screen) return null
       const arrived = state.hop !== null && state.hop.to === screen ? state.hop : null
-      set({ screen, open: false, log: arrived === null ? [] : [arrived.turn], hop: null })
+      set({ screen, open: false, log: arrived === null ? [] : [arrived.turn], hop: null, drops: state.drops })
       return arrived
     },
     drop: () => {
-      set({ ...EMPTY, screen: state.screen })
+      set({ ...EMPTY, screen: state.screen, drops: state.drops + 1 })
     },
   }
 }

@@ -412,6 +412,11 @@ function ContinueForm(): ReactElement {
           type="button"
           className={controls.plain}
           onClick={() => {
+            if (shown.fromCode) {
+              dispatch({ type: 'clear' })
+              stored.current = null
+              holder.drop()
+            }
             setShown(null)
             setSummary('')
             pendingFocus.current = shown.fromCode ? CODE_ID : 'start'

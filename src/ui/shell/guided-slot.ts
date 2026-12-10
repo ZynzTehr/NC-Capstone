@@ -13,15 +13,19 @@ export type GuidedHolder = {
   holds: () => boolean
 }
 
-export function createGuidedHolder(): GuidedHolder {
+export function createGuidedHolder(onChange?: () => void): GuidedHolder {
   let slot: GuidedSlot | null = null
   return {
     read: () => slot,
     write: (next) => {
+      const had = slot !== null
       slot = next
+      if (!had) onChange?.()
     },
     drop: () => {
+      if (slot === null) return
       slot = null
+      onChange?.()
     },
     holds: () => slot !== null,
   }

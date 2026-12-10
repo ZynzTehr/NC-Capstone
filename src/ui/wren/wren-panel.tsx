@@ -259,7 +259,7 @@ export function WrenPanel(props: PanelProps): ReactElement {
         </div>
         {state.log.map((turn) => (
           <div key={turn.key} className={styles.turn} data-turn={turn.key}>
-            <div className={`${styles.bubble} ${styles.mine}`}>
+            <div className={`${styles.bubble} ${styles.mine}`} aria-live="off">
               <p>{turn.ask}</p>
             </div>
             <Reply turn={turn} titleOf={titleOf} onChip={onChip} onShow={onShow} onTake={onTake} />
@@ -267,7 +267,7 @@ export function WrenPanel(props: PanelProps): ReactElement {
         ))}
         {asking === null ? null : (
           <div className={styles.turn}>
-            <div className={`${styles.bubble} ${styles.mine}`}>
+            <div className={`${styles.bubble} ${styles.mine}`} aria-live="off">
               <p>{asking}</p>
             </div>
             <div className={styles.thinking}>

@@ -13,15 +13,19 @@ export type EntryDraftHolder = {
   drop: () => void
 }
 
-export function createEntryHolder(): EntryDraftHolder {
+export function createEntryHolder(onChange?: () => void): EntryDraftHolder {
   let slot: EntryDraftSlot | null = null
   return {
     read: () => slot,
     write: (next) => {
+      const had = slot !== null
       slot = next
+      if (!had) onChange?.()
     },
     drop: () => {
+      if (slot === null) return
       slot = null
+      onChange?.()
     },
   }
 }

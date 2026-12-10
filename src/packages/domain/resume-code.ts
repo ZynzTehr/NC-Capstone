@@ -557,6 +557,7 @@ function readSchedule(r: Reader, c: Ctx): ReturnSchedule {
   const start = readDay(r, c)
   const last = r.flag() ? readDay(r, c) : undefined
   const dayOfMonth = r.flag() ? (r.flag() ? r.read(5) : dayOfMonthOf(start)) : undefined
+  if (dayOfMonth === 0) throw new Unreadable()
   return {
     kind: 'monthly',
     first: start,
@@ -1010,7 +1011,7 @@ export function compactOf(words: readonly string[]): string {
  *  Nothing is trimmed or lower-cased: text from a square is read exactly, and a text that is anything else is not a code of this
  *  site. The words still have to pass `decodeResume`, which holds the checks. */
 export function wordsOfCompact(text: string): string[] | null {
-  if (text === '' || text.length % 2 !== 0) return null
+  if (text === '' || text.length % 2 !== 0 || text.length > MAX_RESUME_LINES * WORDS_PER_LINE * 2) return null
   const words: string[] = []
   for (let at = 0; at < text.length; at += 2) {
     const high = COMPACT_DIGITS.indexOf(text.charAt(at))

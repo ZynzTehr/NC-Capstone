@@ -584,4 +584,16 @@ test.describe('review fixes: every code can fail', () => {
     })
     await expect.poll(async () => has(await guard.problems(), 'seed')).toBe(true)
   })
+
+  test('PS-19 loading /?x=1#y strips the inbound query and hash on boot so location.href ends in /', async ({
+    page,
+  }) => {
+    await page.goto('/?x=1#y')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => location.href)).toMatch(/\/$/)
+    expect(await page.evaluate(() => ({ search: location.search, hash: location.hash }))).toEqual({
+      search: '',
+      hash: '',
+    })
+  })
 })

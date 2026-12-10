@@ -17,17 +17,22 @@ function entryFor(screen: ScreenId, loadId: string): EntryState {
 
 export function writeFirstEntry(loadId: string): void {
   const state = entryFor('start', loadId)
-  history.replaceState(state, '')
+  history.replaceState(state, '', '/')
+}
+
+export function replaceEntry(screen: ScreenId, loadId: string): void {
+  const state = entryFor(screen, loadId)
+  history.replaceState(state, '', '/')
 }
 
 export function pushEntry(screen: ScreenId, loadId: string): void {
   const state = entryFor(screen, loadId)
-  history.pushState(state, '')
+  history.pushState(state, '', '/')
 }
 
 export function replaceWithStart(loadId: string): void {
   const state = entryFor('start', loadId)
-  history.replaceState(state, '')
+  history.replaceState(state, '', '/')
 }
 
 /** Calls the listener with the state of the entry the browser stepped to. Returns the remover. */

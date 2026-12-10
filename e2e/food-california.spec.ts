@@ -431,7 +431,7 @@ test('K6 a ZIP in more than one county asks which', async ({ page, a11y }) => {
   await expect(group.getByText('ZIP code 96161 is in more than one county.', { exact: true })).toBeVisible()
   await expect(group.getByRole('button')).toHaveText(['Nevada County', 'Placer County'])
   await expect(group.getByRole('group', { name: 'Counties' })).toBeVisible()
-  await expect(status(page)).toHaveText('ZIP code 96161 is in more than one county. Choose your county.')
+  await expect(status(page)).toHaveText('That ZIP code is in more than one county. Choose your county.')
   await a11y.check('food/filled')
   await group.getByRole('button', { name: 'Placer County', exact: true }).click()
   await expect(card(page, 'Placer County')).toBeFocused()
@@ -460,7 +460,7 @@ test('K7 a ZIP the list does not hold says so and points to the county list', as
         { exact: true },
       ),
     ).toBeVisible()
-    await expect(status(page)).toHaveText(`ZIP code ${zip} is not in the California list.`)
+    await expect(status(page)).toHaveText('That ZIP code is not in the California list.')
     await expect(countyList(page)).toBeVisible()
     await expect(countyList(page)).toHaveValue('')
   }

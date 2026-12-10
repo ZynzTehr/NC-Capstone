@@ -7,6 +7,7 @@ import {
   encodeResume,
   reneeExampleSession,
   toReturnValues,
+  type ReturnValues,
 } from '../../../packages/domain'
 import { wordsOfSquare } from './scan-text'
 
@@ -55,5 +56,20 @@ describe('RM4 which square texts are a code of this site', () => {
     expect(wordsOfSquare(text.toLowerCase())).toBeNull()
     expect(wordsOfSquare(` ${text}`)).toBeNull()
     expect(wordsOfSquare(`${text}\n`)).toBeNull()
+  })
+  test('PS-14 crafted valid-checksum squares that fail domain rules are dropped', () => {
+    const base = toReturnValues(reneeExampleSession)
+    if (base === null) throw new Error('no renee')
+    const bad: ReturnValues[] = [
+      { ...base, planLength: 256 },
+      { ...base, cash: { kind: 'known', cents: 214_748_364_700 } },
+      { ...base, cash: { kind: 'notApplicable' } },
+      { ...base, card: { kind: 'known', cents: 100 }, cardAccess: null },
+    ]
+    for (const values of bad) {
+      const enc = encodeResume(values, null)
+      expect(enc.ok).toBe(true)
+      if (enc.ok) expect(wordsOfSquare(compactOf(enc.words))).toBeNull()
+    }
   })
 })

@@ -399,4 +399,9 @@ describe('the request sheet', () => {
     expect(stale.blocks[1]?.kind).toBe('fields')
     expect(section(sheetOf(danaAsked37Session), 'payment').blocks[0]?.kind).toBe('fields')
   })
+  test('PS-17 defaultRequestWording ignores Object.prototype keys', () => {
+    const raw = { split: 'Keep {constructor} and {__proto__}.', move: 'Keep {constructor} and {__proto__}.' }
+    expect(defaultRequestWording(original, split37, raw)).toBe('Keep {constructor} and {__proto__}.')
+    expect(defaultRequestWording(original, moveAll, raw)).toBe('Keep {constructor} and {__proto__}.')
+  })
 })

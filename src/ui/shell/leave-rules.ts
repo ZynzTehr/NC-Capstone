@@ -30,6 +30,12 @@ export function armsLeavePrompt(session: Session): boolean {
   return !isEmptySession(session)
 }
 
+/** Calls `run` when the page is hidden for good (`pagehide`). */
+export function onPageHide(run: () => void): () => void {
+  window.addEventListener('pagehide', run)
+  return () => window.removeEventListener('pagehide', run)
+}
+
 /** Sets the browser's own leave prompt while work is in memory (L2, L3), drops the session when the document
  *  is hidden for good (L4) and when a stored copy of the page is shown again (L5). `openStart` shows Start in
  *  place of the current entry. */

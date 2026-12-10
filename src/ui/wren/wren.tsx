@@ -209,8 +209,10 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
 
   // A change of screen ends a spotlight and a look, empties the log, closes the panel, and carries one answer across a hop.
   const [seen, setSeen] = useState(screen)
-  if (seen !== screen) {
-    setSeen(screen)
+  const [seenDrops, setSeenDrops] = useState(state.drops)
+  if (seen !== screen || seenDrops !== state.drops) {
+    if (seen !== screen) setSeen(screen)
+    if (seenDrops !== state.drops) setSeenDrops(state.drops)
     setSpot(null)
     setAsking(null)
     setMood(null)
@@ -220,6 +222,12 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     const arrived = holder.enter(screen)
     if (arrived !== null) arrive(arrived)
   }, [screen, holder, arrive, cancelAll])
+  const lastDrops = useRef(state.drops)
+  useLayoutEffect(() => {
+    if (lastDrops.current === state.drops) return
+    lastDrops.current = state.drops
+    cancelAll()
+  }, [state.drops, cancelAll])
   useEffect(() => cancelAll, [cancelAll])
   // The dock breathes once per visit, at Full only (ticket 62, stage 3). Nothing loops, and the flag is not on the dock, which is drawn
   // again whenever a dialog closes.

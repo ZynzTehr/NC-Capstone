@@ -8,6 +8,7 @@ import controls from '../../parts/controls.module.css'
 import { errorSummaryClass } from '../../parts/field-error'
 import surface from '../../parts/surface.module.css'
 import { codeWords } from './code-words'
+import { codePanelMarks, MAX_CODE_TEXT } from './code-panel-marks'
 import { ScanPanel } from './scan-panel'
 import styles from './code-panel.module.css'
 
@@ -79,12 +80,8 @@ export function CodePanel(props: {
   const { text, analysis, message } = props
   const { outcome, words, chips } = analysis
   const marks = outcome.kind === 'unlisted' ? outcome.marks : []
-  const nearOf = (word: TypedWord): readonly string[] | null =>
-    marks.find((mark) => mark.start === word.start)?.near ?? null
-  const suggestions = marks.flatMap((mark) => {
-    const word = words.find((entry) => entry.start === mark.start)
-    return word === undefined || mark.near === null || mark.near.length === 0 ? [] : [{ word, near: mark.near }]
-  })
+  const { nearByStart, suggestions } = codePanelMarks(words, marks)
+  const nearOf = (word: TypedWord): readonly string[] | null => nearByStart.get(word.start) ?? null
   return (
     <section aria-labelledby="continue-code" className={surface.section} data-code-part="">
       <h2 id="continue-code" className={surface.sectionHeading}>
@@ -101,6 +98,7 @@ export function CodePanel(props: {
         <textarea
           id={CODE_ID}
           rows={6}
+          maxLength={MAX_CODE_TEXT}
           className={styles.box}
           value={text}
           autoComplete="off"

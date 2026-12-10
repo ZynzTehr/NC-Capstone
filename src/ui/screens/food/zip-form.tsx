@@ -35,7 +35,7 @@ export function ZipForm(props: {
   const errorText = error ? zipFieldError : undefined
   return (
     <form
-      className={`${surface.inkCard} ${styles.form}`}
+      className={`${surface.inkCard} ${styles.form} screen-only`}
       noValidate
       onSubmit={(event) => {
         event.preventDefault()

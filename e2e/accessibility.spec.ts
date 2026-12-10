@@ -514,7 +514,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   )
 })
 
-test('K1 the entry screen with one withdrawal has its 33 stops in order, each with a ring', async ({ page, a11y }) => {
+test('K1 the entry screen with one withdrawal has its 34 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
@@ -555,6 +555,8 @@ test('K1 the entry screen with one withdrawal has its 33 stops in order, each wi
     'Review my money picture',
     'Print a blank week sheet',
     'About and limits',
+    // Security audit PS-03: an unsaved draft shows Clear my work in the foot.
+    'Clear my work',
     // Ticket 61, stage 3b, U2 A: Enter has its own Print a blank week sheet, so the foot has no Blank sheet to print here.
     // Ticket 62: the Motion button is last of the foot's links.
     'Motion: Still',

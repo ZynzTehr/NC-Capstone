@@ -112,7 +112,7 @@ export const LATER_STEP_TARGETS: readonly TargetId[] = ['guided-bank', 'guided-o
 /** True when a person who arrives at the guided start, which opens on `resumeStep`, finds the target drawn. Any target that is not
  *  one of the guided start's own is true here: the other screens have their own facts. */
 export function guidedTargetArrives(id: TargetId, resumeStep: number): boolean {
-  const step = GUIDED_TARGET_STEP[id]
+  const step = Object.hasOwn(GUIDED_TARGET_STEP, id) ? GUIDED_TARGET_STEP[id] : undefined
   return step === undefined || step === resumeStep
 }
 

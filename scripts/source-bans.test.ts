@@ -100,6 +100,8 @@ describe('B34 to B37 the address and history in the shell', () => {
       "history.pushState(state, '', '/a')\nhistory.replaceState(state, '', '#a')\nhistory.pushState(\n  state,\n  '',\n)"
     expect(ids(SHELL, planted).filter((id) => id === 'B36')).toHaveLength(3)
     expect(ids(SHELL, "history.pushState(state, '')")).toEqual([])
+    expect(ids(SHELL, "history.replaceState(state, '', '/')")).toEqual([])
+    expect(ids(SHELL, "history.pushState(state, '', '/')")).toEqual([])
   })
   test('B37', () => {
     const planted = "location.href = '/a'\nlocation.assign('/a')\nnavigation.navigate('/a')"

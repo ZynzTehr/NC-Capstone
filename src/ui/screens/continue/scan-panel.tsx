@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import controls from '../../parts/controls.module.css'
 import { errorSummaryClass } from '../../parts/field-error'
+import { useModalOpen } from '../../shell/modal-dialog'
 import { helpAttr } from '../../wren/targets'
 import { pageCamera, type Camera, type CameraEvents, type ScanFailure } from './camera'
 import { codeWords } from './code-words'
@@ -26,6 +27,7 @@ function statusOf(phase: Phase, notCode: boolean): string {
 export function ScanPanel(props: { onCode: (words: string[]) => void }): ReactElement {
   const [phase, setPhase] = useState<Phase>('idle')
   const [notCode, setNotCode] = useState(false)
+  const modalOpen = useModalOpen()
   const camera = useRef<Camera | null>(null)
   const video = useRef<HTMLVideoElement | null>(null)
   const scanButton = useRef<HTMLButtonElement | null>(null)
@@ -72,13 +74,41 @@ export function ScanPanel(props: { onCode: (words: string[]) => void }): ReactEl
     [],
   )
 
+  // Opening a modal dialog (About or Motion) over Continue stops the camera immediately (PS-11).
+  const [wasModal, setWasModal] = useState(modalOpen)
+  if (wasModal !== modalOpen) {
+    setWasModal(modalOpen)
+    if (modalOpen && active) {
+      setNotCode(false)
+      setPhase('stopped')
+    }
+  }
+  useEffect(() => {
+    if (modalOpen) camera.current?.stop()
+  }, [modalOpen])
+
+  // Escape stops an active camera and returns focus to "Scan a code" unless a modal or Wren overlay owns Escape (PS-11).
+  useEffect(() => {
+    if (!active || modalOpen) return undefined
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (document.querySelector('dialog:modal, [data-wren="panel"]:not([hidden]), [data-wren="veil"]') !== null) return
+      event.preventDefault()
+      camera.current?.stop()
+      setNotCode(false)
+      setPhase('stopped')
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [active, modalOpen])
+
   // Focus follows the button that is on the screen: Stop the camera while it looks, Scan a code when it is back.
   useEffect(() => {
     const was = before.current
     before.current = phase
     if (phase === 'opening') stopButton.current?.focus()
-    else if (was === 'opening' || was === 'looking') scanButton.current?.focus()
-  }, [phase])
+    else if (!modalOpen && (was === 'opening' || was === 'looking')) scanButton.current?.focus()
+  }, [phase, modalOpen])
 
   const press = (): void => {
     if (active) return

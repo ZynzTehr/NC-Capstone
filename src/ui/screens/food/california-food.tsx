@@ -107,7 +107,7 @@ export function CaliforniaFood(): ReactElement {
       <output className={styles.visuallyHidden}>{statusLine(shown, nameOf)}</output>
       <div ref={resultRef} className={styles.result}>
         {shown.kind === 'several' ? (
-          <div className={`${surface.inkCard} ${styles.noticeCard}`}>
+          <div className={`${surface.inkCard} ${styles.noticeCard} screen-only`}>
             <fieldset className={styles.notice}>
               <legend className={styles.legend}>
                 <h2 tabIndex={-1}>{severalHeading}</h2>
@@ -130,7 +130,7 @@ export function CaliforniaFood(): ReactElement {
           </div>
         ) : null}
         {shown.kind === 'unknown' ? (
-          <div className={`${surface.inkCard} ${styles.noticeCard}`}>
+          <div className={`${surface.inkCard} ${styles.noticeCard} screen-only`}>
             <h2 tabIndex={-1}>{unknownHeading.replaceAll('{zip}', shown.zip)}</h2>
             <p>{unknownLine}</p>
           </div>
