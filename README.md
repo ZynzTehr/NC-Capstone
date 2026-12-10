@@ -125,7 +125,7 @@ Evidence files such as PDFs are written under `artifacts/`, which git ignores. O
 
 ## Deploy
 
-Deploying is one script, run only by the owner and only on the owner's word. Nothing deploys on push.
+A push to `main` is a deploy. The repository is linked to Vercel, and the root `vercel.json` builds only `main`, with the same headers as the export, so push to `main` only on the owner's word. Pushes to other branches do not deploy. The script below is the manual way to deploy, and it too runs only on the owner's word.
 
 ```sh
 vp run deploy:site
