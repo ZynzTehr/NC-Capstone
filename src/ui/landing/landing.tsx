@@ -60,12 +60,12 @@ class Quiet extends Component<{ children: ReactNode; onFail: () => void }, { fai
   }
 }
 
-/** The picture of act 1 or act 2, full-bleed behind the words: a still under everything and, at Full, the stills that come in over
- *  it (act 1: the open door after the door as it is first seen; act 2: the library's doors in daylight, then the reading room,
- *  after the suburban library). Every file is read from the manifest, so a file that has not been made leaves the act's own plate
+/** The picture of act 1 or act 2, full-bleed behind the words: a still under everything and, at Full, the still that comes in over
+ *  it (act 1: the open door after the door as it is first seen; act 2: the reading room after the sidewalk, the walk film's last
+ *  frame after its first). Every file is read from the manifest, so a file that has not been made leaves the act's own plate
  *  (a gradient of the stylesheet) where its picture would be. The film (Full) lays its clip between the last two stills. Each still
  *  carries its place in the stack as `data-layer`, which the film scales and fades by. `layers` is true while the film runs: act 2's
- *  doors and room are the film's walk and are not drawn, or asked for, on the stacked page, which shows the suburb. For the eye
+ *  room is the walk's last frame and is not drawn, or asked for, on the stacked page, which shows the sidewalk. For the eye
  *  alone: the pictures have no alternative text, because the words carry the meaning. */
 function Picture(props: {
   index: 0 | 1
@@ -84,7 +84,7 @@ function Picture(props: {
     const classes = [
       styles.pic,
       layer === 'next' ? styles.next : '',
-      index === 1 && layer === 'base' ? styles.suburb : '',
+      index === 1 && layer === 'base' ? styles.sidewalk : '',
     ]
     return (
       <img

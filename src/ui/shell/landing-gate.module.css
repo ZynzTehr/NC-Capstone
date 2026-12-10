@@ -140,3 +140,10 @@
     visibility: visible;
   }
 }
+
+/* The app's heading takes focus when the page hands over. After a scroll or a pointer the ring is not wanted, and a browser with no
+   `focusVisible` option for focus() gets this mark for that one handoff (handoff-focus.ts). It is the only focus style changed. */
+[data-quiet-focus]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

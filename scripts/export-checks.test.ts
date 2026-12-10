@@ -193,15 +193,15 @@ describe('the opening page files (ticket 59, stage C)', () => {
       ]),
     ).toEqual([])
   })
-  test('LX3 a still at 2048 over 250,000 bytes and a still at 1024 over 90,000 fail and name the file', () => {
-    const big = fileProblems([...BASE, landing('library-room-2048.webp', STILL_2048_LIMIT_BYTES + 1)])
-    expect(has(big, 'library-room-2048.webp')).toBe(true)
-    expect(has(big, '250000')).toBe(true)
-    const small = fileProblems([...BASE, landing('library-room-1024.webp', STILL_1024_LIMIT_BYTES + 1)])
-    expect(has(small, 'library-room-1024.webp')).toBe(true)
+  test('LX3 a still at 2048 over 260,000 bytes and a still at 1024 over 90,000 fail and name the file', () => {
+    const big = fileProblems([...BASE, landing('library-walk-last-2048.webp', STILL_2048_LIMIT_BYTES + 1)])
+    expect(has(big, 'library-walk-last-2048.webp')).toBe(true)
+    expect(has(big, '260000')).toBe(true)
+    const small = fileProblems([...BASE, landing('library-walk-last-1024.webp', STILL_1024_LIMIT_BYTES + 1)])
+    expect(has(small, 'library-walk-last-1024.webp')).toBe(true)
     expect(has(small, '90000')).toBe(true)
   })
-  test('LX4 a 1080 clip over 2,500,000 bytes and a 540 clip over 800,000 fail', () => {
+  test('LX4 a 1080 clip over 6,000,000 bytes and a 540 clip over 1,400,000 fail', () => {
     expect(
       has(fileProblems([...BASE, landing('door-open-1080.mp4', CLIP_1080_LIMIT_BYTES + 1)]), 'door-open-1080.mp4'),
     ).toBe(true)
@@ -209,7 +209,7 @@ describe('the opening page files (ticket 59, stage C)', () => {
       has(fileProblems([...BASE, landing('door-open-540.mp4', CLIP_540_LIMIT_BYTES + 1)]), 'door-open-540.mp4'),
     ).toBe(true)
   })
-  test('LX5 a file over 2,500,000 bytes under out/landing/ fails, and so does a folder over 10,000,000', () => {
+  test('LX5 a file over 6,000,000 bytes under out/landing/ fails, and so does a folder over 10,000,000', () => {
     expect(
       has(
         fileProblems([...BASE, landing('anton-latin.woff2', LANDING_FILE_LIMIT_BYTES + 1)]),

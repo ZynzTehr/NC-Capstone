@@ -18,19 +18,20 @@ import { createPortal } from 'react-dom'
 import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import { windowFraction } from './landing-acts'
 import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT } from './landing-assets'
-import { createClip, nextStill, type Clip } from './landing-clip'
+import { createClip, nextStill, type Clip, type ClipState } from './landing-clip'
 import {
   actTwoClipAt,
   coverPoint,
-  DOORS_IN_SUBURB,
-  DOORS_STRAIGHT_ON,
   DOORWAY,
   filmAt,
-  objectPositionX,
   SECOND_ACT_AT,
+  shownProgress,
   STILL_ASPECT,
   THIRD_ACT_AT,
+  WALK_AT,
+  WALK_SECONDS,
   type Film,
+  type Walk,
 } from './landing-film'
 import styles from './landing-motion.module.css'
 import { LightCanvas, type LightHandle } from './light-canvas'
@@ -79,14 +80,7 @@ type Point = { x: number; y: number }
 type Spots = {
   /** The doorway of act 1's open door, which is where the walk into the light goes and where the light is. */
   doorway: Point
-  /** The library's doors in the suburban still, and where they are carried to: the middle of the still of the doors straight on. */
-  suburb: Point
-  straightOn: Point
 }
-
-/** The still of `layer` in an act's picture, when it is on the page. */
-const layerOf = (part: Part | undefined, layer: 'base' | 'mid' | 'next'): HTMLElement | null =>
-  part?.art?.querySelector<HTMLElement>(`[data-layer="${layer}"]`) ?? null
 
 /** The page's own markup, by the `data-part` marks of landing.tsx. Null when any of it is missing, and then there is no film. */
 function readParts(stage: HTMLElement): Part[] | null {
@@ -107,6 +101,10 @@ const mixed = (from: number, to: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)))
   return t * t * (3 - 2 * t)
 }
+
+/** How long act 2's film may be asked to play and still not have started before the page stops waiting for it, in milliseconds: the
+ *  picture then goes on by the scroll alone, with the film's first frame (its poster) on screen. */
+const WALK_STALL = 4000
 
 /** The film of act 1 or act 2, laid inside the act's picture, between its two stills. It is there only when its file has been made,
  *  and then it plays once, from a poster that is the act's first still. Muted, with no controls, and hidden from assistive
@@ -243,7 +241,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
     // and of the window at rest. They are taken again whenever ScrollTrigger refreshes, which it does on a resize.
     let width = layer.offsetWidth
     let height = layer.offsetHeight
-    let spots: Spots = { doorway: { x: 0, y: 0 }, suburb: { x: 0, y: 0 }, straightOn: { x: 0, y: 0 } }
+    let spots: Spots = { doorway: { x: 0, y: 0 } }
     let windowCentre: Point = { x: 0, y: 0 }
     let rest = { x: 0, y: 0, width: 0, height: 0 }
     const measure = (): void => {
@@ -272,17 +270,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
         )
         return { x: element.offsetLeft + place.x, y: element.offsetTop + place.y }
       }
-      // The suburb's cut is whatever the stylesheet gives it at this window (a phone, or any window taller than it is wide, moves it
-      // to the right so the doors stay in view), read from the act's own frame, which is on the page before act 2's files are, so the
-      // film and the stylesheet cannot disagree.
-      const suburbFrame = parts[1]?.art
-      const suburbX =
-        suburbFrame == null ? 0.5 : objectPositionX(getComputedStyle(suburbFrame).getPropertyValue('--suburb-cut'))
-      spots = {
-        doorway: spot(parts[0]?.art ?? null, STILL_ASPECT, 0.5, DOORWAY),
-        suburb: spot(parts[1]?.art ?? null, STILL_ASPECT, suburbX, DOORS_IN_SUBURB),
-        straightOn: spot(parts[1]?.art ?? null, STILL_ASPECT, 0.5, DOORS_STRAIGHT_ON),
-      }
+      spots = { doorway: spot(parts[0]?.art ?? null, STILL_ASPECT, 0.5, DOORWAY) }
       windowCentre = { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 }
     }
 
@@ -323,6 +311,8 @@ export default function LandingMotion(props: Props): ReactElement | null {
     let act = first
     let ended = false
     let shown = ''
+    // The state of act 2's film as the page reads it (a film that has stalled is none), for the picture's second still.
+    let walkSeen: ClipState | null = null
     // The films of the two acts. A film is made for a video element that is there only when its file has been made, so with no
     // file there is no control, and the act keeps its stills. Controls are made when first needed and let go when the film goes.
     const controls: ({ video: HTMLVideoElement; clip: Clip } | null)[] = [null, null]
@@ -350,16 +340,12 @@ export default function LandingMotion(props: Props): ReactElement | null {
         aheadSent = true
         onAhead(true)
       }
-      // Act 2's film (the library doors opening, when its file has been made) starts when the daylight doors are whole, plays once,
-      // and goes back to its poster, those doors, when the person scrolls up to before they come in.
-      const secondClip = actTwoClipAt(p)
-      if (secondClip === 'play') clipOf(1)?.play()
-      else if (secondClip === 'reset') clipOf(1)?.reset()
       // Act 1's film, once its half second is up, starts whenever it is there and has not started (a video that came later).
       if (opened) clipOf(0)?.play()
       // The second still of each act comes in over the first. Where there is no film (not made, refused, or failed) the scroll alone
       // brings it in; where a film is there, it waits for the film: the poster shows until the film plays, and after the film the
-      // still takes the film's last frame, which it is. So a film that arrives later never makes the picture jump back.
+      // still takes the film's last frame, which it is (act 2's: the reading room). So a film that arrives later never makes the
+      // picture jump back.
       const mixes = [mixed(DOOR_MIX[0], DOOR_MIX[1], p), film.leaves]
       parts.forEach((part, index) => {
         put(part.text, 'opacity', fixed(film.words[index] ?? 0))
@@ -368,7 +354,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
         if (part.art !== null) {
           put(part.art, 'opacity', fixed(film.art[index] ?? 0))
           if (index < 2) {
-            const state = (index === 0 ? clipOf(0) : clipOf(1))?.state() ?? null
+            const state = index === 0 ? (clipOf(0)?.state() ?? null) : walkSeen
             // The open door is held in by the scroll before the walk into the light, so the walk never goes into a door that is
             // still opening (the film runs on time, the scroll does not).
             put(part.art, '--next-in', fixed(nextStill(state, mixes[index] ?? 0, index === 0 ? film.opened : 0)))
@@ -389,49 +375,10 @@ export default function LandingMotion(props: Props): ReactElement | null {
         put(door, 'transform', `scale(${fixed(film.scale.door)})`)
         put(door, '--tint-in', fixed(film.tint))
       }
-      // Act 2: the move toward the closed doors. The suburban still grows about its doors while they are carried to the middle of
-      // the screen, where the still of the doors straight on lies; that still comes in over it and pushes in a little as the doors
-      // open, and the reading room comes in over both and settles. No file has to be there for the scroll alone to do all of it.
-      const second = parts[1]
-      if (second?.art != null) {
-        const art = second.art
-        const local = (point: Point): string =>
-          `${fixed(point.x - art.offsetLeft)}px ${fixed(point.y - art.offsetTop)}px`
-        const base = layerOf(second, 'base')
-        if (base !== null) {
-          put(base, 'transform-origin', local(spots.suburb))
-          put(
-            base,
-            'transform',
-            `translate(${fixed((spots.straightOn.x - spots.suburb.x) * film.centre)}px, ${fixed((spots.straightOn.y - spots.suburb.y) * film.centre)}px) scale(${fixed(film.scale.base)})`,
-          )
-        }
-        const doors = layerOf(second, 'mid')
-        if (doors !== null) {
-          put(doors, 'opacity', fixed(film.doors))
-          put(doors, 'transform-origin', local(spots.straightOn))
-          put(doors, 'transform', `scale(${fixed(film.scale.doors)})`)
-        }
-        // A film of the doors opening, when there is one, is the doors' own picture: it pushes in as they do.
-        const opening = videos.current[1]
-        if (opening !== null && opening !== undefined) {
-          put(opening, 'transform-origin', local(spots.straightOn))
-          put(opening, 'transform', `scale(${fixed(film.scale.doors)})`)
-        }
-        const room = layerOf(second, 'next')
-        if (room !== null) {
-          put(room, 'transform-origin', local(spots.straightOn))
-          put(room, 'transform', `scale(${fixed(film.scale.room)})`)
-        }
-      }
+      // Act 2 is the walk film, which does all its own camera work: nothing here moves it.
 
-      // The light follows the picture that is in: the doorway, then the library's doors as the move toward them brings them to the
-      // middle, then the window.
-      const library = {
-        x: spots.suburb.x + (spots.straightOn.x - spots.suburb.x) * film.centre,
-        y: spots.suburb.y + (spots.straightOn.y - spots.suburb.y) * film.centre,
-      }
-      const places = [spots.doorway, library, windowCentre]
+      // The light follows the picture that is in: the doorway, then the window.
+      const places = [spots.doorway, windowCentre]
       const at = (axis: 'x' | 'y'): number =>
         film.spot.reduce((sum, weight, index) => sum + weight * (places[index]?.[axis] ?? 0), 0)
       const spot = `translate(${fixed(at('x'))}px, ${fixed(at('y'))}px)`
@@ -512,7 +459,89 @@ export default function LandingMotion(props: Props): ReactElement | null {
     }
 
     const proxy = { p: startP }
-    const render = (): void => draw(filmAt(proxy.p, narrow), proxy.p)
+    // Act 2's walk film plays on time, like act 1's, once the scroll has brought the sidewalk to its first frame; what the page
+    // shows while it plays follows the film's own clock (`shownProgress`), so one take is never cut by a scroll that runs ahead.
+    // A page that starts at act 3 (a hand moved the stacked page) has no walk to show and goes by the scroll alone.
+    const walkWanted = startP <= WALK_AT
+    let askedAt: number | null = null
+    let endedAt: number | null = null
+    // Where the scroll was when the film ended, so the scroll after it is carried on from there (`afterFilm`).
+    let endedScroll: number | undefined
+    let shownNow = startP
+    let shownAt = performance.now()
+    let stallTimer: ReturnType<typeof setTimeout> | undefined
+    const walkNow = (): Walk => {
+      const clip = walkWanted ? clipOf(1) : null
+      const video = videos.current[1]
+      let state: ClipState | null = clip?.state() ?? null
+      const now = performance.now()
+      // A film that was asked to play and has not begun is waited for a few seconds, then the scroll goes on without it.
+      if (state === 'idle' && askedAt !== null && now - askedAt > WALK_STALL) state = null
+      if (state === 'ended') {
+        if (endedAt === null) endedScroll = proxy.p
+        endedAt ??= now
+      } else {
+        endedAt = null
+        endedScroll = undefined
+      }
+      const length =
+        video != null && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : WALK_SECONDS
+      return {
+        state,
+        fraction: (video?.currentTime ?? 0) / length,
+        since: endedAt === null ? 0 : (now - endedAt) / 1000,
+        ...(endedScroll === undefined ? {} : { endedAt: endedScroll }),
+      }
+    }
+    const render = (): void => {
+      const clip = walkWanted ? clipOf(1) : null
+      // Act 2's film starts when the sidewalk is on screen and the light has gone off it, plays once, and goes back to its poster
+      // when the person scrolls up to before it.
+      // The film starts only when the page has been brought to its first frame, which a jump forward does at a limited pace
+      // (`approach`), so the door and the light are never skipped.
+      const command = actTwoClipAt(Math.min(proxy.p, shownNow))
+      if (clip !== null && command === 'play' && clip.state() === 'idle') {
+        if (askedAt === null) {
+          askedAt = performance.now()
+          clearTimeout(stallTimer)
+          stallTimer = setTimeout(() => redraw.current(), WALK_STALL + 50)
+        }
+        clip.play()
+      } else if (clip !== null && command === 'reset' && (clip.state() !== 'idle' || askedAt !== null)) {
+        askedAt = null
+        clearTimeout(stallTimer)
+        clip.reset()
+      }
+      const walk = walkNow()
+      walkSeen = walk.state
+      const now = performance.now()
+      // A frame that comes late (a hidden tab) is not a long step: the limit counts at most a quarter second.
+      // The limit is for a visit that begins at the top; one that began at a later act (a hand moved the stacked page) shows
+      // the scroll as it is, as it always has.
+      const before = startP === 0 ? { shown: shownNow, seconds: Math.min(0.25, (now - shownAt) / 1000) } : undefined
+      shownNow = shownProgress(proxy.p, walk, before)
+      shownAt = now
+      draw(filmAt(shownNow, narrow), shownNow)
+      // The page ends when the picture, and not only the scroll, has reached the end.
+      if (proxy.p >= 1 && shownNow >= 1 && !ended) {
+        ended = true
+        onFinish()
+      }
+    }
+    // While the walk plays, and while the picture catches up with a scroll that ran ahead of it, the picture is drawn every frame. The
+    // frames are the browser's own, not GSAP's ticker, which sleeps once the scroll's smoothing has settled.
+    let nextFrame = 0
+    const tick = (): void => {
+      const state = controls[1]?.clip.state()
+      // Drawn every frame while the film plays, and while the picture is still on its way to where the scroll says: after the
+      // film (the release), and before it (the limited approach to its first frame).
+      const goal = shownProgress(proxy.p, { ...walkNow(), since: 1e9 })
+      // The film is told to play on the frame after the page reaches its first frame, which nothing else would draw.
+      const start = state === 'idle' && walkWanted && actTwoClipAt(Math.min(proxy.p, shownNow)) === 'play'
+      if (state === 'playing' || start || shownNow < goal - 1e-4) render()
+      nextFrame = requestAnimationFrame(tick)
+    }
+    nextFrame = requestAnimationFrame(tick)
     redraw.current = render
     render()
     // The film of act 1 starts a moment after the page shows, once, and holds its last frame.
@@ -531,11 +560,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
         p: 1,
         ease: 'none',
         onUpdate: render,
-        onComplete: () => {
-          if (ended) return
-          ended = true
-          onFinish()
-        },
+        onComplete: render,
         scrollTrigger: {
           trigger: rootElement,
           start: 'top top',
@@ -562,7 +587,9 @@ export default function LandingMotion(props: Props): ReactElement | null {
       // Killed, not reverted, so nothing is drawn on the way out.
       tween.scrollTrigger?.kill()
       tween.kill()
+      cancelAnimationFrame(nextFrame)
       clearTimeout(opening)
+      clearTimeout(stallTimer)
       for (const control of controls) control?.clip.dispose()
       dust.current?.pause()
       redraw.current = () => undefined

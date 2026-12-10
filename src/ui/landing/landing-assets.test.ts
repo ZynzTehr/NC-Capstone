@@ -4,9 +4,9 @@
 // files. A slot whose file has not been made (the films, today) is `undefined` in the manifest and is left out of every list, so
 // each row below is written against what the manifest holds, and holds as the files arrive.
 //
-// The rework of 2026-12-08 (ticket 59): act 1 is the door OPENING (the film `door-open`, its first frame the poster and its last frame
-// the end still), act 2 is the suburban library, then its doors, then the reading room, and the film of the library doors opening
-// (`library-open`) is a slot with no file yet that a file under its name fills with no change to the code.
+// The rework of 2026-12-09 (ticket 59): act 1 is the door OPENING (the film `door-open`, its first frame the poster and its last frame
+// the end still), and act 2 is one film, the walk along the sidewalk to the library, the doors opening and the reading room
+// (`library-walk`), with its first frame as the poster and its last frame as the picture of "Come in".
 import { describe, expect, test } from 'vite-plus/test'
 import {
   ACT_TWO_FILES_AT,
@@ -25,8 +25,12 @@ const path = (key: FileKey): string[] => {
 const same = (a: string[], b: string[]): void => expect([...a].toSorted()).toEqual([...b].toSorted())
 
 describe('LM1 to LM4 what each level asks for', () => {
-  test('LM1 still, wide: the open door, the suburban library and the font; no film, and no doors or room', () => {
-    same(assetsFor('still', false), [...path('doorOpenLast1024'), ...path('suburbLibrary1024'), ...path('antonLatin')])
+  test('LM1 still, wide: the open door, the sidewalk and the font; no film, and no room', () => {
+    same(assetsFor('still', false), [
+      ...path('doorOpenLast1024'),
+      ...path('libraryWalkFirst1024'),
+      ...path('antonLatin'),
+    ])
     expect(assetsFor('still', false).some((entry) => entry.endsWith('.mp4'))).toBe(false)
     expect(assetsFor('still', false).every((entry) => /-1024\.webp$|\.woff2$/.test(entry))).toBe(true)
   })
@@ -39,11 +43,10 @@ describe('LM1 to LM4 what each level asks for', () => {
     const keys: FileKey[] = [
       'doorOpenFirst2048',
       'doorOpenLast2048',
-      'suburbLibrary2048',
-      'libraryDoors2048',
-      'libraryRoom2048',
+      'libraryWalkFirst2048',
+      'libraryWalkLast2048',
       'doorOpen1080',
-      'libraryOpen1080',
+      'libraryWalk1080',
       'dust1080',
       'antonLatin',
     ]
@@ -54,11 +57,10 @@ describe('LM1 to LM4 what each level asks for', () => {
     const keys: FileKey[] = [
       'doorOpenFirst1024',
       'doorOpenLast1024',
-      'suburbLibrary1024',
-      'libraryDoors1024',
-      'libraryRoom1024',
+      'libraryWalkFirst1024',
+      'libraryWalkLast1024',
       'doorOpen540',
-      'libraryOpen540',
+      'libraryWalk540',
       'antonLatin',
     ]
     same(assetsFor('full', true), keys.flatMap(path))
@@ -129,21 +131,26 @@ describe('LM8 the order of the acts and what each shows', () => {
       expect(picture.mid).toBeNull()
     }
   })
-  test('act 2 at Full is the suburban library, then its doors in daylight, then the reading room, with a slot for the film of the doors opening', () => {
+  test('act 2 at Full is the walk: its first frame is the poster, its last frame the room, one film between, and no other still', () => {
     for (const narrow of [false, true]) {
       const size = narrow ? '1024' : '2048'
       const picture = pictureFor(1, 'full', narrow)
-      expect(picture.base).toBe(`suburbLibrary${size}`)
-      expect(picture.mid).toBe(`libraryDoors${size}`)
-      expect(picture.next).toBe(`libraryRoom${size}`)
-      expect(picture.clip).toBe(narrow ? 'libraryOpen540' : 'libraryOpen1080')
+      expect(picture.base).toBe(`libraryWalkFirst${size}`)
+      expect(picture.mid).toBeNull()
+      expect(picture.next).toBe(`libraryWalkLast${size}`)
+      expect(picture.clip).toBe(narrow ? 'libraryWalk540' : 'libraryWalk1080')
     }
   })
-  test('at Light and Still each act is one still at 1024: the open door, then the suburban library', () => {
+  test('at Light and Still each act is one still at 1024: the open door, then the sidewalk', () => {
     for (const level of ['light', 'still'] as const) {
       for (const narrow of [false, true]) {
         expect(pictureFor(0, level, narrow)).toEqual({ base: 'doorOpenLast1024', mid: null, next: null, clip: null })
-        expect(pictureFor(1, level, narrow)).toEqual({ base: 'suburbLibrary1024', mid: null, next: null, clip: null })
+        expect(pictureFor(1, level, narrow)).toEqual({
+          base: 'libraryWalkFirst1024',
+          mid: null,
+          next: null,
+          clip: null,
+        })
       }
     }
   })
@@ -151,11 +158,15 @@ describe('LM8 the order of the acts and what each shows', () => {
     expect(Object.keys(LANDING_FILES).filter((key) => /doorShut|doorAjar/.test(key))).toEqual([])
     expect(KNOWN_FILE_NAMES.filter((name) => /door-shut|door-ajar/.test(name))).toEqual([])
   })
-  test('the film of the library doors opening is a slot: a name the page knows, with no file made, so it asks for nothing', () => {
-    expect(KNOWN_FILE_NAMES).toContain('library-open-1080.mp4')
-    expect(KNOWN_FILE_NAMES).toContain('library-open-540.mp4')
-    if (LANDING_FILES.libraryOpen1080 === undefined) {
-      expect(assetsFor('full', false).some((entry) => entry.includes('library-open'))).toBe(false)
+  test('the files of the earlier second half are gone: no suburb, library-doors, library-room or library-open name is known', () => {
+    expect(Object.keys(LANDING_FILES).filter((key) => /suburb|libraryDoors|libraryRoom|libraryOpen/.test(key))).toEqual(
+      [],
+    )
+    expect(KNOWN_FILE_NAMES.filter((name) => /suburb|library-doors|library-room|library-open/.test(name))).toEqual([])
+  })
+  test('the walk and the room are one picture: the last frame of the film is the still the page holds after it', () => {
+    for (const narrow of [false, true]) {
+      expect(pictureFor(1, 'full', narrow).next).toBe(narrow ? 'libraryWalkLast1024' : 'libraryWalkLast2048')
     }
   })
 })

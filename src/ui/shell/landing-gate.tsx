@@ -25,6 +25,7 @@ import { BrandMark } from '../parts/brand-mark'
 import { BRAND_NAME, OPEN_LABEL, SKIP_LABEL, WELCOME_TITLE } from '../landing/landing-words'
 import styles from './landing-gate.module.css'
 import { gateState, type GateEvent } from './landing-gate-state'
+import { focusAfterHandoff, focusVisibleSupported, type Input } from './handoff-focus'
 import { useModalDialog } from './modal-dialog'
 
 const Landing = lazy(() => import('../landing/landing'))
@@ -63,6 +64,25 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
     endedBy.current ??= event
     send(event)
   }, [])
+  // What the person last used while the page was open: the keyboard, or anything else (a pointer, the wheel, a touch). The ring round
+  // the app's heading shows after a handoff only when it was the keyboard.
+  const lastInput = useRef<Input>('pointer')
+  useEffect(() => {
+    if (!open) return undefined
+    const key = (): void => {
+      lastInput.current = 'keyboard'
+    }
+    const other = (): void => {
+      lastInput.current = 'pointer'
+    }
+    addEventListener('keydown', key, { capture: true, passive: true })
+    const others = ['pointerdown', 'wheel', 'touchstart'] as const
+    for (const name of others) addEventListener(name, other, { capture: true, passive: true })
+    return () => {
+      removeEventListener('keydown', key, { capture: true })
+      for (const name of others) removeEventListener(name, other, { capture: true })
+    }
+  }, [open])
   const skip = useCallback(() => end('skip'), [end])
   const finish = useCallback(() => end('finish'), [end])
   const failed = useCallback(() => end('chunk-failed'), [end])
@@ -91,7 +111,9 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
     if (open) return
     document.documentElement.scrollTop = 0
     const heading = document.querySelector('main h1')
-    if (heading instanceof HTMLElement) heading.focus()
+    if (heading instanceof HTMLElement) {
+      focusAfterHandoff(heading, lastInput.current, focusVisibleSupported(document.createElement('div')))
+    }
   }, [open])
 
   return (
