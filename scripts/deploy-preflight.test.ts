@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 import { refusals, type Preflight } from './deploy-preflight.ts'
+import { BRAND_FILES } from './export-checks.ts'
 import { outHash } from './out-hash.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY } from './policy.ts'
 
@@ -30,6 +31,7 @@ const good = (): Preflight => ({
   documentHtml: HTML,
   notFoundHtml: NOT_FOUND,
   headerFileText: HEADER_FILE,
+  outFiles: ['out/index.html', ...Object.keys(BRAND_FILES)],
   stamp: { commit: HEAD, dirty: false, outHash: 'h1' },
   outHash: 'h1',
 })
@@ -44,6 +46,11 @@ describe('refusals', () => {
   test('P3 a placeholder or a path', () => {
     expect(refused({ siteUrl: 'https://site.invalid' })).not.toEqual([])
     expect(refused({ siteUrl: 'https://example.org/path' })).not.toEqual([])
+  })
+  test('P3b the brand files at the root: all five present passes, and a missing one is named', () => {
+    expect(refused({ outFiles: Object.keys(BRAND_FILES) })).toEqual([])
+    const without = Object.keys(BRAND_FILES).filter((path) => path !== 'out/share-card.png')
+    expect(refused({ outFiles: without })).toEqual(['out/share-card.png: a brand file that the export lacks'])
   })
   test('P4 no project name', () => expect(refused({ vercelProject: '' })).not.toEqual([]))
   test('P5 the document commit', () => {

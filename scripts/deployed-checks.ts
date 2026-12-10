@@ -71,3 +71,82 @@ export function notFoundProblems(res: Fetched): string[] {
   if (!hasNoindex(res.body)) problems.push('no robots meta tag with noindex')
   return problems
 }
+
+/** The line that the share card and the share tags carry: the coordinator's placeholder of 2026-12-09, kept for the owner's wording read. */
+export const SHARE_LINE = 'Money, the first short day, and one next step, for your first week home.'
+
+/** The content type a brand file is served with, by its extension. */
+const BRAND_TYPES: Readonly<Record<string, string>> = { svg: 'image/svg+xml', png: 'image/png' }
+
+/** Problems with one brand file served at the root (the favicons, the touch icon and the share card): found, the site's headers, an
+ *  image type that matches its extension. `path` is the root-relative address, such as `/favicon.svg`. */
+export function brandFileServedProblems(path: string, res: Fetched): string[] {
+  const problems = assetProblems(res)
+  const type = BRAND_TYPES[path.split('.').at(-1) ?? '']
+  const served = (res.headers['content-type'] ?? '').split(';')[0]?.trim()
+  if (type === undefined || served !== type)
+    problems.push(`content-type is ${served ?? 'missing'}, not ${type ?? 'a known type'}`)
+  return problems
+}
+
+/** Every <link> tag of a document, as its attributes (names in lower case). */
+function linkTags(html: string): Map<string, string>[] {
+  return [...html.matchAll(/<link\s([^>]*)>/gi)].map(
+    (tag) =>
+      new Map(
+        [...(tag[1] ?? '').matchAll(/([a-z-]+)\s*=\s*["']([^"']*)["']/gi)].map((a) => [
+          (a[1] ?? '').toLowerCase(),
+          a[2] ?? '',
+        ]),
+      ),
+  )
+}
+
+/** The favicon links a document must carry, each to a root-relative file: the vector icon, the two PNG sizes and the touch icon. */
+export const ICON_LINKS: readonly { rel: string; href: string }[] = [
+  { rel: 'icon', href: '/favicon.svg' },
+  { rel: 'icon', href: '/favicon-32.png' },
+  { rel: 'icon', href: '/favicon-16.png' },
+  { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+]
+
+/** Problems with the icon links of a document. */
+export function iconLinkProblems(html: string): string[] {
+  const links = linkTags(html)
+  return ICON_LINKS.filter(
+    ({ rel, href }) => !links.some((link) => link.get('rel') === rel && link.get('href') === href),
+  ).map(({ rel, href }) => `no <link rel="${rel}" href="${href}">`)
+}
+
+/** The content of the meta tag with this attribute and value (`property="og:title"`), or null. */
+function metaContent(html: string, attribute: 'name' | 'property', value: string): string | null {
+  for (const tag of html.matchAll(/<meta\s([^>]*)>/gi)) {
+    const attrs = new Map(
+      [...(tag[1] ?? '').matchAll(/([a-z:-]+)\s*=\s*["']([^"']*)["']/gi)].map((a) => [
+        (a[1] ?? '').toLowerCase(),
+        a[2] ?? '',
+      ]),
+    )
+    if (attrs.get(attribute) === value) return attrs.get('content') ?? null
+  }
+  return null
+}
+
+/** Problems with the share tags of the document: the Open Graph title, description, image and type, and the Twitter card. The image
+ *  is the absolute address of the card under `siteUrl`. */
+export function shareTagProblems(html: string, siteUrl: string, name: string, line: string): string[] {
+  const problems: string[] = []
+  const expected: [string, 'name' | 'property', string, string][] = [
+    ['og:title', 'property', 'og:title', name],
+    ['og:description', 'property', 'og:description', line],
+    ['og:image', 'property', 'og:image', `${siteUrl}/share-card.png`],
+    ['og:type', 'property', 'og:type', 'website'],
+    ['twitter:card', 'name', 'twitter:card', 'summary_large_image'],
+  ]
+  for (const [label, attribute, value, content] of expected) {
+    const found = metaContent(html, attribute, value)
+    if (found === null) problems.push(`no ${label} meta tag`)
+    else if (found !== content) problems.push(`${label} is "${found}", not "${content}"`)
+  }
+  return problems
+}

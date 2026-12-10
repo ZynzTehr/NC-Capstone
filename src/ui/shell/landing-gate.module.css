@@ -66,19 +66,6 @@
   height: 1.5rem;
 }
 
-.logoSheet {
-  fill: var(--card);
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-
-.logoLines {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
 /* The buttons stay on screen the whole way down. The row spans the window, passes pointer events through its gaps, and
    wraps on a narrow window, so the buttons are never cut. */
 .chrome {

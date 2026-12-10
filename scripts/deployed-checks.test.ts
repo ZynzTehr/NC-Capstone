@@ -1,6 +1,15 @@
 // scripts/deployed-checks.test.ts
 import { describe, expect, test } from 'vite-plus/test'
-import { assetProblems, documentProblems, type Fetched, notFoundProblems } from './deployed-checks.ts'
+import {
+  assetProblems,
+  brandFileServedProblems,
+  documentProblems,
+  type Fetched,
+  iconLinkProblems,
+  notFoundProblems,
+  SHARE_LINE,
+  shareTagProblems,
+} from './deployed-checks.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY } from './policy.ts'
 
 const COMMIT = 'abc1234'
@@ -97,5 +106,47 @@ describe('notFoundProblems', () => {
     expect(notFoundProblems(missing({ headers: {} }))).not.toEqual([])
     expect(notFoundProblems(missing({ headers: without(missing().headers, 'permissions-policy') }))).not.toEqual([])
     expect(notFoundProblems(missing({ body: NOT_FOUND_BODY.replace("This page isn't here", '') }))).not.toEqual([])
+  })
+})
+
+const file = (change: Partial<Fetched> = {}): Fetched => ({
+  url: 'https://x.example/favicon.svg',
+  status: 200,
+  headers: { ...HEADERS, 'content-type': 'image/svg+xml' },
+  body: '',
+  ...change,
+})
+
+describe('the brand files and the document tags', () => {
+  const HEAD_TAGS = `<link rel="icon" href="/favicon.svg" type="image/svg+xml" /><link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" />`
+  const SHARE_TAGS = `<meta property="og:type" content="website" /><meta property="og:title" content="Zed" /><meta property="og:description" content="${SHARE_LINE}" />
+<meta property="og:image" content="https://x.example/share-card.png" /><meta name="twitter:card" content="summary_large_image" />`
+
+  test('BD1 a brand file served with its type and the site headers is clean, and a missing one, a wrong type or a missing header is not', () => {
+    expect(brandFileServedProblems('/favicon.svg', file())).toEqual([])
+    expect(
+      brandFileServedProblems('/share-card.png', file({ headers: { ...HEADERS, 'content-type': 'image/png' } })),
+    ).toEqual([])
+    expect(brandFileServedProblems('/favicon.svg', file({ status: 404 }))).not.toEqual([])
+    expect(
+      brandFileServedProblems('/favicon.svg', file({ headers: { ...HEADERS, 'content-type': 'text/html' } })),
+    ).not.toEqual([])
+    expect(brandFileServedProblems('/favicon.svg', file({ headers: { 'content-type': 'image/svg+xml' } }))).not.toEqual(
+      [],
+    )
+  })
+  test('BD2 the four icon links are found, and a missing one is named', () => {
+    expect(iconLinkProblems(HEAD_TAGS)).toEqual([])
+    expect(iconLinkProblems(HEAD_TAGS.replace('/favicon-16.png', '/other.png'))).toEqual([
+      'no <link rel="icon" href="/favicon-16.png">',
+    ])
+    expect(iconLinkProblems('<head></head>')).toHaveLength(4)
+  })
+  test('BD3 the share tags are the name, the line, the absolute card address, the type and the card kind', () => {
+    expect(shareTagProblems(SHARE_TAGS, 'https://x.example', 'Zed', SHARE_LINE)).toEqual([])
+    expect(shareTagProblems(SHARE_TAGS, 'https://y.example', 'Zed', SHARE_LINE)).toHaveLength(1)
+    expect(shareTagProblems(SHARE_TAGS, 'https://x.example', 'Other', SHARE_LINE)).toHaveLength(1)
+    expect(shareTagProblems('<head></head>', 'https://x.example', 'Zed', SHARE_LINE)).toHaveLength(5)
   })
 })

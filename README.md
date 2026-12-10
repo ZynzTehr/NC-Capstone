@@ -1,6 +1,6 @@
-# Paper Trail
+# Pocketstead
 
-Paper Trail is the working name of a free website for people in their first week home after release from jail or prison. It shows the money a person can use today, the first day that money runs short and one next step, and it prints a sheet to keep and carry on from by hand.
+Pocketstead is a free website for people in their first week home after release from jail or prison. It shows the money a person can use today, the first day that money runs short and one next step, and it prints a sheet to keep and carry on from by hand.
 
 There is no account, no stored data and no AI. The site never moves money, files an application or decides whether anyone is eligible for help.
 
@@ -162,7 +162,7 @@ Printed sheets carry the site address, and paper outlives code. Do not delete th
 | `src/ui/` | Screens, shared parts and print styles. `src/ui/shell/` is the only place under `src/` that may use the address and the history |
 | `e2e/` | The browser suites and the privacy guard fixture every one of them runs under |
 | `scripts/` | The export checks, the content check, the California re-check, the accessibility coverage check, the local server for `out/`, the deploy, deployed-check and live audit scripts, and their tests |
-| `public/` | `vercel.json`, the header file, and `404.html`. The build copies both into `out/` |
+| `public/` | `vercel.json`, the header file, and `404.html`. The build copies both into `out/`. It also holds the favicons, the touch icon and the share card, which sit at the root of `out/` |
 | `docs/product/PRD.md` | The requirements, the 12 acceptance checks and the two fixtures |
 | `CONTEXT.md`, `DESIGN.md` | The domain terms and decisions, and the experience brief |
 | `docs/stack.md`, `docs/adr/` | The facts behind the stack, and the decision records |

@@ -38,48 +38,18 @@
 }
 
 .banner {
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
 }
 
+/* The name and the mark, drawn as the lockup of ../parts/brand-mark: it is as wide as the bar allows, up to 15.5 rem. */
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
+  display: block;
+  max-width: 100%;
   color: var(--ink);
-  font-family: var(--serif);
-  font-size: 1.3125rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.logo {
-  flex: none;
-  width: 1.875rem;
-  height: 1.875rem;
-}
-
-.logoSheet {
-  fill: var(--card);
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-
-.logoLines {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.logoTrail {
-  fill: none;
-  stroke: var(--pencil);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 1 3.4;
 }
 
 /* The tabs: pills in the soft ink, the current one filled with Ink. Each is at least 44 by 44, taller than the mockup's
@@ -212,9 +182,6 @@
   .top .bar {
     padding-top: 0.625rem;
     padding-bottom: 0.625rem;
-  }
-  .brand {
-    font-size: 1.1875rem;
   }
   /* The tabs and Ask Wren run on as one line of words would, so Ask Wren shares the last row of the tabs instead of standing on a
      row of its own: the four tabs, then Credit and ID with Ask Wren, at 320 and up. The page order is the Tab order, with no

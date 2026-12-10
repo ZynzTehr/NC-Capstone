@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import {
+  brandFileProblems,
   cssProblems,
   fileProblems,
   firstLoadAssets,
@@ -87,6 +88,7 @@ problems.push(
   ),
 )
 
+problems.push(...brandFileProblems(files.map((path) => ({ path }))))
 problems.push(...fileProblems(files.map((path) => ({ path: path.split('\\').join('/'), bytes: statSync(path).size }))))
 
 if (problems.length > 0) {

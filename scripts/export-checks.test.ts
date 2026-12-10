@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  BRAND_FILES,
+  brandFileProblems,
   CLIP_540_LIMIT_BYTES,
   CLIP_1080_LIMIT_BYTES,
   cssProblems,
   fileProblems,
   firstLoadAssets,
+  FIRST_LOAD_LIMIT_BYTES,
   inlineProblems,
   isMotionChunk,
   isScanChunk,
@@ -248,6 +251,47 @@ describe('the opening page files (ticket 59, stage C)', () => {
     ]) {
       expect(has(fileProblems([...BASE, { path, bytes: 10 }]), 'outside out/landing/'), path).toBe(true)
     }
+  })
+})
+
+describe('the brand files at the root of the export (the owner, 2026-12-09: the name and its assets)', () => {
+  const BASE = [
+    { path: 'out/index.html', bytes: 1000 },
+    { path: 'out/assets/index-a.js', bytes: 1000 },
+  ]
+  const brand = Object.entries(BRAND_FILES).map(([path, bytes]) => ({ path, bytes }))
+
+  test('BF1 the five files at the root, within their limits, are accepted, and the first-load limit is 315,000', () => {
+    expect(Object.keys(BRAND_FILES)).toEqual([
+      'out/favicon.svg',
+      'out/favicon-32.png',
+      'out/favicon-16.png',
+      'out/apple-touch-icon.png',
+      'out/share-card.png',
+    ])
+    expect(fileProblems([...BASE, ...brand])).toEqual([])
+    expect(FIRST_LOAD_LIMIT_BYTES).toBe(315_000)
+  })
+  test('BF2 a brand file over its limit fails and names the file', () => {
+    const over = fileProblems([...BASE, ...brand.map((file) => ({ ...file, bytes: file.bytes + 1 }))])
+    expect(over).toHaveLength(brand.length)
+    expect(has(over, 'out/share-card.png')).toBe(true)
+  })
+  test('BF3 the same names anywhere else are still outside out/landing/ and fail, and so does an image of another name at the root', () => {
+    for (const path of [
+      'out/assets/favicon.svg',
+      'out/landing/favicon.svg',
+      'out/icons/share-card.png',
+      'out/logo.png',
+    ]) {
+      expect(fileProblems([...BASE, { path, bytes: 10 }]), path).not.toEqual([])
+    }
+  })
+  test('BF4 an export that lacks a brand file is named', () => {
+    expect(brandFileProblems(brand)).toEqual([])
+    expect(brandFileProblems(brand.filter((file) => file.path !== 'out/favicon.svg'))).toEqual([
+      'out/favicon.svg: a brand file that the export lacks',
+    ])
   })
 })
 

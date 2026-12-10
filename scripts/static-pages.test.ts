@@ -18,7 +18,6 @@ const index = readFileSync('index.html', 'utf8')
 const notFoundCss = readFileSync('public/not-found.css', 'utf8')
 const bootCss = readFileSync('public/boot.css', 'utf8')
 const tokens = readFileSync('src/ui/styles/tokens.css', 'utf8')
-const frame = readFileSync('src/ui/shell/frame.tsx', 'utf8')
 
 const NOT_FOUND_TEXT =
   'The address may have a typo, or the page has moved. Nothing you typed into this site was sent anywhere.'
@@ -115,15 +114,7 @@ describe('the not-found page (404.html)', () => {
     expect(cssProblems('not-found.css', notFoundCss)).toEqual([])
   })
 
-  test("SP4 the logo is the top bar's mark and Wren is the avatar's drawing in the unsure pose, shape for shape", () => {
-    for (const piece of [
-      'x="5" y="3" width="22" height="26" rx="3"',
-      'd="M10 11h12M10 16h12M10 21h7"',
-      'd="M20 24c3-1 5-4 5-7"',
-    ]) {
-      expect(frame, piece).toContain(piece)
-      expect(notFound, piece).toContain(piece)
-    }
+  test("SP4 Wren is the avatar's drawing in the unsure pose, shape for shape (the lockup is held to the top bar's by scripts/brand-assets.test.ts, BA5)", () => {
     const drawn = renderToStaticMarkup(createElement(WrenAvatar, { pose: 'unsure' }))
     const copy = /<svg\s[^>]*data-pose="unsure"[^>]*>[^]*?<\/svg>/.exec(notFound)?.[0] ?? ''
     expect(copy.length).toBeGreaterThan(200)
