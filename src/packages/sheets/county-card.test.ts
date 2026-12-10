@@ -12,6 +12,7 @@ import {
 } from '../content/index'
 import { caAlpine } from '../content/records/counties/alpine'
 import { checkedDate, firstStaleDay } from '../content/register-dates.ts'
+import { withdrawnNotice } from '../content/strings'
 import { countyCardSheet } from './county-card'
 import { foodChecklistSheet } from './food-checklist'
 import { toPlainText } from './to-plain-text'
@@ -217,8 +218,9 @@ describe('countyCardSheet', () => {
     ])
   })
 
-  test('SH5 the read note is on Lassen only', () => {
-    expect(textOf(section(sheetFor('ca-lassen'), 'status').blocks)).toContain(S16)
+  test('SH5 no card carries the read note now that Lassen is withdrawn (the owner, 2026-12-09); Lassen carries the notice', () => {
+    expect(textOf(section(sheetFor('ca-lassen'), 'status').blocks)).not.toContain(S16)
+    expect(textOf(section(sheetFor('ca-lassen'), 'status').blocks)).toContain(withdrawnNotice)
     expect(textOf(section(sheetFor('ca-ventura'), 'status').blocks)).not.toContain(S16)
   })
 
