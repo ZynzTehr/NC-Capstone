@@ -283,11 +283,12 @@ export function fileProblems(files: { path: string; bytes: number }[]): string[]
     const path = raw.split('\\').join('/')
     const inside = path.startsWith('out/landing/')
     const kind = kindOf(path)
-    // A dotfile is never part of the export. Finder writes a .DS_Store into a folder it has shown, so a clip dropped into
-    // public/landing/ that way can bring one; say what to do instead of naming a kind.
-    if ((path.split('/').at(-1) ?? '').startsWith('.')) {
+    // Any dotfile or hidden directory is never part of the export (PS-07). Finder writes a .DS_Store into a folder it has shown,
+    // so a clip dropped into public/landing/ that way can bring one; say what to do instead of naming a kind.
+    const segments = path.startsWith('out/') ? path.slice('out/'.length).split('/') : path.split('/')
+    if (segments.some((segment) => segment.startsWith('.'))) {
       problems.push(
-        `${path}: a hidden file; delete it from public/ (Finder writes .DS_Store, so copy a file in with cp)`,
+        `${path}: a hidden file or directory; delete it from public/ (Finder writes .DS_Store, so copy a file in with cp)`,
       )
       continue
     }

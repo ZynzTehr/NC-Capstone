@@ -6,10 +6,15 @@ import { join } from 'node:path'
 function walk(root: string, relative: string, files: string[]): void {
   for (const entry of readdirSync(join(root, relative), { withFileTypes: true })) {
     const path = relative === '' ? entry.name : `${relative}/${entry.name}`
+    if (entry.isSymbolicLink()) throw new Error(`outHash: symlink not allowed in out/: ${path}`)
     if (entry.isDirectory()) {
       if (relative === '' && entry.name === '.vercel') continue
+      if (entry.name.startsWith('.')) throw new Error(`outHash: hidden directory not allowed in out/: ${path}`)
       walk(root, path, files)
-    } else files.push(path)
+    } else {
+      if (entry.name.startsWith('.')) throw new Error(`outHash: hidden file not allowed in out/: ${path}`)
+      files.push(path)
+    }
   }
 }
 

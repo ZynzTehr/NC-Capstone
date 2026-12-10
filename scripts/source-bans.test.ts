@@ -198,7 +198,7 @@ describe('T1 to T3 rules for the test files', () => {
   })
   test('T3 the real src and e2e trees hold no hit', () => {
     const hits: string[] = []
-    for (const path of walk('src')) {
+    for (const path of ['app.config.ts', ...walk('src')]) {
       if (/\/zz-planted\./.test(path)) continue
       for (const hit of findBans(path, readFileSync(path, 'utf8')))
         hits.push(`${hit.id} ${hit.path}:${hit.line} ${hit.text}`)
@@ -1180,5 +1180,117 @@ describe('The tier 3 review of ticket 62 stage 2: a window value or a navigator 
         expect(caught(path, text, 'B44'), `${path}: ${text}`).toBe(true)
       }
     }
+  })
+})
+
+describe('PS-05 audit bypass probes, app.config.ts and SiteFileLink', () => {
+  test('all 14 bypass probes from verify-guard-bypasses.mjs are caught', () => {
+    const probes: { id: string; path: string; code: string }[] = [
+      {
+        id: 'app-config-excluded',
+        path: 'app.config.ts',
+        code: 'export const name = "Example"; localStorage.setItem("k", "v"); fetch("/leak");',
+      },
+      {
+        id: 'shell-top-alias-computed',
+        path: 'src/ui/shell/example.ts',
+        code: 'const w = top as unknown as Record<string, Function>; w["fe" + "tch"]("/leak");',
+      },
+      {
+        id: 'shell-frames-and-top-computed',
+        path: 'src/ui/shell/example.ts',
+        code: 'const k = "fe" + "tch"; (frames as unknown as Record<string, Function>)[k]("/leak"); (top as unknown as Record<string, { log: Function }>)["con" + "sole"].log("x");',
+      },
+      {
+        id: 'ui-logical-and-window',
+        path: 'src/ui/example.ts',
+        code: 'const w = (true && window) as unknown as Record<string, Function>; w["fe" + "tch"]("/leak");',
+      },
+      {
+        id: 'ui-unicode-escape-window',
+        path: 'src/ui/example.ts',
+        code: 'const w = \\u0077indow as unknown as Record<string, Function>; w["fe" + "tch"]("/leak");',
+      },
+      {
+        id: 'ui-multiline-window-name',
+        path: 'src/ui/example.ts',
+        code: 'window\n.name = "leaked";',
+      },
+      {
+        id: 'shell-unicode-history-location',
+        path: 'src/ui/shell/example.ts',
+        code: '\\u0068istory.\\u0070ushState({}, "", "/?q=1"); \\u006cocation.href = "/x";',
+      },
+      {
+        id: 'doc-unicode-defaultView-cookie',
+        path: 'src/ui/example.ts',
+        code: 'const v = document.\\u0064efaultView; document.\\u0063ookie = "a=1";',
+      },
+      {
+        id: 'doc-cast-and-multiline-bracket',
+        path: 'src/ui/example.ts',
+        code: 'const d = document as unknown as Record<string, unknown>; d["default" + "View"]; document\n["coo" + "kie"];',
+      },
+      {
+        id: 'csp-allowed-same-origin-sinks',
+        path: 'src/ui/example.ts',
+        code: [
+          'void new FontFace("f", "url(/leak)").load();',
+          'void new Audio("/leak");',
+          'const el = document.body; el.style.backgroundImage = "url(/leak)";',
+        ].join('\n'),
+      },
+      {
+        id: 'jsx-input-image-and-svg-image',
+        path: 'src/ui/example.tsx',
+        code: 'export const X = () => <><input type="image" src="/leak" /><svg><image href="/leak" /></svg></>;',
+      },
+      {
+        id: 'unbanned-bare-globals',
+        path: 'src/ui/example.ts',
+        code: 'open("/x"); postMessage("x", "*"); const mc = new MessageChannel(); name = "leak";',
+      },
+      {
+        id: 'createElement-case-multiline-ns',
+        path: 'src/ui/example.ts',
+        code: 'const ns = ["ht", "tp://www.w3.org/1999/xhtml"].join(""); document.createElement("IMG"); document.createElement(\n"img"\n); document.createElementNS(ns, "img");',
+      },
+      {
+        id: 'multiline-anchor-and-dynamic-import',
+        path: 'src/ui/example.tsx',
+        code: 'const mod = "./x"; void import\n(mod); export const A = () => <a\n href="/leak">x</a>;',
+      },
+    ]
+    for (const probe of probes) {
+      expect(findBans(probe.path, probe.code).length, probe.id).toBeGreaterThan(0)
+    }
+    // Each sub-form inside the multi-statement probes is also caught on its own.
+    expect(ids(UI, 'void new FontFace("f", "url(/leak)").load()').length).toBeGreaterThan(0)
+    expect(ids('src/ui/landing/landing.tsx', 'const face = new FontFace("Anton", `url(${path})`)')).toEqual([])
+    expect(ids(UI, 'void new Audio("/leak")').length).toBeGreaterThan(0)
+    expect(ids(UI, 'el.style.backgroundImage = "url(/leak)"').length).toBeGreaterThan(0)
+    expect(ids(UI, '<input type="image" src="/leak" />').length).toBeGreaterThan(0)
+    expect(ids(UI, '<svg><image href="/leak" /></svg>').length).toBeGreaterThan(0)
+    expect(ids(UI, 'postMessage("x", "*")').length).toBeGreaterThan(0)
+    expect(ids(UI, 'new MessageChannel()').length).toBeGreaterThan(0)
+    expect(ids(UI, 'new DOMParser()').length).toBeGreaterThan(0)
+    expect(ids(UI, 'document.createElement("IMG")').length).toBeGreaterThan(0)
+    expect(ids(UI, 'document.createElement(\n"img"\n)').length).toBeGreaterThan(0)
+    expect(ids(UI, 'document.createElementNS(ns, "img")').length).toBeGreaterThan(0)
+    expect(ids(UI, 'void import\n(mod)').length).toBeGreaterThan(0)
+    expect(ids(UI, '<a\n href="/leak">x</a>').length).toBeGreaterThan(0)
+    expect(ids('app.config.ts', 'fetch("/leak")').length).toBeGreaterThan(0)
+  })
+  test('app.config.ts holds only its two literal string exports', () => {
+    const config = readFileSync('app.config.ts', 'utf8')
+    const statements = config
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('//'))
+    expect(statements).toEqual([
+      expect.stringMatching(/^export const name: string = '[^']+'$/),
+      expect.stringMatching(/^export const siteUrl: string = 'https:\/\/[a-z0-9.-]+'$/),
+    ])
   })
 })

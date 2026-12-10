@@ -1,8 +1,9 @@
 // scripts/deploy-preflight.test.ts
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
+import { deployArgs, vercelProject, vercelScope } from './deploy-config.ts'
 import { refusals, type Preflight } from './deploy-preflight.ts'
 import { BRAND_FILES } from './export-checks.ts'
 import { outHash } from './out-hash.ts'
@@ -17,6 +18,7 @@ const good = (): Preflight => ({
   head: HEAD,
   siteUrl: 'https://real-site.example',
   vercelProject: 'a-project',
+  vercelScope: 'a-scope',
   documentHtml: HTML,
   notFoundHtml: NOT_FOUND,
   headerFileText: HEADER_FILE,
@@ -41,7 +43,18 @@ describe('refusals', () => {
     const without = Object.keys(BRAND_FILES).filter((path) => path !== 'out/share-card.png')
     expect(refused({ outFiles: without })).toEqual(['out/share-card.png: a brand file that the export lacks'])
   })
-  test('P4 no project name', () => expect(refused({ vercelProject: '' })).not.toEqual([]))
+  test('P4 no project name or scope', () => {
+    expect(refused({ vercelProject: '' })).not.toEqual([])
+    expect(refused({ vercelScope: '' })).not.toEqual([])
+  })
+  test('PS-07 deployArgs pins scope and omits --create-if-missing', () => {
+    const args = deployArgs(vercelProject, vercelScope)
+    expect(args).toContain('--scope')
+    expect(args[args.indexOf('--scope') + 1]).toBe('zynztehrs-projects')
+    expect(args).toContain('--project')
+    expect(args[args.indexOf('--project') + 1]).toBe('first-week-home')
+    expect(args).not.toContain('--create-if-missing')
+  })
   test('P5 the document commit', () => {
     expect(refused({ documentHtml: HTML.replace(HEAD, 'fff9999') })).not.toEqual([])
     expect(refused({ documentHtml: HTML.replace(HEAD, `${HEAD}-dirty`) })).not.toEqual([])
@@ -107,6 +120,20 @@ describe('refusals', () => {
       expect(outHash(dir)).toBe(changed)
       copyFileSync(join(dir, 'index.html'), join(dir, 'copy.html'))
       expect(outHash(dir)).not.toBe(changed)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  test('PS-07 outHash rejects symlinks and hidden directories outside top-level .vercel', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'out-hash-sym-'))
+    try {
+      writeFileSync(join(dir, 'index.html'), 'one')
+      symlinkSync(join(dir, 'index.html'), join(dir, 'link.html'))
+      expect(() => outHash(dir)).toThrow(/symlink/)
+      rmSync(join(dir, 'link.html'))
+      mkdirSync(join(dir, '.hidden'))
+      writeFileSync(join(dir, '.hidden', 'a.html'), 'x')
+      expect(() => outHash(dir)).toThrow(/hidden/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -152,4 +152,12 @@ describe('the header file', () => {
       expect(part === 'camera=(self)' || /^[a-z-]+=\(\)$/.test(part), part).toBe(true)
     }
   })
+  test('PS-07 root vercel.json disables Git deployments and mirrors public/vercel.json headers', () => {
+    const root: unknown = JSON.parse(readFileSync('vercel.json', 'utf8'))
+    const pub: unknown = JSON.parse(text)
+    expect(root).toEqual({
+      git: { deploymentEnabled: false },
+      headers: Reflect.get(Object(pub), 'headers'),
+    })
+  })
 })

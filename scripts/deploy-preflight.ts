@@ -9,6 +9,7 @@ export type Preflight = {
   head: string // git rev-parse --short HEAD
   siteUrl: string
   vercelProject: string
+  vercelScope: string
   documentHtml: string | null // out/index.html, or null when missing
   notFoundHtml: string | null // out/404.html
   headerFileText: string | null // out/vercel.json
@@ -25,6 +26,7 @@ export function refusals(input: Preflight): string[] {
     reasons.push('siteUrl in app.config.ts is the placeholder or is not an https origin with no path')
   }
   if (input.vercelProject === '') reasons.push('vercelProject in scripts/deploy-config.ts is empty')
+  if (input.vercelScope === '') reasons.push('vercelScope in scripts/deploy-config.ts is empty')
   if (input.documentHtml === null) reasons.push('out/index.html is missing')
   else {
     if (buildCommitOf(input.documentHtml) !== input.head) {

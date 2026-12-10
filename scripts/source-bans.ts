@@ -58,6 +58,10 @@ function navigatorAllowed(path: string): string {
   return String.raw`\s*\.\s*(?:${(NAVIGATOR_FILES[path] ?? []).join('|')})\b`
 }
 
+/** ASCII Unicode escapes (`\u0041`..`\u007a`, `\u{66}`, etc.) can spell any ASCII global or property name while hiding it from
+ *  text rules. Non-ASCII typography escapes like `\u2019` or `\u2192` stay free; NAVIGATOR_FILES keep the stricter ban below. */
+const ASCII_UNICODE_ESCAPE = /\\u(?:00[2-7][0-9A-Fa-f]|\{0*[2-7][0-9A-Fa-f]\})/
+
 /** A Unicode escape in an identifier: `\u006eavigator` is the same name as navigator to the engine and different text to this scan,
  *  and in the table's files the lint rule that would parse it is lifted. Neither file has any use for an escape, so one is a hit. */
 const IDENTIFIER_ESCAPE = /\\u\{?[0-9A-Fa-f]/
@@ -82,6 +86,22 @@ const RULES: Rule[] = [
   { id: 'B3', patterns: [/\bindexedDB\b/], kinds: CODE },
   { id: 'B5', patterns: [/\bcaches\b/], kinds: CODE },
   { id: 'B6', patterns: [/\bcookieStore\b/], kinds: CODE },
+  {
+    id: 'B8',
+    patterns: [
+      /(?<![\w$.])fetch\s*\(/,
+      /\b(XMLHttpRequest|WebSocket|EventSource|WebTransport|RTCPeerConnection|SharedWorker|MessageChannel|DOMParser|ReportingObserver)\b/,
+      /\bnew\s+(Worker|Audio)\b/,
+      /(?<![\w$.])(postMessage|Audio)\s*\(/,
+    ],
+    kinds: CODE,
+  },
+  {
+    id: 'B31',
+    patterns: [/\bFontFace\b/],
+    kinds: CODE,
+    skip: (path) => path === 'src/ui/landing/landing.tsx',
+  },
   // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use. The scan reads one line at a time, so
   // the forms that split the word from its property over two lines are read against the whole file. One accepted cost, on the
   // blocking side: that whole-file form reads raw text, so a sentence that ends a line with "navigator." and is followed by a line
@@ -111,7 +131,8 @@ const RULES: Rule[] = [
   { id: 'B22', patterns: [/\.cookie\b/, /\[\s*["']cookie["']\s*\]/], kinds: CODE },
   {
     id: 'B23',
-    patterns: [/\b(window|self|globalThis|top|parent|frames)\s*\.\s*name\s*=(?!=)/, /\bdefaultView\b/],
+    patterns: [/\bdefaultView\b/],
+    across: [/\b(window|self|globalThis|top|parent|frames)\s*\.\s*name\s*=(?!=)/],
     kinds: CODE,
   },
   {
@@ -125,10 +146,11 @@ const RULES: Rule[] = [
   {
     id: 'B44',
     patterns: [
-      /\b(window|self|globalThis|frames|document)\s*\[/,
+      ASCII_UNICODE_ESCAPE,
       /\b(top|parent)\s*\.\s*(localStorage|sessionStorage|indexedDB|caches|cookieStore|navigator|history|location|document|name|open|fetch)\b/,
       /\b(top|parent)\s*\[\s*["'\x60]/,
     ],
+    across: [/\b(window|self|globalThis|frames|document)\s*\[/],
     kinds: CODE,
   },
   {
@@ -136,9 +158,12 @@ const RULES: Rule[] = [
     // hides the holder from the dot and bracket forms above, and a key built from pieces (`['navi' + 'gator']`) hides the name
     // from every other row. Read across lines, because the formatter can put the holder and its `as` on lines of their own.
     id: 'B44',
-    patterns: [/\b(window|self|globalThis)\s*!(?!=)/],
-    // Only where code puts a value (after a bracket, an equals sign, a comma or return), so a sentence in a comment is not a hit.
-    across: [/(?:[(=,]|\breturn)\s*(window|self|globalThis)\s+(as|satisfies)\b/],
+    patterns: [/\b(window|self|globalThis|top|parent|frames|document)\s*!(?!=)/],
+    // Only where code puts a value (after a bracket, an equals sign, a comma, return, or logical operators), so prose in comments is not a hit.
+    across: [
+      /(?:[(=,]|\breturn\b|&&|\|\||\?\?)\s*(window|self|globalThis|top|parent|frames|document)\s+(?:as|satisfies)\b/,
+      /\(\s*(?:[^()]*?(?:&&|\|\||\?\?)\s*)?(window|self|globalThis|top|parent|frames|document)\s*\)\s+(?:as|satisfies)\b/,
+    ],
     kinds: CODE,
   },
   {
@@ -159,7 +184,7 @@ const RULES: Rule[] = [
     id: 'B44',
     patterns: [],
     across: [
-      /(?:=>|\breturn\b|[[(=?:]|\.\.\.)\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.))/,
+      /(?:=>|\breturn\b|[[(=?:]|\.\.\.|&&|\|\||\?\?)\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.))/,
       /[{,]\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.|:))/,
     ],
     kinds: CODE,
@@ -168,11 +193,8 @@ const RULES: Rule[] = [
   {
     // window is allowed only for print() under src/ui/, so any other code form of it is a hit. The shell has its own rule.
     id: 'B44',
-    patterns: [
-      /(?<![\w$.-])window(\?\.|\.(?!print\s*\()[A-Za-z_$]|\[)/,
-      /=\s*window\b(?!\s*\.\s*print\s*\()/,
-      /[(,]\s*window\s*[,)]/,
-    ],
+    patterns: [/=\s*window\b(?!\s*\.\s*print\s*\()/, /[(,]\s*window\s*[,)]/],
+    across: [/(?<![\w$.-])window\s*(?:\?\.|\.(?!\s*print\s*\()[A-Za-z_$]|\[)/],
     kinds: CODE,
     skip: (path) => path.startsWith('src/ui/shell/'),
   },
@@ -197,18 +219,20 @@ const RULES: Rule[] = [
   },
   { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
   { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
-  { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?file\b/], kinds: CODE },
+  { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?(file|image)\b/i], kinds: CODE },
   // Ticket 59: the opening page is a lazy chunk. Exactly two files may load a chunk, and every specifier is a literal path.
   {
     id: 'B27',
-    patterns: [/\bimport\s*\(/],
+    patterns: [],
+    across: [/\bimport\s*\(/],
     kinds: CODE,
     skip: (path) => LAZY_LOADERS.includes(path) || path === CAMERA_FILE,
   },
   // In those two files the lift is narrow: the only import() is one with a quoted relative path and nothing else inside.
   {
     id: 'B27',
-    patterns: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[^"'\x60$\\\n]+\1\s*\))/],
+    patterns: [],
+    across: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[^"'\x60$\\\n]+\1\s*\))/],
     kinds: CODE,
     only: (path) => LAZY_LOADERS.includes(path),
   },
@@ -216,7 +240,8 @@ const RULES: Rule[] = [
   // is a lazy chunk and never in the first load.
   {
     id: 'B27',
-    patterns: [/\bimport\s*\((?!\s*(["'])jsqr\1\s*\))/, /\bfrom\s*["']jsqr["']/, /\bimport\s+["']jsqr["']/],
+    patterns: [/\bfrom\s*["']jsqr["']/, /\bimport\s+["']jsqr["']/],
+    across: [/\bimport\s*\((?!\s*(["'])jsqr\1\s*\))/],
     kinds: CODE,
     only: (path) => path === CAMERA_FILE,
   },
@@ -229,15 +254,26 @@ const RULES: Rule[] = [
     ],
     kinds: CODE,
   },
-  { id: 'B30', patterns: [/\bstyle=["'{]/], kinds: CODE },
+  {
+    id: 'B30',
+    patterns: [
+      /\bstyle=["'{]/,
+      /\.style\s*\.\s*(backgroundImage|background|listStyleImage|borderImage|borderImageSource|maskImage|content|cssText)\b/,
+      /\.style\s*\[\s*["'\x60]/,
+      /\.style\s*\.\s*setProperty\s*\(\s*["'\x60](?:background|list-style|border-image|mask-image|content)/i,
+    ],
+    kinds: CODE,
+  },
   {
     id: 'B31',
     patterns: [
       // A tag name ends at anything but a name character, the end of the line included: the scan reads one line at a time, and
       // the formatter puts a tag with several props on lines of its own, with the name alone on the first.
-      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta)(?![\w-])/,
+      /<(picture|source|audio|iframe|embed|object|script|link|style|base|meta|image)(?![\w-])/,
       /\b(srcSet|ping)\s*=/,
-      /createElement\(\s*["'\x60](img|form|link|script|iframe|a|video|audio)["'\x60]/,
+    ],
+    across: [
+      /createElement(?:NS)?\s*\([^)]*["'\x60](img|form|link|script|iframe|a|video|audio|object|embed|source|picture|image|style|base|meta)["'\x60]/i,
     ],
     kinds: CODE,
   },
@@ -282,11 +318,12 @@ const RULES: Rule[] = [
     id: 'B38',
     patterns: [/https?:/i, /["'\x60]\/\/[A-Za-z0-9]/],
     kinds: BOTH,
-    skip: (path) => path.startsWith('src/packages/content/'),
+    skip: (path) => path.startsWith('src/packages/content/') || path === 'app.config.ts',
   },
   {
     id: 'B39',
-    patterns: [/<a[\s>]/, /\b(target|rel)=["'{]/],
+    patterns: [/\b(target|rel)=["'{]/],
+    across: [/<a[\s>]/],
     kinds: CODE,
     skip: (path) => path === 'src/ui/parts/external-link.tsx',
   },
@@ -294,6 +331,7 @@ const RULES: Rule[] = [
 ]
 
 function kindOf(path: string): 'code' | 'css' | 'other' | null {
+  if (path === 'app.config.ts') return 'code'
   if (!path.startsWith('src/')) return null
   if (path.endsWith('.css')) return 'css'
   if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'code'

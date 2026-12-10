@@ -145,6 +145,12 @@ describe('notFoundProblems', () => {
     expect(notFoundProblems(missing({ headers: without(missing().headers, 'x-frame-options') }))).not.toEqual([])
     expect(notFoundProblems(missing({ body: NOT_FOUND_BODY.replace("This page isn't here", '') }))).not.toEqual([])
   })
+  test('PS-07 /vercel.json must return 404 with policy headers and never 200', () => {
+    expect(notFoundProblems(missing({ url: 'https://x.example/vercel.json' }))).toEqual([])
+    expect(
+      notFoundProblems(missing({ url: 'https://x.example/vercel.json', status: 200, body: '{"headers":[]}' })),
+    ).not.toEqual([])
+  })
 })
 
 const file = (change: Partial<Fetched> = {}): Fetched => ({

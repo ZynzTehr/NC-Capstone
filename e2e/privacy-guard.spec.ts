@@ -80,7 +80,7 @@ test.describe('self-tests', () => {
 
   test('G10 an allowed history state is not a problem', async ({ page, guard }) => {
     await page.goto('/')
-    await page.evaluate(() => history.pushState({ app: true, screen: 'start', load: 'abcdefgh' }, ''))
+    await page.evaluate(() => history.pushState({ app: true, screen: 'start', load: 'aabbccddeeff0011' }, ''))
     expect(await guard.problems()).toEqual([])
   })
 
@@ -374,17 +374,45 @@ test.describe('review fixes: every code can fail', () => {
     expect(has(found, 'request-cookie')).toBe(true)
   })
 
-  test("G52 the browser's own random media playback id is not read for seeds, and every other header still is (owner, 2026-12-09)", async ({
+  test("G52 WebKit's random UUID playback id is skipped only on /landing/*.mp4 in WebKit, never elsewhere (PS-06)", async ({
     page,
     guard,
+    browserName,
   }) => {
-    // WebKit sends a random X-Playback-Session-Id with each media request; on 2026-12-09 one held the digits 41277 (seed 412.77).
-    await page.setExtraHTTPHeaders({ 'x-playback-session-id': '20ADC756-2143-4B87-AD36-6F1B8C412770' })
-    await page.goto('/')
-    expect(has(await guard.problems(), 'seed')).toBe(false)
-    await page.setExtraHTTPHeaders({ 'x-other-id': '20ADC756-2143-4B87-AD36-6F1B8C412770' })
+    const uuidWithSeed = '20ADC756-2143-4B87-AD36-6F1B8C412770'
+    // On `/` (not a film), x-playback-session-id is scanned in both browsers.
+    await page.setExtraHTTPHeaders({ 'x-playback-session-id': uuidWithSeed })
     await page.goto('/')
     expect(has(await guard.problems(), 'seed')).toBe(true)
+    // On `/landing/*.mp4`, a valid UUID is skipped only on WebKit; a non-UUID is never skipped.
+    await page.setExtraHTTPHeaders({ 'x-playback-session-id': 'not-a-uuid-41277' })
+    await page.goto('/landing/door-open-540.mp4')
+    expect(has(await guard.problems(), 'seed')).toBe(true)
+    if (browserName === 'chromium') {
+      await page.setExtraHTTPHeaders({ 'x-playback-session-id': uuidWithSeed })
+      await page.goto('/landing/door-open-540.mp4')
+      expect(has(await guard.problems(), 'seed')).toBe(true)
+    }
+  })
+
+  test('G52b on WebKit a valid UUID x-playback-session-id on /landing/*.mp4 is not flagged as a seed (PS-06)', async ({
+    page,
+    guard,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'webkit', 'WebKit-only media header exemption')
+    await page.goto('/')
+    await page.setExtraHTTPHeaders({ 'x-playback-session-id': '20ADC756-2143-4B87-AD36-6F1B8C412770' })
+    const fetched = page.waitForRequest((req) => req.url().endsWith('/landing/door-open-540.mp4'))
+    await page.evaluate(() => {
+      const video = document.createElement('video')
+      video.muted = true
+      video.preload = 'metadata'
+      video.src = '/landing/door-open-540.mp4'
+      video.load()
+    })
+    await fetched
+    expect(has(await guard.problems(), 'seed')).toBe(false)
   })
 
   test('G32 request-method and request-body', async ({ page, guard }) => {
@@ -619,5 +647,39 @@ test.describe('review fixes: every code can fail', () => {
       search: '',
       hash: '',
     })
+  })
+
+  test('PS-06 console.log/info fail the guard and message.args() objects are scanned for seeds', async ({
+    page,
+    guard,
+  }) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      console.info('plain info')
+      console.log({ cash: 73119 })
+    })
+    await expect.poll(async () => has(await guard.problems(), 'seed')).toBe(true)
+    const found = await guard.problems()
+    expect(found.some((entry) => entry.startsWith('console: info:'))).toBe(true)
+    expect(found.some((entry) => entry.startsWith('console: log:'))).toBe(true)
+  })
+
+  test('PS-06 state.load requires 16 lowercase hex chars and seedSearchForms matches integer cents base64/hex and uppercase hex', async ({
+    page,
+    guard,
+  }) => {
+    await page.goto('/')
+    await page.evaluate(() => history.pushState({ app: true, screen: 'start', load: 'abcdefgh' }, ''))
+    expect(has(await guard.problems(), 'history-state')).toBe(true)
+    const samples = [
+      Buffer.from(JSON.stringify({ cash: 73119 })).toString('base64'),
+      Buffer.from('73119').toString('base64'),
+      Buffer.from('73119').toString('hex'),
+      Buffer.from('73119').toString('hex').toUpperCase(),
+      Buffer.from('SEED-LABEL-KQ7').toString('hex').toUpperCase(),
+    ]
+    for (const sample of samples) {
+      expect(seedFormsIn(sample).length, sample).toBeGreaterThan(0)
+    }
   })
 })

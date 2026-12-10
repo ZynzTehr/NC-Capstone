@@ -59,19 +59,16 @@ function urlSafe(text: string): string {
   return text.replaceAll('+', '-').replaceAll('/', '_')
 }
 
-/**
- * Every form the guard searches: seedForms, plus unpadded and URL-safe base64, lower case, hex, and the base64 core of
- * the value at each of the three byte offsets, so a seed wrapped inside a longer encoded value is still found.
- */
-export function seedSearchForms(seed: Seed): string[] {
-  const bytes = Buffer.from(seed.typed, 'utf8')
-  const forms = new Set(seedForms(seed))
+function addEncodedForms(forms: Set<string>, text: string): void {
+  const bytes = Buffer.from(text, 'utf8')
   const padded = bytes.toString('base64')
+  forms.add(padded)
   forms.add(padded.replace(/=+$/, ''))
   forms.add(urlSafe(padded))
   forms.add(urlSafe(padded).replace(/=+$/, ''))
-  forms.add(seed.typed.toLowerCase())
-  forms.add(bytes.toString('hex'))
+  const hex = bytes.toString('hex')
+  forms.add(hex)
+  forms.add(hex.toUpperCase())
   for (const offset of [0, 1, 2]) {
     const core = trimmedCore(bytes, offset)
     if (core.length >= 6) {
@@ -79,5 +76,16 @@ export function seedSearchForms(seed: Seed): string[] {
       forms.add(urlSafe(core))
     }
   }
+}
+
+/**
+ * Every form the guard searches: seedForms, plus unpadded and URL-safe base64, lower case, lowercase and uppercase hex,
+ * and the base64 core at each of the three byte offsets — for both the typed string and (for amounts) integer cents (PS-06).
+ */
+export function seedSearchForms(seed: Seed): string[] {
+  const forms = new Set(seedForms(seed))
+  forms.add(seed.typed.toLowerCase())
+  addEncodedForms(forms, seed.typed)
+  if (seed.kind === 'amount') addEncodedForms(forms, seed.typed.replace('.', ''))
   return [...forms]
 }

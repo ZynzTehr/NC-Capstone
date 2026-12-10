@@ -357,4 +357,12 @@ describe('the scan chunk and the files the first load imports (ticket 60, stage 
     expect(found).not.toContain('out/assets/jsQR-d.js')
     expect(staticLoads(['out/assets/missing.js'], (path) => files[path] ?? null)).toEqual([])
   })
+  test('PS-07 fileProblems rejects hidden directories inside out/', () => {
+    expect(
+      fileProblems([
+        { path: 'out/.well-known/a.html', bytes: 10 },
+        { path: 'out/.hidden/a.js', bytes: 10 },
+      ]),
+    ).toHaveLength(2)
+  })
 })
