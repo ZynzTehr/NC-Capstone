@@ -5,7 +5,7 @@ import { readNoteLine } from '../../strings.ts'
 export const caLassen: CountyRecord = {
   kind: 'county',
   id: 'ca-lassen',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'page',
   links: [
@@ -25,7 +25,9 @@ export const caLassen: CountyRecord = {
     channels: ['phone', 'mail', 'fax', 'in-person'],
   },
   tier: 'maintainedGuide',
-  withdrawn: false,
+  // Withdrawn on the owner's word of 2026-12-09 ("drop lassen then"): its page did not load at 11:49, 11:50, 17:02 or 17:04
+  // (TLS failure), and the owner could not reach it either; the county's .gov food page does not state these ways to apply.
+  withdrawn: true,
   name: 'Lassen County',
   place: 'Lassen County, California',
   program: 'CalFresh',

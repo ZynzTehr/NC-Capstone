@@ -159,8 +159,9 @@ describe('countyView', () => {
     })
   })
 
-  test('CV6 the read note is Lassen only, and two cautions show on their rows', () => {
-    expect(shown('ca-lassen').readNote).toBe(S16)
+  test('CV6 the read note shows on no county view now that Lassen is withdrawn, and two cautions show on their rows', () => {
+    // Lassen is withdrawn (the owner, 2026-12-09): it has no county view of rows, so its read note is not shown anywhere.
+    expect(countyView('ca-lassen', TODAY)).not.toHaveProperty('rows')
     for (const id of ['ca-ventura', 'ca-madera', 'ca-riverside', 'ca-alameda'])
       expect(shown(id).readNote, id).toBeNull()
     expect(rowOf(shown('ca-ventura'), 'mail').caution).toBe('Confirm the full address with the county.')
