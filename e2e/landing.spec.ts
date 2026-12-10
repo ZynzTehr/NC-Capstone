@@ -18,6 +18,7 @@ import {
   WELCOME_TITLE,
 } from '../src/ui/landing/landing-words.ts'
 import {
+  APPROACH_PER_SECOND,
   RELEASE_PER_SECOND,
   STILL_ASPECT,
   WALK_AT,
@@ -751,15 +752,32 @@ const seen = (page: Page): Promise<Seen> =>
     }
   })
 
+const reach = (share: number): number => Math.min(share, WALK_AT)
+
 /** Scrolls to `p` and waits until the picture has stopped moving. */
 async function stopAt(page: Page, p: number): Promise<Seen> {
+  // A move forward to before the walk film is followed at APPROACH_PER_SECOND, so the stop is not reached before that time is up.
+  const from = await page.evaluate(() => {
+    const root = document.documentElement
+    return root.scrollTop / Math.max(1, root.scrollHeight - innerHeight)
+  })
+  const approach = Math.max(0, reach(p) - reach(from)) / APPROACH_PER_SECOND
   await scrollToProgress(page, p)
+  await page.waitForTimeout(Math.max(0, approach * 1000 - 300))
   let last = ''
   let same = 0
-  for (let turn = 0; turn < 60 && same < 4; turn += 1) {
+  // The pictures too: a jump forward is followed at a limited pace before the film starts, and the words alone can hold still while
+  // the door is still being walked into.
+  const pictures = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-part="art"]')].map(
+        (art) => `${art.style.opacity}${art.style.transform}`,
+      ),
+    )
+  for (let turn = 0; turn < 80 && same < 4; turn += 1) {
     await page.waitForTimeout(120)
     const now = await seen(page)
-    const signature = JSON.stringify([now.words.map((entry) => entry.opacity), now.layer])
+    const signature = JSON.stringify([now.words.map((entry) => entry.opacity), now.layer, await pictures()])
     same = signature === last ? same + 1 : 0
     last = signature
   }
@@ -2322,5 +2340,107 @@ test.describe('the film', () => {
     await pressTab(page)
     await expect(skip(page)).toBeFocused()
     await a11y.check('landing/empty')
+  })
+
+  test('LB30 the handoff by a scroll leaves no ring on the app heading, and by the keyboard the ring shows', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(120_000)
+    a11y.notApplicable('LB5 runs the check; this row reads the ring on the heading after the handoff')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const ring = () =>
+      startHeading(page).evaluate((heading) => {
+        const style = getComputedStyle(heading)
+        return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) }
+      })
+    await openFilm(page)
+    await runToTheApp(page)
+    await expect(startHeading(page)).toBeFocused()
+    expect((await ring()).style).toBe('none')
+    // By the keyboard (Skip pressed with Enter) the heading has its ring, as before.
+    await page.reload()
+    await expect(stageOf(page)).toBeAttached()
+    await pressTab(page)
+    await expect(skip(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+    await expect(startHeading(page)).toBeFocused()
+    const keyed = await ring()
+    expect(keyed.style).toBe('solid')
+    expect(keyed.width).toBeGreaterThan(0)
+    // By a click on Skip it has none.
+    await page.reload()
+    await expect(stageOf(page)).toBeAttached()
+    await skip(page).click()
+    await expect(startHeading(page)).toBeFocused()
+    expect((await ring()).style).toBe('none')
+  })
+
+  test('LB31 a jump from the top to the bottom just after load still shows the open door and the walk into the light before the sidewalk', async ({
+    page,
+    a11y,
+  }) => {
+    test.setTimeout(60_000)
+    a11y.notApplicable('LB5 runs the check; this row samples the film after a jump')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    await page.waitForTimeout(1500)
+    await scrollRaw(page, 1)
+    const samples: { t: number; sidewalk: number; door: number }[] = []
+    const start = Date.now()
+    while (Date.now() - start < 3000) {
+      samples.push(
+        await page.evaluate((t) => {
+          const door = document.querySelector<HTMLElement>('[data-act="1"] [data-part="art"]')
+          const sidewalk = document.querySelector<HTMLElement>('[data-act="2"] [data-part="art"]')
+          const scale = /scale\(([\d.]+)\)/.exec(door?.style.transform ?? '')?.[1] ?? '1'
+          return { t, sidewalk: Number(sidewalk?.style.opacity ?? 0), door: Number(scale) }
+        }, Date.now() - start),
+      )
+      await page.waitForTimeout(100)
+    }
+    // The sidewalk is not there at once, and the door has been through its zoom by the time it is.
+    const cut = samples.find((sample) => sample.sidewalk > 0.5)
+    expect(cut, 'the sidewalk comes in').toBeDefined()
+    expect(cut?.t ?? 0).toBeGreaterThan(900)
+    expect(
+      Math.max(...samples.filter((sample) => sample.sidewalk < 0.05).map((sample) => sample.door)),
+    ).toBeGreaterThan(4)
+    expect(samples[0]?.sidewalk ?? 1).toBeLessThan(0.05)
+  })
+
+  test('LB32 a person who reads on slowly and is still above the room when the walk film ends sees the room hand over on the next scroll', async ({
+    page,
+    a11y,
+  }) => {
+    test.skip(!made('library-walk-1080.mp4'), 'the walk film has not been made')
+    test.setTimeout(120_000)
+    a11y.notApplicable('LB5 runs the check; this row reads act 3 coming in')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openFilm(page)
+    // The film plays on its own clock from the sidewalk to the room while the person stays at 0.40.
+    await scrollRaw(page, 0.4)
+    await expect
+      .poll(
+        () => page.evaluate(() => document.querySelector<HTMLVideoElement>('[data-act="2"] video')?.ended ?? false),
+        {
+          timeout: 40_000,
+        },
+      )
+      .toBe(true)
+    await page.waitForTimeout(1500)
+    const plate = () =>
+      page.evaluate(() =>
+        Number.parseFloat(
+          getComputedStyle(document.querySelector('[data-act="3"]') ?? document.body).getPropertyValue('--plate-in'),
+        ),
+      )
+    expect(await plate()).toBe(0)
+    // Five percent of the track on, the film has ended behind the scroll, and act 3's plate is on its way in (before, the room held
+    // still until about 0.58).
+    await scrollRaw(page, 0.45)
+    await page.waitForTimeout(3500)
+    expect(await plate()).toBeGreaterThan(0.05)
   })
 })

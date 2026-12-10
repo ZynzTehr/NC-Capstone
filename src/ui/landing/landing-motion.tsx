@@ -29,7 +29,6 @@ import {
   STILL_ASPECT,
   THIRD_ACT_AT,
   WALK_AT,
-  WALK_END,
   WALK_SECONDS,
   type Film,
   type Walk,
@@ -466,7 +465,10 @@ export default function LandingMotion(props: Props): ReactElement | null {
     const walkWanted = startP <= WALK_AT
     let askedAt: number | null = null
     let endedAt: number | null = null
+    // Where the scroll was when the film ended, so the scroll after it is carried on from there (`afterFilm`).
+    let endedScroll: number | undefined
     let shownNow = startP
+    let shownAt = performance.now()
     let stallTimer: ReturnType<typeof setTimeout> | undefined
     const walkNow = (): Walk => {
       const clip = walkWanted ? clipOf(1) : null
@@ -475,21 +477,29 @@ export default function LandingMotion(props: Props): ReactElement | null {
       const now = performance.now()
       // A film that was asked to play and has not begun is waited for a few seconds, then the scroll goes on without it.
       if (state === 'idle' && askedAt !== null && now - askedAt > WALK_STALL) state = null
-      if (state === 'ended') endedAt ??= now
-      else endedAt = null
+      if (state === 'ended') {
+        if (endedAt === null) endedScroll = proxy.p
+        endedAt ??= now
+      } else {
+        endedAt = null
+        endedScroll = undefined
+      }
       const length =
         video != null && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : WALK_SECONDS
       return {
         state,
         fraction: (video?.currentTime ?? 0) / length,
         since: endedAt === null ? 0 : (now - endedAt) / 1000,
+        ...(endedScroll === undefined ? {} : { endedAt: endedScroll }),
       }
     }
     const render = (): void => {
       const clip = walkWanted ? clipOf(1) : null
       // Act 2's film starts when the sidewalk is on screen and the light has gone off it, plays once, and goes back to its poster
       // when the person scrolls up to before it.
-      const command = actTwoClipAt(proxy.p)
+      // The film starts only when the page has been brought to its first frame, which a jump forward does at a limited pace
+      // (`approach`), so the door and the light are never skipped.
+      const command = actTwoClipAt(Math.min(proxy.p, shownNow))
       if (clip !== null && command === 'play' && clip.state() === 'idle') {
         if (askedAt === null) {
           askedAt = performance.now()
@@ -504,7 +514,13 @@ export default function LandingMotion(props: Props): ReactElement | null {
       }
       const walk = walkNow()
       walkSeen = walk.state
-      shownNow = shownProgress(proxy.p, walk)
+      const now = performance.now()
+      // A frame that comes late (a hidden tab) is not a long step: the limit counts at most a quarter second.
+      // The limit is for a visit that begins at the top; one that began at a later act (a hand moved the stacked page) shows
+      // the scroll as it is, as it always has.
+      const before = startP === 0 ? { shown: shownNow, seconds: Math.min(0.25, (now - shownAt) / 1000) } : undefined
+      shownNow = shownProgress(proxy.p, walk, before)
+      shownAt = now
       draw(filmAt(shownNow, narrow), shownNow)
       // The page ends when the picture, and not only the scroll, has reached the end.
       if (proxy.p >= 1 && shownNow >= 1 && !ended) {
@@ -517,7 +533,12 @@ export default function LandingMotion(props: Props): ReactElement | null {
     let nextFrame = 0
     const tick = (): void => {
       const state = controls[1]?.clip.state()
-      if (state === 'playing' || (state === 'ended' && shownNow < Math.max(proxy.p, WALK_END) - 1e-4)) render()
+      // Drawn every frame while the film plays, and while the picture is still on its way to where the scroll says: after the
+      // film (the release), and before it (the limited approach to its first frame).
+      const goal = shownProgress(proxy.p, { ...walkNow(), since: 1e9 })
+      // The film is told to play on the frame after the page reaches its first frame, which nothing else would draw.
+      const start = state === 'idle' && walkWanted && actTwoClipAt(Math.min(proxy.p, shownNow)) === 'play'
+      if (state === 'playing' || start || shownNow < goal - 1e-4) render()
       nextFrame = requestAnimationFrame(tick)
     }
     nextFrame = requestAnimationFrame(tick)

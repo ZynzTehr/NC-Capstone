@@ -5,8 +5,12 @@ import { windowFraction } from './landing-acts'
 import {
   actTwoClipAt,
   coverPoint,
+  APPROACH_PER_SECOND,
   DOOR_SCALE,
   DOOR_ZOOM,
+  DOORWAY_HALF_WIDTH,
+  STILL_ASPECT,
+  afterFilm,
   filmAt,
   GROWTH_AT,
   RELEASE_PER_SECOND,
@@ -206,9 +210,9 @@ describe('the film', () => {
     // It speeds up (a step toward the light, then faster): the second half of the zoom covers more than the first.
     const middle = filmAt((DOOR_ZOOM[0] + DOOR_ZOOM[1]) / 2, false).scale.door
     expect(middle - 1).toBeLessThan((DOOR_SCALE - 1) / 2)
-    // The sidewalk is whole under the light before the door's picture goes, and the door's picture is gone just after the zoom.
-    expect(filmAt(DOOR_ZOOM[1] - 0.015, false).art[1]).toBe(1)
-    expect(filmAt(DOOR_ZOOM[1] + 0.01, false).art[0]).toBe(0)
+    // The sidewalk is whole under the light before the door's picture goes, and both are done by the start of act 2.
+    expect(filmAt(SECOND_ACT_AT - 0.006, false).art[1]).toBe(1)
+    expect(filmAt(SECOND_ACT_AT, false).art[0]).toBe(0)
     expect(filmAt(DOOR_ZOOM[0], false).art[0]).toBe(1)
   })
 
@@ -440,10 +444,133 @@ describe('the walk film', () => {
 
   test('LW9 nothing but the film moves act 2’s picture: the sidewalk and the room are whole and unscaled from the light to the window', () => {
     for (const p of grid) {
-      if (p < DOOR_ZOOM[1] + 0.01 || p > THIRD_ACT_AT - 0.1) continue
+      if (p < SECOND_ACT_AT || p > THIRD_ACT_AT - 0.1) continue
       const film = filmAt(p, false)
       expect(film.art[1], `p ${p}`).toBe(1)
       expect(Object.keys(film.scale)).toEqual(['door'])
     }
+  })
+})
+
+const edgeShare = (width: number, height: number, narrow: boolean): { at: number; share: number } => {
+  const at = grid.find((p) => filmAt(p, narrow).art[1] > 1e-3) ?? 2
+  const cover = coverPoint({ width, height }, STILL_ASPECT, { x: 0.5, y: 0.5 }, { u: 1, v: 0.5 }).x
+  const scale = filmAt(at, narrow).scale.door
+  return { at, share: (DOORWAY_HALF_WIDTH * cover * scale) / (width / 2) }
+}
+
+describe('the rework of 2026-12-09, second pass (ticket 59 follow-up)', () => {
+  // The first p at which the sidewalk shows at all, and how far the doorway's two edges then lie from the screen's middle, as a
+  // share of half the screen's width. 1 or more means both edges are off the screen.
+  test('LW10 no edge of the door shows over the sidewalk: when the sidewalk first shows, both edges of the doorway are off the screen, wide and narrow', () => {
+    for (const [width, height, narrow] of [
+      [1280, 800, false],
+      [1598, 928, false],
+      [1920, 1080, false],
+      [390, 844, true],
+    ] as const) {
+      const { at, share } = edgeShare(width, height, narrow)
+      expect(share, `${width}x${height} from p ${at}`).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  test('LW11 the crossing keeps its rules: the sidewalk is whole before the door goes, the door is gone and the light only falls after, all by the start of act 2 or the film', () => {
+    for (const narrow of [false, true]) {
+      expect(filmAt(SECOND_ACT_AT, narrow).art).toEqual([0, 1, 0])
+      expect(filmAt(SECOND_ACT_AT, narrow).words[1]).toBe(1)
+      for (const p of grid) {
+        const film = filmAt(p, narrow)
+        if (p >= DOOR_ZOOM[0] && p <= WALK_AT) expect(film.art[0] === 1 || film.art[1] === 1, `p ${p}`).toBe(true)
+        if (p <= WALK_AT && film.art[1] > 0.001 && film.art[1] < 1)
+          expect(film.light, `p ${p}`).toBeGreaterThanOrEqual(0.5)
+      }
+    }
+  })
+
+  test('LW12 act 2’s words fade out in about one second of the film, not two', () => {
+    let first = -1
+    let last = -1
+    for (let step = 0; step <= 1367; step += 1) {
+      const seconds = step / 100
+      const w = wordsAt(seconds)
+      if (w < 1 && first < 0) first = seconds
+      if (w <= 0 && last < 0 && first >= 0) last = seconds
+    }
+    expect(last - first).toBeGreaterThan(0.8)
+    expect(last - first).toBeLessThan(1.2)
+  })
+
+  test('LW13 a slow reader loses no scroll to a frozen room: after the film the rest of the scroll is carried over the room’s end to the track’s end', () => {
+    // The film ended while the person was at 0.40: the very next scroll moves the picture, and the track's end is still the end.
+    expect(afterFilm(0.4, 0.4)).toBe(WALK_END)
+    expect(afterFilm(0.2, 0.4)).toBe(WALK_END)
+    expect(afterFilm(0.5, 0.4)).toBeGreaterThan(WALK_END + 0.05)
+    expect(afterFilm(1, 0.4)).toBe(1)
+    let last = 0
+    for (let step = 0; step <= 100; step += 1) {
+      const shown = afterFilm(0.4 + (0.6 * step) / 100, 0.4)
+      expect(shown, `step ${step}`).toBeGreaterThanOrEqual(last)
+      last = shown
+    }
+    // Every 1 percent of scroll after the film moves the room on, so the dead stretch is gone: a 5 percent scroll is a visible move.
+    expect(afterFilm(0.45, 0.4) - WALK_END).toBeGreaterThan(0.03)
+    // And through shownProgress, with the release cap still on.
+    expect(shownProgress(0.5, walk('ended', 1, 100))).toBe(WALK_END)
+    expect(shownProgress(0.5, { ...walk('ended', 1, 100), endedAt: 0.4 })).toBeCloseTo(afterFilm(0.5, 0.4), 12)
+    expect(shownProgress(1, { ...walk('ended', 1, 0.5), endedAt: 0.4 })).toBeCloseTo(
+      WALK_END + 0.5 * RELEASE_PER_SECOND,
+      12,
+    )
+  })
+
+  test('LW14 a scroll that was already at the room’s end or past it when the film ended behaves as before, and the place it ended at is optional', () => {
+    for (const endedAt of [undefined, WALK_END, 0.7, 1]) {
+      expect(afterFilm(0.3, endedAt)).toBe(WALK_END)
+      expect(afterFilm(0.6, endedAt)).toBe(0.6)
+      expect(afterFilm(0.9, endedAt)).toBe(0.9)
+    }
+    expect(afterFilm(WALK_END, 0.4)).toBeGreaterThanOrEqual(WALK_END)
+  })
+
+  test('LW15 a jump forward from the top shows the door, the light and the cross: 0 to the film’s start takes 1.5 to 2 seconds, never faster', () => {
+    const idle = walk('idle')
+    let shown = 0
+    let t = 0
+    let reachedAt = -1
+    const frame = 1 / 60
+    while (t < 5) {
+      const next = shownProgress(1, idle, { shown, seconds: frame })
+      expect(next - shown, `t ${t}`).toBeLessThanOrEqual(APPROACH_PER_SECOND * frame + 1e-12)
+      shown = next
+      t += frame
+      if (reachedAt < 0 && shown >= WALK_AT) reachedAt = t
+    }
+    expect(reachedAt).toBeGreaterThanOrEqual(1.5)
+    expect(reachedAt).toBeLessThanOrEqual(2)
+    expect(shown).toBe(WALK_AT)
+    // The door's zoom, the light and the sidewalk each get frames on the way.
+    const frames = new Set<number>()
+    shown = 0
+    for (let step = 0; step < 200; step += 1) {
+      shown = shownProgress(1, idle, { shown, seconds: frame })
+      frames.add(Math.round(shown * 100))
+    }
+    for (const mark of [10, 20, 30, 33]) expect(frames.has(mark), `${mark} percent`).toBe(true)
+  })
+
+  test('LW16 going back before the film is not limited, a slow scroll is not slowed, and without an earlier frame the scroll alone says', () => {
+    expect(shownProgress(0.1, walk('idle'), { shown: 0.3, seconds: 0.016 })).toBe(0.1)
+    expect(shownProgress(0, walk('idle'), { shown: WALK_AT, seconds: 0.016 })).toBe(0)
+    // A scroll of 0.05 a second is below the limit and is followed exactly.
+    expect(shownProgress(0.101, walk('idle'), { shown: 0.1, seconds: 0.02 })).toBe(0.101)
+    expect(shownProgress(0.9, walk('idle'))).toBe(WALK_AT)
+    // No limit once the film has begun or the page is past its start.
+    expect(shownProgress(1, walk('ended', 1, 100), { shown: 0.5, seconds: 0.016 })).toBe(1)
+    expect(shownProgress(0.5, walk('playing', 0.5), { shown: 0.1, seconds: 0.016 })).toBeCloseTo(
+      WALK_AT + 0.5 * (WALK_END - WALK_AT),
+      12,
+    )
+    // With no film the limit still keeps a jump from cutting to the sidewalk.
+    expect(shownProgress(0.3, walk(null), { shown: 0, seconds: 0.016 })).toBeLessThan(0.01)
   })
 })
