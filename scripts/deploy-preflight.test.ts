@@ -6,23 +6,12 @@ import { describe, expect, test } from 'vite-plus/test'
 import { refusals, type Preflight } from './deploy-preflight.ts'
 import { BRAND_FILES } from './export-checks.ts'
 import { outHash } from './out-hash.ts'
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY } from './policy.ts'
+import { DEMONSTRATION_LINE, EXPECTED_HEADER_RULES } from './policy.ts'
 
 const HEAD = 'abc1234'
 const HTML = `<html translate="no"><head><meta name="robots" content="noindex" /><meta name="build-commit" content="${HEAD}"></head><body><p>${DEMONSTRATION_LINE}</p></body></html>`
 const NOT_FOUND = '<html><head><meta name="robots" content="noindex" /></head><body>x</body></html>'
-const HEADER_FILE = JSON.stringify({
-  headers: [
-    {
-      source: '/(.*)',
-      headers: [
-        { key: 'Content-Security-Policy', value: CONTENT_SECURITY_POLICY },
-        { key: 'Referrer-Policy', value: 'no-referrer' },
-        { key: 'Permissions-Policy', value: PERMISSIONS_POLICY },
-      ],
-    },
-  ],
-})
+const HEADER_FILE = JSON.stringify({ headers: EXPECTED_HEADER_RULES })
 const good = (): Preflight => ({
   porcelain: '',
   head: HEAD,
@@ -70,6 +59,20 @@ describe('refusals', () => {
     expect(refused({ headerFileText: HEADER_FILE.replace('camera=(self)', 'camera=*') })).not.toEqual([])
     expect(refused({ headerFileText: HEADER_FILE.replace('microphone=()', 'microphone=(self)') })).not.toEqual([])
     expect(refused({ headerFileText: HEADER_FILE.replace('geolocation=(), ', '') })).not.toEqual([])
+  })
+  test('P6c PS-04 hardening headers, cache rules and extra/duplicate headers are enforced', () => {
+    expect(refused({ headerFileText: HEADER_FILE.replace('nosniff', 'sniff') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('DENY', 'SAMEORIGIN') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('require-corp', 'unsafe-none') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('noindex', 'index') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('no-store', 'public') })).not.toEqual([])
+    expect(refused({ headerFileText: HEADER_FILE.replace('immutable', 'no-cache') })).not.toEqual([])
+    const extraHeader = {
+      headers: EXPECTED_HEADER_RULES.map((rule, index) =>
+        index === 0 ? { ...rule, headers: [...rule.headers, { key: 'X-Extra', value: '1' }] } : rule,
+      ),
+    }
+    expect(refused({ headerFileText: JSON.stringify(extraHeader) })).not.toEqual([])
   })
   test('P7 the document lacks the line or the tag', () => {
     expect(refused({ documentHtml: HTML.replace(DEMONSTRATION_LINE, '') })).not.toEqual([])

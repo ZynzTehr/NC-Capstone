@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, relative, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { readHeaderFile } from './header-file.ts'
+import { headersForPath, readHeaderRules, type HeaderRule } from './header-file.ts'
 
 const OUT = resolve('out')
 const HOST = '127.0.0.1'
@@ -54,10 +54,9 @@ if (!existsSync(resolve(OUT, 'index.html'))) {
 const OUT_REAL = realpathSync(OUT)
 const HEADER_FILE_LOWER = resolve(OUT_REAL, 'vercel.json').toLowerCase()
 
-let fileHeaders: Record<string, string> = {}
+let headerRules: HeaderRule[] = []
 try {
-  const pairs = readHeaderFile(readFileSync(resolve(OUT, 'vercel.json'), 'utf8'))
-  fileHeaders = Object.fromEntries(pairs.map((pair) => [pair.key, pair.value]))
+  headerRules = readHeaderRules(readFileSync(resolve(OUT, 'vercel.json'), 'utf8'))
 } catch (error) {
   console.error(
     `serve-out: out/vercel.json is missing or unsupported: ${error instanceof Error ? error.message : String(error)}`,
@@ -83,15 +82,20 @@ function isSafeFile(target: string): boolean {
   }
 }
 
+const headersFor = (path: string): Record<string, string> => headersForPath(headerRules, path)
+
 const server = createServer((request, response) => {
-  const headers: Record<string, string> = { ...fileHeaders, 'Cache-Control': 'no-store' }
   const method = request.method ?? ''
   if (method !== 'GET' && method !== 'HEAD') {
-    response.writeHead(405, { ...headers, 'Content-Type': 'text/plain; charset=utf-8', Allow: 'GET, HEAD' })
+    response.writeHead(405, {
+      ...headersFor('/404.html'),
+      'Content-Type': 'text/plain; charset=utf-8',
+      Allow: 'GET, HEAD',
+    })
     response.end(method === 'HEAD' ? undefined : 'Method not allowed')
     return
   }
-  const send = (status: number, type: string, body: Buffer | string) => {
+  const send = (status: number, type: string, body: Buffer | string, headers: Record<string, string>) => {
     const accepted = request.headers['accept-encoding']
     const acceptsGzip = typeof accepted === 'string' && /\bgzip\b/.test(accepted)
     const gzip = GZIP && status === 200 && type.startsWith('text/') && acceptsGzip
@@ -101,15 +105,16 @@ const server = createServer((request, response) => {
   }
   const notFound = () => {
     const page = resolve(OUT, '404.html')
+    const headers = headersFor('/404.html')
     if (isSafeFile(page)) {
       try {
-        send(404, 'text/html; charset=utf-8', readFileSync(page))
+        send(404, 'text/html; charset=utf-8', readFileSync(page), headers)
         return
       } catch {
         // Fall through to plain text if 404.html cannot be read.
       }
     }
-    send(404, 'text/plain; charset=utf-8', 'Not found')
+    send(404, 'text/plain; charset=utf-8', 'Not found', headers)
   }
 
   let path: string
@@ -124,12 +129,13 @@ const server = createServer((request, response) => {
     notFound()
     return
   }
+  const headers = headersFor(path)
   const type = TYPES[extname(target).toLowerCase()] ?? 'application/octet-stream'
   let body: Buffer
   try {
     body = readFileSync(target)
   } catch {
-    send(500, 'text/plain; charset=utf-8', 'Read error')
+    send(500, 'text/plain; charset=utf-8', 'Read error', headersFor('/404.html'))
     return
   }
   // WebKit will not play a film from a server that cannot answer a byte range, so a film's file does. Nothing else is ranged.
@@ -156,7 +162,7 @@ const server = createServer((request, response) => {
       return
     }
   }
-  send(200, type, body)
+  send(200, type, body, headers)
 })
 
 server.listen(PORT, HOST, () => {

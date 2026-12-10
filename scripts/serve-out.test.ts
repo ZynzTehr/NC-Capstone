@@ -6,7 +6,19 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, test } from 'vite-plus/test'
-import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, REFERRER_POLICY } from './policy.ts'
+import {
+  ASSET_CACHE_CONTROL,
+  CONTENT_SECURITY_POLICY,
+  CONTENT_TYPE_OPTIONS,
+  CROSS_ORIGIN_EMBEDDER_POLICY,
+  CROSS_ORIGIN_OPENER_POLICY,
+  CROSS_ORIGIN_RESOURCE_POLICY,
+  FRAME_OPTIONS,
+  PAGE_CACHE_CONTROL,
+  PERMISSIONS_POLICY,
+  REFERRER_POLICY,
+  ROBOTS_TAG,
+} from './policy.ts'
 
 const SCRIPT = resolve('scripts/serve-out.ts')
 const PORT = 4391
@@ -99,21 +111,42 @@ describe('serve-out reads out/vercel.json', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('vercel.json')
   })
-  test('H5 GET / carries both headers and no-store', async () => {
+  test('H5 GET / carries all security headers and no-store, /assets/* is immutable, and /landing/* stays cacheable (PS-04)', async () => {
     const res = await get('/')
     expect(res.status).toBe(200)
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
     expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
-    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.headers['x-content-type-options']).toBe(CONTENT_TYPE_OPTIONS)
+    expect(res.headers['x-frame-options']).toBe(FRAME_OPTIONS)
+    expect(res.headers['cross-origin-opener-policy']).toBe(CROSS_ORIGIN_OPENER_POLICY)
+    expect(res.headers['cross-origin-embedder-policy']).toBe(CROSS_ORIGIN_EMBEDDER_POLICY)
+    expect(res.headers['cross-origin-resource-policy']).toBe(CROSS_ORIGIN_RESOURCE_POLICY)
+    expect(res.headers['x-robots-tag']).toBe(ROBOTS_TAG)
+    expect(res.headers['cache-control']).toBe(PAGE_CACHE_CONTROL)
+    const asset = await get('/assets/a.js')
+    expect(asset.status).toBe(200)
+    expect(asset.headers['cache-control']).toBe(ASSET_CACHE_CONTROL)
+    expect(asset.headers['x-content-type-options']).toBe(CONTENT_TYPE_OPTIONS)
+    const film = await getRaw('/landing/a.mp4')
+    expect(film.status).toBe(200)
+    expect(film.headers['cache-control']).not.toBe(PAGE_CACHE_CONTROL)
+    expect(film.headers['x-content-type-options']).toBe(CONTENT_TYPE_OPTIONS)
   })
-  test('H6 a missing path gets the 404 page and both headers', async () => {
+  test('H6 a missing path gets the 404 page, all security headers, and no-store', async () => {
     const res = await get('/no-such-page')
     expect(res.status).toBe(404)
     expect(res.body).toBe('<p>missing page</p>')
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
     expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
     expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
+    expect(res.headers['x-content-type-options']).toBe(CONTENT_TYPE_OPTIONS)
+    expect(res.headers['x-frame-options']).toBe(FRAME_OPTIONS)
+    expect(res.headers['cross-origin-opener-policy']).toBe(CROSS_ORIGIN_OPENER_POLICY)
+    expect(res.headers['cross-origin-embedder-policy']).toBe(CROSS_ORIGIN_EMBEDDER_POLICY)
+    expect(res.headers['cross-origin-resource-policy']).toBe(CROSS_ORIGIN_RESOURCE_POLICY)
+    expect(res.headers['x-robots-tag']).toBe(ROBOTS_TAG)
+    expect(res.headers['cache-control']).toBe(PAGE_CACHE_CONTROL)
   })
   test('H7 /vercel.json is a 404 regardless of letter case (PS-16)', async () => {
     for (const path of ['/vercel.json', '/VERCEL.JSON', '/Vercel.Json']) {

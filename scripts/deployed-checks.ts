@@ -1,10 +1,10 @@
 // scripts/deployed-checks.ts
 import {
-  CONTENT_SECURITY_POLICY,
+  ASSET_CACHE_CONTROL,
   DEMONSTRATION_LINE,
+  GLOBAL_SECURITY_HEADERS,
   NOT_FOUND_HEADING,
-  PERMISSIONS_POLICY,
-  REFERRER_POLICY,
+  PAGE_CACHE_CONTROL,
 } from './policy.ts'
 
 export type Fetched = { url: string; status: number; headers: Record<string, string>; body: string } // header names in lower case
@@ -28,12 +28,12 @@ export function buildCommitOf(html: string): string | null {
 
 function policyProblems(res: Fetched): string[] {
   const problems: string[] = []
-  const policy = res.headers['content-security-policy']
-  if (policy === undefined) problems.push('no content-security-policy header')
-  else if (policy !== CONTENT_SECURITY_POLICY) problems.push('content-security-policy differs from the expected policy')
-  const permissions = res.headers['permissions-policy']
-  if (permissions === undefined) problems.push('no permissions-policy header')
-  else if (permissions !== PERMISSIONS_POLICY) problems.push('permissions-policy differs from the expected policy')
+  for (const { key, value } of GLOBAL_SECURITY_HEADERS) {
+    const lower = key.toLowerCase()
+    const got = res.headers[lower]
+    if (got === undefined) problems.push(`no ${lower} header`)
+    else if (got !== value) problems.push(`${lower} differs from the expected policy`)
+  }
   if (res.headers['set-cookie'] !== undefined) problems.push('a set-cookie header is present')
   return problems
 }
@@ -43,7 +43,7 @@ export function documentProblems(doc: Fetched, expectedCommit: string): string[]
   if (doc.status !== 200) problems.push(`status is ${doc.status}, not 200`)
   if (!(doc.headers['content-type'] ?? '').startsWith('text/html')) problems.push('content-type is not text/html')
   problems.push(...policyProblems(doc))
-  if (doc.headers['referrer-policy'] !== REFERRER_POLICY) problems.push('referrer-policy is not no-referrer')
+  if (doc.headers['cache-control'] !== PAGE_CACHE_CONTROL) problems.push(`cache-control is not ${PAGE_CACHE_CONTROL}`)
   if (buildCommitOf(doc.body) !== expectedCommit) problems.push(`no build-commit meta tag equal to ${expectedCommit}`)
   if (!doc.body.includes(DEMONSTRATION_LINE)) problems.push('the demonstration line is missing')
   if (!hasNoindex(doc.body)) problems.push('no robots meta tag with noindex')
@@ -60,6 +60,13 @@ export function assetProblems(asset: Fetched): string[] {
   const problems: string[] = []
   if (asset.status !== 200) problems.push(`status is ${asset.status}, not 200`)
   problems.push(...policyProblems(asset))
+  try {
+    if (new URL(asset.url).pathname.startsWith('/assets/') && asset.headers['cache-control'] !== ASSET_CACHE_CONTROL) {
+      problems.push(`cache-control is not ${ASSET_CACHE_CONTROL}`)
+    }
+  } catch {
+    // Non-URL string in a unit stub; skip path-based cache check.
+  }
   return problems
 }
 

@@ -10,19 +10,38 @@ import {
   SHARE_LINE,
   shareTagProblems,
 } from './deployed-checks.ts'
-import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY } from './policy.ts'
+import {
+  ASSET_CACHE_CONTROL,
+  CONTENT_SECURITY_POLICY,
+  CONTENT_TYPE_OPTIONS,
+  CROSS_ORIGIN_EMBEDDER_POLICY,
+  CROSS_ORIGIN_OPENER_POLICY,
+  CROSS_ORIGIN_RESOURCE_POLICY,
+  DEMONSTRATION_LINE,
+  FRAME_OPTIONS,
+  PAGE_CACHE_CONTROL,
+  PERMISSIONS_POLICY,
+  REFERRER_POLICY,
+  ROBOTS_TAG,
+} from './policy.ts'
 
 const COMMIT = 'abc1234'
 const HEADERS = {
   'content-security-policy': CONTENT_SECURITY_POLICY,
-  'referrer-policy': 'no-referrer',
+  'referrer-policy': REFERRER_POLICY,
   'permissions-policy': PERMISSIONS_POLICY,
+  'x-content-type-options': CONTENT_TYPE_OPTIONS,
+  'x-frame-options': FRAME_OPTIONS,
+  'cross-origin-opener-policy': CROSS_ORIGIN_OPENER_POLICY,
+  'cross-origin-embedder-policy': CROSS_ORIGIN_EMBEDDER_POLICY,
+  'cross-origin-resource-policy': CROSS_ORIGIN_RESOURCE_POLICY,
+  'x-robots-tag': ROBOTS_TAG,
 }
 const BODY = `<!doctype html><html lang="en" translate="no"><head><meta name="robots" content="noindex" /><meta name="build-commit" content="${COMMIT}"></head><body><p>${DEMONSTRATION_LINE}</p></body></html>`
 const doc = (change: Partial<Fetched> = {}): Fetched => ({
   url: 'https://x.example/',
   status: 200,
-  headers: { ...HEADERS, 'content-type': 'text/html; charset=utf-8' },
+  headers: { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': PAGE_CACHE_CONTROL },
   body: BODY,
   ...change,
 })
@@ -62,6 +81,20 @@ describe('documentProblems', () => {
     ).not.toEqual([])
     expect(bad({ headers: { ...doc().headers, 'permissions-policy': 'camera=(self)' } })).not.toEqual([])
   })
+  test('D5c missing or wrong PS-04 hardening headers or page cache-control fail', () => {
+    for (const key of [
+      'x-content-type-options',
+      'x-frame-options',
+      'cross-origin-opener-policy',
+      'cross-origin-embedder-policy',
+      'cross-origin-resource-policy',
+      'x-robots-tag',
+      'cache-control',
+    ]) {
+      expect(bad({ headers: without(doc().headers, key) }), key).not.toEqual([])
+      expect(bad({ headers: { ...doc().headers, [key]: 'wrong' } }), key).not.toEqual([])
+    }
+  })
   test('D6 a cookie', () => {
     expect(bad({ headers: { ...doc().headers, 'set-cookie': 'a=b' } })).not.toEqual([])
   })
@@ -87,13 +120,16 @@ describe('assetProblems', () => {
   test('D11', () => {
     const asset = doc({
       url: 'https://x.example/assets/a.js',
-      headers: { ...HEADERS, 'content-type': 'text/javascript' },
+      headers: { ...HEADERS, 'content-type': 'text/javascript', 'cache-control': ASSET_CACHE_CONTROL },
       body: '',
     })
     expect(assetProblems(asset)).toEqual([])
     expect(assetProblems({ ...asset, status: 404 })).not.toEqual([])
     expect(assetProblems({ ...asset, headers: {} })).not.toEqual([])
     expect(assetProblems({ ...asset, headers: without(asset.headers, 'permissions-policy') })).not.toEqual([])
+    expect(assetProblems({ ...asset, headers: without(asset.headers, 'referrer-policy') })).not.toEqual([])
+    expect(assetProblems({ ...asset, headers: without(asset.headers, 'x-content-type-options') })).not.toEqual([])
+    expect(assetProblems({ ...asset, headers: without(asset.headers, 'cache-control') })).not.toEqual([])
   })
 })
 
@@ -105,6 +141,8 @@ describe('notFoundProblems', () => {
   test('D14 no policy, no heading', () => {
     expect(notFoundProblems(missing({ headers: {} }))).not.toEqual([])
     expect(notFoundProblems(missing({ headers: without(missing().headers, 'permissions-policy') }))).not.toEqual([])
+    expect(notFoundProblems(missing({ headers: without(missing().headers, 'referrer-policy') }))).not.toEqual([])
+    expect(notFoundProblems(missing({ headers: without(missing().headers, 'x-frame-options') }))).not.toEqual([])
     expect(notFoundProblems(missing({ body: NOT_FOUND_BODY.replace("This page isn't here", '') }))).not.toEqual([])
   })
 })

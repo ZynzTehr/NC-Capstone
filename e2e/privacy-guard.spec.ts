@@ -466,7 +466,31 @@ test.describe('review fixes: every code can fail', () => {
     expect(has(await guard.problems(), 'download')).toBe(true)
   })
 
-  test('G38 storage-service-worker', async ({ page, guard, context }) => {
+  test('G38 worker-src none refuses service-worker registration under the site policy (PS-04)', async ({
+    page,
+    context,
+  }) => {
+    await context.route('**/zz-sw.js', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: 'self.addEventListener("fetch", () => undefined)',
+      }),
+    )
+    await page.goto('/')
+    const outcome = await page.evaluate(async () => {
+      try {
+        await navigator.serviceWorker.register('/zz-sw.js')
+        return { rejected: false, count: (await navigator.serviceWorker.getRegistrations()).length }
+      } catch {
+        return { rejected: true, count: (await navigator.serviceWorker.getRegistrations()).length }
+      }
+    })
+    expect(outcome).toEqual({ rejected: true, count: 0 })
+  })
+
+  test('G38b storage-service-worker is reported when the policy is opened', async ({ page, guard, context }) => {
+    await changeDocument(page, permissive)
     await context.route('**/zz-sw.js', (route) =>
       route.fulfill({
         status: 200,
