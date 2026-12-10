@@ -152,11 +152,17 @@ describe('the header file', () => {
       expect(part === 'camera=(self)' || /^[a-z-]+=\(\)$/.test(part), part).toBe(true)
     }
   })
-  test('PS-07 root vercel.json disables Git deployments and mirrors public/vercel.json headers', () => {
+  test('PS-07 root vercel.json auto-deploys main only, checks content and export, removes out/vercel.json, and mirrors public/vercel.json headers', () => {
     const root: unknown = JSON.parse(readFileSync('vercel.json', 'utf8'))
     const pub: unknown = JSON.parse(text)
     expect(root).toEqual({
-      git: { deploymentEnabled: false },
+      framework: null,
+      installCommand: 'pnpm install --frozen-lockfile',
+      buildCommand:
+        'node scripts/check-content.ts && pnpm run build && node scripts/check-export.ts && rm -f out/vercel.json',
+      outputDirectory: 'out',
+      ignoreCommand: '[ -n "$VERCEL_GIT_COMMIT_REF" ] && [ "$VERCEL_GIT_COMMIT_REF" != "main" ]',
+      git: { deploymentEnabled: { main: true, 'second-build': false } },
       headers: Reflect.get(Object(pub), 'headers'),
     })
   })
