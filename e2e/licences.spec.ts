@@ -83,6 +83,7 @@ test('LC3 the file is served from the same origin as plain text, with the site h
     'jsqr\nVersion: 1.4.0',
     'gsap\nVersion: 3.15.1',
     'Anton\nVersion: 2.116',
+    'Atkinson Hyperlegible Bold\nVersion: 1.006',
   ]) {
     expect(body, entry).toContain(entry)
   }

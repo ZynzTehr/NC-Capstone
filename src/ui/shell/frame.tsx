@@ -10,6 +10,7 @@ import { helpAttr } from '../wren/targets'
 import { Wren, WrenBoundary } from '../wren/wren'
 import { wrenShown } from '../wren/wren-shown'
 import controls from '../parts/controls.module.css'
+import { BrandLockup } from '../parts/brand-mark'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
@@ -52,17 +53,6 @@ function shown(action: FootAction, memory: Memory, screen: ScreenId): boolean {
   const def = screens[action.to]
   if (action.needsWork === true && isEmptySession(memory.session)) return false
   return def !== undefined && def.canShow({ ...memory, subject: { ...memory.subject, ...action.subject } })
-}
-
-/** The mark beside the name: a sheet with three lines and a dotted pencil line. Its colours are in the stylesheet. */
-function Logo(): ReactElement {
-  return (
-    <svg className={styles.logo} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect className={styles.logoSheet} x="5" y="3" width="22" height="26" rx="3" />
-      <path className={styles.logoLines} d="M10 11h12M10 16h12M10 21h7" />
-      <path className={styles.logoTrail} d="M20 24c3-1 5-4 5-7" />
-    </svg>
-  )
 }
 
 /** The tabs of the top bar, in a nav element beside the banner. A tab whose screen cannot show is left out, and the
@@ -138,8 +128,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
         <div className={styles.bar}>
           <header className={styles.banner}>
             <span className={styles.brand}>
-              <Logo />
-              {name}
+              <BrandLockup name={name} />
             </span>
           </header>
           {error ? null : (

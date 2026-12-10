@@ -1,9 +1,18 @@
 // scripts/check-deployed.ts
 // Reads the live site. Never part of pnpm check.
 import { execFileSync } from 'node:child_process'
-import { siteUrl } from '../app.config.ts'
-import { assetProblems, documentProblems, notFoundProblems, type Fetched } from './deployed-checks.ts'
-import { firstLoadAssets } from './export-checks.ts'
+import { name, siteUrl } from '../app.config.ts'
+import {
+  assetProblems,
+  brandFileServedProblems,
+  documentProblems,
+  iconLinkProblems,
+  notFoundProblems,
+  SHARE_LINE,
+  shareTagProblems,
+  type Fetched,
+} from './deployed-checks.ts'
+import { BRAND_FILES, firstLoadAssets } from './export-checks.ts'
 
 if (siteUrl === 'https://site.invalid') {
   console.error('check-deployed: siteUrl in app.config.ts is still the placeholder')
@@ -38,5 +47,11 @@ function report(label: string, problems: string[]): void {
 const doc = await get('/')
 report('document /', documentProblems(doc, expectedCommit))
 for (const asset of firstLoadAssets(doc.body)) report(`asset ${asset}`, assetProblems(await get(asset)))
+report('icon links', iconLinkProblems(doc.body))
+report('share tags', shareTagProblems(doc.body, siteUrl, name, SHARE_LINE))
+for (const file of Object.keys(BRAND_FILES)) {
+  const path = `/${file.slice('out/'.length)}`
+  report(`brand file ${path}`, brandFileServedProblems(path, await get(path)))
+}
 report('missing path', notFoundProblems(await get('/no-such-page-check-deployed')))
 process.exit(failed ? 1 : 0)

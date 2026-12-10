@@ -69,7 +69,7 @@ test('FR2 a one-column screen keeps its boxes at 36rem, left aligned at the fram
   expect(saved.x).toBeCloseTo(main.x, 0)
 })
 
-test('FR3 the bar is 67 pixels tall at 1280, and on a phone the tabs take a row under the smaller name', async ({
+test('FR3 the bar is 67 pixels tall at 1280, and on a phone the tabs take a row under the smaller lockup', async ({
   page,
   a11y,
 }) => {
@@ -78,10 +78,11 @@ test('FR3 the bar is 67 pixels tall at 1280, and on a phone the tabs take a row 
   await openStart(page)
   const bar = await boxOf(page.locator('header').locator('xpath=ancestor::div[1]'))
   expect(bar.height).toBeCloseTo(67 - 1, 0) // the 67 pixel bar is 66 inside and a 1 pixel rule under it
-  const brand = page.locator('header span').first()
-  expect(await brand.evaluate((element) => getComputedStyle(element).fontSize)).toBe('21px')
+  // The lockup is 15.5 rem wide (about 36 pixels tall), and 13.5 rem on a phone (about 31).
+  const lockup = page.locator('header svg')
+  expect((await boxOf(lockup)).width).toBeCloseTo(248, 0)
   await page.setViewportSize(PHONE)
-  expect(await brand.evaluate((element) => getComputedStyle(element).fontSize)).toBe('19px')
+  expect((await boxOf(lockup)).width).toBeCloseTo(216, 0)
   const name = await boxOf(page.locator('header'))
   const tabs = await boxOf(page.getByRole('navigation', { name: 'Screens' }))
   expect(tabs.y).toBeGreaterThanOrEqual(name.y + name.height)

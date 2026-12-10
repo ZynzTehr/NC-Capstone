@@ -120,6 +120,7 @@ function fontFiles(dir: string): string[] {
 
 const packageEntries = ENTRIES.filter((entry) => entry.kind === 'package')
 const fontEntries = ENTRIES.filter((entry) => entry.kind === 'font')
+const outlineEntries = ENTRIES.filter((entry) => entry.kind === 'outlines')
 
 describe('the licences file served with the site', () => {
   test('TL1 regenerating the file gives exactly the committed file', () => {
@@ -283,6 +284,22 @@ describe('the licences file served with the site', () => {
     expect(text).toContain('Anton\nVersion: 2.116\nLicence: SIL Open Font License, Version 1.1\n')
     expect(text).toContain('SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007')
     expect(text).toContain(readFileSync('docs/licences/anton-OFL.txt', 'utf8').replaceAll('\r\n', '\n').trimEnd())
+  })
+
+  test('TL14 the wordmark ships outlines of Atkinson Hyperlegible Bold: its entry holds the name, the version, the licence name, the copyright line of its OFL text and the full text', () => {
+    expect(outlineEntries.map((entry) => entry.name)).toEqual(['Atkinson Hyperlegible Bold'])
+    const licence = readFileSync('docs/licences/atkinson-hyperlegible-OFL.txt', 'utf8')
+      .replaceAll('\r\n', '\n')
+      .trimEnd()
+    expect(licence.split('\n')[0]).toBe('Copyright 2020 Braille Institute of America, Inc.')
+    const text = committed()
+    expect(text).toContain(
+      'Atkinson Hyperlegible Bold\nVersion: 1.006\nLicence: SIL Open Font License, Version 1.1\nCopyright: Copyright 2020 Braille Institute of America, Inc.\n',
+    )
+    expect(text).toContain('No font file is shipped.')
+    expect(text).toContain(licence)
+    // No font file of it is in public/ (the entry is for outlines), so TL4 has nothing to hold it to.
+    expect(fontFiles('public').filter((file) => /atkinson/i.test(file))).toEqual([])
   })
 
   test("TL10 About's link goes to the file, and its words pass the banned phrases", () => {

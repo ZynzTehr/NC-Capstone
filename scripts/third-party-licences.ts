@@ -29,7 +29,18 @@ export type FontEntry = {
   /** The licence text kept in the repository for it. */
   licenceFile: string
 }
-export type Entry = PackageEntry | FontEntry
+/** A typeface whose letters are shipped as drawn outlines (SVG paths) and no font file: the wordmark. The font file is not in the
+ *  repository, so the version is written here, read from the file's own name table when the outlines were made. */
+export type OutlinesEntry = {
+  kind: 'outlines'
+  name: string
+  version: string
+  /** The licence text kept in the repository for it. */
+  licenceFile: string
+  /** What of the font is shipped, in a plain sentence for the entry. */
+  shipped: string
+}
+export type Entry = PackageEntry | FontEntry | OutlinesEntry
 
 /** Every package and font shipped in out/, in the order the file lists them. The test reads the bundler's module list and the
  *  fonts under public/ and fails when one is missing here. */
@@ -46,6 +57,14 @@ export const ENTRIES: readonly Entry[] = [
     name: 'Anton',
     file: 'public/landing/anton-latin.woff2',
     licenceFile: 'docs/licences/anton-OFL.txt',
+  },
+  {
+    kind: 'outlines',
+    name: 'Atkinson Hyperlegible Bold',
+    version: '1.006',
+    licenceFile: 'docs/licences/atkinson-hyperlegible-OFL.txt',
+    shipped:
+      'No font file is shipped. The letters of the site name in the top bar and on the share card are outlines of this font, drawn as shapes.',
   },
 ]
 
@@ -202,6 +221,18 @@ export function licenceTextOf(entry: Entry): EntryFacts {
     if (!text.startsWith(copyright))
       throw new Error(`${entry.licenceFile} does not start with the font's own copyright line`)
     return { name: entry.name, version, licence: OFL_NAME, copyright, text }
+  }
+  if (entry.kind === 'outlines') {
+    const text = oneLineEndings(readFileSync(entry.licenceFile, 'utf8'))
+    const copyright = copyrightLineOf(text)
+    if (copyright === null) throw new Error(`${entry.licenceFile} has no copyright line`)
+    return {
+      name: entry.name,
+      version: entry.version,
+      licence: OFL_NAME,
+      copyright,
+      text: `${entry.shipped}\n\n${text}`,
+    }
   }
   const dir = packageDirOf(entry.name, entry.via)
   const json = readPackageJson(dir)

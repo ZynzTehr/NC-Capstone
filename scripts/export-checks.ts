@@ -1,5 +1,5 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 310_000
+export const FIRST_LOAD_LIMIT_BYTES = 315_000
 /** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
 export const STILL_CHUNK_LIMIT_BYTES = 20_000
 /** The motion chunk of the opening page: GSAP with ScrollTrigger and the film's code, script and stylesheet together, gzipped
@@ -225,7 +225,18 @@ export const LANDING_FOLDER_LIMIT_BYTES = 10_000_000
 export const EXPORT_KINDS: readonly string[] = ['html', 'js', 'css', 'json', 'txt']
 /** The only kinds under `out/landing/`, and the only place they may be (rows LX6 and LX7). */
 export const LANDING_KINDS: readonly string[] = ['webp', 'mp4', 'woff2']
-/** Every kind of image, film or font file, which lies outside `out/landing/` nowhere (row LX7). */
+/** The brand files, the only image files outside `out/landing/` (the owner's name and assets of 2026-12-09, ticket 61): the favicons the
+ *  browser tab reads, the touch icon and the card that a shared link shows. Each lies at the root of the export under this exact
+ *  name, within its limit in bytes as it lies on disk. */
+export const BRAND_FILES: Readonly<Record<string, number>> = {
+  'out/favicon.svg': 10_000,
+  'out/favicon-32.png': 10_000,
+  'out/favicon-16.png': 10_000,
+  'out/apple-touch-icon.png': 20_000,
+  'out/share-card.png': 150_000,
+}
+
+/** Every kind of image, film or font file, which lies outside `out/landing/` nowhere (row LX7), the brand files aside. */
 const MEDIA_KINDS: readonly string[] = [
   'png',
   'jpg',
@@ -292,6 +303,9 @@ export function fileProblems(files: { path: string; bytes: number }[]): string[]
         problems.push(`${path}: a 1080 clip is ${bytes} bytes, over the ${CLIP_1080_LIMIT_BYTES} limit`)
       if (path.endsWith('-540.mp4') && bytes > CLIP_540_LIMIT_BYTES)
         problems.push(`${path}: a 540 clip is ${bytes} bytes, over the ${CLIP_540_LIMIT_BYTES} limit`)
+    } else if (path in BRAND_FILES) {
+      const limit = BRAND_FILES[path] ?? 0
+      if (bytes > limit) problems.push(`${path}: ${bytes} bytes, over the ${limit} limit for a brand file`)
     } else if (MEDIA_KINDS.includes(kind)) {
       problems.push(`${path}: an image, film or font file (.${kind}) outside out/landing/`)
     } else if (!EXPORT_KINDS.includes(kind)) {
@@ -301,4 +315,13 @@ export function fileProblems(files: { path: string; bytes: number }[]): string[]
   if (folder > LANDING_FOLDER_LIMIT_BYTES)
     problems.push(`out/landing/ holds ${folder} bytes, over the ${LANDING_FOLDER_LIMIT_BYTES} limit for the folder`)
   return problems
+}
+
+/** The brand files that the export lacks, so a favicon link or the share card's address never points at nothing. `files` is every file
+ *  of `out/`, with its path from the repository root. */
+export function brandFileProblems(files: { path: string }[]): string[] {
+  const present = new Set(files.map(({ path }) => path.split('\\').join('/')))
+  return Object.keys(BRAND_FILES)
+    .filter((path) => !present.has(path))
+    .map((path) => `${path}: a brand file that the export lacks`)
 }

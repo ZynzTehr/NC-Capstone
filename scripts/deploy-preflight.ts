@@ -1,5 +1,6 @@
 // scripts/deploy-preflight.ts
 import { buildCommitOf, hasNoindex } from './deployed-checks.ts'
+import { brandFileProblems } from './export-checks.ts'
 import { readHeaderFile } from './header-file.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, PERMISSIONS_POLICY, REFERRER_POLICY } from './policy.ts'
 
@@ -11,6 +12,7 @@ export type Preflight = {
   documentHtml: string | null // out/index.html, or null when missing
   notFoundHtml: string | null // out/404.html
   headerFileText: string | null // out/vercel.json
+  outFiles: string[] // every file of out/, from the repository root (out/favicon.svg)
   stamp: { commit: string; dirty: boolean; outHash: string } | null
   outHash: string // outHash('out') now
 }
@@ -50,6 +52,7 @@ export function refusals(input: Preflight): string[] {
   }
   if (input.notFoundHtml === null) reasons.push('out/404.html is missing')
   else if (!hasNoindex(input.notFoundHtml)) reasons.push('out/404.html lacks the robots noindex tag')
+  reasons.push(...brandFileProblems(input.outFiles.map((path) => ({ path }))))
   const again = 'run pnpm check on this commit first'
   if (input.stamp === null) reasons.push(`no pass stamp: ${again}`)
   else {

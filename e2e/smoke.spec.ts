@@ -400,3 +400,52 @@ test.describe('a path that does not exist, narrow and large', () => {
     expect(Math.abs(app - missing)).toBeLessThanOrEqual(1)
   })
 })
+
+/** The lockup's box, the bar's right edge and the sideways overflow of the page, for the bar that is on screen. */
+const lockupFit = (page: Page) =>
+  page.evaluate(() => {
+    const drawing = document.querySelector('header svg')
+    const header = document.querySelector('header')
+    if (drawing === null || header === null) throw new Error('the lockup is not on the page')
+    const box = drawing.getBoundingClientRect()
+    return {
+      right: box.right,
+      width: box.width,
+      height: box.height,
+      barRight: header.parentElement?.getBoundingClientRect().right ?? 0,
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      hidden: drawing.getAttribute('aria-hidden'),
+    }
+  })
+
+// Row BR5 of ticket 61 (the owner's rename of 2026-12-09), here with the other not-found rows: the page draws the top bar's lockup.
+for (const size of [
+  { width: 320, height: 640 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 900 },
+] as const) {
+  test.describe(`the not-found lockup, at ${size.width} wide`, () => {
+    test.use({ extraPaths: ['/no-such-page'], viewport: size })
+
+    test('BR5 the not-found page draws the same lockup, with the name as text, and it fits at 100 and at 200 percent text', async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('BR5 measures the not-found page')
+      await page.goto('/no-such-page')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.getByRole('banner')).toHaveText(name)
+      const plain = await lockupFit(page)
+      expect(plain.hidden).toBe('true')
+      expect(plain.width / plain.height).toBeCloseTo(443 / 64, 1)
+      expect(plain.right).toBeLessThanOrEqual(plain.barRight + 0.5)
+      expect(plain.sideways).toBe(0)
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      const large = await lockupFit(page)
+      expect(large.right).toBeLessThanOrEqual(large.barRight + 0.5)
+      expect(large.sideways).toBe(0)
+    })
+  })
+}

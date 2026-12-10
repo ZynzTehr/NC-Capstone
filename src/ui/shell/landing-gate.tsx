@@ -21,6 +21,7 @@ import { MotionDialog } from '../motion/motion-dialog'
 import { useMotionLevel } from '../motion/motion-provider'
 import { arrive } from '../motion/moves'
 import { footLabel } from '../motion/motion-words'
+import { BrandMark } from '../parts/brand-mark'
 import { BRAND_NAME, OPEN_LABEL, SKIP_LABEL, WELCOME_TITLE } from '../landing/landing-words'
 import styles from './landing-gate.module.css'
 import { gateState, type GateEvent } from './landing-gate-state'
@@ -47,16 +48,6 @@ class Failsafe extends Component<{ onFail: () => void; children: ReactNode }, { 
   override render(): ReactNode {
     return this.state.failed ? null : this.props.children
   }
-}
-
-/** The mark beside the name, as the frame draws it. */
-function Logo(): ReactElement {
-  return (
-    <svg className={styles.logo} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect className={styles.logoSheet} x="5" y="3" width="22" height="26" rx="3" />
-      <path className={styles.logoLines} d="M10 11h12M10 16h12M10 21h7" />
-    </svg>
-  )
 }
 
 export function LandingGate(props: { children: ReactNode }): ReactElement {
@@ -118,7 +109,7 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
         <div className={styles.landing} data-landing-open="">
           <div className={styles.brandRow} data-landing-brand="">
             <span className={styles.brand}>
-              <Logo />
+              <BrandMark className={styles.logo} />
               {BRAND_NAME}
             </span>
           </div>

@@ -1,7 +1,7 @@
 // scripts/deploy.ts
 // Runs as pnpm deploy:site, only on the owner's word. Nothing deploys on push.
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { siteUrl } from '../app.config.ts'
 import { refusals } from './deploy-preflight.ts'
 import { vercelProject } from './deploy-config.ts'
@@ -36,6 +36,9 @@ const reasons = refusals({
   documentHtml: readOrNull('out/index.html'),
   notFoundHtml: readOrNull('out/404.html'),
   headerFileText: readOrNull('out/vercel.json'),
+  outFiles: existsSync('out')
+    ? readdirSync('out', { recursive: true, encoding: 'utf8' }).map((path) => `out/${path.split('\\').join('/')}`)
+    : [],
   stamp: readStamp(),
   outHash: existsSync('out') ? outHash('out') : '',
 })

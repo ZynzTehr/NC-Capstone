@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
-import { name } from './app.config.ts'
+import { name, siteUrl } from './app.config.ts'
 import { NAVIGATOR_FILES } from './scripts/source-bans.ts'
 import { treeState } from './scripts/tree-state.ts'
 
@@ -31,13 +31,13 @@ function landingFiles(): string[] {
     : []
 }
 
-/** Writes the name into the document and adds the build-commit meta tag. */
+/** Writes the name and the site's address into the document and adds the build-commit meta tag. */
 function documentValues(): Plugin {
   return {
     name: 'document-values',
     transformIndexHtml(html) {
       return {
-        html: html.replaceAll('%APP_NAME%', escapeHtml(name)),
+        html: html.replaceAll('%APP_NAME%', escapeHtml(name)).replaceAll('%SITE_URL%', siteUrl),
         tags: [{ tag: 'meta', attrs: { name: 'build-commit', content: buildCommit() }, injectTo: 'head' }],
       }
     },
