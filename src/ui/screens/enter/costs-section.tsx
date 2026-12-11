@@ -22,6 +22,7 @@ import { TextField } from '../../parts/text-field'
 import { growIn } from '../../motion/play'
 import { helpAttr } from '../../wren/targets'
 import { EVERYDAY_OPTIONS, OWED_OPTIONS } from '../guided/guided-words'
+import { lockedNote, openHere, openHereFor } from '../card-bill/card-bill-words'
 import {
   BANK_COST_NOTE,
   costNeedsPocket,
@@ -75,6 +76,11 @@ const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (
     note: timingRequestWords.lockedCost,
     open: timingRequestWords.openShort,
     openName: (label) => timingRequestWords.open.replaceAll('{label}', label),
+  },
+  hardship: {
+    note: lockedNote,
+    open: openHere,
+    openName: openHereFor,
   },
 }
 /** Continue only: the day of the month, for a sheet that prints a clamped first due date. */

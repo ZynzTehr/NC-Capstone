@@ -31,6 +31,11 @@ export const seeds: Seed[] = [
   { kind: 'amount', typed: '538.61' },
   { kind: 'text', typed: 'SEED-TIME-U9' },
   { kind: 'zip', typed: '94401' },
+  { kind: 'amount', typed: '318.24' },
+  { kind: 'amount', typed: '142.65' },
+  { kind: 'amount', typed: '227.18' },
+  { kind: 'amount', typed: '605.37' },
+  { kind: 'text', typed: 'SEED-BILL-V6' },
 ]
 
 /** The forms searched for: as typed, percent-encoded, base64 of its UTF-8 bytes, and for an amount its integer cents. */

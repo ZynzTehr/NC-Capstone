@@ -41,6 +41,7 @@ import { emptyAnswers } from '../guided/guided-form'
 import { newContinueDraft } from '../continue/continue-form'
 import { newUpdateDraft } from '../update/update-form'
 import { createWrenHolder } from '../../wren/wren-holder'
+import { createCardBillHolder } from '../../shell/card-bill-slot'
 import { createContinueHolder } from '../../shell/continue-slot'
 import { createEntryHolder } from '../../shell/entry-slot'
 import { createGuidedHolder } from '../../shell/guided-slot'
@@ -521,8 +522,9 @@ const make = () => {
   const continueDraft = createContinueHolder()
   const update = createUpdateHolder()
   const guided = createGuidedHolder()
+  const cardBill = createCardBillHolder()
   const wren = createWrenHolder()
-  return { entry, request, continueDraft, update, guided, wren }
+  return { entry, request, continueDraft, update, guided, cardBill, wren }
 }
 
 describe('assembled build, the entry and the screens that read the session', () => {

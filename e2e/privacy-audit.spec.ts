@@ -31,7 +31,7 @@ const target = process.env['PRIVACY_AUDIT_URL'] === undefined ? 'export' : 'live
 
 /** Screens of the closed list whose tickets are deferred (18 to 21 and 29): the screen is not built, so the journey
  *  cannot reach it. The test J1 fails when any other id is missing. */
-const DEFERRED_SCREENS = ['card-bill', 'card-guide', 'bank']
+const DEFERRED_SCREENS = ['card-guide', 'bank']
 
 type Field = ReturnType<Page['locator']>
 
@@ -598,9 +598,13 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     await expect(foot(page).getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(0)
     await press(page, 'Back to start')
     await expect(heading(page, START_HEADING)).toBeFocused()
-    // The holders of tickets 19 and 20 are deferred. Their buttons are not on Start, and Continue my work is.
-    await expect(page.getByRole('button', { name: 'Ask about a card bill', exact: true })).toHaveCount(0)
+    // Ticket 19 is built: Ask about a card bill shows on Start and opens empty after Clear. Ticket 20 is still deferred.
     await expect(page.getByRole('button', { name: 'Check release-card terms', exact: true })).toHaveCount(0)
+    await press(page, 'Ask about a card bill')
+    await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Back to start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await press(page, 'Continue my work')
     await expect(heading(page, 'Continue my work')).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])

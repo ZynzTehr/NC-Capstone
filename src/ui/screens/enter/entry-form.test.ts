@@ -11,6 +11,8 @@ import {
   danaWithdrawalOnly,
   emptySession,
   forecast,
+  hardshipQuestionIds,
+  reneeDraftedSession,
   reneeExampleSession,
   type Projected,
   toForecastInput,
@@ -1240,5 +1242,128 @@ describe('bank accounts (ticket 46)', () => {
       costs: restored.costs.map((c) => (c.id === 'c4' ? c : (start.costs.find((orig) => orig.id === c.id) ?? c))),
     }
     expect(accepted(fixedUnlocked, danaAsked37Session).commands).toEqual([])
+  })
+})
+
+const changeC2 = (session: Session, change: (entry: CostDraft) => CostDraft | null): EntryDraft => {
+  const draft = toEntryDraft(session, '2026-12-01')
+  return {
+    ...draft,
+    costs: draft.costs.flatMap((entry) => {
+      if (entry.id !== 'c2') return [entry]
+      const changed = change(entry)
+      return changed === null ? [] : [changed]
+    }),
+  }
+}
+
+const noPlanHardshipSession = (): Session => {
+  const added = apply(emptySession, {
+    type: 'addCost',
+    cost: {
+      label: 'Credit card minimum',
+      amount: { kind: 'known', cents: 4000 },
+      schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-09' } },
+      permitted: 'cash',
+      assigned: 'cash',
+      kind: 'currentCardMinimum',
+      issuer: 'original',
+    },
+  })
+  if (!added.ok) throw new Error('expected ok')
+  const requested = apply(added.session, {
+    type: 'addHardshipRequest',
+    costId: 'c1',
+    terms: {
+      proposed: { kind: 'notEntered' },
+      unknownTerms: [...hardshipQuestionIds],
+      reportedExtras: [],
+      confirmed: null,
+    },
+  })
+  if (!requested.ok) throw new Error('expected ok')
+  return requested.session
+}
+
+describe('a cost locked by a card bill request, rows X1 to X6 of ticket 19', () => {
+  const LOCK_MESSAGE =
+    'This bill has a card bill request. Its amount, date, kind and who it is from cannot change here. Open Ask about my card bill and remove the request first.'
+  const EARLY_PLAN_MESSAGE =
+    'The card bill is dated before this Day 1. Open Ask about my card bill and remove the request, or choose an earlier Day 1.'
+
+  test('X1 changing the amount of a hardship-locked card minimum gives the lock message on c:c2:label', () => {
+    const result = submitEntry(
+      changeC2(reneeDraftedSession, (entry) => ({ ...entry, amount: typed('50') })),
+      reneeDraftedSession,
+    )
+    expect(result).toEqual({ ok: false, errors: [{ field: 'c:c2:label', message: LOCK_MESSAGE }] })
+  })
+
+  test('X2 changing date, kind or issuer of a hardship-locked card minimum gives the same lock message', () => {
+    const cases: ((entry: CostDraft) => CostDraft)[] = [
+      (entry) => ({ ...entry, on: { kind: 'day', date: '2026-12-10' } }),
+      (entry) => ({ ...entry, kind: 'everyday', issuer: null }),
+      (entry) => ({ ...entry, issuer: 'other' }),
+    ]
+    for (const mutate of cases) {
+      const result = submitEntry(changeC2(reneeDraftedSession, mutate), reneeDraftedSession)
+      expect(result).toEqual({ ok: false, errors: [{ field: 'c:c2:label', message: LOCK_MESSAGE }] })
+    }
+  })
+
+  test('X3 changing the label or permitted payment method of a hardship-locked card minimum is accepted', () => {
+    const labelChanged = submitEntry(
+      changeC2(reneeDraftedSession, (entry) => ({ ...entry, label: 'Card minimum' })),
+      reneeDraftedSession,
+    )
+    expect(labelChanged.ok).toBe(true)
+    if (labelChanged.ok) {
+      expect(labelChanged.session.costs.find((entry) => entry.id === 'c2')?.label).toBe('Card minimum')
+    }
+    const permittedChanged = submitEntry(
+      changeC2(reneeDraftedSession, (entry) => ({ ...entry, permitted: 'either', assigned: 'cash' })),
+      reneeDraftedSession,
+    )
+    expect(permittedChanged.ok).toBe(true)
+    if (permittedChanged.ok) {
+      expect(permittedChanged.session.costs.find((entry) => entry.id === 'c2')?.permitted).toBe('either')
+    }
+  })
+
+  test('X4 lockedByRequest marks c2 as hardship and removing c2 in a hand-built draft fails on c:c2:label', () => {
+    expect([...lockedByRequest(reneeDraftedSession)]).toEqual([['c2', 'hardship']])
+    expect(lockedByRequest(reneeExampleSession).size).toBe(0)
+    const result = submitEntry(
+      changeC2(reneeDraftedSession, () => null),
+      reneeDraftedSession,
+    )
+    expect(result).toEqual({ ok: false, errors: [{ field: 'c:c2:label', message: LOCK_MESSAGE }] })
+  })
+
+  test('X5 setting Day 1 after a hardship-locked card bill date explains how to fix it on start', () => {
+    const session = noPlanHardshipSession()
+    const draft = setDraftPlan(
+      { ...toEntryDraft(session, '2026-12-10'), cash: typed('150'), card: { text: '', choice: 'noCard' } },
+      '2026-12-10',
+      14,
+      session,
+    )
+    const result = submitEntry(draft, session)
+    expect(result).toEqual({ ok: false, errors: [{ field: 'start', message: EARLY_PLAN_MESSAGE }] })
+  })
+
+  test('X6 setting Day 1 on or before the hardship-locked card bill date accepts setPlan and keeps the bill date', () => {
+    const session = noPlanHardshipSession()
+    const draft = setDraftPlan(
+      { ...toEntryDraft(session, '2026-12-01'), cash: typed('150'), card: { text: '', choice: 'noCard' } },
+      '2026-12-01',
+      14,
+      session,
+    )
+    const result = submitEntry(draft, session)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.session.plan).toEqual({ start: '2026-12-01', lengthDays: 14 })
+    expect(result.session.costs[0]?.schedule).toEqual({ kind: 'once', on: { kind: 'known', date: '2026-12-09' } })
   })
 })

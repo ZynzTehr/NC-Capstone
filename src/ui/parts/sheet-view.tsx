@@ -375,7 +375,7 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
   }, [])
   return (
     <div
-      className={`${styles.sheet} ${sheet.kind === 'creditRoute' ? styles.route : ''} ${sheet.kind === 'timingRequest' ? styles.request : ''}`}
+      className={`${styles.sheet} ${sheet.kind === 'creditRoute' ? styles.route : ''} ${sheet.kind === 'timingRequest' ? styles.request : ''} ${sheet.kind === 'hardshipRequest' ? styles.hardship : ''}`}
     >
       <div data-sheet-strip="" className={styles.strip}>
         {[name, sheet.title, ...(sheet.fictional ? ['FICTIONAL'] : [])].join(' · ')}

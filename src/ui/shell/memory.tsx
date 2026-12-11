@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import type { Session } from '../../packages/domain'
 import type { SheetKind, WeekSheetOptions } from '../../packages/sheets/index'
+import { createCardBillHolder, type CardBillHolder } from './card-bill-slot'
 import { createContinueHolder, type ContinueDraftHolder } from './continue-slot'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
 import { createGuidedHolder, type GuidedHolder } from './guided-slot'
@@ -19,7 +20,7 @@ export type SheetSubject = { kind: SheetKind; ref: string | null; options?: Week
 export type Subject = {
   place: string | null // a route record id, for `food`
   county: string | null // a county record id, for `food` with place `california`. Set only when a preview leads back to a card
-  costId: string | null // a cost id, for `request`
+  costId: string | null // a cost id, for request and card-bill
   sheet: SheetSubject | null // for `sheet`
   day: string | null // the day selected on the money picture, a local date. Memory only, never in an entry state
   editCost: string | null // a cost id for Enter to open, set by "Choose cash or card", or PAY_NAMED for the Pay I expect part. Memory only
@@ -45,6 +46,7 @@ export type { RequestDraftSlot } from './request-slot'
 export type { ContinueDraftSlot } from './continue-slot'
 export type { UpdateDraftSlot } from './update-slot'
 export type { GuidedSlot } from './guided-slot'
+export type { CardBillSlot } from './card-bill-slot'
 
 /** Every holder of unreviewed typing. A ticket that adds a holder adds one member here and one line to dropWork. */
 export type WorkHolders = {
@@ -53,6 +55,7 @@ export type WorkHolders = {
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
   guided: GuidedHolder
+  cardBill: CardBillHolder
   /** What was typed to Wren, the helper in the corner (ticket 58). It is not work: it arms no leave prompt. */
   wren: WrenHolder
 }
@@ -65,6 +68,7 @@ export function dropWork(holders: WorkHolders): void {
   holders.update.drop()
   holders.guided.drop()
   holders.wren.drop()
+  holders.cardBill.drop()
 }
 
 type Holder = {
@@ -75,6 +79,7 @@ type Holder = {
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
   guided: GuidedHolder
+  cardBill: CardBillHolder
   wren: WrenHolder
   draftHeld: boolean
   dropCount: number
@@ -110,15 +115,21 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   const [holders] = useState<WorkHolders>(() => {
     const sync = (): void =>
       setDraftHeld(
-        entry.read() !== null || request.holds() || continueDraft.holds() || update.holds() || guided.holds(),
+        entry.read() !== null ||
+          request.holds() ||
+          continueDraft.holds() ||
+          update.holds() ||
+          guided.holds() ||
+          cardBill.holds(),
       )
     const entry = createEntryHolder(sync)
     const request = createRequestHolder(sync)
     const continueDraft = createContinueHolder(sync)
     const update = createUpdateHolder(sync)
     const guided = createGuidedHolder(sync)
+    const cardBill = createCardBillHolder(sync)
     const wren = createWrenHolder()
-    return { entry, request, continueDraft, update, guided, wren }
+    return { entry, request, continueDraft, update, guided, cardBill, wren }
   })
   // An accepted Clear my work, a hidden document and a restored page forget the entire subject (sheet, place, county,
   // costId, credit, day, editCost) and bump dropCount so earlier Back/Forward entries resolve to Start (PS-02, CE8).
@@ -176,6 +187,11 @@ export function useUpdateDraft(): UpdateDraftHolder {
 /** The holder of the guided start's answers and step. */
 export function useGuidedDraft(): GuidedHolder {
   return useHolder().guided
+}
+
+/** The holder of the Ask about my card bill screen's draft and wording. */
+export function useCardBill(): CardBillHolder {
+  return useHolder().cardBill
 }
 
 /** The holder of what was typed to Wren, the helper in the corner. */

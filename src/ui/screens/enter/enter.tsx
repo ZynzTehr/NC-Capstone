@@ -287,6 +287,7 @@ export function Enter(): ReactElement {
   const end = plan === null ? null : planWindow(plan).end
   const cardUsable = draft.card.choice !== 'noCard' && draft.cardAccess === 'available'
   const savedInput = toForecastInput(session)
+  const locked = lockedByRequest(session)
   const savedDraft = toEntryDraft(session, todayLocal())
   const notCounted =
     session.plan === null || savedInput === null
@@ -603,8 +604,10 @@ export function Enter(): ReactElement {
             adding={adding}
             cardUsable={cardUsable}
             bankCounted={bankCounted(draft.bank)}
-            locked={lockedByRequest(session)}
-            onOpenRequest={(costId) => navigate('request', { costId })}
+            locked={locked}
+            onOpenRequest={(costId) =>
+              navigate(locked.get(costId) === 'hardship' ? 'card-bill' : 'request', { costId })
+            }
             look="stage"
           />
           {choosing ? (

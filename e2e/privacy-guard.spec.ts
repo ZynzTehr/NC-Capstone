@@ -263,6 +263,11 @@ test.describe('self-tests', () => {
       ['538.61', 'NTM4LjYx', '53861'],
       ['SEED-TIME-U9', 'U0VFRC1USU1FLVU5'],
       ['94401', 'OTQ0MDE='],
+      ['318.24', 'MzE4LjI0', '31824'],
+      ['142.65', 'MTQyLjY1', '14265'],
+      ['227.18', 'MjI3LjE4', '22718'],
+      ['605.37', 'NjA1LjM3', '60537'],
+      ['SEED-BILL-V6', 'U0VFRC1CSUxMLVY2'],
     ])
   })
 })

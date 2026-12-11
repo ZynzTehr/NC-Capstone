@@ -88,9 +88,10 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update, week-sheet, credit and credit-route', () => {
+  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, card-bill, record, clear, continue, update, week-sheet, credit and credit-route', () => {
     // About and limits is a dialog of the frame, not a screen (ticket 56, stage D), so it is not registered.
     expect(Object.keys(screens).toSorted()).toEqual([
+      'card-bill',
       'clear',
       'continue',
       'copy',

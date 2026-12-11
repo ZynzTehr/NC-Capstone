@@ -75,9 +75,9 @@ describe('parseVisited and coverageProblems, rows U1 to U6', () => {
   })
   test('a deferred cell is reported with its reason when it is checked, and is not asked for when it is not', () => {
     expect(coverageProblems(everyVisited())).toEqual([])
-    const visited = everyVisited().add('card-bill/empty')
+    const visited = everyVisited().add('card-guide/empty')
     expect(coverageProblems(visited)).toEqual([
-      'cell card-bill/empty was checked and is marked cannot occur: Its ticket is deferred: the screen or the export it needs is not built.',
+      'cell card-guide/empty was checked and is marked cannot occur: Its ticket is deferred: the screen or the export it needs is not built.',
     ])
   })
   test('U5 a label that names no cell is a problem', () => {

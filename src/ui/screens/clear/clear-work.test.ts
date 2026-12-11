@@ -1,6 +1,7 @@
 // Unit suite clear-work: rows K1 to K3.
 import { describe, expect, test } from 'vite-plus/test'
 import { apply, danaExampleSession, emptySession, type Command } from '../../../packages/domain'
+import { createCardBillHolder } from '../../shell/card-bill-slot'
 import { createEntryHolder } from '../../shell/entry-slot'
 import { createContinueHolder } from '../../shell/continue-slot'
 import { createRequestHolder } from '../../shell/request-slot'
@@ -52,5 +53,19 @@ describe('holdsWork, the continue holder, row H3 of ticket 27', () => {
     expect(holdsWork(emptySession, null, holder.holds())).toBe(false)
     expect(holdsWork(emptySession, null, true)).toBe(true)
     expect(holdsWork(emptySession, null, false)).toBe(false)
+  })
+})
+
+describe('holdsWork, the card bill holder, row H15 of ticket 19', () => {
+  test('H15 card bill wording alone or a request draft alone counts as work', () => {
+    const cardBill = createCardBillHolder()
+    const request = createRequestHolder()
+    expect(holdsWork(emptySession, null, request.holds() || cardBill.holds())).toBe(false)
+    cardBill.writeWording({ text: 'Please call me.', reasonId: null })
+    expect(holdsWork(emptySession, null, request.holds() || cardBill.holds())).toBe(true)
+    cardBill.drop()
+    expect(holdsWork(emptySession, null, request.holds() || cardBill.holds())).toBe(false)
+    request.write('c4', { draft: draftOfSession(danaExampleSession, 'c4'), session: danaExampleSession })
+    expect(holdsWork(emptySession, null, request.holds() || cardBill.holds())).toBe(true)
   })
 })

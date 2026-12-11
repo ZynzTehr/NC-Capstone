@@ -682,4 +682,49 @@
   .request .heading {
     margin: 2mm 0 1.5mm;
   }
+
+  /* The printed card bill request keeps 12pt print type and all its words, using the closer paragraph, row and write-in spacing
+     already used by printed credit routes (ticket 19, row P3). */
+  .hardship .section {
+    margin-bottom: 2mm;
+  }
+
+  .hardship .heading {
+    margin: 1.5mm 0 1mm;
+  }
+
+  .hardship .blockHeading {
+    margin: 1.5mm 0 0.5mm;
+  }
+
+  .hardship .paragraph,
+  .hardship .writeIn,
+  .hardship .fields {
+    margin: 1mm 0;
+  }
+
+  .hardship .field {
+    padding: 0.5mm 0;
+  }
+
+  .hardship .table th,
+  .hardship .table td {
+    padding: 0.5mm 2mm;
+  }
+
+  .hardship .scroller {
+    margin: 0 0 1mm;
+  }
+
+  .hardship .caption {
+    padding: 0.5mm 0;
+  }
+
+  .hardship .blank {
+    min-height: 6mm;
+  }
+
+  .hardship .ruled {
+    min-height: 6.5mm;
+  }
 }

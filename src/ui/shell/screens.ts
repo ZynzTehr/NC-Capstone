@@ -1,5 +1,6 @@
 // src/ui/shell/screens.ts
 import type { ComponentType } from 'react'
+import { CardBill } from '../screens/card-bill/card-bill'
 import { Clear } from '../screens/clear/clear'
 import { ContinueScreen } from '../screens/continue/continue'
 import { Copy } from '../screens/copy/copy'
@@ -96,6 +97,7 @@ export const screens: Registry = {
   },
   record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
   request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },
+  'card-bill': { id: 'card-bill', title: 'Ask about my card bill', canShow: () => true, Component: CardBill },
   continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
   credit: {

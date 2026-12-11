@@ -9,6 +9,10 @@ import {
   danaAsked37Session,
   danaExampleSession,
   emptySession,
+  hardshipQuestionIds,
+  reneeConfirmedSession,
+  reneeDraftedSession,
+  reneeExampleSession,
   type Command,
   type Session,
 } from '../../../packages/domain'
@@ -300,5 +304,95 @@ describe('the printed credit route (ticket 57, stage 4)', () => {
   })
   test('the preview of a credit route has no way back of its own, and no label to check', () => {
     expect(wayBack(credit('credit-report'))).toBeNull()
+  })
+})
+
+describe('the hardship request sheet and week sheet versions, rows H7 to H11 of ticket 19', () => {
+  const hardship: SheetSubject = { kind: 'hardshipRequest', ref: null }
+  const mem = (session: Session): Memory => ({ subject: { ...emptySubject, sheet: hardship }, session })
+
+  test('H7 buildSheet with hardshipWording places the wording lines in the request section', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const sheet = buildSheet(hardship, reneeDraftedSession, false, {
+      ...noHeld,
+      hardshipWording: { text: 'First line\nSecond line', reasonId: 'incomeLower' },
+    })
+    expect(sheet.kind).toBe('hardshipRequest')
+    const requestSection = sheet.sections.find((section) => section.id === 'request')
+    const paragraphs = (requestSection?.blocks ?? []).flatMap((block) =>
+      block.kind === 'paragraph' ? [block.text] : [],
+    )
+    expect(paragraphs).toContain('First line')
+    expect(paragraphs).toContain('Second line')
+    expect(paragraphs).toContain('Reason I may give: My income is lower than it was.')
+  })
+
+  test('H8 a session with no hardship request cannot show or build the sheet', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(sheetCanShow(mem(reneeExampleSession))).toBe(false)
+    expect(() => buildSheet(hardship, reneeExampleSession)).toThrow('this sheet cannot be built')
+  })
+
+  test('H9 copyCanShow is false for a hardship request sheet', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(sheetCanShow(mem(reneeDraftedSession))).toBe(true)
+    expect(copyCanShow(mem(reneeDraftedSession))).toBe(false)
+  })
+
+  test('H10 weekSheet footer versions list hardship-request only when requests is ticked and a request exists', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const withRequests = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['balances', 'requests', 'returnBlock'], applicationFacts: [] },
+      },
+      reneeConfirmedSession,
+    )
+    expect(withRequests.footer.versions).toEqual([{ id: 'hardship-request', version: 1 }])
+
+    const withoutRequests = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['balances', 'returnBlock'], applicationFacts: [] },
+      },
+      reneeConfirmedSession,
+    )
+    expect(withoutRequests.footer.versions).toEqual([])
+  })
+
+  test('H11 a request sheet with a plan and balances has a branches section (filled true), and one without has none', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const withPlan = buildSheet(hardship, reneeDraftedSession)
+    expect(withPlan.sections.some((section) => section.id === 'branches')).toBe(true)
+
+    const noPlanSession = run(
+      emptySession,
+      {
+        type: 'addCost',
+        cost: {
+          label: 'Credit card minimum',
+          amount: { kind: 'known', cents: 4000 },
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-09' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        },
+      },
+      {
+        type: 'addHardshipRequest',
+        costId: 'c1',
+        terms: {
+          proposed: { kind: 'notEntered' },
+          unknownTerms: [...hardshipQuestionIds],
+          reportedExtras: [],
+          confirmed: null,
+        },
+      },
+    )
+    const withoutPlan = buildSheet(hardship, noPlanSession)
+    expect(withoutPlan.sections.some((section) => section.id === 'branches')).toBe(false)
   })
 })

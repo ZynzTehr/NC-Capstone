@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactElement } from 'react'
 import { name } from '../../../../app.config'
 import controls from '../../parts/controls.module.css'
 import {
+  useCardBill,
   useContinueDraft,
   useDropEntryDraft,
   useEntryDraft,
@@ -29,10 +30,11 @@ export function Clear(): ReactElement {
   const continueDraft = useContinueDraft()
   const update = useUpdateDraft()
   const guided = useGuidedDraft()
+  const cardBill = useCardBill()
   const empty = !holdsWork(
     session,
     entry.read(),
-    request.holds() || continueDraft.holds() || update.holds() || guided.holds(),
+    request.holds() || continueDraft.holds() || update.holds() || guided.holds() || cardBill.holds(),
   )
   const wasEmpty = useRef(empty)
 

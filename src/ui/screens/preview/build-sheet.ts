@@ -5,20 +5,24 @@ import {
   countyView,
   creditReader,
   creditRoute,
+  hardshipTemplate,
   route,
   timingTemplate,
   type RequestRoleId,
 } from '../../../packages/content/index'
-import { toReturnValues, type Session } from '../../../packages/domain'
+import { toReturnValues, type LocalDate, type Session } from '../../../packages/domain'
 import {
   blankWeekSheet,
   countyCardSheet,
   creditRouteSheet,
   describeUnhandled,
   foodChecklistSheet,
+  hardshipRequestSheet,
   routeCardSheet,
   timingRequestSheet,
   weekSheet,
+  type ContentVersion,
+  type HardshipWording,
   type SheetModel,
   type WeekSheetOptions,
 } from '../../../packages/sheets/index'
@@ -33,9 +37,19 @@ function isCountyId(ref: string): boolean {
 
 /** The typed inputs a sheet needs that no subject and no session holds. Later tickets add optional fields, never a
  *  positional parameter to `buildSheet`. */
-export type HeldInputs = { requestRole: RequestRoleId | null; requestWording: string | null }
+export type HeldInputs = {
+  requestRole: RequestRoleId | null
+  requestWording: string | null
+  hardshipWording?: HardshipWording | null
+}
 /** Nothing held. Never changed. */
 export const noHeld: HeldInputs = { requestRole: null, requestWording: null }
+
+function weekSheetVersions(options: WeekSheetOptions, session: Session, printDate: LocalDate): ContentVersion[] {
+  if (!options.sections.includes('requests') || session.hardshipRequest === null) return []
+  const view = hardshipTemplate(printDate)
+  return view === null ? [] : [{ id: view.head.id, version: view.head.version }]
+}
 
 /** The one model that feeds both the screen and the paper, or null when the subject names no sheet this screen builds.
  *  Reads the device date once, while rendering. */
@@ -55,7 +69,11 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
           actionIds: subject.options.actionIds ?? [],
         }
       : subject.options
-    return weekSheet(session, options, { siteUrl: input.siteUrl, printDate: input.printDate, versions: [] })
+    const versions = copy ? [] : weekSheetVersions(subject.options, session, input.printDate)
+    return weekSheet(session, options, { siteUrl: input.siteUrl, printDate: input.printDate, versions })
+  }
+  if (subject.kind === 'hardshipRequest') {
+    return hardshipRequestSheet(session, held.hardshipWording ?? null, input)
   }
   if (subject.kind === 'timingRequest') {
     if (subject.ref === null) return null
