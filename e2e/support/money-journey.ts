@@ -1,7 +1,7 @@
 // e2e/support/money-journey.ts
 // Helpers of the browser suite money-journey (ticket 24). Every name a person reads is typed here as the site shows it
 // now (the week sheet is one screen with the paper beside its ticks, and the request words of ticket 17 are the owner's of
-// 2026-12-08). The card bill (tickets 18 to 21) is not built, so there is no helper for it.
+// 2026-12-08). Card bill controls are driven directly by role and label in the spec.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { name } from '../../app.config.ts'
 import { expect } from '../privacy-guard.ts'
