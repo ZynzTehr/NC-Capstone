@@ -207,6 +207,24 @@ export type CreditReaderRecord = RecordMeta & {
   wordsNote: string
 }
 
+export type HardshipReason = { id: string; text: string }
+export type HardshipQuestion = { id: string; text: string }
+export type HardshipRecord = RecordMeta & {
+  kind: 'hardshipTemplate'
+  title: string
+  intro: string[]
+  /** Lines joined by one newline. The person can edit all of it. */
+  defaultWording: string
+  reasons: HardshipReason[]
+  /** One for each id of hardshipQuestionIds in the domain, in the same order. */
+  questions: HardshipQuestion[]
+  otherBill: { heading: string; intro: string; questions: string[] }
+  help: { notOriginalLine: string; notCurrentLine: string; heading: string; lines: string[] }
+  /** Link ids of this record. cardLink is the guidance shown on the request. helpLinks are shown for a bill that does not open it. */
+  cardLink: string
+  helpLinks: string[]
+}
+
 export type ContentRecord =
   | RouteRecord
   | CountyRecord
@@ -214,6 +232,7 @@ export type ContentRecord =
   | CalfreshLimitsRecord
   | CreditRouteRecord
   | CreditReaderRecord
+  | HardshipRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -310,6 +329,25 @@ export type TimingTemplateView =
     }
   | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceNote: string }
 export type ReadyTimingTemplate = Extract<TimingTemplateView, { view: 'ready' }>
+
+export type HardshipView =
+  | {
+      view: 'ready'
+      head: TemplateHead
+      /** The stale warning, or null. A stale template keeps its text and adds the warning. */
+      warning: string | null
+      title: string
+      intro: string[]
+      defaultWording: string
+      reasons: HardshipReason[]
+      questions: HardshipQuestion[]
+      otherBill: HardshipRecord['otherBill']
+      help: HardshipRecord['help']
+      cardLink: OfficialLink
+      helpLinks: OfficialLink[]
+      sourceIndex: OfficialLink[]
+    }
+  | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceIndex: OfficialLink[] }
 
 // ----- credit views -----
 

@@ -3,13 +3,15 @@
 import { assertNever } from './assert-never'
 import { formatDate } from './dates'
 import { formatAmount, formatMoney } from './format-money'
+import { hardshipQuestionIds } from './hardship'
 import type { CarriedCost, HowLong } from './how-long'
 import { repeatOf, sourceOf } from './income'
 import { ordinal } from './monthly'
 import { dayLabel, dayOf } from './plan-window'
-import type { ReturnAction, ReturnCost, ReturnTimingRequest } from './return-values'
+import type { ReturnAction, ReturnCost, ReturnHardship, ReturnTimingRequest } from './return-values'
 import type {
   ActionRecord,
+  Amount,
   AssignedPocket,
   BankAccount,
   CardAccess,
@@ -17,6 +19,7 @@ import type {
   CostKind,
   CountedPay,
   DateValue,
+  HardshipStatus,
   IncomeExpectation,
   IncomeSource,
   Installment,
@@ -488,5 +491,82 @@ export function describeAction(action: Omit<ReturnAction, 'line'>, plan: PlanWin
   if (action.subject === 'cardBalanceReturn') {
     parts.push(`Card access: ${cardAccessWords[action.access === 'notApplicable' ? 'unknown' : action.access]}`)
   }
+  return parts.join('; ')
+}
+
+export const hardshipStatusOrder: HardshipStatus[] = [
+  'drafted',
+  'asked',
+  'pending',
+  'offered',
+  'accepted',
+  'confirmedEffective',
+  'refused',
+  'noAnswer',
+]
+
+export const hardshipStatusWords: Record<HardshipStatus, string> = {
+  drafted: 'DRAFTED',
+  asked: 'ASKED',
+  pending: 'PENDING',
+  offered: 'OFFERED',
+  accepted: 'ACCEPTED',
+  confirmedEffective: 'CONFIRMED',
+  refused: 'REFUSED',
+  noAnswer: 'NO ANSWER',
+}
+
+export const hardshipStatusMeanings: Record<HardshipStatus, string> = {
+  drafted: 'I prepared the questions. Nothing has been sent.',
+  asked: 'I asked the issuer.',
+  pending: 'The issuer said it is considering my request.',
+  offered: 'The issuer named terms.',
+  accepted: 'I agreed to the terms the issuer offered.',
+  confirmedEffective: 'The issuer confirmed the payment and its dates.',
+  refused: 'The issuer said no.',
+  noAnswer: 'I have stopped waiting for an answer.',
+}
+
+export const hardshipTopicWords: Record<(typeof hardshipQuestionIds)[number], string> = {
+  dates: 'Dates',
+  requiredPayments: 'Required payments',
+  interest: 'Interest',
+  fees: 'Fees',
+  restrictions: 'Restrictions',
+  creditReporting: 'Credit reporting',
+  catchUp: 'Later catch-up terms',
+  confirmation: 'Confirmation',
+}
+
+export function hardshipTag(status: HardshipStatus): string {
+  return `[${hardshipStatusWords[status]}]`
+}
+
+const hardshipAmountWords = (amount: Amount): string =>
+  amount.kind === 'notEntered' ? unknownAmountWord : formatAmount(amount)
+
+/** The value of the card bill request's numbered line on the return block. */
+export function describeHardshipRequest(block: ReturnHardship, plan: PlanWindow): string {
+  const confirmed = block.confirmed
+  const payment = confirmed === null ? 'None' : formatAmount({ kind: 'known', cents: confirmed.payment })
+  const parts: string[] = [
+    `Status: ${hardshipTag(block.status)}`,
+    `Proposed payment: ${hardshipAmountWords(block.proposed)}`,
+    `Confirmed payment, and paid or not: ${payment}${paidWords(block.paid)}`,
+    `Confirmed from day: ${confirmed === null ? 'None' : dayLabel(plan, confirmed.from)}`,
+    `Confirmed through day: ${confirmed === null ? 'None' : dayWords(confirmed.through, plan)}`,
+    `Confirmed on: ${confirmed === null ? 'None' : dayWords(confirmed.confirmedOn, plan)}`,
+  ]
+  if (block.extras.length === 0) {
+    parts.push('Reported fee or catch-up amount, and day: None')
+  } else {
+    for (const extra of block.extras) {
+      parts.push(
+        `Reported fee or catch-up amount, and day: ${hardshipAmountWords(extra.amount)} on ${dayWords(extra.on, plan)}`,
+      )
+    }
+  }
+  const topics = hardshipQuestionIds.filter((id) => block.unknownTerms.includes(id)).map((id) => hardshipTopicWords[id])
+  parts.push(`Questions still unanswered: ${topics.length === 0 ? 'None' : topics.join(', ')}`)
   return parts.join('; ')
 }

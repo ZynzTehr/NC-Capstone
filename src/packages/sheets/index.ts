@@ -29,7 +29,23 @@ export {
 } from './resume-section'
 export { defaultRequestWording, timingRequestSheet } from './timing-request-sheet'
 export {
+  allAnswered,
+  amountNotEntered,
+  branchHeadings,
+  hardshipBranchRows,
+  hardshipPayNote,
+  hardshipRequestSheet,
+  hardshipSummaryBlocks,
+  noPlanYet,
+  notInEffect,
+  originalStays,
+  requestSheetTitle,
+  type BranchRow,
+  type HardshipWording,
+} from './hardship-request'
+export {
   checkLine,
+  figuresOf,
   hasRequest,
   requestBranches,
   returnLines,

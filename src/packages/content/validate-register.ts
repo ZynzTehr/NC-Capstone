@@ -7,6 +7,7 @@ import type {
   CountyWay,
   CreditReaderRecord,
   CreditRouteRecord,
+  HardshipRecord,
   Problem,
   RecordCore,
   RecordMeta,
@@ -118,6 +119,32 @@ function hasEmptyTimingText(record: TimingTemplateRecord): boolean {
     blank(record.wording.split) ||
     blank(record.wording.move) ||
     blank(record.source.statement)
+  )
+}
+
+function hasEmptyHardshipText(record: HardshipRecord): boolean {
+  const lines: string[] = [
+    record.title,
+    ...record.intro,
+    record.defaultWording,
+    ...record.reasons.map((reason) => reason.text),
+    ...record.questions.map((question) => question.text),
+    record.otherBill.heading,
+    record.otherBill.intro,
+    ...record.otherBill.questions,
+    record.help.notOriginalLine,
+    record.help.notCurrentLine,
+    record.help.heading,
+    ...record.help.lines,
+    ...record.links.map((link) => link.label),
+  ]
+  return (
+    record.intro.length === 0 ||
+    record.reasons.length === 0 ||
+    record.questions.length === 0 ||
+    record.otherBill.questions.length === 0 ||
+    record.help.lines.length === 0 ||
+    lines.some(blank)
   )
 }
 
@@ -251,6 +278,11 @@ export function validateRegister(from: Register = register): Problem[] {
       case 'creditReader': {
         checkMeta(record, [], problems)
         if (hasEmptyReaderText(record)) problems.push({ kind: 'emptyText', id })
+        break
+      }
+      case 'hardshipTemplate': {
+        checkMeta(record, [record.cardLink, ...record.helpLinks], problems)
+        if (hasEmptyHardshipText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
       default:

@@ -8,6 +8,7 @@ import { creditProtectRecord } from './records/credit-protect.ts'
 import { creditReaderRecord } from './records/credit-reader.ts'
 import { creditReportRecord } from './records/credit-report.ts'
 import { creditSupportRecord } from './records/credit-support.ts'
+import { hardshipTemplateRecord } from './records/hardship-template.ts'
 import { somewhereElse } from './records/somewhere-else.ts'
 import { timingTemplateRecord } from './records/timing-template.ts'
 import type { Register } from './types.ts'
@@ -25,4 +26,5 @@ export const register: Register = [
   creditIdentityRecord,
   creditProtectRecord,
   creditReaderRecord,
+  hardshipTemplateRecord,
 ]

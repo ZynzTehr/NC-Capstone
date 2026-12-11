@@ -9,6 +9,7 @@ import {
   dayLabel,
   describeAction,
   describeCost,
+  describeHardshipRequest,
   describeHowLong,
   describeInstallments,
   describePaidInstallments,
@@ -58,6 +59,7 @@ import {
 } from '../domain'
 import { actionLabel, actionSummariesSection, routeVersions } from './action-summaries'
 import { handwritingSection } from './blank-week-sheet'
+import { hardshipSummaryBlocks } from './hardship-request'
 import { resumeSection } from './resume-section'
 import { describeUnhandled } from './describe-unhandled'
 import type {
@@ -289,6 +291,15 @@ function linesOf(facts: Facts, versions: readonly ContentVersion[], from: Regist
       value: describeTimingRequest(block, plan),
     })
   })
+  if (values.hardshipRequest !== undefined && numbers.hardship !== null) {
+    const block = values.hardshipRequest
+    const cost = values.costs.find((candidate) => candidate.line === block.line)
+    lines.push({
+      number: String(numbers.hardship),
+      label: `Card bill request for line ${block.line}, ${cost?.label ?? ''}`,
+      value: describeHardshipRequest(block, plan),
+    })
+  }
   bankLinesOf(values.bank).forEach((name, index) => {
     const account = values.bank?.[name]
     if (account === undefined) return
@@ -704,10 +715,11 @@ function requestsSection(facts: Facts): SheetSection {
       blocks.push(paragraph(timingRequestWords.weekKept))
     }
   }
-  if (session.timingRequests.length > 0 && facts.planPayFrom !== null) {
+  if (session.timingRequests.length > 0) blocks.push(paragraph(timingRequestWords.weekClosing))
+  blocks.push(...hardshipSummaryBlocks(session))
+  if (hasRequest(session) && facts.planPayFrom !== null) {
     blocks.push(paragraph(countedPayPaperNote(facts.planPayFrom)))
   }
-  if (session.timingRequests.length > 0) blocks.push(paragraph(timingRequestWords.weekClosing))
   return section('requests', timingRequestWords.weekHeading, blocks)
 }
 
@@ -766,8 +778,8 @@ export type WeekSheetFigures = {
   payNote: string | null
 }
 
-export function weekSheetFigures(session: Session): WeekSheetFigures | null {
-  const facts = factsOf(session)
+export function figuresOf(session: Session, result: ForecastResult): WeekSheetFigures | null {
+  const facts = factsWith(session, result)
   if (facts === null) return null
   return {
     usableTotal: formatMoney(facts.result.usableTotal, facts.labelOf),
@@ -776,4 +788,9 @@ export function weekSheetFigures(session: Session): WeekSheetFigures | null {
     firstShort: firstShortText(facts),
     payNote: facts.planPayFrom === null ? null : countedPayPaperNote(facts.planPayFrom),
   }
+}
+
+export function weekSheetFigures(session: Session): WeekSheetFigures | null {
+  const input = toForecastInput(session)
+  return input === null ? null : figuresOf(session, forecast(input))
 }

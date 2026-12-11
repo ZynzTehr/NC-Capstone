@@ -761,6 +761,8 @@ function nearBitsOf(planLength: number): number {
 }
 
 function writeValues(w: Writer, values: ReturnValues, fictional: ExampleId | null): void {
+  // Version 1 is frozen and has no slot for a card bill hardship request; refuse rather than drop it.
+  if (values.hardshipRequest !== undefined) throw new Cannot('tooBig')
   w.section('mark')
   writeEnum(w, FICTIONAL, fictional, FICTIONAL_BITS)
   w.section('planStart+length')

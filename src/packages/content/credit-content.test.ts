@@ -503,10 +503,11 @@ const PRIMARY_ADDRESS: Record<string, string> = {
 const kinds = (list: Register): string[] => validateRegister(list).map((problem) => problem.kind)
 
 describe('the records', () => {
-  test('CC1 the six ids follow calfresh-limits, 68 ids in all, and the register is valid', () => {
+  test('CC1 the six ids follow calfresh-limits, 69 ids in all, and the register is valid', () => {
     const ids = register.map((record) => record.id)
-    expect(ids).toHaveLength(68)
-    expect(ids.slice(ids.indexOf('calfresh-limits'))).toEqual(['calfresh-limits', ...CREDIT_IDS])
+    expect(ids).toHaveLength(69)
+    const start = ids.indexOf('calfresh-limits')
+    expect(ids.slice(start, start + 1 + CREDIT_IDS.length)).toEqual(['calfresh-limits', ...CREDIT_IDS])
     expect(validateRegister(register)).toEqual([])
     for (const id of ROUTE_IDS) expect(register.find((record) => record.id === id)?.kind, id).toBe('creditRoute')
     expect(register.find((record) => record.id === 'credit-reader')?.kind).toBe('creditReader')

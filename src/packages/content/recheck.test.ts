@@ -54,8 +54,8 @@ const readOn1209 = [
   ].map((county) => `ca-${county}`),
 ]
 
-/** The only record that has no outside address, so the reads of 2026-12-09 did not reach it: its read by the owner is open. */
-const OWNER_READ_OPEN = 'timing-request'
+/** Records still checked on 2026-11-25 because the owner's read is open (ticket 32). */
+const OWNER_READ_OPEN: readonly string[] = ['timing-request', 'hardship-request']
 
 describe('S10 the checked dates after the reads of 2026-12-09', () => {
   test('every record that was read on 2026-12-09 is dated on or after that day', () => {
@@ -66,10 +66,10 @@ describe('S10 the checked dates after the reads of 2026-12-09', () => {
     }
   })
 
-  test('no other record is dated before 2026-12-03, except the one whose read by the owner is open', () => {
+  test('no other record is dated before 2026-12-03, except those whose read by the owner is open', () => {
     for (const record of register) {
       if (readOn1209.includes(record.id)) continue
-      const floor = record.id === OWNER_READ_OPEN ? '2026-11-25' : '2026-12-03'
+      const floor = OWNER_READ_OPEN.includes(record.id) ? '2026-11-25' : '2026-12-03'
       expect(record.checked >= floor, `${record.id} ${record.checked}`).toBe(true)
     }
   })
