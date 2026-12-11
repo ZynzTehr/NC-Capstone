@@ -23,7 +23,7 @@ import { CodeCardView } from './code-card'
 import type { KeyFlags } from './calendar-key'
 import calendarStyles from './calendar.module.css'
 import { DayPanelView } from './day-panel'
-import { FoodHelpSection, useFoodFirst } from './food-help'
+import { FoodHelpSection, FoodHelpSources, useFoodFirst } from './food-help'
 import styles from './money.module.css'
 import { moneyPicture, type MoneyPicture, type PictureFigure } from './money-picture'
 import { Tray } from './tray'
@@ -525,6 +525,8 @@ export function Money(): ReactElement | null {
                 </button>
               </div>
             </div>
+
+            <FoodHelpSources />
           </>
         }
       />

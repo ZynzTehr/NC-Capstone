@@ -1232,4 +1232,27 @@
       var(--hatch) left center / 0.75rem 100% no-repeat,
       var(--hatch-fill);
   }
+
+  /* On paper a filled bar drops its fill without printBackground, washing out light ink and hiding the cell's foot border.
+     Print Plan ends in plain paper ink above the short-day hatch band, keeping the cell border intact (review-12). */
+  .planEnd .inner {
+    padding-top: calc(4px + var(--bw));
+    padding-bottom: calc(0.5rem + var(--bw));
+  }
+
+  .planEnd .middle {
+    margin-top: 2px;
+  }
+
+  .endBar {
+    position: static;
+    width: 100%;
+    margin-top: auto;
+    padding: 2px 0 0;
+    border-top: 1px solid currentcolor;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    line-height: 1.15;
+  }
 }

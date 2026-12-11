@@ -4,11 +4,15 @@
 
 **Blocked by:** 13, 17, 19, 20, 21, 22, 27, 28, 29, 39, 40
 
-**Status:** needs-triage
+**Status:** claimed
 
 **Phase:** 3
 
 **Verify:** 2
+
+**Claimed by:** claude@local, 2026-12-11
+
+**Baseline:** 1107629
 
 **Decision references:** spec Experience Acceptance; spec Open Points (the lab run row); spec Planned tickets; spec Shared parts and accessibility. `DESIGN.md` Visual system, Words, Screens, States, Print, Interaction and accessibility, Performance and Acceptance. PRD FR01, FR09, AC2. `.agents/rules/authored-content.md` rule 5. Ticket 13 evidence rows D2, D10 and EV12. Review findings F85, F114 and F117.
 

@@ -62,7 +62,7 @@ export function Tray(props: { picture: MoneyPicture }): ReactElement {
       <Legend id={TRAY_LEGEND_ID} lines={tray.legend} />
 
       {picture.costRows.length === 0 ? null : (
-        <details className={styles.costs}>
+        <details className={`${styles.costs} screen-only`}>
           <summary className={styles.summary}>
             <span>
               Total costs <span className={styles.count}>({picture.costRows.length})</span>

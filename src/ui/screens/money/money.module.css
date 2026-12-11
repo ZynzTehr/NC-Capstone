@@ -535,7 +535,8 @@
   }
 
   .dlRow,
-  .row {
+  .row,
+  .list {
     break-inside: avoid;
   }
 
