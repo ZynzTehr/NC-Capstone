@@ -1,7 +1,7 @@
 // e2e/paper-return.spec.ts
-// Browser suite paper-return: rows E, Q, F, K, A, L, B and P of ticket 27, at 360 by 740 under the privacy guard and the
-// accessibility fixture, with the clock fixed at 2026-12-01 noon and window.print stubbed. The card bill rows (E3, E4,
-// E5, E8, Q10 and R7) belong to the card bill request, which is not built, and are not run here.
+// Browser suite paper-return: rows E, Q, R, F, K, A, L, B and P of ticket 27, including Renee's card bill rows
+// (E3, E4, E5, E8, Q10 and R7), at 360 by 740 under the privacy guard and the accessibility fixture, with the clock
+// fixed at 2026-12-01 noon and window.print stubbed.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
@@ -14,7 +14,9 @@ import {
   E11,
   E12,
   E2,
+  E3,
   E4,
+  E5,
   E8,
   E6,
   Q1,
@@ -373,8 +375,7 @@ test('E12 a Food line split at a paid day is partial and the note says so', asyn
   ).toBeVisible()
 })
 
-// Renee's rows, typed with cost lines only. No sheet prints a card bill line in this build, so rows E4, E8 and Q10 run
-// without the card bill block. E3, E5 and R7 need the block and stay with the card bill ticket.
+// Renee's rows with the card bill request block (E3, E4, E5, E8 and Q10).
 async function expectDayFigures(page: Page, days: [number, string][]): Promise<void> {
   const costs = await page.locator('[data-sheet-section]', { hasText: 'Money left at the end of each day' }).innerText()
   // A day's cell reads its date, then any one-off costs of the day (a label and an amount, a line each), then the figure.
@@ -383,7 +384,53 @@ async function expectDayFigures(page: Page, days: [number, string][]): Promise<v
     expect(costs).toMatch(new RegExp(`(^|\\n)${dayNumber}\\n${oneOffs}${figure}\\n`))
 }
 
-test('E4 Renee pending sheet typed from Day 1, cost lines only', async ({ page, a11y }) => {
+test('E3 Renee confirmed $15 payment, Day 9 return, rebuilds and reprints with neither Day 9 minimum charged again', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('E3 repeats the screens that E1 and A1 check')
+  await typeAndRebuild(page, E3)
+  await expect(summary(page)).toHaveText(SUMMARY_REBUILT)
+  await expectRows(page, {
+    usable: '$45',
+    endLabel: END_LABEL,
+    end: `${MINUS}$5 short`,
+    first: `Day 14, Mon Dec 14, ${MINUS}$5 short`,
+  })
+  await expect(page.getByRole('heading', { level: 2, name: 'Costs from before the day I counted' })).toHaveCount(0)
+  await openPreview(page)
+  await expectDayFigures(page, [
+    [10, '\\$35'],
+    [11, '\\$25'],
+    [12, '\\$15'],
+    [13, '\\$5'],
+    [14, `${MINUS}\\$5 short`],
+  ])
+  const lines = await returnLinesOf(page)
+  const cardLine = lines.find((line) => line.label === 'Card bill request for line 10, Credit card minimum')
+  expect(cardLine?.number).toBe('11')
+  expect(cardLine?.value).toContain('Status: [CONFIRMED]')
+  expect(cardLine?.value).toContain('Confirmed payment, and paid or not: $15 (paid)')
+  expect(cardLine?.value).toContain('Confirmed from day: Day 9, Wed Dec 9')
+  expect(cardLine?.value).toContain('Confirmed through day: Day 9, Wed Dec 9')
+  expect(cardLine?.value).toContain('Confirmed on: Day 2, Wed Dec 2')
+  await expect(checkLineOf(page)).toHaveText(
+    `End of plan, Day 14, Mon Dec 14: ${MINUS}$5 short. First short day: Day 14, Mon Dec 14, ${MINUS}$5 short.`,
+  )
+  // Row P1: E3's reprint with the Requests box ticked is at most 5 pages.
+  await expect(page.getByRole('checkbox', { name: 'Requests and their terms', exact: true })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Code to continue later', exact: true })).not.toBeChecked()
+  const pdf = await writePdf(page, 'artifacts/paper-return/e3-renee-day9-reprint.pdf')
+  if (pdf !== null) {
+    expect(pdf.count).toBeLessThanOrEqual(5)
+    expect(pdf.texts.join('')).toContain(squash('Card bill request for line 10, Credit card minimum'))
+  }
+})
+
+test('E4 Renee pending sheet typed unchanged from Day 1 preserves pending card bill line and Day 9 $20', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('E4 repeats the screens that E1 and A1 check')
   await typeAndRebuild(page, E4)
   await expectRows(page, {
@@ -398,6 +445,40 @@ test('E4 Renee pending sheet typed from Day 1, cost lines only', async ({ page, 
     [13, `${MINUS}\\$20 short`],
     [14, `${MINUS}\\$30 short`],
   ])
+  const lines = await returnLinesOf(page)
+  const cardLine = lines.find((line) => line.label === 'Card bill request for line 10, Credit card minimum')
+  expect(cardLine?.number).toBe('11')
+  expect(cardLine?.value).toContain('Status: [PENDING]')
+  expect(cardLine?.value).toContain('Confirmed payment, and paid or not: None (not paid)')
+  expect(cardLine?.value).not.toContain('[CONFIRMED]')
+})
+
+test('E5 Renee confirmed sheet typed unchanged from Day 1 gives Day 9 $45, Day 13 $5 and Day 14 -$5 short', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('E5 repeats the screens that E1 and A1 check')
+  await typeAndRebuild(page, E5)
+  await expectRows(page, {
+    usable: '$150',
+    endLabel: END_LABEL,
+    end: `${MINUS}$5 short`,
+    first: `Day 14, Mon Dec 14, ${MINUS}$5 short`,
+  })
+  await openPreview(page)
+  await expectDayFigures(page, [
+    [9, '\\$45'],
+    [13, '\\$5'],
+    [14, `${MINUS}\\$5 short`],
+  ])
+  const lines = await returnLinesOf(page)
+  const cardLine = lines.find((line) => line.label === 'Card bill request for line 10, Credit card minimum')
+  expect(cardLine?.number).toBe('11')
+  expect(cardLine?.value).toContain('Status: [CONFIRMED]')
+  expect(cardLine?.value).toContain('Confirmed payment, and paid or not: $15 (not paid)')
+  await expect(checkLineOf(page)).toHaveText(
+    `End of plan, Day 14, Mon Dec 14: ${MINUS}$5 short. First short day: Day 14, Mon Dec 14, ${MINUS}$5 short.`,
+  )
 })
 
 test('E8 today values on Renee sheet differ from E4 and the prompt is the same', async ({ page, a11y }) => {
@@ -709,6 +790,83 @@ test('R5 a request block reports only the boxes it shows', async ({ page, a11y }
   await expect(summary(page)).toHaveText('4 things to fix. Nothing is kept yet.')
 })
 
+test('R7 card bill block errors, confirmed day visibility, blanking reset, extras cap and cost removal', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await openContinue(page)
+  // No eligible cost yet: Add a card bill request shows its line and focuses it.
+  await press(page, 'Add a card bill request')
+  const noCardMsg = page.getByText(
+    "No cost line can have this request yet. It needs a cost of kind Credit card minimum, from the card's issuer, on one day.",
+    { exact: true },
+  )
+  await expect(noCardMsg).toBeVisible()
+  await expect(noCardMsg).toBeFocused()
+
+  await typeReturn(page, entryCounter(), { ...E4, hardship: undefined })
+  await press(page, 'Add a card bill request')
+  // Hidden while a block exists.
+  await expect(page.getByRole('button', { name: 'Add a card bill request', exact: true })).toHaveCount(0)
+  const block = page.getByRole('group', { name: 'Card bill request', exact: true })
+  await block
+    .getByRole('radiogroup', { name: 'Which cost line is the card bill?', exact: true })
+    .getByRole('radio', { name: 'Line 10: Credit card minimum', exact: true })
+    .check()
+  await block
+    .getByRole('radiogroup', { name: 'Status on my sheet', exact: true })
+    .getByRole('radio', { name: '[CONFIRMED] The issuer confirmed the payment and its dates.', exact: true })
+    .check()
+  await block.getByRole('group', { name: 'Proposed payment', exact: true }).getByLabel('Amount in dollars').fill('15')
+  await expect(block.getByLabel('Confirmed from day', { exact: true })).toHaveCount(0)
+  await press(page, 'Rebuild my figures')
+  await expect(block.getByText('Enter the confirmed payment for this status.', { exact: true })).toBeVisible()
+
+  const paymentBox = block
+    .getByRole('group', { name: 'Confirmed payment', exact: true })
+    .getByLabel('Amount in dollars')
+  await paymentBox.fill('15')
+  const fromDay = block.getByLabel('Confirmed from day', { exact: true })
+  const throughDay = block.getByLabel('Confirmed through day', { exact: true })
+  const onDay = block.getByLabel('Confirmed on', { exact: true })
+  await expect(fromDay).toBeVisible()
+  await expect(throughDay).toBeVisible()
+  await expect(onDay).toBeVisible()
+  await press(page, 'Rebuild my figures')
+  await expect(block.getByText('Choose the day the confirmed payment starts.', { exact: true })).toBeVisible()
+
+  await fromDay.selectOption({ label: 'Day 10, Thu Dec 10' })
+  await throughDay.selectOption({ label: 'Day 9, Wed Dec 9' })
+  await onDay.selectOption({ label: 'Day 2, Wed Dec 2' })
+  await press(page, 'Rebuild my figures')
+  await expect(block.getByText('The last day is before the first day.', { exact: true })).toBeVisible()
+
+  // Blanking confirmed payment hides the three day boxes and resets them to Choose a day.
+  await paymentBox.fill('')
+  await expect(fromDay).toHaveCount(0)
+  await paymentBox.fill('15')
+  await expect(fromDay).toHaveValue('none')
+  await expect(throughDay).toHaveValue('none')
+  await expect(onDay).toHaveValue('none')
+
+  // Extras cap at 2 and removing one brings the add button back.
+  await press(page, 'Add a fee or catch-up amount')
+  await press(page, 'Add a fee or catch-up amount')
+  await expect(block.getByRole('button', { name: 'Add a fee or catch-up amount', exact: true })).toHaveCount(0)
+  await press(page, 'Rebuild my figures')
+  await a11y.check('continue/error')
+  await block.getByRole('button', { name: 'Remove this fee or catch-up amount, 2 of 2', exact: true }).click()
+  await expect(block.getByRole('button', { name: 'Add a fee or catch-up amount', exact: true })).toBeVisible()
+
+  // Removing the card minimum keeps the block and moves focus to Remove this request on Rebuild.
+  await press(page, 'Close this cost')
+  await press(page, 'Remove Credit card minimum')
+  await press(page, 'Rebuild my figures')
+  await expect(block.getByText('Choose the cost line for this request.', { exact: true })).toBeVisible()
+  await expect(block.getByRole('button', { name: 'Remove this request', exact: true })).toBeFocused()
+})
+
 test('R8 a still owed day before the count and a counts on day before it', async ({ page, a11y }) => {
   a11y.notApplicable('R8 repeats the screen that R1 checks')
   await openStart(page)
@@ -947,6 +1105,7 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
     'Add a cost',
     'Add a still owed day',
     'Add a request to move a payment',
+    'Add a card bill request',
     'Add an action summary',
     'Rebuild my figures',
     'Back to start',

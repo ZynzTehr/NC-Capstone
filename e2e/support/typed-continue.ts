@@ -25,6 +25,18 @@ export type ReturnSpec = {
     later: { day?: string; after?: string }
     paid: boolean[]
   }[]
+  hardship?: {
+    cost: string
+    status: string
+    proposed: string // dollars or 'unknown'
+    payment?: string // dollars
+    from?: string // Day list label
+    through?: string // Day list label or "I don't know"
+    on?: string // Day list label or "I don't know"
+    paid?: boolean
+    extras?: { amount: string; on: string }[]
+    unknownTerms?: string[]
+  }
 }
 
 const COUNT = 'Count this money toward my plan'
@@ -108,6 +120,75 @@ export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec):
     const marks = box.getByRole('radiogroup', { name: /^Paid or not:/ })
     for (const [index, paid] of request.paid.entries()) {
       if (paid) await c.check(marks.nth(index).getByRole('radio', { name: 'Paid', exact: true }))
+    }
+  }
+  if (spec.hardship !== undefined) {
+    const h = spec.hardship
+    await press(page, 'Add a card bill request')
+    const box = costBlock(page, 'Card bill request')
+    await c.check(
+      box
+        .getByRole('radiogroup', { name: 'Which cost line is the card bill?', exact: true })
+        .getByRole('radio', { name: h.cost, exact: true }),
+    )
+    await c.check(
+      box
+        .getByRole('radiogroup', { name: 'Status on my sheet', exact: true })
+        .getByRole('radio', { name: h.status, exact: true }),
+    )
+    if (h.proposed === 'unknown') {
+      await c.check(
+        box
+          .getByRole('group', { name: 'Proposed payment', exact: true })
+          .getByRole('checkbox', { name: "I don't know" }),
+      )
+    } else {
+      await c.fill(
+        box.getByRole('group', { name: 'Proposed payment', exact: true }).getByLabel('Amount in dollars'),
+        h.proposed,
+      )
+    }
+    if (h.payment !== undefined) {
+      await c.fill(
+        box.getByRole('group', { name: 'Confirmed payment', exact: true }).getByLabel('Amount in dollars'),
+        h.payment,
+      )
+      if (h.from !== undefined) await c.select(box.getByLabel('Confirmed from day', { exact: true }), h.from)
+      if (h.through !== undefined) await c.select(box.getByLabel('Confirmed through day', { exact: true }), h.through)
+      if (h.on !== undefined) await c.select(box.getByLabel('Confirmed on', { exact: true }), h.on)
+    }
+    if (h.paid === true) {
+      await c.check(
+        box
+          .getByRole('radiogroup', { name: 'Is this card bill paid?', exact: true })
+          .getByRole('radio', { name: 'Paid', exact: true }),
+      )
+    }
+    for (const extra of h.extras ?? []) {
+      await press(page, 'Add a fee or catch-up amount')
+      const row = box.getByRole('group', { name: /^Fee or catch-up amount/ }).last()
+      if (extra.amount === 'unknown') {
+        await c.check(
+          row
+            .getByRole('group', { name: 'Amount of the fee or catch-up', exact: true })
+            .getByRole('checkbox', { name: "I don't know" }),
+        )
+      } else {
+        await c.fill(
+          row
+            .getByRole('group', { name: 'Amount of the fee or catch-up', exact: true })
+            .getByLabel('Amount in dollars'),
+          extra.amount,
+        )
+      }
+      await c.select(row.getByLabel('Day of the fee or catch-up', { exact: true }), extra.on)
+    }
+    for (const term of h.unknownTerms ?? []) {
+      await c.check(
+        box
+          .getByRole('group', { name: 'Questions still unanswered', exact: true })
+          .getByRole('checkbox', { name: term, exact: true }),
+      )
     }
   }
 }
@@ -273,7 +354,31 @@ const MINIMUM: CostSpec = {
   kind: 'Credit card minimum',
   issuer: "The card's issuer",
 }
-/** Rows E4 and Q10 without the card bill block: Renee's pending sheet typed from Day 1, cost lines only. */
+const HARDSHIP_PENDING = '[PENDING] The issuer said it is considering my request.'
+const HARDSHIP_CONFIRMED = '[CONFIRMED] The issuer confirmed the payment and its dates.'
+
+/** Row E3: Renee, confirmed $15 payment, Day 9 return (paid). */
+export const E3: ReturnSpec = {
+  start: '2026-12-01',
+  countedOn: 'Day 9, Wed Dec 9',
+  cash: '45',
+  card: 'none',
+  costs: [
+    { label: 'Essentials', amount: '10', when: 'Every day', first: 'Day 10, Thu Dec 10', permitted: 'Cash only' },
+    MINIMUM,
+  ],
+  hardship: {
+    cost: 'Line 10: Credit card minimum',
+    status: HARDSHIP_CONFIRMED,
+    proposed: '15',
+    payment: '15',
+    from: 'Day 9, Wed Dec 9',
+    through: 'Day 9, Wed Dec 9',
+    on: 'Day 2, Wed Dec 2',
+    paid: true,
+  },
+}
+/** Row E4: Renee's pending sheet typed unchanged from Day 1, with the pending card bill block. */
 export const E4: ReturnSpec = {
   start: '2026-12-01',
   countedOn: 'Day 1, Tue Dec 1',
@@ -283,8 +388,27 @@ export const E4: ReturnSpec = {
     { label: 'Essentials', amount: '10', when: 'Every day', first: 'Day 1, Tue Dec 1', permitted: 'Cash only' },
     MINIMUM,
   ],
+  hardship: {
+    cost: 'Line 10: Credit card minimum',
+    status: HARDSHIP_PENDING,
+    proposed: '15',
+  },
 }
-/** Row E8: today's values on Renee's sheet. Line 3 Day 9, cash 55, Essentials from Day 10. */
+/** Row E5: Renee's confirmed sheet typed unchanged from Day 1 (not paid). */
+export const E5: ReturnSpec = {
+  ...E4,
+  hardship: {
+    cost: 'Line 10: Credit card minimum',
+    status: HARDSHIP_CONFIRMED,
+    proposed: '15',
+    payment: '15',
+    from: 'Day 9, Wed Dec 9',
+    through: 'Day 9, Wed Dec 9',
+    on: 'Day 2, Wed Dec 2',
+    paid: false,
+  },
+}
+/** Row E8: today's values on Renee's pending sheet. Line 3 Day 9, cash 55, Essentials from Day 10. */
 export const E8: ReturnSpec = {
   ...E4,
   countedOn: 'Day 9, Wed Dec 9',

@@ -4,6 +4,7 @@
 import {
   MAX_PLAN_DAYS,
   dayOf,
+  hardshipQuestionIds,
   isLocalDate,
   replayReturnValues,
   returnLineNumbers,
@@ -15,6 +16,8 @@ import {
   type CostInput,
   type DateValue,
   type ExampleId,
+  type HardshipQuestionId,
+  type HardshipStatus,
   type Installment,
   type IncomeExpectation,
   type LocalDate,
@@ -25,6 +28,7 @@ import {
   type ReturnAction,
   type ReturnCost,
   type ReturnError,
+  type ReturnHardship,
   type ReturnInstallment,
   type ReturnReplay,
   type ReturnTimingRequest,
@@ -71,6 +75,21 @@ export type TimingBlock = {
   /** The paid mark of the first and of the second installment in effect. */
   paid: [boolean, boolean]
 }
+export type ExtraRow = { key: string; amount: MoneyDraft; on: DayDraft }
+export type HardshipBlock = {
+  costKey: string | null
+  status: HardshipStatus | null
+  proposed: MoneyDraft
+  /** Blank means the sheet says None. */
+  confirmedPayment: MoneyDraft
+  confirmedFrom: DayDraft
+  confirmedThrough: DayDraft
+  confirmedOn: DayDraft
+  paid: boolean
+  /** At most 2. */
+  extras: ExtraRow[]
+  unknownTerms: HardshipQuestionId[]
+}
 export type ActionBlock = { key: string; record: RecordDraft }
 export type ContinueDraft = {
   start: string
@@ -87,6 +106,7 @@ export type ContinueDraft = {
   costs: CostDraft[]
   stillOwed: StillOwedRow[]
   timing: TimingBlock[]
+  hardship: HardshipBlock | null
   actions: ActionBlock[]
 }
 export type PastAnswerDraft = { kind: 'paid' } | { kind: 'stillOwed'; on: DayDraft } | { kind: 'drop' }
@@ -122,6 +142,7 @@ export function newContinueDraft(): ContinueDraft {
     costs: [],
     stillOwed: [],
     timing: [],
+    hardship: null,
     actions: [],
   }
 }
@@ -153,6 +174,25 @@ export function newTimingBlock(key: string): TimingBlock {
     agreedFirst: { ...BLANK },
     agreedLater: NO_DAY,
     paid: [false, false],
+  }
+}
+
+export function newExtraRow(key: string): ExtraRow {
+  return { key, amount: { ...BLANK }, on: NO_DAY }
+}
+
+export function newHardshipBlock(): HardshipBlock {
+  return {
+    costKey: null,
+    status: null,
+    proposed: { ...BLANK },
+    confirmedPayment: { ...BLANK },
+    confirmedFrom: NO_DAY,
+    confirmedThrough: NO_DAY,
+    confirmedOn: NO_DAY,
+    paid: false,
+    extras: [],
+    unknownTerms: [],
   }
 }
 
@@ -200,6 +240,16 @@ export function setContinuePlan(draft: ContinueDraft, start: string, lengthDays:
     costs: draft.costs.map((c) => ({ ...c, on: keep(c.on), first: keep(c.first), last: keep(c.last) })),
     stillOwed: draft.stillOwed.map((s) => ({ ...s, due: keep(s.due), on: keep(s.on) })),
     timing: draft.timing.map((t) => ({ ...t, later: keep(t.later), agreedLater: keep(t.agreedLater) })),
+    hardship:
+      draft.hardship === null
+        ? null
+        : {
+            ...draft.hardship,
+            confirmedFrom: keep(draft.hardship.confirmedFrom),
+            confirmedThrough: keep(draft.hardship.confirmedThrough),
+            confirmedOn: keep(draft.hardship.confirmedOn),
+            extras: draft.hardship.extras.map((x) => ({ ...x, on: keep(x.on) })),
+          },
     actions: draft.actions.map((a) => ({
       ...a,
       record: {
@@ -241,6 +291,26 @@ export function eligibleTiming(draft: ContinueDraft, forBlock: string | null): C
       return terms !== null && terms.cents >= 1
     })
     .map((row) => choice(draft, row))
+}
+
+export function eligibleHardship(draft: ContinueDraft): CostChoice[] {
+  return draft.costs
+    .filter((row) => {
+      const built = costInputOf(row)
+      return (
+        built.ok &&
+        built.input.kind === 'currentCardMinimum' &&
+        built.input.issuer === 'original' &&
+        built.input.schedule.kind === 'once'
+      )
+    })
+    .map((row) => choice(draft, row))
+}
+
+export function isHardshipDated(draft: ContinueDraft, costKey: string | null): boolean {
+  if (costKey === null) return false
+  const row = draft.costs.find((c) => c.key === costKey)
+  return row !== undefined && isOnceDated(row)
 }
 
 export function eligibleOwed(draft: ContinueDraft): CostChoice[] {
@@ -294,6 +364,14 @@ export function changeCostRow(draft: ContinueDraft, next: CostDraft): ContinueDr
         ...(amountChanged ? { first: { ...BLANK }, agreedFirst: { ...BLANK } } : {}),
       }
     }),
+    hardship:
+      draft.hardship === null || draft.hardship.costKey !== next.key
+        ? draft.hardship
+        : !eligibleHardship(moved).some((c) => c.key === next.key)
+          ? { ...draft.hardship, costKey: null, paid: false }
+          : !isOnceDated(next)
+            ? { ...draft.hardship, paid: false }
+            : draft.hardship,
     stillOwed: draft.stillOwed.map((row) => {
       if (row.costKey !== next.key) return row
       if (!eligibleOwed(moved).some((c) => c.key === next.key))
@@ -308,6 +386,10 @@ export function removeCostRow(draft: ContinueDraft, key: string): ContinueDraft 
     ...draft,
     costs: draft.costs.filter((c) => c.key !== key),
     timing: draft.timing.map((block) => (block.costKey === key ? resetTiming(block) : block)),
+    hardship:
+      draft.hardship !== null && draft.hardship.costKey === key
+        ? { ...draft.hardship, costKey: null, paid: false }
+        : draft.hardship,
     stillOwed: draft.stillOwed.map((row) =>
       row.costKey === key ? { ...row, costKey: null, due: NO_DAY, on: NO_DAY } : row,
     ),
@@ -498,6 +580,37 @@ function timingErrors(draft: ContinueDraft, errors: FieldError[]): void {
   }
 }
 
+function hardshipErrors(draft: ContinueDraft, errors: FieldError[]): void {
+  const block = draft.hardship
+  if (block === null) return
+  if (block.costKey === null || !eligibleHardship(draft).some((c) => c.key === block.costKey)) {
+    errors.push({ field: 'h:cost', message: 'Choose the cost line for this request.' })
+    return
+  }
+  if (block.status === null) errors.push({ field: 'h:status', message: 'Choose the status on my sheet.' })
+  amountChecks('h:proposed', block.proposed, "Enter the proposed payment, or choose I don't know.", errors)
+  if (isBlank(block.confirmedPayment)) {
+    if (block.status === 'confirmedEffective')
+      errors.push({ field: 'h:payment', message: 'Enter the confirmed payment for this status.' })
+  } else {
+    parseFails('h:payment', block.confirmedPayment, errors)
+    dayChecks('h:from', block.confirmedFrom, 'Choose the day the confirmed payment starts.', errors)
+    const beforeThrough = errors.length
+    dayChecks('h:through', block.confirmedThrough, "Choose the day, or choose I don't know.", errors)
+    if (errors.length === beforeThrough) {
+      const from = realDay(block.confirmedFrom)
+      const through = realDay(block.confirmedThrough)
+      if (from !== null && through !== null && through < from)
+        errors.push({ field: 'h:through', message: 'The last day is before the first day.' })
+    }
+    dayChecks('h:on', block.confirmedOn, "Choose the day, or choose I don't know.", errors)
+  }
+  for (const extra of block.extras) {
+    amountChecks(`h:x:${extra.key}:amount`, extra.amount, "Enter the amount, or choose I don't know.", errors)
+    dayChecks(`h:x:${extra.key}:on`, extra.on, "Choose the day, or choose I don't know.", errors)
+  }
+}
+
 function actionErrors(draft: ContinueDraft, errors: FieldError[]): void {
   for (const block of draft.actions) {
     for (const error of recordErrors({ ...block.record, note: '' }, planOf(draft) !== null))
@@ -525,6 +638,7 @@ export function continueErrors(draft: ContinueDraft): FieldError[] {
   costErrors(draft, errors)
   owedErrors(draft, realDay(draft.asOf), errors)
   timingErrors(draft, errors)
+  hardshipErrors(draft, errors)
   actionErrors(draft, errors)
   return errors
 }
@@ -666,6 +780,32 @@ function incomeLines(draft: ContinueDraft): Pick<ReturnValues, 'income' | 'moreI
   return { income: first ?? null, ...(rest.length === 0 ? {} : { moreIncome: rest }) }
 }
 
+function hardshipValues(draft: ContinueDraft, block: HardshipBlock, line: number): ReturnHardship {
+  if (block.status === null)
+    throw new Error('continue-form: a card bill request that failed its check reached the values')
+  let confirmed: ReturnHardship['confirmed'] = null
+  if (!isBlank(block.confirmedPayment)) {
+    const payment = knownAmount(block.confirmedPayment)
+    if (payment.kind !== 'known')
+      throw new Error('continue-form: a confirmed payment that failed its check reached the values')
+    confirmed = {
+      confirmedOn: dateValue(block.confirmedOn),
+      from: requireDay(block.confirmedFrom),
+      through: dateValue(block.confirmedThrough),
+      payment: payment.cents,
+    }
+  }
+  return {
+    line,
+    status: block.status,
+    proposed: knownAmount(block.proposed),
+    confirmed,
+    paid: isHardshipDated(draft, block.costKey) && block.paid,
+    extras: block.extras.map((extra) => ({ amount: knownAmount(extra.amount), on: dateValue(extra.on) })),
+    unknownTerms: hardshipQuestionIds.filter((id) => block.unknownTerms.includes(id)),
+  }
+}
+
 /** Precondition: continueErrors(draft) is empty. */
 export function returnValuesOf(draft: ContinueDraft): ReturnValues {
   if (continueErrors(draft).length > 0) throw new Error('continue-form: the draft has errors')
@@ -674,10 +814,19 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
     const index = draft.costs.findIndex((c) => c.key === block.costKey)
     return timingValues(draft, block, FIRST_COST_LINE + index)
   })
+  const hardshipRequest =
+    draft.hardship === null
+      ? undefined
+      : hardshipValues(
+          draft,
+          draft.hardship,
+          FIRST_COST_LINE + draft.costs.findIndex((c) => c.key === draft.hardship?.costKey),
+        )
   const bank = bankOfDraft(draft.bank)
   const next = returnLineNumbers({
     costs,
     ...(timingRequests.length > 0 ? { timingRequests } : {}),
+    ...(hardshipRequest === undefined ? {} : { hardshipRequest }),
     ...(bank === undefined ? {} : { bank }),
   }).next
   const actionSummaries: ReturnAction[] = draft.actions.map((block, index) => {
@@ -700,6 +849,7 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
     ...incomeLines(draft),
     costs,
     ...(timingRequests.length > 0 ? { timingRequests } : {}),
+    ...(hardshipRequest === undefined ? {} : { hardshipRequest }),
     ...(bank === undefined ? {} : { bank }),
     ...(actionSummaries.length > 0 ? { actionSummaries } : {}),
   }
@@ -709,8 +859,17 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
 
 const generic = (field: string): FieldError => ({ field, message: continueWords.generic })
 
-function ownerOf(kind: Rejection['kind']): 'timing' | 'owed' | 'cost' {
+function ownerOf(rejection: Rejection): 'timing' | 'hardship' | 'owed' | 'cost' {
+  const { kind } = rejection
   if (kind.startsWith('timing') || kind === 'costHasRequest' || kind === 'unknownTimingRequest') return 'timing'
+  if (
+    kind.startsWith('hardship') ||
+    kind === 'confirmationMissing' ||
+    kind === 'extraInvalid' ||
+    kind === 'tooManyExtras' ||
+    (kind === 'amountInvalid' && (rejection.field === 'proposed' || rejection.field === 'payment'))
+  )
+    return 'hardship'
   if (['notPastOccurrence', 'stillOwedBeforeCount', 'dropNotAllowed', 'answerRepeated'].includes(kind)) return 'owed'
   return 'cost'
 }
@@ -768,7 +927,10 @@ function mapRejection(
   }
   const row = draft.costs[line - FIRST_COST_LINE]
   const key = row?.key ?? 'newc1'
-  const which = ownerOf(rejection.kind)
+  const which =
+    rejection.kind === 'unknownCost' && draft.hardship !== null && draft.hardship.costKey === key
+      ? 'hardship'
+      : ownerOf(rejection)
   if (which === 'timing') {
     const block = draft.timing.find((t) => t.costKey === key)
     if (block !== undefined) {
@@ -781,6 +943,31 @@ function mapRejection(
         return { field: `${base}:shape`, message: 'Choose how it was proposed.' }
       return { field: `${base}:cost`, message: 'Choose the cost line for this request.' }
     }
+  }
+  if (which === 'hardship' && draft.hardship !== null) {
+    if (
+      rejection.kind === 'hardshipKindNotAllowed' ||
+      rejection.kind === 'hardshipIssuerNotAllowed' ||
+      rejection.kind === 'hardshipRequestExists' ||
+      rejection.kind === 'unknownCost'
+    )
+      return { field: 'h:cost', message: 'Choose the cost line for this request.' }
+    if (rejection.kind === 'hardshipTermInvalid') return generic('h:unknownTerms')
+    if (rejection.kind === 'amountInvalid' && rejection.field === 'proposed')
+      return { field: 'h:proposed', message: RANGE }
+    if (rejection.kind === 'amountInvalid' && rejection.field === 'payment')
+      return { field: 'h:payment', message: RANGE }
+    if (rejection.kind === 'confirmationMissing')
+      return { field: 'h:payment', message: 'Enter the confirmed payment for this status.' }
+    if (rejection.kind === 'extraInvalid') {
+      const extraKey = draft.hardship.extras[rejection.index]?.key ?? 'x1'
+      return {
+        field: `h:x:${extraKey}:${rejection.field}`,
+        message: rejection.field === 'on' ? 'Enter a real date.' : RANGE,
+      }
+    }
+    if (rejection.kind === 'tooManyExtras') return generic('h:add-extra')
+    return generic('h:cost')
   }
   if (which === 'owed') {
     const owed = draft.stillOwed.find((s) => s.costKey === key)
@@ -829,7 +1016,8 @@ function mapRejection(
 export function mapReturnErrors(draft: ContinueDraft, errors: readonly ReturnError[]): FieldError[] {
   const costs = costValues(draft)
   const timingCount = draft.timing.length
-  const bankFirst = FIRST_COST_LINE + costs.length + timingCount
+  const hardshipCount = draft.hardship === null ? 0 : 1
+  const bankFirst = FIRST_COST_LINE + costs.length + timingCount + hardshipCount
   const next = bankFirst + BANK_NAMES.filter((name) => bankHolds(draft.bank[name])).length
   const found = errors.map((e) => mapRejection(draft, e.line, e.rejection, bankFirst, next, e.item))
   const seen = new Set<string>()
@@ -935,6 +1123,7 @@ export function questionsWithoutRequest(
     const row = draft.costs[index]
     if (row === undefined || onceTerms(row) === null) continue
     if (draft.timing.some((t) => t.costKey === row.key)) continue
+    if (draft.hardship?.costKey === row.key) continue
     found.set(question.costId, choice(draft, row))
   }
   return found
