@@ -50,12 +50,19 @@ describe('audit-live-checks', () => {
     expect(run.stdout).toContain('privacy-audit.spec.ts')
   })
 
-  test('L7 with the variable set only the audit file is matched', () => {
+  test('L7 with the variable set only the three live-safe suites are matched', () => {
     const run = listTests(siteUrl)
     expect(run.status).toBe(0)
     expect(run.stdout).toContain('privacy-audit.spec.ts')
+    expect(run.stdout).toContain('pen-policy.spec.ts')
+    expect(run.stdout).toContain('pen-host.spec.ts')
     expect(run.stdout).not.toContain('privacy-guard.spec.ts')
-    const files = new Set([...run.stdout.matchAll(/([\w-]+\.spec\.ts)/g)].map((match) => match[1]))
-    expect([...files]).toEqual(['privacy-audit.spec.ts'])
+    expect(run.stdout).not.toContain('pen-injection.spec.ts')
+    const files = new Set([...run.stdout.matchAll(/[\w-]+\.spec\.ts/g)].map((match) => match[0]))
+    expect([...files].toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'pen-host.spec.ts',
+      'pen-policy.spec.ts',
+      'privacy-audit.spec.ts',
+    ])
   })
 })

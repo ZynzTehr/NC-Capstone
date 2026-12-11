@@ -10,7 +10,10 @@ if (liveUrl !== undefined && liveUrl !== siteUrl) {
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: liveUrl === undefined ? '**/*.spec.ts' : '**/privacy-audit.spec.ts',
+  testMatch:
+    liveUrl === undefined
+      ? '**/*.spec.ts'
+      : ['**/privacy-audit.spec.ts', '**/pen-policy.spec.ts', '**/pen-host.spec.ts'],
   outputDir: 'artifacts/test-results',
   fullyParallel: true,
   forbidOnly: true,

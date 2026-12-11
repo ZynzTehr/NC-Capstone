@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  anchorProblems,
   BRAND_FILES,
   brandFileProblems,
+  bundleProblems,
   CLIP_540_LIMIT_BYTES,
   CLIP_1080_LIMIT_BYTES,
   cssProblems,
+  exportFileProblems,
   fileProblems,
   firstLoadAssets,
   FIRST_LOAD_LIMIT_BYTES,
@@ -375,5 +378,99 @@ describe('testRegisterProblems (ticket 29, row T1)', () => {
     expect(has(found, 'i.html')).toBe(true)
     expect(has(found, 'test-register')).toBe(true)
     expect(testRegisterProblems('index.html', CLEAN)).toEqual([])
+  })
+})
+
+describe('pen-test export checks (ticket 37, rows B1 to B8)', () => {
+  test('B1 exportFileProblems allows the closed export set and rejects unexpected files', () => {
+    const clean = [
+      'index.html',
+      '404.html',
+      'vercel.json',
+      'boot.css',
+      'not-found.css',
+      'third-party-licences.txt',
+      'favicon.svg',
+      'assets/a.js',
+      'assets/a.css',
+      'landing/door.webp',
+    ]
+    expect(exportFileProblems(clean)).toEqual([])
+    for (const extra of ['assets/a.js.map', '.env', '.DS_Store', 'notes.txt', 'leak.json', 'debug.html']) {
+      const found = exportFileProblems([...clean, extra])
+      expect(found, extra).toHaveLength(1)
+      expect(found[0]).toContain(extra)
+    }
+  })
+
+  test('B2 flags a sourceMappingURL reference', () => {
+    const found = bundleProblems('out/assets/a.js', '//# sourceMappingURL=a.js.map')
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain('out/assets/a.js')
+    expect(found[0]).not.toContain('a.js.map')
+  })
+
+  test('B3 flags local paths without echoing the matched path', () => {
+    for (const [text, marker] of [
+      ['const p = "/Users/alice/app"', 'alice'],
+      ['const p = "node_modules/react/index.js"', 'react'],
+      ['const p = "C:\\\\work\\\\repo"', 'work'],
+      ['const p = ".scratch/secret"', 'secret'],
+      ['const p = "docs/agents/note"', 'note'],
+    ] as const) {
+      const found = bundleProblems('out/assets/a.js', text)
+      expect(found.length, text).toBeGreaterThan(0)
+      expect(found[0]).toContain('out/assets/a.js')
+      expect(found[0]).not.toContain(marker)
+    }
+  })
+
+  test('B4 flags an email address while ignoring a short handle and allowing audited public register/license emails', () => {
+    const found = bundleProblems('out/assets/a.js', 'contact someone@example.com')
+    expect(found).toHaveLength(1)
+    expect(found[0]).not.toContain('someone@example.com')
+    expect(bundleProblems('out/assets/a.js', 'handle a@b')).toEqual([])
+    expect(bundleProblems('out/assets/a.js', 'email DPC.HHSA@sdcounty.ca.gov')).toEqual([])
+    expect(bundleProblems('out/assets/landing-motion-a.js', '@author: Jack Doyle, jack@greensock.com')).toEqual([])
+    expect(bundleProblems('out/assets/a.js', '@author: Jack Doyle, jack@greensock.com')).toHaveLength(1)
+  })
+
+  test('B5 flags secret shapes without echoing the matched secret', () => {
+    for (const secret of [
+      'AKIA1234567890ABCDEF',
+      '-----BEGIN PRIVATE KEY-----',
+      'eyJhbGciOiJIUzI1NiJ9.payload',
+      'ghp_1234567890abcdefghij',
+      'sk-1234567890abcdefghij',
+      'xoxb-1234567890',
+    ]) {
+      const found = bundleProblems('out/assets/a.js', `const s = "${secret}"`)
+      expect(found.length, secret).toBeGreaterThan(0)
+      expect(found[0]).not.toContain(secret)
+    }
+  })
+
+  test('B6 flags localhost, 127.0.0.1, process.env and import.meta.env', () => {
+    for (const token of ['localhost', '127.0.0.1', 'process.env.X', 'import.meta.env.MODE']) {
+      expect(bundleProblems('out/assets/a.js', `const x = "${token}"`).length, token).toBeGreaterThan(0)
+    }
+  })
+
+  test('B7 flags dynamic code in .js files and ignores the same text in .css', () => {
+    for (const code of ['eval(1)', "new Function('x')", "document.write('x')"]) {
+      expect(bundleProblems('out/assets/a.js', code).length, code).toBeGreaterThan(0)
+      expect(bundleProblems('out/assets/a.css', `/* ${code} */`)).toEqual([])
+    }
+  })
+
+  test('B8 anchorProblems requires target, rel and referrerpolicy on external links and spares root-relative links', () => {
+    expect(anchorProblems('index.html', '<a href="https://x.example/">y</a>').length).toBeGreaterThan(0)
+    expect(
+      anchorProblems(
+        'index.html',
+        '<a href="https://x.example/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">y</a>',
+      ),
+    ).toEqual([])
+    expect(anchorProblems('index.html', '<a href="/">y</a>')).toEqual([])
   })
 })

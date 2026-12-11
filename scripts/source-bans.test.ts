@@ -1294,3 +1294,54 @@ describe('PS-05 audit bypass probes, app.config.ts and SiteFileLink', () => {
     ])
   })
 })
+
+describe('pen-test B47 and T2 allowlist (ticket 37, rows S3, S4 and S6)', () => {
+  test('S3 B47 catches hand-built markup, dangerous attributes and cross-window messages', () => {
+    for (const code of [
+      "document.createElement('video')",
+      'new DOMParser()',
+      'range.createContextualFragment(x)',
+      "el.setAttribute('onclick', x)",
+      "el.setAttribute('href', x)",
+      'el.setAttribute(attrName, x)',
+      'parent.appendChild(x)',
+      'parent.append(x)',
+      'window.postMessage(x)',
+      "addEventListener('message', f)",
+      'el.setHTML(x)',
+      'el.cloneNode(true)',
+      'const mk = document.createElement',
+      "document.createElement\n('video')",
+      "const QUIET_ATTRIBUTE = 'onclick'\nel.setAttribute(QUIET_ATTRIBUTE, x)",
+      "el.setAttribute('class', x)",
+    ]) {
+      expect(caught(UI, code, 'B47'), code).toBe(true)
+    }
+    // Even inside the audited files, non-audited tags or attributes still trip B47.
+    expect(caught('src/ui/motion/grow-into.ts', "document.createElement('video')", 'B47')).toBe(true)
+    expect(caught('src/ui/motion/grow-into.ts', "document.createElement('canvas')", 'B47')).toBe(false)
+    expect(caught('src/ui/motion/grow-into.ts', 'document.body.append(surface)', 'B47')).toBe(false)
+    expect(caught('src/ui/motion/grow-into.ts', "el.setAttribute('class', x)", 'B47')).toBe(false)
+    expect(caught('src/ui/shell/handoff-focus.ts', "heading.setAttribute(QUIET_ATTRIBUTE, '')", 'B47')).toBe(false)
+    expect(caught('src/ui/shell/handoff-focus.ts', "heading.setAttribute('onclick', '')", 'B47')).toBe(true)
+    expect(caught(UI, "el.setAttribute('data-seen', '')", 'B47')).toBe(false)
+    expect(caught(UI, "el.setAttribute('aria-label', name)", 'B47')).toBe(false)
+  })
+
+  test('S4 ordinary identifiers and prose do not trip B47', () => {
+    for (const code of [
+      'const appendix = 1',
+      'replaceWithStart(id)',
+      "const note = 'Please append a note'",
+      'const parser = 1',
+    ]) {
+      expect(caught(UI, code, 'B47'), code).toBe(false)
+    }
+  })
+
+  test('S6 T2 lets e2e/pen-policy.spec.ts disable autoCheck and refuses e2e/pen-injection.spec.ts', () => {
+    const code = "import { test } from './accessibility-fixture.ts'\ntest.use({ autoCheck: false })\n"
+    expect(testFileProblems('e2e/pen-policy.spec.ts', code)).toEqual([])
+    expect(testFileProblems('e2e/pen-injection.spec.ts', code)).toEqual(['T2 e2e/pen-injection.spec.ts: autoCheck'])
+  })
+})

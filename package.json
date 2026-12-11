@@ -24,6 +24,7 @@
     "test:webkit": "playwright test --project=webkit",
     "check:deployed": "node scripts/check-deployed.ts",
     "audit:live": "node scripts/audit-live.ts",
+    "pentest:live": "node scripts/pen-live.ts",
     "deploy:site": "node scripts/deploy.ts"
   },
   "dependencies": {

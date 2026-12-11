@@ -328,6 +328,72 @@ const RULES: Rule[] = [
     skip: (path) => path === 'src/ui/parts/external-link.tsx',
   },
   { id: 'B40', patterns: [/\b(oxlint|eslint)-disable/], kinds: BOTH },
+  // Ticket 37 (row S3): ban hand-built markup, DOM parsing, risky attribute writes and cross-window messages.
+  // Narrowed strictly per-file around the audited inert uses already in src/ (canvas in grow-into/camera, div
+  // feature-check in landing-gate, surface append + class/width/height in grow-into, QUIET_ATTRIBUTE in
+  // handoff-focus, and literal data-*/aria-* setAttribute calls).
+  {
+    id: 'B47',
+    patterns: [
+      /\b(createElementNS|createContextualFragment|DOMParser|parseFromString|setHTML|setHTMLUnsafe|parseHTMLUnsafe|XSLTProcessor|importNode|adoptNode|postMessage|MessageChannel|onmessage)\b/,
+    ],
+    across: [
+      /\.(setAttributeNS|setAttributeNode|insertAdjacentElement|appendChild|replaceChild|insertBefore|replaceWith|prepend|cloneNode)\s*\(/,
+      /\baddEventListener\s*\(\s*["']message["']/,
+    ],
+    kinds: CODE,
+  },
+  {
+    id: 'B47',
+    patterns: [],
+    across: [/\.setAttribute\s*\(\s*(?!["'](?:data-|aria-))/],
+    kinds: CODE,
+    skip: (path) => path === 'src/ui/shell/handoff-focus.ts' || path === 'src/ui/motion/grow-into.ts',
+  },
+  {
+    id: 'B47',
+    patterns: [],
+    across: [/\.setAttribute\s*\(\s*(?!["'](?:data-|aria-)|QUIET_ATTRIBUTE\b)/],
+    kinds: CODE,
+    only: (path) => path === 'src/ui/shell/handoff-focus.ts',
+  },
+  {
+    id: 'B47',
+    patterns: [],
+    across: [/\.setAttribute\s*\(\s*(?!["'](?:data-|aria-|class["']|width["']|height["']))/],
+    kinds: CODE,
+    only: (path) => path === 'src/ui/motion/grow-into.ts',
+  },
+  {
+    id: 'B47',
+    patterns: [/\bcreateElement\b/],
+    kinds: CODE,
+    skip: (path) =>
+      path === 'src/ui/shell/landing-gate.tsx' ||
+      path === 'src/ui/motion/grow-into.ts' ||
+      path === 'src/ui/screens/continue/camera.ts',
+  },
+  {
+    id: 'B47',
+    patterns: [],
+    across: [/\bcreateElement\s*\(\s*(?!["']canvas["']\s*\))/],
+    kinds: CODE,
+    only: (path) => path === 'src/ui/motion/grow-into.ts' || path === 'src/ui/screens/continue/camera.ts',
+  },
+  {
+    id: 'B47',
+    patterns: [],
+    across: [/\bcreateElement\s*\(\s*(?!["']div["']\s*\))/],
+    kinds: CODE,
+    only: (path) => path === 'src/ui/shell/landing-gate.tsx',
+  },
+  {
+    id: 'B47',
+    patterns: [],
+    across: [/\.append\s*\(/],
+    kinds: CODE,
+    skip: (path) => path === 'src/ui/motion/grow-into.ts',
+  },
 ]
 
 function kindOf(path: string): 'code' | 'css' | 'other' | null {
@@ -565,7 +631,12 @@ export function testFileProblems(path: string, text: string): string[] {
     for (const pattern of outside) if (pattern.test(text)) problems.push(`T4 ${path}: ${pattern.source}`)
     if (path !== 'e2e/accessibility-fixture.ts' && /\.extend\s*[<(]/.test(text)) problems.push(`T4 ${path}: extend`)
   }
-  if (text.includes('autoCheck') && path !== 'e2e/privacy-guard.ts' && path !== 'e2e/privacy-guard.spec.ts') {
+  if (
+    text.includes('autoCheck') &&
+    path !== 'e2e/privacy-guard.ts' &&
+    path !== 'e2e/privacy-guard.spec.ts' &&
+    path !== 'e2e/pen-policy.spec.ts'
+  ) {
     problems.push(`T2 ${path}: autoCheck`)
   }
   if (
