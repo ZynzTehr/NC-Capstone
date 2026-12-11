@@ -23,6 +23,7 @@ import {
   STILL_1024_LIMIT_BYTES,
   STILL_2048_LIMIT_BYTES,
   STILL_CHUNK_LIMIT_BYTES,
+  testRegisterProblems,
 } from './export-checks.ts'
 
 const CLEAN = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T</title>
@@ -364,5 +365,15 @@ describe('the scan chunk and the files the first load imports (ticket 60, stage 
         { path: 'out/.hidden/a.js', bytes: 10 },
       ]),
     ).toHaveLength(2)
+  })
+})
+
+describe('testRegisterProblems (ticket 29, row T1)', () => {
+  test('T1 flags a meta test-register marker and accepts a clean document', () => {
+    const found = testRegisterProblems('i.html', '<meta name="test-register" content="withdrawn">')
+    expect(found).toHaveLength(1)
+    expect(has(found, 'i.html')).toBe(true)
+    expect(has(found, 'test-register')).toBe(true)
+    expect(testRegisterProblems('index.html', CLEAN)).toEqual([])
   })
 })

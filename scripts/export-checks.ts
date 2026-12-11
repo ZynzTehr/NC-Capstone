@@ -67,6 +67,14 @@ export function inlineProblems(file: string, html: string): string[] {
   return problems
 }
 
+/** Fails when a built HTML document carries the withdrawn-export meta marker (ticket 29, row T1). */
+export function testRegisterProblems(file: string, html: string): string[] {
+  const found = readTags(html).some(
+    (tag) => tag.tag === 'meta' && (tag.attrs.get('name') ?? '').toLowerCase() === 'test-register',
+  )
+  return found ? [`${file}: carries the test-register marker`] : []
+}
+
 /** Problems in one built stylesheet. Empty when clean. */
 export function cssProblems(file: string, css: string): string[] {
   const problems: string[] = []

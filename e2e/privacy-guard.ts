@@ -131,11 +131,12 @@ async function readPage(page: Page): Promise<PageState | null> {
 /** The message of every automatic check that failed a test's teardown. The self-test G29 reads it. */
 export const autoCheckFailures: string[] = []
 
-export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: string[] }>({
+export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: string[]; siteFolder: string }>({
   autoCheck: [true, { option: true }],
   extraPaths: [[], { option: true }],
+  siteFolder: ['out', { option: true }],
   guard: [
-    async ({ context, page, baseURL, autoCheck, extraPaths, browserName }, use, testInfo) => {
+    async ({ context, page, baseURL, autoCheck, extraPaths, siteFolder, browserName }, use, testInfo) => {
       const siteOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin
       const isSiteOrigin = (url: string): boolean => {
         try {
@@ -145,7 +146,7 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
         }
       }
       const outFiles = new Set<string>()
-      filesUnder('out', '/', outFiles)
+      filesUnder(siteFolder, '/', outFiles)
       const seen = new Set<string>()
       const pending: Promise<void>[] = []
       const add = (code: string, detail: string) => seen.add(`${code}: ${detail}`)

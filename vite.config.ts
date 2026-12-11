@@ -1,6 +1,7 @@
 // vite.config.ts
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
@@ -136,13 +137,33 @@ function gsapLicenceBanner(): Plugin {
   }
 }
 
+/** True only in the build that scripts/build-withdrawn-export.ts starts. It changes three things together: the register, the output folder and a marker in the document. */
+const TEST_REGISTER = process.env['TEST_REGISTER'] === 'withdrawn'
+const SHIPPED_REGISTER = resolve('src/packages/content/register.ts')
+const WITHDRAWN_REGISTER = resolve('src/packages/content/test-registers/withdrawn.ts')
+
+function testRegister(): Plugin {
+  return {
+    name: 'test-register',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (importer === undefined || !source.startsWith('.')) return null
+      const resolved = resolve(dirname(importer), source)
+      return resolved === SHIPPED_REGISTER || `${resolved}.ts` === SHIPPED_REGISTER ? WITHDRAWN_REGISTER : null
+    },
+    transformIndexHtml() {
+      return [{ tag: 'meta', attrs: { name: 'test-register', content: 'withdrawn' }, injectTo: 'head' }]
+    },
+  }
+}
+
 export default defineConfig({
   base: '/',
   envDir: false,
   define: { LANDING_FILE_NAMES: JSON.stringify(landingFiles()) },
-  plugins: [tailwindcss(), react(), documentValues(), gsapLicenceBanner()],
+  plugins: [tailwindcss(), react(), documentValues(), gsapLicenceBanner(), ...(TEST_REGISTER ? [testRegister()] : [])],
   build: {
-    outDir: 'out',
+    outDir: TEST_REGISTER ? 'artifacts/withdrawn-export' : 'out',
     emptyOutDir: true,
     assetsInlineLimit: 0,
     sourcemap: false,

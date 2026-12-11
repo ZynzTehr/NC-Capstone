@@ -12,6 +12,7 @@ import {
   landingProblems,
   scanChunkProblems,
   staticLoads,
+  testRegisterProblems,
 } from './export-checks.ts'
 
 const OUT = 'out'
@@ -46,7 +47,11 @@ const symlinks: string[] = []
 const files = listFiles(OUT, symlinks)
 for (const link of symlinks) problems.push(`${link}: symlink in the export`)
 for (const file of files) {
-  if (file.endsWith('.html')) problems.push(...inlineProblems(file, readFileSync(file, 'utf8')))
+  if (file.endsWith('.html')) {
+    const html = readFileSync(file, 'utf8')
+    problems.push(...inlineProblems(file, html))
+    problems.push(...testRegisterProblems(file, html))
+  }
   if (file.endsWith('.css')) problems.push(...cssProblems(file, readFileSync(file, 'utf8')))
   if (file.endsWith('.map')) problems.push(`${file}: source map in the export`)
 }

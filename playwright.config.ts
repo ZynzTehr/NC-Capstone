@@ -35,6 +35,14 @@ export default defineConfig({
   ],
   webServer:
     liveUrl === undefined
-      ? { command: 'node scripts/serve-out.ts', url: 'http://127.0.0.1:4173', reuseExistingServer: false }
+      ? [
+          { command: 'node scripts/serve-out.ts', url: 'http://127.0.0.1:4173', reuseExistingServer: false },
+          {
+            command: 'node scripts/serve-out.ts',
+            url: 'http://127.0.0.1:4175',
+            reuseExistingServer: false,
+            env: { PORT: '4175', SERVE_DIR: 'artifacts/withdrawn-export' },
+          },
+        ]
       : undefined,
 })

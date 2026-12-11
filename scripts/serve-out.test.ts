@@ -295,3 +295,47 @@ describe('serve-out with SERVE_OUT_GZIP=1 (the lab run)', () => {
     expect(missing.body.toString()).toBe('<p>missing page</p>')
   })
 })
+
+describe('serve-out with SERVE_DIR (ticket 29, row T2)', () => {
+  const SECOND_PORT = 4392
+  let secondServer: ChildProcess | undefined
+
+  beforeAll(async () => {
+    mkdirSync(join(dir, 'second'))
+    writeFileSync(join(dir, 'second', 'index.html'), '<p>second export</p>')
+    copyFileSync('public/vercel.json', join(dir, 'second', 'vercel.json'))
+    secondServer = spawn('node', [SCRIPT], {
+      cwd: dir,
+      env: { ...process.env, PORT: String(SECOND_PORT), SERVE_DIR: 'second', SERVE_OUT_GZIP: '0' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    await new Promise<void>((done, fail) => {
+      secondServer?.stdout?.on('data', () => done())
+      secondServer?.on('exit', () => fail(new Error('second serve-out exited')))
+    })
+  })
+
+  afterAll(() => {
+    secondServer?.kill()
+  })
+
+  test('T2 serves SERVE_DIR with policy headers, keeps default out/, and exits 1 with withdrawn hint when missing', async () => {
+    const secondRes = await getRawAt(SECOND_PORT, '/')
+    expect(secondRes.status).toBe(200)
+    expect(secondRes.body.toString()).toBe('<p>second export</p>')
+    expect(secondRes.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
+
+    const defaultRes = await get('/')
+    expect(defaultRes.status).toBe(200)
+    expect(defaultRes.body).toBe('<p>index</p>')
+
+    mkdirSync(join(dir, 'empty-dir'))
+    const missing = spawnSync('node', [SCRIPT], {
+      cwd: dir,
+      env: { ...process.env, SERVE_DIR: 'empty-dir' },
+      encoding: 'utf8',
+    })
+    expect(missing.status).toBe(1)
+    expect(missing.stderr.trim()).toMatch(/Run vp run build:withdrawn first\.$/)
+  })
+})
