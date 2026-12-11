@@ -40,6 +40,19 @@ declare global {
     grew?: Grew
     sampled?: Promise<Sampled>
     figures?: { texts: Set<string>; moved: string[]; frames: number }
+    mb11?: {
+      stop: () => {
+        ticks: number
+        usable: string[]
+        pictureUsable: string[]
+        usableMoved: string[]
+        end: string[]
+        poster: string[]
+        dayPanel: string[]
+        figureAnims: { name: string; properties: string[] }[]
+        panelMoved: string[]
+      }
+    }
     costWatch?: { focusAt: number | null; growState: string }
     violations?: string[]
     seenAnimations?: { name: string; delay: number; duration: number; target: string }[]
@@ -898,6 +911,199 @@ test.describe('the Polished motion of the screens, at Full', () => {
     for (const text of seen.texts) expect(text).toMatch(/\$\d[\d,]*(\.\d\d)?(?!\d)/u)
     const moved = (await movingOf(page, '[data-day-panel]')).filter((one) => one.properties.includes('transform'))
     expect(moved).toEqual([])
+  })
+
+  test('MB11 changing plan end date, cost amount and cash keeps every 20 ms figure sample at old or new only, with opacity flash only on the figure box', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('MB11 samples figures across Enter and the picture; PL1 and B1 check those screens')
+    const startSampler = () =>
+      page.evaluate(() => {
+        const SKIP = new Set(['offset', 'easing', 'composite', 'computedOffset'])
+        const usable = new Set<string>()
+        const pictureUsable = new Set<string>()
+        const usableMoved: string[] = []
+        const end = new Set<string>()
+        const poster = new Set<string>()
+        const dayPanel = new Set<string>()
+        const figureAnims = new Map<string, string[]>()
+        const panelMoved: string[] = []
+        let ticks = 0
+        const recordAnims = (el: Element | null) => {
+          if (el === null) return
+          for (const animation of el.getAnimations()) {
+            const name =
+              animation instanceof CSSAnimation
+                ? animation.animationName
+                : animation instanceof CSSTransition
+                  ? `transition:${animation.transitionProperty}`
+                  : animation.id || 'unnamed'
+            const props = new Set<string>()
+            if (animation.effect instanceof KeyframeEffect) {
+              for (const frame of animation.effect.getKeyframes()) {
+                for (const key of Object.keys(frame)) if (!SKIP.has(key)) props.add(key)
+              }
+            }
+            figureAnims.set(name, [...props].toSorted())
+          }
+        }
+        const read = () => {
+          ticks += 1
+          const onPicture = document.querySelector('[data-lead]') !== null
+          for (const span of document.querySelectorAll('span, dd, strong')) {
+            if (span.textContent?.trim() === 'Usable total') {
+              const row = span.parentElement
+              const value = row?.querySelector(':scope > span:last-child, :scope > strong, :scope > dd')
+              const text = (value?.textContent ?? '').trim()
+              if (/\$/.test(text)) {
+                usable.add(text)
+                if (onPicture) pictureUsable.add(text)
+                if (value !== null && value !== undefined && getComputedStyle(value).transform !== 'none') {
+                  usableMoved.push(value.tagName)
+                }
+                recordAnims(value ?? null)
+              }
+            }
+          }
+          const lead = document.querySelector('[data-lead]')
+          if (lead !== null) {
+            const big = lead.querySelector('[class*="poster"]')
+            const first = (big?.textContent ?? '').trim()
+            if (first !== '') poster.add(first)
+            for (const el of lead.querySelectorAll('span, strong, p, dd')) {
+              const text = (el.textContent ?? '').trim()
+              if (el.children.length === 0 && /\$/.test(text)) end.add(text)
+            }
+          }
+          const day = document.querySelector('[data-day-panel]')
+          if (day !== null) {
+            for (const el of [day, ...day.querySelectorAll('*')]) {
+              if (getComputedStyle(el).transform !== 'none') panelMoved.push(el.tagName)
+            }
+            for (const el of day.querySelectorAll('dd')) {
+              const text = (el.textContent ?? '').trim()
+              if (/\$/.test(text)) dayPanel.add(text)
+            }
+          }
+        }
+        read()
+        const id = window.setInterval(read, 20)
+        window.mb11 = {
+          stop: () => {
+            window.clearInterval(id)
+            read()
+            return {
+              ticks,
+              usable: [...usable],
+              pictureUsable: [...pictureUsable],
+              usableMoved,
+              end: [...end],
+              poster: [...poster],
+              dayPanel: [...dayPanel],
+              figureAnims: [...figureAnims.entries()].map(([name, properties]) => ({ name, properties })),
+              panelMoved,
+            }
+          },
+        }
+      })
+    const stopSampler = () =>
+      page.evaluate(() => {
+        if (window.mb11 === undefined) throw new Error('MB11 sampler was not armed')
+        return window.mb11.stop()
+      })
+
+    await openStart(page)
+    await press(page, 'Try a fictional example')
+    await press(page, "Load Dana's example")
+    await expect(heading(page, 'Will my money last?')).toBeFocused()
+    await expect(
+      page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
+    ).toContainText('−$37 short')
+
+    // 1. Change plan end date from 2026-12-14 to 2026-12-16 (end shifts from −$37 short to −$57 short).
+    await press(page, 'Change my money and costs')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await page.getByLabel('When does this plan end?', { exact: true }).fill('2026-12-16')
+    await startSampler()
+    await press(page, 'Review my money picture')
+    await expect(heading(page, 'Will my money last?')).toBeFocused()
+    await page.waitForTimeout(700)
+    await page.locator('table[data-month-grid] button[data-date="2026-12-16"]').click()
+    await expect(page.locator('[data-day-panel]')).toContainText('−$57 short')
+    await page.waitForTimeout(300)
+    const afterEndDate = await stopSampler()
+    expect(afterEndDate.ticks).toBeGreaterThan(20)
+    expect(afterEndDate.usable).toEqual(['$178'])
+    expect(afterEndDate.pictureUsable).toEqual(['$178'])
+    expect(afterEndDate.end).toContain('−$57 short')
+    for (const value of afterEndDate.end) {
+      expect(['Day 11, −$7 short', '−$7 short', '−$37 short', '−$57 short'], `plan end sample: ${value}`).toContain(
+        value,
+      )
+    }
+    expect(afterEndDate.panelMoved).toEqual([])
+    expect(afterEndDate.dayPanel).toEqual(expect.arrayContaining(['−$47 short', '−$10', '−$57 short']))
+    for (const value of afterEndDate.dayPanel) {
+      expect(['−$47 short', '−$10', '−$57 short'], `Day 16 panel sample: ${value}`).toContain(value)
+    }
+    expect(afterEndDate.poster).toEqual(['Fri Dec 11'])
+    expect((await movingOf(page, '[data-day-panel]')).filter((one) => one.properties.includes('transform'))).toEqual([])
+
+    // 2. Change Family contribution amount from $60 to $20 (end shifts from −$57 short to −$17 short; first short moves to Day 15).
+    await press(page, 'Change my money and costs')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await press(page, 'Change Family contribution')
+    await page
+      .getByRole('group', { name: 'Cost', exact: true })
+      .getByRole('group', { name: 'Amount', exact: true })
+      .getByLabel('Amount in dollars')
+      .fill('20')
+    await startSampler()
+    await press(page, 'Review my money picture')
+    await expect(heading(page, 'Will my money last?')).toBeFocused()
+    await page.waitForTimeout(700)
+    await page.locator('table[data-month-grid] button[data-date="2026-12-15"]').click()
+    await expect(page.locator('[data-day-panel]')).toContainText('−$7 short')
+    await page.waitForTimeout(300)
+    const afterCost = await stopSampler()
+    expect(afterCost.ticks).toBeGreaterThan(20)
+    expect(afterCost.usable).toEqual(['$178'])
+    expect(afterCost.pictureUsable).toEqual(['$178'])
+    expect(afterCost.end).toContain('−$17 short')
+    for (const value of afterCost.end) {
+      expect(['Day 15, −$7 short', '−$7 short', '−$57 short', '−$17 short'], `cost change sample: ${value}`).toContain(
+        value,
+      )
+    }
+    expect(afterCost.panelMoved).toEqual([])
+    expect(afterCost.dayPanel).toEqual(expect.arrayContaining(['$3', '−$10', '−$7 short']))
+    for (const value of afterCost.dayPanel) {
+      expect(['$3', '−$10', '−$7 short'], `Day 15 panel sample: ${value}`).toContain(value)
+    }
+    expect(afterCost.poster).toEqual(['Tue Dec 15'])
+    expect((await movingOf(page, '[data-day-panel]')).filter((one) => one.properties.includes('transform'))).toEqual([])
+
+    // 3. Change Cash on Enter from $140 to $200: Usable total jumps from $178 to $238 with an opacity-only flash.
+    await press(page, 'Change my money and costs')
+    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+    await startSampler()
+    await page.getByRole('group', { name: /Cash/u }).getByLabel('Amount in dollars').fill('200')
+    await page.waitForTimeout(400)
+    const afterCash = await stopSampler()
+    expect(afterCash.ticks).toBeGreaterThan(10)
+    expect(afterCash.usable).toContain('$178')
+    expect(afterCash.usable).toContain('$238')
+    expect(afterCash.usableMoved).toEqual([])
+    for (const value of afterCash.usable) {
+      expect(['$178', '$238'], `usable total sample: ${value}`).toContain(value)
+    }
+    expect(afterCash.figureAnims.length).toBeGreaterThan(0)
+    expect(afterCash.figureAnims.some((anim) => /flash-(odd|even)/u.test(anim.name))).toBe(true)
+    for (const anim of afterCash.figureAnims) {
+      expect(anim.properties, anim.name).toEqual(['opacity'])
+    }
   })
 
   test('MB17 focus and state never wait on an animation: a new cost takes focus while it grows, and a removed one is gone at once', async ({
