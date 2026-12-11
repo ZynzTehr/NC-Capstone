@@ -152,7 +152,7 @@ export function hardshipBranchRows(session: Session): BranchRow[] {
   const req = session.hardshipRequest
   const inputs = hardshipInputs(session)
   if (req === null || inputs === null) return []
-  const buildRow = (heading: string, input: ForecastInput): BranchRow | null => {
+  const buildRow = (heading: string, input: ForecastInput, allowZero = true): BranchRow | null => {
     const result = forecast(input)
     const figures = figuresOf(session, result)
     if (figures === null) return null
@@ -161,7 +161,7 @@ export function hardshipBranchRows(session: Session): BranchRow[] {
       endLabel: figures.endLabel,
       end: figures.end,
       firstShort: figures.firstShort,
-      zeroBuffer: endsAtZero(result),
+      zeroBuffer: allowZero && endsAtZero(result),
     }
   }
   const list: BranchRow[] = []
@@ -170,7 +170,7 @@ export function hardshipBranchRows(session: Session): BranchRow[] {
     if (confirmed !== null) list.push(confirmed)
     return list
   }
-  const original = buildRow(branchHeadings.original, inputs.original)
+  const original = buildRow(branchHeadings.original, inputs.original, false)
   if (original !== null) list.push(original)
   if (hasWorkedBranch(req.status) && inputs.proposed !== null) {
     const proposed = buildRow(branchHeadings.proposed, inputs.proposed)
