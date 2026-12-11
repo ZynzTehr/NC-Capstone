@@ -4,11 +4,15 @@
 
 **Blocked by:** 31
 
-**Status:** needs-triage
+**Status:** claimed
 
 **Phase:** 3
 
 **Verify:** 3
+
+**Claimed by:** claude@local, 2026-12-11
+
+**Baseline:** e44db4c
 
 **Decision references:** the owner's request of 2026-12-01 and decisions 14 and 17 of that day; spec: Privacy by construction (the table, the policy paragraph, "the static bans are a tripwire for plain use, not a proof"), One static document, Build, check and deploy, Risks and Limits (script injection, framing and link abuse, a host that does not serve the headers); `docs/stack.md` (the Policy row, the rules for deploying, experiment 3, the note that no request needed `img-src`); `.agents/rules/product-invariants.md` 5, 6 and 7; ticket 02 (the guard, the seeds, the policy and header file, `check:deployed`, and the WebKit-only failure G19 in its Comments); ticket 31 (the variable `PRIVACY_AUDIT_URL`, `vp run audit:live`, `e2e/support/seeded-journey.ts`, `scripts/audit-live-checks.ts`).
 
@@ -646,16 +650,39 @@ Run on 2026-12-01 against a copy of the export served by `scripts/serve-out.ts` 
 |---|---|---|---|---|
 | F1 | A26: a navigation and a `meta` refresh to another host, with the real policy | Not refused. No directive governs a top-level navigation. Reached only from code the test injects. Typed text cannot create the element | Info | accepted: no browser enforces a navigation directive, and rows I1 to I8, N1 to N3 show no path from typed text |
 | F2 | N1 to N3, A27: the document with no `Content-Security-Policy` header | An injected inline script runs without the header. A typed payload still makes no element and runs nothing | Low | owner (question 3) |
-| F3 | H1, H2: the response headers of the document and assets | No `X-Content-Type-Options`, `Permissions-Policy` or `Cross-Origin-Opener-Policy` in `public/vercel.json`. To be confirmed on the live address | Low | owner (question 2) |
-| F4 | I15, I16: typed text in a bold row label and in the heading of a request block | Typed text is never in a forbidden position. It can read as a site word in a bold label. Positions in `artifacts/pen-test/typed-positions.json` | Low | owner (question 1) |
+| F3 | H1, H2: the response headers of the document and assets | Superseded by 2026-12-09 Batch C hardening (`.scratch/first-build/team/security-audit-2026-12-09/report.md`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`, `Cross-Origin-Resource-Policy`, and 12 CSP directives are now shipped in `scripts/policy.ts` / `public/vercel.json` and verified by `H1`–`H10` and `A1`–`A29` on export; live confirmation awaits `pentest:live` | Info | fixed in 2026-12-09 security audit Batch C; verified on export in `67cc549` |
+| F4 | I15, I16: typed text in a bold row label and in the heading of a request block | Typed text is never in a forbidden position. It can read as a site word in a bold label. Positions in `artifacts/pen-test/typed-positions.json` (picture, week-sheet, copy-by-hand) | Low | owner (question 1) |
 | F5 | A8 in WebKit | No prefetch request is made with no policy at all, so the policy has nothing to refuse there | Info | accepted: the browser's own behaviour |
-| F6 | H6: `GET /vercel.json` on the live address | To be recorded: 404, or 200 with a body equal to `public/vercel.json`, which holds only the two headers | to be recorded | to be recorded |
+| F6 | H6: `GET /vercel.json` on the live address | Export returns 404 (verified). Live address not run yet awaiting owner word | not run (live) | awaiting owner word for `pentest:live` |
 | F7 | Ticket 02's G19, a Referer on a popup navigation made by script in WebKit | The site never calls `window.open` (banned by Oxlint), and its links carry `target="_blank"`, `rel="noopener noreferrer"` and `referrerpolicy="no-referrer"` (row B8, and ticket 31's row E7 on both browsers) | Info | accepted |
+| F8 | B4: email addresses in built `out/` bundles | Three audited public addresses appear legitimately: `dpc.hhsa@sdcounty.ca.gov` (San Diego CalFresh verification email), `eefax@solanocounty.gov` (Solano CalFresh email), and `jack@greensock.com` (GSAP `@license` banner, allowlisted inside the lazy motion chunk only). Every other email shape fails B4 | Info | accepted in `67cc549` (for owner awareness) |
+| F9 | I9: invalid payloads in Cash dollar input (`#enter-assets-card`) | Ticket 56's live `Assets so far` card (`src/ui/screens/enter/assets-so-far.ts`) deliberately displays unparsed draft text while editing; React escapes it with zero DOM or sentinel injection across P01–P29, and all error messages and `main output` stay fixed and never echo the payload | Info | accepted: tested by `I9` in `67cc549` |
 
-Rows H1 to H16 on the demonstration address, the audit output (D7 to D9), the values of rows H10 and H13, and every finding the build adds are written here by the implementer, each with the commit that fixed it or the reason it stands.
+### Seen in the 2026-12-11 build (`67cc549`, export and offline suites only)
+
+- **Coverage landed in `67cc549`:**
+  - `scripts/pen-host-checks.ts` & `scripts/pen-host-checks.test.ts`: rows `U1`–`U12`.
+  - `scripts/export-checks.ts`, `scripts/check-export.ts` & `scripts/export-checks.test.ts`: rows `B1`–`B9`.
+  - `scripts/source-bans.ts`, `scripts/source-bans.test.ts` & `scripts/planted-violations.test.ts`: rows `S1`–`S6` (per-file `B47`, `T2` allowlist for `e2e/pen-policy.spec.ts`, `S2` dynamic-eval lint proofs).
+  - `scripts/supply-chain.test.ts`: rows `D1`–`D6` (offline lockfile, package.json and tracked-tree hygiene).
+  - `e2e/pen-host.spec.ts` & `scripts/pen-live.ts`: export rows `H1`–`H10` (28 requests in `artifacts/pen-test/host-requests-export.json`, `Server: []` on local `serve-out.ts`); live rows `H11`–`H16` implemented and gated on `PRIVACY_AUDIT_URL` (**NOT RUN**).
+  - `e2e/pen-policy.spec.ts` & `e2e/support/policy-attacks.ts`: rows `A1`–`A26`, `A28` (`media-src`), `A29` (`font-src`), and `N1`–`N5` covering all 12 shipped CSP directives with single-directive controls and guard checks on both Chromium and WebKit; live rows `A27a`–`A27d` implemented and gated on `PRIVACY_AUDIT_URL` (**NOT RUN**).
+  - `e2e/pen-injection.spec.ts`, `e2e/support/payloads.ts`, `e2e/support/pen-checks.ts`, `e2e/support/injection-places.ts`: rows `I1`–`I17` plus `I18` (post-12-09 Wren `#wren-question` and Continue `#code-words`), Chromium PDF verification for `I2`, `I3` and `I4` (`artifacts/pen-test/i2-*.pdf`, `i3-p01.pdf`, `i4-p01.pdf`), and `artifacts/pen-test/typed-positions.json` (`picture`, `week-sheet`, `copy-by-hand`).
+  - `playwright.config.ts`, `scripts/audit-live-checks.test.ts` (`L7`), `package.json` (1 added script `pentest:live` only): rows `X1`–`X5`, `X7`.
+- **Full `vp run check` on `67cc549` (2026-12-11, exit 0, 10/10):**
+  - Format & lint/types: 756 files formatted, 690 files lint/type-clean (0 errors, 0 warnings).
+  - Unit: 213 files, 3,735 passed, 1 todo, 0 skipped.
+  - Export: 32 files, 339,835 B gzip (limit 340,000 B).
+  - Chromium: 1,688 passed, 13 skipped (live-only `H11`–`H16`, `A27a`–`A27d`, plus 3 existing skips).
+  - WebKit: 1,638 passed, 63 skipped.
+- **Not run (awaiting explicit owner word per Rules of Engagement #4):**
+  - Live demonstration run (`vp run pentest:live`): rows `H11`–`H16`, `A27a`–`A27d`, `X6`, `F6` live observation.
+  - Registry audit (`vp pm config get registry`, `vp pm audit --production`, `vp pm audit`): rows `D7`–`D9`.
+  - Owner sign-off.
 
 ## Comments
 
 Left empty until the ticket is built. The Done note lists: the row ids each test file covers; the output of `vp run check`; the rows that were run on the demonstration address and the commit it served; the audit output; each review finding with its outcome; and the owner's sign-off.
 
 - Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.
+- Progress 2026-12-11 (`67cc549`): All export and offline penetration-test suites (`U1`–`U12`, `B1`–`B9`, `S1`–`S6`, `D1`–`D6`, `I1`–`I18`, `N1`–`N5`, `A1`–`A26`, `A28`–`A29`, `H1`–`H10`, `X1`–`X5`, `X7`) built, independently audited by a zero-context security reviewer (Round 1 FAIL on 8 blocking findings — `domProblems` early `continue`/SVG/form/custom-var loopholes, missing Row B1 `exportFileProblems`, vacuous live `A27c` + missing live guard codes, `H14` log redaction, `I17` `keyboard.type` + leak checks, `I3`/`I4` Chromium PDFs, `I11` 3-textarea + 12-line caps, per-file `B47` `QUIET_ATTRIBUTE` scoping — all 8 fixed and verified **PASS** in Round 2), and passed full `vp run check` (10/10, unit 3,735, Chromium 1,688, WebKit 1,638, first-load 339,835 B gzip). Ticket remains open (`claimed`) per Rules of Engagement #4 with live rows (`H11`–`H16`, `A27a`–`A27d`, `X6`) and registry audit (`D7`–`D9`) marked **not run** pending explicit owner word and sign-off.
