@@ -113,6 +113,8 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
       'routes',
       'food',
       'about',
+      'credit',
+      'credit-route',
     ])
     expect(WREN_STATES).toEqual(['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'])
     expect(wrenCoverageProblems(every())).toEqual([])
@@ -121,10 +123,10 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
   test('AX11 a state left unchecked and a label on a screen that has none are problems', () => {
     const visited = every()
     visited.delete('picture/wren-spotlight')
-    visited.add('credit/wren-panel')
+    visited.add('landing/wren-panel')
     expect(wrenCoverageProblems(visited)).toEqual([
       'cell picture/wren-spotlight is a Wren state and was not checked',
-      'label credit/wren-panel is not a Wren cell',
+      'label landing/wren-panel is not a Wren cell',
     ])
   })
 })

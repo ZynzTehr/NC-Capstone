@@ -12,6 +12,7 @@ import { PICTURE_STEP } from '../../parts/eyebrow-words'
 import { Legend, ProjectedAmount } from '../../parts/projected-amount'
 import { SideGrid } from '../../parts/side-grid'
 import { PAY_NAMED, useMemory } from '../../shell/memory'
+import { HelpMark } from '../../wren/help-mark'
 import { helpAttr } from '../../wren/targets'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
@@ -180,13 +181,16 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
         </p>
       )}
       {picture.caveat === null ? null : (
-        <p className={styles.caveat} {...helpAttr('picture-not-all-clear')}>
-          {picture.caveat.map((line) => (
-            <span key={line} className={styles.caveatLine}>
-              {line}
-            </span>
-          ))}
-        </p>
+        <div className={styles.caveatRow} {...helpAttr('picture-not-all-clear')}>
+          <p className={styles.caveat}>
+            {picture.caveat.map((line) => (
+              <span key={line} className={styles.caveatLine}>
+                {line}
+              </span>
+            ))}
+          </p>
+          <HelpMark entryId="W30" term="not an all-clear" />
+        </div>
       )}
       {picture.fictionalNote === null ? null : <p className={styles.note}>{picture.fictionalNote}</p>}
     </>

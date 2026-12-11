@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../../../app.config'
 import { findBannedPhrases } from '../../packages/content/banned-phrases'
-import { allWords, refusals } from './wren-words'
+import { allWords, creditWordUnavailable, oo1DebtLine, refusals } from './wren-words'
 
 const words = allWords()
 
@@ -47,7 +47,14 @@ describe('the words of the dock, the panel and the refusals', () => {
       for (const line of lines) expect(line, id).not.toMatch(/[$0-9]|http|www\./)
     }
   })
-  test('OO2 carries the agency line word for word', () => {
+  test('OO2 carries the agency line word for word, and stage F adds W-U21, OO1 debt line and OO3 credit line', () => {
     expect(refusals.OO2[1]).toBe('The agency decides eligibility and timing. This site does not.')
+    expect(creditWordUnavailable).toBe(
+      "I cannot show this word's meaning right now. The credit section lists official sources for it.",
+    )
+    expect(oo1DebtLine).toBe('The credit section lists official places to ask about a debt you do not know.')
+    expect(refusals.OO3).toEqual([
+      'I do not have a written answer about fraud or scams. The credit section lists the official places to report identity theft.',
+    ])
   })
 })

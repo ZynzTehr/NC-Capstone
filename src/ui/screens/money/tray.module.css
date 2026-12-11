@@ -33,6 +33,19 @@
   font-weight: 700;
 }
 
+.total {
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.total .label {
+  flex: 0 1 auto;
+}
+
+.total [data-help-mark] {
+  margin-right: auto;
+}
+
 .value {
   flex: 0 1 auto;
   max-width: 100%;

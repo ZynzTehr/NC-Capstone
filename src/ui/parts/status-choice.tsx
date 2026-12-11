@@ -1,6 +1,7 @@
 // src/ui/parts/status-choice.tsx
 import type { ReactElement } from 'react'
 import { describedBy } from './describe-ids'
+import { HelpMark, type HelpMarkSpec } from '../wren/help-mark'
 import { helpAttr, type TargetId } from '../wren/targets'
 import { invalidProps } from './field-error'
 import styles from './status-choice.module.css'
@@ -25,10 +26,12 @@ export type StatusChoiceProps = {
   look?: 'segments'
   /** The id Wren points at, set on the group's outer box (ticket 58). */
   help?: TargetId
+  /** Optional "?" word button placed beside (never inside) the legend (ticket 58, stage D). */
+  helpMark?: HelpMarkSpec
 }
 
 export function StatusChoice(props: StatusChoiceProps): ReactElement {
-  const { id, legend, hint, options, value, onChange, error, describedByIds = [], across, look, help } = props
+  const { id, legend, hint, options, value, onChange, error, describedByIds = [], across, look, help, helpMark } = props
   const layout = look === 'segments' ? styles.segments : across === true ? styles.across : undefined
   const described = [describedBy(id, hint, error), ...describedByIds].filter((x) => x !== undefined).join(' ')
   /** The group's hint and error, repeated on each option while the group is in error. */
@@ -42,13 +45,29 @@ export function StatusChoice(props: StatusChoiceProps): ReactElement {
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={described === '' ? undefined : described}
       >
-        <legend className={styles.legend}>{legend}</legend>
+        <legend className={helpMark === undefined ? styles.legend : styles.legendInline}>{legend}</legend>
+        {helpMark === undefined ? null : (
+          <span className={styles.legendMark}>
+            <HelpMark {...helpMark} />
+          </span>
+        )}
         {hint === undefined ? null : (
-          <p id={`${id}-hint`} className={styles.hint}>
+          <p
+            id={`${id}-hint`}
+            className={helpMark === undefined ? styles.hint : `${styles.hint} ${styles.afterLegend}`}
+          >
             {hint}
           </p>
         )}
-        <div className={layout}>
+        <div
+          className={
+            helpMark === undefined
+              ? layout
+              : layout === undefined
+                ? styles.afterLegend
+                : `${layout} ${styles.afterLegend}`
+          }
+        >
           {options.map((option) => (
             <div key={option.value} className={styles.optionRow}>
               <label className={styles.option}>

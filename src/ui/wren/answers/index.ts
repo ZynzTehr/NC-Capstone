@@ -2,12 +2,14 @@
 // Every written answer, in id order, and the suggested questions of each screen. No React and no CSS import.
 import { targetOnScreen, type TargetId, type WrenScreen } from '../targets'
 import { ANY_ENTRIES } from './any'
+import { answerLinesFor, CREDIT_ENTRIES, CREDIT_WORD_IDS } from './credit'
 import { HELP_ENTRIES } from './help'
 import { MONEY_ENTRIES } from './money'
 import { PAPER_ENTRIES } from './paper'
 import { START_ENTRIES } from './start'
 import type { Entry } from './types'
 
+export { answerLinesFor, CREDIT_WORD_IDS }
 export type { Entry }
 
 export const ENTRIES: readonly Entry[] = [
@@ -16,6 +18,7 @@ export const ENTRIES: readonly Entry[] = [
   ...MONEY_ENTRIES,
   ...HELP_ENTRIES,
   ...PAPER_ENTRIES,
+  ...CREDIT_ENTRIES,
 ].toSorted((a, b) => a.id.localeCompare(b.id))
 
 export function entryById(id: string): Entry | undefined {
@@ -62,6 +65,16 @@ const OWN: Partial<Record<WrenScreen, readonly string[]>> = {
   routes: ['W53', 'W54', 'W56', 'W02'],
   food: ['W55', 'W54', 'W56', 'W02'],
   about: ['W57', 'W58', 'W02', 'W01'],
+  credit: ['W67', 'W61', 'W65', 'W66'],
+  'credit-route': ['W67', 'W61', 'W65', 'W66'],
+}
+
+/** The entries that carry a "?" word mark on `screen`, in id order: guided W13; enter W13, W18, W21, W22; picture W27, W29,
+ *  W30; credit-route W61 to W66 (ticket 58, Suggested chips). */
+export function termsOf(screen: WrenScreen): string[] {
+  return ENTRIES.filter((entry) => entry.term !== undefined && targetFor(entry, screen) !== null).map(
+    (entry) => entry.id,
+  )
 }
 
 /** The four questions a screen suggests: its own, filled from the "any" entries when it has fewer than four. */

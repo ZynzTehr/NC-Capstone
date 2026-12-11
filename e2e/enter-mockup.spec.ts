@@ -206,6 +206,8 @@ test('EM5 Card access is a segmented control: a 2 pixel Ink frame, 46 pixels tal
   // that Field line. Tab from the box before it lands on the chosen radio by keyboard, so the ring shows in Chromium and WebKit.
   await page.getByRole('checkbox', { name: 'No card', exact: true }).focus()
   await pressTab(page)
+  await expect(page.getByRole('button', { name: 'What does card access mean?', exact: true })).toBeFocused()
+  await pressTab(page)
   await expect(available).toBeFocused()
   await expect(available).toBeChecked()
   const ring = await segment.evaluate((element) => {

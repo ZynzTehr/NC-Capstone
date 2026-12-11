@@ -106,6 +106,17 @@
   margin-top: var(--space-5);
 }
 
+.planLeadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+}
+
+.panel .planLeadRow .planLead {
+  margin: 0;
+}
+
 .panel .planLead {
   margin: 0 0 var(--space-1);
   font-weight: 700;

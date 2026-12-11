@@ -3,7 +3,8 @@
 // what the holder holds and tells its owner what the person pressed. What was typed is the box's own state and the log's
 // text; nothing leaves this component but through the owner's handlers.
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
-import { chipsOf, entryById, suggestedFor } from './answers'
+import type { ContentDate } from '../../packages/content/index'
+import { answerLinesFor, chipsOf, entryById, suggestedFor, termsOf } from './answers'
 import { MAX_QUESTION } from './match'
 import type { WrenScreen } from './targets'
 import type { Turn, WrenState } from './wren-holder'
@@ -35,6 +36,8 @@ export const BOX_ID = 'wren-question'
 export type PanelProps = {
   screen: WrenScreen
   title: string
+  today: ContentDate
+  creditReady: boolean
   state: WrenState
   pose: Pose
   /** The question being looked up, shown while Wren looks. */
@@ -45,6 +48,7 @@ export type PanelProps = {
   onClose: () => void
   onAsk: (text: string) => void
   onChip: (entryId: string) => void
+  onWord: (entryId: string) => void
   onShow: (turn: Turn) => void
   onTake: (turn: Turn) => void
 }
@@ -60,19 +64,44 @@ function Cross(): ReactElement {
 
 function Reply(props: {
   turn: Turn
+  today: ContentDate
   titleOf: PanelProps['titleOf']
   onChip: PanelProps['onChip']
   onShow: PanelProps['onShow']
   onTake: PanelProps['onTake']
 }): ReactElement | null {
-  const { turn, titleOf, onChip, onShow, onTake } = props
+  const { turn, today, titleOf, onChip, onShow, onTake } = props
   const { reply } = turn
   if (reply.kind === 'refusal') {
+    const point = reply.point ?? null
     return (
       <div className={styles.bubble}>
         {refusals[reply.id].map((line) => (
           <p key={line}>{line}</p>
         ))}
+        {point?.kind === 'here' || point?.kind === 'hop' ? (
+          <div className={styles.actions}>
+            {point.kind === 'here' ? (
+              <button
+                type="button"
+                data-show={turn.key}
+                className={`${styles.small} ${styles.solid}`}
+                onClick={() => onShow(turn)}
+              >
+                {showMe}
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-show={turn.key}
+                className={`${styles.small} ${styles.solid}`}
+                onClick={() => onTake(turn)}
+              >
+                {takeMeTo(titleOf(point.to))}
+              </button>
+            )}
+          </div>
+        ) : null}
       </div>
     )
   }
@@ -87,12 +116,13 @@ function Reply(props: {
   }
   const entry = entryById(reply.id)
   if (entry === undefined) return null
+  const lines = answerLinesFor(entry, today)
   const alt = reply.alt === null ? undefined : entryById(reply.alt)
   const point = reply.point
   return (
     <div className={styles.bubble}>
       {turn.word ? <span className={styles.tag}>{wordTag}</span> : null}
-      {entry.answer.map((line) => (
+      {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
       {point === null && alt === undefined ? null : (
@@ -129,10 +159,17 @@ function Reply(props: {
   )
 }
 
-/** The suggested questions under the log: this screen's four at first and after no answer, then the first three not yet
- *  asked with "More questions", which lists every question of the screen. */
-function Chips(props: { screen: WrenScreen; state: WrenState; onChip: (entryId: string) => void }): ReactElement {
-  const { screen, state, onChip } = props
+/** The suggested questions under the log: this screen's four at first and after no answer (plus "Words on this screen"
+ *  when the screen has hard words), then the first three not yet asked with "More questions", which lists every question of
+ *  the screen. */
+function Chips(props: {
+  screen: WrenScreen
+  creditReady: boolean
+  state: WrenState
+  onChip: (entryId: string) => void
+  onWord: (entryId: string) => void
+}): ReactElement {
+  const { screen, creditReady, state, onChip, onWord } = props
   const [more, setMore] = useState(false)
   const last = state.log.at(-1)
   const asked = new Set(state.log.flatMap((turn) => (turn.reply.kind === 'entry' ? [turn.reply.id] : [])))
@@ -144,6 +181,7 @@ function Chips(props: { screen: WrenScreen; state: WrenState; onChip: (entryId: 
       : suggestedFor(screen)
           .filter((id) => !asked.has(id))
           .slice(0, 3)
+  const words = plain && !more && (screen !== 'credit-route' || creditReady) ? termsOf(screen) : []
   const heading = more ? chipHeadings.more : plain ? chipHeadings.screen : chipHeadings.also
   return (
     <div className={styles.chipBox}>
@@ -164,13 +202,43 @@ function Chips(props: { screen: WrenScreen; state: WrenState; onChip: (entryId: 
           </li>
         )}
       </ul>
+      {words.length === 0 ? null : (
+        <>
+          <p className={styles.chipHeading}>{chipHeadings.words}</p>
+          <ul className={styles.chips}>
+            {words.map((id) => (
+              <li key={id}>
+                <button type="button" className={styles.chip} onClick={() => onWord(id)}>
+                  {entryById(id)?.term}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }
 
 export function WrenPanel(props: PanelProps): ReactElement {
-  const { screen, title, state, pose, asking, hidden, headingRef, titleOf, onClose, onAsk, onChip, onShow, onTake } =
-    props
+  const {
+    screen,
+    title,
+    today,
+    creditReady,
+    state,
+    pose,
+    asking,
+    hidden,
+    headingRef,
+    titleOf,
+    onClose,
+    onAsk,
+    onChip,
+    onWord,
+    onShow,
+    onTake,
+  } = props
   const [text, setText] = useState('')
   const shell = useRef<HTMLDialogElement>(null)
   const head = useRef<HTMLDivElement>(null)
@@ -262,7 +330,7 @@ export function WrenPanel(props: PanelProps): ReactElement {
             <div className={`${styles.bubble} ${styles.mine}`} aria-live="off">
               <p>{turn.ask}</p>
             </div>
-            <Reply turn={turn} titleOf={titleOf} onChip={onChip} onShow={onShow} onTake={onTake} />
+            <Reply turn={turn} today={today} titleOf={titleOf} onChip={onChip} onShow={onShow} onTake={onTake} />
           </div>
         ))}
         {asking === null ? null : (
@@ -282,7 +350,14 @@ export function WrenPanel(props: PanelProps): ReactElement {
         )}
       </div>
       <div className={styles.foot}>
-        <Chips key={state.log.length} screen={screen} state={state} onChip={onChip} />
+        <Chips
+          key={state.log.length}
+          screen={screen}
+          creditReady={creditReady}
+          state={state}
+          onChip={onChip}
+          onWord={onWord}
+        />
         <form
           className={styles.form}
           onSubmit={(event) => {

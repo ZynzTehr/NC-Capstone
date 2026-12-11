@@ -3,10 +3,24 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../../../app.config'
 import { findBannedPhrases } from '../../packages/content/banned-phrases'
+import { creditReader } from '../../packages/content/index'
+import { firstStaleDay } from '../../packages/content/register-dates'
+import { shippedRegister } from '../../packages/content/shipped-register'
 import { SCREEN_IDS } from '../shell/screen-ids'
-import { chipsOf, ENTRIES, entryById, pointedScreens, suggestedFor, targetFor, type Entry } from './answers'
+import {
+  answerLinesFor,
+  chipsOf,
+  ENTRIES,
+  entryById,
+  pointedScreens,
+  suggestedFor,
+  targetFor,
+  termsOf,
+  type Entry,
+} from './answers'
 import { guardFor } from './match'
 import { targetOnScreen, type WrenScreen } from './targets'
+import { creditWordUnavailable } from './wren-words'
 
 const SCREENS: readonly WrenScreen[] = [...SCREEN_IDS, 'about']
 const unsafeKey = (value: unknown): value is WrenScreen => typeof value === 'string'
@@ -19,10 +33,17 @@ const shown = (entry: Entry): string[] => [
 ]
 
 describe('the written answers', () => {
-  test('AN2 the ids are W01 to W58 and W70 to W73 (the stage answers-2 entries), once each', () => {
+  test('AN2 the ids are W01 to W58, W61 to W67 (stage F) and W70 to W73 (stage answers-2), once each', () => {
     const ids = ENTRIES.map((entry) => entry.id)
     expect(ids).toEqual([
       ...Array.from({ length: 58 }, (_, at) => `W${String(at + 1).padStart(2, '0')}`),
+      'W61',
+      'W62',
+      'W63',
+      'W64',
+      'W65',
+      'W66',
+      'W67',
       'W70',
       'W71',
       'W72',
@@ -82,6 +103,8 @@ describe('the written answers', () => {
       routes: ['W53', 'W54', 'W56', 'W02'],
       food: ['W55', 'W54', 'W56', 'W02'],
       about: ['W57', 'W58', 'W02', 'W01'],
+      credit: ['W67', 'W61', 'W65', 'W66'],
+      'credit-route': ['W67', 'W61', 'W65', 'W66'],
     }
     for (const screen of SCREENS) {
       const chips = suggestedFor(screen)
@@ -95,7 +118,52 @@ describe('the written answers', () => {
     }
   })
   test('AN4 a screen with no entries of its own is filled from the any entries', () => {
-    expect(suggestedFor('credit')).toEqual(['W02', 'W03', 'W05', 'W01'])
+    expect(suggestedFor('bank')).toEqual(['W02', 'W03', 'W05', 'W01'])
+  })
+  test('AN5 and AN6 every term entry belongs to a screen word list, at most six per screen, with exact stage D and F counts', () => {
+    const expectedTerms: Partial<Record<WrenScreen, string[]>> = {
+      guided: ['W13'],
+      enter: ['W13', 'W18', 'W21', 'W22'],
+      picture: ['W27', 'W29', 'W30'],
+      'credit-route': ['W61', 'W62', 'W63', 'W64', 'W65', 'W66'],
+    }
+    const used = new Set<string>()
+    for (const screen of SCREENS) {
+      const terms = termsOf(screen)
+      expect(terms.length, screen).toBeLessThanOrEqual(6)
+      expect(terms, screen).toEqual(expectedTerms[screen] ?? [])
+      for (const id of terms) used.add(id)
+    }
+    for (const entry of ENTRIES) {
+      if (entry.term !== undefined) expect(used.has(entry.id), entry.id).toBe(true)
+    }
+  })
+  test('CR1 to CR3 credit word answers read creditReader(today) when ready and fall back to W-U21 when stale or withdrawn', () => {
+    const ready = creditReader('2026-12-06')
+    expect(ready).not.toBeNull()
+    if (ready === null || !('words' in ready)) throw new Error('expected ready creditReader')
+    const pairs: [string, string][] = [
+      ['W61', 'Credit bureau'],
+      ['W62', 'Collection'],
+      ['W63', 'Inquiry'],
+      ['W64', 'Dispute'],
+      ['W65', 'Freeze'],
+      ['W66', 'Fraud alert'],
+    ]
+    const staleDay = firstStaleDay('credit-reader')
+    const withdrawnRegister = shippedRegister.map((record) =>
+      record.id === 'credit-reader' ? { ...record, withdrawn: true } : record,
+    )
+    for (const [id, word] of pairs) {
+      const entry = entryById(id)
+      expect(entry, id).toBeDefined()
+      if (entry === undefined) continue
+      const meaning = ready.words.find((item) => item.word === word)?.meaning
+      expect(meaning, word).toBeDefined()
+      expect(answerLinesFor(entry, '2026-12-06'), `CR1 ${id}`).toEqual([meaning])
+      expect(answerLinesFor(entry, staleDay), `CR2 ${id}`).toEqual([creditWordUnavailable])
+      expect(answerLinesFor(entry, '2026-12-06', withdrawnRegister), `CR3 ${id}`).toEqual([creditWordUnavailable])
+    }
   })
   test('a target is read for the screen asked, from a map, a single id or none', () => {
     const w13 = entryById('W13')
@@ -186,7 +254,11 @@ describe('the labels an answer names', () => {
 })
 
 describe('the words of the answers', () => {
-  const all = ENTRIES.flatMap((entry) => shown(entry).map((text, at) => ({ id: `${entry.id}.${at}`, text, entry })))
+  const all = ENTRIES.flatMap((entry) => {
+    const live = answerLinesFor(entry, '2026-12-06')
+    const lines = [...new Set([...shown(entry), ...live])]
+    return lines.map((text, at) => ({ id: `${entry.id}.${at}`, text, entry }))
+  })
   test('ST1 the banned-phrase guard finds nothing in any chip, line or spotlight line', () => {
     for (const { id, text } of all) expect(findBannedPhrases(text), id).toEqual([])
   })
@@ -218,8 +290,11 @@ describe('the words of the answers', () => {
   test('ST7 no string says the app', () => {
     for (const { id, text } of all) expect(text.toLowerCase(), id).not.toMatch(/\bthe app\b|\bthis app\b/)
   })
-  test('OG8 no chip holds a word the guard answers, so a chip is never refused', () => {
-    for (const entry of ENTRIES) expect(guardFor(entry.chip), entry.id).toBeNull()
+  test('OG8 no chip holds a word the guard answers, except W66 whose site label is Fraud alert (fixed chip bypasses guard)', () => {
+    for (const entry of ENTRIES) {
+      if (entry.id === 'W66') continue
+      expect(guardFor(entry.chip), entry.id).toBeNull()
+    }
   })
   test('PS-17 suggestedFor and targetFor ignore Object.prototype keys', () => {
     const w13 = entryById('W13')

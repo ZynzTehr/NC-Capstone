@@ -57,6 +57,23 @@
   font-weight: 700;
 }
 
+/* Kept as a real <legend> first child of <fieldset> while floating beside a "?" button outside it (ticket 58, decision 14). */
+.legendInline {
+  float: left;
+  padding: 0;
+  margin: 0 var(--space-1) 0 0;
+  font-weight: 700;
+  line-height: var(--control);
+}
+
+.legendMark {
+  float: left;
+}
+
+.afterLegend {
+  clear: both;
+}
+
 .option {
   display: flex;
   flex-wrap: wrap;

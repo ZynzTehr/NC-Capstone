@@ -9,6 +9,7 @@ import surface from '../../parts/surface.module.css'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
+import { helpAttr } from '../../wren/targets'
 import styles from './credit.module.css'
 import { Icon, ROUTE_ICON } from './icons'
 
@@ -28,7 +29,9 @@ export function Credit(): ReactElement {
       <div className={styles.layout}>
         <div className={styles.main}>
           <p className={styles.lead}>{words.lead}</p>
-          <h2 className={styles.question}>{words.question}</h2>
+          <h2 className={styles.question} {...helpAttr('credit-questions')}>
+            {words.question}
+          </h2>
           <ul className={styles.options}>
             {choices.map((choice) => (
               <li key={choice.id} className={`${surface.raised} ${styles.option}`}>

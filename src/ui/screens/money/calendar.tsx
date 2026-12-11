@@ -4,6 +4,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { addDays, monthName, PAY_COUNTED_LABEL, type GridCell } from '../../../packages/domain'
 import { DaggerFigure, Legend, ProjectedAmount } from '../../parts/projected-amount'
+import { HelpMark } from '../../wren/help-mark'
 import { helpAttr, type TargetId } from '../../wren/targets'
 import controls from '../../parts/controls.module.css'
 import styles from './calendar.module.css'
@@ -62,6 +63,7 @@ export function CalendarKey(props: KeyFlags): ReactElement | null {
         <li key={word} {...keyHelp(mark, bothPayEntries)}>
           <span className={`${styles.swatch} ${styles[mark]}`} aria-hidden="true" />
           {word}
+          {mark === 'short' ? <HelpMark entryId="W27" term="short" /> : null}
         </li>
       ))}
     </ul>

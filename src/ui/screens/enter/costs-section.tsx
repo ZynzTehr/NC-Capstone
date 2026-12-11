@@ -277,6 +277,7 @@ function OpenCost(props: {
         id={field('permitted')}
         legend="Can be paid by"
         help={pointer ? 'enter-permitted' : undefined}
+        helpMark={pointer ? { entryId: 'W22', term: 'can be paid by' } : undefined}
         options={PERMITTED_ORDER.map((value) => ({ value, label: permittedWords[value] }))}
         value={cost.permitted}
         {...segments}

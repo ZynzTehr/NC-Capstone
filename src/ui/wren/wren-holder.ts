@@ -10,10 +10,10 @@ import type { RefusalId } from './wren-words'
 /** The log holds this many turns. */
 export const LOG_LIMIT = 12
 
-/** What Wren said, as ids and flags, never as the person's words. */
+/** What Wren said, as ids and flags, never as the person's words. Only OO3 (stage F) carries a point on a refusal. */
 export type Reply =
   | { kind: 'entry'; id: string; point: Point | null; alt: string | null }
-  | { kind: 'refusal'; id: RefusalId }
+  | { kind: 'refusal'; id: RefusalId; point?: Point | null }
   | { kind: 'none' }
 
 /** What an answer can do about the thing it names. `here` points at it on this screen; `hop` takes the person to another
@@ -29,6 +29,9 @@ export type Turn = { key: number; ask: string; word: boolean; reply: Reply }
 
 /** The turn that crosses to the new screen when the person presses "Take me to {screen} and show me". */
 export type Hop = { to: ScreenId; turn: Turn }
+
+/** A request from a "?" mark on the page to open Wren on a word entry and return focus to that button on close. */
+export type WordRequest = { entryId: string; returnFocus?: () => void }
 
 export type WrenState = {
   screen: WrenScreen | null
@@ -50,6 +53,10 @@ export type WrenHolder = {
   replace: (turn: Turn) => void
   /** Holds the one answer that crosses to `to`. */
   setHop: (hop: Hop | null) => void
+  /** Delivers a "?" word press to Wren to open and answer under the Word tag (stage D). */
+  askWord: (entryId: string, returnFocus?: () => void) => void
+  /** Listens for "?" word presses synchronously inside the click event. */
+  onWord: (listener: (request: WordRequest) => void) => () => void
   /** The screen the person is on. A change empties the log and closes the panel, except that a pending hop to this very
    *  screen leaves its one answer in the log. Returns the hop that arrived, or null. */
   enter: (screen: WrenScreen) => Hop | null
@@ -61,6 +68,7 @@ export function createWrenHolder(): WrenHolder {
   let state: WrenState = EMPTY
   let serial = 0
   const listeners = new Set<() => void>()
+  const wordListeners = new Set<(request: WordRequest) => void>()
   const set = (next: WrenState): void => {
     state = next
     for (const listener of listeners) listener()
@@ -86,10 +94,24 @@ export function createWrenHolder(): WrenHolder {
     setHop: (hop) => {
       set({ ...state, hop })
     },
+    askWord: (entryId, returnFocus) => {
+      const request: WordRequest = returnFocus === undefined ? { entryId } : { entryId, returnFocus }
+      for (const listener of wordListeners) listener(request)
+    },
+    onWord: (listener) => {
+      wordListeners.add(listener)
+      return () => wordListeners.delete(listener)
+    },
     enter: (screen) => {
       if (state.screen === screen) return null
       const arrived = state.hop !== null && state.hop.to === screen ? state.hop : null
-      set({ screen, open: false, log: arrived === null ? [] : [arrived.turn], hop: null, drops: state.drops })
+      set({
+        screen,
+        open: false,
+        log: arrived === null ? [] : [arrived.turn],
+        hop: null,
+        drops: state.drops,
+      })
       return arrived
     },
     drop: () => {

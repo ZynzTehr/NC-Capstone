@@ -127,6 +127,18 @@
   padding-right: 0;
 }
 
+.caveatRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+}
+
+.caveatRow .caveat {
+  margin-bottom: 0;
+}
+
 .caveat {
   margin: 0 0 var(--space-3);
   font-weight: 700;

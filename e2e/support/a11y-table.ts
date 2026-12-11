@@ -51,6 +51,8 @@ export const WREN_SCREENS = [
   'routes',
   'food',
   'about',
+  'credit',
+  'credit-route',
 ] as const
 export const WREN_STATES = ['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'] as const
 

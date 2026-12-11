@@ -9,6 +9,17 @@
   font-weight: 700;
 }
 
+.labelRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+}
+
+.labelRow .label {
+  margin-bottom: 0;
+}
+
 .hint {
   margin: 0 0 var(--space-1);
   color: var(--muted-ink);

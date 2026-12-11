@@ -1,7 +1,8 @@
 // src/ui/wren/wren-words.ts
 // Every person-facing string of Wren that is not one of the written answers (ticket 58, Strings): the dock, the panel, the
-// spotlight card and the four refusals. Strings only, so a test can read them all. The ids W-U1 to W-U20 and OO1 to OO4 are
+// spotlight card and the four refusals. Strings only, so a test can read them all. The ids W-U1 to W-U21 and OO1 to OO4 are
 // the ticket's. Wren says "this site", never "the app", and says nothing about the working name.
+import { creditReadsConfirmed } from '../../packages/content/records/credit-gate'
 
 /** W-U1: the dock's two lines and its accessible name, which is the two joined. */
 export const dockWords = {
@@ -82,21 +83,33 @@ export const markName = (term: string): string => `What does ${term} mean?`
 export const aboutLine =
   'The helper in the corner, Wren, gives written answers. It is not AI. What you type to it stays on this page and is gone when you reload.'
 
+/** W-U21: a credit word whose meaning the credit section is not showing (stage F, when creditReader is stale or withdrawn). */
+export const creditWordUnavailable =
+  "I cannot show this word's meaning right now. The credit section lists official sources for it."
+
+/** Stage F second line of OO1, shown only while credit-debt is live (ticket 57 creditReadsConfirmed gate). */
+export const oo1DebtLine = 'The credit section lists official places to ask about a debt you do not know.'
+
 export type RefusalId = 'OO1' | 'OO2' | 'OO3' | 'OO4'
 
-/** The four refusals of the guard. Each is its lines and no button. None repeats the person's words, names a sender or a
- *  route, or tells anyone to follow a sender's instructions. OO3's after-stage-F text is stage F's. */
+/** The four refusals of the guard. Each carries no button except OO3 (stage F, hopping to the credit section). None repeats
+ *  the person's words, names a sender or tells anyone to follow a sender's instructions. */
 export const refusals: Record<RefusalId, readonly string[]> = {
-  OO1: [
-    'I do not have a written answer about money you may owe, fines or court. This site does not rank legal obligations or interpret court orders.',
-  ],
+  OO1: creditReadsConfirmed
+    ? [
+        'I do not have a written answer about money you may owe, fines or court. This site does not rank legal obligations or interpret court orders.',
+        oo1DebtLine,
+      ]
+    : [
+        'I do not have a written answer about money you may owe, fines or court. This site does not rank legal obligations or interpret court orders.',
+      ],
   OO2: [
     'I do not have a written answer about eligibility or approval.',
     'The agency decides eligibility and timing. This site does not.',
     'Food in the top bar lists official places to apply.',
   ],
   OO3: [
-    'I do not have a written answer about fraud or scams. Only the official sources can help with a case like that.',
+    'I do not have a written answer about fraud or scams. The credit section lists the official places to report identity theft.',
   ],
   OO4: [
     'I do not have a written answer about legal questions. I am not a lawyer, and this site does not give legal advice.',
@@ -138,6 +151,8 @@ export function allWords(): { id: string; text: string }[] {
     one('W-U15', cannotOpen),
     one('W-U16', markName('Day 1')),
     one('W-U20', aboutLine),
+    one('W-U21', creditWordUnavailable),
+    one('OO1.debt', oo1DebtLine),
     ...Object.entries(refusals).flatMap(([id, lines]) => lines.map((text, at) => one(`${id}.${at + 1}`, text))),
   ]
 }
