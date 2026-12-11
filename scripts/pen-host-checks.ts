@@ -79,10 +79,10 @@ export function oddPathProblems(path: string, res: Fetched, origin: string): str
   return problems
 }
 
-/** Row H5: status 404 and none of the sensitive content markers in the body. */
+/** Row H5: status 404 or 403 (Vercel refuses .map paths with empty 403) and none of the sensitive content markers in the body. */
 export function sensitivePathProblems(path: string, res: Fetched): string[] {
   const problems: string[] = []
-  if (res.status !== 404) problems.push(`${path}: status is ${res.status}, expected 404`)
+  if (res.status !== 404 && res.status !== 403) problems.push(`${path}: status is ${res.status}, expected 404 or 403`)
   for (const marker of SENSITIVE_MARKERS) {
     if (res.body.includes(marker)) problems.push(`${path}: body holds sensitive marker`)
   }
