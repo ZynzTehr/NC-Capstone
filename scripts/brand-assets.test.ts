@@ -59,7 +59,7 @@ describe('the name and the brand files', () => {
   test('BA4 index.html carries the share tags: the name, the line, the card at siteUrl, website and the large summary card', () => {
     const built = index.replaceAll('%APP_NAME%', name).replaceAll('%SITE_URL%', siteUrl)
     expect(shareTagProblems(built, siteUrl, name, SHARE_LINE)).toEqual([])
-    expect(SHARE_LINE).toBe('Money, the first short day, and one next step, for your first week home.')
+    expect(SHARE_LINE).toBe('From your first day home, start planning: your money, the first short day, and one next step toward a steadier life.')
     expect(findBannedPhrases(SHARE_LINE)).toEqual([])
     expect(siteUrl).toMatch(/^https:\/\/[a-z0-9.-]+$/)
     // The tags that are not in the list the owner chose are not added.

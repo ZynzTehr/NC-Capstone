@@ -80,7 +80,7 @@ export function notFoundProblems(res: Fetched): string[] {
 }
 
 /** The line that the share card and the share tags carry: the coordinator's placeholder of 2026-12-09, kept for the owner's wording read. */
-export const SHARE_LINE = 'Money, the first short day, and one next step, for your first week home.'
+export const SHARE_LINE = 'From your first day home, start planning: your money, the first short day, and one next step toward a steadier life.'
 
 /** The content type a brand file is served with, by its extension. */
 const BRAND_TYPES: Readonly<Record<string, string>> = { svg: 'image/svg+xml', png: 'image/png' }
