@@ -4,31 +4,35 @@
 
 **Blocked by:** 03, 16
 
-**Status:** needs-triage
+**Status:** done
 
 **Phase:** 3
 
 **Verify:** 2
 
+**Claimed by:** claude@local, 2026-12-10
+
+**Baseline:** b7e06b7d77bab19078bfc2d3df8c2b2c3be1165f
+
 **Decision references:** spec Requests (hardship request), Forecast rules (the unknown cost amount row), Domain model, Module layout (frozen contracts), Open Points (the eight statuses; an unknown through date and a second request; a cost that has a request; a date outside the plan, or no plan at all); PRD FR04b, AC5, the Renee fixture table; product invariants 1, 3 and 4; review findings F17 and F109. Ticket 03: Types, apply, toForecastInput, forecast rules 1 to 14. Ticket 16: the guard `costHasRequest` in `editCost` and `removeCost`, the `toForecastInput` change, the fixtures.
 
-- [ ] Every name in the Contract section exists as written. Nothing from ticket 03 is renamed, removed or given a new meaning: every change to `types.ts` is a new union member or a new type, and the existing suites `forecast-fixtures`, `payment-methods`, `card-access`, `return-values` and `apply` pass with no edit.
-- [ ] `apply` accepts `addHardshipRequest` only for a cost of kind `currentCardMinimum` whose issuer is `original`. A cost of kind `everyday`, `voluntaryHousehold`, `otherBill`, `oldDormant`, `collector`, `courtOrdered` or `uncertain` is rejected with `hardshipKindNotAllowed`, and a card minimum whose issuer is `other` or `unknown` is rejected with `hardshipIssuerNotAllowed`. A rejection returns the same session object, and the cost keeps its reported facts.
-- [ ] There is one hardship request per session. A second `addHardshipRequest` is rejected with `hardshipRequestExists` until `removeHardshipRequest` has run.
-- [ ] The eight statuses stay distinguishable. `setHardshipStatus` accepts every one of the 64 ordered pairs of statuses. The terms (proposed payment, unknown terms, reported extras, confirmed terms) are kept when the status moves away from `confirmedEffective` and back.
-- [ ] Only `confirmedEffective` changes the forecast. It needs a known confirmed payment and a known from date, and the through date may be unknown. `setHardshipStatus` to `confirmedEffective` with no confirmed terms is rejected with `confirmationMissing`.
-- [ ] Confirmed terms apply once, to an occurrence of the request's own cost dated on or after the from date and, when the through date is known, on or before it. The original charge is never applied in addition to the confirmed one.
-- [ ] With an unknown through date, every result from the first applied matching occurrence on is partial and names the unknown end date through the existing `confirmedEndUnknown` entry. When no occurrence matches inside the plan, nothing is partial.
-- [ ] A reported fee or catch-up amount is added once, as one dated charge paid from the same pocket as its cost. A fee or catch-up amount whose amount or date is unknown keeps the affected results partial and names it through the new `extraMissing` entry.
-- [ ] A later minimum inside the plan is a separate cost. When its amount is unknown, every result from its date on is partial, through the existing `costAmountMissing` entry.
-- [ ] Nothing is inferred from the difference between two minimums. A proposed payment is stored and never compared with the cost's amount, and no interest, payoff, forgiveness or catch-up figure is computed anywhere.
-- [ ] While a cost has a hardship request, `apply` rejects `editCost` when it changes the cost's amount, schedule, kind or issuer, and rejects `removeCost`, both with `costHasHardshipRequest`. The guard runs after `unknownCost` and after ticket 16's `costHasRequest` guard, and before the ordinary checks, and ticket 16's guard stays as it is. A change to the label, the permitted pocket or the paid marks is accepted.
-- [ ] `toForecastInput` returns `confirmedTerms` with one entry for a request whose status is `confirmedEffective`, and an empty list in every other case. `ForecastInput` keeps its six keys.
-- [ ] The four Renee request sessions in the Fixtures section are exported from `fixtures.ts`. Every expected value for the rows E1 to E3 is a literal from the PRD's Renee table. The figures in the rows that carry a reported fee or catch-up amount ($5 on Day 9 and $20 on Day 12) are worked by hand in this ticket, are test data and not an issuer's terms, were approved by the owner on 2026-12-01, and are not edited to fit the code.
-- [ ] No file under `src/ui/`, `src/packages/sheets/`, `src/packages/content/`, `e2e/` or `scripts/` changes. No sheet gains a line, so the printed page counts do not change (Dana's filled week sheet stays at 4 pages). No field is added, so the seeded journey gains no seed.
-- [ ] Named check: unit suite `hardship` (file `src/packages/domain/hardship.test.ts`, whose top-level `describe` is named `hardship`) passes in `vp run check`, with the row E3 where a Day 15 start leaves Day 9 unchanged.
-- [ ] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
-- [ ] One independent review of the diff is recorded in the ticket before it is marked done.
+- [x] Every name in the Contract section exists as written. Nothing from ticket 03 is renamed, removed or given a new meaning: every change to `types.ts` is a new union member or a new type, and the existing suites `forecast-fixtures`, `payment-methods`, `card-access`, `return-values` and `apply` pass with no edit.
+- [x] `apply` accepts `addHardshipRequest` only for a cost of kind `currentCardMinimum` whose issuer is `original`. A cost of kind `everyday`, `voluntaryHousehold`, `otherBill`, `oldDormant`, `collector`, `courtOrdered` or `uncertain` is rejected with `hardshipKindNotAllowed`, and a card minimum whose issuer is `other` or `unknown` is rejected with `hardshipIssuerNotAllowed`. A rejection returns the same session object, and the cost keeps its reported facts.
+- [x] There is one hardship request per session. A second `addHardshipRequest` is rejected with `hardshipRequestExists` until `removeHardshipRequest` has run.
+- [x] The eight statuses stay distinguishable. `setHardshipStatus` accepts every one of the 64 ordered pairs of statuses. The terms (proposed payment, unknown terms, reported extras, confirmed terms) are kept when the status moves away from `confirmedEffective` and back.
+- [x] Only `confirmedEffective` changes the forecast. It needs a known confirmed payment and a known from date, and the through date may be unknown. `setHardshipStatus` to `confirmedEffective` with no confirmed terms is rejected with `confirmationMissing`.
+- [x] Confirmed terms apply once, to an occurrence of the request's own cost dated on or after the from date and, when the through date is known, on or before it. The original charge is never applied in addition to the confirmed one.
+- [x] With an unknown through date, every result from the first applied matching occurrence on is partial and names the unknown end date through the existing `confirmedEndUnknown` entry. When no occurrence matches inside the plan, nothing is partial.
+- [x] A reported fee or catch-up amount is added once, as one dated charge paid from the same pocket as its cost. A fee or catch-up amount whose amount or date is unknown keeps the affected results partial and names it through the new `extraMissing` entry.
+- [x] A later minimum inside the plan is a separate cost. When its amount is unknown, every result from its date on is partial, through the existing `costAmountMissing` entry.
+- [x] Nothing is inferred from the difference between two minimums. A proposed payment is stored and never compared with the cost's amount, and no interest, payoff, forgiveness or catch-up figure is computed anywhere.
+- [x] While a cost has a hardship request, `apply` rejects `editCost` when it changes the cost's amount, schedule, kind or issuer, and rejects `removeCost`, both with `costHasHardshipRequest`. The guard runs after `unknownCost` and after ticket 16's `costHasRequest` guard, and before the ordinary checks, and ticket 16's guard stays as it is. A change to the label, the permitted pocket or the paid marks is accepted.
+- [x] `toForecastInput` returns `confirmedTerms` with one entry for a request whose status is `confirmedEffective`, and an empty list in every other case. `ForecastInput` keeps its six keys.
+- [x] The four Renee request sessions in the Fixtures section are exported from `fixtures.ts`. Every expected value for the rows E1 to E3 is a literal from the PRD's Renee table. The figures in the rows that carry a reported fee or catch-up amount ($5 on Day 9 and $20 on Day 12) are worked by hand in this ticket, are test data and not an issuer's terms, were approved by the owner on 2026-12-01, and are not edited to fit the code.
+- [x] No file under `src/ui/`, `src/packages/sheets/`, `src/packages/content/`, `e2e/` or `scripts/` changes. No sheet gains a line, so the printed page counts do not change (Dana's filled week sheet stays at 4 pages). No field is added, so the seeded journey gains no seed.
+- [x] Named check: unit suite `hardship` (file `src/packages/domain/hardship.test.ts`, whose top-level `describe` is named `hardship`) passes in `vp run check`, with the row E3 where a Day 15 start leaves Day 9 unchanged.
+- [x] Every row in the I/O and edge cases table has a test that ran and passed. The Done note lists the row ids each test file covers.
+- [x] One independent review of the diff is recorded in the ticket before it is marked done.
 
 ## Target files
 
@@ -334,3 +338,4 @@ The spec, the PRD and the design do not settle these. The ticket is built on the
 ## Comments
 
 - Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.
+- Done 2026-12-10: `vp run check` exit 0 on `bd0e24d` (9/9 tasks: lint/format/types clean on 692/628 files; 195 unit test files, 3,414 passed, 4 skipped, 1 todo; first-load 315,502 B gzip vs 320,000 B limit after owner-approved +5 KB step in `scripts/export-checks.ts`, `scripts/export-checks.test.ts` and `DESIGN.md`; export checks passed on 32 files; Chromium 1,495 passed, 7 skipped; a11y coverage verified; WebKit 1,459 passed, 43 skipped). Rows covered: `src/packages/domain/hardship.test.ts` covers E1–E7, E3b–E3d, E4b, A1–A9, T1–T13, S1–S6, L1–L13, R1/R2/R4/R6, F1–F14, P1–P4 plus approved triage rows T18-M (Monthly schedule lock + `howLong`), T18-B (`bank` pocket confirmed/extra), T18-D (H4 past extra drop + `lastPastPlan`); `src/packages/domain/format-money.test.ts` covers M1–M2; `src/packages/domain/return-update.test.ts` updates P11 for `costHasHardshipRequest` and enables unblocked Ticket 26 todos E5, P11 Renee, N1 (commands 20–23), and F6. `src/packages/domain/unbuilt.ts` deleted. Review: PASS (independent read-only Tier 2 review by subagent `a809d012`, 0 blockers; 2 minor notes on `return-update.test.ts` E5 `lockDayOne`/session-equality assertion and P11 `paid`/`stillOwed` assertion). Unverified: screen, sheet, return-values and paper-return integration wait on tickets 19 and 27.
