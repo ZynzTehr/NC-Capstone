@@ -14,7 +14,8 @@ export const caYolo: CountyRecord = {
       url: 'https://yolocounty.gov/government/general-government-departments/health-human-services/welfare/calfresh-formerly-food-stamps',
     },
   ],
-  checked: '2026-12-03',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: {
     state: 'California',

@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   debtOwedNote,
   hardshipTemplate,
+  longDate,
   notReliefHeading,
   notReliefLines,
   register,
@@ -11,6 +12,7 @@ import {
   unknownTermsLine,
   zeroBufferLine,
 } from '../content/index'
+import { checkedDate, firstStaleDay } from '../content/register-dates'
 import {
   apply,
   emptySession,
@@ -166,7 +168,10 @@ describe('hardshipRequestSheet and hardshipSummaryBlocks (Q1 to Q18)', () => {
     if (sheet === null) throw new Error('expected sheet')
     const req = section(sheet, 'request')
     expect(req.heading).toBe('Request')
-    expect(req.blocks[0]).toEqual({ kind: 'paragraph', text: 'Official sources checked November 25 2026.' })
+    expect(req.blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: `Official sources checked ${longDate(checkedDate('hardship-request'))}.`,
+    })
     expect(rowsOf(req.blocks[1])).toEqual([
       ['Status', '[DRAFTED]'],
       ['Bill', 'Credit card minimum'],
@@ -468,15 +473,21 @@ describe('hardshipRequestSheet and hardshipSummaryBlocks (Q1 to Q18)', () => {
     }
   })
 
-  test('Q16 stale template on 2026-12-26 puts warning after checked line and keeps all text', () => {
-    const stale = hardshipRequestSheet(reneeDraftedSession, null, { siteUrl: 'site.invalid', printDate: '2026-12-26' })
+  test('Q16 stale template on day 31 puts warning after checked line and keeps all text', () => {
+    const stale = hardshipRequestSheet(reneeDraftedSession, null, {
+      siteUrl: 'site.invalid',
+      printDate: firstStaleDay('hardship-request'),
+    })
     const fresh = hardshipRequestSheet(reneeDraftedSession, null, INPUT)
     if (stale === null || fresh === null) throw new Error('expected sheets')
     const blocks = section(stale, 'request').blocks
-    expect(blocks[0]).toEqual({ kind: 'paragraph', text: 'Official sources checked November 25 2026.' })
+    expect(blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: `Official sources checked ${longDate(checkedDate('hardship-request'))}.`,
+    })
     expect(blocks[1]).toEqual({
       kind: 'paragraph',
-      text: 'These links and questions were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.',
+      text: `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 30 days ago. The official pages may have changed.`,
     })
     expect(blocks.slice(2)).toEqual(section(fresh, 'request').blocks.slice(1))
   })

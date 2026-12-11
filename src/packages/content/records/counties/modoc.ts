@@ -8,7 +8,8 @@ export const caModoc: CountyRecord = {
   owner: 'project owner',
   primarySource: 'page',
   links: [{ id: 'page', label: 'Modoc County: CalFresh page', url: 'https://www.countyofmodoc.gov/618/CalFresh' }],
-  checked: '2026-12-03',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: {
     state: 'California',

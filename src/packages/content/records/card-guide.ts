@@ -16,7 +16,8 @@ export const cardGuideRecord: CardGuideRecord = {
     },
     { id: 'bank-on', label: 'Bank On directory of accounts', url: 'https://joinbankon.org/accounts/' },
   ],
-  checked: '2026-11-25',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: { state: null, county: null, facility: null, program: null, channels: [] },
   tier: 'maintainedGuide',

@@ -1,6 +1,6 @@
 // src/packages/content/recheck.test.ts
-// Row S10 of ticket 32, as narrowed on 2026-12-09: the records read on 2026-12-09 (by Claude in Chrome, on the owner's instruction,
-// not by the owner) are dated on or after that day, and the others keep a floor, so a record added later with an old date fails.
+// Row S10 of ticket 32: records read in Chrome on 2026-12-09 or 2026-12-11 (by an agent on the owner's instruction,
+// not by the owner) are dated on or after their read day, and the remaining records keep their floor.
 import { describe, expect, test } from 'vite-plus/test'
 import { register } from './register.ts'
 
@@ -54,17 +54,35 @@ const readOn1209 = [
   ].map((county) => `ca-${county}`),
 ]
 
-/** Records still checked on 2026-11-25 because the owner's read is open (ticket 32). */
-const OWNER_READ_OPEN: readonly string[] = [
-  'timing-request',
-  'hardship-request',
+/** Records verified live in Chrome on 2026-12-11 (agent direct reads on the owner's instruction, not by the owner).
+ *  Excludes ca-san-benito (host timeout, row S5), ca-monterey (Seaside/Marina discrepancy held for owner wording),
+ *  ca-lassen (withdrawn), and timing-request (site-authored wording with no external link). */
+const readOn1211 = [
+  'assistance-worksheet',
   'card-guide',
+  'hardship-request',
   'jpy8',
   'release-pay',
-  'assistance-worksheet',
+  'ca-calaveras',
+  'ca-lake',
+  'ca-madera',
+  'ca-mariposa',
+  'ca-mendocino',
+  'ca-modoc',
+  'ca-mono',
+  'ca-plumas',
+  'ca-sacramento',
+  'ca-san-joaquin',
+  'ca-san-mateo',
+  'ca-santa-cruz',
+  'ca-stanislaus',
+  'ca-yolo',
 ]
 
-describe('S10 the checked dates after the reads of 2026-12-09', () => {
+/** Site-authored wording record still checked on 2026-11-25 pending the owner's read (ticket 32). */
+const OWNER_READ_OPEN: readonly string[] = ['timing-request']
+
+describe('S10 the checked dates after the reads of 2026-12-09 and 2026-12-11', () => {
   test('every record that was read on 2026-12-09 is dated on or after that day', () => {
     for (const id of readOn1209) {
       const record = register.find((candidate) => candidate.id === id)
@@ -73,9 +91,17 @@ describe('S10 the checked dates after the reads of 2026-12-09', () => {
     }
   })
 
+  test('every record that was read on 2026-12-11 is dated on or after that day', () => {
+    for (const id of readOn1211) {
+      const record = register.find((candidate) => candidate.id === id)
+      expect(record, id).toBeDefined()
+      expect((record?.checked ?? '') >= '2026-12-11', `${id} ${record?.checked}`).toBe(true)
+    }
+  })
+
   test('no other record is dated before 2026-12-03, except those whose read by the owner is open', () => {
     for (const record of register) {
-      if (readOn1209.includes(record.id)) continue
+      if (readOn1209.includes(record.id) || readOn1211.includes(record.id)) continue
       const floor = OWNER_READ_OPEN.includes(record.id) ? '2026-11-25' : '2026-12-03'
       expect(record.checked >= floor, `${record.id} ${record.checked}`).toBe(true)
     }

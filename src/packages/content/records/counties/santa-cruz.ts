@@ -19,7 +19,8 @@ export const caSantaCruz: CountyRecord = {
       url: 'https://www.santacruzhumanservices.org/EmploymentBenefits/CalFresh(FoodStamps)/HowdoIapply',
     },
   ],
-  checked: '2026-12-03',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: {
     state: 'California',

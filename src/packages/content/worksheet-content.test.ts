@@ -6,6 +6,7 @@ import * as content from './index.ts'
 import {
   assistanceWorksheet,
   californiaRecords,
+  longDate,
   printWorksheet,
   register,
   route,
@@ -16,6 +17,7 @@ import {
   worksheetOfferLine,
 } from './index.ts'
 import { assistanceWorksheetRecord } from './records/assistance-worksheet.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 import type { WorksheetRecord } from './types.ts'
 
 const DIRECTORY_URL = 'https://www.usa.gov/state-social-services'
@@ -45,8 +47,8 @@ describe('assistanceWorksheet', () => {
       id: 'assistance-worksheet',
       version: 1,
       title: 'Blank assistance worksheet',
-      checked: '2026-11-25',
-      checkedLine: 'Official sources checked November 25 2026.',
+      checked: checkedDate('assistance-worksheet'),
+      checkedLine: `Official sources checked ${longDate(checkedDate('assistance-worksheet'))}.`,
     })
     expect(worksheet.warning).toBeNull()
     expect(worksheet.sections.map((section) => section.id)).toEqual([
@@ -68,14 +70,14 @@ describe('assistanceWorksheet', () => {
   })
 
   test('W2 day 30 is current and day 31 warns while keeping every section', () => {
-    const day30 = assistanceWorksheet('2026-12-25')
-    const day31 = assistanceWorksheet('2026-12-26')
+    const day30 = assistanceWorksheet(lastCurrentDay('assistance-worksheet'))
+    const day31 = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
     expect(day30).not.toBeNull()
     expect(day31).not.toBeNull()
     if (day30 === null || day31 === null) return
     expect(day30.warning).toBeNull()
     expect(day31.warning).toBe(
-      'This worksheet was last checked on November 25 2026. That is more than 30 days ago. Check the official sources below for anything that has changed.',
+      `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 30 days ago. Check the official sources below for anything that has changed.`,
     )
     expect(day31.sections).toEqual(day30.sections)
   })
@@ -113,7 +115,7 @@ describe('assistanceWorksheet', () => {
       id: 'assistance-worksheet',
       version: 1,
       owner: 'project owner',
-      checked: '2026-11-25',
+      checked: checkedDate('assistance-worksheet'),
       status: 'directoryEntry',
       tier: 'entryOnly',
       withdrawn: false,

@@ -14,7 +14,8 @@ export const jpy8Record: CardExampleRecord = {
       url: 'https://juicefin.com/wp-content/uploads/2025/12/JPY8-11122025-002.pdf',
     },
   ],
-  checked: '2026-11-25',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: {
     state: 'California',

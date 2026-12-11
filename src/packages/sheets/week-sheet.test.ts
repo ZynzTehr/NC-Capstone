@@ -36,7 +36,8 @@ import { blankWeekSheet } from './blank-week-sheet'
 import { hardshipSummaryBlocks } from './hardship-request'
 import { toCopyText, toPlainText } from './to-plain-text'
 import type { Block, Cell, FieldRow, SheetModel, SheetSection } from './types'
-import { cardGuide, guideWithdrawnNotice, register, timingRequestWords } from '../content/index'
+import { cardGuide, guideWithdrawnNotice, longDate, register, timingRequestWords } from '../content/index'
+import { checkedDate } from '../content/register-dates'
 import {
   checkLine,
   figuresOf,
@@ -1642,11 +1643,11 @@ describe('weekSheet, guide sections (K1 to K6 of ticket 20)', () => {
     ])
     expect(section(model, 'balanceReturnQuestions').blocks[0]).toEqual({
       kind: 'paragraph',
-      text: 'Official sources checked November 25 2026.',
+      text: `Official sources checked ${longDate(checkedDate('card-guide'))}.`,
     })
     expect(section(model, 'bankingQuestions').blocks[0]).toEqual({
       kind: 'paragraph',
-      text: 'Official sources checked November 25 2026.',
+      text: `Official sources checked ${longDate(checkedDate('card-guide'))}.`,
     })
     expect(toPlainText(base)).toContain(`Source versions: ${noVersionsText}`)
     expect(toPlainText(model)).toContain('Source versions: card-guide, version 1')
@@ -1730,7 +1731,7 @@ describe('weekSheet, guide sections (K1 to K6 of ticket 20)', () => {
     for (const id of ['balanceReturnQuestions', 'bankingQuestions']) {
       const sec = section(model, id)
       expect(sec.blocks).toEqual([
-        { kind: 'paragraph', text: 'Official sources checked November 25 2026.' },
+        { kind: 'paragraph', text: `Official sources checked ${longDate(checkedDate('card-guide'))}.` },
         { kind: 'paragraph', text: guideWithdrawnNotice },
       ])
     }

@@ -644,18 +644,27 @@
     break-inside: avoid;
   }
 
-  /* The printed credit route fits one page, two for the report route: closer paragraphs and blank rows that are still
-     tall enough to write in. */
+  /* The printed credit route fits one page, two for the report route: closer headings and paragraphs while keeping 12pt type
+     and blank rows tall enough to write in. */
+  .route .heading {
+    margin: 1.5mm 0 1mm;
+  }
+
   .route .paragraph,
   .route .writeIn,
   .route .checklist {
-    margin: 1mm 0;
+    margin: 0.5mm 0;
   }
 
   .route .section {
-    margin-bottom: 3mm;
+    margin-bottom: 1.5mm;
   }
 
+  .route .scroller {
+    margin: 0 0 1mm;
+  }
+
+  .route .table th,
   .route .table td {
     padding: 0.5mm 2mm;
   }

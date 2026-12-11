@@ -2,7 +2,9 @@
 // Browser suite card-guide: rows B1 to B15 and B17 to B20 of ticket 20.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
+import { longDate } from '../src/packages/content/dates.ts'
 import { register } from '../src/packages/content/register.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { openEnter } from './support/open-enter.ts'
@@ -18,10 +20,9 @@ const DEFAULT_QUESTION = 'How can I get my entire remaining balance without issu
 const CUSTOM_QUESTION = 'What can I get back, and how soon?'
 const LINK_NOT_WORKING = 'Link not working? The official addresses are written out under Official sources on this page.'
 const BEFORE_LINK = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
-const STALE_GUIDE =
-  'The questions on this page were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.'
-const STALE_EXAMPLE =
-  'The terms in this example were last checked on November 25 2026. That is more than 30 days ago, so they are not shown here. Use the official source below.'
+const STALE_GUIDE = `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 30 days ago. The official pages may have changed.`
+const STALE_EXAMPLE_JPY8 = `The terms in this example were last checked on ${longDate(checkedDate('jpy8'))}. That is more than 30 days ago, so they are not shown here. Use the official source below.`
+const STALE_EXAMPLE_RP = `The terms in this example were last checked on ${longDate(checkedDate('release-pay'))}. That is more than 30 days ago, so they are not shown here. Use the official source below.`
 
 const urlOf = (recordId: string, linkId: string): string => {
   const rec = register.find((candidate) => candidate.id === recordId)
@@ -152,7 +153,7 @@ test('B2 the text of main on the balance screen appears in order', async ({ page
   await openGuide(page)
   const text = await page.locator('main').innerText()
   expectInOrder(text, [
-    'Official sources checked November 25 2026.',
+    `Official sources checked ${longDate(checkedDate('card-guide'))}.`,
     'Use this page to ask your card company how to get the money left on a release card.',
     'It opens no account, closes no card and starts no transfer.',
     'Your own agreement decides what applies. A state or brand name does not.',
@@ -208,7 +209,7 @@ test('B4 the two examples, outside links, Link not working lines, and source ind
     'Issuer named in the source: JPay',
     'Scope: A California-labeled card agreement.',
     'Agreement: JPY8. Version and date not recorded here.',
-    'Checked: November 25 2026',
+    `Checked: ${longDate(checkedDate('jpy8'))}`,
     'Before first use: declining the agreement',
     'After cancellation: the remaining balance',
     'Teller withdrawals',
@@ -351,7 +352,7 @@ test('B10 bank screen text, links, Link not working lines and Tab stops', async 
   await a11y.check('bank/empty')
   const text = await page.locator('main').innerText()
   expectInOrder(text, [
-    'Official sources checked November 25 2026.',
+    `Official sources checked ${longDate(checkedDate('card-guide'))}.`,
     'A bank account is optional. It is separate from this site, and you do not need one for the basic help here.',
     'Compare three paths: keep an account you have, open one, or use a nonbank route you have checked.',
     'Questions to ask about an account',
@@ -562,16 +563,25 @@ test('B19 day 30 is current and day 31 shows stale warnings and drops example te
   page,
   a11y,
 }) => {
-  await openGuide(page, '2026-12-25')
+  const currentDay =
+    [lastCurrentDay('card-guide'), lastCurrentDay('jpy8'), lastCurrentDay('release-pay')].toSorted()[0] ?? '2027-01-10'
+  await openGuide(page, currentDay)
   await expect(page.getByText(STALE_GUIDE, { exact: true })).toHaveCount(0)
   await expect(page.getByText('Before first use: declining the agreement', { exact: true })).toBeVisible()
   await expect(page.getByText('How to ask for the balance', { exact: true })).toBeVisible()
   await press(page, 'Do I want a bank account?')
   await expect(page.getByText(STALE_GUIDE, { exact: true })).toHaveCount(0)
 
-  await openGuide(page, '2026-12-26')
+  const staleDay =
+    [firstStaleDay('card-guide'), firstStaleDay('jpy8'), firstStaleDay('release-pay')].toSorted().at(-1) ?? '2027-01-11'
+  await openGuide(page, staleDay)
   await expect(page.getByText(STALE_GUIDE, { exact: true })).toBeVisible()
-  await expect(page.getByText(STALE_EXAMPLE, { exact: true })).toHaveCount(2)
+  if (STALE_EXAMPLE_JPY8 === STALE_EXAMPLE_RP) {
+    await expect(page.getByText(STALE_EXAMPLE_JPY8, { exact: true })).toHaveCount(2)
+  } else {
+    await expect(page.getByText(STALE_EXAMPLE_JPY8, { exact: true })).toHaveCount(1)
+    await expect(page.getByText(STALE_EXAMPLE_RP, { exact: true })).toHaveCount(1)
+  }
   await expect(page.getByText('Before first use: declining the agreement')).toHaveCount(0)
   await expect(page.getByText('How to ask for the balance')).toHaveCount(0)
   await expect(page.getByText('Questions for this example')).toHaveCount(0)
@@ -582,13 +592,15 @@ test('B19 day 30 is current and day 31 shows stale warnings and drops example te
 
   await press(page, 'Print these questions')
   await expect(page.locator('main')).toContainText(STALE_GUIDE)
-  await expect(page.locator('main')).toContainText(STALE_EXAMPLE)
+  await expect(page.locator('main')).toContainText(STALE_EXAMPLE_JPY8)
+  await expect(page.locator('main')).toContainText(STALE_EXAMPLE_RP)
   await expect(page.locator('main')).not.toContainText('Section one')
   const pdf = await writePdf(page, 'artifacts/card-guide/balance-part-stale.pdf')
   if (pdf !== null) {
     const joined = pdf.texts.join('')
     expect(joined).toContain(squash(STALE_GUIDE))
-    expect(joined).toContain(squash(STALE_EXAMPLE))
+    expect(joined).toContain(squash(STALE_EXAMPLE_JPY8))
+    expect(joined).toContain(squash(STALE_EXAMPLE_RP))
     expect(joined).not.toContain(squash('Section one'))
   }
 

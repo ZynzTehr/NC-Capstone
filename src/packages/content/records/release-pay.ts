@@ -8,7 +8,8 @@ export const releasePayRecord: CardExampleRecord = {
   owner: 'project owner',
   primarySource: 'release-pay-site',
   links: [{ id: 'release-pay-site', label: 'Release Pay: official site', url: 'https://releasepay.com/' }],
-  checked: '2026-11-25',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: {
     state: null,
