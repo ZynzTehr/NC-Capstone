@@ -9,6 +9,7 @@ import {
   checkContent,
   exampleNotices,
   guideWithdrawnNotice,
+  longDate,
   register,
   validateRegister,
   type CardExampleRecord,
@@ -17,6 +18,7 @@ import {
   type ExampleView,
   type Register,
 } from './index.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 
 const guideRecord = (): CardGuideRecord => {
   const found = register.find((record): record is CardGuideRecord => record.kind === 'cardGuide')
@@ -163,7 +165,7 @@ describe('card-evidence: E1 to E7', () => {
 
   test('E6 no place, brand or date selects an example', () => {
     const onlyRelease = withGuide({ exampleIds: ['release-pay'] })
-    for (const day of ['2026-12-02', '2026-12-10', '2026-12-25']) {
+    for (const day of ['2026-12-02', '2026-12-10', lastCurrentDay('release-pay')]) {
       const view = asGuide(cardGuide(day, onlyRelease))
       expect(view.examples.map((example) => example.head.id)).toEqual(['release-pay'])
     }
@@ -171,16 +173,16 @@ describe('card-evidence: E1 to E7', () => {
   })
 
   test('E7 day 30 is current and day 31 is stale', () => {
-    const day30 = asGuide(cardGuide('2026-12-25'))
+    const day30 = asGuide(cardGuide(lastCurrentDay('card-guide')))
     expect(day30.warning).toBeNull()
     expect(day30.examples.map((example) => ('provisions' in example ? 'detail' : 'other'))).toEqual([
       'detail',
       'detail',
     ])
 
-    const day31 = asGuide(cardGuide('2026-12-26'))
+    const day31 = asGuide(cardGuide(firstStaleDay('card-guide')))
     expect(day31.warning).toBe(
-      'The questions on this page were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.',
+      `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 30 days ago. The official pages may have changed.`,
     )
     expect(day31.asks).toEqual(day30.asks)
     expect(day31.askNotes).toEqual(day30.askNotes)
@@ -189,8 +191,7 @@ describe('card-evidence: E1 to E7', () => {
     for (const example of day31.examples) {
       expect(example).toMatchObject({
         view: 'staleFallback',
-        warning:
-          'The terms in this example were last checked on November 25 2026. That is more than 30 days ago, so they are not shown here. Use the official source below.',
+        warning: `The terms in this example were last checked on ${longDate(checkedDate(example.head.id))}. That is more than 30 days ago, so they are not shown here. Use the official source below.`,
       })
       expect(example).toHaveProperty('source')
       expect(example).not.toHaveProperty('provisions')
@@ -217,7 +218,7 @@ describe('card-evidence: U1 to U13', () => {
         },
         { id: 'bank-on', label: 'Bank On directory of accounts', url: 'https://joinbankon.org/accounts/' },
       ],
-      checked: '2026-11-25',
+      checked: checkedDate('card-guide'),
       status: 'currentGuidance',
       applicability: { state: null, county: null, facility: null, program: null, channels: [] },
       tier: 'maintainedGuide',
@@ -280,7 +281,7 @@ describe('card-evidence: U1 to U13', () => {
           url: 'https://juicefin.com/wp-content/uploads/2025/12/JPY8-11122025-002.pdf',
         },
       ],
-      checked: '2026-11-25',
+      checked: checkedDate('jpy8'),
       status: 'currentGuidance',
       applicability: {
         state: 'California',
@@ -335,7 +336,7 @@ describe('card-evidence: U1 to U13', () => {
       owner: 'project owner',
       primarySource: 'release-pay-site',
       links: [{ id: 'release-pay-site', label: 'Release Pay: official site', url: 'https://releasepay.com/' }],
-      checked: '2026-11-25',
+      checked: checkedDate('release-pay'),
       status: 'currentGuidance',
       applicability: {
         state: null,
@@ -425,7 +426,7 @@ describe('card-evidence: U1 to U13', () => {
       { label: 'Issuer named in the source', value: 'JPay' },
       { label: 'Scope', value: 'A California-labeled card agreement.' },
       { label: 'Agreement', value: 'JPY8. Version and date not recorded here.' },
-      { label: 'Checked', value: 'November 25 2026' },
+      { label: 'Checked', value: longDate(checkedDate('jpy8')) },
     ])
     expect(view.examples[1]?.head.rows).toEqual([
       { label: 'Issuer named in the source', value: 'Release Pay' },
@@ -434,7 +435,7 @@ describe('card-evidence: U1 to U13', () => {
         value: 'The Release Pay public website. This site has not matched it to any facility or state.',
       },
       { label: 'Agreement', value: 'Not named in the source this site uses.' },
-      { label: 'Checked', value: 'November 25 2026' },
+      { label: 'Checked', value: longDate(checkedDate('release-pay')) },
     ])
   })
 
@@ -457,7 +458,7 @@ describe('card-evidence: U1 to U13', () => {
   })
 
   test('U6 stale example with conflict status shows staleFallback first', () => {
-    const view = asGuide(cardGuide('2026-12-26', withExample('jpy8', { status: 'conflict' })))
+    const view = asGuide(cardGuide(firstStaleDay('jpy8'), withExample('jpy8', { status: 'conflict' })))
     expect(view.examples[0]).toMatchObject({ view: 'staleFallback' })
     expect(view.examples[0]).not.toHaveProperty('notice')
   })
@@ -471,7 +472,7 @@ describe('card-evidence: U1 to U13', () => {
 
   test('U8 withdrawn guide wins over stale and holds guide links alone', () => {
     const withdrawn = withGuide({ withdrawn: true })
-    for (const day of ['2026-12-02', '2026-12-26']) {
+    for (const day of ['2026-12-02', firstStaleDay('card-guide')]) {
       const view = cardGuide(day, withdrawn)
       expect(view).toMatchObject({ view: 'withdrawn', notice: guideWithdrawnNotice })
       expect(view?.sourceIndex.map((link) => link.id)).toEqual(['agreements', 'cfpb-checklist', 'bank-on'])
@@ -586,18 +587,24 @@ describe('card-evidence: V1 to V4', () => {
 
   test('V4 checkContent on the shipped register', () => {
     expect(register).toHaveLength(73)
-    expect(checkContent('2026-12-25')).toEqual([])
-    expect(checkContent('2026-12-26').filter((problem) => problem.kind === 'stale')).toEqual([
-      { kind: 'stale', id: 'timing-request', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'hardship-request', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'card-guide', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'jpy8', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'release-pay', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'assistance-worksheet', checked: '2026-11-25', daysOld: 31 },
-    ])
+    const latestChecked =
+      register
+        .map((record) => record.checked)
+        .toSorted()
+        .at(-1) ?? '2026-12-11'
+    expect(checkContent(latestChecked)).toEqual([])
+    const cardIds = ['card-guide', 'jpy8', 'release-pay'] as const
+    for (const id of cardIds) {
+      expect(checkContent(lastCurrentDay(id)).filter((problem) => problem.id === id)).toEqual([])
+      expect(checkContent(firstStaleDay(id)).filter((problem) => problem.id === id)).toEqual([
+        { kind: 'stale', id, checked: checkedDate(id), daysOld: 31 },
+      ])
+    }
     expect(checkContent('2026-11-20')).toEqual(register.map((record) => ({ kind: 'checkedAfterToday', id: record.id })))
     expect(
-      checkContent('2026-12-26', withGuide({ withdrawn: true })).filter((problem) => problem.id === 'card-guide'),
+      checkContent(firstStaleDay('card-guide'), withGuide({ withdrawn: true })).filter(
+        (problem) => problem.id === 'card-guide',
+      ),
     ).toEqual([])
   })
 })

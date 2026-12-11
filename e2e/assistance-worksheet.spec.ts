@@ -2,7 +2,8 @@
 // Browser suite assistance-worksheet: rows A1 to A14 of ticket 21, at 360 by 740 with the clock fixed at 2026-12-02 unless a row says otherwise.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name, siteUrl } from '../app.config.ts'
-import { firstStaleDay } from '../src/packages/content/register-dates.ts'
+import { longDate } from '../src/packages/content/dates.ts'
+import { checkedDate, firstStaleDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 
@@ -15,10 +16,12 @@ const OFFER_LINE =
   'Keep track of what a notice asks for, the help you ask for and when to check again. It is blank, optional and not an official form. Nothing is typed.'
 const OFFER_BUTTON = 'Print the blank assistance worksheet'
 const COPY_BY_HAND_LINE = 'If you cannot print it, copy it by hand from this screen.'
-const STALE_WARNING =
-  'This worksheet was last checked on November 25 2026. That is more than 30 days ago. Check the official sources below for anything that has changed.'
+const STALE_WARNING = `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 30 days ago. Check the official sources below for anything that has changed.`
 const DIRECTORY_URL = 'https://www.usa.gov/state-social-services'
-const STALE_BOTH_DAY = [firstStaleDay('california'), firstStaleDay('ca-san-mateo')].toSorted().at(-1) ?? '2027-01-09'
+const STALE_BOTH_DAY =
+  [firstStaleDay('california'), firstStaleDay('ca-san-mateo'), firstStaleDay('assistance-worksheet')]
+    .toSorted()
+    .at(-1) ?? '2027-01-11'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const main = (page: Page) => page.locator('main')

@@ -196,7 +196,12 @@ async function fillCardBillJ1(page: Page, issuer: "The card's issuer" | 'Someone
 
 test('D1 day 30 shows no stale warning on any screen and no test-register marker', async ({ page, a11y }) => {
   a11y.notApplicable('D1 repeats screens that other suites check')
-  await openStart(page, '2026-12-25')
+  const earliestDay30 =
+    shippedRegister
+      .filter((record) => !record.withdrawn)
+      .map((record) => lastCurrentDay(record.id))
+      .toSorted()[0] ?? '2026-12-25'
+  await openStart(page, earliestDay30)
   await expect(page.locator('meta[name="test-register"]')).toHaveCount(0)
 
   const checkClean = async () => {
@@ -459,7 +464,9 @@ test('D10 stale timing request screen shows warning directly under heading and k
 
   await expect(main(page).getByText(W_TIMING, { exact: true })).toHaveCount(1)
   await expect(
-    main(page).getByText('Suggested words written by the site owner. Last checked November 25 2026.'),
+    main(page).getByText(
+      `Suggested words written by the site owner. Last checked ${longDate(checkedDate('timing-request'))}.`,
+    ),
   ).toBeVisible()
   await expect(page.getByLabel('My request, in my own words', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print my request', exact: true })).toBeVisible()
@@ -510,7 +517,7 @@ test('D12 stale card bill request sheet prints checked line, warning, Status and
   await expect(heading(page, 'My card bill request')).toBeFocused()
 
   const first = squash((await page.locator('[data-sheet-section]').first().textContent()) ?? '')
-  const checkedPos = first.indexOf(squash('Official sources checked November 25 2026.'))
+  const checkedPos = first.indexOf(squash(`Official sources checked ${longDate(checkedDate('hardship-request'))}.`))
   const warnPos = first.indexOf(squash(W_HARDSHIP))
   const statusPos = first.indexOf(squash('Status'))
   expect(checkedPos).toBeGreaterThanOrEqual(0)
@@ -726,7 +733,7 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
     await openStart(page, '2026-12-02')
     await pressByKeyboard(page, 'Check release-card terms')
     await expect(heading(page, 'Get my remaining balance')).toBeFocused()
-    await expect(main(page).getByText('Official sources checked November 25 2026.')).toBeVisible()
+    await expect(main(page).getByText(`Official sources checked ${longDate(checkedDate('card-guide'))}.`)).toBeVisible()
     await expect(main(page).getByText(GUIDE_WITHDRAWN_NOTICE, { exact: true })).toHaveCount(1)
     await expectSourcesListed(page, linksOf('card-guide'))
     await expect(main(page).locator('a, textarea, input, select')).toHaveCount(0)
@@ -740,7 +747,9 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
     await openStart(page, '2026-12-02')
     await pressByKeyboard(page, 'Ask about a card bill')
     await expect(heading(page, 'Ask about my card bill')).toBeFocused()
-    await expect(main(page).getByText('Official sources checked November 25 2026.')).toBeVisible()
+    await expect(
+      main(page).getByText(`Official sources checked ${longDate(checkedDate('hardship-request'))}.`),
+    ).toBeVisible()
     await expect(main(page).getByText(WITHDRAWN_HARDSHIP_NOTICE, { exact: true })).toHaveCount(1)
     await expectSourcesListed(page, linksOf('hardship-request'))
     await expect(main(page).locator('a, textarea, input, select')).toHaveCount(0)
@@ -750,7 +759,10 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
 
   test('V6 withdrawn wins over stale on day 31 for guide, card bill and chooser', async ({ page, a11y }) => {
     a11y.notApplicable('V6 repeats screens that V2, V4 and V5 check')
-    await openStart(page, '2026-12-26')
+    const staleAllDay =
+      [firstStaleDay('card-guide'), firstStaleDay('hardship-request'), firstStaleDay('california')].toSorted().at(-1) ??
+      '2027-01-11'
+    await openStart(page, staleAllDay)
     await pressByKeyboard(page, 'Check release-card terms')
     await expect(heading(page, 'Get my remaining balance')).toBeFocused()
     await expect(main(page).getByText(GUIDE_WITHDRAWN_NOTICE, { exact: true })).toHaveCount(1)

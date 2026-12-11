@@ -11,7 +11,8 @@ export const caPlumas: CountyRecord = {
     { id: 'page', label: 'Plumas County: CalFresh page', url: 'https://plumascounty.us/2695/CalFresh' },
     { id: 'source-a', label: 'Plumas County: page for phone', url: 'https://plumascounty.us/94/Social-Services' },
   ],
-  checked: '2026-12-03',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: {
     state: 'California',

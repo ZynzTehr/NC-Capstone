@@ -1,7 +1,8 @@
 // src/packages/sheets/assistance-worksheet.test.ts
 // Unit suite assistance-worksheet: rows H1 to H8 of ticket 21.
 import { describe, expect, test } from 'vite-plus/test'
-import { assistanceWorksheet, register } from '../content/index'
+import { assistanceWorksheet, longDate, register } from '../content/index'
+import { checkedDate, firstStaleDay } from '../content/register-dates'
 import { assistanceWorksheetSheet } from './assistance-worksheet'
 import { toPlainText } from './to-plain-text'
 import type { SheetModel, SheetSection } from './types'
@@ -212,20 +213,20 @@ describe('assistanceWorksheetSheet', () => {
     const sources = sectionOf(sheet, 'sources')
     expect(sources.heading).toBe('Official sources')
     expect(sources.blocks).toEqual([
-      { kind: 'paragraph', text: 'Official sources checked November 25 2026.' },
+      { kind: 'paragraph', text: `Official sources checked ${longDate(checkedDate('assistance-worksheet'))}.` },
       { kind: 'source', label: 'USAGov: state social services agencies', url: directoryUrlFromRegister() },
     ])
   })
 
   test('H7 stale view prepends the warning paragraph to the first section and changes nothing else', () => {
     const current = assistanceWorksheetSheet(currentWorksheet(), INPUT)
-    const staleView = assistanceWorksheet('2026-12-26')
+    const staleView = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
     if (staleView === null) throw new Error('expected stale worksheet')
     const stale = assistanceWorksheetSheet(staleView, INPUT)
 
     expect(stale.sections[0]?.blocks[0]).toEqual({
       kind: 'paragraph',
-      text: 'This worksheet was last checked on November 25 2026. That is more than 30 days ago. Check the official sources below for anything that has changed.',
+      text: `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 30 days ago. Check the official sources below for anything that has changed.`,
     })
     expect(stale.sections[0]?.blocks.slice(1)).toEqual(current.sections[0]?.blocks)
     expect(stale.sections.slice(1)).toEqual(current.sections.slice(1))
@@ -241,7 +242,10 @@ describe('assistanceWorksheetSheet', () => {
     }
     const withDigits = strings.filter(({ text }) => /\d/.test(text))
     expect(withDigits).toEqual([
-      { path: 'sections[11].blocks[0].text', text: 'Official sources checked November 25 2026.' },
+      {
+        path: 'sections[11].blocks[0].text',
+        text: `Official sources checked ${longDate(checkedDate('assistance-worksheet'))}.`,
+      },
       { path: 'footer.printDate', text: '2026-12-02' },
     ])
     const sourceBlocks = sheet.sections.flatMap((section) => section.blocks.filter((block) => block.kind === 'source'))

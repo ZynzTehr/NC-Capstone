@@ -6,12 +6,14 @@ import {
   cardGuide,
   exampleNotices,
   guideWithdrawnNotice,
+  longDate,
   register,
   type CardExampleRecord,
   type CardGuideRecord,
   type CardGuideView,
   type Register,
 } from '../content/index'
+import { checkedDate, firstStaleDay } from '../content/register-dates'
 import {
   balanceQuestionsSection,
   bankQuestionsSection,
@@ -125,7 +127,7 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
           hint: null,
           cell: { kind: 'text', text: 'JPY8. Version and date not recorded here.' },
         },
-        { label: 'Checked', hint: null, cell: { kind: 'text', text: 'November 25 2026' } },
+        { label: 'Checked', hint: null, cell: { kind: 'text', text: longDate(checkedDate('jpy8')) } },
       ],
     })
     expect(sheet.sections[3]?.blocks[0]).toEqual({
@@ -142,7 +144,7 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
           },
         },
         { label: 'Agreement', hint: null, cell: { kind: 'text', text: 'Not named in the source this site uses.' } },
-        { label: 'Checked', hint: null, cell: { kind: 'text', text: 'November 25 2026' } },
+        { label: 'Checked', hint: null, cell: { kind: 'text', text: longDate(checkedDate('release-pay')) } },
       ],
     })
   })
@@ -156,7 +158,10 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
     expect(sheet.footer.versions).toEqual([{ id: 'card-guide', version: 1 }])
     const bank = sheet.sections[0]
     if (bank === undefined) throw new Error('missing bank section')
-    expect(bank.blocks[0]).toEqual({ kind: 'paragraph', text: 'Official sources checked November 25 2026.' })
+    expect(bank.blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: `Official sources checked ${longDate(checkedDate('card-guide'))}.`,
+    })
     expect(bank.blocks[1]).toEqual({ kind: 'paragraph', text: guide.bank.intro[0] })
     expect(bank.blocks[2]).toEqual({ kind: 'paragraph', text: guide.bank.intro[1] })
     expect(bank.blocks[4]).toEqual({ kind: 'checklist', items: guide.bank.topics })
@@ -182,13 +187,13 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
     expect(JSON.stringify(sheet)).not.toContain(guide.defaultQuestion)
   })
 
-  test('P5 stale view on 2026-12-26 prints warnings and omits example terms and questions', () => {
-    const guide = mustGuide('2026-12-26')
+  test('P5 stale view on day 31 prints warnings and omits example terms and questions', () => {
+    const guide = mustGuide(firstStaleDay('card-guide'))
     if (!('defaultQuestion' in guide)) throw new Error('expected guide')
     const sheet = cardGuideSheet(guide, 'balance', guide.defaultQuestion, INPUT)
     expect(sheet.sections[0]?.blocks[1]).toEqual({
       kind: 'paragraph',
-      text: 'The questions on this page were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.',
+      text: `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 30 days ago. The official pages may have changed.`,
     })
     for (const id of ['example-jpy8', 'example-release-pay']) {
       const sec = sheet.sections.find((candidate) => candidate.id === id)
@@ -223,7 +228,7 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
       const sheet = cardGuideSheet(guide, part, 'Q', INPUT)
       expect(sheet.sections.map((sec) => sec.id)).toEqual(['intro', 'sources'])
       expect(sheet.sections[0]?.blocks).toEqual([
-        { kind: 'paragraph', text: 'Official sources checked November 25 2026.' },
+        { kind: 'paragraph', text: `Official sources checked ${longDate(checkedDate('card-guide'))}.` },
         { kind: 'paragraph', text: guideWithdrawnNotice },
       ])
       expect(sheet.sections[1]?.blocks.every((block) => block.kind === 'source')).toBe(true)
@@ -232,7 +237,7 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
   })
 
   test('P8 no boxed/copyByHand, empty plain text, no money cell, and no banned phrases', () => {
-    for (const day of ['2026-12-02', '2026-12-26']) {
+    for (const day of ['2026-12-02', firstStaleDay('card-guide')]) {
       const guide = mustGuide(day)
       const q = 'defaultQuestion' in guide ? guide.defaultQuestion : ''
       for (const part of ['balance', 'bank'] as const) {
@@ -289,7 +294,10 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
     const guide = mustGuide('2026-12-02')
     const withChecked = balanceQuestionsSection(guide, 'Q', true)
     const withoutChecked = balanceQuestionsSection(guide, 'Q', false)
-    expect(withChecked.blocks[0]).toEqual({ kind: 'paragraph', text: 'Official sources checked November 25 2026.' })
+    expect(withChecked.blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: `Official sources checked ${longDate(checkedDate('card-guide'))}.`,
+    })
     expect(withoutChecked.blocks[0]?.kind).toBe('fields')
   })
 

@@ -1,8 +1,9 @@
 // e2e/card-bill-journey.spec.ts
 // Browser suite card-bill-journey: rows J1 to J29 (with J3b), K1, K2, L2 and P1 to P4 of ticket 19.
-// Runs at 360 by 740 with the clock fixed at 2026-12-01 noon (J12 uses 2026-12-26 noon) and window.print stubbed.
+// Runs at 360 by 740 with the clock fixed at 2026-12-01 noon (J12 uses firstStaleDay('hardship-request')) and window.print stubbed.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
-import { debtOwedNote, hardshipTemplate, zeroBufferLine } from '../src/packages/content/index.ts'
+import { debtOwedNote, hardshipTemplate, longDate, zeroBufferLine } from '../src/packages/content/index.ts'
+import { addDays, checkedDate, firstStaleDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
@@ -299,19 +300,20 @@ test('J10 another bill opens other mode with five general questions and no links
   await a11y.check('card-bill/filled')
 })
 
-test('J12 stale clock at 2026-12-26 shows bold warning and keeps all text', async ({ page, a11y }) => {
-  await openStart(page, '2026-12-26T12:00:00')
+test('J12 stale clock on day 31 shows bold warning and keeps all text', async ({ page, a11y }) => {
+  const staleDay = firstStaleDay('hardship-request')
+  await openStart(page, `${staleDay}T12:00:00`)
   await openCardBill(page)
   await fillBill(page, {
     kind: 'Credit card minimum',
     issuer: "The card's issuer",
     amount: '40',
-    dueDate: '2026-12-28',
+    dueDate: addDays(staleDay, 2),
     permitted: 'Cash only',
   })
   await saveBillForm(page)
   const warning = page.getByText(
-    'These links and questions were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.',
+    `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 30 days ago. The official pages may have changed.`,
     { exact: true },
   )
   await expect(warning).toBeVisible()
@@ -832,13 +834,14 @@ test('L2 every anchor across form, request, help, other, stale and preview match
   await checkAnchors([])
 
   // stale request: same 1 link
-  await openStart(page, '2026-12-26T12:00:00')
+  const staleDay = firstStaleDay('hardship-request')
+  await openStart(page, `${staleDay}T12:00:00`)
   await openCardBill(page)
   await fillBill(page, {
     kind: 'Credit card minimum',
     issuer: "The card's issuer",
     amount: '40',
-    dueDate: '2026-12-28',
+    dueDate: addDays(staleDay, 2),
     permitted: 'Cash only',
   })
   await saveBillForm(page)

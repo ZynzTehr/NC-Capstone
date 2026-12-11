@@ -9,6 +9,7 @@ import {
   hardshipTemplate,
   hardshipWordingMaxLength,
   hardshipWordingMaxLines,
+  longDate,
   notReliefHeading,
   notReliefLines,
   register,
@@ -19,6 +20,7 @@ import {
   zeroBufferLine,
 } from './index.ts'
 import type { HardshipRecord, Register } from './index.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 
 const CFPB_PAYMENT_DIFFICULTY =
   'https://www.consumerfinance.gov/ask-cfpb/what-should-i-do-if-i-cant-pay-my-credit-card-bills-en-1697/'
@@ -81,7 +83,7 @@ describe('hardship-request content record (M1 to M14)', () => {
     const record = recordOf()
     expect(record.id).toBe('hardship-request')
     expect(record.version).toBe(1)
-    expect(record.checked).toBe('2026-11-25')
+    expect(record.checked).toBe(checkedDate('hardship-request'))
     expect(record.owner).toBe('project owner')
     expect(record.withdrawn).toBe(false)
     expect(record.tier).toBe('entryOnly')
@@ -119,8 +121,8 @@ describe('hardship-request content record (M1 to M14)', () => {
     expect(view.head).toEqual({
       id: 'hardship-request',
       version: 1,
-      checked: '2026-11-25',
-      checkedLine: 'Official sources checked November 25 2026.',
+      checked: checkedDate('hardship-request'),
+      checkedLine: `Official sources checked ${longDate(checkedDate('hardship-request'))}.`,
     })
     expect(view.warning).toBeNull()
     expect(view.cardLink).toBe(record.links[0])
@@ -134,13 +136,13 @@ describe('hardship-request content record (M1 to M14)', () => {
   })
 
   test('M5 day 30 is current and day 31 adds the warning while keeping all text', () => {
-    const day30 = hardshipTemplate('2026-12-25')
-    const day31 = hardshipTemplate('2026-12-26')
+    const day30 = hardshipTemplate(lastCurrentDay('hardship-request'))
+    const day31 = hardshipTemplate(firstStaleDay('hardship-request'))
     if (day30 === null || !('reasons' in day30)) throw new Error('expected ready view on day 30')
     if (day31 === null || !('reasons' in day31)) throw new Error('expected ready view on day 31')
     expect(day30.warning).toBeNull()
     expect(day31.warning).toBe(
-      'These links and questions were last checked on November 25 2026. That is more than 30 days ago. The official pages may have changed.',
+      `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 30 days ago. The official pages may have changed.`,
     )
     expect({ ...day31, warning: null }).toEqual(day30)
   })
@@ -148,7 +150,7 @@ describe('hardship-request content record (M1 to M14)', () => {
   test('M6 withdrawn record returns the withdrawn view and missing record returns null', () => {
     const record = recordOf()
     const withdrawn: Register = [{ ...record, withdrawn: true }]
-    for (const today of ['2026-12-02', '2026-12-26']) {
+    for (const today of ['2026-12-02', firstStaleDay('hardship-request')]) {
       const view = hardshipTemplate(today, withdrawn)
       expect(view).not.toBeNull()
       if (view === null || !('notice' in view)) throw new Error('expected withdrawn view')
@@ -262,17 +264,13 @@ describe('hardship-request content record (M1 to M14)', () => {
     expect(hardshipWordingMaxLines).toBe(12)
   })
 
-  test('M13 checkContent reports hardship-request stale on 2026-12-26 and checkedAfterToday on 2026-11-20', () => {
-    const stale = checkContent('2026-12-26')
-    expect(stale).toEqual([
-      { kind: 'stale', id: 'timing-request', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'hardship-request', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'card-guide', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'jpy8', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'release-pay', checked: '2026-11-25', daysOld: 31 },
-      { kind: 'stale', id: 'assistance-worksheet', checked: '2026-11-25', daysOld: 31 },
-    ])
-    expect(checkContent('2026-12-25').filter((problem) => problem.kind === 'stale')).toEqual([])
+  test('M13 checkContent reports hardship-request stale on day 31 and checkedAfterToday on 2026-11-20', () => {
+    expect(
+      checkContent(lastCurrentDay('hardship-request')).filter((problem) => problem.id === 'hardship-request'),
+    ).toEqual([])
+    expect(
+      checkContent(firstStaleDay('hardship-request')).filter((problem) => problem.id === 'hardship-request'),
+    ).toEqual([{ kind: 'stale', id: 'hardship-request', checked: checkedDate('hardship-request'), daysOld: 31 }])
     const early = checkContent('2026-11-20')
     expect(early).toHaveLength(73)
     expect(early).toContainEqual({ kind: 'checkedAfterToday', id: 'hardship-request' })

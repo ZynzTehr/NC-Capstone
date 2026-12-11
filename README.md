@@ -16,12 +16,14 @@ To see which commit an address serves, read the `build-commit` tag in the page s
 
 The site never asks who the person is. It has no signup. Each of these works without one.
 
-- Enter cash and card money as two separate pockets, with the date they were counted. See the usable total, how many days the listed costs are covered, the first day the money runs short and the gap across a fixed plan of 14 or 21 days. The money picture is a month calendar of the money left at the end of each day. Anything unknown is named, not guessed.
-- Find the ways to apply for CalFresh in California, by ZIP code or by choosing the county, or reach the national official starting points from anywhere else, without entering any money.
-- Prepare a voluntary timing request for a household payment, print it and record the answer. Preparing a request is not making it.
+- Enter cash, release-card and optional bank balances as separate pockets, with the date they were counted. See the usable total, how many days the listed costs are covered, the first day the money runs short and the gap across a fixed plan of 1 to 180 days, 14 days by default. The money picture is a month calendar of the money left at the end of each day. Anything unknown is named, not guessed.
+- Find the ways to apply for CalFresh in California, by ZIP code or by choosing the county, or reach the national official starting points from anywhere else, without entering any money. Print a blank assistance worksheet from either path to track notices, requested items, interviews and follow-ups by hand.
+- Prepare a voluntary timing request for a household payment, or prepare a hardship request and question list for a current credit card bill, print either one and record the answer. Preparing a request is not making it, and an offer changes no figure until confirmed terms are entered.
+- Open the release-card balance and optional bank-account guide to see questions for a card company or bank, plus two cited card examples, JPY8 and Release Pay.
+- Walk five step-by-step credit and identity routes with nothing typed or stored: free credit reports with an annotated fictional sample report, an unfamiliar debt, California child support, identity theft, and credit freezes or fraud alerts.
 - Note what happened after an outside action. A note never changes a balance.
-- Print a week sheet, filled or blank. A filled sheet carries numbered return values.
-- Come back with that paper, type its numbered values into a fresh browser and see what remains. Balances can be updated to today.
+- Print a week sheet, filled or blank. A filled sheet carries numbered return values and an optional word-and-square resume code.
+- Come back with that paper, type its numbered values, paste the word code or scan the square with the device camera in a fresh browser and see what remains. Balances can be updated to today.
 - Load a fictional example to see the site with made-up figures.
 
 ## How a person's work stays private
@@ -80,12 +82,13 @@ This is the one check. It runs these steps in order and stops at the first that 
 1. `vp check` over `src`, `e2e`, `scripts` and the root config files: format, lint and types.
 2. `vp test run`: the unit tests, which sit beside the code as `*.test.ts`.
 3. `vp build`: the static site, written to `out/`.
-4. `node scripts/check-export.ts`: no inline script, style or event handler in the export, and a first load within the gzip size limit set in `scripts/export-checks.ts`.
-5. `node scripts/a11y-coverage.ts reset`: clears the record of which accessibility states the Chromium run has checked.
-6. The browser suites in `e2e/` against `out/` in Chromium.
-7. `node scripts/a11y-coverage.ts verify`: fails when an accessibility state that the table lists as reachable was not checked in Chromium, or one that it lists as unreachable was.
-8. The same browser suites in WebKit.
-9. `node scripts/stamp-check.ts`: writes `artifacts/check-pass.json`, which the deploy script reads.
+4. `node scripts/build-withdrawn-export.ts`: a second static export under `artifacts/` with a test register that withdraws four records, used only by the stale-and-withdrawn browser suite and never deployed.
+5. `node scripts/check-export.ts`: no inline script, style or event handler in the export, no test-register marker in `out/`, and a first load within the gzip size limit set in `scripts/export-checks.ts`.
+6. `node scripts/a11y-coverage.ts reset`: clears the record of which accessibility states the Chromium run has checked.
+7. The browser suites in `e2e/` against `out/` in Chromium.
+8. `node scripts/a11y-coverage.ts verify`: fails when an accessibility state that the table lists as reachable was not checked in Chromium, or one that it lists as unreachable was.
+9. The same browser suites in WebKit.
+10. `node scripts/stamp-check.ts`: writes `artifacts/check-pass.json`, which the deploy script reads.
 
 It passes when it exits 0 and its last line starts `pass stamp written for`.
 
@@ -147,6 +150,12 @@ vp run audit:live
 
 This runs the `privacy-audit` browser suite in Chromium and in WebKit against the live address and nothing else. It sets the one environment variable, `PRIVACY_AUDIT_URL`, that the Playwright configuration reads, and the configuration accepts only the value of `siteUrl`. The command refuses a placeholder address and reads no credential. It is never part of `check`. It needs an `out/` folder built from the deployed commit, because the browser guard compares each request path with the files there. It writes evidence files under `artifacts/privacy-audit/`.
 
+```sh
+vp run pentest:live
+```
+
+This runs `e2e/pen-host.spec.ts` and the live policy cases of `e2e/pen-policy.spec.ts` against `siteUrl`. It checks TLS, the HTTP-to-HTTPS redirect, security headers, missing-path and source-map refusal, unused analytics endpoints and byte-for-byte parity with `out/`. It is never part of `check`, and it writes its request trace under `artifacts/pen-test/`.
+
 ### Keep the hosting project
 
 Printed sheets carry the site address, and paper outlives code. Do not delete the hosting project, or change its address, while sheets printed from it may still be in use. If the project is deleted, someone else could claim the address, and sheets already in circulation would point to it. The address is `siteUrl` in `app.config.ts` and the project name is in `scripts/deploy-config.ts`.
@@ -196,7 +205,11 @@ This is a demonstration build. What it did not verify is listed here, so that no
 - Whether official services work without a phone or an account. The site links to them and cannot test them.
 - A phone discarding the background tab while a person is on an official site. The leave-page prompt does not cover it, and some phone browsers never show it. When the session holds a plan and balances, the site offers to print or copy first, ahead of every outside link.
 - Reader comprehension. No one outside the build has tried the site. A trial with intended users is proposed, not done. The month calendar of the money picture has not been tried with readers either.
-- Features left out of this build. There is no card hardship request, no card bill screen, no release-card or bank-account guide and no assistance worksheet. No penetration test and no review of the assembled paths has been run. The checks that would cover these are unverified.
+- Hand checks not run before the deadline: keyboard only, VoiceOver in Safari, a real phone, 200 percent zoom, leaving and returning in Safari, leaving and returning on a phone, a sheet on real paper and its numbers typed back in, the assistance worksheet paper walkthrough. Each stays unverified.
+- Five withdrawn states are checked in unit tests only and not in any browser: a withdrawn food screen, a withdrawn county card, a withdrawn bank screen, a withdrawn request wording and a saved action record that names a withdrawn route.
+- California county records are checked by hand every 30 days. The first cycle is due by 2027-01-02. A record not re-read by then shows a warning and its official source in place of its steps.
+- Official sources not confirmed: timing-request, ca-san-benito, ca-monterey.
+- Real issuer terms, and whether a person's own release card matches an example. The guide prints two cited examples only and cannot tell which agreement came with a card.
 - Printing on library equipment. Automated tests use print media and, in Chromium, a PDF. A print through a real dialog is a hand check, and physical paper counts as verified only where the review ticket says so.
 - Host logs beyond a manual look. The host records the path, the query string, the user agent and the IP address of each request as ordinary hosting data. The site is one document, so the logs show `/` and asset paths only.
 - Browser session restore on a shared machine. Memory is not a vault, and a shared computer or printer can show a person's work to someone else.
@@ -214,7 +227,7 @@ This is a demonstration build. What it did not verify is listed here, so that no
 - Content is checked by hand. Each record carries the date it was checked. More than 30 days after that date, the site shows a warning. For a maintained route it also shows the official source in place of the steps.
 - There is no live monitoring of any source.
 - The site reads the device's date, because it makes no request for the time. A wrong device date can make content look fresh or stale when it is not.
-- Some records are withdrawn: two credit routes, and the Lassen, Siskiyou and Yuba county records, whose official pages no longer load. A withdrawn record shows a notice and its official sources in place of its steps. Unit tests cover that view, the California food browser test reads the withdrawn Lassen notice, and the credit browser test checks that withdrawn routes are left out.
+- Some records are withdrawn: the Lassen, Siskiyou and Yuba county records, whose official pages no longer load. A withdrawn record shows a notice and its official sources in place of its steps. Unit tests cover that view, the California food browser test reads the withdrawn Lassen notice, and the stale-and-withdrawn suite checks withdrawn routes, guides and templates on the second export.
 - Safari moves through links and buttons with Tab only after "Press Tab to highlight each item on a webpage" is turned on in Safari's Advanced settings. The WebKit browser tests press Option+Tab for the same reason.
 - In WebKit, three privacy-guard cases are marked as expected to fail, each with its reason in `e2e/privacy-guard.spec.ts`: G9, where WebKit refuses the storage API on a local address, G19, where WebKit sends a Referer on a scripted popup navigation, and G46, where the window closes before the request is seen.
 - A person who comes back with a printed sheet types its numbered values in again, because nothing is saved. That follows from the privacy design, and the site does not work around it.

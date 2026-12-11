@@ -2,8 +2,9 @@
 // Rows for sheetCanShow and copyCanShow, row EU16 of ticket 38 for wayBack, and rows U3 to U6 of ticket 40.
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
+import { longDate } from '../../../packages/content/index.ts'
 import { creditReadsConfirmed } from '../../../packages/content/records/credit-gate.ts'
-import { firstStaleDay } from '../../../packages/content/register-dates.ts'
+import { checkedDate, firstStaleDay } from '../../../packages/content/register-dates.ts'
 import {
   apply,
   danaAsked37Session,
@@ -511,7 +512,7 @@ describe('the static assistance worksheet, rows S1 to S3 of ticket 21', () => {
 
   test('S2 sheetCanShow is true on current and stale dates and copyCanShow is false on both', () => {
     const worksheetSubject: SheetSubject = { kind: 'assistanceWorksheet', ref: null }
-    for (const day of ['2026-12-02', '2026-12-26']) {
+    for (const day of ['2026-12-02', firstStaleDay('assistance-worksheet')]) {
       vi.setSystemTime(new Date(`${day}T12:00:00`))
       expect(sheetCanShow(memoryFor(worksheetSubject)), day).toBe(true)
       expect(copyCanShow(memoryFor(worksheetSubject)), day).toBe(false)
@@ -519,17 +520,20 @@ describe('the static assistance worksheet, rows S1 to S3 of ticket 21', () => {
   })
 
   test('S3 buildSheet on a stale date prepends the stale warning and updates only printDate', () => {
+    const staleDay = firstStaleDay('assistance-worksheet')
     vi.setSystemTime(new Date('2026-12-02T12:00:00'))
     const current = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
-    vi.setSystemTime(new Date('2026-12-26T12:00:00'))
+    vi.setSystemTime(new Date(`${staleDay}T12:00:00`))
     const stale = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
 
     expect(stale.sections[0]?.blocks[0]).toEqual({
       kind: 'paragraph',
-      text: expect.stringContaining('This worksheet was last checked on November 25 2026.'),
+      text: expect.stringContaining(
+        `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}.`,
+      ),
     })
     expect(stale.sections[0]?.blocks.slice(1)).toEqual(current.sections[0]?.blocks)
     expect(stale.sections.slice(1)).toEqual(current.sections.slice(1))
-    expect(stale.footer).toEqual({ ...current.footer, printDate: '2026-12-26' })
+    expect(stale.footer).toEqual({ ...current.footer, printDate: staleDay })
   })
 })

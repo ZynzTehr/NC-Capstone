@@ -256,29 +256,32 @@ describe('one freshness rule: rows S1 and S2', () => {
 
 describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', () => {
   test('E1 day 30 is current across every record kind', () => {
-    expect(route('california', '2026-12-25')).toMatchObject({ view: 'maintained' })
-    expect(route('somewhere-else', '2026-12-25')).toMatchObject({ view: 'entryOnly', warning: null })
-    expect(countyView('ca-san-mateo', '2026-12-25')).toMatchObject({ view: 'county', warning: null })
-    expect(countyView('ca-fixture-entry-only', '2026-12-25', [entryOnlyFixture])).toMatchObject({
+    expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
+    expect(route('somewhere-else', lastCurrentDay('somewhere-else'))).toMatchObject({
+      view: 'entryOnly',
+      warning: null,
+    })
+    expect(countyView('ca-san-mateo', lastCurrentDay('ca-san-mateo'))).toMatchObject({ view: 'county', warning: null })
+    expect(countyView('ca-fixture-entry-only', '2027-01-02', [entryOnlyFixture])).toMatchObject({
       view: 'county',
       rows: [],
       warning: null,
     })
-    expect(assistanceWorksheet('2026-12-25')).toMatchObject({ warning: null })
-    expect(timingTemplate('2026-12-25')).toMatchObject({ view: 'ready', warning: null })
-    expect(hardshipTemplate('2026-12-25')).toMatchObject({ view: 'ready', warning: null })
-    const guide = cardGuide('2026-12-25')
+    expect(assistanceWorksheet(lastCurrentDay('assistance-worksheet'))).toMatchObject({ warning: null })
+    expect(timingTemplate(lastCurrentDay('timing-request'))).toMatchObject({ view: 'ready', warning: null })
+    expect(hardshipTemplate(lastCurrentDay('hardship-request'))).toMatchObject({ view: 'ready', warning: null })
+    const guide = cardGuide(lastCurrentDay('card-guide'))
     expect(guide).toMatchObject({ view: 'guide', warning: null })
     if (guide === null || !('examples' in guide)) throw new Error('expected guide')
     expect(guide.examples).toHaveLength(2)
     for (const example of guide.examples) expect(example).toMatchObject({ view: 'detail' })
   })
 
-  test('E2 day 31 warns for 2026-11-25 records and keeps text while newer records stay current', () => {
-    const day30Sheet = assistanceWorksheet('2026-12-25')
-    const day30Timing = timingTemplate('2026-12-25')
-    const day30Hardship = hardshipTemplate('2026-12-25')
-    const day30Guide = cardGuide('2026-12-25')
+  test('E2 day 31 warns for each record kind and keeps text while newer records stay current', () => {
+    const day30Sheet = assistanceWorksheet(lastCurrentDay('assistance-worksheet'))
+    const day30Timing = timingTemplate(lastCurrentDay('timing-request'))
+    const day30Hardship = hardshipTemplate(lastCurrentDay('hardship-request'))
+    const day30Guide = cardGuide(lastCurrentDay('card-guide'))
     if (
       day30Sheet === null ||
       day30Timing === null ||
@@ -291,8 +294,8 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
       throw new Error('expected day 30 views')
     }
 
-    expect(route('california', '2026-12-26')).toMatchObject({ view: 'maintained' })
-    expect(countyView('ca-san-mateo', '2026-12-26')).toMatchObject({ view: 'county' })
+    expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
+    expect(countyView('ca-san-mateo', lastCurrentDay('ca-san-mateo'))).toMatchObject({ view: 'county' })
 
     const elsewhere30 = route('somewhere-else', lastCurrentDay('somewhere-else'))
     const elsewhere31 = route('somewhere-else', firstStaleDay('somewhere-else'))
@@ -306,11 +309,11 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
     expect(elsewhere31.channels).toHaveLength(1)
     expect(elsewhere31.channels).toEqual(elsewhere30.channels)
 
-    const sheet31 = assistanceWorksheet('2026-12-26')
+    const sheet31 = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
     expect(sheet31).toMatchObject({ warning: W_SHEET })
     expect(sheet31?.sections).toEqual(day30Sheet.sections)
 
-    const timing31 = timingTemplate('2026-12-26')
+    const timing31 = timingTemplate(firstStaleDay('timing-request'))
     expect(timing31).toMatchObject({
       view: 'ready',
       warning: W_TIMING,
@@ -320,7 +323,7 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
       sourceNote: day30Timing.sourceNote,
     })
 
-    const hardship31 = hardshipTemplate('2026-12-26')
+    const hardship31 = hardshipTemplate(firstStaleDay('hardship-request'))
     expect(hardship31).toMatchObject({
       view: 'ready',
       warning: W_HARDSHIP,
@@ -337,7 +340,7 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
       sourceIndex: day30Hardship.sourceIndex,
     })
 
-    const guide31 = cardGuide('2026-12-26')
+    const guide31 = cardGuide(firstStaleDay('card-guide'))
     expect(guide31).toMatchObject({ view: 'guide', warning: W_GUIDE })
     if (guide31 === null || !('asks' in guide31)) throw new Error('expected stale guide')
     expect(guide31.asks).toEqual(day30Guide.asks)
@@ -469,11 +472,11 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
         }
       }
     }
-    expect(() => viewOfRecord('not-in-register', '2026-12-25')).toThrow()
+    expect(() => viewOfRecord('not-in-register', LATEST_CHECKED)).toThrow()
   })
 
   test('M2 stale routes remain offered on the chooser and counties are not chooser entries', () => {
-    for (const today of ['2026-12-26', ALL_STALE_DAY]) {
+    for (const today of [firstStaleDay('california'), ALL_STALE_DAY]) {
       expect(routes(today).map((choice) => choice.id)).toEqual(['california', 'somewhere-else'])
     }
   })
@@ -530,7 +533,7 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
   })
 
   test('W4 withdrawn worksheet, hardship and card guide win over stale while timing-request stays ready', () => {
-    for (const today of ['2026-12-02', '2026-12-26']) {
+    for (const today of ['2026-12-02', ALL_STALE_DAY]) {
       expect(assistanceWorksheet(today, withdrawnRegister)).toBeNull()
 
       const hardship = hardshipTemplate(today, withdrawnRegister)
@@ -546,19 +549,30 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
       expect(guide).not.toHaveProperty('examples')
       expect(guide).not.toHaveProperty('warning')
     }
-    expect(timingTemplate('2026-12-02', withdrawnRegister)).toMatchObject({ view: 'ready', warning: null })
-    expect(timingTemplate('2026-12-26', withdrawnRegister)).toMatchObject({ view: 'ready', warning: W_TIMING })
+    expect(timingTemplate(lastCurrentDay('timing-request'), withdrawnRegister)).toMatchObject({
+      view: 'ready',
+      warning: null,
+    })
+    expect(timingTemplate(firstStaleDay('timing-request'), withdrawnRegister)).toMatchObject({
+      view: 'ready',
+      warning: W_TIMING,
+    })
   })
 
   test('W4b planted withdrawn timing-request wins over stale and keeps authored checked line and sourceNote', () => {
-    expect(timingTemplate('2026-12-02', shippedRegister)).toMatchObject({ view: 'ready', warning: null })
+    expect(timingTemplate(lastCurrentDay('timing-request'), shippedRegister)).toMatchObject({
+      view: 'ready',
+      warning: null,
+    })
     const planted = replaceRecord('timing-request', (record) => ({ ...record, withdrawn: true }))
-    for (const today of ['2026-12-02', '2026-12-26']) {
+    for (const today of ['2026-12-02', firstStaleDay('timing-request')]) {
       const res = timingTemplate(today, planted)
       expect(res).toMatchObject({
         view: 'withdrawn',
         notice: WITHDRAWN_TIMING_NOTICE,
-        head: { checkedLine: 'Suggested words written by the site owner. Last checked November 25 2026.' },
+        head: {
+          checkedLine: `Suggested words written by the site owner. Last checked ${longDate(checkedDate('timing-request'))}.`,
+        },
         sourceNote:
           'Written by the site owner. No official page covers a request to a family member, a friend or someone a person lives with, so these words have no official source.',
       })
@@ -589,25 +603,27 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
   })
 
   test('W7 checkContent omits withdrawn records from stale problems', () => {
-    const staleWithdrawn = checkContent('2026-12-26', withdrawnRegister)
-    expect(staleWithdrawn.map((problem) => problem.id).toSorted()).toEqual(['jpy8', 'release-pay', 'timing-request'])
-    for (const problem of staleWithdrawn) {
-      expect(problem).toMatchObject({ kind: 'stale', daysOld: 31 })
+    const staleWithdrawn = checkContent(ALL_STALE_DAY, withdrawnRegister)
+    const withdrawnIds = new Set<string>(WITHDRAWN_IDS)
+    for (const id of WITHDRAWN_IDS) {
+      expect(
+        staleWithdrawn.some((problem) => problem.id === id),
+        id,
+      ).toBe(false)
     }
+    expect(staleWithdrawn).toHaveLength(
+      shippedRegister.filter((record) => !record.withdrawn && !withdrawnIds.has(record.id)).length,
+    )
+    expect(staleWithdrawn.every((problem) => problem.kind === 'stale')).toBe(true)
 
-    const staleShipped = checkContent('2026-12-26')
-    expect(staleShipped.map((problem) => problem.id).toSorted()).toEqual([
-      'assistance-worksheet',
-      'card-guide',
-      'hardship-request',
-      'jpy8',
-      'release-pay',
-      'timing-request',
+    const staleTimingDay = firstStaleDay('timing-request')
+    expect(checkContent(staleTimingDay).filter((problem) => problem.id === 'timing-request')).toEqual([
+      { kind: 'stale', id: 'timing-request', checked: checkedDate('timing-request'), daysOld: 31 },
     ])
-    expect(checkContent('2026-12-25')).toEqual([])
+    expect(checkContent(LATEST_CHECKED)).toEqual([])
 
     const allStale = checkContent(ALL_STALE_DAY)
-    expect(allStale).toHaveLength(68)
+    expect(allStale).toHaveLength(shippedRegister.filter((record) => !record.withdrawn).length)
     expect(allStale.every((problem) => problem.kind === 'stale')).toBe(true)
 
     const allWithdrawn = shippedRegister.map((record) => ({ ...record, withdrawn: true }))
@@ -672,7 +688,7 @@ describe('historical, unknown and conflict statuses: rows E4 and H1 to H5', () =
 
   test('H4 stale wins over conflict, and withdrawn omits the example', () => {
     const conflict = replaceRecord('jpy8', (record) => ({ ...record, status: 'conflict' }))
-    const stale = cardGuide('2026-12-26', conflict)
+    const stale = cardGuide(firstStaleDay('jpy8'), conflict)
     if (stale === null || !('examples' in stale)) throw new Error('expected guide')
     expect(stale.examples[0]).toMatchObject({ view: 'staleFallback', warning: W_EXAMPLE_JPY8 })
     expect(stale.examples[0]).not.toHaveProperty('questions')
