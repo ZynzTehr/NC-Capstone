@@ -43,7 +43,7 @@ async function pressTab(page: Page): Promise<void> {
 }
 
 async function tabTo(page: Page, label: string): Promise<void> {
-  for (let step = 0; step < 16; step += 1) {
+  for (let step = 0; step < 18; step += 1) {
     await pressTab(page)
     const text = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())
     if (text === label) return
@@ -144,6 +144,7 @@ test('S1 the site opens on Start', async ({ page, a11y }) => {
     'Start food assistance',
     'Ask about a card bill',
     'Continue my work',
+    'Check release-card terms',
     'Try a fictional example',
     'Print a blank week sheet',
     // Ticket 61, stage 3e: Sign up, the last of the quiet row.
@@ -401,6 +402,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     'Start food assistance',
     'Ask about a card bill',
     'Continue my work',
+    'Check release-card terms',
     'Try a fictional example',
     'Print a blank week sheet',
     'Sign up',
@@ -416,6 +418,7 @@ test('S17 the demonstration line shows everywhere and every button leads to a bu
     ['Start food assistance', 'Choose my assistance route'],
     ['Ask about a card bill', 'Ask about my card bill'],
     ['Continue my work', 'Continue my work'],
+    ['Check release-card terms', 'Get my remaining balance'],
     ['Try a fictional example', 'Try a fictional example'],
     ['Print a blank week sheet', 'Blank week sheet'],
   ] as const) {
@@ -558,7 +561,7 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     }),
   ).toBe(true)
   const stops: string[] = []
-  for (let step = 0; step < 14; step += 1) {
+  for (let step = 0; step < 15; step += 1) {
     await pressTab(page)
     stops.push(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))
   }
@@ -573,6 +576,7 @@ test('S21 the tabs sit outside the banner and before main, and Tab from the top 
     'Start food assistance',
     'Ask about a card bill',
     'Continue my work',
+    'Check release-card terms',
     'Try a fictional example',
     'Print a blank week sheet',
     'Sign up',
@@ -677,6 +681,7 @@ test('S24 each Start description stays visible and tied to its button', async ({
     ['Start food assistance', 'Choose an official online or paper route. No money questions are asked.'],
     ['Ask about a card bill', 'Prepare a hardship request. No account link needed.'],
     ['Continue my work', 'Re-enter from my paper sheet.'],
+    ['Check release-card terms', 'Balance-return options and bank-account questions.'],
     ['Try a fictional example', 'Made-up people.'],
     ['Print a blank week sheet', 'Fill it in by hand.'],
   ] as const) {

@@ -29,9 +29,8 @@ const CA_PLACE = 'California · CalFresh'
 const CA_ZIP = '94401'
 const target = process.env['PRIVACY_AUDIT_URL'] === undefined ? 'export' : 'live'
 
-/** Screens of the closed list whose tickets are deferred (18 to 21 and 29): the screen is not built, so the journey
- *  cannot reach it. The test J1 fails when any other id is missing. */
-const DEFERRED_SCREENS = ['card-guide', 'bank']
+/** Screens of the closed list whose tickets are deferred: none left once ticket 20 builds card-guide and bank. */
+const DEFERRED_SCREENS: string[] = []
 
 type Field = ReturnType<Page['locator']>
 
@@ -403,7 +402,6 @@ test.describe('the leave rules and the draft slot', () => {
   test('D5b typed lines on Continue my work are dropped by the same leave rule', async ({ page }) => {
     await page.goto('/')
     await expect(heading(page, START_HEADING)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Check release-card terms', exact: true })).toHaveCount(0)
     await press(page, 'Continue my work')
     await expect(heading(page, 'Continue my work')).toBeFocused()
     await typeSeed(amountIn(page, 'Line 4: Cash'), '905.31')
@@ -598,11 +596,18 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     await expect(foot(page).getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(0)
     await press(page, 'Back to start')
     await expect(heading(page, START_HEADING)).toBeFocused()
-    // Ticket 19 is built: Ask about a card bill shows on Start and opens empty after Clear. Ticket 20 is still deferred.
-    await expect(page.getByRole('button', { name: 'Check release-card terms', exact: true })).toHaveCount(0)
+    // Tickets 19 and 20 are built: both screens show on Start and open empty after Clear.
     await press(page, 'Ask about a card bill')
     await expect(heading(page, 'Ask about my card bill')).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'Back to start')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    await press(page, 'Check release-card terms')
+    await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+    expect(await seedsOnPage(page)).toEqual([])
+    await expect(page.getByLabel('My question for my card company', { exact: true })).toHaveValue(
+      'How can I get my entire remaining balance without issuer fees?',
+    )
     await press(page, 'Back to start')
     await expect(heading(page, START_HEADING)).toBeFocused()
     await press(page, 'Continue my work')

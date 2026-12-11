@@ -1,6 +1,7 @@
 // src/ui/screens/preview/build-sheet.ts
 import { siteUrl } from '../../../../app.config'
 import {
+  cardGuide,
   countyChoices,
   countyView,
   creditReader,
@@ -8,11 +9,13 @@ import {
   hardshipTemplate,
   route,
   timingTemplate,
+  type CardGuideView,
   type RequestRoleId,
 } from '../../../packages/content/index'
 import { toReturnValues, type LocalDate, type Session } from '../../../packages/domain'
 import {
   blankWeekSheet,
+  cardGuideSheet,
   countyCardSheet,
   creditRouteSheet,
   describeUnhandled,
@@ -41,14 +44,27 @@ export type HeldInputs = {
   requestRole: RequestRoleId | null
   requestWording: string | null
   hardshipWording?: HardshipWording | null
+  guideQuestion?: string | null
 }
 /** Nothing held. Never changed. */
 export const noHeld: HeldInputs = { requestRole: null, requestWording: null }
 
+const defaultQuestionOf = (guide: CardGuideView): string => ('defaultQuestion' in guide ? guide.defaultQuestion : '')
+
+const hasGuideSection = (options: WeekSheetOptions): boolean =>
+  options.sections.includes('balanceReturnQuestions') || options.sections.includes('bankingQuestions')
+
 function weekSheetVersions(options: WeekSheetOptions, session: Session, printDate: LocalDate): ContentVersion[] {
-  if (!options.sections.includes('requests') || session.hardshipRequest === null) return []
-  const view = hardshipTemplate(printDate)
-  return view === null ? [] : [{ id: view.head.id, version: view.head.version }]
+  const versions: ContentVersion[] = []
+  if (options.sections.includes('requests') && session.hardshipRequest !== null) {
+    const view = hardshipTemplate(printDate)
+    if (view !== null) versions.push({ id: view.head.id, version: view.head.version })
+  }
+  if (hasGuideSection(options)) {
+    const guide = cardGuide(printDate)
+    if (guide !== null) versions.push({ id: guide.head.id, version: guide.head.version })
+  }
+  return versions
 }
 
 /** The one model that feeds both the screen and the paper, or null when the subject names no sheet this screen builds.
@@ -62,15 +78,30 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
     // The copy view is for the person, so it holds the return block whatever was ticked for the printer.
     // The action lines of the chosen records are return values, so the copy holds the ones the preview holds.
     // The words of a code are copied too when they are ticked, as lines of words to type by hand.
-    const options: WeekSheetOptions = copy
+    const baseOptions: WeekSheetOptions = copy
       ? {
           sections: subject.options.sections.includes('resumeCode') ? ['returnBlock', 'resumeCode'] : ['returnBlock'],
           applicationFacts: [],
           actionIds: subject.options.actionIds ?? [],
         }
       : subject.options
+    const options: WeekSheetOptions = (() => {
+      if (copy || !hasGuideSection(baseOptions)) return baseOptions
+      const guide = cardGuide(input.printDate)
+      if (guide === null) return baseOptions
+      return {
+        ...baseOptions,
+        guide: { content: guide, question: held.guideQuestion ?? defaultQuestionOf(guide) },
+      }
+    })()
     const versions = copy ? [] : weekSheetVersions(subject.options, session, input.printDate)
     return weekSheet(session, options, { siteUrl: input.siteUrl, printDate: input.printDate, versions })
+  }
+  if (subject.kind === 'cardGuide') {
+    if (subject.ref !== 'balance' && subject.ref !== 'bank') return null
+    const guide = cardGuide(input.printDate)
+    if (guide === null) return null
+    return cardGuideSheet(guide, subject.ref, held.guideQuestion ?? defaultQuestionOf(guide), input)
   }
   if (subject.kind === 'hardshipRequest') {
     return hardshipRequestSheet(session, held.hardshipWording ?? null, input)

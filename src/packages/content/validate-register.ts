@@ -3,6 +3,8 @@ import { daysFrom, isContentDate } from './dates.ts'
 import { register } from './register.ts'
 import type {
   CalfreshLimitsRecord,
+  CardExampleRecord,
+  CardGuideRecord,
   CountyRecord,
   CountyWay,
   CreditReaderRecord,
@@ -95,8 +97,8 @@ function tierStatusMismatch(record: RecordCore): boolean {
   return record.status !== wanted
 }
 
-/** The rules of a record with official pages: the core rules, the address form of each link, the primary source and the tier. */
-function checkMeta(record: RecordMeta, named: string[], problems: Problem[]): void {
+/** The rules of a record with official pages: the core rules, the address form of each link, the primary source and optionally the tier. */
+function checkMeta(record: RecordMeta, named: string[], problems: Problem[], checkTier = true): void {
   const { id } = record
   checkCore(record, problems)
   const linkIds = new Set<string>()
@@ -109,7 +111,7 @@ function checkMeta(record: RecordMeta, named: string[], problems: Problem[]): vo
   for (const linkId of new Set(named)) {
     if (!linkIds.has(linkId)) problems.push({ kind: 'linkMissing', id, linkId })
   }
-  if (tierStatusMismatch(record)) problems.push({ kind: 'tierStatusMismatch', id })
+  if (checkTier && tierStatusMismatch(record)) problems.push({ kind: 'tierStatusMismatch', id })
 }
 
 function hasEmptyTimingText(record: TimingTemplateRecord): boolean {
@@ -224,6 +226,46 @@ function creditSidewaysBad(record: CreditRouteRecord, from: Register): boolean {
   return sideways.some((go) => !stepOk(go.route, go.step)) || record.related.some((route) => !routes.has(route))
 }
 
+function hasEmptyGuideText(record: CardGuideRecord): boolean {
+  const lines: string[] = [
+    record.defaultQuestion,
+    ...record.intro,
+    ...record.asks,
+    ...record.askNotes,
+    ...record.pending,
+    ...record.bankIntro,
+    ...record.bankTopics,
+    ...record.bankNotes,
+    ...record.links.map((link) => link.label),
+  ]
+  return (
+    record.intro.length === 0 ||
+    record.asks.length === 0 ||
+    record.pending.length === 0 ||
+    record.bankIntro.length === 0 ||
+    record.bankTopics.length === 0 ||
+    record.bankLinks.length === 0 ||
+    lines.some(blank)
+  )
+}
+
+function hasEmptyExampleText(record: CardExampleRecord): boolean {
+  const lines: string[] = [
+    record.programName,
+    record.issuer,
+    record.scope,
+    ...(record.agreementId === null ? [] : [record.agreementId]),
+    ...(record.agreementVersion === null ? [] : [record.agreementVersion]),
+    ...record.questions,
+    ...record.links.map((link) => link.label),
+  ]
+  for (const provision of record.provisions) {
+    lines.push(provision.heading, ...provision.lines)
+    if (provision.lines.length === 0) lines.push('')
+  }
+  return record.provisions.length === 0 || record.questions.length === 0 || lines.some(blank)
+}
+
 /** A kind without a case above is a compile error here. */
 function unknownKind(record: never): never {
   throw new Error(`validateRegister: no case for the record ${JSON.stringify(record)}`)
@@ -283,6 +325,34 @@ export function validateRegister(from: Register = register): Problem[] {
       case 'hardshipTemplate': {
         checkMeta(record, [record.cardLink, ...record.helpLinks], problems)
         if (hasEmptyHardshipText(record)) problems.push({ kind: 'emptyText', id })
+        break
+      }
+      case 'cardGuide': {
+        checkMeta(record, record.bankLinks, problems, false)
+        if (record.tier !== 'maintainedGuide' || record.status !== 'currentGuidance') {
+          problems.push({ kind: 'tierStatusMismatch', id })
+        }
+        const exampleIds = new Set(
+          from.filter((candidate) => candidate.kind === 'cardExample').map((candidate) => candidate.id),
+        )
+        const seenExamples = new Set<string>()
+        for (const exampleId of record.exampleIds) {
+          if (!exampleIds.has(exampleId)) problems.push({ kind: 'exampleMissing', id, exampleId })
+          if (seenExamples.has(exampleId)) problems.push({ kind: 'duplicateExample', id, exampleId })
+          seenExamples.add(exampleId)
+        }
+        if (record.exampleIds.length > 2) problems.push({ kind: 'tooManyExamples', id })
+        if (hasEmptyGuideText(record)) problems.push({ kind: 'emptyText', id })
+        break
+      }
+      case 'cardExample': {
+        checkMeta(record, [], problems, false)
+        if (record.tier !== 'maintainedGuide') problems.push({ kind: 'tierStatusMismatch', id })
+        if (record.status === 'directoryEntry') problems.push({ kind: 'exampleStatus', id })
+        if (record.agreementDate !== null && !isContentDate(record.agreementDate)) {
+          problems.push({ kind: 'badAgreementDate', id })
+        }
+        if (hasEmptyExampleText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
       default:

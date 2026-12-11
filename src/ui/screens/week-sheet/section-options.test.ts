@@ -21,7 +21,7 @@ const values = (session: Parameters<typeof sectionOptionsFor>[0]) =>
 
 describe('the boxes of My week sheet', () => {
   test('SO1 no request, no Requests box', () => {
-    expect(values(danaExampleSession).slice(0, 7)).toEqual([
+    expect(values(danaExampleSession)).toEqual([
       'balances',
       'costs',
       'firstGap',
@@ -29,13 +29,15 @@ describe('the boxes of My week sheet', () => {
       'resumeCode',
       'handwriting',
       'applicationSummary',
+      'balanceReturnQuestions',
+      'bankingQuestions',
     ])
     expect(values(danaExampleSession)).not.toContain('requests')
   })
 
   test('SO2 a request adds the box after First gap and before the return values', () => {
     const list = sectionOptionsFor(danaAsked37Session)
-    expect(list.slice(0, 8).map((entry) => entry.value)).toEqual([
+    expect(list.map((entry) => entry.value)).toEqual([
       'balances',
       'costs',
       'firstGap',
@@ -44,6 +46,8 @@ describe('the boxes of My week sheet', () => {
       'resumeCode',
       'handwriting',
       'applicationSummary',
+      'balanceReturnQuestions',
+      'bankingQuestions',
     ])
     expect(list[3]).toEqual({ value: 'requests', label: 'Requests and their terms' })
   })
@@ -71,7 +75,7 @@ describe('the boxes of My week sheet', () => {
   test('SO5 the constants are the ones week-sheet.tsx held before the move', () => {
     expect(START_SECTIONS).toEqual(['balances', 'costs', 'firstGap', 'returnBlock', 'resumeCode', 'handwriting'])
     // Ticket 56, stage D: the names are as they were; a box may now carry the words under its title.
-    expect(SECTION_OPTIONS.slice(0, 7)).toEqual([
+    expect(SECTION_OPTIONS).toEqual([
       { value: 'balances', label: 'Assets', description: 'Counted money, and the day it was counted.' },
       {
         value: 'costs',
@@ -95,6 +99,8 @@ describe('the boxes of My week sheet', () => {
         value: 'applicationSummary',
         label: 'Facts for an official application (money on hand, not income)',
       },
+      { value: 'balanceReturnQuestions', label: 'Questions about getting my card balance back' },
+      { value: 'bankingQuestions', label: 'Questions about bank accounts' },
     ])
   })
 

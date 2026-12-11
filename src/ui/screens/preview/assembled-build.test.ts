@@ -46,6 +46,7 @@ import { createContinueHolder } from '../../shell/continue-slot'
 import { createEntryHolder } from '../../shell/entry-slot'
 import { createGuidedHolder } from '../../shell/guided-slot'
 import { dropWork, emptySubject, type Memory } from '../../shell/memory'
+import { createQuestionHolder } from '../../shell/question-slot'
 import { createRequestHolder } from '../../shell/request-slot'
 import { createUpdateHolder } from '../../shell/update-slot'
 import { sectionOptionsFor, startSectionsFor } from '../week-sheet/section-options'
@@ -250,6 +251,8 @@ describe('assembled build, the sheet', () => {
       'Code to continue later',
       'Handwriting space',
       'Facts for an official application (money on hand, not income)',
+      'Questions about getting my card balance back',
+      'Questions about bank accounts',
       'Action summaries (what I wrote down on Record what happened)',
     ])
     // A session with a request starts with the request box ticked and the code box unticked.
@@ -523,8 +526,9 @@ const make = () => {
   const update = createUpdateHolder()
   const guided = createGuidedHolder()
   const cardBill = createCardBillHolder()
+  const question = createQuestionHolder()
   const wren = createWrenHolder()
-  return { entry, request, continueDraft, update, guided, cardBill, wren }
+  return { entry, request, continueDraft, update, guided, cardBill, question, wren }
 }
 
 describe('assembled build, the entry and the screens that read the session', () => {

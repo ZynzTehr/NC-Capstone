@@ -290,27 +290,28 @@ test('FR10 Start: the quiet entries are one inline row with a 2 pixel Ink rule u
   await page.setViewportSize(DESKTOP)
   await openStart(page)
   const items = page.locator('main ul').nth(1).locator('> li')
-  // Five entries (with Ask about a card bill from ticket 19) and, since ticket 61 stage 3e, Sign up as the last of the row.
-  await expect(items).toHaveCount(6)
+  // Six entries (with Ask about a card bill from ticket 19 and Check release-card terms from ticket 20) and Sign up last.
+  await expect(items).toHaveCount(7)
   await expect(items.nth(0)).toContainText('Start food assistance')
   await expect(items.nth(1)).toContainText('Ask about a card bill')
   await expect(items.nth(2)).toContainText('Continue my work')
-  const rule = await items.nth(3).evaluate((element) => {
+  await expect(items.nth(3)).toContainText('Check release-card terms')
+  const rule = await items.nth(4).evaluate((element) => {
     const css = getComputedStyle(element)
     return { width: css.borderBottomWidth, colour: css.borderBottomColor, display: css.display }
   })
   expect(rule).toEqual({ width: '2px', colour: 'rgb(27, 36, 51)', display: 'flex' })
-  const label = items.nth(3).getByRole('button', { name: 'Try a fictional example', exact: true })
+  const label = items.nth(4).getByRole('button', { name: 'Try a fictional example', exact: true })
   expect(await label.evaluate((element) => getComputedStyle(element).fontSize)).toBe('18px')
   expect(await label.evaluate((element) => getComputedStyle(element).fontWeight)).toBe('700')
-  // Food's entry is long (its label and its description), so it may stand on a row of its own; the next two share one.
-  const one = await boxOf(items.nth(2))
-  const two = await boxOf(items.nth(3))
+  // Food's entry is long (its label and its description), so it may stand on a row of its own; two short entries share one.
+  const one = await boxOf(items.nth(4))
+  const two = await boxOf(items.nth(5))
   expect(Math.abs(one.y - two.y)).toBeLessThanOrEqual(1)
   expect(two.x - (one.x + one.width)).toBeCloseTo(28, 0)
   await page.setViewportSize(PHONE)
   const phone = await Promise.all((await items.all()).map((item) => boxOf(item)))
   expect(new Set(phone.map((box) => Math.round(box.x))).size, 'one column').toBe(1)
-  const note = items.nth(3).locator('span')
+  const note = items.nth(4).locator('span')
   expect(await note.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe('underline')
 })

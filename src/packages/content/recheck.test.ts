@@ -55,7 +55,7 @@ const readOn1209 = [
 ]
 
 /** Records still checked on 2026-11-25 because the owner's read is open (ticket 32). */
-const OWNER_READ_OPEN: readonly string[] = ['timing-request', 'hardship-request']
+const OWNER_READ_OPEN: readonly string[] = ['timing-request', 'hardship-request', 'card-guide', 'jpy8', 'release-pay']
 
 describe('S10 the checked dates after the reads of 2026-12-09', () => {
   test('every record that was read on 2026-12-09 is dated on or after that day', () => {

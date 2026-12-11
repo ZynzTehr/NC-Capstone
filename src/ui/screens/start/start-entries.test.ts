@@ -66,6 +66,7 @@ describe('visibleEntries with the memory, rows ST2 and ST6 of ticket 57', () => 
       'food',
       'card-bill',
       'continue',
+      'card-terms',
       'example',
       'blank-sheet',
     ])

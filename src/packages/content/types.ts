@@ -225,6 +225,43 @@ export type HardshipRecord = RecordMeta & {
   helpLinks: string[]
 }
 
+export type Provision = { heading: string; lines: string[] }
+
+export type CardGuideRecord = RecordMeta & {
+  kind: 'cardGuide'
+  /** The wording of the editable question when the person has not changed it. */
+  defaultQuestion: string
+  intro: string[]
+  /** What to ask. At least one. */
+  asks: string[]
+  askNotes: string[]
+  pending: string[]
+  bankIntro: string[]
+  bankTopics: string[]
+  bankNotes: string[]
+  /** Ids of cardExample records, in screen order. At most two, none repeated. */
+  exampleIds: string[]
+  /** Link ids from links, in screen order: the checklist, then the directory of accounts. */
+  bankLinks: string[]
+}
+
+export type CardExampleRecord = RecordMeta & {
+  kind: 'cardExample'
+  /** The name the source gives the program. */
+  programName: string
+  /** The issuer or provider the source names. */
+  issuer: string
+  scope: string
+  /** null when the source names none. */
+  agreementId: string | null
+  agreementVersion: string | null
+  agreementDate: ContentDate | null
+  /** The terms. Shown only when the example is current and not stale. */
+  provisions: Provision[]
+  /** Shown when the example is current, and when its status is not current guidance and it is not stale. */
+  questions: string[]
+}
+
 export type ContentRecord =
   | RouteRecord
   | CountyRecord
@@ -233,6 +270,8 @@ export type ContentRecord =
   | CreditRouteRecord
   | CreditReaderRecord
   | HardshipRecord
+  | CardGuideRecord
+  | CardExampleRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -349,6 +388,38 @@ export type HardshipView =
     }
   | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceIndex: OfficialLink[] }
 
+export type GuideHead = { id: string; version: number; status: ReviewStatus; checked: ContentDate; checkedLine: string }
+export type ExampleRow = { label: string; value: string }
+export type ExampleHead = {
+  id: string
+  version: number
+  title: string
+  rows: ExampleRow[]
+  status: ReviewStatus
+  checked: ContentDate
+}
+export type ExampleView =
+  | { view: 'detail'; head: ExampleHead; provisions: Provision[]; questions: string[]; source: OfficialLink }
+  | { view: 'questionsOnly'; head: ExampleHead; notice: string; questions: string[]; source: OfficialLink }
+  | { view: 'staleFallback'; head: ExampleHead; warning: string; source: OfficialLink }
+export type BankView = { intro: string[]; topics: string[]; notes: string[]; links: OfficialLink[] }
+export type CardGuideView =
+  | {
+      view: 'guide'
+      head: GuideHead
+      warning: string | null
+      intro: string[]
+      defaultQuestion: string
+      asks: string[]
+      askNotes: string[]
+      examples: ExampleView[]
+      pending: string[]
+      bank: BankView
+      balanceSources: OfficialLink[]
+      sourceIndex: OfficialLink[]
+    }
+  | { view: 'withdrawn'; head: GuideHead; notice: string; sourceIndex: OfficialLink[] }
+
 // ----- credit views -----
 
 export type CreditChoice = { id: string; label: string; line: string; tag: string | null }
@@ -433,6 +504,11 @@ export type Problem =
   | { kind: 'badSideways'; id: string }
   | { kind: 'badValidThrough'; id: string }
   | { kind: 'badFigure'; id: string }
+  | { kind: 'exampleMissing'; id: string; exampleId: string }
+  | { kind: 'duplicateExample'; id: string; exampleId: string }
+  | { kind: 'tooManyExamples'; id: string }
+  | { kind: 'exampleStatus'; id: string }
+  | { kind: 'badAgreementDate'; id: string }
   | { kind: 'stale'; id: string; checked: ContentDate; daysOld: number } // checkContent only
   | { kind: 'checkedAfterToday'; id: string } // checkContent only
   | { kind: 'expired'; id: string; validThrough: ContentDate } // checkContent only

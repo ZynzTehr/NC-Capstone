@@ -4,7 +4,7 @@ import controls from '../../parts/controls.module.css'
 import { SheetView } from '../../parts/sheet-view'
 import { useLockOnPrint } from '../../shell/lock-on-print'
 import { timingRequestWords } from '../../../packages/content/index'
-import { useCardBill, useMemory, useRequestDraft } from '../../shell/memory'
+import { useCardBill, useGuideQuestion, useMemory, useRequestDraft } from '../../shell/memory'
 import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
@@ -23,6 +23,7 @@ export function Preview(): ReactElement {
   const { session, dispatch } = useSession()
   const request = useRequestDraft()
   const cardBill = useCardBill()
+  const guideQuestion = useGuideQuestion()
   const [sheet] = useState(() => {
     // The role and the wording of a request sheet are typed words, held for the cost the sheet was built for.
     const slot =
@@ -32,6 +33,7 @@ export function Preview(): ReactElement {
         ? noHeld
         : { requestRole: slot.draft.role, requestWording: slot.draft.wording.edited ? slot.draft.wording.text : null }),
       hardshipWording: cardBill.readWording(),
+      guideQuestion: guideQuestion.read(),
     }
     return buildSheet(subject, session, false, held)
   })

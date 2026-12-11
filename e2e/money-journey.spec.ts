@@ -452,12 +452,14 @@ for (const size of SIZES) {
           'Code to continue later',
           'Handwriting space',
           'Facts for an official application (money on hand, not income)',
+          'Questions about getting my card balance back',
+          'Questions about bank accounts',
         ])
         const ticked = await page
           .getByRole('group', { name: 'What prints on my sheet' })
           .getByRole('checkbox')
           .evaluateAll((all) => all.map((box) => box instanceof HTMLInputElement && box.checked))
-        expect(ticked).toEqual([true, true, true, true, true, false, true, false])
+        expect(ticked).toEqual([true, true, true, true, true, false, true, false, false, false])
         await a11y.check('week-sheet/filled')
       })
 

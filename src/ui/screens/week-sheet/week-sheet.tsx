@@ -16,12 +16,12 @@ import { fictionalTagText } from '../../parts/eyebrow-words'
 import { SheetView } from '../../parts/sheet-view'
 import { SideGrid } from '../../parts/side-grid'
 import { useLockOnPrint } from '../../shell/lock-on-print'
-import { useMemory } from '../../shell/memory'
+import { useGuideQuestion, useMemory } from '../../shell/memory'
 import type { ScreenId } from '../../shell/screen-ids'
 import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
-import { buildSheet } from '../preview/build-sheet'
+import { buildSheet, noHeld } from '../preview/build-sheet'
 import { printSheet } from '../preview/print-sheet'
 import { planWeeksNotice, sectionOptionsFor, startSectionsFor } from './section-options'
 import styles from './week-sheet.module.css'
@@ -44,6 +44,7 @@ const NOTES_ID = 'actionNotes'
 export function WeekSheetScreen(): ReactElement | null {
   const navigate = useNavigate()
   const memory = useMemory()
+  const guideQuestion = useGuideQuestion()
   const { session, dispatch } = useSession()
   const held = memory.subject.sheet
   const options = sectionOptionsFor(memory.session)
@@ -110,7 +111,10 @@ export function WeekSheetScreen(): ReactElement | null {
   const sheet =
     live.length === 0 || toReturnValues(session) === null
       ? null
-      : buildSheet({ kind: 'weekSheet', ref: null, options: optionsFor(live) }, session)
+      : buildSheet({ kind: 'weekSheet', ref: null, options: optionsFor(live) }, session, false, {
+          ...noHeld,
+          guideQuestion: guideQuestion.read(),
+        })
   // A print from the browser's own menu fixes the plan dates only while there is a sheet on the paper to print.
   useLockOnPrint(sheet !== null)
 

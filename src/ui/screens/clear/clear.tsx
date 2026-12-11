@@ -8,6 +8,7 @@ import {
   useDropEntryDraft,
   useEntryDraft,
   useGuidedDraft,
+  useGuideQuestion,
   useRequestDraft,
   useUpdateDraft,
 } from '../../shell/memory'
@@ -31,10 +32,16 @@ export function Clear(): ReactElement {
   const update = useUpdateDraft()
   const guided = useGuidedDraft()
   const cardBill = useCardBill()
+  const question = useGuideQuestion()
   const empty = !holdsWork(
     session,
     entry.read(),
-    request.holds() || continueDraft.holds() || update.holds() || guided.holds() || cardBill.holds(),
+    request.holds() ||
+      continueDraft.holds() ||
+      update.holds() ||
+      guided.holds() ||
+      cardBill.holds() ||
+      question.holds(),
   )
   const wasEmpty = useRef(empty)
 

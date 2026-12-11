@@ -333,7 +333,7 @@ test('SL9 each tick is a bold title over a 15 pixel soft description tied to its
   const fits = await column.evaluate((element) => element.getBoundingClientRect().height <= window.innerHeight)
   const position = await column.evaluate((element) => getComputedStyle(element).position)
   expect(position).toBe(fits ? 'sticky' : 'relative')
-  await page.setViewportSize({ width: 1280, height: 1400 })
+  await page.setViewportSize({ width: 1280, height: 1700 })
   await expect(column).toHaveCSS('position', 'sticky')
   // Below 64em the ticks come first and are not sticky.
   await page.setViewportSize({ width: 390, height: 844 })

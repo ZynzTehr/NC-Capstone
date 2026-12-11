@@ -9,6 +9,7 @@ import { createCardBillHolder } from './card-bill-slot'
 import { createContinueHolder } from './continue-slot'
 import { createEntryHolder } from './entry-slot'
 import { createGuidedHolder } from './guided-slot'
+import { createQuestionHolder } from './question-slot'
 import { emptyAnswers } from '../screens/guided/guided-form'
 import { toCardBillDraft } from '../screens/card-bill/card-bill-form'
 import { leaveHandlers } from './leave-rules'
@@ -25,6 +26,7 @@ function written() {
   const update = createUpdateHolder()
   const guided = createGuidedHolder()
   const cardBill = createCardBillHolder()
+  const question = createQuestionHolder()
   const wren = createWrenHolder()
   wren.setOpen(true)
   wren.add({ ask: 'plan end', word: false, reply: { kind: 'none' } })
@@ -35,6 +37,7 @@ function written() {
   request.write('c4', { draft: draftOfSession(danaExampleSession, 'c4'), session: danaExampleSession })
   cardBill.writeDraft({ draft: toCardBillDraft(emptySession, null), session: emptySession })
   cardBill.writeWording({ text: 'Please call me on weekdays.', reasonId: 'incomeLower' })
+  question.write('x')
   return {
     entry,
     request,
@@ -42,8 +45,9 @@ function written() {
     update,
     guided,
     cardBill,
+    question,
     wren,
-    drop: () => dropWork({ entry, request, continueDraft, update, guided, cardBill, wren }),
+    drop: () => dropWork({ entry, request, continueDraft, update, guided, cardBill, question, wren }),
   }
 }
 
@@ -169,5 +173,34 @@ describe('dropWork', () => {
     const rejected = written()
     clearWork(refuse, rejected.drop)
     expect(rejected.cardBill.holds()).toBe(true)
+  })
+
+  test('DW4 dropWork empties the question holder, and leave rules and Clear reach it (ticket 20)', () => {
+    const { question, drop } = written()
+    expect(question.read()).toBe('x')
+    expect(question.holds()).toBe(true)
+    drop()
+    expect(question.read()).toBeNull()
+    expect(question.holds()).toBe(false)
+
+    const leaving = written()
+    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
+    expect(leaving.question.holds()).toBe(false)
+
+    const shown = written()
+    leaveHandlers({ dispatch, dropEntryDraft: shown.drop, openStart: () => undefined }).show({ persisted: true })
+    expect(shown.question.holds()).toBe(false)
+
+    const kept = written()
+    leaveHandlers({ dispatch, dropEntryDraft: kept.drop, openStart: () => undefined }).show({ persisted: false })
+    expect(kept.question.holds()).toBe(true)
+
+    const accepted = written()
+    clearWork(dispatch, accepted.drop)
+    expect(accepted.question.holds()).toBe(false)
+
+    const rejected = written()
+    clearWork(refuse, rejected.drop)
+    expect(rejected.question.holds()).toBe(true)
   })
 })

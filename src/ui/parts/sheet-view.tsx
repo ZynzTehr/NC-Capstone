@@ -9,6 +9,7 @@ import {
   type Cell,
   type LineValue,
   type NumberedLine,
+  type SheetKind,
   type SheetModel,
   type SheetSection,
 } from '../../packages/sheets/index'
@@ -312,12 +313,18 @@ function BlockView(props: { block: Block; heading: string; filled: boolean }): R
   }
 }
 
-/** The costs section holds the day-by-day table, which breaks between rows and repeats its header. So does the printed credit
- *  route's table of lines I am unsure of (ticket 57), so the report route's sheet fits two pages; its log never splits. The blank sheet
- *  also lets its return block break, to keep its page count. A filled return block is whole when it fits a page. The ways to apply
- *  of a food route card are about a page long, so the section starts on page 1 and breaks between its ways (a way is whole when it
- *  fits a page), and page 1 does not stand almost empty (review-12 F-10). */
-const BREAKS_BETWEEN_ROWS: readonly string[] = ['costs', 'unsure', 'ways']
+/** The sections that may break between rows: the calendar/costs section, the credit unsure table, the ways of a food route card
+ *  (not the static assistance worksheet's ways section, which stays whole), the two guide sections and each card example section. */
+function breaksBetweenRows(id: string, kind: SheetKind): boolean {
+  return (
+    id === 'costs' ||
+    id === 'unsure' ||
+    (id === 'ways' && kind === 'routeCard') ||
+    id === 'balanceReturnQuestions' ||
+    id === 'bankingQuestions' ||
+    id.startsWith('example-')
+  )
+}
 
 /** The blocks of the ways to apply, one run for each way: a name on its own, then its lines, its caution and its source. A way is
  *  kept on one page when it fits one. */
@@ -332,7 +339,12 @@ function wayGroups(blocks: Block[]): Block[][] {
   return groups
 }
 
-function SectionView(props: { section: SheetSection; filled: boolean; settled: RefObject<boolean> }): ReactElement {
+function SectionView(props: {
+  section: SheetSection
+  kind: SheetKind
+  filled: boolean
+  settled: RefObject<boolean>
+}): ReactElement {
   const { section } = props
   const headingId = `sheet-${section.id}`
   const box = useRef<HTMLElement>(null)
@@ -348,12 +360,12 @@ function SectionView(props: { section: SheetSection; filled: boolean; settled: R
       ref={box}
       aria-labelledby={headingId}
       data-sheet-section=""
-      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${section.id === 'resumeCode' ? styles.codeSection : ''} ${BREAKS_BETWEEN_ROWS.includes(section.id) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
+      className={`${styles.section} ${section.boxed ? styles.boxed : ''} ${section.id === 'resumeCode' ? styles.codeSection : ''} ${breaksBetweenRows(section.id, props.kind) || (!props.filled && section.id === 'returnBlock') ? styles.breaks : ''}`}
     >
       <h2 id={headingId} className={styles.heading}>
         {section.heading}
       </h2>
-      {section.id === 'ways'
+      {props.kind === 'routeCard' && section.id === 'ways'
         ? wayGroups(section.blocks).map((group, at) => (
             <div key={at} data-sheet-way="" className={styles.way}>
               {group.map(view)}
@@ -393,6 +405,7 @@ export function SheetView(props: { sheet: SheetModel }): ReactElement {
                 <SectionView
                   key={section.id}
                   section={section}
+                  kind={sheet.kind}
                   filled={sheet.kind !== 'blankWeekSheet'}
                   settled={settled}
                 />

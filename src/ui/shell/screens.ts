@@ -1,6 +1,8 @@
 // src/ui/shell/screens.ts
 import type { ComponentType } from 'react'
 import { CardBill } from '../screens/card-bill/card-bill'
+import { Bank } from '../screens/card-guide/bank'
+import { CardGuide } from '../screens/card-guide/card-guide'
 import { Clear } from '../screens/clear/clear'
 import { ContinueScreen } from '../screens/continue/continue'
 import { Copy } from '../screens/copy/copy'
@@ -23,7 +25,7 @@ import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
 import { Update } from '../screens/update/update'
 import { WeekSheetScreen } from '../screens/week-sheet/week-sheet'
-import { creditStartWords } from '../../packages/content/index'
+import { bankTitle, cardGuideTitle, creditStartWords } from '../../packages/content/index'
 import { isEmptySession, toForecastInput, toReturnValues } from '../../packages/domain'
 import type { Memory } from './memory'
 import { SCREEN_IDS, type ScreenId } from './screen-ids'
@@ -98,6 +100,8 @@ export const screens: Registry = {
   record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
   request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },
   'card-bill': { id: 'card-bill', title: 'Ask about my card bill', canShow: () => true, Component: CardBill },
+  'card-guide': { id: 'card-guide', title: cardGuideTitle, canShow: () => true, Component: CardGuide },
+  bank: { id: 'bank', title: bankTitle, canShow: () => true, Component: Bank },
   continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
   credit: {

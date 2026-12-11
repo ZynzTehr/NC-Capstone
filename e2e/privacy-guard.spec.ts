@@ -268,6 +268,7 @@ test.describe('self-tests', () => {
       ['227.18', 'MjI3LjE4', '22718'],
       ['605.37', 'NjA1LjM3', '60537'],
       ['SEED-BILL-V6', 'U0VFRC1CSUxMLVY2'],
+      ['SEED-ASK-M9', 'U0VFRC1BU0stTTk='],
     ])
   })
 })

@@ -396,3 +396,104 @@ describe('the hardship request sheet and week sheet versions, rows H7 to H11 of 
     expect(withoutPlan.sections.some((section) => section.id === 'branches')).toBe(false)
   })
 })
+
+const guideSubject = (ref: string | null): SheetSubject => ({ kind: 'cardGuide', ref })
+
+describe('the release-card and banking guide sheets, rows Q6 to Q9 and Q8b of ticket 20', () => {
+  test('Q6 sheetCanShow is true for balance and bank, false for null and other', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    expect(sheetCanShow(memoryFor(guideSubject('balance')))).toBe(true)
+    expect(sheetCanShow(memoryFor(guideSubject('bank')))).toBe(true)
+    expect(sheetCanShow(memoryFor(guideSubject(null)))).toBe(false)
+    expect(sheetCanShow(memoryFor(guideSubject('other')))).toBe(false)
+  })
+
+  test('Q7 copyCanShow is false for both guide parts', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    expect(copyCanShow(memoryFor(guideSubject('balance')))).toBe(false)
+    expect(copyCanShow(memoryFor(guideSubject('bank')))).toBe(false)
+  })
+
+  test('Q8 weekSheet with guide boxes uses held question, defaults when absent, and sets footer version', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const weekWithGuide: SheetSubject = {
+      kind: 'weekSheet',
+      ref: null,
+      options: {
+        sections: ['balances', 'balanceReturnQuestions', 'bankingQuestions', 'returnBlock'],
+        applicationFacts: [],
+      },
+    }
+    const withHeld = buildSheet(weekWithGuide, danaExampleSession, false, { ...noHeld, guideQuestion: 'Hello' })
+    expect(JSON.stringify(withHeld.sections)).toContain('Hello')
+    expect(withHeld.footer.versions).toEqual([{ id: 'card-guide', version: 1 }])
+
+    const withDefault = buildSheet(weekWithGuide, danaExampleSession, false, noHeld)
+    expect(JSON.stringify(withDefault.sections)).toContain(
+      'How can I get my entire remaining balance without issuer fees?',
+    )
+    expect(withDefault.footer.versions).toEqual([{ id: 'card-guide', version: 1 }])
+
+    const withoutGuide = buildSheet(
+      { kind: 'weekSheet', ref: null, options: { sections: ['balances', 'returnBlock'], applicationFacts: [] } },
+      danaExampleSession,
+    )
+    expect(withoutGuide.footer.versions).toEqual([])
+  })
+
+  test('Q8b weekSheet versions order hardship-request before card-guide, and timing-request adds no version', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const both = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['requests', 'balanceReturnQuestions'], applicationFacts: [] },
+      },
+      reneeDraftedSession,
+      false,
+      noHeld,
+    )
+    expect(both.footer.versions).toEqual([
+      { id: 'hardship-request', version: 1 },
+      { id: 'card-guide', version: 1 },
+    ])
+
+    const requestOnly = buildSheet(
+      { kind: 'weekSheet', ref: null, options: { sections: ['requests'], applicationFacts: [] } },
+      reneeDraftedSession,
+      false,
+      noHeld,
+    )
+    expect(requestOnly.footer.versions).toEqual([{ id: 'hardship-request', version: 1 }])
+
+    const timingAndGuide = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['requests', 'balanceReturnQuestions'], applicationFacts: [] },
+      },
+      danaAsked37Session,
+      false,
+      noHeld,
+    )
+    expect(timingAndGuide.footer.versions).toEqual([{ id: 'card-guide', version: 1 }])
+  })
+
+  test('Q9 copy true for a week sheet with guide sections holds only returnBlock', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const sheet = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: {
+          sections: ['balances', 'balanceReturnQuestions', 'bankingQuestions', 'returnBlock'],
+          applicationFacts: [],
+        },
+      },
+      danaExampleSession,
+      true,
+      { ...noHeld, guideQuestion: 'Hello' },
+    )
+    expect(sheet.sections.map((sec) => sec.id)).toEqual(['plan', 'returnBlock'])
+  })
+})

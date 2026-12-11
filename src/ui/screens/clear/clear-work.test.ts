@@ -4,6 +4,7 @@ import { apply, danaExampleSession, emptySession, type Command } from '../../../
 import { createCardBillHolder } from '../../shell/card-bill-slot'
 import { createEntryHolder } from '../../shell/entry-slot'
 import { createContinueHolder } from '../../shell/continue-slot'
+import { createQuestionHolder } from '../../shell/question-slot'
 import { createRequestHolder } from '../../shell/request-slot'
 import { draftOfSession } from '../request/request-form'
 import { toEntryDraft } from '../enter/entry-form'
@@ -67,5 +68,16 @@ describe('holdsWork, the card bill holder, row H15 of ticket 19', () => {
     expect(holdsWork(emptySession, null, request.holds() || cardBill.holds())).toBe(false)
     request.write('c4', { draft: draftOfSession(danaExampleSession, 'c4'), session: danaExampleSession })
     expect(holdsWork(emptySession, null, request.holds() || cardBill.holds())).toBe(true)
+  })
+})
+
+describe('holdsWork, the guide question holder, row Q11 of ticket 20', () => {
+  test('Q11 held question counts as work and clears on drop', () => {
+    const question = createQuestionHolder()
+    expect(holdsWork(emptySession, null, question.holds())).toBe(false)
+    question.write('x')
+    expect(holdsWork(emptySession, null, question.holds())).toBe(true)
+    question.drop()
+    expect(holdsWork(emptySession, null, question.holds())).toBe(false)
   })
 })

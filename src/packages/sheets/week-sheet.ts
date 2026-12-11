@@ -59,6 +59,7 @@ import {
 } from '../domain'
 import { actionLabel, actionSummariesSection, routeVersions } from './action-summaries'
 import { handwritingSection } from './blank-week-sheet'
+import { balanceQuestionsSection, bankQuestionsSection, type GuideInput } from './card-guide'
 import { hardshipSummaryBlocks } from './hardship-request'
 import { resumeSection } from './resume-section'
 import { describeUnhandled } from './describe-unhandled'
@@ -84,6 +85,8 @@ export type WeekSheetSection =
   | 'resumeCode'
   | 'handwriting'
   | 'applicationSummary'
+  | 'balanceReturnQuestions'
+  | 'bankingQuestions'
 export type ApplicationFact = 'cash' | 'card' | 'expectedPay'
 export type WeekSheetOptions = {
   /** The parts that print. */
@@ -94,6 +97,8 @@ export type WeekSheetOptions = {
   actionIds?: ActionId[]
   /** The chosen records whose notes print. */
   noteIds?: ActionId[]
+  /** The guide view and question, read only when a guide section is ticked. */
+  guide?: GuideInput
 }
 /** number is '' for a line that is not numbered. */
 export type ReturnLine = { number: string; label: string; value: string }
@@ -753,6 +758,12 @@ export function weekSheet(
     sections.push(actionSummariesSection(chosen, facts.plan, options.noteIds ?? [], footer.printDate, from))
   }
   if (wanted('applicationSummary')) sections.push(applicationSection(facts, options.applicationFacts))
+  if (wanted('balanceReturnQuestions') && options.guide !== undefined) {
+    sections.push(balanceQuestionsSection(options.guide.content, options.guide.question, true))
+  }
+  if (wanted('bankingQuestions') && options.guide !== undefined) {
+    sections.push(bankQuestionsSection(options.guide.content, true))
+  }
   if (wanted('returnBlock')) sections.push(returnBlockSection(linesOf(facts, finalFooter.versions, from)))
   if (wanted('resumeCode')) {
     const resume = resumeSection(facts.values, session.fictional, wanted('returnBlock'))

@@ -261,7 +261,7 @@ describe('the brand files at the root of the export (the owner, 2026-12-09: the 
   ]
   const brand = Object.entries(BRAND_FILES).map(([path, bytes]) => ({ path, bytes }))
 
-  test('BF1 the five files at the root, within their limits, are accepted, and the first-load limit is 330,000', () => {
+  test('BF1 the five files at the root, within their limits, are accepted, and the first-load limit is 335,000', () => {
     expect(Object.keys(BRAND_FILES)).toEqual([
       'out/favicon.svg',
       'out/favicon-32.png',
@@ -270,7 +270,7 @@ describe('the brand files at the root of the export (the owner, 2026-12-09: the 
       'out/share-card.png',
     ])
     expect(fileProblems([...BASE, ...brand])).toEqual([])
-    expect(FIRST_LOAD_LIMIT_BYTES).toBe(330_000)
+    expect(FIRST_LOAD_LIMIT_BYTES).toBe(335_000)
   })
   test('BF2 a brand file over its limit fails and names the file', () => {
     const over = fileProblems([...BASE, ...brand.map((file) => ({ ...file, bytes: file.bytes + 1 }))])

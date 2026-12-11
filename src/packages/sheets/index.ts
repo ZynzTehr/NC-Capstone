@@ -1,6 +1,14 @@
 export * from './types'
 export { toCopyText, toPlainText } from './to-plain-text'
 export { blankWeekSheet } from './blank-week-sheet'
+export {
+  balanceQuestionsSection,
+  bankQuestionsSection,
+  cardGuideSheet,
+  printedQuestion,
+  type GuideInput,
+  type GuidePart,
+} from './card-guide'
 export { countyCardSheet } from './county-card'
 export { routeCardSheet } from './route-card'
 export { creditRouteSheet } from './credit-route'
