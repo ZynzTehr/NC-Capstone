@@ -79,8 +79,9 @@ describe('pen-host-checks (ticket 37, rows U1 to U12)', () => {
     ).toBeGreaterThan(0)
   })
 
-  test('U4 sensitivePathProblems passes 404 and flags 200 or sensitive content markers', () => {
+  test('U4 sensitivePathProblems passes 404 or 403 and flags 200 or sensitive content markers', () => {
     expect(sensitivePathProblems('/.env', res({ status: 404, body: 'not found' }))).toEqual([])
+    expect(sensitivePathProblems('/assets/a.js.map', res({ status: 403, body: '' }))).toEqual([])
     expect(sensitivePathProblems('/.env', res({ status: 200, body: 'empty' })).length).toBeGreaterThan(0)
     expect(
       sensitivePathProblems('/.git/config', res({ status: 404, body: '[core]\n  bare = false' })).length,

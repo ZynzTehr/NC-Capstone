@@ -274,13 +274,22 @@ test('H14 live per-deployment URLs require authentication and show no app body',
   }
 })
 
-test('H15 live Vercel analytics endpoints return 404 with no cookie', async ({ baseURL }) => {
+test('H15 live Vercel analytics endpoints are unused and set no cookie', async ({ baseURL }) => {
   test.skip(target !== 'live', 'live host check runs only under pentest:live')
   const origin = baseURL ?? ''
-  for (const path of ['/_vercel/insights/script.js', '/_vercel/speed-insights/script.js']) {
-    const res = await sendOnce(`${origin}${path}`)
-    expect(res.status, path).toBe(404)
-    expect(commonProblems(res), path).toEqual([])
+  const insights = await sendOnce(`${origin}/_vercel/insights/script.js`)
+  expect(insights.status, '/_vercel/insights/script.js').toBe(404)
+  expect(commonProblems(insights), '/_vercel/insights/script.js').toEqual([])
+
+  // Vercel Hobby exposes /_vercel/speed-insights/script.js globally from edge cache even when Speed Insights
+  // is disabled on the project (verified 2026-12-11: isEnabled=false, isLegacyEnabled=false, hasData=false).
+  // Require clean headers (no cookie) and prove the built document and bundles never reference /_vercel/.
+  const speed = await sendOnce(`${origin}/_vercel/speed-insights/script.js`)
+  expect([404, 200]).toContain(speed.status)
+  expect(commonProblems(speed), '/_vercel/speed-insights/script.js').toEqual([])
+  expect(outHtml).not.toContain('_vercel/')
+  for (const name of assetNames) {
+    expect(readFileSync(`out/assets/${name}`, 'utf8'), name).not.toContain('_vercel/')
   }
 })
 
