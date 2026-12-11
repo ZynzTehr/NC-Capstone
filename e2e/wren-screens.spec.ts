@@ -199,6 +199,41 @@ const STAGES: Stage[] = [
     targets: ['about-keep-off'],
     tab: false,
   },
+  {
+    screen: 'credit',
+    reach: async (page) => {
+      await z0(page)
+      await press(page, 'Check my credit and identity')
+      await expect(heading(page, 'Credit and identity')).toBeFocused()
+    },
+    chip: 'W67',
+    targets: [...EVERY, 'credit-questions'],
+    tab: false,
+  },
+  {
+    screen: 'credit-route',
+    reach: async (page) => {
+      await z0(page)
+      await press(page, 'Check my credit and identity')
+      await press(page, 'I want to see my credit report')
+      await page
+        .getByRole('complementary', { name: 'Your route' })
+        .getByRole('button', { name: 'The words a report uses' })
+        .click()
+      await expect(page.getByRole('heading', { level: 2, name: 'The words a report uses' })).toBeFocused()
+    },
+    chip: 'W61',
+    targets: [
+      ...EVERY,
+      'credit-word-bureau',
+      'credit-word-collection',
+      'credit-word-inquiry',
+      'credit-word-dispute',
+      'credit-word-freeze',
+      'credit-word-fraud-alert',
+    ],
+    tab: false,
+  },
 ]
 
 /** The id list of the ticket for a screen, to check each stage's targets against it. */
@@ -250,6 +285,8 @@ test.describe('every target of the rest of the screens is on the page once, with
         routes: ['tab-week-sheet'],
         food: ['tab-week-sheet'],
         about: [...EVERY, 'tab-week-sheet'],
+        credit: ['tab-week-sheet'],
+        'credit-route': ['tab-week-sheet'],
       }
       expect(owed.toSorted(), stage.screen).toEqual((absent[stage.screen] ?? []).toSorted())
       for (const id of stage.targets) {

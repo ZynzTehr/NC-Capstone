@@ -496,9 +496,52 @@
   .panel,
   .veil,
   .ring,
-  .spot {
+  .spot,
+  .helpMark {
     display: none !important;
   }
+}
+
+/* The "?" button beside a hard word (ticket 58, decision 14): a 44 by 44 pixel hit area with a drawn disc inside. */
+.helpMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  vertical-align: middle;
+}
+.helpDisc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+}
+.helpMark:hover .helpDisc {
+  background: var(--paper-2);
+}
+.helpDisc svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.helpDot {
+  fill: currentColor;
+  stroke: none;
 }
 
 /* The spotlight: a veil that takes the click, a ring round the target whose large soft shadow dims the rest of the page, and a
@@ -580,7 +623,8 @@
   .spot,
   .chip,
   .close,
-  .small {
+  .small,
+  .helpDisc {
     border-color: CanvasText;
   }
 }

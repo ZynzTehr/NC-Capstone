@@ -3,7 +3,6 @@ import { monthlyDates, monthlyFirstFits, monthlyNext } from './monthly'
 import { dayOf, planWindow } from './plan-window'
 import { carriedOn, pendingOccurrences } from './return-update'
 import { assertNever } from './assert-never'
-import { unbuilt } from './unbuilt'
 import type {
   Amount,
   Cents,
@@ -31,7 +30,15 @@ type Route =
   | { kind: 'either' }
   | { kind: 'unresolved'; why: Exclude<UnresolvedWhy, 'unassigned'> }
 /** `from` is the date a carried occurrence was due, set only when it was carried onto the count day. */
-type Occurrence = { costIndex: number; cost: DatedCost; date: LocalDate; amount: Amount; from?: LocalDate }
+type Occurrence = {
+  costIndex: number
+  cost: DatedCost
+  date: LocalDate
+  amount: Amount
+  from?: LocalDate
+  confirmedEndUnknown?: true
+  extra?: true
+}
 type Ledger = { state: 'live' | 'unavailable' | 'none'; cents: Cents; missing: Missing[] }
 
 function need(ok: boolean, what: string): void {
@@ -93,16 +100,21 @@ function checkPreconditions(input: ForecastInput): void {
       need(Number.isInteger(i.cents), 'an installment is not whole cents')
     }
   }
+  const seenTerms = new Set<CostId>()
   for (const t of input.confirmedTerms) {
+    need(
+      input.costs.some((c) => c.id === t.costId),
+      'a confirmed term names no cost',
+    )
+    need(!seenTerms.has(t.costId), 'two confirmed terms name one cost')
+    seenTerms.add(t.costId)
     needDate(t.from, 'a confirmed start date')
     if (t.through.kind === 'known') needDate(t.through.date, 'a confirmed end date')
     need(Number.isInteger(t.payment), 'a confirmed payment is not whole cents')
-  }
-}
-
-function checkUnbuilt(input: ForecastInput): void {
-  for (const t of input.confirmedTerms) {
-    if (t.through.kind !== 'known' || t.extras.length > 0) unbuilt('confirmed terms with an unknown end or extras')
+    for (const extra of t.extras) {
+      needAmount(extra.amount, 'an extra amount')
+      if (extra.on.kind === 'known') needDate(extra.on.date, 'an extra date')
+    }
   }
 }
 
@@ -146,6 +158,7 @@ export function orderKey(input: ForecastInput, m: Missing): number[] {
     costUnassigned: 2,
     methodUnresolved: 3,
     confirmedEndUnknown: 4,
+    extraMissing: 5,
     pastCostUnanswered: 6,
   }
   switch (m.reason) {
@@ -164,6 +177,7 @@ export function orderKey(input: ForecastInput, m: Missing): number[] {
     case 'costUnassigned':
     case 'methodUnresolved':
     case 'confirmedEndUnknown':
+    case 'extraMissing':
     case 'pastCostUnanswered':
       return [4, input.costs.findIndex((c) => c.id === m.costId), costRank[m.reason]]
     case 'feeMissing':
@@ -222,11 +236,20 @@ function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number,
     list = dates.map((date) => ({ costIndex, cost, date, amount: cost.amount }))
   }
   const terms = input.confirmedTerms.find((t) => t.costId === cost.id)
-  if (terms !== undefined && terms.through.kind === 'known') {
-    const through = terms.through.date
-    list = list.map((o) =>
-      o.date >= terms.from && o.date <= through ? { ...o, amount: { kind: 'known', cents: terms.payment } } : o,
-    )
+  if (terms !== undefined) {
+    const through = terms.through.kind === 'known' ? terms.through.date : null
+    list = list.map((o) => {
+      if (o.date < terms.from || (through !== null && o.date > through)) return o
+      return {
+        ...o,
+        amount: { kind: 'known', cents: terms.payment },
+        ...(through === null ? { confirmedEndUnknown: true as const } : {}),
+      }
+    })
+    for (const extra of terms.extras) {
+      if (extra.on.kind === 'known')
+        list.push({ costIndex, cost, date: extra.on.date, amount: extra.amount, extra: true })
+    }
   }
   return list
 }
@@ -281,7 +304,6 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   const card = snapshot.card
   const hasCard = card.amount.kind !== 'notApplicable'
   const cardUsable = hasCard && card.access === 'available'
-  checkUnbuilt(input)
 
   // Place every occurrence: dropped, owed later, or applied on its day.
   const applying = new Map<LocalDate, Occurrence[]>()
@@ -291,6 +313,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   const unscheduled: UnscheduledCost[] = []
   const unscheduledIndexes = new Set<number>()
   const unansweredIndexes = new Set<number>()
+  const unknownDateExtraIndexes = new Set<number>()
   const unanswered = new Set(
     pendingOccurrences(input.costs, input.effectiveInstallments, asOf, win.end).map((o) => o.costId),
   )
@@ -303,12 +326,15 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       unscheduled.push({ costId: cost.id, amount: cost.amount })
       unscheduledIndexes.add(costIndex)
     }
+    const terms = input.confirmedTerms.find((t) => t.costId === cost.id)
+    if (terms?.extras.some((e) => e.on.kind !== 'known') === true) unknownDateExtraIndexes.add(costIndex)
     const owed: OwedLater[] = []
     if (unanswered.has(cost.id)) unansweredIndexes.add(costIndex)
     for (const raw of occurrencesOf(input, cost, costIndex, through)) {
       if (cost.paid.includes(raw.date)) continue
       let o = raw
       if (raw.date < asOf) {
+        if (raw.extra === true) continue
         const carried = cost.schedule.kind !== 'daily' ? carriedOn(cost, raw.date, asOf) : null
         if (carried === null) continue
         o = { ...raw, date: carried, from: raw.date }
@@ -318,7 +344,8 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
         continue
       }
       hasApplying.add(costIndex)
-      if (cost.schedule.kind !== 'once' && o.from === undefined && o.date > win.end) lastPastPlan.set(costIndex, o.date)
+      if (cost.schedule.kind !== 'once' && o.extra !== true && o.from === undefined && o.date > win.end)
+        lastPastPlan.set(costIndex, o.date)
       applying.set(o.date, [...(applying.get(o.date) ?? []), o])
     }
     owedLater.push(...owed.toSorted((a, b) => a.on.localeCompare(b.on)))
@@ -388,11 +415,11 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
     return route
   }
 
-  /** Marks what a cost leaves out on its pocket and on combined: rule U6, U7, U8, U9, U10. */
+  /** Marks what a cost leaves out on its pocket and on combined: rule U6, U7, U8, U9, U10, H6, H7, H8. */
   const markLeftOut = (
     costIndex: number,
     cost: DatedCost,
-    reason: 'costAmountMissing' | 'costDateMissing' | 'pastCostUnanswered',
+    reason: 'costAmountMissing' | 'costDateMissing' | 'pastCostUnanswered' | 'confirmedEndUnknown' | 'extraMissing',
   ) => {
     const route = routeOfIndex(costIndex)
     const own: Missing = { reason, costId: cost.id }
@@ -413,6 +440,10 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
   for (const i of unansweredIndexes) {
     const cost = input.costs[i]
     if (cost !== undefined) markLeftOut(i, cost, 'pastCostUnanswered')
+  }
+  for (const i of unknownDateExtraIndexes) {
+    const cost = input.costs[i]
+    if (cost !== undefined) markLeftOut(i, cost, 'extraMissing')
   }
 
   // Rule W1: a withdrawal that would apply with no usable card is applied to no ledger.
@@ -463,9 +494,11 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
           ? { costId: o.cost.id, amount: o.amount }
           : { costId: o.cost.id, amount: o.amount, carriedFrom: o.from },
       )
+      if (o.confirmedEndUnknown === true) markLeftOut(o.costIndex, o.cost, 'confirmedEndUnknown')
       if (o.amount.kind !== 'known') {
-        markLeftOut(o.costIndex, o.cost, 'costAmountMissing')
-        addMissing(debit, { reason: 'costAmountMissing', costId: o.cost.id })
+        const reason = o.extra === true ? 'extraMissing' : 'costAmountMissing'
+        markLeftOut(o.costIndex, o.cost, reason)
+        addMissing(debit, { reason, costId: o.cost.id })
         continue
       }
       const cents = o.amount.cents
@@ -505,6 +538,7 @@ export function stepLedgers(input: ForecastInput, throughDay: number): LedgerRun
       hasApplying.has(i) ||
       unscheduledIndexes.has(i) ||
       unansweredIndexes.has(i) ||
+      unknownDateExtraIndexes.has(i) ||
       owedLater.some((o) => o.costId === cost.id)
     if (!listed) return
     const route = routeOfIndex(i)

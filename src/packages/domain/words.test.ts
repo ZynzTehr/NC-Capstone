@@ -5,19 +5,23 @@ import {
   danaDrafted20Session,
   danaExampleSession,
   danaOriginal,
+  reneeConfirmedSession,
+  reneeDraftedSession,
   reneeExampleSession,
   reneeOriginal,
 } from './fixtures'
+import { hardshipQuestionIds } from './hardship'
 import { howLong } from './how-long'
 import type { HowLong } from './how-long'
 import { toReturnValues } from './return-values'
-import type { ReturnAction, ReturnCost, ReturnTimingRequest } from './return-values'
+import type { ReturnAction, ReturnCost, ReturnHardship, ReturnTimingRequest } from './return-values'
 import {
   actionSubjectWords,
   assignedWords,
   costKindWords,
   describeAction,
   describeCost,
+  describeHardshipRequest,
   describeHowLong,
   describeInstallmentDates,
   describeInstallments,
@@ -25,6 +29,11 @@ import {
   describePaidInstallments,
   describePay,
   describeTimingRequest,
+  hardshipStatusMeanings,
+  hardshipStatusOrder,
+  hardshipStatusWords,
+  hardshipTag,
+  hardshipTopicWords,
   backOnTrackWords,
   incomeSourceWords,
   laterPaysLine,
@@ -990,5 +999,150 @@ describe('ticket 54: the words of more than one income', () => {
     expect(countedPayWords.panelNoteAfter('Thu Dec 10', 'the expected pay ($150 on Thu Dec 10)')).toBe(
       'Counting the expected pay ($150 on Thu Dec 10), from Thu Dec 10.',
     )
+  })
+})
+
+const confirmedBlock = (): ReturnHardship => {
+  const values = toReturnValues(reneeConfirmedSession)
+  if (values?.hardshipRequest === undefined) throw new Error('expected hardshipRequest')
+  return values.hardshipRequest
+}
+
+const draftedBlock = (): ReturnHardship => {
+  const values = toReturnValues(reneeDraftedSession)
+  if (values?.hardshipRequest === undefined) throw new Error('expected hardshipRequest')
+  return values.hardshipRequest
+}
+
+describe('hardship words (ticket 19, HW1 to HW8)', () => {
+  test('HW1 hardshipStatusOrder lists the eight statuses in order', () => {
+    expect(hardshipStatusOrder).toEqual([
+      'drafted',
+      'asked',
+      'pending',
+      'offered',
+      'accepted',
+      'confirmedEffective',
+      'refused',
+      'noAnswer',
+    ])
+  })
+
+  test('HW2 hardshipStatusWords and hardshipTag match the eight literals', () => {
+    expect(hardshipStatusWords).toEqual({
+      drafted: 'DRAFTED',
+      asked: 'ASKED',
+      pending: 'PENDING',
+      offered: 'OFFERED',
+      accepted: 'ACCEPTED',
+      confirmedEffective: 'CONFIRMED',
+      refused: 'REFUSED',
+      noAnswer: 'NO ANSWER',
+    })
+    expect(hardshipStatusOrder.map((status) => hardshipTag(status))).toEqual([
+      '[DRAFTED]',
+      '[ASKED]',
+      '[PENDING]',
+      '[OFFERED]',
+      '[ACCEPTED]',
+      '[CONFIRMED]',
+      '[REFUSED]',
+      '[NO ANSWER]',
+    ])
+  })
+
+  test('HW3 hardshipStatusMeanings match the eight literals', () => {
+    expect(hardshipStatusMeanings).toEqual({
+      drafted: 'I prepared the questions. Nothing has been sent.',
+      asked: 'I asked the issuer.',
+      pending: 'The issuer said it is considering my request.',
+      offered: 'The issuer named terms.',
+      accepted: 'I agreed to the terms the issuer offered.',
+      confirmedEffective: 'The issuer confirmed the payment and its dates.',
+      refused: 'The issuer said no.',
+      noAnswer: 'I have stopped waiting for an answer.',
+    })
+  })
+
+  test('HW4 hardshipTopicWords has the exact keys of hardshipQuestionIds', () => {
+    expect(Object.keys(hardshipTopicWords)).toEqual([...hardshipQuestionIds])
+    expect(hardshipTopicWords).toEqual({
+      dates: 'Dates',
+      requiredPayments: 'Required payments',
+      interest: 'Interest',
+      fees: 'Fees',
+      restrictions: 'Restrictions',
+      creditReporting: 'Credit reporting',
+      catchUp: 'Later catch-up terms',
+      confirmation: 'Confirmation',
+    })
+  })
+
+  test('HW5 describeHardshipRequest of reneeConfirmedSession', () => {
+    expect(describeHardshipRequest(confirmedBlock(), plan)).toBe(
+      'Status: [CONFIRMED]; Proposed payment: $15; Confirmed payment, and paid or not: $15 (not paid); Confirmed from day: Day 9, Wed Dec 9; Confirmed through day: Day 9, Wed Dec 9; Confirmed on: Day 2, Wed Dec 2; Reported fee or catch-up amount, and day: None; Questions still unanswered: None',
+    )
+  })
+
+  test('HW6 describeHardshipRequest of reneeDraftedSession across all eight statuses with no confirmed terms', () => {
+    const baseBlock = draftedBlock()
+    const expectedTags = [
+      '[DRAFTED]',
+      '[ASKED]',
+      '[PENDING]',
+      '[OFFERED]',
+      '[ACCEPTED]',
+      '[CONFIRMED]',
+      '[REFUSED]',
+      '[NO ANSWER]',
+    ]
+    hardshipStatusOrder.forEach((status, index) => {
+      const line = describeHardshipRequest({ ...baseBlock, status, confirmed: null }, plan)
+      expect(line).toBe(
+        `Status: ${expectedTags[index]}; Proposed payment: $15; Confirmed payment, and paid or not: None (not paid); Confirmed from day: None; Confirmed through day: None; Confirmed on: None; Reported fee or catch-up amount, and day: None; Questions still unanswered: None`,
+      )
+    })
+  })
+
+  test('HW7 unknown through/confirmedOn days, two extras and ordered unknownTerms', () => {
+    const baseBlock = confirmedBlock()
+    if (baseBlock.confirmed === null) throw new Error('expected confirmed')
+    const unknownThrough = describeHardshipRequest(
+      { ...baseBlock, confirmed: { ...baseBlock.confirmed, through: { kind: 'unknown' } } },
+      plan,
+    )
+    expect(unknownThrough).toContain("Confirmed through day: I don't know")
+
+    const unknownOn = describeHardshipRequest(
+      { ...baseBlock, confirmed: { ...baseBlock.confirmed, confirmedOn: { kind: 'unknown' } } },
+      plan,
+    )
+    expect(unknownOn).toContain("Confirmed on: I don't know")
+
+    const withExtras = describeHardshipRequest(
+      {
+        ...baseBlock,
+        extras: [
+          { amount: { kind: 'known', cents: 500 }, on: { kind: 'known', date: '2026-12-09' } },
+          { amount: { kind: 'unknown' }, on: { kind: 'unknown' } },
+        ],
+        unknownTerms: ['fees', 'dates'],
+      },
+      plan,
+    )
+    expect(withExtras).toContain(
+      "Reported fee or catch-up amount, and day: $5 on Day 9, Wed Dec 9; Reported fee or catch-up amount, and day: I don't know on I don't know; Questions still unanswered: Dates, Fees",
+    )
+  })
+
+  test('HW8 unknown proposed payment and paid true with no not-in-effect wording', () => {
+    const baseBlock = draftedBlock()
+    const line = describeHardshipRequest(
+      { ...baseBlock, proposed: { kind: 'unknown' }, paid: true, confirmed: null },
+      plan,
+    )
+    expect(line).toContain("Proposed payment: I don't know")
+    expect(line).toContain('Confirmed payment, and paid or not: None (paid)')
+    expect(line).not.toContain('not in effect')
   })
 })

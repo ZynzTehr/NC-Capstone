@@ -2,10 +2,12 @@
 import type {
   Amount,
   Cents,
+  ConfirmedHardship,
   DateValue,
   DatedCost,
   ExampleId,
   ForecastInput,
+  HardshipStatus,
   IncomeExpectation,
   Installment,
   LocalDate,
@@ -320,6 +322,36 @@ export const danaDay7MidSession: Session = {
   ...danaAgreed37Session,
   snapshot: day7Snapshot(3600),
   costs: [{ ...food, paid: ['2026-12-07'] }, bus, { ...contact, paid: ['2026-12-01'] }, contributionPaid],
+}
+
+// Renee hardship request sessions (ticket 18): built as literal data on reneeExampleSession.
+const withHardshipRequest = (status: HardshipStatus, confirmed: ConfirmedHardship | null): Session => ({
+  ...reneeExampleSession,
+  hardshipRequest: { costId: 'c2', proposed: known(1500), unknownTerms: [], reportedExtras: [], confirmed, status },
+})
+const reneeConfirmedTerms: ConfirmedHardship = {
+  confirmedOn: on('2026-12-02'),
+  from: '2026-12-09',
+  through: on('2026-12-09'),
+  payment: 1500,
+}
+
+export const reneeDraftedSession: Session = withHardshipRequest('drafted', null)
+export const reneeConfirmedSession: Session = withHardshipRequest('confirmedEffective', reneeConfirmedTerms)
+export const reneeConfirmedFromDay15Session: Session = withHardshipRequest('confirmedEffective', {
+  confirmedOn: on('2026-12-02'),
+  from: '2026-12-15',
+  through: on('2026-12-21'),
+  payment: 1500,
+})
+export const reneeReturnDay9EndSession: Session = {
+  ...reneeConfirmedSession,
+  dayOneLocked: true,
+  snapshot: { asOf: '2026-12-09', time: null, cash: known(4500), card: noCard },
+  costs: [
+    { ...essentials, paid: ['2026-12-09'] },
+    { ...minimum, paid: ['2026-12-09'] },
+  ],
 }
 
 // ----- The made-up cast for demonstrations (scratch build). Day 1 is Tue 2026-12-01, as for Dana and Renee. -----

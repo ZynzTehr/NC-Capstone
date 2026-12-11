@@ -546,7 +546,9 @@ test.describe('at 360 pixels wide', () => {
     })
     const expected = [
       'Usable total $178 · 4 costsShow, Show assets so far',
+      'What does Day 1 mean?',
       'Day 1: the day I counted this money',
+      'What does plan end mean?',
       'When does this plan end?',
       "I'm not sure. Show me how long my money will last",
       'Amount in dollars',
@@ -554,6 +556,7 @@ test.describe('at 360 pixels wide', () => {
       'Amount in dollars',
       "I don't know",
       'No card',
+      'What does card access mean?',
       'Available',
       'Amount in dollars',
       "I don't know",
@@ -588,6 +591,7 @@ test.describe('at 360 pixels wide', () => {
       "I don't know",
       'One day',
       'Day',
+      'What does can be paid by mean?',
       'Cash only',
       'Household payment I choose to make',
       'Close this cost',
@@ -598,7 +602,7 @@ test.describe('at 360 pixels wide', () => {
     ]
     const dates = new Set(['Day 1: the day I counted this money', 'When does this plan end?', 'Date I expect it'])
     const seen: string[] = []
-    for (let presses = 0; presses < 70 && seen.at(-1) !== 'About and limits'; presses += 1) {
+    for (let presses = 0; presses < 80 && seen.at(-1) !== 'About and limits'; presses += 1) {
       await page.keyboard.press(key)
       const here = await stop()
       expect(here.ring, `ring on ${here.name}`).toBeGreaterThan(0)

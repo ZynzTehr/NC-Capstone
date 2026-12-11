@@ -13,7 +13,9 @@ import {
   danaReturnDay7EndPaidMarks,
   danaReturnDay7Mid,
   danaAgreed37Delay21,
+  reneeConfirmedSession,
   reneeReturnDay9End,
+  reneeReturnDay9EndSession,
 } from './fixtures'
 import { forecast } from './forecast'
 import { formatMoney } from './format-money'
@@ -228,9 +230,24 @@ describe('return-update', () => {
       expect(late.days.find((d) => d.day === 21)?.combined).toEqual({ kind: 'complete', cents: -10700 })
     })
 
-    it.todo(
-      'E5 reneeConfirmedSession to reneeReturnDay9EndSession through updateFromToday (blocked by the deferred tickets 18 and 19: the hardship request and its fixtures do not exist)',
-    )
+    it('E5 reneeConfirmedSession to reneeReturnDay9EndSession through updateFromToday', () => {
+      const updated = ok(
+        reneeConfirmedSession,
+        {
+          type: 'updateFromToday',
+          asOf: '2026-12-09',
+          snapshot: { time: null, cash: known(4500), card: { amount: { kind: 'notApplicable' }, access: null } },
+          withdrawals: [],
+          past: [],
+        },
+        { type: 'markPaid', costId: 'c1', on: '2026-12-09' },
+        { type: 'markPaid', costId: 'c2', on: '2026-12-09' },
+      )
+      expect(forecastOf(updated)).toEqual(forecastOf(reneeReturnDay9EndSession))
+      expect(forecastOf(updated).days).toEqual(forecast(reneeReturnDay9End).days)
+      expect(forecastOf(updated).endBalance).toEqual({ kind: 'complete', cents: -500 })
+      expect(forecastOf(updated).firstShortDay).toEqual({ day: 14, date: '2026-12-14', cents: -500 })
+    })
 
     it('E6 an update on the day of the first count counts the $50 once', () => {
       const first = ok(
@@ -696,13 +713,28 @@ describe('return-update', () => {
       expect(cost(owed, 'c4').stillOwed).toEqual([{ date: '2026-12-05', on: '2026-12-07' }])
       const c = cost(owed, 'c4')
       if (c.schedule.kind !== 'once') throw new Error('not once')
+      expect(
+        rejected(owed, {
+          type: 'editCost',
+          id: 'c4',
+          cost: {
+            label: 'Family gift',
+            amount: c.amount,
+            schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-06' } },
+            permitted: c.permitted,
+            assigned: c.assigned,
+            kind: c.kind,
+            issuer: c.issuer,
+          },
+        }),
+      ).toEqual({ kind: 'costHasHardshipRequest' })
       const edited = ok(owed, {
         type: 'editCost',
         id: 'c4',
         cost: {
           label: 'Family gift',
           amount: c.amount,
-          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-06' } },
+          schedule: c.schedule,
           permitted: c.permitted,
           assigned: c.assigned,
           kind: c.kind,
@@ -712,9 +744,19 @@ describe('return-update', () => {
       expect(cost(edited, 'c4').stillOwed).toEqual([{ date: '2026-12-05', on: '2026-12-07' }])
     })
 
-    it.todo(
-      'P11 reneeConfirmedSession drop on the card minimum (blocked by the deferred tickets 18 and 19: the hardship fixture does not exist)',
-    )
+    it('P11 reneeConfirmedSession cannot drop the card minimum at a later count', () => {
+      const upd10: Command = {
+        type: 'updateFromToday',
+        asOf: '2026-12-10',
+        snapshot: { time: null, cash: known(3500), card: { amount: { kind: 'notApplicable' }, access: null } },
+        withdrawals: [],
+        past: [{ costId: 'c2', date: '2026-12-09', answer: { kind: 'drop' } }],
+      }
+      expect(rejected(reneeConfirmedSession, upd10)).toEqual({ kind: 'dropNotAllowed' })
+      expect(updateQuestions(reneeConfirmedSession, '2026-12-10').past).toEqual([
+        { costId: 'c2', date: '2026-12-09', amount: known(4000), dropAllowed: false },
+      ])
+    })
 
     it('P12 two answers for one occurrence', () => {
       expect(rejected(DANA, UPD7([AC4(PAID), AC4(OWED_NOW)]))).toEqual({ kind: 'answerRepeated' })
@@ -1081,9 +1123,47 @@ describe('return-update', () => {
       expect(rejected(session, answer('c4', '2026-12-05', PAID))).toEqual({ kind: 'notPastOccurrence' })
     })
 
-    it.todo(
-      'N1 commands 20 to 23 (addHardshipRequest to removeHardshipRequest) are not sent: the hardship commands belong to the deferred ticket 18',
-    )
+    it('N1 commands 20 to 23 (hardship commands) never change the snapshot or usable total', () => {
+      const withCard = okResult(DANA, {
+        type: 'addCost',
+        cost: {
+          label: 'Card minimum',
+          amount: known(4000),
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-09' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        },
+      })
+      const costId = withCard.createdId!
+      const confirmed = {
+        confirmedOn: { kind: 'known', date: '2026-12-02' } as const,
+        from: '2026-12-09',
+        through: { kind: 'known', date: '2026-12-09' } as const,
+        payment: 1500,
+      }
+      const list: Command[] = [
+        {
+          type: 'addHardshipRequest',
+          costId,
+          terms: { proposed: known(1500), unknownTerms: [], reportedExtras: [], confirmed: null },
+        },
+        {
+          type: 'editHardshipRequest',
+          terms: { proposed: known(1500), unknownTerms: ['fees'], reportedExtras: [], confirmed },
+        },
+        { type: 'setHardshipStatus', status: 'confirmedEffective' },
+        { type: 'removeHardshipRequest' },
+      ]
+      let session = withCard.session
+      for (const command of list) {
+        session = okResult(session, command).session
+        expect(session.snapshot?.cash).toEqual(DANA.snapshot?.cash)
+        expect(session.snapshot?.card).toEqual(DANA.snapshot?.card)
+        expect(forecastOf(session).usableTotal).toEqual({ kind: 'complete', cents: 17800 })
+      }
+    })
   })
 
   describe('the questions a screen asks (rows A)', () => {
@@ -1224,8 +1304,25 @@ describe('return-update', () => {
       expect(() => forecast(badEntry({ date: '2026-02-30', on: '2026-12-07' }))).toThrow(/^forecast: /)
     })
 
-    it.todo(
-      'F6 ticket 18 rows F3 and F4 (a reported hardship extra is never flagged) (blocked by the deferred ticket 18: extras are not built)',
-    )
+    it('F6 ticket 18 rows F3 and F4 (a reported hardship extra is never flagged as an unanswered past cost)', () => {
+      const withPastExtra = ok(reneeReturnDay9EndSession, {
+        type: 'editHardshipRequest',
+        terms: {
+          proposed: known(1500),
+          unknownTerms: [],
+          reportedExtras: [{ amount: known(500), on: { kind: 'known', date: '2026-12-08' } }],
+          confirmed: {
+            confirmedOn: { kind: 'known', date: '2026-12-02' },
+            from: '2026-12-09',
+            through: { kind: 'known', date: '2026-12-09' },
+            payment: 1500,
+          },
+        },
+      })
+      expect(updateQuestions(withPastExtra, '2026-12-09').past).toEqual([])
+      const res = forecastOf(withPastExtra)
+      expect(allComplete(res)).toBe(true)
+      expect(res.endBalance).toEqual({ kind: 'complete', cents: -500 })
+    })
   })
 })

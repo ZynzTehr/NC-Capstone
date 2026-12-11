@@ -9,6 +9,10 @@ import {
   danaAsked37Session,
   danaExampleSession,
   emptySession,
+  hardshipQuestionIds,
+  reneeConfirmedSession,
+  reneeDraftedSession,
+  reneeExampleSession,
   type Command,
   type Session,
 } from '../../../packages/domain'
@@ -300,5 +304,232 @@ describe('the printed credit route (ticket 57, stage 4)', () => {
   })
   test('the preview of a credit route has no way back of its own, and no label to check', () => {
     expect(wayBack(credit('credit-report'))).toBeNull()
+  })
+})
+
+describe('the hardship request sheet and week sheet versions, rows H7 to H11 of ticket 19', () => {
+  const hardship: SheetSubject = { kind: 'hardshipRequest', ref: null }
+  const mem = (session: Session): Memory => ({ subject: { ...emptySubject, sheet: hardship }, session })
+
+  test('H7 buildSheet with hardshipWording places the wording lines in the request section', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const sheet = buildSheet(hardship, reneeDraftedSession, false, {
+      ...noHeld,
+      hardshipWording: { text: 'First line\nSecond line', reasonId: 'incomeLower' },
+    })
+    expect(sheet.kind).toBe('hardshipRequest')
+    const requestSection = sheet.sections.find((section) => section.id === 'request')
+    const paragraphs = (requestSection?.blocks ?? []).flatMap((block) =>
+      block.kind === 'paragraph' ? [block.text] : [],
+    )
+    expect(paragraphs).toContain('First line')
+    expect(paragraphs).toContain('Second line')
+    expect(paragraphs).toContain('Reason I may give: My income is lower than it was.')
+  })
+
+  test('H8 a session with no hardship request cannot show or build the sheet', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(sheetCanShow(mem(reneeExampleSession))).toBe(false)
+    expect(() => buildSheet(hardship, reneeExampleSession)).toThrow('this sheet cannot be built')
+  })
+
+  test('H9 copyCanShow is false for a hardship request sheet', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    expect(sheetCanShow(mem(reneeDraftedSession))).toBe(true)
+    expect(copyCanShow(mem(reneeDraftedSession))).toBe(false)
+  })
+
+  test('H10 weekSheet footer versions list hardship-request only when requests is ticked and a request exists', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const withRequests = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['balances', 'requests', 'returnBlock'], applicationFacts: [] },
+      },
+      reneeConfirmedSession,
+    )
+    expect(withRequests.footer.versions).toEqual([{ id: 'hardship-request', version: 1 }])
+
+    const withoutRequests = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['balances', 'returnBlock'], applicationFacts: [] },
+      },
+      reneeConfirmedSession,
+    )
+    expect(withoutRequests.footer.versions).toEqual([])
+  })
+
+  test('H11 a request sheet with a plan and balances has a branches section (filled true), and one without has none', () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    const withPlan = buildSheet(hardship, reneeDraftedSession)
+    expect(withPlan.sections.some((section) => section.id === 'branches')).toBe(true)
+
+    const noPlanSession = run(
+      emptySession,
+      {
+        type: 'addCost',
+        cost: {
+          label: 'Credit card minimum',
+          amount: { kind: 'known', cents: 4000 },
+          schedule: { kind: 'once', on: { kind: 'known', date: '2026-12-09' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        },
+      },
+      {
+        type: 'addHardshipRequest',
+        costId: 'c1',
+        terms: {
+          proposed: { kind: 'notEntered' },
+          unknownTerms: [...hardshipQuestionIds],
+          reportedExtras: [],
+          confirmed: null,
+        },
+      },
+    )
+    const withoutPlan = buildSheet(hardship, noPlanSession)
+    expect(withoutPlan.sections.some((section) => section.id === 'branches')).toBe(false)
+  })
+})
+
+const guideSubject = (ref: string | null): SheetSubject => ({ kind: 'cardGuide', ref })
+
+describe('the release-card and banking guide sheets, rows Q6 to Q9 and Q8b of ticket 20', () => {
+  test('Q6 sheetCanShow is true for balance and bank, false for null and other', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    expect(sheetCanShow(memoryFor(guideSubject('balance')))).toBe(true)
+    expect(sheetCanShow(memoryFor(guideSubject('bank')))).toBe(true)
+    expect(sheetCanShow(memoryFor(guideSubject(null)))).toBe(false)
+    expect(sheetCanShow(memoryFor(guideSubject('other')))).toBe(false)
+  })
+
+  test('Q7 copyCanShow is false for both guide parts', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    expect(copyCanShow(memoryFor(guideSubject('balance')))).toBe(false)
+    expect(copyCanShow(memoryFor(guideSubject('bank')))).toBe(false)
+  })
+
+  test('Q8 weekSheet with guide boxes uses held question, defaults when absent, and sets footer version', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const weekWithGuide: SheetSubject = {
+      kind: 'weekSheet',
+      ref: null,
+      options: {
+        sections: ['balances', 'balanceReturnQuestions', 'bankingQuestions', 'returnBlock'],
+        applicationFacts: [],
+      },
+    }
+    const withHeld = buildSheet(weekWithGuide, danaExampleSession, false, { ...noHeld, guideQuestion: 'Hello' })
+    expect(JSON.stringify(withHeld.sections)).toContain('Hello')
+    expect(withHeld.footer.versions).toEqual([{ id: 'card-guide', version: 1 }])
+
+    const withDefault = buildSheet(weekWithGuide, danaExampleSession, false, noHeld)
+    expect(JSON.stringify(withDefault.sections)).toContain(
+      'How can I get my entire remaining balance without issuer fees?',
+    )
+    expect(withDefault.footer.versions).toEqual([{ id: 'card-guide', version: 1 }])
+
+    const withoutGuide = buildSheet(
+      { kind: 'weekSheet', ref: null, options: { sections: ['balances', 'returnBlock'], applicationFacts: [] } },
+      danaExampleSession,
+    )
+    expect(withoutGuide.footer.versions).toEqual([])
+  })
+
+  test('Q8b weekSheet versions order hardship-request before card-guide, and timing-request adds no version', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const both = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['requests', 'balanceReturnQuestions'], applicationFacts: [] },
+      },
+      reneeDraftedSession,
+      false,
+      noHeld,
+    )
+    expect(both.footer.versions).toEqual([
+      { id: 'hardship-request', version: 1 },
+      { id: 'card-guide', version: 1 },
+    ])
+
+    const requestOnly = buildSheet(
+      { kind: 'weekSheet', ref: null, options: { sections: ['requests'], applicationFacts: [] } },
+      reneeDraftedSession,
+      false,
+      noHeld,
+    )
+    expect(requestOnly.footer.versions).toEqual([{ id: 'hardship-request', version: 1 }])
+
+    const timingAndGuide = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: { sections: ['requests', 'balanceReturnQuestions'], applicationFacts: [] },
+      },
+      danaAsked37Session,
+      false,
+      noHeld,
+    )
+    expect(timingAndGuide.footer.versions).toEqual([{ id: 'card-guide', version: 1 }])
+  })
+
+  test('Q9 copy true for a week sheet with guide sections holds only returnBlock', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const sheet = buildSheet(
+      {
+        kind: 'weekSheet',
+        ref: null,
+        options: {
+          sections: ['balances', 'balanceReturnQuestions', 'bankingQuestions', 'returnBlock'],
+          applicationFacts: [],
+        },
+      },
+      danaExampleSession,
+      true,
+      { ...noHeld, guideQuestion: 'Hello' },
+    )
+    expect(sheet.sections.map((sec) => sec.id)).toEqual(['plan', 'returnBlock'])
+  })
+})
+
+describe('the static assistance worksheet, rows S1 to S3 of ticket 21', () => {
+  test('S1 buildSheet builds the same assistanceWorksheet model regardless of ref or copy flag', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const fromNull = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
+    expect(fromNull.kind).toBe('assistanceWorksheet')
+    for (const ref of ['ca-san-mateo', 'california', 'somewhere-else'] as const) {
+      expect(buildSheet({ kind: 'assistanceWorksheet', ref }, emptySession), ref).toEqual(fromNull)
+    }
+    expect(buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession, true)).toEqual(fromNull)
+  })
+
+  test('S2 sheetCanShow is true on current and stale dates and copyCanShow is false on both', () => {
+    const worksheetSubject: SheetSubject = { kind: 'assistanceWorksheet', ref: null }
+    for (const day of ['2026-12-02', '2026-12-26']) {
+      vi.setSystemTime(new Date(`${day}T12:00:00`))
+      expect(sheetCanShow(memoryFor(worksheetSubject)), day).toBe(true)
+      expect(copyCanShow(memoryFor(worksheetSubject)), day).toBe(false)
+    }
+  })
+
+  test('S3 buildSheet on a stale date prepends the stale warning and updates only printDate', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const current = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
+    vi.setSystemTime(new Date('2026-12-26T12:00:00'))
+    const stale = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
+
+    expect(stale.sections[0]?.blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: expect.stringContaining('This worksheet was last checked on November 25 2026.'),
+    })
+    expect(stale.sections[0]?.blocks.slice(1)).toEqual(current.sections[0]?.blocks)
+    expect(stale.sections.slice(1)).toEqual(current.sections.slice(1))
+    expect(stale.footer).toEqual({ ...current.footer, printDate: '2026-12-26' })
   })
 })

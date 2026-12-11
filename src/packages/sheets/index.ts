@@ -1,8 +1,17 @@
 export * from './types'
 export { toCopyText, toPlainText } from './to-plain-text'
 export { blankWeekSheet } from './blank-week-sheet'
+export {
+  balanceQuestionsSection,
+  bankQuestionsSection,
+  cardGuideSheet,
+  printedQuestion,
+  type GuideInput,
+  type GuidePart,
+} from './card-guide'
 export { countyCardSheet } from './county-card'
 export { routeCardSheet } from './route-card'
+export { assistanceWorksheetSheet } from './assistance-worksheet'
 export { creditRouteSheet } from './credit-route'
 export { foodChecklistSheet } from './food-checklist'
 export { describeUnhandled } from './describe-unhandled'
@@ -29,7 +38,23 @@ export {
 } from './resume-section'
 export { defaultRequestWording, timingRequestSheet } from './timing-request-sheet'
 export {
+  allAnswered,
+  amountNotEntered,
+  branchHeadings,
+  hardshipBranchRows,
+  hardshipPayNote,
+  hardshipRequestSheet,
+  hardshipSummaryBlocks,
+  noPlanYet,
+  notInEffect,
+  originalStays,
+  requestSheetTitle,
+  type BranchRow,
+  type HardshipWording,
+} from './hardship-request'
+export {
   checkLine,
+  figuresOf,
   hasRequest,
   requestBranches,
   returnLines,

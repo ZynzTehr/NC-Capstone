@@ -15,9 +15,12 @@ import type {
   CardAccess,
   Cents,
   Command,
+  ConfirmedHardship,
   CostKind,
   DailyLast,
   DatedCost,
+  HardshipQuestionId,
+  HardshipStatus,
   IncomeExpectation,
   Installment,
   IssuerRelation,
@@ -25,6 +28,7 @@ import type {
   Monthly,
   PermittedMethod,
   Rejection,
+  ReportedExtra,
   ReportedFact,
   ResponseKind,
   Schedule,
@@ -70,6 +74,20 @@ export type ReturnTimingRequest = {
   inEffect: ReturnInstallment[]
 }
 
+/** The hardship request, on the line of its cost. Paper has no way to say "not entered", so a proposed amount or an
+ *  extra's amount of kind notEntered is written as unknown. */
+export type ReturnHardship = {
+  /** The line of the COST the request names. Not the number the block prints; `returnLineNumbers(values).hardship` gives that. */
+  line: number
+  status: HardshipStatus
+  proposed: Amount
+  confirmed: ConfirmedHardship | null
+  /** True when the cost's one date is marked paid. False when the cost has no date. */
+  paid: boolean
+  extras: ReportedExtra[]
+  unknownTerms: HardshipQuestionId[]
+}
+
 /** One chosen action record on the return block. `line` is this entry's own printed number. It is not a cost line.
  *  It has no id and no note. */
 export type ReturnAction = {
@@ -104,6 +122,7 @@ export type ReturnValues = {
   moreIncome?: IncomeExpectation[]
   costs: ReturnCost[] // lines 9 and on, numbered from 9
   timingRequests?: ReturnTimingRequest[] // absent when the session has no request
+  hardshipRequest?: ReturnHardship // absent when the session has no request
   /** One line for each account that exists, checking first, after the cost and request lines and before the action
    *  summaries. Absent when the session has no bank account, so every other line number is as it was. */
   bank?: BankFunds
@@ -128,7 +147,7 @@ function copy<T>(value: T): T {
 
 /** True when a request names the cost, so its line stays on paper even when its date is marked paid. */
 function keepsLine(session: Session, costId: string): boolean {
-  return findTimingRequest(session, costId) !== undefined
+  return findTimingRequest(session, costId) !== undefined || session.hardshipRequest?.costId === costId
 }
 
 type CommonLine = Omit<ReturnCost, 'line' | 'schedule' | 'stillOwed'>
@@ -285,6 +304,23 @@ export function toReturnValues(session: Session, chosen: ChosenParts = {}): Retu
     })
   }
   timingRequests.sort((a, b) => a.line - b.line)
+  let hardshipRequest: ReturnHardship | undefined
+  if (session.hardshipRequest !== null) {
+    const req = session.hardshipRequest
+    const cost = session.costs.find((c) => c.id === req.costId)
+    const line = lineOfCost.get(req.costId)
+    if (cost !== undefined && cost.schedule.kind === 'once' && line !== undefined) {
+      hardshipRequest = {
+        line,
+        status: req.status,
+        proposed: onPaper(req.proposed),
+        confirmed: copy(req.confirmed),
+        paid: cost.schedule.on.kind === 'known' && cost.paid.includes(cost.schedule.on.date),
+        extras: req.reportedExtras.map((extra) => ({ amount: onPaper(extra.amount), on: copy(extra.on) })),
+        unknownTerms: [...req.unknownTerms],
+      }
+    }
+  }
   const values: ReturnValues = {
     planStart: plan.start,
     planLength: plan.lengthDays,
@@ -298,6 +334,7 @@ export function toReturnValues(session: Session, chosen: ChosenParts = {}): Retu
     ...(session.moreIncome === undefined ? {} : { moreIncome: copy(session.moreIncome) }),
     costs: copy(costs),
     ...(timingRequests.length > 0 ? { timingRequests: copy(timingRequests) } : {}),
+    ...(hardshipRequest === undefined ? {} : { hardshipRequest: copy(hardshipRequest) }),
     ...(snapshot.bank === undefined ? {} : { bank: copy(snapshot.bank) }),
   }
   const picked = session.actionRecords.filter((record) => (chosen.actionIds ?? []).includes(record.id))
@@ -306,7 +343,7 @@ export function toReturnValues(session: Session, chosen: ChosenParts = {}): Retu
   return { ...values, actionSummaries: picked.map((record, index) => actionEntry(record, first + index)) }
 }
 
-export type ReturnLineNumbers = { timing: number[]; bank: number[]; next: number }
+export type ReturnLineNumbers = { timing: number[]; hardship: number | null; bank: number[]; next: number }
 
 /** The accounts that print, in the order of their lines. */
 export function bankLinesOf(bank: BankFunds | undefined): ('checking' | 'savings')[] {
@@ -314,13 +351,51 @@ export function bankLinesOf(bank: BankFunds | undefined): ('checking' | 'savings
 }
 
 /** The numbers the return block prints after the cost lines. `timing[i]` is the number of `values.timingRequests[i]`.
- *  `bank[i]` is the number of the i-th account of `bankLinesOf(values.bank)`. `next` is the first number no line uses yet. */
-export function returnLineNumbers(values: Pick<ReturnValues, 'costs' | 'timingRequests' | 'bank'>): ReturnLineNumbers {
+ *  `hardship` is the number of `values.hardshipRequest`, or null. `bank[i]` is the number of the i-th account of
+ *  `bankLinesOf(values.bank)`. `next` is the first number no line uses yet. */
+export function returnLineNumbers(
+  values: Pick<ReturnValues, 'costs' | 'timingRequests' | 'hardshipRequest' | 'bank'>,
+): ReturnLineNumbers {
   const first = FIRST_COST_LINE + values.costs.length
   const timing = (values.timingRequests ?? []).map((_, index) => first + index)
   const afterTiming = first + timing.length
-  const bank = bankLinesOf(values.bank).map((_, index) => afterTiming + index)
-  return { timing, bank, next: afterTiming + bank.length }
+  const hardship = values.hardshipRequest === undefined ? null : afterTiming
+  const afterHardship = afterTiming + (hardship === null ? 0 : 1)
+  const bank = bankLinesOf(values.bank).map((_, index) => afterHardship + index)
+  return { timing, hardship, bank, next: afterHardship + bank.length }
+}
+
+/** Sends the card bill hardship block. Returns the first rejection, or null when rebuilt. */
+function sendHardshipBlock(
+  block: ReturnHardship,
+  costId: string,
+  send: (command: Command) => ApplyResult,
+  stored: () => Session,
+): Rejection | null {
+  const added = send({
+    type: 'addHardshipRequest',
+    costId,
+    terms: {
+      proposed: copy(block.proposed),
+      unknownTerms: [...block.unknownTerms],
+      reportedExtras: copy(block.extras),
+      confirmed: copy(block.confirmed),
+    },
+  })
+  if (!added.ok) return added.rejection
+  if (block.status !== 'drafted') {
+    const set = send({ type: 'setHardshipStatus', status: block.status })
+    if (!set.ok) return set.rejection
+  }
+  if (block.paid) {
+    const cost = stored().costs.find((c) => c.id === costId)
+    if (cost === undefined || cost.schedule.kind !== 'once' || cost.schedule.on.kind !== 'known') {
+      return { kind: 'notAnOccurrence' }
+    }
+    const marked = send({ type: 'markPaid', costId, on: cost.schedule.on.date })
+    if (!marked.ok) return marked.rejection
+  }
+  return null
 }
 
 /** Sends one request block. Returns the first rejection, or null when the block was rebuilt. */
@@ -472,6 +547,18 @@ export function replayReturnValues(values: ReturnValues): ReturnReplay {
     }
     const rejection = sendTimingBlock(block, costId, send, () => session)
     if (rejection !== null) errors.push({ line: block.line, rejection })
+  }
+  if (values.hardshipRequest !== undefined) {
+    const block = values.hardshipRequest
+    if (!rejectedLines.has(block.line)) {
+      const costId = idOfLine.get(block.line)
+      if (costId === undefined) {
+        errors.push({ line: block.line, rejection: { kind: 'unknownCost' } })
+      } else {
+        const rejection = sendHardshipBlock(block, costId, send, () => session)
+        if (rejection !== null) errors.push({ line: block.line, rejection })
+      }
+    }
   }
   for (const cost of values.costs.toSorted((a, b) => a.line - b.line)) {
     if (!countPlaced || rejectedLines.has(cost.line)) continue

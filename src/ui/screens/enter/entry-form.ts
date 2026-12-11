@@ -109,11 +109,15 @@ export type EntryDraft = {
 }
 
 /** The kinds of request that lock a cost. A later ticket adds its own kind here. */
-export type CostLockKind = 'timing'
+export type CostLockKind = 'timing' | 'hardship'
 
 /** The costs that cannot change their amount, day or kind, each with the kind of lock. A cost is a key exactly when it has a request. */
 export function lockedByRequest(session: Session): ReadonlyMap<CostId, CostLockKind> {
-  return new Map(session.timingRequests.map((request): [CostId, CostLockKind] => [request.costId, 'timing']))
+  const locked = new Map<CostId, CostLockKind>(
+    session.timingRequests.map((request): [CostId, CostLockKind] => [request.costId, 'timing']),
+  )
+  if (session.hardshipRequest !== null) locked.set(session.hardshipRequest.costId, 'hardship')
+  return locked
 }
 
 export type FieldKey = string
@@ -1009,9 +1013,26 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
       if (origin.part !== 'plan') return at(firstField(origin), MESSAGE_GENERIC)
       // apply checks the early cost before it checks that a stored plan is in use. A stored plan with a cost
       // dated before the new Day 1 is also a plan in use, so the message for Day 1 in use is the true one.
-      return session.plan === null
-        ? at('start', 'A cost is dated before this Day 1. Change that cost first.')
-        : at('start', MESSAGE_START_IN_USE)
+      if (session.plan === null) {
+        const hardshipCost =
+          session.hardshipRequest === null
+            ? undefined
+            : session.costs.find((cost) => cost.id === session.hardshipRequest?.costId)
+        if (
+          hardshipCost !== undefined &&
+          command.type === 'setPlan' &&
+          hardshipCost.schedule.kind === 'once' &&
+          hardshipCost.schedule.on.kind === 'known' &&
+          hardshipCost.schedule.on.date < command.start
+        ) {
+          return at(
+            'start',
+            'The card bill is dated before this Day 1. Open Ask about my card bill and remove the request, or choose an earlier Day 1.',
+          )
+        }
+        return at('start', 'A cost is dated before this Day 1. Change that cost first.')
+      }
+      return at('start', MESSAGE_START_IN_USE)
     case 'dayOneLocked':
       return at('start', 'The plan dates are fixed because a sheet was printed with them.')
     case 'withdrawalAfterPlanEnd':
@@ -1029,6 +1050,11 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
       return at(
         origin.part === 'cost' ? `c:${origin.key}:label` : firstField(origin),
         timingRejectionWords.costHasRequest,
+      )
+    case 'costHasHardshipRequest':
+      return at(
+        origin.part === 'cost' ? `c:${origin.key}:label` : firstField(origin),
+        'This bill has a card bill request. Its amount, date, kind and who it is from cannot change here. Open Ask about my card bill and remove the request first.',
       )
     case 'labelEmpty':
       return at(firstField(origin), 'Write what this cost is.')

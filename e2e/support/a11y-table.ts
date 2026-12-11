@@ -51,10 +51,12 @@ export const WREN_SCREENS = [
   'routes',
   'food',
   'about',
+  'credit',
+  'credit-route',
 ] as const
 export const WREN_STATES = ['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'] as const
 
-const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p', 'q'] as const
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'n', 'p', 'q'] as const
 const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   a: 'The screen has no field or action that can fail.',
   b: 'The screen shows no money figure.',
@@ -66,7 +68,6 @@ const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   h: 'No control opens this state in a browser. It is proved at the package level.',
   j: 'This page has one state, its outside link.',
   k: 'With no work held, the error screen is the state error.',
-  m: 'Its ticket is deferred: the screen or the export it needs is not built.',
   n: 'The screen opens only when the session is empty, so it has no fictional state.',
   p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
   q: 'This static page has one state and holds nothing a person can change.',
@@ -78,28 +79,24 @@ export type Cell = 'v' | keyof typeof REASON_TEXT
 export type State = (typeof STATES)[number]
 
 // The rows are read as ten letters, in the order of STATES.
-//
-// Deferred, not built: tickets 18, 19, 20, 21 and 29 are deferred (spec, Revised Plan, 2026-12-03, "The cut to Dec 10").
-// The screens `card-bill`, `card-guide` and `bank` are in the shell's closed list and have no component, and the cells
-// `routes/withdrawn` and `sheet/withdrawn` need the second export of ticket 29. Each of those cells carries the letter
-// `m`. A cell goes back to `v` when the ticket that builds it lands.
+// Every screen and the withdrawn second export (ticket 29) are built; no deferred cells remain.
 const ROWS: Record<string, string> = {
   start: 'v v b c a v d d e f',
   enter: 'v v v v v v d d v f',
   picture: 'v v v v a v v h e v',
   request: 'v v v c v v v h e f',
-  'card-bill': 'm m m c m m m m e m',
-  routes: 'v v b c a v d m e f',
+  'card-bill': 'v v v c v v v v e v',
+  routes: 'v v b c a v d v e f',
   // Ticket 61, stage 3a, D2: the ZIP error moves focus to the ZIP box, so food/error is a state of its own, visited by audit-defects.spec.ts.
   food: 'v v b c v v v h e v',
   record: 'v v v c v v d h e f',
   'week-sheet': 'g v v v v v d d v f',
-  sheet: 'v v v p a v v m v f',
+  sheet: 'v v v p a v v h v f',
   copy: 'v v v c a v d d e f',
   update: 'g v v c v v d d e f',
   continue: 'v v v c v v d d e f',
-  'card-guide': 'm m b c a m m m e m',
-  bank: 'm m b c a m m h e m',
+  'card-guide': 'v v b c a v v v e v',
+  bank: 'v v b c a v v h e v',
   clear: 'v v b c a v d d e f',
   about: 'v v b c a v d d e f',
   examples: 'v v b c a v d d e f',

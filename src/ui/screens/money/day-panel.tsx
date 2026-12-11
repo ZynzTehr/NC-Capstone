@@ -75,7 +75,7 @@ function HowLongView(props: {
         )}
       </section>
       <Legend id={HOW_LONG_LEGEND_ID} lines={picture.howLongLegend} />
-      {asksForDay ? <p className={styles.ask}>{CHOOSE_A_DAY}</p> : null}
+      {asksForDay ? <p className={`${styles.ask} screen-only`}>{CHOOSE_A_DAY}</p> : null}
     </>
   )
 }

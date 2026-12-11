@@ -47,7 +47,6 @@ describe('the table, rows T1 and T2', () => {
       h: 'No control opens this state in a browser. It is proved at the package level.',
       j: 'This page has one state, its outside link.',
       k: 'With no work held, the error screen is the state error.',
-      m: 'Its ticket is deferred: the screen or the export it needs is not built.',
       n: 'The screen opens only when the session is empty, so it has no fictional state.',
       p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
       q: 'This static page has one state and holds nothing a person can change.',
@@ -73,11 +72,11 @@ describe('parseVisited and coverageProblems, rows U1 to U6', () => {
       'cell week-sheet/empty was checked and is marked cannot occur: The screen opens only when the session holds a plan and a count, so it has no empty state.',
     ])
   })
-  test('a deferred cell is reported with its reason when it is checked, and is not asked for when it is not', () => {
+  test('a package-only withdrawn cell is reported with its reason when checked, and not asked for when omitted', () => {
     expect(coverageProblems(everyVisited())).toEqual([])
-    const visited = everyVisited().add('card-bill/empty')
+    const visited = everyVisited().add('food/withdrawn')
     expect(coverageProblems(visited)).toEqual([
-      'cell card-bill/empty was checked and is marked cannot occur: Its ticket is deferred: the screen or the export it needs is not built.',
+      'cell food/withdrawn was checked and is marked cannot occur: No control opens this state in a browser. It is proved at the package level.',
     ])
   })
   test('U5 a label that names no cell is a problem', () => {
@@ -114,6 +113,8 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
       'routes',
       'food',
       'about',
+      'credit',
+      'credit-route',
     ])
     expect(WREN_STATES).toEqual(['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'])
     expect(wrenCoverageProblems(every())).toEqual([])
@@ -122,10 +123,10 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
   test('AX11 a state left unchecked and a label on a screen that has none are problems', () => {
     const visited = every()
     visited.delete('picture/wren-spotlight')
-    visited.add('credit/wren-panel')
+    visited.add('landing/wren-panel')
     expect(wrenCoverageProblems(visited)).toEqual([
       'cell picture/wren-spotlight is a Wren state and was not checked',
-      'label credit/wren-panel is not a Wren cell',
+      'label landing/wren-panel is not a Wren cell',
     ])
   })
 })

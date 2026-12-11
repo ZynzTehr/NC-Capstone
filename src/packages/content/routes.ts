@@ -3,8 +3,24 @@ import { isStale, longDate } from './dates.ts'
 import { headOf, tierHeading } from './head.ts'
 import { linkOf, sourceIndexOf } from './links.ts'
 import { register } from './register.ts'
-import { staleEntryWarning, staleMaintainedWarning, withdrawnNotice } from './strings.ts'
-import type { Channel, ChannelView, ContentDate, Register, RouteChoice, RouteRecord, RouteView } from './types.ts'
+import {
+  checkedLine,
+  staleEntryWarning,
+  staleMaintainedWarning,
+  staleWorksheetWarning,
+  withdrawnNotice,
+} from './strings.ts'
+import type {
+  Channel,
+  ChannelView,
+  ContentDate,
+  Register,
+  RouteChoice,
+  RouteRecord,
+  RouteView,
+  WorksheetRecord,
+  WorksheetView,
+} from './types.ts'
 
 function routeRecords(from: Register): RouteRecord[] {
   return from.filter((record): record is RouteRecord => record.kind === 'route')
@@ -79,5 +95,27 @@ export function route(id: string, today: ContentDate, from: Register = register)
     channels,
     foodNow,
     sourceIndex: index,
+  }
+}
+
+/** The blank assistance worksheet, or null when missing or withdrawn. A stale worksheet keeps all its sections and adds the warning. */
+export function assistanceWorksheet(today: ContentDate, from: Register = register): WorksheetView | null {
+  const record = from.find(
+    (candidate): candidate is WorksheetRecord =>
+      candidate.kind === 'worksheet' && candidate.id === 'assistance-worksheet',
+  )
+  if (record === undefined || record.withdrawn) return null
+  const date = longDate(record.checked)
+  return {
+    head: {
+      id: record.id,
+      version: record.version,
+      title: record.title,
+      checked: record.checked,
+      checkedLine: checkedLine.replaceAll('{date}', date),
+    },
+    warning: isStale(record.checked, today) ? staleWorksheetWarning.replaceAll('{date}', date) : null,
+    sections: record.sections,
+    sourceIndex: sourceIndexOf(record),
   }
 }

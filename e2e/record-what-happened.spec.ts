@@ -719,7 +719,7 @@ test('Y5 Dana with no record has the earlier boxes and the code box, a Record wh
   await loadDana(page)
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(boxes(page).getByRole('checkbox')).toHaveCount(7)
+  await expect(boxes(page).getByRole('checkbox')).toHaveCount(9)
   await expect(boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()

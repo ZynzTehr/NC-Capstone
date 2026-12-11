@@ -102,4 +102,25 @@ describe('the Wren holder', () => {
     holder.setOpen(false)
     expect(heard).toBe(2)
   })
+  test('stage D askWord delivers one word request with its focus callback to onWord listeners until removed', () => {
+    const holder = createWrenHolder()
+    holder.enter('enter')
+    const seen: string[] = []
+    let focused = 0
+    const stop = holder.onWord((request) => {
+      seen.push(request.entryId)
+      request.returnFocus?.()
+    })
+    holder.askWord('W13', () => {
+      focused += 1
+    })
+    expect(seen).toEqual(['W13'])
+    expect(focused).toBe(1)
+    stop()
+    holder.askWord('W18', () => {
+      focused += 1
+    })
+    expect(seen).toEqual(['W13'])
+    expect(focused).toBe(1)
+  })
 })

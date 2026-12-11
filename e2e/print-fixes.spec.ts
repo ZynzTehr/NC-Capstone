@@ -98,6 +98,57 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
     for (const words of ['Next step', 'See the official ways to apply for food assistance.']) {
       expect(text, words).not.toContain(squash(words))
     }
+    // Screen-only day prompt and collapsed costs disclosure stay off paper too (review-12).
+    for (const words of ['Choose a day on the calendar to see its money and costs.', 'Total costs']) {
+      expect(text, words).not.toContain(squash(words))
+    }
+  })
+
+  test('PF1d Plan ends prints in black ink with no filled background and stays inside the cell border (review-12)', async ({
+    page,
+    browserName,
+    a11y,
+  }) => {
+    a11y.notApplicable('PF1d is about paper')
+    test.skip(browserName !== 'chromium', 'only Chromium reads the same computed styles as the PDF')
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await loadExample(page, "Load Dana's example")
+    await page.emulateMedia({ media: 'print' })
+    const style = await page.evaluate(() => {
+      const bar = document.querySelector('table[data-month-grid] [class*="endBar"]')
+      if (bar === null) return null
+      const computed = getComputedStyle(bar)
+      return {
+        text: (bar.textContent ?? '').trim(),
+        color: computed.color,
+        background: computed.backgroundColor,
+        position: computed.position,
+      }
+    })
+    expect(style).toEqual({
+      text: 'Plan ends',
+      color: 'rgb(0, 0, 0)',
+      background: 'rgba(0, 0, 0, 0)',
+      position: 'static',
+    })
+  })
+
+  test('PF1e Dana: Expected pay keeps its heading and all bullets of an entry on one page (review-12)', async ({
+    page,
+    browserName,
+    a11y,
+  }) => {
+    a11y.notApplicable('PF1e is about paper')
+    test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
+    await loadExample(page, "Load Dana's example")
+    const pages = pdfPageTexts(await letterPdf(page)).map(squash)
+    expect(pages.length, 'pages').toBeLessThanOrEqual(3)
+    const payPage = pages.find((text) => text.includes(squash('Expected pay')))
+    expect(payPage, 'page with Expected pay heading').toBeDefined()
+    expect(payPage ?? '', 'Expected on stays with heading').toContain(squash('Expected on: Tue Dec 15, 2026'))
+    expect(payPage ?? '', 'In the figures stays with heading').toContain(
+      squash('In the figures: not counted, the amount is not known'),
+    )
   })
 })
 

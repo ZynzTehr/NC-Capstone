@@ -53,10 +53,11 @@ describe('the matcher', () => {
     const guarded = `${'x'.repeat(MAX_QUESTION)} owe`
     expect(answerFor(guarded, 'enter')).toEqual({ kind: 'none' })
   })
-  test('MT10 each entry own chip, typed on each of its screens, is that entry with a score of at least 3', () => {
+  test('MT10 each entry own chip, typed on each of its screens, is that entry with a score of at least 3 (W66 uses SITE_LABELS for Fraud alert)', () => {
     const problems: string[] = []
     for (const entry of ENTRIES) {
-      const screens: WrenScreen[] = entry.screens === 'any' ? ['credit'] : [...entry.screens]
+      if (entry.id === 'W66') continue
+      const screens: WrenScreen[] = entry.screens === 'any' ? ['bank'] : [...entry.screens]
       for (const screen of screens) {
         const found = answerFor(entry.chip, screen)
         if (found.kind !== 'entry' || found.id !== entry.id || found.score < 3) {
@@ -65,6 +66,8 @@ describe('the matcher', () => {
       }
     }
     expect(problems).toEqual([])
+    expect(entryOf('where do i start', 'start')).toBe('W04')
+    expect(entryOf('where do i start', 'credit')).toBe('W67')
   })
   test('MT11 each Asked as phrase, typed alone on a screen of its entry, gets an entry that scores at least as high', () => {
     for (const entry of ENTRIES) {
@@ -248,11 +251,15 @@ describe('the guard', () => {
     expect(answerFor('payments i owe now', 'guided')).toEqual({ kind: 'refusal', id: 'OO1' })
     expect(answerFor('payments i owe', 'start')).toEqual({ kind: 'refusal', id: 'OO1' })
   })
-  test('OG11 the labels of Continue are mapped to W50, and the same words elsewhere are refused', () => {
+  test('OG11 the labels of Continue are mapped to W50, Fraud alert on credit screens to W66, and the same words elsewhere are refused', () => {
     expect(entryOf('costs i still owe', 'continue')).toBe('W50')
     expect(entryOf('still owed day', 'continue')).toBe('W50')
     expect(entryOf('Costs my sheet says are still owed', 'continue')).toBe('W50')
     expect(answerFor('costs i still owe', 'start')).toEqual({ kind: 'refusal', id: 'OO1' })
+    expect(entryOf('fraud alert', 'credit')).toBe('W66')
+    expect(entryOf('Fraud alert', 'credit-route')).toBe('W66')
+    expect(answerFor('fraud alert', 'start')).toEqual({ kind: 'refusal', id: 'OO3' })
+    expect(answerFor('fraud alert today', 'credit-route')).toEqual({ kind: 'refusal', id: 'OO3' })
   })
   test('every mapped label points at an entry that exists and is a label the guard would otherwise refuse', () => {
     for (const site of SITE_LABELS) {

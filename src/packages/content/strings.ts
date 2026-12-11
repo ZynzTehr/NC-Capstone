@@ -66,3 +66,31 @@ export const anotherCountyButton = 'Not your county? Choose another'
 export const statusOne = 'Showing the ways to apply for {name}.'
 export const statusSeveral = 'That ZIP code is in more than one county. Choose your county.'
 export const statusUnknown = 'That ZIP code is not in the California list.'
+
+// The card bill hardship request (ticket 19). Shared between screens and sheets.
+export const notReliefHeading = 'An offer is not effective relief'
+export const notReliefLines: string[] = [
+  'An offer, or my agreeing to one, changes nothing in my money picture.',
+  'My money picture changes only when I report that the issuer confirmed the payment and its dates.',
+  'Until then, the original minimum stays in the picture.',
+]
+export const debtOwedNote =
+  'The lower minimum changes this payment only. The remaining card debt is still owed. A lower minimum is not forgiveness. This site does not promise free relief, a credit score result, or permission to stop paying while a request is pending.'
+export const unknownTermsLine =
+  'Interest, fees and credit effects are not known. Ask the issuer to confirm later payments.'
+export const zeroBufferLine =
+  'Nothing is left over at the end of this plan. A cost I have not listed would leave me short.'
+export const staleHardshipWarning =
+  'These links and questions were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+export const withdrawnHardshipNotice =
+  'This request wording is closed to new use on this site. The official sources are listed below.'
+export const hardshipWordingMaxLength = 600
+export const hardshipWordingMaxLines = 12
+
+// The static assistance worksheet (ticket 21).
+export const staleWorksheetWarning =
+  'This worksheet was last checked on {date}. That is more than 30 days ago. Check the official sources below for anything that has changed.'
+export const worksheetOfferHeading = 'A worksheet to keep by hand'
+export const worksheetOfferLine =
+  'Keep track of what a notice asks for, the help you ask for and when to check again. It is blank, optional and not an official form. Nothing is typed.'
+export const printWorksheet = 'Print the blank assistance worksheet'

@@ -10,6 +10,7 @@ import {
   rentLine,
   shortHeading,
   type CalfreshLimitsView,
+  type OfficialLink,
 } from '../../../packages/content/index'
 import {
   foodComesFirst,
@@ -22,6 +23,7 @@ import {
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
+import { SourceIndex } from '../../parts/source-index'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
@@ -148,5 +150,29 @@ export function FoodHelpSection(): ReactElement | null {
       )}
       {hint.shortOn === null ? null : <ShortDayPart date={hint.shortOn} />}
     </section>
+  )
+}
+
+/** The official addresses for any outside links shown in Food help you can ask for (review-12). Absent when no outside
+ *  link is shown on this screen, and screen-only to match the section above it. */
+export function FoodHelpSources(): ReactElement | null {
+  const { hint, view } = useFoodHint()
+  if (hint === null) return null
+  const links: OfficialLink[] = []
+  const seen = new Set<string>()
+  const add = (link: OfficialLink): void => {
+    if (seen.has(link.id)) return
+    seen.add(link.id)
+    links.push(link)
+  }
+  if (hint.calfresh === 'stale' && view.kind === 'stale') {
+    for (const link of view.sources) add(link)
+  }
+  if (hint.shortOn !== null) add(foodFinderLink())
+  if (links.length === 0) return null
+  return (
+    <div className={`${styles.section} screen-only`}>
+      <SourceIndex links={links} />
+    </div>
   )
 }

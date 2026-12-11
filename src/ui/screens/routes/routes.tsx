@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { chooserIntro, releaseCardHeading, releaseCardLine, routes } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
 import surface from '../../parts/surface.module.css'
+import { WorksheetOffer } from '../../parts/worksheet-offer'
 import { growing, growInto } from '../../motion/grow-into'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
@@ -44,6 +45,7 @@ export function Routes(): ReactElement {
           </li>
         ))}
       </ul>
+      <WorksheetOffer />
       <h2>{releaseCardHeading}</h2>
       <p>{releaseCardLine}</p>
       <button type="button" className={controls.plain} onClick={() => navigate('start')}>

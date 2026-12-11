@@ -207,6 +207,76 @@ export type CreditReaderRecord = RecordMeta & {
   wordsNote: string
 }
 
+export type HardshipReason = { id: string; text: string }
+export type HardshipQuestion = { id: string; text: string }
+export type HardshipRecord = RecordMeta & {
+  kind: 'hardshipTemplate'
+  title: string
+  intro: string[]
+  /** Lines joined by one newline. The person can edit all of it. */
+  defaultWording: string
+  reasons: HardshipReason[]
+  /** One for each id of hardshipQuestionIds in the domain, in the same order. */
+  questions: HardshipQuestion[]
+  otherBill: { heading: string; intro: string; questions: string[] }
+  help: { notOriginalLine: string; notCurrentLine: string; heading: string; lines: string[] }
+  /** Link ids of this record. cardLink is the guidance shown on the request. helpLinks are shown for a bill that does not open it. */
+  cardLink: string
+  helpLinks: string[]
+}
+
+export type Provision = { heading: string; lines: string[] }
+
+export type CardGuideRecord = RecordMeta & {
+  kind: 'cardGuide'
+  /** The wording of the editable question when the person has not changed it. */
+  defaultQuestion: string
+  intro: string[]
+  /** What to ask. At least one. */
+  asks: string[]
+  askNotes: string[]
+  pending: string[]
+  bankIntro: string[]
+  bankTopics: string[]
+  bankNotes: string[]
+  /** Ids of cardExample records, in screen order. At most two, none repeated. */
+  exampleIds: string[]
+  /** Link ids from links, in screen order: the checklist, then the directory of accounts. */
+  bankLinks: string[]
+}
+
+export type CardExampleRecord = RecordMeta & {
+  kind: 'cardExample'
+  /** The name the source gives the program. */
+  programName: string
+  /** The issuer or provider the source names. */
+  issuer: string
+  scope: string
+  /** null when the source names none. */
+  agreementId: string | null
+  agreementVersion: string | null
+  agreementDate: ContentDate | null
+  /** The terms. Shown only when the example is current and not stale. */
+  provisions: Provision[]
+  /** Shown when the example is current, and when its status is not current guidance and it is not stale. */
+  questions: string[]
+}
+
+/** One authored part of the worksheet. A sheet block is made from it, one for one. A null table cell is a box to write in. */
+export type WorksheetPart =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'rows'; rows: { label: string; hint: string | null }[] }
+  | { kind: 'table'; caption: string; columns: string[]; rows: (string | null)[][] }
+  | { kind: 'writeIn'; label: string; lines: number }
+  | { kind: 'checklist'; items: string[] }
+export type WorksheetSection = { id: string; heading: string; parts: WorksheetPart[] }
+
+export type WorksheetRecord = RecordMeta & {
+  kind: 'worksheet'
+  title: string
+  sections: WorksheetSection[]
+}
+
 export type ContentRecord =
   | RouteRecord
   | CountyRecord
@@ -214,6 +284,10 @@ export type ContentRecord =
   | CalfreshLimitsRecord
   | CreditRouteRecord
   | CreditReaderRecord
+  | HardshipRecord
+  | CardGuideRecord
+  | CardExampleRecord
+  | WorksheetRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -311,6 +385,57 @@ export type TimingTemplateView =
   | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceNote: string }
 export type ReadyTimingTemplate = Extract<TimingTemplateView, { view: 'ready' }>
 
+export type HardshipView =
+  | {
+      view: 'ready'
+      head: TemplateHead
+      /** The stale warning, or null. A stale template keeps its text and adds the warning. */
+      warning: string | null
+      title: string
+      intro: string[]
+      defaultWording: string
+      reasons: HardshipReason[]
+      questions: HardshipQuestion[]
+      otherBill: HardshipRecord['otherBill']
+      help: HardshipRecord['help']
+      cardLink: OfficialLink
+      helpLinks: OfficialLink[]
+      sourceIndex: OfficialLink[]
+    }
+  | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceIndex: OfficialLink[] }
+
+export type GuideHead = { id: string; version: number; status: ReviewStatus; checked: ContentDate; checkedLine: string }
+export type ExampleRow = { label: string; value: string }
+export type ExampleHead = {
+  id: string
+  version: number
+  title: string
+  rows: ExampleRow[]
+  status: ReviewStatus
+  checked: ContentDate
+}
+export type ExampleView =
+  | { view: 'detail'; head: ExampleHead; provisions: Provision[]; questions: string[]; source: OfficialLink }
+  | { view: 'questionsOnly'; head: ExampleHead; notice: string; questions: string[]; source: OfficialLink }
+  | { view: 'staleFallback'; head: ExampleHead; warning: string; source: OfficialLink }
+export type BankView = { intro: string[]; topics: string[]; notes: string[]; links: OfficialLink[] }
+export type CardGuideView =
+  | {
+      view: 'guide'
+      head: GuideHead
+      warning: string | null
+      intro: string[]
+      defaultQuestion: string
+      asks: string[]
+      askNotes: string[]
+      examples: ExampleView[]
+      pending: string[]
+      bank: BankView
+      balanceSources: OfficialLink[]
+      sourceIndex: OfficialLink[]
+    }
+  | { view: 'withdrawn'; head: GuideHead; notice: string; sourceIndex: OfficialLink[] }
+
 // ----- credit views -----
 
 export type CreditChoice = { id: string; label: string; line: string; tag: string | null }
@@ -377,6 +502,16 @@ export type ZipLookup =
   | { kind: 'one'; zip: string; county: string }
   | { kind: 'several'; zip: string; counties: string[] }
 
+export type WorksheetHead = { id: string; version: number; title: string; checked: ContentDate; checkedLine: string }
+export type WorksheetView = {
+  head: WorksheetHead
+  /** null when current. The stale warning when 31 or more days have passed. The text is kept either way. */
+  warning: string | null
+  sections: WorksheetSection[]
+  /** The record's links, primary source first. */
+  sourceIndex: OfficialLink[]
+}
+
 // ----- checks -----
 
 export type Problem =
@@ -395,6 +530,11 @@ export type Problem =
   | { kind: 'badSideways'; id: string }
   | { kind: 'badValidThrough'; id: string }
   | { kind: 'badFigure'; id: string }
+  | { kind: 'exampleMissing'; id: string; exampleId: string }
+  | { kind: 'duplicateExample'; id: string; exampleId: string }
+  | { kind: 'tooManyExamples'; id: string }
+  | { kind: 'exampleStatus'; id: string }
+  | { kind: 'badAgreementDate'; id: string }
   | { kind: 'stale'; id: string; checked: ContentDate; daysOld: number } // checkContent only
   | { kind: 'checkedAfterToday'; id: string } // checkContent only
   | { kind: 'expired'; id: string; validThrough: ContentDate } // checkContent only

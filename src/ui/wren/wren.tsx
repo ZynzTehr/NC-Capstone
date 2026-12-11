@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -17,11 +18,14 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useMotionLevel } from '../motion/motion-provider'
+import { creditReader } from '../../packages/content/index'
 import { toReturnValues } from '../../packages/domain'
 import {
+  useCardBill,
   useContinueDraft,
   useEntryDraft,
   useGuidedDraft,
+  useGuideQuestion,
   useMemory,
   useRequestDraft,
   useUpdateDraft,
@@ -30,6 +34,7 @@ import {
 import { holdsWork } from '../screens/clear/clear-work'
 import { canContinue } from '../screens/continue/can-continue'
 import { useNavigate, useScreen } from '../shell/shell'
+import { todayLocal } from '../shell/today'
 import type { ScreenId } from '../shell/screen-ids'
 import { screens } from '../shell/screens'
 import { entryById, targetFor } from './answers'
@@ -82,7 +87,18 @@ function moodOf(reply: Reply): Mood {
 }
 
 function calloutOf(reply: Reply): string | null {
-  return reply.kind === 'entry' ? (entryById(reply.id)?.callout ?? null) : null
+  if (reply.kind === 'entry') return entryById(reply.id)?.callout ?? null
+  if (reply.kind === 'refusal' && reply.id === 'OO3') return entryById('W67')?.callout ?? null
+  return null
+}
+
+function arrivalTargetOf(reply: Reply, to: ScreenId): TargetId | null {
+  if (reply.kind === 'entry') {
+    const entry = entryById(reply.id)
+    return entry === undefined ? null : targetFor(entry, to)
+  }
+  if (reply.kind === 'refusal' && reply.id === 'OO3' && to === 'credit') return 'credit-questions'
+  return null
 }
 
 /** Wren drawn inside the About dialog (ticket 58, decision 16): its dock, panel, veil, ring and card are the dialog's own, so
@@ -101,9 +117,14 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const memory = useMemory()
   const entryDraft = useEntryDraft()
   const requestDraft = useRequestDraft()
+  const cardBill = useCardBill()
+  const guideQuestion = useGuideQuestion()
   const continueDraft = useContinueDraft()
   const updateDraft = useUpdateDraft()
   const guidedDraft = useGuidedDraft()
+  const today = todayLocal()
+  const readerView = creditReader(today)
+  const creditReady = readerView !== null && 'words' in readerView
   const { level } = useMotionLevel()
   const still = level === 'still'
   const [asking, setAsking] = useState<string | null>(null)
@@ -114,8 +135,10 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   // for it, and the button is drawn into that place from here, so it opens the same panel and gives it back its focus.
   const barButton = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  // What to focus once the next render has drawn it: the heading when the panel was opened, the dock when it was closed, or
-  // the "Show me" that was pressed when the spotlight ends.
+  // The "?" button that opened Wren, so closing returns focus to it (ticket 58, decision 14, row HM3).
+  const returnFocus = useRef<(() => void) | null>(null)
+  // What to focus once the next render has drawn it: the heading when the panel was opened, the dock (or "?" mark) when it
+  // was closed, or the "Show me" that was pressed when the spotlight ends.
   const focusNext = useRef<'heading' | 'dock' | number | null>(null)
   // Whether the last input was a key or a press: a close with the pointer gives the focus back without moving the page, so the place
   // Wren pointed at stays in view; a close with the keyboard brings the control into view, where the focus is seen (ticket 61, 3a, D3).
@@ -123,25 +146,34 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const frames = useRef<number[]>([])
 
-  const facts: Facts = {
-    present: (id) => findTarget(id, scope) !== null,
-    // The page behind About is inert and About stays open, so no screen can open from inside it.
-    canShow: (to) => inside === undefined && screens[to]?.canShow(memory) === true,
-    // What a hop would find on arriving: the guided start opens on the step the person left (step 1 when nothing is held), Clear
-    // draws its button only while work is held, Record draws its choice only once there is a return to choose records for, and Continue
-    // draws Scan a code only while it can take work.
-    arrives: (id) => {
-      if (!guidedTargetArrives(id, guidedDraft.read()?.step ?? 1)) return false
-      if (id === 'clear-button') {
-        const typing = requestDraft.holds() || continueDraft.holds() || updateDraft.holds() || guidedDraft.holds()
-        return holdsWork(memory.session, entryDraft.read(), typing)
-      }
-      if (id === 'record-choose') return toReturnValues(memory.session) !== null
-      // Continue draws Scan a code only when the session is empty or is the one Continue stored; otherwise it draws Clear my work first.
-      if (id === 'continue-scan') return canContinue(memory.session, continueDraft.read())
-      return true
-    },
-  }
+  const facts: Facts = useMemo(
+    () => ({
+      present: (id) => findTarget(id, scope) !== null,
+      // The page behind About is inert and About stays open, so no screen can open from inside it.
+      canShow: (to) => inside === undefined && screens[to]?.canShow(memory) === true,
+      // What a hop would find on arriving: the guided start opens on the step the person left (step 1 when nothing is held), Clear
+      // draws its button only while work is held, Record draws its choice only once there is a return to choose records for, and Continue
+      // draws Scan a code only while it can take work.
+      arrives: (id) => {
+        if (!guidedTargetArrives(id, guidedDraft.read()?.step ?? 1)) return false
+        if (id === 'clear-button') {
+          const typing =
+            requestDraft.holds() ||
+            cardBill.holds() ||
+            guideQuestion.holds() ||
+            continueDraft.holds() ||
+            updateDraft.holds() ||
+            guidedDraft.holds()
+          return holdsWork(memory.session, entryDraft.read(), typing)
+        }
+        if (id === 'record-choose') return toReturnValues(memory.session) !== null
+        // Continue draws Scan a code only when the session is empty or is the one Continue stored; otherwise it draws Clear my work first.
+        if (id === 'continue-scan') return canContinue(memory.session, continueDraft.read())
+        return true
+      },
+    }),
+    [scope, inside, memory, guidedDraft, requestDraft, cardBill, guideQuestion, continueDraft, updateDraft, entryDraft],
+  )
   const title = inside === undefined ? (screens[shellScreen]?.title ?? '') : inside.title
 
   const later = useCallback((work: () => void, ms: number): void => {
@@ -158,6 +190,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     cancelAll()
     setAsking(null)
     setMood(null)
+    returnFocus.current = null
     holder.setOpen(false)
   }, [cancelAll, holder])
   // A pointing mood stays while its button is there; any other shows for a moment and goes back to listening.
@@ -183,14 +216,13 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const arrive = useCallback(
     (hop: Hop): void => {
       const { reply } = hop.turn
-      if (reply.kind !== 'entry') return
-      const entry = entryById(reply.id)
-      const target = entry === undefined ? null : targetFor(entry, hop.to)
+      if (reply.kind === 'none') return
+      const target = arrivalTargetOf(reply, hop.to)
       let tries = 0
       const look = (): void => {
         if (target !== null && findTarget(target, scope) !== null) {
           holder.replace({ ...hop.turn, reply: { ...reply, point: { kind: 'here', target } } })
-          setSpot({ key: hop.turn.key, target, callout: entry?.callout ?? '' })
+          setSpot({ key: hop.turn.key, target, callout: calloutOf(reply) ?? '' })
           return
         }
         tries += 1
@@ -219,6 +251,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   }
   useLayoutEffect(() => {
     cancelAll()
+    returnFocus.current = null
     const arrived = holder.enter(screen)
     if (arrived !== null) arrive(arrived)
   }, [screen, holder, arrive, cancelAll])
@@ -226,6 +259,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   useLayoutEffect(() => {
     if (lastDrops.current === state.drops) return
     lastDrops.current = state.drops
+    returnFocus.current = null
     cancelAll()
   }, [state.drops, cancelAll])
   useEffect(() => cancelAll, [cancelAll])
@@ -238,9 +272,18 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     const next = focusNext.current
     if (next === null) return
     if (next === 'heading' && state.open && spot === null) heading.current?.focus()
-    else if (next === 'dock' && !state.open)
-      opener(dock.current, barButton.current)?.focus(byKey.current ? undefined : { preventScroll: true })
-    else if (typeof next === 'number' && state.open && spot === null) {
+    else if (next === 'dock' && !state.open) {
+      const back = returnFocus.current
+      returnFocus.current = null
+      if (back !== null) {
+        back()
+        if (document.activeElement === document.body || document.activeElement === null) {
+          opener(dock.current, barButton.current)?.focus(byKey.current ? undefined : { preventScroll: true })
+        }
+      } else {
+        opener(dock.current, barButton.current)?.focus(byKey.current ? undefined : { preventScroll: true })
+      }
+    } else if (typeof next === 'number' && state.open && spot === null) {
       const button = document.querySelector(`[data-show="${next}"]`)
       if (button instanceof HTMLElement) button.focus()
       else heading.current?.focus()
@@ -340,6 +383,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   }, [holder])
 
   const open = useCallback((): void => {
+    returnFocus.current = null
     focusNext.current = 'heading'
     holder.setOpen(true)
   }, [holder])
@@ -417,9 +461,29 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     focusNext.current = 'heading'
     answer(entry.chip, replyForChip(id, screen, facts), false)
   }
+  const onWord = (id: string): void => {
+    const entry = entryById(id)
+    if (entry === undefined) return
+    focusNext.current = 'heading'
+    answer(entry.chip, replyForChip(id, screen, facts), true)
+  }
+  // A "?" mark on the page calls holder.askWord synchronously inside its click handler (stage D, rows HM2, HM3, HM5).
+  // Opening Wren from a "?" mark focuses the panel heading, records that "?" for close focus, and adds the turn under Word.
+  useEffect(() => {
+    if (inside !== undefined) return undefined
+    return holder.onWord((req) => {
+      const entry = entryById(req.entryId)
+      if (entry === undefined) return
+      returnFocus.current = req.returnFocus ?? null
+      setSpot(null)
+      focusNext.current = 'heading'
+      holder.setOpen(true)
+      answer(entry.chip, replyForChip(entry.id, screen, facts), true)
+    })
+  }, [inside, holder, screen, facts, answer])
   const onShow = (turn: Turn): void => {
     const { reply } = turn
-    if (reply.kind !== 'entry' || reply.point?.kind !== 'here') return
+    if (reply.kind === 'none' || reply.point?.kind !== 'here') return
     // The page may have changed since the answer: the thing must still be there. When it is gone the button goes with it and the
     // answer stays, and focus moves to the panel's heading so it is not lost with the button.
     const target = reply.point.target
@@ -433,7 +497,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   }
   const onTake = (turn: Turn): void => {
     const { reply } = turn
-    if (reply.kind !== 'entry' || reply.point?.kind !== 'hop') return
+    if (reply.kind === 'none' || reply.point?.kind !== 'hop') return
     holder.setHop({ to: reply.point.to, turn })
     navigate(reply.point.to)
   }
@@ -480,6 +544,8 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
         <WrenPanel
           screen={screen}
           title={title}
+          today={today}
+          creditReady={creditReady}
           state={state}
           pose={pose}
           asking={asking}
@@ -489,6 +555,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
           onClose={close}
           onAsk={onAsk}
           onChip={onChip}
+          onWord={onWord}
           onShow={onShow}
           onTake={onTake}
         />

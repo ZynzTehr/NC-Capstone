@@ -514,7 +514,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   )
 })
 
-test('K1 the entry screen with one withdrawal has its 34 stops in order, each with a ring', async ({ page, a11y }) => {
+test('K1 the entry screen with one withdrawal has its 37 stops in order, each with a ring', async ({ page, a11y }) => {
   a11y.notApplicable('K1 walks the entry screen, which J2 and the sweeps check')
   await z6(page)
   await openEnter(page)
@@ -523,9 +523,12 @@ test('K1 the entry screen with one withdrawal has its 34 stops in order, each wi
   await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
   const stops = await walkStops(page)
   // Ticket 42 put the assets strip first on the screen, after the list of ticket 30 was written.
+  // Ticket 58 stage D placed the three visible "?" word marks beside Day 1, plan end and Card access.
   expect(stops.map((stop) => stop.name)).toEqual([
     'Assets so far: nothing counted yetShow, Show assets so far',
+    'What does Day 1 mean?',
     'Day 1: the day I counted this money',
+    'What does plan end mean?',
     'When does this plan end?',
     "I'm not sure. Show me how long my money will last",
     'Amount in dollars',
@@ -533,6 +536,7 @@ test('K1 the entry screen with one withdrawal has its 34 stops in order, each wi
     'Amount in dollars',
     "I don't know",
     'No card',
+    'What does card access mean?',
     'Available',
     'Amount in dollars',
     "I don't know",

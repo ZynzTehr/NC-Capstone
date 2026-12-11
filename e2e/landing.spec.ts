@@ -590,9 +590,8 @@ test.describe('the light version', () => {
     page.on('request', (request) => requests.push(request.url()))
     await open(page)
     await chooseOnLanding(page, 'Light')
-    // At Full the motion chunk is asked for as soon as the first act is on screen (stage B), so the requests that matter are
-    // the ones after Light is chosen. The Save-Data form of this row, with no chunk asked for at all, waits for ticket 62's
-    // stage 2, which reads that hint.
+    // At Full the motion chunk is asked for as soon as the first act is on screen (stage B), so the requests that matter here
+    // are the ones after Light is chosen. The Save-Data and slow-connection (3g) forms below prove zero requests from load.
     requests.length = 0
     await expect(page.locator('main[data-level="light"]')).toBeVisible()
     await page.waitForTimeout(500)
@@ -615,6 +614,39 @@ test.describe('the light version', () => {
     await skip(page).click()
     await expect(startHeading(page)).toBeFocused()
   })
+
+  for (const hint of [
+    { label: 'Save-Data on', device: { ...FAST_DEVICE, saveData: true } },
+    { label: 'slow connection (3g)', device: { ...FAST_DEVICE, effectiveType: '3g' } },
+  ] as const) {
+    test(`LB20 ${hint.label}: with Full chosen, the opening page stays light with no video, canvas, clip or motion chunk from load`, async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('LB4 runs the check on the light landing; this row reads the network hint and requests')
+      const requests: string[] = []
+      page.on('request', (request) => requests.push(request.url()))
+      await stubDevice(page, hint.device)
+      await page.goto('/')
+      await expect(skip(page)).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('data-motion', 'light')
+      await expect(page.locator('main[data-level="light"]')).toBeVisible()
+      await chooseOnLanding(page, 'Full')
+      await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
+      await expect(page.locator('main[data-level="light"]')).toBeVisible()
+      await page.waitForTimeout(500)
+      await expect(page.locator('video')).toHaveCount(0)
+      await expect(page.locator('canvas')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Stills only', exact: true })).toHaveCount(0)
+      await show(page, 2)
+      await show(page, 3)
+      await expect(act(page, 3)).toHaveAttribute('data-seen', '')
+      await expect(skip(page)).toHaveText(OPEN_LABEL)
+      expect(requests.filter((url) => /\.mp4|landing-motion/u.test(url))).toEqual([])
+      await skip(page).click()
+      await expect(startHeading(page)).toBeFocused()
+    })
+  }
 
   for (const [width, height] of [
     [1280, 800],

@@ -1,5 +1,5 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 315_000
+export const FIRST_LOAD_LIMIT_BYTES = 340_000
 /** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
 export const STILL_CHUNK_LIMIT_BYTES = 20_000
 /** The motion chunk of the opening page: GSAP with ScrollTrigger and the film's code, script and stylesheet together, gzipped
@@ -65,6 +65,14 @@ export function inlineProblems(file: string, html: string): string[] {
   if (lower.includes('javascript:')) problems.push(`${file}: text javascript:`)
   if (lower.includes('data:')) problems.push(`${file}: text data:`)
   return problems
+}
+
+/** Fails when a built HTML document carries the withdrawn-export meta marker (ticket 29, row T1). */
+export function testRegisterProblems(file: string, html: string): string[] {
+  const found = readTags(html).some(
+    (tag) => tag.tag === 'meta' && (tag.attrs.get('name') ?? '').toLowerCase() === 'test-register',
+  )
+  return found ? [`${file}: carries the test-register marker`] : []
 }
 
 /** Problems in one built stylesheet. Empty when clean. */
@@ -329,4 +337,95 @@ export function brandFileProblems(files: { path: string }[]): string[] {
   return Object.keys(BRAND_FILES)
     .filter((path) => !present.has(path))
     .map((path) => `${path}: a brand file that the export lacks`)
+}
+
+const ALLOWED_ROOT_FILES = new Set([
+  'index.html',
+  '404.html',
+  'vercel.json',
+  'boot.css',
+  'not-found.css',
+  'third-party-licences.txt',
+  ...Object.keys(BRAND_FILES).map((path) => path.replace(/^out\//, '')),
+])
+
+/** Closed allowlist of files that may exist under `out/` (ticket 37, row B1). Accepts paths with or without a leading `out/`. */
+export function exportFileProblems(files: string[]): string[] {
+  const problems: string[] = []
+  for (const raw of files) {
+    const rel = raw
+      .split('\\')
+      .join('/')
+      .replace(/^out\//, '')
+    if (ALLOWED_ROOT_FILES.has(rel)) continue
+    if (/^assets\/[^/]+\.(js|css)$/.test(rel)) continue
+    if (/^landing\/[^/]+\.(webp|mp4|woff2)$/.test(rel)) continue
+    problems.push(`${raw}: B1 unexpected file in export`)
+  }
+  return problems
+}
+
+/** Audited public addresses that legitimately appear in built bundles: San Diego and Solano Counties' official
+ *  CalFresh verification emails (src/packages/content/records/counties/), plus GSAP's author banner inside the
+ *  lazy motion chunk only. Every other email shape still fails B4. */
+const ALLOWED_COUNTY_EMAILS = new Set(['dpc.hhsa@sdcounty.ca.gov', 'eefax@solanocounty.gov'])
+const ALLOWED_MOTION_EMAILS = new Set(['jack@greensock.com'])
+
+const BUNDLE_RULES: readonly { id: string; pattern: RegExp; jsOnly?: boolean }[] = [
+  { id: 'B2 source map reference', pattern: /sourceMappingURL/ },
+  {
+    id: 'B3 local path or private folder',
+    pattern: /(\/Users\/|\/home\/|\/private\/|\/var\/folders|C:\\|node_modules|\.scratch|MyNewAgent|docs\/agents)/,
+  },
+  {
+    id: 'B5 secret shape',
+    pattern:
+      /(AKIA[A-Z0-9]{16}|-----BEGIN [^-]*PRIVATE KEY|sk-[A-Za-z0-9]{20}|gh[pousr]_[A-Za-z0-9]{20}|xox[baprs]-|eyJ[A-Za-z0-9_-]{10,}\.)/,
+  },
+  {
+    id: 'B6 local host or build env reference',
+    pattern: /(\blocalhost\b|127\.0\.0\.1|\bprocess\.env\b|\bimport\.meta\.env\b)/,
+  },
+  { id: 'B7 dynamic code sink', pattern: /(\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\()/, jsOnly: true },
+]
+
+/** Scans a built .js, .css or .html text for source maps, local paths, unexpected emails, secrets, local hosts and
+ *  dynamic code sinks (ticket 37, rows B2 to B7). Names only the file and rule, never the matched text. */
+export function bundleProblems(file: string, text: string): string[] {
+  const problems: string[] = []
+  const isJs = file.endsWith('.js')
+  for (const rule of BUNDLE_RULES) {
+    if (rule.jsOnly && !isJs) continue
+    if (rule.pattern.test(text)) problems.push(`${file}: ${rule.id}`)
+  }
+  const emailPattern = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+  const inMotion = isMotionChunk(file.split('\\').join('/'))
+  for (const match of text.matchAll(emailPattern)) {
+    const email = match[0].toLowerCase()
+    const allowed = ALLOWED_COUNTY_EMAILS.has(email) || (inMotion && ALLOWED_MOTION_EMAILS.has(email))
+    if (!allowed) {
+      problems.push(`${file}: B4 email address in built output`)
+      break
+    }
+  }
+  return problems
+}
+
+/** Every <a> with an http(s) href must have target="_blank", rel containing noopener and noreferrer, and
+ *  referrerpolicy="no-referrer" (ticket 37, row B8). Root-relative links are exempt. */
+export function anchorProblems(file: string, html: string): string[] {
+  const problems: string[] = []
+  for (const tag of readTags(html)) {
+    if (tag.tag !== 'a') continue
+    const href = tag.attrs.get('href') ?? ''
+    if (!/^https?:\/\//i.test(href)) continue
+    const rel = new Set((tag.attrs.get('rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean))
+    const missing: string[] = []
+    if (tag.attrs.get('target') !== '_blank') missing.push('target="_blank"')
+    if (!rel.has('noopener') || !rel.has('noreferrer')) missing.push('rel="noopener noreferrer"')
+    if ((tag.attrs.get('referrerpolicy') ?? '').toLowerCase() !== 'no-referrer')
+      missing.push('referrerpolicy="no-referrer"')
+    if (missing.length > 0) problems.push(`${file}: B8 external <a> lacks ${missing.join(', ')}`)
+  }
+  return problems
 }

@@ -134,6 +134,17 @@ const ADDRESSES_LIMITS = [
   'https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2026/I-40_26.pdf',
   'https://cdss.ca.gov/Portals/9/CalFreshOutreach/CalFreshEligibilityBasics_InteractiveSlideDeck.pdf',
 ]
+const ADDRESSES_HARDSHIP = [
+  'https://www.consumerfinance.gov/ask-cfpb/what-should-i-do-if-i-cant-pay-my-credit-card-bills-en-1697/',
+  'https://www.consumerfinance.gov/consumer-tools/debt-collection/',
+]
+const ADDRESSES_CARD_GUIDE = [
+  'https://juicefin.com/agreements/',
+  'https://files.consumerfinance.gov/f/documents/cfpb_your-money-your-goals_open-checking-savings_tool_2018-11.pdf',
+  'https://joinbankon.org/accounts/',
+  'https://juicefin.com/wp-content/uploads/2025/12/JPY8-11122025-002.pdf',
+  'https://releasepay.com/',
+]
 const CHOOSER_LINE_ONE = 'Open the USAGov state agency directory. Local steps are not reviewed here.'
 const CHOOSER_LINE_TWO = 'This choice is for places outside California.'
 
@@ -159,10 +170,19 @@ describe('the shipped register', () => {
       'timing-request',
       'calfresh-limits',
       ...CREDIT_IDS,
+      'hardship-request',
+      'card-guide',
+      'jpy8',
+      'release-pay',
+      'assistance-worksheet',
     ])
-    expect(ids).toHaveLength(68)
+    expect(ids).toHaveLength(73)
     for (const record of register) {
-      const entryOnly = record.id === 'somewhere-else' || record.id === 'timing-request'
+      const entryOnly =
+        record.id === 'somewhere-else' ||
+        record.id === 'timing-request' ||
+        record.id === 'hardship-request' ||
+        record.id === 'assistance-worksheet'
       expect(record.tier, record.id).toBe(entryOnly ? 'entryOnly' : 'maintainedGuide')
       expect(record.status, record.id).toBe(entryOnly ? 'directoryEntry' : 'currentGuidance')
     }
@@ -178,6 +198,11 @@ describe('the shipped register', () => {
       'ftc-report-identity-theft',
       'ftc-freezes-alerts',
       'cfpb-credit-report',
+      'cfpb-payment-difficulty',
+      'agreements',
+      'jpy8-agreement',
+      'release-pay-site',
+      'state-directory',
     ])
   })
 
@@ -196,8 +221,17 @@ describe('the shipped register', () => {
         ? record.links.map((link) => link.url)
         : [],
     )
-    expect(addresses.toSorted()).toEqual([ADDRESS_FOOD, ADDRESS_DIRECTORY, ...ADDRESSES_LIMITS].toSorted())
-    expect(new Set(addresses).size).toBe(4)
+    expect(addresses.toSorted()).toEqual(
+      [
+        ADDRESS_FOOD,
+        ADDRESS_DIRECTORY,
+        ...ADDRESSES_LIMITS,
+        ...ADDRESSES_HARDSHIP,
+        ...ADDRESSES_CARD_GUIDE,
+        ADDRESS_DIRECTORY,
+      ].toSorted(),
+    )
+    expect(new Set(addresses).size).toBe(11)
     expect(validateRegister(register)).toEqual([])
   })
 
@@ -240,7 +274,7 @@ describe('the shipped register', () => {
       '',
     )
     expect(texts.length).toBeGreaterThan(5)
-    for (const text of texts) expect(text).not.toMatch(/\d/)
+    for (const text of texts) expect(text.replaceAll(/jpy8/gi, ''), text).not.toMatch(/\d/)
   })
 
   test('RG6 no county repeats the phone, mail or fax value of another, except the state line', () => {

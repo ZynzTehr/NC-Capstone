@@ -287,6 +287,7 @@ export function Enter(): ReactElement {
   const end = plan === null ? null : planWindow(plan).end
   const cardUsable = draft.card.choice !== 'noCard' && draft.cardAccess === 'available'
   const savedInput = toForecastInput(session)
+  const locked = lockedByRequest(session)
   const savedDraft = toEntryDraft(session, todayLocal())
   const notCounted =
     session.plan === null || savedInput === null
@@ -475,6 +476,7 @@ export function Enter(): ReactElement {
                 id="start"
                 label="Day 1: the day I counted this money"
                 help="enter-day1"
+                helpMark={{ entryId: 'W13', term: 'Day 1' }}
                 value={draft.start}
                 onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays, session), 'start')}
                 error={errors.get('start')}
@@ -490,6 +492,7 @@ export function Enter(): ReactElement {
                 unsureError={errors.get('end-unsure')}
                 level
                 help={{ end: 'enter-plan-end', unsure: 'enter-plan-unsure' }}
+                helpMark={{ entryId: 'W18', term: 'plan end' }}
               />
               {plan === null || end === null ? null : (
                 <p className={styles.softLine}>{`Plan end: ${dayLabel(plan, end)}`}</p>
@@ -534,6 +537,7 @@ export function Enter(): ReactElement {
               id="cardAccess"
               legend="Card access"
               help="enter-card-access"
+              helpMark={{ entryId: 'W21', term: 'card access' }}
               hint="Can the card be used today?"
               options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
               value={draft.cardAccess}
@@ -603,8 +607,10 @@ export function Enter(): ReactElement {
             adding={adding}
             cardUsable={cardUsable}
             bankCounted={bankCounted(draft.bank)}
-            locked={lockedByRequest(session)}
-            onOpenRequest={(costId) => navigate('request', { costId })}
+            locked={locked}
+            onOpenRequest={(costId) =>
+              navigate(locked.get(costId) === 'hardship' ? 'card-bill' : 'request', { costId })
+            }
             look="stage"
           />
           {choosing ? (

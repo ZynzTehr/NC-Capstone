@@ -14,6 +14,7 @@ import {
   cardWords,
   chipHeadings,
   closeName,
+  creditWordUnavailable,
   didYouMean,
   dockWords,
   greeting,
@@ -22,6 +23,7 @@ import {
   markName,
   noAnswer,
   notice,
+  oo1DebtLine,
   panelHeading,
   refusals,
   showMe,
@@ -66,18 +68,33 @@ function rows(): Row[] {
     })
 }
 
+function creditRows(): { id: string; chip: string; answer: string; target: string }[] {
+  return text
+    .split('\n')
+    .filter((line) => /^\| W6[1-7] \|/.test(line))
+    .map((line) => {
+      const [id = '', chip = '', answer = '', target = ''] = line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim())
+      return { id, chip, answer, target }
+    })
+}
+
 /** The target ids a ticket cell names: each id before its screen in brackets. */
 const idsIn = (cell: string): string[] =>
   cell === 'none'
     ? []
     : [...cell.matchAll(/[a-z0-9]+(?:-[a-z0-9]+)+/g)].flatMap((hit) =>
-        hit[0] === 'week-sheet' || hit[0] === 'on-start' ? [] : [hit[0]],
+        hit[0] === 'week-sheet' || hit[0] === 'on-start' || hit[0] === 'credit-route' ? [] : [hit[0]],
       )
 
 describe('the answers are the ticket tables, word for word', () => {
-  test('AN2 the ticket holds W01 to W58 and W70 to W73 (its stage answers-2 table, in the Comments) and the code holds the same ids, in order', () => {
-    expect(rows().map((row) => row.id)).toEqual(ENTRIES.map((entry) => entry.id))
+  test('AN2 the ticket holds W01 to W58, W61 to W67 (stage F) and W70 to W73 (stage answers-2) and the code holds the same ids, in order', () => {
+    const ids = [...rows().map((row) => row.id), ...creditRows().map((row) => row.id)].toSorted()
+    expect(ids).toEqual(ENTRIES.map((entry) => entry.id))
     expect(rows()).toHaveLength(62)
+    expect(creditRows()).toHaveLength(7)
   })
   test('AN8 each chip, answer line and spotlight line is the ticket text, and each ticket keyword is kept', () => {
     for (const row of rows()) {
@@ -89,13 +106,24 @@ describe('the answers are the ticket tables, word for word', () => {
       expect(entry.callout, row.id).toBe(row.callout)
       expect([...entry.keywords], row.id).toEqual([...row.keywords, ...(ADDED[row.id] ?? [])])
     }
+    for (const row of creditRows()) {
+      const entry = ENTRIES.find((held) => held.id === row.id)
+      expect(entry, row.id).toBeDefined()
+      if (entry === undefined) continue
+      expect(entry.chip, row.id).toBe(row.chip)
+      if (row.id === 'W67') {
+        expect([...entry.answer], row.id).toEqual([row.answer.replace(/ \(confirm against 57: K3 and K4\)$/, '')])
+      }
+    }
   })
   test('AN8 each entry points at the target ids of the ticket cell', () => {
-    for (const row of rows()) {
+    for (const row of [...rows(), ...creditRows()]) {
       const entry = ENTRIES.find((held) => held.id === row.id)
       const target = entry?.target ?? null
       const held = target === null ? [] : typeof target === 'string' ? [target] : Object.values(target)
-      const named = idsIn(row.target).filter((id) => !['start', 'guided', 'enter', 'sheet', 'week'].includes(id))
+      const named = idsIn(row.target).filter(
+        (id) => !['start', 'guided', 'enter', 'sheet', 'week', 'credit'].includes(id),
+      )
       expect(held.toSorted(), row.id).toEqual(named.toSorted())
     }
   })
@@ -128,6 +156,8 @@ describe('the other strings are the ticket Strings table, word for word', () => 
       cannotOpen,
       markName('{term}'),
       aboutLine,
+      creditWordUnavailable,
+      oo1DebtLine,
       ...Object.values(refusals).flat(),
     ]
     for (const line of all) expect(strings, line).toContain(`\`${line}\``)

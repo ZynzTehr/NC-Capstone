@@ -112,6 +112,8 @@ export const SITE_LABELS: readonly { screen: WrenScreen; label: string; entry: s
   { screen: 'continue', label: 'Remove this still owed day', entry: 'W50' },
   { screen: 'continue', label: 'Which cost line says it is still owed?', entry: 'W50' },
   { screen: 'update', label: 'Still owed', entry: 'W39' },
+  { screen: 'credit', label: 'Fraud alert', entry: 'W66' },
+  { screen: 'credit-route', label: 'Fraud alert', entry: 'W66' },
 ]
 
 /** The topics of the guard, each with the words that start it. `fine` alone is not a hit: only after the, my, a, any,

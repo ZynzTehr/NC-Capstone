@@ -34,9 +34,11 @@ const WORD_FORMS: [string, RegExp][] = [
 const ASSERTS_ABSENCE = new Set([
   'src/packages/content/california-content.test.ts',
   'src/packages/content/route-content.test.ts',
+  'src/packages/content/worksheet-content.test.ts',
   'src/packages/sheets/county-card.test.ts',
   'src/packages/sheets/route-card.test.ts',
   'scripts/county-card-addresses.test.ts',
+  'e2e/assistance-worksheet.spec.ts',
   'e2e/food-california.spec.ts',
 ])
 

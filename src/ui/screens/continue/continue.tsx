@@ -50,7 +50,7 @@ import {
 } from '../enter/entry-form'
 import { ADD_PAY_ID, PaySection } from '../enter/pay-section'
 import { distinctNames } from '../../parts/distinct-names'
-import { ActionBlockView, OwedBlock, TimingBlockView, WithdrawalBlock } from './blocks'
+import { ActionBlockView, HardshipBlockView, OwedBlock, TimingBlockView, WithdrawalBlock } from './blocks'
 import { canContinue } from './can-continue'
 import { readCode } from './code-form'
 import { CODE_ERROR_ID, CODE_ID, CodePanel } from './code-panel'
@@ -58,11 +58,14 @@ import { codeMessage, codeWords } from './code-words'
 import {
   changeCostRow,
   commandsFor,
+  eligibleHardship,
   eligibleOwed,
   eligibleTiming,
   newActionBlock,
   newContinueDraft,
   newContinueIncome,
+  newExtraRow,
+  newHardshipBlock,
   newTimingBlock,
   nextKey,
   planOf,
@@ -82,6 +85,7 @@ const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
 const ADD_WITHDRAWAL_ID = 'add-withdrawal'
 const ADD_OWED_ID = 's:add'
 const ADD_TIMING_ID = 't:add'
+const ADD_HARDSHIP_ID = 'h:add'
 const ADD_ACTION_ID = 'act:add'
 const BLANK = { text: '', choice: 'typed' } as const
 
@@ -144,7 +148,11 @@ function ContinueForm(): ReactElement {
   // The words of "Use my code" live here only: never in the slot, the address, the title or storage.
   const [codeText, setCodeText] = useState('')
   const [codeProblem, setCodeProblem] = useState<string | null>(null)
-  const [addErrors, setAddErrors] = useState<{ timing: boolean; owed: boolean }>({ timing: false, owed: false })
+  const [addErrors, setAddErrors] = useState<{ timing: boolean; hardship: boolean; owed: boolean }>({
+    timing: false,
+    hardship: false,
+    owed: false,
+  })
   const pendingFocus = useRef<string | null>(null)
 
   useEffect(() => {
@@ -235,6 +243,16 @@ function ContinueForm(): ReactElement {
     )
     keep({ ...draft, timing: [...draft.timing, newTimingBlock(key)] })
     pendingFocus.current = `t:${key}:cost`
+  }
+  const addHardship = (): void => {
+    if (eligibleHardship(draft).length === 0) {
+      setAddErrors({ ...addErrors, hardship: true })
+      pendingFocus.current = 'h:add-error'
+      return
+    }
+    setAddErrors({ ...addErrors, hardship: false })
+    keep({ ...draft, hardship: newHardshipBlock() })
+    pendingFocus.current = 'h:cost'
   }
   const addAction = (): void => {
     const key = nextKey(
@@ -365,7 +383,8 @@ function ContinueForm(): ReactElement {
     if (owners.length > 0) setOpenCost([...new Set(owners)])
     const block = /^t:([^:]+):cost$/.exec(first.field)?.[1]
     const noOption = block !== undefined && eligibleTiming(draft, block).length === 0
-    pendingFocus.current = noOption ? `t:${block}:remove` : first.field
+    const noHardship = first.field === 'h:cost' && eligibleHardship(draft).length === 0
+    pendingFocus.current = noOption ? `t:${block}:remove` : noHardship ? 'h:remove' : first.field
   }
   const answer = (key: AnswerKey, given: PastAnswerDraft): void => {
     if (shown === null) return
@@ -435,10 +454,15 @@ function ContinueForm(): ReactElement {
     timing: distinctNames(draft.timing.map(() => continueWords.timingLegend)),
     actions: distinctNames(draft.actions.map(() => continueWords.actionLegend)),
   }
+  const requestRemoveNames = distinctNames([
+    ...draft.timing.map(() => continueWords.removeTiming),
+    ...(draft.hardship === null ? [] : [continueWords.removeHardship]),
+  ])
   const removeNames = {
     withdrawal: distinctNames(draft.withdrawals.map(() => continueWords.removeWithdrawal)),
     owed: distinctNames(draft.stillOwed.map(() => continueWords.removeOwed)),
-    timing: distinctNames(draft.timing.map(() => continueWords.removeTiming)),
+    timing: requestRemoveNames.slice(0, draft.timing.length),
+    hardship: draft.hardship === null ? undefined : requestRemoveNames[draft.timing.length],
     actions: distinctNames(draft.actions.map(() => continueWords.removeAction)),
   }
   return (
@@ -692,6 +716,76 @@ function ContinueForm(): ReactElement {
             {continueWords.noTimingCost}
           </p>
         ) : null}
+        {draft.hardship !== null ? (
+          <HardshipBlockView
+            names={{ remove: removeNames.hardship }}
+            block={draft.hardship}
+            draft={draft}
+            plan={plan}
+            errors={errors}
+            onChange={(patch, fields) =>
+              change({ ...draft, hardship: draft.hardship === null ? null : { ...draft.hardship, ...patch } }, fields)
+            }
+            onChangeExtra={(key, patch, field) =>
+              change(
+                {
+                  ...draft,
+                  hardship:
+                    draft.hardship === null
+                      ? null
+                      : {
+                          ...draft.hardship,
+                          extras: draft.hardship.extras.map((x) => (x.key === key ? { ...x, ...patch } : x)),
+                        },
+                },
+                [field],
+              )
+            }
+            onAddExtra={() => {
+              if (draft.hardship === null || draft.hardship.extras.length >= 2) return
+              const key = nextKey(
+                'x',
+                draft.hardship.extras.map((x) => x.key),
+              )
+              keep({
+                ...draft,
+                hardship: { ...draft.hardship, extras: [...draft.hardship.extras, newExtraRow(key)] },
+              })
+              pendingFocus.current = `h:x:${key}:amount`
+            }}
+            onRemoveExtra={(key) => {
+              if (draft.hardship === null) return
+              keep({
+                ...draft,
+                hardship: { ...draft.hardship, extras: draft.hardship.extras.filter((x) => x.key !== key) },
+              })
+              dropFields(`h:x:${key}:`)
+              pendingFocus.current = 'h:add-extra'
+            }}
+            onRemove={() => {
+              keep({ ...draft, hardship: null })
+              dropFields('h:')
+              pendingFocus.current = ADD_HARDSHIP_ID
+            }}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              id={ADD_HARDSHIP_ID}
+              className={controls.plain}
+              aria-describedby={addErrors.hardship ? 'h:add-error' : undefined}
+              onClick={addHardship}
+            >
+              {continueWords.addHardship}
+            </button>
+            {addErrors.hardship ? (
+              <p id="h:add-error" tabIndex={-1}>
+                {continueWords.noHardshipCost}
+              </p>
+            ) : null}
+          </>
+        )}
       </Section>
 
       <Section id="actions" heading={continueWords.actionsHeading} line={continueWords.actionsIntro}>

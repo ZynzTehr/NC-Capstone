@@ -11,9 +11,15 @@ import {
   danaPreWithdrawalSession,
   danaReturnDay7End,
   danaReturnDay7Mid,
+  reneeConfirmedFromDay15Session,
+  reneeConfirmedSession,
+  reneeDraftedSession,
   reneeExampleSession,
+  reneeReturnDay9End,
+  reneeReturnDay9EndSession,
 } from './fixtures'
 import { forecast } from './forecast'
+import { hardshipQuestionIds } from './hardship'
 import { incomesOf } from './income'
 import { fromReturnValues, replayReturnValues, returnLineNumbers, toReturnValues } from './return-values'
 import type { ReturnValues } from './return-values'
@@ -27,6 +33,7 @@ import type {
   CostInput,
   ForecastInput,
   ForecastResult,
+  HardshipStatus,
   IncomeExpectation,
   PastAnswerInput,
   Session,
@@ -1384,18 +1391,18 @@ describe('bank accounts on paper (ticket 46)', () => {
     }
     const dana = valuesOf(danaExampleSession)
     expect(dana.costs.map((c) => c.line)).toEqual([9, 10, 11, 12])
-    expect(returnLineNumbers(dana)).toEqual({ timing: [], bank: [], next: 13 })
+    expect(returnLineNumbers(dana)).toEqual({ timing: [], hardship: null, bank: [], next: 13 })
   })
 
   it('KP3 the numbers of the bank lines follow the cost lines and the request lines', () => {
     const values = valuesOf(bankSession())
-    expect(returnLineNumbers(values)).toEqual({ timing: [], bank: [10, 11], next: 12 })
+    expect(returnLineNumbers(values)).toEqual({ timing: [], hardship: null, bank: [10, 11], next: 12 })
     const oneAccount = valuesOf(bankSession({ bank: { savings: bank.savings } }))
-    expect(returnLineNumbers(oneAccount)).toEqual({ timing: [], bank: [10], next: 11 })
+    expect(returnLineNumbers(oneAccount)).toEqual({ timing: [], hardship: null, bank: [10], next: 11 })
     const base = danaAsked37Session.snapshot
     if (base === null) throw new Error('no snapshot')
     const asked = valuesOf({ ...danaAsked37Session, snapshot: { ...base, bank } })
-    expect(returnLineNumbers(asked)).toEqual({ timing: [13], bank: [14, 15], next: 16 })
+    expect(returnLineNumbers(asked)).toEqual({ timing: [13], hardship: null, bank: [14, 15], next: 16 })
   })
 
   it('KP3 an action summary prints after the bank lines', () => {
@@ -1564,7 +1571,7 @@ describe('ticket 54: each income on its own line 8', () => {
     const none = requireValues(withBank)
     const three = requireValues(run(withBank, { type: 'setIncomes', incomes: [W2, IW2, W2] }))
     expect(returnLineNumbers(three)).toEqual(returnLineNumbers(none))
-    expect(returnLineNumbers(three)).toEqual({ timing: [], bank: [11, 12], next: 13 })
+    expect(returnLineNumbers(three)).toEqual({ timing: [], hardship: null, bank: [11, 12], next: 13 })
   })
 
   it('IP10 a lone Pay from a job income paid once is the same with and without the default keys', () => {
@@ -1585,5 +1592,332 @@ describe('ticket 54: each income on its own line 8', () => {
     expect(result.ok).toBe(false)
     if (result.ok) throw new Error('rebuilt')
     expect(result.errors).toEqual([{ line: 8, item: 1, rejection: { kind: 'dateInvalid', field: 'expectedOn' } }])
+  })
+})
+
+describe('ticket 19: hardship request return values (N1 to N16)', () => {
+  const fourSessions = [
+    reneeDraftedSession,
+    reneeConfirmedSession,
+    reneeConfirmedFromDay15Session,
+    reneeReturnDay9EndSession,
+  ] as const
+
+  it('N1 toReturnValues of reneeConfirmedSession includes hardshipRequest on line 10', () => {
+    expect(requireValues(reneeConfirmedSession)).toEqual({
+      planStart: '2026-12-01',
+      planLength: 14,
+      countedOn: '2026-12-01',
+      countedTime: null,
+      cash: known(15000),
+      card: { kind: 'notApplicable' },
+      cardAccess: null,
+      withdrawals: [],
+      income: null,
+      costs: [
+        {
+          line: 9,
+          label: 'Essentials',
+          amount: known(1000),
+          schedule: { kind: 'daily', first: '2026-12-01', last: { kind: 'planEnd' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'everyday',
+          issuer: 'notApplicable',
+        },
+        {
+          line: 10,
+          label: 'Credit card minimum',
+          amount: known(4000),
+          schedule: { kind: 'once', on: '2026-12-09' },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        },
+      ],
+      hardshipRequest: {
+        line: 10,
+        status: 'confirmedEffective',
+        proposed: known(1500),
+        confirmed: {
+          confirmedOn: { kind: 'known', date: '2026-12-02' },
+          from: '2026-12-09',
+          through: { kind: 'known', date: '2026-12-09' },
+          payment: 1500,
+        },
+        paid: false,
+        extras: [],
+        unknownTerms: [],
+      },
+    })
+  })
+
+  it('N2 toReturnValues of reneeReturnDay9EndSession keeps paid cost line 10 and sets paid true', () => {
+    const values = requireValues(reneeReturnDay9EndSession)
+    expect(values.countedOn).toBe('2026-12-09')
+    expect(values.cash).toEqual(known(4500))
+    expect(values.costs).toEqual([
+      {
+        line: 9,
+        label: 'Essentials',
+        amount: known(1000),
+        schedule: { kind: 'daily', first: '2026-12-10', last: { kind: 'planEnd' } },
+        permitted: 'cash',
+        assigned: 'cash',
+        kind: 'everyday',
+        issuer: 'notApplicable',
+      },
+      {
+        line: 10,
+        label: 'Credit card minimum',
+        amount: known(4000),
+        schedule: { kind: 'once', on: '2026-12-09' },
+        permitted: 'cash',
+        assigned: 'cash',
+        kind: 'currentCardMinimum',
+        issuer: 'original',
+      },
+    ])
+    expect(values.hardshipRequest?.line).toBe(10)
+    expect(values.hardshipRequest?.paid).toBe(true)
+  })
+
+  it('N3 reneeReturnDay9EndSession round trip reproduces Days 9 to 14 and locks Day 1', () => {
+    const back = rebuilt(reneeReturnDay9EndSession)
+    expect(back.dayOneLocked).toBe(true)
+    const c2 = back.costs.find((c) => c.label === 'Credit card minimum')
+    expect(c2?.paid).toEqual(['2026-12-09'])
+    const got = forecastOf(back)
+    expect(normalize(back, got)).toEqual(normalize(reneeReturnDay9EndSession, forecast(reneeReturnDay9End)))
+    expect([9, 10, 11, 12, 13, 14].map((n) => day(got, n).combined)).toEqual([
+      { kind: 'complete', cents: 4500 },
+      { kind: 'complete', cents: 3500 },
+      { kind: 'complete', cents: 2500 },
+      { kind: 'complete', cents: 1500 },
+      { kind: 'complete', cents: 500 },
+      { kind: 'complete', cents: -500 },
+    ])
+  })
+
+  it('N4 the four Renee request sessions round-trip with identical normalized forecasts and return values', () => {
+    for (const session of fourSessions) {
+      const before = requireValues(session)
+      const back = rebuilt(session)
+      expect(normalize(back, forecastOf(back))).toEqual(normalize(session, forecastOf(session)))
+      expect(requireValues(back)).toEqual({ ...before, countedTime: null })
+    }
+  })
+
+  it('N5 sessions without a hardship request omit the hardshipRequest key', () => {
+    for (const session of [reneeExampleSession, danaExampleSession, danaAsked37Session]) {
+      const values = requireValues(session)
+      expect('hardshipRequest' in values).toBe(false)
+    }
+  })
+
+  it('N6 all eight statuses round-trip with proposed, unknown extra, unknownTerms and stored confirmed terms', () => {
+    const statuses: HardshipStatus[] = [
+      'drafted',
+      'asked',
+      'pending',
+      'offered',
+      'accepted',
+      'confirmedEffective',
+      'refused',
+      'noAnswer',
+    ]
+    const withAll = run(reneeConfirmedSession, {
+      type: 'editHardshipRequest',
+      terms: {
+        proposed: known(1500),
+        unknownTerms: ['fees'],
+        reportedExtras: [{ amount: { kind: 'unknown' }, on: { kind: 'known', date: '2026-12-09' } }],
+        confirmed: {
+          confirmedOn: { kind: 'known', date: '2026-12-02' },
+          from: '2026-12-09',
+          through: { kind: 'known', date: '2026-12-09' },
+          payment: 1500,
+        },
+      },
+    })
+    for (const status of statuses) {
+      const session = run(withAll, { type: 'setHardshipStatus', status })
+      const back = rebuilt(session)
+      expect(back.hardshipRequest?.status).toBe(status)
+      expect(back.hardshipRequest?.proposed).toEqual(known(1500))
+      expect(back.hardshipRequest?.confirmed).toEqual(session.hardshipRequest?.confirmed)
+      expect(back.hardshipRequest?.reportedExtras).toEqual(session.hardshipRequest?.reportedExtras)
+      expect(back.hardshipRequest?.unknownTerms).toEqual(['fees'])
+      expect(normalize(back, forecastOf(back))).toEqual(normalize(session, forecastOf(session)))
+    }
+  })
+
+  it('N7 a request on a cost with no date keeps noDate, paid false and round-trips', () => {
+    const noDate = run(
+      emptySession,
+      { type: 'setPlan', start: START, lengthDays: 14 },
+      { type: 'setSnapshot', snapshot: snap(known(15000), { kind: 'notApplicable' }, 'unknown') },
+      {
+        type: 'addCost',
+        cost: {
+          label: 'Credit card minimum',
+          amount: known(4000),
+          schedule: { kind: 'once', on: { kind: 'unknown' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        },
+      },
+      {
+        type: 'addHardshipRequest',
+        costId: 'c1',
+        terms: { proposed: known(1500), unknownTerms: [...hardshipQuestionIds], reportedExtras: [], confirmed: null },
+      },
+    )
+    const values = requireValues(noDate)
+    expect(values.costs[0]?.schedule).toEqual({ kind: 'noDate' })
+    expect(values.hardshipRequest?.paid).toBe(false)
+    const back = rebuilt(noDate)
+    expect(normalize(back, forecastOf(back))).toEqual(normalize(noDate, forecastOf(noDate)))
+  })
+
+  it('N8 notEntered proposed and extra amounts print as unknown and rebuild with the same forecast', () => {
+    const session = run(reneeConfirmedSession, {
+      type: 'editHardshipRequest',
+      terms: {
+        proposed: { kind: 'notEntered' },
+        unknownTerms: [],
+        reportedExtras: [{ amount: { kind: 'notEntered' }, on: { kind: 'known', date: '2026-12-09' } }],
+        confirmed: reneeConfirmedSession.hardshipRequest?.confirmed ?? null,
+      },
+    })
+    const values = requireValues(session)
+    expect(values.hardshipRequest?.proposed).toEqual({ kind: 'unknown' })
+    expect(values.hardshipRequest?.extras[0]?.amount).toEqual({ kind: 'unknown' })
+    const back = rebuilt(session)
+    expect(back.hardshipRequest?.proposed).toEqual({ kind: 'unknown' })
+    expect(back.hardshipRequest?.reportedExtras[0]?.amount).toEqual({ kind: 'unknown' })
+    expect(normalize(back, forecastOf(back))).toEqual(normalize(session, forecastOf(session)))
+  })
+
+  it('N9 a paid original with status refused and no confirmed terms keeps its line and paid mark', () => {
+    const session = run(
+      reneeDraftedSession,
+      { type: 'setHardshipStatus', status: 'refused' },
+      { type: 'markPaid', costId: 'c2', on: '2026-12-09' },
+    )
+    const values = requireValues(session)
+    expect(values.costs).toHaveLength(2)
+    expect(values.hardshipRequest?.paid).toBe(true)
+    expect(values.hardshipRequest?.confirmed).toBeNull()
+    const back = rebuilt(session)
+    expect(back.costs.find((c) => c.label === 'Credit card minimum')?.paid).toEqual(['2026-12-09'])
+  })
+
+  it('N10 a block naming line 9 (Essentials) rejects with hardshipKindNotAllowed', () => {
+    const values = requireValues(reneeConfirmedSession)
+    if (values.hardshipRequest === undefined) throw new Error('expected hardshipRequest')
+    const result = fromReturnValues({ ...values, hardshipRequest: { ...values.hardshipRequest, line: 9 } })
+    expect(result).toEqual({ ok: false, errors: [{ line: 9, rejection: { kind: 'hardshipKindNotAllowed' } }] })
+  })
+
+  it('N11 unknownCost on line 99, hardshipIssuerNotAllowed and confirmationMissing on line 10', () => {
+    const values = requireValues(reneeConfirmedSession)
+    if (values.hardshipRequest === undefined) throw new Error('expected hardshipRequest')
+    expect(fromReturnValues({ ...values, hardshipRequest: { ...values.hardshipRequest, line: 99 } })).toEqual({
+      ok: false,
+      errors: [{ line: 99, rejection: { kind: 'unknownCost' } }],
+    })
+    const otherIssuer: ReturnValues = {
+      ...values,
+      costs: values.costs.map((c) => (c.line === 10 ? { ...c, issuer: 'other' } : c)),
+    }
+    expect(fromReturnValues(otherIssuer)).toEqual({
+      ok: false,
+      errors: [{ line: 10, rejection: { kind: 'hardshipIssuerNotAllowed' } }],
+    })
+    const noConfirmed: ReturnValues = {
+      ...values,
+      hardshipRequest: { ...values.hardshipRequest, confirmed: null },
+    }
+    expect(fromReturnValues(noConfirmed)).toEqual({
+      ok: false,
+      errors: [{ line: 10, rejection: { kind: 'confirmationMissing' } }],
+    })
+  })
+
+  it('N12 paid true on a cost with no date rejects with notAnOccurrence', () => {
+    const values = requireValues(reneeDraftedSession)
+    if (values.hardshipRequest === undefined) throw new Error('expected hardshipRequest')
+    const bad: ReturnValues = {
+      ...values,
+      costs: values.costs.map((c) => (c.line === 10 ? { ...c, schedule: { kind: 'noDate' } } : c)),
+      hardshipRequest: { ...values.hardshipRequest, paid: true },
+    }
+    expect(fromReturnValues(bad)).toEqual({
+      ok: false,
+      errors: [{ line: 10, rejection: { kind: 'notAnOccurrence' } }],
+    })
+  })
+
+  it('N13 a block for a rejected cost line adds no second error', () => {
+    const values = requireValues(reneeConfirmedSession)
+    const bad: ReturnValues = {
+      ...values,
+      costs: values.costs.map((c) => (c.line === 10 ? { ...c, label: '   ' } : c)),
+    }
+    expect(fromReturnValues(bad)).toEqual({
+      ok: false,
+      errors: [{ line: 10, rejection: { kind: 'labelEmpty' } }],
+    })
+  })
+
+  it('N14 absent hardshipRequest gives no request, and a daily card minimum omits hardshipRequest', () => {
+    const values = requireValues(reneeConfirmedSession)
+    const { hardshipRequest: _, ...without } = values
+    const back = fromReturnValues(without)
+    expect(back.ok).toBe(true)
+    if (back.ok) expect(back.session.hardshipRequest).toBeNull()
+
+    const dailyCard = run(
+      emptySession,
+      { type: 'setPlan', start: START, lengthDays: 14 },
+      { type: 'setSnapshot', snapshot: snap(known(15000), { kind: 'notApplicable' }, 'unknown') },
+      {
+        type: 'addCost',
+        cost: {
+          label: 'Credit card minimum',
+          amount: known(4000),
+          schedule: { kind: 'daily', first: START, last: { kind: 'planEnd' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        },
+      },
+      {
+        type: 'addHardshipRequest',
+        costId: 'c1',
+        terms: { proposed: known(1500), unknownTerms: [], reportedExtras: [], confirmed: null },
+      },
+    )
+    expect('hardshipRequest' in requireValues(dailyCard)).toBe(false)
+  })
+
+  it('N15 returnLineNumbers for reneeConfirmedSession', () => {
+    expect(returnLineNumbers(requireValues(reneeConfirmedSession))).toEqual({
+      timing: [],
+      hardship: 11,
+      bank: [],
+      next: 12,
+    })
+  })
+
+  it('N16 returnLineNumbers for danaExampleSession and without hardshipRequest', () => {
+    const dana = requireValues(danaExampleSession)
+    expect(returnLineNumbers(dana)).toEqual({ timing: [], hardship: null, bank: [], next: 13 })
+    expect(returnLineNumbers({ costs: dana.costs })).toEqual({ timing: [], hardship: null, bank: [], next: 13 })
   })
 })

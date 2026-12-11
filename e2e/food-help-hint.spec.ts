@@ -475,3 +475,30 @@ test('RR1 the rent line stays on this screen: the week sheet and the printed pag
   await page.emulateMedia({ media: 'print' })
   expect(await page.locator('body').innerText()).not.toContain('Your rent of')
 })
+
+test('FH18 Official sources lists the plain addresses of every outside link shown in Food help, and stays off paper', async ({
+  page,
+  a11y,
+}) => {
+  // No outside link shown (fresh limits, no short day): no Official sources heading on the picture.
+  await typePicture(page)
+  await expect(page.getByRole('heading', { level: 2, name: 'Official sources', exact: true })).toHaveCount(0)
+  // Dana (short day, fresh limits): Official sources lists the food finder address in plain text and hides in print.
+  await loadDana(page)
+  const sources = page.locator('main section', {
+    has: page.getByRole('heading', { level: 2, name: 'Official sources', exact: true }),
+  })
+  await expect(sources).toBeVisible()
+  await expect(sources).toContainText(FOOD_FINDER)
+  await expect(sources.getByRole('link')).toHaveCount(0)
+  await page.emulateMedia({ media: 'print' })
+  await expect(sources).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
+  await a11y.check('picture/outside-link')
+  // Stale limits on Dana: Official sources includes both stale CDSS sources and the food finder address.
+  await loadDana(page, '2027-01-10')
+  await expect(sources).toBeVisible()
+  await expect(sources).toContainText(FOOD_FINDER)
+  await expect(sources).toContainText('cdss.ca.gov')
+  await a11y.check('picture/stale')
+})

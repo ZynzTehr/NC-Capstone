@@ -1,5 +1,6 @@
 // src/ui/parts/date-field.tsx
 import type { ReactElement, ReactNode } from 'react'
+import { HelpMark, type HelpMarkSpec } from '../wren/help-mark'
 import { helpAttr, type TargetId } from '../wren/targets'
 import { describedBy } from './describe-ids'
 import { invalidProps } from './field-error'
@@ -25,19 +26,31 @@ export type DateFieldProps = {
   rootRef?: (element: HTMLDivElement | null) => void
   /** The id Wren points at, set on the field's outer box (ticket 58). */
   help?: TargetId
+  /** Optional "?" word button placed beside (never inside) the label (ticket 58, stage D). */
+  helpMark?: HelpMarkSpec
 }
 
 export function DateField(props: DateFieldProps): ReactElement {
-  const { id, label, hint, value, onChange, error, min, max, children, help, disabled, rootRef } = props
+  const { id, label, hint, value, onChange, error, min, max, children, help, helpMark, disabled, rootRef } = props
+  const labelNode = (
+    <label htmlFor={id} className={disabled === true ? `${styles.label} ${styles.muted}` : styles.label}>
+      {label}
+    </label>
+  )
   return (
     <div
       {...invalidProps(styles.field, error)}
       {...(help === undefined ? {} : helpAttr(help))}
       {...(rootRef === undefined ? {} : { ref: rootRef })}
     >
-      <label htmlFor={id} className={disabled === true ? `${styles.label} ${styles.muted}` : styles.label}>
-        {label}
-      </label>
+      {helpMark === undefined ? (
+        labelNode
+      ) : (
+        <div className={styles.labelRow}>
+          {labelNode}
+          <HelpMark {...helpMark} />
+        </div>
+      )}
       {hint === undefined ? null : (
         <p id={`${id}-hint`} className={styles.hint}>
           {hint}

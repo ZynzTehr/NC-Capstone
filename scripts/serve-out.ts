@@ -5,7 +5,8 @@ import { extname, relative, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { headersForPath, readHeaderRules, type HeaderRule } from './header-file.ts'
 
-const OUT = resolve('out')
+const DIR = process.env['SERVE_DIR'] ?? 'out'
+const OUT = resolve(DIR)
 const HOST = '127.0.0.1'
 const PORT = Number(process.env['PORT'] ?? 4173)
 /** The lab run (ticket 12) serves text compressed, as the live host does. Off by default, so the server that check starts is unchanged. */
@@ -47,7 +48,8 @@ function byteRange(header: string | undefined, size: number): { first: number; l
 }
 
 if (!existsSync(resolve(OUT, 'index.html'))) {
-  console.error('serve-out: out/index.html does not exist. Run the build first.')
+  const hint = DIR === 'out' ? 'Run the build first.' : 'Run vp run build:withdrawn first.'
+  console.error(`serve-out: ${DIR}/index.html does not exist. ${hint}`)
   process.exit(1)
 }
 
@@ -59,7 +61,7 @@ try {
   headerRules = readHeaderRules(readFileSync(resolve(OUT, 'vercel.json'), 'utf8'))
 } catch (error) {
   console.error(
-    `serve-out: out/vercel.json is missing or unsupported: ${error instanceof Error ? error.message : String(error)}`,
+    `serve-out: ${DIR}/vercel.json is missing or unsupported: ${error instanceof Error ? error.message : String(error)}`,
   )
   process.exit(1)
 }

@@ -7,6 +7,7 @@ import type { Match } from './match'
 import { SCREEN_IDS, type ScreenId } from '../shell/screen-ids'
 import { MARKED_SCREENS, type TargetId, type WrenScreen } from './targets'
 import type { Point, Reply } from './wren-holder'
+import type { RefusalId } from './wren-words'
 
 export type Facts = {
   /** True when the element with this target id is on the page, has a size above zero and is not hidden. */
@@ -31,7 +32,8 @@ export function pointFor(entryId: string, screen: WrenScreen, facts: Facts): Poi
     const target = targetFor(entry, screen)
     return target !== null && facts.present(target) ? { kind: 'here', target } : null
   }
-  const there = pointedScreens(entry).filter(isScreenId)
+  // Wren sets no subject, so it never hops to credit-route (decision 21).
+  const there = pointedScreens(entry).filter((to): to is ScreenId => isScreenId(to) && to !== 'credit-route')
   if (there.length === 0) return null
   const open = there.filter((to) => facts.canShow(to))
   // No screen the entry names can open: say so, whether or not its marks are placed (CX3, CX6, CX7).
@@ -45,9 +47,25 @@ export function pointFor(entryId: string, screen: WrenScreen, facts: Facts): Poi
   return null
 }
 
+/** Stage F: OO3 points at Credit and identity (`credit-questions`) on that screen, and hops there when it can open. Every
+ *  other refusal carries no button. */
+export function refusalPoint(id: RefusalId, screen: WrenScreen, facts: Facts): Point | null {
+  if (id !== 'OO3') return null
+  if (screen === 'credit') {
+    return facts.present('credit-questions') ? { kind: 'here', target: 'credit-questions' } : null
+  }
+  if (!facts.canShow('credit')) return null
+  return MARKED_SCREENS.includes('credit') && facts.arrives('credit-questions')
+    ? { kind: 'hop', to: 'credit', target: 'credit-questions' }
+    : null
+}
+
 /** The reply to a match, for a text typed on `screen`. */
 export function replyFor(found: Match, screen: WrenScreen, facts: Facts): Reply {
-  if (found.kind === 'refusal') return { kind: 'refusal', id: found.id }
+  if (found.kind === 'refusal') {
+    const point = refusalPoint(found.id, screen, facts)
+    return point === null ? { kind: 'refusal', id: found.id } : { kind: 'refusal', id: found.id, point }
+  }
   if (found.kind === 'none') return { kind: 'none' }
   return { kind: 'entry', id: found.id, point: pointFor(found.id, screen, facts), alt: found.alt }
 }

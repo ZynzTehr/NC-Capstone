@@ -10,6 +10,7 @@ import {
   planLengthUnsureLabel,
   planLengthUnsureNote,
 } from '../../packages/domain'
+import type { HelpMarkSpec } from '../wren/help-mark'
 import { helpAttr, type TargetId } from '../wren/targets'
 import { DateField } from './date-field'
 import { invalidProps } from './field-error'
@@ -32,6 +33,8 @@ export type PlanEndFieldProps = {
   level?: boolean
   /** The ids Wren points at: the date field, and the "I'm not sure" tick and its note (ticket 58). */
   help?: { end: TargetId; unsure: TargetId }
+  /** Optional "?" word button beside the plan end label (ticket 58, stage D; placed on Enter only). */
+  helpMark?: HelpMarkSpec
 }
 
 /** The tick's words as two lines: the first sentence, then the rest muted. The label keeps its full text. */
@@ -49,7 +52,7 @@ const describedByIds = (...ids: (string | null)[]): string | undefined => {
 export const unsureNoteId = (id: string): string => `${id}-unsure-note`
 
 export function PlanEndField(props: PlanEndFieldProps): ReactElement {
-  const { id, start, end, unsure, onEnd, onUnsure, error, unsureError, level, help } = props
+  const { id, start, end, unsure, onEnd, onUnsure, error, unsureError, level, help, helpMark } = props
   const valid = isLocalDate(start)
   const lines = unsureLines()
   return (
@@ -65,6 +68,7 @@ export function PlanEndField(props: PlanEndFieldProps): ReactElement {
           onChange={onEnd}
           error={error}
           help={help?.end}
+          helpMark={helpMark}
         />
       )}
       <div

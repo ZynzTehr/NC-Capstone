@@ -1,6 +1,5 @@
-// Unit suite continue-form: rows U1 to U16 and R1 to R13 of ticket 27. Expected values are literals from the ticket rows
-// and from the PRD tables. Rows that need the card bill request (U4, U5, R7 and the card bill rows of U10, U11, R12) stay with
-// that request's ticket.
+// Unit suite continue-form: rows U1 to U16 and R1 to R13 of ticket 27, including the card bill request rows (U4, U5, R7
+// and the card bill parts of U7, U9, U10, U11 and R12). Expected values are literals from the ticket rows and the PRD tables.
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
 import {
@@ -23,11 +22,14 @@ import {
   changeCostRow,
   commandsFor,
   continueErrors,
+  eligibleHardship,
   eligibleOwed,
   eligibleTiming,
   mapReturnErrors,
   newActionBlock,
   newContinueDraft,
+  newExtraRow,
+  newHardshipBlock,
   newTimingBlock,
   nextKey,
   rebuild,
@@ -38,6 +40,7 @@ import {
   setContinueLength,
   setContinuePlan,
   type ContinueDraft,
+  type HardshipBlock,
   type PastAnswerDraft,
 } from './continue-form'
 
@@ -172,6 +175,7 @@ describe('the draft', () => {
       costs: [],
       stillOwed: [],
       timing: [],
+      hardship: null,
       actions: [],
     })
   })
@@ -196,24 +200,64 @@ describe('the draft', () => {
     const long = setContinuePlan({ ...moved, asOf: { kind: 'day', date: '2026-12-17' } }, '2026-12-01', 21)
     expect(long.asOf).toEqual({ kind: 'day', date: '2026-12-17' })
     expect(setContinuePlan(long, '2026-12-01', 14).asOf).toEqual({ kind: 'none' })
+
+    const withHardship: ContinueDraft = {
+      ...renee({}, 1),
+      hardship: {
+        ...newHardshipBlock(),
+        costKey: 'newc2',
+        status: 'confirmedEffective',
+        proposed: money('15'),
+        confirmedPayment: money('15'),
+        confirmedFrom: day(9),
+        confirmedThrough: { kind: 'other', date: '2026-12-25' },
+        confirmedOn: { kind: 'unknown' },
+        extras: [{ key: 'x1', amount: money('5'), on: day(12) }],
+      },
+    }
+    const shifted = setContinuePlan(withHardship, '2026-12-20', 14)
+    expect(shifted.hardship?.confirmedFrom).toEqual({ kind: 'none' })
+    expect(shifted.hardship?.confirmedThrough).toEqual({ kind: 'other', date: '2026-12-25' })
+    expect(shifted.hardship?.confirmedOn).toEqual({ kind: 'unknown' })
+    expect(shifted.hardship?.extras[0]?.on).toEqual({ kind: 'none' })
   })
 })
 
 describe('the eligible costs and the repairs', () => {
-  test('U11 eligibleTiming and eligibleOwed on the E1 draft', () => {
+  test('U11 eligibleTiming, eligibleHardship and eligibleOwed on the E1 and E3 drafts', () => {
     const draft = e1()
     expect(eligibleTiming({ ...draft, timing: [] }, null)).toEqual([
       { key: 'newc3', line: 11, label: 'Family contribution' },
     ])
     expect(eligibleTiming(draft, null)).toEqual([])
+    expect(eligibleHardship(draft)).toEqual([])
     expect(eligibleOwed(draft)).toEqual([{ key: 'newc3', line: 11, label: 'Family contribution' }])
     expect(eligibleTiming(draft, 't1')).toEqual([{ key: 'newc3', line: 11, label: 'Family contribution' }])
     const other = { ...draft, timing: [...draft.timing, newTimingBlock('t2')] }
     expect(eligibleTiming(other, 't2')).toEqual([])
     expect(eligibleTiming(other, 't1')).toEqual([{ key: 'newc3', line: 11, label: 'Family contribution' }])
+
+    const e3Draft = renee({ asOf: day(9), cash: money('45') }, 10)
+    expect(eligibleHardship(e3Draft)).toEqual([{ key: 'newc2', line: 10, label: 'Credit card minimum' }])
+    expect(eligibleTiming(e3Draft, null)).toEqual([])
+    const noDateCard = {
+      ...e3Draft,
+      costs: [e3Draft.costs[0]!, { ...e3Draft.costs[1]!, when: 'noDate' as const }],
+    }
+    expect(eligibleHardship(noDateCard)).toEqual([{ key: 'newc2', line: 10, label: 'Credit card minimum' }])
+    const otherIssuer = {
+      ...e3Draft,
+      costs: [e3Draft.costs[0]!, { ...e3Draft.costs[1]!, issuer: 'other' as const }],
+    }
+    expect(eligibleHardship(otherIssuer)).toEqual([])
+    const dailyCard = {
+      ...e3Draft,
+      costs: [e3Draft.costs[0]!, { ...e3Draft.costs[1]!, when: 'daily' as const, first: day(1) }],
+    }
+    expect(eligibleHardship(dailyCard)).toEqual([])
   })
 
-  test('U10 removeCostRow and changeCostRow repair the blocks', () => {
+  test('U10 removeCostRow and changeCostRow repair the blocks, including the card bill block', () => {
     const draft = e1()
     const owed = { key: 's1', costKey: 'newc3', due: day(5), on: day(7) }
     const withOwed = { ...draft, stillOwed: [owed] }
@@ -233,6 +277,26 @@ describe('the eligible costs and the repairs', () => {
     const kindChanged = changeCostRow(withOwed, family({ kind: 'everyday' }))
     expect(kindChanged.timing[0]?.costKey).toBeNull()
     expect(kindChanged.stillOwed[0]?.costKey).toBe('newc3')
+
+    const hardshipBlock: HardshipBlock = {
+      ...newHardshipBlock(),
+      costKey: 'newc2',
+      status: 'confirmedEffective',
+      proposed: money('15'),
+      confirmedPayment: money('15'),
+      confirmedFrom: day(9),
+      confirmedThrough: day(9),
+      confirmedOn: day(2),
+      paid: true,
+    }
+    const rDraft = renee({ asOf: day(9), cash: money('45'), hardship: hardshipBlock }, 10)
+    const removedCard = removeCostRow(rDraft, 'newc2')
+    expect(removedCard.hardship).toEqual({ ...hardshipBlock, costKey: null, paid: false })
+    const issuerChanged = changeCostRow(rDraft, { ...rDraft.costs[1]!, issuer: 'other' })
+    expect(issuerChanged.hardship).toEqual({ ...hardshipBlock, costKey: null, paid: false })
+    const noDateChanged = changeCostRow(rDraft, { ...rDraft.costs[1]!, when: 'noDate' })
+    expect(noDateChanged.hardship?.costKey).toBe('newc2')
+    expect(noDateChanged.hardship?.paid).toBe(false)
   })
 })
 
@@ -310,6 +374,147 @@ describe('the values', () => {
     expect(values.costs[1]?.schedule).toEqual({ kind: 'daily', first: '2026-12-07', last: { kind: 'planEnd' } })
   })
 
+  test('U4 the E3 draft (Renee confirmed $15 payment, Day 9 return) and its PRD figures', () => {
+    const draft = renee(
+      {
+        asOf: day(9),
+        cash: money('45'),
+        hardship: {
+          ...newHardshipBlock(),
+          costKey: 'newc2',
+          status: 'confirmedEffective',
+          proposed: money('15'),
+          confirmedPayment: money('15'),
+          confirmedFrom: day(9),
+          confirmedThrough: day(9),
+          confirmedOn: day(2),
+          paid: true,
+        },
+      },
+      10,
+    )
+    const values = returnValuesOf(draft)
+    expect(values).toEqual({
+      planStart: '2026-12-01',
+      planLength: 14,
+      countedOn: '2026-12-09',
+      countedTime: null,
+      cash: { kind: 'known', cents: 4500 },
+      card: { kind: 'notApplicable' },
+      cardAccess: null,
+      withdrawals: [],
+      income: null,
+      costs: [
+        {
+          line: 9,
+          label: 'Essentials',
+          amount: { kind: 'known', cents: 1000 },
+          schedule: { kind: 'daily', first: '2026-12-10', last: { kind: 'planEnd' } },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'everyday',
+          issuer: 'notApplicable',
+        },
+        {
+          line: 10,
+          label: 'Credit card minimum',
+          amount: { kind: 'known', cents: 4000 },
+          schedule: { kind: 'once', on: '2026-12-09' },
+          permitted: 'cash',
+          assigned: 'cash',
+          kind: 'currentCardMinimum',
+          issuer: 'original',
+        },
+      ],
+      hardshipRequest: {
+        line: 10,
+        status: 'confirmedEffective',
+        proposed: { kind: 'known', cents: 1500 },
+        confirmed: {
+          confirmedOn: { kind: 'known', date: '2026-12-02' },
+          from: '2026-12-09',
+          through: { kind: 'known', date: '2026-12-09' },
+          payment: 1500,
+        },
+        paid: true,
+        extras: [],
+        unknownTerms: [],
+      },
+    })
+    expect('timingRequests' in values).toBe(false)
+    const rebuilt = figures(draft)
+    expect(rebuilt.figures.usableTotal).toEqual({ figure: '$45', lines: [] })
+    expect(rebuilt.figures.end).toEqual({ figure: `${MINUS}$5 short`, lines: [] })
+    expect(rebuilt.figures.firstShort).toBe(`Day 14, Mon Dec 14, ${MINUS}$5 short`)
+    expect(rebuilt.result.questions).toEqual([])
+  })
+
+  test('U5 the E4 (pending) and E5 (confirmed, not paid) drafts and their PRD figures', () => {
+    const e4Draft = renee(
+      {
+        hardship: {
+          ...newHardshipBlock(),
+          costKey: 'newc2',
+          status: 'pending',
+          proposed: money('15'),
+          unknownTerms: ['confirmation', 'dates'],
+        },
+      },
+      1,
+    )
+    const e4Values = returnValuesOf(e4Draft)
+    expect(e4Values.hardshipRequest).toEqual({
+      line: 10,
+      status: 'pending',
+      proposed: { kind: 'known', cents: 1500 },
+      confirmed: null,
+      paid: false,
+      extras: [],
+      unknownTerms: ['dates', 'confirmation'],
+    })
+    const e4Built = figures(e4Draft)
+    expect(e4Built.figures.usableTotal).toEqual({ figure: '$150', lines: [] })
+    expect(e4Built.figures.end).toEqual({ figure: `${MINUS}$30 short`, lines: [] })
+    expect(e4Built.figures.firstShort).toBe(`Day 12, Sat Dec 12, ${MINUS}$10 short`)
+
+    const e5Draft = renee(
+      {
+        hardship: {
+          ...newHardshipBlock(),
+          costKey: 'newc2',
+          status: 'confirmedEffective',
+          proposed: money('15'),
+          confirmedPayment: money('15'),
+          confirmedFrom: day(9),
+          confirmedThrough: day(9),
+          confirmedOn: day(2),
+          paid: false,
+        },
+      },
+      1,
+    )
+    const e5Values = returnValuesOf(e5Draft)
+    expect(e5Values.hardshipRequest).toEqual({
+      line: 10,
+      status: 'confirmedEffective',
+      proposed: { kind: 'known', cents: 1500 },
+      confirmed: {
+        confirmedOn: { kind: 'known', date: '2026-12-02' },
+        from: '2026-12-09',
+        through: { kind: 'known', date: '2026-12-09' },
+        payment: 1500,
+      },
+      paid: false,
+      extras: [],
+      unknownTerms: [],
+    })
+    const e5Built = figures(e5Draft)
+    expect(e5Built.figures.usableTotal).toEqual({ figure: '$150', lines: [] })
+    expect(e5Built.figures.end).toEqual({ figure: `${MINUS}$5 short`, lines: [] })
+    expect(e5Built.figures.firstShort).toBe(`Day 14, Mon Dec 14, ${MINUS}$5 short`)
+    expect(e5Built.result.questions).toEqual([])
+  })
+
   test('U6 a still owed row prints as stillOwed on its cost, sorted by date', () => {
     const draft: ContinueDraft = {
       ...e1(),
@@ -364,6 +569,27 @@ describe('the values', () => {
     expect(values.actionSummaries?.[0] && 'note' in values.actionSummaries[0]).toBe(false)
     const none = returnValuesOf({ ...draft, timing: [] })
     expect(none.actionSummaries?.map((a) => a.line)).toEqual([12, 13])
+    const cardCost: CostDraft = {
+      ...newCostDraft('newc4'),
+      label: 'Credit card minimum',
+      amount: money('40'),
+      when: 'once',
+      on: day(9),
+      permitted: 'cash',
+      kind: 'currentCardMinimum',
+      issuer: 'original',
+    }
+    const withBoth = returnValuesOf({
+      ...draft,
+      costs: [...draft.costs, cardCost],
+      hardship: {
+        ...newHardshipBlock(),
+        costKey: 'newc4',
+        status: 'pending',
+        proposed: money('15'),
+      },
+    })
+    expect(withBoth.actionSummaries?.map((a) => a.line)).toEqual([15, 16])
   })
 
   test('U8 a split, a move and the agreed shapes', () => {
@@ -601,6 +827,27 @@ describe('the questions', () => {
     const withBlock = e1()
     const asked = figures({ ...withBlock, timing: [{ ...withBlock.timing[0]!, paid: [false, false] }] })
     expect(questionsWithoutRequest(withBlock, asked.session, asked.result.questions).size).toBe(0)
+    const withCardBill = renee(
+      {
+        asOf: day(10),
+        cash: money('45'),
+        hardship: {
+          ...newHardshipBlock(),
+          costKey: 'newc2',
+          status: 'confirmedEffective',
+          proposed: money('15'),
+          confirmedPayment: money('15'),
+          confirmedFrom: day(9),
+          confirmedThrough: day(9),
+          confirmedOn: day(2),
+          paid: false,
+        },
+      },
+      10,
+    )
+    const cardAsked = figures(withCardBill)
+    expect(cardAsked.result.questions.map((x) => x.costId)).toEqual(['c2'])
+    expect(questionsWithoutRequest(withCardBill, cardAsked.session, cardAsked.result.questions).size).toBe(0)
   })
 
   test('a retyped cost left at Everyday is flagged too, because a new cost starts as Everyday', () => {
@@ -782,6 +1029,77 @@ describe('the errors', () => {
     ])
     expect(continueErrors({ ...base, timing: timing('23', day(5)) })).toEqual([
       { field: 't:t1:later', message: "The later day must be after the cost's day." },
+    ])
+  })
+
+  test('R7 card bill block errors: missing cost, confirmed payment, confirmed days, reversed range and extras', () => {
+    const base = renee({}, 1)
+    const withH = (patch: Partial<HardshipBlock>): ContinueDraft => ({
+      ...base,
+      hardship: { ...newHardshipBlock(), ...patch },
+    })
+    expect(continueErrors(withH({}))).toEqual([{ field: 'h:cost', message: 'Choose the cost line for this request.' }])
+    expect(continueErrors(withH({ costKey: 'newc2' }))).toEqual([
+      { field: 'h:status', message: 'Choose the status on my sheet.' },
+      { field: 'h:proposed', message: "Enter the proposed payment, or choose I don't know." },
+    ])
+    expect(continueErrors(withH({ costKey: 'newc2', status: 'pending', proposed: money('15') }))).toEqual([])
+    expect(continueErrors(withH({ costKey: 'newc2', status: 'confirmedEffective', proposed: money('15') }))).toEqual([
+      { field: 'h:payment', message: 'Enter the confirmed payment for this status.' },
+    ])
+    expect(
+      continueErrors(
+        withH({
+          costKey: 'newc2',
+          status: 'confirmedEffective',
+          proposed: money('15'),
+          confirmedPayment: money('15'),
+        }),
+      ),
+    ).toEqual([
+      { field: 'h:from', message: 'Choose the day the confirmed payment starts.' },
+      { field: 'h:through', message: "Choose the day, or choose I don't know." },
+      { field: 'h:on', message: "Choose the day, or choose I don't know." },
+    ])
+    expect(
+      continueErrors(
+        withH({
+          costKey: 'newc2',
+          status: 'confirmedEffective',
+          proposed: money('15'),
+          confirmedPayment: money('15'),
+          confirmedFrom: day(10),
+          confirmedThrough: day(9),
+          confirmedOn: day(2),
+        }),
+      ),
+    ).toEqual([{ field: 'h:through', message: 'The last day is before the first day.' }])
+    expect(
+      continueErrors(
+        withH({
+          costKey: 'newc2',
+          status: 'pending',
+          proposed: money('abc'),
+          confirmedPayment: money('-1'),
+          confirmedFrom: { kind: 'other', date: '' },
+          confirmedThrough: { kind: 'other', date: '2026-02-30' },
+          confirmedOn: { kind: 'other', date: '2026-02-30' },
+          extras: [
+            { ...newExtraRow('x1'), amount: money(''), on: { kind: 'none' } },
+            { ...newExtraRow('x2'), amount: money('bad'), on: { kind: 'other', date: '2026-02-30' } },
+          ],
+        }),
+      ),
+    ).toEqual([
+      { field: 'h:proposed', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
+      { field: 'h:payment', message: 'Enter an amount of $0 or more.' },
+      { field: 'h:from', message: 'Enter the date.' },
+      { field: 'h:through', message: 'Enter a real date.' },
+      { field: 'h:on', message: 'Enter a real date.' },
+      { field: 'h:x:x1:amount', message: "Enter the amount, or choose I don't know." },
+      { field: 'h:x:x1:on', message: "Choose the day, or choose I don't know." },
+      { field: 'h:x:x2:amount', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
+      { field: 'h:x:x2:on', message: 'Enter a real date.' },
     ])
   })
 
@@ -968,6 +1286,56 @@ describe('mapReturnErrors', () => {
     ])
     expect(map(9, { kind: 'noPlan' })).toEqual([{ field: 'c:newc1:label', message: GENERIC }])
     expect(map(6, { kind: 'noPlan' })).toEqual([{ field: 'cardAccess', message: GENERIC }])
+
+    const hDraft = renee(
+      {
+        hardship: {
+          ...newHardshipBlock(),
+          costKey: 'newc2',
+          status: 'confirmedEffective',
+          proposed: money('15'),
+          confirmedPayment: money('15'),
+          confirmedFrom: day(9),
+          confirmedThrough: day(9),
+          confirmedOn: day(2),
+          extras: [{ key: 'x1', amount: money('5'), on: day(10) }],
+        },
+        bank: { checking: account('200', true), savings: account('', false) },
+        actions: [{ key: 'a1', record: newRecordDraft() }],
+      },
+      1,
+    )
+    const mapH = (line: number, rejection: ReturnError['rejection']) => mapReturnErrors(hDraft, [{ line, rejection }])
+    for (const kind of [
+      'hardshipKindNotAllowed',
+      'hardshipIssuerNotAllowed',
+      'hardshipRequestExists',
+      'unknownCost',
+    ] as const) {
+      expect(mapH(10, { kind })).toEqual([{ field: 'h:cost', message: 'Choose the cost line for this request.' }])
+    }
+    expect(mapH(10, { kind: 'hardshipTermInvalid' })).toEqual([{ field: 'h:unknownTerms', message: GENERIC }])
+    expect(mapH(10, { kind: 'amountInvalid', field: 'proposed' })).toEqual([
+      { field: 'h:proposed', message: 'Enter an amount from $0 to $999,999.99.' },
+    ])
+    expect(mapH(10, { kind: 'amountInvalid', field: 'payment' })).toEqual([
+      { field: 'h:payment', message: 'Enter an amount from $0 to $999,999.99.' },
+    ])
+    expect(mapH(10, { kind: 'confirmationMissing' })).toEqual([
+      { field: 'h:payment', message: 'Enter the confirmed payment for this status.' },
+    ])
+    expect(mapH(10, { kind: 'extraInvalid', index: 0, field: 'amount' })).toEqual([
+      { field: 'h:x:x1:amount', message: 'Enter an amount from $0 to $999,999.99.' },
+    ])
+    expect(mapH(10, { kind: 'extraInvalid', index: 0, field: 'on' })).toEqual([
+      { field: 'h:x:x1:on', message: 'Enter a real date.' },
+    ])
+    expect(mapH(10, { kind: 'tooManyExtras' })).toEqual([{ field: 'h:add-extra', message: GENERIC }])
+    // Line 9 Essentials, 10 Credit card minimum, 11 Card bill request, 12 Checking, 13 Action 1.
+    expect(mapH(12, { kind: 'amountInvalid', field: 'bank' })).toEqual([
+      { field: 'bank:checking', message: 'Enter an amount from $0 to $999,999.99.' },
+    ])
+    expect(mapH(13, { kind: 'actionRouteInvalid' })).toEqual([{ field: 'act:a1:subject', message: GENERIC }])
   })
 })
 
@@ -1013,6 +1381,9 @@ const ERROR_MESSAGES = [
   'This date is after the plan ends. Choose a day inside the plan.',
   'The last day is before the first day.',
   'This cost cannot be paid from that pocket. Choose again.',
+  "Enter the proposed payment, or choose I don't know.",
+  'Enter the confirmed payment for this status.',
+  'Choose the day the confirmed payment starts.',
 ]
 
 const RECORD_MESSAGES = [

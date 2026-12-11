@@ -3,8 +3,11 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import {
+  anchorProblems,
   brandFileProblems,
+  bundleProblems,
   cssProblems,
+  exportFileProblems,
   fileProblems,
   firstLoadAssets,
   FIRST_LOAD_LIMIT_BYTES,
@@ -12,6 +15,7 @@ import {
   landingProblems,
   scanChunkProblems,
   staticLoads,
+  testRegisterProblems,
 } from './export-checks.ts'
 
 const OUT = 'out'
@@ -46,8 +50,19 @@ const symlinks: string[] = []
 const files = listFiles(OUT, symlinks)
 for (const link of symlinks) problems.push(`${link}: symlink in the export`)
 for (const file of files) {
-  if (file.endsWith('.html')) problems.push(...inlineProblems(file, readFileSync(file, 'utf8')))
-  if (file.endsWith('.css')) problems.push(...cssProblems(file, readFileSync(file, 'utf8')))
+  if (file.endsWith('.html')) {
+    const html = readFileSync(file, 'utf8')
+    problems.push(...inlineProblems(file, html))
+    problems.push(...testRegisterProblems(file, html))
+    problems.push(...anchorProblems(file, html))
+    problems.push(...bundleProblems(file, html))
+  }
+  if (file.endsWith('.css')) {
+    const css = readFileSync(file, 'utf8')
+    problems.push(...cssProblems(file, css))
+    problems.push(...bundleProblems(file, css))
+  }
+  if (file.endsWith('.js')) problems.push(...bundleProblems(file, readFileSync(file, 'utf8')))
   if (file.endsWith('.map')) problems.push(`${file}: source map in the export`)
 }
 
@@ -95,6 +110,7 @@ problems.push(
 )
 
 problems.push(...brandFileProblems(files.map((path) => ({ path }))))
+problems.push(...exportFileProblems(files))
 problems.push(...fileProblems(files.map((path) => ({ path: path.split('\\').join('/'), bytes: lstatSync(path).size }))))
 
 if (problems.length > 0) {

@@ -146,6 +146,14 @@ export type ConfirmedHardship = {
   through: DateValue
   payment: Cents
 }
+/** What a person reports about a hardship request. The status is set by its own command. */
+export type HardshipTermsInput = {
+  proposed: Amount
+  unknownTerms: HardshipQuestionId[]
+  reportedExtras: ReportedExtra[]
+  confirmed: ConfirmedHardship | null
+}
+
 /** One per session. The original minimum is the cost's own amount.
  *  confirmed is kept when the status moves away from 'confirmedEffective' and back.
  *  The status 'confirmedEffective' needs confirmed to be set. Ticket 18 owns the commands and rules. */
@@ -253,6 +261,10 @@ export type Command =
   | { type: 'setTimingStatus'; costId: CostId; status: TimingStatus }
   | { type: 'setTimingAgreedInPart'; costId: CostId; agreed: Installment[] }
   | { type: 'removeTimingRequest'; costId: CostId }
+  | { type: 'addHardshipRequest'; costId: CostId; terms: HardshipTermsInput }
+  | { type: 'editHardshipRequest'; terms: HardshipTermsInput }
+  | { type: 'setHardshipStatus'; status: HardshipStatus }
+  | { type: 'removeHardshipRequest' }
   /** The list of expected incomes becomes this one income. */
   | { type: 'setIncome'; income: IncomeExpectation }
   /** The list of expected incomes becomes this list, in order, or nothing is stored. */
@@ -295,6 +307,11 @@ export type FieldName =
   | 'submitted'
   | 'verificationRequested'
   | 'response'
+  | 'proposed'
+  | 'payment'
+  | 'from'
+  | 'through'
+  | 'confirmedOn'
 
 export type Rejection =
   | { kind: 'noPlan' }
@@ -337,6 +354,15 @@ export type Rejection =
   | { kind: 'timingAgreedMissing' }
   | { kind: 'timingRequestAgreed' }
   | { kind: 'costHasRequest' }
+  | { kind: 'hardshipRequestExists' }
+  | { kind: 'noHardshipRequest' }
+  | { kind: 'hardshipKindNotAllowed' }
+  | { kind: 'hardshipIssuerNotAllowed' }
+  | { kind: 'costHasHardshipRequest' }
+  | { kind: 'hardshipTermInvalid' }
+  | { kind: 'tooManyExtras' }
+  | { kind: 'extraInvalid'; index: number; field: 'amount' | 'on' }
+  | { kind: 'confirmationMissing' }
   | { kind: 'unknownAction' }
   | { kind: 'tooManyActions' }
   | { kind: 'actionRouteInvalid' }
@@ -397,6 +423,7 @@ export type Missing =
   | { reason: 'costUnassigned'; costId: CostId } // pocket ledgers only
   | { reason: 'methodUnresolved'; costId: CostId } // combined ledger only
   | { reason: 'confirmedEndUnknown'; costId: CostId }
+  | { reason: 'extraMissing'; costId: CostId }
   | { reason: 'feeMissing'; withdrawalId: WithdrawalId }
   | { reason: 'pastCostUnanswered'; costId: CostId }
 

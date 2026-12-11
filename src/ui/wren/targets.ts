@@ -71,6 +71,14 @@ export const TARGET_LIST = [
   { id: 'food-zip', screens: ['food'], when: 'the place is California' },
   { id: 'clear-button', screens: ['clear'], when: 'work is held' },
   { id: 'about-keep-off', screens: ['about'], when: 'the dialog is open' },
+
+  { id: 'credit-questions', screens: ['credit'], when: ALWAYS },
+  { id: 'credit-word-bureau', screens: ['credit-route'], when: 'step 4 of the report route, reader ready' },
+  { id: 'credit-word-collection', screens: ['credit-route'], when: 'step 4 of the report route, reader ready' },
+  { id: 'credit-word-inquiry', screens: ['credit-route'], when: 'step 4 of the report route, reader ready' },
+  { id: 'credit-word-dispute', screens: ['credit-route'], when: 'step 4 of the report route, reader ready' },
+  { id: 'credit-word-freeze', screens: ['credit-route'], when: 'step 4 of the report route, reader ready' },
+  { id: 'credit-word-fraud-alert', screens: ['credit-route'], when: 'step 4 of the report route, reader ready' },
 ] as const satisfies readonly TargetSpec[]
 
 export type TargetId = (typeof TARGET_LIST)[number]['id']
@@ -94,6 +102,8 @@ export const MARKED_SCREENS: readonly WrenScreen[] = [
   'examples',
   'routes',
   'food',
+  'credit',
+  'credit-route',
 ]
 
 /** The step of the guided start (counting from 1) each of its targets is drawn on. The guided start opens on the step the person

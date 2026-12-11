@@ -1,6 +1,6 @@
 // src/ui/screens/week-sheet/section-options.ts
 // The boxes of My week sheet. No React import, so a test can reach it.
-import { timingRequestWords } from '../../../packages/content/index'
+import { balanceSectionHeading, bankSectionHeading, timingRequestWords } from '../../../packages/content/index'
 import { calendarGrid, toForecastInput, type Session } from '../../../packages/domain'
 import { hasRequest, type WeekSheetSection } from '../../../packages/sheets/index'
 
@@ -28,6 +28,8 @@ export const SECTION_OPTIONS: SectionOption[] = [
   },
   { value: 'handwriting', label: 'Handwriting space', description: 'Ruled lines for notes.' },
   { value: 'applicationSummary', label: 'Facts for an official application (money on hand, not income)' },
+  { value: 'balanceReturnQuestions', label: balanceSectionHeading },
+  { value: 'bankingQuestions', label: bankSectionHeading },
 ]
 export const START_SECTIONS: WeekSheetSection[] = [
   'balances',

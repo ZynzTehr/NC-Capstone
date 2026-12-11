@@ -1,3 +1,4 @@
+import { confirmedTermsOf } from './hardship'
 import { effectiveInstallmentsOf } from './timing-request'
 import { countedPayments, incomesOf } from './income'
 import type { ForecastInput, Session } from './types'
@@ -21,6 +22,6 @@ export function toForecastInput(session: Session): ForecastInput | null {
     costs: session.costs,
     withdrawals: session.withdrawals,
     effectiveInstallments: effectiveInstallmentsOf(session),
-    confirmedTerms: [],
+    confirmedTerms: confirmedTermsOf(session.hardshipRequest),
   }
 }

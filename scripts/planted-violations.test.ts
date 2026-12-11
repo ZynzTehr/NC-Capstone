@@ -300,3 +300,19 @@ describe('MX4 and MX5 navigator in the signals file only, with every other form 
     ])
   })
 })
+
+describe('pen-test dynamic code execution bans (ticket 37, row S2)', () => {
+  test('S2 new Function, string setTimeout and indirect eval fail vp lint', () => {
+    const fn = lint(PLANTED, "export const f = new Function('return 1')\n")
+    expect(fn.status).not.toBe(0)
+    expect(fn.output).toMatch(/no-implied-eval|no-restricted-globals/)
+
+    const timer = lint(PLANTED, "setTimeout('window.x = 1', 10)\n")
+    expect(timer.status).not.toBe(0)
+    expect(timer.output).toContain('no-implied-eval')
+
+    const indirect = lint(PLANTED, "export const v = (0, eval)('1')\n")
+    expect(indirect.status).not.toBe(0)
+    expect(indirect.output).toMatch(/no-eval|no-restricted-globals/)
+  })
+})

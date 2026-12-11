@@ -742,7 +742,9 @@ test('QB12 by keyboard alone: an option opens with Space, the fields can be type
 }) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
-  // Step 1's Tab order is its page order: the plan end date (its segments are stops of their own), the tick, Back, Next.
+  // Step 1's Tab order is its page order: Day 1 "?", the plan end date (its segments are stops of their own), the tick, Back, Next.
+  await pressTab(page)
+  await expect(page.getByRole('button', { name: 'What does Day 1 mean?', exact: true })).toBeFocused()
   await pressTab(page)
   await expect(endField(page)).toBeFocused()
   for (

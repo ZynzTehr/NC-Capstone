@@ -11,6 +11,7 @@ import {
   danaNoAnswer37Session,
   danaPartAgreed20Session,
   danaRefused37Session,
+  reneeConfirmedSession,
   reneeExampleSession,
 } from './fixtures'
 import { forecast } from './forecast'
@@ -1616,6 +1617,12 @@ describe('the reviewer cases: the check on big plans and on every other mistake'
         if (count > 40) count += 5
       }
     for (const size of [62, 63, 64]) expect(sizes.has(size), `${size} data words`).toBe(true)
+  })
+
+  test('ticket 19: frozen v1 resume code refuses a session with a hardshipRequest rather than dropping it', () => {
+    const values = toReturnValues(reneeConfirmedSession)
+    if (values === null) throw new Error('expected values')
+    expect(encodeResume(values, 'renee')).toEqual({ ok: false, reason: 'tooBig' })
   })
 })
 

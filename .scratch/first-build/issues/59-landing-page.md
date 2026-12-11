@@ -406,7 +406,7 @@ A box is ticked only with a test that ran and passed. The builder starts a row b
 - [x] The last frame of the scrolled film is the first app frame. Row LB9.
 - [x] A print during the landing prints nothing of it. Row LB15.
 - [x] Every existing spec passes through the wrapped `goto`, `reload`, `goBack` and `goForward`, in Chromium and WebKit, with no edit except those decision 12 names, each recorded in Comments. The fixture self-tests FX1 to FX4 pass.
-- [ ] The level only goes down within a visit, and Save-Data or a slow connection with Full chosen gives `light`. Rows LV5, LV8, LB12, LB20.
+- [x] The level only goes down within a visit, and Save-Data or a slow connection with Full chosen gives `light`. Rows LV5, LV8, LB12, LB20.
 - [x] Motion CSS in the landing follows ticket 62's two-gate rule and the landing's `[data-level]` scope.
 - [ ] Each generated file passed the checks in Assets before it was committed, and the result is in Comments.
 - [x] `vp run check` exits 0 at the end of each stage.
@@ -547,3 +547,6 @@ Proposed, not made. The coordinator edits them.
   - **Checks.** The check passed on second-build and on main: unit 3,309, Chromium 1,483, WebKit 1,446, first load 313,331 of 315,000. `check:deployed` passed, and the live build commit is 72bdf4b.
   - **Left as they were, by the owner's word that the door part is fine:** the door film plays on load; the open door holds from about 4% to 16%; after scrolling back, the top shows the open door.
   - **Not verified in a browser:** the quiet-focus fallback for browsers that ignore `focusVisible: false`. It is covered only by unit test HF3.
+- **LB20 Save-Data and slow-connection (`3g`) browser rows built and checked, 2026-12-11 (commit `60d7f9b`, branch `second-build`).** Review: PASS (deba934c). Stage D remains cut per approved triage; owner-only acceptance boxes (presentation-computer check, L6/L7 Gate 3 confirmation, per-file Assets checks, first-load limit raise ruling) remain open honestly, so Status remains `ready-for-agent`.
+  - **Built:** Added two parametrized browser tests in `e2e/landing.spec.ts` (`LB20 Save-Data on` and `LB20 slow connection (3g)`) using `stubDevice` from `e2e/support/motion.ts` (`saveData: true` and `effectiveType: '3g'`). Both attach request capture before load without resetting, verify `html[data-motion="light"]` and `main[data-level="light"]` on load, choose `Full` in the Motion dialog, verify `html[data-motion="full"]` while `main` stays `data-level="light"`, scroll through acts 2 and 3, assert zero `<video>`, zero `<canvas>`, zero `Stills only` button, zero `.mp4` or `landing-motion` requests from load, and verify Skip/Open focuses Start's heading.
+  - **Check (`vp run check` exit 0, 10/10):** lint 745 formatted / 679 clean; unit 211 files / 3,700 passed (4 skipped, 1 todo); export checks passed on 32 files (337,356 B / 340,000 B gzip); Chromium 1,591 passed (7 skipped); a11y coverage ok; WebKit 1,553 passed (45 skipped).

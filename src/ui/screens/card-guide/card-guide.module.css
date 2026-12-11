@@ -1,0 +1,27 @@
+/* src/ui/screens/card-guide/card-guide.module.css */
+.warning {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.list {
+  padding-left: 1.25rem;
+}
+
+.list li + li {
+  margin-top: var(--space-1);
+}
+
+.example {
+  border-top: var(--edge) solid var(--rule);
+  padding-top: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}

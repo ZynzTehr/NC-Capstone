@@ -1,5 +1,5 @@
 // src/packages/content/check-content.ts
-import { daysFrom, isContentDate } from './dates.ts'
+import { daysFrom, isContentDate, isStale } from './dates.ts'
 import { register } from './register.ts'
 import type { ContentDate, Problem, Register } from './types.ts'
 import { validateRegister } from './validate-register.ts'
@@ -11,7 +11,7 @@ export function checkContent(today: ContentDate, from: Register = register): Pro
   const dated = from.filter((record) => isContentDate(record.checked))
   for (const record of dated) {
     const daysOld = daysFrom(record.checked, today)
-    if (daysOld >= 31 && !record.withdrawn) {
+    if (isStale(record.checked, today) && !record.withdrawn) {
       problems.push({ kind: 'stale', id: record.id, checked: record.checked, daysOld })
     }
   }

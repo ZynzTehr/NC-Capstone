@@ -15,6 +15,7 @@ import { holdGuided } from '../../shell/guided-slot'
 import { useEntryDraft, useGuidedDraft } from '../../shell/memory'
 import { slideStep } from '../../motion/moves'
 import { ScreenHeading } from '../../shell/screen-heading'
+import { HelpMark } from '../../wren/help-mark'
 import { helpAttr } from '../../wren/targets'
 import { useSession } from '../../shell/session-store'
 import { useBack, useNavigate } from '../../shell/shell'
@@ -581,7 +582,10 @@ export function Guided(): ReactElement {
       </div>
       <div className={styles.plan}>
         <div {...helpAttr('guided-day1')}>
-          <p className={styles.planLead}>{PLAN_LEAD}</p>
+          <div className={styles.planLeadRow}>
+            <p className={styles.planLead}>{PLAN_LEAD}</p>
+            <HelpMark entryId="W13" term="Day 1" />
+          </div>
           <p className={styles.planHint}>{PLAN_HINT}</p>
         </div>
         <div className={styles.planEnd}>

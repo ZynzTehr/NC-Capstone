@@ -205,7 +205,9 @@ test.describe('at 360 pixels wide', () => {
         const element = document.activeElement
         if (element === null) return { name: '', ring: 0 }
         const text =
-          element instanceof HTMLInputElement ? (element.labels?.[0]?.textContent ?? '') : (element.textContent ?? '')
+          element instanceof HTMLInputElement
+            ? (element.labels?.[0]?.textContent ?? '')
+            : (element.getAttribute('aria-label') ?? element.textContent ?? '')
         const style = getComputedStyle(element)
         return { name: text.trim(), ring: style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth) }
       })
@@ -228,7 +230,9 @@ test.describe('at 360 pixels wide', () => {
     // opened with Enter when Tab reaches it (ticket 55), so the walk still passes every field of the form.
     const expected = [
       'Assets so far: nothing counted yetShow, Show assets so far',
+      'What does Day 1 mean?',
       'Day 1: the day I counted this money',
+      'What does plan end mean?',
       'When does this plan end?',
       "I'm not sure. Show me how long my money will last",
       'Amount in dollars',
@@ -236,6 +240,7 @@ test.describe('at 360 pixels wide', () => {
       'Amount in dollars',
       "I don't know",
       'No card',
+      'What does card access mean?',
       'Available',
       'Amount in dollars',
       "I don't know",
@@ -253,16 +258,16 @@ test.describe('at 360 pixels wide', () => {
       'About and limits',
     ]
     const seen: string[] = []
-    const dateLabel = expected[1]
-    for (let presses = 0; presses < 40 && seen.at(-1) !== 'About and limits'; presses += 1) {
+    const dateLabel = 'Day 1: the day I counted this money'
+    for (let presses = 0; presses < 50 && seen.at(-1) !== 'About and limits'; presses += 1) {
       await page.keyboard.press(key)
       const here = await stop()
       expect(here.ring, `ring on ${here.name}`).toBeGreaterThan(0)
       // A date box has one stop for each of its parts in Chromium. They count as one.
       if ((here.name === dateLabel || here.name === 'When does this plan end?') && seen.at(-1) === here.name) continue
       seen.push(here.name)
-      if (seen.length === 5) await page.keyboard.type('140')
-      if (seen.length === 7) await page.keyboard.type('38')
+      if (seen.length === 7) await page.keyboard.type('140')
+      if (seen.length === 9) await page.keyboard.type('38')
       if (here.name === 'Available') await page.keyboard.press('Space')
       if (here.name === 'Also add (optional): time I counted, pay I expect, cash I took out')
         await page.keyboard.press('Enter')

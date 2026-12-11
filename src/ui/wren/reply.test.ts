@@ -127,4 +127,41 @@ describe('what an answer does about its target', () => {
       alt: null,
     })
   })
+  test('stage F credit points: W67 hops to credit, W61 to W66 point only on credit-route and never hop, OO3 hops to credit', () => {
+    expect(pointFor('W67', 'credit', facts(['credit-questions'], []))).toEqual({
+      kind: 'here',
+      target: 'credit-questions',
+    })
+    expect(pointFor('W67', 'start', facts([], ['credit']))).toEqual({
+      kind: 'hop',
+      to: 'credit',
+      target: 'credit-questions',
+    })
+    expect(pointFor('W67', 'credit-route', facts([], ['credit']))).toEqual({
+      kind: 'hop',
+      to: 'credit',
+      target: 'credit-questions',
+    })
+    expect(pointFor('W61', 'credit-route', facts(['credit-word-bureau'], []))).toEqual({
+      kind: 'here',
+      target: 'credit-word-bureau',
+    })
+    expect(pointFor('W61', 'credit-route', facts([], []))).toBeNull()
+    expect(pointFor('W61', 'credit', facts([], ['credit-route']))).toBeNull()
+    expect(pointFor('W61', 'start', facts([], ['credit-route']))).toBeNull()
+    expect(replyFor(answerFor('I was scammed', 'start'), 'start', facts([], ['credit']))).toEqual({
+      kind: 'refusal',
+      id: 'OO3',
+      point: { kind: 'hop', to: 'credit', target: 'credit-questions' },
+    })
+    expect(replyFor(answerFor('I was scammed', 'credit'), 'credit', facts(['credit-questions'], ['credit']))).toEqual({
+      kind: 'refusal',
+      id: 'OO3',
+      point: { kind: 'here', target: 'credit-questions' },
+    })
+    expect(replyFor(answerFor('I was scammed', 'about'), 'about', facts([], []))).toEqual({
+      kind: 'refusal',
+      id: 'OO3',
+    })
+  })
 })

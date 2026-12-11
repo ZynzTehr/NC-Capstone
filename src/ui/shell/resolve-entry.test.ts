@@ -88,9 +88,12 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, record, clear, continue, update, week-sheet, credit and credit-route', () => {
+  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, card-bill, card-guide, bank, record, clear, continue, update, week-sheet, credit and credit-route', () => {
     // About and limits is a dialog of the frame, not a screen (ticket 56, stage D), so it is not registered.
     expect(Object.keys(screens).toSorted()).toEqual([
+      'bank',
+      'card-bill',
+      'card-guide',
       'clear',
       'continue',
       'copy',
@@ -135,6 +138,12 @@ describe('the closed screen list', () => {
     expect(screens.update?.title).toBe('Update from today')
     expect(screens.start?.title).toBe('Start')
     expect(screens.record?.title).toBe('Record what happened')
+    // Row Q10 of ticket 20, plus explicit canShow for card-bill (ticket 19).
+    expect(screens['card-bill']?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(screens['card-guide']?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(screens['card-guide']?.title).toBe('Get my remaining balance')
+    expect(screens.bank?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
+    expect(screens.bank?.title).toBe('Do I want a bank account?')
   })
 })
 

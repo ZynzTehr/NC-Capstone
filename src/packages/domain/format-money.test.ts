@@ -210,3 +210,32 @@ describe('the bank amounts left out', () => {
     })
   })
 })
+
+const cardLabel = (id: string) => (id === 'c2' ? 'Credit card minimum' : id)
+
+describe('hardship missing descriptions (ticket 18)', () => {
+  it('M1 describes extraMissing and places it under doesNotInclude', () => {
+    const missing: Missing = { reason: 'extraMissing', costId: 'c2' }
+    expect(describeMissing(missing, cardLabel)).toBe(
+      'a fee or catch-up amount for Credit card minimum, amount or date not known',
+    )
+    expect(missingGroup(missing)).toBe('doesNotInclude')
+  })
+
+  it('M2 formats confirmedEndUnknown and extraMissing together on one line', () => {
+    const value: Projected = {
+      kind: 'partial',
+      cents: -500,
+      missing: [
+        { reason: 'confirmedEndUnknown', costId: 'c2' },
+        { reason: 'extraMissing', costId: 'c2' },
+      ],
+    }
+    expect(formatMoney(value, cardLabel)).toEqual({
+      figure: '−$5 short',
+      lines: [
+        'does not include: the end date of the confirmed payment for Credit card minimum; a fee or catch-up amount for Credit card minimum, amount or date not known',
+      ],
+    })
+  })
+})

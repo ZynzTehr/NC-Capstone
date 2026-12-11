@@ -36,8 +36,8 @@ export async function chooseAnswer(page: Page, answer: string): Promise<void> {
     .check()
 }
 
-/** The words of the td and th cells inside [data-sheet-section] that a line break splits. The measure is the one of
- *  `measureSheet` in e2e/review-fixes.spec.ts, with the part about column widths left out. */
+/** The words of the td and th cells inside [data-sheet-section] that a line break splits inside a word. A hyphen, slash
+ *  or middle dot is a valid browser wrap point (matching audit-defects.spec.ts), so each word piece is read between them. */
 export async function brokenWords(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const broken: string[] = []
@@ -45,7 +45,7 @@ export async function brokenWords(page: Page): Promise<string[]> {
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
       for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
         const text = node.textContent ?? ''
-        for (const match of text.matchAll(/\S+/g)) {
+        for (const match of text.matchAll(/[^\s\-–—/·]+/g)) {
           const start = match.index
           const range = document.createRange()
           range.setStart(node, start)

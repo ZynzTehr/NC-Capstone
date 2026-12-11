@@ -11,13 +11,18 @@ import {
   describeHowLong,
   emptySession,
   exampleSessions,
+  forecast,
   fromReturnValues,
   howLong,
   howLongCounting,
   danaNoAnswer37Session,
   danaPartAgreed20Session,
   danaRefused37Session,
+  reneeConfirmedSession,
+  reneeDraftedSession,
   reneeExampleSession,
+  reneeReturnDay9EndSession,
+  returnLineNumbers,
   toForecastInput,
   toReturnValues,
   type Amount,
@@ -27,10 +32,22 @@ import {
   type Session,
   type SnapshotInput,
 } from '../domain'
+import { blankWeekSheet } from './blank-week-sheet'
+import { hardshipSummaryBlocks } from './hardship-request'
 import { toCopyText, toPlainText } from './to-plain-text'
 import type { Block, Cell, FieldRow, SheetModel, SheetSection } from './types'
-import { timingRequestWords } from '../content/index'
-import { checkLine, hasRequest, returnLines, weekSheet, weekSheetFigures, type WeekSheetOptions } from './week-sheet'
+import { cardGuide, guideWithdrawnNotice, register, timingRequestWords } from '../content/index'
+import {
+  checkLine,
+  figuresOf,
+  hasRequest,
+  noVersionsText,
+  returnLines,
+  versionsText,
+  weekSheet,
+  weekSheetFigures,
+  type WeekSheetOptions,
+} from './week-sheet'
 
 const FOOTER = { siteUrl: 'site.invalid', printDate: '2026-12-02', versions: [] }
 const FIVE: WeekSheetOptions = {
@@ -1038,7 +1055,8 @@ describe('weekSheet, requests (ticket 17)', () => {
   test('W14b a card bill request alone gives no timing block and no closing line', () => {
     const requests = section(only(withCardBill), 'requests')
     expect(only(withCardBill).sections.map((sec) => sec.id)).toEqual(['plan', 'requests'])
-    expect(requests.blocks).toEqual([])
+    expect(requests.blocks).toEqual(hardshipSummaryBlocks(withCardBill))
+    expect(JSON.stringify(requests.blocks)).not.toContain(timingRequestWords.weekClosing)
   })
 })
 
@@ -1447,5 +1465,274 @@ describe('ticket 64: the week sheet with counted pay', () => {
       b.kind === 'paragraph' ? [b.text] : [],
     )
     expect(danaFirstGap.join(' ')).not.toContain('Remove expected pay')
+  })
+})
+
+describe('ticket 19: week sheet hardship request blocks and return line (Q19 to Q26)', () => {
+  const WITH_REQUESTS: WeekSheetOptions = {
+    sections: ['balances', 'costs', 'firstGap', 'requests', 'returnBlock', 'handwriting'],
+    applicationFacts: [],
+  }
+
+  test('Q19 weekSheet of reneeConfirmedSession includes requests in print order with hardship blocks', () => {
+    const model = weekSheet(reneeConfirmedSession, WITH_REQUESTS, FOOTER)
+    if (model === null) throw new Error('expected sheet')
+    expect(model.sections.map((s) => s.id)).toEqual([
+      'plan',
+      'balances',
+      'costs',
+      'firstGap',
+      'requests',
+      'returnBlock',
+      'handwriting',
+    ])
+    const req = model.sections.find((s) => s.id === 'requests')
+    expect(req?.heading).toBe('Requests')
+    expect(req?.blocks).toEqual(hardshipSummaryBlocks(reneeConfirmedSession))
+  })
+
+  test('Q19b weekSheet with only a card bill request omits timing blocks and weekClosing', () => {
+    const model = weekSheet(reneeConfirmedSession, { sections: ['requests'], applicationFacts: [] }, FOOTER)
+    if (model === null) throw new Error('expected sheet')
+    const req = model.sections.find((s) => s.id === 'requests')
+    expect(req?.blocks).toEqual(hardshipSummaryBlocks(reneeConfirmedSession))
+    expect(JSON.stringify(req?.blocks)).not.toContain(timingRequestWords.weekClosing)
+  })
+
+  test('Q20 weekSheet of Dana with requests ticked omits requests and equals sheet without it', () => {
+    const withOpt = weekSheet(danaExampleSession, WITH_REQUESTS, FOOTER)
+    const withoutOpt = weekSheet(danaExampleSession, FIVE, FOOTER)
+    expect(withOpt).toEqual(withoutOpt)
+    expect(withOpt?.sections.map((s) => s.id)).not.toContain('requests')
+  })
+
+  test('Q21 returnBlock of Q19 prints line 11 for the card bill request before Source versions and Check', () => {
+    const values = toReturnValues(reneeConfirmedSession)
+    if (values === null) throw new Error('expected values')
+    const retLines = returnLines(reneeConfirmedSession)
+    if (retLines === null) throw new Error('expected return lines')
+    const expectedNumber = String(returnLineNumbers(values).hardship)
+    expect(expectedNumber).toBe('11')
+    const hardshipLine = retLines.find((line) => line.number === expectedNumber)
+    expect(hardshipLine).toEqual({
+      number: '11',
+      label: 'Card bill request for line 10, Credit card minimum',
+      value:
+        'Status: [CONFIRMED]; Proposed payment: $15; Confirmed payment, and paid or not: $15 (not paid); Confirmed from day: Day 9, Wed Dec 9; Confirmed through day: Day 9, Wed Dec 9; Confirmed on: Day 2, Wed Dec 2; Reported fee or catch-up amount, and day: None; Questions still unanswered: None',
+    })
+    expect(retLines.at(-2)?.label).toBe('Source versions')
+    expect(retLines.at(-1)?.label).toBe('Check')
+  })
+
+  test('Q22 reneeReturnDay9EndSession prints (paid) on line 11 and matching check line', () => {
+    const retLines = returnLines(reneeReturnDay9EndSession)
+    if (retLines === null) throw new Error('expected lines')
+    const line11 = retLines.find((line) => line.number === '11')
+    expect(line11?.label).toBe('Card bill request for line 10, Credit card minimum')
+    expect(line11?.value).toContain('Confirmed payment, and paid or not: $15 (paid)')
+    expect(checkLine(reneeReturnDay9EndSession)).toBe(
+      `End of plan, Day 14, Mon Dec 14: ${MINUS}$5 short. First short day: Day 14, Mon Dec 14, ${MINUS}$5 short.`,
+    )
+  })
+
+  test('Q23 toPlainText of Q19 returnBlock holds line 11 before Source versions and Check', () => {
+    const model = weekSheet(reneeConfirmedSession, { sections: ['returnBlock'], applicationFacts: [] }, FOOTER)
+    if (model === null) throw new Error('expected sheet')
+    const plain = toPlainText(model)
+    const line11 =
+      '11. Card bill request for line 10, Credit card minimum: Status: [CONFIRMED]; Proposed payment: $15; Confirmed payment, and paid or not: $15 (not paid); Confirmed from day: Day 9, Wed Dec 9; Confirmed through day: Day 9, Wed Dec 9; Confirmed on: Day 2, Wed Dec 2; Reported fee or catch-up amount, and day: None; Questions still unanswered: None'
+    expect(plain).toContain(line11)
+    expect(plain.indexOf(line11)).toBeLessThan(plain.indexOf('Source versions'))
+    expect(plain.indexOf('Source versions')).toBeLessThan(plain.indexOf('Check'))
+  })
+
+  test('Q24 part labels of line 11 match blank week sheet card bill rows in order', () => {
+    const retLines = returnLines(reneeConfirmedSession)
+    const value = retLines?.find((line) => line.number === '11')?.value ?? ''
+    const labels = value.split('; ').map((part) => part.slice(0, part.indexOf(':')))
+    const blank = blankWeekSheet({ siteUrl: 'site.invalid', printDate: '2026-12-02' })
+    const ret = blank.sections.find((s) => s.id === 'returnBlock')
+    if (ret === undefined) throw new Error('expected returnBlock')
+    const reqBlock = ret.blocks.find((b) => b.kind === 'fields' && b.heading === 'Request block')
+    const cardBlock = ret.blocks.find((b) => b.kind === 'fields' && b.heading === 'If it is a card bill request')
+    if (reqBlock?.kind !== 'fields' || cardBlock?.kind !== 'fields') throw new Error('expected blank request fields')
+    const statusLabel = reqBlock.rows.find((r) => r.label === 'Status')?.label
+    expect(labels).toEqual([statusLabel, ...cardBlock.rows.map((r) => r.label)])
+  })
+
+  test('Q25 Source versions row reads footer versions for hardship-request and noVersionsText for Dana', () => {
+    const withVer = weekSheet(reneeConfirmedSession, WITH_REQUESTS, {
+      ...FOOTER,
+      versions: [{ id: 'hardship-request', version: 1 }],
+    })
+    if (withVer === null) throw new Error('expected sheet')
+    const plain = toPlainText(withVer)
+    expect(plain).toContain('Source versions: hardship-request, version 1')
+
+    const dana = weekSheet(danaExampleSession, FIVE, FOOTER)
+    if (dana === null) throw new Error('expected sheet')
+    expect(toPlainText(dana)).toContain(`Source versions: ${noVersionsText}`)
+  })
+
+  test('Q26 versionsText formats empty, one and two versions, and figuresOf matches weekSheetFigures', () => {
+    expect(versionsText([])).toBe('None used on this sheet')
+    expect(versionsText([{ id: 'hardship-request', version: 1 }])).toBe('hardship-request, version 1')
+    expect(
+      versionsText([
+        { id: 'hardship-request', version: 1 },
+        { id: 'card-guide', version: 2 },
+      ]),
+    ).toBe('hardship-request, version 1; card-guide, version 2')
+    const input = toForecastInput(reneeDraftedSession)
+    if (input === null) throw new Error('expected input')
+    expect(figuresOf(reneeDraftedSession, forecast(input))).toEqual(weekSheetFigures(reneeDraftedSession))
+  })
+
+  test('ticket 64: week sheet Requests section includes counted-pay disclosure for hardship request alone', () => {
+    const withPay = run(reneeDraftedSession, {
+      type: 'setIncome',
+      income: {
+        amount: known(10000),
+        expectedOn: { kind: 'known', date: '2026-12-10' },
+        usableOn: { kind: 'known', date: '2026-12-10' },
+        method: 'cash',
+        confirmed: 'no',
+      },
+    })
+    const model = weekSheet(withPay, { sections: ['requests'], applicationFacts: [] }, FOOTER)
+    if (model === null) throw new Error('expected sheet')
+    const reqParagraphs =
+      model.sections
+        .find((s) => s.id === 'requests')
+        ?.blocks.flatMap((b) => (b.kind === 'paragraph' ? [b.text] : [])) ?? []
+    expect(reqParagraphs).toContain(
+      'These figures count the pay I expect, from Thu Dec 10. If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.',
+    )
+  })
+})
+
+describe('weekSheet, guide sections (K1 to K6 of ticket 20)', () => {
+  const guideView = cardGuide('2026-12-02')
+  if (guideView === null || !('defaultQuestion' in guideView)) throw new Error('expected shipped guide view')
+  const guideInput = { content: guideView, question: guideView.defaultQuestion }
+
+  test('K1 FIVE with guide supplied adds no guide section', () => {
+    const without = weekSheet(danaExampleSession, FIVE, FOOTER)
+    const withGuide = weekSheet(danaExampleSession, { ...FIVE, guide: guideInput }, FOOTER)
+    expect(withGuide).toEqual(without)
+  })
+
+  test('K2 both guide ids sit between firstGap and returnBlock and footer lists card-guide version 1', () => {
+    const base = weekSheet(danaExampleSession, FIVE, FOOTER)
+    const model = weekSheet(
+      danaExampleSession,
+      { ...FIVE, sections: [...FIVE.sections, 'balanceReturnQuestions', 'bankingQuestions'], guide: guideInput },
+      { ...FOOTER, versions: [{ id: 'card-guide', version: 1 }] },
+    )
+    if (base === null || model === null) throw new Error('expected sheets')
+    expect(model.sections.map((sec) => sec.id)).toEqual([
+      'plan',
+      'balances',
+      'costs',
+      'firstGap',
+      'balanceReturnQuestions',
+      'bankingQuestions',
+      'returnBlock',
+      'handwriting',
+    ])
+    expect(section(model, 'balanceReturnQuestions').blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: 'Official sources checked November 25 2026.',
+    })
+    expect(section(model, 'bankingQuestions').blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: 'Official sources checked November 25 2026.',
+    })
+    expect(toPlainText(base)).toContain(`Source versions: ${noVersionsText}`)
+    expect(toPlainText(model)).toContain('Source versions: card-guide, version 1')
+    expect(checkLine(danaExampleSession)).not.toBeNull()
+    expect(toPlainText(model)).toContain(`Check: ${checkLine(danaExampleSession) ?? ''}`)
+  })
+
+  test('K3 guide ids without guide option omit both sections and do not throw', () => {
+    const base = weekSheet(danaExampleSession, FIVE, FOOTER)
+    const model = weekSheet(
+      danaExampleSession,
+      { ...FIVE, sections: [...FIVE.sections, 'balanceReturnQuestions', 'bankingQuestions'] },
+      FOOTER,
+    )
+    expect(model).toEqual(base)
+  })
+
+  test('K4 applicationSummary comes before balanceReturnQuestions, bankingQuestions and returnBlock', () => {
+    const model = weekSheet(
+      danaExampleSession,
+      {
+        sections: ['returnBlock', 'bankingQuestions', 'applicationSummary', 'balanceReturnQuestions'],
+        applicationFacts: ['cash'],
+        guide: guideInput,
+      },
+      FOOTER,
+    )
+    if (model === null) throw new Error('expected sheet')
+    expect(model.sections.map((sec) => sec.id)).toEqual([
+      'plan',
+      'applicationSummary',
+      'balanceReturnQuestions',
+      'bankingQuestions',
+      'returnBlock',
+    ])
+  })
+
+  test('K5 unavailable card $50 leaves usable total $0 and no money cell or $ enters guide sections', () => {
+    const sess = run(
+      emptySession,
+      { type: 'setPlan', start: '2026-12-01', lengthDays: 14 },
+      {
+        type: 'setSnapshot',
+        snapshot: { time: null, cash: known(0), card: { amount: known(5000), access: 'unavailable' } },
+      },
+    )
+    const model = weekSheet(
+      sess,
+      { sections: ['balances', 'balanceReturnQuestions', 'bankingQuestions'], applicationFacts: [], guide: guideInput },
+      FOOTER,
+    )
+    if (model === null) throw new Error('expected sheet')
+    const balances = section(model, 'balances')
+    const fields = balances.blocks[0]
+    if (fields?.kind !== 'fields') throw new Error('expected fields block')
+    const usable = fields.rows.find((entry) => entry.label === 'Usable total')
+    expect(usable?.cell).toEqual({ kind: 'money', figure: '$0', lines: [] })
+    for (const id of ['balanceReturnQuestions', 'bankingQuestions']) {
+      const sec = section(model, id)
+      expect(JSON.stringify(sec)).not.toContain('"money"')
+      expect(JSON.stringify(sec)).not.toContain('$')
+    }
+  })
+
+  test('K6 withdrawn guide prints checked line and withdrawn notice only in both sections', () => {
+    const withdrawnRegister = register.map((record) =>
+      record.kind === 'cardGuide' ? { ...record, withdrawn: true } : record,
+    )
+    const withdrawn = cardGuide('2026-12-02', withdrawnRegister)
+    if (withdrawn === null) throw new Error('expected withdrawn guide')
+    const model = weekSheet(
+      danaExampleSession,
+      {
+        sections: ['balanceReturnQuestions', 'bankingQuestions'],
+        applicationFacts: [],
+        guide: { content: withdrawn, question: 'Q' },
+      },
+      FOOTER,
+    )
+    if (model === null) throw new Error('expected sheet')
+    for (const id of ['balanceReturnQuestions', 'bankingQuestions']) {
+      const sec = section(model, id)
+      expect(sec.blocks).toEqual([
+        { kind: 'paragraph', text: 'Official sources checked November 25 2026.' },
+        { kind: 'paragraph', text: guideWithdrawnNotice },
+      ])
+    }
   })
 })
