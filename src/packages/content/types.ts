@@ -262,6 +262,21 @@ export type CardExampleRecord = RecordMeta & {
   questions: string[]
 }
 
+/** One authored part of the worksheet. A sheet block is made from it, one for one. A null table cell is a box to write in. */
+export type WorksheetPart =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'rows'; rows: { label: string; hint: string | null }[] }
+  | { kind: 'table'; caption: string; columns: string[]; rows: (string | null)[][] }
+  | { kind: 'writeIn'; label: string; lines: number }
+  | { kind: 'checklist'; items: string[] }
+export type WorksheetSection = { id: string; heading: string; parts: WorksheetPart[] }
+
+export type WorksheetRecord = RecordMeta & {
+  kind: 'worksheet'
+  title: string
+  sections: WorksheetSection[]
+}
+
 export type ContentRecord =
   | RouteRecord
   | CountyRecord
@@ -272,6 +287,7 @@ export type ContentRecord =
   | HardshipRecord
   | CardGuideRecord
   | CardExampleRecord
+  | WorksheetRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----
@@ -485,6 +501,16 @@ export type ZipLookup =
   | { kind: 'unknown'; zip: string }
   | { kind: 'one'; zip: string; county: string }
   | { kind: 'several'; zip: string; counties: string[] }
+
+export type WorksheetHead = { id: string; version: number; title: string; checked: ContentDate; checkedLine: string }
+export type WorksheetView = {
+  head: WorksheetHead
+  /** null when current. The stale warning when 31 or more days have passed. The text is kept either way. */
+  warning: string | null
+  sections: WorksheetSection[]
+  /** The record's links, primary source first. */
+  sourceIndex: OfficialLink[]
+}
 
 // ----- checks -----
 

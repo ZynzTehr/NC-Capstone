@@ -585,7 +585,7 @@ describe('card-evidence: V1 to V4', () => {
   })
 
   test('V4 checkContent on the shipped register', () => {
-    expect(register).toHaveLength(72)
+    expect(register).toHaveLength(73)
     expect(checkContent('2026-12-25')).toEqual([])
     expect(checkContent('2026-12-26').filter((problem) => problem.kind === 'stale')).toEqual([
       { kind: 'stale', id: 'timing-request', checked: '2026-11-25', daysOld: 31 },
@@ -593,6 +593,7 @@ describe('card-evidence: V1 to V4', () => {
       { kind: 'stale', id: 'card-guide', checked: '2026-11-25', daysOld: 31 },
       { kind: 'stale', id: 'jpy8', checked: '2026-11-25', daysOld: 31 },
       { kind: 'stale', id: 'release-pay', checked: '2026-11-25', daysOld: 31 },
+      { kind: 'stale', id: 'assistance-worksheet', checked: '2026-11-25', daysOld: 31 },
     ])
     expect(checkContent('2026-11-20')).toEqual(register.map((record) => ({ kind: 'checkedAfterToday', id: record.id })))
     expect(

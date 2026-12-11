@@ -18,6 +18,7 @@ import {
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
+import { WorksheetOffer } from '../../parts/worksheet-offer'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { recordWords } from '../record/record-words'
@@ -86,6 +87,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
           </ul>
         </section>
       ) : null}
+      <WorksheetOffer />
       {block === null ? null : (
         <section>
           <h2>{block.heading}</h2>
@@ -122,6 +124,7 @@ export function Food(): ReactElement {
     <>
       {result === null ? <ScreenHeading>Start food assistance</ScreenHeading> : <Top result={result} />}
       {result !== null && 'channels' in result ? <Steps result={result} /> : null}
+      {result !== null && !('channels' in result) ? <WorksheetOffer /> : null}
       {result === null || place === null ? null : (
         <div className={styles.extras}>
           <button

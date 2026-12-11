@@ -497,3 +497,39 @@ describe('the release-card and banking guide sheets, rows Q6 to Q9 and Q8b of ti
     expect(sheet.sections.map((sec) => sec.id)).toEqual(['plan', 'returnBlock'])
   })
 })
+
+describe('the static assistance worksheet, rows S1 to S3 of ticket 21', () => {
+  test('S1 buildSheet builds the same assistanceWorksheet model regardless of ref or copy flag', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const fromNull = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
+    expect(fromNull.kind).toBe('assistanceWorksheet')
+    for (const ref of ['ca-san-mateo', 'california', 'somewhere-else'] as const) {
+      expect(buildSheet({ kind: 'assistanceWorksheet', ref }, emptySession), ref).toEqual(fromNull)
+    }
+    expect(buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession, true)).toEqual(fromNull)
+  })
+
+  test('S2 sheetCanShow is true on current and stale dates and copyCanShow is false on both', () => {
+    const worksheetSubject: SheetSubject = { kind: 'assistanceWorksheet', ref: null }
+    for (const day of ['2026-12-02', '2026-12-26']) {
+      vi.setSystemTime(new Date(`${day}T12:00:00`))
+      expect(sheetCanShow(memoryFor(worksheetSubject)), day).toBe(true)
+      expect(copyCanShow(memoryFor(worksheetSubject)), day).toBe(false)
+    }
+  })
+
+  test('S3 buildSheet on a stale date prepends the stale warning and updates only printDate', () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    const current = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
+    vi.setSystemTime(new Date('2026-12-26T12:00:00'))
+    const stale = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
+
+    expect(stale.sections[0]?.blocks[0]).toEqual({
+      kind: 'paragraph',
+      text: expect.stringContaining('This worksheet was last checked on November 25 2026.'),
+    })
+    expect(stale.sections[0]?.blocks.slice(1)).toEqual(current.sections[0]?.blocks)
+    expect(stale.sections.slice(1)).toEqual(current.sections.slice(1))
+    expect(stale.footer).toEqual({ ...current.footer, printDate: '2026-12-26' })
+  })
+})

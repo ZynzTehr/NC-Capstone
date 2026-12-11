@@ -270,10 +270,11 @@ describe('hardship-request content record (M1 to M14)', () => {
       { kind: 'stale', id: 'card-guide', checked: '2026-11-25', daysOld: 31 },
       { kind: 'stale', id: 'jpy8', checked: '2026-11-25', daysOld: 31 },
       { kind: 'stale', id: 'release-pay', checked: '2026-11-25', daysOld: 31 },
+      { kind: 'stale', id: 'assistance-worksheet', checked: '2026-11-25', daysOld: 31 },
     ])
     expect(checkContent('2026-12-25').filter((problem) => problem.kind === 'stale')).toEqual([])
     const early = checkContent('2026-11-20')
-    expect(early).toHaveLength(72)
+    expect(early).toHaveLength(73)
     expect(early).toContainEqual({ kind: 'checkedAfterToday', id: 'hardship-request' })
   })
 

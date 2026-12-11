@@ -1,6 +1,7 @@
 // src/ui/screens/preview/build-sheet.ts
 import { siteUrl } from '../../../../app.config'
 import {
+  assistanceWorksheet,
   cardGuide,
   countyChoices,
   countyView,
@@ -14,6 +15,7 @@ import {
 } from '../../../packages/content/index'
 import { toReturnValues, type LocalDate, type Session } from '../../../packages/domain'
 import {
+  assistanceWorksheetSheet,
   blankWeekSheet,
   cardGuideSheet,
   countyCardSheet,
@@ -73,6 +75,10 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
   if (subject === null) return null
   const input = { siteUrl, printDate: todayLocal() }
   if (subject.kind === 'blankWeekSheet') return blankWeekSheet(input)
+  if (subject.kind === 'assistanceWorksheet') {
+    const worksheet = assistanceWorksheet(input.printDate)
+    return worksheet === null ? null : assistanceWorksheetSheet(worksheet, input)
+  }
   if (subject.kind === 'weekSheet') {
     if (subject.options === undefined || toReturnValues(session) === null) return null
     // The copy view is for the person, so it holds the return block whatever was ticked for the printer.

@@ -85,7 +85,12 @@ test('F2 the route chooser lists California and Somewhere else', async ({ page, 
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
   await expect(page.getByText('Pick the place where you will apply. No money questions are asked.')).toBeVisible()
-  await expect(page.locator('main button')).toHaveText(['California · CalFresh', 'Somewhere else', 'Back to start'])
+  await expect(page.locator('main button')).toHaveText([
+    'California · CalFresh',
+    'Somewhere else',
+    'Print the blank assistance worksheet',
+    'Back to start',
+  ])
   await expect(page.getByText('Official starting point only')).toBeVisible()
   await expect(
     page.getByText('Open the USAGov state agency directory. Local steps are not reviewed here.'),
@@ -127,6 +132,7 @@ test('F3 the food screen for Somewhere else', async ({ page, a11y }) => {
   }
   await expect(main.locator('h2')).toHaveText([
     'Find the official starting point',
+    'A worksheet to keep by hand',
     'Food needed before benefits arrive',
     'Official sources',
   ])
@@ -147,7 +153,6 @@ test('F3 the food screen for Somewhere else', async ({ page, a11y }) => {
   await expect(sources).toContainText(FOOD_PAGE)
   await expect(sources.getByRole('link')).toHaveCount(0)
   await expect(page.getByText('Paper and other ways to apply')).toHaveCount(0)
-  await expect(page.getByText(/worksheet/i)).toHaveCount(0)
   await a11y.check('food/outside-link')
 })
 

@@ -174,11 +174,15 @@ describe('the shipped register', () => {
       'card-guide',
       'jpy8',
       'release-pay',
+      'assistance-worksheet',
     ])
-    expect(ids).toHaveLength(72)
+    expect(ids).toHaveLength(73)
     for (const record of register) {
       const entryOnly =
-        record.id === 'somewhere-else' || record.id === 'timing-request' || record.id === 'hardship-request'
+        record.id === 'somewhere-else' ||
+        record.id === 'timing-request' ||
+        record.id === 'hardship-request' ||
+        record.id === 'assistance-worksheet'
       expect(record.tier, record.id).toBe(entryOnly ? 'entryOnly' : 'maintainedGuide')
       expect(record.status, record.id).toBe(entryOnly ? 'directoryEntry' : 'currentGuidance')
     }
@@ -198,6 +202,7 @@ describe('the shipped register', () => {
       'agreements',
       'jpy8-agreement',
       'release-pay-site',
+      'state-directory',
     ])
   })
 
@@ -217,7 +222,14 @@ describe('the shipped register', () => {
         : [],
     )
     expect(addresses.toSorted()).toEqual(
-      [ADDRESS_FOOD, ADDRESS_DIRECTORY, ...ADDRESSES_LIMITS, ...ADDRESSES_HARDSHIP, ...ADDRESSES_CARD_GUIDE].toSorted(),
+      [
+        ADDRESS_FOOD,
+        ADDRESS_DIRECTORY,
+        ...ADDRESSES_LIMITS,
+        ...ADDRESSES_HARDSHIP,
+        ...ADDRESSES_CARD_GUIDE,
+        ADDRESS_DIRECTORY,
+      ].toSorted(),
     )
     expect(new Set(addresses).size).toBe(11)
     expect(validateRegister(register)).toEqual([])

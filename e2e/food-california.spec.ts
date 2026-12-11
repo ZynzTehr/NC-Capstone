@@ -315,7 +315,12 @@ test('K1 the chooser lists California and Somewhere else', async ({ page, a11y }
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Choose my assistance route')).toBeFocused()
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
-  await expect(page.locator('main button')).toHaveText(['California · CalFresh', 'Somewhere else', 'Back to start'])
+  await expect(page.locator('main button')).toHaveText([
+    'California · CalFresh',
+    'Somewhere else',
+    'Print the blank assistance worksheet',
+    'Back to start',
+  ])
   await expect(page.getByText('Checked steps for applying', { exact: true })).toBeVisible()
   await expect(page.getByText(CHOOSER_ONE, { exact: true })).toBeVisible()
   await expect(page.getByText('Official starting point only', { exact: true })).toBeVisible()
@@ -361,6 +366,7 @@ test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
       zipBox(page),
       page.getByRole('button', { name: 'Show the ways to apply', exact: true }),
       countyList(page),
+      page.getByRole('heading', { level: 2, name: 'A worksheet to keep by hand' }),
       page.getByRole('heading', { level: 2, name: 'Food needed before benefits arrive' }),
       page.getByRole('button', { name: 'Print the food checklist', exact: true }),
       page.getByRole('button', { name: 'Record what happened', exact: true }),
@@ -934,6 +940,10 @@ test('K23 the whole path by keyboard, with every control reached in reading orde
   )
   await pressTab(page)
   expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
+    'Print the blank assistance worksheet',
+  )
+  await pressTab(page)
+  expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
     linkText('Open the food bank finder'),
   )
   await tabTo(page, 'Print the food checklist')
@@ -1022,6 +1032,7 @@ test('K28 the About dialog has the section ZIP codes', async ({ page, a11y }) =>
 test('K29 Somewhere else is as before, with its new chooser line and nothing of California', async ({ page, a11y }) => {
   await openElsewhere(page)
   await expect(main(page).locator('button')).toHaveText([
+    'Print the blank assistance worksheet',
     'Print this route card',
     'Print the food checklist',
     'Record what happened',

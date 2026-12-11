@@ -20,6 +20,7 @@ import {
 import controls from '../../parts/controls.module.css'
 import { SourceIndex } from '../../parts/source-index'
 import surface from '../../parts/surface.module.css'
+import { WorksheetOffer } from '../../parts/worksheet-offer'
 import { useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { recordWords } from '../record/record-words'
@@ -147,9 +148,15 @@ export function CaliforniaFood(): ReactElement {
         ) : null}
       </div>
       {'foodNow' in state ? (
-        <FoodNow foodNow={state.foodNow} />
-      ) : showingCard ? null : (
-        <StateNotice state={state} level={2} />
+        <>
+          <WorksheetOffer />
+          <FoodNow foodNow={state.foodNow} />
+        </>
+      ) : (
+        <>
+          {showingCard ? null : <StateNotice state={state} level={2} />}
+          <WorksheetOffer />
+        </>
       )}
       <div className={styles.extras}>
         {'foodNow' in state ? (

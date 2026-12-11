@@ -16,6 +16,7 @@ import type {
   Register,
   RouteRecord,
   TimingTemplateRecord,
+  WorksheetRecord,
 } from './types.ts'
 
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -266,6 +267,43 @@ function hasEmptyExampleText(record: CardExampleRecord): boolean {
   return record.provisions.length === 0 || record.questions.length === 0 || lines.some(blank)
 }
 
+function hasEmptyWorksheetText(record: WorksheetRecord): boolean {
+  const lines: string[] = [record.title, ...record.links.map((link) => link.label)]
+  for (const section of record.sections) {
+    lines.push(section.heading)
+    for (const part of section.parts) {
+      switch (part.kind) {
+        case 'paragraph':
+          lines.push(part.text)
+          break
+        case 'rows':
+          for (const row of part.rows) {
+            lines.push(row.label)
+            if (row.hint !== null) lines.push(row.hint)
+          }
+          break
+        case 'table':
+          lines.push(part.caption, ...part.columns)
+          for (const row of part.rows) {
+            for (const cell of row) {
+              if (cell !== null) lines.push(cell)
+            }
+          }
+          break
+        case 'writeIn':
+          lines.push(part.label)
+          break
+        case 'checklist':
+          lines.push(...part.items)
+          break
+        default:
+          return unknownKind(part)
+      }
+    }
+  }
+  return record.sections.length === 0 || lines.some(blank)
+}
+
 /** A kind without a case above is a compile error here. */
 function unknownKind(record: never): never {
   throw new Error(`validateRegister: no case for the record ${JSON.stringify(record)}`)
@@ -353,6 +391,11 @@ export function validateRegister(from: Register = register): Problem[] {
           problems.push({ kind: 'badAgreementDate', id })
         }
         if (hasEmptyExampleText(record)) problems.push({ kind: 'emptyText', id })
+        break
+      }
+      case 'worksheet': {
+        checkMeta(record, [], problems)
+        if (hasEmptyWorksheetText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
       default:

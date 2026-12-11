@@ -86,3 +86,11 @@ export const withdrawnHardshipNotice =
   'This request wording is closed to new use on this site. The official sources are listed below.'
 export const hardshipWordingMaxLength = 600
 export const hardshipWordingMaxLines = 12
+
+// The static assistance worksheet (ticket 21).
+export const staleWorksheetWarning =
+  'This worksheet was last checked on {date}. That is more than 30 days ago. Check the official sources below for anything that has changed.'
+export const worksheetOfferHeading = 'A worksheet to keep by hand'
+export const worksheetOfferLine =
+  'Keep track of what a notice asks for, the help you ask for and when to check again. It is blank, optional and not an official form. Nothing is typed.'
+export const printWorksheet = 'Print the blank assistance worksheet'

@@ -16,6 +16,7 @@ import { helpAttr } from '../../wren/targets'
 const AFTER_PRINT =
   'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
+const COPY_BY_HAND_LINE = 'If you cannot print it, copy it by hand from this screen.'
 
 export function Preview(): ReactElement {
   const navigate = useNavigate()
@@ -57,6 +58,7 @@ export function Preview(): ReactElement {
       <div className={`screen-only ${styles.head}`}>
         <ScreenHeading>{sheet.title}</ScreenHeading>
         <p>{filled ? 'This is what the printer gets.' : 'This is what the printer gets. The sheet prints whole.'}</p>
+        {sheet.kind === 'assistanceWorksheet' ? <p>{COPY_BY_HAND_LINE}</p> : null}
       </div>
       <div className={`screen-only ${styles.controls}`} data-sheet-controls="">
         <button
