@@ -4,6 +4,7 @@ import { dayOf, isPlanLength } from './plan-window'
 import { exampleSessions } from './fixtures'
 import { emptySession } from './session'
 import { assertNever } from './assert-never'
+import { hardshipTermsFault, normalizedTerms } from './hardship'
 import { dropForbidden, onceOccurrences } from './return-update'
 import {
   effectiveInstallmentsOf,
@@ -34,6 +35,7 @@ import type {
   PastAnswerInput,
   PlanWindow,
   Rejection,
+  Schedule,
   Session,
   StillOwed,
   TimingRequest,
@@ -247,6 +249,37 @@ function changesTimedTerms(existing: DatedCost, input: CostInput): boolean {
     existing.schedule.on.kind === 'known' &&
     input.schedule.on.date === existing.schedule.on.date
   return !(sameAmount && sameDate && input.kind === 'voluntaryHousehold')
+}
+
+function sameAmountValue(a: Amount, b: Amount): boolean {
+  if (a.kind !== b.kind) return false
+  return a.kind !== 'known' || (b.kind === 'known' && a.cents === b.cents)
+}
+
+function sameScheduleValue(a: Schedule, b: Schedule): boolean {
+  if (a.kind !== b.kind) return false
+  if (a.kind === 'once' && b.kind === 'once') {
+    if (a.on.kind !== b.on.kind) return false
+    return a.on.kind !== 'known' || (b.on.kind === 'known' && a.on.date === b.on.date)
+  }
+  if (a.kind === 'daily' && b.kind === 'daily') {
+    if (a.first !== b.first || a.last.kind !== b.last.kind) return false
+    return a.last.kind !== 'date' || (b.last.kind === 'date' && a.last.date === b.last.date)
+  }
+  if (a.kind === 'monthly' && b.kind === 'monthly') {
+    return a.dayOfMonth === b.dayOfMonth && a.first === b.first && a.last === b.last
+  }
+  return false
+}
+
+/** True when the edit changes the amount, schedule, kind or issuer of a cost that has a hardship request. */
+function changesHardshipTerms(existing: DatedCost, input: CostInput): boolean {
+  return (
+    !sameAmountValue(existing.amount, input.amount) ||
+    !sameScheduleValue(existing.schedule, input.schedule) ||
+    existing.kind !== input.kind ||
+    existing.issuer !== input.issuer
+  )
 }
 
 /** Replaces or removes one request. The cost's paid marks are cleared when the installments in effect change. */
@@ -515,6 +548,8 @@ function run(session: Session, command: Command): { session: Session; createdId:
       const existing = findCost(session, command.id)
       const hasRequest = findTimingRequest(session, existing.id) !== undefined
       if (hasRequest && changesTimedTerms(existing, command.cost)) fail({ kind: 'costHasRequest' })
+      if (session.hardshipRequest?.costId === existing.id && changesHardshipTerms(existing, command.cost))
+        fail({ kind: 'costHasHardshipRequest' })
       const stored = checkCost(session, command.cost)
       const dates = new Set(occurrenceDates(stored, session.plan))
       const edited: DatedCost = {
@@ -530,6 +565,7 @@ function run(session: Session, command: Command): { session: Session; createdId:
     case 'removeCost': {
       findCost(session, command.id)
       if (findTimingRequest(session, command.id) !== undefined) fail({ kind: 'costHasRequest' })
+      if (session.hardshipRequest?.costId === command.id) fail({ kind: 'costHasHardshipRequest' })
       return { session: { ...session, costs: session.costs.filter((c) => c.id !== command.id) }, createdId: null }
     }
     case 'markPaid': {
@@ -594,6 +630,49 @@ function run(session: Session, command: Command): { session: Session; createdId:
     case 'removeTimingRequest': {
       const existing = findRequest(session, command.costId)
       return { session: storeRequest(session, existing, null), createdId: null }
+    }
+    case 'addHardshipRequest': {
+      if (session.hardshipRequest !== null) fail({ kind: 'hardshipRequestExists' })
+      const cost = findCost(session, command.costId)
+      if (cost.kind !== 'currentCardMinimum') fail({ kind: 'hardshipKindNotAllowed' })
+      if (cost.issuer !== 'original') fail({ kind: 'hardshipIssuerNotAllowed' })
+      const fault = hardshipTermsFault(command.terms)
+      if (fault !== null) fail(fault)
+      return {
+        session: {
+          ...session,
+          hardshipRequest: { costId: cost.id, ...normalizedTerms(command.terms), status: 'drafted' },
+        },
+        createdId: null,
+      }
+    }
+    case 'editHardshipRequest': {
+      const existing = session.hardshipRequest
+      if (existing === null) fail({ kind: 'noHardshipRequest' })
+      const fault = hardshipTermsFault(command.terms)
+      if (fault !== null) fail(fault)
+      if (existing.status === 'confirmedEffective' && command.terms.confirmed === null)
+        fail({ kind: 'confirmationMissing' })
+      return {
+        session: {
+          ...session,
+          hardshipRequest: { costId: existing.costId, ...normalizedTerms(command.terms), status: existing.status },
+        },
+        createdId: null,
+      }
+    }
+    case 'setHardshipStatus': {
+      const existing = session.hardshipRequest
+      if (existing === null) fail({ kind: 'noHardshipRequest' })
+      if (command.status === 'confirmedEffective' && existing.confirmed === null) fail({ kind: 'confirmationMissing' })
+      return {
+        session: { ...session, hardshipRequest: { ...existing, status: command.status } },
+        createdId: null,
+      }
+    }
+    case 'removeHardshipRequest': {
+      if (session.hardshipRequest === null) fail({ kind: 'noHardshipRequest' })
+      return { session: { ...session, hardshipRequest: null }, createdId: null }
     }
     case 'setIncome':
       return { session: withIncomes(session, [checkIncome(command.income)]), createdId: null }
