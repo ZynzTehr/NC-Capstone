@@ -4,7 +4,7 @@
 
 **Blocked by:** 31
 
-**Status:** claimed
+**Status:** ready-for-human
 
 **Phase:** 3
 
@@ -653,36 +653,44 @@ Run on 2026-12-01 against a copy of the export served by `scripts/serve-out.ts` 
 | F3 | H1, H2: the response headers of the document and assets | Superseded by 2026-12-09 Batch C hardening (`.scratch/first-build/team/security-audit-2026-12-09/report.md`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`, `Cross-Origin-Resource-Policy`, and 12 CSP directives are now shipped in `scripts/policy.ts` / `public/vercel.json` and verified by `H1`–`H10` and `A1`–`A29` on export; live confirmation awaits `pentest:live` | Info | fixed in 2026-12-09 security audit Batch C; verified on export in `67cc549` |
 | F4 | I15, I16: typed text in a bold row label and in the heading of a request block | Typed text is never in a forbidden position. It can read as a site word in a bold label. Positions in `artifacts/pen-test/typed-positions.json` (picture, week-sheet, copy-by-hand) | Low | owner (question 1) |
 | F5 | A8 in WebKit | No prefetch request is made with no policy at all, so the policy has nothing to refuse there | Info | accepted: the browser's own behaviour |
-| F6 | H6: `GET /vercel.json` on the live address | Export returns 404 (verified). Live address not run yet awaiting owner word | not run (live) | awaiting owner word for `pentest:live` |
+| F6 | H6: `GET /vercel.json` and `/VERCEL.JSON` on the live address | Both return `404` on live `2c20074` (verified by `vp run check:deployed` and `vp run pentest:live` `H6`) | Info | fixed in 2026-12-10 `vercel-build.ts`; verified live on `2c20074` |
 | F7 | Ticket 02's G19, a Referer on a popup navigation made by script in WebKit | The site never calls `window.open` (banned by Oxlint), and its links carry `target="_blank"`, `rel="noopener noreferrer"` and `referrerpolicy="no-referrer"` (row B8, and ticket 31's row E7 on both browsers) | Info | accepted |
-| F8 | B4: email addresses in built `out/` bundles | Three audited public addresses appear legitimately: `dpc.hhsa@sdcounty.ca.gov` (San Diego CalFresh verification email), `eefax@solanocounty.gov` (Solano CalFresh email), and `jack@greensock.com` (GSAP `@license` banner, allowlisted inside the lazy motion chunk only). Every other email shape fails B4 | Info | accepted in `67cc549` (for owner awareness) |
+| F8 | B4: email addresses in built `out/` bundles | Three audited public addresses appear legitimately: `dpc.hhsa@sdcounty.ca.gov` (San Diego CalFresh verification email), `eefax@solanocounty.gov` (Solano CalFresh email), and `jack@greensock.com` (GSAP `@license` banner, allowlisted inside the lazy motion chunk only). Every other email shape fails B4 | Info | accepted in `67cc549`; owner signed off 2026-12-11 |
 | F9 | I9: invalid payloads in Cash dollar input (`#enter-assets-card`) | Ticket 56's live `Assets so far` card (`src/ui/screens/enter/assets-so-far.ts`) deliberately displays unparsed draft text while editing; React escapes it with zero DOM or sentinel injection across P01–P29, and all error messages and `main output` stay fixed and never echo the payload | Info | accepted: tested by `I9` in `67cc549` |
+| F10 | H15: live `GET /_vercel/speed-insights/script.js` on `2c20074` | `/_vercel/insights/script.js` returns `404`, while `/_vercel/speed-insights/script.js` returns `200` (Vercel Speed Insights script `0.1.3`). Our HTML never loads or references it, CSP `connect-src 'none'` blocks its vitals POST, and `audit:live` recorded 0 `/_vercel/*` requests, so nothing executes; however `H15` fails until Speed Insights is disabled in the Vercel dashboard | Low | owner (disable Speed Insights in Vercel project settings, then re-run `vp run pentest:live`) |
 
-### Seen in the 2026-12-11 build (`67cc549`, export and offline suites only)
+### Seen in the 2026-12-11 build (`67cc549` / `2c20074` / `9ae1a25`)
 
-- **Coverage landed in `67cc549`:**
-  - `scripts/pen-host-checks.ts` & `scripts/pen-host-checks.test.ts`: rows `U1`–`U12`.
+- **Coverage landed in `67cc549` + `9ae1a25`:**
+  - `scripts/pen-host-checks.ts` & `scripts/pen-host-checks.test.ts`: rows `U1`–`U12` (`9ae1a25` accepts empty `403` refusal alongside `404` on `H5` because Vercel's edge returns empty `403` with full security headers for `/assets/*.js.map`).
   - `scripts/export-checks.ts`, `scripts/check-export.ts` & `scripts/export-checks.test.ts`: rows `B1`–`B9`.
   - `scripts/source-bans.ts`, `scripts/source-bans.test.ts` & `scripts/planted-violations.test.ts`: rows `S1`–`S6` (per-file `B47`, `T2` allowlist for `e2e/pen-policy.spec.ts`, `S2` dynamic-eval lint proofs).
   - `scripts/supply-chain.test.ts`: rows `D1`–`D6` (offline lockfile, package.json and tracked-tree hygiene).
-  - `e2e/pen-host.spec.ts` & `scripts/pen-live.ts`: export rows `H1`–`H10` (28 requests in `artifacts/pen-test/host-requests-export.json`, `Server: []` on local `serve-out.ts`); live rows `H11`–`H16` implemented and gated on `PRIVACY_AUDIT_URL` (**NOT RUN**).
-  - `e2e/pen-policy.spec.ts` & `e2e/support/policy-attacks.ts`: rows `A1`–`A26`, `A28` (`media-src`), `A29` (`font-src`), and `N1`–`N5` covering all 12 shipped CSP directives with single-directive controls and guard checks on both Chromium and WebKit; live rows `A27a`–`A27d` implemented and gated on `PRIVACY_AUDIT_URL` (**NOT RUN**).
-  - `e2e/pen-injection.spec.ts`, `e2e/support/payloads.ts`, `e2e/support/pen-checks.ts`, `e2e/support/injection-places.ts`: rows `I1`–`I17` plus `I18` (post-12-09 Wren `#wren-question` and Continue `#code-words`), Chromium PDF verification for `I2`, `I3` and `I4` (`artifacts/pen-test/i2-*.pdf`, `i3-p01.pdf`, `i4-p01.pdf`), and `artifacts/pen-test/typed-positions.json` (`picture`, `week-sheet`, `copy-by-hand`).
-  - `playwright.config.ts`, `scripts/audit-live-checks.test.ts` (`L7`), `package.json` (1 added script `pentest:live` only): rows `X1`–`X5`, `X7`.
-- **Full `vp run check` on `67cc549` (2026-12-11, exit 0, 10/10):**
+  - `e2e/pen-host.spec.ts` & `scripts/pen-live.ts`: export rows `H1`–`H10` (28 requests in `artifacts/pen-test/host-requests-export.json`) and live rows `H11`–`H16` (`artifacts/pen-test/host-requests-live.json`, 34 requests under the 40 cap).
+  - `e2e/pen-policy.spec.ts` & `e2e/support/policy-attacks.ts`: rows `A1`–`A26`, `A28` (`media-src`), `A29` (`font-src`), `N1`–`N5` (all 12 shipped CSP directives with controls), and live `A27a`–`A27d`.
+  - `e2e/pen-injection.spec.ts`, `e2e/support/payloads.ts`, `e2e/support/pen-checks.ts`, `e2e/support/injection-places.ts`: rows `I1`–`I17` plus `I18` (post-12-09 Wren `#wren-question` and Continue `#code-words`), Chromium PDFs (`artifacts/pen-test/i2-*.pdf`, `i3-p01.pdf`, `i4-p01.pdf`), and `artifacts/pen-test/typed-positions.json` (`picture`, `week-sheet`, `copy-by-hand`).
+  - `playwright.config.ts`, `scripts/audit-live-checks.test.ts` (`L7`), `package.json` (1 added script `pentest:live` only): rows `X1`–`X7`.
+- **Full `vp run check` on `main` (`2c20074`, clean stamp) and `second-build` (`9ae1a25`, 2026-12-11, exit 0, 10/10):**
   - Format & lint/types: 756 files formatted, 690 files lint/type-clean (0 errors, 0 warnings).
   - Unit: 213 files, 3,735 passed, 1 todo, 0 skipped.
   - Export: 32 files, 339,835 B gzip (limit 340,000 B).
-  - Chromium: 1,688 passed, 13 skipped (live-only `H11`–`H16`, `A27a`–`A27d`, plus 3 existing skips).
-  - WebKit: 1,638 passed, 63 skipped.
-- **Not run (awaiting explicit owner word per Rules of Engagement #4):**
-  - Live demonstration run (`vp run pentest:live`): rows `H11`–`H16`, `A27a`–`A27d`, `X6`, `F6` live observation.
-  - Registry audit (`vp pm config get registry`, `vp pm audit --production`, `vp pm audit`): rows `D7`–`D9`.
-  - Owner sign-off.
+  - Chromium: 1,688 passed, 13 skipped; WebKit: 1,638 passed, 63 skipped.
+- **Registry audit (`D7`–`D9`, run 2026-12-11 on owner's word `"2. sign-off"`):**
+  - `D7`: `vp pm config get registry` → `https://registry.npmjs.org/`; `git ls-files` shows zero `.npmrc` files.
+  - `D8`: `vp pm audit --production` → `No known vulnerabilities found` (exit 0).
+  - `D9`: `vp pm audit` → `No known vulnerabilities found` (exit 0).
+- **Live demonstration run (`vp run pentest:live` on `https://first-week-home.vercel.app/`, build `2c20074`, 2026-12-11, on owner's word):**
+  - `A27a`–`A27d`: **8/8 passed** across Chromium and WebKit.
+  - `H1`–`H14`: **passed** (34 requests logged in `artifacts/pen-test/host-requests-live.json`, under the 40 cap; `H14` URLs redacted to `https://[redacted-deployment-1..3]`, each returning `302` auth redirect).
+  - Recorded live values: `H6` `/vercel.json` `404` & `/VERCEL.JSON` `404`; `H8` `OPTIONS /` `access-control-allow-origin` absent (no reflection); `H10` `Server: Vercel` (no digit, no `x-powered-by`, no cookies); `H11` `Cache-Control: no-store`; `H12` `http://` → `308` to `https://`; `H13` `TLSv1.3`, `authorized: true`, **48 days remaining**, `strict-transport-security: max-age=63072000; includeSubDomains; preload`.
+  - `H16`: live `/`, `/boot.css`, `/assets/index-gOH1BY_V.js`, `/assets/index-BkXKjxTf.css` verified byte-for-byte identical to `out/`.
+  - `H15`: **FAILED (`F10`)** — `/_vercel/insights/script.js` returned `404`, but `/_vercel/speed-insights/script.js` returned `200` (Speed Insights still enabled on the Vercel project). Ticket stays `ready-for-human` until Speed Insights is toggled off in Vercel and `vp run pentest:live` re-confirms `H15` + `H16`.
+- **Owner sign-off:** Recorded 2026-12-11 (`"2. sign-off"`).
 
 ## Comments
 
 Left empty until the ticket is built. The Done note lists: the row ids each test file covers; the output of `vp run check`; the rows that were run on the demonstration address and the commit it served; the audit output; each review finding with its outcome; and the owner's sign-off.
 
 - Deferred 2026-12-03: the owner cut this ticket for now to reach the Dec 10 end ("approved, the cut and record leave as unverified for now. we'll go back to it after we're done with this."). Its acceptance check reads unverified at Gate 3 until it is built.
-- Progress 2026-12-11 (`67cc549`): All export and offline penetration-test suites (`U1`–`U12`, `B1`–`B9`, `S1`–`S6`, `D1`–`D6`, `I1`–`I18`, `N1`–`N5`, `A1`–`A26`, `A28`–`A29`, `H1`–`H10`, `X1`–`X5`, `X7`) built, independently audited by a zero-context security reviewer (Round 1 FAIL on 8 blocking findings — `domProblems` early `continue`/SVG/form/custom-var loopholes, missing Row B1 `exportFileProblems`, vacuous live `A27c` + missing live guard codes, `H14` log redaction, `I17` `keyboard.type` + leak checks, `I3`/`I4` Chromium PDFs, `I11` 3-textarea + 12-line caps, per-file `B47` `QUIET_ATTRIBUTE` scoping — all 8 fixed and verified **PASS** in Round 2), and passed full `vp run check` (10/10, unit 3,735, Chromium 1,688, WebKit 1,638, first-load 339,835 B gzip). Ticket remains open (`claimed`) per Rules of Engagement #4 with live rows (`H11`–`H16`, `A27a`–`A27d`, `X6`) and registry audit (`D7`–`D9`) marked **not run** pending explicit owner word and sign-off.
+- Progress 2026-12-11 (`67cc549`): All export and offline penetration-test suites (`U1`–`U12`, `B1`–`B9`, `S1`–`S6`, `D1`–`D6`, `I1`–`I18`, `N1`–`N5`, `A1`–`A26`, `A28`–`A29`, `H1`–`H10`, `X1`–`X5`, `X7`) built, independently audited by a zero-context security reviewer (Round 1 FAIL on 8 blocking findings — all 8 fixed and verified **PASS** in Round 2), and passed full `vp run check` (10/10, unit 3,735, Chromium 1,688, WebKit 1,638, first-load 339,835 B gzip).
+- Live run & audit 2026-12-11 (`2c20074` live, `9ae1a25` on `second-build`): `D7`–`D9` passed with 0 vulnerabilities. `vp run pentest:live` against deployed `2c20074` passed `A27a`–`A27d` (8/8 across Chromium & WebKit), `H1`–`H14` (34 requests, `TLSv1.3` / 48 days left / `HSTS max-age=63072000; includeSubDomains; preload`, `Server: Vercel`, `/vercel.json` 404, 3 per-deployment URLs 302), and `H16` byte-for-byte verification on `/` and all 3 first-load assets. `H15` caught `F10`: `/_vercel/speed-insights/script.js` returns `200` because Speed Insights is enabled in the Vercel dashboard (app never loads it; CSP `connect-src 'none'` blocks beacons; `audit:live` saw 0 `/_vercel/*` calls). Owner sign-off recorded (`"2. sign-off"`); status set to `ready-for-human` until Speed Insights is disabled in Vercel and one final `vp run pentest:live` confirms `H15` green.
