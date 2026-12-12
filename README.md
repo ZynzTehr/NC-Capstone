@@ -160,7 +160,7 @@ This runs `e2e/pen-host.spec.ts` and the live policy cases of `e2e/pen-policy.sp
 
 Three workflows in `.github/workflows/` run with read-only repository permissions and SHA-pinned actions:
 
-- `ci.yml` runs `vp run check` on `macos-latest` for pushes to `main` and `second-build`, pull requests targeting `main`, and manual triggers, and uploads `artifacts/test-results/` when a run fails.
+- `ci.yml` runs lint, unit tests, and export checks on `ubuntu-latest`, then fans out Playwright Chromium (3 shards) and WebKit (2 shards) on `macos-latest` with merged accessibility coverage verification on `ubuntu-latest`, for pushes to `main` and `second-build`, pull requests targeting `main`, and manual triggers, and uploads `artifacts/test-results/` when a shard fails.
 - `content-freshness.yml` runs `node scripts/check-content.ts --due` and `vp run check:content` on `ubuntu-latest` every Monday at 16:00 UTC (08:00 PST / 09:00 PDT) and on manual trigger.
 - `live-audit.yml` runs on manual trigger only (`macos-latest`). It builds `out/`, runs `check-deployed.ts` and `vp run audit:live`, optionally runs `vp run pentest:live` when `run_pentest` is checked, and uploads evidence artifacts from `artifacts/privacy-audit/` and `artifacts/pen-test/`.
 
