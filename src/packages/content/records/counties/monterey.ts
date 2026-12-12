@@ -4,7 +4,7 @@ import type { CountyRecord } from '../../types.ts'
 export const caMonterey: CountyRecord = {
   kind: 'county',
   id: 'ca-monterey',
-  version: 1,
+  version: 2,
   owner: 'project owner',
   primarySource: 'page',
   links: [
@@ -19,7 +19,8 @@ export const caMonterey: CountyRecord = {
       url: 'https://www.countyofmonterey.gov/government/departments-i-z/social-services/community-benefits',
     },
   ],
-  checked: '2026-12-03',
+  // read 2026-12-11 by agent in Chrome on the owner's instruction, not by the owner; Marina/Seaside wording approved by owner 2026-12-11
+  checked: '2026-12-11',
   status: 'currentGuidance',
   applicability: {
     state: 'California',
@@ -46,11 +47,12 @@ export const caMonterey: CountyRecord = {
     ],
     links: [],
     source: 'page',
-    caution: null,
+    caution:
+      'The county CalFresh page lists Seaside (1281 Broadway Ave., CA 93955), while the Community Benefits page lists Coastal Office in Marina (2620 1st Ave., CA 93933, Limited Services). Check the county page or call before visiting.',
   },
   proofReturn: {
     lines: [
-      'Online at www.DSSupload.com or www.BenefitsCal.com; at office or drop box (King City, Seaside, Salinas); by mail to 1488 Schilling Place, Salinas, CA 93901; by fax Salinas 831-784-5691, Seaside 831-899-8097, King City 831-385-7450',
+      'Online at www.DSSupload.com or www.BenefitsCal.com; at office or drop box (King City, Marina, Salinas); by mail to 1488 Schilling Place, Salinas, CA 93901; by fax Salinas 831-784-5691, Marina 831-899-8097, King City 831-385-7450',
     ],
     links: [],
     source: 'source-a',
