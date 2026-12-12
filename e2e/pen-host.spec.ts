@@ -92,11 +92,22 @@ function readTls(host: string): Promise<TlsFacts> {
   })
 }
 
-const outHtml = readFileSync('out/index.html', 'utf8')
-const expectedCommit = buildCommitOf(outHtml) ?? ''
-const firstAssets = firstLoadAssets(outHtml)
-const assetNames = readdirSync('out/assets')
 const committedVercelJson = readFileSync('public/vercel.json', 'utf8')
+
+type BuiltExport = { outHtml: string; expectedCommit: string; firstAssets: string[]; assetNames: string[] }
+let cachedExport: BuiltExport | null = null
+function builtExport(): BuiltExport {
+  if (cachedExport === null) {
+    const outHtml = readFileSync('out/index.html', 'utf8')
+    cachedExport = {
+      outHtml,
+      expectedCommit: buildCommitOf(outHtml) ?? '',
+      firstAssets: firstLoadAssets(outHtml),
+      assetNames: readdirSync('out/assets'),
+    }
+  }
+  return cachedExport
+}
 
 test.beforeEach(({ a11y, browserName }) => {
   a11y.notApplicable('the host rows inspect HTTP responses and read no screen')
@@ -116,7 +127,7 @@ test('H1 GET / serves exact headers, policy, build-commit and no cookie or versi
   const origin = baseURL ?? 'http://127.0.0.1:4173'
   const doc = await sendOnce(`${origin}/`)
   responses.set('/', doc)
-  expect(documentProblems(doc, expectedCommit)).toEqual([])
+  expect(documentProblems(doc, builtExport().expectedCommit)).toEqual([])
   expect(policyHeaderProblems(doc)).toEqual([])
   expect(commonProblems(doc)).toEqual([])
 })
@@ -124,7 +135,7 @@ test('H1 GET / serves exact headers, policy, build-commit and no cookie or versi
 test('H2 GET first-load assets carry exact headers, MIME types and no cookie', async ({ baseURL }) => {
   const origin = baseURL ?? 'http://127.0.0.1:4173'
   assetResponses.length = 0
-  for (const asset of firstAssets) {
+  for (const asset of builtExport().firstAssets) {
     const res = await sendOnce(`${origin}${asset}`)
     assetResponses.push({ path: asset, res })
     expect(assetProblems(res), asset).toEqual([])
@@ -158,7 +169,7 @@ test('H4 GET eight odd paths returns no 5xx, no off-origin redirect, no reflecti
 
 test('H5 GET sensitive paths and script .map path all return 404 with no sensitive content', async ({ baseURL }) => {
   const origin = baseURL ?? 'http://127.0.0.1:4173'
-  const firstScript = firstAssets.find((a) => a.endsWith('.js'))
+  const firstScript = builtExport().firstAssets.find((a) => a.endsWith('.js'))
   const paths = [...SENSITIVE_PATHS, ...(firstScript === undefined ? [] : [`${firstScript}.map`])]
   for (const path of paths) {
     const res = await sendOnce(`${origin}${path}`)
@@ -184,7 +195,7 @@ test('H7 GET /assets/ and /assets do not list built files', async ({ baseURL }) 
   const origin = baseURL ?? 'http://127.0.0.1:4173'
   for (const path of ['/assets/', '/assets']) {
     const res = await sendOnce(`${origin}${path}`)
-    expect(listingProblems(res, origin, assetNames), path).toEqual([])
+    expect(listingProblems(res, origin, builtExport().assetNames), path).toEqual([])
   }
 })
 
@@ -287,6 +298,7 @@ test('H15 live Vercel analytics endpoints are unused and set no cookie', async (
   const speed = await sendOnce(`${origin}/_vercel/speed-insights/script.js`)
   expect([404, 200]).toContain(speed.status)
   expect(commonProblems(speed), '/_vercel/speed-insights/script.js').toEqual([])
+  const { outHtml, assetNames } = builtExport()
   expect(outHtml).not.toContain('_vercel/')
   for (const name of assetNames) {
     expect(readFileSync(`out/assets/${name}`, 'utf8'), name).not.toContain('_vercel/')
@@ -295,6 +307,7 @@ test('H15 live Vercel analytics endpoints are unused and set no cookie', async (
 
 test('H16 live document and first-load assets match built out/ byte for byte', () => {
   test.skip(target !== 'live', 'live host check runs only under pentest:live')
+  const { outHtml, firstAssets } = builtExport()
   const doc = responses.get('/')
   expect(doc).toBeDefined()
   expect(doc?.body).toBe(outHtml)
