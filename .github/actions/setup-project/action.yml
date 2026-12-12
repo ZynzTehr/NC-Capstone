@@ -1,0 +1,29 @@
+name: Setup project
+description: Set up Vite+ (with managed Node/pnpm) and optionally install frozen dependencies.
+
+inputs:
+  install:
+    description: 'Whether to run vp install --frozen-lockfile ("true" or "false")'
+    required: false
+    default: 'true'
+  cache-save:
+    description: 'Whether setup-vp may save dependency and toolchain caches ("true" or "false")'
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Vite+
+      uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      with:
+        cache: ${{ inputs.install == 'true' }}
+        cache-toolchain: true
+        cache-save: ${{ inputs.cache-save == 'true' }}
+
+    - name: Install dependencies
+      if: inputs.install == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        vp install --frozen-lockfile

@@ -27,18 +27,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - name: Set up toolchain
+        uses: ./.github/actions/setup-project
         with:
-          cache: true
-          cache-toolchain: true
+          install: 'false'
           cache-save: ${{ github.event_name == 'schedule' }}
 
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-
       - name: List record review dates
-        run: node scripts/check-content.ts --due
+        run: |
+          set -euo pipefail
+          node scripts/check-content.ts --due
 
       - name: Verify content register is current
-        run: vp run check:content
+        run: |
+          set -euo pipefail
+          node scripts/check-content.ts

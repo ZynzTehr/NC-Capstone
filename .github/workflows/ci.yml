@@ -29,24 +29,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - name: Set up project
+        uses: ./.github/actions/setup-project
         with:
-          cache: true
-          cache-toolchain: true
           cache-save: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') }}
 
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-
       - name: Lint and typecheck
-        run: vp run lint
+        run: |
+          set -euo pipefail
+          vp run lint
 
       - name: Run unit tests
-        run: vp test run
+        run: |
+          set -euo pipefail
+          vp test run
 
       - name: Build and verify static export
         run: |
+          set -euo pipefail
           vp run build
           vp run build:withdrawn
           vp run check:export
@@ -67,35 +67,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - name: Set up project
+        uses: ./.github/actions/setup-project
         with:
-          cache: true
-          cache-toolchain: true
           cache-save: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') && matrix.shard == 1 }}
 
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-
-      - name: Read Playwright version
-        id: pw-version
-        run: |
-          version="$(node -p "JSON.parse(fs.readFileSync('package.json', 'utf8')).devDependencies['@playwright/test']")"
-          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Chromium browser
-        id: pw-cache
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      - name: Set up Chromium
+        uses: ./.github/actions/setup-playwright
         with:
-          path: ~/Library/Caches/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-${{ steps.pw-version.outputs.version }}
-
-      - name: Install Chromium browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: vp exec playwright install chromium
+          browsers: chromium
+          cache-tag: chromium
+          save-cache: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') && matrix.shard == 1 }}
 
       - name: Build static exports
         run: |
+          set -euo pipefail
           vp run build
           vp run build:withdrawn
 
@@ -104,6 +90,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
+          set -euo pipefail
           node scripts/a11y-coverage.ts reset
           vp exec playwright test --project=chromium --workers=2 --shard="${SHARD}/3"
 
@@ -136,15 +123,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - name: Set up toolchain
+        uses: ./.github/actions/setup-project
         with:
-          cache: true
-          cache-toolchain: true
-          cache-save: false
-
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
+          install: 'false'
 
       - name: Download a11y coverage shards
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -155,7 +137,14 @@ jobs:
 
       - name: Merge and verify accessibility coverage
         run: |
-          cat artifacts/a11y-shards/*/a11y-visited-chromium.txt > artifacts/a11y-visited-chromium.txt
+          set -euo pipefail
+          shopt -s nullglob
+          files=(artifacts/a11y-shards/*/a11y-visited-chromium.txt)
+          if [ "${#files[@]}" -ne 3 ]; then
+            echo "Expected 3 a11y coverage shards, found ${#files[@]}" >&2
+            exit 1
+          fi
+          cat "${files[@]}" > artifacts/a11y-visited-chromium.txt
           node scripts/a11y-coverage.ts verify
 
   e2e-webkit:
@@ -174,35 +163,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - name: Set up project
+        uses: ./.github/actions/setup-project
+
+      - name: Set up WebKit
+        uses: ./.github/actions/setup-playwright
         with:
-          cache: true
-          cache-toolchain: true
-          cache-save: false
-
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-
-      - name: Read Playwright version
-        id: pw-version
-        run: |
-          version="$(node -p "JSON.parse(fs.readFileSync('package.json', 'utf8')).devDependencies['@playwright/test']")"
-          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-
-      - name: Cache WebKit browser
-        id: pw-cache
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: ~/Library/Caches/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-webkit-${{ steps.pw-version.outputs.version }}
-
-      - name: Install WebKit browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: vp exec playwright install webkit
+          browsers: webkit
+          cache-tag: webkit
+          save-cache: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') && matrix.shard == 1 }}
 
       - name: Build static exports
         run: |
+          set -euo pipefail
           vp run build
           vp run build:withdrawn
 
@@ -210,7 +183,9 @@ jobs:
         timeout-minutes: 35
         env:
           SHARD: ${{ matrix.shard }}
-        run: vp exec playwright test --project=webkit --workers=2 --shard="${SHARD}/3"
+        run: |
+          set -euo pipefail
+          vp exec playwright test --project=webkit --workers=2 --shard="${SHARD}/3"
 
       - name: Upload failure traces
         if: failure()

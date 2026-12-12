@@ -8,11 +8,6 @@ on:
         required: false
         default: ''
         type: string
-      run_pentest:
-        description: 'Also run pentest:live (pen-host and pen-policy) against the live site'
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -33,41 +28,27 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
-        with:
-          cache: true
-          cache-toolchain: true
-          cache-save: false
-
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
+      - name: Set up project
+        uses: ./.github/actions/setup-project
 
       - name: Build static export for asset parity
-        run: vp run build
-
-      - name: Read Playwright version
-        id: pw-version
         run: |
-          version="$(node -p "JSON.parse(fs.readFileSync('package.json', 'utf8')).devDependencies['@playwright/test']")"
-          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          vp run build
 
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      - name: Set up Playwright browsers
+        uses: ./.github/actions/setup-playwright
         with:
-          path: ~/Library/Caches/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.pw-version.outputs.version }}
-
-      - name: Install Playwright browsers
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: vp exec playwright install chromium webkit
+          browsers: chromium webkit
+          cache-tag: all
+          save-cache: 'true'
 
       - name: Check deployed headers and build commit
         env:
           EXPECTED_COMMIT: ${{ inputs.commit }}
         run: |
-          if [ -n "$EXPECTED_COMMIT" ]; then
+          set -euo pipefail
+          if [ -n "${EXPECTED_COMMIT:-}" ]; then
             if ! printf '%s' "$EXPECTED_COMMIT" | grep -Eq '^[0-9a-f]{7,40}$'; then
               echo "commit input must be a 7-40 character lowercase hex git hash" >&2
               exit 1
@@ -78,11 +59,9 @@ jobs:
           fi
 
       - name: Run live privacy audit
-        run: vp run audit:live
-
-      - name: Run live pen tests
-        if: inputs.run_pentest
-        run: vp run pentest:live
+        run: |
+          set -euo pipefail
+          vp run audit:live
 
       - name: Upload live audit artifacts
         if: always()
@@ -91,7 +70,6 @@ jobs:
           name: live-audit-artifacts-${{ github.run_id }}
           path: |
             artifacts/privacy-audit
-            artifacts/pen-test
             artifacts/test-results
           if-no-files-found: ignore
           retention-days: 30

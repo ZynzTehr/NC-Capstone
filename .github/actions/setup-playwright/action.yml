@@ -1,0 +1,68 @@
+name: Setup Playwright browsers
+description: Cache and install pinned Playwright browsers on macOS runners.
+
+inputs:
+  browsers:
+    description: 'Space-separated Playwright browsers to install (chromium and/or webkit)'
+    required: true
+  cache-tag:
+    description: 'Cache key tag distinguishing browser sets (e.g. chromium, webkit, all)'
+    required: true
+  save-cache:
+    description: 'Whether to save the browser cache on miss ("true" or "false")'
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Read Playwright version
+      id: pw-version
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="$(node -p "JSON.parse(fs.readFileSync('package.json', 'utf8')).devDependencies?.['@playwright/test'] ?? ''")"
+        if [ -z "$version" ] || [ "$version" = "undefined" ]; then
+          echo "Failed to read @playwright/test version from package.json" >&2
+          exit 1
+        fi
+        printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Playwright browsers (read-write)
+      id: pw-cache-rw
+      if: inputs.save-cache == 'true'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ~/Library/Caches/ms-playwright
+        key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ inputs.cache-tag }}-${{ steps.pw-version.outputs.version }}
+
+    - name: Restore Playwright browsers (read-only)
+      id: pw-cache-ro
+      if: inputs.save-cache != 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ~/Library/Caches/ms-playwright
+        key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ inputs.cache-tag }}-${{ steps.pw-version.outputs.version }}
+
+    - name: Install Playwright browsers
+      if: steps.pw-cache-rw.outputs.cache-hit != 'true' && steps.pw-cache-ro.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        set -euo pipefail
+        read -r -a browser_list <<< "$BROWSERS"
+        if [ "${#browser_list[@]}" -eq 0 ]; then
+          echo "browsers input must list at least one browser" >&2
+          exit 1
+        fi
+        for b in "${browser_list[@]}"; do
+          case "$b" in
+            chromium|webkit) ;;
+            *)
+              echo "Unsupported Playwright browser: $b" >&2
+              exit 1
+              ;;
+          esac
+        done
+        vp exec playwright install "${browser_list[@]}"
