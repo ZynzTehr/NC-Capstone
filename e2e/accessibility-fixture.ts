@@ -104,7 +104,7 @@ async function passLanding(page: Page): Promise<void> {
           return false
         },
         undefined,
-        { timeout: 1000 },
+        { timeout: process.env['CI'] ? 5000 : 1000 },
       )
       .then((handle) => handle.jsonValue())
     if (found !== 'button') return

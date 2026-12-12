@@ -872,11 +872,15 @@ async function readSquare(page: Page, scope: string): Promise<Square> {
 
 /** Puts a camera of the test's own in the place of the device: a canvas that draws the square, and is the stream. It counts
  *  the asks and writes the state of every track to data attributes of the page, so a row reads them without a global. */
-async function installCamera(page: Page, options: { square: Square | null; refuse: string | null }): Promise<void> {
-  await page.evaluate(({ square, refuse }) => {
+async function installCamera(
+  page: Page,
+  options: { square: Square | null; refuse: string | null; hold?: boolean },
+): Promise<void> {
+  await page.evaluate(({ square, refuse, hold }) => {
     const root = document.documentElement
     root.dataset['cameraAsks'] = '0'
     root.dataset['cameraTracks'] = ''
+    root.dataset['cameraShow'] = hold === true ? 'no' : 'yes'
     const tracks: MediaStreamTrack[] = []
     const publish = (): void => {
       root.dataset['cameraTracks'] = tracks.map((track) => track.readyState).join(',')
@@ -897,8 +901,10 @@ async function installCamera(page: Page, options: { square: Square | null; refus
         context.fillStyle = '#ffffff'
         context.fillRect(0, 0, canvas.width, canvas.height)
         context.fillStyle = '#000000'
-        for (const run of (square?.path ?? '').matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) {
-          context.fillRect(Number(run[1]) * scale, Number(run[2]) * scale, Number(run[3]) * scale, scale)
+        if (root.dataset['cameraShow'] !== 'no') {
+          for (const run of (square?.path ?? '').matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) {
+            context.fillRect(Number(run[1]) * scale, Number(run[2]) * scale, Number(run[3]) * scale, scale)
+          }
         }
         // A small dot that moves across the empty margin in the corner, so that every frame differs from the last: a browser that
         // sends no frame for a picture that has not changed (WebKit) still has a picture to play. The margin is white by design.
@@ -967,13 +973,17 @@ async function clearWork(page: Page): Promise<void> {
 /** Dana's example, its square read off the card, the work cleared, and Continue open with a camera of the test's own. */
 async function openScanning(
   page: Page,
-  options: { refuse?: string; blank?: boolean; detector?: 'none' | 'qr' | 'noqr'; text?: string } = {},
+  options: { refuse?: string; blank?: boolean; hold?: boolean; detector?: 'none' | 'qr' | 'noqr'; text?: string } = {},
 ): Promise<Square> {
   await loadExample(page)
   const square = await readSquare(page, '[data-code-card]')
   await clearWork(page)
   await openContinue(page)
-  await installCamera(page, { square: options.blank === true ? null : square, refuse: options.refuse ?? null })
+  await installCamera(page, {
+    square: options.blank === true ? null : square,
+    refuse: options.refuse ?? null,
+    hold: options.hold === true,
+  })
   await installDetector(page, options.detector ?? 'none', options.text)
   return square
 }
@@ -1150,7 +1160,7 @@ test.describe('Scan a code', () => {
   }) => {
     const requests: { method: string; url: string }[] = []
     page.on('request', (request) => requests.push({ method: request.method(), url: request.url() }))
-    await openScanning(page)
+    await openScanning(page, { hold: true })
     // Before anything is pressed: the note is on the screen, the browser has not been asked, and the reader has not been fetched.
     await expect(page.getByText(CAMERA_NOTE, { exact: true })).toBeVisible()
     await expect(scanButton(page)).toBeVisible()
@@ -1166,6 +1176,9 @@ test.describe('Scan a code', () => {
     await expect(video(page)).toHaveJSProperty('muted', true)
     await expect(video(page)).toHaveAttribute('playsinline', '')
     expect(await cameraAsks(page)).toBe(1)
+    await page.evaluate(() => {
+      document.documentElement.dataset['cameraShow'] = 'yes'
+    })
     await expect(RESULT(page)).toBeFocused({ timeout: 5000 })
     await expect(page.getByText('Code read. The camera is off.', { exact: true })).toBeVisible()
     // The camera is off: every track ended, and the picture of it is gone.
