@@ -8,7 +8,6 @@ import {
   type Register,
 } from '../../../packages/content/index'
 import { johnExampleSession } from '../../../packages/domain'
-import { fictionalTagText } from '../../parts/eyebrow-words'
 import { moneyPicture } from '../money/money-picture'
 
 export type DoorCell = { kind: 'outside' | 'day' | 'short'; figure: string }
@@ -56,7 +55,7 @@ export function moneyDoorPicture(): MoneyDoor {
     ...Array.from({ length: total - before - days.length }, () => outside),
   ]
   const name = MONTHS[(month ?? 1) - 1] ?? ''
-  return { title: `${name} ${String(year)}`, tag: fictionalTagText(johnExampleSession.fictional ?? 'john'), cells }
+  return { title: `${name} ${String(year)}`, tag: 'FICTIONAL EXAMPLE', cells }
 }
 
 export type CreditDoor = { tag: string; question: string; pills: string[]; more: string | null }
