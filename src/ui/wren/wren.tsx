@@ -164,8 +164,8 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
           return holdsWork(memory.session, entryDraft.read(), typing)
         }
         if (id === 'record-choose') return toReturnValues(memory.session) !== null
-        // Continue draws Scan a code only when the session is empty or is the one Continue stored; otherwise it draws Clear my work first.
-        if (id === 'continue-scan') return canContinue(memory.session, continueDraft.read())
+        // Continue draws its code grid and Scan a code only when the session is empty or is the one Continue stored; otherwise it draws Clear my work first.
+        if (id === 'continue-scan' || id === 'continue-code') return canContinue(memory.session, continueDraft.read())
         return true
       },
     }),

@@ -43,7 +43,16 @@ const linesOf = (text: string): string[] => {
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const card = (page: Page) => page.locator('[data-code-card]')
 const cardWords = (page: Page) => page.locator('[data-code-words]')
-const wordBox = (page: Page) => page.getByLabel('My words', { exact: true })
+const wordBox = (page: Page) => page.getByLabel('Line 1, word 1', { exact: true })
+const gridInputs = (page: Page) => page.locator('[data-code-grid] input')
+const gridWords = async (page: Page): Promise<string> =>
+  (
+    await gridInputs(page).evaluateAll((all) =>
+      all.map((el) => (el instanceof HTMLInputElement ? el.value.trim() : '')),
+    )
+  )
+    .filter((word) => word !== '')
+    .join(' ')
 const figures = (page: Page) => page.locator('dl')
 
 async function stubPrint(page: Page): Promise<void> {
@@ -537,20 +546,21 @@ test('RN1 RN14 RN16: Dana’s words give the PRD figures, then the picture, then
   await expect(rows.nth(2)).toContainText('First short day')
   await expect(rows.nth(2)).toContainText(`Day 11, Fri Dec 11, ${MINUS}$7 short`)
   await a11y.check('continue/filled')
-  // RN16: Use a different code closes the result, puts focus in the box and leaves the words.
+  // RN16: Use a different code closes the result, puts focus in the first box and leaves the words.
   await press(page, 'Use a different code')
   await expect(wordBox(page)).toBeFocused()
-  await expect(wordBox(page)).toHaveValue(linesOf(DANA).join('\n'))
+  expect(await gridWords(page)).toBe(DANA)
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
   await press(page, 'Read my code')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toBeFocused()
-  // RN14: the picture shows the rebuilt figures; Continue is not blocked and starts with an empty box.
+  // RN14: the picture shows the rebuilt figures; Continue is not blocked and starts with an empty grid.
   await press(page, 'Show my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(page.getByText('$178').first()).toBeVisible()
   await press(page, 'Back to start')
   await openContinue(page)
-  await expect(wordBox(page)).toHaveValue('')
+  expect(await gridWords(page)).toBe('')
+  await expect(gridInputs(page)).toHaveCount(6)
   await expect(page.getByLabel('Line 1: Plan start, Day 1', { exact: true })).toBeVisible()
   await expect(page.getByText('Continuing from paper or a code replaces', { exact: false })).toHaveCount(0)
 })
@@ -581,7 +591,7 @@ test('RN10: after a rebuild from a code, Clear my work leaves no word of it in t
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
   await openContinue(page)
-  await expect(wordBox(page)).toHaveValue('')
+  expect(await gridWords(page)).toBe('')
   const body = await page.locator('body').innerText()
   // Every word that is only in Dana's code: none is anywhere on the page.
   for (const word of new Set(['basalt', 'balloon', 'oregano', 'lodge', 'towpath', 'marigold', 'juniper', 'aviary']))
@@ -617,7 +627,7 @@ test('RN3: a typo is pointed at, the box keeps its words, and a suggestion fixes
     exact: true,
   })
   await expect(message).toBeFocused()
-  await expect(wordBox(page)).toHaveValue(lines.join('\n'))
+  expect(await gridWords(page)).toBe(lines.join(' '))
   await expect(page.getByText('not a code word', { exact: true })).toBeVisible()
   await expect(page.getByText('Did you mean', { exact: true })).toBeVisible()
   const chips = page.locator('[data-chip-state]')
@@ -627,10 +637,40 @@ test('RN3: a typo is pointed at, the box keeps its words, and a suggestion fixes
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
   await a11y.check('continue/error')
   await page.getByRole('button', { name: 'Use brush for line 2, word 3', exact: true }).click()
-  await expect(wordBox(page)).toBeFocused()
-  await expect(wordBox(page)).toHaveValue(linesOf(DANA).join('\n'))
+  await expect(page.getByLabel('Line 2, word 3', { exact: true })).toBeFocused()
+  expect(await gridWords(page)).toBe(DANA)
   await press(page, 'Read my code')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toBeFocused()
+})
+
+test('word grid: starts with 6 boxes, Space advances, Backspace steps back, Add another line adds a row, and Line 1 auto-expands', async ({
+  page,
+  a11y,
+}) => {
+  await openStart(page)
+  await openContinue(page)
+  await expect(gridInputs(page)).toHaveCount(6)
+  // Add another line adds Line 2 (6 more boxes) and focuses Line 2, word 1.
+  await press(page, 'Add another line')
+  await expect(gridInputs(page)).toHaveCount(12)
+  await expect(page.getByLabel('Line 2, word 1', { exact: true })).toBeFocused()
+  // Backspace on an empty box steps back to the previous box.
+  await page.keyboard.press('Backspace')
+  await expect(page.getByLabel('Line 1, word 6', { exact: true })).toBeFocused()
+  // Typing Dana's Line 1 one word per box with Space advances box to box and auto-opens Line 3 once Line 1 matches.
+  await wordBox(page).focus()
+  for (const word of DANA.split(' ').slice(0, 6)) {
+    await page.keyboard.type(`${word} `)
+  }
+  await expect(gridInputs(page)).toHaveCount(18)
+  await expect(page.getByLabel('Line 2, word 1', { exact: true })).toBeFocused()
+  await expect(page.locator('[data-chip-state]').first()).toContainText('Line 1 matches')
+  // Clear the words resets to one empty 6-box line and returns focus to Line 1, word 1.
+  await press(page, 'Clear the words')
+  await expect(gridInputs(page)).toHaveCount(6)
+  await expect(wordBox(page)).toBeFocused()
+  expect(await gridWords(page)).toBe('')
+  a11y.notApplicable('Continue empty and error states are checked by RN1 and RN3')
 })
 
 test('RN4 RN5 RN6: a wrong word in line 2, the last line left off, and an earlier version', async ({ page, a11y }) => {
@@ -1149,10 +1189,10 @@ test.describe('Scan a code', () => {
       expect(address.search, request.url).toBe('')
     }
     expect(requests.filter((request) => /qrcode|qr-square/i.test(request.url))).toHaveLength(0)
-    // The words went into the box, as a typed code would have, and Use a different code finds them there.
+    // The words went into the grid, as a typed code would have, and Use a different code finds them there.
     await press(page, 'Use a different code')
     await expect(wordBox(page)).toBeFocused()
-    await expect(wordBox(page)).toHaveValue(JOHN)
+    expect(await gridWords(page)).toBe(JOHN)
     a11y.notApplicable('the result and the scanning view are checked in their own rows')
   })
 
@@ -1196,7 +1236,7 @@ test.describe('Scan a code', () => {
       )
       await expect(scanButton(page)).toBeFocused()
       await expect(video(page)).toHaveCount(0)
-      await expect(wordBox(page)).toHaveValue('basalt balloon')
+      expect(await gridWords(page)).toBe('basalt balloon')
       await wordBox(page).fill(`basalt balloon ${refusal.length}`)
       await wordBox(page).fill('basalt balloon')
     }
@@ -1247,7 +1287,7 @@ test.describe('Scan a code', () => {
       const body = await page.locator('body').innerText()
       expect(body).not.toContain(NOT_A_CODE)
       expect(await page.evaluate(() => document.body.innerHTML)).not.toContain('ZZ-TEXT-OF-ANOTHER')
-      expect(await page.locator('textarea').inputValue()).toBe('')
+      expect(await gridWords(page)).toBe('')
     })
     await guard.step('a frame the reader cannot parse', async () => {
       await installDetector(page, 'qr', 'throw')
@@ -1358,12 +1398,12 @@ test.describe('Scan a code', () => {
     await expect(status(page)).toHaveAttribute('aria-live', 'polite')
     await expect(page.locator('main output')).toHaveCount(1)
     await expect(page.locator('[role="alert"], [aria-live="assertive"]')).toHaveCount(0)
-    // Tab walks from the words box to Read my code, Clear the words and Stop the camera: the order of the page.
-    await wordBox(page).focus()
-    await expect(wordBox(page)).toBeFocused()
+    // Tab walks from the last word box through Add another line, Read my code, Clear the words and Stop the camera: the order of the page.
+    await page.getByLabel('Line 1, word 6', { exact: true }).focus()
+    await expect(page.getByLabel('Line 1, word 6', { exact: true })).toBeFocused()
     // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
     const tab = page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab'
-    for (const label of ['Read my code', 'Clear the words', 'Stop the camera']) {
+    for (const label of ['Add another line', 'Read my code', 'Clear the words', 'Stop the camera']) {
       await page.keyboard.press(tab)
       await expect(page.getByRole('button', { name: label, exact: true })).toBeFocused()
     }
@@ -1431,7 +1471,7 @@ test.describe('Scan a code', () => {
     ).toBeVisible()
     await press(page, 'Use a different code')
     await expect(wordBox(page)).toBeFocused()
-    await expect(wordBox(page)).toHaveValue(DANA)
+    expect(await gridWords(page)).toBe(DANA)
     // Applied session was cleared: Clear my work is gone from footer, and Calendar tab disappears.
     await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(
       0,

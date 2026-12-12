@@ -4,13 +4,11 @@
 // every check passes.
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import {
-  analyse,
   cardAccessWords,
   dayLabel,
   MAX_ACTIONS,
   MAX_INCOMES,
   planWindow,
-  replaceWord,
   type Analysis,
   type CardAccess,
   type ExampleId,
@@ -53,6 +51,20 @@ import { distinctNames } from '../../parts/distinct-names'
 import { ActionBlockView, HardshipBlockView, OwedBlock, WithdrawalBlock } from './blocks'
 import { canContinue } from './can-continue'
 import { readCode } from './code-form'
+import {
+  addLine,
+  analyseGrid,
+  emptyGrid,
+  gridFromWords,
+  nextSlot,
+  pasteIntoCell,
+  prevSlot,
+  replaceCellWord,
+  setCell,
+  slotId,
+  type CodeGrid,
+  type SlotPos,
+} from './code-grid'
 import { CODE_ERROR_ID, CODE_ID, CodePanel } from './code-panel'
 import { codeMessage, codeWords } from './code-words'
 import {
@@ -76,6 +88,7 @@ import {
   type PastAnswerDraft,
 } from './continue-form'
 import { continueWords } from './continue-words'
+import continueStyles from './continue.module.css'
 import { RESULT_ID, ResultView } from './result'
 
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
@@ -113,7 +126,7 @@ function Section(props: { id: string; heading: string; line?: string; children: 
 function Blocked(): ReactElement {
   const navigate = useNavigate()
   return (
-    <>
+    <div className={continueStyles.measure}>
       <ScreenHeading>{continueWords.heading}</ScreenHeading>
       <p>{continueWords.blocked}</p>
       <button type="button" className={controls.plain} onClick={() => navigate('clear')}>
@@ -122,7 +135,7 @@ function Blocked(): ReactElement {
       <button type="button" className={controls.plain} onClick={() => navigate('start')}>
         {continueWords.backToStart}
       </button>
-    </>
+    </div>
   )
 }
 
@@ -139,7 +152,7 @@ function ContinueForm(): ReactElement {
   const [openCost, setOpenCost] = useState<string[]>([])
   const [shown, setShown] = useState<Shown | null>(null)
   // The words of "Use my code" live here only: never in the slot, the address, the title or storage.
-  const [codeText, setCodeText] = useState('')
+  const [codeGrid, setCodeGrid] = useState<CodeGrid>(emptyGrid)
   const [codeProblem, setCodeProblem] = useState<string | null>(null)
   const [addErrors, setAddErrors] = useState<{ hardship: boolean; owed: boolean }>({
     hardship: false,
@@ -296,11 +309,42 @@ function ContinueForm(): ReactElement {
   }
 
   // ---- the code
-  // Read once for each change of the words, not on every keystroke in a box below.
-  const analysis = useMemo(() => analyse(codeText), [codeText])
-  const changeCode = (next: string): void => {
-    setCodeText(next)
+  // Read once for each change of the grid, not on every keystroke in a box below.
+  const analysis = useMemo(() => analyseGrid(codeGrid), [codeGrid])
+  const focusSlot = (pos: SlotPos | null, afterRender = true): void => {
+    if (pos === null) return
+    const id = slotId(pos.row + 1, pos.col + 1)
+    if (afterRender) pendingFocus.current = id
+    else focusField(id)
+  }
+  const updateCell = (row: number, col: number, raw: string): void => {
+    const next = setCell(codeGrid, row, col, raw)
+    setCodeGrid(next.grid)
     setCodeProblem(null)
+    focusSlot(next.focus, true)
+  }
+  const pasteCell = (row: number, col: number, pasted: string): boolean => {
+    const next = pasteIntoCell(codeGrid, row, col, pasted)
+    if (next === null) return false
+    setCodeGrid(next.grid)
+    setCodeProblem(null)
+    focusSlot(next.focus, true)
+    return true
+  }
+  const advanceCell = (row: number, col: number): void => {
+    const next = nextSlot(codeGrid, row, col, analysis.expected, true)
+    const grew = next.grid !== codeGrid
+    if (grew) setCodeGrid(next.grid)
+    focusSlot(next.focus, grew)
+  }
+  const backCell = (row: number, col: number): void => {
+    focusSlot(prevSlot(codeGrid, row, col, analysis.expected), false)
+  }
+  const appendLine = (): void => {
+    const next = addLine(codeGrid)
+    setCodeGrid(next.grid)
+    setCodeProblem(null)
+    focusSlot(next.focus, true)
   }
   // `status` is what the result says: R47 for words that were typed or pasted, R54 for a square the camera read.
   const readFrom = (read: Analysis, status: string): void => {
@@ -337,17 +381,18 @@ function ContinueForm(): ReactElement {
     pendingFocus.current = RESULT_ID
   }
   const readTheCode = (): void => readFrom(analysis, codeWords.read47)
-  // The camera read a square that is this site's own code: its words go in the box, so "Use a different code" finds them there,
+  // The camera read a square that is this site's own code: its words go in the grid, so "Use a different code" finds them there,
   // and the code is read at once. The camera is already off.
   const scanned = (words: string[]): void => {
-    const text = words.join(' ')
-    setCodeText(text)
+    const nextGrid = gridFromWords(words)
+    setCodeGrid(nextGrid)
     setCodeProblem(null)
-    readFrom(analyse(text), codeWords.statusRead)
+    readFrom(analyseGrid(nextGrid), codeWords.statusRead)
   }
   const useSuggestion = (word: TypedWord, replacement: string): void => {
-    changeCode(replaceWord(codeText, word.start, word.end, replacement))
-    pendingFocus.current = CODE_ID
+    setCodeGrid(replaceCellWord(codeGrid, word.line, word.place, replacement))
+    setCodeProblem(null)
+    pendingFocus.current = slotId(word.line, word.place)
   }
   const showErrors = (list: FieldError[]): void => {
     setErrors(new Map(list.map((error) => [error.field, error.message])))
@@ -379,7 +424,7 @@ function ContinueForm(): ReactElement {
   if (shown !== null) {
     const base = shown.replay.result.ok ? shown.replay.result.session : null
     return (
-      <>
+      <div className={continueStyles.measure}>
         <ScreenHeading>{continueWords.heading}</ScreenHeading>
         <ResultView
           session={session}
@@ -413,7 +458,7 @@ function ContinueForm(): ReactElement {
         >
           {shown.fromCode ? codeWords.another : continueWords.change}
         </button>
-      </>
+      </div>
     )
   }
 
@@ -433,334 +478,341 @@ function ContinueForm(): ReactElement {
     <>
       <ScreenHeading>{continueWords.heading}</ScreenHeading>
       <CodePanel
-        text={codeText}
+        grid={codeGrid}
         analysis={analysis}
         message={codeProblem}
-        onChange={changeCode}
+        onCellChange={updateCell}
+        onCellPaste={pasteCell}
+        onAdvance={advanceCell}
+        onBack={backCell}
+        onAddLine={appendLine}
         onRead={readTheCode}
         onClear={() => {
-          changeCode('')
+          setCodeGrid(emptyGrid())
+          setCodeProblem(null)
           pendingFocus.current = CODE_ID
         }}
         onSuggest={useSuggestion}
         onScanned={scanned}
       />
-      <p>{continueWords.intro1}</p>
-      <p>{continueWords.intro2}</p>
-      <p>{continueWords.intro3}</p>
+      <div className={continueStyles.measure}>
+        <p>{continueWords.intro1}</p>
+        <p>{continueWords.intro2}</p>
+        <p>{continueWords.intro3}</p>
 
-      <Section id="plan" heading={continueWords.planHeading}>
-        <DateField
-          id="start"
-          label={continueWords.line1}
-          value={draft.start}
-          onChange={(value) => change(setContinuePlan(draft, value, draft.lengthDays), ['start', 'asOf'])}
-          error={errors.get('start')}
-        />
-        <TextField
-          id="lengthDays"
-          label={continueWords.line2}
-          hint={continueWords.line2Hint}
-          value={draft.lengthText}
-          maxLength={10}
-          inputMode="numeric"
-          onChange={(value) => change(setContinueLength(draft, value), ['lengthDays', 'asOf'])}
-          error={errors.get('lengthDays')}
-        />
-        {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
-        <DayPicker
-          id="asOf"
-          label={continueWords.line3}
-          hint={continueWords.line3Hint}
-          plan={plan}
-          value={draft.asOf}
-          onChange={(value) => change({ ...draft, asOf: value }, ['asOf'])}
-          error={errors.get('asOf')}
-        />
-      </Section>
-
-      <Section id="money" heading={continueWords.moneyHeading}>
-        <MoneyField
-          id="cash"
-          label={continueWords.line4}
-          value={draft.cash}
-          allowUnknown
-          onChange={(value) => change({ ...draft, cash: value }, ['cash'])}
-          error={errors.get('cash')}
-        />
-        <MoneyField
-          id="card"
-          label={continueWords.line5}
-          value={draft.card}
-          allowUnknown
-          allowNoCard
-          onChange={(value) => change({ ...draft, card: value }, ['card', 'cardAccess'])}
-          error={errors.get('card')}
-        />
-        {noCard ? null : (
-          <StatusChoice
-            id="cardAccess"
-            legend={continueWords.line6}
-            options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
-            value={draft.cardAccess}
-            onChange={(value) =>
-              change({ ...draft, cardAccess: ACCESS_ORDER.find((entry) => entry === value) ?? null }, ['cardAccess'])
-            }
-            error={errors.get('cardAccess')}
+        <Section id="plan" heading={continueWords.planHeading}>
+          <DateField
+            id="start"
+            label={continueWords.line1}
+            value={draft.start}
+            onChange={(value) => change(setContinuePlan(draft, value, draft.lengthDays), ['start', 'asOf'])}
+            error={errors.get('start')}
           />
-        )}
-      </Section>
-
-      <Section id="bank" heading={continueWords.bankHeading} line={continueWords.bankIntro}>
-        <BankFields
-          bank={draft.bank}
-          errors={new Map(errors)}
-          onChange={(bank, field) => change({ ...draft, bank }, [field])}
-        />
-      </Section>
-
-      <Section id="withdrawals" heading={continueWords.withdrawalsHeading} line={continueWords.withdrawalsIntro}>
-        {draft.withdrawals.map((row, index) => (
-          <WithdrawalBlock
-            key={row.key}
-            names={{ box: boxNames.withdrawal[index], remove: removeNames.withdrawal[index] }}
-            row={row}
+          <TextField
+            id="lengthDays"
+            label={continueWords.line2}
+            hint={continueWords.line2Hint}
+            value={draft.lengthText}
+            maxLength={10}
+            inputMode="numeric"
+            onChange={(value) => change(setContinueLength(draft, value), ['lengthDays', 'asOf'])}
+            error={errors.get('lengthDays')}
+          />
+          {plan === null || end === null ? null : <p>{`Plan end: ${dayLabel(plan, end)}`}</p>}
+          <DayPicker
+            id="asOf"
+            label={continueWords.line3}
+            hint={continueWords.line3Hint}
             plan={plan}
-            asOf={asOf}
+            value={draft.asOf}
+            onChange={(value) => change({ ...draft, asOf: value }, ['asOf'])}
+            error={errors.get('asOf')}
+          />
+        </Section>
+
+        <Section id="money" heading={continueWords.moneyHeading}>
+          <MoneyField
+            id="cash"
+            label={continueWords.line4}
+            value={draft.cash}
+            allowUnknown
+            onChange={(value) => change({ ...draft, cash: value }, ['cash'])}
+            error={errors.get('cash')}
+          />
+          <MoneyField
+            id="card"
+            label={continueWords.line5}
+            value={draft.card}
+            allowUnknown
+            allowNoCard
+            onChange={(value) => change({ ...draft, card: value }, ['card', 'cardAccess'])}
+            error={errors.get('card')}
+          />
+          {noCard ? null : (
+            <StatusChoice
+              id="cardAccess"
+              legend={continueWords.line6}
+              options={ACCESS_ORDER.map((value) => ({ value, label: cardAccessWords[value] }))}
+              value={draft.cardAccess}
+              onChange={(value) =>
+                change({ ...draft, cardAccess: ACCESS_ORDER.find((entry) => entry === value) ?? null }, ['cardAccess'])
+              }
+              error={errors.get('cardAccess')}
+            />
+          )}
+        </Section>
+
+        <Section id="bank" heading={continueWords.bankHeading} line={continueWords.bankIntro}>
+          <BankFields
+            bank={draft.bank}
+            errors={new Map(errors)}
+            onChange={(bank, field) => change({ ...draft, bank }, [field])}
+          />
+        </Section>
+
+        <Section id="withdrawals" heading={continueWords.withdrawalsHeading} line={continueWords.withdrawalsIntro}>
+          {draft.withdrawals.map((row, index) => (
+            <WithdrawalBlock
+              key={row.key}
+              names={{ box: boxNames.withdrawal[index], remove: removeNames.withdrawal[index] }}
+              row={row}
+              plan={plan}
+              asOf={asOf}
+              errors={errors}
+              onChange={(patch, field) =>
+                change(
+                  { ...draft, withdrawals: draft.withdrawals.map((w) => (w.key === row.key ? { ...w, ...patch } : w)) },
+                  [field],
+                )
+              }
+              onRemove={() => {
+                keep({ ...draft, withdrawals: draft.withdrawals.filter((w) => w.key !== row.key) })
+                dropFields(`w:${row.key}:`)
+                pendingFocus.current = ADD_WITHDRAWAL_ID
+              }}
+            />
+          ))}
+          <button type="button" id={ADD_WITHDRAWAL_ID} className={controls.plain} onClick={addWithdrawal}>
+            {continueWords.addWithdrawal}
+          </button>
+        </Section>
+
+        <Section id="pay" heading={continueWords.payHeading} line={continueWords.payIntro}>
+          <p>{continueWords.payOrder}</p>
+          <PaySection
+            incomes={draft.incomes}
+            plan={plan}
             errors={errors}
-            onChange={(patch, field) =>
-              change(
-                { ...draft, withdrawals: draft.withdrawals.map((w) => (w.key === row.key ? { ...w, ...patch } : w)) },
-                [field],
-              )
-            }
-            onRemove={() => {
-              keep({ ...draft, withdrawals: draft.withdrawals.filter((w) => w.key !== row.key) })
-              dropFields(`w:${row.key}:`)
-              pendingFocus.current = ADD_WITHDRAWAL_ID
+            onAdd={() => {
+              if (draft.incomes.length >= MAX_INCOMES) return
+              keep({ ...draft, incomes: [...draft.incomes, newContinueIncome()] })
+              pendingFocus.current = payField(draft.incomes.length, 'source')
             }}
-          />
-        ))}
-        <button type="button" id={ADD_WITHDRAWAL_ID} className={controls.plain} onClick={addWithdrawal}>
-          {continueWords.addWithdrawal}
-        </button>
-      </Section>
-
-      <Section id="pay" heading={continueWords.payHeading} line={continueWords.payIntro}>
-        <p>{continueWords.payOrder}</p>
-        <PaySection
-          incomes={draft.incomes}
-          plan={plan}
-          errors={errors}
-          onAdd={() => {
-            if (draft.incomes.length >= MAX_INCOMES) return
-            keep({ ...draft, incomes: [...draft.incomes, newContinueIncome()] })
-            pendingFocus.current = payField(draft.incomes.length, 'source')
-          }}
-          onRemove={(index) => {
-            keep({ ...draft, incomes: draft.incomes.filter((_, at) => at !== index) })
-            if (errors.size > 0) {
-              const rest = errorsAfterPayRemoval(errors, index)
-              setErrors(rest)
-              if (rest.size === 0) setSummary('')
-            }
-            pendingFocus.current = ADD_PAY_ID
-          }}
-          onChange={(index, patch, name) =>
-            change(
-              {
-                ...draft,
-                incomes: draft.incomes.map((income, at) => (at === index ? { ...income, ...patch } : income)),
-              },
-              [payField(index, name)],
-            )
-          }
-        />
-      </Section>
-
-      <Section id="costs" heading={continueWords.costsHeading} line={continueWords.costsIntro}>
-        <p>{COSTS_LINE}</p>
-        <CostsSection
-          costs={draft.costs}
-          plan={plan}
-          errors={new Map(errors)}
-          open={openCost}
-          onOpen={(key) => {
-            setOpenCost([key])
-            pendingFocus.current = `c:${key}:label`
-          }}
-          onClose={(key) => {
-            setOpenCost(openCost.filter((other) => other !== key))
-            pendingFocus.current = `c:${key}:change`
-          }}
-          onChange={changeCost}
-          onRemove={removeCost}
-          onAdd={addCost}
-          cardUsable={cardUsable}
-          bankCounted={bankCounted(draft.bank)}
-          locked={new Map()}
-          onOpenRequest={() => undefined}
-          firstLine={9}
-          dayOfMonthField
-        />
-      </Section>
-
-      <Section id="owed" heading={continueWords.owedHeading} line={continueWords.owedIntro}>
-        {draft.stillOwed.map((row, index) => (
-          <OwedBlock
-            key={row.key}
-            names={{ box: boxNames.owed[index], remove: removeNames.owed[index] }}
-            row={row}
-            draft={draft}
-            plan={plan}
-            asOf={asOf}
-            errors={errors}
-            onChange={(patch, field) =>
-              change(
-                { ...draft, stillOwed: draft.stillOwed.map((s) => (s.key === row.key ? { ...s, ...patch } : s)) },
-                [field],
-              )
-            }
-            onRemove={() => {
-              keep({ ...draft, stillOwed: draft.stillOwed.filter((s) => s.key !== row.key) })
-              dropFields(`s:${row.key}:`)
-              pendingFocus.current = ADD_OWED_ID
+            onRemove={(index) => {
+              keep({ ...draft, incomes: draft.incomes.filter((_, at) => at !== index) })
+              if (errors.size > 0) {
+                const rest = errorsAfterPayRemoval(errors, index)
+                setErrors(rest)
+                if (rest.size === 0) setSummary('')
+              }
+              pendingFocus.current = ADD_PAY_ID
             }}
-          />
-        ))}
-        <button
-          type="button"
-          id={ADD_OWED_ID}
-          className={controls.plain}
-          aria-describedby={addErrors.owed ? 's:add-error' : undefined}
-          onClick={addOwed}
-        >
-          {continueWords.addOwed}
-        </button>
-        {addErrors.owed ? (
-          <p id="s:add-error" tabIndex={-1}>
-            {continueWords.noOwedCost}
-          </p>
-        ) : null}
-      </Section>
-
-      <Section id="requests" heading={continueWords.requestsHeading} line={continueWords.requestsIntro}>
-        {draft.hardship !== null ? (
-          <HardshipBlockView
-            names={{ remove: removeNames.hardship }}
-            block={draft.hardship}
-            draft={draft}
-            plan={plan}
-            errors={errors}
-            onChange={(patch, fields) =>
-              change({ ...draft, hardship: draft.hardship === null ? null : { ...draft.hardship, ...patch } }, fields)
-            }
-            onChangeExtra={(key, patch, field) =>
+            onChange={(index, patch, name) =>
               change(
                 {
                   ...draft,
-                  hardship:
-                    draft.hardship === null
-                      ? null
-                      : {
-                          ...draft.hardship,
-                          extras: draft.hardship.extras.map((x) => (x.key === key ? { ...x, ...patch } : x)),
-                        },
+                  incomes: draft.incomes.map((income, at) => (at === index ? { ...income, ...patch } : income)),
                 },
-                [field],
+                [payField(index, name)],
               )
             }
-            onAddExtra={() => {
-              if (draft.hardship === null || draft.hardship.extras.length >= 2) return
-              const key = nextKey(
-                'x',
-                draft.hardship.extras.map((x) => x.key),
-              )
-              keep({
-                ...draft,
-                hardship: { ...draft.hardship, extras: [...draft.hardship.extras, newExtraRow(key)] },
-              })
-              pendingFocus.current = `h:x:${key}:amount`
-            }}
-            onRemoveExtra={(key) => {
-              if (draft.hardship === null) return
-              keep({
-                ...draft,
-                hardship: { ...draft.hardship, extras: draft.hardship.extras.filter((x) => x.key !== key) },
-              })
-              dropFields(`h:x:${key}:`)
-              pendingFocus.current = 'h:add-extra'
-            }}
-            onRemove={() => {
-              keep({ ...draft, hardship: null })
-              dropFields('h:')
-              pendingFocus.current = ADD_HARDSHIP_ID
-            }}
           />
-        ) : (
-          <>
-            <button
-              type="button"
-              id={ADD_HARDSHIP_ID}
-              className={controls.plain}
-              aria-describedby={addErrors.hardship ? 'h:add-error' : undefined}
-              onClick={addHardship}
-            >
-              {continueWords.addHardship}
-            </button>
-            {addErrors.hardship ? (
-              <p id="h:add-error" tabIndex={-1}>
-                {continueWords.noHardshipCost}
-              </p>
-            ) : null}
-          </>
-        )}
-      </Section>
+        </Section>
 
-      <Section id="actions" heading={continueWords.actionsHeading} line={continueWords.actionsIntro}>
-        {draft.actions.map((block, index) => (
-          <ActionBlockView
-            key={block.key}
-            names={{ box: boxNames.actions[index], remove: removeNames.actions[index] }}
-            block={block}
-            today={today}
+        <Section id="costs" heading={continueWords.costsHeading} line={continueWords.costsIntro}>
+          <p>{COSTS_LINE}</p>
+          <CostsSection
+            costs={draft.costs}
             plan={plan}
-            errors={errors}
-            onChange={(record, field) =>
-              change(
-                { ...draft, actions: draft.actions.map((a) => (a.key === block.key ? { ...a, record } : a)) },
-                field === `act:${block.key}:subject`
-                  ? [field, `act:${block.key}:route`, `act:${block.key}:channel`]
-                  : field === `act:${block.key}:route`
-                    ? [field, `act:${block.key}:channel`]
-                    : [field],
-              )
-            }
-            onRemove={() => {
-              keep({ ...draft, actions: draft.actions.filter((a) => a.key !== block.key) })
-              dropFields(`act:${block.key}:`)
-              pendingFocus.current = ADD_ACTION_ID
+            errors={new Map(errors)}
+            open={openCost}
+            onOpen={(key) => {
+              setOpenCost([key])
+              pendingFocus.current = `c:${key}:label`
             }}
+            onClose={(key) => {
+              setOpenCost(openCost.filter((other) => other !== key))
+              pendingFocus.current = `c:${key}:change`
+            }}
+            onChange={changeCost}
+            onRemove={removeCost}
+            onAdd={addCost}
+            cardUsable={cardUsable}
+            bankCounted={bankCounted(draft.bank)}
+            locked={new Map()}
+            onOpenRequest={() => undefined}
+            firstLine={9}
+            dayOfMonthField
           />
-        ))}
-        {draft.actions.length >= MAX_ACTIONS ? (
-          <p>{continueWords.actionsFull}</p>
-        ) : (
-          <button type="button" id={ADD_ACTION_ID} className={controls.plain} onClick={addAction}>
-            {continueWords.addAction}
-          </button>
-        )}
-      </Section>
+        </Section>
 
-      {/* On the form the summary only ever holds an error: the count of things to fix, or that nothing could be saved. It
+        <Section id="owed" heading={continueWords.owedHeading} line={continueWords.owedIntro}>
+          {draft.stillOwed.map((row, index) => (
+            <OwedBlock
+              key={row.key}
+              names={{ box: boxNames.owed[index], remove: removeNames.owed[index] }}
+              row={row}
+              draft={draft}
+              plan={plan}
+              asOf={asOf}
+              errors={errors}
+              onChange={(patch, field) =>
+                change(
+                  { ...draft, stillOwed: draft.stillOwed.map((s) => (s.key === row.key ? { ...s, ...patch } : s)) },
+                  [field],
+                )
+              }
+              onRemove={() => {
+                keep({ ...draft, stillOwed: draft.stillOwed.filter((s) => s.key !== row.key) })
+                dropFields(`s:${row.key}:`)
+                pendingFocus.current = ADD_OWED_ID
+              }}
+            />
+          ))}
+          <button
+            type="button"
+            id={ADD_OWED_ID}
+            className={controls.plain}
+            aria-describedby={addErrors.owed ? 's:add-error' : undefined}
+            onClick={addOwed}
+          >
+            {continueWords.addOwed}
+          </button>
+          {addErrors.owed ? (
+            <p id="s:add-error" tabIndex={-1}>
+              {continueWords.noOwedCost}
+            </p>
+          ) : null}
+        </Section>
+
+        <Section id="requests" heading={continueWords.requestsHeading} line={continueWords.requestsIntro}>
+          {draft.hardship !== null ? (
+            <HardshipBlockView
+              names={{ remove: removeNames.hardship }}
+              block={draft.hardship}
+              draft={draft}
+              plan={plan}
+              errors={errors}
+              onChange={(patch, fields) =>
+                change({ ...draft, hardship: draft.hardship === null ? null : { ...draft.hardship, ...patch } }, fields)
+              }
+              onChangeExtra={(key, patch, field) =>
+                change(
+                  {
+                    ...draft,
+                    hardship:
+                      draft.hardship === null
+                        ? null
+                        : {
+                            ...draft.hardship,
+                            extras: draft.hardship.extras.map((x) => (x.key === key ? { ...x, ...patch } : x)),
+                          },
+                  },
+                  [field],
+                )
+              }
+              onAddExtra={() => {
+                if (draft.hardship === null || draft.hardship.extras.length >= 2) return
+                const key = nextKey(
+                  'x',
+                  draft.hardship.extras.map((x) => x.key),
+                )
+                keep({
+                  ...draft,
+                  hardship: { ...draft.hardship, extras: [...draft.hardship.extras, newExtraRow(key)] },
+                })
+                pendingFocus.current = `h:x:${key}:amount`
+              }}
+              onRemoveExtra={(key) => {
+                if (draft.hardship === null) return
+                keep({
+                  ...draft,
+                  hardship: { ...draft.hardship, extras: draft.hardship.extras.filter((x) => x.key !== key) },
+                })
+                dropFields(`h:x:${key}:`)
+                pendingFocus.current = 'h:add-extra'
+              }}
+              onRemove={() => {
+                keep({ ...draft, hardship: null })
+                dropFields('h:')
+                pendingFocus.current = ADD_HARDSHIP_ID
+              }}
+            />
+          ) : (
+            <>
+              <button
+                type="button"
+                id={ADD_HARDSHIP_ID}
+                className={controls.plain}
+                aria-describedby={addErrors.hardship ? 'h:add-error' : undefined}
+                onClick={addHardship}
+              >
+                {continueWords.addHardship}
+              </button>
+              {addErrors.hardship ? (
+                <p id="h:add-error" tabIndex={-1}>
+                  {continueWords.noHardshipCost}
+                </p>
+              ) : null}
+            </>
+          )}
+        </Section>
+
+        <Section id="actions" heading={continueWords.actionsHeading} line={continueWords.actionsIntro}>
+          {draft.actions.map((block, index) => (
+            <ActionBlockView
+              key={block.key}
+              names={{ box: boxNames.actions[index], remove: removeNames.actions[index] }}
+              block={block}
+              today={today}
+              plan={plan}
+              errors={errors}
+              onChange={(record, field) =>
+                change(
+                  { ...draft, actions: draft.actions.map((a) => (a.key === block.key ? { ...a, record } : a)) },
+                  field === `act:${block.key}:subject`
+                    ? [field, `act:${block.key}:route`, `act:${block.key}:channel`]
+                    : field === `act:${block.key}:route`
+                      ? [field, `act:${block.key}:channel`]
+                      : [field],
+                )
+              }
+              onRemove={() => {
+                keep({ ...draft, actions: draft.actions.filter((a) => a.key !== block.key) })
+                dropFields(`act:${block.key}:`)
+                pendingFocus.current = ADD_ACTION_ID
+              }}
+            />
+          ))}
+          {draft.actions.length >= MAX_ACTIONS ? (
+            <p>{continueWords.actionsFull}</p>
+          ) : (
+            <button type="button" id={ADD_ACTION_ID} className={controls.plain} onClick={addAction}>
+              {continueWords.addAction}
+            </button>
+          )}
+        </Section>
+
+        {/* On the form the summary only ever holds an error: the count of things to fix, or that nothing could be saved. It
           takes the pencil look of the error summary. The lines after a rebuild are on the result and keep the plain look. */}
-      <output className={`${enter.summary} ${errorSummaryClass}`}>{summary}</output>
-      <button type="button" className={controls.primary} onClick={press}>
-        {continueWords.rebuild}
-      </button>
-      <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-        {continueWords.backToStart}
-      </button>
+        <output className={`${enter.summary} ${errorSummaryClass}`}>{summary}</output>
+        <button type="button" className={controls.primary} onClick={press}>
+          {continueWords.rebuild}
+        </button>
+        <button type="button" className={controls.plain} onClick={() => navigate('start')}>
+          {continueWords.backToStart}
+        </button>
+      </div>
     </>
   )
 }

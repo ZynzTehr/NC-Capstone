@@ -99,7 +99,7 @@ export const screens: Registry = {
   'card-bill': { id: 'card-bill', title: 'Ask about my card bill', canShow: () => true, Component: CardBill },
   'card-guide': { id: 'card-guide', title: cardGuideTitle, canShow: () => true, Component: CardGuide },
   bank: { id: 'bank', title: bankTitle, canShow: () => true, Component: Bank },
-  continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen },
+  continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen, wide: true },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
   credit: {
     id: 'credit',

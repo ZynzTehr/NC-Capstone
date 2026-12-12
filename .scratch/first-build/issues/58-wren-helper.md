@@ -254,7 +254,7 @@ When a screen has fewer than four of its own, the "any" entries fill in the orde
 | week-sheet | W45, W46, W47, W02 |
 | sheet | W48, W46, W47, W02 |
 | copy | W49, W47, W02, W05 |
-| continue | W50, W51, W47, W02 |
+| continue | W73, W74, W50, W02 |
 | clear | W52, W02, W47, W05 |
 | examples | W09, W02, W06, W05 |
 | routes | W53, W54, W56, W02 |
@@ -712,7 +712,8 @@ The coordinator may adopt these when the ticket lands. Nothing is edited here.
 | W70 | How do I move my work to my phone? | On your phone, open this site and choose Continue my work, then Scan a code. Point it at the square on this screen or your sheet. | Press this to scan a code. | continue-scan (continue) | get this on my phone, to my phone, continue on my phone, move my work, transfer my work, other device, scan a code, scan the code, qr |
 | W71 | How do I save it as a PDF? | Press Print this sheet, then choose Save as PDF as the printer. On a shared computer, delete the file when you are done. | Press this to print. | sheet-print (week-sheet, sheet) | pdf, a pdf, save a pdf, save as pdf, save it as a pdf, save it as a file, download |
 | W72 | I don't have a printer | At a library, ask a library worker to help you print. Or use Copy by hand to write the lines down. | Press this to print. | sheet-print (week-sheet), sheet-print (sheet), request-print (request) | no printer, i have no printer, dont have a printer, library, librarian, print at the library, where can i print, where to print |
-| W73 | How do I use my code? | Type the words from your sheet, or choose Scan a code to read its square. | none | none | use my code, i do with my words |
+| W73 | How do I use my code? | Put one word in each box in order, six words to a line. Press Space or Enter to move to the next box, or paste your whole code into the first box. / Choose Add another line if your code has more than six words. Once the first line matches, the rest of the lines open on their own. / Capital letters do not matter, and you can choose Scan a code to read the square instead. | Type one word in each box here. | continue-code (continue) | use my code, i do with my words, word boxes, one word per box, more than six words, add another line, paste my code, word order, order matter, no spaces |
+| W74 | My code won't work | The last word of each line checks that line. If a line says check it, compare its six boxes with your sheet in order from left to right. / If a word says not a code word, look for a Did you mean button below the boxes or check its spelling on your sheet. / If a line is missing, choose Add another line. You can also choose Scan a code or type the numbered values below. | Check the marked boxes here. | continue-code (continue) | trouble with my code, code wont work, code error, code problem, code word, check it, match, line match, wrong word, missing word, did you mean, spelling, typo |
 
   - **Screens.** W70 is for `continue` and `picture`; W71 for `week-sheet` and `sheet` (the sheet preview, which is also the blank sheet's preview); W72 for `week-sheet`, `sheet`, `copy` and `request`; W73 for `continue`.
   - **The new target `continue-scan`** (Target ids, `continue`; `when` the camera is not on): the button Scan a code, `#code-scan` in `[data-scan-panel]`. W70 points at it on Continue and from another screen takes the person there. W70 has **no target on the money picture**: the code card's square is not pressed, and no approved spotlight line fits it ("Press this to scan a code." would be false there), so the picture's answer has no Show me until the owner gives a line for the square.

@@ -504,7 +504,7 @@ test('I18 post-12-09 free-text surfaces (Wren #wren-question and Continue #code-
   await press(page, 'Close Wren')
 
   await press(page, 'Continue my work')
-  const codeBox = page.locator('#code-words')
+  const codeBox = page.locator('#code-word-1-1')
   for (const id of CORE) {
     const payload = payloadById(id)
     await codeBox.fill(payload.text)

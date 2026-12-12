@@ -63,6 +63,7 @@ export const TARGET_LIST = [
 
   { id: 'update-extend', screens: ['update'], when: 'the plan is shorter than 180 days' },
   { id: 'record-choose', screens: ['record'], when: 'a record is saved' },
+  { id: 'continue-code', screens: ['continue'], when: 'Continue can take work' },
   { id: 'continue-scan', screens: ['continue'], when: 'the camera is not on' },
   { id: 'sheet-sections', screens: ['week-sheet'], when: ALWAYS },
   { id: 'sheet-print', screens: ['week-sheet', 'sheet'], when: ALWAYS },

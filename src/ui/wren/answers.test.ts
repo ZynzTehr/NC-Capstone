@@ -50,6 +50,7 @@ describe('the written answers', () => {
       'W71',
       'W72',
       'W73',
+      'W74',
     ])
   })
   test('AN1 every entry is for registry ids or any, and every target is in the list and on a screen the entry lists', () => {
@@ -98,7 +99,7 @@ describe('the written answers', () => {
       'week-sheet': ['W45', 'W46', 'W47', 'W02'],
       sheet: ['W48', 'W46', 'W47', 'W02'],
       copy: ['W49', 'W47', 'W02', 'W05'],
-      continue: ['W50', 'W51', 'W47', 'W02'],
+      continue: ['W73', 'W74', 'W50', 'W02'],
       clear: ['W52', 'W02', 'W47', 'W05'],
       examples: ['W09', 'W02', 'W06', 'W05'],
       routes: ['W53', 'W54', 'W56', 'W02'],
@@ -210,6 +211,7 @@ const LABELS = [
   'Food',
   'Try a fictional example',
   'Continue my work',
+  'Add another line',
   'Scan a code',
   'Copy by hand',
   'To continue on the website',

@@ -962,7 +962,13 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
   await openStart(page)
   await openContinue(page)
   expect(await tabStops(page)).toEqual([
-    'My words',
+    'Line 1, word 1',
+    'Line 1, word 2',
+    'Line 1, word 3',
+    'Line 1, word 4',
+    'Line 1, word 5',
+    'Line 1, word 6',
+    'Add another line',
     'Read my code',
     'Clear the words',
     'Scan a code',

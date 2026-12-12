@@ -559,7 +559,7 @@ test.describe('a control that takes focus is not left under the dock', () => {
           'aviary juniper brusk croquet banana curious',
           'barley oxbow bayou cradle marigold towpath',
         ]
-        await page.getByLabel('My words', { exact: true }).fill(words.join('\n'))
+        await page.getByLabel('Line 1, word 1', { exact: true }).fill(words.join('\n'))
         await press(page, 'Read my code')
         await expect(page.getByText('Did you mean', { exact: true })).toBeVisible()
       },

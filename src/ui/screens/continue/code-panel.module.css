@@ -1,39 +1,156 @@
 /* src/ui/screens/continue/code-panel.module.css */
-/* The "Use my code" part (ticket 60, stage B): a box for the words, a count, one chip for each line and the one message. The
-   words of a chip are the person's own, and the words "not a code word" carry the mark, never colour alone. */
+/* The "Use my code" part: a 6-box-per-line word grid matching the code card and printed sheet, a live count, one chip for
+   each line and the one message. The words of a chip are the person's own, and the words "not a code word" carry the mark,
+   never colour alone. */
 .field {
+  min-width: 0;
+  max-width: 52rem;
   margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
 }
 
 .label {
   display: block;
   margin-bottom: var(--space-1);
+  padding: 0;
   font-weight: 700;
 }
 
 .hint {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--space-3);
   color: var(--muted-ink);
   font-size: var(--text-label);
 }
 
-.box {
+.grid {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container: code-grid / inline-size;
+}
+
+.gridLine {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--edge) dashed var(--rule);
+}
+
+.gridLine:first-child {
+  padding-top: 0;
+}
+
+.gridLine:last-child {
+  border-bottom: 0;
+}
+
+.gridLineLabel {
+  padding-top: 1.75rem;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.gridLineMatches {
+  color: var(--green);
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.slotLabel {
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.slotInput {
   display: block;
   width: 100%;
-  max-width: 40rem;
-  min-height: 8rem;
-  padding: var(--space-2) var(--space-3);
+  min-width: var(--control);
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-2);
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius);
   background: var(--field);
   color: var(--ink);
-  font: inherit;
-  line-height: 1.4;
-  resize: vertical;
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.slotUnlisted {
+  border-color: var(--pencil);
+  background: var(--error-fill);
+}
+
+/* Narrower desktop / tablet: two rows of three boxes per line. */
+@container code-grid (width < 42rem) {
+  .slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Phone and zoomed windows: line heading above, two boxes per row (three rows of two). */
+@container code-grid (width < 26rem) {
+  .gridLine {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .gridLineLabel {
+    padding-top: 0;
+  }
+
+  .slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 320px viewport at 200% text: one box per row so every word has room and zero horizontal scroll. */
+@container code-grid (width < 14rem) {
+  .slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.addRow {
+  margin-top: var(--space-1);
+}
+
+.addRow > button {
+  margin-top: 0;
 }
 
 .count {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--muted-ink);
   font-weight: 600;
 }

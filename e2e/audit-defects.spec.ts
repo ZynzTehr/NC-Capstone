@@ -31,7 +31,7 @@ const linesOf = (text: string): string[] => {
   return lines
 }
 const tag = (page: Page) => page.locator('[data-fictional-tag]')
-const wordBox = (page: Page) => page.getByLabel('My words', { exact: true })
+const wordBox = (page: Page) => page.getByLabel('Line 1, word 1', { exact: true })
 const cardLines = (page: Page) => page.locator('[data-code-words]').locator('li')
 const dockDrawn = (page: Page) => page.locator('[data-wren="dock"]')
 const barControl = (page: Page) => page.locator('[data-wren="bar"]')

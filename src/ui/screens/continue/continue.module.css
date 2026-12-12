@@ -1,4 +1,9 @@
 /* src/ui/screens/continue/continue.module.css */
+/* The numbered-values form and status views keep the 36rem measure while "Use my code" uses up to 52rem for six boxes across. */
+.measure {
+  max-width: var(--measure);
+}
+
 .rows {
   margin: 0 0 var(--space-4);
 }

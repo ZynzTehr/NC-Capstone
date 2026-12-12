@@ -15,13 +15,19 @@ function listOf(numbers: readonly number[]): string {
 export const codeWords = {
   /** R20 */
   heading: 'Use my code',
-  /** R21d (stage D; it replaced R21, which did not mention the camera) */
+  /** R21d (updated for the 6-box word grid) */
   intro:
-    'Type or paste the words from my sheet, or choose Scan a code to read the square. Capital letters, spaces and line numbers do not matter. Nothing is kept on this device.',
+    'Type or paste the words from my sheet, one word in each box, or choose Scan a code to read the square. Capital letters do not matter. Nothing is kept on this device.',
   /** R22 */
   label: 'My words',
-  /** R23 */
-  hint: 'Six words to a line, and the last line can be shorter. Paste them all at once, or type them.',
+  /** R23 (updated for the 6-box word grid) */
+  hint: 'Six words to a line, in order from left to right. Press Space or Enter for the next box, or paste them all into box 1.',
+  /** Button under the grid to add another 6-word line. */
+  addLine: 'Add another line',
+  /** Row label beside each 6-box line. */
+  lineHeading: (line: number): string => `Line ${line}`,
+  /** Screen-reader prefix for each numbered box so its full label is "Line 1, word 1" while showing "1". */
+  slotPrefix: (line: number): string => `Line ${line}, word `,
   /** R24 */
   read: 'Read my code',
   /** R26 */

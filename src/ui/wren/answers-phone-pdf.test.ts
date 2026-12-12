@@ -13,7 +13,16 @@ const A =
 const B =
   'Press Print this sheet, then choose Save as PDF as the printer. On a shared computer, delete the file when you are done.'
 const C = 'At a library, ask a library worker to help you print. Or use Copy by hand to write the lines down.'
-const D = 'Type the words from your sheet, or choose Scan a code to read its square.'
+const D = [
+  'Put one word in each box in order, six words to a line. Press Space or Enter to move to the next box, or paste your whole code into the first box.',
+  'Choose Add another line if your code has more than six words. Once the first line matches, the rest of the lines open on their own.',
+  'Capital letters do not matter, and you can choose Scan a code to read the square instead.',
+]
+const E = [
+  'The last word of each line checks that line. If a line says check it, compare its six boxes with your sheet in order from left to right.',
+  'If a word says not a code word, look for a Did you mean button below the boxes or check its spelling on your sheet.',
+  'If a line is missing, choose Add another line. You can also choose Scan a code or type the numbered values below.',
+]
 
 const entryOf = (typed: string, screen: WrenScreen): string | null => {
   const found = answerFor(typed, screen)
@@ -45,24 +54,30 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
     expect(entry?.screens).toEqual(['week-sheet', 'sheet', 'copy'])
     expect(entry?.target).toEqual({ 'week-sheet': 'sheet-print', sheet: 'sheet-print' })
   })
-  test('W73 tells how to use the code on Continue, and W50 says the words of the code, Scan a code and the numbered values', () => {
-    const entry = entryById('W73')
-    expect(entry?.chip).toBe('How do I use my code?')
-    expect(entry?.answer).toEqual([D])
-    expect(entry?.callout).toBeNull()
-    expect(entry?.target).toBeNull()
-    expect(entry?.screens).toEqual(['continue'])
+  test('W73 and W74 explain the 6-box word grid and code troubleshooting on Continue, pointing at continue-code', () => {
+    const w73 = entryById('W73')
+    expect(w73?.chip).toBe('How do I use my code?')
+    expect(w73?.answer).toEqual(D)
+    expect(w73?.callout).toBe('Type one word in each box here.')
+    expect(w73?.target).toEqual({ continue: 'continue-code' })
+    expect(w73?.screens).toEqual(['continue'])
+    const w74 = entryById('W74')
+    expect(w74?.chip).toBe("My code won't work")
+    expect(w74?.answer).toEqual(E)
+    expect(w74?.callout).toBe('Check the marked boxes here.')
+    expect(w74?.target).toEqual({ continue: 'continue-code' })
+    expect(w74?.screens).toEqual(['continue'])
     expect(entryById('W50')?.answer).toEqual([
       'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
     ])
     expect(entryById('W50')?.chip).toBe('How do I use my sheet here?')
   })
-  test('the four are not among a screen suggested four, and are under More questions on their screens', () => {
+  test('W70 to W72 stay under More questions, while W73 and W74 are surfaced in Continue suggested four', () => {
     for (const screen of ['continue', 'picture', 'week-sheet', 'sheet', 'copy'] as const) {
-      for (const id of ['W70', 'W71', 'W72', 'W73'])
-        expect(suggestedFor(screen), `${id} on ${screen}`).not.toContain(id)
+      for (const id of ['W70', 'W71', 'W72']) expect(suggestedFor(screen), `${id} on ${screen}`).not.toContain(id)
     }
-    expect(chipsOf('continue')).toEqual(expect.arrayContaining(['W70', 'W73']))
+    expect(suggestedFor('continue')).toEqual(['W73', 'W74', 'W50', 'W02'])
+    expect(chipsOf('continue')).toEqual(expect.arrayContaining(['W70', 'W73', 'W74']))
     expect(chipsOf('picture')).toContain('W70')
     expect(chipsOf('week-sheet')).toEqual(expect.arrayContaining(['W71', 'W72']))
     expect(chipsOf('sheet')).toEqual(expect.arrayContaining(['W71', 'W72']))
@@ -71,20 +86,21 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
   })
 })
 
-describe('PA2 the limits and the words rules hold for the four', () => {
-  const four = ['W70', 'W71', 'W72', 'W73'].map((id) => entryById(id))
-  test('AN3 one line each, a chip of at most 60 characters and a callout of at most 50', () => {
-    for (const entry of four) {
+describe('PA2 the limits and the words rules hold for the code, phone and PDF answers', () => {
+  const five = ['W70', 'W71', 'W72', 'W73', 'W74'].map((id) => entryById(id))
+  test('AN3 one to three lines each of at most 200 characters, a chip of at most 60 and a callout of at most 50', () => {
+    for (const entry of five) {
       expect(entry, 'entry').toBeDefined()
       if (entry === undefined) continue
-      expect(entry.answer).toHaveLength(1)
-      expect(entry.answer[0]?.length ?? 999, entry.id).toBeLessThanOrEqual(200)
+      expect(entry.answer.length, entry.id).toBeGreaterThanOrEqual(1)
+      expect(entry.answer.length, entry.id).toBeLessThanOrEqual(3)
+      for (const line of entry.answer) expect(line.length, entry.id).toBeLessThanOrEqual(200)
       expect(entry.chip.length, entry.id).toBeLessThanOrEqual(60)
       expect(entry.callout?.length ?? 0, entry.id).toBeLessThanOrEqual(50)
     }
   })
   test('ST1 the banned-phrase guard finds nothing, and no chip holds a word the guard answers', () => {
-    for (const entry of four) {
+    for (const entry of five) {
       if (entry === undefined) continue
       for (const text of [entry.chip, ...entry.answer, ...(entry.callout === null ? [] : [entry.callout])]) {
         expect(findBannedPhrases(text), `${entry.id}: ${text}`).toEqual([])
@@ -93,7 +109,7 @@ describe('PA2 the limits and the words rules hold for the four', () => {
     }
   })
   test('each name an answer lists is in its text, and no answer holds a figure, an address or a fee', () => {
-    for (const entry of four) {
+    for (const entry of five) {
       if (entry === undefined) continue
       const text = [entry.chip, ...entry.answer].join(' ')
       for (const name of entry.names) expect(text, entry.id).toContain(name)
@@ -157,15 +173,37 @@ describe('PA4 typed questions find the answers', () => {
       }
     }
   })
-  test('the code of Continue is W73, the numbered values stay W50, and scanning is W70', () => {
-    expect(entryOf('how do i use my code', 'continue')).toBe('W73')
-    expect(entryOf('what do i do with my words', 'continue')).toBe('W73')
+  test('the code grid is W73, troubleshooting is W74, the numbered values stay W50, and scanning is W70', () => {
+    for (const typed of [
+      'how do i use my code',
+      'what do i do with my words',
+      'does the word order matter',
+      'what if there are no spaces',
+      'how do i add another line',
+      'more than six words',
+      'how do i paste my code',
+    ]) {
+      expect(entryOf(typed, 'continue'), typed).toBe('W73')
+    }
+    for (const typed of [
+      'trouble with my code',
+      'my code is not working',
+      'my code wont work',
+      'line 2 check it',
+      'not a code word',
+      'line 2 does not match',
+      'did you mean',
+      'i made a typo in my code',
+      'missing a word',
+    ]) {
+      expect(entryOf(typed, 'continue'), typed).toBe('W74')
+    }
     expect(['W73', 'W50', 'W45']).toContain(entryOf('type the words from my sheet', 'continue'))
     expect(entryOf('numbered values', 'continue')).toBe('W50')
     expect(entryOf('scan a code', 'continue')).toBe('W70')
   })
-  test('the four chips find themselves on each of their screens', () => {
-    for (const id of ['W70', 'W71', 'W72', 'W73']) {
+  test('the five chips find themselves on each of their screens', () => {
+    for (const id of ['W70', 'W71', 'W72', 'W73', 'W74']) {
       const entry = ENTRIES.find((held) => held.id === id)
       if (entry === undefined || entry.screens === 'any') throw new Error(`${id} is not an entry of named screens`)
       for (const screen of entry.screens) {

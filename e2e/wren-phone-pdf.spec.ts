@@ -17,7 +17,10 @@ const A =
 const B =
   'Press Print this sheet, then choose Save as PDF as the printer. On a shared computer, delete the file when you are done.'
 const C = 'At a library, ask a library worker to help you print. Or use Copy by hand to write the lines down.'
-const D = 'Type the words from your sheet, or choose Scan a code to read its square.'
+const D =
+  'Put one word in each box in order, six words to a line. Press Space or Enter to move to the next box, or paste your whole code into the first box.'
+const E =
+  'The last word of each line checks that line. If a line says check it, compare its six boxes with your sheet in order from left to right.'
 
 const toContinue = async (page: Page): Promise<void> => {
   await z0(page)
@@ -171,12 +174,18 @@ test.describe('PH3 no printer (W72)', () => {
   })
 })
 
-test.describe('PH4 the code on Continue (W73)', () => {
-  test('the answer is there with no Show me, and the numbered values stay their own answer', async ({ page, a11y }) => {
-    a11y.notApplicable('PH4 reads the answer; AX1 of wren-screens checks Continue in each Wren state')
+test.describe('PH4 the code on Continue (W73 and W74)', () => {
+  test('W73 explains the word grid and rings continue-code, W74 helps troubleshoot, and numbered values stay W50', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('PH4 reads the answers and rings; AX1 of wren-screens checks Continue in each Wren state')
     await toContinue(page)
     await ask(page, 'how do i use my code', D)
-    await noButton(page)
+    await pointAt(page, 'continue-code', 'Type one word in each box here.')
+    await askWren(page, 'my code is not working')
+    await expect(log(page)).toContainText(E)
+    await pointAt(page, 'continue-code', 'Check the marked boxes here.')
     await askWren(page, 'numbered values')
     await expect(log(page)).toContainText(
       'You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',

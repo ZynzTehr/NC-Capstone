@@ -212,8 +212,9 @@
   border-bottom: var(--edge) solid var(--ink);
 }
 
-/* The words of a resume code: the line's number, then its six words in the serif face, one row of six on paper and where the
-   block is wide enough, two rows of three where it is not, and three rows of two with the number above them on a phone. */
+/* The words of a resume code: the line's number, then its six words in numbered framed boxes (matching the Continue grid),
+   one row of six on paper and where the block is wide enough, two rows of three where it is not, and three rows of two with
+   the number above them on a phone. Slot numbers use a CSS counter so plain-text reads and copies stay clean. */
 .codeLines {
   max-width: none;
   margin: var(--space-3) 0;
@@ -224,24 +225,45 @@
 
 .codeLine {
   display: grid;
-  grid-template-columns: 2rem repeat(6, minmax(0, 1fr));
-  gap: 0 var(--space-2);
-  align-items: baseline;
+  grid-template-columns: 1.75rem repeat(6, minmax(0, 1fr));
+  gap: var(--space-1) 0.3125rem;
+  align-items: stretch;
   padding: var(--space-1) 0;
+  counter-reset: sheet-slot;
   font-family: var(--serif);
-  font-size: 1.125rem;
+  font-size: 1rem;
+  line-height: 1.25;
 }
 
 .codeNumber {
+  align-self: center;
   font-family: var(--font);
   font-size: var(--text-label);
   font-weight: 700;
 }
 
 .codeWord {
+  counter-increment: sheet-slot;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
   min-width: 0;
+  padding: var(--space-1) 0.3125rem;
+  border: var(--edge) solid var(--ink);
+  border-radius: var(--radius-small);
+  background: var(--sheet-fill);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.codeWord::before {
+  content: counter(sheet-slot);
+  color: var(--muted-ink);
+  font-family: var(--font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 @media screen {
@@ -642,6 +664,26 @@
 
   .fields {
     break-inside: avoid;
+  }
+
+  .codeLine {
+    grid-template-columns: 1.5rem repeat(6, minmax(0, 1fr));
+    gap: 1.25mm;
+    padding: 0.75mm 0;
+    font-size: 0.9375rem;
+    break-inside: avoid;
+  }
+
+  .codeWord {
+    padding: 1mm 1.25mm;
+    border: 1px solid #000;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  .codeWord::before {
+    color: #000;
+    font-size: 0.6875rem;
   }
 
   /* The printed credit route fits one page, two for the report route: closer headings and paragraphs while keeping 12pt type

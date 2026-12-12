@@ -183,7 +183,16 @@ describe('the word tables, word for word', () => {
     expect(entry('W08').answer[0]).toBe(
       'If you have a sheet this site printed for you, type its numbered values in here. The page then picks up where the sheet left off.',
     )
-    expect(entry('W73').answer).toEqual(['Type the words from your sheet, or choose Scan a code to read its square.'])
+    expect(entry('W73').answer).toEqual([
+      'Put one word in each box in order, six words to a line. Press Space or Enter to move to the next box, or paste your whole code into the first box.',
+      'Choose Add another line if your code has more than six words. Once the first line matches, the rest of the lines open on their own.',
+      'Capital letters do not matter, and you can choose Scan a code to read the square instead.',
+    ])
+    expect(entry('W74').answer).toEqual([
+      'The last word of each line checks that line. If a line says check it, compare its six boxes with your sheet in order from left to right.',
+      'If a word says not a code word, look for a Did you mean button below the boxes or check its spelling on your sheet.',
+      'If a line is missing, choose Add another line. You can also choose Scan a code or type the numbered values below.',
+    ])
   })
   test('saved to kept: the other places', () => {
     expect(entry('W05').answer[1]).toBe('Nothing is kept here, so the paper is how you come back.')
@@ -193,7 +202,7 @@ describe('the word tables, word for word', () => {
       "Type what I have now. Leave a box blank, or choose I don't know, when I am not sure. Nothing is kept on this device.",
     )
     expect(codeWords.intro).toBe(
-      'Type or paste the words from my sheet, or choose Scan a code to read the square. Capital letters, spaces and line numbers do not matter. Nothing is kept on this device.',
+      'Type or paste the words from my sheet, one word in each box, or choose Scan a code to read the square. Capital letters do not matter. Nothing is kept on this device.',
     )
     expect(zipFieldHint).toBe('Stays on this device. Nothing is kept or sent.')
     expect(creditRouteWords.listNote).toBe('Only the steps for your answer are shown. Nothing here is kept.')
@@ -223,7 +232,10 @@ describe('the word tables, word for word', () => {
       zipFieldHint,
       creditRouteWords.listNote,
       ...ROWS.map((row) => row.now),
-      ...['W05', 'W12', 'W34', 'W39', 'W47', 'W50'].flatMap((id) => [...entry(id).answer, entry(id).chip]),
+      ...['W05', 'W12', 'W34', 'W39', 'W47', 'W50', 'W73', 'W74'].flatMap((id) => [
+        ...entry(id).answer,
+        entry(id).chip,
+      ]),
     ]
     for (const text of texts) expect(findBannedPhrases(text), text).toEqual([])
   })

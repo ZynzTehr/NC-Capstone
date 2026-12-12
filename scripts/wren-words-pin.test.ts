@@ -54,7 +54,7 @@ const REMOVED_IDS = new Set(['W43', 'W44'])
 function rows(): Row[] {
   return text
     .split('\n')
-    .filter((line) => /^\| W(?:[0-5]\d|7[0-3]) \|/.test(line))
+    .filter((line) => /^\| W(?:[0-5]\d|7[0-4]) \|/.test(line))
     .map((line) => {
       const [id = '', chip = '', answer = '', callout = '', target = '', asked = ''] = line
         .split('|')
@@ -94,10 +94,10 @@ const idsIn = (cell: string): string[] =>
       )
 
 describe('the answers are the ticket tables, word for word', () => {
-  test('AN2 the ticket holds W01 to W58, W61 to W67 (stage F) and W70 to W73 (stage answers-2) and the code holds the same ids, in order', () => {
+  test('AN2 the ticket holds W01 to W58, W61 to W67 (stage F) and W70 to W74 and the code holds the same ids, in order', () => {
     const ids = [...rows().map((row) => row.id), ...creditRows().map((row) => row.id)].toSorted()
     expect(ids).toEqual(ENTRIES.map((entry) => entry.id))
-    expect(rows()).toHaveLength(60)
+    expect(rows()).toHaveLength(61)
     expect(creditRows()).toHaveLength(7)
   })
   test('AN8 each chip, answer line and spotlight line is the ticket text, and each ticket keyword is kept', () => {

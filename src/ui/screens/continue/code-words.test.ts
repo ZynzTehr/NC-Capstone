@@ -48,6 +48,9 @@ function everyString(): [string, string][] {
     ['R21d', codeWords.intro],
     ['R22', codeWords.label],
     ['R23', codeWords.hint],
+    ['grid-add', codeWords.addLine],
+    ['grid-line', codeWords.lineHeading(2)],
+    ['grid-slot', `${codeWords.slotPrefix(2)}3`],
     ['R24', codeWords.read],
     ['R25', codeWords.scan],
     ['R26', codeWords.clear],
@@ -121,7 +124,7 @@ describe('the resume code words', () => {
     )
     expect(RESUME_SQUARE_CAPTION).toBe('The same code as a square')
     expect(codeWords.intro).toBe(
-      'Type or paste the words from my sheet, or choose Scan a code to read the square. Capital letters, spaces and line numbers do not matter. Nothing is kept on this device.',
+      'Type or paste the words from my sheet, one word in each box, or choose Scan a code to read the square. Capital letters do not matter. Nothing is kept on this device.',
     )
     expect(codeWords.scan).toBe('Scan a code')
     expect(codeWords.cameraNote).toBe(
@@ -170,10 +173,11 @@ describe('the resume code words', () => {
     expect(codeWords.fewer(9, 7, 6)).toBe(
       'My code has 9 lines and I have 7. Check my sheet from line 6 on: a line may be missing there.',
     )
-    // The four strings the owner's choice of the shorter code (2026-12-07) changed: lines of six, and a short last line.
+    // The hint for the 6-box-per-line word grid, plus the other strings for lines of six and a short last line.
     expect(codeWords.hint).toBe(
-      'Six words to a line, and the last line can be shorter. Paste them all at once, or type them.',
+      'Six words to a line, in order from left to right. Press Space or Enter for the next box, or paste them all into box 1.',
     )
+    expect(codeWords.addLine).toBe('Add another line')
     expect(codeWords.chipShort(3, 5, 6)).toBe('Line 3: 5 of 6 words')
     expect(codeWords.chipShort(2, 4, 5)).toBe('Line 2: 4 of 5 words')
     expect(codeWords.empty).toBe('Type or paste my words first. They are on my week sheet, in lines of six.')

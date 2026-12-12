@@ -433,7 +433,7 @@ test('EX9 each person: the code on the picture reads back through Continue as th
     await press(page, 'Clear my work now')
     await press(page, 'Back to start')
     await press(page, 'Continue my work')
-    await page.getByLabel('My words', { exact: true }).fill(words.join(' '))
+    await page.getByLabel('Line 1, word 1', { exact: true }).fill(words.join(' '))
     await press(page, 'Read my code')
     await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' }), who).toBeFocused()
     await expect(
