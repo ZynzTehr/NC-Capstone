@@ -208,7 +208,7 @@ This is a demonstration build. What it did not verify is listed here, so that no
 - Hand checks not run before the deadline: keyboard only, VoiceOver in Safari, a real phone, 200 percent zoom, leaving and returning in Safari, leaving and returning on a phone, a sheet on real paper and its numbers typed back in, the assistance worksheet paper walkthrough. Each stays unverified.
 - Five withdrawn states are checked in unit tests only and not in any browser: a withdrawn food screen, a withdrawn county card, a withdrawn bank screen, a withdrawn request wording and a saved action record that names a withdrawn route.
 - California county records are checked by hand every 30 days. The first cycle is due by 2027-01-02. A record not re-read by then shows a warning and its official source in place of its steps.
-- Official sources not confirmed: timing-request, ca-san-benito, ca-monterey.
+- Official sources not confirmed: timing-request, ca-san-benito.
 - Real issuer terms, and whether a person's own release card matches an example. The guide prints two cited examples only and cannot tell which agreement came with a card.
 - Printing on library equipment. Automated tests use print media and, in Chromium, a PDF. A print through a real dialog is a hand check, and physical paper counts as verified only where the review ticket says so.
 - Host logs beyond a manual look. The host records the path, the query string, the user agent and the IP address of each request as ordinary hosting data. The site is one document, so the logs show `/` and asset paths only.

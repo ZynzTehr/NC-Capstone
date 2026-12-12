@@ -14,8 +14,8 @@ const GETCALFRESH_ADDRESS = 'https://cdss.ca.gov/inforesources/cdss-programs/cal
 const S16 =
   'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
 
-/** The records the 2026-12-09 reads of ticket 32 changed: each one's version is 2, and the two whose addresses were all 404 are withdrawn. */
-const RAISED_ON_1209 = ['ca-placer', 'ca-siskiyou', 'ca-solano', 'ca-ventura', 'ca-yuba', 'ca-lassen']
+/** The records changed by ticket 32 reads (2026-12-09 and 2026-12-11): each one's version is 2, and the two whose addresses were all 404 are withdrawn. */
+const RAISED_ON_1209 = ['ca-placer', 'ca-siskiyou', 'ca-solano', 'ca-ventura', 'ca-yuba', 'ca-lassen', 'ca-monterey']
 /** Siskiyou and Yuba: every address a 404 on 2026-12-09. Lassen: never reached on 2026-12-09, withdrawn on the owner's word. */
 const WITHDRAWN_ON_1209 = ['ca-siskiyou', 'ca-yuba', 'ca-lassen']
 
@@ -934,7 +934,7 @@ describe('CA13 to CA15 what is held and what is absent', () => {
 })
 
 describe('CA16 the cautions', () => {
-  test('exactly the 11, each on its field and word for word', () => {
+  test('exactly the 12, each on its field and word for word', () => {
     const found: [string, Field, string][] = []
     for (const record of californiaCounties) {
       for (const field of FIELDS) {
@@ -958,6 +958,11 @@ describe('CA16 the cautions', () => {
         'ca-imperial',
         'inPerson',
         'The two El Centro street numbers are as the county prints them. Confirm before you go.',
+      ],
+      [
+        'ca-monterey',
+        'inPerson',
+        'The county CalFresh page lists Seaside (1281 Broadway Ave., CA 93955), while the Community Benefits page lists Coastal Office in Marina (2620 1st Ave., CA 93933, Limited Services). Check the county page or call before visiting.',
       ],
       ['ca-sacramento', 'fax', "The county's two pages list different fax numbers. (916) 854-9225 is on both."],
       ['ca-san-benito', 'fax', "The county's pages disagree: 831-636-9754 and (831) 637-9754. Call before you fax."],
@@ -1326,5 +1331,16 @@ describe('CA20 what the reads of 2026-12-09 changed (ticket 32)', () => {
     for (const id of ['ca-siskiyou', 'ca-yuba']) {
       expect(county(id), id).toMatchObject({ withdrawn: true, version: 2, checked: '2026-12-09' })
     }
+  })
+
+  test('Monterey is at version 2 on 2026-12-11 with Marina proof-return and the Seaside/Marina office caution', () => {
+    const monterey = county('ca-monterey')
+    expect(monterey).toMatchObject({ version: 2, checked: '2026-12-11', withdrawn: false })
+    expect(monterey.inPerson?.caution).toBe(
+      'The county CalFresh page lists Seaside (1281 Broadway Ave., CA 93955), while the Community Benefits page lists Coastal Office in Marina (2620 1st Ave., CA 93933, Limited Services). Check the county page or call before visiting.',
+    )
+    expect(monterey.proofReturn?.lines).toEqual([
+      'Online at www.DSSupload.com or www.BenefitsCal.com; at office or drop box (King City, Marina, Salinas); by mail to 1488 Schilling Place, Salinas, CA 93901; by fax Salinas 831-784-5691, Marina 831-899-8097, King City 831-385-7450',
+    ])
   })
 })
