@@ -3,10 +3,11 @@
 // first act is on screen, and it is the only file that imports GSAP (the allowed-packages table of scripts/source-bans.ts).
 //
 // It lifts the page's own stacked markup into a scrolled film: the stage is fixed, the track under it supplies the scroll, and
-// ScrollTrigger turns the scroll position into one smoothed number, `p`, from 0 to 1. Everything the film draws comes from
-// `filmAt(p)` in landing-film.ts. Act 3 scales the real app layer, which the gate already mounted under the page, into the
-// window and then up to the whole screen, so the last frame of the film is the first frame of the app. When the smoothed
-// number reaches 1 the page ends by itself.
+// ScrollTrigger turns the scroll position into one smoothed number, `p`, from 0 to 1. Everything the film draws—including the
+// scrubbed frames of both background videos (`door-open` in act 1 and `library-walk` in act 2)—comes from `filmAt(p)` in
+// landing-film.ts. Act 3 scales the real app layer, which the gate already mounted under the page, into the window and then up
+// to the whole screen, so the last frame of the film is the first frame of the app. When the smoothed number reaches 1 the page
+// ends by itself.
 //
 // The script touches only what the page's own markup marks with `data-part` and the layer the gate marks with
 // `data-app-layer`, writes only through the CSSOM (never a `style` attribute), and puts every property it wrote back when the
@@ -18,21 +19,8 @@ import { createPortal } from 'react-dom'
 import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import { windowFraction } from './landing-acts'
 import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT } from './landing-assets'
-import { createClip, nextStill, type Clip, type ClipState } from './landing-clip'
-import {
-  actTwoClipAt,
-  coverPoint,
-  DOORWAY,
-  filmAt,
-  SECOND_ACT_AT,
-  shownProgress,
-  STILL_ASPECT,
-  THIRD_ACT_AT,
-  WALK_AT,
-  WALK_SECONDS,
-  type Film,
-  type Walk,
-} from './landing-film'
+import { createClip, nextStill, type Clip } from './landing-clip'
+import { coverPoint, DOORWAY, filmAt, SECOND_ACT_AT, STILL_ASPECT, THIRD_ACT_AT, type Film } from './landing-film'
 import styles from './landing-motion.module.css'
 import { LightCanvas, type LightHandle } from './light-canvas'
 
@@ -46,10 +34,8 @@ const SMOOTHING_SECONDS = 1
 const WINDOW_MARGIN = 0.02
 /** The width of the window's ink edge, in pixels. */
 const EDGE = 2
-/** The film of act 1 starts this long after the page shows, in milliseconds (ticket 59, the three acts). */
-const FIRST_CLIP_DELAY = 500
-/** Where, on the track, the scroll alone brings the open door in over the closed one, when act 1 has no film of the door opening. */
-const DOOR_MIX: readonly [number, number] = [0.05, 0.14]
+/** Where, on the track, the scroll alone brings the open door in over the closed one when act 1 has no video. */
+const DOOR_MIX: readonly [number, number] = [0.04, 0.165]
 
 type Props = {
   root: RefObject<HTMLElement | null>
@@ -102,13 +88,9 @@ const mixed = (from: number, to: number, x: number): number => {
   return t * t * (3 - 2 * t)
 }
 
-/** How long act 2's film may be asked to play and still not have started before the page stops waiting for it, in milliseconds: the
- *  picture then goes on by the scroll alone, with the film's first frame (its poster) on screen. */
-const WALK_STALL = 4000
-
-/** The film of act 1 or act 2, laid inside the act's picture, between its two stills. It is there only when its file has been made,
- *  and then it plays once, from a poster that is the act's first still. Muted, with no controls, and hidden from assistive
- *  technology: the words carry the meaning. The file and the poster are read from the manifest. */
+/** The film of act 1 or act 2, laid inside the act's picture, between its two stills. It is scrubbed frame-by-frame from the
+ *  smoothed scroll progress, starting from a poster that is the act's first still. Muted, with no controls, and hidden from
+ *  assistive technology: the words carry the meaning. The file and the poster are read from the manifest. */
 function ClipSlot(props: {
   host: HTMLElement | null
   index: 0 | 1
@@ -147,7 +129,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
   const onHandle = useCallback((handle: LightHandle | null) => {
     lightHandle.current = handle
   }, [])
-  // The two films of the acts, and the dust, when their files have been made.
+  // The two scrubbed films of the acts, and the dust, when their files have been made.
   const videos = useRef<(HTMLVideoElement | null)[]>([null, null])
   const dust = useRef<HTMLVideoElement | null>(null)
   const slotFirst = useCallback((element: HTMLVideoElement | null) => {
@@ -174,7 +156,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
     const pinned = pin.current
     if (rootElement === null || stageElement === null || layer === null) return undefined
     if (cold === null || warm === null || sweep === null || edge === null || pinned === null) return undefined
-    // A film that is not to be shows the stacked page for good, with each act's one still (the open door, the suburban library).
+    // A film that is not to be shows the stacked page for good, with each act's one still (the open door, the sidewalk).
     const decline = (): undefined => {
       onFilm(false)
       return undefined
@@ -275,12 +257,13 @@ export default function LandingMotion(props: Props): ReactElement | null {
     }
 
     // The stage is fixed and does not scroll, so what an act does not show on it is out of reach. The film runs only while every
-    // line of every act, and its demonstration line, is whole inside the window and clear of the buttons and the chip: on a short
-    // window, a landscape phone or a text size of 200 percent the stacked page, which grows to fit, stays.
+    // line of every act, and its demonstration line, is whole inside the window and clear of the buttons, the chip and the top
+    // scrollbar: on a short window, a landscape phone or a text size of 200 percent the stacked page, which grows to fit, stays.
     const fits = (): boolean => {
       const covers = [
         ...document.querySelectorAll<HTMLElement>('[data-landing-open] > [data-landing-chrome] button'),
         ...document.querySelectorAll<HTMLElement>('[data-landing-brand] > *'),
+        ...document.querySelectorAll<HTMLElement>('[data-part="scrollbar"]'),
       ]
         .filter((element) => element.getClientRects().length > 0)
         .map((element) => element.getBoundingClientRect())
@@ -311,10 +294,7 @@ export default function LandingMotion(props: Props): ReactElement | null {
     let act = first
     let ended = false
     let shown = ''
-    // The state of act 2's film as the page reads it (a film that has stalled is none), for the picture's second still.
-    let walkSeen: ClipState | null = null
-    // The films of the two acts. A film is made for a video element that is there only when its file has been made, so with no
-    // file there is no control, and the act keeps its stills. Controls are made when first needed and let go when the film goes.
+    // The scrub controls of the two acts. Controls are made when first needed and let go when the film goes.
     const controls: ({ video: HTMLVideoElement; clip: Clip } | null)[] = [null, null]
     const clipOf = (index: 0 | 1): Clip | null => {
       const video = videos.current[index]
@@ -334,19 +314,25 @@ export default function LandingMotion(props: Props): ReactElement | null {
     const aheadAt = ACT_TWO_FILES_AT * SECOND_ACT_AT
     let aheadSent = false
     let dustPlaying = false
-    let opened = false
+
     const draw = (film: Film, p: number): void => {
       if (!aheadSent && p >= aheadAt) {
         aheadSent = true
         onAhead(true)
       }
-      // Act 1's film, once its half second is up, starts whenever it is there and has not started (a video that came later).
-      if (opened) clipOf(0)?.play()
-      // The second still of each act comes in over the first. Where there is no film (not made, refused, or failed) the scroll alone
-      // brings it in; where a film is there, it waits for the film: the poster shows until the film plays, and after the film the
-      // still takes the film's last frame, which it is (act 2's: the reading room). So a film that arrives later never makes the
-      // picture jump back.
+      // Scrub both background videos directly to their scroll fractions.
+      const clip0 = clipOf(0)
+      const clip1 = clipOf(1)
+      clip0?.scrub(film.clips[0])
+      clip1?.scrub(film.clips[1])
+
+      // The second still of each act comes in over the first. When a video is ready, it carries every frame across
+      // `0 <= clipFraction < 1`, and the crisp high-res last still locks in at `clipFraction === 1`. Where there is no video
+      // or it failed, the scroll crossfade brings the last still in.
       const mixes = [mixed(DOOR_MIX[0], DOOR_MIX[1], p), film.leaves]
+      const helds = [film.opened, film.roomHeld]
+      const states = [clip0?.state() ?? null, clip1?.state() ?? null] as const
+
       parts.forEach((part, index) => {
         put(part.text, 'opacity', fixed(film.words[index] ?? 0))
         put(part.foot, 'opacity', fixed(film.foot[index] ?? 0))
@@ -354,16 +340,15 @@ export default function LandingMotion(props: Props): ReactElement | null {
         if (part.art !== null) {
           put(part.art, 'opacity', fixed(film.art[index] ?? 0))
           if (index < 2) {
-            const state = index === 0 ? (clipOf(0)?.state() ?? null) : walkSeen
-            // The open door is held in by the scroll before the walk into the light, so the walk never goes into a door that is
-            // still opening (the film runs on time, the scroll does not).
-            put(part.art, '--next-in', fixed(nextStill(state, mixes[index] ?? 0, index === 0 ? film.opened : 0)))
+            const state = states[index] ?? null
+            const clipFraction = film.clips[index] ?? 0
+            put(part.art, '--next-in', fixed(nextStill(state, mixes[index] ?? 0, helds[index] ?? 0, clipFraction)))
             const video = videos.current[index]
-            if (video !== null && video !== undefined)
-              put(video, 'opacity', state === 'playing' || state === 'ended' ? '1' : '0')
+            if (video !== null && video !== undefined) put(video, 'opacity', state === 'ready' ? '1' : '0')
           }
         }
       })
+
       // Act 1: the walk into the light. The whole picture of the open door grows about its doorway, toward the viewer.
       const door = parts[0]?.art
       if (door != null) {
@@ -459,96 +444,17 @@ export default function LandingMotion(props: Props): ReactElement | null {
     }
 
     const proxy = { p: startP }
-    // Act 2's walk film plays on time, like act 1's, once the scroll has brought the sidewalk to its first frame; what the page
-    // shows while it plays follows the film's own clock (`shownProgress`), so one take is never cut by a scroll that runs ahead.
-    // A page that starts at act 3 (a hand moved the stacked page) has no walk to show and goes by the scroll alone.
-    const walkWanted = startP <= WALK_AT
-    let askedAt: number | null = null
-    let endedAt: number | null = null
-    // Where the scroll was when the film ended, so the scroll after it is carried on from there (`afterFilm`).
-    let endedScroll: number | undefined
-    let shownNow = startP
-    let shownAt = performance.now()
-    let stallTimer: ReturnType<typeof setTimeout> | undefined
-    const walkNow = (): Walk => {
-      const clip = walkWanted ? clipOf(1) : null
-      const video = videos.current[1]
-      let state: ClipState | null = clip?.state() ?? null
-      const now = performance.now()
-      // A film that was asked to play and has not begun is waited for a few seconds, then the scroll goes on without it.
-      if (state === 'idle' && askedAt !== null && now - askedAt > WALK_STALL) state = null
-      if (state === 'ended') {
-        if (endedAt === null) endedScroll = proxy.p
-        endedAt ??= now
-      } else {
-        endedAt = null
-        endedScroll = undefined
-      }
-      const length =
-        video != null && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : WALK_SECONDS
-      return {
-        state,
-        fraction: (video?.currentTime ?? 0) / length,
-        since: endedAt === null ? 0 : (now - endedAt) / 1000,
-        ...(endedScroll === undefined ? {} : { endedAt: endedScroll }),
-      }
-    }
     const render = (): void => {
-      const clip = walkWanted ? clipOf(1) : null
-      // Act 2's film starts when the sidewalk is on screen and the light has gone off it, plays once, and goes back to its poster
-      // when the person scrolls up to before it.
-      // The film starts only when the page has been brought to its first frame, which a jump forward does at a limited pace
-      // (`approach`), so the door and the light are never skipped.
-      const command = actTwoClipAt(Math.min(proxy.p, shownNow))
-      if (clip !== null && command === 'play' && clip.state() === 'idle') {
-        if (askedAt === null) {
-          askedAt = performance.now()
-          clearTimeout(stallTimer)
-          stallTimer = setTimeout(() => redraw.current(), WALK_STALL + 50)
-        }
-        clip.play()
-      } else if (clip !== null && command === 'reset' && (clip.state() !== 'idle' || askedAt !== null)) {
-        askedAt = null
-        clearTimeout(stallTimer)
-        clip.reset()
-      }
-      const walk = walkNow()
-      walkSeen = walk.state
-      const now = performance.now()
-      // A frame that comes late (a hidden tab) is not a long step: the limit counts at most a quarter second.
-      // The limit is for a visit that begins at the top; one that began at a later act (a hand moved the stacked page) shows
-      // the scroll as it is, as it always has.
-      const before = startP === 0 ? { shown: shownNow, seconds: Math.min(0.25, (now - shownAt) / 1000) } : undefined
-      shownNow = shownProgress(proxy.p, walk, before)
-      shownAt = now
-      draw(filmAt(shownNow, narrow), shownNow)
-      // The page ends when the picture, and not only the scroll, has reached the end.
-      if (proxy.p >= 1 && shownNow >= 1 && !ended) {
+      draw(filmAt(proxy.p, narrow), proxy.p)
+      // The page ends when the smoothed picture reaches the end.
+      if (proxy.p >= 1 && !ended) {
         ended = true
         onFinish()
       }
     }
-    // While the walk plays, and while the picture catches up with a scroll that ran ahead of it, the picture is drawn every frame. The
-    // frames are the browser's own, not GSAP's ticker, which sleeps once the scroll's smoothing has settled.
-    let nextFrame = 0
-    const tick = (): void => {
-      const state = controls[1]?.clip.state()
-      // Drawn every frame while the film plays, and while the picture is still on its way to where the scroll says: after the
-      // film (the release), and before it (the limited approach to its first frame).
-      const goal = shownProgress(proxy.p, { ...walkNow(), since: 1e9 })
-      // The film is told to play on the frame after the page reaches its first frame, which nothing else would draw.
-      const start = state === 'idle' && walkWanted && actTwoClipAt(Math.min(proxy.p, shownNow)) === 'play'
-      if (state === 'playing' || start || shownNow < goal - 1e-4) render()
-      nextFrame = requestAnimationFrame(tick)
-    }
-    nextFrame = requestAnimationFrame(tick)
     redraw.current = render
     render()
-    // The film of act 1 starts a moment after the page shows, once, and holds its last frame.
-    const opening = setTimeout(() => {
-      opened = true
-      clipOf(0)?.play()
-    }, FIRST_CLIP_DELAY)
+
     // The tween is paused and scrubbed: ScrollTrigger moves its playhead to the scroll position through the smoothing, and
     // the page ends only when that playhead reaches the end, not when the raw scroll does.
     // It runs from 0 whatever the start, so the scroll position alone says where the film is: a `to` tween would run from `startP`
@@ -587,9 +493,6 @@ export default function LandingMotion(props: Props): ReactElement | null {
       // Killed, not reverted, so nothing is drawn on the way out.
       tween.scrollTrigger?.kill()
       tween.kill()
-      cancelAnimationFrame(nextFrame)
-      clearTimeout(opening)
-      clearTimeout(stallTimer)
       for (const control of controls) control?.clip.dispose()
       dust.current?.pause()
       redraw.current = () => undefined

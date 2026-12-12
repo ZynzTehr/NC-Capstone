@@ -1,20 +1,20 @@
 // src/ui/landing/landing-film.ts
 // The scroll film of the opening page as numbers (ticket 59, stage B). Pure: progress `p` from 0 to 1 over the track in, the
-// strength of every layer out. The motion chunk reads one scrubbed `p` from GSAP's ScrollTrigger and writes what this file
-// says, so everything that decides how the film looks, and that two lines of words never show together, is testable here.
+// strength of every layer and the scrub fraction of both background videos out. The motion chunk reads one smoothed `p` from
+// GSAP's ScrollTrigger and writes what this file says, so everything that decides how the film looks, and that two lines of words
+// never show together, is testable here.
 //
 // A handover between two acts has three parts, in this order: the words of the act that is leaving fade out; the plate and
 // the picture of the next act come in over it; the words of the next act fade in. The two sets of words never overlap, and the
 // gap between them is short, so the stage is never empty and no line of one act lies over a line of the other.
 //
-// The sequence (the rework of 2026-12-09, ticket 59): act 1 is a door that opens, and the way out of it is a walk into the light,
-// a zoom through the open doorway done here as a scale. The light settles into the first frame of one film: act 2 is a walk along a
-// sidewalk to a library with its doors shut, the doors opening, and the reading room, all one take (`library-walk`). The film does
-// all the camera work, so nothing here moves its picture. It plays on time, as the door film does, and what the page shows
-// while it plays follows the film's clock (`shownProgress`), so the words, the light and the window never run ahead of it.
-// Everything after the room, to the app, is as it was.
+// Both background videos (`door-open` in act 1 and `library-walk` in act 2) are scrubbed directly by scroll progress `p`:
+// - Act 1: scrolling from 0 to DOOR_OPEN_END opens the steel door frame by frame; from DOOR_ZOOM[0] to DOOR_ZOOM[1] the open
+//   door zooms toward the viewer and floods with warm light into the sidewalk.
+// - Act 2: scrolling from WALK_AT to WALK_END scrubs the single-take walk along the sidewalk, up the path, through the opening
+//   library doors and into the reading room.
+// - Act 3: the reading room gives way to "Come in." and the live app window expanding to fill the screen.
 import { windowFraction } from './landing-acts'
-import type { ClipState } from './landing-clip'
 
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
 
@@ -24,9 +24,20 @@ export function smooth(from: number, to: number, x: number): number {
   return t * t * (3 - 2 * t)
 }
 
+/** Linear scrub fraction (0 to 1) of a video clip over the track span `[from, to]`. */
+export function clipProgress(p: number, from: number, to: number): number {
+  return clamp((p - from) / (to - from), 0, 1)
+}
+
 /** Where act 2 and act 3 begin on the track. */
 export const SECOND_ACT_AT = 1 / 3
 export const THIRD_ACT_AT = 2 / 3
+
+/** Act 1's door-opening video scrubs from closed (0) to open (1) across this span, finishing right before the doorway zoom. */
+export const DOOR_OPEN_AT = 0
+export const DOOR_OPEN_END = 0.165
+export const DOOR_SECONDS = 5
+
 /** The walk into the light: the open door of act 1 grows toward the viewer from the first number to the second, and the warm
  *  light grows with it until it fills the screen. The sidewalk comes in through the light as the zoom ends. */
 export const DOOR_ZOOM: readonly [number, number] = [0.17, 0.315]
@@ -40,93 +51,21 @@ export const DOORWAY_HALF_WIDTH = 0.075
 export const DOORWAY = { u: 0.5, v: 0.47 } as const
 /** The still's own aspect, 2048 by 1144. */
 export const STILL_ASPECT = 2048 / 1144
-/** How far the open door of act 1 is held in by the scroll before the walk into the light begins: the film of the door opening runs
- *  on time, and a person who scrolls before it has ended would otherwise zoom into a leaf that is still half shut. */
+/** Floor that locks the crisp open-door still in before the doorway zoom starts, even if the video has not finished buffering. */
 export const DOOR_OPEN_BY = DOOR_ZOOM[0]
-const DOOR_OPEN_FROM = DOOR_OPEN_BY - 0.04
+const DOOR_OPEN_FROM = DOOR_OPEN_END
 
-/** The walk film (sidewalk, path, doors opening, reading room) starts when the light has gone off its first frame, and the track
- *  carries it from here to the room's end. Its length in seconds is the film's own; this is the number the page uses until the
- *  file has said (its metadata). */
+/** Act 2's walk video (sidewalk, path, doors opening, reading room) scrubs linearly across this span once the light has settled. */
 export const WALK_AT = 0.36
 export const WALK_END = 0.575
 export const WALK_SECONDS = 13.67
-/** The film goes back to its poster when the scroll is above this, a little before it starts, so a hair of scroll back and forth
- *  neither restarts it nor leaves it playing. */
-export const WALK_RESET_BELOW = WALK_AT - 0.02
 /** Act 2's words stay whole while the sky is open at the top left (the first 4.2 seconds of the film, then the facade fills the
  *  top), and go as the camera comes up to the doors. */
 export const WORDS_HOLD_TO = WALK_AT + ((WALK_END - WALK_AT) * 4.2) / WALK_SECONDS
-/** With no film (its file not made, or refused, or stalled) the room comes in over the first frame by the scroll alone, here. */
+/** With no film (its file not made or failed) the room comes in over the first frame by the scroll alone, here. */
 export const ROOM_IN: readonly [number, number] = [WALK_END - 0.04, WALK_END]
-/** After the film has ended, the picture catches up with a scroll that is ahead of it at this many tracks a second, so a person who
- *  scrolled on while it played is carried on to act 3 and not thrown there. */
-export const RELEASE_PER_SECOND = 0.2
-/** Before the film starts, a scroll that runs ahead of the door is followed forward at this many tracks a second, so a jump from
- *  the top to the bottom still shows the door open, the walk into the light and the cross to the sidewalk: 0 to WALK_AT takes 1.75
- *  seconds. Going back is not limited. */
-export const APPROACH_SECONDS = 1.75
-export const APPROACH_PER_SECOND = WALK_AT / APPROACH_SECONDS
-
-/** What act 2's film is told at progress `p`: play from the start of its window, go back to the poster above it, and otherwise be
- *  left as it is. */
-export function actTwoClipAt(p: number): 'play' | 'reset' | 'hold' {
-  if (p >= WALK_AT) return 'play'
-  return p < WALK_RESET_BELOW ? 'reset' : 'hold'
-}
-
-/** The walk film as the page knows it: its state (null when act 2 has no film), how far through it is (0 to 1) and how many seconds
- *  ago it ended. */
-export type Walk = {
-  state: ClipState | null
-  fraction: number
-  since: number
-  /** Where the scroll was when the film ended, when the page knows it. A scroll that was behind the room's end then is carried from
-   *  there to the track's end over the room's end to the track's end, so every scroll after the film moves the page on. */
-  endedAt?: number
-}
-
-/** What the page showed a moment ago and how many seconds ago, for the limits that depend on time. */
-export type Before = { shown: number; seconds: number }
-
-/** The progress the page shows, given the scroll's `p` and the walk film. Before the film starts the scroll alone says, up to the
- *  film's start, where it waits for the film to play. While it plays the film's clock says, whatever the scroll does, so what is
- *  on screen is one take. Once it has ended the picture goes on to the scroll, at most RELEASE_PER_SECOND at a time. With no film,
- *  or one that failed, the scroll alone says. */
-export function shownProgress(p: number, walk: Walk, before?: Before): number {
-  const x = clamp(p, 0, 1)
-  switch (walk.state) {
-    case null:
-    case 'failed':
-      return followForward(x, before)
-    case 'idle':
-      return followForward(Math.min(x, WALK_AT), before)
-    case 'playing':
-      return WALK_AT + clamp(walk.fraction, 0, 1) * (WALK_END - WALK_AT)
-    case 'ended':
-      return Math.min(afterFilm(x, walk.endedAt), WALK_END + Math.max(0, walk.since) * RELEASE_PER_SECOND)
-    default:
-      return x
-  }
-}
-
-/** The way forward to the film's start is rate-limited: a scroll that is ahead of what was shown is followed at APPROACH_PER_SECOND.
- *  Going back, or having no earlier frame, shows the scroll as it is. Once the page is past the film's start nothing limits it. */
-function followForward(target: number, before?: Before): number {
-  if (before === undefined || target <= before.shown || before.shown >= WALK_AT) return target
-  return Math.min(target, before.shown + Math.max(0, before.seconds) * APPROACH_PER_SECOND)
-}
-
-/** Where the picture goes once the film has ended, for a scroll `x`. A scroll that was already at the room's end or beyond when the
- *  film ended goes as it is. A scroll that was behind it (`endedAt`, the slow reader) is carried from there to the track's end over
- *  the room's end to the track's end, so the very next scroll starts to hand the room over to COME IN and none is lost on a frozen
- *  picture. Above the place where it ended, and without that place, the room holds. */
-export function afterFilm(x: number, endedAt?: number): number {
-  const from = endedAt === undefined ? WALK_END : clamp(endedAt, 0, 1)
-  if (from >= WALK_END) return Math.max(x, WALK_END)
-  if (x <= from) return WALK_END
-  return WALK_END + ((x - from) / (1 - from)) * (1 - WALK_END)
-}
+/** Floor that brings the reading-room still in right past WALK_END even while the video is still buffering. */
+const ROOM_HELD: readonly [number, number] = [WALK_END, WALK_END + 0.015]
 
 /** The place of a point of a picture once the picture fills a box as `object-fit: cover` draws it: the picture is scaled until it
  *  covers the box, and the part that is left over is cut by the object position (`x` and `y`, shares from 0 to 1, as CSS has
@@ -198,11 +137,13 @@ export type Film = {
   /** The strength of the pinned demonstration line, which stands over the growing window until the film ends. It takes over from
    *  act 3's own line, so the two together are always whole. */
   pinned: number
-  /** How far the scroll alone holds the open door of act 1 in over the door as first seen, so the walk into the light starts on the
-   *  open door whatever the film of it is doing. 0 until just before the walk, 1 from its start. */
+  /** Scrub fraction (0 to 1) of act 1's door-open video and act 2's library-walk video. */
+  clips: [number, number]
+  /** Floor that locks act 1's open-door still in before the doorway zoom starts, even if the video has not loaded yet. */
   opened: number
-  /** The reading room over the walk film, by the scroll alone: 0 not there, 1 whole. It is what a page with no film shows (the walk's
-   *  last frame comes in over its first), and the film's own last frame is the same picture. */
+  /** Floor that locks act 2's reading-room still in past WALK_END even if the video has not loaded yet. */
+  roomHeld: number
+  /** The reading room over the walk film, by the scroll alone: 0 not there, 1 whole. Used when no walk video is available. */
   leaves: number
   /** How large act 1's open door is drawn, 1 at rest (the walk into the light). The walk film moves its own camera. */
   scale: { door: number }
@@ -264,7 +205,9 @@ export function filmAt(p: number, narrow: boolean): Film {
     art: [1 - at(SECOND_ACT_AT, ART_ONE_OUT, x), art2 * (1 - at(THIRD_ACT_AT, ART_OUT, x)), 0],
     foot: [1, plate2, plate3 * (1 - smooth(FOOT_OUT[0], FOOT_OUT[1], x))],
     pinned: plate3 * smooth(FOOT_OUT[0], FOOT_OUT[1], x),
+    clips: [clipProgress(x, DOOR_OPEN_AT, DOOR_OPEN_END), clipProgress(x, WALK_AT, WALK_END)],
     opened: smooth(DOOR_OPEN_FROM, DOOR_OPEN_BY, x),
+    roomHeld: smooth(ROOM_HELD[0], ROOM_HELD[1], x),
     leaves: room,
     scale: { door: 1 + (DOOR_SCALE - 1) * approach * approach },
     tint: 1 - 0.7 * door,

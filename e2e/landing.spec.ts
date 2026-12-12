@@ -18,8 +18,9 @@ import {
   WELCOME_TITLE,
 } from '../src/ui/landing/landing-words.ts'
 import {
-  APPROACH_PER_SECOND,
-  RELEASE_PER_SECOND,
+  DOOR_OPEN_AT,
+  DOOR_OPEN_END,
+  DOOR_SECONDS,
   STILL_ASPECT,
   WALK_AT,
   WALK_END,
@@ -702,58 +703,10 @@ const scrollRaw = (page: Page, p: number): Promise<void> =>
     scrollTo(0, share * (root.scrollHeight - innerHeight))
   }, p)
 
-/** Scrolls to `p` and, inside the walk's stretch of the track, holds the walk film at the second that stretch stands for (past it,
- *  plays it to its end), so the page stands where the scroll says, as it did when act 2 went by the scroll alone. The film plays on
- *  time, 13.67 s from the sidewalk to the room, so a row that stands at a place on the track seeks the film to the place, as a
- *  person who waited would have found it. A build whose browser cannot play the film is left to the scroll alone. */
-async function scrollToProgress(page: Page, p: number): Promise<void> {
-  await scrollRaw(page, p)
-  if (p >= WALK_AT && made('library-walk-1080.mp4')) {
-    await holdWalk(page, p >= WALK_END ? 'end' : ((p - WALK_AT) / (WALK_END - WALK_AT)) * WALK_SECONDS)
-    // Past the walk the picture catches up with the scroll at the film's own pace (RELEASE_PER_SECOND a second), and the scroll's own
-    // smoothing (about a second) has to arrive too.
-    if (p > WALK_END) await page.waitForTimeout(((p - WALK_END) / RELEASE_PER_SECOND) * 1000 + 1500)
-  }
-}
+const walkProgressAt = (seconds: number): number => WALK_AT + (seconds / WALK_SECONDS) * (WALK_END - WALK_AT)
 
-/** Seeks act 2's film to `at` seconds and holds it there, or plays it out from just before its end. It waits up to four seconds for
- *  the film to have begun, and says whether it did: a browser that cannot play it, or a film that was refused, returns false. */
-function holdWalk(page: Page, at: number | 'end'): Promise<boolean> {
-  return page.evaluate(async (target) => {
-    // The film has begun once it has a time (or has ended); the page then plays it on and the row takes hold of it. It is waited for
-    // while it loads (up to twelve seconds); a film that has loaded and does not play (refused), or a page with no film element,
-    // is given up on after about three.
-    let readySince = -1
-    for (let turn = 0; turn < 240; turn += 1) {
-      const now = document.querySelector('[data-act="2"] video')
-      if (now instanceof HTMLVideoElement && (now.currentTime > 0 || now.ended) && now.error === null) break
-      if (now === null && turn > 60) return false
-      if (now instanceof HTMLVideoElement && now.error !== null) return false
-      if (now instanceof HTMLVideoElement && now.readyState >= 3) {
-        if (readySince < 0) readySince = turn
-        if (turn - readySince > 60) return false
-      }
-      if (turn === 239) return false
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    const film = document.querySelector('[data-act="2"] video')
-    if (!(film instanceof HTMLVideoElement)) return false
-    if (target === 'end') {
-      if (film.ended) return true
-      film.currentTime = Math.max(0, film.duration - 0.3)
-      await film.play().catch(() => undefined)
-      for (let turn = 0; turn < 120 && !film.ended; turn += 1) await new Promise((resolve) => setTimeout(resolve, 50))
-      return film.ended
-    }
-    film.pause()
-    film.currentTime = Math.max(0.02, target)
-    await new Promise<void>((resolve) => {
-      film.addEventListener('seeked', () => resolve(), { once: true })
-      setTimeout(resolve, 3000)
-    })
-    return true
-  }, at)
-}
+/** Scrolls to `p` along the track. Both background videos scrub directly from the smoothed scroll progress. */
+const scrollToProgress = (page: Page, p: number): Promise<void> => scrollRaw(page, p)
 
 type Words = { opacity: number; boxes: Box[] }[]
 type Seen = { words: Words; layer: { visible: boolean; opacity: number; width: number }; landing: boolean }
@@ -784,28 +737,20 @@ const seen = (page: Page): Promise<Seen> =>
     }
   })
 
-const reach = (share: number): number => Math.min(share, WALK_AT)
-
-/** Scrolls to `p` and waits until the picture has stopped moving. */
+/** Scrolls to `p` and waits until the smoothed picture and any active video seek have settled. */
 async function stopAt(page: Page, p: number): Promise<Seen> {
-  // A move forward to before the walk film is followed at APPROACH_PER_SECOND, so the stop is not reached before that time is up.
-  const from = await page.evaluate(() => {
-    const root = document.documentElement
-    return root.scrollTop / Math.max(1, root.scrollHeight - innerHeight)
-  })
-  const approach = Math.max(0, reach(p) - reach(from)) / APPROACH_PER_SECOND
   await scrollToProgress(page, p)
-  await page.waitForTimeout(Math.max(0, approach * 1000 - 300))
   let last = ''
   let same = 0
-  // The pictures too: a jump forward is followed at a limited pace before the film starts, and the words alone can hold still while
-  // the door is still being walked into.
   const pictures = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('[data-part="art"]')].map(
-        (art) => `${art.style.opacity}${art.style.transform}`,
+    page.evaluate(() => [
+      ...[...document.querySelectorAll<HTMLElement>('[data-part="art"]')].map(
+        (art) => `${art.style.opacity}${art.style.transform}${art.style.getPropertyValue('--next-in')}`,
       ),
-    )
+      ...[...document.querySelectorAll<HTMLVideoElement>('[data-part="clip"]')].map(
+        (video) => `${video.seeking ? 's' : 'r'}:${video.currentTime.toFixed(2)}`,
+      ),
+    ])
   for (let turn = 0; turn < 80 && same < 4; turn += 1) {
     await page.waitForTimeout(120)
     const now = await seen(page)
@@ -1882,9 +1827,8 @@ test.describe('the film', () => {
     await runToTheApp(page)
   })
 
-  // The films of acts 1 and 2 (G2, G5). They are in the folder now (2026-12-07), so these rows run. A row skips only if a build
-  // lacks the file, and runs when the file is there.
-  test('LB7b the film of act 1 starts about half a second after the page shows, plays once and holds its last frame', async ({
+  // The scrubbed films of acts 1 and 2 (G2, G5). Both videos are tied directly to scroll progress.
+  test('LB7b the film of act 1 stays at frame 0 at the top, scrubs forward as you scroll and scrubs back to 0 when you scroll up', async ({
     page,
     browserName,
     a11y,
@@ -1892,55 +1836,75 @@ test.describe('the film', () => {
     test.skip(!made('door-open-1080.mp4'), 'the film of the door opening has not been made yet')
     test.skip(browserName !== 'chromium', 'a film is read in Chromium only')
     test.setTimeout(90_000)
-    a11y.notApplicable('LB5 runs the check; this row reads the film')
+    a11y.notApplicable('LB5 runs the check; this row reads the scrubbed door film')
     await page.setViewportSize({ width: 1280, height: 800 })
     await openFilm(page)
     test.skip(!(await playsH264(page)), 'this browser build does not play H.264')
-    // The poster is the first still of the act until the film plays.
-    expect(await filmOf(page, 1)).toMatchObject({ paused: true })
-    await expect.poll(async () => (await filmOf(page, 1))?.paused, { timeout: 5000 }).toBe(false)
-    await expect.poll(async () => (await filmOf(page, 1))?.opacity).toBe(1)
-    await expect.poll(async () => (await filmOf(page, 1))?.ended, { timeout: 20_000 }).toBe(true)
-    // It holds its last frame: it does not play again and is still shown, and the open door's still lies over it.
-    await page.waitForTimeout(500)
-    expect(await filmOf(page, 1)).toMatchObject({ paused: true, ended: true, opacity: 1 })
+    await expect.poll(async () => (await filmOf(page, 1))?.opacity, { timeout: 8000 }).toBe(1)
+    // At p = 0 the door stays closed and paused until the person scrolls.
+    await page.waitForTimeout(700)
+    expect(await filmOf(page, 1)).toMatchObject({ paused: true, opacity: 1 })
+    expect((await filmOf(page, 1))?.time ?? 1).toBeLessThan(0.05)
+    // Scrolling halfway across DOOR_OPEN scrubs to roughly half of the 5-second clip.
+    await stopAt(page, (DOOR_OPEN_AT + DOOR_OPEN_END) / 2)
+    expect(await filmOf(page, 1)).toMatchObject({ paused: true, opacity: 1 })
+    expect((await filmOf(page, 1))?.time ?? 0).toBeGreaterThan(DOOR_SECONDS * 0.35)
+    expect((await filmOf(page, 1))?.time ?? 5).toBeLessThan(DOOR_SECONDS * 0.65)
+    expect(await nextIn(page, 1)).toBe(0)
+    // Reaching DOOR_OPEN_END locks in the crisp open-door still before the zoom.
+    await stopAt(page, DOOR_OPEN_END + 0.002)
+    expect((await filmOf(page, 1))?.time ?? 0).toBeGreaterThan(DOOR_SECONDS * 0.9)
+    expect(await nextIn(page, 1)).toBe(1)
+    // Scrolling back to the top scrubs the door smoothly closed again.
+    await stopAt(page, 0)
+    expect((await filmOf(page, 1))?.time ?? 1).toBeLessThan(0.05)
+    expect(await nextIn(page, 1)).toBe(0)
     await expect(page.locator('[data-act="1"] video')).toHaveAttribute('aria-hidden', 'true')
     await expect(page.locator('[data-act="1"] video')).toHaveJSProperty('muted', true)
     await expect(page.locator('[data-act="1"] video')).toHaveJSProperty('controls', false)
   })
 
-  test('LB7c the walk film starts when the sidewalk is on screen and the light is off it, plays on time, and goes back to its poster when the person scrolls above it', async ({
+  test('LB7c the walk film scrubs directly with scroll across act 2, holds the reading room at WALK_END and scrubs backwards when scrolled up', async ({
     page,
     a11y,
   }) => {
     test.skip(!made('library-walk-1080.mp4'), 'the walk film has not been made yet')
     test.setTimeout(90_000)
-    a11y.notApplicable('LB5 runs the check; this row reads the film')
+    a11y.notApplicable('LB5 runs the check; this row reads the scrubbed walk film')
     await page.setViewportSize({ width: 1280, height: 800 })
     await openFilm(page)
     test.skip(!(await playsH264(page)), 'this browser build does not play H.264')
     await stopAt(page, 0.3)
     await page.waitForLoadState('networkidle')
-    expect(await filmOf(page, 2)).toMatchObject({ paused: true, opacity: 0 })
-    // Until the film starts the sidewalk's first frame is the poster, at every point up to the start, and the room is not in.
-    for (const p of [0.34, WALK_AT - 0.03]) {
+    await expect.poll(async () => (await filmOf(page, 2))?.opacity, { timeout: 8000 }).toBe(1)
+    // Before WALK_AT the film rests paused at frame 0 (the sidewalk) and the reading room still is out.
+    for (const p of [0.34, WALK_AT]) {
       await stopAt(page, p)
-      expect(await filmOf(page, 2), `p ${p}`).toMatchObject({ paused: true })
+      expect(await filmOf(page, 2), `p ${p}`).toMatchObject({ paused: true, opacity: 1 })
+      expect((await filmOf(page, 2))?.time ?? 1, `p ${p}`).toBeLessThan(0.05)
       expect(await nextIn(page, 2), `p ${p}`).toBe(0)
     }
-    await scrollRaw(page, WALK_AT + 0.02)
-    await expect.poll(async () => (await filmOf(page, 2))?.paused, { timeout: 8000 }).toBe(false)
-    await expect.poll(async () => (await filmOf(page, 2))?.opacity).toBe(1)
-    // It plays on time whatever the scroll does: a second later it is a second in.
-    const first = (await filmOf(page, 2))?.time ?? 0
-    await page.waitForTimeout(1000)
-    expect((await filmOf(page, 2))?.time ?? 0).toBeGreaterThan(first + 0.5)
-    await stopAt(page, 0.1)
-    await expect.poll(async () => (await filmOf(page, 2))?.paused).toBe(true)
-    expect(await filmOf(page, 2)).toMatchObject({ time: 0, opacity: 0 })
+    // Halfway through the walk span the video sits paused at roughly half its duration.
+    const mid = (WALK_AT + WALK_END) / 2
+    await stopAt(page, mid)
+    const midTime = (await filmOf(page, 2))?.time ?? 0
+    expect(await filmOf(page, 2)).toMatchObject({ paused: true, opacity: 1 })
+    expect(midTime).toBeGreaterThan(WALK_SECONDS * 0.4)
+    expect(midTime).toBeLessThan(WALK_SECONDS * 0.6)
+    // Staying put does not drift the video on its own clock.
+    await page.waitForTimeout(600)
+    expect(Math.abs(((await filmOf(page, 2))?.time ?? 0) - midTime)).toBeLessThan(0.05)
+    // Reaching WALK_END locks in the reading-room still.
+    await stopAt(page, WALK_END + 0.005)
+    expect((await filmOf(page, 2))?.time ?? 0).toBeGreaterThan(WALK_SECONDS * 0.9)
+    expect(await nextIn(page, 2)).toBe(1)
+    // Scrolling back above WALK_AT rewinds the walk cleanly to frame 0 and clears the room still.
+    await stopAt(page, 0.34)
+    expect((await filmOf(page, 2))?.time ?? 1).toBeLessThan(0.05)
+    expect(await nextIn(page, 2)).toBe(0)
   })
 
-  test('LB7d scrolling back above act 2 before its film has started does not end the film for the visit', async ({
+  test('LB7d rapid scrolling back and forth across act 2 keeps the walk film scrubbing cleanly', async ({
     page,
     a11y,
   }) => {
@@ -1950,42 +1914,39 @@ test.describe('the film', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openFilm(page)
     test.skip(!(await playsH264(page)), 'this browser build does not play H.264')
-    // Past the start and back at once, before the film has had time to buffer, then past it again.
     await stopAt(page, 0.3)
-    await scrollRaw(page, 0.45)
-    await page.waitForTimeout(300)
+    await scrollRaw(page, 0.5)
+    await page.waitForTimeout(200)
     await stopAt(page, 0.1)
-    await expect.poll(async () => (await filmOf(page, 2))?.paused).toBe(true)
-    await scrollRaw(page, 0.45)
-    await expect.poll(async () => (await filmOf(page, 2))?.paused, { timeout: 8000 }).toBe(false)
-    await expect.poll(async () => (await filmOf(page, 2))?.opacity).toBe(1)
+    await stopAt(page, (WALK_AT + WALK_END) / 2)
+    expect(await filmOf(page, 2)).toMatchObject({ paused: true, opacity: 1, failed: false })
+    expect((await filmOf(page, 2))?.time ?? 0).toBeGreaterThan(WALK_SECONDS * 0.35)
   })
 
   test.describe('a film that cannot be had', () => {
     test.skip(!made('door-open-1080.mp4'), 'the film of the door opening has not been made yet')
-    test('LB14b a film the browser will not play (NotAllowedError) leaves the poster and raises no error', async ({
+    test('LB14b a film that fails to load leaves the stills in place and raises no error', async ({
       page,
       browserName,
       a11y,
     }) => {
       test.skip(browserName !== 'chromium', 'a film is read in Chromium only')
       test.setTimeout(90_000)
-      a11y.notApplicable('LB5 runs the check; this row reads the poster')
+      a11y.notApplicable('LB5 runs the check; this row reads the poster fallback')
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
-      await page.addInitScript(() => {
-        Object.defineProperty(HTMLMediaElement.prototype, 'play', {
-          configurable: true,
-          writable: true,
-          value: (): Promise<void> => Promise.reject(new DOMException('refused', 'NotAllowedError')),
-        })
-      })
+      await page.route('**/landing/door-open-*.mp4', (route) =>
+        route.fulfill({ status: 200, contentType: 'video/mp4', body: '' }),
+      )
       await page.setViewportSize({ width: 1280, height: 800 })
       await openFilm(page)
-      await page.waitForTimeout(1500)
-      expect(await filmOf(page, 1)).toMatchObject({ paused: true, opacity: 0 })
+      await expect.poll(async () => (await filmOf(page, 1))?.failed, { timeout: 5000 }).toBe(true)
+      expect(await filmOf(page, 1)).toMatchObject({ paused: true, opacity: 0, failed: true })
+      await stopAt(page, DOOR_OPEN_END)
+      expect(await nextIn(page, 1)).toBe(1)
       await runToTheApp(page)
       expect(errors).toEqual([])
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
   })
 
@@ -2084,7 +2045,7 @@ test.describe('the film', () => {
       expect(back.next?.opacity ?? 0).toBe(0)
     })
 
-    test(`LB30 at ${width} wide the acts come in order, and the page never runs ahead of the walk: no window and no come-in words until the film has ended`, async ({
+    test(`LB30 at ${width} wide scrolling through the landing plays the acts in order with no window or come-in words before WALK_END`, async ({
       page,
       a11y,
     }) => {
@@ -2093,52 +2054,18 @@ test.describe('the film', () => {
       a11y.notApplicable('LB5 runs the check; this row reads the order of the frames')
       await page.setViewportSize({ width, height })
       await openFilm(page)
-      // A hand that scrolls straight to the end: the smoothed picture runs through the acts, and the walk plays on time.
-      const sample = (
-        scroll: boolean,
-        long: number,
-      ): Promise<{ order: number[]; ahead: string[]; ended: boolean; seconds: number }> =>
-        page.evaluate(
-          ({ moving, length }) =>
-            new Promise<{ order: number[]; ahead: string[]; ended: boolean; seconds: number }>((resolve) => {
-              const order: number[] = []
-              const ahead: string[] = []
-              const started = performance.now()
-              const look = (): void => {
-                const video = document.querySelector('[data-act="2"] video')
-                const playing = video instanceof HTMLVideoElement && video.currentTime > 0 && !video.ended
-                const words = [...document.querySelectorAll('[data-act] [data-part="text"]')].map((text) =>
-                  Number(getComputedStyle(text).opacity),
-                )
-                const index = words.findIndex((value) => value > 0.5)
-                if (index >= 0 && order.at(-1) !== index) order.push(index)
-                const layer = document.querySelector('[data-app-layer]')
-                const window = layer === null ? 0 : Number(getComputedStyle(layer).opacity)
-                if (playing && (window > 0.01 || (words[2] ?? 0) > 0.02))
-                  ahead.push(`window ${window} words ${words[2]}`)
-                if (performance.now() - started > length) {
-                  resolve({
-                    order,
-                    ahead,
-                    ended: video instanceof HTMLVideoElement && video.ended,
-                    seconds: video instanceof HTMLVideoElement ? video.currentTime : 0,
-                  })
-                } else requestAnimationFrame(look)
-              }
-              if (moving) {
-                // A hand that waits a moment, then goes straight for the end.
-                setTimeout(() => scrollTo(0, 0.95 * (document.documentElement.scrollHeight - innerHeight)), 300)
-              }
-              requestAnimationFrame(look)
-            }),
-          { moving: scroll, length: long },
-        )
-      const first = await sample(true, 3500)
-      expect(first.ahead, 'the page ran ahead of the film').toEqual([])
-      expect(first.order, `the order before the film ended: ${JSON.stringify(first)}`).toEqual([0, 1])
-      // Once the film has played out, the page goes on to act 3 and to the end, and the order is act 1, act 2, act 3.
-      const [after] = await Promise.all([sample(false, 2500), holdWalk(page, 'end')])
-      expect([...first.order, ...after.order.filter((index) => index > 1)], JSON.stringify(after)).toEqual([0, 1, 2])
+      const order: number[] = []
+      const ahead: string[] = []
+      for (const p of [0.05, 0.36, 0.45, 0.55, 0.72, 0.85]) {
+        const now = await stopAt(page, p)
+        const index = now.words.findIndex((entry) => entry.opacity > 0.5)
+        if (index >= 0 && order.at(-1) !== index) order.push(index)
+        if (p < WALK_END && (now.layer.opacity > 0.01 || (now.words[2]?.opacity ?? 0) > 0.02)) {
+          ahead.push(`p ${p}: window ${now.layer.opacity} words ${now.words[2]?.opacity}`)
+        }
+      }
+      expect(ahead, 'the page showed act 3 during the walk').toEqual([])
+      expect(order).toEqual([0, 1, 2])
       await scrollRaw(page, 1)
       await expect(page.locator('[data-landing-open]')).toHaveCount(0, { timeout: 15_000 })
       await expect(startHeading(page)).toBeVisible()
@@ -2225,22 +2152,22 @@ test.describe('the film', () => {
           }
           return total / ((a.length / 4) * 3 * 255)
         }, still)
-      await scrollRaw(page, WALK_AT + 0.02)
-      expect(await holdWalk(page, 0.02)).toBe(true)
+      await stopAt(page, WALK_AT)
+      await expect.poll(async () => (await filmOf(page, 2))?.opacity, { timeout: 8000 }).toBe(1)
       // Two joins that are the same picture differ a little (the still and the film are each compressed once, 5 to 6 percent of the
       // range at 48 by 27), and two different scenes differ a great deal: the first frame against the room is the yardstick.
       const joinFirst = await gap('base')
       const scenes = await gap('next')
       expect(scenes, 'the sidewalk against the room').toBeGreaterThan(0.2)
       expect(joinFirst, 'the first frame against the poster').toBeLessThan(0.1)
-      expect(await holdWalk(page, 'end')).toBe(true)
+      await stopAt(page, WALK_END - 0.002)
       expect(await gap('next'), 'the last frame against the come-in picture').toBeLessThan(0.1)
-      // And the page shows that picture once the film has ended.
+      // And the page locks in the crisp reading-room still at WALK_END.
       await stopAt(page, 0.6)
       expect((await layersOf(page, 2)).next?.opacity).toBe(1)
     })
 
-    test(`LB33 at ${width} wide the words of act 2 keep their contrast over the sidewalk while the film plays`, async ({
+    test(`LB33 at ${width} wide the words of act 2 keep their contrast over the sidewalk while the film scrubs`, async ({
       page,
       browserName,
       a11y,
@@ -2251,11 +2178,11 @@ test.describe('the film', () => {
       await page.setViewportSize({ width, height })
       await openFilm(page)
       test.skip(!(await playsH264(page)), 'this browser build does not play H.264')
-      await scrollRaw(page, WALK_AT + 0.02)
+      await stopAt(page, WALK_AT)
+      await expect.poll(async () => (await filmOf(page, 2))?.opacity, { timeout: 8000 }).toBe(1)
       // The first seconds of the film, where the words stand: the sky is open at the top left.
       for (const seconds of [0.1, 1, 2, 3, 4]) {
-        expect(await holdWalk(page, seconds)).toBe(true)
-        await page.waitForTimeout(250)
+        await stopAt(page, walkProgressAt(seconds))
         // In both browsers: act 2's words are whole, at the top left, over the sidewalk's sky.
         const now = await seen(page)
         expect(now.words[1]?.opacity, `words at ${seconds} s, ${width}`).toBeGreaterThan(0.99)
@@ -2294,13 +2221,15 @@ test.describe('the film', () => {
         }
       }
       // The film's frame has four rows of black at its top and bottom for its first eight seconds; the page lays the film so they lie
-      // outside the picture, and no black line shows along the top edge (the middle of it, clear of the buttons).
+      // outside the picture, and no black line shows along the top edge of the visible video below the top scrollbar.
+      const barBottom = await page.evaluate(() =>
+        Math.ceil(document.querySelector('[data-part="scrollbar"]')?.getBoundingClientRect().bottom ?? 0),
+      )
       for (const seconds of [0.1, 2, 5, 7, 8]) {
         if (browserName === 'webkit') break
-        expect(await holdWalk(page, seconds)).toBe(true)
-        await page.waitForTimeout(250)
+        await stopAt(page, walkProgressAt(seconds))
         const pixels = readPng(await page.screenshot())
-        for (let y = 0; y < 3; y += 1) {
+        for (let y = barBottom; y < barBottom + 3; y += 1) {
           let sum = 0
           let count = 0
           for (let x = Math.floor(width * 0.4); x < width * 0.6; x += 4) {
@@ -2313,31 +2242,25 @@ test.describe('the film', () => {
     })
   }
 
-  test('LB26 a person who scrolls while the film of the door is still opening is shown the open door before the walk into the light begins', async ({
+  test('LB26 a person who scrolls past the door opening before the video finishes loading still zooms into the open door still', async ({
     page,
     a11y,
   }) => {
     test.setTimeout(90_000)
     a11y.notApplicable('LB5 runs the check; this row reads the pictures of act 1')
-    // A film that plays and never ends, in any browser: the film is "playing", as it is for its first five seconds.
-    await page.addInitScript(() => {
-      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-        setTimeout(() => this.dispatchEvent(new Event('playing')), 0)
-        return Promise.resolve()
-      }
-    })
+    // Hold back the door clip so it remains idle (still buffering) while the person scrolls.
+    await page.route('**/landing/door-open-*.mp4', () => undefined)
     await page.setViewportSize({ width: 1280, height: 800 })
     await openFilm(page)
-    await expect.poll(async () => (await filmOf(page, 1))?.opacity, { timeout: 5000 }).toBe(1)
-    // While the film plays and the scroll is early, the open door's still is out and the film shows.
     await stopAt(page, 0.05)
     expect(await nextIn(page, 1)).toBe(0)
-    // Just before the walk it comes in over the film, and from the walk's start it is whole, so the walk is into the light.
+    // Past DOOR_ZOOM[0], the open-door still is locked in so the zoom never runs on a shut door.
     await stopAt(page, 0.2)
     expect(await nextIn(page, 1)).toBe(1)
     expect((await layersOf(page, 1)).art?.scale).toBeGreaterThan(1)
     await stopAt(page, 0.1)
     expect(await nextIn(page, 1)).toBe(0)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 
   test('LB19 at Full every fixed element is the opening page chrome and no control is under another element', async ({
@@ -2409,7 +2332,7 @@ test.describe('the film', () => {
     expect((await ring()).style).toBe('none')
   })
 
-  test('LB31 a jump from the top to the bottom just after load still shows the open door and the walk into the light before the sidewalk', async ({
+  test('LB31 a jump from the top to the bottom glides smoothly through the door zoom before reaching the sidewalk', async ({
     page,
     a11y,
   }) => {
@@ -2417,62 +2340,78 @@ test.describe('the film', () => {
     a11y.notApplicable('LB5 runs the check; this row samples the film after a jump')
     await page.setViewportSize({ width: 1280, height: 800 })
     await openFilm(page)
-    await page.waitForTimeout(1500)
-    await scrollRaw(page, 1)
-    const samples: { t: number; sidewalk: number; door: number }[] = []
-    const start = Date.now()
-    while (Date.now() - start < 3000) {
-      samples.push(
-        await page.evaluate((t) => {
-          const door = document.querySelector<HTMLElement>('[data-act="1"] [data-part="art"]')
-          const sidewalk = document.querySelector<HTMLElement>('[data-act="2"] [data-part="art"]')
-          const scale = /scale\(([\d.]+)\)/.exec(door?.style.transform ?? '')?.[1] ?? '1'
-          return { t, sidewalk: Number(sidewalk?.style.opacity ?? 0), door: Number(scale) }
-        }, Date.now() - start),
-      )
-      await page.waitForTimeout(100)
-    }
-    // The sidewalk is not there at once, and the door has been through its zoom by the time it is.
-    const cut = samples.find((sample) => sample.sidewalk > 0.5)
-    expect(cut, 'the sidewalk comes in').toBeDefined()
-    expect(cut?.t ?? 0).toBeGreaterThan(900)
+    const samples = await page.evaluate(
+      () =>
+        new Promise<{ t: number; sidewalk: number; door: number }[]>((resolve) => {
+          const out: { t: number; sidewalk: number; door: number }[] = []
+          const root = document.documentElement
+          const start = performance.now()
+          const sample = (): void => {
+            const door = document.querySelector<HTMLElement>('[data-act="1"] [data-part="art"]')
+            const sidewalk = document.querySelector<HTMLElement>('[data-act="2"] [data-part="art"]')
+            const scale = /scale\(([\d.]+)\)/.exec(door?.style.transform ?? '')?.[1] ?? '1'
+            out.push({
+              t: performance.now() - start,
+              sidewalk: Number(sidewalk?.style.opacity ?? 0),
+              door: Number(scale),
+            })
+            if (performance.now() - start >= 1200) resolve(out)
+            else requestAnimationFrame(sample)
+          }
+          sample()
+          scrollTo(0, root.scrollHeight - innerHeight)
+        }),
+    )
+    expect(samples[0]?.sidewalk ?? 1).toBeLessThan(0.05)
+    expect(
+      samples.some((sample) => sample.sidewalk > 0.5),
+      'the sidewalk comes in',
+    ).toBe(true)
     expect(
       Math.max(...samples.filter((sample) => sample.sidewalk < 0.05).map((sample) => sample.door)),
     ).toBeGreaterThan(4)
-    expect(samples[0]?.sidewalk ?? 1).toBeLessThan(0.05)
   })
 
-  test('LB32 a person who reads on slowly and is still above the room when the walk film ends sees the room hand over on the next scroll', async ({
+  test('LB34 the themed scrollbar sits along the top of the viewport, hides the native side bar while open and scrubs the page when clicked or dragged', async ({
     page,
     a11y,
   }) => {
-    test.skip(!made('library-walk-1080.mp4'), 'the walk film has not been made')
-    test.setTimeout(120_000)
-    a11y.notApplicable('LB5 runs the check; this row reads act 3 coming in')
+    test.setTimeout(90_000)
+    a11y.notApplicable('LB5 runs the check; this row verifies the top scrollbar geometry and drag scrubbing')
     await page.setViewportSize({ width: 1280, height: 800 })
     await openFilm(page)
-    // The film plays on its own clock from the sidewalk to the room while the person stays at 0.40.
-    await scrollRaw(page, 0.4)
+    await expect(page.locator('html')).toHaveAttribute('data-landing-scroll', '')
+    const bar = page.locator('[data-part="scrollbar"]')
+    const thumb = page.locator('[data-part="scrollbar-thumb"]')
+    await expect(bar).toBeVisible()
+    await expect(bar).toHaveAttribute('data-landing-chrome', '')
+    const barBox = await bar.boundingBox()
+    expect(barBox?.y).toBe(0)
+    expect(barBox?.x).toBe(0)
+    expect(barBox?.width).toBeCloseTo(1280, 0)
+    expect(barBox?.height ?? 0).toBeGreaterThanOrEqual(10)
+    expect(barBox?.height ?? 99).toBeLessThanOrEqual(20)
+    // Buttons and brand chip sit cleanly underneath the top scrollbar.
+    const skipBox = await skip(page).boundingBox()
+    expect(skipBox?.y ?? 0).toBeGreaterThanOrEqual((barBox?.y ?? 0) + (barBox?.height ?? 0))
+    const thumbStart = await thumb.boundingBox()
+    expect(thumbStart?.x ?? 999).toBeLessThan(20)
+    // Dragging the top scrollbar to halfway scrolls the page to ~50% and moves the thumb there.
+    const dragY = (barBox?.y ?? 0) + (barBox?.height ?? 14) / 2
+    await page.mouse.move((thumbStart?.x ?? 0) + (thumbStart?.width ?? 40) / 2, dragY)
+    await page.mouse.down()
+    await page.mouse.move(640, dragY, { steps: 10 })
+    await page.mouse.up()
     await expect
-      .poll(
-        () => page.evaluate(() => document.querySelector<HTMLVideoElement>('[data-act="2"] video')?.ended ?? false),
-        {
-          timeout: 40_000,
-        },
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollTop / (document.documentElement.scrollHeight - innerHeight)),
       )
-      .toBe(true)
-    await page.waitForTimeout(1500)
-    const plate = () =>
-      page.evaluate(() =>
-        Number.parseFloat(
-          getComputedStyle(document.querySelector('[data-act="3"]') ?? document.body).getPropertyValue('--plate-in'),
-        ),
-      )
-    expect(await plate()).toBe(0)
-    // Five percent of the track on, the film has ended behind the scroll, and act 3's plate is on its way in (before, the room held
-    // still until about 0.58).
-    await scrollRaw(page, 0.45)
-    await page.waitForTimeout(3500)
-    expect(await plate()).toBeGreaterThan(0.05)
+      .toBeGreaterThan(0.4)
+    const thumbMid = await thumb.boundingBox()
+    expect(thumbMid?.x ?? 0).toBeGreaterThan(450)
+    // Closing the landing removes the top scrollbar and restores the native document scrollbar.
+    await skip(page).click()
+    await expect(page.locator('[data-landing-open]')).toHaveCount(0)
+    await expect(page.locator('html')).not.toHaveAttribute('data-landing-scroll', '')
   })
 })
