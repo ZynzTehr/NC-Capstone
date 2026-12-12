@@ -10,7 +10,7 @@ The decisions for the first build. The owner replaced the first stack on 2026-11
 | Build | Vite+, the `vp` command, building static files into `out/` from one hand-written `index.html` | One tool for build, tests, lint and format. A Vite build links its script and stylesheet as files, so a strict policy needs no hashes | Experiment 1 fails. Fallback is plain Vite with Vitest |
 | Navigation | Screens switch in memory. The app writes its own history entries with a state object and no address | Nothing is requested after the first load, Back and Forward cannot cause a reload, and the address never changes | None expected |
 | Policy | A response header from the host: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; media-src 'self'; font-src 'self'` | A `<meta>` policy cannot carry `frame-ancestors`. The last three directives were added on 2026-12-07 for the opening page, and allow files from the site's own address only | An inline script or style appears in the build |
-| Hosting | Vercel, by uploading the tested `out/` folder from the command line to one fixed production address | Deploying is an explicit act. Headers apply to static files | Fallback is Cloudflare Pages with a `_headers` file |
+| Hosting | Vercel, auto-deployed on pushes to `main` through root `vercel.json` and `scripts/vercel-build.ts`, with manual CLI upload via `vp run deploy:site` | Pushing to `main` is the explicit deploy act (other branches do not deploy). Response headers live in `public/vercel.json` and root `vercel.json` | Fallback is Cloudflare Pages with a `_headers` file |
 | Styling | Plain CSS with CSS Modules and custom properties, the system font stack, and no image, film or font file outside `public/landing/` (ADR 0004) | Print needs hand-written `@media print`, and `style-src 'self'` rules out inline styles | None expected |
 | Unit tests | Vitest, through `vp test` | Vite+ bundles it | None expected |
 | Browser tests | Playwright with Chromium required and WebKit best-effort, plus `@axe-core/playwright` | It records and aborts requests, reads storage, fixes the clock, emulates print and writes PDFs | None expected |
@@ -30,7 +30,8 @@ For the scaffold in ticket 01:
 
 For deploying:
 
-- `vercel deploy ./out --prod --project <name>`. Without a project name the address is named after the `out` folder.
+- Pushing to `main` runs `node scripts/vercel-build.ts` on Vercel (clean tree check, `check-content`, `build`, `check-export`, and removal of `out/vercel.json`). Pushes to other branches do not deploy.
+- Manual fallback: `vercel deploy ./out --prod --project <name>`. Without a project name the address is named after the `out` folder.
 - Only the production address is public. A preview address and the per-deployment address the command prints both sit behind a Vercel login.
 - The Vercel toolbar is turned off for the project. Web Analytics and Speed Insights stay off.
 - Vercel logs each request's path, query string and user agent, and collects the IP address. The app is one document, so those logs show `/` and asset paths only.

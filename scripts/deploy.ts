@@ -1,5 +1,5 @@
 // scripts/deploy.ts
-// Runs as pnpm deploy:site, only on the owner's word. Nothing deploys on push.
+// Manual CLI deploy (vp run deploy:site), only on the owner's word. Pushes to main auto-deploy via root vercel.json.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { siteUrl } from '../app.config.ts'

@@ -156,6 +156,14 @@ vp run pentest:live
 
 This runs `e2e/pen-host.spec.ts` and the live policy cases of `e2e/pen-policy.spec.ts` against `siteUrl`. It checks TLS, the HTTP-to-HTTPS redirect, security headers, missing-path and source-map refusal, unused analytics endpoints and byte-for-byte parity with `out/`. It is never part of `check`, and it writes its request trace under `artifacts/pen-test/`.
 
+### GitHub Actions
+
+Three workflows in `.github/workflows/` run with read-only repository permissions and SHA-pinned actions:
+
+- `ci.yml` runs `vp run check` on `macos-latest` for pushes to `main` and `second-build`, pull requests targeting `main`, and manual triggers, and uploads `artifacts/test-results/` when a run fails.
+- `content-freshness.yml` runs `node scripts/check-content.ts --due` and `vp run check:content` on `ubuntu-latest` every Monday at 16:00 UTC (08:00 PST / 09:00 PDT) and on manual trigger.
+- `live-audit.yml` runs on manual trigger only (`macos-latest`). It builds `out/`, runs `check-deployed.ts` and `vp run audit:live`, optionally runs `vp run pentest:live` when `run_pentest` is checked, and uploads evidence artifacts from `artifacts/privacy-audit/` and `artifacts/pen-test/`.
+
 ### Keep the hosting project
 
 Printed sheets carry the site address, and paper outlives code. Do not delete the hosting project, or change its address, while sheets printed from it may still be in use. If the project is deleted, someone else could claim the address, and sheets already in circulation would point to it. The address is `siteUrl` in `app.config.ts` and the project name is in `scripts/deploy-config.ts`.
@@ -171,6 +179,7 @@ Printed sheets carry the site address, and paper outlives code. Do not delete th
 | `src/ui/` | Screens, shared parts and print styles. `src/ui/shell/` is the only place under `src/` that may use the address and the history |
 | `e2e/` | The browser suites and the privacy guard fixture every one of them runs under |
 | `scripts/` | The export checks, the content check, the California re-check, the accessibility coverage check, the local server for `out/`, the deploy, deployed-check and live audit scripts, and their tests |
+| `.github/workflows/` | GitHub Actions workflows for full CI (`ci.yml`), weekly content freshness (`content-freshness.yml`) and manual live-site audits (`live-audit.yml`) |
 | `public/` | `vercel.json`, the header file, and `404.html`. The build copies both into `out/`. It also holds the favicons, the touch icon and the share card, which sit at the root of `out/` |
 | `docs/product/PRD.md` | The requirements, the 12 acceptance checks and the two fixtures |
 | `CONTEXT.md`, `DESIGN.md` | The domain terms and decisions, and the experience brief |
