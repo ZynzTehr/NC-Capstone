@@ -36,7 +36,6 @@ export {
   resumeCountText,
   resumeSection,
 } from './resume-section'
-export { defaultRequestWording, timingRequestSheet } from './timing-request-sheet'
 export {
   allAnswered,
   amountNotEntered,
@@ -56,7 +55,6 @@ export {
   checkLine,
   figuresOf,
   hasRequest,
-  requestBranches,
   returnLines,
   noVersionsText,
   versionsText,
@@ -65,7 +63,6 @@ export {
   withdrawalNotCounted,
   type WeekSheetFigures,
   type ApplicationFact,
-  type RequestBranches,
   type ReturnLine,
   type WeekSheetOptions,
   type WeekSheetSection,

@@ -50,7 +50,7 @@ import {
 } from '../enter/entry-form'
 import { ADD_PAY_ID, PaySection } from '../enter/pay-section'
 import { distinctNames } from '../../parts/distinct-names'
-import { ActionBlockView, HardshipBlockView, OwedBlock, TimingBlockView, WithdrawalBlock } from './blocks'
+import { ActionBlockView, HardshipBlockView, OwedBlock, WithdrawalBlock } from './blocks'
 import { canContinue } from './can-continue'
 import { readCode } from './code-form'
 import { CODE_ERROR_ID, CODE_ID, CodePanel } from './code-panel'
@@ -60,16 +60,13 @@ import {
   commandsFor,
   eligibleHardship,
   eligibleOwed,
-  eligibleTiming,
   newActionBlock,
   newContinueDraft,
   newContinueIncome,
   newExtraRow,
   newHardshipBlock,
-  newTimingBlock,
   nextKey,
   planOf,
-  questionsWithoutRequest,
   rebuild,
   removeCostRow,
   setContinueLength,
@@ -84,7 +81,6 @@ import { RESULT_ID, ResultView } from './result'
 const ACCESS_ORDER: CardAccess[] = ['available', 'unavailable', 'unknown']
 const ADD_WITHDRAWAL_ID = 'add-withdrawal'
 const ADD_OWED_ID = 's:add'
-const ADD_TIMING_ID = 't:add'
 const ADD_HARDSHIP_ID = 'h:add'
 const ADD_ACTION_ID = 'act:add'
 const BLANK = { text: '', choice: 'typed' } as const
@@ -96,14 +92,11 @@ type Shown = {
   answers: ReadonlyMap<AnswerKey, PastAnswerDraft>
   /** The plan of the rebuilt values: from the boxes for a typed sheet, from the code's own dates for a code. */
   plan: PlanWindow
-  /** True when the figures were rebuilt from a code, which has no boxes and no request notes. */
+  /** True when the figures were rebuilt from a code. */
   fromCode: boolean
   /** The example the code says it holds, when it says so. */
   fictional: ExampleId | null
 }
-
-/** A code has no request notes: the notes read the boxes' cost rows, which a code leaves empty. */
-const NO_NOTES: ReadonlyMap<string, string> = new Map()
 
 function Section(props: { id: string; heading: string; line?: string; children: ReactNode }): ReactElement {
   return (
@@ -148,8 +141,7 @@ function ContinueForm(): ReactElement {
   // The words of "Use my code" live here only: never in the slot, the address, the title or storage.
   const [codeText, setCodeText] = useState('')
   const [codeProblem, setCodeProblem] = useState<string | null>(null)
-  const [addErrors, setAddErrors] = useState<{ timing: boolean; hardship: boolean; owed: boolean }>({
-    timing: false,
+  const [addErrors, setAddErrors] = useState<{ hardship: boolean; owed: boolean }>({
     hardship: false,
     owed: false,
   })
@@ -229,20 +221,6 @@ function ContinueForm(): ReactElement {
       stillOwed: [...draft.stillOwed, { key, costKey: null, due: { kind: 'none' }, on: { kind: 'none' } }],
     })
     pendingFocus.current = `s:${key}:cost`
-  }
-  const addTiming = (): void => {
-    if (eligibleTiming(draft, null).length === 0) {
-      setAddErrors({ ...addErrors, timing: true })
-      pendingFocus.current = 't:add-error'
-      return
-    }
-    setAddErrors({ ...addErrors, timing: false })
-    const key = nextKey(
-      't',
-      draft.timing.map((t) => t.key),
-    )
-    keep({ ...draft, timing: [...draft.timing, newTimingBlock(key)] })
-    pendingFocus.current = `t:${key}:cost`
   }
   const addHardship = (): void => {
     if (eligibleHardship(draft).length === 0) {
@@ -381,10 +359,8 @@ function ContinueForm(): ReactElement {
       return owner === undefined ? [] : [owner]
     })
     if (owners.length > 0) setOpenCost([...new Set(owners)])
-    const block = /^t:([^:]+):cost$/.exec(first.field)?.[1]
-    const noOption = block !== undefined && eligibleTiming(draft, block).length === 0
     const noHardship = first.field === 'h:cost' && eligibleHardship(draft).length === 0
-    pendingFocus.current = noOption ? `t:${block}:remove` : noHardship ? 'h:remove' : first.field
+    pendingFocus.current = noHardship ? 'h:remove' : first.field
   }
   const answer = (key: AnswerKey, given: PastAnswerDraft): void => {
     if (shown === null) return
@@ -402,11 +378,6 @@ function ContinueForm(): ReactElement {
 
   if (shown !== null) {
     const base = shown.replay.result.ok ? shown.replay.result.session : null
-    const notes = new Map<string, string>()
-    if (base !== null && !shown.fromCode) {
-      for (const [costId, found] of questionsWithoutRequest(draft, base, shown.questions))
-        notes.set(costId, continueWords.noRequestNote(found.line, found.label))
-    }
     return (
       <>
         <ScreenHeading>{continueWords.heading}</ScreenHeading>
@@ -417,7 +388,6 @@ function ContinueForm(): ReactElement {
           countedOn={shown.values.countedOn}
           questions={shown.questions}
           answers={shown.answers}
-          requestNotes={shown.fromCode ? NO_NOTES : notes}
           onAnswer={answer}
           heading={shown.fromCode ? codeWords.resultHeading : continueWords.resultHeading}
           prompt={shown.fromCode ? codeWords.prompt : continueWords.prompt}
@@ -451,18 +421,12 @@ function ContinueForm(): ReactElement {
   const boxNames = {
     withdrawal: distinctNames(draft.withdrawals.map(() => continueWords.withdrawalLegend)),
     owed: distinctNames(draft.stillOwed.map(() => continueWords.owedLegend)),
-    timing: distinctNames(draft.timing.map(() => continueWords.timingLegend)),
     actions: distinctNames(draft.actions.map(() => continueWords.actionLegend)),
   }
-  const requestRemoveNames = distinctNames([
-    ...draft.timing.map(() => continueWords.removeTiming),
-    ...(draft.hardship === null ? [] : [continueWords.removeHardship]),
-  ])
   const removeNames = {
     withdrawal: distinctNames(draft.withdrawals.map(() => continueWords.removeWithdrawal)),
     owed: distinctNames(draft.stillOwed.map(() => continueWords.removeOwed)),
-    timing: requestRemoveNames.slice(0, draft.timing.length),
-    hardship: draft.hardship === null ? undefined : requestRemoveNames[draft.timing.length],
+    hardship: draft.hardship === null ? undefined : continueWords.removeHardship,
     actions: distinctNames(draft.actions.map(() => continueWords.removeAction)),
   }
   return (
@@ -681,41 +645,6 @@ function ContinueForm(): ReactElement {
       </Section>
 
       <Section id="requests" heading={continueWords.requestsHeading} line={continueWords.requestsIntro}>
-        {draft.timing.map((block, index) => (
-          <TimingBlockView
-            key={block.key}
-            names={{ box: boxNames.timing[index], remove: removeNames.timing[index] }}
-            block={block}
-            draft={draft}
-            plan={plan}
-            errors={errors}
-            onChange={(patch, fields) =>
-              change(
-                { ...draft, timing: draft.timing.map((t) => (t.key === block.key ? { ...t, ...patch } : t)) },
-                fields,
-              )
-            }
-            onRemove={() => {
-              keep({ ...draft, timing: draft.timing.filter((t) => t.key !== block.key) })
-              dropFields(`t:${block.key}:`)
-              pendingFocus.current = ADD_TIMING_ID
-            }}
-          />
-        ))}
-        <button
-          type="button"
-          id={ADD_TIMING_ID}
-          className={controls.plain}
-          aria-describedby={addErrors.timing ? 't:add-error' : undefined}
-          onClick={addTiming}
-        >
-          {continueWords.addTiming}
-        </button>
-        {addErrors.timing ? (
-          <p id="t:add-error" tabIndex={-1}>
-            {continueWords.noTimingCost}
-          </p>
-        ) : null}
         {draft.hardship !== null ? (
           <HardshipBlockView
             names={{ remove: removeNames.hardship }}

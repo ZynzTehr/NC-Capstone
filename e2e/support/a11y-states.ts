@@ -3,7 +3,6 @@
 // window.print to count calls, as the week-sheet suite does. Reaching a screen here uses mouse clicks. The keyboard paths
 // are in the suite itself.
 import { name } from '../../app.config.ts'
-import { firstStaleDay } from '../../src/packages/content/register-dates.ts'
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
 import { entryCounter } from './entry-count.ts'
@@ -91,8 +90,12 @@ export async function z3(page: Page): Promise<void> {
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
-/** Loads one of the two fictional examples from Start, with the clock of the day. */
-async function loadExample(page: Page, day: string, which: "Dana's example" | "Renee's example"): Promise<void> {
+/** Loads one of the fictional examples from Start, with the clock of the day. */
+async function loadExample(
+  page: Page,
+  day: string,
+  which: "Dana's example" | "John's example" | "Renee's example",
+): Promise<void> {
   await openAt(page, day)
   await press(page, 'Try a fictional example')
   await press(page, `Load ${which}`)
@@ -105,8 +108,6 @@ export const z4 = (page: Page) => loadExample(page, '2026-12-01', "Dana's exampl
 export const z5 = (page: Page) => loadExample(page, '2026-12-01', "Renee's example")
 /** Z6: Z0 with the clock of Z1, so Day 1 is `Day 1, Tue Dec 1`. */
 export const z6 = (page: Page) => openAt(page, '2026-12-01')
-/** Z7: Dana's example on the first day the record `timing-request` is stale, so Day 1 is that day. */
-export const z7 = (page: Page) => loadExample(page, firstStaleDay('timing-request'), "Dana's example")
 
 /** Plants the one title failure and presses the blank sheet's button with the keyboard (About and limits is a dialog and
  *  changes no title), as `openErrorScreen` of

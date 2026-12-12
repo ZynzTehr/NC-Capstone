@@ -8,7 +8,6 @@ import { heading, openAt } from './support/a11y-states.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { readPng } from './support/png-pixels.ts'
 import { press } from './support/typed-dana.ts'
-import { openRequest, typeSplit } from './support/typed-request.ts'
 
 const DAY_1 = '2026-12-01'
 const FOOD_DAY = '2026-12-03'
@@ -28,7 +27,7 @@ const WEEKDAYS = squash('Sun Mon Tue Wed Thu Fri Sat')
 
 test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar and its rows whole', () => {
   for (const [person, button] of [
-    ['Dana', "Load Dana's example"],
+    ['Dana', "Load John's example"],
     ['Renee', "Load Renee's example"],
   ] as const) {
     test(`PF1a ${person}: one weekday row, the calendar and its key on one page, at most 3 pages`, async ({
@@ -61,7 +60,7 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
   }) => {
     a11y.notApplicable('PF1b is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
-    await loadExample(page, "Load Dana's example")
+    await loadExample(page, "Load John's example")
     const pages = pdfPageTexts(await letterPdf(page)).map(squash)
     for (const [label, figure] of [
       ['Cash at the end of Day 14, Mon Dec 14', '$24'],
@@ -80,7 +79,7 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
   }) => {
     a11y.notApplicable('PF1c is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
-    await loadExample(page, "Load Dana's example")
+    await loadExample(page, "Load John's example")
     const text = pdfPageTexts(await letterPdf(page))
       .map(squash)
       .join('')
@@ -112,7 +111,7 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
     a11y.notApplicable('PF1d is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium reads the same computed styles as the PDF')
     await page.setViewportSize({ width: 1280, height: 900 })
-    await loadExample(page, "Load Dana's example")
+    await loadExample(page, "Load John's example")
     await page.emulateMedia({ media: 'print' })
     const style = await page.evaluate(() => {
       const bar = document.querySelector('table[data-month-grid] [class*="endBar"]')
@@ -140,7 +139,7 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
   }) => {
     a11y.notApplicable('PF1e is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
-    await loadExample(page, "Load Dana's example")
+    await loadExample(page, "Load John's example")
     const pages = pdfPageTexts(await letterPdf(page)).map(squash)
     expect(pages.length, 'pages').toBeLessThanOrEqual(3)
     const payPage = pages.find((text) => text.includes(squash('Expected pay')))
@@ -230,7 +229,7 @@ test.describe('PF2 review-12 F-09: a short day is hatched beside its words, neve
       "the probe paints the words clear through the CSSOM, which WebKit's policy check refuses",
     )
     await page.setViewportSize({ width: 390, height: 844 })
-    await loadExample(page, "Load Dana's example")
+    await loadExample(page, "Load John's example")
     await press(page, 'Show as a list')
     await expect(page.getByRole('button', { name: 'Show as a calendar', exact: true })).toBeVisible()
     const shortRows = page.locator('table tr', { hasText: 'short' })
@@ -251,7 +250,7 @@ test.describe('PF2 review-12 F-09: a short day is hatched beside its words, neve
       "the probe paints the words clear through the CSSOM, which WebKit's policy check refuses",
     )
     await page.setViewportSize({ width: 1280, height: 900 })
-    await loadExample(page, "Load Dana's example")
+    await loadExample(page, "Load John's example")
     await expect(page.getByRole('button', { name: 'Show as a list', exact: true })).toBeVisible()
     const found = await inkBehindWords(page, 'table[data-month-grid] td')
     const worst = found.filter((entry) => entry.ink > 0.01)
@@ -267,7 +266,7 @@ test('PF2c the list that stands in for a calendar that does not fit prints witho
   a11y.notApplicable('PF2c is about paper')
   test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
   await page.setViewportSize({ width: 640, height: 800 })
-  await loadExample(page, "Load Dana's example")
+  await loadExample(page, "Load John's example")
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
   const sentence = 'Showing as a list because the calendar does not fit at this text size.'
   await expect(page.getByText(sentence)).toBeVisible()
@@ -288,7 +287,7 @@ test('PF2d the key of the calendar draws a short day as the calendar does on pap
   a11y.notApplicable('PF2d is about paper')
   test.skip(browserName !== 'chromium', 'only Chromium reads the same computed styles as the PDF')
   await page.setViewportSize({ width: 1280, height: 900 })
-  await loadExample(page, "Load Dana's example")
+  await loadExample(page, "Load John's example")
   await page.emulateMedia({ media: 'print' })
   const [keyShort, keyFirst, cell, cellFirst] = await page.evaluate(() => {
     const swatches = [...document.querySelectorAll('ul[aria-label="Key to the calendar"] li')]
@@ -373,39 +372,4 @@ test('PF3b review-12 F-10: a way to apply keeps its name, its lines and its addr
       expect(pages[first] ?? '', `${county}: ${way.first} ends where it starts`).toContain(squash(way.last))
     }
   }
-})
-
-// ----------------------------------------------------------------------------------------------------------------- PF4
-
-test.describe('PF4 review-24 F5: Remove this request shows that it worked', () => {
-  test.use({ viewport: { width: 390, height: 844 } })
-
-  test('PF4a the message is focused and in the window, and the removed choices are cleared', async ({ page, a11y }) => {
-    a11y.notApplicable('PF4a repeats the screen that request/filled checks')
-    await loadExample(page, "Load Dana's example")
-    await openRequest(page, 'Family contribution')
-    await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-    await page.getByLabel('My request, in my own words', { exact: true }).fill('Please let me pay in two parts.')
-    await press(page, 'Save without printing')
-    await expect(page.locator('main output')).toHaveText('Saved.')
-    await press(page, 'Remove this request')
-    const message = page.locator('main output')
-    await expect(message).toHaveText('The request was removed. The original terms are in place.')
-    await expect(message).toBeFocused()
-    const seen = await message.evaluate((element) => {
-      const box = element.getBoundingClientRect()
-      return box.top >= 0 && box.bottom <= window.innerHeight
-    })
-    expect(seen, 'the message is inside the window').toBe(true)
-    // The choices of the removed request are gone from view: nothing is ticked.
-    await expect(page.getByRole('radio', { name: 'A family member', exact: true })).not.toBeChecked()
-    await expect(
-      page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }),
-    ).not.toBeChecked()
-    await expect(page.getByRole('button', { name: 'Remove this request', exact: true })).toHaveCount(0)
-    // What the person wrote is theirs and the removed request never held it, so it stays.
-    await expect(page.getByLabel('My request, in my own words', { exact: true })).toHaveValue(
-      'Please let me pay in two parts.',
-    )
-  })
 })

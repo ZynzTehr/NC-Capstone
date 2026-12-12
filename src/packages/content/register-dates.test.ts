@@ -1,7 +1,7 @@
 // src/packages/content/register-dates.test.ts
 // Unit suite register-dates: rows D1 to D9 of ticket 32. This file writes dates on purpose.
 import { describe, expect, test } from 'vite-plus/test'
-import { countyView, daysFrom, register, route, timingTemplate } from './index.ts'
+import { countyView, daysFrom, hardshipTemplate, register, route } from './index.ts'
 import type { Register } from './index.ts'
 import { californiaRecord } from './records/california.ts'
 import { addDays, checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
@@ -36,7 +36,7 @@ describe('addDays', () => {
 
 describe('checkedDate', () => {
   test('D5 the checked field of the shipped record', () => {
-    for (const id of ['california', 'ca-alameda', 'timing-request']) {
+    for (const id of ['california', 'ca-alameda', 'hardship-request']) {
       const record = register.find((candidate) => candidate.id === id)
       expect(record, id).toBeDefined()
       expect(checkedDate(id)).toBe(record?.checked)
@@ -76,8 +76,8 @@ describe('lastCurrentDay and firstStaleDay', () => {
     const elsewhere = route('somewhere-else', firstStaleDay('somewhere-else'))
     expect(elsewhere).toMatchObject({ view: 'entryOnly' })
     expect(elsewhere !== null && 'warning' in elsewhere ? elsewhere.warning : null).not.toBeNull()
-    expect(timingTemplate(lastCurrentDay('timing-request'))).toMatchObject({ view: 'ready', warning: null })
-    const stale = timingTemplate(firstStaleDay('timing-request'))
+    expect(hardshipTemplate(lastCurrentDay('hardship-request'))).toMatchObject({ view: 'ready', warning: null })
+    const stale = hardshipTemplate(firstStaleDay('hardship-request'))
     expect(stale).toMatchObject({ view: 'ready' })
     expect(stale !== null && 'warning' in stale ? stale.warning : null).not.toBeNull()
   })

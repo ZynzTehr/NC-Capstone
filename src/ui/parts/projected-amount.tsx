@@ -47,9 +47,12 @@ export function ProjectedLines(props: { moneys: MoneyText[] }): ReactElement | n
  *  `Legend` beside the figures. Use it where space is tight: a calendar cell, the day panel, the assets block. */
 export function DaggerFigure(props: { money: MoneyText; className?: string }): ReactElement {
   const { figure, lines } = props.money
+  const short = figure.endsWith(' short')
+  const amount = short ? figure.slice(0, -' short'.length) : figure
   return (
     <strong className={props.className ?? styles.inlineFigure} data-projected-dagger="">
-      <span className={styles.whole}>{figure}</span>
+      <span className={styles.whole}>{amount}</span>
+      {short ? ' short' : null}
       {lines.length > 0 ? (
         <>
           <wbr />

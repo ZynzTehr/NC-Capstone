@@ -1,7 +1,7 @@
 // src/ui/shell/resolve-entry.test.ts
 // Unit suite shell-history: rows H1 to H10, and the closed list of screens.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaAsked37Session, danaExampleSession, emptySession, reneeExampleSession } from '../../packages/domain'
+import { danaExampleSession, emptySession, reneeExampleSession } from '../../packages/domain'
 import { emptySubject, type Memory } from './memory'
 import { resolveEntry } from './resolve-entry'
 import { isScreenId, SCREEN_IDS, screens, type Registry, type ScreenDef, type ScreenId } from './screens'
@@ -62,7 +62,6 @@ describe('the closed screen list', () => {
       'start',
       'enter',
       'picture',
-      'request',
       'card-bill',
       'routes',
       'food',
@@ -88,7 +87,7 @@ describe('the closed screen list', () => {
     expect(isScreenId('zz-not-a-screen')).toBe(false)
     expect(isScreenId(7)).toBe(false)
   })
-  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, request, card-bill, card-guide, bank, record, clear, continue, update, week-sheet, credit and credit-route', () => {
+  test('this build registers start, enter, guided, routes, food, sheet, copy, examples, picture, card-bill, card-guide, bank, record, clear, continue, update, week-sheet, credit and credit-route', () => {
     // About and limits is a dialog of the frame, not a screen (ticket 56, stage D), so it is not registered.
     expect(Object.keys(screens).toSorted()).toEqual([
       'bank',
@@ -105,7 +104,6 @@ describe('the closed screen list', () => {
       'guided',
       'picture',
       'record',
-      'request',
       'routes',
       'sheet',
       'start',
@@ -177,25 +175,5 @@ describe('the subject of ticket 42', () => {
   test('an entry that names a day or a cost is a fourth key, so neither field can be held in an entry state', () => {
     expect(resolveEntry({ ...clear, day: '2026-12-11' }, 'L1', memory, registry)).toEqual(START)
     expect(resolveEntry({ ...clear, editCost: 'c1' }, 'L1', memory, registry)).toEqual(START)
-  })
-})
-
-const withCost = (costId: string): Memory => ({
-  subject: { ...emptySubject, costId },
-  session: {
-    ...danaAsked37Session,
-    costs: [
-      ...danaAsked37Session.costs,
-      { ...(danaAsked37Session.costs[3] ?? danaAsked37Session.costs[0]!), id: 'c5', label: 'Help' },
-    ],
-  },
-})
-
-describe('the request screen, row N3 of ticket 17', () => {
-  const state = { app: true, screen: 'request', load: 'L1' }
-  test('N3 the cost held now decides, and the entry names no cost', () => {
-    expect(resolveEntry(state, 'L1', withCost('c5'), screens)).toEqual({ screen: 'request', replace: false })
-    expect(resolveEntry(state, 'L1', withCost('c3'), screens)).toEqual({ screen: 'start', replace: true })
-    expect(resolveEntry(state, 'L1', withCost('c99'), screens)).toEqual({ screen: 'start', replace: true })
   })
 })

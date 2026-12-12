@@ -1,6 +1,5 @@
 // src/ui/screens/money/money-picture.ts
 // The model of the Will my money last? screen. It imports the domain, reads no clock and changes no session.
-import { timingRequestWords } from '../../../packages/content/index'
 import {
   backOnTrackOf,
   backOnTrackWords,
@@ -30,6 +29,7 @@ import {
   feeLine,
   dayLabel,
   dayOf,
+  daysBetween,
   numberedDayLabel,
   formatDate,
   describeHowLong,
@@ -43,8 +43,6 @@ import {
   howLong,
   howLongPartial,
   type HowLongText,
-  findTimingRequest,
-  timingStatusWords,
   toForecastInput,
   assignedWords,
   exampleSessions,
@@ -176,9 +174,6 @@ export type Tray = {
   legend: string[]
 }
 
-/** One household payment that can have a request. `tag` is the bracketed status word of its request, or null. */
-export type PictureRequest = { costId: string; label: string; tag: string | null }
-
 export type LeadAction = { label: string; goes: 'cost' | 'cash' }
 
 /** What stands first in the lead, in the mockup's order (ticket 56, decision 4).
@@ -199,8 +194,8 @@ export type PictureLead = {
 export type MoneyPicture = {
   fictionalNote: string | null
   planLine: string
-  /** The lead: the combined balance on the last plan day. */
-  end: PictureFigure
+  /** The lead: the combined balance on the last plan day, or null when no end date was chosen ("I'm not sure"). */
+  end: PictureFigure | null
   firstShort: PictureFigure | null
   /** The poster, label and line that open the lead. The end figure and the rest of the lead follow it on the screen. */
   lead: PictureLead
@@ -266,26 +261,20 @@ export type MoneyPicture = {
   withdrawalsNotCounted: string[]
   /** One block for each expected income, in the order entered, or one block that says none is recorded. */
   pay: PayBlock[]
-  /** One for each household payment, in session order. */
-  requests: PictureRequest[]
-  /** True when a court-ordered or uncertain cost is listed. */
-  courtNote: boolean
-  /** The zero line, when an agreed request leaves exactly $0 at the end of the plan. Otherwise null. */
-  requestZero: string | null
-  /** True when a request is refused or has no answer. */
-  foodHelp: boolean
 }
 
 const DANA_NOTE =
+  'Fictional example. Made-up $4,000 release card balance and made-up $8.99 monthly card fee. This is not a fee schedule. Real fees depend on the actual card agreement.'
+const JOHN_NOTE =
   'Fictional example, counted after a made-up $100 cash withdrawal with a $2 fee. This is not a fee schedule. Real fees depend on the actual card agreement.'
 const RENEE_NOTE =
   'Fictional example. It assumes the card minimum can be paid from cash with no added fee. A real issuer may not accept cash.'
 const EXAMPLE_NOTES: Record<ExampleId, string> = {
   dana: DANA_NOTE,
+  john: JOHN_NOTE,
   renee: RENEE_NOTE,
   alma: 'Fictional example. The made-up job pay is expected, and the figures from its day count it. The green circle marks the day it brings the money back to $0 or above. Real pay can come late, or be a different amount, or not come.',
-  tomas:
-    'Fictional example. Several made-up costs fall on the same day, so that day lists each one. The family contribution is one he chooses to make and could ask to split. Nothing here says anyone would agree.',
+  tomas: 'Fictional example. Several made-up costs fall on the same day, so that day lists each one.',
   wendell:
     'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure. The made-up pay by direct deposit is expected, and the figures from each pay day count it, because the checking account is counted. Real deposits can arrive on another day.',
   noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
@@ -500,7 +489,7 @@ function noShortFor(result: ForecastResult, restsOnPay: boolean): string {
 function leadOf(input: {
   firstShort: PictureFigure | null
   firstShortDate: string | null
-  end: PictureFigure
+  end: PictureFigure | null
   noShortLine: string | null
   leadHelp: string | null
   plan: PlanWindow
@@ -508,9 +497,9 @@ function leadOf(input: {
   const { firstShort, firstShortDate, end, noShortLine, leadHelp, plan } = input
   if (noShortLine === CANT_TELL) return { kind: 'cant', label: null, poster: CANT_TELL, sub: leadHelp }
   if (firstShort !== null && firstShortDate !== null) {
-    const complete = end.money.lines.length === 0 && firstShort.money.lines.length === 0
-    const day = dayOf(plan, firstShortDate)
-    if (complete && day !== null) {
+    const complete = (end === null || end.money.lines.length === 0) && firstShort.money.lines.length === 0
+    const day = daysBetween(plan.start, firstShortDate) + 1
+    if (complete && day >= 1) {
       return {
         kind: 'date',
         label: FIRST_SHORT_LABEL,
@@ -518,41 +507,21 @@ function leadOf(input: {
         sub: `Day ${day}, ${firstShort.money.figure}`,
       }
     }
-    return { kind: 'figure', label: end.label, poster: null, sub: null }
+    return { kind: 'figure', label: (end ?? firstShort).label, poster: null, sub: null }
   }
   return { kind: 'sentence', label: FIRST_SHORT_LABEL, poster: noShortLine, sub: null }
 }
 
-function requestsOf(session: Session): PictureRequest[] {
-  return session.costs
-    .filter((cost) => cost.kind === 'voluntaryHousehold')
-    .map((cost) => {
-      const request = findTimingRequest(session, cost.id)
-      return {
-        costId: cost.id,
-        label: cost.label,
-        tag: request === undefined ? null : `[${timingStatusWords[request.status]}]`,
-      }
-    })
-}
-
-/** The zero line when a request is agreed and the end of plan figure is exactly $0. */
-function zeroInEffect(session: Session, end: Projected): string | null {
-  const agreed = session.timingRequests.some(
-    (request) => request.status === 'agreedInFull' || request.status === 'agreedInPart',
-  )
-  const zero = (end.kind === 'complete' || end.kind === 'partial') && end.cents === 0
-  return agreed && zero ? timingRequestWords.zeroInEffect : null
-}
-
 /** Null when the session has no plan or no snapshot. When the plan length came from "I'm not sure" on Enter
- *  (`planLengthUnsure`), the calendar and the list run to the first short day, with no mark of a plan end. Otherwise
- *  they show the plan's own days. */
+ *  (`planLengthUnsure`), the lead, plan line, pockets, calendar and list follow the 180-day look-ahead with no plan
+ *  end. Otherwise they show the plan's own days. */
 export function moneyPicture(session: Session): MoneyPicture | null {
-  const through: CalendarThrough = session.planLengthUnsure ? 'firstShort' : 'plan'
+  const unsure = session.planLengthUnsure
+  const through: CalendarThrough = unsure ? 'firstShort' : 'plan'
   const input = toForecastInput(session)
   if (input === null) return null
   const result = forecast(input)
+  const fore = howLong(input)
   const plan: PlanWindow = { start: result.window.start, lengthDays: result.window.lengthDays }
   const planEnd = result.window.end
   const label = (id: CostId): string => session.costs.find((cost) => cost.id === id)?.label ?? id
@@ -568,15 +537,29 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   const last = result.days[result.days.length - 1]
 
   let firstShort: PictureFigure | null = null
-  if (result.firstShortDay !== null) {
+  let firstShortDate: string | null = null
+  if (unsure) {
+    if (fore !== null && fore.outcome.kind === 'short') {
+      firstShortDate = fore.outcome.firstShort.date
+      firstShort = { label: `First short day: ${drawnAt(firstShortDate)}`, money: money(fore.outcome.projected) }
+    }
+  } else if (result.firstShortDay !== null) {
     const entry = dayEntry(result.firstShortDay.date)
     if (entry !== undefined) {
-      firstShort = { label: `First short day: ${at(result.firstShortDay.date)}`, money: money(entry.combined) }
+      firstShortDate = result.firstShortDay.date
+      firstShort = { label: `First short day: ${at(firstShortDate)}`, money: money(entry.combined) }
     }
   }
 
   let pocketShort: PictureFigure | null = null
-  if (result.pocketShortfall !== null) {
+  if (unsure) {
+    if (fore !== null && fore.pocketFirst !== null) {
+      pocketShort = {
+        label: `${pocketName[fore.pocketFirst.pocket]} runs short first: ${drawnAt(fore.pocketFirst.date)}`,
+        money: money(fore.pocketFirst.projected),
+      }
+    }
+  } else if (result.pocketShortfall !== null) {
     const shortfall = result.pocketShortfall
     const entry = dayEntry(shortfall.date)
     if (entry !== undefined) {
@@ -594,7 +577,7 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   }
 
   const pockets: PictureFigure[] =
-    last === undefined
+    unsure || last === undefined
       ? []
       : [
           { label: `Cash at the end of ${at(planEnd)}`, money: money(last.cash) },
@@ -629,7 +612,6 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     return blocks.length === 0 ? null : { blocks, counted }
   }
 
-  const fore = howLong(input)
   // The green circle. Under "I'm not sure" the days run on through the marked day. The counted pay is already in the figures.
   const mark = backOnTrackOf(input, through, incomes)
   const markedOn = mark === null ? null : mark.date
@@ -637,13 +619,25 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   const daysList = calendarDays(input, through, markedOn, reachOn)
   const cashKnown = snapshot.cash.kind === 'known'
   // What the lead can say. No figure with no cash, or no cost and no short day, is "I can't tell yet."
-  let noShortLine =
-    firstShort === null
-      ? noShortFor(
-          result,
-          livePay(input).some((entry) => entry.on <= result.window.end),
-        )
-      : null
+  let noShortLine: string | null = null
+  if (firstShort === null) {
+    if (!unsure) {
+      noShortLine = noShortFor(
+        result,
+        livePay(input).some((entry) => entry.on <= result.window.end),
+      )
+    } else if (fore === null) {
+      noShortLine = 'No short day can be shown yet.'
+    } else if (fore.outcome.kind === 'notShort') {
+      if (fore.outcome.projected.kind === 'partial') {
+        noShortLine = `No short day shows yet. ${howLongPartial}`
+      } else if (livePay(input).some((entry) => entry.on <= fore.lookAheadEnd)) {
+        noShortLine = 'No short day in the 180 days counted for the costs listed, if the pay I expect comes.'
+      } else {
+        noShortLine = 'No short day in the 180 days counted for the costs listed.'
+      }
+    }
+  }
   let leadHelp: string | null = null
   let leadAction: LeadAction | null = null
   let placeholder: string | null = null
@@ -690,15 +684,31 @@ export function moneyPicture(session: Session): MoneyPicture | null {
       : countedPayWords.panelNoteAfter(formatDate(firstCounted.date), what)
     return `${note} ${PAY_DID_NOT_COME_SCREEN}`
   }
-  // The note says what the end of the plan reads without the pay, so it shows only when counted pay falls on or before
-  // the plan end: a pay after it moves no figure of the plan.
+  // The note says what the figures show without the pay: for a chosen plan, the end of the plan when counted pay falls
+  // on or before it; under "I'm not sure", the 180-day look-ahead when counted pay falls on a drawn day.
   let headlinePayNote: string | null = null
-  if (firstCounted !== undefined && firstCounted.date <= result.window.end) {
-    const { pay: _removed, ...withoutPay } = input
-    const bare = forecast(withoutPay)
-    const without = money(bare.endBalance)
-    const leftOut = without.lines.map((line) => ` (${line})`).join('')
-    headlinePayNote = `These figures count the pay I expect, from ${formatDate(firstCounted.date)}. Without that pay, ${at(planEnd)} reads ${without.figure}${leftOut}.`
+  if (firstCounted !== undefined) {
+    if (unsure) {
+      if (fore !== null && firstCounted.date <= fore.lookAheadEnd) {
+        const { pay: _removed, ...withoutPay } = input
+        const bareFore = howLong(withoutPay)
+        if (bareFore?.outcome.kind === 'short') {
+          const without = money(bareFore.outcome.projected)
+          const leftOut = without.lines.map((line) => ` (${line})`).join('')
+          headlinePayNote = `These figures count the pay I expect, from ${formatDate(firstCounted.date)}. Without that pay, money runs short on ${drawnAt(bareFore.outcome.firstShort.date)} (${without.figure})${leftOut}.`
+        } else if (bareFore !== null) {
+          const without = money(bareFore.outcome.projected)
+          const leftOut = without.lines.map((line) => ` (${line})`).join('')
+          headlinePayNote = `These figures count the pay I expect, from ${formatDate(firstCounted.date)}. Without that pay, Day ${LOOK_AHEAD_DAYS} (${formatDate(bareFore.lookAheadEnd)}) reads ${without.figure}${leftOut}.`
+        }
+      }
+    } else if (firstCounted.date <= result.window.end) {
+      const { pay: _removed, ...withoutPay } = input
+      const bare = forecast(withoutPay)
+      const without = money(bare.endBalance)
+      const leftOut = without.lines.map((line) => ` (${line})`).join('')
+      headlinePayNote = `These figures count the pay I expect, from ${formatDate(firstCounted.date)}. Without that pay, ${at(planEnd)} reads ${without.figure}${leftOut}.`
+    }
   }
   const panels: DayPanel[] = []
   if (calendar !== null && daysList !== null) {
@@ -765,10 +775,13 @@ export function moneyPicture(session: Session): MoneyPicture | null {
   const usableDagger = result.usableTotal.kind === 'partial'
   const trayLegend = [...new Set(usableDagger ? usable.lines : [])]
   const howLongLegend = calendar === null ? [] : [...new Set(how.leftOut)]
+  const end: PictureFigure | null = unsure
+    ? null
+    : { label: `Money left at the end of ${at(planEnd)}`, money: money(result.endBalance) }
   const lead = leadOf({
     firstShort,
-    firstShortDate: result.firstShortDay?.date ?? null,
-    end: { label: `Money left at the end of ${at(planEnd)}`, money: money(result.endBalance) },
+    firstShortDate,
+    end,
     noShortLine,
     leadHelp,
     plan,
@@ -778,8 +791,10 @@ export function moneyPicture(session: Session): MoneyPicture | null {
 
   return {
     fictionalNote: notePart(session),
-    planLine: `Plan: ${at(result.window.start)} to ${at(planEnd)}.`,
-    end: { label: `Money left at the end of ${at(planEnd)}`, money: money(result.endBalance) },
+    planLine: unsure
+      ? `Plan: from ${at(result.window.start)} (no end date chosen).`
+      : `Plan: ${at(result.window.start)} to ${at(planEnd)}.`,
+    end,
     firstShort,
     lead,
     noShortLine,
@@ -814,7 +829,8 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     calendar,
     months,
     placeholder,
-    placeholderRange: placeholder === null ? null : `${formatDate(result.window.start)} to ${formatDate(planEnd)}.`,
+    placeholderRange:
+      placeholder === null || unsure ? null : `${formatDate(result.window.start)} to ${formatDate(planEnd)}.`,
     legend: calendar === null ? [] : legendOf(calendar.legend, panels, months),
     payNote: calendar === null ? [] : calendar.payNote,
     headlinePayNote,
@@ -840,9 +856,5 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     ),
     withdrawalsNotCounted: [...notCountedLines(session, plan, result.withdrawalsNotApplied).values()],
     pay,
-    requests: requestsOf(session),
-    courtNote: session.costs.some((cost) => cost.kind === 'courtOrdered' || cost.kind === 'uncertain'),
-    requestZero: zeroInEffect(session, result.endBalance),
-    foodHelp: session.timingRequests.some((request) => request.status === 'refused' || request.status === 'noAnswer'),
   }
 }

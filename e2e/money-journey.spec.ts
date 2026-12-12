@@ -13,12 +13,12 @@ import { entryCounter } from './support/entry-count.ts'
 import { squash } from './support/pdf-text.ts'
 import { openEnter } from './support/open-enter.ts'
 import {
-  FAMILY,
   MINUS,
   REQUESTS_BOX,
   addTwoRecords,
   arrived,
   boxLabels,
+  brokenWords,
   expectSquareCheckBites,
   moneyTokens,
   openStart,
@@ -35,22 +35,17 @@ import {
   type Pdf,
 } from './support/money-journey.ts'
 import { addCost, press, typeDana } from './support/typed-dana.ts'
-import { DANA_ORIGINAL_LINE, brokenWords, chooseAnswer, openRequest, typeSplit } from './support/typed-request.ts'
 
 const PICTURE = 'Will my money last?'
 const ENTER = 'Enter money and costs'
 const SHEET_PREVIEW = 'Sheet preview'
 const WEEK = 'My week sheet'
 const END_LABEL = 'Money left at the end of Day 14, Mon Dec 14'
-const NONE_INSIDE = 'none inside this plan'
-const NO_SHORT_DAY = 'No short day in this plan for the costs listed.'
 const AFTER_PRINT_REQUEST = 'If nothing printed, your work is still here.'
 const AFTER_PRINT_WEEK =
   'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 const FIXED = 'These dates are fixed because a sheet was printed with them.'
 const DAY_ONE_FIELD = 'Day 1: the day I counted this money'
-const LOCKED =
-  'This cost has a request, so its amount, day and kind stay as they are. To change them, remove the request first.'
 const CARD_LOCKED =
   'This bill has a card bill request, so it cannot be removed here, and its amount, date, kind and issuer are fixed.'
 const CARD_BILL_TITLE = 'Ask about my card bill'
@@ -75,29 +70,15 @@ const CARD_BILL_LABEL = 'Credit card minimum'
 const GUIDE_BALANCE_BOX = 'Questions about getting my card balance back'
 const GUIDE_BANK_BOX = 'Questions about bank accounts'
 const ACTION_BOX = 'Action summaries (what I wrote down on Record what happened)'
-const KEPT = 'The original terms stay in place and my work is kept. Help is not guaranteed.'
-const ZERO_IF_AGREED =
-  'If this is agreed, the plan ends with $0 left. That leaves no room for a cost that is not on my list, and the money moved to a later day is still owed.'
-const ZERO_IN_EFFECT =
-  'The agreed terms leave $0 at the end of the plan. That leaves no room for a cost that is not on my list, and the money moved to a later day is still owed.'
 const CLOSING = 'A request changes nothing until someone agrees. Money moved to a later day is still owed.'
-const SUGGESTED =
-  'Hello. I am asking about the $60 I planned to pay on Sat Dec 5, 2026. Could I pay $23 on Sat Dec 5, 2026 and the remaining $37 on Tue Dec 15, 2026? The total stays the same. Thank you.'
 const OUTSIDE_LINE = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
-const NOT_SHORT_YET = 'none shows yet, and these figures leave something out'
 const FOOTER_TAIL = 'Self-prepared and user-reported'
-const REQUEST_FOOTER = `${siteUrl} · Print date: 2026-12-01 · Versions: timing-request v1 · ${FOOTER_TAIL}`
 const CARD_REQUEST_FOOTER = `${siteUrl} · Print date: 2026-12-01 · Versions: hardship-request v1 · ${FOOTER_TAIL}`
 const WEEK_FOOTER = `${siteUrl} · Print date: 2026-12-01 · ${FOOTER_TAIL}`
 
 const check = (end: string, first: string): string =>
   `End of plan, Day 14, Mon Dec 14: ${end}. First short day: ${first}.`
-const CHECK_PART = check(`${MINUS}$17 short`, `Day 13, Sun Dec 13, ${MINUS}$7 short`)
-const CHECK_FULL = check('$0', NONE_INSIDE)
-const EFFECT_FULL = '$23 on Day 5, Sat Dec 5 (not paid); $37 on Tue Dec 15, 2026 (not paid)'
-const EFFECT_PART = '$40 on Day 5, Sat Dec 5 (not paid); $20 on Tue Dec 15, 2026 (not paid)'
-const LINE_13_FULL = `Status: [AGREED IN FULL]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: ${EFFECT_FULL}`
-const LINE_13_PART = `Status: [AGREED TO SOMETHING DIFFERENT]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: ${EFFECT_PART}`
+const CHECK_JOHN = check(`${MINUS}$37 short`, `Day 11, Fri Dec 11, ${MINUS}$7 short`)
 
 const SIZES = [
   { width: 360, height: 740 },
@@ -105,8 +86,6 @@ const SIZES = [
 ] as const
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text, exact: true })
-const wording = (page: Page) => page.getByLabel('My request, in my own words', { exact: true })
-const summary = (page: Page) => page.locator('main output')
 const section = (page: Page, id: string) => page.locator(`section[aria-labelledby="sheet-${id}"]`)
 const flat = async (locator: ReturnType<Page['locator']>): Promise<string> =>
   (await locator.innerText()).replace(/\s+/g, ' ').trim()
@@ -151,78 +130,6 @@ const sectionHeadings = (page: Page): Promise<string[]> =>
 
 async function expectDays(page: Page, wanted: Record<string, string>): Promise<void> {
   for (const [label, figure] of Object.entries(wanted)) expect(await pictureDay(page, label), label).toBe(figure)
-}
-
-type Picture = {
-  end: string
-  first: string | null
-  days: Record<string, string>
-  owed: string | null
-  tag: string | null
-  zeroInEffect: boolean
-}
-
-/** Every figure of the money picture the rows list. */
-async function expectPicture(page: Page, want: Picture): Promise<void> {
-  await expect(endRow(page)).toContainText(want.end)
-  if (want.first === null) await expect(page.getByText(NO_SHORT_DAY, { exact: true })).toBeVisible()
-  else await expect(page.locator('[data-lead]')).toContainText(want.first)
-  await expectDays(page, want.days)
-  const owedLine = (text: string) => page.getByText(text, { exact: true })
-  if (want.owed === null) await expect(page.getByText(/Owed later/)).toHaveCount(0)
-  else await expect(owedLine(`${FAMILY}: ${want.owed}. Owed later, and not in the end figure.`)).toBeVisible()
-  if (want.tag !== null) await expect(page.getByText(`${FAMILY} [${want.tag}]`, { exact: true })).toBeVisible()
-  else await expect(page.getByText(new RegExp(`^${FAMILY} \\[`))).toHaveCount(0)
-  if (want.zeroInEffect) await expect(page.getByText(ZERO_IN_EFFECT, { exact: true })).toBeVisible()
-  else await expect(page.getByText(ZERO_IN_EFFECT, { exact: true })).toHaveCount(0)
-  await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$178')
-}
-
-const DANA_NONE: Picture = {
-  end: `${MINUS}$37 short`,
-  first: `Fri Dec 11Day 11, ${MINUS}$7 short`,
-  days: {
-    'Day 5, Sat Dec 5': '$53',
-    'Day 7, Mon Dec 7': '$33',
-    'Day 10, Thu Dec 10': '$3',
-    'Day 14, Mon Dec 14': `${MINUS}$37 short`,
-  },
-  owed: null,
-  tag: null,
-  zeroInEffect: false,
-}
-const DANA_PART: Picture = {
-  end: `${MINUS}$17 short`,
-  first: `Sun Dec 13Day 13, ${MINUS}$7 short`,
-  days: {
-    'Day 5, Sat Dec 5': '$73',
-    'Day 7, Mon Dec 7': '$53',
-    'Day 10, Thu Dec 10': '$23',
-    'Day 13, Sun Dec 13': `${MINUS}$7 short`,
-    'Day 14, Mon Dec 14': `${MINUS}$17 short`,
-  },
-  owed: '$20 on Tue Dec 15, 2026',
-  tag: 'AGREED TO SOMETHING DIFFERENT',
-  zeroInEffect: false,
-}
-const DANA_FULL: Picture = {
-  end: '$0',
-  first: null,
-  days: {
-    'Day 5, Sat Dec 5': '$90',
-    'Day 7, Mon Dec 7': '$70',
-    'Day 10, Thu Dec 10': '$40',
-    'Day 13, Sun Dec 13': '$10',
-    'Day 14, Mon Dec 14': '$0',
-  },
-  owed: '$37 on Tue Dec 15, 2026',
-  tag: 'AGREED IN FULL',
-  zeroInEffect: true,
-}
-
-async function saveWithoutPrinting(page: Page): Promise<void> {
-  await press(page, 'Save without printing')
-  await expect(summary(page)).toHaveText('Saved.')
 }
 
 async function backToPicture(page: Page): Promise<void> {
@@ -345,15 +252,15 @@ async function expectSheetFigures(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The Dana leg, rows D1 to D14.
+// The typed 14-day journey and the Demo Day Dana release-card example, at 360 by 740 and 1280 by 800.
 // ---------------------------------------------------------------------------------------------------------------------
 
 for (const size of SIZES) {
-  test.describe(`Dana leg at ${size.width} by ${size.height}`, () => {
+  test.describe(`Typed 14-day leg at ${size.width} by ${size.height}`, () => {
     test.use({ viewport: size })
     const suffix = size.width === 360 ? '' : `-${size.width}`
 
-    test(`D1 to D14 Dana types her money, asks for a payment to move, records every answer and prints a week sheet at ${size.width} (the PDF checks run in Chromium only, WebKit has no page.pdf)`, async ({
+    test(`D1 to D14 typed 14-day plan prints a week sheet, copies by hand and fixes Day 1 at ${size.width} (the PDF checks run in Chromium only, WebKit has no page.pdf)`, async ({
       page,
       a11y,
       guard,
@@ -368,164 +275,43 @@ for (const size of SIZES) {
         await a11y.check('start/empty')
       })
 
-      await guard.step('D2 type Dana and review the picture', async () => {
+      await guard.step('D2 type 14-day balances and costs and review the picture', async () => {
         await openEnter(page)
         await expect(heading(page, ENTER)).toBeFocused()
         await typeDana(page, counter)
         await a11y.check('enter/filled')
         await press(page, 'Review my money picture')
         await arrived(page, PICTURE, PICTURE)
-        await expectPicture(page, DANA_NONE)
+        await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$178')
+        await expect(endRow(page)).toContainText(`${MINUS}$37 short`)
+        await expect(page.locator('[data-lead]')).toContainText(`Fri Dec 11Day 11, ${MINUS}$7 short`)
+        await expectDays(page, {
+          'Day 5, Sat Dec 5': '$53',
+          'Day 7, Mon Dec 7': '$33',
+          'Day 10, Thu Dec 10': '$3',
+          'Day 14, Mon Dec 14': `${MINUS}$37 short`,
+        })
         const unresolved = page.getByRole('region', { name: 'Payment method unresolved', exact: true })
         await expect(unresolved).toContainText('Food: not assigned to cash or card.')
         await expect(unresolved).toContainText('Contact: not assigned to cash or card.')
-        const asks = page.getByRole('region', { name: 'Ask to move or split a payment', exact: true })
-        await expect(asks.getByText(FAMILY, { exact: true })).toBeVisible()
-        await expect(asks.getByRole('button')).toHaveCount(1)
-        await expect(asks.getByRole('button', { name: `Prepare a request for ${FAMILY}`, exact: true })).toBeVisible()
-        await expect(asks).not.toContainText('[')
+        await expect(page.getByRole('region', { name: 'Ask to move or split a payment', exact: true })).toHaveCount(0)
         await expect(page.locator('main')).not.toContainText('FICTIONAL')
         await a11y.check('picture/unresolved')
       })
 
-      await guard.step('D3 open the request', async () => {
-        await openRequest(page, FAMILY)
-        await arrived(page, 'Prepare my request', 'Prepare my request')
-        await expect(page.getByText(DANA_ORIGINAL_LINE, { exact: true })).toBeVisible()
-        await expect(page.getByRole('textbox')).toHaveCount(1)
-        await expect(page.getByRole('textbox', { name: 'My request, in my own words', exact: true })).toBeVisible()
-        await a11y.check('request/empty')
-      })
-
-      await guard.step('D4 type the split', async () => {
-        await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-        await expect(
-          page.getByText('I am asking to pay: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026.', { exact: true }),
-        ).toBeVisible()
-        await expect(
-          page.getByText(check(`${MINUS}$37 short`, `Day 11, Fri Dec 11, ${MINUS}$7 short`), { exact: true }),
-        ).toBeVisible()
-        await expect(page.getByText(check('$0', NONE_INSIDE), { exact: true })).toBeVisible()
-        await expect(page.getByText(ZERO_IF_AGREED, { exact: true })).toHaveCount(1)
-        await expect(wording(page)).toHaveValue(SUGGESTED)
-        await a11y.check('request/filled')
-      })
-
-      await guard.step('D5 print the request', async () => {
-        await press(page, 'Print my request')
-        await arrived(page, 'My request', SHEET_PREVIEW)
-        await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My request`)
-        const text = await flat(page.locator('main'))
-        for (const part of [
-          'Who I am asking A family member',
-          'Original $60 on Sat Dec 5, 2026',
-          'What I am asking for $23 on Sat Dec 5, 2026; $37 on Tue Dec 15, 2026',
-          'Status [DRAFTED]',
-          'In effect now $60 on Sat Dec 5, 2026 (not paid)',
-          `If nothing changes End of plan, Mon Dec 14, 2026: ${MINUS}$37 short. First short day: Fri Dec 11, 2026, ${MINUS}$7 short.`,
-          'If this is agreed in full End of plan, Mon Dec 14, 2026: $0. First short day: none inside this plan.',
-          ZERO_IF_AGREED,
-        ])
-          expect(text).toContain(part)
-        expect(text).not.toMatch(/Day \d+, (Mon|Tue|Wed|Thu|Fri|Sat|Sun) Dec \d+: /)
-        await expect(page.locator('[data-sheet-footer]')).toHaveText(REQUEST_FOOTER)
-        const pdf = await pdfOf(page, `dana-request${suffix}.pdf`)
-        if (pdf !== null) {
-          recordPages(pdf, `dana-request${suffix}.pdf`)
-          expect(pdf.count).toBeLessThanOrEqual(2)
-          expectPaper(pdf, { fictional: false, versions: 'Versions:timing-requestv1' })
-        }
-        await expectSheetFigures(
-          page,
-          pdf,
-          `End of plan, Mon Dec 14, 2026: ${MINUS}$37 short. First short day: Fri Dec 11, 2026, ${MINUS}$7 short.`,
-        )
-        await a11y.check('sheet/filled')
-      })
-
-      await guard.step('D6 print the request, then Back', async () => {
-        await press(page, 'Print this sheet')
-        expect(await printCalls(page)).toBe(1)
-        await expect(page.getByText(AFTER_PRINT_REQUEST, { exact: true })).toBeVisible()
-        await a11y.check('sheet/after-print')
-        await page.goBack()
-        await expect(heading(page, 'Prepare my request')).toBeVisible()
-        await expect(page.getByRole('radio', { name: 'A family member', exact: true })).toBeChecked()
-        await expect(amountOf(page, 'Part I can pay on the original day')).toHaveValue('23')
-        await expect(page.getByLabel('Date I can pay', { exact: true })).toHaveValue('2026-12-15')
-        await expect(wording(page)).toHaveValue(SUGGESTED)
-        await expect(page.getByText('Status: [DRAFTED]', { exact: true })).toBeVisible()
-      })
-
-      await guard.step('D7 a request sheet fixes no date, and its cost is locked', async () => {
-        await backToPicture(page)
-        await press(page, 'Change my money and costs')
-        await arrived(page, ENTER, ENTER)
-        await expect(page.getByLabel(DAY_ONE_FIELD, { exact: true })).toHaveCount(1)
-        await expect(page.getByText(FIXED, { exact: true })).toHaveCount(0)
-        await expect(page.getByText(LOCKED, { exact: true })).toBeVisible()
-        await expect(page.getByRole('button', { name: `Change ${FAMILY}`, exact: true })).toBeVisible()
-        await expect(page.getByRole('button', { name: `Open my request for ${FAMILY}`, exact: true })).toBeVisible()
-        await expect(page.getByRole('button', { name: `Remove ${FAMILY}`, exact: true })).toHaveCount(0)
-        await press(page, 'Review my money picture')
-        await arrived(page, PICTURE, PICTURE)
-      })
-
-      await guard.step('D8 asked, no answer yet', async () => {
-        await openRequest(page, FAMILY)
-        await chooseAnswer(page, 'I asked and have no answer yet')
-        await saveWithoutPrinting(page)
-        await expect(page.getByText('Status: [WAITING FOR AN ANSWER]', { exact: true })).toBeVisible()
-        await backToPicture(page)
-        await expectPicture(page, { ...DANA_NONE, tag: 'WAITING FOR AN ANSWER' })
-      })
-
-      await guard.step('D9 refused', async () => {
-        await openRequest(page, FAMILY)
-        await chooseAnswer(page, 'They said no')
-        await expect(page.getByRole('heading', { level: 3, name: 'A refusal keeps my work' })).toBeVisible()
-        await expect(page.getByText(KEPT, { exact: true })).toBeVisible()
-        await saveWithoutPrinting(page)
-        await backToPicture(page)
-        await expectPicture(page, { ...DANA_NONE, tag: 'REFUSED' })
-        await press(page, 'Open food help')
-        await arrived(page, 'Choose my assistance route', 'Choose my assistance route')
-        await page.goBack()
-        await arrived(page, PICTURE, PICTURE)
-        await expect(page.getByText(`${FAMILY} [REFUSED]`, { exact: true })).toBeVisible()
-      })
-
-      await guard.step('D10 agreed to something different', async () => {
-        await openRequest(page, FAMILY)
-        await chooseAnswer(page, 'They agreed to something different')
-        await page
-          .getByRole('radio', { name: 'They agreed to part now and the rest on a later day', exact: true })
-          .check()
-        await amountOf(page, 'Part they agreed to on the original day').fill('40')
-        await page
-          .getByLabel('Day they agreed to for the rest', { exact: true })
-          .selectOption({ label: 'A date after the plan ends' })
-        await page.getByLabel('Date they agreed to', { exact: true }).fill('2026-12-15')
-        await saveWithoutPrinting(page)
-        await backToPicture(page)
-        await expectPicture(page, DANA_PART)
-        await expect(page.getByText('In the figures: not counted, the amount is not known')).toBeVisible()
-      })
-
-      await guard.step('D11 My week sheet, agreed to something different', async () => {
+      await guard.step('D11 and D12 My week sheet', async () => {
         await press(page, 'My week sheet')
         await arrived(page, WEEK, WEEK)
         const balances = section(page, 'balances')
         await expect(balances).toContainText('Usable total')
         await expect(balances).toContainText('$178')
         const gap = await flat(section(page, 'firstGap'))
-        expect(gap).toContain(`End of plan, Day 14, Mon Dec 14 ${MINUS}$17 short`)
-        expect(gap).toContain(`First short day Day 13, Sun Dec 13, ${MINUS}$7 short`)
+        expect(gap).toContain(`End of plan, Day 14, Mon Dec 14 ${MINUS}$37 short`)
+        expect(gap).toContain(`First short day Day 11, Fri Dec 11, ${MINUS}$7 short`)
         expect(await boxLabels(page)).toEqual([
           'Assets',
           'Costs and the calendar',
           'First gap and payment restrictions',
-          REQUESTS_BOX,
           'Return values, to continue on the website',
           'Code to continue later',
           'Handwriting space',
@@ -533,128 +319,29 @@ for (const size of SIZES) {
           'Questions about getting my card balance back',
           'Questions about bank accounts',
         ])
-        const ticked = await page
-          .getByRole('group', { name: 'What prints on my sheet' })
-          .getByRole('checkbox')
-          .evaluateAll((all) => all.map((box) => box instanceof HTMLInputElement && box.checked))
-        expect(ticked).toEqual([true, true, true, true, true, false, true, false, false, false])
-        await a11y.check('week-sheet/filled')
-      })
-
-      await guard.step('D12 the week sheet, agreed to something different', async () => {
-        expect(await sectionHeadings(page)).toEqual([
-          WEEK,
-          'Assets',
-          'Costs and calendar',
-          'First gap and payment limits',
-          'Requests',
-          'To continue on the website',
-          'Notes by hand',
-        ])
         await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My week sheet`)
-        await expect(page.getByText(CHECK_PART, { exact: true })).toBeVisible()
-        const requests = await flat(section(page, 'requests'))
-        expect(requests).toContain(
-          `${FAMILY} Original $60 on Day 5, Sat Dec 5 Proposed $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026 Agreed $40 on Day 5, Sat Dec 5; $20 on Tue Dec 15, 2026 In effect ${EFFECT_PART} Status [AGREED TO SOMETHING DIFFERENT]`,
-        )
-        expect(requests).not.toContain(ZERO_IN_EFFECT)
-        const gap = await flat(section(page, 'firstGap'))
-        expect(gap).toContain(`Owed after the plan ends ${FAMILY} $20 on Tue Dec 15, 2026`)
-        const days = await sheetDays(page)
-        expect([days[5], days[7], days[13], days[14]]).toEqual(['$73', '$53', `${MINUS}$7 short`, `${MINUS}$17 short`])
-        const lines = section(page, 'returnBlock')
-        await expect(lines.locator('tr[data-sheet-row]').nth(11)).toContainText(`12${FAMILY}`)
-        await expect(lines.locator('tr[data-sheet-row]').nth(11)).toContainText('$60; One day: Day 5, Sat Dec 5')
-        await expect(lines.locator('tr[data-sheet-row]').nth(12)).toContainText(`13Request for line 12, ${FAMILY}`)
-        await expect(lines.locator('tr[data-sheet-row]').nth(12)).toContainText(LINE_13_PART)
-        await expect(lines).toContainText('None used on this sheet')
+        await expect(page.getByText(CHECK_JOHN, { exact: true })).toBeVisible()
         await expect(page.locator('[data-sheet-footer]')).toHaveText(WEEK_FOOTER)
-        // The default boxes: the cap of 5 of this row. The owner's answer of 2026-12-08 names K1, K2 and D13 with the resume code
-        // ticked and not D12, so the count with the code ticked is recorded and not asserted (a question for the owner).
-        const pdf = await pdfOf(page, `dana-week-sheet-agreed-20${suffix}.pdf`)
+        const pdf = await pdfOf(page, `typed-week-sheet${suffix}.pdf`)
         if (pdf !== null) {
-          recordPages(pdf, `dana-week-sheet-agreed-20${suffix}.pdf`)
+          recordPages(pdf, `typed-week-sheet${suffix}.pdf`)
           expect(pdf.count).toBeLessThanOrEqual(5)
           expectPaper(pdf, { fictional: false, versions: null })
         }
-        await expectSheetFigures(page, pdf, CHECK_PART)
-        expect(await printCalls(page)).toBe(1)
-        await tickBox(page, 'Code to continue later', true)
-        const withCode = await pdfOf(page, `dana-week-sheet-agreed-20-code${suffix}.pdf`)
-        if (withCode !== null) {
-          recordPages(withCode, `dana-week-sheet-agreed-20-code${suffix}.pdf`)
-          expectPaper(withCode, { fictional: false, versions: null })
-        }
-        await expectSheetFigures(page, withCode, CHECK_PART, { square: true })
-        await tickBox(page, 'Code to continue later', false)
-      })
-
-      await guard.step('D13 the same sheet, agreed in full', async () => {
-        await backToPicture(page)
-        await openRequest(page, FAMILY)
-        await chooseAnswer(page, 'They agreed to what I asked')
-        await saveWithoutPrinting(page)
-        await backToPicture(page)
-        await expectPicture(page, DANA_FULL)
-        await press(page, 'My week sheet')
-        await arrived(page, WEEK, WEEK)
-        await expect(
-          page
-            .getByRole('group', { name: 'What prints on my sheet' })
-            .getByRole('checkbox', { name: REQUESTS_BOX, exact: true }),
-        ).toBeChecked()
-        await expect(page.getByText(CHECK_FULL, { exact: true })).toBeVisible()
-        const requests = await flat(section(page, 'requests'))
-        expect(requests).not.toContain('Agreed $')
-        expect(requests).toContain(`In effect ${EFFECT_FULL} Status [AGREED IN FULL]`)
-        expect(requests).toContain(ZERO_IN_EFFECT)
-        expect(requests).toContain(CLOSING)
-        const days = await sheetDays(page)
-        expect([days[5], days[7], days[14]]).toEqual(['$90', '$70', '$0'])
-        const gap = await flat(section(page, 'firstGap'))
-        expect(gap).toContain('End of plan, Day 14, Mon Dec 14 $0')
-        expect(gap).toContain('Gap through Day 14, Mon Dec 14 $0')
-        expect(gap).toContain(`First short day ${NONE_INSIDE}`)
-        expect(gap).toContain(`Owed after the plan ends ${FAMILY} $37 on Tue Dec 15, 2026`)
-        await expect(section(page, 'returnBlock').locator('tr[data-sheet-row]').nth(12)).toContainText(LINE_13_FULL)
-        await expect(section(page, 'returnBlock')).toContainText('None used on this sheet')
-        await expect(page.locator('[data-sheet-footer]')).toHaveText(WEEK_FOOTER)
-        await expect(page.locator('[data-sheet-strip]')).not.toContainText('FICTIONAL')
-        // The boxes as the app starts them: a session with a request starts with the resume code unticked, to hold the owner's
-        // page caps of 2026-12-08 (D13 is 6 pages without the code). On 2026-12-09 the owner accepted 7 pages for D13 with the
-        // resume code ticked.
-        const pdf = await pdfOf(page, `dana-week-sheet-agreed-37${suffix}.pdf`)
-        if (pdf !== null) {
-          recordPages(pdf, `dana-week-sheet-agreed-37${suffix}.pdf`)
-          expect(pdf.count).toBeLessThanOrEqual(6)
-          expectPaper(pdf, { fictional: false, versions: null })
-        }
-        await expectSheetFigures(page, pdf, CHECK_FULL)
-        // One picture, named for the paper's width: both sizes would write the same file.
+        await expectSheetFigures(page, pdf, CHECK_JOHN, { square: true })
         if (size.width === 360) await shotOfPrintMedia(page, 'week-sheet-print-816.png')
-        await tickBox(page, 'Code to continue later', true)
-        const withCode = await pdfOf(page, `dana-week-sheet-agreed-37-code${suffix}.pdf`)
-        if (withCode !== null) {
-          recordPages(withCode, `dana-week-sheet-agreed-37-code${suffix}.pdf`)
-          expect(withCode.count).toBeLessThanOrEqual(7)
-          expectPaper(withCode, { fictional: false, versions: null })
-        }
-        await expectSheetFigures(page, withCode, CHECK_FULL, { square: true })
-        await tickBox(page, 'Code to continue later', false)
         await a11y.check('week-sheet/filled')
       })
 
       await guard.step('D14 print the week sheet, copy it by hand, and the dates are fixed', async () => {
         await press(page, 'Print this sheet')
-        expect(await printCalls(page)).toBe(2)
+        expect(await printCalls(page)).toBe(1)
         await expect(page.getByText(AFTER_PRINT_WEEK, { exact: true })).toBeVisible()
         await a11y.check('week-sheet/after-print')
-        // P6: the copy-by-hand view holds the return block and the Check line, and none of the other headings.
         await press(page, 'Copy by hand instead')
         await arrived(page, 'Copy by hand', 'Copy by hand')
         const copy = await flat(page.locator('main'))
-        expect(copy).toContain(`13. Request for line 12, ${FAMILY}: ${LINE_13_FULL}`)
-        expect(copy).toContain(`Check: ${CHECK_FULL}`)
+        expect(copy).toContain(`Check: ${CHECK_JOHN}`)
         expect(copy).toContain('Source versions: None used on this sheet')
         for (const absent of ['Requests ', 'Assets ', 'Notes by hand', 'What this does to my plan'])
           expect(copy).not.toContain(absent)
@@ -667,6 +354,53 @@ for (const size of SIZES) {
         await expect(page.getByText(FIXED, { exact: true })).toBeVisible()
         await expect(page.getByLabel(DAY_ONE_FIELD, { exact: true })).toHaveCount(0)
         await a11y.check('enter/after-print')
+      })
+    })
+
+    test(`Demo Day Dana ($4,000 release card, 45 days, $8.99/mo card fee, $5/day transit) at ${size.width}`, async ({
+      page,
+      a11y,
+      guard,
+    }) => {
+      test.setTimeout(180_000)
+      await guard.step('load Dana from Examples and verify balances, Day 32 gap and Day 45 end', async () => {
+        await openStart(page)
+        await press(page, 'Try a fictional example')
+        await press(page, "Load Dana's example")
+        await arrived(page, PICTURE, PICTURE)
+        await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$4,000')
+        await expect(
+          page.getByText('Money left at the end of Day 45, Thu Jan 14', { exact: true }).locator('..'),
+        ).toContainText(`${MINUS}$1,282.98 short`)
+        await expect(page.locator('[data-lead]')).toContainText(`Fri Jan 1Day 32, ${MINUS}$1,061.98 short`)
+        await expect(
+          page.getByText('Showing as a list because the calendar does not fit at this text size.'),
+        ).toHaveCount(0)
+        await expect(page.getByRole('region', { name: 'Ask to move or split a payment', exact: true })).toHaveCount(0)
+        await expect(page.locator('main')).toContainText('FICTIONAL: DANA')
+        await expectDays(page, {
+          'Day 1, Tue Dec 1': '$1,099.01',
+          'Day 31, Thu Dec 31': '$364.01',
+          'Day 32, Fri Jan 1': `${MINUS}$1,061.98 short`,
+          'Day 45, Thu Jan 14': `${MINUS}$1,282.98 short`,
+        })
+        await a11y.check('picture/fictional')
+      })
+      await guard.step('check Dana week sheet prints cleanly without broken words', async () => {
+        await openWeek(page)
+        await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My week sheet · FICTIONAL`)
+        const pdf = await pdfOf(page, `dana-release-week-sheet${suffix}.pdf`)
+        if (pdf !== null) {
+          recordPages(pdf, `dana-release-week-sheet${suffix}.pdf`)
+          expectPaper(pdf, { fictional: true, versions: null })
+        }
+        await expectSheetFigures(
+          page,
+          pdf,
+          `End of plan, Day 45, Thu Jan 14: ${MINUS}$1,282.98 short. First short day: Day 32, Fri Jan 1, ${MINUS}$1,061.98 short.`,
+          { square: true },
+        )
+        await a11y.check('week-sheet/fictional')
       })
     })
   })
@@ -993,229 +727,29 @@ for (const size of SIZES) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The Both leg, rows B1 to B7, at 360 by 740.
+// Page caps, rows K1 to K8, in Chromium only (PDFs skipped in WebKit).
 // ---------------------------------------------------------------------------------------------------------------------
 
-test.describe('Both leg at 360 by 740', () => {
-  test.use({ viewport: SIZES[0] })
-
-  test('B1 to B7 one person with a household payment and a card minimum asks about both and sees the effects add up (PDF checks run in Chromium only, WebKit has no page.pdf)', async ({
-    page,
-    a11y,
-    guard,
-  }) => {
-    test.setTimeout(180_000)
-
-    await guard.step('B1 type Both and review the picture', async () => {
-      await openStart(page)
-      await reviewTyped(page, typeBoth, entryCounter())
-      await press(page, 'Review my money picture')
-      await arrived(page, PICTURE, PICTURE)
-      await expect(endRow(page)).toContainText(`${MINUS}$40 short`)
-      await expect(page.locator('[data-lead]')).toContainText(`Fri Dec 11Day 11, ${MINUS}$10 short`)
-      await expectDays(page, {
-        'Day 5, Sat Dec 5': '$90',
-        'Day 9, Wed Dec 9': '$10',
-        'Day 10, Thu Dec 10': '$0',
-      })
-      const asks = page.getByRole('region', { name: 'Ask to move or split a payment', exact: true })
-      await expect(asks.getByRole('button')).toHaveCount(1)
-      await expect(asks.getByRole('button', { name: `Prepare a request for ${FAMILY}`, exact: true })).toBeVisible()
-      await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$200')
-    })
-
-    await guard.step('B2 the household payment is agreed in full', async () => {
-      await openRequest(page, FAMILY)
-      await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-      await chooseAnswer(page, 'They agreed to what I asked')
-      await saveWithoutPrinting(page)
-      await backToPicture(page)
-      await expect(endRow(page)).toContainText(`${MINUS}$3 short`)
-      await expect(page.locator('[data-lead]')).toContainText(`Mon Dec 14Day 14, ${MINUS}$3 short`)
-      await expectDays(page, {
-        'Day 5, Sat Dec 5': '$127',
-        'Day 9, Wed Dec 9': '$47',
-        'Day 13, Sun Dec 13': '$7',
-      })
-      await expect(
-        page.getByText(`${FAMILY}: $37 on Tue Dec 15, 2026. Owed later, and not in the end figure.`, { exact: true }),
-      ).toBeVisible()
-      await expect(page.getByText(`${FAMILY} [AGREED IN FULL]`, { exact: true })).toBeVisible()
-    })
-
-    await guard.step(
-      'B3 open Ask about a card bill; skips held voluntary cost, pending computes on top of timing',
-      async () => {
-        await press(page, 'Back to start')
-        await arrived(page, 'What do you need today?', 'Start')
-        await openCardBillScreen(page)
-        await expect(
-          page
-            .getByRole('radiogroup', { name: 'What kind of bill is it?', exact: true })
-            .getByRole('radio', { name: CARD_BILL_LABEL, exact: true }),
-        ).toBeChecked()
-        await expect(amountOf(page, 'Minimum payment due')).toHaveValue('$40')
-        await keepCardBill(page)
-        await amountOf(page, 'Payment I will ask for').fill('15')
-        await chooseCardStatus(page, STATUS_PENDING)
-        await keepCardAnswers(page)
-        const effect = page.getByRole('region', { name: 'What this does to my money picture', exact: true })
-        await expect(effect).toContainText('With the original minimum')
-        await expect(effect).toContainText(`${MINUS}$3 short`)
-        await expect(effect).toContainText(`First short day: Day 14, Mon Dec 14, ${MINUS}$3 short`)
-        await expect(effect).toContainText('If the issuer confirms my proposed payment')
-        await expect(effect).toContainText('$22')
-        await expect(effect).toContainText(`First short day: ${NONE_INSIDE}`)
-        await expect(page.getByText(CARD_ZERO_LINE, { exact: true })).toHaveCount(0)
-      },
-    )
-
-    await guard.step('B4 confirm $15 for Day 9; both effects add up to $22 with no short day', async () => {
-      await confirmCardDay9(page)
-      await showPictureFromCardBill(page)
-      await expect(endRow(page)).toContainText('$22')
-      await expect(page.getByText(NO_SHORT_DAY, { exact: true })).toBeVisible()
-      await expectDays(page, {
-        'Day 5, Sat Dec 5': '$127',
-        'Day 9, Wed Dec 9': '$72',
-        'Day 12, Sat Dec 12': '$42',
-        'Day 14, Mon Dec 14': '$22',
-      })
-      await expect(
-        page.getByText(`${FAMILY}: $37 on Tue Dec 15, 2026. Owed later, and not in the end figure.`, { exact: true }),
-      ).toBeVisible()
-      await expect(page.getByText(ZERO_IN_EFFECT, { exact: true })).toHaveCount(0)
-      await expect(page.getByText(CARD_ZERO_LINE, { exact: true })).toHaveCount(0)
-      await expect(page.getByText(`${FAMILY} [AGREED IN FULL]`, { exact: true })).toBeVisible()
-      await expect(page.getByRole('region', { name: 'Ask to move or split a payment', exact: true })).not.toContainText(
-        CARD_BILL_LABEL,
-      )
-    })
-
-    await guard.step('B5 and B6 the week sheet with both requests in effect', async () => {
-      await openWeek(page)
-      expect(await sectionHeadings(page)).toEqual([
-        WEEK,
-        'Assets',
-        'Costs and calendar',
-        'First gap and payment limits',
-        'Requests',
-        'To continue on the website',
-        'Notes by hand',
-      ])
-      expect((await boxLabels(page)).filter((label) => label === REQUESTS_BOX)).toHaveLength(1)
-      const checkBoth = check('$22', NONE_INSIDE)
-      await expect(page.getByText(checkBoth, { exact: true })).toBeVisible()
-      const numbers = section(page, 'returnBlock').locator('tr[data-sheet-row] > td:first-child')
-      await expect(numbers).toHaveText(Array.from({ length: 13 }, (_, index) => String(index + 1)))
-      const rows = section(page, 'returnBlock').locator('tr[data-sheet-row]')
-      await expect(rows.nth(8)).toContainText('Essentials')
-      await expect(rows.nth(9)).toContainText(FAMILY)
-      await expect(rows.nth(10)).toContainText(CARD_BILL_LABEL)
-      await expect(rows.nth(11)).toContainText(`Request for line 10, ${FAMILY}`)
-      await expect(rows.nth(12)).toContainText(`Card bill request for line 11, ${CARD_BILL_LABEL}`)
-      await expect(rows.nth(12)).toContainText(CARD_CONFIRMED_RETURN)
-      await expect(page.locator('[data-sheet-footer]')).toHaveText(CARD_REQUEST_FOOTER)
-
-      // B6: timing block, closing line once BEFORE card bill blocks, then card bill blocks.
-      const requestsText = await flat(section(page, 'requests'))
-      const familyAt = requestsText.indexOf(FAMILY)
-      const closingAt = requestsText.indexOf(CLOSING)
-      const cardAt = requestsText.indexOf('Card bill request')
-      expect(familyAt).toBeGreaterThanOrEqual(0)
-      expect(closingAt).toBeGreaterThan(familyAt)
-      expect(cardAt).toBeGreaterThan(closingAt)
-      expect(requestsText.split(CLOSING)).toHaveLength(2)
-      for (const part of [
-        `${FAMILY} Original $60 on Day 5, Sat Dec 5 Proposed $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026 In effect ${EFFECT_FULL} Status [AGREED IN FULL]`,
-        'Status [CONFIRMED]',
-        `Bill ${CARD_BILL_LABEL}`,
-        'Minimum due $40',
-        'Due on Day 9, Wed Dec 9',
-        'Proposed payment $15',
-        'Confirmed payment $15',
-        'Confirmed from Day 9, Wed Dec 9',
-        'Confirmed through Day 9, Wed Dec 9',
-        "Confirmed on I don't know",
-        CARD_DEBT_OWED,
-        `With the confirmed payment End of plan, Day 14, Mon Dec 14 $22 First short day ${NONE_INSIDE}`,
-      ])
-        expect(requestsText).toContain(part)
-      expect(requestsText).not.toContain(ZERO_IN_EFFECT)
-      expect(requestsText).not.toContain(CARD_ZERO_LINE)
-      expect(requestsText.split(CARD_DEBT_OWED)).toHaveLength(2)
-
-      const pdf = await pdfOf(page, 'both-week-sheet.pdf')
-      if (pdf !== null) {
-        test.info().annotations.push({ type: 'sum-of-approved-caps', description: 'both-week-sheet.pdf: 6' })
-        recordPages(pdf, 'both-week-sheet.pdf')
-        expectPaper(pdf, { fictional: false, versions: 'Versions:hardship-requestv1' })
-      }
-      await expectSheetFigures(page, pdf, checkBoth)
-      await a11y.check('week-sheet/filled')
-    })
-
-    await guard.step(
-      'B7 both the household payment and the card bill are locked, Essentials stays unlocked',
-      async () => {
-        await backToPicture(page)
-        await press(page, 'Change my money and costs')
-        await arrived(page, ENTER, ENTER)
-        await expect(page.getByText(LOCKED, { exact: true })).toHaveCount(1)
-        await expect(page.getByText(CARD_LOCKED, { exact: true })).toHaveCount(1)
-        await expect(page.getByRole('button', { name: `Change ${FAMILY}`, exact: true })).toBeVisible()
-        await expect(page.getByRole('button', { name: `Open my request for ${FAMILY}`, exact: true })).toBeVisible()
-        await expect(page.getByRole('button', { name: `Remove ${FAMILY}`, exact: true })).toHaveCount(0)
-        await expect(page.getByRole('button', { name: `Change ${CARD_BILL_LABEL}`, exact: true })).toBeVisible()
-        await expect(
-          page.getByRole('button', { name: `Open Ask about my card bill for ${CARD_BILL_LABEL}`, exact: true }),
-        ).toBeVisible()
-        await expect(page.getByRole('button', { name: `Remove ${CARD_BILL_LABEL}`, exact: true })).toHaveCount(0)
-        await expect(page.getByRole('button', { name: 'Change Essentials', exact: true })).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Remove Essentials', exact: true })).toBeVisible()
-
-        const lockedFamily = await expectLockedControlsAbsent(page, FAMILY, `Open my request for ${FAMILY}`)
-        await lockedFamily.getByRole('button', { name: `Open my request for ${FAMILY}`, exact: true }).click()
-        await arrived(page, 'Prepare my request', 'Prepare my request')
-        await expect(page.getByText('Original: $60 due Day 5, Sat Dec 5.', { exact: false })).toBeVisible()
-        await page.goBack()
-        await arrived(page, ENTER, ENTER)
-
-        const lockedCard = await expectLockedControlsAbsent(
-          page,
-          CARD_BILL_LABEL,
-          `Open Ask about my card bill for ${CARD_BILL_LABEL}`,
-        )
-        await lockedCard
-          .getByRole('button', { name: `Open Ask about my card bill for ${CARD_BILL_LABEL}`, exact: true })
-          .click()
-        await arrived(page, CARD_BILL_TITLE, CARD_BILL_TITLE)
-        await expect(page.getByRole('radio', { name: STATUS_CONFIRMED, exact: true })).toBeChecked()
-        await page.goBack()
-        await arrived(page, ENTER, ENTER)
-        await a11y.check('enter/filled')
-      },
-    )
-  })
-})
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Page caps, rows K1 to K8, in Chromium only (PDFs skipped in WebKit). K1 (5), K2 (6) and K6 (5) assert approved caps.
-// K3 (sum 6), K4 (sum 8), K5 (sum 9), K7 (sum 6) and K8 (sum 10) measure combined sections with no cap asserted.
-// ---------------------------------------------------------------------------------------------------------------------
-
-/** The Dana example with the timing request agreed in full, left on the money picture. */
-async function loadDanaAgreed(page: Page): Promise<void> {
+/** John's 14-day example, left on the money picture. */
+async function loadJohn(page: Page): Promise<void> {
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await arrived(page, PICTURE, PICTURE)
-  await openRequest(page, FAMILY)
-  await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-  await chooseAnswer(page, 'They agreed to what I asked')
-  await saveWithoutPrinting(page)
-  await backToPicture(page)
-  await expect(endRow(page)).toContainText('$0')
+}
+
+/** Renee's example with her confirmed $15 card bill request, left on the money picture. */
+async function loadReneeConfirmed(page: Page): Promise<void> {
+  await openStart(page)
+  await press(page, 'Try a fictional example')
+  await press(page, "Load Renee's example")
+  await arrived(page, PICTURE, PICTURE)
+  await press(page, 'Back to start')
+  await openCardBillScreen(page)
+  await keepCardBill(page)
+  await amountOf(page, 'Payment I will ask for').fill('15')
+  await confirmCardDay9(page)
+  await showPictureFromCardBill(page)
 }
 
 /** From Start: the food route to the San Mateo County CalFresh card, where the outside links are. */
@@ -1244,16 +778,15 @@ async function tickBothRecords(page: Page): Promise<void> {
 test.describe('Page caps at 360 by 740', () => {
   test.use({ viewport: SIZES[0] })
 
-  test('K1 to K5 the Dana example with requests, records and guide boxes (PDF checks run in Chromium only, WebKit has no page.pdf)', async ({
+  test('K1 to K5 John 14-day example with records and guide boxes (PDF checks run in Chromium only, WebKit has no page.pdf)', async ({
     page,
     a11y,
     guard,
   }) => {
     test.setTimeout(180_000)
-    await guard.step('K1 the request box unticked, the default boxes', async () => {
-      await loadDanaAgreed(page)
+    await guard.step('K1 default boxes', async () => {
+      await loadJohn(page)
       await openWeek(page)
-      await tickBox(page, REQUESTS_BOX, false)
       await expect(page.locator('[data-sheet-strip]')).toHaveText(`${name} · My week sheet · FICTIONAL`)
       expect(await sectionHeadings(page)).not.toContain('Requests')
       const pdf = await pdfOf(page, 'cap-k1.pdf')
@@ -1262,23 +795,11 @@ test.describe('Page caps at 360 by 740', () => {
         expect(pdf.count).toBeLessThanOrEqual(5)
         expectPaper(pdf, { fictional: true, versions: null })
       }
-      await expectSheetFigures(page, pdf, CHECK_FULL)
+      await expectSheetFigures(page, pdf, CHECK_JOHN, { square: true })
       await a11y.check('week-sheet/fictional')
     })
 
-    await guard.step('K2 the request box ticked', async () => {
-      await tickBox(page, REQUESTS_BOX, true)
-      expect(await sectionHeadings(page)).toContain('Requests')
-      const pdf = await pdfOf(page, 'cap-k2.pdf')
-      if (pdf !== null) {
-        recordPages(pdf, 'cap-k2.pdf')
-        expect(pdf.count).toBeLessThanOrEqual(6)
-        expectPaper(pdf, { fictional: true, versions: null })
-      }
-      await expectSheetFigures(page, pdf, CHECK_FULL)
-    })
-
-    await guard.step('K4 K2 with both guide boxes ticked and no action summaries', async () => {
+    await guard.step('K4 with both guide boxes ticked and no action summaries', async () => {
       await tickBox(page, GUIDE_BALANCE_BOX, true)
       await tickBox(page, GUIDE_BANK_BOX, true)
       const pdf = await pdfOf(page, 'cap-k4.pdf')
@@ -1287,12 +808,12 @@ test.describe('Page caps at 360 by 740', () => {
         recordPages(pdf, 'cap-k4.pdf')
         expectPaper(pdf, { fictional: true, versions: 'Versions:card-guidev1' })
       }
-      await expectSheetFigures(page, pdf, CHECK_FULL)
+      await expectSheetFigures(page, pdf, CHECK_JOHN, { square: true })
       await tickBox(page, GUIDE_BALANCE_BOX, false)
       await tickBox(page, GUIDE_BANK_BOX, false)
     })
 
-    await guard.step('K3 K2 with the two records, action summaries and both records ticked', async () => {
+    await guard.step('K3 with the two records, action summaries and both records ticked', async () => {
       await backToPicture(page)
       await addTwoRecords(page)
       await openWeek(page)
@@ -1303,8 +824,7 @@ test.describe('Page caps at 360 by 740', () => {
         recordPages(pdf, 'cap-k3.pdf')
         expectPaper(pdf, { fictional: true, versions: 'Versions:californiav2' })
       }
-      await expectSheetFigures(page, pdf, CHECK_FULL)
-      // P6: compare printed sheet and copy view Source versions rows.
+      await expectSheetFigures(page, pdf, CHECK_JOHN, { square: true })
       const printedRow = (await flat(section(page, 'returnBlock'))).match(/Source versions (.*?) Check/)?.[1] ?? ''
       await press(page, 'Copy by hand instead')
       await arrived(page, 'Copy by hand', 'Copy by hand')
@@ -1318,7 +838,7 @@ test.describe('Page caps at 360 by 740', () => {
       await a11y.check('week-sheet/filled')
     })
 
-    await guard.step('K5 K2 with action summaries, both records and both guide boxes ticked', async () => {
+    await guard.step('K5 with action summaries, both records and both guide boxes ticked', async () => {
       await tickBox(page, GUIDE_BALANCE_BOX, true)
       await tickBox(page, GUIDE_BANK_BOX, true)
       const pdf = await pdfOf(page, 'cap-k5.pdf')
@@ -1327,7 +847,7 @@ test.describe('Page caps at 360 by 740', () => {
         recordPages(pdf, 'cap-k5.pdf')
         expectPaper(pdf, { fictional: true, versions: 'Versions:card-guidev1,californiav2' })
       }
-      await expectSheetFigures(page, pdf, CHECK_FULL)
+      await expectSheetFigures(page, pdf, CHECK_JOHN, { square: true })
     })
   })
 
@@ -1363,23 +883,18 @@ test.describe('Page caps at 360 by 740', () => {
     })
   })
 
-  test('K7 and K8 the Both person with both requests, then with records and both guide boxes ticked (PDF checks run in Chromium only, WebKit has no page.pdf)', async ({
+  test('K7 and K8 Renee with confirmed card bill request, then with records and both guide boxes ticked (PDF checks run in Chromium only, WebKit has no page.pdf)', async ({
     page,
     a11y,
     guard,
   }) => {
     test.setTimeout(180_000)
-    const checkBoth = check('$22', NONE_INSIDE)
-    await guard.step('K7 Both person with both requests confirmed/agreed', async () => {
+    const checkConfirmed = check(`${MINUS}$5 short`, `Day 14, Mon Dec 14, ${MINUS}$5 short`)
+    await guard.step('K7 Renee with confirmed card bill request', async () => {
       await openStart(page)
-      await reviewTyped(page, typeBoth, entryCounter())
+      await reviewTyped(page, typeRenee, entryCounter())
       await press(page, 'Review my money picture')
       await arrived(page, PICTURE, PICTURE)
-      await openRequest(page, FAMILY)
-      await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-      await chooseAnswer(page, 'They agreed to what I asked')
-      await saveWithoutPrinting(page)
-      await backToPicture(page)
       await press(page, 'Back to start')
       await openCardBillScreen(page)
       await keepCardBill(page)
@@ -1393,7 +908,7 @@ test.describe('Page caps at 360 by 740', () => {
         recordPages(pdf, 'cap-k7.pdf')
         expectPaper(pdf, { fictional: false, versions: 'Versions:hardship-requestv1' })
       }
-      await expectSheetFigures(page, pdf, checkBoth)
+      await expectSheetFigures(page, pdf, checkConfirmed)
     })
 
     await guard.step('K8 K7 with two records, action summaries and both guide boxes ticked', async () => {
@@ -1409,110 +924,27 @@ test.describe('Page caps at 360 by 740', () => {
         recordPages(pdf, 'cap-k8.pdf')
         expectPaper(pdf, { fictional: false, versions: 'Versions:hardship-requestv1,card-guidev1,californiav2' })
       }
-      await expectSheetFigures(page, pdf, checkBoth)
+      await expectSheetFigures(page, pdf, checkConfirmed)
       await a11y.check('week-sheet/filled')
     })
   })
 })
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Combined states in the browser, rows N1 to N9, at 360.
+// Combined states in the browser, rows N3 to N9, at 360.
 // ---------------------------------------------------------------------------------------------------------------------
 
 test.describe('Combined states at 360 by 740', () => {
   test.use({ viewport: SIZES[0] })
 
-  test('N1 and N2 held costId across Back and Forward: request screen falls back to Start for non-voluntary cost, card bill keeps its bill', async ({
-    page,
-    a11y,
-    guard,
-  }) => {
-    test.setTimeout(180_000)
-    a11y.notApplicable('N1 and N2 repeat screens checked in the Both and Renee legs')
-    await guard.step(
-      'N1 setup Both with both requests saved, navigate to card bill, then Back three times',
-      async () => {
-        await openStart(page)
-        await reviewTyped(page, typeBoth, entryCounter())
-        await press(page, 'Review my money picture')
-        await arrived(page, PICTURE, PICTURE)
-        await openRequest(page, FAMILY)
-        await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-        await chooseAnswer(page, 'They agreed to what I asked')
-        await saveWithoutPrinting(page)
-        await backToPicture(page)
-        await press(page, 'Back to start')
-        await openCardBillScreen(page)
-        await keepCardBill(page)
-        await amountOf(page, 'Payment I will ask for').fill('15')
-        await confirmCardDay9(page)
-        await showPictureFromCardBill(page)
-
-        // History from here: picture -> request -> picture -> entry -> card bill.
-        await openRequest(page, FAMILY)
-        await backToPicture(page)
-        await press(page, 'Change my money and costs')
-        await arrived(page, ENTER, ENTER)
-        await press(page, `Open Ask about my card bill for ${CARD_BILL_LABEL}`)
-        await arrived(page, CARD_BILL_TITLE, CARD_BILL_TITLE)
-
-        await page.goBack()
-        await arrived(page, ENTER, ENTER)
-        await page.goBack()
-        await arrived(page, PICTURE, PICTURE)
-        // Third Back would open request, but held costId is Credit card minimum -> Start opens with session kept.
-        await page.goBack()
-        await arrived(page, 'What do you need today?', 'Start')
-        await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toBeVisible()
-        // Forward then Back never shows request for the wrong cost.
-        await page.goForward()
-        await arrived(page, PICTURE, PICTURE)
-        await page.goBack()
-        await arrived(page, 'What do you need today?', 'Start')
-      },
-    )
-
-    await guard.step(
-      'N2 held costId is Family contribution, Back to card bill still shows Credit card minimum request',
-      async () => {
-        await press(page, 'Back to my money picture')
-        await arrived(page, PICTURE, PICTURE)
-        await press(page, 'Change my money and costs')
-        await arrived(page, ENTER, ENTER)
-        await press(page, `Open Ask about my card bill for ${CARD_BILL_LABEL}`)
-        await arrived(page, CARD_BILL_TITLE, CARD_BILL_TITLE)
-        await press(page, 'Back to start')
-        await arrived(page, 'What do you need today?', 'Start')
-        await press(page, 'Back to my money picture')
-        await arrived(page, PICTURE, PICTURE)
-        await openRequest(page, FAMILY)
-
-        // History: entry -> card bill -> start -> picture -> request. Three Backs land on card bill.
-        await page.goBack()
-        await arrived(page, PICTURE, PICTURE)
-        await page.goBack()
-        await arrived(page, 'What do you need today?', 'Start')
-        await page.goBack()
-        await arrived(page, CARD_BILL_TITLE, CARD_BILL_TITLE)
-        await expect(page.getByText(CARD_BILL_LABEL, { exact: true })).toBeVisible()
-        await expect(page.getByRole('radio', { name: STATUS_CONFIRMED, exact: true })).toBeChecked()
-        await expect(page.locator('main')).not.toContainText(FAMILY)
-      },
-    )
-  })
-
-  test('N3 and N4 Clear my work, pagehide and restoring pageshow empty request wording, card bill wording and guide question', async ({
+  test('N3 and N4 Clear my work, pagehide and restoring pageshow empty card bill wording and guide question', async ({
     page,
     a11y,
     guard,
   }) => {
     test.setTimeout(180_000)
 
-    const typeThreeDrafts = async (): Promise<void> => {
-      await openRequest(page, FAMILY)
-      await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-      await wording(page).fill('Words typed by the test')
-      await backToPicture(page)
+    const typeTwoDrafts = async (): Promise<void> => {
       await press(page, 'Back to start')
       await openCardBillScreen(page)
       await page
@@ -1537,18 +969,10 @@ test.describe('Combined states at 360 by 740', () => {
       await page.getByLabel('My question for my card company', { exact: true }).fill('Question typed by the test')
     }
 
-    const expectAllThreeReset = async (): Promise<void> => {
+    const expectBothReset = async (): Promise<void> => {
       await press(page, 'Try a fictional example')
-      await press(page, "Load Dana's example")
+      await press(page, "Load John's example")
       await arrived(page, PICTURE, PICTURE)
-      await openRequest(page, FAMILY)
-      await expect(
-        page.getByRole('radiogroup', { name: 'Who I am asking', exact: true }).getByRole('radio', { checked: true }),
-      ).toHaveCount(0)
-      await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-      await expect(wording(page)).toHaveValue(SUGGESTED)
-      await expect(page.getByText('Words typed by the test')).toHaveCount(0)
-      await backToPicture(page)
       await press(page, 'Back to start')
       await openCardBillScreen(page)
       await expect(
@@ -1585,28 +1009,19 @@ test.describe('Combined states at 360 by 740', () => {
       )
     }
 
-    await guard.step('N3 typed wording across request, card bill and guide is gone after Clear my work', async () => {
-      await openStart(page)
-      await press(page, 'Try a fictional example')
-      await press(page, "Load Dana's example")
-      await arrived(page, PICTURE, PICTURE)
-      await typeThreeDrafts()
+    await guard.step('N3 typed wording across card bill and guide is gone after Clear my work', async () => {
+      await loadJohn(page)
+      await typeTwoDrafts()
       await page.locator('footer').getByRole('button', { name: 'Clear my work' }).click()
       await expect(heading(page, 'Clear my work')).toBeFocused()
       await expect(page.getByRole('button', { name: 'Clear my work now', exact: true })).toBeVisible()
       await a11y.check('clear/filled')
       await press(page, 'Clear my work now')
       await press(page, 'Back to start')
-      await expectAllThreeReset()
+      await expectBothReset()
     })
 
-    await guard.step('N4 a pagehide and a restoring pageshow empty the session and all three holders', async () => {
-      await press(page, 'Back to start')
-      await press(page, 'Back to my money picture')
-      await arrived(page, PICTURE, PICTURE)
-      await openRequest(page, FAMILY)
-      await wording(page).fill('Words typed by the test')
-      await backToPicture(page)
+    await guard.step('N4 a pagehide and a restoring pageshow empty the session and both holders', async () => {
       await press(page, 'Back to start')
       await openCardBillScreen(page)
       await page.getByLabel('What I will say or write', { exact: true }).fill('Card words typed by the test')
@@ -1619,7 +1034,7 @@ test.describe('Combined states at 360 by 740', () => {
       })
       await expect(heading(page, 'What do you need today?')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toHaveCount(0)
-      await expectAllThreeReset()
+      await expectBothReset()
     })
   })
 
@@ -1688,13 +1103,13 @@ test.describe('Combined states at 360 by 740', () => {
     })
   })
 
-  test('N6 a print that does nothing, or throws, keeps the session on the request sheet and on the week sheet', async ({
+  test('N6 a print that does nothing, or throws, keeps the session on the card bill request sheet and on the week sheet', async ({
     page,
     a11y,
     guard,
   }) => {
     test.setTimeout(180_000)
-    await loadDanaAgreed(page)
+    await loadReneeConfirmed(page)
     const nothingSaid = async (): Promise<void> => {
       const text = (await flat(page.locator('main'))).replace(AFTER_PRINT_REQUEST, '').replace(AFTER_PRINT_WEEK, '')
       expect(text).not.toMatch(/\b(was|been|were) (printed|sent|filed)\b/i)
@@ -1704,10 +1119,11 @@ test.describe('Combined states at 360 by 740', () => {
       ['does nothing', false],
       ['throws', true],
     ] as const) {
-      await guard.step(`N6 the request sheet, print ${label}`, async () => {
-        await openRequest(page, FAMILY)
-        await press(page, 'Print my request')
-        await arrived(page, 'My request', SHEET_PREVIEW)
+      await guard.step(`N6 the card bill request sheet, print ${label}`, async () => {
+        await press(page, 'Back to start')
+        await openCardBillScreen(page)
+        await press(page, 'Print questions and terms')
+        await arrived(page, 'My card bill request', SHEET_PREVIEW)
         await page.evaluate((fails) => {
           window.print = () => {
             if (fails) throw new Error('planted by test')
@@ -1717,9 +1133,9 @@ test.describe('Combined states at 360 by 740', () => {
         await expect(page.getByText(AFTER_PRINT_REQUEST, { exact: true })).toBeVisible()
         await nothingSaid()
         await page.goBack()
-        await expect(heading(page, 'Prepare my request')).toBeVisible()
-        await backToPicture(page)
-        await expectPicture(page, DANA_FULL)
+        await expect(heading(page, CARD_BILL_TITLE)).toBeVisible()
+        await showPictureFromCardBill(page)
+        await expect(endRow(page)).toContainText(`${MINUS}$5 short`)
       })
       await guard.step(`N6 the week sheet, print ${label}`, async () => {
         await openWeek(page)
@@ -1734,11 +1150,11 @@ test.describe('Combined states at 360 by 740', () => {
         await press(page, 'Copy by hand instead')
         await arrived(page, 'Copy by hand', 'Copy by hand')
         const copy = await flat(page.locator('main'))
-        expect(copy).toContain(`13. Request for line 12, ${FAMILY}: ${LINE_13_FULL}`)
+        expect(copy).toContain(`11. Card bill request for line 10, ${CARD_BILL_LABEL}: ${CARD_CONFIRMED_RETURN}`)
         await press(page, 'Back to the sheet')
         await press(page, 'Back to my money picture')
         await arrived(page, PICTURE, PICTURE)
-        await expect(endRow(page)).toContainText('$0')
+        await expect(endRow(page)).toContainText(`${MINUS}$5 short`)
         await press(page, 'Change my money and costs')
         await arrived(page, ENTER, ENTER)
         await expect(page.getByText(FIXED, { exact: true })).toBeVisible()
@@ -1746,29 +1162,30 @@ test.describe('Combined states at 360 by 740', () => {
         await arrived(page, PICTURE, PICTURE)
       })
     }
-    a11y.notApplicable('N6 repeats screens that D6, D14 and the Dana leg check')
+    a11y.notApplicable('N6 repeats screens that D14 and the Renee leg check')
   })
 })
 
 test.describe('Combined states, the error screen, the held choice and a partial figure at 360 by 740', () => {
   test.use({ viewport: SIZES[0] })
 
-  test('N7 the error screen shows the return values with the request line and the Check line', async ({
+  test('N7 the error screen shows the return values with the card bill request line and the Check line', async ({
     page,
     a11y,
     guard,
   }) => {
     test.setTimeout(180_000)
-    await guard.step('N7 Dana with the request agreed in full, and a clock that throws', async () => {
+    await guard.step('N7 Renee with confirmed card bill request, and a clock that throws', async () => {
       await openStart(page)
-      await reviewTyped(page, typeDana, entryCounter())
+      await reviewTyped(page, typeRenee, entryCounter())
       await press(page, 'Review my money picture')
       await arrived(page, PICTURE, PICTURE)
-      await openRequest(page, FAMILY)
-      await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-      await chooseAnswer(page, 'They agreed to what I asked')
-      await saveWithoutPrinting(page)
-      await backToPicture(page)
+      await press(page, 'Back to start')
+      await openCardBillScreen(page)
+      await keepCardBill(page)
+      await amountOf(page, 'Payment I will ask for').fill('15')
+      await confirmCardDay9(page)
+      await showPictureFromCardBill(page)
       await page.evaluate(() => {
         const dates: object = Object.getPrototypeOf(new Date())
         Reflect.set(window, 'savedGetter', Object.getOwnPropertyDescriptor(dates, 'getFullYear'))
@@ -1783,8 +1200,8 @@ test.describe('Combined states, the error screen, the held choice and a partial 
       await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
       await expect(page.getByRole('heading', { level: 2, name: 'My return values' })).toBeVisible()
       const rows = ((await page.locator('main pre').textContent()) ?? '').split('\n')
-      expect(rows).toContain(`13. Request for line 12, ${FAMILY}: ${LINE_13_FULL}`)
-      expect(rows).toContain(`Check: ${CHECK_FULL}`)
+      expect(rows).toContain(`11. Card bill request for line 10, ${CARD_BILL_LABEL}: ${CARD_CONFIRMED_RETURN}`)
+      expect(rows).toContain(`Check: ${check(`${MINUS}$5 short`, `Day 14, Mon Dec 14, ${MINUS}$5 short`)}`)
       expect(rows.filter((row) => /^\d+\. (California|Card balance)/.test(row))).toEqual([])
       const returnBox = await page.locator('main pre').boundingBox()
       const back = await page.getByRole('button', { name: 'Go back to Start' }).boundingBox()
@@ -1797,54 +1214,57 @@ test.describe('Combined states, the error screen, the held choice and a partial 
       })
       await press(page, 'Go back to Start')
       await press(page, 'Back to my money picture')
-      await expectPicture(page, { ...DANA_FULL, zeroInEffect: true })
+      await expect(endRow(page)).toContainText(`${MINUS}$5 short`)
     })
   })
 
-  test('N8 a request made after an earlier preview shows its box unticked, and ticking it adds the section', async ({
+  test('N8 a card bill request made after an earlier preview shows its box unticked, and ticking it adds the section', async ({
     page,
     a11y,
     guard,
   }) => {
     test.setTimeout(180_000)
-    await guard.step('N8 preview with no request, then agree one', async () => {
+    await guard.step('N8 preview with no request, then confirm card bill request', async () => {
       await openStart(page)
       await press(page, 'Try a fictional example')
-      await press(page, "Load Dana's example")
+      await press(page, "Load Renee's example")
       await arrived(page, PICTURE, PICTURE)
       await openWeek(page)
       expect(await boxLabels(page)).not.toContain(REQUESTS_BOX)
       await backToPicture(page)
-      await openRequest(page, FAMILY)
-      await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-      await chooseAnswer(page, 'They agreed to what I asked')
-      await saveWithoutPrinting(page)
-      await backToPicture(page)
+      await press(page, 'Back to start')
+      await openCardBillScreen(page)
+      await keepCardBill(page)
+      await amountOf(page, 'Payment I will ask for').fill('15')
+      await confirmCardDay9(page)
+      await showPictureFromCardBill(page)
       await openWeek(page)
       const box = page
         .getByRole('group', { name: 'What prints on my sheet' })
         .getByRole('checkbox', { name: REQUESTS_BOX, exact: true })
       await expect(box).not.toBeChecked()
       expect(await sectionHeadings(page)).not.toContain('Requests')
-      await expect(page.getByText(CHECK_FULL, { exact: true })).toBeVisible()
+      await expect(
+        page.getByText(check(`${MINUS}$5 short`, `Day 14, Mon Dec 14, ${MINUS}$5 short`), { exact: true }),
+      ).toBeVisible()
       await box.check()
       expect(await sectionHeadings(page)).toContain('Requests')
       await a11y.check('week-sheet/fictional')
     })
   })
 
-  test('N9 a cost with no amount keeps its missing line beside every figure, with a request in the way', async ({
+  test('N9 a cost with no amount keeps its missing line beside every figure, with a card bill request in the way', async ({
     page,
     a11y,
     guard,
   }) => {
     test.setTimeout(180_000)
     const MISSING = 'does not include: Phone, amount not known'
-    await guard.step('N9 type Dana and a Phone with no amount, then ask', async () => {
+    await guard.step('N9 type Renee and a Phone with no amount, then ask about her card bill', async () => {
       await openStart(page)
       const counter = entryCounter()
       await openEnter(page)
-      await typeDana(page, counter)
+      await typeRenee(page, counter)
       await addCost(page, counter, {
         label: 'Phone',
         amount: 'unknown',
@@ -1853,42 +1273,29 @@ test.describe('Combined states, the error screen, the held choice and a partial 
       })
       await press(page, 'Review my money picture')
       await arrived(page, PICTURE, PICTURE)
-      await expect(endRow(page)).toContainText(`${MINUS}$37 short`)
+      await expect(endRow(page)).toContainText(`${MINUS}$30 short`)
       await expect(endRow(page)).toContainText(MISSING)
       await a11y.check('picture/partial')
-      await openRequest(page, FAMILY)
-      await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-      await chooseAnswer(page, 'I asked and have no answer yet')
-      await expect(
-        page.getByText(
-          `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short (${MISSING}). First short day: Day 11, Fri Dec 11, ${MINUS}$7 short (${MISSING}).`,
-          { exact: true },
-        ),
-      ).toBeVisible()
-      await expect(
-        page.getByText(`End of plan, Day 14, Mon Dec 14: $0 (${MISSING}). First short day: ${NOT_SHORT_YET}.`, {
-          exact: true,
-        }),
-      ).toBeVisible()
-      await expect(page.getByText(ZERO_IF_AGREED, { exact: true })).toBeVisible()
-      await saveWithoutPrinting(page)
-      await backToPicture(page)
+      await press(page, 'Back to start')
+      await openCardBillScreen(page)
+      await keepCardBill(page)
+      await amountOf(page, 'Payment I will ask for').fill('15')
+      await chooseCardStatus(page, STATUS_PENDING)
+      await keepCardAnswers(page)
+      await showPictureFromCardBill(page)
       await openWeek(page)
       await a11y.check('week-sheet/partial')
       const gap = await flat(section(page, 'firstGap'))
-      // The end figure's cell carries its missing line right after the figure (the next label is Gap through).
-      expect(gap).toContain(`End of plan, Day 14, Mon Dec 14 ${MINUS}$37 short ${MISSING} Gap through`)
+      expect(gap).toContain(`End of plan, Day 14, Mon Dec 14 ${MINUS}$30 short ${MISSING} Gap through`)
       const requests = await flat(section(page, 'requests'))
       expect(requests).toContain(
-        `If nothing changes End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short (${MISSING}). First short day: Day 11, Fri Dec 11, ${MINUS}$7 short (${MISSING}).`,
+        `With the original minimum End of plan, Day 14, Mon Dec 14 ${MINUS}$30 short ${MISSING}`,
       )
       expect(requests).toContain(
-        `If this is agreed in full End of plan, Day 14, Mon Dec 14: $0 (${MISSING}). First short day: ${NOT_SHORT_YET}.`,
+        `If the issuer confirms my proposed payment End of plan, Day 14, Mon Dec 14 ${MINUS}$5 short ${MISSING}`,
       )
-      expect(requests).toContain(ZERO_IF_AGREED)
-      // The Check row of the return block reads the first of the two sentences.
       expect(await previewText(page)).toContain(
-        `Check\nEnd of plan, Day 14, Mon Dec 14: ${MINUS}$37 short (${MISSING}). First short day: Day 11, Fri Dec 11, ${MINUS}$7 short (${MISSING}).`,
+        `Check\nEnd of plan, Day 14, Mon Dec 14: ${MINUS}$30 short (${MISSING}). First short day: Day 12, Sat Dec 12, ${MINUS}$10 short (${MISSING}).`,
       )
     })
   })

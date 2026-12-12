@@ -1,7 +1,6 @@
 // src/ui/screens/continue/continue-words.ts
 // Every fixed string of the Continue my work screen. Strings and small functions only, so a test can read them all.
 // No string carries a typed value. A string the Enter and Record screens already own is read from there.
-import { describeInstallments, type Installment, type PlanWindow } from '../../../packages/domain'
 import { BANK_HEADING, BANK_LINE } from '../enter/entry-form'
 
 export const continueWords = {
@@ -33,8 +32,6 @@ export const continueWords = {
     'If a cost line on my sheet says "Still owed", add it here. The day it was due and the day it counts on are two separate boxes.',
   requestsIntro: 'If my sheet shows a request, add one block for it here.',
   actionsIntro: 'If my sheet lists an action summary, add one for each. A note is never typed here.',
-  noTimingCost:
-    'No cost line can have this request yet. It needs a cost of kind Household payment I choose to make, on one day, with an amount.',
   noHardshipCost:
     "No cost line can have this request yet. It needs a cost of kind Credit card minimum, from the card's issuer, on one day.",
   noOwedCost: 'No cost line can be still owed yet. It needs a cost on one day.',
@@ -61,8 +58,6 @@ export const continueWords = {
   removeWithdrawal: 'Remove this withdrawal',
   addOwed: 'Add a still owed day',
   removeOwed: 'Remove this still owed day',
-  addTiming: 'Add a request to move a payment',
-  removeTiming: 'Remove this request',
   addHardship: 'Add a card bill request',
   removeHardship: 'Remove this request',
   addExtra: 'Add a fee or catch-up amount',
@@ -71,7 +66,6 @@ export const continueWords = {
   removeAction: 'Remove this action summary',
   withdrawalLegend: 'Withdrawal',
   owedLegend: 'Still owed day',
-  timingLegend: 'Request to move a payment',
   hardshipLegend: 'Card bill request',
   extraLegend: 'Fee or catch-up amount',
   actionLegend: 'Action summary',
@@ -92,18 +86,7 @@ export const continueWords = {
   owedOn: 'Counts on',
   owedOtherOption: 'A date after the plan ends',
   owedOtherField: 'Date it counts on',
-  timingCost: 'Which cost line is it for?',
-  timingStatus: 'Status on my sheet',
-  timingShape: 'How was it proposed?',
-  timingShapeSplit: 'Part on the original day, the rest later',
-  timingShapeMove: 'All on a later day',
-  timingFirst: 'Amount paid on the original day',
-  timingLater: 'Later day',
-  timingLaterOption: 'A date after the plan ends',
-  timingLaterField: 'Date of the later payment',
-  agreedShape: 'How was part of it agreed?',
-  agreedFirst: 'Agreed amount paid on the original day',
-  agreedLater: 'Agreed later day',
+  requestStatus: 'Status on my sheet',
   hardshipCost: 'Which cost line is the card bill?',
   hardshipProposed: 'Proposed payment',
   hardshipPayment: 'Confirmed payment',
@@ -126,12 +109,6 @@ export const continueWords = {
   generic: 'This could not be rebuilt. Check this part and try again.',
   repeated: (names: readonly string[]): string =>
     `My sheet has more than one line named ${names.join(', ')}. A name repeated in a "does not include" line can be one cost that my sheet split at a day it was paid.`,
-  rest: (amount: string): string => `The rest, ${amount}, is paid on the later day.`,
-  agreedRest: (amount: string): string => `The rest, ${amount}, is paid on the agreed later day.`,
-  paidLegend: (installment: Installment, plan: PlanWindow): string =>
-    `Paid or not: ${describeInstallments([installment], plan)}`,
   questionLegend: (label: string, amount: string, day: string): string => `${label}, ${amount}, due ${day}`,
   lineName: (n: number, name: string): string => `Line ${n}: ${name}`,
-  noRequestNote: (n: number, name: string): string =>
-    `Line ${n}, ${name}: My sheet may have a line that starts "Request for line ${n}". I have not added it. Choose Change my values and add it, so the part my sheet moves to a later day is counted.`,
 }

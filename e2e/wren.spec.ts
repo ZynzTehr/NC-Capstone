@@ -1297,13 +1297,6 @@ test.describe('every screen and the targets', () => {
       },
     },
     {
-      screen: 'request',
-      reach: async (page) => {
-        await z4(page)
-        await press(page, 'Prepare a request for Family contribution')
-      },
-    },
-    {
       screen: 'record',
       reach: async (page) => {
         await z0(page)

@@ -4,7 +4,7 @@ import {
   danaAgreed37Session,
   danaAsked37Session,
   danaDay7EndSession,
-  danaExampleSession,
+  prdDanaSession,
   danaMovedAllSession,
   danaPartAgreed20Session,
   danaPreWithdrawalCardFoodSession,
@@ -161,7 +161,7 @@ const day7 = (bus: boolean, cash: number): Session => {
     { type: 'markPaid', costId: 'c3', on: START },
   ]
   if (bus) marks.push({ type: 'markPaid', costId: 'c2', on: '2026-12-07' })
-  return run(danaExampleSession, ...marks, {
+  return run(prdDanaSession, ...marks, {
     type: 'replaceSnapshot',
     asOf: '2026-12-07',
     snapshot: snap(known(cash), known(3800)),
@@ -193,7 +193,7 @@ const costLine = (n: number, label: string): ReturnValues['costs'][number] => ({
 
 describe('return values', () => {
   it('R1 Dana as printed', () => {
-    const v = toReturnValues(danaExampleSession)
+    const v = toReturnValues(prdDanaSession)
     expect(v).toMatchObject({
       planStart: START,
       planLength: 14,
@@ -222,7 +222,7 @@ describe('return values', () => {
   })
 
   it('R2 Dana round trip', () => {
-    const r = forecastOf(expectRoundTrip(danaExampleSession))
+    const r = forecastOf(expectRoundTrip(prdDanaSession))
     expect(day(r, 7).combined).toEqual({ kind: 'complete', cents: 3300 })
     expect(day(r, 14).combined).toEqual({ kind: 'complete', cents: -3700 })
     expect(r.firstShortDay).toEqual({ day: 11, date: '2026-12-11', cents: -700 })
@@ -267,12 +267,7 @@ describe('return values', () => {
   })
 
   it('R7 every fixture session rebuilds locked, with ordered ids', () => {
-    for (const s of [
-      danaExampleSession,
-      reneeExampleSession,
-      danaPreWithdrawalSession,
-      danaPreWithdrawalCardFoodSession,
-    ]) {
+    for (const s of [prdDanaSession, reneeExampleSession, danaPreWithdrawalSession, danaPreWithdrawalCardFoodSession]) {
       const again = rebuilt(s)
       expect(again.dayOneLocked).toBe(true)
       expect(again.fictional).toBeNull()
@@ -595,7 +590,7 @@ describe('return values', () => {
   })
 
   it('V3 a 21 day plan round trips with its end date', () => {
-    const longer = run(danaExampleSession, { type: 'setPlan', start: START, lengthDays: 21 })
+    const longer = run(prdDanaSession, { type: 'setPlan', start: START, lengthDays: 21 })
     const again = expectRoundTrip(longer)
     expect(toReturnValues(again)?.planLength).toBe(21)
     expect(forecastOf(again).window.end).toBe('2026-12-21')
@@ -614,7 +609,7 @@ describe('return values', () => {
       'planStart',
       'withdrawals',
     ]
-    for (const s of [danaExampleSession, reneeExampleSession]) {
+    for (const s of [prdDanaSession, reneeExampleSession]) {
       expect(Object.keys(requireValues(s)).toSorted()).toEqual(keys)
     }
   })
@@ -645,7 +640,7 @@ const day7Mid = (): Session =>
 const normalizeInput = (input: ForecastInput, result: ForecastResult): unknown =>
   normalize(
     {
-      ...danaExampleSession,
+      ...prdDanaSession,
       snapshot: { ...input.snapshot, time: null },
       costs: input.costs,
       withdrawals: input.withdrawals,
@@ -780,12 +775,7 @@ describe('requests on paper (rows T)', () => {
   })
 
   it('T7 a session with no request has no timingRequests key', () => {
-    for (const s of [
-      danaExampleSession,
-      reneeExampleSession,
-      danaPreWithdrawalSession,
-      danaPreWithdrawalCardFoodSession,
-    ]) {
+    for (const s of [prdDanaSession, reneeExampleSession, danaPreWithdrawalSession, danaPreWithdrawalCardFoodSession]) {
       expect('timingRequests' in requireValues(s)).toBe(false)
     }
   })
@@ -858,7 +848,7 @@ describe('requests on paper (rows T)', () => {
 
 describe('returnLineNumbers', () => {
   it('LN1 Dana with no request', () => {
-    const values = toReturnValues(danaExampleSession)
+    const values = toReturnValues(prdDanaSession)
     if (values === null) throw new Error('no values')
     const { timing, next } = returnLineNumbers(values)
     expect(timing).toEqual([])
@@ -876,7 +866,7 @@ describe('returnLineNumbers', () => {
   })
 
   it('LN3 an absent and an empty timingRequests give the same numbers', () => {
-    const values = toReturnValues(danaExampleSession)
+    const values = toReturnValues(prdDanaSession)
     if (values === null) throw new Error('no values')
     const absent = returnLineNumbers({ costs: values.costs })
     const empty = returnLineNumbers({ costs: values.costs, timingRequests: [] })
@@ -925,7 +915,7 @@ describe('rows X1 to X8 of ticket 22: action records in the return values', () =
     note: null,
   })
   const withBoth = (): Session =>
-    run(danaExampleSession, { type: 'addAction', action: help() }, { type: 'addAction', action: card() })
+    run(prdDanaSession, { type: 'addAction', action: help() }, { type: 'addAction', action: card() })
   const TEN_KEYS = [
     'card',
     'cardAccess',
@@ -984,7 +974,7 @@ describe('rows X1 to X8 of ticket 22: action records in the return values', () =
   })
 
   it('X5 a note never reaches the values and is not rebuilt', () => {
-    const session = run(danaExampleSession, {
+    const session = run(prdDanaSession, {
       type: 'addAction',
       action: help({ note: 'Ask about the paper form' }),
     })
@@ -997,7 +987,7 @@ describe('rows X1 to X8 of ticket 22: action records in the return values', () =
   })
 
   it('X6 an entry with no route is rejected on its own line', () => {
-    const values = toReturnValues(run(danaExampleSession, { type: 'addAction', action: help() }), {
+    const values = toReturnValues(run(prdDanaSession, { type: 'addAction', action: help() }), {
       actionIds: ['a5'],
     })
     if (values === null || values.actionSummaries === undefined) throw new Error('no values')
@@ -1056,7 +1046,7 @@ describe('still owed on paper (rows PV of ticket 26)', () => {
   const AC3: PastAnswerInput = { costId: 'c3', date: '2026-12-01', answer: { kind: 'paid' } }
   const AC4: PastAnswerInput = { costId: 'c4', date: '2026-12-05', answer: { kind: 'stillOwed', on: null } }
   const ENTRY: StillOwed = { date: '2026-12-05', on: '2026-12-07' }
-  const pv2 = (): Session => run(danaExampleSession, UPD7([AC3, AC4]))
+  const pv2 = (): Session => run(prdDanaSession, UPD7([AC3, AC4]))
   const pv4 = (): Session =>
     run(
       danaAgreed37Session,
@@ -1073,7 +1063,7 @@ describe('still owed on paper (rows PV of ticket 26)', () => {
   it('PV1 no cost line has a stillOwed key when nothing is still owed', () => {
     for (const session of [
       danaDay7EndSession,
-      danaExampleSession,
+      prdDanaSession,
       danaAgreed37Session,
       danaAsked37Session,
       danaMovedAllSession,
@@ -1264,10 +1254,10 @@ function deepFreeze<T>(value: T): T {
 describe('the recording twin (rows M of ticket 27)', () => {
   const Q3_AC3: PastAnswerInput = { costId: 'c3', date: '2026-12-01', answer: { kind: 'paid' } }
   const Q3_AC4: PastAnswerInput = { costId: 'c4', date: '2026-12-05', answer: { kind: 'stillOwed', on: null } }
-  const stillOwedSession = (): Session => run(danaExampleSession, UPD7([Q3_AC3, Q3_AC4]))
+  const stillOwedSession = (): Session => run(prdDanaSession, UPD7([Q3_AC3, Q3_AC4]))
   const fixtures: Session[] = [
     danaDay7EndSession,
-    danaExampleSession,
+    prdDanaSession,
     danaAgreed37Session,
     danaAsked37Session,
     danaMovedAllSession,
@@ -1384,12 +1374,12 @@ describe('bank accounts on paper (ticket 46)', () => {
   })
 
   it('KP2 a session with no bank has no bank key and the same line numbers', () => {
-    for (const session of [danaExampleSession, reneeExampleSession, baseB]) {
+    for (const session of [prdDanaSession, reneeExampleSession, baseB]) {
       const values = valuesOf(session)
       expect('bank' in values).toBe(false)
       expect(JSON.parse(JSON.stringify(values))).toEqual(values)
     }
-    const dana = valuesOf(danaExampleSession)
+    const dana = valuesOf(prdDanaSession)
     expect(dana.costs.map((c) => c.line)).toEqual([9, 10, 11, 12])
     expect(returnLineNumbers(dana)).toEqual({ timing: [], hardship: null, bank: [], next: 13 })
   })
@@ -1494,7 +1484,7 @@ describe('ticket 54: each income on its own line 8', () => {
     )
 
   it('IP1 Dana and Renee have no moreIncome key and the same values as before', () => {
-    for (const session of [danaExampleSession, reneeExampleSession]) {
+    for (const session of [prdDanaSession, reneeExampleSession]) {
       const v = requireValues(session)
       expect('moreIncome' in v).toBe(false)
       expect(v.income).toEqual(session.income)
@@ -1710,7 +1700,7 @@ describe('ticket 19: hardship request return values (N1 to N16)', () => {
   })
 
   it('N5 sessions without a hardship request omit the hardshipRequest key', () => {
-    for (const session of [reneeExampleSession, danaExampleSession, danaAsked37Session]) {
+    for (const session of [reneeExampleSession, prdDanaSession, danaAsked37Session]) {
       const values = requireValues(session)
       expect('hardshipRequest' in values).toBe(false)
     }
@@ -1915,8 +1905,8 @@ describe('ticket 19: hardship request return values (N1 to N16)', () => {
     })
   })
 
-  it('N16 returnLineNumbers for danaExampleSession and without hardshipRequest', () => {
-    const dana = requireValues(danaExampleSession)
+  it('N16 returnLineNumbers for prdDanaSession and without hardshipRequest', () => {
+    const dana = requireValues(prdDanaSession)
     expect(returnLineNumbers(dana)).toEqual({ timing: [], hardship: null, bank: [], next: 13 })
     expect(returnLineNumbers({ costs: dana.costs })).toEqual({ timing: [], hardship: null, bank: [], next: 13 })
   })

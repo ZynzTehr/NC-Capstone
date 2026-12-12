@@ -1,7 +1,6 @@
 // src/ui/screens/enter/costs-section.tsx
 // The costs part of the Enter money and costs screen. It holds no state: the screen owns the draft and which row is open.
 import type { ReactElement } from 'react'
-import { timingRequestWords } from '../../../packages/content/index'
 import {
   assignedWords,
   costKindWords,
@@ -45,7 +44,6 @@ export { PERMITTED_ORDER }
 const ASSIGNED_ORDER: AssignedPocket[] = ['cash', 'card', 'unassigned']
 const KIND_ORDER: CostKind[] = [
   'everyday',
-  'voluntaryHousehold',
   'currentCardMinimum',
   'otherBill',
   'oldDormant',
@@ -72,11 +70,6 @@ const AMOUNT_LABEL: Record<CostDraft['when'], string> = {
 }
 /** What a locked cost says and which button it offers, for each kind of request that locks a cost. */
 const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (label: string) => string }> = {
-  timing: {
-    note: timingRequestWords.lockedCost,
-    open: timingRequestWords.openShort,
-    openName: (label) => timingRequestWords.open.replaceAll('{label}', label),
-  },
   hardship: {
     note: lockedNote,
     open: openHere,

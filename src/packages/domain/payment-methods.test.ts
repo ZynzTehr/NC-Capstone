@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { apply } from './apply'
-import { danaExampleSession, danaOriginal, danaPreWithdrawalCardFood } from './fixtures'
+import { prdDanaSession, danaOriginal, danaPreWithdrawalCardFood } from './fixtures'
 import { forecast } from './forecast'
 import { emptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
@@ -120,7 +120,7 @@ describe('Dana pocket rows P1 to P6', () => {
 
   it('P3 both to cash', () => {
     const s = run(
-      danaExampleSession,
+      prdDanaSession,
       { type: 'assignCost', id: 'c1', assigned: 'cash' },
       { type: 'assignCost', id: 'c3', assigned: 'cash' },
     )
@@ -133,7 +133,7 @@ describe('Dana pocket rows P1 to P6', () => {
 
   it('P4 both to card', () => {
     const s = run(
-      danaExampleSession,
+      prdDanaSession,
       { type: 'assignCost', id: 'c1', assigned: 'card' },
       { type: 'assignCost', id: 'c3', assigned: 'card' },
     )
@@ -145,7 +145,7 @@ describe('Dana pocket rows P1 to P6', () => {
   })
 
   it('P5 only c1 to cash leaves c3 unresolved', () => {
-    const r = forecastOf(run(danaExampleSession, { type: 'assignCost', id: 'c1', assigned: 'cash' }))
+    const r = forecastOf(run(prdDanaSession, { type: 'assignCost', id: 'c1', assigned: 'cash' }))
     expect(r.unresolved).toEqual([{ costId: 'c3', why: 'unassigned' }])
     for (const d of r.days) {
       expect(d.card.kind).toBe('partial')
@@ -155,7 +155,7 @@ describe('Dana pocket rows P1 to P6', () => {
   })
 
   it('P6 a pocket shortfall and an unresolved cost are both reported', () => {
-    const r = forecastOf(run(danaExampleSession, { type: 'assignCost', id: 'c1', assigned: 'card' }))
+    const r = forecastOf(run(prdDanaSession, { type: 'assignCost', id: 'c1', assigned: 'card' }))
     expect(r.pocketShortfall).not.toBeNull()
     expect(r.unresolved).toEqual([{ costId: 'c3', why: 'unassigned' }])
   })

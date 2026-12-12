@@ -111,21 +111,6 @@ export type CountyRecord = RecordMeta & {
   readNote: string | null
 }
 
-export type RequestRoleId = 'family' | 'household' | 'friend' | 'other'
-export type TimingRole = { id: RequestRoleId; label: string }
-/** The two suggested texts. {total}, {original}, {first}, {rest} and {later} are filled by `defaultRequestWording`. */
-export type TimingWording = { split: string; move: string }
-/** A source that is words written by the site owner, for a text that no official page states. */
-export type AuthoredSource = { kind: 'authored'; statement: string }
-
-export type TimingTemplateRecord = RecordCore & {
-  kind: 'timingTemplate'
-  source: AuthoredSource
-  /** The four roles, in screen order. */
-  roles: TimingRole[]
-  wording: TimingWording
-}
-
 /** The official CalFresh limits for a household of one. Every figure is an integer of cents (or days), the figures are
  *  valid from `effectiveFrom` through `validThrough`, and `check-content` fails after `validThrough`. */
 export type CalfreshLimitsRecord = RecordMeta & {
@@ -280,7 +265,6 @@ export type WorksheetRecord = RecordMeta & {
 export type ContentRecord =
   | RouteRecord
   | CountyRecord
-  | TimingTemplateRecord
   | CalfreshLimitsRecord
   | CreditRouteRecord
   | CreditReaderRecord
@@ -371,19 +355,6 @@ export type CountyView =
 
 /** Used by every template view. */
 export type TemplateHead = { id: string; version: number; checked: ContentDate; checkedLine: string }
-export type TimingTemplateView =
-  | {
-      view: 'ready'
-      head: TemplateHead
-      /** The stale warning, or null. A stale template keeps its text and adds the warning. */
-      warning: string | null
-      roles: TimingRole[]
-      wording: TimingWording
-      /** The record's `source.statement`. */
-      sourceNote: string
-    }
-  | { view: 'withdrawn'; head: TemplateHead; notice: string; sourceNote: string }
-export type ReadyTimingTemplate = Extract<TimingTemplateView, { view: 'ready' }>
 
 export type HardshipView =
   | {

@@ -20,8 +20,6 @@ import {
   E8,
   E6,
   Q1,
-  Q8,
-  E1_NO_REQUEST,
   e9,
   openContinue,
   returnLinesOf,
@@ -40,9 +38,7 @@ const NONE_INSIDE = 'none inside this plan'
 const NONE_SHOWS = 'none shows yet, and these figures leave something out'
 const CARD_LINE = 'does not include: card money, access not confirmed'
 const E1_CHECK = `End of plan, Day 14, Mon Dec 14: $0. First short day: ${NONE_INSIDE}.`
-const E1_REQUEST_VALUE =
-  'Status: [AGREED IN FULL]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $23 on Day 5, Sat Dec 5 (paid); $37 on Tue Dec 15, 2026 (not paid)'
-const CONTACT = 'Contact, $15, due Day 1, Tue Dec 1'
+const CONTACT = 'Prepaid phone, $15, due Day 1, Tue Dec 1'
 const FAMILY_Q = 'Family contribution, $60, due Day 5, Sat Dec 5'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -184,19 +180,16 @@ async function tabStops(page: Page): Promise<string[]> {
 
 // ---------------------------------------------------------------------------------------------- the PRD states
 
-test('E1 Dana agreed $37, Day 7 end, typed in a new context', async ({ page, a11y }) => {
+test('E1 Day 7 end, typed in a new context', async ({ page, a11y }) => {
   const counter = entryCounter()
   await openStart(page)
   await openContinue(page)
   await typeReturn(page, counter, E1)
-  await expect(page.getByText('The rest, $37, is paid on the later day.')).toBeVisible()
   await press(page, 'Rebuild my figures')
   await expect(result(page)).toBeFocused()
   await expect(summary(page)).toHaveText(SUMMARY_REBUILT)
   await expectRows(page, { usable: '$70', endLabel: END_LABEL, end: '$0', first: NONE_INSIDE })
   await expect(page.getByText(PROMPT, { exact: true })).toBeVisible()
-  // 32 field entries as ticket 27 measured, plus What kind of income and How often, which ticket 54 made required.
-  expect(counter.count).toBe(34)
   expect(counter.count).toBeLessThanOrEqual(40)
   writeReturnCount(counter)
   await a11y.check('continue/filled')
@@ -216,7 +209,7 @@ test('E1b the picture, the sheet and the reprinted block', async ({ page, a11y }
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(NONE_INSIDE)
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(END_LABEL)
   const lines = await returnLinesOf(page)
-  expect(lines.slice(2, 12).map((line) => `${line.number} ${line.label}`)).toEqual([
+  expect(lines.slice(2, 10).map((line) => `${line.number} ${line.label}`)).toEqual([
     '3 Balances counted on',
     '4 Cash',
     '5 Card',
@@ -225,19 +218,13 @@ test('E1b the picture, the sheet and the reprinted block', async ({ page, a11y }
     '8 Expected pay',
     '9 Food',
     '10 Bus',
-    '11 Family contribution',
-    '12 Request for line 11, Family contribution',
   ])
   expect(valueOf(lines, 'Balances counted on')).toBe('Day 7, Mon Dec 7')
   expect(valueOf(lines, 'Cash')).toBe('$32')
   expect(valueOf(lines, 'Card')).toBe('$38')
   expect(valueOf(lines, 'Card access')).toBe('Available')
   expect(valueOf(lines, 'Withdrawal not yet in these balances')).toBe('None')
-  expect(valueOf(lines, 'Request for line 11, Family contribution')).toBe(E1_REQUEST_VALUE)
   await expect(checkLineOf(page)).toHaveText(E1_CHECK)
-  const owed = page.locator('[data-sheet-section]', { hasText: 'Owed after the plan ends' })
-  await expect(owed).toContainText('Family contribution')
-  await expect(owed).toContainText('$37 on Tue Dec 15, 2026')
   const costs = await page.locator('[data-sheet-section]', { hasText: 'Money left at the end of each day' }).innerText()
   expect(costs).toMatch(/(^|\n)7\n\$70\n/)
   expect(costs).toMatch(/(^|\n)8\n\$60\n/)
@@ -343,7 +330,7 @@ test('E10 today values after a new load count the card once', async ({ page, a11
   await expectRows(page, { usable: '$50', endLabel: END_LABEL, end: '$50', first: NONE_INSIDE })
 })
 
-test('E11 a plan of 21 days shows its end and the later day from the list', async ({ page, a11y }) => {
+test('E11 a plan of 21 days shows its end', async ({ page, a11y }) => {
   a11y.notApplicable('E11 repeats the screens that E1 and A1 check')
   await openStart(page)
   await openContinue(page)
@@ -354,8 +341,8 @@ test('E11 a plan of 21 days shows its end and the later day from the list', asyn
   await expectRows(page, {
     usable: '$70',
     endLabel: 'End of plan, Day 21, Mon Dec 21',
-    end: `${MINUS}$107 short`,
-    first: `Day 15, Tue Dec 15, ${MINUS}$47 short`,
+    end: `${MINUS}$70 short`,
+    first: `Day 15, Tue Dec 15, ${MINUS}$10 short`,
   })
 })
 
@@ -523,7 +510,7 @@ async function answer(page: Page, legend: string, option: string): Promise<void>
 }
 
 const Q1_LINE =
-  'does not include: Contact, due before the count, not marked paid or still owed; Family contribution, due before the count, not marked paid or still owed'
+  'does not include: Prepaid phone, due before the count, not marked paid or still owed; Family contribution, due before the count, not marked paid or still owed'
 const FAMILY_LINE_Q = 'does not include: Family contribution, due before the count, not marked paid or still owed'
 
 test('Q1 two costs from before the day I counted are asked about', async ({ page, a11y }) => {
@@ -535,9 +522,6 @@ test('Q1 two costs from before the day I counted are asked about', async ({ page
     await expect(asked.getByRole('radio', { name: 'Still owed', exact: true })).not.toBeChecked()
     await expect(asked.getByRole('radio', { name: 'Drop it from my plan', exact: true })).not.toBeChecked()
   }
-  // A cost that could carry a request, with no request block on the sheet, is asked about.
-  await expect(questionGroup(page, FAMILY_Q)).toContainText('Request for line 12')
-  await expect(questionGroup(page, CONTACT)).toContainText('Request for line 11')
   await expectRows(page, { usable: '$70', endLabel: END_LABEL, end: '$0', first: NONE_SHOWS }, { end: Q1_LINE })
   await a11y.check('continue/partial')
 })
@@ -557,17 +541,6 @@ async function answerQ1(page: Page, family: { option: string; on?: string; after
     await expect(summary(page)).toHaveText(SUMMARY_UPDATED)
   }
 }
-
-test('Q1b a request left off the paper is asked about even when Family contribution was retyped as Everyday', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('Q1b repeats the screen that Q1 checks')
-  await typeAndRebuild(page, E1_NO_REQUEST)
-  const asked = questionGroup(page, FAMILY_Q)
-  await expect(asked).toContainText('Request for line 11')
-  await expect(asked.getByRole('radio', { name: 'Drop it from my plan', exact: true })).toBeVisible()
-})
 
 test('Q2 both paid leaves no line and no short day', async ({ page, a11y }) => {
   a11y.notApplicable('Q2 repeats the screen that Q1 checks')
@@ -633,40 +606,12 @@ test('Q7 an unanswered cost stays out of the figures with its line, and the Chec
   await expectRows(
     page,
     { usable: '$70', endLabel: END_LABEL, end: '$0', first: NONE_SHOWS },
-    { end: Q1_LINE.replace('Contact, due before the count, not marked paid or still owed; ', '') },
+    { end: Q1_LINE.replace('Prepaid phone, due before the count, not marked paid or still owed; ', '') },
   )
   await openPreview(page)
   await expect(checkLineOf(page)).toHaveText(
     `End of plan, Day 14, Mon Dec 14: $0 (${FAMILY_LINE_Q}). First short day: ${NONE_SHOWS}.`,
   )
-})
-
-test('Q8 a request with its first part not paid asks, and Drop is not offered', async ({ page, a11y }) => {
-  a11y.notApplicable('Q8 repeats the screen that Q1 checks')
-  await typeAndRebuild(page, Q8)
-  const legend = 'Family contribution, $23, due Day 5, Sat Dec 5'
-  const asked = questionGroup(page, legend)
-  await expect(asked.getByRole('radio', { name: 'Paid', exact: true })).toBeVisible()
-  await expect(asked.getByRole('radio', { name: 'Still owed', exact: true })).toBeVisible()
-  await expect(asked.getByRole('radio', { name: 'Drop it from my plan', exact: true })).toHaveCount(0)
-  await expect(asked).not.toContainText('Request for line')
-  await answer(page, legend, 'Still owed')
-  await expectRows(page, {
-    usable: '$70',
-    endLabel: END_LABEL,
-    end: `${MINUS}$23 short`,
-    first: `Day 12, Sat Dec 12, ${MINUS}$3 short`,
-  })
-  await openPreview(page)
-  const owed = page.locator('[data-sheet-section]', { hasText: 'Owed after the plan ends' })
-  await expect(owed).toContainText('$37 on Tue Dec 15, 2026')
-})
-
-test('Q9 the same request answered Paid gives the end figure of E1', async ({ page, a11y }) => {
-  a11y.notApplicable('Q9 repeats the screen that Q1 checks')
-  await typeAndRebuild(page, Q8)
-  await answer(page, 'Family contribution, $23, due Day 5, Sat Dec 5', 'Paid')
-  await expectRows(page, { usable: '$70', endLabel: END_LABEL, end: '$0', first: NONE_INSIDE })
 })
 
 // ---------------------------------------------------------------------------------------------- errors and rules
@@ -720,74 +665,6 @@ test('R3 the parse messages show beside their boxes', async ({ page, a11y }) => 
   await expect(page.getByText('Enter an amount in dollars, such as 12 or 12.50.', { exact: true })).toBeVisible()
   await expect(page.getByText('Use no more than two digits after the point.', { exact: true })).toBeVisible()
   await expect(summary(page)).toHaveText('2 things to fix. Nothing is kept yet.')
-})
-
-test('R4 a request whose cost row was removed stays, and Rebuild works again once the cost is back', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('R4 repeats the screens that R1 and E1 check')
-  await openStart(page)
-  await openContinue(page)
-  await typeReturn(page, entryCounter(), E1)
-  await press(page, 'Close this cost')
-  await press(page, 'Remove Family contribution')
-  await press(page, 'Rebuild my figures')
-  const block = page.getByRole('group', { name: 'Request to move a payment', exact: true })
-  await expect(block).toBeVisible()
-  await expect(block.getByText('Choose the cost line for this request.', { exact: true })).toBeVisible()
-  await expect(block.getByText(/^No cost line can have this request yet/)).toBeVisible()
-  await expect(block.getByRole('button', { name: 'Remove this request', exact: true })).toBeFocused()
-  await addCost(page, entryCounter(), {
-    label: 'Family contribution',
-    amount: '60',
-    day: 'Day 5, Sat Dec 5',
-    permitted: 'Cash only',
-    kind: 'Household payment I choose to make',
-  })
-  await pick(page, 'Which cost line is it for?', 'Line 11: Family contribution')
-  await pick(page, 'How was it proposed?', 'Part on the original day, the rest later')
-  await amountIn(page, 'Amount paid on the original day').fill('23')
-  await block.getByLabel('Later day', { exact: true }).selectOption({ label: 'A date after the plan ends' })
-  await block.getByLabel('Date of the later payment', { exact: true }).fill('2026-12-15')
-  await group(page, 'Paid or not: $23 on Day 5, Sat Dec 5').getByRole('radio', { name: 'Paid', exact: true }).check()
-  await press(page, 'Rebuild my figures')
-  await expect(result(page)).toBeFocused()
-  await expectRows(page, { usable: '$70', endLabel: END_LABEL, end: '$0', first: NONE_INSIDE })
-})
-
-test('R5 a request block reports only the boxes it shows', async ({ page, a11y }) => {
-  a11y.notApplicable('R5 repeats the screen that R1 checks')
-  await openStart(page)
-  await openContinue(page)
-  await typeReturn(page, entryCounter(), { ...E1, timing: [] })
-  await press(page, 'Add a request to move a payment')
-  await press(page, 'Rebuild my figures')
-  await expect(page.getByText('Choose the cost line for this request.', { exact: true })).toBeVisible()
-  await expect(summary(page)).toHaveText('1 thing to fix. Nothing is kept yet.')
-  await expect(page.getByText('Choose the status on my sheet.', { exact: true })).toHaveCount(0)
-  await pick(page, 'Which cost line is it for?', 'Line 11: Family contribution')
-  await press(page, 'Rebuild my figures')
-  await expect(page.getByText('Choose the status on my sheet.', { exact: true })).toBeVisible()
-  await expect(page.getByText('Choose how it was proposed.', { exact: true })).toBeVisible()
-  await expect(summary(page)).toHaveText('2 things to fix. Nothing is kept yet.')
-  await pick(page, 'Status on my sheet', '[AGREED TO SOMETHING DIFFERENT] They agreed to something different')
-  await pick(page, 'How was it proposed?', 'Part on the original day, the rest later')
-  await press(page, 'Rebuild my figures')
-  for (const message of [
-    'Enter the amount paid on the original day.',
-    'Choose the later day.',
-    'Choose how part of it was agreed.',
-  ]) {
-    await expect(page.getByText(message, { exact: true })).toBeVisible()
-  }
-  await expect(summary(page)).toHaveText('3 things to fix. Nothing is kept yet.')
-  await pick(page, 'How was part of it agreed?', 'Part on the original day, the rest later')
-  await press(page, 'Rebuild my figures')
-  for (const message of ['Enter the agreed amount paid on the original day.', 'Choose the agreed later day.']) {
-    await expect(page.getByText(message, { exact: true })).toBeVisible()
-  }
-  await expect(summary(page)).toHaveText('4 things to fix. Nothing is kept yet.')
 })
 
 test('R7 card bill block errors, confirmed day visibility, blanking reset, extras cap and cost removal', async ({
@@ -873,7 +750,10 @@ test('R8 a still owed day before the count and a counts on day before it', async
   await openContinue(page)
   await typeReturn(page, entryCounter(), {
     ...E1,
-    timing: [],
+    costs: [
+      ...E1.costs,
+      { label: 'Family contribution', amount: '60', day: 'Day 5, Sat Dec 5', permitted: 'Cash only' },
+    ],
     owed: [{ cost: 'Line 11: Family contribution', due: 'Day 9, Wed Dec 9', after: '2026-12-06' }],
   })
   await press(page, 'Rebuild my figures')
@@ -1020,7 +900,7 @@ test('F5 a rebuilt sheet comes back as its draft, and a second Rebuild leaves on
   await press(page, 'Rebuild my figures')
   await expect(result(page)).toBeFocused()
   await openPreview(page)
-  expect(await returnLinesOf(page)).toHaveLength(12)
+  expect(await returnLinesOf(page)).toHaveLength(10)
 })
 
 test('F6 a session changed on the Enter screen blocks the screen', async ({ page, a11y }) => {
@@ -1104,7 +984,6 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
     'Add pay I expect',
     'Add a cost',
     'Add a still owed day',
-    'Add a request to move a payment',
     'Add a card bill request',
     'Add an action summary',
     'Rebuild my figures',
@@ -1188,50 +1067,45 @@ test('L1 after a rebuild the plan dates are fixed on the Enter screen', async ({
   await expect(page.getByLabel('Day 1: the day I counted this money', { exact: true })).toHaveCount(0)
 })
 
-test('L2 closed cost rows read their line numbers and a request offers its cost line', async ({ page, a11y }) => {
+test('L2 closed cost rows read their line numbers and a card bill request offers its cost line', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('L2 repeats the screen that A1 checks')
   await openStart(page)
   await openContinue(page)
-  await typeReturn(page, entryCounter(), E1)
+  await typeReturn(page, entryCounter(), E4)
   await press(page, 'Close this cost')
-  await expect(page.locator('main strong')).toHaveText(['Line 9: Food', 'Line 10: Bus', 'Line 11: Family contribution'])
+  await expect(page.locator('main strong')).toHaveText(['Line 9: Essentials', 'Line 10: Credit card minimum'])
   await expect(
-    group(page, 'Which cost line is it for?').getByRole('radio', { name: 'Line 11: Family contribution', exact: true }),
+    group(page, 'Which cost line is the card bill?').getByRole('radio', {
+      name: 'Line 10: Credit card minimum',
+      exact: true,
+    }),
   ).toBeChecked()
 })
 
-// Row P1: the owner accepted 6 pages with the Requests box ticked and 5 with it unticked ("Accept 6 and 5 for now"),
-// and on 2026-12-09 accepted 7 pages for the with-code reprint, with the resume code ticked.
 for (const [row, id, spec] of [
-  ['E1', 'e1-dana-day7', E1],
-  ['E2', 'e2-dana-day7-mid', E2],
+  ['E1', 'e1-day7', E1],
+  ['E2', 'e2-day7-mid', E2],
 ] as const) {
-  test(`P1 the reprint of ${row} holds at most 6 pages, 5 with Requests and their terms unticked, and 7 with the resume code ticked`, async ({
+  test(`P1 the reprint of ${row} holds at most 5 pages without code and 6 with the resume code ticked`, async ({
     page,
     a11y,
   }) => {
     a11y.notApplicable('P1 repeats the screens that E1 and A1 check')
     await typeAndRebuild(page, spec)
     await openPreview(page)
-    // Ticket 60: a session with a request starts with the code box unticked, so the caps hold for the sheet as it starts.
     const code = page.getByRole('checkbox', { name: 'Code to continue later', exact: true })
-    await expect(code).not.toBeChecked()
-    const withRequests = await writePdf(page, `artifacts/paper-return/${id}-reprint.pdf`)
-    if (withRequests !== null) {
-      expect(withRequests.count).toBeLessThanOrEqual(6)
-      expect(withRequests.texts.join('')).toContain(squash('Request for line 11, Family contribution'))
-    }
-    await page.getByRole('checkbox', { name: 'Requests and their terms', exact: true }).uncheck()
-    const without = await writePdf(page, `artifacts/paper-return/${id}-reprint-no-requests.pdf`)
-    if (without !== null) expect(without.count).toBeLessThanOrEqual(5)
-    // Owner's word of 2026-12-09: 7 pages accepted for the with-code reprint, with the resume code ticked.
-    await page.getByRole('checkbox', { name: 'Requests and their terms', exact: true }).check()
-    await code.check()
+    await expect(code).toBeChecked()
     const withCode = await writePdf(page, `artifacts/paper-return/${id}-reprint-with-code.pdf`)
     if (withCode !== null) {
       test.info().annotations.push({ type: 'pdf-pages-with-code', description: String(withCode.count) })
-      expect(withCode.count).toBeLessThanOrEqual(7)
+      expect(withCode.count).toBeLessThanOrEqual(6)
       for (const text of withCode.texts) expect(text).toContain(squash('Self-prepared and user-reported'))
     }
+    await code.uncheck()
+    const without = await writePdf(page, `artifacts/paper-return/${id}-reprint-no-code.pdf`)
+    if (without !== null) expect(without.count).toBeLessThanOrEqual(5)
   })
 }

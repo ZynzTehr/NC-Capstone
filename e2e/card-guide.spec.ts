@@ -473,7 +473,7 @@ test('B14 Dana week sheet shows both guide boxes unticked, prints both in order 
 }) => {
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await press(page, 'Back to start')
   await press(page, 'Check release-card terms')
   await questionField(page).fill(CUSTOM_QUESTION)
@@ -548,7 +548,7 @@ test('B18 Clear my work resets the held question to default', async ({ page, a11
   a11y.notApplicable('B18 checks Clear my work on card-guide, covered by B1 and clear tests')
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await press(page, 'Back to start')
   await press(page, 'Check release-card terms')
   await questionField(page).fill(CUSTOM_QUESTION)

@@ -15,7 +15,6 @@ import {
   register,
   route,
   routes,
-  timingTemplate,
   validateRegister,
 } from './index.ts'
 import type { CardExampleRecord, ContentDate, ContentRecord, CountyRecord, Register, RouteRecord } from './index.ts'
@@ -57,9 +56,6 @@ const WITHDRAWN_HARDSHIP_NOTICE =
   'This request wording is closed to new use on this site. The official sources are listed below.'
 const STALE_WORKSHEET =
   'This worksheet was last checked on {date}. That is more than 30 days ago. Check the official sources below for anything that has changed.'
-const STALE_TIMING =
-  'The suggested words on this page were last checked on {date}. That is more than 30 days ago. Read them again before you use them.'
-const WITHDRAWN_TIMING_NOTICE = 'This request wording is closed to new use on this site.'
 
 const warnFor = (template: string, id: string): string => template.replaceAll('{date}', longDate(checkedDate(id)))
 const W_ENTRY_ELSEWHERE = warnFor(STALE_ENTRY, 'somewhere-else')
@@ -68,7 +64,6 @@ const W_EXAMPLE_JPY8 = warnFor(STALE_EXAMPLE, 'jpy8')
 const W_EXAMPLE_RP = warnFor(STALE_EXAMPLE, 'release-pay')
 const W_HARDSHIP = warnFor(STALE_HARDSHIP, 'hardship-request')
 const W_SHEET = warnFor(STALE_WORKSHEET, 'assistance-worksheet')
-const W_TIMING = warnFor(STALE_TIMING, 'timing-request')
 
 const SHIPPED_IDS: readonly string[] = [
   'assistance-worksheet',
@@ -143,7 +138,6 @@ const SHIPPED_IDS: readonly string[] = [
   'jpy8',
   'release-pay',
   'somewhere-else',
-  'timing-request',
 ]
 
 const entryOnlyFixture: CountyRecord = {
@@ -206,8 +200,6 @@ function viewOfRecord(id: string, today: ContentDate): unknown {
       return route(id, today)
     case 'county':
       return countyView(id, today)
-    case 'timingTemplate':
-      return timingTemplate(today)
     case 'calfreshLimits':
       return calfreshLimitsView(today)
     case 'creditRoute':
@@ -268,7 +260,6 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
       warning: null,
     })
     expect(assistanceWorksheet(lastCurrentDay('assistance-worksheet'))).toMatchObject({ warning: null })
-    expect(timingTemplate(lastCurrentDay('timing-request'))).toMatchObject({ view: 'ready', warning: null })
     expect(hardshipTemplate(lastCurrentDay('hardship-request'))).toMatchObject({ view: 'ready', warning: null })
     const guide = cardGuide(lastCurrentDay('card-guide'))
     expect(guide).toMatchObject({ view: 'guide', warning: null })
@@ -279,13 +270,10 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
 
   test('E2 day 31 warns for each record kind and keeps text while newer records stay current', () => {
     const day30Sheet = assistanceWorksheet(lastCurrentDay('assistance-worksheet'))
-    const day30Timing = timingTemplate(lastCurrentDay('timing-request'))
     const day30Hardship = hardshipTemplate(lastCurrentDay('hardship-request'))
     const day30Guide = cardGuide(lastCurrentDay('card-guide'))
     if (
       day30Sheet === null ||
-      day30Timing === null ||
-      !('roles' in day30Timing) ||
       day30Hardship === null ||
       !('reasons' in day30Hardship) ||
       day30Guide === null ||
@@ -312,16 +300,6 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
     const sheet31 = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
     expect(sheet31).toMatchObject({ warning: W_SHEET })
     expect(sheet31?.sections).toEqual(day30Sheet.sections)
-
-    const timing31 = timingTemplate(firstStaleDay('timing-request'))
-    expect(timing31).toMatchObject({
-      view: 'ready',
-      warning: W_TIMING,
-      head: day30Timing.head,
-      roles: day30Timing.roles,
-      wording: day30Timing.wording,
-      sourceNote: day30Timing.sourceNote,
-    })
 
     const hardship31 = hardshipTemplate(firstStaleDay('hardship-request'))
     expect(hardship31).toMatchObject({
@@ -392,7 +370,7 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
   })
 
   test('M1 every shipped record id is pinned and switches from current on day 30 to stale on day 31', () => {
-    expect(SHIPPED_IDS).toHaveLength(73)
+    expect(SHIPPED_IDS).toHaveLength(72)
     expect(shippedRegister.map((record) => record.id).toSorted()).toEqual(SHIPPED_IDS)
     for (const record of shippedRegister) {
       const current = viewOfRecord(record.id, lastCurrentDay(record.id))
@@ -423,13 +401,6 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
           expect(stale, `${record.id} day 31`).toMatchObject({
             view: 'staleFallback',
             warning: warnFor(STALE_MAINT, record.id),
-          })
-          break
-        case 'timingTemplate':
-          expect(current, `${record.id} day 30`).toMatchObject({ view: 'ready', warning: null })
-          expect(stale, `${record.id} day 31`).toMatchObject({
-            view: 'ready',
-            warning: warnFor(STALE_TIMING, record.id),
           })
           break
         case 'calfreshLimits':
@@ -532,7 +503,7 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
     expect(withdrawnCounty).not.toHaveProperty('warning')
   })
 
-  test('W4 withdrawn worksheet, hardship and card guide win over stale while timing-request stays ready', () => {
+  test('W4 withdrawn worksheet, hardship and card guide win over stale', () => {
     for (const today of ['2026-12-02', ALL_STALE_DAY]) {
       expect(assistanceWorksheet(today, withdrawnRegister)).toBeNull()
 
@@ -548,37 +519,6 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
       expect(guide.sourceIndex).toHaveLength(3)
       expect(guide).not.toHaveProperty('examples')
       expect(guide).not.toHaveProperty('warning')
-    }
-    expect(timingTemplate(lastCurrentDay('timing-request'), withdrawnRegister)).toMatchObject({
-      view: 'ready',
-      warning: null,
-    })
-    expect(timingTemplate(firstStaleDay('timing-request'), withdrawnRegister)).toMatchObject({
-      view: 'ready',
-      warning: W_TIMING,
-    })
-  })
-
-  test('W4b planted withdrawn timing-request wins over stale and keeps authored checked line and sourceNote', () => {
-    expect(timingTemplate(lastCurrentDay('timing-request'), shippedRegister)).toMatchObject({
-      view: 'ready',
-      warning: null,
-    })
-    const planted = replaceRecord('timing-request', (record) => ({ ...record, withdrawn: true }))
-    for (const today of ['2026-12-02', firstStaleDay('timing-request')]) {
-      const res = timingTemplate(today, planted)
-      expect(res).toMatchObject({
-        view: 'withdrawn',
-        notice: WITHDRAWN_TIMING_NOTICE,
-        head: {
-          checkedLine: `Suggested words written by the site owner. Last checked ${longDate(checkedDate('timing-request'))}.`,
-        },
-        sourceNote:
-          'Written by the site owner. No official page covers a request to a family member, a friend or someone a person lives with, so these words have no official source.',
-      })
-      for (const key of ['roles', 'wording', 'sourceIndex', 'warning']) {
-        expect(res).not.toHaveProperty(key)
-      }
     }
   })
 
@@ -616,10 +556,6 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
     )
     expect(staleWithdrawn.every((problem) => problem.kind === 'stale')).toBe(true)
 
-    const staleTimingDay = firstStaleDay('timing-request')
-    expect(checkContent(staleTimingDay).filter((problem) => problem.id === 'timing-request')).toEqual([
-      { kind: 'stale', id: 'timing-request', checked: checkedDate('timing-request'), daysOld: 31 },
-    ])
     expect(checkContent(LATEST_CHECKED)).toEqual([])
 
     const allStale = checkContent(ALL_STALE_DAY)

@@ -4,7 +4,17 @@
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter, writeEntryCount } from './support/entry-count.ts'
-import { amountIn, costBox, DAY_1, press, typeBalances, typeDana, addCost } from './support/typed-dana.ts'
+import {
+  amountIn,
+  costBox,
+  DANA_COSTS,
+  DAY_1,
+  press,
+  typeBalances,
+  typeDana,
+  typePay,
+  addCost,
+} from './support/typed-dana.ts'
 import { openEnter } from './support/open-enter.ts'
 import { endField, setPlanEnd } from './support/plan-end.ts'
 
@@ -58,17 +68,17 @@ const mainText = (page: Page): Promise<string> =>
 const codeWords = (page: Page): Promise<string> =>
   page.locator('[data-code-words]').evaluate((list) => (list.textContent ?? '').replaceAll(/\s+/g, ' ').trim())
 
-async function loadDana(page: Page): Promise<void> {
+async function loadJohn(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await page.goto('/')
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
-test('C1 Dana typed by hand gives the same picture as the loaded example', async ({ page, a11y }) => {
-  await loadDana(page)
-  await expect(strip(page)).toHaveText('FICTIONAL: DANA')
+test('C1 John typed by hand gives the same picture as the loaded example', async ({ page, a11y }) => {
+  await loadJohn(page)
+  await expect(strip(page)).toHaveText('FICTIONAL: JOHN')
   const loaded = await mainText(page)
   const loadedWords = await codeWords(page)
   await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
@@ -78,7 +88,11 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
 
   const counter = entryCounter()
-  await typeDana(page, counter)
+  await typeBalances(page, counter, '140', '38')
+  await typePay(page, counter)
+  for (const spec of DANA_COSTS) {
+    await addCost(page, counter, spec.label === 'Contact' ? { ...spec, label: 'Prepaid phone' } : spec)
+  }
   await review(page)
   await expect(endFigure(page)).toContainText('−$37 short')
   await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
@@ -86,19 +100,21 @@ test('C1 Dana typed by hand gives the same picture as the loaded example', async
   const unresolved = page.getByRole('region', { name: 'Payment method unresolved', exact: true })
   await expect(unresolved.getByRole('listitem')).toHaveText([
     'Food: not assigned to cash or card.',
-    'Contact: not assigned to cash or card.',
+    'Prepaid phone: not assigned to cash or card.',
   ])
   await expect(strip(page)).toHaveCount(0)
   expect(await mainText(page)).toBe(loaded)
   // The code is the same except for the mark that says an example's numbers: two words of line 1 differ (the word that holds the
   // mark and the line's check word).
   const typedWords = await codeWords(page)
-  expect(loadedWords).toContain('kale')
-  expect(typedWords).toContain('bundle')
-  expect(typedWords.replace('acacia', 'balloon').replace('bundle', 'kale')).toBe(loadedWords)
+  const loadedSplit = loadedWords.split(' ')
+  const typedSplit = typedWords.split(' ')
+  expect(typedSplit).toHaveLength(loadedSplit.length)
+  const diffAt = typedSplit.flatMap((word, index) => (word === loadedSplit[index] ? [] : [index]))
+  expect(diffAt).toEqual([2, 6])
   await a11y.check('picture/unresolved')
-  // 27 field entries as ticket 25 measured, plus What kind of income and How often, which ticket 54 made required.
-  expect(counter.count).toBe(29)
+  // 28 field entries (29 before voluntaryHousehold was removed so Family contribution keeps the default Everyday kind).
+  expect(counter.count).toBe(28)
   expect(counter.count).toBeLessThanOrEqual(40)
   writeEntryCount(counter)
 })
@@ -144,7 +160,7 @@ test('C4 a cost that needs a bank stays unresolved and counts in the gap', async
 
 test('C5 a changed range and an added cost count once, and the example stays fictional', async ({ page, a11y }) => {
   a11y.notApplicable('C1 to C4 check the entry and picture screens')
-  await loadDana(page)
+  await loadJohn(page)
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
   await press(page, 'Change Food')
@@ -529,7 +545,7 @@ test.describe('at 360 pixels wide', () => {
     await cost({ label: 'Food', amount: '6', every: true, days: 1, permitted: 2 })
     await cost({ label: 'Bus', amount: '4', every: true, days: 1, permitted: 0 })
     await cost({ label: 'Contact', amount: '15', days: 1, permitted: 2 })
-    await cost({ label: 'Family contribution', amount: '60', days: 5, permitted: 0, kind: 1 })
+    await cost({ label: 'Family contribution', amount: '60', days: 5, permitted: 0, kind: 2 })
 
     await expect(costRows(page).nth(0).locator('p:not([hidden])')).toHaveText(FOOD_SHORT)
     await expect(
@@ -593,7 +609,7 @@ test.describe('at 360 pixels wide', () => {
       'Day',
       'What does can be paid by mean?',
       'Cash only',
-      'Household payment I choose to make',
+      'Another bill',
       'Close this cost',
       'Add a cost',
       'Review my money picture',

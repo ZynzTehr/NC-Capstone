@@ -8,7 +8,7 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
-import { addCost, press, typeBalances, typeDana } from './support/typed-dana.ts'
+import { DANA_COSTS, addCost, press, typeBalances, typePay } from './support/typed-dana.ts'
 import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -42,7 +42,7 @@ const SECTION_LABELS = [
   'Handwriting space',
 ]
 const FAMILY_LINE =
-  '12. Family contribution: $60; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Household payment I choose to make'
+  '12. Family contribution: $60; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Everyday (food, transport or contact)'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const sheetOf = (page: Page) => page.locator('[data-sheet-strip]').locator('..')
@@ -70,8 +70,17 @@ async function openStart(page: Page): Promise<void> {
 async function loadDana(page: Page): Promise<void> {
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
+}
+
+async function typeJohn(page: Page): Promise<void> {
+  const c = entryCounter()
+  await typeBalances(page, c, '140', '38')
+  await typePay(page, c)
+  for (const spec of DANA_COSTS) {
+    await addCost(page, c, spec.label === 'Contact' ? { ...spec, label: 'Prepaid phone' } : spec)
+  }
 }
 
 async function openSheetScreen(page: Page): Promise<void> {
@@ -198,28 +207,28 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
   await expect(page.getByText('This is what the printer gets.', { exact: true })).toBeVisible()
   // The rotated stamp is on the screen's paper and not on paper.
   const stamp = page.locator('[data-paper-stamp]')
-  await expect(stamp).toHaveText('FICTIONAL: DANA')
+  await expect(stamp).toHaveText('FICTIONAL: JOHN')
   expect(await stamp.evaluate((element) => getComputedStyle(element).transform)).not.toBe('none')
   await page.emulateMedia({ media: 'print' })
   await expect(stamp).toBeHidden()
   await page.emulateMedia({ media: null })
   await expectFilledSheet(page)
   // A one-off cost prints under the date, with a line between its label and the figure.
-  const dec1 = page.locator('[data-cal-one-off]', { hasText: 'Contact −$15' }).locator('xpath=..')
+  const dec1 = page.locator('[data-cal-one-off]', { hasText: 'Prepaid phone −$15' }).locator('xpath=..')
   const box = async (locator: ReturnType<typeof dec1.locator>) => {
     const found = await locator.boundingBox()
     if (found === null) throw new Error('a part of the printed cell is not on the page')
     return found
   }
   const date = await box(dec1.getByText('Dec 1', { exact: true }))
-  const text = await box(dec1.getByText('Contact −$15', { exact: true }))
+  const text = await box(dec1.getByText('Prepaid phone −$15', { exact: true }))
   const one = await box(dec1.locator('[data-cal-one-off]'))
   const figure = await box(dec1.getByText('$153', { exact: true }))
   expect(date.y + date.height).toBeLessThanOrEqual(text.y)
   // The line is the bottom edge of the one-off block, which holds the label and ends above the figure.
   expect(text.y + text.height).toBeLessThanOrEqual(one.y + one.height)
   expect(one.y + one.height).toBeLessThanOrEqual(figure.y)
-  const pages = await writePdf(page, 'artifacts/week-sheet/k1-dana-example.pdf')
+  const pages = await writePdf(page, 'artifacts/week-sheet/k1-john-example.pdf')
   if (pages !== null) {
     // The calendar's caption stays with its first week, and every day has its write-in line.
     const caption = 'Money left at the end of each day'
@@ -236,19 +245,19 @@ test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints 
     expect(returned).toContain(squash('LineWhat to writeValueNew value'))
     for (const [number, label] of [
       ['10', 'Bus'],
-      ['11', 'Contact'],
+      ['11', 'Prepaid'],
       ['12', 'Family'],
     ])
       expect(returned).toContain(squash(`${number}${label}`))
     expect(pageOf(pages, 'Source versions', true)).toBe(check)
-    expect(pageOf(pages, 'Household payment I choose to make', true)).toBe(check)
+    expect(pageOf(pages, 'Family contribution', true)).toBe(check)
   }
 })
 
 const codeless = (all: string[]) => all.filter((text) => !text.startsWith('My code to continue later'))
 const codeOf = (all: string[]) => all.find((text) => text.startsWith('My code to continue later')) ?? ''
 
-test('K2 Dana typed through the entry screen gives the same sheet, without FICTIONAL', async ({ page, a11y }) => {
+test('K2 John typed through the entry screen gives the same sheet, without FICTIONAL', async ({ page, a11y }) => {
   await loadDana(page)
   await openSheetScreen(page)
   await openPreview(page)
@@ -258,7 +267,7 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   await press(page, 'Back to start')
   await openEnter(page)
   await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await typeDana(page, entryCounter())
+  await typeJohn(page)
   await press(page, 'Review my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await openSheetScreen(page)
@@ -272,8 +281,8 @@ test('K2 Dana typed through the entry screen gives the same sheet, without FICTI
   // The code carries the fictional mark of the example, so it differs from the typed sheet's code in the words that hold the
   // mark and the check; every other part is the same, word for word.
   expect(codeless(typed)).toEqual(codeless(example))
-  expect(codeOf(example)).toContain('balloon')
-  expect(codeOf(typed)).not.toContain('balloon')
+  expect(codeOf(example)).not.toEqual(codeOf(typed))
+  expect(codeOf(example)).not.toContain('acacia')
   expect(codeOf(typed)).toContain('acacia')
   const typedPages = await writePdf(page, 'artifacts/week-sheet/k2-dana-typed.pdf')
   if (typedPages !== null) expect(typedPages.length).toBeLessThanOrEqual(PAGES)
@@ -325,13 +334,15 @@ test('K4 leaving the return values off keeps them in the copy-by-hand view', asy
   expect(text.split('\n')).toContain(`Check: ${CHECK_DANA}`)
 })
 
-const DANA_CODE_LINES = [
-  'basalt balloon oregano lodge bloom kale',
-  'aviary juniper brush croquet banana curious',
-  'barley oxbow bayou cradle marigold towpath',
+const JOHN_CODE_LINES = [
+  'bedroll moss oregano lodge bloom wildcat',
+  'aviary juniper brush croquet banana goat',
+  'briskly swallow drawer axle agate kernel',
+  'bagel monocle kiln cookie arctic saddle',
+  'local doorway sieve banana abalone elixir',
 ]
 
-test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Dana prints 5 pages with it (a page more since stage D, for the owner) and 4 without', async ({
+test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and John prints 5 pages with it and 4 without', async ({
   page,
   a11y,
 }) => {
@@ -344,9 +355,9 @@ test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Da
     expect(withCode).toHaveLength(PAGES)
     const at = pageOf(withCode, 'My code to continue later')
     // No line of words is split across a page, and the strip is on the page that holds them.
-    for (const line of DANA_CODE_LINES) expect(pageOf(withCode, line)).toBe(at)
+    for (const line of JOHN_CODE_LINES) expect(pageOf(withCode, line)).toBe(at)
     expect(withCode[at]).toContain(squash('FICTIONAL'))
-    expect(withCode[at]).toContain(squash('18 words in 3 lines'))
+    expect(withCode[at]).toContain(squash('30 words in 5 lines'))
     // Stage D: the square and its caption are in the section on the same page as the words.
     expect(withCode[at]).toContain(squash('The same code as a square'))
   }
@@ -671,7 +682,7 @@ for (const width of [360, 1280]) {
     await tabTo(page, 'Try a fictional example')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Try a fictional example')).toBeFocused()
-    await tabTo(page, "Load Dana's example")
+    await tabTo(page, "Load John's example")
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     await tabTo(page, 'My week sheet')

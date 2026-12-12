@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { backOnTrack } from './back-on-track'
 import { calendarDays, monthTotals, type CalendarDays } from './calendar-days'
-import { danaExampleSession, danaOriginal, reneeExampleSession, reneeOriginal } from './fixtures'
+import { prdDanaSession, danaOriginal, reneeExampleSession, reneeOriginal } from './fixtures'
 import { forecast } from './forecast'
 import { howLong } from './how-long'
 import { canBeCounted, countedPayments, countsInFigures, livePay, payments } from './income'
@@ -263,10 +263,10 @@ describe('what it never touches (CP14, CP15, CP19, CP20, CP21)', () => {
   })
 
   test('CP19 removing the expected pay returns every figure to the figures without it', () => {
-    const withPay: Session = { ...danaExampleSession, income: income({ amount: known(7000) }) }
+    const withPay: Session = { ...prdDanaSession, income: income({ amount: known(7000) }) }
     const removed: Session = { ...withPay, income: null }
     const a = toForecastInput(removed)
-    const b = toForecastInput(danaExampleSession)
+    const b = toForecastInput(prdDanaSession)
     expect(a).not.toBeNull()
     expect(figures(daysOf(a ?? danaOriginal))).toEqual(figures(daysOf(b ?? danaOriginal)))
     expect(a?.pay).toBeUndefined()
@@ -280,8 +280,8 @@ describe('what it never touches (CP14, CP15, CP19, CP20, CP21)', () => {
 
   test('CP21 Dana and Renee count no pay, so their input has no pay key and every figure is the oracle', () => {
     // Dana's session has an income whose amount and way of being paid are not known, so it counts nothing.
-    expect(danaExampleSession.income).not.toBeNull()
-    const dana = toForecastInput(danaExampleSession)
+    expect(prdDanaSession.income).not.toBeNull()
+    const dana = toForecastInput(prdDanaSession)
     const renee = toForecastInput(reneeExampleSession)
     expect(dana).not.toBeNull()
     expect(renee).not.toBeNull()

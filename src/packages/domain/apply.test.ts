@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { apply } from './apply'
-import { danaExampleSession, danaOriginal, reneeExampleSession } from './fixtures'
+import { danaExampleSession, danaOriginal, prdDanaSession, reneeExampleSession } from './fixtures'
 import { incomesOf } from './income'
 import { emptySession, isEmptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
@@ -327,7 +327,7 @@ describe('income, examples and the forecast input', () => {
   })
 
   it('E66 Dana example input', () => {
-    const input = toForecastInput(danaExampleSession)
+    const input = toForecastInput(prdDanaSession)
     expect(input).toEqual(danaOriginal)
     const keys = Object.keys(input ?? {})
     expect(keys).toHaveLength(6)
@@ -375,7 +375,7 @@ describe('bank accounts (ticket 46)', () => {
     expect(dana).toEqual(danaExampleSession)
     const renee = ok(emptySession, { type: 'loadExample', example: 'renee' }).session
     expect(renee).toEqual(reneeExampleSession)
-    expect(toForecastInput(dana)?.snapshot).toEqual(danaOriginal.snapshot)
+    expect(toForecastInput(prdDanaSession)?.snapshot).toEqual(danaOriginal.snapshot)
     expect('bank' in (toForecastInput(dana)?.snapshot ?? {})).toBe(false)
   })
 

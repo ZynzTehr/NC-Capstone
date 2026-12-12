@@ -17,14 +17,6 @@ export type ReturnSpec = {
   pay?: true // typed as typePay types it
   costs: CostSpec[] // the CostSpec of typed-dana.ts
   owed?: { cost: string; due: string; on?: string; after?: string }[]
-  timing?: {
-    cost: string
-    status: string
-    shape: 'split' | 'move'
-    first?: string
-    later: { day?: string; after?: string }
-    paid: boolean[]
-  }[]
   hardship?: {
     cost: string
     status: string
@@ -43,7 +35,6 @@ const COUNT = 'Count this money toward my plan'
 const FAMILY = 'Family contribution'
 const DAY_7 = 'Day 7, Mon Dec 7'
 const FROM_DAY_8 = 'Day 8, Tue Dec 8'
-const AGREED_IN_FULL = '[AGREED IN FULL] They agreed to what I asked'
 
 export const costBlock = (page: Page, legend: string) => page.getByRole('group', { name: legend, exact: true })
 
@@ -90,36 +81,6 @@ export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec):
     if (owed.after !== undefined) {
       await c.select(box.getByLabel('Counts on', { exact: true }), 'A date after the plan ends')
       await c.fill(box.getByLabel('Date it counts on', { exact: true }), owed.after)
-    }
-  }
-  for (const request of spec.timing ?? []) {
-    await press(page, 'Add a request to move a payment')
-    const box = costBlock(page, 'Request to move a payment').last()
-    await c.check(
-      box
-        .getByRole('radiogroup', { name: 'Which cost line is it for?', exact: true })
-        .getByRole('radio', { name: request.cost, exact: true }),
-    )
-    await c.check(
-      box
-        .getByRole('radiogroup', { name: 'Status on my sheet', exact: true })
-        .getByRole('radio', { name: request.status, exact: true }),
-    )
-    await c.check(
-      box.getByRole('radiogroup', { name: 'How was it proposed?', exact: true }).getByRole('radio', {
-        name: request.shape === 'split' ? 'Part on the original day, the rest later' : 'All on a later day',
-        exact: true,
-      }),
-    )
-    if (request.first !== undefined) await c.fill(amountIn(page, 'Amount paid on the original day'), request.first)
-    if (request.later.day !== undefined) await c.select(box.getByLabel('Later day', { exact: true }), request.later.day)
-    if (request.later.after !== undefined) {
-      await c.select(box.getByLabel('Later day', { exact: true }), 'A date after the plan ends')
-      await c.fill(box.getByLabel('Date of the later payment', { exact: true }), request.later.after)
-    }
-    const marks = box.getByRole('radiogroup', { name: /^Paid or not:/ })
-    for (const [index, paid] of request.paid.entries()) {
-      if (paid) await c.check(marks.nth(index).getByRole('radio', { name: 'Paid', exact: true }))
     }
   }
   if (spec.hardship !== undefined) {
@@ -204,7 +165,7 @@ export async function returnLinesOf(page: Page): Promise<{ number: string; label
   )
 }
 
-const dana = (over: Partial<ReturnSpec> = {}): ReturnSpec => ({
+const day7 = (over: Partial<ReturnSpec> = {}): ReturnSpec => ({
   start: '2026-12-01',
   countedOn: DAY_7,
   cash: '32',
@@ -214,42 +175,18 @@ const dana = (over: Partial<ReturnSpec> = {}): ReturnSpec => ({
   costs: [
     { label: 'Food', amount: '6', when: 'Every day', first: FROM_DAY_8, permitted: 'Cash or card' },
     { label: 'Bus', amount: '4', when: 'Every day', first: FROM_DAY_8, permitted: 'Cash only' },
-    {
-      label: FAMILY,
-      amount: '60',
-      day: 'Day 5, Sat Dec 5',
-      permitted: 'Cash only',
-      kind: 'Household payment I choose to make',
-    },
-  ],
-  timing: [
-    {
-      cost: 'Line 11: Family contribution',
-      status: AGREED_IN_FULL,
-      shape: 'split',
-      first: '23',
-      later: { after: '2026-12-15' },
-      paid: [true],
-    },
   ],
   ...over,
 })
 
-/** Row E1: Dana, agreed $37, Day 7 end. */
-export const E1: ReturnSpec = dana()
+/** Row E1: Day 7 end ($32 cash, $38 available card, Food + Bus from Day 8). */
+export const E1: ReturnSpec = day7()
 /** Row E2: mid-day Day 7, cash 36 and Bus from Day 7. */
-export const E2: ReturnSpec = dana({
+export const E2: ReturnSpec = day7({
   cash: '36',
   costs: [
     { label: 'Food', amount: '6', when: 'Every day', first: FROM_DAY_8, permitted: 'Cash or card' },
     { label: 'Bus', amount: '4', when: 'Every day', first: DAY_7, permitted: 'Cash only' },
-    {
-      label: FAMILY,
-      amount: '60',
-      day: 'Day 5, Sat Dec 5',
-      permitted: 'Cash only',
-      kind: 'Household payment I choose to make',
-    },
   ],
 })
 /** Row E6: card access reads I don't know. No pay, no request. */
@@ -273,19 +210,9 @@ export const e9 = (access: NonNullable<ReturnSpec['access']>): ReturnSpec => ({
   access,
   costs: [],
 })
-/** Row E11: E1 on a plan of 21 days, the later day picked from the list. */
-export const E11: ReturnSpec = dana({
+/** Row E11: E1 on a plan of 21 days. */
+export const E11: ReturnSpec = day7({
   length: '21',
-  timing: [
-    {
-      cost: 'Line 11: Family contribution',
-      status: AGREED_IN_FULL,
-      shape: 'split',
-      first: '23',
-      later: { day: 'Day 15, Tue Dec 15' },
-      paid: [true],
-    },
-  ],
 })
 /** Row E12: a Food line split at a paid day. */
 export const E12: ReturnSpec = {
@@ -305,45 +232,19 @@ export const E12: ReturnSpec = {
     { label: 'Food', amount: 'unknown', when: 'Every day', first: 'Day 4, Fri Dec 4', permitted: 'Cash only' },
   ],
 }
-/** Row Q1: Dana's first sheet at Day 7 values, with Contact and Family contribution due before the count and no request. */
-export const Q1: ReturnSpec = dana({
+/** Row Q1: Day 7 values with Prepaid phone and Family contribution due before the count. */
+export const Q1: ReturnSpec = day7({
   costs: [
     { label: 'Food', amount: '6', when: 'Every day', first: FROM_DAY_8, permitted: 'Cash or card' },
     { label: 'Bus', amount: '4', when: 'Every day', first: FROM_DAY_8, permitted: 'Cash only' },
-    { label: 'Contact', amount: '15', day: 'Day 1, Tue Dec 1', permitted: 'Cash or card' },
+    { label: 'Prepaid phone', amount: '15', day: 'Day 1, Tue Dec 1', permitted: 'Cash or card' },
     {
       label: FAMILY,
       amount: '60',
       day: 'Day 5, Sat Dec 5',
       permitted: 'Cash only',
-      kind: 'Household payment I choose to make',
     },
   ],
-  timing: [],
-})
-
-/** Row Q8: E1 with the first installment left at Not paid. */
-export const Q8: ReturnSpec = dana({
-  timing: [
-    {
-      cost: 'Line 11: Family contribution',
-      status: AGREED_IN_FULL,
-      shape: 'split',
-      first: '23',
-      later: { after: '2026-12-15' },
-      paid: [],
-    },
-  ],
-})
-
-/** E1 retyped with line 12 left off and Family contribution left at its starting kind, Everyday. */
-export const E1_NO_REQUEST: ReturnSpec = dana({
-  costs: [
-    { label: 'Food', amount: '6', when: 'Every day', first: FROM_DAY_8, permitted: 'Cash or card' },
-    { label: 'Bus', amount: '4', when: 'Every day', first: FROM_DAY_8, permitted: 'Cash only' },
-    { label: FAMILY, amount: '60', day: 'Day 5, Sat Dec 5', permitted: 'Cash only' },
-  ],
-  timing: [],
 })
 
 const MINIMUM: CostSpec = {

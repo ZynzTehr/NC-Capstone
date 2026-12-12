@@ -4,7 +4,6 @@
 // Assets tray and How long it lasts beside them, then every other section under the calendar. The three parts are in
 // that page order at every width, so the screen order and the Tab order follow the page.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { timingRequestWords } from '../../../packages/content/index'
 import { CHANGE_PAY_BUTTON, PAY_DID_NOT_COME_SCREEN, payNotCountedScreen, payRuleWords } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { Eyebrow } from '../../parts/eyebrow'
@@ -78,43 +77,6 @@ function Lines(props: { items: string[] }): ReactElement {
   )
 }
 
-/** The way to ask to move or split a household payment, and the food help that follows a refusal. Not printed. */
-function RequestsSection(props: { picture: MoneyPicture }): ReactElement | null {
-  const { picture } = props
-  const navigate = useNavigate()
-  if (picture.requests.length === 0) return null
-  return (
-    <Section id="requests" heading={timingRequestWords.pictureHeading} screenOnly>
-      <p>{timingRequestWords.pictureIntro}</p>
-      {picture.requests.map((request) => (
-        <div key={request.costId} className={styles.row}>
-          <span className={styles.label}>
-            {request.label}
-            {request.tag === null ? null : ` ${request.tag}`}
-          </span>
-          <button
-            type="button"
-            className={controls.plain}
-            onClick={() => navigate('request', { costId: request.costId })}
-          >
-            {(request.tag === null ? timingRequestWords.prepare : timingRequestWords.open).replaceAll(
-              '{label}',
-              request.label,
-            )}
-          </button>
-        </div>
-      ))}
-      {picture.requestZero === null ? null : <p>{picture.requestZero}</p>}
-      {picture.courtNote ? <p>{timingRequestWords.courtNote}</p> : null}
-      {picture.foodHelp ? (
-        <button type="button" className={controls.plain} onClick={() => navigate('routes')}>
-          {timingRequestWords.food}
-        </button>
-      ) : null}
-    </Section>
-  )
-}
-
 /** The marks the calendar draws, so its key lists those and no others. */
 function keyFlags(picture: MoneyPicture): KeyFlags {
   const cells = picture.calendar?.weeks.flat().filter((cell) => cell.kind === 'day') ?? []
@@ -155,10 +117,16 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
       <div className={styles.lead} data-lead="">
         {lead.label === null || lead.kind === 'figure' ? null : <p className={styles.hlLabel}>{lead.label}</p>}
         {lead.kind === 'figure' ? (
-          <>
-            <FigureRow figure={picture.end} look="poster" />
-            {picture.firstShort === null ? null : <FigureRow figure={picture.firstShort} look="lead" />}
-          </>
+          picture.end === null ? (
+            picture.firstShort === null ? null : (
+              <FigureRow figure={picture.firstShort} look="poster" />
+            )
+          ) : (
+            <>
+              <FigureRow figure={picture.end} look="poster" />
+              {picture.firstShort === null ? null : <FigureRow figure={picture.firstShort} look="lead" />}
+            </>
+          )
         ) : (
           <p className={styles[POSTER_CLASS[lead.kind]]}>{lead.poster}</p>
         )}
@@ -172,7 +140,7 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
             {picture.leadAction.label}
           </button>
         )}
-        {lead.kind === 'figure' ? null : <EndLine figure={picture.end} />}
+        {lead.kind === 'figure' || picture.end === null ? null : <EndLine figure={picture.end} />}
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} look="lead" />}
       </div>
       {picture.headlinePayNote === null ? null : (
@@ -305,7 +273,8 @@ function Days(props: {
       <Section id="calendar" heading={picture.calendarHeading} hiddenHeading>
         {picture.placeholder === null ? null : (
           <p className={styles.placeholder}>
-            {picture.placeholderRange} {picture.placeholder}
+            {picture.placeholderRange === null ? null : `${picture.placeholderRange} `}
+            {picture.placeholder}
           </p>
         )}
       </Section>,
@@ -420,18 +389,20 @@ export function Money(): ReactElement | null {
               </Section>
             ) : null}
 
-            <Section id="pockets" heading={picture.pocketsHeading}>
-              <dl className={styles.rows}>
-                {picture.pockets.map((pocket) => (
-                  <div key={pocket.label} className={styles.dlRow}>
-                    <dt>{pocket.label}</dt>
-                    <dd>
-                      <ProjectedAmount money={pocket.money} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </Section>
+            {picture.pockets.length === 0 ? null : (
+              <Section id="pockets" heading={picture.pocketsHeading}>
+                <dl className={styles.rows}>
+                  {picture.pockets.map((pocket) => (
+                    <div key={pocket.label} className={styles.dlRow}>
+                      <dt>{pocket.label}</dt>
+                      <dd>
+                        <ProjectedAmount money={pocket.money} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Section>
+            )}
 
             {picture.owedLater.length > 0 ? (
               <Section id="owed" heading="Owed later">
@@ -444,8 +415,6 @@ export function Money(): ReactElement | null {
                 <Lines items={picture.unscheduled} />
               </Section>
             ) : null}
-
-            <RequestsSection picture={picture} />
 
             <Section id="pay" heading="Expected pay">
               {picture.pay.map((block, index) => (

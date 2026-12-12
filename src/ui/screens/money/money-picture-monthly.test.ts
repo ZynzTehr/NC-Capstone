@@ -2,7 +2,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../../../../app.config'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
-import { timingRejectionWords } from '../../../packages/content/index'
 import { weekSheetFigures } from '../../../packages/sheets/index'
 import {
   howLongCarriedHeadingBoth,
@@ -49,7 +48,7 @@ describe('the money picture of a monthly cost', () => {
   test('rent first due after the plan is owed later with its amount and date', () => {
     const found = picture(rentInput({ schedule: monthly(1, '2027-01-01') }), { unsure: false })
     expect(found.owedLater).toEqual(['Rent: $600 on Fri Jan 1, 2027. Owed later, and not in the end figure.'])
-    expect(found.end.money.figure).toBe('$1,000')
+    expect(found.end?.money.figure).toBe('$1,000')
   })
 
   test('the week sheet figures of Rent read as the picture does', () => {
@@ -71,7 +70,6 @@ describe('the strings of ticket 45', () => {
     M10a: howLongCarriedHeadingMonthly,
     M10b: howLongCarriedHeadingBoth,
     M12: howLongMonthlyCounting,
-    M14: timingRejectionWords.timingCostMonthly,
     M15: continueWords.costsIntro,
   }
 
@@ -83,7 +81,6 @@ describe('the strings of ticket 45', () => {
       M10a: 'Monthly costs carried past the plan end',
       M10b: 'Daily and monthly costs carried past the plan end',
       M12: 'A monthly cost keeps coming due on the same day of each month, on the last day of a shorter month, until its last due date if it has one.',
-      M14: 'This cost repeats every month, so it cannot be moved or split here. Its dates and amount stay as they are.',
       M15: 'Add one cost for each line from line 9, in the order on my sheet. A daily cost starts on its first unpaid day. A monthly cost starts on its first unpaid due date.',
     })
     expect(ENTER_WHEN_ORDER.map((when) => WHEN_WORDS[when])).toEqual([

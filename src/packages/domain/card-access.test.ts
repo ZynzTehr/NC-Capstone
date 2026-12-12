@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { apply } from './apply'
-import { danaExampleSession } from './fixtures'
+import { prdDanaSession } from './fixtures'
 import { forecast } from './forecast'
 import { emptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
@@ -389,7 +389,7 @@ describe('later snapshots', () => {
 
   it('S8 only the count changes', () => {
     const marked = run(
-      danaExampleSession,
+      prdDanaSession,
       { type: 'markPaid', costId: 'c1', on: '2026-12-07' },
       { type: 'markPaid', costId: 'c2', on: '2026-12-07' },
       { type: 'lockDayOne' },

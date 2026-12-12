@@ -5,7 +5,7 @@ import { create } from 'qrcode'
 import { describe, expect, test } from 'vite-plus/test'
 import {
   compactOf,
-  danaExampleSession,
+  prdDanaSession,
   encodeResume,
   reneeExampleSession,
   toReturnValues,
@@ -25,7 +25,7 @@ const wordsOf = (session: Session, fictional: ExampleId | null): string[] => {
   if (!code.ok) throw new Error(`cannot encode: ${code.reason}`)
   return code.words
 }
-const DANA = compactOf(wordsOf(danaExampleSession, 'dana'))
+const DANA = compactOf(wordsOf(prdDanaSession, 'dana'))
 const RENEE = compactOf(wordsOf(reneeExampleSession, 'renee'))
 /** The heavy plan of RC16 is 58 words. Its square holds any 58 words, so the size is the same. */
 const HEAVY = compactOf(Array.from({ length: 58 }, (_, at) => RESUME_WORDS[(at * 89 + 7) % 1024] ?? ''))

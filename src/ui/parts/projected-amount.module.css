@@ -8,7 +8,8 @@
 .figure {
   display: block;
   font-family: var(--serif);
-  font-size: var(--text-figure);
+  /* Caps long figures on narrow windows at 200 percent text so amounts never break mid-word, while staying 1.5rem at 100 percent. */
+  font-size: min(var(--text-figure), 10vw);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;

@@ -112,38 +112,6 @@ export const PLACES: readonly Place[] = [
     ],
   },
   {
-    id: 'T3',
-    screen: 'request',
-    field: 'My request, in my own words',
-    limit: 600,
-    async start(page) {
-      await loadDana(page)
-      await press(page, 'Prepare a request for Family contribution')
-      await expect(page.getByRole('heading', { level: 1, name: 'Prepare my request' })).toBeFocused()
-    },
-    async type(page, text) {
-      await page.getByRole('radio', { name: 'A family member', exact: true }).check()
-      await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
-      await amountIn(page, 'Part I can pay on the original day').fill('23')
-      await page
-        .getByLabel('Day I can pay the rest', { exact: true })
-        .selectOption({ label: 'A date after the plan ends' })
-      await page.getByLabel('Date I can pay', { exact: true }).fill('2026-12-15')
-      await page.getByLabel('My request, in my own words', { exact: true }).fill(text)
-    },
-    views: [
-      { name: 'request', shows: false, open: async () => undefined },
-      {
-        name: 'request-sheet',
-        shows: true,
-        async open(page) {
-          await press(page, 'Print my request')
-          await expect(page.getByRole('heading', { level: 1, name: 'My request' })).toBeFocused()
-        },
-      },
-    ],
-  },
-  {
     id: 'T4',
     screen: 'card-bill',
     field: 'What I will say or write',

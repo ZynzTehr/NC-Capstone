@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { hardshipTemplate } from '../../../packages/content/index'
 import {
   apply,
-  danaExampleSession,
+  prdDanaSession,
   emptySession,
   hardshipQuestionIds,
   reneeDraftedSession,
@@ -93,9 +93,9 @@ describe('billOf and modeOf, rows S1 to S12 of ticket 19', () => {
   })
 
   test('S8 a costId naming Dana Food (everyday) is ignored', () => {
-    const bill = billOf(danaExampleSession, 'c1')
+    const bill = billOf(prdDanaSession, 'c1')
     expect(bill).toBeNull()
-    expect(modeOf(danaExampleSession, bill)).toBe('form')
+    expect(modeOf(prdDanaSession, bill)).toBe('form')
   })
 
   test('S9 rule 1 wins over a subject costId naming another bill', () => {

@@ -86,7 +86,6 @@ describe('the tabs', () => {
       picture: 'calendar',
       update: 'calendar',
       record: 'calendar',
-      request: 'calendar',
       'week-sheet': 'week-sheet',
       sheet: 'week-sheet',
       copy: 'week-sheet',

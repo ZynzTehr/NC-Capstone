@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { forecast } from './forecast'
 import { countedOn, known, monthly, rentInput, run, sessionOf } from './monthly-test-support'
-import { danaExampleSession } from './fixtures'
+import { johnExampleSession } from './fixtures'
 import { replayReturnValues, toReturnValues } from './return-values'
 import { toForecastInput } from './to-forecast-input'
 import type { Session } from './types'
@@ -27,7 +27,7 @@ const rent5 = (): Session => sessionOf(500000, [rentInput({ schedule: monthly(5,
 
 describe('line 2 for any plan length (row EP1)', () => {
   it('keeps 14 and 21', () => {
-    expect(valuesOf(danaExampleSession).planLength).toBe(14)
+    expect(valuesOf(johnExampleSession).planLength).toBe(14)
     expect(valuesOf(sessionOf(1000, [], { lengthDays: 21 })).planLength).toBe(21)
     expect(valuesOf(sessionOf(1000, [], { lengthDays: 10 })).planLength).toBe(10)
   })

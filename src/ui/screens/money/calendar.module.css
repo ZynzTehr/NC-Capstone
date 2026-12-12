@@ -6,11 +6,11 @@
   position: relative;
 }
 
-/* The copy laid out while the list shows: as wide as the shown calendar, the card's padding box. */
+/* The copy laid out while the list shows: exact same content-box width as the shown calendar so measuring never oscillates. */
 .measuring {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: var(--calendar-pad, 0px);
+  right: var(--calendar-pad, 0px);
   margin: 0;
   overflow: hidden;
   visibility: hidden;
@@ -274,6 +274,27 @@
   overflow-wrap: normal;
   word-break: normal;
   hyphens: none;
+}
+
+/* Long figures (4+ digits or cents such as −$1,282.98) scale to the card's width on wide screens too so the calendar stays whole. */
+.figureLong {
+  font-size: clamp(0.75rem, 18cqw, 1.0625rem);
+}
+
+.figureExtra {
+  font-size: clamp(0.5rem, 13cqw, 0.9375rem);
+  letter-spacing: -0.03em;
+}
+
+.inner:has(.figureExtra) {
+  padding-right: calc(3px + var(--bw));
+  padding-left: calc(3px + var(--bw));
+}
+
+.middle:has(.figureExtra) {
+  margin-left: 0;
+  padding-right: 0;
+  padding-left: 0;
 }
 
 .word {
@@ -1032,6 +1053,16 @@
 
   .figureLong {
     font-size: 0.609375rem;
+  }
+
+  .figureExtra {
+    font-size: clamp(0.47rem, 16.5cqw, 0.609375rem);
+    letter-spacing: -0.05em;
+  }
+
+  .countLong {
+    font-size: clamp(0.47rem, 16.5cqw, 0.5625rem);
+    letter-spacing: -0.05em;
   }
 
   .short .word {

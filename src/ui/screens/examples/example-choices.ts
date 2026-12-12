@@ -4,7 +4,12 @@ export const CHOICES: { example: ExampleId; label: string; line: string }[] = [
   {
     example: 'dana',
     label: "Load Dana's example",
-    line: 'Dana has $140 cash and $38 on a release card. Food, bus, a contact cost and a family contribution have to last 14 days.',
+    line: 'Dana has $0 cash and $4,000 on a release card. A deposit, monthly rent, an $8.99 monthly card fee, a prepaid phone, state ID, work clothes, food and transit have to last 45 days.',
+  },
+  {
+    example: 'john',
+    label: "Load John's example",
+    line: 'John has $140 cash and $38 on a release card. Food, bus, a prepaid phone and a family contribution have to last 14 days.',
   },
   {
     example: 'renee',

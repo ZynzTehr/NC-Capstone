@@ -849,7 +849,7 @@ test.describe('the Polished motion of the screens, at Full', () => {
     await recordAnimations(page)
     await openStart(page)
     await press(page, 'Try a fictional example')
-    await press(page, "Load Dana's example")
+    await press(page, "Load John's example")
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     await page.waitForTimeout(700)
     const seen = (await page.evaluate(() => window.seenAnimations)) ?? []
@@ -877,7 +877,7 @@ test.describe('the Polished motion of the screens, at Full', () => {
     a11y.notApplicable('MB11 samples the figures of the picture; PL1 checks the picture')
     await openStart(page)
     await press(page, 'Try a fictional example')
-    await press(page, "Load Dana's example")
+    await press(page, "Load John's example")
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     await page.waitForTimeout(900)
     // Sample every frame: the text of each figure and the transform of everything in the lead and the day panel.
@@ -1015,7 +1015,7 @@ test.describe('the Polished motion of the screens, at Full', () => {
 
     await openStart(page)
     await press(page, 'Try a fictional example')
-    await press(page, "Load Dana's example")
+    await press(page, "Load John's example")
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     await expect(
       page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
@@ -1322,7 +1322,7 @@ test.describe('the weeks sheet and Wren at Full', () => {
     a11y.notApplicable('MB15 reads the animations of the week sheet; the sheet has its own suites')
     await openStart(page)
     await press(page, 'Try a fictional example')
-    await press(page, "Load Dana's example")
+    await press(page, "Load John's example")
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     await press(page, 'My week sheet')
     await expect(heading(page, 'My week sheet')).toBeFocused()

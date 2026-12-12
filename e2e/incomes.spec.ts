@@ -165,7 +165,7 @@ test('IB1 guided: a weekly job income of $50 in cash is counted on every pay day
   await expect(page.locator('main')).toContainText('$550')
   await expect(page.locator('main')).not.toContainText('Money runs short')
   await expect(page.locator('main')).toContainText(
-    'These figures count the pay I expect, from Fri Dec 4. Without that pay, Day 14, Mon Dec 14 reads $410 (does not include: card money, access not confirmed).',
+    'These figures count the pay I expect, from Fri Dec 4. Without that pay, money runs short on Day 56, Mon Jan 25 (−$10 short) (does not include: card money, access not confirmed).',
   )
   // The calendar is one month at a time: December holds four pay days as a grid. January and February are summaries with the
   // credit row and their counted pay days, and open into the same grid.

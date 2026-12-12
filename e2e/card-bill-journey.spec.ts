@@ -852,10 +852,10 @@ test('P1 to P4 printed page caps and print-media footer/strip checks', async ({ 
   a11y.notApplicable('P1 to P4 check printed PDFs and print media')
   test.skip(browserName !== 'chromium', 'page.pdf is Chromium only')
 
-  // P1: Dana filled week sheet (4 pages without Resume Code square, <= 5 pages default since ticket 60 stage D).
+  // P1: John 14-day filled week sheet (4 pages without Resume Code square, <= 5 pages default since ticket 60 stage D).
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await press(page, 'My week sheet')
   const danaDefault = await writePdf(page, 'artifacts/card-bill/p1-dana-default.pdf')
   expect(danaDefault?.length ?? 99).toBeLessThanOrEqual(5)

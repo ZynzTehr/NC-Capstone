@@ -60,7 +60,6 @@ export async function typeBoth(page: Page, c: EntryCounter): Promise<void> {
     amount: '60',
     day: 'Day 5, Sat Dec 5',
     permitted: 'Cash only',
-    kind: 'Household payment I choose to make',
   })
   await addCost(page, c, cardMinimum())
 }
@@ -240,4 +239,27 @@ export async function shotOfPrintMedia(page: Page, file: string): Promise<void> 
     await page.emulateMedia({ media: null })
     if (size !== null) await page.setViewportSize(size)
   }
+}
+
+/** The words of the td and th cells inside [data-sheet-section] that a line break splits inside a word. A hyphen, slash
+ *  or middle dot is a valid browser wrap point (matching audit-defects.spec.ts), so each word piece is read between them. */
+export async function brokenWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const broken: string[] = []
+    for (const cell of document.querySelectorAll('[data-sheet-section] td, [data-sheet-section] th')) {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.textContent ?? ''
+        for (const match of text.matchAll(/[^\s\-–—/·]+/g)) {
+          const start = match.index
+          const range = document.createRange()
+          range.setStart(node, start)
+          range.setEnd(node, start + match[0].length)
+          const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+          if (tops.size > 1) broken.push(match[0])
+        }
+      }
+    }
+    return broken
+  })
 }

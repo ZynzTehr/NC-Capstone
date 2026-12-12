@@ -14,7 +14,6 @@ import {
   unknownLine,
 } from '../src/packages/content/strings.ts'
 import { foodHelpHintWords } from '../src/packages/content/food-help-hint.ts'
-import { timingRejectionWords, timingRequestWords } from '../src/packages/content/timing-request.ts'
 import { creditRouteWords } from '../src/packages/content/credit-strings.ts'
 import { zipFieldHint } from '../src/packages/content/strings.ts'
 import { errorSummary, MESSAGE_GENERIC } from '../src/ui/screens/enter/entry-form.ts'
@@ -130,8 +129,6 @@ describe('the word tables, word for word', () => {
     expect(recordWords.formError).toBe('This did not work. Check the form and try again.')
     expect(updateWords.saveFailed).toBe('This did not work. Check the form and try again.')
     expect(continueWords.saveFailed).toBe('This did not work. Check the form and try again.')
-    expect(timingRequestWords.notSaved).toBe('This did not work. Check the form and try again.')
-    expect(timingRejectionWords.saveFailed).toBe('This did not work. Check the form and try again.')
   })
   test('F10 and F11 the Update screen', () => {
     expect(updateWords.sameDayLegend('$50', 'Day 3, Thu Dec 3')).toBe(
@@ -146,10 +143,6 @@ describe('the word tables, word for word', () => {
     expect(recordWords.save).toBe('Write this record down')
     expect(recordWords.saved(1)).toBe('Record 1 saved.')
     expect(recordWords.full).toBe('Six records are saved. Remove one to add another.')
-  })
-  test('the request screen keeps Save without printing and Saved. (held for the owner)', () => {
-    expect(timingRequestWords.save).toBe('Save without printing')
-    expect(timingRequestWords.saved).toBe('Saved.')
   })
   test('F19 the plan-over-six-weeks notice names the tick boxes', () => {
     expect(planWeeksNotice).toBeTypeOf('function')
@@ -172,15 +165,12 @@ describe('the word tables, word for word', () => {
       'From what you entered, your expected income this month is under the CalFresh limit for one person. The limit is $2,660 a month before taxes (California Department of Social Services, from Oct 1, 2026).',
     )
   })
-  test('F27 to F29 Continue', () => {
+  test('F27 and F28 Continue', () => {
     expect(continueWords.blocked).toBe(
       'Continuing from paper or a code replaces the work on this page. To keep that work, print my week sheet first. Then clear my work.',
     )
     expect(continueWords.intro1).toBe(
       'Or type the numbered values from the box "To continue on the website" on my sheet. Nothing is kept on this device.',
-    )
-    expect(continueWords.noRequestNote(3, 'Phone')).toBe(
-      'Line 3, Phone: My sheet may have a line that starts "Request for line 3". I have not added it. Choose Change my values and add it, so the part my sheet moves to a later day is counted.',
     )
   })
   test('F21, F22: Wren says the words of the code and Scan a code (W08, a held medium card, is as it was)', () => {
@@ -225,7 +215,6 @@ describe('the word tables, word for word', () => {
       continueWords.intro1,
       continueWords.saveFailed,
       codeWords.intro,
-      timingRequestWords.notSaved,
       tierHeadingMaintained,
       releaseCardHeading,
       releaseCardLine,

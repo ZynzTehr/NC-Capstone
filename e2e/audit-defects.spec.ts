@@ -17,8 +17,8 @@ import { DOCK_NAME, closeButton, dock, panel, wrenHeading } from './support/wren
 
 test.use({ viewport: { width: 390, height: 844 } })
 
-const DANA =
-  'basalt balloon oregano lodge bloom kale aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
+const JOHN =
+  'bedroll moss oregano lodge bloom wildcat aviary juniper brush croquet banana goat briskly swallow drawer axle agate kernel bagel monocle kiln cookie arctic saddle local doorway sieve banana abalone elixir'
 /** Dana's values with no fictional mark: a person's own numbers that equal Dana's. */
 const OWN =
   'basalt acacia oregano lodge bloom bundle aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
@@ -73,13 +73,13 @@ const screensNav = (page: Page) => page.getByRole('navigation', { name: 'Screens
 test.describe('D1 the mark of an example carried by its code', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test("BD1-D1c a person rebuilt from Dana's code has Dana's eyebrow tag, the example note and the PRD figures", async ({
+  test("BD1-D1c a person rebuilt from John's code has John's eyebrow tag, the example note and the PRD figures", async ({
     page,
     a11y,
   }) => {
-    await rebuiltFromCode(page, DANA)
+    await rebuiltFromCode(page, JOHN)
     await expect(tag(page)).toHaveCount(1)
-    await expect(tag(page)).toHaveText('FICTIONAL: DANA')
+    await expect(tag(page)).toHaveText('FICTIONAL: JOHN')
     await expect(
       page.getByText(
         'Fictional example, counted after a made-up $100 cash withdrawal with a $2 fee. This is not a fee schedule. Real fees depend on the actual card agreement.',
@@ -90,15 +90,15 @@ test.describe('D1 the mark of an example carried by its code', () => {
     await a11y.check('picture/fictional')
   })
 
-  test("BD1-D1d the same person's week sheet carries the stamp, and the card's words are still Dana's", async ({
+  test("BD1-D1d the same person's week sheet carries the stamp, and the card's words are still John's", async ({
     page,
     a11y,
   }) => {
-    await rebuiltFromCode(page, DANA)
-    expect(await cardWords(page)).toEqual(linesOf(DANA))
+    await rebuiltFromCode(page, JOHN)
+    expect(await cardWords(page)).toEqual(linesOf(JOHN))
     await press(page, 'My week sheet')
     await expect(heading(page, 'My week sheet')).toBeVisible()
-    await expect(page.getByText('FICTIONAL: DANA', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('FICTIONAL: JOHN', { exact: true }).first()).toBeVisible()
     a11y.notApplicable('the week sheet of an example is checked by the resume-code suite')
   })
 

@@ -23,7 +23,7 @@ describe('the table, rows T1 and T2', () => {
       'no-script',
       'load-failed',
     ])
-    expect(SCREENS).toHaveLength(27)
+    expect(SCREENS).toHaveLength(26)
     for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
     expect(Object.keys(TABLE)).toEqual(SCREENS)
   })
@@ -103,7 +103,6 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
       'picture',
       'update',
       'record',
-      'request',
       'week-sheet',
       'sheet',
       'copy',

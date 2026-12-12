@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
-  danaExampleSession,
+  prdDanaSession,
   compactOf,
   decodeResume,
   encodeResume,
@@ -77,7 +77,7 @@ const squareBlock = (model: SheetModel): string => {
 
 const tooEarly = (): Session =>
   run(
-    danaExampleSession,
+    prdDanaSession,
     { type: 'clear' },
     { type: 'setPlan', start: '2025-12-31', lengthDays: 14 },
     {
@@ -92,7 +92,7 @@ const tooEarly = (): Session =>
 
 describe('the code on the week sheet', () => {
   test("RZ2: Dana's sheet with the box ticked has a boxed section in the ticket's order, after the return block", () => {
-    const model = build(danaExampleSession)
+    const model = build(prdDanaSession)
     const ids = model.sections.map((section) => section.id)
     expect(ids.indexOf('resumeCode')).toBe(ids.indexOf('returnBlock') + 1)
     const section = model.sections.find((entry) => entry.id === 'resumeCode')
@@ -118,8 +118,8 @@ describe('the code on the week sheet', () => {
   })
 
   test("RZ3: the sheet's words are the card's words, and decode to the return block's values with a chosen action", () => {
-    expect(codeBlock(build(danaExampleSession))).toEqual(cardWords(danaExampleSession).lines)
-    const withAction = run(danaExampleSession, {
+    expect(codeBlock(build(prdDanaSession))).toEqual(cardWords(prdDanaSession).lines)
+    const withAction = run(prdDanaSession, {
       type: 'addAction',
       action: {
         subject: 'assistance',
@@ -153,8 +153,8 @@ describe('the code on the week sheet', () => {
   })
 
   test("RZ2 (stage D): the square's text follows the words, is the compact spelling of the same words, and reads as the same code", () => {
-    const model = build(danaExampleSession)
-    const words = cardWords(danaExampleSession).words
+    const model = build(prdDanaSession)
+    const words = cardWords(prdDanaSession).words
     expect(squareBlock(model)).toBe(compactOf(words))
     // Pinned by hand from Dana's golden code (resume-code.test.ts, RC18).
     expect(squareBlock(model)).toBe('2F22JGG633E71PE64075267D2CJO2K6SH2SO')
@@ -162,7 +162,7 @@ describe('the code on the week sheet', () => {
     const read = decodeResume(wordsOfCompact(squareBlock(model)) ?? [])
     expect(read.ok && read.fictional).toBe('dana')
     // The same session with an action chosen: the square is made from the same values as the words, actions included.
-    const withAction = run(danaExampleSession, {
+    const withAction = run(prdDanaSession, {
       type: 'addAction',
       action: {
         subject: 'assistance',
@@ -194,7 +194,7 @@ describe('the code on the week sheet', () => {
   })
 
   test('RZ4: with the box unticked there is no section', () => {
-    expect(build(danaExampleSession, WITHOUT_CODE).sections.map((section) => section.id)).not.toContain('resumeCode')
+    expect(build(prdDanaSession, WITHOUT_CODE).sections.map((section) => section.id)).not.toContain('resumeCode')
   })
 
   test('RZ1: the blank week sheet has no code section', () => {
@@ -204,9 +204,9 @@ describe('the code on the week sheet', () => {
   })
 
   test('RZ5: the plain-text view has the heading, the lines as Line n: words, and the three notes, with no square and no word of one', () => {
-    const text = toPlainText(build(danaExampleSession))
+    const text = toPlainText(build(prdDanaSession))
     const section = text.slice(text.indexOf('My code to continue later'))
-    const lines = cardWords(danaExampleSession).lines
+    const lines = cardWords(prdDanaSession).lines
     expect(section.split('\n')).toEqual([
       'My code to continue later',
       '18 words in 3 lines',
@@ -224,14 +224,14 @@ describe('the code on the week sheet', () => {
     )
     expect(section).not.toMatch(/square|camera|scan/i)
     // The text of the square is not in the plain-text view, and neither is the caption that is drawn under it.
-    expect(text).not.toContain(squareBlock(build(danaExampleSession)))
+    expect(text).not.toContain(squareBlock(build(prdDanaSession)))
     expect(text).not.toContain(RESUME_SQUARE_CAPTION)
   })
 
   test('RZ6: a fictional example is marked fictional on the sheet, and a person own numbers are not', () => {
-    expect(build(danaExampleSession).fictional).toBe(true)
+    expect(build(prdDanaSession).fictional).toBe(true)
     expect(build(reneeExampleSession).fictional).toBe(true)
-    expect(build({ ...danaExampleSession, fictional: null }).fictional).toBe(false)
+    expect(build({ ...prdDanaSession, fictional: null }).fictional).toBe(false)
   })
 
   test('RZ8: numbers that cannot be coded print R11 in the place of the words', () => {
@@ -249,6 +249,6 @@ describe('the code on the week sheet', () => {
     expect(ids).not.toContain('resumeCode')
     expect(ids).not.toContain('returnBlock')
     // A code that can be made is still printed with the return values unticked.
-    expect(build(danaExampleSession, options).sections.map((section) => section.id)).toContain('resumeCode')
+    expect(build(prdDanaSession, options).sections.map((section) => section.id)).toContain('resumeCode')
   })
 })

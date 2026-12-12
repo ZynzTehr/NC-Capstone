@@ -6,7 +6,7 @@ import {
   apply,
   danaAgreed37Session,
   danaDay7EndSession,
-  danaExampleSession,
+  prdDanaSession,
   encodeResume,
   reneeExampleSession,
   toReturnValues,
@@ -59,7 +59,7 @@ const pay = (amount: number, source: IncomeExpectation['source']): IncomeExpecta
 
 describe('a code read and rebuilt', () => {
   test("RN1: Dana's words give the PRD's Original row and the Check line of her sheet", () => {
-    const { read, figures, session } = rebuilt(wordsOf(danaExampleSession))
+    const { read, figures, session } = rebuilt(wordsOf(prdDanaSession))
     expect(figures?.usableTotal.figure).toBe('$178')
     expect(figures?.end.figure).toBe('−$37 short')
     expect(figures?.firstShort).toBe('Day 11, Fri Dec 11, −$7 short')
@@ -102,7 +102,7 @@ describe('a code read and rebuilt', () => {
   })
 
   test('RN9: six expected incomes change no figure', () => {
-    const six = run(danaExampleSession, {
+    const six = run(prdDanaSession, {
       type: 'setIncomes',
       incomes: [
         pay(20000, undefined),
@@ -113,7 +113,7 @@ describe('a code read and rebuilt', () => {
         pay(60000, undefined),
       ],
     })
-    const none = run(danaExampleSession, { type: 'clearIncome' })
+    const none = run(prdDanaSession, { type: 'clearIncome' })
     const withSix = rebuilt(wordsOf(six))
     const without = rebuilt(wordsOf(none))
     expect(withSix.figures).toEqual(without.figures)
@@ -122,24 +122,24 @@ describe('a code read and rebuilt', () => {
   })
 
   test("RN15: Dana's code says it is an example; the rebuilt session does not carry the mark (the gap of Question 12)", () => {
-    const dana = rebuilt(wordsOf(danaExampleSession))
+    const dana = rebuilt(wordsOf(prdDanaSession))
     expect(dana.read.fictional).toBe('dana')
     expect(dana.session.fictional).toBeNull()
-    const own = rebuilt(wordsOf({ ...danaExampleSession, fictional: null }))
+    const own = rebuilt(wordsOf({ ...prdDanaSession, fictional: null }))
     expect(own.read.fictional).toBeNull()
   })
 
   test('a code that matches and is refused by the rebuild is a code that cannot be read', () => {
-    const mismatched: ReturnValues = { ...valuesOf(danaExampleSession), planLength: 250 }
+    const mismatched: ReturnValues = { ...valuesOf(prdDanaSession), planLength: 250 }
     const made = encodeResume(mismatched, null)
     if (!made.ok) throw new Error('not made')
     expect(rebuildFromCode(mismatched)).toBeNull()
     expect(readCode(analyse(made.words.join(' ')))).toEqual({ ok: false, outcome: { kind: 'unreadable' } })
   })
 
-  test('EX9: a fictional mark of 9 to 15 matches every line and cannot be read, which is the message of R44', () => {
-    const stream = resumeStream(wordsOf(danaExampleSession).split(' '))
-    for (let mark = 9; mark <= 15; mark++) {
+  test('EX9: a fictional mark of 10 to 15 matches every line and cannot be read, which is the message of R44', () => {
+    const stream = resumeStream(wordsOf(prdDanaSession).split(' '))
+    for (let mark = 10; mark <= 15; mark++) {
       const marked = [...stream]
       for (let bit = 0; bit < 4; bit++) marked[10 + bit] = Math.floor(mark / 2 ** (3 - bit)) % 2
       const outcome = analyse(wordsOfStream(marked).join(' ')).outcome
@@ -151,6 +151,6 @@ describe('a code read and rebuilt', () => {
   test('the live count and the one message', () => {
     expect(wordCount(analyse('banyan dogwood'))).toBe(2)
     expect(codeMessage(analyse('').outcome)).toBe(codeWords.empty)
-    expect(codeMessage(analyse(wordsOf(danaExampleSession)).outcome)).toBeNull()
+    expect(codeMessage(analyse(wordsOf(prdDanaSession)).outcome)).toBeNull()
   })
 })

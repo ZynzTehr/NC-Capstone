@@ -167,7 +167,6 @@ describe('the shipped register', () => {
       'california',
       ...COUNTY_IDS,
       'somewhere-else',
-      'timing-request',
       'calfresh-limits',
       ...CREDIT_IDS,
       'hardship-request',
@@ -176,13 +175,10 @@ describe('the shipped register', () => {
       'release-pay',
       'assistance-worksheet',
     ])
-    expect(ids).toHaveLength(73)
+    expect(ids).toHaveLength(72)
     for (const record of register) {
       const entryOnly =
-        record.id === 'somewhere-else' ||
-        record.id === 'timing-request' ||
-        record.id === 'hardship-request' ||
-        record.id === 'assistance-worksheet'
+        record.id === 'somewhere-else' || record.id === 'hardship-request' || record.id === 'assistance-worksheet'
       expect(record.tier, record.id).toBe(entryOnly ? 'entryOnly' : 'maintainedGuide')
       expect(record.status, record.id).toBe(entryOnly ? 'directoryEntry' : 'currentGuidance')
     }

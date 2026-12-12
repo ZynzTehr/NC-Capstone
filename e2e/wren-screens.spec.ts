@@ -91,17 +91,6 @@ const STAGES: Stage[] = [
     tab: true,
   },
   {
-    screen: 'request',
-    reach: async (page) => {
-      await z4(page)
-      await press(page, 'Prepare a request for Family contribution')
-      await expect(heading(page, 'Prepare my request')).toBeFocused()
-    },
-    chip: 'W44',
-    targets: [...EVERY, 'tab-week-sheet', 'request-print'],
-    tab: true,
-  },
-  {
     screen: 'week-sheet',
     reach: async (page) => {
       await z1(page)

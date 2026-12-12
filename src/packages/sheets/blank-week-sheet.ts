@@ -155,12 +155,6 @@ export function blankWeekSheet(input: { siteUrl: string; printDate: string }): S
         ),
         { kind: 'numbered', lines: returnLines(), newValuesColumn: true },
         fields('Request block', ['Cost line number', 'Status']),
-        fields('If it is a payment timing request', [
-          'Proposed first amount and day',
-          'Proposed later amount and day',
-          'Agreed first amount and day, and paid or not',
-          'Agreed later amount and day, and paid or not',
-        ]),
         fields('If it is a card bill request', [
           'Proposed payment',
           'Confirmed payment, and paid or not',

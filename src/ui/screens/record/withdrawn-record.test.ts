@@ -5,7 +5,7 @@ import { route } from '../../../packages/content/index'
 import { withdrawnRegister } from '../../../packages/content/test-registers/withdrawn'
 import {
   apply,
-  danaExampleSession,
+  prdDanaSession,
   forecast,
   fromReturnValues,
   toForecastInput,
@@ -34,7 +34,7 @@ const HELP_INPUT: ActionInput = {
 }
 
 function danaWithHelp() {
-  const added = apply(danaExampleSession, { type: 'addAction', action: HELP_INPUT })
+  const added = apply(prdDanaSession, { type: 'addAction', action: HELP_INPUT })
   if (!added.ok || added.createdId === null) throw new Error('expected help record to save')
   const record = added.session.actionRecords.find((candidate) => candidate.id === added.createdId)
   if (record === undefined) throw new Error('missing saved record')

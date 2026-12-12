@@ -49,7 +49,7 @@ async function openStart(page: Page): Promise<void> {
 async function loadDana(page: Page): Promise<void> {
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
@@ -442,7 +442,7 @@ test.describe('with motion', () => {
     await openStart(page)
     await pinMotion(page, 'full')
     await press(page, 'Try a fictional example')
-    await press(page, "Load Dana's example")
+    await press(page, "Load John's example")
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     const names = await calendar(page).evaluate((table) =>
       [...table.querySelectorAll('tbody td')].map((cell) =>
@@ -496,7 +496,7 @@ test.describe('with motion', () => {
     await openStart(page)
     await pinMotion(page, 'full')
     await press(page, 'Try a fictional example')
-    await press(page, "Load Dana's example")
+    await press(page, "Load John's example")
     await expect(heading(page, 'Will my money last?')).toBeFocused()
     await page.waitForTimeout(1200)
     const leftover = page.locator('[data-day-panel] dd').last().locator('strong')

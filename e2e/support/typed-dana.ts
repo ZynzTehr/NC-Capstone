@@ -38,7 +38,6 @@ export const DANA_COSTS: CostSpec[] = [
     amount: '60',
     day: 'Day 5, Sat Dec 5',
     permitted: 'Cash only',
-    kind: 'Household payment I choose to make',
   },
 ]
 

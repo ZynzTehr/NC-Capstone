@@ -26,14 +26,16 @@ const WEEKDAYS = [
   ['Sat', 'Saturday', 'S'],
 ] as const
 
-/** How much of a phone card a figure needs, in em, at about 0.62 em a character and 0.32 em for a comma (with a margin over the
- *  system font's digits). A figure of three digits or less keeps the mockup's 13 pixels; a longer one is set smaller to stay
- *  inside its card, down to the size of an earlier build, never below. Only a phone's cards use these classes. */
+/** How much of a card a figure needs, in em, at about 0.62 em a character and 0.32 em for a comma or dot (with a margin over the
+ *  system font's digits). Short figures keep full size; longer ones (4+ digits or cents like −$1,282.98) scale to stay inside
+ *  their card on both desktop and phone so the calendar stays whole. */
 function figureSize(figure: string): string {
-  const commas = figure.split(',').length - 1
-  const em = (figure.length - commas) * 0.62 + commas * 0.32
+  const narrow = figure.split(/[,.]/).length - 1
+  const em = (figure.length - narrow) * 0.62 + narrow * 0.32
   if (em <= 3.1) return ''
-  return (em <= 3.5 ? styles.figureMid : styles.figureLong) ?? ''
+  if (em <= 3.5) return styles.figureMid ?? ''
+  if (em <= 4.3) return styles.figureLong ?? ''
+  return styles.figureExtra ?? ''
 }
 
 /** The marks of the key that Wren points at (ticket 58). */
@@ -122,13 +124,14 @@ const WIDE_NAMES_UP_TO = 2
 
 /** The count line of a crowded day: '3 costs −$60', or '3 costs' when any amount is not known. */
 function CountLine(props: { count: number; total: string | null }): ReactElement {
+  const longTotal = props.total !== null && figureSize(props.total) === (styles.figureExtra ?? '')
   return (
     <span className={styles.countText} data-count-line="">
       <span className={styles.countName}>{`${props.count} costs`}</span>
       {props.total === null ? null : (
         <>
           {' '}
-          <span className={styles.countAmount} data-fit="">
+          <span className={`${styles.countAmount} ${longTotal ? (styles.countLong ?? '') : ''}`} data-fit="">
             {props.total}
           </span>
         </>

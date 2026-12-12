@@ -65,7 +65,7 @@ function HowLongView(props: {
         {how.runsShort === null ? null : <p className={styles.runs}>{how.runsShort}</p>}
         {how.carryClause === null ? null : <p>{how.carryClause}</p>}
         {picture.firstShortAfterPlan === null ? null : <FigureRow figure={picture.firstShortAfterPlan} />}
-        {how.pocketAfterPlan === null ? null : (
+        {how.pocketAfterPlan === null || picture.end === null ? null : (
           <FigureRow
             figure={{
               label: `${how.pocketAfterPlan.label}: ${how.pocketAfterPlan.date}`,

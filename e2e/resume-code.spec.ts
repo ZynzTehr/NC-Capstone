@@ -18,6 +18,8 @@ test.use({ viewport: { width: 1280, height: 800 } })
 
 const DANA =
   'basalt balloon oregano lodge bloom kale aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
+const JOHN =
+  'bedroll moss oregano lodge bloom wildcat aviary juniper brush croquet banana goat briskly swallow drawer axle agate kernel bagel monocle kiln cookie arctic saddle local doorway sieve banana abalone elixir'
 const RENEE = 'barbell bucket oregano lovebird jonquil mesa castle dugout cobalt moth abalone jonquil'
 /** Dana's values with no fictional mark: a person's own numbers that equal Dana's. */
 const OWN =
@@ -57,7 +59,7 @@ async function openStart(page: Page, clock = '2026-12-01T12:00:00'): Promise<voi
   await expect(heading(page, 'What do you need today?')).toBeVisible()
 }
 
-async function loadExample(page: Page, who: 'Dana' | 'Renee' = 'Dana'): Promise<void> {
+async function loadExample(page: Page, who: 'Dana' | 'John' | 'Renee' = 'John'): Promise<void> {
   await openStart(page)
   await press(page, 'Try a fictional example')
   await press(page, `Load ${who}'s example`)
@@ -100,11 +102,11 @@ test('RS1 RS2 RS7 RS11: Dana on the money picture has the card, with her words l
       },
     ),
   ).toBeVisible()
-  await expect(inCard.getByText('18 words in 3 lines', { exact: true })).toBeVisible()
+  await expect(inCard.getByText('30 words in 5 lines', { exact: true })).toBeVisible()
   await expect(cardWords(page)).toHaveAttribute('aria-label', 'My words')
-  await expect(cardLines(page)).toHaveCount(3)
-  expect(await words(page)).toEqual(linesOf(DANA))
-  for (let line = 1; line <= 3; line += 1) await expect(cardLines(page).nth(line - 1)).toContainText(`Line ${line}`)
+  await expect(cardLines(page)).toHaveCount(5)
+  expect(await words(page)).toEqual(linesOf(JOHN))
+  for (let line = 1; line <= 5; line += 1) await expect(cardLines(page).nth(line - 1)).toContainText(`Line ${line}`)
   await expect(
     inCard.getByText(
       'To copy the words, tap or click them to select them all, then use copy on my device. Or write them down.',
@@ -237,7 +239,7 @@ test('RS8: one tap on the words selects every word, and the clipboard is never t
   await cardWords(page).locator('li').first().click()
   const selected = await page.evaluate(() => document.getSelection()?.toString() ?? '')
   const picked = selected.split(/[^A-Za-z]+/).filter((word) => word !== '' && word !== 'Line')
-  expect(picked).toEqual(DANA.split(' '))
+  expect(picked).toEqual(JOHN.split(' '))
   expect(await page.evaluate(() => Number(Reflect.get(window, 'clipboardReads')))).toBe(0)
   a11y.notApplicable('the card is checked on the example picture')
 })
@@ -254,7 +256,7 @@ test('RS9: Put them on my week sheet opens the sheet with the code ticked and on
   ).toBeVisible()
   const section = page.locator('section[aria-labelledby="sheet-resumeCode"]')
   await expect(section.getByRole('heading', { level: 2, name: 'My code to continue later' })).toBeVisible()
-  await expect(section).toContainText('18 words in 3 lines')
+  await expect(section).toContainText('30 words in 5 lines')
   const text = (await section.locator('[data-sheet-code] li').allInnerTexts()).map((line) =>
     line
       .replace(/^\d+\s+/, '')
@@ -262,7 +264,7 @@ test('RS9: Put them on my week sheet opens the sheet with the code ticked and on
       .split(/\s+/)
       .join(' '),
   )
-  expect(text).toEqual(linesOf(DANA))
+  expect(text).toEqual(linesOf(JOHN))
   await box.uncheck()
   await expect(section).toHaveCount(0)
   await a11y.check('week-sheet/fictional')
@@ -281,16 +283,16 @@ test('RZ5: the copy-by-hand view holds the heading, the lines as Line n: words, 
   const rows = text.split('\n')
   const at = rows.indexOf('My code to continue later')
   expect(at).toBeGreaterThan(0)
-  expect(rows.slice(at, at + 5)).toEqual([
+  expect(rows.slice(at, at + 7)).toEqual([
     'My code to continue later',
-    '18 words in 3 lines',
-    ...linesOf(DANA).map((line, index) => `Line ${index + 1}: ${line}`),
+    '30 words in 5 lines',
+    ...linesOf(JOHN).map((line, index) => `Line ${index + 1}: ${line}`),
   ])
   // Copy by hand draws no square, so its notes are R16 and R18, which speak of the words only; the printed sheet keeps R16d, R18d.
-  expect(rows[at + 5]).toBe(
+  expect(rows[at + 7]).toBe(
     'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.',
   )
-  expect(rows[at + 7]).toBe('Keep this sheet private. Anyone who sees these words can read the numbers in them.')
+  expect(rows[at + 9]).toBe('Keep this sheet private. Anyone who sees these words can read the numbers in them.')
   expect(rows.slice(at).join('\n')).not.toMatch(/square|camera|scan/i)
   // The square has no place in plain text: neither its text nor its caption is there.
   expect(text).not.toContain(compactOf(DANA.split(' ')))
@@ -384,7 +386,7 @@ test.describe('the shape of a line of six words', () => {
         await useSerif(page, face)
         expect(await fillWidest(page, '[data-code-words]'), face).toHaveLength(6)
         const lines = await shapeOf(page, '[data-code-words]')
-        expect(lines, face).toHaveLength(3)
+        expect(lines, face).toHaveLength(5)
         for (const line of lines) {
           expect(line.rows, face).toEqual([2, 2, 2])
           expect(line.labels, face).toBe(1)
@@ -441,7 +443,7 @@ test.describe('the shape of a line of six words', () => {
       await page.setViewportSize({ width: 720, height: 960 })
       expect(await fillWidest(page, '[data-sheet-code]')).toHaveLength(6)
       const lines = await shapeOf(page, '[data-sheet-code]')
-      expect(lines).toHaveLength(3)
+      expect(lines).toHaveLength(5)
       for (const line of lines) {
         expect(line.rows).toEqual([6])
         expect(line.split).toBe(0)
@@ -475,7 +477,7 @@ test.describe('motion', () => {
   test('RS10: with reduced motion the words appear with no animation', async ({ page, a11y }) => {
     await loadExample(page)
     const names = await cardLines(page).evaluateAll((all) => all.map((el) => getComputedStyle(el).animationName))
-    expect(names).toEqual(Array.from({ length: 3 }, () => 'none'))
+    expect(names).toEqual(Array.from({ length: 5 }, () => 'none'))
     a11y.notApplicable('the card is checked on the example picture')
   })
 })
@@ -1017,7 +1019,7 @@ test.describe('the square', () => {
     const at = (text: string): number => lines.findIndex((line) => line.startsWith(text))
     const indexes = [
       at('My code to continue later'),
-      at('18 words in 3 lines'),
+      at('30 words in 5 lines'),
       at('To continue, go to the website address'),
       at('The last word of each line checks that line.'),
       at('Keep this sheet private.'),
@@ -1150,7 +1152,7 @@ test.describe('Scan a code', () => {
     // The words went into the box, as a typed code would have, and Use a different code finds them there.
     await press(page, 'Use a different code')
     await expect(wordBox(page)).toBeFocused()
-    await expect(wordBox(page)).toHaveValue(DANA)
+    await expect(wordBox(page)).toHaveValue(JOHN)
     a11y.notApplicable('the result and the scanning view are checked in their own rows')
   })
 

@@ -55,7 +55,7 @@ for (const size of [
       page,
       a11y,
     }) => {
-      await load(page, 'Dana')
+      await load(page, 'John')
       const sheet = page.getByRole('button', { name: 'My week sheet', exact: true })
       await expect(sheet).toHaveCount(1)
       const calendar = page.getByRole('heading', { level: 2, name: 'Money left at the end of each day' })

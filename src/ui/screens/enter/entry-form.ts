@@ -1,6 +1,5 @@
 // src/ui/screens/enter/entry-form.ts
 // The draft behind the Enter money and costs screen and the pure functions that turn it into session commands.
-import { timingRejectionWords } from '../../../packages/content/index'
 import {
   addDays,
   apply,
@@ -108,14 +107,12 @@ export type EntryDraft = {
   costs: CostDraft[]
 }
 
-/** The kinds of request that lock a cost. A later ticket adds its own kind here. */
-export type CostLockKind = 'timing' | 'hardship'
+/** The kinds of request that lock a cost. */
+export type CostLockKind = 'hardship'
 
 /** The costs that cannot change their amount, day or kind, each with the kind of lock. A cost is a key exactly when it has a request. */
 export function lockedByRequest(session: Session): ReadonlyMap<CostId, CostLockKind> {
-  const locked = new Map<CostId, CostLockKind>(
-    session.timingRequests.map((request): [CostId, CostLockKind] => [request.costId, 'timing']),
-  )
+  const locked = new Map<CostId, CostLockKind>()
   if (session.hardshipRequest !== null) locked.set(session.hardshipRequest.costId, 'hardship')
   return locked
 }
@@ -1046,11 +1043,6 @@ function rejectionError(rejection: Rejection, origin: Origin, command: Command, 
       )
     case 'reflectedNotAnswered':
       return at(withdrawalField('reflected'), MESSAGE_REFLECTED)
-    case 'costHasRequest':
-      return at(
-        origin.part === 'cost' ? `c:${origin.key}:label` : firstField(origin),
-        timingRejectionWords.costHasRequest,
-      )
     case 'costHasHardshipRequest':
       return at(
         origin.part === 'cost' ? `c:${origin.key}:label` : firstField(origin),

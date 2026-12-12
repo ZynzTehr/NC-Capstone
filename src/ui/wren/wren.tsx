@@ -27,7 +27,6 @@ import {
   useGuidedDraft,
   useGuideQuestion,
   useMemory,
-  useRequestDraft,
   useUpdateDraft,
   useWrenHolder,
 } from '../shell/memory'
@@ -116,7 +115,6 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const navigate = useNavigate()
   const memory = useMemory()
   const entryDraft = useEntryDraft()
-  const requestDraft = useRequestDraft()
   const cardBill = useCardBill()
   const guideQuestion = useGuideQuestion()
   const continueDraft = useContinueDraft()
@@ -158,7 +156,6 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
         if (!guidedTargetArrives(id, guidedDraft.read()?.step ?? 1)) return false
         if (id === 'clear-button') {
           const typing =
-            requestDraft.holds() ||
             cardBill.holds() ||
             guideQuestion.holds() ||
             continueDraft.holds() ||
@@ -172,7 +169,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
         return true
       },
     }),
-    [scope, inside, memory, guidedDraft, requestDraft, cardBill, guideQuestion, continueDraft, updateDraft, entryDraft],
+    [scope, inside, memory, guidedDraft, cardBill, guideQuestion, continueDraft, updateDraft, entryDraft],
   )
   const title = inside === undefined ? (screens[shellScreen]?.title ?? '') : inside.title
 

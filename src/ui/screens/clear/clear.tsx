@@ -9,7 +9,6 @@ import {
   useEntryDraft,
   useGuidedDraft,
   useGuideQuestion,
-  useRequestDraft,
   useUpdateDraft,
 } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -27,7 +26,6 @@ export function Clear(): ReactElement {
   const { session, dispatch } = useSession()
   const dropEntryDraft = useDropEntryDraft()
   const entry = useEntryDraft()
-  const request = useRequestDraft()
   const continueDraft = useContinueDraft()
   const update = useUpdateDraft()
   const guided = useGuidedDraft()
@@ -36,12 +34,7 @@ export function Clear(): ReactElement {
   const empty = !holdsWork(
     session,
     entry.read(),
-    request.holds() ||
-      continueDraft.holds() ||
-      update.holds() ||
-      guided.holds() ||
-      cardBill.holds() ||
-      question.holds(),
+    continueDraft.holds() || update.holds() || guided.holds() || cardBill.holds() || question.holds(),
   )
   const wasEmpty = useRef(empty)
 

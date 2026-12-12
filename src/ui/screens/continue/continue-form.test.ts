@@ -24,16 +24,13 @@ import {
   continueErrors,
   eligibleHardship,
   eligibleOwed,
-  eligibleTiming,
   mapReturnErrors,
   newActionBlock,
   newContinueDraft,
   newExtraRow,
   newHardshipBlock,
-  newTimingBlock,
   nextKey,
   rebuild,
-  questionsWithoutRequest,
   removeCostRow,
   repeatedNames,
   returnValuesOf,
@@ -80,12 +77,12 @@ function family(patch: Partial<CostDraft> = {}): CostDraft {
     when: 'once',
     on: day(5),
     permitted: 'cash',
-    kind: 'voluntaryHousehold',
+    kind: 'everyday',
     ...patch,
   }
 }
 
-/** Row E1: Dana, agreed $37, Day 7 end. */
+/** Row E1: Day 7 end ($32 cash, $38 available card, Food $6/day + Bus $4/day from Day 8). */
 function e1(): ContinueDraft {
   return {
     ...newContinueDraft(),
@@ -105,18 +102,7 @@ function e1(): ContinueDraft {
         confirmed: 'no',
       },
     ],
-    costs: [food(), bus(), family()],
-    timing: [
-      {
-        ...newTimingBlock('t1'),
-        costKey: 'newc3',
-        status: 'agreedInFull',
-        shape: 'split',
-        first: money('23'),
-        later: { kind: 'other', date: '2026-12-15' },
-        paid: [true, false],
-      },
-    ],
+    costs: [food(), bus()],
   }
 }
 
@@ -174,16 +160,15 @@ describe('the draft', () => {
       incomes: [],
       costs: [],
       stillOwed: [],
-      timing: [],
       hardship: null,
       actions: [],
     })
   })
 
   test('U12 nextKey', () => {
-    expect(nextKey('t', [])).toBe('t1')
-    expect(nextKey('t', ['t1', 't3'])).toBe('t4')
-    expect(nextKey('t', ['t2', 'x9'])).toBe('t3')
+    expect(nextKey('s', [])).toBe('s1')
+    expect(nextKey('s', ['s1', 's3'])).toBe('s4')
+    expect(nextKey('s', ['s2', 'x9'])).toBe('s3')
   })
 
   test('U9 setContinuePlan clears a pick outside the new plan and keeps a typed date', () => {
@@ -224,22 +209,13 @@ describe('the draft', () => {
 })
 
 describe('the eligible costs and the repairs', () => {
-  test('U11 eligibleTiming, eligibleHardship and eligibleOwed on the E1 and E3 drafts', () => {
-    const draft = e1()
-    expect(eligibleTiming({ ...draft, timing: [] }, null)).toEqual([
-      { key: 'newc3', line: 11, label: 'Family contribution' },
-    ])
-    expect(eligibleTiming(draft, null)).toEqual([])
+  test('U11 eligibleHardship and eligibleOwed on the Day 7 and E3 drafts', () => {
+    const draft = { ...e1(), costs: [food(), bus(), family()] }
     expect(eligibleHardship(draft)).toEqual([])
     expect(eligibleOwed(draft)).toEqual([{ key: 'newc3', line: 11, label: 'Family contribution' }])
-    expect(eligibleTiming(draft, 't1')).toEqual([{ key: 'newc3', line: 11, label: 'Family contribution' }])
-    const other = { ...draft, timing: [...draft.timing, newTimingBlock('t2')] }
-    expect(eligibleTiming(other, 't2')).toEqual([])
-    expect(eligibleTiming(other, 't1')).toEqual([{ key: 'newc3', line: 11, label: 'Family contribution' }])
 
     const e3Draft = renee({ asOf: day(9), cash: money('45') }, 10)
     expect(eligibleHardship(e3Draft)).toEqual([{ key: 'newc2', line: 10, label: 'Credit card minimum' }])
-    expect(eligibleTiming(e3Draft, null)).toEqual([])
     const noDateCard = {
       ...e3Draft,
       costs: [e3Draft.costs[0]!, { ...e3Draft.costs[1]!, when: 'noDate' as const }],
@@ -258,24 +234,17 @@ describe('the eligible costs and the repairs', () => {
   })
 
   test('U10 removeCostRow and changeCostRow repair the blocks, including the card bill block', () => {
-    const draft = e1()
+    const draft = { ...e1(), costs: [food(), bus(), family()] }
     const owed = { key: 's1', costKey: 'newc3', due: day(5), on: day(7) }
     const withOwed = { ...draft, stillOwed: [owed] }
     const removed = removeCostRow(withOwed, 'newc3')
     expect(removed.costs.map((c) => c.key)).toEqual(['newc1', 'newc2'])
-    expect(removed.timing).toHaveLength(1)
-    expect(removed.timing[0]).toEqual({ ...newTimingBlock('t1'), status: 'agreedInFull' })
     expect(removed.stillOwed[0]).toEqual({ key: 's1', costKey: null, due: { kind: 'none' }, on: { kind: 'none' } })
 
-    const amountChanged = changeCostRow(withOwed, family({ amount: money('70') }))
-    expect(amountChanged.timing[0]?.first).toEqual({ text: '', choice: 'typed' })
-    expect(amountChanged.timing[0]?.later).toEqual({ kind: 'other', date: '2026-12-15' })
     const dateChanged = changeCostRow(withOwed, family({ on: day(6) }))
-    expect(dateChanged.timing[0]?.later).toEqual({ kind: 'none' })
     expect(dateChanged.stillOwed[0]?.due).toEqual({ kind: 'none' })
     expect(dateChanged.stillOwed[0]?.on).toEqual(day(7))
-    const kindChanged = changeCostRow(withOwed, family({ kind: 'everyday' }))
-    expect(kindChanged.timing[0]?.costKey).toBeNull()
+    const kindChanged = changeCostRow(withOwed, family({ kind: 'otherBill' }))
     expect(kindChanged.stillOwed[0]?.costKey).toBe('newc3')
 
     const hardshipBlock: HardshipBlock = {
@@ -339,36 +308,12 @@ describe('the values', () => {
           kind: 'everyday',
           issuer: 'notApplicable',
         },
-        {
-          line: 11,
-          label: 'Family contribution',
-          amount: { kind: 'known', cents: 6000 },
-          schedule: { kind: 'once', on: '2026-12-05' },
-          permitted: 'cash',
-          assigned: 'cash',
-          kind: 'voluntaryHousehold',
-          issuer: 'notApplicable',
-        },
-      ],
-      timingRequests: [
-        {
-          line: 11,
-          status: 'agreedInFull',
-          proposed: [
-            { on: '2026-12-05', cents: 2300 },
-            { on: '2026-12-15', cents: 3700 },
-          ],
-          inEffect: [
-            { on: '2026-12-05', cents: 2300, paid: true },
-            { on: '2026-12-15', cents: 3700, paid: false },
-          ],
-        },
       ],
     })
   })
 
   test('U3 the E2 draft', () => {
-    const draft: ContinueDraft = { ...e1(), cash: money('36'), costs: [food(), bus({ first: day(7) }), family()] }
+    const draft: ContinueDraft = { ...e1(), cash: money('36'), costs: [food(), bus({ first: day(7) })] }
     const values = returnValuesOf(draft)
     expect(values.cash).toEqual({ kind: 'known', cents: 3600 })
     expect(values.costs[1]?.schedule).toEqual({ kind: 'daily', first: '2026-12-07', last: { kind: 'planEnd' } })
@@ -518,7 +463,6 @@ describe('the values', () => {
   test('U6 a still owed row prints as stillOwed on its cost, sorted by date', () => {
     const draft: ContinueDraft = {
       ...e1(),
-      timing: [],
       costs: [food(), bus(), family(), { ...family(), key: 'newc4', label: 'Other', on: day(3) }],
       stillOwed: [
         { key: 's1', costKey: 'newc3', due: day(5), on: day(7) },
@@ -558,17 +502,16 @@ describe('the values', () => {
     }
     const draft: ContinueDraft = {
       ...e1(),
+      costs: [food(), bus(), family()],
       actions: [
         { key: 'a1', record },
         { key: 'a2', record: { ...record, note: '' } },
       ],
     }
     const values = returnValuesOf(draft)
-    expect(values.actionSummaries?.map((a) => a.line)).toEqual([13, 14])
+    expect(values.actionSummaries?.map((a) => a.line)).toEqual([12, 13])
     expect(JSON.stringify(values)).not.toContain('private')
     expect(values.actionSummaries?.[0] && 'note' in values.actionSummaries[0]).toBe(false)
-    const none = returnValuesOf({ ...draft, timing: [] })
-    expect(none.actionSummaries?.map((a) => a.line)).toEqual([12, 13])
     const cardCost: CostDraft = {
       ...newCostDraft('newc4'),
       label: 'Credit card minimum',
@@ -579,7 +522,7 @@ describe('the values', () => {
       kind: 'currentCardMinimum',
       issuer: 'original',
     }
-    const withBoth = returnValuesOf({
+    const withHardship = returnValuesOf({
       ...draft,
       costs: [...draft.costs, cardCost],
       hardship: {
@@ -589,65 +532,10 @@ describe('the values', () => {
         proposed: money('15'),
       },
     })
-    expect(withBoth.actionSummaries?.map((a) => a.line)).toEqual([15, 16])
+    expect(withHardship.actionSummaries?.map((a) => a.line)).toEqual([14, 15])
   })
 
-  test('U8 a split, a move and the agreed shapes', () => {
-    const split = returnValuesOf({
-      ...e1(),
-      timing: [
-        {
-          ...newTimingBlock('t1'),
-          costKey: 'newc3',
-          status: 'asked',
-          shape: 'split',
-          first: money('23'),
-          later: { kind: 'other', date: '2026-12-15' },
-          paid: [true, false],
-        },
-      ],
-    })
-    expect(split.timingRequests?.[0]?.proposed).toEqual([
-      { on: '2026-12-05', cents: 2300 },
-      { on: '2026-12-15', cents: 3700 },
-    ])
-    expect(split.timingRequests?.[0]?.inEffect).toEqual([{ on: '2026-12-05', cents: 6000, paid: true }])
-    const move = returnValuesOf({
-      ...e1(),
-      timing: [
-        {
-          ...newTimingBlock('t1'),
-          costKey: 'newc3',
-          status: 'drafted',
-          shape: 'move',
-          later: { kind: 'other', date: '2026-12-15' },
-        },
-      ],
-    })
-    expect(move.timingRequests?.[0]?.proposed).toEqual([{ on: '2026-12-15', cents: 6000 }])
-    const part = returnValuesOf({
-      ...e1(),
-      timing: [
-        {
-          ...newTimingBlock('t1'),
-          costKey: 'newc3',
-          status: 'agreedInPart',
-          shape: 'split',
-          first: money('23'),
-          later: { kind: 'other', date: '2026-12-15' },
-          agreedShape: 'split',
-          agreedFirst: money('40'),
-          agreedLater: { kind: 'other', date: '2026-12-15' },
-        },
-      ],
-    })
-    expect(part.timingRequests?.[0]?.inEffect).toEqual([
-      { on: '2026-12-05', cents: 4000, paid: false },
-      { on: '2026-12-15', cents: 2000, paid: false },
-    ])
-  })
-
-  test('the E1 rows rebuild to the PRD figures', () => {
+  test('the E1 rows rebuild to the Day 7 figures', () => {
     const e1Result = figures(e1())
     expect(e1Result.figures.usableTotal.figure).toBe('$70')
     expect(e1Result.figures.end.figure).toBe('$0')
@@ -656,7 +544,7 @@ describe('the values', () => {
   })
 
   test('E2 mid-day Day 7 gives $74 and the same end', () => {
-    const e2 = figures({ ...e1(), cash: money('36'), costs: [food(), bus({ first: day(7) }), family()] })
+    const e2 = figures({ ...e1(), cash: money('36'), costs: [food(), bus({ first: day(7) })] })
     expect(e2.figures.usableTotal.figure).toBe('$74')
     expect(e2.figures.end.figure).toBe('$0')
     expect(e2.figures.firstShort).toBe('none inside this plan')
@@ -666,7 +554,6 @@ describe('the values', () => {
     const draft: ContinueDraft = {
       ...e1(),
       incomes: [],
-      timing: [],
       cardAccess: 'unknown',
       costs: [food(), bus()],
     }
@@ -725,18 +612,12 @@ describe('the values', () => {
     const draft: ContinueDraft = {
       ...e1(),
       lengthDays: 21,
-      timing: [
-        {
-          ...e1().timing[0]!,
-          later: day(15),
-        },
-      ],
     }
     const e11 = figures(draft)
     expect(e11.figures.usableTotal.figure).toBe('$70')
     expect(e11.figures.endLabel).toBe('End of plan, Day 21, Mon Dec 21')
-    expect(e11.figures.end.figure).toBe('−$107 short')
-    expect(e11.figures.firstShort).toBe('Day 15, Tue Dec 15, −$47 short')
+    expect(e11.figures.end.figure).toBe('−$70 short')
+    expect(e11.figures.firstShort).toBe('Day 15, Tue Dec 15, −$10 short')
   })
 
   test('E12 a Food line split at a paid day is partial and repeated', () => {
@@ -760,7 +641,7 @@ describe('the values', () => {
 
   test('U15 repeatedNames', () => {
     expect(repeatedNames(danaExampleSession)).toEqual([])
-    const session = figures(e1()).session
+    const session = figures({ ...e1(), costs: [food(), bus(), family()] }).session
     expect(repeatedNames(session)).toEqual([])
     const twice: Session = {
       ...session,
@@ -778,14 +659,13 @@ const typedOn = (date: string): PastAnswerDraft => ({ kind: 'stillOwed', on: { k
 
 const q1 = (): ContinueDraft => ({
   ...e1(),
-  timing: [],
   costs: [
     food(),
     bus(),
     {
       ...family(),
       key: 'newc4',
-      label: 'Contact',
+      label: 'Prepaid phone',
       amount: money('15'),
       on: day(1),
       permitted: 'either',
@@ -805,60 +685,9 @@ describe('the questions', () => {
     expect(q.figures.usableTotal.figure).toBe('$70')
     expect(q.figures.end.figure).toBe('$0')
     expect(q.figures.end.lines).toEqual([
-      'does not include: Contact, due before the count, not marked paid or still owed; Family contribution, due before the count, not marked paid or still owed',
+      'does not include: Prepaid phone, due before the count, not marked paid or still owed; Family contribution, due before the count, not marked paid or still owed',
     ])
     expect(q.figures.firstShort).toBe('none shows yet, and these figures leave something out')
-  })
-
-  test('Q8 the E1 request with the first part not paid asks about it and allows no Drop', () => {
-    const draft = e1()
-    const notPaid: ContinueDraft = { ...draft, timing: [{ ...draft.timing[0]!, paid: [false, false] }] }
-    const q = figures(notPaid)
-    expect(q.result.questions.map((x) => [x.costId, x.date, x.dropAllowed])).toEqual([['c3', '2026-12-05', false]])
-  })
-
-  test('a question on a cost that could carry a request is flagged when the sheet has no request block', () => {
-    const q = figures(q1())
-    const flagged = questionsWithoutRequest(q1(), q.session, q.result.questions)
-    expect([...flagged]).toEqual([
-      ['c3', { key: 'newc4', line: 11, label: 'Contact' }],
-      ['c4', { key: 'newc3', line: 12, label: 'Family contribution' }],
-    ])
-    const withBlock = e1()
-    const asked = figures({ ...withBlock, timing: [{ ...withBlock.timing[0]!, paid: [false, false] }] })
-    expect(questionsWithoutRequest(withBlock, asked.session, asked.result.questions).size).toBe(0)
-    const withCardBill = renee(
-      {
-        asOf: day(10),
-        cash: money('45'),
-        hardship: {
-          ...newHardshipBlock(),
-          costKey: 'newc2',
-          status: 'confirmedEffective',
-          proposed: money('15'),
-          confirmedPayment: money('15'),
-          confirmedFrom: day(9),
-          confirmedThrough: day(9),
-          confirmedOn: day(2),
-          paid: false,
-        },
-      },
-      10,
-    )
-    const cardAsked = figures(withCardBill)
-    expect(cardAsked.result.questions.map((x) => x.costId)).toEqual(['c2'])
-    expect(questionsWithoutRequest(withCardBill, cardAsked.session, cardAsked.result.questions).size).toBe(0)
-  })
-
-  test('a retyped cost left at Everyday is flagged too, because a new cost starts as Everyday', () => {
-    const draft: ContinueDraft = { ...e1(), timing: [], costs: [food(), bus(), family({ kind: 'everyday' })] }
-    const q = figures(draft)
-    expect(q.result.questions.map((x) => x.costId)).toEqual(['c3'])
-    expect([...questionsWithoutRequest(draft, q.session, q.result.questions)]).toEqual([
-      ['c3', { key: 'newc3', line: 11, label: 'Family contribution' }],
-    ])
-    const dated: ContinueDraft = { ...draft, costs: [food(), bus(), family({ kind: 'everyday', when: 'noDate' })] }
-    expect(questionsWithoutRequest(dated, figures(dated).session, figures(dated).result.questions).size).toBe(0)
   })
 
   test('U13 commandsFor on E1 commands and Q1 answers', () => {
@@ -977,7 +806,6 @@ describe('the errors', () => {
   test('R3 the parse messages', () => {
     const errors = continueErrors({
       ...e1(),
-      timing: [],
       cash: money('abc'),
       card: money('1.234'),
       costs: [food({ amount: money('-5') })],
@@ -986,49 +814,6 @@ describe('the errors', () => {
       { field: 'cash', message: 'Enter an amount in dollars, such as 12 or 12.50.' },
       { field: 'card', message: 'Use no more than two digits after the point.' },
       { field: 'c:newc1:amount', message: 'Enter an amount of $0 or more.' },
-    ])
-  })
-
-  test('R5 a request block reports only what is shown', () => {
-    const base = e1()
-    const block = newTimingBlock('t1')
-    const only = (timing: ContinueDraft['timing']) => continueErrors({ ...base, timing })
-    expect(only([block])).toEqual([{ field: 't:t1:cost', message: 'Choose the cost line for this request.' }])
-    expect(only([{ ...block, costKey: 'newc3' }])).toEqual([
-      { field: 't:t1:status', message: 'Choose the status on my sheet.' },
-      { field: 't:t1:shape', message: 'Choose how it was proposed.' },
-    ])
-    const part = { ...block, costKey: 'newc3', status: 'agreedInPart' as const, shape: 'split' as const }
-    expect(only([part])).toEqual([
-      { field: 't:t1:first', message: 'Enter the amount paid on the original day.' },
-      { field: 't:t1:later', message: 'Choose the later day.' },
-      { field: 't:t1:agreedShape', message: 'Choose how part of it was agreed.' },
-    ])
-    expect(only([{ ...part, agreedShape: 'split' }])).toEqual([
-      { field: 't:t1:first', message: 'Enter the amount paid on the original day.' },
-      { field: 't:t1:later', message: 'Choose the later day.' },
-      { field: 't:t1:agreedFirst', message: 'Enter the agreed amount paid on the original day.' },
-      { field: 't:t1:agreedLater', message: 'Choose the agreed later day.' },
-    ])
-  })
-
-  test('R6 a split part of 0, 60 and 61 on a $60 cost, and a later day on the cost day', () => {
-    const base = e1()
-    const timing = (first: string, later: ContinueDraft['timing'][number]['later']) => [
-      { ...base.timing[0]!, first: money(first), later },
-    ]
-    const later = { kind: 'other' as const, date: '2026-12-15' }
-    expect(continueErrors({ ...base, timing: timing('0', later) })).toEqual([
-      { field: 't:t1:first', message: 'Enter an amount above $0.' },
-    ])
-    expect(continueErrors({ ...base, timing: timing('60', later) })).toEqual([
-      { field: 't:t1:first', message: 'Enter an amount less than the cost.' },
-    ])
-    expect(continueErrors({ ...base, timing: timing('61', later) })).toEqual([
-      { field: 't:t1:first', message: 'Enter an amount less than the cost.' },
-    ])
-    expect(continueErrors({ ...base, timing: timing('23', day(5)) })).toEqual([
-      { field: 't:t1:later', message: "The later day must be after the cost's day." },
     ])
   })
 
@@ -1106,7 +891,6 @@ describe('the errors', () => {
   test('R8 a still owed row with due after the count and on before it', () => {
     const draft: ContinueDraft = {
       ...e1(),
-      timing: [],
       costs: [food(), bus(), family({ on: { kind: 'other', date: '2026-12-05' } })],
       stillOwed: [{ key: 's1', costKey: 'newc3', due: day(9), on: { kind: 'other', date: '2026-12-06' } }],
     }
@@ -1118,7 +902,7 @@ describe('the errors', () => {
 
   test('R9 a withdrawal needs a card that can be used', () => {
     const withdrawal = { key: 'w1', on: day(7), cashReceived: money('20'), fee: money('2') }
-    const base: ContinueDraft = { ...e1(), timing: [], withdrawals: [withdrawal] }
+    const base: ContinueDraft = { ...e1(), withdrawals: [withdrawal] }
     expect(continueErrors(base)).toEqual([])
     expect(continueErrors({ ...base, card: { text: '', choice: 'noCard' } })).toEqual([
       { field: 'w:w1:on', message: 'A withdrawal needs a card. The card line says No card.' },
@@ -1131,7 +915,7 @@ describe('the errors', () => {
   test('R11 two still owed rows on one cost and day', () => {
     const draft: ContinueDraft = {
       ...e1(),
-      timing: [],
+      costs: [food(), bus(), family()],
       stillOwed: [
         { key: 's1', costKey: 'newc3', due: day(5), on: day(7) },
         { key: 's2', costKey: 'newc3', due: day(5), on: day(8) },
@@ -1141,7 +925,7 @@ describe('the errors', () => {
   })
 
   test('R13 each remaining message comes alone from a draft that changes only its boxes', () => {
-    const base = e1()
+    const base = { ...e1(), costs: [food(), bus(), family()] }
     const w: ContinueDraft['withdrawals'][number] = {
       key: 'w1',
       on: day(7),
@@ -1150,7 +934,6 @@ describe('the errors', () => {
     }
     const withW = (patch: Partial<typeof w>): ContinueDraft => ({
       ...base,
-      timing: [],
       withdrawals: [{ ...w, ...patch }],
     })
     one(withW({ on: { kind: 'none' } }), 'w:w1:on', 'Choose the day of the withdrawal.')
@@ -1167,7 +950,7 @@ describe('the errors', () => {
     one(pay({ usableOn: { kind: 'none' } }), 'pay:usableOn', "Choose the day, or choose I don't know.")
     one(pay({ amount: money('') }), 'pay:amount', "Enter the amount, or choose I don't know.")
     one(pay({ amount: money('x') }), 'pay:amount', 'Enter an amount in dollars, such as 12 or 12.50.')
-    const costs = (row: CostDraft): ContinueDraft => ({ ...base, timing: [], costs: [food(), bus(), row] })
+    const costs = (row: CostDraft): ContinueDraft => ({ ...base, costs: [food(), bus(), row] })
     one(costs(family({ label: '  ' })), 'c:newc3:label', 'Write what this cost is.')
     one(costs(family({ amount: money('') })), 'c:newc3:amount', "Enter the amount, or choose I don't know.")
     one(
@@ -1178,7 +961,6 @@ describe('the errors', () => {
     one(costs(family({ on: { kind: 'none' } })), 'c:newc3:on', 'Choose the day, or choose No date yet.')
     const owed = (patch: Partial<ContinueDraft['stillOwed'][number]>): ContinueDraft => ({
       ...base,
-      timing: [],
       stillOwed: [{ key: 's1', costKey: 'newc3', due: day(5), on: day(7), ...patch }],
     })
     one(owed({ costKey: null }), 's:s1:cost', 'Choose the cost line.')
@@ -1186,29 +968,6 @@ describe('the errors', () => {
     one(owed({ on: { kind: 'none' } }), 's:s1:on', 'Choose the day it counts on.')
     one(owed({ on: { kind: 'other', date: '' } }), 's:s1:on', 'Enter the date.')
     one(owed({ on: { kind: 'other', date: '2026-02-30' } }), 's:s1:on', 'Enter a real date.')
-    one({ ...base, timing: [{ ...base.timing[0]!, status: null }] }, 't:t1:status', 'Choose the status on my sheet.')
-    one({ ...base, timing: [{ ...base.timing[0]!, later: { kind: 'none' } }] }, 't:t1:later', 'Choose the later day.')
-    one(
-      { ...base, timing: [{ ...base.timing[0]!, later: { kind: 'other', date: '' } }] },
-      't:t1:later',
-      'Enter the date.',
-    )
-    one(
-      { ...base, timing: [{ ...base.timing[0]!, later: { kind: 'other', date: '2026-02-30' } }] },
-      't:t1:later',
-      'Enter a real date.',
-    )
-    one(
-      { ...base, timing: [{ ...base.timing[0]!, first: money('') }] },
-      't:t1:first',
-      'Enter the amount paid on the original day.',
-    )
-    one({ ...base, timing: [{ ...base.timing[0]!, shape: null }] }, 't:t1:shape', 'Choose how it was proposed.')
-    one(
-      { ...base, timing: [{ ...base.timing[0]!, costKey: null }] },
-      't:t1:cost',
-      'Choose the cost line for this request.',
-    )
     one({ ...base, start: 'abc', asOf: { kind: 'none' } }, 'start', 'Enter a real date.')
   })
 
@@ -1222,7 +981,7 @@ describe('the errors', () => {
 })
 
 describe('mapReturnErrors', () => {
-  const draft = e1()
+  const draft: ContinueDraft = { ...e1(), costs: [food(), bus(), family()] }
   const map = (line: number, rejection: ReturnError['rejection']) => mapReturnErrors(draft, [{ line, rejection }])
   const GENERIC = 'This could not be rebuilt. Check this part and try again.'
 
@@ -1261,18 +1020,6 @@ describe('mapReturnErrors', () => {
     expect(map(9, { kind: 'assignmentNotPermitted' })).toEqual([
       { field: 'c:newc1:assigned', message: 'This cost cannot be paid from that pocket. Choose again.' },
     ])
-    expect(map(11, { kind: 'timingTotalMismatch' })).toEqual([
-      { field: 't:t1:first', message: 'Enter an amount less than the cost.' },
-    ])
-    expect(map(11, { kind: 'timingLaterNotAfter' })).toEqual([
-      { field: 't:t1:later', message: "The later day must be after the cost's day." },
-    ])
-    expect(map(11, { kind: 'timingInstallmentShape' })).toEqual([
-      { field: 't:t1:shape', message: 'Choose how it was proposed.' },
-    ])
-    expect(map(11, { kind: 'timingKindNotAllowed' })).toEqual([
-      { field: 't:t1:cost', message: 'Choose the cost line for this request.' },
-    ])
     const owed: ContinueDraft = { ...draft, stillOwed: [{ key: 's1', costKey: 'newc3', due: day(5), on: day(7) }] }
     expect(mapReturnErrors(owed, [{ line: 11, rejection: { kind: 'notPastOccurrence' } }])).toEqual([
       { field: 's:s1:due', message: 'This is not a day that cost was due before the day I counted.' },
@@ -1281,7 +1028,7 @@ describe('mapReturnErrors', () => {
       { field: 's:s1:on', message: 'Choose the day I counted, or a later day.' },
     ])
     const acted: ContinueDraft = { ...draft, actions: [{ key: 'a1', record: newRecordDraft() }] }
-    expect(mapReturnErrors(acted, [{ line: 13, rejection: { kind: 'actionRouteInvalid' } }])).toEqual([
+    expect(mapReturnErrors(acted, [{ line: 12, rejection: { kind: 'actionRouteInvalid' } }])).toEqual([
       { field: 'act:a1:subject', message: GENERIC },
     ])
     expect(map(9, { kind: 'noPlan' })).toEqual([{ field: 'c:newc1:label', message: GENERIC }])
@@ -1365,15 +1112,6 @@ const ERROR_MESSAGES = [
   'This day is already listed for this cost.',
   'Choose the cost line for this request.',
   'Choose the status on my sheet.',
-  'Choose how it was proposed.',
-  'Choose how part of it was agreed.',
-  'Enter the amount paid on the original day.',
-  'Enter the agreed amount paid on the original day.',
-  'Enter an amount above $0.',
-  'Enter an amount less than the cost.',
-  'Choose the later day.',
-  'Choose the agreed later day.',
-  "The later day must be after the cost's day.",
   'This is not a day that cost was due before the day I counted.',
   'Keep this to 60 characters or fewer.',
   'Enter an amount from $0 to $999,999.99.',
@@ -1402,16 +1140,11 @@ const RECORD_MESSAGES = [
 
 describe('the fixed strings', () => {
   test('U16 no string is empty and none meets a banned phrase', () => {
-    const plan = { start: '2026-12-01', lengthDays: 14 as const }
     const texts: string[] = [
       ...Object.values(continueWords).filter((value): value is string => typeof value === 'string'),
       continueWords.repeated(['Food', 'Bus']),
-      continueWords.rest('$37'),
-      continueWords.agreedRest('$20'),
-      continueWords.paidLegend({ on: '2026-12-05', cents: 2300 }, plan),
       continueWords.questionLegend('Phone', 'amount not known', 'Day 3, Thu Dec 3'),
       continueWords.lineName(9, 'Food'),
-      continueWords.noRequestNote(11, 'Family contribution'),
       ...ERROR_MESSAGES,
       ...RECORD_MESSAGES,
     ]
@@ -1420,9 +1153,6 @@ describe('the fixed strings', () => {
       expect(text).not.toBe('')
       expect(findBannedPhrases(text)).toEqual([])
     }
-    expect(continueWords.paidLegend({ on: '2026-12-05', cents: 2300 }, plan)).toBe(
-      'Paid or not: $23 on Day 5, Sat Dec 5',
-    )
     expect(continueWords.questionLegend('Phone', 'amount not known', 'Day 3, Thu Dec 3')).toBe(
       'Phone, amount not known, due Day 3, Thu Dec 3',
     )

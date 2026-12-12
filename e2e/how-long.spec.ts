@@ -91,7 +91,7 @@ async function sheetRow(page: Page) {
 test('L1 Dana: the result sits after the lead and repeats no figure', async ({ page, a11y }) => {
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   const how = region(page)
   await expect(how.locator('p')).toHaveText([V1, RUNS1])
@@ -315,7 +315,7 @@ test('L14 the tick does not follow an example load', async ({ page, a11y }) => {
   await page.goBack()
   await page.goBack()
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()

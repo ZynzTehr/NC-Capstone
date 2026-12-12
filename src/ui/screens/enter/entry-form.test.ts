@@ -2,8 +2,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
-  danaAsked37Session,
-  danaExampleSession,
+  prdDanaSession as danaExampleSession,
   danaPostWithdrawalReflected,
   danaOriginal,
   danaPreWithdrawalCardFoodSession,
@@ -12,6 +11,7 @@ import {
   emptySession,
   forecast,
   hardshipQuestionIds,
+  reneeConfirmedSession,
   reneeDraftedSession,
   reneeExampleSession,
   type Projected,
@@ -855,64 +855,10 @@ describe('tryReview, row CE2 of ticket 42', () => {
   })
 })
 
-const draftOf = (session: Session, change: (entry: CostDraft) => CostDraft | null): EntryDraft => {
-  const draft = toEntryDraft(session, '2026-12-01')
-  return {
-    ...draft,
-    costs: draft.costs.flatMap((entry) => {
-      if (entry.id !== 'c4') return [entry]
-      const changed = change(entry)
-      return changed === null ? [] : [changed]
-    }),
-  }
-}
-
-describe('a cost that has a request, rows L1 to L5 of ticket 17', () => {
-  const MESSAGE = 'This cost has a request. Remove the request first to change its amount, day or kind.'
-
+describe('a cost that has a card bill request', () => {
   test('L1 the locked costs', () => {
-    expect([...lockedByRequest(danaAsked37Session)]).toEqual([['c4', 'timing']])
+    expect([...lockedByRequest(reneeConfirmedSession)]).toEqual([['c2', 'hardship']])
     expect(lockedByRequest(danaExampleSession).size).toBe(0)
-  })
-
-  test('L2 an unchanged draft changes nothing', () => {
-    const result = submitEntry(toEntryDraft(danaAsked37Session, '2026-12-01'), danaAsked37Session)
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.commands).toEqual([])
-    expect(result.session).toBe(danaAsked37Session)
-  })
-
-  test('L3 a new label is still allowed', () => {
-    const result = submitEntry(
-      draftOf(danaAsked37Session, (entry) => ({ ...entry, label: 'Family help' })),
-      danaAsked37Session,
-    )
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.commands.map((command) => command.type)).toEqual(['editCost'])
-    expect(result.commands[0]).toMatchObject({ type: 'editCost', id: 'c4' })
-    expect(result.session.timingRequests).toHaveLength(1)
-    expect(result.session.costs.find((entry) => entry.id === 'c4')?.label).toBe('Family help')
-  })
-
-  test('L4 a new amount or a removed cost gives the request message on the label', () => {
-    for (const change of [(entry: CostDraft): CostDraft => ({ ...entry, amount: typed('70') }), () => null]) {
-      const result = submitEntry(draftOf(danaAsked37Session, change), danaAsked37Session)
-      expect(result.ok).toBe(false)
-      if (result.ok) return
-      expect(result.errors).toEqual([{ field: 'c:c4:label', message: MESSAGE }])
-    }
-  })
-
-  test('L5 a cleared label meets the label check first', () => {
-    const result = submitEntry(
-      draftOf(danaAsked37Session, (entry) => ({ ...entry, label: '' })),
-      danaAsked37Session,
-    )
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.errors).toEqual([{ field: 'c:c4:label', message: 'Write what this cost is.' }])
   })
 })
 
@@ -1228,20 +1174,20 @@ describe('bank accounts (ticket 46)', () => {
   })
 
   test('Gate 3 L1-B1: clearing or moving Day 1 keeps a request-locked cost date intact so Enter can still finish', () => {
-    const start = toEntryDraft(danaAsked37Session, '2026-12-01')
-    const cleared = setDraftPlan(start, '', start.lengthDays, danaAsked37Session)
-    expect(cleared.costs.find((c) => c.id === 'c4')?.on).toEqual({ kind: 'day', date: '2026-12-05' })
-    const movedOut = setDraftPlan(cleared, '2026-12-06', start.lengthDays, danaAsked37Session)
-    expect(movedOut.costs.find((c) => c.id === 'c4')?.on).toEqual({ kind: 'day', date: '2026-12-05' })
-    const restored = setDraftPlan(movedOut, '2026-12-01', start.lengthDays, danaAsked37Session)
-    const errors = failed(restored, danaAsked37Session)
-    expect(errors.some((e) => e.field.startsWith('c:c4:'))).toBe(false)
-    // Restoring only the visible unlocked costs lets Enter submit cleanly with no error on hidden locked c4.
+    const start = toEntryDraft(reneeDraftedSession, '2026-12-01')
+    const cleared = setDraftPlan(start, '', start.lengthDays, reneeDraftedSession)
+    expect(cleared.costs.find((c) => c.id === 'c2')?.on).toEqual({ kind: 'day', date: '2026-12-09' })
+    const movedOut = setDraftPlan(cleared, '2026-12-10', start.lengthDays, reneeDraftedSession)
+    expect(movedOut.costs.find((c) => c.id === 'c2')?.on).toEqual({ kind: 'day', date: '2026-12-09' })
+    const restored = setDraftPlan(movedOut, '2026-12-01', start.lengthDays, reneeDraftedSession)
+    const errors = failed(restored, reneeDraftedSession)
+    expect(errors.some((e) => e.field.startsWith('c:c2:'))).toBe(false)
+    // Restoring only the visible unlocked costs lets Enter submit cleanly with no error on hidden locked c2.
     const fixedUnlocked: EntryDraft = {
       ...restored,
-      costs: restored.costs.map((c) => (c.id === 'c4' ? c : (start.costs.find((orig) => orig.id === c.id) ?? c))),
+      costs: restored.costs.map((c) => (c.id === 'c2' ? c : (start.costs.find((orig) => orig.id === c.id) ?? c))),
     }
-    expect(accepted(fixedUnlocked, danaAsked37Session).commands).toEqual([])
+    expect(accepted(fixedUnlocked, reneeDraftedSession).commands).toEqual([])
   })
 })
 

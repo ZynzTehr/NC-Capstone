@@ -38,7 +38,7 @@ async function openDana(page: Page): Promise<void> {
   await page.goto('/')
   await expect(heading(page, 'What do you need today?')).toBeVisible()
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await press(page, 'Change my money and costs')
   await expect(heading(page, 'Enter money and costs')).toBeFocused()

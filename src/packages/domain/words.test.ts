@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   danaAsked37Session,
   danaDrafted20Session,
-  danaExampleSession,
+  prdDanaSession,
   danaOriginal,
   reneeConfirmedSession,
   reneeDraftedSession,
@@ -88,12 +88,12 @@ const dana = (session: Session, label: string): Body => {
 
 describe('describeCost', () => {
   test('D1 Dana food', () => {
-    expect(describeCost(dana(danaExampleSession, 'Food'), plan)).toBe(
+    expect(describeCost(dana(prdDanaSession, 'Food'), plan)).toBe(
       `$6; Every day from Day 1, Tue Dec 1 through plan end; Can be paid by: Cash or card; Paid from: Not decided; Kind: ${EVERYDAY}`,
     )
   })
   test('D2 Dana family contribution', () => {
-    expect(describeCost(dana(danaExampleSession, 'Family contribution'), plan)).toBe(
+    expect(describeCost(dana(prdDanaSession, 'Family contribution'), plan)).toBe(
       '$60; One day: Day 5, Sat Dec 5; Can be paid by: Cash only; Paid from: Cash; Kind: Household payment I choose to make',
     )
   })
@@ -234,7 +234,7 @@ describe('the word maps', () => {
 
 describe('describePay', () => {
   test('W1 Dana expected pay on her plan', () => {
-    const income = danaExampleSession.income
+    const income = prdDanaSession.income
     if (income === null) throw new Error('no income')
     expect(describePay(income, plan)).toBe(
       "Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
@@ -935,7 +935,7 @@ describe('ticket 54: the words of more than one income', () => {
   }
 
   test('IW1 W1 to W3 above pass unedited: a lone one-time job income appends nothing', () => {
-    const income = danaExampleSession.income
+    const income = prdDanaSession.income
     if (income === null) throw new Error('no income')
     expect(describePay({ ...income, source: 'job', repeats: 'once' }, plan)).toBe(describePay(income, plan))
   })

@@ -7,7 +7,7 @@ import {
   danaAgreed37Session,
   danaAsked37Session,
   danaDrafted20Session,
-  danaExampleSession,
+  prdDanaSession,
   danaMovedAllSession,
   danaNoAnswer37Session,
   danaPartAgreed20Session,
@@ -97,7 +97,7 @@ const extraCost = (over: Partial<CostInput> = {}): CostInput => ({
 })
 /** Dana plus one added cost. The added cost is c5. */
 const withExtra = (over: Partial<CostInput> = {}): Session =>
-  ok(danaExampleSession, { type: 'addCost', cost: extraCost(over) })
+  ok(prdDanaSession, { type: 'addCost', cost: extraCost(over) })
 const add = (costId: string, proposed: Installment[]): Command => ({ type: 'addTimingRequest', costId, proposed })
 const status = (value: TimingStatus, costId = 'c4'): Command => ({ type: 'setTimingStatus', costId, status: value })
 const costEdit = (over: Partial<CostInput> = {}): CostInput => ({
@@ -141,7 +141,7 @@ const payUsableDay22: Command = {
 describe('the figures (rows E)', () => {
   it('E1 an original, drafted, asked, refused or no-answer request changes no figure', () => {
     for (const session of [
-      danaExampleSession,
+      prdDanaSession,
       danaDrafted20Session,
       danaAsked37Session,
       danaRefused37Session,
@@ -157,7 +157,7 @@ describe('the figures (rows E)', () => {
     }
     for (const session of [danaDrafted20Session, danaAsked37Session, danaRefused37Session, danaNoAnswer37Session])
       expect(session.timingRequests).toHaveLength(1)
-    expect(danaExampleSession.timingRequests).toHaveLength(0)
+    expect(prdDanaSession.timingRequests).toHaveLength(0)
   })
 
   it('E2 a kept agreed part is not in effect after a refusal and is again when the status returns', () => {
@@ -231,7 +231,7 @@ describe('the figures (rows E)', () => {
   })
 
   it('E9 a full move to Day 10', () => {
-    const s = ok(danaExampleSession, add('c4', [inst('2026-12-10', 6000)]), status('agreedInFull'))
+    const s = ok(prdDanaSession, add('c4', [inst('2026-12-10', 6000)]), status('agreedInFull'))
     const r = forecastOf(s)
     expect(end(r, 5)).toEqual(complete(11300))
     expect(end(r, 7)).toEqual(complete(9300))
@@ -244,7 +244,7 @@ describe('the figures (rows E)', () => {
 
   it('E10 a $37 split with the later installment on Day 10', () => {
     const s = ok(
-      danaExampleSession,
+      prdDanaSession,
       add('c4', [inst('2026-12-05', 2300), inst('2026-12-10', 3700)]),
       status('agreedInFull'),
     )
@@ -258,7 +258,7 @@ describe('the figures (rows E)', () => {
   })
 
   it('E11 a full move to the last plan day applies inside the plan', () => {
-    const s = ok(danaExampleSession, add('c4', [inst('2026-12-14', 6000)]), status('agreedInFull'))
+    const s = ok(prdDanaSession, add('c4', [inst('2026-12-14', 6000)]), status('agreedInFull'))
     const r = forecastOf(s)
     expect(end(r, 13)).toEqual(complete(3300))
     expect(end(r, 14)).toEqual(complete(-3700))
@@ -293,7 +293,7 @@ describe('the figures (rows E)', () => {
 describe('adding a request (rows A)', () => {
   it('A1 a request is stored as a drafted request with no id created', () => {
     for (const proposed of [split20(), moveAll()]) {
-      const frozen = deepFreeze(structuredClone(danaExampleSession))
+      const frozen = deepFreeze(structuredClone(prdDanaSession))
       const result = okResult(frozen, add('c4', proposed))
       expect(result.createdId).toBeNull()
       expect(result.session.nextId).toBe(5)
@@ -313,7 +313,7 @@ describe('adding a request (rows A)', () => {
   it('A2 the stored list is a copy with only the date and cents', () => {
     const proposed = split20()
     const withExtraKey: Installment[] = proposed.map((i) => ({ ...i, note: 'x' }) as Installment)
-    const s = ok(danaExampleSession, add('c4', withExtraKey))
+    const s = ok(prdDanaSession, add('c4', withExtraKey))
     const first = withExtraKey[0]
     if (first === undefined) throw new Error('no first')
     first.cents = 1
@@ -323,7 +323,7 @@ describe('adding a request (rows A)', () => {
   })
 
   it('A3 an everyday cost and a current card minimum are refused as their kind', () => {
-    expect(rejected(danaExampleSession, add('c3', split20()))).toEqual({ kind: 'timingKindNotAllowed' })
+    expect(rejected(prdDanaSession, add('c3', split20()))).toEqual({ kind: 'timingKindNotAllowed' })
     const s = withExtra({ kind: 'currentCardMinimum', issuer: 'original', label: 'Card minimum' })
     expect(rejected(s, add('c5', split20()))).toEqual({ kind: 'timingKindNotAllowed' })
   })
@@ -362,7 +362,7 @@ describe('adding a request (rows A)', () => {
   })
 
   it('A8 an unknown cost', () => {
-    expect(rejected(danaExampleSession, add('c99', split20()))).toEqual({ kind: 'unknownCost' })
+    expect(rejected(prdDanaSession, add('c99', split20()))).toEqual({ kind: 'unknownCost' })
   })
 
   it('A9 the installments must total the original', () => {
@@ -371,7 +371,7 @@ describe('adding a request (rows A)', () => {
       [inst('2026-12-05', 4000), inst('2026-12-15', 2100)],
       [inst('2026-12-15', 5900)],
     ]) {
-      expect(rejected(danaExampleSession, add('c4', proposed))).toEqual({ kind: 'timingTotalMismatch' })
+      expect(rejected(prdDanaSession, add('c4', proposed))).toEqual({ kind: 'timingTotalMismatch' })
     }
   })
 
@@ -381,7 +381,7 @@ describe('adding a request (rows A)', () => {
       [inst('2026-12-05', 2000), inst('2026-12-15', 2000), inst('2026-12-16', 2000)],
       [inst('2026-12-06', 4000), inst('2026-12-15', 2000)],
     ]) {
-      expect(rejected(danaExampleSession, add('c4', proposed))).toEqual({ kind: 'timingInstallmentShape' })
+      expect(rejected(prdDanaSession, add('c4', proposed))).toEqual({ kind: 'timingInstallmentShape' })
     }
   })
 
@@ -391,22 +391,22 @@ describe('adding a request (rows A)', () => {
       [inst('2026-12-05', 4000), inst('2026-12-05', 2000)],
       [inst('2026-12-05', 4000), inst('2026-12-04', 2000)],
     ]) {
-      expect(rejected(danaExampleSession, add('c4', proposed))).toEqual({ kind: 'timingLaterNotAfter' })
+      expect(rejected(prdDanaSession, add('c4', proposed))).toEqual({ kind: 'timingLaterNotAfter' })
     }
   })
 
   it('A12 a bad date and bad cents', () => {
-    expect(rejected(danaExampleSession, add('c4', [inst('2026-02-30', 6000)]))).toEqual({
+    expect(rejected(prdDanaSession, add('c4', [inst('2026-02-30', 6000)]))).toEqual({
       kind: 'dateInvalid',
       field: 'on',
     })
     for (const cents of [0, -1, 1.5, 100_000_000]) {
-      expect(rejected(danaExampleSession, add('c4', [inst('2026-12-15', cents)]))).toEqual({
+      expect(rejected(prdDanaSession, add('c4', [inst('2026-12-15', cents)]))).toEqual({
         kind: 'amountInvalid',
         field: 'amount',
       })
     }
-    expect(rejected(danaExampleSession, add('c4', [inst('2026-12-05', 0), inst('2026-12-15', 6000)]))).toEqual({
+    expect(rejected(prdDanaSession, add('c4', [inst('2026-12-05', 0), inst('2026-12-15', 6000)]))).toEqual({
       kind: 'amountInvalid',
       field: 'amount',
     })
@@ -420,7 +420,7 @@ describe('adding a request (rows A)', () => {
   })
 
   it('A14 a later date after the plan end is accepted and listed as owed later', () => {
-    const s = ok(danaExampleSession, add('c4', [inst('2027-01-05', 6000)]), status('agreedInFull'))
+    const s = ok(prdDanaSession, add('c4', [inst('2027-01-05', 6000)]), status('agreedInFull'))
     const r = forecastOf(s)
     expect(end(r, 14)).toEqual(complete(2300))
     expect(r.owedLater).toEqual([{ costId: 'c4', on: '2027-01-05', amount: known(6000) }])
@@ -506,7 +506,7 @@ describe('statuses and agreed parts (rows S)', () => {
   it('S8 removing a request restores the original and leaves the cost alone', () => {
     const s = ok(danaAgreed37Session, { type: 'removeTimingRequest', costId: 'c4' })
     expect(s.timingRequests).toEqual([])
-    expect(s.costs).toEqual(danaExampleSession.costs)
+    expect(s.costs).toEqual(prdDanaSession.costs)
     const r = forecastOf(s)
     expect(end(r, 7)).toEqual(complete(3300))
     expect(end(r, 14)).toEqual(complete(-3700))
@@ -667,13 +667,13 @@ describe('the forecast input (rows F)', () => {
   })
 
   it('F7 effectiveInstallmentsOf matches the forecast input', () => {
-    for (const session of [danaAgreed37Session, danaAgreed20Session, danaAsked37Session, danaExampleSession]) {
+    for (const session of [danaAgreed37Session, danaAgreed20Session, danaAsked37Session, prdDanaSession]) {
       expect(effectiveInstallmentsOf(session)).toEqual(toForecastInput(session)?.effectiveInstallments)
     }
     expect(effectiveInstallmentsOf(danaAgreed37Session)).toHaveLength(1)
     expect(effectiveInstallmentsOf(danaAgreed20Session)).toHaveLength(1)
     expect(effectiveInstallmentsOf(danaAsked37Session)).toEqual([])
-    expect(effectiveInstallmentsOf(danaExampleSession)).toEqual([])
+    expect(effectiveInstallmentsOf(prdDanaSession)).toEqual([])
   })
 })
 

@@ -19,8 +19,6 @@ import { Money } from '../screens/money/money'
 import { Preview } from '../screens/preview/preview'
 import { copyCanShow, sheetCanShow } from '../screens/preview/build-sheet'
 import { RecordScreen } from '../screens/record/record'
-import { RequestScreen } from '../screens/request/request'
-import { requestCanShow } from '../screens/request/request-form'
 import { Routes } from '../screens/routes/routes'
 import { Start } from '../screens/start/start'
 import { Update } from '../screens/update/update'
@@ -98,7 +96,6 @@ export const screens: Registry = {
     Component: Update,
   },
   record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
-  request: { id: 'request', title: 'Prepare my request', canShow: requestCanShow, Component: RequestScreen },
   'card-bill': { id: 'card-bill', title: 'Ask about my card bill', canShow: () => true, Component: CardBill },
   'card-guide': { id: 'card-guide', title: cardGuideTitle, canShow: () => true, Component: CardGuide },
   bank: { id: 'bank', title: bankTitle, canShow: () => true, Component: Bank },
