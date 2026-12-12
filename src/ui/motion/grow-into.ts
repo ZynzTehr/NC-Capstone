@@ -167,9 +167,21 @@ export function growInto(door: HTMLElement): void {
     surface.remove()
     if (current === finish) current = null
     // The mark delays the new screen's arrival (motion.css). Taking it off while that arrival runs would change the delay of a
-    // running animation, and the screen would jump to its end: it stays until the arrival is over.
+    // running animation, and the screen would jump to its end: wait for any running screen-in animation to settle (capped by a timer).
     const arrival = into * SCREEN_AT + token('--motion-screen', 220)
-    setTimeout(clearMark, Math.max(0, arrival - (performance.now() - began)) + 50)
+    const wait = Math.max(0, arrival - (performance.now() - began)) + 50
+    const arrivals = [...document.querySelectorAll('main > *')]
+      .flatMap((element) => element.getAnimations())
+      .filter((animation) => animation instanceof CSSAnimation && /screen-in/u.test(animation.animationName))
+    if (arrivals.length > 0) {
+      const cap = setTimeout(clearMark, wait + 1000)
+      void Promise.allSettled(arrivals.map((animation) => animation.finished)).then(() => {
+        clearTimeout(cap)
+        clearMark()
+      })
+    } else {
+      setTimeout(clearMark, wait)
+    }
   }
   current = finish
   const place = `translate(${from.left}px, ${from.top}px)`
