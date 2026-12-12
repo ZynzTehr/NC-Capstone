@@ -620,8 +620,14 @@ test('CB20 not sure: Day 1 to the first short day, Dec 17, and nothing marks a p
     'Short',
     'First short day',
   ])
-  // The lead stays: it is the end of Day 14.
-  await expect(rowOf(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$16')
+  // The lead follows the 180-day count (Day 17, partial) with no Day 14 end balance or empty pockets section.
+  const lead = page.locator('[data-lead]')
+  await expect(lead).toContainText('First short day: Day 17, Thu Dec 17')
+  await expect(lead).toContainText(`${MINUS}$2 short`)
+  await expect(lead).toContainText(CARD_LINE.slice(2))
+  await expect(page.getByText('Plan: from Day 1, Tue Dec 1 (no end date chosen).', { exact: true })).toBeVisible()
+  await expect(page.getByText('Money left at the end of Day 14', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Cash and card', exact: true })).toHaveCount(0)
   await expect(panel(page)).toHaveCount(0)
   await day(page, 'Day 17, Thu Dec 17').click()
   await expect(panel(page).getByRole('heading', { name: 'Day 17, Thu Dec 17' })).toBeVisible()
@@ -651,6 +657,10 @@ test('CB21 not sure with no short day in 180 days: the bar has six months, Decem
   await expect(page.locator('[data-month]')).toHaveCount(1)
   await expect(page.getByRole('button', { name: /first short day/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: ENDS })).toHaveCount(0)
+  await expect(page.locator('[data-lead]')).toContainText('No short day shows yet. These figures leave something out.')
+  await expect(page.getByText('Plan: from Day 1, Tue Dec 1 (no end date chosen).', { exact: true })).toBeVisible()
+  await expect(page.getByText('Money left at the end of Day 14', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Cash and card', exact: true })).toHaveCount(0)
   await a11y.check('picture/partial')
   // Each later month, opened into its grid in turn, adds its own days: 31 + 31 + 28 + 31 + 30 + 29 is 180.
   let total = 31

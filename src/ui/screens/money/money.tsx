@@ -117,10 +117,16 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
       <div className={styles.lead} data-lead="">
         {lead.label === null || lead.kind === 'figure' ? null : <p className={styles.hlLabel}>{lead.label}</p>}
         {lead.kind === 'figure' ? (
-          <>
-            <FigureRow figure={picture.end} look="poster" />
-            {picture.firstShort === null ? null : <FigureRow figure={picture.firstShort} look="lead" />}
-          </>
+          picture.end === null ? (
+            picture.firstShort === null ? null : (
+              <FigureRow figure={picture.firstShort} look="poster" />
+            )
+          ) : (
+            <>
+              <FigureRow figure={picture.end} look="poster" />
+              {picture.firstShort === null ? null : <FigureRow figure={picture.firstShort} look="lead" />}
+            </>
+          )
         ) : (
           <p className={styles[POSTER_CLASS[lead.kind]]}>{lead.poster}</p>
         )}
@@ -134,7 +140,7 @@ function Lead(props: { picture: MoneyPicture }): ReactElement {
             {picture.leadAction.label}
           </button>
         )}
-        {lead.kind === 'figure' ? null : <EndLine figure={picture.end} />}
+        {lead.kind === 'figure' || picture.end === null ? null : <EndLine figure={picture.end} />}
         {picture.pocketShort === null ? null : <FigureRow figure={picture.pocketShort} look="lead" />}
       </div>
       {picture.headlinePayNote === null ? null : (
@@ -267,7 +273,8 @@ function Days(props: {
       <Section id="calendar" heading={picture.calendarHeading} hiddenHeading>
         {picture.placeholder === null ? null : (
           <p className={styles.placeholder}>
-            {picture.placeholderRange} {picture.placeholder}
+            {picture.placeholderRange === null ? null : `${picture.placeholderRange} `}
+            {picture.placeholder}
           </p>
         )}
       </Section>,
@@ -382,18 +389,20 @@ export function Money(): ReactElement | null {
               </Section>
             ) : null}
 
-            <Section id="pockets" heading={picture.pocketsHeading}>
-              <dl className={styles.rows}>
-                {picture.pockets.map((pocket) => (
-                  <div key={pocket.label} className={styles.dlRow}>
-                    <dt>{pocket.label}</dt>
-                    <dd>
-                      <ProjectedAmount money={pocket.money} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </Section>
+            {picture.pockets.length === 0 ? null : (
+              <Section id="pockets" heading={picture.pocketsHeading}>
+                <dl className={styles.rows}>
+                  {picture.pockets.map((pocket) => (
+                    <div key={pocket.label} className={styles.dlRow}>
+                      <dt>{pocket.label}</dt>
+                      <dd>
+                        <ProjectedAmount money={pocket.money} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Section>
+            )}
 
             {picture.owedLater.length > 0 ? (
               <Section id="owed" heading="Owed later">

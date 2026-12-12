@@ -78,7 +78,7 @@ describe('the no-person run (CP3, CP3b)', () => {
   test('CP3 with Cash: Day 11 is −$8, Day 13 is $76 with the circle and the bar, Day 14 is $68, usable $80', () => {
     const picture = need(np1('cash'))
     expect(left(picture).slice(9)).toEqual(['$0', '−$8 short', '−$16 short', '$76', '$68'])
-    expect(picture.end.money.figure).toBe('$68')
+    expect(picture.end?.money.figure).toBe('$68')
     expect(picture.usableTotal.figure).toBe('$80')
     expect(picture.lead.sub).toBe('Day 11, −$8 short')
     expect(cell(picture, '2026-12-13').backOnTrack).toBe(true)
@@ -324,9 +324,45 @@ describe('the panel counts what its own day counts (review findings 2 and 3)', (
     expect(panel(picture, '2026-12-12').payNote).toBe('Counting the 2 expected payments, from Fri Dec 4.' + remove)
   })
   test('a pay that falls after the plan end moves no figure of the plan, so no headline note says it counts', () => {
-    const picture = need(weekly(55000, '2027-01-26', '2027-01-26', 10000))
+    const picture = need(weekly(55000, '2027-01-26', '2027-01-26', 10000, 14, false))
     expect(picture.noShortLine).toBe('No short day in this plan for the costs listed.')
     expect(picture.headlinePayNote).toBeNull()
+  })
+  test('under unsure mode, headlinePayNote reports howLong withoutPay for pay before and after Day 14, partial and notShort', () => {
+    const beforeDay14 = need(weekly(10000, '2026-12-04'))
+    expect(beforeDay14.end).toBeNull()
+    expect(beforeDay14.pockets).toEqual([])
+    expect(beforeDay14.headlinePayNote).toBe(
+      'These figures count the pay I expect, from Fri Dec 4. Without that pay, money runs short on Day 11, Fri Dec 11 (−$10 short).',
+    )
+
+    const afterDay14 = need(weekly(55000, '2027-01-26', '2027-01-26', 10000))
+    expect(afterDay14.end).toBeNull()
+    expect(afterDay14.firstShort).toEqual({
+      label: 'First short day: Day 56, Mon Jan 25',
+      money: { figure: '−$10 short', lines: [] },
+    })
+    expect(afterDay14.headlinePayNote).toBe(
+      'These figures count the pay I expect, from Tue Jan 26. Without that pay, money runs short on Day 56, Mon Jan 25 (−$10 short).',
+    )
+
+    const partialUnsure = need(
+      runOn(weekly(55000, '2026-12-04'), {
+        type: 'setSnapshot',
+        snapshot: { time: null, cash: known(55000), card: { amount: known(4000), access: 'unknown' } },
+      }),
+    )
+    expect(partialUnsure.headlinePayNote).toBe(
+      'These figures count the pay I expect, from Fri Dec 4. Without that pay, money runs short on Day 56, Mon Jan 25 (−$10 short) (does not include: card money, access not confirmed).',
+    )
+
+    const notShortWithoutPay = need(weekly(200000, '2026-12-04'))
+    expect(notShortWithoutPay.noShortLine).toBe(
+      'No short day in the 180 days counted for the costs listed, if the pay I expect comes.',
+    )
+    expect(notShortWithoutPay.headlinePayNote).toBe(
+      'These figures count the pay I expect, from Fri Dec 4. Without that pay, Day 180 (Sat May 29) reads $200.',
+    )
   })
 })
 

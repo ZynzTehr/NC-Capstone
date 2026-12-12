@@ -48,7 +48,7 @@ describe('the money picture of a monthly cost', () => {
   test('rent first due after the plan is owed later with its amount and date', () => {
     const found = picture(rentInput({ schedule: monthly(1, '2027-01-01') }), { unsure: false })
     expect(found.owedLater).toEqual(['Rent: $600 on Fri Jan 1, 2027. Owed later, and not in the end figure.'])
-    expect(found.end.money.figure).toBe('$1,000')
+    expect(found.end?.money.figure).toBe('$1,000')
   })
 
   test('the week sheet figures of Rent read as the picture does', () => {

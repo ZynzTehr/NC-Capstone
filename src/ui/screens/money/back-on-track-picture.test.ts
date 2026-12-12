@@ -166,7 +166,7 @@ describe('the money picture and the green circle', () => {
     }
     // Dana: the end of Day 14 is −$37 without the pay and $33 with it.
     const dana = need(withIncome(prdDanaSession, pay(7000, '2026-12-13')))
-    expect(dana.end.money.figure).toBe('$33')
+    expect(dana.end?.money.figure).toBe('$33')
     expect(dana.pockets[0]?.money.figure).toBe('$94')
     expect(dana.headlinePayNote).toBe(
       'These figures count the pay I expect, from Sun Dec 13. Without that pay, Day 14, Mon Dec 14 reads −$37 short.',

@@ -314,7 +314,7 @@ describe('the six example people and their figures', () => {
     expect(picture.lead.kind).toBe(want.lead.kind)
     expect(picture.lead.poster).toBe(want.lead.poster)
     expect(picture.lead.sub).toBe(want.lead.sub)
-    expect(picture.end.money.figure).toBe(want.end)
+    expect(picture.end?.money.figure).toBe(want.end)
     expect(picture.pocketShort?.label ?? null).toBe(want.runsShort)
     expect(picture.firstShortAfterPlan?.label ?? null).toBe(want.afterPlan)
     expect(dayCells(picture).find((cell) => cell.firstShort)?.date ?? null).toBe(want.firstShortDate)
@@ -437,7 +437,7 @@ describe('the six example people and their figures', () => {
   test('EX8 Gus: every figure says what it leaves out, and the unknown phone amount is never zero', () => {
     const picture = pictureOf('gus')
     expect(picture.usableTotal.lines).toEqual(['does not include: card money, access not confirmed'])
-    expect(picture.end.money.lines).toEqual([
+    expect(picture.end?.money.lines).toEqual([
       'does not include: card money, access not confirmed; Phone, amount not known; Calling card, no date',
     ])
     expect(picture.cardAccess).toBe("Card access: I don't know")
@@ -450,13 +450,13 @@ describe('the six example people and their figures', () => {
   test('Dana, John and Renee show their expected headline figures', () => {
     expect(pictureOf('dana').lead.poster).toBe('Fri Jan 1')
     expect(pictureOf('dana').usableTotal.figure).toBe('$4,000')
-    expect(pictureOf('dana').end.money.figure).toBe('−$1,282.98 short')
+    expect(pictureOf('dana').end?.money.figure).toBe('−$1,282.98 short')
     expect(pictureOf('john').lead.poster).toBe('Fri Dec 11')
     expect(pictureOf('john').usableTotal.figure).toBe('$178')
-    expect(pictureOf('john').end.money.figure).toBe('−$37 short')
+    expect(pictureOf('john').end?.money.figure).toBe('−$37 short')
     expect(pictureOf('renee').lead.poster).toBe('Sat Dec 12')
     expect(pictureOf('renee').usableTotal.figure).toBe('$150')
-    expect(pictureOf('renee').end.money.figure).toBe('−$30 short')
+    expect(pictureOf('renee').end?.money.figure).toBe('−$30 short')
   })
 
   test('loading each person gives that person and no other, and nine are on offer', () => {

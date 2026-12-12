@@ -81,7 +81,7 @@ describe('the lead opens in the mockup order (ticket 56, decision 4)', () => {
     // $100 cash and a card whose access is not known; Food $8 a day: short on Day 13, and the figures say what they leave out.
     const picture = moneyPicture(run(emptySession, plan, partialCard(10000), food(800)))
     expect(picture?.firstShort).not.toBeNull()
-    expect(picture?.end.money.lines.length).toBeGreaterThan(0)
+    expect(picture?.end?.money.lines.length).toBeGreaterThan(0)
     expect(picture?.lead).toEqual({
       kind: 'figure',
       label: 'Money left at the end of Day 14, Mon Dec 14',
