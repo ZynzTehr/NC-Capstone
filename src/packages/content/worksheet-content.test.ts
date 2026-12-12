@@ -94,7 +94,6 @@ describe('assistanceWorksheet', () => {
     expect(ids).toEqual([
       ...californiaRecords.map((record) => record.id),
       'somewhere-else',
-      'timing-request',
       'calfresh-limits',
       'credit-report',
       'credit-debt',
@@ -108,7 +107,7 @@ describe('assistanceWorksheet', () => {
       'release-pay',
       'assistance-worksheet',
     ])
-    expect(ids).toHaveLength(73)
+    expect(ids).toHaveLength(72)
     const found = register.find((record) => record.id === 'assistance-worksheet')
     expect(found).toMatchObject({
       kind: 'worksheet',

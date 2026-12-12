@@ -144,11 +144,10 @@ describe('blankWeekSheet', () => {
     expect(section(sheet, 'returnBlock')).toMatchObject({ boxed: true, copyByHand: true })
   })
 
-  test('B4 the four fields blocks of the return block', () => {
+  test('B4 the three fields blocks of the return block', () => {
     const fields = section(sheet, 'returnBlock').blocks.flatMap((block) => (block.kind === 'fields' ? [block] : []))
     expect(fields.map((block) => [block.heading, block.rows.length])).toEqual([
       ['Request block', 2],
-      ['If it is a payment timing request', 4],
       ['If it is a card bill request', 7],
       ['Action summary', 1],
     ])

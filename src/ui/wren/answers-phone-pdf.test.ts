@@ -42,8 +42,8 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
     expect(entry?.chip).toBe("I don't have a printer")
     expect(entry?.answer).toEqual([C])
     expect(entry?.callout).toBe('Press this to print.')
-    expect(entry?.screens).toEqual(['week-sheet', 'sheet', 'copy', 'request'])
-    expect(entry?.target).toEqual({ 'week-sheet': 'sheet-print', sheet: 'sheet-print', request: 'request-print' })
+    expect(entry?.screens).toEqual(['week-sheet', 'sheet', 'copy'])
+    expect(entry?.target).toEqual({ 'week-sheet': 'sheet-print', sheet: 'sheet-print' })
   })
   test('W73 tells how to use the code on Continue, and W50 says the words of the code, Scan a code and the numbered values', () => {
     const entry = entryById('W73')
@@ -58,7 +58,7 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
     expect(entryById('W50')?.chip).toBe('How do I use my sheet here?')
   })
   test('the four are not among a screen suggested four, and are under More questions on their screens', () => {
-    for (const screen of ['continue', 'picture', 'week-sheet', 'sheet', 'copy', 'request'] as const) {
+    for (const screen of ['continue', 'picture', 'week-sheet', 'sheet', 'copy'] as const) {
       for (const id of ['W70', 'W71', 'W72', 'W73'])
         expect(suggestedFor(screen), `${id} on ${screen}`).not.toContain(id)
     }
@@ -67,7 +67,6 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
     expect(chipsOf('week-sheet')).toEqual(expect.arrayContaining(['W71', 'W72']))
     expect(chipsOf('sheet')).toEqual(expect.arrayContaining(['W71', 'W72']))
     expect(chipsOf('copy')).toContain('W72')
-    expect(chipsOf('request')).toContain('W72')
     expect(chipsOf('start')).not.toEqual(expect.arrayContaining(['W71']))
   })
 })
@@ -120,7 +119,6 @@ describe('PA3 the targets are in the closed list, on the screens the answers use
     expect(w71 && targetFor(w71, 'sheet')).toBe('sheet-print')
     expect(w72 && targetFor(w72, 'week-sheet')).toBe('sheet-print')
     expect(w72 && targetFor(w72, 'sheet')).toBe('sheet-print')
-    expect(w72 && targetFor(w72, 'request')).toBe('request-print')
     expect(w72 && targetFor(w72, 'copy')).toBeNull()
   })
 })
@@ -149,12 +147,12 @@ describe('PA4 typed questions find the answers', () => {
     }
   })
   test('i have no printer and where can i print find W72 wherever printing comes up', () => {
-    for (const screen of ['week-sheet', 'sheet', 'copy', 'request', 'picture'] as const) {
+    for (const screen of ['week-sheet', 'sheet', 'copy', 'picture'] as const) {
       expect(entryOf('i have no printer', screen), screen).toBe('W72')
       expect(entryOf('where can i print', screen), screen).toBe('W72')
     }
     for (const typed of ['is there a library that can print', 'can a librarian print this', 'print at the library']) {
-      for (const screen of ['week-sheet', 'sheet', 'copy', 'request'] as const) {
+      for (const screen of ['week-sheet', 'sheet', 'copy'] as const) {
         expect(entryOf(typed, screen), `${typed} on ${screen}`).toBe('W72')
       }
     }
@@ -219,13 +217,13 @@ describe('PA5 the words of the four do not take other entries questions (review 
     for (const screen of ['start', 'continue', 'picture', 'enter'] as const) {
       expect(entryOf('do you keep my words', screen), screen).toBe('W47')
     }
-    for (const screen of ['start', 'enter', 'picture', 'request'] as const) {
+    for (const screen of ['start', 'enter', 'picture'] as const) {
       expect(entryOf('i lost my words', screen), screen).toBe('W04')
     }
     expect(entryOf('what words should i not type', 'continue')).toBe('W58')
   })
   test('will my phone keep it still reaches W47, at worst as the Did you mean, now W70 has no phrase for my phone (review round 2, finding 2)', () => {
-    for (const screen of ['start', 'enter', 'picture', 'request', 'week-sheet', 'copy', 'continue'] as const) {
+    for (const screen of ['start', 'enter', 'picture', 'week-sheet', 'copy', 'continue'] as const) {
       const found = answerFor('will my phone keep it', screen)
       expect(found.kind, screen).toBe('entry')
       if (found.kind === 'entry') expect([found.id, found.alt], screen).toContain('W47')
@@ -249,7 +247,6 @@ describe('PA6 single words on the four do not take other questions (the coordina
   const NOT: [string, WrenScreen, string][] = [
     ['move a cost', 'enter', 'W70'],
     ['how do i move a cost to another day', 'enter', 'W70'],
-    ['can i move it to another day', 'request', 'W70'],
     ['how do i move to the next step', 'continue', 'W70'],
     ['how do i enter a bank transfer', 'continue', 'W70'],
     ['money transfer', 'picture', 'W70'],

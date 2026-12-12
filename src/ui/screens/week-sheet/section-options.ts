@@ -1,6 +1,6 @@
 // src/ui/screens/week-sheet/section-options.ts
 // The boxes of My week sheet. No React import, so a test can reach it.
-import { balanceSectionHeading, bankSectionHeading, timingRequestWords } from '../../../packages/content/index'
+import { balanceSectionHeading, bankSectionHeading } from '../../../packages/content/index'
 import { calendarGrid, toForecastInput, type Session } from '../../../packages/domain'
 import { hasRequest, type WeekSheetSection } from '../../../packages/sheets/index'
 
@@ -52,11 +52,7 @@ export function sectionOptionsFor(session: Session): SectionOption[] {
   const withRequest = (() => {
     if (!hasRequest(session)) return base
     const at = base.findIndex((option) => option.value === 'firstGap') + 1
-    return [
-      ...base.slice(0, at),
-      { value: 'requests' as const, label: timingRequestWords.weekOption },
-      ...base.slice(at),
-    ]
+    return [...base.slice(0, at), { value: 'requests' as const, label: 'Requests and their terms' }, ...base.slice(at)]
   })()
   return session.actionRecords.length > 0 ? [...withRequest, ACTION_OPTION] : withRequest
 }

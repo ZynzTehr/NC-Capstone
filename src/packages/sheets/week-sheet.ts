@@ -1,6 +1,6 @@
 // src/packages/sheets/week-sheet.ts
 // The filled week sheet. It is built from the session alone, reads no clock and changes nothing.
-import { register, timingRequestWords, type Register } from '../content/index'
+import { register, type Register } from '../content/index'
 import {
   bankAccountWords,
   bankLinesOf,
@@ -11,10 +11,7 @@ import {
   describeCost,
   describeHardshipRequest,
   describeHowLong,
-  describeInstallments,
-  describePaidInstallments,
   describePay,
-  findTimingRequest,
   forecast,
   calendarGrid,
   formatAmount,
@@ -27,16 +24,12 @@ import {
   incomesOf,
   livePay,
   PAY_DID_NOT_COME,
-  PAY_DID_NOT_COME_SCREEN,
-  installmentsInEffect,
   payMarks,
   addsToFigures,
   bankCountedIn,
   planLengthText,
   pocketName,
   returnLineNumbers,
-  timingStatusWords,
-  describeTimingRequest,
   toForecastInput,
   toReturnValues,
   unresolvedWords,
@@ -49,7 +42,6 @@ import {
   type ForecastResult,
   type HowLongText,
   type IncomeExpectation,
-  type Installment,
   type LocalDate,
   type MoneyText,
   type PlanWindow,
@@ -159,9 +151,6 @@ function earliestPayDate(entries: readonly { on: LocalDate }[]): LocalDate | nul
 
 const countedPayPaperNote = (from: LocalDate, dated = false): string =>
   `These figures count the pay I expect, from ${dated ? withYear(from) : formatDate(from)}. ${PAY_DID_NOT_COME}`
-
-const countedPayScreenNote = (from: LocalDate): string =>
-  `These figures count the pay I expect, from ${formatDate(from)}. ${PAY_DID_NOT_COME_SCREEN}`
 
 /** The facts for the session with the given forecast result, or null when there are no return values. */
 function factsWith(session: Session, result: ForecastResult, chosen: ChosenParts = {}): Facts | null {
@@ -288,14 +277,6 @@ function linesOf(facts: Facts, versions: readonly ContentVersion[], from: Regist
     lines.push({ number: String(cost.line), label: cost.label, value: describeCost(cost, plan) })
   }
   const numbers = returnLineNumbers(values)
-  values.timingRequests?.forEach((block, index) => {
-    const cost = values.costs.find((candidate) => candidate.line === block.line)
-    lines.push({
-      number: String(numbers.timing[index]),
-      label: `Request for line ${block.line}, ${cost?.label ?? ''}`,
-      value: describeTimingRequest(block, plan),
-    })
-  })
   if (values.hardshipRequest !== undefined && numbers.hardship !== null) {
     const block = values.hardshipRequest
     const cost = values.costs.find((candidate) => candidate.line === block.line)
@@ -629,103 +610,19 @@ function applicationSection(facts: Facts, chosen: ApplicationFact[]): SheetSecti
   ])
 }
 
-/** True when the session holds a timing request or the card bill request. */
+/** True when the session holds the card bill request. */
 export function hasRequest(session: Session): boolean {
-  return session.timingRequests.length > 0 || session.hardshipRequest !== null
+  return session.hardshipRequest !== null
 }
 
-export type RequestBranches = {
-  /** The check text of the plan with no effective terms for this cost. */
-  original: string
-  /** The check text of the plan with the proposed terms in effect. */
-  proposed: string
-  /** The same text as `original`, with every day written as a full date. */
-  originalDates: string
-  /** The same text as `proposed`, with every day written as a full date. */
-  proposedDates: string
-  zeroLine: string | null
-  /** Counted expected pay disclosure and removal note when counted pay enters the plan window, else null. */
-  payNote: { screen: string; paper: string } | null
-}
-
-const isZeroBuffer = (figure: Projected): boolean =>
-  (figure.kind === 'complete' || figure.kind === 'partial') && figure.cents === 0
-
-/** What the plan would read with the proposed terms in effect for one cost, and what it reads without them.
- *  Null when the session has no figures or no cost has that id. The session is not changed. */
-export function requestBranches(
-  session: Session,
-  costId: CostId,
-  proposed: readonly Installment[],
-): RequestBranches | null {
-  const input = toForecastInput(session)
-  if (input === null || !session.costs.some((cost) => cost.id === costId)) return null
-  const others = input.effectiveInstallments.filter((entry) => entry.costId !== costId)
-  const copies = proposed.map((item) => ({ on: item.on, cents: item.cents }))
-  const without = factsWith(session, forecast({ ...input, effectiveInstallments: others }))
-  const proposedResult = forecast({
-    ...input,
-    effectiveInstallments: [...others, { costId, installments: copies }],
-  })
-  const withProposed = factsWith(session, proposedResult)
-  if (without === null || withProposed === null) return null
-  const saved = findTimingRequest(session, costId)
-  const inEffect = saved !== undefined && (saved.status === 'agreedInFull' || saved.status === 'agreedInPart')
-  const zeroFigure = inEffect ? forecast(input).endBalance : proposedResult.endBalance
-  const zeroText = inEffect ? timingRequestWords.zeroInEffect : timingRequestWords.zeroIfAgreed
-  return {
-    original: checkText(without),
-    proposed: checkText(withProposed),
-    originalDates: checkText(without, true),
-    proposedDates: checkText(withProposed, true),
-    zeroLine: isZeroBuffer(zeroFigure) ? zeroText : null,
-    payNote:
-      without.planPayFrom === null
-        ? null
-        : {
-            screen: countedPayScreenNote(without.planPayFrom),
-            paper: countedPayPaperNote(without.planPayFrom, true),
-          },
-  }
-}
-
-/** One block for each timing request, in session order, then the closing line. Null when there is none. */
+/** The card bill request summary, when there is one. */
 function requestsSection(facts: Facts): SheetSection {
-  const { session, plan } = facts
-  const blocks: Block[] = []
-  for (const request of session.timingRequests) {
-    const cost = session.costs.find((candidate) => candidate.id === request.costId)
-    const paid = (list: Installment[]) => list.map((item) => ({ ...item, paid: cost?.paid.includes(item.on) ?? false }))
-    const asked = request.status === 'drafted' || request.status === 'asked'
-    const list: FieldRow[] = [
-      row(timingRequestWords.sheetOriginal, text(describeInstallments([request.original], plan))),
-    ]
-    list.push(row(timingRequestWords.weekProposed, text(describeInstallments(request.proposed, plan))))
-    if (request.status === 'agreedInPart' && request.agreedInPart !== null) {
-      list.push(row(timingRequestWords.weekAgreed, text(describeInstallments(request.agreedInPart, plan))))
-    }
-    list.push(
-      row(timingRequestWords.weekInEffect, text(describePaidInstallments(paid(installmentsInEffect(request)), plan))),
-    )
-    list.push(row(timingRequestWords.sheetStatus, { kind: 'tag', word: timingStatusWords[request.status] }))
-    const branches = requestBranches(session, request.costId, request.proposed)
-    if (asked && branches !== null) {
-      list.push(row(timingRequestWords.ifNothing, text(branches.original)))
-      list.push(row(timingRequestWords.ifAgreed, text(branches.proposed)))
-    }
-    blocks.push({ kind: 'fields', heading: facts.labelOf(request.costId), rows: list })
-    if (asked || request.status === 'agreedInFull' || request.status === 'agreedInPart') {
-      if (branches !== null && branches.zeroLine !== null) blocks.push(paragraph(branches.zeroLine))
-    } else {
-      blocks.push(paragraph(timingRequestWords.weekKept))
-    }
-  }
-  if (session.timingRequests.length > 0) blocks.push(paragraph(timingRequestWords.weekClosing))
-  blocks.push(...hardshipSummaryBlocks(session))
+  const { session } = facts
+  const blocks: Block[] = [...hardshipSummaryBlocks(session)]
   if (hasRequest(session) && facts.planPayFrom !== null) {
     blocks.push(paragraph(countedPayPaperNote(facts.planPayFrom)))
   }
-  return section('requests', timingRequestWords.weekHeading, blocks)
+  return section('requests', 'Requests', blocks)
 }
 
 /** The versions of the footer with the route versions of the chosen records after them. The footer passed in is returned

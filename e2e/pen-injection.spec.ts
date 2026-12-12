@@ -114,7 +114,6 @@ test('I2 CORE payloads under print media and Chromium PDF preserve literal text 
 })
 
 for (const [row, placeId] of [
-  ['I3', 'T3'],
   ['I4', 'T4'],
   ['I5', 'T5'],
   ['I6', 'T6'],
@@ -128,7 +127,7 @@ for (const [row, placeId] of [
   }) => {
     test.setTimeout(90_000)
     const place = PLACES.find((p) => p.id === placeId)!
-    const isTextarea = placeId === 'T3' || placeId === 'T4' || placeId === 'T5'
+    const isTextarea = placeId === 'T4' || placeId === 'T5'
     const inputs = [
       ...CORE.map((id) => ({ id, text: fitTo(payloadById(id).text, place.limit) })),
       ...(isTextarea ? [{ id: 'MULTILINE', text: MULTILINE }] : []),
@@ -140,8 +139,7 @@ for (const [row, placeId] of [
       for (const view of place.views) {
         await view.open(page)
         const expectedText = placeId === 'T5' ? item.text.replace(/\s+/g, ' ').trim() : item.text
-        const shows =
-          view.shows && !(placeId === 'T3' && item.id === 'MULTILINE') && !(placeId === 'T4' && item.id === 'MULTILINE')
+        const shows = view.shows && !(placeId === 'T4' && item.id === 'MULTILINE')
         expect(await checkView(page, log, [{ text: expectedText, shows }], `${row}/${item.id}/${view.name}`)).toEqual(
           [],
         )
@@ -149,11 +147,7 @@ for (const [row, placeId] of [
           const body = await page.evaluate(() => document.body.textContent ?? '')
           for (const line of item.text.split('\n')) expect(body).toContain(line)
         }
-        if (
-          browserName === 'chromium' &&
-          item.id === 'P01' &&
-          ((placeId === 'T3' && view.name === 'request-sheet') || (placeId === 'T4' && view.name === 'card-bill-sheet'))
-        ) {
+        if (browserName === 'chromium' && item.id === 'P01' && placeId === 'T4' && view.name === 'card-bill-sheet') {
           mkdirSync('artifacts/pen-test', { recursive: true })
           await page.emulateMedia({ media: 'print' })
           expect(await domProblems(page)).toEqual([])
@@ -255,14 +249,10 @@ test('I11 oversized inputs (100k chars, 5k lines, 100k digits) stay bounded, fas
   expect((await labelBox.inputValue()).length).toBeLessThanOrEqual(60)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-  // All three textareas (T3, T4, T5) bound both LONG_TEXT and LONG_LINES within 5s, max chars, 12 lines and 360px width.
-  for (const placeId of ['T3', 'T4', 'T5'] as const) {
+  // Both textareas (T4, T5) bound both LONG_TEXT and LONG_LINES within 5s, max chars, 12 lines and 360px width.
+  for (const placeId of ['T4', 'T5'] as const) {
     const place = PLACES.find((p) => p.id === placeId)!
     await place.start(page)
-    if (placeId === 'T3') {
-      await page.getByRole('radio', { name: 'A family member', exact: true }).check()
-      await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
-    }
     const box = page.getByLabel(place.field, { exact: true })
     for (const giant of [LONG_TEXT, LONG_LINES]) {
       const start = Date.now()
@@ -394,23 +384,18 @@ test('I14 paste/IME insertText path for P01, P02 and P08 matches fill safety', a
     expect(await checkView(page, log, typed, `I14/${id}/copy-by-hand`)).toEqual([])
     await guard.check()
   }
-  // Also verify insertText into T3 wording textarea -> Print my request.
-  const t3 = PLACES.find((p) => p.id === 'T3')!
+  // Also verify insertText into T4 wording textarea -> Print questions and terms.
+  const t4 = PLACES.find((p) => p.id === 'T4')!
   const p01 = payloadById('P01').text
   const log = logRequests(page)
-  await t3.start(page)
-  await page.getByRole('radio', { name: 'A family member', exact: true }).check()
-  await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
-  await amountIn(page, 'Part I can pay on the original day').fill('23')
-  await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ label: 'A date after the plan ends' })
-  await page.getByLabel('Date I can pay', { exact: true }).fill('2026-12-15')
-  const wordBox = page.getByLabel(t3.field, { exact: true })
+  await t4.start(page)
+  const wordBox = page.getByLabel(t4.field, { exact: true })
   await wordBox.fill('')
   await wordBox.click()
   await page.keyboard.insertText(p01)
   expect(await wordBox.inputValue()).toBe(p01)
-  await press(page, 'Print my request')
-  expect(await checkView(page, log, [{ text: p01, shows: true }], 'I14/T3/P01')).toEqual([])
+  await press(page, 'Print questions and terms')
+  expect(await checkView(page, log, [{ text: p01, shows: true }], 'I14/T4/P01')).toEqual([])
   await guard.check()
 })
 

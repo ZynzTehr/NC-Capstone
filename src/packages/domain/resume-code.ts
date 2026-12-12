@@ -69,7 +69,7 @@ export type ResumeCode = { ok: true; words: string[]; lines: string[][] } | { ok
 
 // ---------------------------------------------------------------- the frozen tables
 
-/** The fictional mark, 4 bits: 0 none, then the eight example people in the order of the Examples screen. 9 to 15 are not read. */
+/** The fictional mark, 4 bits: 0 none, then the example people (slots 1 to 8 frozen, 9 added for John). 10 to 15 are not read. */
 const FICTIONAL: readonly (ExampleId | null)[] = [
   null,
   'dana',
@@ -80,6 +80,7 @@ const FICTIONAL: readonly (ExampleId | null)[] = [
   'noor',
   'lena',
   'gus',
+  'john',
 ]
 const FICTIONAL_BITS = 4
 const ASSIGNED: readonly AssignedPocket[] = ['cash', 'card', 'bank', 'unassigned']

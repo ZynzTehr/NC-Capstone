@@ -55,7 +55,7 @@ const readOn1209 = [
 ]
 
 /** Records verified live in Chrome on 2026-12-11 (agent direct reads on the owner's instruction, not by the owner).
- *  Excludes ca-san-benito (host timeout, row S5), ca-lassen (withdrawn), and timing-request (site-authored wording with no external link). */
+ *  Excludes ca-san-benito (host timeout, row S5) and ca-lassen (withdrawn). */
 const readOn1211 = [
   'assistance-worksheet',
   'card-guide',
@@ -79,8 +79,7 @@ const readOn1211 = [
   'ca-yolo',
 ]
 
-/** Site-authored wording record still checked on 2026-11-25 pending the owner's read (ticket 32). */
-const OWNER_READ_OPEN: readonly string[] = ['timing-request']
+const OWNER_READ_OPEN: readonly string[] = []
 
 describe('S10 the checked dates after the reads of 2026-12-09 and 2026-12-11', () => {
   test('every record that was read on 2026-12-09 is dated on or after that day', () => {

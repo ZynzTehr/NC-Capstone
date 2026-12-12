@@ -6,7 +6,7 @@
 // a change to the data is seen.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { heading, z0, z1, z4 } from './support/a11y-states.ts'
+import { heading, z0, z1 } from './support/a11y-states.ts'
 import { press } from './support/typed-dana.ts'
 import { askWren, boxOf, card, gotIt, log, openWren, panel, showMe, target } from './support/wren.ts'
 
@@ -38,11 +38,6 @@ const toBlankSheet = async (page: Page): Promise<void> => {
 const toCopy = async (page: Page): Promise<void> => {
   await toWeekSheet(page)
   await press(page, 'Copy by hand instead')
-}
-const toRequest = async (page: Page): Promise<void> => {
-  await z4(page)
-  await press(page, 'Prepare a request for Family contribution')
-  await expect(heading(page, 'Prepare my request')).toBeFocused()
 }
 
 /** Opens Wren, types the question, and waits for the owner's words in the log. */
@@ -173,13 +168,6 @@ test.describe('PH3 no printer (W72)', () => {
     await toCopy(page)
     await ask(page, 'i have no printer', C)
     await noButton(page)
-  })
-  test('on the request, Show me rings the print button of the request', async ({ page, a11y }) => {
-    a11y.notApplicable('PH3 reads the answer and the ring; AX1 of wren-screens checks the request in each Wren state')
-    await toRequest(page)
-    await ask(page, 'is there a library that can print this', C)
-    await expect(target(page, 'request-print')).toHaveCount(1)
-    await pointAt(page, 'request-print', 'Press this to print.')
   })
 })
 

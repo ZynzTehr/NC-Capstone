@@ -15,7 +15,6 @@ import type {
   RecordMeta,
   Register,
   RouteRecord,
-  TimingTemplateRecord,
   WorksheetRecord,
 } from './types.ts'
 
@@ -113,16 +112,6 @@ function checkMeta(record: RecordMeta, named: string[], problems: Problem[], che
     if (!linkIds.has(linkId)) problems.push({ kind: 'linkMissing', id, linkId })
   }
   if (checkTier && tierStatusMismatch(record)) problems.push({ kind: 'tierStatusMismatch', id })
-}
-
-function hasEmptyTimingText(record: TimingTemplateRecord): boolean {
-  return (
-    record.roles.length === 0 ||
-    record.roles.some((role) => blank(role.label)) ||
-    blank(record.wording.split) ||
-    blank(record.wording.move) ||
-    blank(record.source.statement)
-  )
 }
 
 function hasEmptyHardshipText(record: HardshipRecord): boolean {
@@ -336,12 +325,6 @@ export function validateRegister(from: Register = register): Problem[] {
           }
         }
         if (hasEmptyCountyText(record)) problems.push({ kind: 'emptyText', id })
-        break
-      }
-      case 'timingTemplate': {
-        checkCore(record, problems)
-        if (tierStatusMismatch(record)) problems.push({ kind: 'tierStatusMismatch', id })
-        if (hasEmptyTimingText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
       case 'calfreshLimits': {

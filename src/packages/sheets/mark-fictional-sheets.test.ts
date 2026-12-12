@@ -3,17 +3,16 @@
 // the example's mark once the session does.
 import { describe, expect, it } from 'vite-plus/test'
 import { findBannedPhrases } from '../content/banned-phrases'
-import { timingTemplate, type ReadyTimingTemplate } from '../content/index'
 import {
   apply,
-  danaAsked37Session,
   danaExampleSession,
+  reneeConfirmedSession,
   replayReturnValues,
   toReturnValues,
   type Command,
   type Session,
 } from '../domain'
-import { timingRequestSheet } from './timing-request-sheet'
+import { hardshipRequestSheet } from './hardship-request'
 import { weekSheet } from './week-sheet'
 
 const run = (session: Session, command: Command): Session => {
@@ -22,11 +21,6 @@ const run = (session: Session, command: Command): Session => {
   return result.session
 }
 const FOOTER = { siteUrl: 'site.invalid', printDate: '2026-12-02', versions: [] }
-const ready = (): ReadyTimingTemplate => {
-  const view = timingTemplate('2026-12-02')
-  if (view === null || !('roles' in view)) throw new Error('not ready')
-  return view
-}
 
 describe('BD1-D1e the paper of a person rebuilt from an example code', () => {
   const values = toReturnValues(danaExampleSession)
@@ -47,12 +41,11 @@ describe('BD1-D1e the paper of a person rebuilt from an example code', () => {
     expect(JSON.stringify(after?.sections)).not.toBe(JSON.stringify(before?.sections))
   })
 
-  it('marks the request sheet of a rebuilt person too', () => {
-    const unmarked: Session = { ...danaAsked37Session, fictional: null }
-    const marked = run(unmarked, { type: 'markFictional', example: 'dana' })
-    const inputs = { role: null, wording: null }
-    expect(timingRequestSheet(unmarked, 'c4', inputs, ready(), FOOTER)?.fictional).toBe(false)
-    expect(timingRequestSheet(marked, 'c4', inputs, ready(), FOOTER)?.fictional).toBe(true)
+  it('marks the hardship request sheet of a rebuilt person too', () => {
+    const unmarked: Session = { ...reneeConfirmedSession, fictional: null }
+    const marked = run(unmarked, { type: 'markFictional', example: 'renee' })
+    expect(hardshipRequestSheet(unmarked, null, FOOTER)?.fictional).toBe(false)
+    expect(hardshipRequestSheet(marked, null, FOOTER)?.fictional).toBe(true)
   })
 
   it('adds no sentence: the mark is the example id the code already holds', () => {

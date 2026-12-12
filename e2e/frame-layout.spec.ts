@@ -264,7 +264,7 @@ test('FR9 Start: the doors carry their foot lines and pictures, hidden from assi
   await expect(doors.nth(1).getByText('Answer one question →')).toBeVisible()
   const art = doors.nth(0).locator('[aria-hidden="true"]').first()
   await expect(art).toContainText('December 2026')
-  await expect(art).toContainText('FICTIONAL: DANA')
+  await expect(art).toContainText('FICTIONAL: JOHN')
   await expect(art).toContainText('$153')
   await expect(art).toContainText('−$37')
   await expect(doors.nth(1).locator('[aria-hidden="true"]').first()).toContainText('SAMPLE')

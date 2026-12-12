@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { backOnTrack, backOnTrackOf } from './back-on-track'
 import { calendarDays, type CalendarDays } from './calendar-days'
-import { danaExampleSession, danaOriginal, reneeExampleSession, reneeOriginal } from './fixtures'
+import { prdDanaSession, danaOriginal, reneeExampleSession, reneeOriginal } from './fixtures'
 import { forecast } from './forecast'
 import { howLong } from './how-long'
 import { countedPayments, livePay } from './income'
@@ -155,7 +155,7 @@ describe('backOnTrack', () => {
 
   test('BT14 a counted pay changes the figures from its day only; the usable total and the days before it do not move', () => {
     const pay = income(known(7000), on('2026-12-13'), on('2026-12-13'))
-    for (const example of [danaExampleSession, reneeExampleSession]) {
+    for (const example of [prdDanaSession, reneeExampleSession]) {
       const withIncome: Session = { ...example, income: pay }
       const without: Session = { ...example, income: null }
       const a = toForecastInput(withIncome)
@@ -241,7 +241,7 @@ describe('ticket 64: the income is in the figures only as counted pay', () => {
       repeats: repeat,
       source: i % 2 === 0 ? 'unemployment' : 'socialSecurity',
     }))
-    for (const example of [danaExampleSession, reneeExampleSession]) {
+    for (const example of [prdDanaSession, reneeExampleSession]) {
       const sessions: Session[] = [
         { ...example, income: null },
         { ...example, income: one },

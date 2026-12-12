@@ -8,6 +8,8 @@ import {
   danaExampleSession,
   daysBetween,
   exampleSessions,
+  formatAmount,
+  johnExampleSession,
   reneeExampleSession,
 } from '../../../packages/domain'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
@@ -15,7 +17,7 @@ import { CHOICES } from './example-choices'
 
 const dollars = (amount: Amount): string => {
   if (amount.kind !== 'known') throw new Error('fixture amount is not known')
-  return `$${amount.cents / 100}`
+  return formatAmount(amount)
 }
 const lineOf = (example: ExampleId): string => {
   const choice = CHOICES.find((c) => c.example === example)
@@ -29,13 +31,18 @@ const minimumOf = (session: Session) => {
 }
 
 describe('examples screen figures', () => {
-  test('X1 Dana cash and card match the fixture', () => {
-    const { snapshot, plan } = danaExampleSession
-    if (!snapshot || !plan) throw new Error('no snapshot')
-    const line = lineOf('dana')
-    expect(line).toContain(`${dollars(snapshot.cash)} cash`)
-    expect(line).toContain(`${dollars(snapshot.card.amount)} on a release card`)
-    expect(line).toContain(`last ${plan.lengthDays} days`)
+  test('X1 Dana and John cash and card match their fixtures', () => {
+    for (const [id, session] of [
+      ['dana', danaExampleSession],
+      ['john', johnExampleSession],
+    ] as const) {
+      const { snapshot, plan } = session
+      if (!snapshot || !plan) throw new Error('no snapshot')
+      const line = lineOf(id)
+      expect(line).toContain(`${dollars(snapshot.cash)} cash`)
+      expect(line).toContain(`${dollars(snapshot.card.amount)} on a release card`)
+      expect(line).toContain(`last ${plan.lengthDays} days`)
+    }
   })
 
   test('X2 Renee cash, card minimum and its day match the fixture', () => {
@@ -57,10 +64,11 @@ const cashOf = (example: ExampleId): string => {
   return dollars(session.snapshot.cash)
 }
 
-describe('the eight people on the examples screen', () => {
-  test('X3 the buttons are Dana, Renee, Alma, Tomas, Wendell, Noor, Lena and Gus, in that order', () => {
+describe('the nine people on the examples screen', () => {
+  test('X3 the buttons are Dana, John, Renee, Alma, Tomas, Wendell, Noor, Lena and Gus, in that order', () => {
     expect(CHOICES.map((choice) => choice.example)).toEqual([
       'dana',
+      'john',
       'renee',
       'alma',
       'tomas',
@@ -71,6 +79,7 @@ describe('the eight people on the examples screen', () => {
     ])
     expect(CHOICES.map((choice) => choice.label)).toEqual([
       "Load Dana's example",
+      "Load John's example",
       "Load Renee's example",
       "Load Alma's example",
       "Load Tomas's example",
@@ -82,7 +91,7 @@ describe('the eight people on the examples screen', () => {
   })
 
   test("X4 the six new lines are ticket 63's strings X1 to X6, word for word", () => {
-    expect(CHOICES.slice(2).map((choice) => choice.line)).toEqual([
+    expect(CHOICES.slice(3).map((choice) => choice.line)).toEqual([
       'Alma has $80 cash and no card. Food and a phone bill have to last 14 days, and a job pay is expected on Day 10.',
       'Tomas has $180 cash and no card. Food and five one-off costs, three of them on Day 5, have to last 14 days.',
       'Wendell has no cash, $200 in checking that he counts and $300 in savings that he does not. Food and a bus cost have to last 14 days, and his pay is expected every week by direct deposit.',

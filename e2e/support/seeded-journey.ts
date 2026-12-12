@@ -94,7 +94,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await cost.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill('186.57')
     await cost.getByLabel('Day', { exact: true }).selectOption({ index: 1 })
     await cost.getByRole('radio', { name: 'Cash only', exact: true }).check()
-    await cost.getByRole('radio', { name: 'Household payment I choose to make', exact: true }).check()
   })
   await a11y.check('enter/filled')
   await guard.step('review the money picture', async () => {
@@ -104,38 +103,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
   expect(page.url()).toBe(origin)
   expect(await guard.problems()).toEqual([])
   await a11y.check('picture/filled')
-
-  await guard.step('prepare, save and print a request', async () => {
-    await page.evaluate(() => {
-      window.print = () => undefined
-    })
-    await page.getByRole('button', { name: 'Prepare a request for SEED-LABEL-KQ7', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Prepare my request' })).toBeFocused()
-    await page.getByRole('radio', { name: 'A family member', exact: true }).check()
-    await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
-    await page
-      .getByRole('group', { name: 'Part I can pay on the original day', exact: true })
-      .getByLabel('Amount in dollars')
-      .fill('129.38')
-    await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ index: 1 })
-    await page.getByLabel('My request, in my own words', { exact: true }).fill('SEED-WORDS-V2')
-    await page.getByRole('radio', { name: 'They agreed to something different', exact: true }).check()
-    await page.getByRole('radio', { name: 'They agreed to part now and the rest on a later day', exact: true }).check()
-    await page
-      .getByRole('group', { name: 'Part they agreed to on the original day', exact: true })
-      .getByLabel('Amount in dollars')
-      .fill('141.76')
-    await page.getByLabel('Day they agreed to for the rest', { exact: true }).selectOption({ index: 1 })
-    await page.getByRole('button', { name: 'Save without printing', exact: true }).click()
-    await expect(page.locator('main output')).toHaveText('Saved.')
-    await a11y.check('request/filled')
-    await page.getByRole('button', { name: 'Print my request', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'My request' })).toBeFocused()
-    await page.getByRole('button', { name: 'Print this sheet', exact: true }).click()
-    await page.getByRole('button', { name: 'Back to my request', exact: true }).click()
-    await page.getByRole('button', { name: 'Back to my money picture', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
-  })
 
   await guard.step('update from today', async () => {
     const amount = (legend: string) =>
@@ -261,26 +228,8 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
     await second.getByLabel('Day I can use it', { exact: true }).selectOption({ label: "I don't know" })
   })
   await guard.step('type the costs', async () => {
-    await typeSeedCost(page, 'SEED-LABEL-ZM3', '429.74', 'Day 1, Tue Dec 1', 'Household payment I choose to make')
+    await typeSeedCost(page, 'SEED-LABEL-ZM3', '429.74', 'Day 1, Tue Dec 1', 'Another bill')
     await typeSeedCost(page, 'SEED-LABEL-ZN8', '345.67', 'Day 3, Thu Dec 3', 'Credit card minimum')
-  })
-  await guard.step('type the requests', async () => {
-    await page.getByRole('button', { name: 'Add a request to move a payment', exact: true }).click()
-    const block = page.getByRole('group', { name: 'Request to move a payment', exact: true })
-    await block
-      .getByRole('radiogroup', { name: 'Which cost line is it for?', exact: true })
-      .getByRole('radio', { name: 'Line 9: SEED-LABEL-ZM3', exact: true })
-      .check()
-    await block
-      .getByRole('radiogroup', { name: 'Status on my sheet', exact: true })
-      .getByRole('radio', { name: '[WAITING FOR AN ANSWER] I asked and have no answer yet', exact: true })
-      .check()
-    await block
-      .getByRole('radiogroup', { name: 'How was it proposed?', exact: true })
-      .getByRole('radio', { name: 'Part on the original day, the rest later', exact: true })
-      .check()
-    await amountIn('Amount paid on the original day').fill('158.36')
-    await block.getByLabel('Later day', { exact: true }).selectOption({ label: 'Day 2, Wed Dec 2' })
   })
   await guard.step('rebuild', async () => {
     await page.getByRole('button', { name: 'Rebuild my figures', exact: true }).click()
@@ -307,7 +256,6 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
       '$429.74',
       'SEED-LABEL-ZN8',
       '$345.67',
-      '$158.36',
     ]) {
       expect(text, printed).toContain(printed)
     }

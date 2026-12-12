@@ -55,7 +55,6 @@ const OWN: Partial<Record<WrenScreen, readonly string[]>> = {
   picture: ['W26', 'W28', 'W30', 'W34'],
   update: ['W39', 'W40', 'W14', 'W02'],
   record: ['W41', 'W42', 'W02', 'W03'],
-  request: ['W43', 'W44', 'W02', 'W05'],
   'week-sheet': ['W45', 'W46', 'W47', 'W02'],
   sheet: ['W48', 'W46', 'W47', 'W02'],
   copy: ['W49', 'W47', 'W02', 'W05'],

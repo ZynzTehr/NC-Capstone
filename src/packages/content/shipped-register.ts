@@ -14,15 +14,13 @@ import { hardshipTemplateRecord } from './records/hardship-template.ts'
 import { jpy8Record } from './records/jpy8.ts'
 import { releasePayRecord } from './records/release-pay.ts'
 import { somewhereElse } from './records/somewhere-else.ts'
-import { timingTemplateRecord } from './records/timing-template.ts'
 import type { Register } from './types.ts'
 
-/** The shipped list, in chooser order: the statewide record, the 58 counties in name order, Somewhere else, then the timing request wording, then the CalFresh limits, then the five credit routes and the credit reader (ticket 57), then the hardship template (ticket 19), then the release-card guide and its two examples (ticket 20), then the static assistance worksheet (ticket 21). */
+/** The shipped list, in chooser order: the statewide record, the 58 counties in name order, Somewhere else, then the CalFresh limits, then the five credit routes and the credit reader (ticket 57), then the hardship template (ticket 19), then the release-card guide and its two examples (ticket 20), then the static assistance worksheet (ticket 21). */
 export const shippedRegister: Register = [
   californiaRecord,
   ...californiaCounties,
   somewhereElse,
-  timingTemplateRecord,
   calfreshLimitsRecord,
   creditReportRecord,
   creditDebtRecord,

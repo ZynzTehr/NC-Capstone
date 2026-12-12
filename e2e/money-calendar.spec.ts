@@ -9,7 +9,7 @@ import { entryCounter } from './support/entry-count.ts'
 import { chooseLength, endField, setPlanEnd, unsureTick } from './support/plan-end.ts'
 import { DANA_COSTS, DAY_1, addCost, amountIn, press, typeBalances, typePay } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
-import { chooseAnswer, openRequest, typeSplit } from './support/typed-request.ts'
+import { openCardBill, saveBillForm } from './support/typed-card-bill.ts'
 import type { CostSpec } from './support/typed-dana.ts'
 import { openEnter } from './support/open-enter.ts'
 
@@ -67,7 +67,7 @@ async function openStart(page: Page): Promise<void> {
 async function loadExample(page: Page, who: 'Dana' | 'Renee'): Promise<void> {
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, `Load ${who}'s example`)
+  await press(page, `Load ${who === 'Dana' ? 'John' : who}'s example`)
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
@@ -231,10 +231,10 @@ test('CB4 Choose cash or card opens that cost, and the way back keeps the day an
   await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
   const pocket = rowOf(page, 'Cash runs short first: Day 9, Wed Dec 9')
   await expect(pocket).toContainText(`${MINUS}$10 short`)
-  await expect(pocket).toContainText('does not include: Contact, not assigned to cash or card')
+  await expect(pocket).toContainText('does not include: Prepaid phone, not assigned to cash or card')
   const unresolved = page.getByRole('region', { name: 'Payment method unresolved', exact: true })
   await expect(unresolved).not.toContainText('Food')
-  await expect(unresolved).toContainText('Contact')
+  await expect(unresolved).toContainText('Prepaid phone')
   // The other way to the picture gives the same figures.
   const lead = await page.locator('main').innerText()
   await press(page, 'Change my money and costs')
@@ -808,7 +808,7 @@ for (const [width, height] of [
     await loadExample(page, 'Dana')
     await expect(calendar(page)).toBeVisible()
     for (const [dayName, label, figure] of [
-      ['Day 1, Tue Dec 1', 'Contact −$15', '$153'],
+      ['Day 1, Tue Dec 1', 'Prepaid phone −$15', '$153'],
       ['Day 5, Sat Dec 5', 'Family contribution −$60', '$53'],
     ] as const) {
       const at = await oneOffOrder(page, dayName, label, figure)
@@ -1077,27 +1077,28 @@ test('CB26 not sure survives saving a record: back on the picture the calendar s
   await expect(day(page, 'Day 17, Thu Dec 17')).toHaveAccessibleName(/first short day$/)
 })
 
-test('CB27 not sure survives saving a request: back on the picture the calendar still runs to Dec 16', async ({
+test('CB27 not sure survives saving a card bill request: back on the picture the calendar still runs to Dec 16', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('CB27 walks screens that CB20 and the timing suite check')
-  const family: CostSpec = {
-    label: 'Family contribution',
+  a11y.notApplicable('CB27 walks screens that CB20 and the card bill suite check')
+  const card: CostSpec = {
+    label: 'Credit card minimum',
     amount: '10',
     day: DAY_1,
     permitted: 'Cash only',
-    kind: 'Household payment I choose to make',
+    kind: 'Credit card minimum',
+    issuer: "The card's issuer",
   }
-  await typeUnknownCard(page, [FOOD6, family], UNSURE)
+  await typeUnknownCard(page, [FOOD6, card], UNSURE)
   // $100 less $10 and $6 a day is $0 on Day 15 and short on Day 16.
   await expect(calendar(page).getByRole('button')).toHaveCount(16)
-  await openRequest(page, 'Family contribution')
-  await typeSplit(page, { role: 'A family member', first: '4', laterDate: '2026-12-20' })
-  await chooseAnswer(page, 'I asked and have no answer yet')
-  await press(page, 'Save without printing')
-  await expect(page.locator('main output')).toHaveText('Saved.')
-  await press(page, 'Back to my money picture')
+  await press(page, 'Back to start')
+  await openCardBill(page)
+  await saveBillForm(page)
+  await press(page, 'Keep my answers')
+  await expect(page.locator('main output').last()).toHaveText('Saved.')
+  await press(page, 'Show my money picture')
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await expect(calendar(page).getByRole('button')).toHaveCount(16)
   await expect(day(page, 'Day 16, Wed Dec 16')).toHaveAccessibleName(/first short day$/)

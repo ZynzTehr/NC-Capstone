@@ -18,7 +18,7 @@ The site never asks who the person is. It has no signup. Each of these works wit
 
 - Enter cash, release-card and optional bank balances as separate pockets, with the date they were counted. See the usable total, how many days the listed costs are covered, the first day the money runs short and the gap across a fixed plan of 1 to 180 days, 14 days by default. The money picture is a month calendar of the money left at the end of each day. Anything unknown is named, not guessed.
 - Find the ways to apply for CalFresh in California, by ZIP code or by choosing the county, or reach the national official starting points from anywhere else, without entering any money. Print a blank assistance worksheet from either path to track notices, requested items, interviews and follow-ups by hand.
-- Prepare a voluntary timing request for a household payment, or prepare a hardship request and question list for a current credit card bill, print either one and record the answer. Preparing a request is not making it, and an offer changes no figure until confirmed terms are entered.
+- Prepare a hardship request and question list for a current credit card bill, print it and record the answer. Preparing a request is not making it, and an offer changes no figure until confirmed terms are entered.
 - Open the release-card balance and optional bank-account guide to see questions for a card company or bank, plus two cited card examples, JPY8 and Release Pay.
 - Walk five step-by-step credit and identity routes with nothing typed or stored: free credit reports with an annotated fictional sample report, an unfamiliar debt, California child support, identity theft, and credit freezes or fraud alerts.
 - Note what happened after an outside action. A note never changes a balance.
@@ -208,7 +208,7 @@ This is a demonstration build. What it did not verify is listed here, so that no
 - Hand checks not run before the deadline: keyboard only, VoiceOver in Safari, a real phone, 200 percent zoom, leaving and returning in Safari, leaving and returning on a phone, a sheet on real paper and its numbers typed back in, the assistance worksheet paper walkthrough. Each stays unverified.
 - Five withdrawn states are checked in unit tests only and not in any browser: a withdrawn food screen, a withdrawn county card, a withdrawn bank screen, a withdrawn request wording and a saved action record that names a withdrawn route.
 - California county records are checked by hand every 30 days. The first cycle is due by 2027-01-02. A record not re-read by then shows a warning and its official source in place of its steps.
-- Official sources not confirmed: timing-request, ca-san-benito.
+- Official sources not confirmed: ca-san-benito.
 - Real issuer terms, and whether a person's own release card matches an example. The guide prints two cited examples only and cannot tell which agreement came with a card.
 - Printing on library equipment. Automated tests use print media and, in Chromium, a PDF. A print through a real dialog is a hand check, and physical paper counts as verified only where the review ticket says so.
 - Host logs beyond a manual look. The host records the path, the query string, the user agent and the IP address of each request as ordinary hosting data. The site is one document, so the logs show `/` and asset paths only.

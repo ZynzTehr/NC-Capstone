@@ -120,7 +120,7 @@ async function typePicture(
 async function loadDana(page: Page, today = '2026-12-01'): Promise<void> {
   await openStart(page, today)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 

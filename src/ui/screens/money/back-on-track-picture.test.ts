@@ -2,7 +2,7 @@
 // in the figures from its day, and the green circle's panel carries its own sentence. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
 import {
-  danaExampleSession,
+  prdDanaSession,
   reneeExampleSession,
   type Amount,
   type DatedCost,
@@ -40,7 +40,7 @@ const marked = (picture: MoneyPicture): string[] =>
 const figuresOf = (p: MoneyPicture) => p.calendar?.weeks.flat().map((cell) => cell.figure)
 const panelMoney = (p: MoneyPicture) =>
   p.panels.map((panel) => [panel.moneyAvailable, panel.debitsTotal, panel.moneyLeft])
-const BOT = withIncome(danaExampleSession, pay(7000, '2026-12-13'))
+const BOT = withIncome(prdDanaSession, pay(7000, '2026-12-13'))
 
 const keyWords = (flags: Parameters<typeof keyEntries>[0]) => keyEntries(flags).map((entry) => entry.word)
 
@@ -67,7 +67,7 @@ describe('the money picture and the green circle', () => {
   })
 
   test('CK5b the circle on exactly $0 reads $0 and says nothing that means safe', () => {
-    const picture = need(withIncome(danaExampleSession, pay(3700, '2026-12-14')))
+    const picture = need(withIncome(prdDanaSession, pay(3700, '2026-12-14')))
     expect(panelOf(picture, '2026-12-14').moneyLeft).toEqual({ figure: '$0', lines: [] })
     expect(panelOf(picture, '2026-12-14').ringNote).toBe('Back at $0 or above on this day if the pay I expect comes.')
     expect(marked(picture)).toEqual(['2026-12-14'])
@@ -75,7 +75,7 @@ describe('the money picture and the green circle', () => {
 
   test('CK6 a day that leaves something out gives a figure with the dagger and the same line as the day', () => {
     const costs = [
-      ...danaExampleSession.costs,
+      ...prdDanaSession.costs,
       {
         id: 'c9',
         label: 'Phone',
@@ -88,7 +88,7 @@ describe('the money picture and the green circle', () => {
         paid: [],
       } satisfies DatedCost,
     ]
-    const session: Session = { ...withIncome(danaExampleSession, pay(7000, '2026-12-13')), costs }
+    const session: Session = { ...withIncome(prdDanaSession, pay(7000, '2026-12-13')), costs }
     const picture = need(session)
     const panel = panelOf(picture, '2026-12-13')
     expect(panel.moneyLeft.figure.startsWith('$')).toBe(true)
@@ -149,7 +149,7 @@ describe('the money picture and the green circle', () => {
   })
 
   test('CK8 the pay is in the figures from its day only: the usable total, the tray, the card pocket and the days before it do not move', () => {
-    for (const example of [danaExampleSession, reneeExampleSession]) {
+    for (const example of [prdDanaSession, reneeExampleSession]) {
       const withPay = need(withIncome(example, pay(7000, '2026-12-13')))
       const without = need(withIncome(example, null))
       expect(withPay.usableTotal).toEqual(without.usableTotal)
@@ -165,7 +165,7 @@ describe('the money picture and the green circle', () => {
       expect(without.headlinePayNote).toBeNull()
     }
     // Dana: the end of Day 14 is −$37 without the pay and $33 with it.
-    const dana = need(withIncome(danaExampleSession, pay(7000, '2026-12-13')))
+    const dana = need(withIncome(prdDanaSession, pay(7000, '2026-12-13')))
     expect(dana.end.money.figure).toBe('$33')
     expect(dana.pockets[0]?.money.figure).toBe('$94')
     expect(dana.headlinePayNote).toBe(
@@ -182,17 +182,17 @@ describe('the money picture and the green circle', () => {
       pay(1000, '2026-12-13'),
     ]
     for (const income of none) {
-      const picture = need(withIncome(danaExampleSession, income))
+      const picture = need(withIncome(prdDanaSession, income))
       expect(marked(picture)).toEqual([])
       expect(picture.panels.every((panel) => panel.ringNote === null)).toBe(true)
       expect(picture.calendar?.weeks.flat().some((cell) => cell.name.includes('back at $0 or above'))).toBe(false)
     }
     // A pay after the last day drawn changes no drawn figure and gives no headline note.
-    const late = need(withIncome(danaExampleSession, pay(7000, '2026-12-20')))
-    expect(figuresOf(late)).toEqual(figuresOf(need(withIncome(danaExampleSession, null))))
+    const late = need(withIncome(prdDanaSession, pay(7000, '2026-12-20')))
+    expect(figuresOf(late)).toEqual(figuresOf(need(withIncome(prdDanaSession, null))))
     expect(late.headlinePayNote).toBeNull()
     // A pay too small to reach $0 still shows its bar and its sentences, with no circle (CP9).
-    const small = need(withIncome(danaExampleSession, pay(1000, '2026-12-13')))
+    const small = need(withIncome(prdDanaSession, pay(1000, '2026-12-13')))
     expect(small.headlinePayNote).not.toBeNull()
     expect(small.payNote[0]).toBe(
       'The green bar under a day means its figure counts the expected pay ($10 on Sun Dec 13), from Sun Dec 13.',
@@ -202,7 +202,7 @@ describe('the money picture and the green circle', () => {
 
   test('CK10 the list of days reads the same before the pay day, and holds the pay in the days from it', () => {
     const picture = need(BOT)
-    const without = need(withIncome(danaExampleSession, null))
+    const without = need(withIncome(prdDanaSession, null))
     expect(picture.listDays.slice(0, 12)).toEqual(without.listDays.slice(0, 12))
     expect(picture.listDays[12]?.money.figure).toBe('$43')
     expect(picture.listDays[13]?.money.figure).toBe('$33')
@@ -210,13 +210,13 @@ describe('the money picture and the green circle', () => {
   })
 
   test('CK4 not sure: the calendar, the list and the panels run through seven days after the pay day', () => {
-    const picture = need({ ...withIncome(danaExampleSession, pay(12000, '2026-12-13')), planLengthUnsure: true })
+    const picture = need({ ...withIncome(prdDanaSession, pay(12000, '2026-12-13')), planLengthUnsure: true })
     expect(picture.listDays.map((day) => day.label).at(-1)).toBe('Day 20, Sun Dec 20')
     expect(picture.listDays).toHaveLength(20)
     expect(picture.panels).toHaveLength(20)
     expect(marked(picture)).toEqual(['2026-12-13'])
     expect(panelOf(picture, '2026-12-13').moneyLeft.figure).toBe('$93')
-    const noMark = need({ ...withIncome(danaExampleSession, pay(1000, '2026-12-13')), planLengthUnsure: true })
+    const noMark = need({ ...withIncome(prdDanaSession, pay(1000, '2026-12-13')), planLengthUnsure: true })
     // Ticket 53: with no circle the days still run through seven days after the pay day, so its mark shows.
     expect(noMark.listDays).toHaveLength(20)
     expect(noMark.calendar?.weeks.flat().some((cell) => cell.payExpected)).toBe(true)

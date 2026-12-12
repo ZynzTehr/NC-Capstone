@@ -315,7 +315,8 @@
      with smaller padding; below 24.25em seven cards would be under 44 pixels wide inside it, so there it is a band across
      the page. */
   .calendarCard {
-    padding: var(--space-4) 1.125rem;
+    --calendar-pad: 1.125rem;
+    padding: var(--space-4) var(--calendar-pad);
     border: var(--edge-field) solid var(--ink);
     border-radius: var(--radius-large);
     background: var(--card);
@@ -491,7 +492,8 @@
 
 @media screen and (max-width: 40em) {
   .calendarCard {
-    padding: 0.75rem 0.25rem;
+    --calendar-pad: 0.25rem;
+    padding: 0.75rem var(--calendar-pad);
     box-shadow: 4px 4px 0 var(--ink);
   }
 
@@ -506,9 +508,10 @@
 
 @media screen and (max-width: 24.25em) {
   .calendarCard {
+    --calendar-pad: 0px;
     margin-right: calc(-1 * var(--space-4));
     margin-left: calc(-1 * var(--space-4));
-    padding: 0.75rem 0;
+    padding: 0.75rem var(--calendar-pad);
     border-right: 0;
     border-left: 0;
     border-radius: 0;

@@ -20,7 +20,7 @@ const day = (page: Page, label: string) => page.getByRole('button', { name: new 
 async function loadDana(page: Page): Promise<void> {
   await openAt(page, DAY_1)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
@@ -264,12 +264,10 @@ test.describe('RA3 review-12 F-03 and F-04, review-24 F3: the calendar cells on 
       ).toHaveCount(0)
       const facts = await cellFacts(page)
       expect(facts.figureSizes, 'figure sizes in pixels').toEqual([13])
-      // A cost's name stands over its amount with the card's whole width: Contact is whole, and a longer name is cut short with an
+      // A cost's name stands over its amount with the card's whole width: a longer name is cut short with an
       // ellipsis after most of a card's width of letters, not one. The full line is in the day's name and in its panel, which the
       // next row reads in view.
-      expect(facts.names.map((entry) => entry.text)).toEqual(['Contact', 'Family contribution'])
-      const contact = facts.names.find((entry) => entry.text === 'Contact')
-      expect(contact?.cutAcross, 'Contact is not cut').toBe(false)
+      expect(facts.names.map((entry) => entry.text)).toEqual(['Prepaid phone', 'Family contribution'])
       for (const entry of facts.names)
         expect(entry.width, `${entry.text} has the card's width`).toBeGreaterThanOrEqual(30)
       await expect(day(page, 'Day 5, Sat Dec 5')).toHaveAccessibleName(/one-off cost: Family contribution −\$60$/)

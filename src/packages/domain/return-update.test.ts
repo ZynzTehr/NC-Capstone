@@ -7,7 +7,7 @@ import {
   danaDay7EndSession,
   danaDay7MidSession,
   danaDrafted20Session,
-  danaExampleSession,
+  prdDanaSession,
   danaPreWithdrawalSession,
   danaReturnDay7End,
   danaReturnDay7EndPaidMarks,
@@ -121,7 +121,7 @@ const answer = (costId: string, date: LocalDate, a: PastAnswer): Command => ({
   date,
   answer: a,
 })
-const DANA = danaExampleSession
+const DANA = prdDanaSession
 const p2 = (): Session => ok(DANA, UPD7([AC3, AC4(PAID)]), ...PAID7)
 const p3 = (): Session => ok(DANA, UPD7([AC3, AC4(OWED_NOW)]), ...PAID7)
 const p13 = (): Session => ok(danaAgreed37Session, UPD7([AC3, AC4(OWED_NOW)]), ...PAID7)

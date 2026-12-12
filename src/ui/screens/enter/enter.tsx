@@ -608,9 +608,7 @@ export function Enter(): ReactElement {
             cardUsable={cardUsable}
             bankCounted={bankCounted(draft.bank)}
             locked={locked}
-            onOpenRequest={(costId) =>
-              navigate(locked.get(costId) === 'hardship' ? 'card-bill' : 'request', { costId })
-            }
+            onOpenRequest={(costId) => navigate('card-bill', { costId })}
             look="stage"
           />
           {choosing ? (

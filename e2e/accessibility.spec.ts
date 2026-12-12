@@ -2,8 +2,7 @@
 // Browser suite accessibility: ticket 30. Rows F plant a fault and expect the shared fixture to fail with its text.
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { readFileSync } from 'node:fs'
-import { linkNotWorking, longDate } from '../src/packages/content/index.ts'
-import { checkedDate } from '../src/packages/content/register-dates.ts'
+import { linkNotWorking } from '../src/packages/content/index.ts'
 import { expect, test, type A11y } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import {
@@ -20,10 +19,11 @@ import {
   z2,
   z3,
   z4,
+  z5,
   z6,
-  z7,
 } from './support/a11y-states.ts'
 import { chooseRadio, domStops, enterTo, pressBack, stopOf, tabTo, typeAt, walkStops } from './support/keyboard.ts'
+import { fillBill, openCardBill, saveBillForm } from './support/typed-card-bill.ts'
 import { press } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
 import { openNoteDown } from './support/note-down.ts'
@@ -317,6 +317,7 @@ test('J1 Start to food help by keyboard', async ({ page, a11y, context }) => {
   await page.keyboard.press('Enter')
   expect(await printCalls(page)).toBe(1)
   await expect(page.getByRole('status')).toHaveText('If nothing printed, your work is still here.')
+  await checked(page, a11y, 'sheet/after-print')
 })
 
 type CostKeys = {
@@ -325,7 +326,6 @@ type CostKeys = {
   daily: boolean
   day: number
   access: 'Cash only' | 'Cash or card'
-  voluntary?: boolean
 }
 
 /** Adds one cost with the keyboard, row J2 step 3. Focus is on the `What it is` box after `Add a cost`. */
@@ -349,8 +349,6 @@ async function keyCost(page: Page, spec: CostKeys): Promise<void> {
     await page.keyboard.press('ArrowDown')
     await tabTo(page, 'Not decided')
   }
-  await tabTo(page, 'Everyday (food, transport or contact)')
-  if (spec.voluntary === true) await page.keyboard.press('ArrowDown')
   await tabTo(page, 'Close this cost')
   await page.keyboard.press('Enter')
 }
@@ -359,12 +357,12 @@ const DANA_KEYS: CostKeys[] = [
   { label: 'Food', amount: '6', daily: true, day: 1, access: 'Cash or card' },
   { label: 'Bus', amount: '4', daily: true, day: 1, access: 'Cash only' },
   { label: 'Contact', amount: '15', daily: false, day: 1, access: 'Cash or card' },
-  { label: 'Family contribution', amount: '60', daily: false, day: 5, access: 'Cash only', voluntary: true },
+  { label: 'Family contribution', amount: '60', daily: false, day: 5, access: 'Cash only' },
 ]
 
 const figureRow = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 
-test('J2 typed Dana, a request and its answer, to a printed week sheet', async ({ page, a11y }) => {
+test('J2 typed 14-day plan to a printed week sheet', async ({ page, a11y }) => {
   await openAt(page, '2026-12-01')
   await tabTo(page, 'Work on my money')
   await enterTo(page, 'A few questions first', 'A few questions first')
@@ -384,62 +382,18 @@ test('J2 typed Dana, a request and its answer, to a printed week sheet', async (
   await expect(figureRow(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('−$37 short')
   await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
   await checked(page, a11y, 'picture/unresolved')
-  await tabTo(page, 'Prepare a request for Family contribution')
-  await enterTo(page, 'Prepare my request', 'Prepare my request')
-  await checked(page, a11y, 'request/empty')
-  await tabTo(page, 'A family member')
-  await page.keyboard.press('Space')
-  await tabTo(page, 'Pay part now and the rest on a later day')
-  await page.keyboard.press('Space')
-  await typeAt(page, 'Amount in dollars', '23')
-  await typeAt(page, 'Day I can pay the rest', 'A date after')
-  await typeAt(page, 'Date I can pay', '12/15/2026')
-  await checked(page, a11y, 'request/filled')
-  await tabTo(page, 'Print my request')
-  await page.keyboard.press('Enter')
-  await expect(page.locator('main h1')).toBeFocused()
-  await expect(page).toHaveTitle(titleOf('Sheet preview'))
-  expect(await printPoint(page)).toContain('[DRAFTED]')
-  await tabTo(page, 'Print this sheet')
-  await page.keyboard.press('Enter')
-  expect(await printCalls(page)).toBe(1)
-  await checked(page, a11y, 'sheet/after-print')
-  await tabTo(page, 'Back to start')
-  await enterTo(page, 'What do you need today?', 'Start')
-  await tabTo(page, 'Back to my money picture')
-  await enterTo(page, 'Will my money last?', 'Will my money last?')
-  await tabTo(page, 'Open my request for Family contribution')
-  await enterTo(page, 'Prepare my request', 'Prepare my request')
-  await chooseRadio(page, 'What answer did I receive?', 'They agreed to what I asked')
-  await tabTo(page, 'Save without printing')
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toHaveText('Saved.')
-  await tabTo(page, 'Back to my money picture')
-  await enterTo(page, 'Will my money last?', 'Will my money last?')
-  await expect(figureRow(page, 'Usable total')).toContainText('$178')
-  await expect(page.getByRole('button', { name: /^Day 7, Mon Dec 7.*\$70(?!\d)/ })).toBeVisible()
-  await expect(figureRow(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$0')
-  await expect(page.getByText('No short day in this plan for the costs listed.')).toBeVisible()
-  await expect(
-    page.getByText('Family contribution: $37 on Tue Dec 15, 2026. Owed later, and not in the end figure.'),
-  ).toBeVisible()
-  await checked(page, a11y, 'picture/filled')
   await tabTo(page, 'My week sheet')
   await enterTo(page, 'My week sheet', 'My week sheet')
-  await expect(page.getByRole('checkbox', { name: 'Requests and their terms' })).toBeChecked()
   await expect(sheetOf(page).locator('section[aria-labelledby="sheet-balances"]')).toContainText('$178')
   await expect(sheetOf(page).locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
-    'none inside this plan',
-  )
-  await expect(sheetOf(page).locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
-    'End of plan, Day 14, Mon Dec 14$0',
+    'Day 11, Fri Dec 11, −$7 short',
   )
   await checked(page, a11y, 'week-sheet/filled')
   await expect(page).toHaveTitle(titleOf('My week sheet'))
   await printPoint(page)
   await tabTo(page, 'Print this sheet')
   await page.keyboard.press('Enter')
-  expect(await printCalls(page)).toBe(2)
+  expect(await printCalls(page)).toBe(1)
   await expect(page.getByRole('status')).toHaveText(
     'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.',
   )
@@ -458,22 +412,14 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   await tabTo(page, 'Available')
   await page.keyboard.press('Space')
   for (const spec of DANA_KEYS) await keyCost(page, spec)
-  await tabTo(page, 'Add a request to move a payment')
-  await page.keyboard.press('Enter')
-  await chooseRadio(page, 'Which cost line is it for?', 'Line 12: Family contribution')
-  await chooseRadio(page, 'Status on my sheet', '[AGREED IN FULL] They agreed to what I asked')
-  await chooseRadio(page, 'How was it proposed?', 'Part on the original day, the rest later')
-  await typeAt(page, 'Amount in dollars', '23')
-  await typeAt(page, 'Later day', 'A date after')
-  await typeAt(page, 'Date of the later payment', '12/15/2026')
   await tabTo(page, 'Rebuild my figures')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 2, name: 'What my sheet rebuilds to' })).toBeFocused()
   await expect(page.getByRole('status')).toHaveText('My figures are rebuilt from my sheet.')
   await expect(page.locator('main dl > div').nth(0)).toContainText('$178')
   await expect(page.locator('main dl > div').nth(1)).toContainText('End of plan, Day 14, Mon Dec 14')
-  await expect(page.locator('main dl > div').nth(1)).toContainText('$0')
-  await expect(page.locator('main dl > div').nth(2)).toContainText('none inside this plan')
+  await expect(page.locator('main dl > div').nth(1)).toContainText('−$37 short')
+  await expect(page.locator('main dl > div').nth(2)).toContainText('Day 11, Fri Dec 11, −$7 short')
   await checked(page, a11y, 'continue/filled')
   await tabTo(page, 'Show my money picture')
   await enterTo(page, 'Will my money last?', 'Will my money last?')
@@ -489,7 +435,7 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   await tabTo(page, 'Available')
   await page.keyboard.press('Space')
   await chooseRadio(page, 'Contact, $15, due Day 1, Tue Dec 1', 'Paid')
-  await chooseRadio(page, 'Family contribution, $23, due Day 5, Sat Dec 5', 'Paid')
+  await chooseRadio(page, 'Family contribution, $60, due Day 5, Sat Dec 5', 'Paid')
   await tabTo(page, 'Food, $6')
   await page.keyboard.press('Space')
   await tabTo(page, 'Bus, $4')
@@ -503,15 +449,10 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   await expect(figureRow(page, 'Money left at the end of Day 14, Mon Dec 14')).toContainText('$0')
   await checked(page, a11y, 'picture/filled')
   await page.getByRole('button', { name: 'Show as a list' }).click()
-  // The eight days of the plan that remain, $70 down to $0, and no row after the plan end. The owed $37 of the request
-  // falls on Tue Dec 15, which only the "How long it lasts" line names.
   const rows = page.getByRole('table', { name: 'Money left at the end of each day' }).getByRole('row')
   await expect(rows).toHaveCount(9)
   const figures = (await rows.allInnerTexts()).slice(1, 9).map((row) => row.split('\n').at(-1))
   expect(figures).toEqual(['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
-  await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(
-    '(Money runs short Tue Dec 15)',
-  )
 })
 
 test('K1 the entry screen with one withdrawal has its 37 stops in order, each with a ring', async ({ page, a11y }) => {
@@ -630,13 +571,6 @@ const WALKS: { screen: string; reach: (page: Page) => Promise<void> }[] = [
       await z0(page)
       await press(page, 'Start food assistance')
       await press(page, 'California · CalFresh')
-    },
-  },
-  {
-    screen: 'request',
-    reach: async (page) => {
-      await z4(page)
-      await press(page, 'Prepare a request for Family contribution')
     },
   },
   {
@@ -832,29 +766,27 @@ test('T-B the screens that hold work', async ({ page, a11y, guard }) => {
   await visit(page, a11y, guard, 'examples/filled')
 })
 
-test('T-C a request, the sheet and the copy view with a cost that has no known amount', async ({
+test('T-C a card bill sheet, the week sheet and the copy view with a cost that has no known amount', async ({
   page,
   a11y,
   guard,
 }) => {
   test.slow()
   await z2(page)
-  await go(page, 'Prepare a request for Family contribution', 'Prepare my request', 'Prepare my request')
-  await page.getByRole('radio', { name: 'A family member', exact: true }).check()
-  await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
-  await page
-    .getByRole('group', { name: 'Part I can pay on the original day', exact: true })
-    .getByLabel('Amount in dollars')
-    .fill('23')
-  await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ label: 'A date after the plan ends' })
-  await page.getByLabel('Date I can pay', { exact: true }).fill('2026-12-15')
-  await expect(page.locator('main')).toContainText('does not include: Phone, amount not known')
-  await visit(page, a11y, guard, 'request/partial')
-  // The preview of the request is the Sheet preview screen, and it leaves the same cost out.
-  await go(page, 'Print my request', null, 'Sheet preview')
+  await startOf(page)
+  await openCardBill(page)
+  await fillBill(page, {
+    kind: 'Credit card minimum',
+    issuer: "The card's issuer",
+    amount: '40',
+    dueDay: 'Day 9, Wed Dec 9',
+    permitted: 'Cash only',
+  })
+  await saveBillForm(page)
+  await go(page, 'Print questions and terms', null, 'Sheet preview')
   expect(await printPoint(page)).toContain('does not include: Phone, amount not known')
   await visit(page, a11y, guard, 'sheet/partial')
-  await go(page, 'Back to my request', 'Prepare my request', 'Prepare my request')
+  await startOf(page)
   await go(page, 'Back to my money picture', 'Will my money last?', 'Will my money last?')
   await go(page, 'My week sheet', 'My week sheet', 'My week sheet')
   await expect(page).toHaveTitle(titleOf('My week sheet'))
@@ -874,26 +806,12 @@ test('T-D a sheet with a payment method unresolved', async ({ page, a11y, guard 
   await visit(page, a11y, guard, 'week-sheet/unresolved')
 })
 
-test('T-E the entry, request, sheet and copy screens of the fictional example', async ({ page, a11y, guard }) => {
+test('T-E the entry, sheet and copy screens of the fictional examples', async ({ page, a11y, guard }) => {
   test.slow()
   await z4(page)
   await go(page, 'Change my money and costs', 'Enter money and costs', 'Enter money and costs')
   await visit(page, a11y, guard, 'enter/fictional')
   await go(page, 'Review my money picture', 'Will my money last?', 'Will my money last?')
-  await go(page, 'Prepare a request for Family contribution', 'Prepare my request', 'Prepare my request')
-  await visit(page, a11y, guard, 'request/fictional')
-  await page.getByRole('radio', { name: 'A family member', exact: true }).check()
-  await page.getByRole('radio', { name: 'Pay part now and the rest on a later day', exact: true }).check()
-  await page
-    .getByRole('group', { name: 'Part I can pay on the original day', exact: true })
-    .getByLabel('Amount in dollars')
-    .fill('23')
-  await page.getByLabel('Day I can pay the rest', { exact: true }).selectOption({ label: 'A date after the plan ends' })
-  await page.getByLabel('Date I can pay', { exact: true }).fill('2026-12-15')
-  await go(page, 'Print my request', null, 'Sheet preview')
-  await visit(page, a11y, guard, 'sheet/fictional')
-  await go(page, 'Back to my request', 'Prepare my request', 'Prepare my request')
-  await go(page, 'Back to my money picture', 'Will my money last?', 'Will my money last?')
   await go(page, 'My week sheet', 'My week sheet', 'My week sheet')
   for (const box of await page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox').all()) {
     await box.check()
@@ -903,6 +821,13 @@ test('T-E the entry, request, sheet and copy screens of the fictional example', 
   await visit(page, a11y, guard, 'week-sheet/fictional')
   await go(page, 'Copy by hand instead', 'Copy by hand', 'Copy by hand')
   await visit(page, a11y, guard, 'copy/fictional')
+  // Renee's fictional card bill request opens Sheet preview with the fictional marker.
+  await z5(page)
+  await startOf(page)
+  await openCardBill(page)
+  await saveBillForm(page)
+  await go(page, 'Print questions and terms', null, 'Sheet preview')
+  await visit(page, a11y, guard, 'sheet/fictional')
 })
 
 test('T-F the screens that open from Start with the fictional example loaded', async ({ page, a11y, guard }) => {
@@ -992,19 +917,6 @@ test('T-N the error screen of the fictional example shows the tag over its headi
   await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: DANA')
   await expect(page.locator('header')).not.toContainText('FICTIONAL')
   await visit(page, a11y, guard, 'error-screen/fictional')
-})
-
-test('T-O a stale request wording keeps its words and shows the warning', async ({ page, a11y, guard }) => {
-  test.slow()
-  await z7(page)
-  await go(page, 'Prepare a request for Family contribution', 'Prepare my request', 'Prepare my request')
-  await expect(
-    page.getByText(
-      `The suggested words on this page were last checked on ${longDate(checkedDate('timing-request'))}. That is more than 30 days ago. Read them again before you use them.`,
-    ),
-  ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Print my request', exact: true })).toBeVisible()
-  await visit(page, a11y, guard, 'request/stale')
 })
 
 test('N1 a money box and its box to tick say which field they belong to', async ({ page, a11y }) => {
@@ -1216,14 +1128,6 @@ test('L3 printing a sheet is announced in the same status element', async ({ pag
 
 const L4: { screen: string; reach: (page: Page) => Promise<void>; press: string }[] = [
   {
-    screen: 'request',
-    reach: async (page) => {
-      await z4(page)
-      await press(page, 'Prepare a request for Family contribution')
-    },
-    press: 'Print my request',
-  },
-  {
     screen: 'record',
     reach: async (page) => {
       await z0(page)
@@ -1301,10 +1205,10 @@ test('T5 a passed check is recorded, and a check that throws is not', async ({ p
 test('N5b the line under an add button on Continue my work is tied to its button', async ({ page, a11y }) => {
   await z0(page)
   await press(page, 'Continue my work')
-  await press(page, 'Add a request to move a payment')
-  const add = page.getByRole('button', { name: 'Add a request to move a payment', exact: true })
-  await expect(page.locator('#t\\:add-error')).toBeVisible()
-  await expect(add).toHaveAttribute('aria-describedby', 't:add-error')
+  await press(page, 'Add a card bill request')
+  const add = page.getByRole('button', { name: 'Add a card bill request', exact: true })
+  await expect(page.locator('#h\\:add-error')).toBeVisible()
+  await expect(add).toHaveAttribute('aria-describedby', 'h:add-error')
   await a11y.check('continue/partial')
 })
 
@@ -1366,11 +1270,11 @@ test('L4 update answers a real error in its one status element', async ({ page, 
   await setClock(page, '2026-12-07')
   await press(page, 'Update from today')
   await page
-    .getByRole('radiogroup', { name: 'Family contribution, $60, due Day 5, Sat Dec 5' })
+    .getByRole('radiogroup', { name: 'State ID and copies, $45, due Day 2, Wed Dec 2' })
     .getByRole('radio', { name: 'Still owed' })
     .check()
   await page
-    .getByRole('radiogroup', { name: 'When does Family contribution count?' })
+    .getByRole('radiogroup', { name: 'When does State ID and copies count?' })
     .getByRole('radio', { name: 'On another day' })
     .check()
   await markStatus(page)

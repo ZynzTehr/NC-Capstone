@@ -20,11 +20,12 @@ import {
 } from './support/typed-guided.ts'
 
 const MINUS = '−'
-const PEOPLE = ['Dana', 'Renee', 'Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus'] as const
+const PEOPLE = ['Dana', 'John', 'Renee', 'Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus'] as const
 type Person = (typeof PEOPLE)[number]
 
 const LINES: Record<Person, string> = {
-  Dana: 'Dana has $140 cash and $38 on a release card. Food, bus, a contact cost and a family contribution have to last 14 days.',
+  Dana: 'Dana has $0 cash and $4,000 on a release card. A deposit, monthly rent, an $8.99 monthly card fee, a prepaid phone, state ID, work clothes, food and transit have to last 45 days.',
+  John: 'John has $140 cash and $38 on a release card. Food, bus, a prepaid phone and a family contribution have to last 14 days.',
   Renee:
     'Renee has $150 cash and no card. Daily essentials and a $40 credit card minimum on Day 9 have to last 14 days.',
   Alma: 'Alma has $80 cash and no card. Food and a phone bill have to last 14 days, and a job pay is expected on Day 10.',
@@ -36,10 +37,10 @@ const LINES: Record<Person, string> = {
   Gus: 'Gus has $60 cash and $40 on a release card he is not sure he can use. Food, a phone bill whose amount he does not know, a cost with no date and a rent due on Day 28 are on his list.',
 }
 
-const NOTES: Record<Exclude<Person, 'Dana' | 'Renee'>, string> = {
+const NOTES: Record<Exclude<Person, 'John' | 'Renee'>, string> = {
+  Dana: 'Fictional example. Made-up $4,000 release card balance and made-up $8.99 monthly card fee. This is not a fee schedule. Real fees depend on the actual card agreement.',
   Alma: 'Fictional example. The made-up job pay is expected, and the figures from its day count it. The green circle marks the day it brings the money back to $0 or above. Real pay can come late, or be a different amount, or not come.',
-  Tomas:
-    'Fictional example. Several made-up costs fall on the same day, so that day lists each one. The family contribution is one he chooses to make and could ask to split. Nothing here says anyone would agree.',
+  Tomas: 'Fictional example. Several made-up costs fall on the same day, so that day lists each one.',
   Wendell:
     'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure. The made-up pay by direct deposit is expected, and the figures from each pay day count it, because the checking account is counted. Real deposits can arrive on another day.',
   Noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
@@ -56,7 +57,9 @@ const dayPanel = (page: Page) => page.locator('[data-day-panel]')
 const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const dock = (page: Page) => page.locator('[data-wren="dock"]')
 const endLabel = (who: Person): string =>
-  who === 'Noor' ? 'Money left at the end of Day 45, Thu Jan 14' : 'Money left at the end of Day 14, Mon Dec 14'
+  who === 'Noor' || who === 'Dana'
+    ? 'Money left at the end of Day 45, Thu Jan 14'
+    : 'Money left at the end of Day 14, Mon Dec 14'
 
 async function openStart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T09:00:00'))
@@ -196,7 +199,8 @@ test('EX1 walking the eight buttons by Tab leaves none under the dock', async ({
 // ------------------------------------------------------------------------------------------------------ each person
 
 type Headline = { poster: string; sub: string; usable: string; end: string }
-const HEADLINES: Record<Exclude<Person, 'Dana' | 'Renee'>, Headline> = {
+const HEADLINES: Record<Exclude<Person, 'John' | 'Renee'>, Headline> = {
+  Dana: { poster: 'Fri Jan 1', sub: 'Day 32, −$1,061.98 short', usable: '$4,000', end: '−$1,282.98 short' },
   Alma: { poster: 'Mon Dec 7', sub: 'Day 7, −$6 short', usable: '$80', end: '$88' },
   Tomas: { poster: 'Sat Dec 12', sub: 'Day 12, −$4 short', usable: '$180', end: '−$16 short' },
   Wendell: { poster: 'Thu Dec 10', sub: 'Day 10, −$10 short', usable: '$200', end: '$62' },
@@ -205,7 +209,7 @@ const HEADLINES: Record<Exclude<Person, 'Dana' | 'Renee'>, Headline> = {
   Gus: { poster: '', sub: '', usable: '$60', end: '−$10 short' },
 }
 
-for (const who of ['Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus'] as const) {
+for (const who of ['Dana', 'Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus'] as const) {
   test(`EX2 ${who}: the money picture opens, the tag names ${who}, the note shows and the headline figures are the hand-checked ones`, async ({
     page,
     a11y,
@@ -315,7 +319,7 @@ test('EX5 Tomas: Dec 5 lists "3 costs −$60" with its figure $90 inside the box
     await page.setViewportSize({ width, height })
     // Dec 5: three costs, so the count line and no name at any width.
     await expect(count(dec5), `${width}`).toHaveText('3 costs −$60')
-    await expect(dec5.locator('[data-cell-inner]').getByText(/Phone|Bus|Contact/)).toHaveCount(0)
+    await expect(dec5.locator('[data-cell-inner]').getByText(/Phone|Bus|Calling card/)).toHaveCount(0)
     await expect(dec5.locator('[data-cell-middle]'), `${width}`).toContainText('$90')
     expect(await boxProblems(page, 'Day 5, Sat Dec 5'), `Dec 5 at ${width}`).toEqual([])
     // Dec 9: two costs. Both names on a wide cell, the count line on a phone.
@@ -332,11 +336,11 @@ test('EX5 Tomas: Dec 5 lists "3 costs −$60" with its figure $90 inside the box
     expect(await sideways(page), `${width}`).toBeLessThanOrEqual(0)
   }
   // The day's button still says every cost, and the day panel lists all three by name.
-  await expect(dec5).toHaveAccessibleName(/one-off cost: Phone −\$25; Bus −\$20; Contact −\$15$/)
+  await expect(dec5).toHaveAccessibleName(/one-off cost: Phone −\$25; Bus −\$20; Calling card −\$15$/)
   await dec5.click()
   await expect(dayPanel(page)).toContainText('Phone −$25')
   await expect(dayPanel(page)).toContainText('Bus −$20')
-  await expect(dayPanel(page)).toContainText('Contact −$15')
+  await expect(dayPanel(page)).toContainText('Calling card −$15')
   await expect(dayPanel(page)).toContainText('$156')
   await expect(dayPanel(page)).toContainText('$90')
   await a11y.check('picture/fictional')
@@ -381,7 +385,7 @@ test('EX8 Gus: the figures say what they leave out, and the food help hint and i
   const main = page.locator('main')
   await expect(main).toContainText('† does not include: card money, access not confirmed')
   await expect(main).toContainText(
-    'does not include: card money, access not confirmed; Phone, amount not known; Contact, no date',
+    'does not include: card money, access not confirmed; Phone, amount not known; Calling card, no date',
   )
   const help = page.getByRole('region', { name: 'Food help you can ask for', exact: true })
   await expect(help.getByText('Help within 3 days', { exact: true })).toBeVisible()
@@ -395,14 +399,15 @@ test('EX8 Gus: the figures say what they leave out, and the food help hint and i
   await expect(
     page.getByText('Rent or housing: $350 on Mon Dec 28, 2026. Owed later, and not in the end figure.'),
   ).toBeVisible()
-  await expect(page.getByText('Contact: $15. No date yet, so it is in no figure.')).toBeVisible()
+  await expect(page.getByText('Calling card: $15. No date yet, so it is in no figure.')).toBeVisible()
   await a11y.check('picture/fictional')
 })
 
 // ------------------------------------------------------------------------------------------------------ the resume code
 
 const ENDS: Record<Person, { usable: string; end: string; endDay: string }> = {
-  Dana: { usable: '$178', end: `${MINUS}$37 short`, endDay: 'Day 14, Mon Dec 14' },
+  Dana: { usable: '$4,000', end: `${MINUS}$1,282.98 short`, endDay: 'Day 45, Thu Jan 14' },
+  John: { usable: '$178', end: `${MINUS}$37 short`, endDay: 'Day 14, Mon Dec 14' },
   Renee: { usable: '$150', end: `${MINUS}$30 short`, endDay: 'Day 14, Mon Dec 14' },
   Alma: { usable: '$80', end: '$88', endDay: 'Day 14, Mon Dec 14' },
   Tomas: { usable: '$180', end: `${MINUS}$16 short`, endDay: 'Day 14, Mon Dec 14' },

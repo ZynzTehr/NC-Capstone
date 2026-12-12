@@ -272,7 +272,7 @@ describe('hardship-request content record (M1 to M14)', () => {
       checkContent(firstStaleDay('hardship-request')).filter((problem) => problem.id === 'hardship-request'),
     ).toEqual([{ kind: 'stale', id: 'hardship-request', checked: checkedDate('hardship-request'), daysOld: 31 }])
     const early = checkContent('2026-11-20')
-    expect(early).toHaveLength(73)
+    expect(early).toHaveLength(72)
     expect(early).toContainEqual({ kind: 'checkedAfterToday', id: 'hardship-request' })
   })
 

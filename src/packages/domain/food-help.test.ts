@@ -1,7 +1,7 @@
 // src/packages/domain/food-help.test.ts
 // Unit suite food-help: rows FH1 to FH13 of ticket 51. The figures are the CalFresh limits for one person, in cents.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaExampleSession, reneeExampleSession } from './fixtures'
+import { prdDanaSession, reneeExampleSession } from './fixtures'
 import {
   foodComesFirst,
   foodHelpHint,
@@ -181,8 +181,8 @@ describe('food help hint', () => {
   })
 
   test('FH10 Dana: income amount not known, $178 on hand, the first short day is Fri Dec 11', () => {
-    expect(moneyOnHand(danaExampleSession)).toBe(17_800)
-    expect(hint(danaExampleSession)).toEqual({ calfresh: 'limitOnly', threeDays: null, shortOn: '2026-12-11' })
+    expect(moneyOnHand(prdDanaSession)).toBe(17_800)
+    expect(hint(prdDanaSession)).toEqual({ calfresh: 'limitOnly', threeDays: null, shortOn: '2026-12-11' })
   })
 
   test('FH10 Renee has no income and $150 on hand: the limit alone and no 3 day part', () => {
@@ -412,7 +412,7 @@ describe('food help hint', () => {
   })
 
   test('Dana and Renee hold no cost named as rent, so the section shows no S14 line for either', () => {
-    for (const example of [danaExampleSession, reneeExampleSession]) {
+    for (const example of [prdDanaSession, reneeExampleSession]) {
       expect(rentThisMonth(example)).toBeNull()
       expect(foodHelpHint(example, CURRENT)?.rent).toBeUndefined()
     }
@@ -595,7 +595,7 @@ describe('ticket 54: income this month over every income', () => {
     expect(foodHelpHint(withAll([expected(70000, day('2026-12-01'))]), CURRENT)?.calfresh).toBe('underLimit')
   })
   test('IF11 Dana and Renee: not known and not known', () => {
-    expect(incomeThisMonth(danaExampleSession)).toBeNull()
+    expect(incomeThisMonth(prdDanaSession)).toBeNull()
     expect(incomeThisMonth(reneeExampleSession)).toBeNull()
   })
 })
@@ -630,7 +630,7 @@ describe('food comes first on the money picture (ticket 57, stage 4, rows FH1 to
     expect(foodComesFirst(null)).toBe(false)
   })
   test('FH6 it reads the hint and nothing else: Dana and Renee keep their place, and the hint is what it was', () => {
-    expect(foodComesFirst(hint(danaExampleSession))).toBe(false)
+    expect(foodComesFirst(hint(prdDanaSession))).toBe(false)
     expect(foodComesFirst(hint(reneeExampleSession))).toBe(false)
     expect(foodComesFirst(hint(session({})))).toBe(true)
     expect(foodComesFirst(hint(session({ income: pay(120) })))).toBe(true)

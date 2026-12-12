@@ -147,11 +147,11 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W72',
-    screens: ['week-sheet', 'sheet', 'copy', 'request'],
+    screens: ['week-sheet', 'sheet', 'copy'],
     chip: "I don't have a printer",
     answer: ['At a library, ask a library worker to help you print. Or use Copy by hand to write the lines down.'],
     callout: 'Press this to print.',
-    target: { 'week-sheet': 'sheet-print', sheet: 'sheet-print', request: 'request-print' },
+    target: { 'week-sheet': 'sheet-print', sheet: 'sheet-print' },
     keywords: [
       'no printer',
       'i have no printer',

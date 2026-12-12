@@ -7,7 +7,6 @@ import { createContinueHolder, type ContinueDraftHolder } from './continue-slot'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
 import { createGuidedHolder, type GuidedHolder } from './guided-slot'
 import { createQuestionHolder, type QuestionHolder } from './question-slot'
-import { createRequestHolder, type RequestDraftHolder } from './request-slot'
 import { useLatestSession, useSession } from './session-store'
 import { createUpdateHolder, type UpdateDraftHolder } from './update-slot'
 import { createWrenHolder, type WrenHolder } from '../wren/wren-holder'
@@ -21,7 +20,7 @@ export type SheetSubject = { kind: SheetKind; ref: string | null; options?: Week
 export type Subject = {
   place: string | null // a route record id, for `food`
   county: string | null // a county record id, for `food` with place `california`. Set only when a preview leads back to a card
-  costId: string | null // a cost id, for request and card-bill
+  costId: string | null // a cost id, for card-bill
   sheet: SheetSubject | null // for `sheet`
   day: string | null // the day selected on the money picture, a local date. Memory only, never in an entry state
   editCost: string | null // a cost id for Enter to open, set by "Choose cash or card", or PAY_NAMED for the Pay I expect part. Memory only
@@ -43,7 +42,6 @@ export const emptySubject: Subject = {
 export type Memory = { subject: Subject; session: Session }
 
 export type { EntryDraftSlot } from './entry-slot'
-export type { RequestDraftSlot } from './request-slot'
 export type { ContinueDraftSlot } from './continue-slot'
 export type { UpdateDraftSlot } from './update-slot'
 export type { GuidedSlot } from './guided-slot'
@@ -53,7 +51,6 @@ export type { QuestionHolder } from './question-slot'
 /** Every holder of unreviewed typing. A ticket that adds a holder adds one member here and one line to dropWork. */
 export type WorkHolders = {
   entry: EntryDraftHolder
-  request: RequestDraftHolder
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
   guided: GuidedHolder
@@ -66,7 +63,6 @@ export type WorkHolders = {
 /** Empties every holder. The leave rules and the Clear screen reach it through useDropEntryDraft. */
 export function dropWork(holders: WorkHolders): void {
   holders.entry.drop()
-  holders.request.drop()
   holders.continueDraft.drop()
   holders.update.drop()
   holders.guided.drop()
@@ -79,7 +75,6 @@ type Holder = {
   memory: Memory
   merge: (patch: Partial<Subject> | undefined) => Memory
   entry: EntryDraftHolder
-  request: RequestDraftHolder
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
   guided: GuidedHolder
@@ -121,7 +116,6 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
     const sync = (): void =>
       setDraftHeld(
         entry.read() !== null ||
-          request.holds() ||
           continueDraft.holds() ||
           update.holds() ||
           guided.holds() ||
@@ -129,14 +123,13 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
           question.holds(),
       )
     const entry = createEntryHolder(sync)
-    const request = createRequestHolder(sync)
     const continueDraft = createContinueHolder(sync)
     const update = createUpdateHolder(sync)
     const guided = createGuidedHolder(sync)
     const cardBill = createCardBillHolder(sync)
     const question = createQuestionHolder(sync)
     const wren = createWrenHolder()
-    return { entry, request, continueDraft, update, guided, cardBill, question, wren }
+    return { entry, continueDraft, update, guided, cardBill, question, wren }
   })
   // An accepted Clear my work, a hidden document and a restored page forget the entire subject (sheet, place, county,
   // costId, credit, day, editCost) and bump dropCount so earlier Back/Forward entries resolve to Start (PS-02, CE8).
@@ -156,7 +149,7 @@ export function useMemory(): Memory {
   return useHolder().memory
 }
 
-/** True while any draft holder (Enter, Request, Continue, Update, Guided, CardBill, CardGuide) holds unsaved typing. */
+/** True while any draft holder (Enter, Continue, Update, Guided, CardBill, CardGuide) holds unsaved typing. */
 export function useDraftHeld(): boolean {
   return useHolder().draftHeld
 }
@@ -174,11 +167,6 @@ export function useMergeSubject(): Holder['merge'] {
 /** The draft slot of the Enter money and costs screen. `drop` is `dropEntryDraft`. */
 export function useEntryDraft(): EntryDraftHolder {
   return useHolder().entry
-}
-
-/** The holder of the request screen's drafts, one slot for each cost. */
-export function useRequestDraft(): RequestDraftHolder {
-  return useHolder().request
 }
 
 /** The holder of the Continue my work draft. */

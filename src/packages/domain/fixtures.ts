@@ -241,7 +241,84 @@ const base: Session = {
   nextId: 1,
 }
 
+const prepaidPhone: DatedCost = {
+  ...contact,
+  label: 'Prepaid phone',
+}
+const johnContribution: DatedCost = {
+  ...contribution,
+  kind: 'everyday',
+}
+const johnCosts = [food, bus, prepaidPhone, johnContribution]
+
+const cardCost = (
+  id: string,
+  label: string,
+  cents: Cents,
+  schedule: DatedCost['schedule'],
+  extra: Partial<DatedCost> = {},
+): DatedCost => ({
+  id,
+  label,
+  amount: known(cents),
+  schedule,
+  permitted: 'either',
+  assigned: 'card',
+  kind: 'everyday',
+  issuer: 'notApplicable',
+  paid: [],
+  ...extra,
+})
+
+const dana45Costs: DatedCost[] = [
+  cardCost('c1', 'Security deposit', 140000, { kind: 'once', on: on(START) }, { kind: 'otherBill' }),
+  cardCost('c2', 'Rent or housing', 140000, { kind: 'monthly', dayOfMonth: 1, first: START }, { kind: 'otherBill' }),
+  cardCost(
+    'c3',
+    'Release-card monthly fee',
+    899,
+    { kind: 'monthly', dayOfMonth: 1, first: START },
+    { permitted: 'card', kind: 'otherBill' },
+  ),
+  cardCost('c4', 'Prepaid phone', 7500, { kind: 'once', on: on(START) }),
+  cardCost('c5', 'State ID and copies', 4500, { kind: 'once', on: on('2026-12-02') }),
+  cardCost('c6', 'Work clothes and shoes', 18000, { kind: 'once', on: on('2026-12-04') }),
+  cardCost('c7', 'Food', 1200, throughPlanEnd(START)),
+  cardCost('c8', 'Transit', 500, throughPlanEnd(START)),
+]
+
 export const danaExampleSession: Session = {
+  ...base,
+  fictional: 'dana',
+  plan: { start: START, lengthDays: 45 },
+  snapshot: { asOf: START, time: null, cash: known(0), card: { amount: known(400000), access: 'available' } },
+  costs: dana45Costs,
+  income: {
+    amount: { kind: 'unknown' },
+    expectedOn: { kind: 'unknown' },
+    usableOn: { kind: 'unknown' },
+    method: 'unknown',
+    confirmed: 'no',
+  },
+  nextId: 9,
+}
+
+export const johnExampleSession: Session = {
+  ...base,
+  fictional: 'john',
+  snapshot: { ...postWithdrawal, time: null },
+  costs: johnCosts,
+  income: {
+    amount: { kind: 'unknown' },
+    expectedOn: on('2026-12-15'),
+    usableOn: { kind: 'unknown' },
+    method: 'unknown',
+    confirmed: 'no',
+  },
+  nextId: 5,
+}
+
+export const prdDanaSession: Session = {
   ...base,
   fictional: 'dana',
   snapshot: { ...postWithdrawal, time: null },
@@ -283,7 +360,7 @@ const withTimingRequest = (
   agreedInPart: Installment[] | null,
   status: TimingStatus,
 ): Session => ({
-  ...danaExampleSession,
+  ...prdDanaSession,
   timingRequests: [{ costId: 'c4', original: { on: '2026-12-05', cents: 6000 }, proposed, agreedInPart, status }],
 })
 const split20 = (): Installment[] => [
@@ -415,9 +492,9 @@ export const tomasExampleSession: Session = {
     cashCost('c1', 'Food', 600, throughPlanEnd(START)),
     cashCost('c2', 'Phone', 2500, oneDay('2026-12-05')),
     cashCost('c3', 'Bus', 2000, oneDay('2026-12-05')),
-    cashCost('c4', 'Contact', 1500, oneDay('2026-12-05')),
+    cashCost('c4', 'Calling card', 1500, oneDay('2026-12-05')),
     cashCost('c5', 'Essentials', 1200, oneDay('2026-12-09')),
-    cashCost('c6', 'Family contribution', 4000, oneDay('2026-12-09'), { kind: 'voluntaryHousehold' }),
+    cashCost('c6', 'Family contribution', 4000, oneDay('2026-12-09')),
   ],
   nextId: 7,
 }
@@ -480,7 +557,7 @@ export const gusExampleSession: Session = {
   costs: [
     cashCost('c1', 'Food', 500, throughPlanEnd(START)),
     { ...cashCost('c2', 'Phone', 0, oneDay('2026-12-06')), amount: { kind: 'unknown' } },
-    cashCost('c3', 'Contact', 1500, { kind: 'once', on: { kind: 'unknown' } }),
+    cashCost('c3', 'Calling card', 1500, { kind: 'once', on: { kind: 'unknown' } }),
     cashCost(
       'c4',
       'Rent or housing',
@@ -495,6 +572,7 @@ export const gusExampleSession: Session = {
 
 export const exampleSessions: Record<ExampleId, Session> = {
   dana: danaExampleSession,
+  john: johnExampleSession,
   renee: reneeExampleSession,
   alma: almaExampleSession,
   tomas: tomasExampleSession,

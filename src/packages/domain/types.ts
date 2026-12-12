@@ -192,7 +192,7 @@ export type ActionRecord = {
 }
 export type ActionInput = Omit<ActionRecord, 'id'>
 
-export type ExampleId = 'dana' | 'renee' | 'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus'
+export type ExampleId = 'dana' | 'john' | 'renee' | 'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus'
 
 export type Session = {
   fictional: ExampleId | null

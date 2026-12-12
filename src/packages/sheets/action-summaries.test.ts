@@ -4,7 +4,7 @@ import { findBannedPhrases } from '../content/banned-phrases'
 import { longDate, register } from '../content/index'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../content/register-dates.ts'
 import type { Register } from '../content/index'
-import { apply, danaAsked37Session, danaExampleSession, type ActionInput, type Command, type Session } from '../domain'
+import { apply, prdDanaSession, reneeConfirmedSession, type ActionInput, type Command, type Session } from '../domain'
 import {
   actionLabel,
   actionSummariesClosing,
@@ -65,7 +65,7 @@ const run = (session: Session, ...commands: Command[]): Session => {
 const add = (session: Session, ...actions: ActionInput[]): Session =>
   run(session, ...actions.map((action): Command => ({ type: 'addAction', action })))
 
-const BOTH = add(danaExampleSession, help(), card())
+const BOTH = add(prdDanaSession, help(), card())
 const T1 =
   "Started: Yes, Day 2, Wed Dec 2; Reported submitted: Yes, date not known; Evidence held: No; Verification requested: No; Response: No; Issued: I don't know; Usable: I don't know"
 const T2 =
@@ -242,7 +242,7 @@ describe('the week sheet with action summaries', () => {
   })
 
   test('H7 a note prints only when chosen and never in the return block', () => {
-    const noted = add(danaExampleSession, help({ note: 'Ask about the paper form' }))
+    const noted = add(prdDanaSession, help({ note: 'Ask about the paper form' }))
     const options: WeekSheetOptions = { ...SIX, actionIds: ['a5'] }
     const without = build(noted, { ...options, noteIds: [] })
     const withNote = build(noted, { ...options, noteIds: ['a5'] })
@@ -284,7 +284,7 @@ describe('the week sheet with action summaries', () => {
   })
 
   test('H10 no chosen record is the earlier sheet', () => {
-    const plain = build(danaExampleSession, { ...SIX, actionIds: undefined })
+    const plain = build(prdDanaSession, { ...SIX, actionIds: undefined })
     expect(plain.sections.map((s) => s.id)).toEqual([
       'plan',
       'balances',
@@ -306,7 +306,7 @@ describe('the week sheet with action summaries', () => {
   })
 
   test('H12 a route that is no longer listed has no next step and no version', () => {
-    const gone = add(danaExampleSession, help({ routeId: 'old-place' }))
+    const gone = add(prdDanaSession, help({ routeId: 'old-place' }))
     const model = build(gone, { ...SIX, actionIds: ['a5'] })
     const section = sectionOf(model, 'actionSummaries')
     expect(section.blocks[1]).toMatchObject({ kind: 'fields', heading: 'A place no longer listed' })
@@ -316,14 +316,14 @@ describe('the week sheet with action summaries', () => {
   })
 
   test('H13 two records on one route print one next step and one version', () => {
-    const two = add(danaExampleSession, help(), help({ channel: 'phone' }))
+    const two = add(prdDanaSession, help(), help({ channel: 'phone' }))
     const model = build(two, { ...SIX, actionIds: ['a5', 'a6'] })
     expect(nextSteps(model)).toHaveLength(1)
     expect(model.footer.versions).toEqual([{ id: 'california', version: 2 }])
   })
 
   test('H14 two routes print two next steps, in order', () => {
-    const two = add(danaExampleSession, help(), help({ routeId: 'somewhere-else', channel: 'directory' }))
+    const two = add(prdDanaSession, help(), help({ routeId: 'somewhere-else', channel: 'directory' }))
     const model = build(two, { ...SIX, actionIds: ['a5', 'a6'] })
     expect(sourceVersions(model)).toBe('california, version 2; somewhere-else, version 2')
     expect(nextSteps(model).map((b) => (b.kind === 'fields' ? b.heading : null))).toEqual([
@@ -333,7 +333,7 @@ describe('the week sheet with action summaries', () => {
   })
 
   test('H15 a version already in the footer comes first', () => {
-    const one = add(danaExampleSession, help())
+    const one = add(prdDanaSession, help())
     const footer = { ...FOOTER, versions: [{ id: 'hardship-request', version: 1 }] }
     const model = build(one, { ...SIX, actionIds: ['a5'] }, footer)
     expect(sourceVersions(model)).toBe('hardship-request, version 1; california, version 2')
@@ -344,7 +344,7 @@ describe('the week sheet with action summaries', () => {
   })
 
   test('H16 another earlier version also comes first', () => {
-    const one = add(danaExampleSession, help())
+    const one = add(prdDanaSession, help())
     const footer = { ...FOOTER, versions: [{ id: 'card-guide', version: 1 }] }
     const model = build(one, { ...SIX, actionIds: ['a5'] }, footer)
     expect(sourceVersions(model)).toBe('card-guide, version 1; california, version 2')
@@ -354,18 +354,18 @@ describe('the week sheet with action summaries', () => {
     ])
   })
 
-  test('H17 a timing request is line 13, then the two action lines', () => {
-    const session = add(danaAsked37Session, help(), card())
+  test('H17 a card bill request precedes the two action lines', () => {
+    const session = add(reneeConfirmedSession, help(), card())
     const model = build(session, {
       sections: ['returnBlock', 'actionSummaries'],
       applicationFacts: [],
-      actionIds: ['a5', 'a6'],
+      actionIds: ['a3', 'a4'],
     })
     const lines = numbered(model)
-    expect(lines.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-    expect(lines[12]?.label.startsWith('Request for line 12,')).toBe(true)
-    expect(lines[13]).toEqual({ number: 14, label: 'California, Online', value: T1 })
-    expect(lines[14]).toEqual({ number: 15, label: 'Card balance return', value: T2 })
+    expect(lines.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
+    expect(lines[10]?.label.startsWith('Card bill request for line 10,')).toBe(true)
+    expect(lines[11]).toEqual({ number: 12, label: 'California, Online', value: T1 })
+    expect(lines[12]).toEqual({ number: 13, label: 'Card balance return', value: T2 })
     const printed = sectionOf(model, 'returnBlock').blocks.find((b) => b.kind === 'fields')
     const rows = rowsOf(printed)
     expect(rows.map((r) => r.label)).toEqual(['Source versions', 'Check'])

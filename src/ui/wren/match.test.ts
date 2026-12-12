@@ -152,7 +152,6 @@ const SCREENS: readonly WrenScreen[] = [
   'picture',
   'update',
   'record',
-  'request',
   'week-sheet',
   'sheet',
   'copy',

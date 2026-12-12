@@ -9,9 +9,7 @@ import {
   creditRoute,
   hardshipTemplate,
   route,
-  timingTemplate,
   type CardGuideView,
-  type RequestRoleId,
 } from '../../../packages/content/index'
 import { toReturnValues, type LocalDate, type Session } from '../../../packages/domain'
 import {
@@ -24,7 +22,6 @@ import {
   foodChecklistSheet,
   hardshipRequestSheet,
   routeCardSheet,
-  timingRequestSheet,
   weekSheet,
   type ContentVersion,
   type HardshipWording,
@@ -43,13 +40,11 @@ function isCountyId(ref: string): boolean {
 /** The typed inputs a sheet needs that no subject and no session holds. Later tickets add optional fields, never a
  *  positional parameter to `buildSheet`. */
 export type HeldInputs = {
-  requestRole: RequestRoleId | null
-  requestWording: string | null
   hardshipWording?: HardshipWording | null
   guideQuestion?: string | null
 }
 /** Nothing held. Never changed. */
-export const noHeld: HeldInputs = { requestRole: null, requestWording: null }
+export const noHeld: HeldInputs = {}
 
 const defaultQuestionOf = (guide: CardGuideView): string => ('defaultQuestion' in guide ? guide.defaultQuestion : '')
 
@@ -111,22 +106,6 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
   }
   if (subject.kind === 'hardshipRequest') {
     return hardshipRequestSheet(session, held.hardshipWording ?? null, input)
-  }
-  if (subject.kind === 'timingRequest') {
-    if (subject.ref === null) return null
-    const template = timingTemplate(input.printDate)
-    if (template === null || !('roles' in template)) return null
-    return timingRequestSheet(
-      session,
-      subject.ref,
-      { role: held.requestRole, wording: held.requestWording },
-      template,
-      {
-        siteUrl: input.siteUrl,
-        printDate: todayLocal(),
-        versions: [{ id: template.head.id, version: template.head.version }],
-      },
-    )
   }
   if (subject.kind === 'creditRoute') {
     // The printed credit route: a ready route only. A stale or withdrawn route, an unknown id and a food id build nothing.
@@ -217,7 +196,6 @@ export function wayBack(subject: SheetSubject | null): WayBack | null {
       return null
     case 'blankWeekSheet':
     case 'assistanceWorksheet':
-    case 'timingRequest':
     case 'hardshipRequest':
     case 'cardGuide':
       return null

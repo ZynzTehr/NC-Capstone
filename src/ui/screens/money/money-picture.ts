@@ -1,6 +1,5 @@
 // src/ui/screens/money/money-picture.ts
 // The model of the Will my money last? screen. It imports the domain, reads no clock and changes no session.
-import { timingRequestWords } from '../../../packages/content/index'
 import {
   backOnTrackOf,
   backOnTrackWords,
@@ -43,8 +42,6 @@ import {
   howLong,
   howLongPartial,
   type HowLongText,
-  findTimingRequest,
-  timingStatusWords,
   toForecastInput,
   assignedWords,
   exampleSessions,
@@ -176,9 +173,6 @@ export type Tray = {
   legend: string[]
 }
 
-/** One household payment that can have a request. `tag` is the bracketed status word of its request, or null. */
-export type PictureRequest = { costId: string; label: string; tag: string | null }
-
 export type LeadAction = { label: string; goes: 'cost' | 'cash' }
 
 /** What stands first in the lead, in the mockup's order (ticket 56, decision 4).
@@ -266,26 +260,20 @@ export type MoneyPicture = {
   withdrawalsNotCounted: string[]
   /** One block for each expected income, in the order entered, or one block that says none is recorded. */
   pay: PayBlock[]
-  /** One for each household payment, in session order. */
-  requests: PictureRequest[]
-  /** True when a court-ordered or uncertain cost is listed. */
-  courtNote: boolean
-  /** The zero line, when an agreed request leaves exactly $0 at the end of the plan. Otherwise null. */
-  requestZero: string | null
-  /** True when a request is refused or has no answer. */
-  foodHelp: boolean
 }
 
 const DANA_NOTE =
+  'Fictional example. Made-up $4,000 release card balance and made-up $8.99 monthly card fee. This is not a fee schedule. Real fees depend on the actual card agreement.'
+const JOHN_NOTE =
   'Fictional example, counted after a made-up $100 cash withdrawal with a $2 fee. This is not a fee schedule. Real fees depend on the actual card agreement.'
 const RENEE_NOTE =
   'Fictional example. It assumes the card minimum can be paid from cash with no added fee. A real issuer may not accept cash.'
 const EXAMPLE_NOTES: Record<ExampleId, string> = {
   dana: DANA_NOTE,
+  john: JOHN_NOTE,
   renee: RENEE_NOTE,
   alma: 'Fictional example. The made-up job pay is expected, and the figures from its day count it. The green circle marks the day it brings the money back to $0 or above. Real pay can come late, or be a different amount, or not come.',
-  tomas:
-    'Fictional example. Several made-up costs fall on the same day, so that day lists each one. The family contribution is one he chooses to make and could ask to split. Nothing here says anyone would agree.',
+  tomas: 'Fictional example. Several made-up costs fall on the same day, so that day lists each one.',
   wendell:
     'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure. The made-up pay by direct deposit is expected, and the figures from each pay day count it, because the checking account is counted. Real deposits can arrive on another day.',
   noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
@@ -521,28 +509,6 @@ function leadOf(input: {
     return { kind: 'figure', label: end.label, poster: null, sub: null }
   }
   return { kind: 'sentence', label: FIRST_SHORT_LABEL, poster: noShortLine, sub: null }
-}
-
-function requestsOf(session: Session): PictureRequest[] {
-  return session.costs
-    .filter((cost) => cost.kind === 'voluntaryHousehold')
-    .map((cost) => {
-      const request = findTimingRequest(session, cost.id)
-      return {
-        costId: cost.id,
-        label: cost.label,
-        tag: request === undefined ? null : `[${timingStatusWords[request.status]}]`,
-      }
-    })
-}
-
-/** The zero line when a request is agreed and the end of plan figure is exactly $0. */
-function zeroInEffect(session: Session, end: Projected): string | null {
-  const agreed = session.timingRequests.some(
-    (request) => request.status === 'agreedInFull' || request.status === 'agreedInPart',
-  )
-  const zero = (end.kind === 'complete' || end.kind === 'partial') && end.cents === 0
-  return agreed && zero ? timingRequestWords.zeroInEffect : null
 }
 
 /** Null when the session has no plan or no snapshot. When the plan length came from "I'm not sure" on Enter
@@ -840,9 +806,5 @@ export function moneyPicture(session: Session): MoneyPicture | null {
     ),
     withdrawalsNotCounted: [...notCountedLines(session, plan, result.withdrawalsNotApplied).values()],
     pay,
-    requests: requestsOf(session),
-    courtNote: session.costs.some((cost) => cost.kind === 'courtOrdered' || cost.kind === 'uncertain'),
-    requestZero: zeroInEffect(session, result.endBalance),
-    foodHelp: session.timingRequests.some((request) => request.status === 'refused' || request.status === 'noAnswer'),
   }
 }

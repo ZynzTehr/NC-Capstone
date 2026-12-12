@@ -9,7 +9,7 @@ import {
   danaAsked37Session,
   danaDay7EndSession,
   danaDay7MidSession,
-  danaExampleSession,
+  prdDanaSession,
   danaPreWithdrawalSession,
   describeMissing,
   emptySession,
@@ -147,18 +147,18 @@ const withW6 = (): Session =>
 
 describe('D: the draft and its rows', () => {
   test('D1 openDay', () => {
-    expect(openDay(danaExampleSession, '2026-12-07')).toEqual(day(7))
-    expect(openDay(danaExampleSession, '2026-12-01')).toEqual(day(1))
-    expect(openDay(danaExampleSession, '2026-11-30')).toEqual(NONE)
-    expect(openDay(danaExampleSession, '2026-12-15')).toEqual(NONE)
-    expect(openDay(danaExampleSession, '2026-02-30')).toEqual(NONE)
+    expect(openDay(prdDanaSession, '2026-12-07')).toEqual(day(7))
+    expect(openDay(prdDanaSession, '2026-12-01')).toEqual(day(1))
+    expect(openDay(prdDanaSession, '2026-11-30')).toEqual(NONE)
+    expect(openDay(prdDanaSession, '2026-12-15')).toEqual(NONE)
+    expect(openDay(prdDanaSession, '2026-02-30')).toEqual(NONE)
     expect(openDay(emptySession, '2026-12-07')).toEqual(NONE)
     expect(openDay(danaDay7EndSession, '2026-12-06')).toEqual(NONE)
     expect(openDay(danaDay7EndSession, '2026-12-07')).toEqual(day(7))
   })
 
   test('D2 a new draft opens blank, whatever the last count held', () => {
-    expect(newUpdateDraft(danaExampleSession, '2026-12-07')).toEqual({
+    expect(newUpdateDraft(prdDanaSession, '2026-12-07')).toEqual({
       day: day(7),
       time: '',
       cash: BLANK,
@@ -182,7 +182,7 @@ describe('D: the draft and its rows', () => {
   })
 
   test('D3 the rows for Dana on Day 7', () => {
-    const rows = updateRows(draft({ day: day(7) }), danaExampleSession)
+    const rows = updateRows(draft({ day: day(7) }), prdDanaSession)
     expect(rows.state).toBe('inside')
     expect(rows.storedState).toBe('inside')
     expect(rows.asksReplace).toBe(false)
@@ -236,7 +236,7 @@ describe('D: the draft and its rows', () => {
     expect(done.past).toEqual([])
     expect(done.today.map((row) => row.paid)).toEqual([true, true])
     expect(done.asksReplace).toBe(true)
-    const unknown = updateRows(draft({ day: day(7) }), phone(danaExampleSession))
+    const unknown = updateRows(draft({ day: day(7) }), phone(prdDanaSession))
     expect(unknown.past.find((row) => row.costId === 'c5')).toEqual({
       key: 'c5-2026-12-03',
       costId: 'c5',
@@ -253,29 +253,26 @@ describe('D: the draft and its rows', () => {
       ['2026-12-22', 'afterEndCanExtend'],
       ['2027-05-30', 'afterEnd'],
     ] as const) {
-      const rows = updateRows(draft({ day: typed(text) }), danaExampleSession)
+      const rows = updateRows(draft({ day: typed(text) }), prdDanaSession)
       expect(rows.state).toBe(state)
       expect(rows.storedState).toBe(state)
       expect([rows.sameDay, rows.future, rows.past, rows.today]).toEqual([[], [], [], []])
     }
     const extended = updateRows(
       draft({ day: typed('2026-12-15'), extend: true, extendEnd: '2026-12-21' }),
-      danaExampleSession,
+      prdDanaSession,
     )
     expect(extended.plan.lengthDays).toBe(21)
     expect(extended.storedState).toBe('afterEndCanExtend')
     expect(extended.state).toBe('inside')
     expect(extended.past.map((row) => row.key)).toEqual(['c3-2026-12-01', 'c4-2026-12-05'])
     expect(extended.today.map((row) => row.label)).toEqual(['Food, $6', 'Bus, $4'])
-    const far = updateRows(
-      draft({ day: typed('2026-12-22'), extend: true, extendEnd: '2026-12-21' }),
-      danaExampleSession,
-    )
+    const far = updateRows(draft({ day: typed('2026-12-22'), extend: true, extendEnd: '2026-12-21' }), prdDanaSession)
     expect(far.state).toBe('afterEndCanExtend')
-    expect(updateRows(draft({ day: typed('2026-12-09') }), danaExampleSession)).toEqual(
-      updateRows(draft({ day: day(9) }), danaExampleSession),
+    expect(updateRows(draft({ day: typed('2026-12-09') }), prdDanaSession)).toEqual(
+      updateRows(draft({ day: day(9) }), prdDanaSession),
     )
-    expect(updateRows(draft({ day: day(9) }), danaExampleSession).today.map((row) => row.date)).toEqual([
+    expect(updateRows(draft({ day: day(9) }), prdDanaSession).today.map((row) => row.date)).toEqual([
       '2026-12-09',
       '2026-12-09',
     ])
@@ -290,14 +287,14 @@ describe('D: the draft and its rows', () => {
       past: [C3_PAID, C4_OWED_DAY10],
       paid: BOTH_DAY7,
     })
-    const moved = setUpdateDay(held, danaExampleSession, day(8))
+    const moved = setUpdateDay(held, prdDanaSession, day(8))
     expect(moved.replace).toBe(false)
     expect(moved.sameDay).toEqual([])
     expect(moved.future).toEqual([])
     expect(moved.past).toEqual([C3_PAID, { ...C4_OWED_DAY10, on: NONE }])
     expect(moved.paid).toEqual([])
     expect(moved.day).toEqual(day(8))
-    expect(setUpdateDay(held, danaExampleSession, typed('2026-11-30')).past).toEqual([])
+    expect(setUpdateDay(held, prdDanaSession, typed('2026-11-30')).past).toEqual([])
   })
 
   test('D7 the extension keeps the answers when the rows are the same', () => {
@@ -309,20 +306,20 @@ describe('D: the draft and its rows', () => {
       past: [C3_PAID, C4_OWED_DAY10],
       paid: BOTH_DAY7,
     })
-    const on = setExtend(held, danaExampleSession, true)
+    const on = setExtend(held, prdDanaSession, true)
     expect(on).toEqual({ ...held, extend: true })
-    expect(setExtend(on, danaExampleSession, false)).toEqual(held)
+    expect(setExtend(on, prdDanaSession, false)).toEqual(held)
   })
 
   test('D7b declining the extension keeps a still-owed day that only the 21 day plan holds, and Review refuses it', () => {
     const key = 'c4-2026-12-05'
     const owedOn = (on: DayDraft): PastDraft => ({ key, choice: 'stillOwed', counts: 'otherDay', on })
     const held = draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [C3_PAID, owedOn(day(18))] })
-    const declined = setExtend(held, danaExampleSession, false)
+    const declined = setExtend(held, prdDanaSession, false)
     expect(declined.extend).toBe(false)
     expect(declined.past).toEqual([C3_PAID, owedOn(day(18))])
     // The day is not sent: Review asks for it again.
-    expect(submitUpdate(declined, danaExampleSession)).toEqual({
+    expect(submitUpdate(declined, prdDanaSession)).toEqual({
       ok: false,
       errors: [{ field: `p:${key}:on`, message: 'Choose the day it counts.' }],
     })
@@ -330,14 +327,14 @@ describe('D: the draft and its rows', () => {
     expect(
       setExtend(
         draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [owedOn(day(10))] }),
-        danaExampleSession,
+        prdDanaSession,
         false,
       ).past,
     ).toEqual([owedOn(day(10))])
     expect(
       setExtend(
         draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [owedOn(typed('2026-12-20'))] }),
-        danaExampleSession,
+        prdDanaSession,
         false,
       ).past,
     ).toEqual([owedOn(typed('2026-12-20'))])
@@ -347,10 +344,10 @@ describe('D: the draft and its rows', () => {
     const key = 'c4-2026-12-05'
     const owed: PastDraft = { key, choice: 'stillOwed', counts: 'otherDay', on: day(18) }
     const held = draft({ day: day(7), extend: true, extendEnd: '2026-12-21', past: [C3_PAID, owed], paid: BOTH_DAY7 })
-    const typing = setExtendEnd(held, danaExampleSession, '2026-12-2')
+    const typing = setExtendEnd(held, prdDanaSession, '2026-12-2')
     expect(typing.past).toEqual(held.past)
     expect(typing.paid).toEqual(held.paid)
-    const back = setExtendEnd(typing, danaExampleSession, '2026-12-21')
+    const back = setExtendEnd(typing, prdDanaSession, '2026-12-21')
     expect(back).toEqual(held)
   })
 
@@ -505,7 +502,7 @@ describe('S: submit', () => {
 
   test('S5 card access not answered leaves the card out', () => {
     const base = { past: [C3_PAID, C4_PAID], paid: BOTH_DAY7 }
-    const unanswered = good(day7({ ...base, cardAccess: null }), danaExampleSession)
+    const unanswered = good(day7({ ...base, cardAccess: null }), prdDanaSession)
     expect(unanswered.session.snapshot?.card.access).toBe('unknown')
     const result = forecastOf(unanswered.session)
     expect(result.usableTotal).toEqual({
@@ -522,7 +519,7 @@ describe('S: submit', () => {
         d.combined.kind === 'partial' && d.combined.missing.some((m) => m.reason === 'cardAccessUnconfirmed'),
       ).toBe(true)
     }
-    const off = good(day7({ ...base, cardAccess: 'unavailable' }), danaExampleSession)
+    const off = good(day7({ ...base, cardAccess: 'unavailable' }), prdDanaSession)
     expect(off.session.snapshot?.card.access).toBe('unavailable')
     const offResult = forecastOf(off.session)
     expect(figures(offResult)).toEqual(expected)
@@ -540,14 +537,14 @@ describe('S: submit', () => {
 
   test('S6 a blank or unknown balance is accepted and leaves the figures partial', () => {
     const base = { past: [C3_PAID, C4_PAID], paid: BOTH_DAY7 }
-    const noCash = forecastOf(good(day7({ ...base, cash: BLANK }), danaExampleSession).session)
+    const noCash = forecastOf(good(day7({ ...base, cash: BLANK }), prdDanaSession).session)
     expect(noCash.usableTotal).toEqual({ kind: 'unavailable', missing: [{ reason: 'cashAmountMissing' }] })
     expect(noCash.days.every((d) => d.combined.kind === 'unavailable')).toBe(true)
     const noCardAmount = forecastOf(
-      good(day7({ ...base, card: { text: '', choice: 'unknown' } }), danaExampleSession).session,
+      good(day7({ ...base, card: { text: '', choice: 'unknown' } }), prdDanaSession).session,
     )
     expect(noCardAmount.usableTotal).toEqual({ kind: 'unavailable', missing: [{ reason: 'cardAmountMissing' }] })
-    const none = good(day7({ ...base, card: { text: '', choice: 'noCard' } }), danaExampleSession).session
+    const none = good(day7({ ...base, card: { text: '', choice: 'noCard' } }), prdDanaSession).session
     expect(none.snapshot?.card).toEqual({ amount: { kind: 'notApplicable' }, access: 'unknown' })
     const result = forecastOf(none)
     expect(result.usableTotal).toEqual({ kind: 'complete', cents: 3200 })
@@ -562,7 +559,7 @@ describe('S: submit', () => {
       ['abc', 'notANumber'],
       ['1000000', 'tooLarge'],
     ] as const) {
-      const errors = bad(day7({ ...base, cash: money(text) }), danaExampleSession)
+      const errors = bad(day7({ ...base, cash: money(text) }), prdDanaSession)
       expect(errors).toEqual([{ field: 'cash', message: parseMessage(key) }])
     }
   })
@@ -580,7 +577,7 @@ describe('S: submit', () => {
   })
 
   test('S9 a day after the plan end', () => {
-    expect(bad(draft({ day: typed('2026-12-15'), extend: false }), danaExampleSession)).toEqual([
+    expect(bad(draft({ day: typed('2026-12-15'), extend: false }), prdDanaSession)).toEqual([
       {
         field: 'extend',
         message: 'This day is after the plan ends. Choose Yes to extend the plan, or start a new plan.',
@@ -588,7 +585,7 @@ describe('S: submit', () => {
     ])
     const reaching = submitUpdate(
       draft({ day: typed('2026-12-15'), extend: true, extendEnd: '2026-12-21' }),
-      danaExampleSession,
+      prdDanaSession,
     )
     expect(reaching.ok).toBe(true)
   })
@@ -684,7 +681,7 @@ describe('S: submit', () => {
 
   test('S15 the answers to a past cost', () => {
     const base = { cash: money('32'), card: money('38'), cardAccess: 'available' as CardAccess, paid: BOTH_DAY7 }
-    const run = (past: PastDraft[]) => good(draft({ day: day(7), ...base, past }), danaExampleSession)
+    const run = (past: PastDraft[]) => good(draft({ day: day(7), ...base, past }), prdDanaSession)
     const a = run([C3_PAID])
     expect(a.commands[0]).toEqual(
       expect.objectContaining({ past: [{ costId: 'c3', date: '2026-12-01', answer: { kind: 'paid' } }] }),
@@ -746,12 +743,12 @@ describe('S: submit', () => {
         past: [{ key: 'c4-2026-12-05', choice: 'stillOwed', counts: 'otherDay', on }],
       })
     const field = 'p:c4-2026-12-05:on'
-    expect(bad(owed(NONE), danaExampleSession)).toEqual([{ field, message: 'Choose the day it counts.' }])
-    expect(bad(owed(typed('')), danaExampleSession)).toEqual([{ field, message: 'Enter the date.' }])
-    expect(bad(owed(typed('2026-12-06')), danaExampleSession)).toEqual([
+    expect(bad(owed(NONE), prdDanaSession)).toEqual([{ field, message: 'Choose the day it counts.' }])
+    expect(bad(owed(typed('')), prdDanaSession)).toEqual([{ field, message: 'Enter the date.' }])
+    expect(bad(owed(typed('2026-12-06')), prdDanaSession)).toEqual([
       { field, message: 'That day is before the day of this count. Choose that day or a later one.' },
     ])
-    const done = good(owed(day(7)), danaExampleSession)
+    const done = good(owed(day(7)), prdDanaSession)
     expect(done.commands[0]).toEqual(
       expect.objectContaining({
         past: [{ costId: 'c4', date: '2026-12-05', answer: { kind: 'stillOwed', on: '2026-12-07' } }],
@@ -778,7 +775,7 @@ describe('S: submit', () => {
 describe('M: messages and words', () => {
   test('M1 errors come in page order', () => {
     const long = 'x'.repeat(21)
-    expect(bad(draft({ day: NONE, time: long }), danaExampleSession).map((e) => e.field)).toEqual(['day', 'time'])
+    expect(bad(draft({ day: NONE, time: long }), prdDanaSession).map((e) => e.field)).toEqual(['day', 'time'])
     expect(
       bad(
         draft({ day: day(7), replace: false, time: long, cash: money('abc'), card: money('-1') }),
@@ -790,7 +787,7 @@ describe('M: messages and words', () => {
   test('M2 a rejection becomes one message beside one field', () => {
     const command = good(day7({ past: [], replace: true }), danaDay7EndSession).commands[0]
     if (command === undefined) throw new Error('no command')
-    const at = (rejection: Rejection) => updateRejectionError(rejection, command, danaExampleSession)
+    const at = (rejection: Rejection) => updateRejectionError(rejection, command, prdDanaSession)
     expect(at({ kind: 'asOfOutsidePlan' })).toEqual({
       field: 'day',
       message: updateMessages.afterEnd('Day 180, Sat May 29, 2027'),
@@ -812,20 +809,16 @@ describe('M: messages and words', () => {
     const generic = 'This did not work. Check this part and try again.'
     expect(at({ kind: 'reflectedNotAnswered' })).toEqual({ field: 'day', message: generic })
     expect(
-      updateRejectionError({ kind: 'planAlreadyLong' }, { type: 'extendPlan', lengthDays: 21 }, danaExampleSession),
+      updateRejectionError({ kind: 'planAlreadyLong' }, { type: 'extendPlan', lengthDays: 21 }, prdDanaSession),
     ).toEqual({
       field: 'extend',
       message: generic,
     })
     expect(
-      updateRejectionError(
-        { kind: 'notAnOccurrence' },
-        { type: 'markPaid', costId: 'c1', on: TODAY },
-        danaExampleSession,
-      ),
+      updateRejectionError({ kind: 'notAnOccurrence' }, { type: 'markPaid', costId: 'c1', on: TODAY }, prdDanaSession),
     ).toEqual({ field: 'paid', message: generic })
     expect(
-      updateRejectionError({ kind: 'unknownWithdrawal' }, { type: 'removeWithdrawal', id: 'w6' }, danaExampleSession),
+      updateRejectionError({ kind: 'unknownWithdrawal' }, { type: 'removeWithdrawal', id: 'w6' }, prdDanaSession),
     ).toEqual({ field: 'w:w6:keep', message: generic })
   })
 
@@ -840,11 +833,9 @@ describe('M: messages and words', () => {
     expect(() => workingSession(draft(), { ...emptySession, plan: { start: '2026-12-01', lengthDays: 14 } })).toThrow(
       /^update-form: /,
     )
-    const rows = updateRows(draft({ day: day(7), extend: true, extendEnd: '2026-12-21' }), danaExampleSession)
+    const rows = updateRows(draft({ day: day(7), extend: true, extendEnd: '2026-12-21' }), prdDanaSession)
     expect(rows.plan.lengthDays).toBe(21)
-    expect(workingSession(draft({ extend: true, extendEnd: '2026-12-21' }), danaExampleSession)).not.toBe(
-      danaExampleSession,
-    )
+    expect(workingSession(draft({ extend: true, extendEnd: '2026-12-21' }), prdDanaSession)).not.toBe(prdDanaSession)
   })
 
   test('G1 no fixed string trips the banned phrases or promises anything', () => {
@@ -871,7 +862,7 @@ describe('M: messages and words', () => {
 
 // Rows EU1 to EU8 of ticket 47: extend the plan to a date. Expected values are the ticket's literals.
 const tenDay: Session = {
-  ...danaExampleSession,
+  ...prdDanaSession,
   plan: { start: '2026-12-01', lengthDays: 10 },
   planLengthUnsure: false,
   costs: [],
@@ -895,7 +886,7 @@ describe('extend my plan to a date', () => {
       extend: true,
       extendEnd: '2026-12-21',
     })
-    const done = good(d, danaExampleSession)
+    const done = good(d, prdDanaSession)
     expect(done.commands[0]).toEqual({ type: 'extendPlan', lengthDays: 21 })
     expect(done.session.plan).toEqual({ start: '2026-12-01', lengthDays: 21 })
   })
@@ -934,7 +925,7 @@ describe('extend my plan to a date', () => {
   })
 
   test('EU4 an end after Day 180', () => {
-    expect(at({ day: day(7), extend: true, extendEnd: '2027-05-30' }, danaExampleSession)).toEqual([
+    expect(at({ day: day(7), extend: true, extendEnd: '2027-05-30' }, prdDanaSession)).toEqual([
       {
         field: 'extendEnd',
         message: 'A plan can run up to Day 180, Sat May 29, 2027. Choose that day or an earlier one.',
@@ -943,10 +934,10 @@ describe('extend my plan to a date', () => {
   })
 
   test('EU5 no date, and a date that is not after the end', () => {
-    expect(at({ day: day(7), extend: true, extendEnd: '' }, danaExampleSession)).toEqual([
+    expect(at({ day: day(7), extend: true, extendEnd: '' }, prdDanaSession)).toEqual([
       { field: 'extendEnd', message: 'Choose the day I want my plan to end.' },
     ])
-    expect(at({ day: day(7), extend: true, extendEnd: '2026-12-14' }, danaExampleSession)).toEqual([
+    expect(at({ day: day(7), extend: true, extendEnd: '2026-12-14' }, prdDanaSession)).toEqual([
       { field: 'extendEnd', message: 'Choose a day after Day 14, Mon Dec 14.' },
     ])
   })
@@ -1162,19 +1153,19 @@ const jobOnce: IncomeExpectation = {
 
 describe('ticket 54: Update from today and every income', () => {
   test('IU1 one line for each income, and the line for none', () => {
-    const two = { ...danaExampleSession, income: jobOnce, moreIncome: [unemploymentWeekly] }
+    const two = { ...prdDanaSession, income: jobOnce, moreIncome: [unemploymentWeekly] }
     expect(payLinesOf(two, PLAN14)).toEqual([
       'Expected pay: Day: Day 10, Thu Dec 10; Amount: $200; Usable day: Day 12, Sat Dec 12; Method: Check; Confirmed: Yes',
       "Expected pay: Day: Day 4, Fri Dec 4; Amount: $80; Usable day: Day 5, Sat Dec 5; Method: Pay card; Confirmed: I don't know; How often: Every week; Kind: Unemployment",
     ])
-    expect(payLinesOf({ ...danaExampleSession, income: null }, PLAN14)).toEqual(['No expected pay is recorded.'])
-    expect(payLinesOf(danaExampleSession, PLAN14)).toEqual([
+    expect(payLinesOf({ ...prdDanaSession, income: null }, PLAN14)).toEqual(['No expected pay is recorded.'])
+    expect(payLinesOf(prdDanaSession, PLAN14)).toEqual([
       "Expected pay: Day: Tue Dec 15, 2026; Amount: I don't know; Usable day: I don't know; Method: I don't know; Confirmed: No",
     ])
   })
 
   test('IU2 an update keeps every income as it is', () => {
-    const set = apply(danaExampleSession, { type: 'setIncomes', incomes: [jobOnce, unemploymentWeekly, jobOnce] })
+    const set = apply(prdDanaSession, { type: 'setIncomes', incomes: [jobOnce, unemploymentWeekly, jobOnce] })
     if (!set.ok) throw new Error('not stored')
     const stored = set.session
     const next = accept(upd({ day: day(3) }), stored)

@@ -2,7 +2,7 @@
 // count line (`3 costs −$60`) in place of the names when they do not fit. An amount that is not known is never added as zero.
 import { describe, expect, it } from 'vite-plus/test'
 import { calendarGrid } from './calendar-grid'
-import { danaExampleSession, tomasExampleSession } from './fixtures'
+import { johnExampleSession, tomasExampleSession } from './fixtures'
 import { toForecastInput } from './to-forecast-input'
 import type { Session } from './types'
 
@@ -40,8 +40,8 @@ describe('the cost lines of a calendar cell, counted', () => {
   })
 
   it('a day with one cost line has a count of 1, and a day with none has 0 and no total', () => {
-    expect(cellOn(danaExampleSession, '2026-12-05').listedCount).toBe(1)
-    expect(cellOn(danaExampleSession, '2026-12-05').listedTotal).toBe('−$60')
+    expect(cellOn(johnExampleSession, '2026-12-05').listedCount).toBe(1)
+    expect(cellOn(johnExampleSession, '2026-12-05').listedTotal).toBe('−$60')
     const quiet = cellOn(tomasExampleSession, '2026-12-02')
     expect(quiet.listedCount).toBe(0)
     expect(quiet.listedTotal).toBeNull()

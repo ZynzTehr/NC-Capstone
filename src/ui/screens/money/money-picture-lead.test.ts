@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
-  danaExampleSession,
+  prdDanaSession,
   emptySession,
   reneeExampleSession,
   type Command,
@@ -60,7 +60,7 @@ const cashOnly = (cash: number): Command => ({
 
 describe('the lead opens in the mockup order (ticket 56, decision 4)', () => {
   test('LD1 Dana: a first short day with complete figures leads with its date, then the day and its figure', () => {
-    expect(lead(danaExampleSession)).toEqual({
+    expect(lead(prdDanaSession)).toEqual({
       kind: 'date',
       label: 'First short day',
       poster: 'Fri Dec 11',
@@ -146,13 +146,13 @@ describe("the box that stands in for the calendar names the plan's dates (ticket
   })
 
   test('PH2 a calendar that draws has no box and no dates for it', () => {
-    expect(moneyPicture(danaExampleSession)?.placeholderRange).toBeNull()
+    expect(moneyPicture(prdDanaSession)?.placeholderRange).toBeNull()
   })
 })
 
 describe('the Total costs fold rows (ticket 56)', () => {
   test("CR1 Dana: a name, a short amount in the app's words and the whole sentence for each cost", () => {
-    const picture = moneyPicture(danaExampleSession)
+    const picture = moneyPicture(prdDanaSession)
     expect(picture?.costRows).toEqual([
       {
         name: 'Food',

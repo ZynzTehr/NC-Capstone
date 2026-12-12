@@ -352,7 +352,7 @@ test.describe('experience review at 360 by 740', () => {
     test.skip(browserName !== 'chromium', 'screenshots, page.pdf and layout-shift are Chromium only')
     test.setTimeout(120_000)
     await openStart(page)
-    await loadExample(page, "Load Dana's example")
+    await loadExample(page, "Load John's example")
     const dana = await letterPdf(page)
     savePdf('picture-dana.pdf', dana)
     const danaPages = pdfPageTexts(dana).map(squash)

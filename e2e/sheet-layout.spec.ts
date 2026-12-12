@@ -281,7 +281,7 @@ test('SL8 from 64em a whole week shows on the paper, for Dana and the blank shee
       const fit = await fitOf(page)
       expect(fit.scrollers, `${sheet} at ${width}`).toBe(1)
       expect(fit.heads, `${sheet} at ${width}: the column heads`).toBeGreaterThanOrEqual(sheet === 'Dana' ? 7 : 5)
-      if (sheet === 'Dana') expect(fit.shortCells, `${sheet} at ${width}: the short days`).toBe(4)
+      if (sheet === 'Dana') expect(fit.shortCells, `${sheet} at ${width}: the short days`).toBe(14)
       expect(fit.outside, `${sheet} at ${width}: parts outside the paper`).toEqual([])
       expect(fit.overflow, `${sheet} at ${width}: the week does not scroll`).toEqual([0])
     }

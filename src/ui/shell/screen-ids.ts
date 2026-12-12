@@ -4,7 +4,6 @@ export const SCREEN_IDS = [
   'start',
   'enter',
   'picture',
-  'request',
   'card-bill',
   'routes',
   'food',

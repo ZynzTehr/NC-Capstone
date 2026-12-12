@@ -3,12 +3,12 @@
 // accessibility fixture. The clock is set by the helpers in support/update-dana.ts and window.print is stubbed.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
-import { timingRequestWords } from '../src/packages/content/index.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import { openCardBill, saveBillForm } from './support/typed-card-bill.ts'
 import { press } from './support/typed-dana.ts'
-import { agreeDana37, count, openDana, openUpdate, pressUpdate, setDay } from './support/update-dana.ts'
+import { count, openDana, openUpdate, pressUpdate, setDay } from './support/update-dana.ts'
 import { openEnter } from './support/open-enter.ts'
 import { extendPlanTo } from './support/plan-end.ts'
 import { openNoteDown } from './support/note-down.ts'
@@ -21,9 +21,8 @@ const DAY_7 = 'Day 7, Mon Dec 7'
 const DAY_14 = 'Day 14, Mon Dec 14'
 const DAY_21 = 'Day 21, Mon Dec 21'
 const LIMIT = 'Day 180, Sat May 29, 2027'
-const CONTACT = 'Contact, $15, due Day 1, Tue Dec 1'
+const CONTACT = 'Prepaid phone, $15, due Day 1, Tue Dec 1'
 const FAMILY_60 = 'Family contribution, $60, due Day 5, Sat Dec 5'
-const FAMILY_23 = 'Family contribution, $23, due Day 5, Sat Dec 5'
 const TODAYS = "Which of today's costs are paid?"
 const REPLACE_DAY_1 = `Replace my count from ${DAY_1} with these numbers`
 const REPLACE_DAY_7 = `Replace my count from ${DAY_7} with these numbers`
@@ -31,9 +30,6 @@ const ONE_THING = '1 thing to fix. Nothing is kept yet.'
 const END_14 = `Money left at the end of ${DAY_14}`
 const END_21 = `Money left at the end of ${DAY_21}`
 const NO_SHORT_DAY = 'No short day in this plan for the costs listed.'
-const FAMILY_37_OWED = 'Family contribution: $37 on Tue Dec 15, 2026. Owed later, and not in the end figure.'
-/** Dana's agreed case runs short on Tue Dec 15, the day the $37 owed later falls on. The list stops at the plan end, so
- *  only the "How long it lasts" block beside the calendar names that day, in its line and in its figure row. */
 const RUNS_SHORT_DEC_15 = '(Money runs short Tue Dec 15)'
 const WEEKDAYS = ['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon']
 
@@ -240,9 +236,8 @@ test('V0 the button is on every picture and not on Start, and it opens the scree
   await expect(heading(page, 'Will my money last?')).toBeVisible()
 })
 
-test('V1 Dana agreed $37: $70 on Day 7 reaches $0 on Day 14, with the plan end unchanged', async ({ page, a11y }) => {
+test('V1 Day 7 update: $70 on Day 7 reaches $0 on Day 14, with the plan end unchanged', async ({ page, a11y }) => {
   await loadDana(page, '2026-12-01')
-  await agreeDana37(page)
   await openUpdate(page, '2026-12-07')
   await expect(dayBox(page).locator('option:checked')).toHaveText(DAY_7)
   await expect(amountIn(page, 'Cash')).toHaveValue('')
@@ -250,8 +245,7 @@ test('V1 Dana agreed $37: $70 on Day 7 reaches $0 on Day 14, with the plan end u
   await expect(radios(page, 'Card access').getByRole('radio', { checked: true })).toHaveCount(0)
   await count(page, { cash: '32', card: '38', access: 'Available' })
   await past(page, CONTACT, 'Paid')
-  await expect(radios(page, FAMILY_23).getByRole('radio', { name: 'Take it off my list' })).toHaveCount(0)
-  await past(page, FAMILY_23, 'Paid')
+  await past(page, FAMILY_60, 'Paid')
   await tick(page, ['Food, $6', 'Bus, $4'])
   await expect(radio(page, 'Extend my plan?', `No, keep my plan ending ${DAY_14}`)).toBeChecked()
   await a11y.check('update/filled')
@@ -261,13 +255,8 @@ test('V1 Dana agreed $37: $70 on Day 7 reaches $0 on Day 14, with the plan end u
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_14}.`, { exact: true })).toBeVisible()
   await expectEnd(page, END_14, '$0')
   await expect(page.getByText(NO_SHORT_DAY, { exact: true })).toBeVisible()
-  await expect(page.getByText(FAMILY_37_OWED, { exact: true })).toBeVisible()
   await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
   await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(RUNS_SHORT_DEC_15)
-  await expect(page.getByRole('region', { name: 'How long it lasts', exact: true })).toContainText(
-    `First short day after the plan: Tue Dec 15, 2026${MINUS}$47 short`,
-  )
-  await expect(page.getByText(timingRequestWords.zeroInEffect, { exact: true })).toBeVisible()
   await expect(main(page).getByText('Fictional example, counted after')).toHaveCount(0)
   // The second visit opens blank, with the stored marks ticked.
   await press(page, 'Update from today')
@@ -286,9 +275,8 @@ test('V1 Dana agreed $37: $70 on Day 7 reaches $0 on Day 14, with the plan end u
 test('V2 mid Day 7: $74 with the bus unpaid, and $4 less at the end of the day', async ({ page, a11y }) => {
   a11y.notApplicable('V2 repeats the screens that V1 checks')
   await loadDana(page, '2026-12-01')
-  await agreeDana37(page)
   await openUpdate(page, '2026-12-07')
-  await fillDay7(page, { cash: '36', family: FAMILY_23, costs: ['Food, $6'] })
+  await fillDay7(page, { cash: '36', family: FAMILY_60, costs: ['Food, $6'] })
   await pressUpdate(page)
   await expect(usableRow(page)).toContainText('$74')
   await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
@@ -297,9 +285,8 @@ test('V2 mid Day 7: $74 with the bus unpaid, and $4 less at the end of the day',
 
 test('V3 extending the plan to a date says the days it adds', async ({ page, a11y }) => {
   await loadDana(page, '2026-12-01')
-  await agreeDana37(page)
   await openUpdate(page, '2026-12-07')
-  await fillDay7(page, { cash: '32', family: FAMILY_23, costs: ['Food, $6', 'Bus, $4'] })
+  await fillDay7(page, { cash: '32', family: FAMILY_60, costs: ['Food, $6', 'Bus, $4'] })
   await extendPlanTo(page, '2026-12-21')
   await expect(
     page.getByText('This adds 7 days, Day 15, Tue Dec 15 to Day 21, Mon Dec 21.', { exact: true }),
@@ -307,11 +294,10 @@ test('V3 extending the plan to a date says the days it adds', async ({ page, a11
   await a11y.check('update/filled')
   await pressUpdate(page)
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_21}.`, { exact: true })).toBeVisible()
-  await expectEnd(page, END_21, `${MINUS}$107 short`)
+  await expectEnd(page, END_21, `${MINUS}$70 short`)
   await expect(page.locator('[data-lead]')).toContainText(dayText(15).replace(/^Day \d+, /, ''))
-  await expect(page.locator('[data-lead]')).toContainText(`Day 15, ${MINUS}$47 short`)
-  // Each day after Day 14 is $10 lower than the one before it, from the $47 short of Day 15.
-  const short = (n: number): string => `${MINUS}$${47 + 10 * (n - 15)} short`
+  await expect(page.locator('[data-lead]')).toContainText(`Day 15, ${MINUS}$10 short`)
+  const short = (n: number): string => `${MINUS}$${10 + 10 * (n - 15)} short`
   const days = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
   const figures = days.map((n) => (n <= 14 ? `$${(14 - n) * 10}` : short(n)))
   await expectDays(page, 7, figures)
@@ -349,18 +335,16 @@ test('V3b declining the extension leaves a still-owed day that only 21 days hold
   await expect(onDay.locator('option:checked')).toHaveText(dayText(10))
 })
 
-test('V4 declining the extension keeps the plan end and lists the $37 as owed later', async ({ page, a11y }) => {
+test('V4 declining the extension keeps the plan end', async ({ page, a11y }) => {
   a11y.notApplicable('V4 repeats the screens that V1 checks')
   await loadDana(page, '2026-12-01')
-  await agreeDana37(page)
   await openUpdate(page, '2026-12-07')
-  await fillDay7(page, { cash: '32', family: FAMILY_23, costs: ['Food, $6', 'Bus, $4'] })
+  await fillDay7(page, { cash: '32', family: FAMILY_60, costs: ['Food, $6', 'Bus, $4'] })
   await extendPlanTo(page, '2026-12-21')
   await radio(page, 'Extend my plan?', `No, keep my plan ending ${DAY_14}`).check()
   await pressUpdate(page)
   await expect(page.getByText(`Plan: ${DAY_1} to ${DAY_14}.`, { exact: true })).toBeVisible()
   await expectEnd(page, END_14, '$0')
-  await expect(page.getByText(FAMILY_37_OWED, { exact: true })).toBeVisible()
   await expectDays(page, 7, ['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
 })
 
@@ -432,10 +416,10 @@ test('V7 a cost left at Not sure yet stays listed and the figures say they leave
   await expect(usableRow(page)).toContainText('$70')
   await expectEnd(page, END_14, '$0')
   const line =
-    'does not include: Contact, due before the count, not marked paid or still owed; Family contribution, due before the count, not marked paid or still owed'
+    'does not include: Prepaid phone, due before the count, not marked paid or still owed; Family contribution, due before the count, not marked paid or still owed'
   await expect(rowOf(page, END_14)).toContainText(line)
   await tray(page).locator('summary').click()
-  await expect(tray(page).locator('details')).toContainText('Contact')
+  await expect(tray(page).locator('details')).toContainText('Prepaid phone')
   await expect(tray(page).locator('details')).toContainText('Family contribution')
 })
 
@@ -516,16 +500,20 @@ test('V11 a cost can be taken off the list, except one that is part of a request
   await a11y.check('update/filled')
   await pressUpdate(page)
   await tray(page).locator('summary').click()
-  await expect(tray(page).locator('details')).not.toContainText('Contact')
+  await expect(tray(page).locator('details')).not.toContainText('Prepaid phone')
   await expectEnd(page, END_14, '$0')
 })
 
-test('V11 a cost that is part of a request cannot be taken off the list', async ({ page, a11y }) => {
+test('V11 a card bill that is part of a request cannot be taken off the list', async ({ page, a11y }) => {
   a11y.notApplicable('V11 repeats the screens that V1 checks')
-  await loadDana(page, '2026-12-01')
-  await agreeDana37(page)
-  await openUpdate(page, '2026-12-07')
-  const labels = await radios(page, FAMILY_23).locator('label').allInnerTexts()
+  await loadRenee(page, '2026-12-01')
+  await press(page, 'Back to start')
+  await openCardBill(page)
+  await saveBillForm(page)
+  await press(page, 'Keep my answers')
+  await press(page, 'Show my money picture')
+  await openUpdate(page, '2026-12-10')
+  const labels = await radios(page, 'Credit card minimum, $40, due Day 9, Wed Dec 9').locator('label').allInnerTexts()
   expect(labels).toEqual(['Paid', 'Still owed', 'Not sure yet'])
   await expect(page.getByText('This payment is part of a request, so it cannot be taken off my list.')).toBeVisible()
 })
@@ -801,9 +789,8 @@ test('V18 Renee counted on Day 9 with no card gives the PRD figures', async ({ p
   await expect(page.locator('[data-lead]')).toContainText(`Day 12, ${MINUS}$10 short`)
 })
 
-/** Row V19's two prints: Dana updated as V1 updates her, without a request and with the agreed request. The page counts
- *  are null outside Chromium, the only browser with page.pdf. */
-async function printAfterUpdate(page: Page): Promise<{ plain: number | null; agreed: number | null }> {
+/** Row V19's prints: John updated as V1 updates him, and Renee with her card bill request updated on Day 9. */
+async function printAfterUpdate(page: Page): Promise<{ plain: number | null; cardBill: number | null }> {
   await loadDana(page, '2026-12-07')
   await press(page, 'Update from today')
   await fillDay7(page, { cash: '32', family: FAMILY_60, costs: ['Food, $6', 'Bus, $4'] })
@@ -813,11 +800,17 @@ async function printAfterUpdate(page: Page): Promise<{ plain: number | null; agr
   const plain = await writeSheet(page, 'artifacts/update-from-today/v19-no-request.pdf')
   await expectCountedSheet(page)
   if (plain !== null) expect(plain.pages.join(' ')).toContain(squash(`Counted on${DAY_7}`))
-  // With the agreed request, and its box ticked as it starts.
-  await loadDana(page, '2026-12-01')
-  await agreeDana37(page)
-  await openUpdate(page, '2026-12-07')
-  await fillDay7(page, { cash: '32', family: FAMILY_23, costs: ['Food, $6', 'Bus, $4'] })
+  // Renee with a card bill request, updated on Day 9, with Requests ticked and Code unticked.
+  await loadRenee(page, '2026-12-01')
+  await press(page, 'Back to start')
+  await openCardBill(page)
+  await saveBillForm(page)
+  await press(page, 'Keep my answers')
+  await press(page, 'Show my money picture')
+  await openUpdate(page, '2026-12-09')
+  await amountIn(page, 'Cash').fill('55')
+  await group(page, 'Money on my release card').getByRole('checkbox', { name: 'No card' }).check()
+  await tick(page, ['Essentials, $10'])
   await pressUpdate(page)
   await press(page, 'My week sheet')
   await expect(heading(page, 'My week sheet')).toBeFocused()
@@ -826,33 +819,28 @@ async function printAfterUpdate(page: Page): Promise<{ plain: number | null; agr
   await expect(
     boxes.getByRole('checkbox', { name: 'Facts for an official application (money on hand, not income)', exact: true }),
   ).not.toBeChecked()
-  // Ticket 60: a session with a request starts with the code box unticked, so the cap holds for the sheet as it starts.
   await expect(boxes.getByRole('checkbox', { name: 'Code to continue later', exact: true })).not.toBeChecked()
-  const agreed = await writeSheet(page, 'artifacts/update-from-today/v19-agreed.pdf')
-  await expectCountedSheet(page)
-  if (agreed !== null) expect(agreed.pages.join(' ')).toContain(squash(`Counted on${DAY_7}`))
-  return { plain: plain?.count ?? null, agreed: agreed?.count ?? null }
+  const cardBill = await writeSheet(page, 'artifacts/update-from-today/v19-card-bill.pdf')
+  if (cardBill !== null) expect(cardBill.pages.join(' ')).toContain(squash(`Counted on${dayText(9)}`))
+  return { plain: plain?.count ?? null, cardBill: cardBill?.count ?? null }
 }
 
-// The owner accepted these caps on 2026-12-04: Dana's sheet after an update is at most 5 pages, and 6 with the agreed
-// request. Each sheet shows the count of Day 7 and the 8 plan days, checked in printAfterUpdate.
 test('V19 a sheet printed after an update keeps its page caps of 5 and 6', async ({ page, a11y }) => {
   a11y.notApplicable('V19 prints a sheet, which the week sheet suite checks on screen')
   const counts = await printAfterUpdate(page)
   if (counts.plain !== null) expect(counts.plain).toBeLessThanOrEqual(5)
-  if (counts.agreed !== null) expect(counts.agreed).toBeLessThanOrEqual(6)
+  if (counts.cardBill !== null) expect(counts.cardBill).toBeLessThanOrEqual(6)
 })
 
 test('V20 no sideways scrolling in any state of the screen', async ({ page, a11y }) => {
   await loadDana(page, '2026-12-01')
-  await agreeDana37(page)
   await openUpdate(page, '2026-12-07')
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(await overflow()).toBeLessThanOrEqual(0)
   await extendPlanTo(page, '2026-12-21')
   expect(await overflow()).toBeLessThanOrEqual(0)
-  await past(page, FAMILY_23, 'Still owed')
+  await past(page, FAMILY_60, 'Still owed')
   await radio(page, 'When does Family contribution count?', 'On another day').check()
   expect(await overflow()).toBeLessThanOrEqual(0)
   await a11y.check('update/filled')

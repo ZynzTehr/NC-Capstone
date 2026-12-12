@@ -1,6 +1,6 @@
 // Unit suite resume-text: rows RP1 to RP13 of ticket 60, and the chips of decision 9. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaExampleSession, noorExampleSession, reneeExampleSession } from './fixtures'
+import { prdDanaSession, noorExampleSession, reneeExampleSession } from './fixtures'
 import {
   checkWordOf,
   dataWordsOf,
@@ -28,11 +28,11 @@ const wordsOf = (session: Session, fictional: ExampleId): string[] => {
 }
 const other = (word: string | undefined, by: number): string =>
   RESUME_WORDS[(RESUME_WORDS.indexOf(word ?? '') + by) % 1024] ?? ''
-const dana = wordsOf(danaExampleSession, 'dana')
+const dana = wordsOf(prdDanaSession, 'dana')
 const renee = wordsOf(reneeExampleSession, 'renee')
 /** A code whose last line is short by one word (five): since the mark became 4 bits Renee's is two whole lines. */
 const noor = wordsOf(noorExampleSession, 'noor')
-const danaValues: ReturnValues | null = toReturnValues(danaExampleSession)
+const danaValues: ReturnValues | null = toReturnValues(prdDanaSession)
 const lineText = (words: readonly string[], join = ' '): string[] => {
   const lines: string[] = []
   for (let at = 0; at < words.length; at += WORDS_PER_LINE) lines.push(words.slice(at, at + WORDS_PER_LINE).join(join))

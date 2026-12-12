@@ -7,7 +7,7 @@ import {
   register,
   type Register,
 } from '../../../packages/content/index'
-import { danaExampleSession } from '../../../packages/domain'
+import { johnExampleSession } from '../../../packages/domain'
 import { fictionalTagText } from '../../parts/eyebrow-words'
 import { moneyPicture } from '../money/money-picture'
 
@@ -32,13 +32,13 @@ const MONTHS = [
   'December',
 ]
 
-/** The picture on the money door: Dana's calendar in the weeks round her plan, three weeks from the Sunday before it
+/** The picture on the money door: John's calendar in the weeks round his plan, three weeks from the Sunday before it
  *  starts. Each plan day holds the figure the money picture shows for that day, read from the same forecast. The picture
  *  is for the eye alone and the screen hides it from assistive technology. */
 export function moneyDoorPicture(): MoneyDoor {
-  const picture = moneyPicture(danaExampleSession)
-  const start = danaExampleSession.plan?.start
-  if (picture === null || start === undefined) throw new Error('the Dana example holds no plan')
+  const picture = moneyPicture(johnExampleSession)
+  const start = johnExampleSession.plan?.start
+  if (picture === null || start === undefined) throw new Error('the John example holds no plan')
   const [year, month, day] = start.split('-').map(Number)
   const before = new Date(year ?? 0, (month ?? 1) - 1, day).getDay()
   const days: DoorCell[] = picture.days.map((entry) => {
@@ -56,7 +56,7 @@ export function moneyDoorPicture(): MoneyDoor {
     ...Array.from({ length: total - before - days.length }, () => outside),
   ]
   const name = MONTHS[(month ?? 1) - 1] ?? ''
-  return { title: `${name} ${String(year)}`, tag: fictionalTagText(danaExampleSession.fictional ?? 'dana'), cells }
+  return { title: `${name} ${String(year)}`, tag: fictionalTagText(johnExampleSession.fictional ?? 'john'), cells }
 }
 
 export type CreditDoor = { tag: string; question: string; pills: string[]; more: string | null }

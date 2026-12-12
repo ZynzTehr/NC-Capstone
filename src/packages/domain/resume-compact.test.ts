@@ -11,7 +11,7 @@ import {
   WORDS_PER_LINE,
   wordsOfCompact,
 } from './resume-code'
-import { danaExampleSession, reneeExampleSession } from './fixtures'
+import { prdDanaSession, reneeExampleSession } from './fixtures'
 import { toReturnValues, type ReturnValues } from './return-values'
 import { RESUME_WORDS } from './resume-words'
 import type { ExampleId, Session } from './types'
@@ -47,7 +47,7 @@ const twoDigits = (word: string): string => {
   )
 }
 
-const DANA = wordsOf(danaExampleSession, 'dana')
+const DANA = wordsOf(prdDanaSession, 'dana')
 const RENEE = wordsOf(reneeExampleSession, 'renee')
 
 describe('RQ1 the square text', () => {

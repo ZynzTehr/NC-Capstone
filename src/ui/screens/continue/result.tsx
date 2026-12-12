@@ -31,8 +31,6 @@ export function ResultView(props: {
   countedOn: string
   questions: readonly PastOccurrence[]
   answers: ReadonlyMap<AnswerKey, PastAnswerDraft>
-  /** The note for a question whose cost could carry a request, keyed by cost id. */
-  requestNotes: ReadonlyMap<string, string>
   onAnswer: (key: AnswerKey, answer: PastAnswerDraft) => void
   /** The heading and the prompt: the sheet's own, or a code's. */
   heading?: string
@@ -40,7 +38,7 @@ export function ResultView(props: {
   /** A note read straight after the heading, so the one who lands on the heading hears it before the figures. */
   note?: string
 }): ReactElement | null {
-  const { session, rebuilt, plan, countedOn, questions, answers, requestNotes, onAnswer } = props
+  const { session, rebuilt, plan, countedOn, questions, answers, onAnswer } = props
   const figures = weekSheetFigures(session)
   if (figures === null) return null
   const repeated = repeatedNames(session)
@@ -83,7 +81,6 @@ export function ResultView(props: {
                 <StatusChoice
                   id={id}
                   legend={continueWords.questionLegend(cost?.label ?? '', amount, dayLabel(plan, question.date))}
-                  hint={requestNotes.get(question.costId)}
                   options={options}
                   value={answer === null ? null : answer.kind}
                   onChange={(value) => {

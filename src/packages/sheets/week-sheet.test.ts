@@ -3,9 +3,6 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
   danaAgreed37Session,
-  danaAsked37Session,
-  danaDrafted20Session,
-  danaExampleSession,
   danaPreWithdrawalCardFoodSession,
   danaPreWithdrawalSession,
   describeHowLong,
@@ -15,9 +12,7 @@ import {
   fromReturnValues,
   howLong,
   howLongCounting,
-  danaNoAnswer37Session,
-  danaPartAgreed20Session,
-  danaRefused37Session,
+  prdDanaSession,
   reneeConfirmedSession,
   reneeDraftedSession,
   reneeExampleSession,
@@ -36,7 +31,7 @@ import { blankWeekSheet } from './blank-week-sheet'
 import { hardshipSummaryBlocks } from './hardship-request'
 import { toCopyText, toPlainText } from './to-plain-text'
 import type { Block, Cell, FieldRow, SheetModel, SheetSection } from './types'
-import { cardGuide, guideWithdrawnNotice, longDate, register, timingRequestWords } from '../content/index'
+import { cardGuide, guideWithdrawnNotice, longDate, register } from '../content/index'
 import { checkedDate } from '../content/register-dates'
 import {
   checkLine,
@@ -149,7 +144,7 @@ const dayCell = (model: SheetModel, date: number) => {
 
 describe('returnLines', () => {
   test('S1 Dana lines 1 to 8', () => {
-    expect(lines(danaExampleSession).slice(0, 8)).toEqual([
+    expect(lines(prdDanaSession).slice(0, 8)).toEqual([
       { number: '1', label: 'Plan start, Day 1', value: 'Tue Dec 1, 2026' },
       { number: '2', label: 'Plan length', value: '14 days' },
       { number: '3', label: 'Balances counted on', value: 'Day 1, Tue Dec 1' },
@@ -162,7 +157,7 @@ describe('returnLines', () => {
   })
 
   test('S2 Dana cost lines', () => {
-    expect(lines(danaExampleSession).slice(8, 12)).toEqual([
+    expect(lines(prdDanaSession).slice(8, 12)).toEqual([
       {
         number: '9',
         label: 'Food',
@@ -188,7 +183,7 @@ describe('returnLines', () => {
   })
 
   test('S3 the two printed lines are not numbered', () => {
-    const all = lines(danaExampleSession)
+    const all = lines(prdDanaSession)
     expect(all).toHaveLength(14)
     expect(all.slice(12)).toEqual([
       { number: '', label: 'Source versions', value: 'None used on this sheet' },
@@ -245,7 +240,7 @@ describe('returnLines', () => {
 
 describe('checkLine', () => {
   test('S4 Dana', () => {
-    expect(checkLine(danaExampleSession)).toBe(CHECK_DANA)
+    expect(checkLine(prdDanaSession)).toBe(CHECK_DANA)
   })
 
   test('S5 Renee', () => {
@@ -283,7 +278,7 @@ describe('checkLine', () => {
 })
 
 describe('weekSheet', () => {
-  const dana = build(danaExampleSession)
+  const dana = build(prdDanaSession)
 
   test('S11 the model and its plain text', () => {
     expect(dana.kind).toBe('weekSheet')
@@ -308,7 +303,7 @@ describe('weekSheet', () => {
     ])
     expect(text[4]).toBe('1. Plan start, Day 1: Tue Dec 1, 2026')
     expect(text).toContain('4. Cash: $140')
-    expect(text).toContain('12. Family contribution: ' + (lines(danaExampleSession)[11]?.value ?? ''))
+    expect(text).toContain('12. Family contribution: ' + (lines(prdDanaSession)[11]?.value ?? ''))
     expect(text.slice(-3)).toEqual([
       'Source versions: None used on this sheet',
       `Check: ${CHECK_DANA}`,
@@ -465,13 +460,13 @@ describe('weekSheet', () => {
   })
 
   test('S19 only the chosen sections print', () => {
-    const model = build(danaExampleSession, { sections: ['balances', 'handwriting'], applicationFacts: [] })
+    const model = build(prdDanaSession, { sections: ['balances', 'handwriting'], applicationFacts: [] })
     expect(model.sections.map((part) => part.id)).toEqual(['plan', 'balances', 'handwriting'])
     expect(toPlainText(model)).toBe('My week sheet\nPlan: Day 1, Tue Dec 1, 2026 to Day 14, Mon Dec 14, 2026 (14 days)')
   })
 
   test('S20 the application summary prints the chosen facts only', () => {
-    const model = build(danaExampleSession, { sections: ['applicationSummary'], applicationFacts: ['cash', 'card'] })
+    const model = build(prdDanaSession, { sections: ['applicationSummary'], applicationFacts: ['cash', 'card'] })
     const summary = section(model, 'applicationSummary')
     expect(summary.heading).toBe('Facts for an official application')
     expect(summary.blocks[0]).toEqual({ kind: 'paragraph', text: 'Money on hand, not income' })
@@ -483,7 +478,7 @@ describe('weekSheet', () => {
       kind: 'paragraph',
       text: 'I counted these amounts myself. The agency decides what it needs.',
     })
-    const none = build(danaExampleSession, { sections: ['applicationSummary'], applicationFacts: [] })
+    const none = build(prdDanaSession, { sections: ['applicationSummary'], applicationFacts: [] })
     expect(section(none, 'applicationSummary').blocks).toHaveLength(2)
   })
 
@@ -506,17 +501,15 @@ describe('weekSheet', () => {
     ])
   })
   test('S24 the copy text of a fictional example starts with FICTIONAL on its own line', () => {
-    const copied = toCopyText(build(danaExampleSession, { sections: ['returnBlock'], applicationFacts: [] })).split(
-      '\n',
-    )
+    const copied = toCopyText(build(prdDanaSession, { sections: ['returnBlock'], applicationFacts: [] })).split('\n')
     expect(copied.slice(0, 3)).toEqual(['FICTIONAL', 'My week sheet', PLAN_LINE])
     const renee = toCopyText(build(reneeExampleSession, { sections: ['returnBlock'], applicationFacts: [] }))
     expect(renee.split('\n')[0]).toBe('FICTIONAL')
-    expect(toPlainText(build(danaExampleSession)).split('\n')[0]).toBe('My week sheet')
+    expect(toPlainText(build(prdDanaSession)).split('\n')[0]).toBe('My week sheet')
   })
 
   test('S25 the copy text of a typed session is the plain text and starts with My week sheet', () => {
-    const typed = { ...danaExampleSession, fictional: null }
+    const typed = { ...prdDanaSession, fictional: null }
     const model = build(typed, { sections: ['returnBlock'], applicationFacts: [] })
     expect(toCopyText(model)).toBe(toPlainText(model))
     expect(toCopyText(model).split('\n').slice(0, 2)).toEqual(['My week sheet', PLAN_LINE])
@@ -577,9 +570,9 @@ const h18 = run(
   },
   food10,
 )
-const bus = danaExampleSession.costs.find((entry) => entry.label === 'Bus')
+const bus = prdDanaSession.costs.find((entry) => entry.label === 'Bus')
 if (bus === undefined) throw new Error('no Bus in the Dana example')
-const h23 = run(danaExampleSession, { type: 'editCost', id: bus.id, cost: { ...bus, amount: { kind: 'unknown' } } })
+const h23 = run(prdDanaSession, { type: 'editCost', id: bus.id, cost: { ...bus, amount: { kind: 'unknown' } } })
 const m22 = planned({ time: null, cash: { kind: 'unknown' }, card: { amount: noCard, access: 'unknown' } })
 const howRow = (model: SheetModel) =>
   pairs(fieldRows(model, 'firstGap')).find(([label]) => label === 'How long it lasts')
@@ -672,7 +665,7 @@ describe('weekSheet, how long my money lasts', () => {
 
   test('S34 screen and paper agree: the sheet row is the words (the picture half is in money-picture.test.ts M24)', () => {
     const sessions = [
-      danaExampleSession,
+      prdDanaSession,
       reneeExampleSession,
       m19,
       m20,
@@ -703,15 +696,15 @@ describe('weekSheet, how long my money lasts', () => {
   })
 
   test('S35 the Check line, the return lines and the copy text do not carry the result', () => {
-    expect(checkLine(danaExampleSession)).toBe(CHECK_DANA)
+    expect(checkLine(prdDanaSession)).toBe(CHECK_DANA)
     expect(checkLine(reneeExampleSession)).toBe(
       `End of plan, Day 14, Mon Dec 14: ${MINUS}$30 short. First short day: Day 12, Sat Dec 12, ${MINUS}$10 short.`,
     )
     expect(checkLine(m19)).toBe('End of plan, Day 14, Mon Dec 14: $160. First short day: none inside this plan.')
-    for (const session of [danaExampleSession, reneeExampleSession, m19]) {
+    for (const session of [prdDanaSession, reneeExampleSession, m19]) {
       for (const line of lines(session)) expect(line.label + line.value).not.toContain('How long')
     }
-    expect(lines(danaExampleSession)).toHaveLength(14)
+    expect(lines(prdDanaSession)).toHaveLength(14)
     const copy = toCopyText(build(m19, { sections: ['returnBlock'], applicationFacts: [] }))
     expect(copy.split('\n').filter((line) => line.includes('How long'))).toEqual([])
   })
@@ -786,7 +779,7 @@ describe('weekSheet, the opening note and no cost listed', () => {
 
 describe('weekSheet, the calendar of ticket 42', () => {
   test('CS1 Dana: the headings in order, and the calendar at the end of the costs section', () => {
-    const model = build(danaExampleSession)
+    const model = build(prdDanaSession)
     expect(model.sections.map((part) => part.heading)).toEqual([
       'My week sheet',
       'Assets',
@@ -814,15 +807,15 @@ describe('weekSheet, the calendar of ticket 42', () => {
   })
 
   test("CS3 Dana: the return lines and the Check line are today's", () => {
-    expect(checkLine(danaExampleSession)).toBe(CHECK_DANA)
-    const text = lines(danaExampleSession)
+    expect(checkLine(prdDanaSession)).toBe(CHECK_DANA)
+    const text = lines(prdDanaSession)
     expect(text).toHaveLength(14)
     expect(text.map((line) => line.number).slice(0, 8)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
     expect(text[13]).toEqual({ number: '', label: 'Check', value: CHECK_DANA })
   })
 
   test('CS4 Dana: the plain text is the return block alone, as before', () => {
-    const text = toPlainText(build(danaExampleSession))
+    const text = toPlainText(build(prdDanaSession))
     expect(text.split('\n')).toHaveLength(4 + 12 + 3)
     expect(text).not.toContain('Money left at the end of each day')
     expect(text).not.toContain('Actual')
@@ -840,177 +833,18 @@ const WITH: WeekSheetOptions = {
   sections: ['balances', 'costs', 'firstGap', 'requests', 'returnBlock', 'handwriting'],
   applicationFacts: [],
 }
-const E1_ORIGINAL = `End of plan, Day 14, Mon Dec 14: ${MINUS}$37 short. First short day: Day 11, Fri Dec 11, ${MINUS}$7 short.`
-const E1_PROPOSED = 'End of plan, Day 14, Mon Dec 14: $0. First short day: none inside this plan.'
-const PROPOSED_37 = '$23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026'
 const textOf = (row: FieldRow): string =>
   row.cell.kind === 'text' ? row.cell.text : row.cell.kind === 'tag' ? `[${row.cell.word}]` : `<${row.cell.kind}>`
 const rowsOf = (block: Block | undefined): [string, string][] => {
   if (block === undefined || block.kind !== 'fields') throw new Error('not fields')
   return block.rows.map((row) => [row.label, textOf(row)])
 }
-const paragraphs = (sec: SheetSection): string[] =>
-  sec.blocks.flatMap((block) => (block.kind === 'paragraph' ? [block.text] : []))
 
-describe('weekSheet, requests (ticket 17)', () => {
-  test('W1 the asked $37 request', () => {
-    const model = only(danaAsked37Session)
-    expect(model.sections.map((sec) => sec.id)).toEqual(['plan', 'requests'])
-    const requests = section(model, 'requests')
-    expect(requests.heading).toBe('Requests')
-    expect(requests.boxed).toBe(false)
-    expect(requests.copyByHand).toBe(false)
-    const block = requests.blocks[0]
-    expect(block !== undefined && block.kind === 'fields' && block.heading).toBe('Family contribution')
-    expect(rowsOf(block)).toEqual([
-      ['Original', '$60 on Day 5, Sat Dec 5'],
-      ['Proposed', PROPOSED_37],
-      ['In effect', '$60 on Day 5, Sat Dec 5 (not paid)'],
-      ['Status', '[WAITING FOR AN ANSWER]'],
-      ['If nothing changes', E1_ORIGINAL],
-      ['If this is agreed in full', E1_PROPOSED],
-    ])
-    expect(paragraphs(requests)).toEqual([timingRequestWords.zeroIfAgreed, timingRequestWords.weekClosing])
-    expect(timingRequestWords.weekClosing).toBe(
-      'A request changes nothing until someone agrees. Money moved to a later day is still owed.',
-    )
-  })
-
-  test('W2 the drafted $20 request', () => {
-    const requests = section(only(danaDrafted20Session), 'requests')
-    expect(rowsOf(requests.blocks[0])).toEqual([
-      ['Original', '$60 on Day 5, Sat Dec 5'],
-      ['Proposed', '$40 on Day 5, Sat Dec 5; $20 on Tue Dec 15, 2026'],
-      ['In effect', '$60 on Day 5, Sat Dec 5 (not paid)'],
-      ['Status', '[DRAFTED]'],
-      ['If nothing changes', E1_ORIGINAL],
-      [
-        'If this is agreed in full',
-        `End of plan, Day 14, Mon Dec 14: ${MINUS}$17 short. First short day: Day 13, Sun Dec 13, ${MINUS}$7 short.`,
-      ],
-    ])
-    expect(paragraphs(requests)).toEqual([timingRequestWords.weekClosing])
-  })
-
-  test('W3 a refusal and no answer keep the original terms', () => {
-    for (const [session, tag] of [
-      [danaRefused37Session, '[REFUSED]'],
-      [danaNoAnswer37Session, '[NO ANSWER]'],
-    ] as const) {
-      const requests = section(only(session), 'requests')
-      expect(rowsOf(requests.blocks[0])).toEqual([
-        ['Original', '$60 on Day 5, Sat Dec 5'],
-        ['Proposed', PROPOSED_37],
-        ['In effect', '$60 on Day 5, Sat Dec 5 (not paid)'],
-        ['Status', tag],
-      ])
-      expect(paragraphs(requests)).toEqual([timingRequestWords.weekKept, timingRequestWords.weekClosing])
-      expect(timingRequestWords.weekKept).toBe('The original terms stay in effect.')
-    }
-  })
-
-  test('W4 agreed in full', () => {
-    const requests = section(only(danaAgreed37Session), 'requests')
-    expect(rowsOf(requests.blocks[0])).toEqual([
-      ['Original', '$60 on Day 5, Sat Dec 5'],
-      ['Proposed', PROPOSED_37],
-      ['In effect', '$23 on Day 5, Sat Dec 5 (not paid); $37 on Tue Dec 15, 2026 (not paid)'],
-      ['Status', '[AGREED IN FULL]'],
-    ])
-    expect(paragraphs(requests)).toEqual([timingRequestWords.zeroInEffect, timingRequestWords.weekClosing])
-  })
-
-  test('W5 agreed in part', () => {
-    const requests = section(only(danaPartAgreed20Session), 'requests')
-    expect(rowsOf(requests.blocks[0])).toEqual([
-      ['Original', '$60 on Day 5, Sat Dec 5'],
-      ['Proposed', PROPOSED_37],
-      ['Agreed', '$40 on Day 5, Sat Dec 5; $20 on Tue Dec 15, 2026'],
-      ['In effect', '$40 on Day 5, Sat Dec 5 (not paid); $20 on Tue Dec 15, 2026 (not paid)'],
-      ['Status', '[AGREED TO SOMETHING DIFFERENT]'],
-    ])
-    expect(paragraphs(requests)).toEqual([timingRequestWords.weekClosing])
-  })
-
-  test('W6 the sections come in the fixed order', () => {
-    expect(build(danaAsked37Session, WITH).sections.map((sec) => sec.id)).toEqual([
-      'plan',
-      'balances',
-      'costs',
-      'firstGap',
-      'requests',
-      'returnBlock',
-      'handwriting',
-    ])
-    const more: WeekSheetOptions = {
-      sections: [...WITH.sections, 'applicationSummary'],
-      applicationFacts: ['cash'],
-    }
-    expect(build(danaAsked37Session, more).sections.map((sec) => sec.id)).toEqual([
-      'plan',
-      'balances',
-      'costs',
-      'firstGap',
-      'requests',
-      'applicationSummary',
-      'returnBlock',
-      'handwriting',
-    ])
-  })
-
+describe('weekSheet, requests (card bill only)', () => {
   test('W7 no request leaves the sheet as it was', () => {
-    const withBox = build(danaExampleSession, WITH)
-    expect(withBox).toEqual(build(danaExampleSession, FIVE))
+    const withBox = build(prdDanaSession, WITH)
+    expect(withBox).toEqual(build(prdDanaSession, FIVE))
     expect(withBox.sections.some((sec) => sec.id === 'requests')).toBe(false)
-  })
-
-  test('W8 the return line of a request', () => {
-    const found = lines(danaAsked37Session)
-    const base = lines(danaExampleSession)
-    expect(found.slice(0, 12)).toEqual(base.slice(0, 12))
-    expect(found[12]).toEqual({
-      number: '13',
-      label: 'Request for line 12, Family contribution',
-      value:
-        'Status: [WAITING FOR AN ANSWER]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)',
-    })
-    expect(found[13]?.label).toBe('Source versions')
-    expect(found[14]?.label).toBe('Check')
-  })
-
-  test('W9 the request line follows the cost lines after a return', () => {
-    const later = run(
-      danaAgreed37Session,
-      {
-        type: 'replaceSnapshot',
-        asOf: '2026-12-07',
-        snapshot: { time: null, cash: known(3200), card: { amount: known(3800), access: 'available' } },
-      },
-      { type: 'markPaid', costId: 'c1', on: '2026-12-07' },
-      { type: 'markPaid', costId: 'c2', on: '2026-12-07' },
-      { type: 'markPaid', costId: 'c3', on: START },
-      { type: 'markPaid', costId: 'c4', on: '2026-12-05' },
-    )
-    const found = lines(later)
-    expect(found.slice(8, 11).map((line) => `${line.number} ${line.label}`)).toEqual([
-      '9 Food',
-      '10 Bus',
-      '11 Family contribution',
-    ])
-    expect(found[11]).toEqual({
-      number: '12',
-      label: 'Request for line 11, Family contribution',
-      value:
-        'Status: [AGREED IN FULL]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $23 on Day 5, Sat Dec 5 (paid); $37 on Tue Dec 15, 2026 (not paid)',
-    })
-  })
-
-  test('W10 the copy-by-hand text carries the request line before the source versions', () => {
-    const text = toPlainText(build(danaAsked37Session, WITH))
-    const line =
-      '13. Request for line 12, Family contribution: Status: [WAITING FOR AN ANSWER]; Proposed: $23 on Day 5, Sat Dec 5; $37 on Tue Dec 15, 2026; In effect: $60 on Day 5, Sat Dec 5 (not paid)'
-    expect(text).toContain(line)
-    expect(text.indexOf(line)).toBeLessThan(text.indexOf('Source versions'))
   })
 
   test('W11 the check line and figures of an agreed request', () => {
@@ -1030,15 +864,13 @@ describe('weekSheet, requests (ticket 17)', () => {
     expect(rowsOf(owed)).toEqual([['Family contribution', '$37 on Tue Dec 15, 2026']])
   })
 
-  test('W13 hasRequest for Dana with and without a timing request', () => {
-    expect(hasRequest(danaExampleSession)).toBe(false)
-    expect(hasRequest(danaAsked37Session)).toBe(true)
+  test('W13 hasRequest is false without a card bill request', () => {
+    expect(hasRequest(prdDanaSession)).toBe(false)
+    expect(hasRequest(prdDanaSession)).toBe(false)
   })
 
-  // Rows W13 (third value) and W14 name ticket 18's fixture of Renee with a card bill request, which is not built.
-  // These two check the same reading on Dana with a hand-written card bill request, so they are not those rows.
   const withCardBill: Session = {
-    ...danaExampleSession,
+    ...prdDanaSession,
     hardshipRequest: {
       costId: 'c4',
       proposed: { kind: 'known', cents: 1500 },
@@ -1053,11 +885,10 @@ describe('weekSheet, requests (ticket 17)', () => {
     expect(hasRequest(withCardBill)).toBe(true)
   })
 
-  test('W14b a card bill request alone gives no timing block and no closing line', () => {
+  test('W14b a card bill request renders hardship summary blocks', () => {
     const requests = section(only(withCardBill), 'requests')
     expect(only(withCardBill).sections.map((sec) => sec.id)).toEqual(['plan', 'requests'])
     expect(requests.blocks).toEqual(hardshipSummaryBlocks(withCardBill))
-    expect(JSON.stringify(requests.blocks)).not.toContain(timingRequestWords.weekClosing)
   })
 })
 
@@ -1101,10 +932,10 @@ describe('bank accounts on the week sheet (ticket 46)', () => {
   })
 
   test('KM2 a session with no bank account prints no bank row', () => {
-    const labels = pairs(fieldRows(build(danaExampleSession), 'balances')).map(([label]) => label)
+    const labels = pairs(fieldRows(build(prdDanaSession), 'balances')).map(([label]) => label)
     expect(labels).not.toContain('Checking')
     expect(labels).not.toContain('Savings')
-    expect(returnLines(danaExampleSession)?.map((line) => line.number)).toEqual([
+    expect(returnLines(prdDanaSession)?.map((line) => line.number)).toEqual([
       '1',
       '2',
       '3',
@@ -1287,7 +1118,7 @@ describe('ticket 54: each income on paper', () => {
       .map((cell) => cell.date)
     expect(tagged).toEqual(['6', '13'])
     // Dana's and Renee's sheets are pinned word for word by the unedited rows above; each keeps its one line 8.
-    expect(eights(danaExampleSession)).toEqual([['Expected pay', PAY_W1]])
+    expect(eights(prdDanaSession)).toEqual([['Expected pay', PAY_W1]])
     expect(eights(reneeExampleSession)).toEqual([['Expected pay', 'None']])
   })
 })
@@ -1446,7 +1277,7 @@ describe('ticket 64: the week sheet with counted pay', () => {
     const firstGapText = section(noCosts, 'firstGap').blocks.flatMap((b) => (b.kind === 'paragraph' ? [b.text] : []))
     expect(firstGapText).toContain(`These figures count the pay I expect, from Thu Dec 10. ${removal}`)
 
-    const danaWithPay = run(danaAsked37Session, {
+    const reneeWithPay = run(reneeConfirmedSession, {
       type: 'setIncome',
       income: {
         amount: known(10000),
@@ -1456,7 +1287,7 @@ describe('ticket 64: the week sheet with counted pay', () => {
         confirmed: 'no',
       },
     })
-    const requestsOnly = build(danaWithPay, { sections: ['requests'], applicationFacts: [] })
+    const requestsOnly = build(reneeWithPay, { sections: ['requests'], applicationFacts: [] })
     const reqText = section(requestsOnly, 'requests').blocks.flatMap((b) => (b.kind === 'paragraph' ? [b.text] : []))
     expect(reqText).toContain(`These figures count the pay I expect, from Thu Dec 10. ${removal}`)
 
@@ -1492,17 +1323,16 @@ describe('ticket 19: week sheet hardship request blocks and return line (Q19 to 
     expect(req?.blocks).toEqual(hardshipSummaryBlocks(reneeConfirmedSession))
   })
 
-  test('Q19b weekSheet with only a card bill request omits timing blocks and weekClosing', () => {
+  test('Q19b weekSheet with only a card bill request renders hardship summary blocks', () => {
     const model = weekSheet(reneeConfirmedSession, { sections: ['requests'], applicationFacts: [] }, FOOTER)
     if (model === null) throw new Error('expected sheet')
     const req = model.sections.find((s) => s.id === 'requests')
     expect(req?.blocks).toEqual(hardshipSummaryBlocks(reneeConfirmedSession))
-    expect(JSON.stringify(req?.blocks)).not.toContain(timingRequestWords.weekClosing)
   })
 
   test('Q20 weekSheet of Dana with requests ticked omits requests and equals sheet without it', () => {
-    const withOpt = weekSheet(danaExampleSession, WITH_REQUESTS, FOOTER)
-    const withoutOpt = weekSheet(danaExampleSession, FIVE, FOOTER)
+    const withOpt = weekSheet(prdDanaSession, WITH_REQUESTS, FOOTER)
+    const withoutOpt = weekSheet(prdDanaSession, FIVE, FOOTER)
     expect(withOpt).toEqual(withoutOpt)
     expect(withOpt?.sections.map((s) => s.id)).not.toContain('requests')
   })
@@ -1570,7 +1400,7 @@ describe('ticket 19: week sheet hardship request blocks and return line (Q19 to 
     const plain = toPlainText(withVer)
     expect(plain).toContain('Source versions: hardship-request, version 1')
 
-    const dana = weekSheet(danaExampleSession, FIVE, FOOTER)
+    const dana = weekSheet(prdDanaSession, FIVE, FOOTER)
     if (dana === null) throw new Error('expected sheet')
     expect(toPlainText(dana)).toContain(`Source versions: ${noVersionsText}`)
   })
@@ -1618,15 +1448,15 @@ describe('weekSheet, guide sections (K1 to K6 of ticket 20)', () => {
   const guideInput = { content: guideView, question: guideView.defaultQuestion }
 
   test('K1 FIVE with guide supplied adds no guide section', () => {
-    const without = weekSheet(danaExampleSession, FIVE, FOOTER)
-    const withGuide = weekSheet(danaExampleSession, { ...FIVE, guide: guideInput }, FOOTER)
+    const without = weekSheet(prdDanaSession, FIVE, FOOTER)
+    const withGuide = weekSheet(prdDanaSession, { ...FIVE, guide: guideInput }, FOOTER)
     expect(withGuide).toEqual(without)
   })
 
   test('K2 both guide ids sit between firstGap and returnBlock and footer lists card-guide version 1', () => {
-    const base = weekSheet(danaExampleSession, FIVE, FOOTER)
+    const base = weekSheet(prdDanaSession, FIVE, FOOTER)
     const model = weekSheet(
-      danaExampleSession,
+      prdDanaSession,
       { ...FIVE, sections: [...FIVE.sections, 'balanceReturnQuestions', 'bankingQuestions'], guide: guideInput },
       { ...FOOTER, versions: [{ id: 'card-guide', version: 1 }] },
     )
@@ -1651,14 +1481,14 @@ describe('weekSheet, guide sections (K1 to K6 of ticket 20)', () => {
     })
     expect(toPlainText(base)).toContain(`Source versions: ${noVersionsText}`)
     expect(toPlainText(model)).toContain('Source versions: card-guide, version 1')
-    expect(checkLine(danaExampleSession)).not.toBeNull()
-    expect(toPlainText(model)).toContain(`Check: ${checkLine(danaExampleSession) ?? ''}`)
+    expect(checkLine(prdDanaSession)).not.toBeNull()
+    expect(toPlainText(model)).toContain(`Check: ${checkLine(prdDanaSession) ?? ''}`)
   })
 
   test('K3 guide ids without guide option omit both sections and do not throw', () => {
-    const base = weekSheet(danaExampleSession, FIVE, FOOTER)
+    const base = weekSheet(prdDanaSession, FIVE, FOOTER)
     const model = weekSheet(
-      danaExampleSession,
+      prdDanaSession,
       { ...FIVE, sections: [...FIVE.sections, 'balanceReturnQuestions', 'bankingQuestions'] },
       FOOTER,
     )
@@ -1667,7 +1497,7 @@ describe('weekSheet, guide sections (K1 to K6 of ticket 20)', () => {
 
   test('K4 applicationSummary comes before balanceReturnQuestions, bankingQuestions and returnBlock', () => {
     const model = weekSheet(
-      danaExampleSession,
+      prdDanaSession,
       {
         sections: ['returnBlock', 'bankingQuestions', 'applicationSummary', 'balanceReturnQuestions'],
         applicationFacts: ['cash'],
@@ -1719,7 +1549,7 @@ describe('weekSheet, guide sections (K1 to K6 of ticket 20)', () => {
     const withdrawn = cardGuide('2026-12-02', withdrawnRegister)
     if (withdrawn === null) throw new Error('expected withdrawn guide')
     const model = weekSheet(
-      danaExampleSession,
+      prdDanaSession,
       {
         sections: ['balanceReturnQuestions', 'bankingQuestions'],
         applicationFacts: [],

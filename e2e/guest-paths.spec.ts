@@ -87,7 +87,7 @@ async function openFood(page: Page, place: string): Promise<number> {
 async function loadDana(page: Page): Promise<void> {
   await press(page, 'Try a fictional example')
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 

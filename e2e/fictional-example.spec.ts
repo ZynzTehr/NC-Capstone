@@ -9,7 +9,7 @@ test.use({ viewport: { width: 360, height: 740 } })
 const ORIGIN = 'http://127.0.0.1:4173/'
 const AFTER_PRINT =
   'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
-const NOT_INCLUDED = 'does not include: Food, not assigned to cash or card; Contact, not assigned to cash or card'
+const NOT_INCLUDED = 'does not include: Food, not assigned to cash or card; Prepaid phone, not assigned to cash or card'
 const DANA_END = 'Money left at the end of Day 14, Mon Dec 14'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -37,7 +37,7 @@ async function openChooser(page: Page): Promise<void> {
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
 }
 
-async function load(page: Page, who: 'Dana' | 'Renee'): Promise<void> {
+async function load(page: Page, who: 'Dana' | 'John' | 'Renee'): Promise<void> {
   await openChooser(page)
   await page.getByRole('button', { name: `Load ${who}'s example` }).click()
   await expect(heading(page, 'Will my money last?')).toBeFocused()
@@ -45,10 +45,10 @@ async function load(page: Page, who: 'Dana' | 'Renee'): Promise<void> {
 
 async function openDana(page: Page): Promise<void> {
   await openStart(page)
-  await load(page, 'Dana')
+  await load(page, 'John')
 }
 
-test('F1 Start offers the example and the chooser shows eight load buttons', async ({ page, a11y }) => {
+test('F1 Start offers the example and the chooser shows nine load buttons', async ({ page, a11y }) => {
   a11y.notApplicable('F1 repeats the chooser, which F16 checks')
   await openStart(page)
   await expect(page.getByRole('button', { name: 'Try a fictional example' })).toBeVisible()
@@ -57,21 +57,27 @@ test('F1 Start offers the example and the chooser shows eight load buttons', asy
   await expect(foot(page).getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
   await openChooser(page)
   await expect(page.getByRole('button', { name: "Load Dana's example" })).toBeVisible()
+  await expect(page.getByRole('button', { name: "Load John's example" })).toBeVisible()
   await expect(page.getByRole('button', { name: "Load Renee's example" })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Load .+'s example$/ })).toHaveCount(8)
+  await expect(page.getByRole('button', { name: /^Load .+'s example$/ })).toHaveCount(9)
   await expect(
     page.getByText(
-      'Dana has $140 cash and $38 on a release card. Food, bus, a contact cost and a family contribution have to last 14 days.',
+      'Dana has $0 cash and $4,000 on a release card. A deposit, monthly rent, an $8.99 monthly card fee, a prepaid phone, state ID, work clothes, food and transit have to last 45 days.',
+    ),
+  ).toBeVisible()
+  await expect(
+    page.getByText(
+      'John has $140 cash and $38 on a release card. Food, bus, a prepaid phone and a family contribution have to last 14 days.',
     ),
   ).toBeVisible()
   await expect(strip(page)).toHaveCount(0)
   await expect(foot(page).getByRole('button', { name: 'Clear my work' })).toHaveCount(0)
 })
 
-test("F2 Dana's example shows the money picture", async ({ page, a11y }) => {
+test("F2 John's 14-day example shows the money picture", async ({ page, a11y }) => {
   a11y.notApplicable('F2 repeats the picture, which F16 checks')
   await openDana(page)
-  await expect(strip(page)).toHaveText('FICTIONAL: DANA')
+  await expect(strip(page)).toHaveText('FICTIONAL: JOHN')
   await expect(page).toHaveTitle(`Will my money last? - ${name}`)
   const counted = section(page, 'Assets')
   await expect(counted).toContainText('Counted on Day 1, Tue Dec 1')
@@ -97,7 +103,7 @@ test('F3 the payment methods left open are named and no pocket runs short', asyn
   const unresolved = section(page, 'Payment method unresolved')
   await expect(unresolved.getByRole('listitem')).toHaveText([
     'Food: not assigned to cash or card.',
-    'Contact: not assigned to cash or card.',
+    'Prepaid phone: not assigned to cash or card.',
   ])
   await expect(unresolved).toContainText(
     'These costs are counted in the figures above. No pocket is shown to pay them yet.',
@@ -114,7 +120,7 @@ test('F3 the payment methods left open are named and no pocket runs short', asyn
   const whole = [
     'Food: $6 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash or card. Paid from: Not decided.',
     'Bus: $4 each day, Day 1, Tue Dec 1 to Day 14, Mon Dec 14 (through plan end). Can be paid by: Cash only.',
-    'Contact: $15 on Day 1, Tue Dec 1. Can be paid by: Cash or card. Paid from: Not decided.',
+    'Prepaid phone: $15 on Day 1, Tue Dec 1. Can be paid by: Cash or card. Paid from: Not decided.',
     'Family contribution: $60 on Day 5, Sat Dec 5. Can be paid by: Cash only.',
   ]
   const short = ['$6 each day', '$4 each day', '$15 on Tue Dec 1', '$60 on Sat Dec 5']
@@ -401,7 +407,7 @@ test('F16 the chooser, both pictures and both clear screens pass the accessibili
   await openStart(page)
   await openChooser(page)
   await a11y.check('examples/empty')
-  await page.getByRole('button', { name: "Load Dana's example" }).click()
+  await page.getByRole('button', { name: "Load John's example" }).click()
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   await a11y.check('picture/unresolved')
   await foot(page).getByRole('button', { name: 'Clear my work' }).click()

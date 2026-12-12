@@ -2,9 +2,10 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
-  danaAsked37Session,
   danaExampleSession,
   emptySession,
+  johnExampleSession,
+  reneeConfirmedSession,
   type ActionRecord,
   type Session,
 } from '../../../packages/domain'
@@ -36,7 +37,7 @@ describe('the boxes of My week sheet', () => {
   })
 
   test('SO2 a request adds the box after First gap and before the return values', () => {
-    const list = sectionOptionsFor(danaAsked37Session)
+    const list = sectionOptionsFor(reneeConfirmedSession)
     expect(list.map((entry) => entry.value)).toEqual([
       'balances',
       'costs',
@@ -62,7 +63,7 @@ describe('the boxes of My week sheet', () => {
       'handwriting',
     ])
     // Ticket 60: a session with a request starts with the code unticked, so its sheet keeps the owner's page cap.
-    expect(startSectionsFor(danaAsked37Session)).toEqual([
+    expect(startSectionsFor(reneeConfirmedSession)).toEqual([
       'balances',
       'costs',
       'firstGap',
@@ -180,7 +181,7 @@ describe('the notice of a long calendar', () => {
     expect(planWeeksNotice(planOf('2026-12-01', 14))).toBeNull()
     expect(planWeeksNotice(planOf('2026-12-01', 21))).toBeNull()
     expect(planWeeksNotice(planOf('2026-12-20', 30))).toBeNull()
-    expect(planWeeksNotice(danaExampleSession)).toBeNull()
+    expect(planWeeksNotice(johnExampleSession)).toBeNull()
   })
 
   test('EM5 180 days says the number of weeks', () => {

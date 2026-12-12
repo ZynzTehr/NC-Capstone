@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
   compactOf,
-  danaExampleSession,
+  prdDanaSession,
   emptySession,
   encodeResume,
   reneeExampleSession,
@@ -25,11 +25,11 @@ const run = (session: Session, ...commands: Command[]): Session => {
 
 describe('the code card', () => {
   test("RS2: the card's words are the code of the return values, line for line", () => {
-    const values = toReturnValues(danaExampleSession)
+    const values = toReturnValues(prdDanaSession)
     if (values === null) throw new Error('no values')
     const code = encodeResume(values, 'dana')
     if (!code.ok) throw new Error('no code')
-    const card = codeCard(danaExampleSession)
+    const card = codeCard(prdDanaSession)
     expect(card).toEqual({
       kind: 'words',
       lines: code.lines,
@@ -63,8 +63,8 @@ describe('the code card', () => {
   })
 
   test("RS7: the example is marked Fictional; a person's own numbers are not", () => {
-    expect(codeCard(danaExampleSession)).toMatchObject({ fictional: true })
+    expect(codeCard(prdDanaSession)).toMatchObject({ fictional: true })
     expect(codeCard(reneeExampleSession)).toMatchObject({ fictional: true })
-    expect(codeCard({ ...danaExampleSession, fictional: null })).toMatchObject({ kind: 'words', fictional: false })
+    expect(codeCard({ ...prdDanaSession, fictional: null })).toMatchObject({ kind: 'words', fictional: false })
   })
 })

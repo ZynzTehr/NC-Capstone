@@ -7,7 +7,6 @@ export type SheetKind =
   | 'assistanceWorksheet'
   | 'routeCard'
   | 'foodNowChecklist'
-  | 'timingRequest'
   | 'hardshipRequest'
   | 'cardGuide'
   | 'creditRoute'

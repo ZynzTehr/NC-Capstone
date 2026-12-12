@@ -243,11 +243,11 @@ test('R8 the after-print line is plain when the sheet has no boxed lines', async
 test('R9 an edited example no longer shows the example note', async ({ page, a11y }) => {
   a11y.notApplicable('F2 checks the example picture')
   await loadDana(page)
-  await expect(page.getByText(/a made-up \$100 cash withdrawal/)).toBeVisible()
+  await expect(page.getByText(/Made-up \$4,000 release card balance/)).toBeVisible()
   await press(page, 'Change my money and costs')
   await amountIn(page, 'Cash').fill('41')
   await review(page)
-  await expect(page.getByText(/a made-up \$100 cash withdrawal/)).toHaveCount(0)
+  await expect(page.getByText(/Made-up \$4,000 release card balance/)).toHaveCount(0)
   await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: DANA')
   await expect(page.getByRole('banner')).not.toContainText('FICTIONAL')
 })

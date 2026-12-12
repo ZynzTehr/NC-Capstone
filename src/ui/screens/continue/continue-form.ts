@@ -18,7 +18,6 @@ import {
   type ExampleId,
   type HardshipQuestionId,
   type HardshipStatus,
-  type Installment,
   type IncomeExpectation,
   type LocalDate,
   type PastAnswer,
@@ -29,12 +28,9 @@ import {
   type ReturnCost,
   type ReturnError,
   type ReturnHardship,
-  type ReturnInstallment,
   type ReturnReplay,
-  type ReturnTimingRequest,
   type ReturnValues,
   type Session,
-  type TimingStatus,
 } from '../../../packages/domain'
 import { amountOfDraft, type DayDraft, type MoneyDraft } from '../../parts/field-values'
 import {
@@ -58,23 +54,6 @@ import { continueWords } from './continue-words'
 
 export type WithdrawalRow = { key: string; on: DayDraft; cashReceived: MoneyDraft; fee: MoneyDraft }
 export type StillOwedRow = { key: string; costKey: string | null; due: DayDraft; on: DayDraft }
-export type Shape = 'split' | 'move' | null
-export type TimingBlock = {
-  key: string
-  costKey: string | null
-  status: TimingStatus | null
-  shape: Shape
-  /** Read when shape is 'split': the part paid on the original day. */
-  first: MoneyDraft
-  /** The later day. */
-  later: DayDraft
-  /** Read when status is 'agreedInPart'. */
-  agreedShape: Shape
-  agreedFirst: MoneyDraft
-  agreedLater: DayDraft
-  /** The paid mark of the first and of the second installment in effect. */
-  paid: [boolean, boolean]
-}
 export type ExtraRow = { key: string; amount: MoneyDraft; on: DayDraft }
 export type HardshipBlock = {
   costKey: string | null
@@ -105,7 +84,6 @@ export type ContinueDraft = {
   incomes: IncomeDraft[]
   costs: CostDraft[]
   stillOwed: StillOwedRow[]
-  timing: TimingBlock[]
   hardship: HardshipBlock | null
   actions: ActionBlock[]
 }
@@ -141,14 +119,13 @@ export function newContinueDraft(): ContinueDraft {
     incomes: [],
     costs: [],
     stillOwed: [],
-    timing: [],
     hardship: null,
     actions: [],
   }
 }
 
 /** `<prefix><n>` with n one more than the highest number among the used keys of the same prefix. */
-export function nextKey(prefix: 'w' | 's' | 't' | 'x' | 'a', used: readonly string[]): string {
+export function nextKey(prefix: 'w' | 's' | 'x' | 'a', used: readonly string[]): string {
   let highest = 0
   const shape = new RegExp(`^${prefix}(\\d+)$`)
   for (const key of used) {
@@ -160,21 +137,6 @@ export function nextKey(prefix: 'w' | 's' | 't' | 'x' | 'a', used: readonly stri
 
 export function planOf(draft: ContinueDraft): PlanWindow | null {
   return isLocalDate(draft.start) ? { start: draft.start, lengthDays: draft.lengthDays } : null
-}
-
-export function newTimingBlock(key: string): TimingBlock {
-  return {
-    key,
-    costKey: null,
-    status: null,
-    shape: null,
-    first: { ...BLANK },
-    later: NO_DAY,
-    agreedShape: null,
-    agreedFirst: { ...BLANK },
-    agreedLater: NO_DAY,
-    paid: [false, false],
-  }
 }
 
 export function newExtraRow(key: string): ExtraRow {
@@ -239,7 +201,6 @@ export function setContinuePlan(draft: ContinueDraft, start: string, lengthDays:
     })),
     costs: draft.costs.map((c) => ({ ...c, on: keep(c.on), first: keep(c.first), last: keep(c.last) })),
     stillOwed: draft.stillOwed.map((s) => ({ ...s, due: keep(s.due), on: keep(s.on) })),
-    timing: draft.timing.map((t) => ({ ...t, later: keep(t.later), agreedLater: keep(t.agreedLater) })),
     hardship:
       draft.hardship === null
         ? null
@@ -267,30 +228,8 @@ function dateOfDay(value: DayDraft): LocalDate | null {
   return value.kind === 'day' || value.kind === 'other' ? value.date : null
 }
 
-/** The day and the whole cents of a cost row that is on one known day with a known amount, or null. */
-function onceTerms(row: CostDraft): { on: LocalDate; cents: number } | null {
-  const built = costInputOf(row)
-  if (!built.ok) return null
-  const { schedule, amount } = built.input
-  if (schedule.kind !== 'once' || schedule.on.kind !== 'known' || amount.kind !== 'known') return null
-  return { on: schedule.on.date, cents: amount.cents }
-}
-
 function choice(draft: ContinueDraft, row: CostDraft): CostChoice {
   return { key: row.key, line: FIRST_COST_LINE + draft.costs.indexOf(row), label: row.label }
-}
-
-export function eligibleTiming(draft: ContinueDraft, forBlock: string | null): CostChoice[] {
-  const taken = new Set(draft.timing.filter((t) => t.key !== forBlock && t.costKey !== null).map((t) => t.costKey))
-  return draft.costs
-    .filter((row) => {
-      if (taken.has(row.key)) return false
-      const built = costInputOf(row)
-      if (!built.ok || built.input.kind !== 'voluntaryHousehold') return false
-      const terms = onceTerms(row)
-      return terms !== null && terms.cents >= 1
-    })
-    .map((row) => choice(draft, row))
 }
 
 export function eligibleHardship(draft: ContinueDraft): CostChoice[] {
@@ -322,29 +261,9 @@ function isOnceDated(row: CostDraft): boolean {
   return built.ok && built.input.schedule.kind === 'once' && built.input.schedule.on.kind === 'known'
 }
 
-function resetTiming(block: TimingBlock): TimingBlock {
-  return {
-    ...block,
-    costKey: null,
-    shape: null,
-    first: { ...BLANK },
-    later: NO_DAY,
-    agreedShape: null,
-    agreedFirst: { ...BLANK },
-    agreedLater: NO_DAY,
-    paid: [false, false],
-  }
-}
-
 function onceDay(row: CostDraft | undefined): LocalDate | null {
   if (row === undefined || row.when !== 'once') return null
   return dateOfDay(row.on)
-}
-
-function amountCents(row: CostDraft | undefined): number | null {
-  if (row === undefined) return null
-  const parsed = amountOfDraft(row.amount)
-  return parsed.ok && parsed.amount.kind === 'known' ? parsed.amount.cents : null
 }
 
 export function changeCostRow(draft: ContinueDraft, next: CostDraft): ContinueDraft {
@@ -352,18 +271,8 @@ export function changeCostRow(draft: ContinueDraft, next: CostDraft): ContinueDr
   const costs = draft.costs.map((c) => (c.key === next.key ? next : c))
   const moved = { ...draft, costs }
   const dayChanged = onceDay(before) !== onceDay(next)
-  const amountChanged = amountCents(before) !== amountCents(next)
   return {
     ...moved,
-    timing: draft.timing.map((block) => {
-      if (block.costKey !== next.key) return block
-      if (!eligibleTiming(moved, block.key).some((c) => c.key === next.key)) return resetTiming(block)
-      return {
-        ...block,
-        ...(dayChanged ? { later: NO_DAY, agreedLater: NO_DAY } : {}),
-        ...(amountChanged ? { first: { ...BLANK }, agreedFirst: { ...BLANK } } : {}),
-      }
-    }),
     hardship:
       draft.hardship === null || draft.hardship.costKey !== next.key
         ? draft.hardship
@@ -385,7 +294,6 @@ export function removeCostRow(draft: ContinueDraft, key: string): ContinueDraft 
   return {
     ...draft,
     costs: draft.costs.filter((c) => c.key !== key),
-    timing: draft.timing.map((block) => (block.costKey === key ? resetTiming(block) : block)),
     hardship:
       draft.hardship !== null && draft.hardship.costKey === key
         ? { ...draft.hardship, costKey: null, paid: false }
@@ -514,72 +422,6 @@ function owedErrors(draft: ContinueDraft, asOf: LocalDate | null, errors: FieldE
   errors.push(...pending)
 }
 
-function termsChecks(
-  base: string,
-  agreed: boolean,
-  shape: Shape,
-  first: MoneyDraft,
-  later: DayDraft,
-  original: { on: LocalDate; cents: number },
-  errors: FieldError[],
-): void {
-  const f = (name: string): string => `${base}:${agreed ? 'agreed' + name[0]?.toUpperCase() + name.slice(1) : name}`
-  if (shape === null) {
-    errors.push({
-      field: f('shape'),
-      message: agreed ? 'Choose how part of it was agreed.' : 'Choose how it was proposed.',
-    })
-  }
-  if (shape === 'split') {
-    const field = f('first')
-    if (isBlank(first)) {
-      errors.push({
-        field,
-        message: agreed
-          ? 'Enter the agreed amount paid on the original day.'
-          : 'Enter the amount paid on the original day.',
-      })
-    } else if (!parseFails(field, first, errors)) {
-      const parsed = amountOfDraft(first)
-      if (parsed.ok && parsed.amount.kind === 'known') {
-        if (parsed.amount.cents < 1) errors.push({ field, message: 'Enter an amount above $0.' })
-        else if (parsed.amount.cents >= original.cents)
-          errors.push({ field, message: 'Enter an amount less than the cost.' })
-      }
-    }
-  }
-  if (shape !== null) {
-    const field = f('later')
-    const before = errors.length
-    dayChecks(field, later, agreed ? 'Choose the agreed later day.' : 'Choose the later day.', errors)
-    if (errors.length === before) {
-      const day = realDay(later)
-      if (day !== null && day <= original.on)
-        errors.push({ field, message: "The later day must be after the cost's day." })
-    }
-  }
-}
-
-function timingErrors(draft: ContinueDraft, errors: FieldError[]): void {
-  for (const block of draft.timing) {
-    const base = `t:${block.key}`
-    const row = draft.costs.find((c) => c.key === block.costKey)
-    const original = row === undefined ? null : onceTerms(row)
-    if (
-      row === undefined ||
-      original === null ||
-      !eligibleTiming(draft, block.key).some((c) => c.key === block.costKey)
-    ) {
-      errors.push({ field: `${base}:cost`, message: 'Choose the cost line for this request.' })
-      continue
-    }
-    if (block.status === null) errors.push({ field: `${base}:status`, message: 'Choose the status on my sheet.' })
-    termsChecks(base, false, block.shape, block.first, block.later, original, errors)
-    if (block.status === 'agreedInPart')
-      termsChecks(base, true, block.agreedShape, block.agreedFirst, block.agreedLater, original, errors)
-  }
-}
-
 function hardshipErrors(draft: ContinueDraft, errors: FieldError[]): void {
   const block = draft.hardship
   if (block === null) return
@@ -637,7 +479,6 @@ export function continueErrors(draft: ContinueDraft): FieldError[] {
   payErrors(draft.incomes, errors)
   costErrors(draft, errors)
   owedErrors(draft, realDay(draft.asOf), errors)
-  timingErrors(draft, errors)
   hardshipErrors(draft, errors)
   actionErrors(draft, errors)
   return errors
@@ -661,67 +502,6 @@ function requireDay(value: DayDraft): LocalDate {
   const date = realDay(value)
   if (date === null) throw new Error('continue-form: a day that failed its check reached the values')
   return date
-}
-
-function installmentsFor(
-  shape: Shape,
-  original: { on: LocalDate; cents: number },
-  first: MoneyDraft,
-  later: DayDraft,
-): Installment[] {
-  const on = requireDay(later)
-  if (shape === 'move') return [{ on, cents: original.cents }]
-  const amount = knownAmount(first)
-  if (amount.kind !== 'known') throw new Error('continue-form: a part that failed its check reached the values')
-  return [
-    { on: original.on, cents: amount.cents },
-    { on, cents: original.cents - amount.cents },
-  ]
-}
-
-/** The original, and the proposed and in effect installments of a block, each null while its boxes fail their checks. Null
- *  when the block names no request-eligible cost. */
-export function timingInstallments(
-  draft: ContinueDraft,
-  block: TimingBlock,
-): { original: Installment; proposed: Installment[] | null; inEffect: Installment[] | null } | null {
-  const row = draft.costs.find((c) => c.key === block.costKey)
-  const terms = row === undefined ? null : onceTerms(row)
-  if (terms === null || block.status === null) return null
-  const original: Installment = { on: terms.on, cents: terms.cents }
-  const clean = (shape: Shape, first: MoneyDraft, later: DayDraft): Installment[] | null => {
-    const found: FieldError[] = []
-    termsChecks('x', false, shape, first, later, terms, found)
-    return found.length > 0 || shape === null ? null : installmentsFor(shape, terms, first, later)
-  }
-  const proposed = clean(block.shape, block.first, block.later)
-  let inEffect: Installment[] | null
-  if (block.status === 'agreedInFull') inEffect = proposed
-  else if (block.status === 'agreedInPart') inEffect = clean(block.agreedShape, block.agreedFirst, block.agreedLater)
-  else inEffect = [original]
-  return { original, proposed, inEffect }
-}
-
-function timingValues(draft: ContinueDraft, block: TimingBlock, line: number): ReturnTimingRequest {
-  const row = draft.costs.find((c) => c.key === block.costKey)
-  const original = row === undefined ? null : onceTerms(row)
-  if (original === null || block.status === null)
-    throw new Error('continue-form: a request that failed its check reached the values')
-  const proposed = installmentsFor(block.shape, original, block.first, block.later)
-  const base: Installment = { on: original.on, cents: original.cents }
-  let inEffectList: Installment[]
-  switch (block.status) {
-    case 'agreedInFull':
-      inEffectList = proposed
-      break
-    case 'agreedInPart':
-      inEffectList = installmentsFor(block.agreedShape, original, block.agreedFirst, block.agreedLater)
-      break
-    default:
-      inEffectList = [base]
-  }
-  const inEffect: ReturnInstallment[] = inEffectList.map((i, index) => ({ ...i, paid: block.paid[index] === true }))
-  return { line, status: block.status, proposed, inEffect }
 }
 
 /** What one line 8 holds. Pay from a job and Just once leave no key, so a plain line rebuilds the five-key income it prints. */
@@ -810,10 +590,6 @@ function hardshipValues(draft: ContinueDraft, block: HardshipBlock, line: number
 export function returnValuesOf(draft: ContinueDraft): ReturnValues {
   if (continueErrors(draft).length > 0) throw new Error('continue-form: the draft has errors')
   const costs = costValues(draft)
-  const timingRequests = draft.timing.map((block) => {
-    const index = draft.costs.findIndex((c) => c.key === block.costKey)
-    return timingValues(draft, block, FIRST_COST_LINE + index)
-  })
   const hardshipRequest =
     draft.hardship === null
       ? undefined
@@ -825,7 +601,6 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
   const bank = bankOfDraft(draft.bank)
   const next = returnLineNumbers({
     costs,
-    ...(timingRequests.length > 0 ? { timingRequests } : {}),
     ...(hardshipRequest === undefined ? {} : { hardshipRequest }),
     ...(bank === undefined ? {} : { bank }),
   }).next
@@ -848,7 +623,6 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
     }),
     ...incomeLines(draft),
     costs,
-    ...(timingRequests.length > 0 ? { timingRequests } : {}),
     ...(hardshipRequest === undefined ? {} : { hardshipRequest }),
     ...(bank === undefined ? {} : { bank }),
     ...(actionSummaries.length > 0 ? { actionSummaries } : {}),
@@ -859,9 +633,8 @@ export function returnValuesOf(draft: ContinueDraft): ReturnValues {
 
 const generic = (field: string): FieldError => ({ field, message: continueWords.generic })
 
-function ownerOf(rejection: Rejection): 'timing' | 'hardship' | 'owed' | 'cost' {
+function ownerOf(rejection: Rejection): 'hardship' | 'owed' | 'cost' {
   const { kind } = rejection
-  if (kind.startsWith('timing') || kind === 'costHasRequest' || kind === 'unknownTimingRequest') return 'timing'
   if (
     kind.startsWith('hardship') ||
     kind === 'confirmationMissing' ||
@@ -931,19 +704,6 @@ function mapRejection(
     rejection.kind === 'unknownCost' && draft.hardship !== null && draft.hardship.costKey === key
       ? 'hardship'
       : ownerOf(rejection)
-  if (which === 'timing') {
-    const block = draft.timing.find((t) => t.costKey === key)
-    if (block !== undefined) {
-      const base = `t:${block.key}`
-      if (rejection.kind === 'timingTotalMismatch')
-        return { field: `${base}:first`, message: 'Enter an amount less than the cost.' }
-      if (rejection.kind === 'timingLaterNotAfter')
-        return { field: `${base}:later`, message: "The later day must be after the cost's day." }
-      if (rejection.kind === 'timingInstallmentShape')
-        return { field: `${base}:shape`, message: 'Choose how it was proposed.' }
-      return { field: `${base}:cost`, message: 'Choose the cost line for this request.' }
-    }
-  }
   if (which === 'hardship' && draft.hardship !== null) {
     if (
       rejection.kind === 'hardshipKindNotAllowed' ||
@@ -1015,9 +775,8 @@ function mapRejection(
 
 export function mapReturnErrors(draft: ContinueDraft, errors: readonly ReturnError[]): FieldError[] {
   const costs = costValues(draft)
-  const timingCount = draft.timing.length
   const hardshipCount = draft.hardship === null ? 0 : 1
-  const bankFirst = FIRST_COST_LINE + costs.length + timingCount + hardshipCount
+  const bankFirst = FIRST_COST_LINE + costs.length + hardshipCount
   const next = bankFirst + BANK_NAMES.filter((name) => bankHolds(draft.bank[name])).length
   const found = errors.map((e) => mapRejection(draft, e.line, e.rejection, bankFirst, next, e.item))
   const seen = new Set<string>()
@@ -1107,24 +866,4 @@ export function repeatedNames(session: Session): string[] {
     else seen.count += 1
   }
   return [...counts.values()].filter((entry) => entry.count > 1).map((entry) => entry.label)
-}
-
-/** The questions whose cost is on one known day with a known amount but has no request block here. The kind is not read:
- *  a retyped cost starts as Everyday. A request left off the paper would
- *  otherwise drop the part of the cost that moved to a later day. */
-export function questionsWithoutRequest(
-  draft: ContinueDraft,
-  session: Session,
-  questions: readonly PastOccurrence[],
-): Map<string, CostChoice> {
-  const found = new Map<string, CostChoice>()
-  for (const question of questions) {
-    const index = session.costs.findIndex((c) => c.id === question.costId)
-    const row = draft.costs[index]
-    if (row === undefined || onceTerms(row) === null) continue
-    if (draft.timing.some((t) => t.costKey === row.key)) continue
-    if (draft.hardship?.costKey === row.key) continue
-    found.set(question.costId, choice(draft, row))
-  }
-  return found
 }

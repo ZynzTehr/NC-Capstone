@@ -51,7 +51,7 @@ async function openStart(page: Page): Promise<void> {
 
 async function loadDana(page: Page): Promise<void> {
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 

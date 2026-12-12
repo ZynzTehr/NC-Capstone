@@ -10,7 +10,7 @@ describe('the money door picture', () => {
   const picture = moneyDoorPicture()
   test('DP1 it is titled with the plan month and tagged with the example name', () => {
     expect(picture.title).toBe('December 2026')
-    expect(picture.tag).toBe('FICTIONAL: DANA')
+    expect(picture.tag).toBe('FICTIONAL: JOHN')
   })
   test("DP2 the fourteen plan days carry Dana's end-of-day figures, the last four of them short", () => {
     const plan = picture.cells.filter((cell) => cell.kind !== 'outside')

@@ -2,7 +2,7 @@
 // Ticket 51: the date of S9 is the date of the picture's own "Money runs short" line, written by one function.
 import { describe, expect, test } from 'vite-plus/test'
 import { calfreshLimits, shortHeading } from '../../../packages/content/index'
-import { danaExampleSession, foodHelpHint, runsShortDate, type Session } from '../../../packages/domain'
+import { prdDanaSession, foodHelpHint, runsShortDate, type Session } from '../../../packages/domain'
 import { moneyPicture } from './money-picture'
 
 const gate = { kind: 'current', limits: calfreshLimits() } as const
@@ -10,7 +10,7 @@ const gate = { kind: 'current', limits: calfreshLimits() } as const
 /** $40 cash, no card, and one $100 cost on `date`, with Day 1 on 2026-12-01 and a 14 day plan. */
 function sessionWithCostOn(date: string): Session {
   return {
-    ...danaExampleSession,
+    ...prdDanaSession,
     fictional: null,
     snapshot: {
       asOf: '2026-12-01',
@@ -55,8 +55,8 @@ describe('the date of the food help short day heading', () => {
   })
 
   test('Dana: both read Fri Dec 11', () => {
-    const hint = foodHelpHint(danaExampleSession, gate)
+    const hint = foodHelpHint(prdDanaSession, gate)
     expect(hint?.shortOn).toBe('2026-12-11')
-    expect(runsShortLine(danaExampleSession)).toBe('(Money runs short Fri Dec 11)')
+    expect(runsShortLine(prdDanaSession)).toBe('(Money runs short Fri Dec 11)')
   })
 })

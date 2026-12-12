@@ -11,7 +11,6 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { registerAddresses } from './support/register-addresses.ts'
 import { fillBill, saveBillForm } from './support/typed-card-bill.ts'
-import { openRequest, typeSplit } from './support/typed-request.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -30,8 +29,6 @@ const STALE_HARDSHIP =
   'These links and questions were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
 const STALE_WORKSHEET =
   'This worksheet was last checked on {date}. That is more than 30 days ago. Check the official sources below for anything that has changed.'
-const STALE_TIMING =
-  'The suggested words on this page were last checked on {date}. That is more than 30 days ago. Read them again before you use them.'
 const GUIDE_WITHDRAWN_NOTICE = 'This guide is closed to new use on this site. The official sources are listed below.'
 const WITHDRAWN_HARDSHIP_NOTICE =
   'This request wording is closed to new use on this site. The official sources are listed below.'
@@ -47,7 +44,6 @@ const W_EXAMPLE_JPY8 = warnFor(STALE_EXAMPLE, 'jpy8')
 const W_EXAMPLE_RP = warnFor(STALE_EXAMPLE, 'release-pay')
 const W_HARDSHIP = warnFor(STALE_HARDSHIP, 'hardship-request')
 const W_SHEET = warnFor(STALE_WORKSHEET, 'assistance-worksheet')
-const W_TIMING = warnFor(STALE_TIMING, 'timing-request')
 
 const STALE_CAL_AND_MATEO =
   [firstStaleDay('california'), firstStaleDay('ca-san-mateo')].toSorted().at(-1) ?? '2027-01-09'
@@ -102,10 +98,10 @@ async function pressByKeyboard(page: Page, label: string): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
-async function loadDana(page: Page): Promise<void> {
+async function loadExample(page: Page, which: "Dana's example" | "John's example" = "Dana's example"): Promise<void> {
   await pressByKeyboard(page, 'Try a fictional example')
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
-  await pressByKeyboard(page, "Load Dana's example")
+  await pressByKeyboard(page, `Load ${which}`)
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
@@ -244,12 +240,6 @@ test('D1 day 30 shows no stale warning on any screen and no test-register marker
   await expect(heading(page, 'What do you need today?')).toBeFocused()
   await pressByKeyboard(page, 'Ask about a card bill')
   await expect(heading(page, 'Ask about my card bill')).toBeFocused()
-  await checkClean()
-
-  await pressByKeyboard(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await loadDana(page)
-  await openRequest(page, 'Family contribution')
   await checkClean()
 })
 
@@ -457,57 +447,10 @@ test('D9 freshness is re-read when the food screen opens again after crossing da
   await expect(page.getByRole('heading', { name: 'Apply on the official website' })).toHaveCount(0)
 })
 
-test('D10 stale timing request screen shows warning directly under heading and keeps form', async ({ page, a11y }) => {
-  await openStart(page, firstStaleDay('timing-request'))
-  await loadDana(page)
-  await openRequest(page, 'Family contribution')
-
-  await expect(main(page).getByText(W_TIMING, { exact: true })).toHaveCount(1)
-  await expect(
-    main(page).getByText(
-      `Suggested words written by the site owner. Last checked ${longDate(checkedDate('timing-request'))}.`,
-    ),
-  ).toBeVisible()
-  await expect(page.getByLabel('My request, in my own words', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Print my request', exact: true })).toBeVisible()
-  await a11y.check('request/stale')
-})
-
-test('D11 stale timing request sheet prints warning before Who I am asking while day 30 omits it', async ({
-  page,
-  a11y,
-}) => {
-  await stubPrint(page)
-  await openStart(page, firstStaleDay('timing-request'))
-  await loadDana(page)
-  await openRequest(page, 'Family contribution')
-  await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-  await page.getByRole('button', { name: 'Print my request', exact: true }).click()
-  await expect(heading(page, 'My request')).toBeFocused()
-
-  const first31 = squash((await page.locator('[data-sheet-section]').first().textContent()) ?? '')
-  const warnPos = first31.indexOf(squash(W_TIMING))
-  const whoPos = first31.indexOf(squash('Who I am asking'))
-  expect(warnPos).toBeGreaterThanOrEqual(0)
-  expect(whoPos).toBeGreaterThan(warnPos)
-  await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: timing-request v1')
-  await a11y.check('sheet/stale')
-
-  await openStart(page, lastCurrentDay('timing-request'))
-  await loadDana(page)
-  await openRequest(page, 'Family contribution')
-  await typeSplit(page, { role: 'A family member', first: '23', laterDate: '2026-12-15' })
-  await page.getByRole('button', { name: 'Print my request', exact: true }).click()
-  await expect(heading(page, 'My request')).toBeFocused()
-  const first30 = squash((await page.locator('[data-sheet-section]').first().textContent()) ?? '')
-  expect(first30).not.toContain(squash(W_TIMING))
-})
-
 test('D12 stale card bill request sheet prints checked line, warning, Status and version footer', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('D12 repeats the sheet that D11 checks')
   await stubPrint(page)
   await openStart(page, firstStaleDay('hardship-request'))
   await pressByKeyboard(page, 'Ask about a card bill')
@@ -524,15 +467,16 @@ test('D12 stale card bill request sheet prints checked line, warning, Status and
   expect(warnPos).toBeGreaterThan(checkedPos)
   expect(statusPos).toBeGreaterThan(warnPos)
   await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: hardship-request v1')
+  await a11y.check('sheet/stale')
 })
 
-test('E6 pressing an outside link preserves session, history and Dana PRD forecast figures', async ({
+test('E6 pressing an outside link preserves session, history and John 14-day forecast figures', async ({
   page,
   context,
   a11y,
 }) => {
   await openStart(page, '2026-12-02')
-  await loadDana(page)
+  await loadExample(page, "John's example")
   await pressByKeyboard(page, 'Back to start')
   await expect(heading(page, 'What do you need today?')).toBeFocused()
   await pressByKeyboard(page, 'Start food assistance')
@@ -831,7 +775,7 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
     await assertClean()
 
     await pressByKeyboard(page, 'Back to start')
-    await loadDana(page)
+    await loadExample(page, "Dana's example")
     await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
     await expect(heading(page, 'My week sheet')).toBeFocused()
     await page.getByRole('checkbox', { name: 'Questions about getting my card balance back' }).check()

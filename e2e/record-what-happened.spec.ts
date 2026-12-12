@@ -82,7 +82,7 @@ async function openEmptyRecord(page: Page): Promise<void> {
 async function loadDana(page: Page): Promise<void> {
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
 }
 
@@ -495,7 +495,7 @@ test('K15 the tag over the heading reads FICTIONAL: DANA on the record screen, a
 }) => {
   a11y.notApplicable('K15 repeats the empty screen that K14 checks')
   await openDanaRecord(page)
-  await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: DANA')
+  await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: JOHN')
   await expect(page.locator('header')).not.toContainText('FICTIONAL')
 })
 

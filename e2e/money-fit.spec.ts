@@ -132,14 +132,14 @@ test('FIT3 a plan that begins on a Monday the 2nd opens on a blank Sunday the 1s
   a11y.notApplicable('FIT3 reads one cell of the picture that CB35 checks')
 })
 
-test('FIT4 Dana at 390: the last plan day is taller than a card of 56 pixels, so the word short clears its 5 pixel bottom edge', async ({
+test('FIT4 John at 390: the last plan day is taller than a card of 56 pixels, so the word short clears its 5 pixel bottom edge', async ({
   page,
   a11y,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openStart(page)
   await press(page, 'Try a fictional example')
-  await press(page, "Load Dana's example")
+  await press(page, "Load John's example")
   await expect(heading(page, 'Will my money last?')).toBeFocused()
   const last = page.getByRole('button', { name: /^Day 14, Mon Dec 14/ })
   const clearance = await last.evaluate((button) => {

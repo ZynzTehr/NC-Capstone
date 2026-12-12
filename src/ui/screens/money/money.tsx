@@ -4,7 +4,6 @@
 // Assets tray and How long it lasts beside them, then every other section under the calendar. The three parts are in
 // that page order at every width, so the screen order and the Tab order follow the page.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { timingRequestWords } from '../../../packages/content/index'
 import { CHANGE_PAY_BUTTON, PAY_DID_NOT_COME_SCREEN, payNotCountedScreen, payRuleWords } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { Eyebrow } from '../../parts/eyebrow'
@@ -75,43 +74,6 @@ function Lines(props: { items: string[] }): ReactElement {
         <li key={`${index}-${item}`}>{item}</li>
       ))}
     </ul>
-  )
-}
-
-/** The way to ask to move or split a household payment, and the food help that follows a refusal. Not printed. */
-function RequestsSection(props: { picture: MoneyPicture }): ReactElement | null {
-  const { picture } = props
-  const navigate = useNavigate()
-  if (picture.requests.length === 0) return null
-  return (
-    <Section id="requests" heading={timingRequestWords.pictureHeading} screenOnly>
-      <p>{timingRequestWords.pictureIntro}</p>
-      {picture.requests.map((request) => (
-        <div key={request.costId} className={styles.row}>
-          <span className={styles.label}>
-            {request.label}
-            {request.tag === null ? null : ` ${request.tag}`}
-          </span>
-          <button
-            type="button"
-            className={controls.plain}
-            onClick={() => navigate('request', { costId: request.costId })}
-          >
-            {(request.tag === null ? timingRequestWords.prepare : timingRequestWords.open).replaceAll(
-              '{label}',
-              request.label,
-            )}
-          </button>
-        </div>
-      ))}
-      {picture.requestZero === null ? null : <p>{picture.requestZero}</p>}
-      {picture.courtNote ? <p>{timingRequestWords.courtNote}</p> : null}
-      {picture.foodHelp ? (
-        <button type="button" className={controls.plain} onClick={() => navigate('routes')}>
-          {timingRequestWords.food}
-        </button>
-      ) : null}
-    </Section>
   )
 }
 
@@ -444,8 +406,6 @@ export function Money(): ReactElement | null {
                 <Lines items={picture.unscheduled} />
               </Section>
             ) : null}
-
-            <RequestsSection picture={picture} />
 
             <Section id="pay" heading="Expected pay">
               {picture.pay.map((block, index) => (

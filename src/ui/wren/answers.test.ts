@@ -33,10 +33,12 @@ const shown = (entry: Entry): string[] => [
 ]
 
 describe('the written answers', () => {
-  test('AN2 the ids are W01 to W58, W61 to W67 (stage F) and W70 to W73 (stage answers-2), once each', () => {
+  test('AN2 the ids are W01 to W58 (without removed W43/W44), W61 to W67 (stage F) and W70 to W73 (stage answers-2), once each', () => {
     const ids = ENTRIES.map((entry) => entry.id)
     expect(ids).toEqual([
-      ...Array.from({ length: 58 }, (_, at) => `W${String(at + 1).padStart(2, '0')}`),
+      ...Array.from({ length: 58 }, (_, at) => `W${String(at + 1).padStart(2, '0')}`).filter(
+        (id) => id !== 'W43' && id !== 'W44',
+      ),
       'W61',
       'W62',
       'W63',
@@ -93,7 +95,6 @@ describe('the written answers', () => {
       picture: ['W26', 'W28', 'W30', 'W34'],
       update: ['W39', 'W40', 'W14', 'W02'],
       record: ['W41', 'W42', 'W02', 'W03'],
-      request: ['W43', 'W44', 'W02', 'W05'],
       'week-sheet': ['W45', 'W46', 'W47', 'W02'],
       sheet: ['W48', 'W46', 'W47', 'W02'],
       copy: ['W49', 'W47', 'W02', 'W05'],
@@ -206,7 +207,6 @@ const LABELS = [
   'Needs a bank or another way',
   'Back at $0 or above',
   'Pay expected',
-  'Prepare my request',
   'Food',
   'Try a fictional example',
   'Continue my work',

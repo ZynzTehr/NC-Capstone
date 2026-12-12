@@ -1,7 +1,7 @@
 // Unit suite action-record: rows E1 to E4, E6 to E9 and A1 to A18 of ticket 22.
 import { describe, expect, it } from 'vite-plus/test'
 import { apply } from './apply'
-import { danaExampleSession } from './fixtures'
+import { prdDanaSession } from './fixtures'
 import { forecast } from './forecast'
 import { emptySession, isEmptySession } from './session'
 import { toForecastInput } from './to-forecast-input'
@@ -148,7 +148,7 @@ describe('records never change a figure', () => {
 
   it('E8 an approved, issued, usable response changes no figure on Dana', () => {
     const withRecord = add(
-      danaExampleSession,
+      prdDanaSession,
       help({
         response: { reported: true, on: on('2026-12-05') },
         responseKind: 'approved',
@@ -156,7 +156,7 @@ describe('records never change a figure', () => {
         usable: 'yes',
       }),
     )
-    expect(forecastOf(withRecord)).toEqual(forecastOf(danaExampleSession))
+    expect(forecastOf(withRecord)).toEqual(forecastOf(prdDanaSession))
     const result = forecastOf(withRecord)
     expect(result.days.find((d) => d.day === 7)?.combined).toEqual({ kind: 'complete', cents: 3300 })
     expect(result.days.find((d) => d.day === 11)?.combined).toEqual({ kind: 'complete', cents: -700 })
@@ -165,15 +165,15 @@ describe('records never change a figure', () => {
   })
 
   it('E9 issued-benefit status does not offset a food cost', () => {
-    const withRecord = add(danaExampleSession, help({ issued: 'yes', usable: 'yes' }))
-    expect(withRecord.costs).toEqual(danaExampleSession.costs)
+    const withRecord = add(prdDanaSession, help({ issued: 'yes', usable: 'yes' }))
+    expect(withRecord.costs).toEqual(prdDanaSession.costs)
     const food = withRecord.costs.find((c) => c.label === 'Food')
     expect(food?.amount).toEqual(known(600))
     expect(food?.schedule.kind).toBe('daily')
   })
 
   it('A18 the forecast input has the same six keys with a record', () => {
-    const input = toForecastInput(add(danaExampleSession, help()))
+    const input = toForecastInput(add(prdDanaSession, help()))
     expect(Object.keys(input ?? {}).toSorted()).toEqual([
       'confirmedTerms',
       'costs',
