@@ -3,6 +3,7 @@
 // the opening page, so every test here meets it. Reduced motion is the config's default, which gives the still version.
 import { existsSync } from 'node:fs'
 import { name } from '../app.config.ts'
+import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
 import { DEMONSTRATION_LINE } from '../src/ui/shell/demonstration-line.ts'
 import {
   COME_IN,
@@ -1936,7 +1937,16 @@ test.describe('the film', () => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.route('**/landing/door-open-*.mp4', (route) =>
-        route.fulfill({ status: 200, contentType: 'video/mp4', body: '' }),
+        route.fulfill({
+          status: 200,
+          contentType: 'video/mp4',
+          headers: {
+            'content-security-policy': CONTENT_SECURITY_POLICY,
+            'referrer-policy': REFERRER_POLICY,
+            'permissions-policy': PERMISSIONS_POLICY,
+          },
+          body: '',
+        }),
       )
       await page.setViewportSize({ width: 1280, height: 800 })
       await openFilm(page)

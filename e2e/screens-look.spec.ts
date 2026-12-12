@@ -161,7 +161,8 @@ test('SC3 Continue my work: the summary takes the pencil look while it counts er
   await press(page, 'Rebuild my figures')
   await expect(summary).toContainText('to fix')
   expect(await lookOf()).toEqual({ edge: PENCIL_EDGE, fill: ERROR_FILL })
-  await expectPass(page, 'continue with errors', true)
+  // Continue uses the wide frame for the 6-box word grid while keeping the numbered-values form below at 36rem.
+  await expectPass(page, 'continue with errors', false)
   // A rebuilt sheet's line is good news, in the plain look.
   await page.goto('/')
   await expect(heading(page, 'What do you need today?')).toBeVisible()

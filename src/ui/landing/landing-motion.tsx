@@ -26,9 +26,12 @@ import { LightCanvas, type LightHandle } from './light-canvas'
 
 gsap.registerPlugin(ScrollTrigger)
 
-/** How long the picture takes to catch up with the scroll, in seconds. At least 0.8, so a flick of the wheel cannot flash the
- *  screen between the dark scenes and the cream of the app (ticket 59, decision 17; WCAG 2.3.1). */
-const SMOOTHING_SECONDS = 1
+/** Smooth catch-up parameters for the film's progress `p` (ticket 59, decision 17; WCAG 2.3.1). A large jump glides
+ *  smoothly at MAX_SPEED per second (taking >= 0.8s across the full track so nothing flashes even if ScrollTrigger.refresh
+ *  fires mid-jump), while short scrolls ease smoothly into place and stop scheduling frames once settled. */
+const MAX_SPEED = 1.3
+const EASE_RATE = 10
+const SETTLE_EPSILON = 0.002
 
 /** The gap kept between the window and the words above it and the line below it, as a share of the screen's height. */
 const WINDOW_MARGIN = 0.02
@@ -443,56 +446,86 @@ export default function LandingMotion(props: Props): ReactElement | null {
       }
     }
 
-    const proxy = { p: startP }
+    let torn = false
+    let targetP = startP
+    let shownP = startP
+    let lastTick = 0
+    let rafId = 0
+
     const render = (): void => {
-      draw(filmAt(proxy.p, narrow), proxy.p)
+      draw(filmAt(shownP, narrow), shownP)
       // The page ends when the smoothed picture reaches the end.
-      if (proxy.p >= 1 && !ended) {
+      if (targetP >= 1 && shownP >= 1 && !ended) {
         ended = true
         onFinish()
       }
     }
+
+    const step = (now: number): void => {
+      rafId = 0
+      const dt = lastTick === 0 ? 1 / 60 : Math.min(0.05, Math.max(0, (now - lastTick) / 1000))
+      lastTick = now
+      const diff = targetP - shownP
+      if (Math.abs(diff) <= SETTLE_EPSILON) {
+        shownP = targetP
+        render()
+        return
+      }
+      const easeStep = diff * (1 - Math.exp(-dt * EASE_RATE))
+      const capped = Math.sign(diff) * Math.min(Math.abs(easeStep), MAX_SPEED * dt)
+      shownP = Math.min(1, Math.max(0, shownP + capped))
+      render()
+      if (!torn && !ended && Math.abs(targetP - shownP) > 0) rafId = requestAnimationFrame(step)
+    }
+
+    const schedule = (): void => {
+      if (torn || ended || rafId !== 0) return
+      if (Math.abs(targetP - shownP) <= 1e-5) {
+        shownP = targetP
+        render()
+        return
+      }
+      lastTick = performance.now()
+      rafId = requestAnimationFrame(step)
+    }
+
     redraw.current = render
     render()
 
-    // The tween is paused and scrubbed: ScrollTrigger moves its playhead to the scroll position through the smoothing, and
-    // the page ends only when that playhead reaches the end, not when the raw scroll does.
-    // It runs from 0 whatever the start, so the scroll position alone says where the film is: a `to` tween would run from `startP`
-    // and a person who began at act 3 would find the film past the growth, with act 1 out of reach.
-    const tween = gsap.fromTo(
-      proxy,
-      { p: 0 },
-      {
-        p: 1,
-        ease: 'none',
-        onUpdate: render,
-        onComplete: render,
-        scrollTrigger: {
-          trigger: rootElement,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: SMOOTHING_SECONDS,
-          onRefresh: () => {
-            measure()
-            // A window that has become too small for an act ends the film and gives the stacked page back. It is not torn down
-            // from inside ScrollTrigger's own refresh.
-            if (!fits()) queueMicrotask(stop)
-            else render()
-          },
-        },
+    // ScrollTrigger tracks raw scroll position [0, 1] on the track, while the rAF follower glides `shownP` smoothly so even
+    // a refresh mid-jump never teleports past the door zoom or sidewalk.
+    const trigger = ScrollTrigger.create({
+      trigger: rootElement,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: (st) => {
+        targetP = st.progress
+        schedule()
       },
-    )
+      onRefresh: (st) => {
+        measure()
+        // A window that has become too small for an act ends the film and gives the stacked page back. It is not torn down
+        // from inside ScrollTrigger's own refresh.
+        if (!fits()) {
+          queueMicrotask(stop)
+        } else {
+          targetP = st.progress
+          render()
+          schedule()
+        }
+      },
+    })
 
-    let torn = false
     const stop = (): void => {
       if (torn) return
       torn = true
+      cancelAnimationFrame(rafId)
+      rafId = 0
       reduce.removeEventListener('change', onReduce)
       phone.removeEventListener('change', onPhone)
       removeEventListener(POSTER_FONT_EVENT, onFont)
       // Killed, not reverted, so nothing is drawn on the way out.
-      tween.scrollTrigger?.kill()
-      tween.kill()
+      trigger.kill()
       for (const control of controls) control?.clip.dispose()
       dust.current?.pause()
       redraw.current = () => undefined

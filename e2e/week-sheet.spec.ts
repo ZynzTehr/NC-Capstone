@@ -355,7 +355,14 @@ test('RZ6 RZ7: the code is on the paper whole, under the FICTIONAL strip, and Jo
     expect(withCode).toHaveLength(PAGES)
     const at = pageOf(withCode, 'My code to continue later')
     // No line of words is split across a page, and the strip is on the page that holds them.
-    for (const line of JOHN_CODE_LINES) expect(pageOf(withCode, line)).toBe(at)
+    // Printed word boxes carry slot numbers 1 to 6 via CSS counters, which Chromium writes before each word in the PDF text.
+    for (const line of JOHN_CODE_LINES) {
+      const boxed = line
+        .split(' ')
+        .map((word, place) => `${place + 1} ${word}`)
+        .join(' ')
+      expect(pageOf(withCode, boxed)).toBe(at)
+    }
     expect(withCode[at]).toContain(squash('FICTIONAL'))
     expect(withCode[at]).toContain(squash('30 words in 5 lines'))
     // Stage D: the square and its caption are in the section on the same page as the words.

@@ -52,7 +52,7 @@ async function ask(page: Page, typed: string, words: string): Promise<void> {
 
 /** Presses Show me and checks the ring is around the target, the card says the line, and Escape brings the panel back. */
 async function pointAt(page: Page, id: string, line: string): Promise<void> {
-  await showMe(page).click()
+  await showMe(page).last().click()
   await expect(card(page)).toBeVisible()
   await expect(card(page)).toContainText(line)
   await expect(gotIt(page)).toBeFocused()
