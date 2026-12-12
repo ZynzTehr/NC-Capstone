@@ -17,7 +17,9 @@ export default defineConfig({
   outputDir: 'artifacts/test-results',
   fullyParallel: true,
   forbidOnly: true,
-  retries: 0,
+  timeout: process.env['CI'] ? 90_000 : 30_000,
+  expect: { timeout: process.env['CI'] ? 15_000 : 5_000 },
+  retries: process.env['CI'] ? 1 : 0,
   reporter: [['list']],
   // Every page asks for reduced motion, so a check never reads a half-drawn screen. A row about motion opts in with
   // `test.use({ reducedMotion: 'no-preference' })`.

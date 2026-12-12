@@ -836,10 +836,10 @@ function clickAndRead(control: Clickable): Promise<Moving[]> {
     await new Promise((done) => requestAnimationFrame(done))
     const found: Moving[] = Reflect.apply(Reflect.get(window, 'readAnimations'), window, [])
     // The section's own motion is what these rows read. Only the shared arrival of every screen (`screen-in` at Full, `screen-fade` at
-    // Light), the growth of a door into the window (`door-grow`, `door-fade`) and a colour-only transition of a control are left out:
-    // they are ticket 62 stage 3's, and its rows (e2e/motion-polished.spec.ts) read them. Every other animation, a transition that
-    // moves or a script's, stays under these rows.
-    const OTHERS = new Set(['screen-in', 'screen-fade', 'door-grow', 'door-fade', 'colour-transition'])
+    // Light), the growth of a door into the window (`door-grow`, `door-fade`), the dock's one idle breath (`dock-breath`) and a
+    // colour-only transition of a control are left out: they are ticket 62 stage 3's, and its rows (e2e/motion-polished.spec.ts) read
+    // them. Every other animation, a transition that moves or a script's, stays under these rows.
+    const OTHERS = new Set(['screen-in', 'screen-fade', 'door-grow', 'door-fade', 'dock-breath', 'colour-transition'])
     return found.filter((entry) => !OTHERS.has(entry.name))
   })
 }

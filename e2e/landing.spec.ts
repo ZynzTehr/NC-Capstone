@@ -1636,12 +1636,16 @@ test.describe('the film', () => {
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
     const before = await page.evaluate(() => document.documentElement.scrollTop)
     await page.keyboard.press('PageDown')
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollTop), { timeout: 3000 })
+      .toBeGreaterThan(before)
+    // Let PageDown's smooth scroll settle before pressing Space so Space proves its own scroll delta.
     await page.waitForTimeout(300)
     const afterPageDown = await page.evaluate(() => document.documentElement.scrollTop)
-    expect(afterPageDown).toBeGreaterThan(before)
     await page.keyboard.press('Space')
-    await page.waitForTimeout(300)
-    expect(await page.evaluate(() => document.documentElement.scrollTop)).toBeGreaterThan(afterPageDown)
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollTop), { timeout: 3000 })
+      .toBeGreaterThan(afterPageDown)
     // Back at the buttons, Enter on Stills only operates it. The act on screen when it is pressed is the act that keeps the place.
     await page.waitForTimeout(1500)
     const shownAct = await page.evaluate(() => {

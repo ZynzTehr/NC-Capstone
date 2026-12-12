@@ -55,7 +55,7 @@ jobs:
     name: E2E Chromium (${{ matrix.shard }}/3)
     needs: lint-unit-build
     runs-on: macos-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -100,6 +100,7 @@ jobs:
           vp run build:withdrawn
 
       - name: Run Chromium E2E shard
+        timeout-minutes: 35
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -158,14 +159,14 @@ jobs:
           node scripts/a11y-coverage.ts verify
 
   e2e-webkit:
-    name: E2E WebKit (${{ matrix.shard }}/2)
+    name: E2E WebKit (${{ matrix.shard }}/3)
     needs: lint-unit-build
     runs-on: macos-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
 
     steps:
       - name: Checkout repository
@@ -206,9 +207,10 @@ jobs:
           vp run build:withdrawn
 
       - name: Run WebKit E2E shard
+        timeout-minutes: 35
         env:
           SHARD: ${{ matrix.shard }}
-        run: vp exec playwright test --project=webkit --workers=2 --shard="${SHARD}/2"
+        run: vp exec playwright test --project=webkit --workers=2 --shard="${SHARD}/3"
 
       - name: Upload failure traces
         if: failure()
