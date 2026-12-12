@@ -205,7 +205,7 @@ describe('the opening page files (ticket 59, stage C)', () => {
     expect(has(small, 'library-walk-last-1024.webp')).toBe(true)
     expect(has(small, '90000')).toBe(true)
   })
-  test('LX4 a 1080 clip over 6,000,000 bytes and a 540 clip over 1,400,000 fail', () => {
+  test('LX4 a 1080 clip over 16,000,000 bytes and a 540 clip over 6,000,000 fail', () => {
     expect(
       has(fileProblems([...BASE, landing('door-open-1080.mp4', CLIP_1080_LIMIT_BYTES + 1)]), 'door-open-1080.mp4'),
     ).toBe(true)
@@ -213,14 +213,14 @@ describe('the opening page files (ticket 59, stage C)', () => {
       has(fileProblems([...BASE, landing('door-open-540.mp4', CLIP_540_LIMIT_BYTES + 1)]), 'door-open-540.mp4'),
     ).toBe(true)
   })
-  test('LX5 a file over 6,000,000 bytes under out/landing/ fails, and so does a folder over 10,000,000', () => {
+  test('LX5 a file over 16,000,000 bytes under out/landing/ fails, and so does a folder over 30,000,000', () => {
     expect(
       has(
         fileProblems([...BASE, landing('anton-latin.woff2', LANDING_FILE_LIMIT_BYTES + 1)]),
         'out/landing/anton-latin.woff2',
       ),
     ).toBe(true)
-    const files = Array.from({ length: 4 }, (_, index) => landing(`a-${index}-1080.mp4`, 2_400_000))
+    const files = Array.from({ length: 4 }, (_, index) => landing(`a-${index}-1080.mp4`, 7_400_000))
     expect(fileProblems([...BASE, ...files])).toEqual([])
     const over = fileProblems([...BASE, ...files, landing('b-1080.mp4', 500_000)])
     expect(has(over, `${LANDING_FOLDER_LIMIT_BYTES}`)).toBe(true)

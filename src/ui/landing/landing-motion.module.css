@@ -7,9 +7,9 @@
    The three acts lie one over another and the first is at the bottom, so the acts keep their order in the page, which is the
    Tab order. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  /* The track: the scroll length of the film, three acts of 170 viewport heights and one more screen for the end. */
+  /* The track: the scroll length of the film, lengthened so both background videos scrub smoothly at a comfortable pace. */
   .track {
-    height: 610vh;
+    height: 1200vh;
   }
 
   /* The stage is the page's one fixed element besides its buttons, marked as chrome while the film runs. */
@@ -29,10 +29,10 @@
     background: none;
   }
 
-  /* On a phone the buttons wrap onto a second row, so the words start lower. */
+  /* On a phone the buttons wrap onto a second row below the top scrollbar, so the words start lower. */
   @media (max-width: 47.99em) {
     .film > section {
-      padding-top: 8.25rem;
+      padding-top: 9.125rem;
     }
   }
 
@@ -74,7 +74,7 @@
     height: 100%;
   }
 
-  /* A film of the opening page lies in its picture, between the two stills, and shows once it plays. */
+  /* A film of the opening page lies in its picture, between the two stills, and shows as soon as its frames are ready to scrub. */
   .clip {
     position: absolute;
     z-index: 1;
@@ -86,12 +86,6 @@
     height: 100.746%;
     object-fit: cover;
     opacity: 0;
-  }
-
-  /* The one transition in the film: a film fades in over the still under it instead of cutting to it, because the door
-     film starts wider open than the still shows. The script still decides when it shows. */
-  :root[data-motion='full'] .clip {
-    transition: opacity var(--motion-slow) ease-out;
   }
 
   /* The dust over acts 2 and 3, in the light's own screen blend, when its file has been made. */

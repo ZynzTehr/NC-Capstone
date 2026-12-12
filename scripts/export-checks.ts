@@ -222,16 +222,15 @@ export function landingProblems(
 
 /** The limits of the opening page's files (rows LX3 to LX5), in bytes as they lie on disk: pictures and films are compressed
  *  already, so a gzip of them measures nothing. */
-// Raised on the owner's word of 2026-12-08 ("if the limit for B has to go up, thats ok") for the walk film of 2026-12-09: the 2048
-// still from 250,000 to 260,000 (the walk's first frame is 250,790), the 1080 film from 2,500,000 to 6,000,000 (13.67 s in one take,
-// 5,637,959), the 540 film from 800,000 to 1,400,000 (1,274,689), and the one-file limit from 2,500,000 to 6,000,000. The folder
-// limit, 10,000,000, did not move (the folder is 8,975,640).
+// Raised on the owner's word of 2026-12-11 for dense-keyframe scroll-scrubbed films (-g 4 -bf 0 -crf 24): the 1080 film from
+// 6,000,000 to 16,000,000 (library-walk-1080 is 15,367,380), the 540 film from 1,400,000 to 6,000,000 (library-walk-540 is
+// 5,351,731), the one-file limit to 16,000,000, and the folder limit from 10,000,000 to 30,000,000 (the folder is 27,865,775).
 export const STILL_2048_LIMIT_BYTES = 260_000
 export const STILL_1024_LIMIT_BYTES = 90_000
-export const CLIP_1080_LIMIT_BYTES = 6_000_000
-export const CLIP_540_LIMIT_BYTES = 1_400_000
-export const LANDING_FILE_LIMIT_BYTES = 6_000_000
-export const LANDING_FOLDER_LIMIT_BYTES = 10_000_000
+export const CLIP_1080_LIMIT_BYTES = 16_000_000
+export const CLIP_540_LIMIT_BYTES = 6_000_000
+export const LANDING_FILE_LIMIT_BYTES = 16_000_000
+export const LANDING_FOLDER_LIMIT_BYTES = 30_000_000
 
 /** The kinds of file the export may hold (row LX6): the kinds it held before ticket 59. */
 export const EXPORT_KINDS: readonly string[] = ['html', 'js', 'css', 'json', 'txt']

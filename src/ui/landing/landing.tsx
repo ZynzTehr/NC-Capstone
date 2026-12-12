@@ -24,6 +24,7 @@ import { DEMONSTRATION_LINE } from '../shell/demonstration-line'
 import gate from '../shell/landing-gate.module.css'
 import { ACT_TWO_FILES_AT, LANDING_FILES, pictureFor, POSTER_FONT_EVENT, type FileKey } from './landing-assets'
 import { landingLevel, lowerOnly, type LandingLevel } from './landing-level'
+import { LandingScrollbar } from './landing-scrollbar'
 import styles from './landing.module.css'
 import {
   BRAND_NAME,
@@ -323,6 +324,7 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
 
   return (
     <main ref={root} className={styles.root} data-level={level} aria-label={REGION_NAME}>
+      <LandingScrollbar />
       <div ref={stage} className={styles.stage}>
         <section ref={place(0)} className={`${styles.act} ${styles.one}`} data-act="1">
           <div className={styles.text} data-part="text">
