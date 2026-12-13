@@ -24,8 +24,10 @@ export type PackageEntry = {
 export type FontEntry = {
   kind: 'font'
   name: string
-  /** The font file under public/, from the repository root. */
+  /** The font file(s) under public/, from the repository root. */
   file: string
+  /** Additional files of the same typeface sharing the same version and licence. */
+  extraFiles?: readonly string[]
   /** The licence text kept in the repository for it. */
   licenceFile: string
 }
@@ -57,6 +59,26 @@ export const ENTRIES: readonly Entry[] = [
     name: 'Anton',
     file: 'public/landing/anton-latin.woff2',
     licenceFile: 'docs/licences/anton-OFL.txt',
+  },
+  {
+    kind: 'font',
+    name: 'DM Sans',
+    file: 'public/guide/dm-sans.ttf',
+    extraFiles: ['public/guide/dm-sans-semibold.ttf'],
+    licenceFile: 'docs/licences/dm-sans-OFL.txt',
+  },
+  {
+    kind: 'font',
+    name: 'Newsreader',
+    file: 'public/guide/newsreader.ttf',
+    extraFiles: ['public/guide/newsreader-italic.ttf'],
+    licenceFile: 'docs/licences/newsreader-OFL.txt',
+  },
+  {
+    kind: 'font',
+    name: 'Reenie Beanie',
+    file: 'public/guide/hand.woff2',
+    licenceFile: 'docs/licences/reenie-beanie-OFL.txt',
   },
   {
     kind: 'outlines',
@@ -207,18 +229,63 @@ export function woff2Names(bytes: Buffer): Map<number, string> {
   return names
 }
 
+/** The strings of a TrueType (.ttf) font's name table, by name id, read from the file itself. Windows-platform records only. */
+export function ttfNames(bytes: Buffer): Map<number, string> {
+  const sfnt = bytes.readUInt32BE(0)
+  if (sfnt !== 0x00010000 && bytes.toString('latin1', 0, 4) !== 'OTTO') throw new Error('not a TTF/OTF file')
+  const count = bytes.readUInt16BE(4)
+  const names = new Map<number, string>()
+  for (let i = 0; i < count; i += 1) {
+    const entry = 12 + i * 16
+    if (bytes.toString('latin1', entry, entry + 4) !== 'name') continue
+    const tableOffset = bytes.readUInt32BE(entry + 8)
+    const tableLength = bytes.readUInt32BE(entry + 12)
+    const name = bytes.subarray(tableOffset, tableOffset + tableLength)
+    const records = name.readUInt16BE(2)
+    const strings = name.readUInt16BE(4)
+    for (let j = 0; j < records; j += 1) {
+      const record = 6 + j * 12
+      if (name.readUInt16BE(record) !== 3) continue
+      const length = name.readUInt16BE(record + 8)
+      const start = strings + name.readUInt16BE(record + 10)
+      const id = name.readUInt16BE(record + 6)
+      if (!names.has(id)) {
+        names.set(
+          id,
+          Buffer.from(name.subarray(start, start + length))
+            .swap16()
+            .toString('utf16le'),
+        )
+      }
+    }
+    break
+  }
+  return names
+}
+
+/** Reads the name table of a WOFF2 or TrueType font file. */
+export function fontNames(file: string): Map<number, string> {
+  const bytes = readFileSync(file)
+  return file.endsWith('.woff2') ? woff2Names(bytes) : ttfNames(bytes)
+}
+
 export type EntryFacts = { name: string; version: string; licence: string; copyright: string; text: string }
+
+function stripParenEmail(line: string): string {
+  return line.replace(/\s*\([^)]*@[^)]*\)/g, '')
+}
 
 /** What one entry says, read from its own files. */
 export function licenceTextOf(entry: Entry): EntryFacts {
   if (entry.kind === 'font') {
-    const names = woff2Names(readFileSync(entry.file))
+    const names = fontNames(entry.file)
     const version = /^Version\s+([\d.]+)/.exec(names.get(5) ?? '')?.[1]
     const copyright = names.get(0)
     if (version === undefined || copyright === undefined)
       throw new Error(`${entry.file}: the font file names no version or copyright`)
     const text = oneLineEndings(readFileSync(entry.licenceFile, 'utf8'))
-    if (!text.startsWith(copyright))
+    const firstLine = text.split('\n')[0] ?? ''
+    if (!text.startsWith(copyright) && stripParenEmail(firstLine) !== stripParenEmail(copyright))
       throw new Error(`${entry.licenceFile} does not start with the font's own copyright line`)
     return { name: entry.name, version, licence: OFL_NAME, copyright, text }
   }

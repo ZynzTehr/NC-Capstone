@@ -231,11 +231,16 @@ export const CLIP_1080_LIMIT_BYTES = 16_000_000
 export const CLIP_540_LIMIT_BYTES = 6_000_000
 export const LANDING_FILE_LIMIT_BYTES = 16_000_000
 export const LANDING_FOLDER_LIMIT_BYTES = 30_000_000
+/** Closed limits for immutable third-build guide media and fonts under `out/guide/`. */
+export const GUIDE_FILE_LIMIT_BYTES = 800_000
+export const GUIDE_FOLDER_LIMIT_BYTES = 3_100_000
 
 /** The kinds of file the export may hold (row LX6): the kinds it held before ticket 59. */
 export const EXPORT_KINDS: readonly string[] = ['html', 'js', 'css', 'json', 'txt']
 /** The only kinds under `out/landing/`, and the only place they may be (rows LX6 and LX7). */
 export const LANDING_KINDS: readonly string[] = ['webp', 'mp4', 'woff2']
+/** The only kinds under `out/guide/`: verified guide WebPs and bundled guide fonts. */
+export const GUIDE_KINDS: readonly string[] = ['webp', 'woff2', 'ttf']
 /** The brand files, the only image files outside `out/landing/` (the owner's name and assets of 2026-12-09, ticket 61): the favicons the
  *  browser tab reads, the touch icon and the card that a shared link shows. Each lies at the root of the export under this exact
  *  name, within its limit in bytes as it lies on disk. */
@@ -286,9 +291,11 @@ function kindOf(path: string): string {
 export function fileProblems(files: { path: string; bytes: number }[]): string[] {
   const problems: string[] = []
   let folder = 0
+  let guideFolder = 0
   for (const { path: raw, bytes } of files) {
     const path = raw.split('\\').join('/')
     const inside = path.startsWith('out/landing/')
+    const insideGuide = path.startsWith('out/guide/')
     const kind = kindOf(path)
     // Any dotfile or hidden directory is never part of the export (PS-07). Finder writes a .DS_Store into a folder it has shown,
     // so a clip dropped into public/landing/ that way can bring one; say what to do instead of naming a kind.
@@ -315,17 +322,25 @@ export function fileProblems(files: { path: string; bytes: number }[]): string[]
         problems.push(`${path}: a 1080 clip is ${bytes} bytes, over the ${CLIP_1080_LIMIT_BYTES} limit`)
       if (path.endsWith('-540.mp4') && bytes > CLIP_540_LIMIT_BYTES)
         problems.push(`${path}: a 540 clip is ${bytes} bytes, over the ${CLIP_540_LIMIT_BYTES} limit`)
+    } else if (insideGuide) {
+      guideFolder += bytes
+      if (!GUIDE_KINDS.includes(kind))
+        problems.push(`${path}: a .${kind} file under out/guide/, which holds only .webp, .woff2 and .ttf`)
+      if (bytes > GUIDE_FILE_LIMIT_BYTES)
+        problems.push(`${path}: ${bytes} bytes, over the ${GUIDE_FILE_LIMIT_BYTES} limit for a file under out/guide/`)
     } else if (path in BRAND_FILES) {
       const limit = BRAND_FILES[path] ?? 0
       if (bytes > limit) problems.push(`${path}: ${bytes} bytes, over the ${limit} limit for a brand file`)
     } else if (MEDIA_KINDS.includes(kind)) {
-      problems.push(`${path}: an image, film or font file (.${kind}) outside out/landing/`)
+      problems.push(`${path}: an image, film or font file (.${kind}) outside out/landing/ and out/guide/`)
     } else if (!EXPORT_KINDS.includes(kind)) {
       problems.push(`${path}: a .${kind || 'extensionless'} file, and the export holds only ${EXPORT_KINDS.join(', ')}`)
     }
   }
   if (folder > LANDING_FOLDER_LIMIT_BYTES)
     problems.push(`out/landing/ holds ${folder} bytes, over the ${LANDING_FOLDER_LIMIT_BYTES} limit for the folder`)
+  if (guideFolder > GUIDE_FOLDER_LIMIT_BYTES)
+    problems.push(`out/guide/ holds ${guideFolder} bytes, over the ${GUIDE_FOLDER_LIMIT_BYTES} limit for the folder`)
   return problems
 }
 
@@ -359,6 +374,7 @@ export function exportFileProblems(files: string[]): string[] {
     if (ALLOWED_ROOT_FILES.has(rel)) continue
     if (/^assets\/[^/]+\.(js|css)$/.test(rel)) continue
     if (/^landing\/[^/]+\.(webp|mp4|woff2)$/.test(rel)) continue
+    if (/^guide\/[^/]+\.(webp|woff2|ttf)$/.test(rel)) continue
     problems.push(`${raw}: B1 unexpected file in export`)
   }
   return problems

@@ -24,6 +24,7 @@ const TYPES: Record<string, string> = {
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
 }
 
 /** The one byte range a request asks for, as inclusive first and last bytes, or 'unsatisfiable', or null when the request

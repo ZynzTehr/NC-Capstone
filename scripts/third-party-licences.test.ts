@@ -127,6 +127,10 @@ const packageEntries = ENTRIES.filter((entry) => entry.kind === 'package')
 const fontEntries = ENTRIES.filter((entry) => entry.kind === 'font')
 const outlineEntries = ENTRIES.filter((entry) => entry.kind === 'outlines')
 
+function coveredFontFiles(entry: (typeof fontEntries)[number]): readonly string[] {
+  return [entry.file, ...(entry.extraFiles ?? [])]
+}
+
 describe('the licences file served with the site', () => {
   test('TL1 regenerating the file gives exactly the committed file', () => {
     expect(buildLicenceFile()).toBe(committed())
@@ -213,11 +217,13 @@ describe('the licences file served with the site', () => {
     expect(files.length).toBeGreaterThan(0)
     for (const file of files) {
       expect(
-        fontEntries.some((entry) => entry.file === file),
+        fontEntries.some((entry) => coveredFontFiles(entry).includes(file)),
         `${file} has no entry`,
       ).toBe(true)
     }
-    for (const entry of fontEntries) expect(existsSync(entry.file), entry.file).toBe(true)
+    for (const entry of fontEntries) {
+      for (const file of coveredFontFiles(entry)) expect(existsSync(file), file).toBe(true)
+    }
   })
 
   test('TL5 an entry holds the name, the exact version, the licence name, the copyright line and the licence text of its own file', () => {

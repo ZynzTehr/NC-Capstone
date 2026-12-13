@@ -19,6 +19,10 @@ const BOTH: ('code' | 'css')[] = ['code', 'css']
 
 /** The two files that may call import(): the gate, which loads the opening page, and the page, which loads its motion chunk. */
 const LANDING_FOLDER = 'src/ui/landing/'
+/** The one audited guide image component that may render <img> strictly from GUIDE_FILES. */
+const GUIDE_ART_FILE = 'src/ui/guide/guide-art.tsx'
+/** The one audited guide font loader that may construct FontFace strictly from GUIDE_FILES / LANDING_FILES. */
+const GUIDE_FONTS_FILE = 'src/ui/guide/guide-fonts.ts'
 
 const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
 
@@ -100,7 +104,7 @@ const RULES: Rule[] = [
     id: 'B31',
     patterns: [/\bFontFace\b/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/landing/landing.tsx',
+    skip: (path) => path === 'src/ui/landing/landing.tsx' || path === GUIDE_FONTS_FILE,
   },
   // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use. The scan reads one line at a time, so
   // the forms that split the word from its property over two lines are read against the whole file. One accepted cost, on the
@@ -277,13 +281,19 @@ const RULES: Rule[] = [
     ],
     kinds: CODE,
   },
-  // Ticket 59, stage C (the owner's word of 2026-12-07): <img> and <video> are allowed under src/ui/landing/ and nowhere else. Not
-  // <source>, <picture>, srcSet or createElement, which stay banned there too.
+  // Ticket 59, stage C (the owner's word of 2026-12-07): <img> is allowed under src/ui/landing/ and in the single audited
+  // guide art component (third build), and nowhere else. <source>, <picture>, srcSet and createElement stay banned everywhere.
   {
     id: 'B31',
     patterns: [/<img(?![\w-])/],
     kinds: CODE,
-    skip: (path) => path.startsWith(LANDING_FOLDER),
+    skip: (path) => path.startsWith(LANDING_FOLDER) || path === GUIDE_ART_FILE,
+  },
+  {
+    id: 'B31',
+    patterns: [/\b(src|poster)\s*=(?!\s*\{\s*GUIDE_FILES(?:\.[A-Za-z0-9]+|\[[^\]\n]+\])\s*\})/],
+    kinds: CODE,
+    only: (path) => path === GUIDE_ART_FILE,
   },
   // Ticket 60, stage D: the camera's view is a <video> in the scan panel, which plays a stream the page was handed. It has no
   // address of its own: a src or a poster there is a hit, and jsx-a11y/media-has-caption holds that the element is muted.

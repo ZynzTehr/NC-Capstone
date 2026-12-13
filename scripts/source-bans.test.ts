@@ -529,6 +529,18 @@ describe('LR2 pictures and films under src/ui/landing/ only, and only from the m
   test('createElement of an image stays banned under src/ui/landing/', () => {
     expect(count(LANDING, "const a = document.createElement('img')", 'B31')).toBe(1)
   })
+  test('guide-art.tsx may render <img> strictly from GUIDE_FILES and guide-fonts.ts may construct FontFace only', () => {
+    const ART = 'src/ui/guide/guide-art.tsx'
+    const FONTS = 'src/ui/guide/guide-fonts.ts'
+    expect(ids(ART, '<img src={GUIDE_FILES.pocket} alt="" />')).toEqual([])
+    expect(ids(ART, '<img src={GUIDE_FILES[name]} alt="" />')).toEqual([])
+    expect(count(ART, '<img src="/guide/pocket.webp" alt="" />', 'B31')).toBe(1)
+    expect(count(ART, '<img src={path} alt="" />', 'B31')).toBe(1)
+    expect(count(ART, '<video src={GUIDE_FILES.pocket} muted />', 'B31')).toBeGreaterThan(0)
+    expect(count('src/ui/guide/other.tsx', '<img src={GUIDE_FILES.pocket} alt="" />', 'B31')).toBe(1)
+    expect(ids(FONTS, "new FontFace('DM Sans', 'url(/guide/dm-sans.ttf)')")).toEqual([])
+    expect(count(ART, "new FontFace('DM Sans', 'url(/guide/dm-sans.ttf)')", 'B31')).toBe(1)
+  })
 })
 
 describe('RM10 the five narrow exceptions of the square and the camera (ticket 60, stage D, tier 3)', () => {

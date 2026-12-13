@@ -242,7 +242,7 @@ describe('the opening page files (ticket 59, stage C)', () => {
       expect(has(found, 'delete it from public/'), path).toBe(true)
     }
   })
-  test('LX7 an image, film or font file anywhere outside out/landing/ fails', () => {
+  test('LX7 an image, film or font file anywhere outside out/landing/ and out/guide/ fails', () => {
     for (const path of [
       'out/a.webp',
       'out/assets/a.png',
@@ -251,10 +251,39 @@ describe('the opening page files (ticket 59, stage C)', () => {
       'out/a.svg',
       'out/favicon.ico',
       'out/landingx/a.webp',
+      'out/guidex/a.webp',
       'out/assets/landing/a.webp',
+      'out/assets/guide/a.webp',
     ]) {
       expect(has(fileProblems([...BASE, { path, bytes: 10 }]), 'outside out/landing/'), path).toBe(true)
     }
+  })
+  test('guide folder accepts verified .webp, .woff2 and .ttf within byte limits and rejects other kinds or oversize files', () => {
+    expect(
+      fileProblems([
+        ...BASE,
+        { path: 'out/guide/pocket.webp', bytes: 771_320 },
+        { path: 'out/guide/hand.woff2', bytes: 28_512 },
+        { path: 'out/guide/dm-sans.ttf', bytes: 48_280 },
+      ]),
+    ).toEqual([])
+    expect(has(fileProblems([...BASE, { path: 'out/guide/bad.js', bytes: 10 }]), 'out/guide/bad.js')).toBe(true)
+    expect(has(fileProblems([...BASE, { path: 'out/guide/bad.svg', bytes: 10 }]), 'out/guide/bad.svg')).toBe(true)
+    expect(has(fileProblems([...BASE, { path: 'out/guide/huge.webp', bytes: 800_001 }]), 'out/guide/huge.webp')).toBe(
+      true,
+    )
+    expect(
+      has(
+        fileProblems([
+          ...BASE,
+          { path: 'out/guide/a.webp', bytes: 800_000 },
+          { path: 'out/guide/b.webp', bytes: 800_000 },
+          { path: 'out/guide/c.webp', bytes: 800_000 },
+          { path: 'out/guide/d.webp', bytes: 800_000 },
+        ]),
+        'out/guide/ holds',
+      ),
+    ).toBe(true)
   })
 })
 

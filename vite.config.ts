@@ -32,6 +32,15 @@ function landingFiles(): string[] {
     : []
 }
 
+/** The files in public/guide/, for src/ui/guide/guide-assets.ts. Closed, predeclared guide art and font manifest. */
+function guideFiles(): string[] {
+  return existsSync('public/guide')
+    ? readdirSync('public/guide')
+        .filter((entry) => !entry.startsWith('.'))
+        .toSorted()
+    : []
+}
+
 /** Writes the name and the site's address into the document and adds the build-commit meta tag. */
 function documentValues(): Plugin {
   return {
@@ -99,7 +108,7 @@ const WINDOW_LIFTED_FILES = [
   'src/ui/screens/preview/preview.tsx',
 ]
 const HISTORY_LIFTED_FILES = ['src/ui/shell/history.ts']
-const FONT_FACE_LIFTED_FILES = ['src/ui/landing/landing.tsx']
+const FONT_FACE_LIFTED_FILES = ['src/ui/landing/landing.tsx', 'src/ui/guide/guide-fonts.ts']
 /** The files that may use the global navigator: the keys of the allowed-files table in scripts/source-bans.ts (ticket 60, stage D,
  *  the camera; ticket 62, stage 2, the signals that choose how much moves; the owner's word of 2026-12-08 for both). The lint rule
  *  cannot tell navigator.mediaDevices from navigator.clipboard, so row B17 of that scan holds each file to its own properties:
@@ -160,7 +169,10 @@ function testRegister(): Plugin {
 export default defineConfig({
   base: '/',
   envDir: false,
-  define: { LANDING_FILE_NAMES: JSON.stringify(landingFiles()) },
+  define: {
+    LANDING_FILE_NAMES: JSON.stringify(landingFiles()),
+    GUIDE_FILE_NAMES: JSON.stringify(guideFiles()),
+  },
   plugins: [tailwindcss(), react(), documentValues(), gsapLicenceBanner(), ...(TEST_REGISTER ? [testRegister()] : [])],
   build: {
     outDir: TEST_REGISTER ? 'artifacts/withdrawn-export' : 'out',
