@@ -1373,7 +1373,7 @@ test('QB15 the plan question is on step 1 after the welcome lines, and step 2 ho
 }) => {
   await openGuided(page)
   const order = await page.evaluate(() =>
-    [...document.querySelectorAll('main h2, main p, main label, main button')]
+    [...document.querySelectorAll('main h2, main p, main label, main [id$="-label"], main button')]
       .map((element) => (element.textContent ?? '').replaceAll(/\s+/g, ' ').trim())
       .filter((text) => text !== ''),
   )
@@ -1584,7 +1584,8 @@ test('PD1 not sure: short Jan 25, the pay counted on Jan 27, reported on week sh
   test.slow()
   a11y.notApplicable('GB17 checks the picture with counted pay')
   await answerPayDay(page, PD1)
-  await expect(page.locator('main aside')).toContainText('$410 left on Dec 14')
+  await expect(page.locator('main aside')).toContainText('Jan 25')
+  await expect(page.locator('main aside')).toContainText('$10 short')
   await expect(page.locator('main')).toContainText('Jan 26 · May be usable Jan 27')
   await openWeekSheet(page)
   const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')

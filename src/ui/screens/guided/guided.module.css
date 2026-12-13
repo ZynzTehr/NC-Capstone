@@ -176,6 +176,13 @@
   padding: var(--space-1) 0;
 }
 
+.tickBox {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
 .summary {
   display: block;
   margin: 0 0 var(--space-4);
@@ -385,8 +392,16 @@ output.summary:not(:empty) {
      the choice and the day keep the columns of an unnamed cost. The last track of a cost is the day, which is empty until How often
      is chosen. */
   .cost,
-  .bill {
+  .costNamed {
+    grid-template-columns: minmax(0, var(--field-w)) minmax(0, 28rem) minmax(0, var(--field-w));
+  }
+  .bill,
+  .billNamed {
     grid-template-columns: minmax(0, var(--field-w)) minmax(0, var(--field-w)) minmax(0, 28rem);
+  }
+  .costNamed > :first-child,
+  .billNamed > :first-child {
+    grid-column: 1 / -1;
   }
 
   /* Income: How often takes a row of its own, then Day I expect it, Amount and Day I can use it, then How it will be paid under
@@ -460,7 +475,8 @@ output.summary:not(:empty) {
 
 /* The row under a cost or a bill, and Cash's row: a block, with Remove on a line of its own under the fields, at their left edge.
    A bill's own line goes between them, in the order of the page. */
-.solo {
+.solo,
+.foot {
   display: block;
 }
 
@@ -470,6 +486,10 @@ output.summary:not(:empty) {
   .panel .solo > div[data-needs-change] {
     width: min(100%, calc(var(--field-w) + 1.5rem + 4px));
   }
+}
+
+.panel .footNote > p {
+  margin: 0 0 var(--space-3);
 }
 
 /* One box. The same height, edge, radius and padding for every text, date and day box, in an option's panel and on the plan
@@ -508,6 +528,7 @@ output.summary:not(:empty) {
   .inPanel button[aria-haspopup='dialog'],
   .inPanel button[role='combobox'],
   .plan button[aria-haspopup='dialog'] {
+    height: var(--control);
     max-width: var(--field-w);
   }
   .inPanel input[type='text']:not([inputmode]) {

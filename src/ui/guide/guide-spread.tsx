@@ -24,6 +24,7 @@ export function GuideSpread(props: {
   layout?: 'paperLeft' | 'sceneLeft'
   scrim?: ScrimKind
   playLight?: boolean
+  showEyebrow?: boolean
   chapter?: SpreadChapter
   asideLabel?: string
   asideClassName?: string
@@ -36,6 +37,7 @@ export function GuideSpread(props: {
     layout = 'paperLeft',
     scrim = layout === 'sceneLeft' ? 'portrait' : 'default',
     playLight = false,
+    showEyebrow = true,
     chapter,
     asideLabel,
     asideClassName,
@@ -85,7 +87,7 @@ export function GuideSpread(props: {
 
   const mainEl = (
     <main id="main" className={left ? spread.mainCellRight : spread.mainCell}>
-      <Eyebrow />
+      {showEyebrow ? <Eyebrow /> : null}
       {children}
     </main>
   )

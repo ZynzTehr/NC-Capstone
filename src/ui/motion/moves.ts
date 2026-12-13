@@ -94,11 +94,10 @@ export function breatheOnce(dock: () => HTMLElement | null): () => void {
     )
       return
     breathed = true
-    void play(element, [{ transform: 'none' }, { transform: 'scale(1.045)' }, { transform: 'none' }], {
-      id: 'dock-breath',
-      duration: DOCK_BREATH_MS,
-      easing: easing(),
-    })
+    element.dataset['breathe'] = ''
+    setTimeout(() => {
+      delete element.dataset['breathe']
+    }, DOCK_BREATH_MS + 50)
   }, DOCK_BREATH_DELAY_MS)
   return () => clearTimeout(id)
 }

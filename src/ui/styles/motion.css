@@ -53,6 +53,12 @@
   }
 }
 
+@keyframes dock-breath {
+  50% {
+    transform: scale(1.045);
+  }
+}
+
 @media screen and (prefers-reduced-motion: no-preference) {
   /* Every screen change: the new screen fades in and rises a little. A screen is keyed afresh on every change (shell.tsx), so the
      keyframes run on arrival and on nothing else. The money picture's own parts, below, are the one exception: its lead has a
@@ -116,6 +122,10 @@
 
   :root[data-motion='light'] dialog[open]:not([data-wren]) {
     animation: dialog-fade var(--motion-fast) var(--motion-ease-state) backwards;
+  }
+
+  :root[data-motion='full'] [data-breathe] {
+    animation: dock-breath 400ms var(--motion-ease);
   }
 
   :root[data-motion='full'] dialog[open]:not([data-wren])::backdrop {

@@ -133,6 +133,7 @@ function ReadyRoute(props: { view: Ready; entryStep: number }): ReactElement {
     <GuideSpread
       scene="lamp"
       layout="sceneLeft"
+      showEyebrow={false}
       chapter={{ num: '05', label: 'Money guide', head: 'Credit &', accent: 'identity.', asHeading: false }}
     >
       <div className={spread.subBar}>
@@ -250,6 +251,7 @@ function RouteFallback(props: { view: Exclude<CreditRouteView, { view: 'ready' }
     <GuideSpread
       scene="lamp"
       layout="sceneLeft"
+      showEyebrow={false}
       chapter={{ num: '05', label: 'Money guide', head: 'Credit &', accent: 'identity.', asHeading: false }}
     >
       <ScreenHeading className={styles.routeTitle}>{view.head.title}</ScreenHeading>

@@ -27,7 +27,10 @@ export function levelNow(): MotionLevel {
 
 /** True when the device asks for less motion right now, whatever the root element says: the second gate (decision 9). */
 function reducedNow(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  return (
+    typeof matchMedia === 'function' &&
+    (matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('print').matches)
+  )
 }
 
 function lightFrame(frame: Keyframe): Keyframe {

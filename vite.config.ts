@@ -390,7 +390,7 @@ function shortenCssVars(): Plugin {
     }
     return out
   }
-  const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz'
   const shortName = (n: number): string => {
     let s = ''
     let x = n

@@ -161,6 +161,7 @@ export function Credit(): ReactElement {
     <GuideSpread
       scene="lamp"
       layout="sceneLeft"
+      showEyebrow={false}
       chapter={{ num: '05', label: 'Money guide', head: 'Credit &', accent: 'identity.' }}
     >
       <div className={spread.subBar}>
