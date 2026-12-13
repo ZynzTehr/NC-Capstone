@@ -2,7 +2,7 @@
 // Third-build Credit & Identity chapter (frames 26-report, 27-identity, 28-support).
 // Interactive readable-text fictional credit report with numbered rows + Wren explanations,
 // identity theft example & IdentityTheft.gov handoff, and child support receipt comparison.
-import { useState, type ReactElement } from 'react'
+import { useCallback, useState, type ReactElement } from 'react'
 import { name } from '../../../../app.config'
 import {
   creditChoices,
@@ -12,9 +12,11 @@ import {
   type OfficialLink,
 } from '../../../packages/content/index'
 import { somewhereElse } from '../../../packages/content/records/somewhere-else'
+import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideIcon } from '../../guide/guide-icons'
 import { GuideSpread } from '../../guide/guide-spread'
 import spread from '../../guide/guide-spread.module.css'
+import { useSwipe } from '../../guide/use-swipe'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import { useNavigate } from '../../shell/shell'
@@ -106,12 +108,21 @@ function linkById(view: CreditRouteView | null, id: string): OfficialLink | null
   return view.sourceIndex.find((link) => link.id === id) ?? null
 }
 
-function UnavailableNotice(props: { view: CreditRouteView | null }): ReactElement {
-  const { view } = props
+function UnavailableNotice(props: { view: CreditRouteView | null; onOpen?: () => void }): ReactElement {
+  const { view, onOpen } = props
   if (view === null) return <p className={spread.warning}>This route is not available right now.</p>
+  const stale = 'warning' in view
   return (
     <>
-      <p className={spread.warning}>{'warning' in view ? view.warning : 'notice' in view ? view.notice : ''}</p>
+      <p className={spread.warning}>{stale ? view.warning : 'notice' in view ? view.notice : ''}</p>
+      {stale && onOpen !== undefined ? (
+        <div className={spread.actions}>
+          <button type="button" className={spread.outline} onClick={onOpen}>
+            <span>See official route sources</span>
+            <GuideIcon name="next" size={16} />
+          </button>
+        </div>
+      ) : null}
       <SourceIndex links={view.sourceIndex} />
     </>
   )
@@ -119,6 +130,7 @@ function UnavailableNotice(props: { view: CreditRouteView | null }): ReactElemen
 
 export function Credit(): ReactElement {
   const navigate = useNavigate()
+  const chrome = useGuideChrome()
   const [today] = useState(todayLocal)
   const choices = creditChoices(today)
   const availableTabs = (
@@ -127,6 +139,11 @@ export function Credit(): ReactElement {
 
   const [tab, setTab] = useState<CreditTabId>(() => availableTabs[0] ?? 'credit-report')
   const [rowIdx, setRowIdx] = useState<number>(3)
+  const [trayNode, setTrayNode] = useState<HTMLDivElement | null>(null)
+  const stepRow = useCallback((delta: -1 | 1) => {
+    setRowIdx((i) => Math.max(0, Math.min(SAMPLE_ROWS.length - 1, i + delta)))
+  }, [])
+  useSwipe(trayNode, tab === 'credit-report', stepRow)
 
   const openRoute = (route: string, step = 1): void => navigate('credit-route', { credit: { route, step } })
 
@@ -176,7 +193,17 @@ export function Credit(): ReactElement {
       {tab === 'credit-report' ? (
         readerView === null || !('sample' in readerView) ? (
           readerView === null ? null : (
-            <ReaderFallback view={readerView} />
+            <>
+              <ReaderFallback view={readerView} />
+              {'warning' in readerView ? (
+                <div className={spread.actions}>
+                  <button type="button" className={spread.outline} onClick={() => openRoute('credit-report', 1)}>
+                    <span>Get my free credit reports</span>
+                    <GuideIcon name="next" size={16} />
+                  </button>
+                </div>
+              ) : null}
+            </>
           )
         ) : (
           <>
@@ -231,7 +258,7 @@ export function Credit(): ReactElement {
                 })}
               </ol>
 
-              <div className={styles.wrenTray}>
+              <div ref={setTrayNode} className={styles.wrenTray}>
                 <div className={styles.wrenTop}>
                   <WrenAvatar pose="rest" className={styles.wrenBird} />
                   <div>
@@ -290,7 +317,7 @@ export function Credit(): ReactElement {
 
       {tab === 'credit-debt' ? (
         activeRouteView === null || !('steps' in activeRouteView) ? (
-          <UnavailableNotice view={activeRouteView} />
+          <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-debt', 1)} />
         ) : (
           <>
             <p className={styles.lead}>
@@ -326,7 +353,7 @@ export function Credit(): ReactElement {
 
       {tab === 'credit-identity' ? (
         activeRouteView === null || !('steps' in activeRouteView) ? (
-          <UnavailableNotice view={activeRouteView} />
+          <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-identity', 1)} />
         ) : (
           <>
             <p className={styles.lead}>
@@ -342,9 +369,9 @@ export function Credit(): ReactElement {
             </section>
 
             {idTheftLink === null ? null : (
-              <p>
+              <div>
                 <ExternalLink link={idTheftLink} text="Make a recovery plan" variant="primary" />
-              </p>
+              </div>
             )}
             <p className={styles.muted}>IdentityTheft.gov opens in a new tab.</p>
             <p>
@@ -368,7 +395,7 @@ export function Credit(): ReactElement {
 
       {tab === 'credit-protect' ? (
         activeRouteView === null || !('steps' in activeRouteView) ? (
-          <UnavailableNotice view={activeRouteView} />
+          <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-protect', 1)} />
         ) : (
           <>
             <p className={styles.lead}>
@@ -403,7 +430,7 @@ export function Credit(): ReactElement {
 
       {tab === 'credit-support' ? (
         activeRouteView === null || !('steps' in activeRouteView) ? (
-          <UnavailableNotice view={activeRouteView} />
+          <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-support', 1)} />
         ) : (
           <>
             <p className={styles.lead}>
@@ -435,21 +462,22 @@ export function Credit(): ReactElement {
             </section>
 
             {caSupportLink === null ? null : (
-              <p>
+              <div>
                 <ExternalLink link={caSupportLink} text="Find my state agency (California)" variant="primary" />
-              </p>
+              </div>
             )}
             <p className={styles.muted}>
-              Opens another site in a new tab.
-              {stateDirLink === undefined ? '' : ' Outside California? '}
-              {stateDirLink === undefined ? null : (
-                <ExternalLink link={stateDirLink} text="Find my state agency directory" variant="plain" />
-              )}
+              Opens another site in a new tab.{stateDirLink === undefined ? '' : ' Outside California?'}
             </p>
+            {stateDirLink === undefined ? null : (
+              <div>
+                <ExternalLink link={stateDirLink} text="Find my state agency directory" variant="plain" />
+              </div>
+            )}
             {disputeLink === null ? null : (
-              <p>
+              <div>
                 <ExternalLink link={disputeLink} text="How to ask for a correction (file a dispute)" variant="plain" />
-              </p>
+              </div>
             )}
             <div className={spread.actions}>
               <button type="button" className={spread.outline} onClick={() => openRoute('credit-support', 1)}>
@@ -461,6 +489,13 @@ export function Credit(): ReactElement {
           </>
         )
       ) : null}
+
+      <div className={spread.actions}>
+        <button type="button" className={spread.linkBtn} onClick={chrome.openHumanHelp}>
+          <GuideIcon name="heartHand" size={18} />
+          <span>You’re not alone. Find help</span>
+        </button>
+      </div>
     </GuideSpread>
   )
 }

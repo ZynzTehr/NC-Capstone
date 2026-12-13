@@ -21,7 +21,7 @@ import { MotionDialog } from '../motion/motion-dialog'
 import { useMotionLevel } from '../motion/motion-provider'
 import { arrive } from '../motion/moves'
 import { footLabel } from '../motion/motion-words'
-import { BrandMark } from '../parts/brand-mark'
+import { PocketMark } from '../guide/guide-icons'
 import { BRAND_NAME, OPEN_LABEL, SKIP_LABEL, WELCOME_TITLE } from '../landing/landing-words'
 import styles from './landing-gate.module.css'
 import { gateState, type GateEvent } from './landing-gate-state'
@@ -131,7 +131,7 @@ export function LandingGate(props: { children: ReactNode }): ReactElement {
         <div className={styles.landing} data-landing-open="">
           <div className={styles.brandRow} data-landing-brand="">
             <span className={styles.brand}>
-              <BrandMark className={styles.logo} />
+              <PocketMark className={styles.logo} />
               {BRAND_NAME}
             </span>
           </div>

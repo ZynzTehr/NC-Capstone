@@ -26,47 +26,11 @@
   font-size: var(--text-label);
 }
 
-.input {
-  display: block;
-  width: 100%;
-  max-width: 20rem;
-  min-height: var(--control);
-  padding: var(--space-2) var(--space-3);
-  border: var(--edge-field) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-}
-
-/* A box that cannot be used, such as a date with "I don't know the date" ticked: its label stays in place in the muted ink (the hint
-   already is), and the box is drawn quietly with the same size, so nothing around it moves. */
 .muted {
   color: var(--muted-ink);
-}
-
-.input:disabled {
-  border-color: var(--muted-ink);
-  background: var(--paper-2);
-  color: var(--muted-ink);
-  cursor: not-allowed;
-}
-
-/* A field in error: a thicker pencil edge. The words under it carry the meaning. */
-.input[aria-invalid='true'] {
-  border-width: var(--focus-outer);
-  border-color: var(--pencil);
-  padding-left: calc(var(--space-3) - 1px);
 }
 
 .error {
   margin: var(--space-1) 0 0;
   font-weight: 700;
-}
-
-/* WebKit puts focus on a segment inside the box, so the box itself shows the ring. */
-.input:focus-within {
-  outline: var(--focus-outer) solid var(--focus);
-  outline-offset: var(--focus-inner);
-  box-shadow: 0 0 0 var(--focus-inner) var(--field);
 }

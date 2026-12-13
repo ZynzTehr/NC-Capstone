@@ -25,7 +25,7 @@
 }
 
 /* The plan question's hint sits straight above its date, so the ring round a date in error does not touch the hint's letters. */
-.plan p[id$='-hint']:has(+ input) {
+.plan p[id$='-hint'] {
   margin-bottom: 0.375rem;
 }
 
@@ -176,13 +176,6 @@
   padding: var(--space-1) 0;
 }
 
-.tickBox {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0;
-}
-
 .summary {
   display: block;
   margin: 0 0 var(--space-4);
@@ -304,15 +297,16 @@ output.summary:not(:empty) {
   margin: 0 0 var(--form-gap);
 }
 
-.cols > * > label:not(.tick),
-.pair > * > label:not(.tick) {
+.cols > * > :is(label:not(.tick), span[id$='-label']),
+.pair > * > :is(label:not(.tick), span[id$='-label']) {
   grid-row: 1;
   margin: 0 0 var(--label-gap);
 }
 
-.cols > * > :is(input, select),
-.pair > * > :is(input, select) {
+.cols > * > :is(input, div:has(> button[aria-haspopup='dialog'], > button[role='combobox'])),
+.pair > * > :is(input, div:has(> button[aria-haspopup='dialog'], > button[role='combobox'])) {
   grid-row: 2;
+  margin-top: 0;
 }
 
 .cols > * > p[id$='-hint'],
@@ -335,8 +329,8 @@ output.summary:not(:empty) {
 }
 
 /* The date a day list asks for beside "Another date". */
-.cols > * > div,
-.pair > * > div {
+.cols > * > div:not(:has(> button[aria-haspopup='dialog'], > button[role='combobox'])),
+.pair > * > div:not(:has(> button[aria-haspopup='dialog'], > button[role='combobox'])) {
   grid-row: 6;
   margin-top: var(--space-3);
 }
@@ -391,16 +385,8 @@ output.summary:not(:empty) {
      the choice and the day keep the columns of an unnamed cost. The last track of a cost is the day, which is empty until How often
      is chosen. */
   .cost,
-  .costNamed {
-    grid-template-columns: minmax(0, var(--field-w)) minmax(0, 28rem) minmax(0, var(--field-w));
-  }
-  .bill,
-  .billNamed {
+  .bill {
     grid-template-columns: minmax(0, var(--field-w)) minmax(0, var(--field-w)) minmax(0, 28rem);
-  }
-  .costNamed > :first-child,
-  .billNamed > :first-child {
-    grid-column: 1 / -1;
   }
 
   /* Income: How often takes a row of its own, then Day I expect it, Amount and Day I can use it, then How it will be paid under
@@ -474,8 +460,7 @@ output.summary:not(:empty) {
 
 /* The row under a cost or a bill, and Cash's row: a block, with Remove on a line of its own under the fields, at their left edge.
    A bill's own line goes between them, in the order of the page. */
-.solo,
-.foot {
+.solo {
   display: block;
 }
 
@@ -487,22 +472,17 @@ output.summary:not(:empty) {
   }
 }
 
-.panel .footNote > p {
-  margin: 0 0 var(--space-3);
-}
-
 /* One box. The same height, edge, radius and padding for every text, date and day box, in an option's panel and on the plan
    question (the plan's date was 52 pixels tall with an Ink edge and as wide as its content): a 1.5 pixel soft edge (the muted
    ink, 7.9 to 1), a radius of 8, 44 pixels tall. Below 64em a box fills its column up to --field-w-wide; from 64em it is
    --field-w wide, and a name --field-w-wide. A money box keeps room on the left for its $, and a day list for its drawn arrow. */
 .inPanel input[type='text'],
-.inPanel input[type='date'],
-.inPanel select,
-.plan input[type='date'] {
+.inPanel button[aria-haspopup='dialog'],
+.inPanel button[role='combobox'],
+.plan button[aria-haspopup='dialog'] {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--field-w-wide);
-  height: var(--control);
   min-height: var(--control);
   padding-block: 0.375rem;
   padding-inline: 0.625rem;
@@ -510,19 +490,24 @@ output.summary:not(:empty) {
   border-radius: 0.5rem;
 }
 
+.inPanel input[type='text'] {
+  height: var(--control);
+}
+
+.inPanel button[role='combobox'] {
+  gap: min(0.75rem, 2.5vw);
+  padding-inline: min(0.625rem, 3vw);
+}
+
 .inPanel input[inputmode='decimal'] {
   padding-inline-start: 1.625rem;
 }
 
-.inPanel select {
-  padding-inline-end: var(--space-6);
-}
-
 @media (min-width: 64em) {
   .inPanel input[type='text'],
-  .inPanel input[type='date'],
-  .inPanel select,
-  .plan input[type='date'] {
+  .inPanel button[aria-haspopup='dialog'],
+  .inPanel button[role='combobox'],
+  .plan button[aria-haspopup='dialog'] {
     max-width: var(--field-w);
   }
   .inPanel input[type='text']:not([inputmode]) {
@@ -546,8 +531,8 @@ output.summary:not(:empty) {
 }
 
 .panel div[data-needs-change] input[type='text'],
-.panel div[data-needs-change] input[type='date'],
-.panel div[data-needs-change] select {
+.panel div[data-needs-change] button[aria-haspopup='dialog'],
+.panel div[data-needs-change] button[role='combobox'] {
   border-color: var(--ink);
 }
 

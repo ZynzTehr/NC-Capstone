@@ -5,20 +5,16 @@ import type { ReactElement } from 'react'
 import styles from './guide-icons.module.css'
 
 export type GuideIconName =
-  | 'add'
-  | 'alert'
   | 'calendar'
   | 'card'
   | 'caret'
   | 'check'
   | 'checkbox'
-  | 'checked'
   | 'close'
   | 'device'
   | 'edit'
   | 'heartHand'
   | 'info'
-  | 'lock'
   | 'next'
   | 'paper'
   | 'phone'
@@ -26,13 +22,9 @@ export type GuideIconName =
   | 'print'
   | 'radio'
   | 'save'
-  | 'search'
-  | 'selected'
   | 'shared'
-  | 'swipe'
   | 'today'
   | 'turn'
-  | 'up'
 
 const SIMPLE_PATHS: Partial<Record<GuideIconName, string>> = {
   caret: 'M5 8.5 12 15l7-6.5',
@@ -40,10 +32,7 @@ const SIMPLE_PATHS: Partial<Record<GuideIconName, string>> = {
   close: 'm5 5 14 14M5 19 19 5',
   next: 'M4 12h16m-7-7 7 7-7 7',
   prev: 'M20 12H4m7-7-7 7 7 7',
-  swipe: 'M2 6h20m-4-3 4 3-4 3M6 3 2 6l4 3m4 12-5-6c-1-2 1-3 2-2l3 2V9a1.5 1.5 0 0 1 3 0v4c4 0 6 1 6 4l-1 4',
-  up: 'M5 19 19 5M6 5h13v13',
   print: 'M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1',
-  add: 'M4 12h16M12 4v16',
   turn: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
   info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.4',
   phone: 'M6 3h3l2 5-3 2q2 4 6 6l2-3 5 2v3q0 3-3 3C11 21 3 13 3 6q0-3 3-3Z',
@@ -76,13 +65,6 @@ export function GuideIcon(props: { name: GuideIconName; size?: number; className
 
 function complexIconBody(name: GuideIconName): ReactElement {
   switch (name) {
-    case 'alert':
-      return (
-        <>
-          <path className={styles.alertFill} d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3z" />
-          <path d="M12 9v4m0 3v.5" />
-        </>
-      )
     case 'calendar':
       return (
         <>
@@ -93,26 +75,12 @@ function complexIconBody(name: GuideIconName): ReactElement {
       )
     case 'checkbox':
       return <rect x="3" y="3" width="18" height="18" rx="4" />
-    case 'checked':
-      return (
-        <>
-          <rect className={styles.forestFill} x="3" y="3" width="18" height="18" rx="4" />
-          <path className={styles.paperStroke} d="m7 12 3 3 7-7" />
-        </>
-      )
     case 'device':
       return (
         <>
           <rect x="5.5" y="2" width="13" height="20" rx="3" />
           <path d="M10 5h4m-3 14h2" />
           <path className={styles.forestStroke} d="m9 12 2 2 4-5" />
-        </>
-      )
-    case 'lock':
-      return (
-        <>
-          <rect x="4" y="11" width="16" height="10" rx="2" />
-          <path d="M7 11V7a5 5 0 0 1 10 0v4m-5 4v2" />
         </>
       )
     case 'paper':
@@ -124,20 +92,6 @@ function complexIconBody(name: GuideIconName): ReactElement {
       )
     case 'radio':
       return <circle cx="12" cy="12" r="9" />
-    case 'search':
-      return (
-        <>
-          <circle cx="10" cy="10" r="7" />
-          <path d="m15 15 6 6" />
-        </>
-      )
-    case 'selected':
-      return (
-        <>
-          <circle className={styles.forestStroke} cx="12" cy="12" r="9" />
-          <circle className={styles.forestDot} cx="12" cy="12" r="5" />
-        </>
-      )
     case 'shared':
       return (
         <>

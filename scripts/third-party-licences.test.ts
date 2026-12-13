@@ -153,15 +153,7 @@ describe('the licences file served with the site', () => {
   test('TL3 every package whose code the bundler puts in out/assets has an entry at each version it takes, and no entry names a package that is not shipped', async () => {
     const { packages } = await shippedBuild()
     // The packages that are known today. A new one fails the second half of this row and gets an entry and a line here.
-    expect([...packages.keys()].toSorted()).toEqual([
-      'dijkstrajs',
-      'gsap',
-      'jsqr',
-      'qrcode',
-      'react',
-      'react-dom',
-      'scheduler',
-    ])
+    expect([...packages.keys()].toSorted()).toEqual(['gsap', 'jsqr', 'qrcode', 'react', 'react-dom', 'scheduler'])
     const text = committed()
     for (const [name, shipped] of packages) {
       expect(
@@ -237,7 +229,7 @@ describe('the licences file served with the site', () => {
       expect(text, entry.name).toContain(own.text)
     }
     // The MIT and Apache texts are the package's own file, in full (the licence file's own text, line endings made one).
-    for (const name of ['react', 'react-dom', 'scheduler', 'qrcode', 'dijkstrajs', 'jsqr']) {
+    for (const name of ['react', 'react-dom', 'scheduler', 'qrcode', 'jsqr']) {
       const entry = ENTRIES.find((candidate) => candidate.name === name)
       expect(entry, name).toBeDefined()
       if (entry === undefined || entry.kind !== 'package' || entry.licenceFile === undefined) continue

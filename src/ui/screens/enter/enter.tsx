@@ -29,6 +29,7 @@ import { distinctNames } from '../../parts/distinct-names'
 import { Eyebrow } from '../../parts/eyebrow'
 import { errorSummaryClass } from '../../parts/field-error'
 import type { DayDraft, MoneyDraft } from '../../parts/field-values'
+import { useFlash } from '../../parts/flash'
 import { focusField } from '../../parts/focus-field'
 import { MoneyField } from '../../parts/money-field'
 import { notCountedLines, stillSaved } from '../../parts/not-counted'
@@ -42,10 +43,10 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
-import { helpAttr } from '../../wren/targets'
+import { helpAttr, type TargetId } from '../../wren/targets'
 import { shortDate } from '../money/spending-plan-model'
 import { AddPayDialog } from './add-pay-dialog'
-import { assetsSoFar } from './assets-so-far'
+import { assetsSummary } from './assets-so-far'
 import { ADD_ID, CostsSection } from './costs-section'
 import styles from './enter.module.css'
 import {
@@ -102,11 +103,16 @@ function CheckRow(props: {
   label: string
   hint?: string
   hasData?: boolean
+  help?: TargetId
   onToggle: () => void
 }): ReactElement {
-  const { id, checked, label, hint, hasData = false, onToggle } = props
+  const { id, checked, label, hint, hasData = false, help, onToggle } = props
   return (
-    <label htmlFor={id} className={checked ? `${styles.checkRow} ${styles.checkRowOn}` : styles.checkRow}>
+    <label
+      htmlFor={id}
+      className={checked ? `${styles.checkRow} ${styles.checkRowOn}` : styles.checkRow}
+      {...(help === undefined ? {} : helpAttr(help))}
+    >
       <input id={id} type="checkbox" checked={checked} className={styles.srCheck} onChange={onToggle} />
       <span className={checked ? `${styles.checkBox} ${styles.checkBoxOn}` : styles.checkBox} aria-hidden="true">
         {checked ? <GuideIcon name="check" size={14} /> : null}
@@ -371,11 +377,12 @@ export function Enter(): ReactElement {
     change(setWithdrawalDay(draft, session, w.key, on), `w:${w.key}:on`)
   }
 
-  const tally = assetsSoFar(
+  const tally = assetsSummary(
     !showCard && !hasMoneyValue(draft.card) ? { ...draft, card: { text: '', choice: 'noCard' } } : draft,
     session,
   )
-  const usableFigure = tally.usable === null ? '$0' : tally.usable.figure
+  const usableFigure = tally.usable === null ? 'Not entered' : tally.usable.figure
+  const usableFlash = useFlash(usableFigure)
   const hasAnyExpensesOpen = showDaily || showBills || showCardBill || draft.costs.length > 0
   const hasExistingPlan = session.snapshot !== null && session.plan !== null
 
@@ -450,6 +457,7 @@ export function Enter(): ReactElement {
               checked={showChecking}
               label="Checking account"
               hasData={bankHolds(draft.bank.checking)}
+              help="enter-bank"
               onToggle={() => setShowChecking((now) => !now)}
             />
             <CheckRow
@@ -510,7 +518,7 @@ export function Enter(): ReactElement {
             const label = kind === 'checking' ? 'Checking account' : 'Savings account'
             const id = `bank:${kind}:amount`
             return (
-              <div key={kind} className={styles.revealBox} {...(kind === 'checking' ? helpAttr('enter-bank') : {})}>
+              <div key={kind} className={styles.revealBox}>
                 <MoneyField
                   id={id}
                   label={label}
@@ -550,7 +558,12 @@ export function Enter(): ReactElement {
               <div className={styles.payHead}>
                 <p className={styles.smallNote}>{payRuleWords.lead}</p>
                 {draft.incomes.length < MAX_INCOMES ? (
-                  <button type="button" className={styles.addBtn} onClick={() => setAddPayOpen(true)}>
+                  <button
+                    type="button"
+                    id={draft.incomes.length === 0 ? ADD_PAY_ID : undefined}
+                    className={styles.addBtn}
+                    onClick={() => setAddPayOpen(true)}
+                  >
                     + Add expected pay
                   </button>
                 ) : null}
@@ -591,6 +604,7 @@ export function Enter(): ReactElement {
             label="Bills & other expenses"
             hint="Rent, phone, one-time costs"
             hasData={draft.costs.some((c) => c.when !== 'daily' && c.kind !== 'currentCardMinimum')}
+            help={hasAnyExpensesOpen ? undefined : 'enter-add-cost'}
             onToggle={() => setShowBills((now) => !now)}
           />
           <CheckRow
@@ -629,8 +643,8 @@ export function Enter(): ReactElement {
         </section>
 
         <details className={styles.fold} open={datesOpen} onToggle={(event) => setDatesOpen(event.currentTarget.open)}>
-          <summary className={styles.foldSummary}>
-            <span>
+          <summary className={styles.foldSummary} {...(!datesOpen && !draft.unsure ? helpAttr('enter-plan-end') : {})}>
+            <span {...(!datesOpen ? helpAttr('enter-day1') : {})}>
               Plan dates ·{' '}
               {plan !== null && end !== null
                 ? `${shortDate(plan.start)} – ${shortDate(end)} (${plan.lengthDays} days)`
@@ -641,7 +655,7 @@ export function Enter(): ReactElement {
           <div className={styles.foldBody}>
             {draft.planLocked ? (
               <>
-                <p {...helpAttr('enter-plan-end')}>
+                <p {...(datesOpen ? helpAttr('enter-plan-end') : {})}>
                   {plan === null || end === null ? '' : `Plan: ${dayLabel(plan, plan.start)} to ${dayLabel(plan, end)}`}
                 </p>
                 <p className={styles.smallNote}>These dates are fixed because a sheet was printed with them.</p>
@@ -651,7 +665,7 @@ export function Enter(): ReactElement {
                 <DateField
                   id="start"
                   label="Day 1: the day I counted this money"
-                  help="enter-day1"
+                  help={datesOpen ? 'enter-day1' : undefined}
                   helpMark={{ entryId: 'W13', term: 'Day 1' }}
                   value={draft.start}
                   onChange={(value) => change(setDraftPlan(draft, value, draft.lengthDays, session), 'start')}
@@ -667,7 +681,7 @@ export function Enter(): ReactElement {
                   error={errors.get('end')}
                   unsureError={errors.get('end-unsure')}
                   level
-                  help={{ end: 'enter-plan-end', unsure: 'enter-plan-unsure' }}
+                  help={datesOpen ? { end: 'enter-plan-end', unsure: 'enter-plan-unsure' } : undefined}
                   helpMark={{ entryId: 'W18', term: 'plan end' }}
                 />
                 {plan === null || end === null ? null : (
@@ -815,10 +829,14 @@ export function Enter(): ReactElement {
         </div>
       </main>
 
-      <aside className={`${spread.sceneCell} ${styles.deskCell}`} aria-label="Live available money tally">
+      <aside
+        className={`${spread.sceneCell} ${styles.deskCell}`}
+        aria-label="Live available money tally"
+        data-side-column=""
+      >
         <Lightroom scene="table" scrim="portrait" />
         <div className={styles.tallyBoard}>
-          <div className={styles.receiptCard}>
+          <div className={styles.receiptCard} {...helpAttr('enter-assets')}>
             <MaterialBackdrop tone="receipt" />
             <div className={styles.receiptInner}>
               <div className={styles.receiptHead}>
@@ -834,34 +852,36 @@ export function Enter(): ReactElement {
                   How is this added up?
                 </button>
               </div>
-              <output className={styles.receiptFigure} aria-live="polite">
+              <p className={`${styles.receiptFigure} ${usableFlash}`} data-usable-figure="">
                 {usableFigure}
-              </output>
+              </p>
               <p className={styles.receiptSub}>
                 {tally.nothing !== null ? 'Start with the money you can spend today.' : tally.costs}
               </p>
               {tallyInfoOpen ? (
-                <dl className={styles.receiptBreakdown}>
-                  <div>
-                    <dt>Cash</dt>
-                    <dd>{tally.cash}</dd>
-                  </div>
-                  <div>
-                    <dt>Release card</dt>
-                    <dd>{tally.cardAccess === null ? tally.card : `${tally.card} (${tally.cardAccess})`}</dd>
-                  </div>
-                  {tally.bank.map((account) => (
-                    <div key={account.label}>
-                      <dt>{account.label}</dt>
-                      <dd>{account.value}</dd>
+                <>
+                  <dl className={styles.receiptBreakdown}>
+                    <div>
+                      <dt>Cash</dt>
+                      <dd>{tally.cash}</dd>
                     </div>
-                  ))}
+                    <div>
+                      <dt>Release card</dt>
+                      <dd>{tally.cardAccess === null ? tally.card : `${tally.card} (${tally.cardAccess})`}</dd>
+                    </div>
+                    {tally.bank.map((account) => (
+                      <div key={account.label}>
+                        <dt>{account.label}</dt>
+                        <dd>{account.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                   {tally.legend.map((line) => (
                     <p key={line} className={styles.receiptNote}>
                       {line}
                     </p>
                   ))}
-                </dl>
+                </>
               ) : null}
             </div>
           </div>

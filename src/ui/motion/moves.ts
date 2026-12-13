@@ -27,7 +27,7 @@ export function arrive(root: ParentNode, seen = false): void {
   if (levelNow() === 'still') return
   const rise = token('--motion-rise', 8)
   const curve = easing()
-  const top = root.querySelector<HTMLElement>('[data-frame="top"]')
+  const top = root.querySelector<HTMLElement>('[data-frame="top"], [data-guide-header]')
   const foot = root.querySelector<HTMLElement>('[data-frame="foot"]')
   if (top !== null) {
     void play(

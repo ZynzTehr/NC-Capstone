@@ -87,7 +87,9 @@ function sessionWithoutRefusedCosts(draft: EntryDraft, session: Session): Sessio
 const isEmptyBox = (cost: EntryDraft['costs'][number]): boolean =>
   cost.id === null && JSON.stringify(cost) === JSON.stringify(newCostDraft(cost.key))
 
-export function assetsSoFar(draft: EntryDraft, session: Session): AssetsSoFar {
+export type AssetsSummary = Omit<AssetsSoFar, 'calendar'>
+
+export function assetsSummary(draft: EntryDraft, session: Session): AssetsSummary {
   const count = draft.costs.filter((cost) => !isEmptyBox(cost)).length
   const nothing =
     !typed(draft.cash) && !typed(draft.card) && !BANK_NAMES.some((name) => bankHolds(draft.bank[name])) && count === 0
@@ -129,6 +131,9 @@ export function assetsSoFar(draft: EntryDraft, session: Session): AssetsSoFar {
     legend,
     costs,
     strip,
-    calendar: smallCalendar(draft),
   }
+}
+
+export function assetsSoFar(draft: EntryDraft, session: Session): AssetsSoFar {
+  return { ...assetsSummary(draft, session), calendar: smallCalendar(draft) }
 }

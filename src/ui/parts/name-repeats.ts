@@ -6,7 +6,7 @@ import { distinctNames } from './distinct-names'
  *  every button whose text is `text` is read from the page and takes its position, or loses it when it is alone. */
 export function nameRepeats(text: string): void {
   const buttons = [...document.querySelectorAll('button')].filter(
-    (button) => (button.textContent ?? '').trim() === text,
+    (button) => (button.textContent ?? '').trim() === text && button.closest('dialog:not([open])') === null,
   )
   const names = distinctNames(buttons.map(() => text))
   buttons.forEach((button, index) => {

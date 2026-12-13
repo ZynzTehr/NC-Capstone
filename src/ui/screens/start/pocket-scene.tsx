@@ -58,7 +58,7 @@ export function PocketScene(props: { hovered: number | null; className?: string 
               <hr className={styles.reportRule} />
               Account
               <br />
-              <b>Review</b>
+              <strong>Review</strong>
             </div>
           </div>
         </div>

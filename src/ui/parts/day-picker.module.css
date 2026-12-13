@@ -15,45 +15,9 @@
   font-size: var(--text-label);
 }
 
-.input {
-  display: block;
-  width: 100%;
-  max-width: 20rem;
-  min-height: var(--control);
-  padding: var(--space-2) var(--space-3);
-  border: var(--edge-field) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-}
-
-/* A field in error: a thicker pencil edge. The words under it carry the meaning. */
-.input[aria-invalid='true'] {
-  border-width: var(--focus-outer);
-  border-color: var(--pencil);
-  padding-left: calc(var(--space-3) - 1px);
-}
-
 .error {
   margin: var(--space-1) 0 0;
   font-weight: 700;
-}
-
-.select {
-  display: block;
-  width: 100%;
-  max-width: 24rem;
-  height: var(--control);
-  padding-right: var(--space-6);
-  appearance: none;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-position:
-    calc(100% - 1.25rem) 50%,
-    calc(100% - 0.9rem) 50%;
-  background-size: 0.35rem 0.35rem;
-  background-repeat: no-repeat;
 }
 
 .date {

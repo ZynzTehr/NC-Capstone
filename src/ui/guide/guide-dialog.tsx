@@ -71,63 +71,67 @@ export function GuideDialog(props: {
         onClose()
       }}
     >
-      <MaterialBackdrop tone="paper" />
-      <div className={styles.inner}>
-        <div className={styles.head}>
-          <h2 id={titleId} className={styles.title}>
-            {title}
-          </h2>
-          <button type="button" className={styles.closeBtn} aria-label="Close" onClick={requestClose}>
-            <GuideIcon name="close" size={20} />
-          </button>
-        </div>
-        {showDiscard ? (
-          <div className={styles.discardBox} role="alertdialog" aria-labelledby={`${titleId}-discard`}>
-            <p id={`${titleId}-discard`} className={styles.discardTitle}>
-              Discard your changes?
-            </p>
-            <p className={styles.copy}>Closing now drops only the unsaved edits in this box.</p>
-            <div className={styles.actions}>
-              <button
-                ref={keepEditingRef}
-                type="button"
-                className={styles.primary}
-                onClick={() => setConfirmDiscard(false)}
-              >
-                Keep editing
-              </button>
-              <button
-                type="button"
-                className={styles.outline}
-                onClick={() => {
-                  setConfirmDiscard(false)
-                  onClose()
-                }}
-              >
-                Discard changes
+      {open ? (
+        <>
+          <MaterialBackdrop tone="paper" />
+          <div className={styles.inner}>
+            <div className={styles.head}>
+              <h2 id={titleId} className={styles.title}>
+                {title}
+              </h2>
+              <button type="button" className={styles.closeBtn} aria-label="Close" onClick={requestClose}>
+                <GuideIcon name="close" size={20} />
               </button>
             </div>
+            {showDiscard ? (
+              <div className={styles.discardBox} role="alertdialog" aria-labelledby={`${titleId}-discard`}>
+                <p id={`${titleId}-discard`} className={styles.discardTitle}>
+                  Discard your changes?
+                </p>
+                <p className={styles.copy}>Closing now drops only the unsaved edits in this box.</p>
+                <div className={styles.actions}>
+                  <button
+                    ref={keepEditingRef}
+                    type="button"
+                    className={styles.primary}
+                    onClick={() => setConfirmDiscard(false)}
+                  >
+                    Keep editing
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.outline}
+                    onClick={() => {
+                      setConfirmDiscard(false)
+                      onClose()
+                    }}
+                  >
+                    Discard changes
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {onOpenWren === undefined ? null : (
+              <button
+                type="button"
+                className={styles.wrenInline}
+                onClick={() => {
+                  if (dirty) {
+                    setConfirmDiscard(true)
+                    return
+                  }
+                  onClose()
+                  onOpenWren()
+                }}
+              >
+                <WrenAvatar pose="rest" className={styles.wrenBird} />
+                <span>Ask Wren</span>
+              </button>
+            )}
+            {children}
           </div>
-        ) : null}
-        {onOpenWren === undefined ? null : (
-          <button
-            type="button"
-            className={styles.wrenInline}
-            onClick={() => {
-              if (dirty) {
-                setConfirmDiscard(true)
-                return
-              }
-              onClose()
-              onOpenWren()
-            }}
-          >
-            <WrenAvatar pose="rest" className={styles.wrenBird} />
-            <span>Ask Wren</span>
-          </button>
-        )}
-        {children}
-      </div>
+        </>
+      ) : null}
     </dialog>
   )
 }

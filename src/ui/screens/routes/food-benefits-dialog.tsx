@@ -182,9 +182,9 @@ export function FoodBenefitsDialog(props: {
       <p className={spread.kicker}>California · CalFresh</p>
       <p className={dlg.lead}>This check won’t send an application. Leave unknown amounts blank. Enter 0 for none.</p>
       {stateDirLink === undefined ? null : (
-        <p>
+        <div>
           <ExternalLink link={stateDirLink} text="Outside California? Find my state’s program" variant="plain" />
-        </p>
+        </div>
       )}
       <div className={dlg.field}>
         <CustomSelect

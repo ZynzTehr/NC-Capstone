@@ -2,7 +2,16 @@
 // Accessible ARIA combobox + listbox replacing native <select> elements across the guide.
 // Matches docs/third-build/controls/ geometry, keyboard model (Arrow/Home/End/Enter/Space/Escape/Tab + 700ms typeahead),
 // outside-tap cancel, and bottom-edge flip. No inline style attributes.
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { GuideIcon } from '../guide/guide-icons'
 import styles from './custom-select.module.css'
 
@@ -27,6 +36,7 @@ export function CustomSelect(props: {
   onChange: (value: string) => void
   describedBy?: string
   invalid?: boolean
+  errorNode?: ReactNode
   onTriggerNode?: (node: HTMLButtonElement | null) => void
   className?: string
   disabled?: boolean
@@ -40,6 +50,7 @@ export function CustomSelect(props: {
     onChange,
     describedBy,
     invalid,
+    errorNode,
     onTriggerNode,
     className,
     disabled = false,
@@ -138,7 +149,8 @@ export function CustomSelect(props: {
       }
       return
     }
-    if (key === 'Enter' || key === ' ') {
+    const midTypeahead = open && typedRef.current.text !== '' && event.timeStamp - typedRef.current.at <= 700
+    if (key === 'Enter' || (key === ' ' && !midTypeahead)) {
       event.preventDefault()
       if (event.repeat) return
       if (open) collapse(true, true)
@@ -232,6 +244,7 @@ export function CustomSelect(props: {
           )
         })}
       </div>
+      {errorNode}
     </div>
   )
 }

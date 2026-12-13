@@ -153,6 +153,7 @@
 }
 
 .findHelp {
+  text-decoration: underline;
   text-underline-offset: 4px;
 }
 
@@ -339,6 +340,27 @@
 
   .topicSub {
     font-size: 0.90625rem;
+  }
+}
+
+@media screen and (max-width: 24em) {
+  .mainCell {
+    padding-inline: 0.5rem;
+  }
+
+  .topic {
+    gap: 0.45rem;
+    font-size: 1rem;
+  }
+
+  .idx {
+    width: 1.5rem;
+    font-size: 0.875rem;
+  }
+
+  .topicArrow {
+    width: 18px;
+    height: 18px;
   }
 }
 

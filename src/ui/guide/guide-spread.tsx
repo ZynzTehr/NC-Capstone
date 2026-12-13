@@ -2,6 +2,7 @@
 // Reusable third-build editorial paper-and-scene spread shell shared across guide chapters.
 // Supports both paper-left (53/47, card/bank/plan) and scene-left (45/55, food/hardship/credit) layouts.
 import type { ReactElement, ReactNode } from 'react'
+import { Eyebrow } from '../parts/eyebrow'
 import { ScreenHeading } from '../shell/screen-heading'
 import { useGuideChrome } from './guide-chrome'
 import type { GuideSceneKey } from './guide-assets'
@@ -48,7 +49,12 @@ export function GuideSpread(props: {
   const sceneHasContent = aside !== undefined || chapter !== undefined
 
   const sceneEl = (
-    <aside className={sceneClasses} aria-label={asideLabel} aria-hidden={sceneHasContent ? undefined : true}>
+    <aside
+      className={sceneClasses}
+      aria-label={asideLabel}
+      aria-hidden={sceneHasContent ? undefined : true}
+      data-side-column=""
+    >
       <Lightroom scene={scene} scrim={scrim} playLight={playLight} />
       {chapter === undefined ? null : (
         <div className={spread.portraitTitle}>
@@ -79,6 +85,7 @@ export function GuideSpread(props: {
 
   const mainEl = (
     <main id="main" className={left ? spread.mainCellRight : spread.mainCell}>
+      <Eyebrow />
       {children}
     </main>
   )

@@ -57,7 +57,7 @@
 }
 
 .moneyRow:has(.moneyInput:focus-visible) {
-  outline: 3px solid var(--g-focus-blue);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -168,4 +168,9 @@
 
 .status {
   color: var(--g-forest);
+}
+
+.summary:empty,
+.status:empty {
+  margin: 0;
 }

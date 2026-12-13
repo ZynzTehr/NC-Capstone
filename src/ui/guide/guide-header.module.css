@@ -160,6 +160,13 @@
   }
 }
 
+@media screen and (max-width: 24em) {
+  .bar,
+  .tools {
+    flex-wrap: wrap;
+  }
+}
+
 @media print {
   .tools {
     display: none;

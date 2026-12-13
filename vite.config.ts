@@ -320,15 +320,28 @@ function keepCssModules(): Plugin {
   }
 }
 
-/** Resolves qrcode to its core encoder in production builds since qr-square.tsx only calls create() and renders SVG directly. */
+/** Resolves qrcode to its core alphanumeric encoder in production builds since qr-square.tsx only passes alphanumeric segments to create(). */
 function qrCoreOnly(): Plugin {
+  const SEGMENTS_ID = '\0qr-alphanumeric-segments'
   return {
     name: 'qr-core-only',
     apply: 'build',
     enforce: 'pre',
-    resolveId(source) {
+    resolveId(source, importer) {
       if (source === 'qrcode') return this.resolve('qrcode/lib/core/qrcode.js')
+      if (source === './segments' && importer !== undefined && importer.includes('/qrcode/lib/core/'))
+        return SEGMENTS_ID
       return null
+    },
+    load(id) {
+      if (id !== SEGMENTS_ID) return null
+      return [
+        `import AlphanumericData from 'qrcode/lib/core/alphanumeric-data.js'`,
+        `export const fromArray = (a) => a.filter((s) => s && s.data).map((s) => new AlphanumericData(s.data))`,
+        `export const fromString = (d) => [new AlphanumericData(d)]`,
+        `export const rawSplit = fromString`,
+        `export default { fromArray, fromString, rawSplit }`,
+      ].join('\n')
     },
   }
 }

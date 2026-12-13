@@ -78,13 +78,15 @@ export function DateField(props: DateFieldProps): ReactElement {
         disabled={disabled}
         invalid={error !== undefined}
         describedBy={describedBy(id, hint, error)}
+        errorNode={
+          error === undefined ? undefined : (
+            <p id={`${id}-error`} className={styles.error}>
+              {error}
+            </p>
+          )
+        }
         onChange={(next) => onChange(next ?? '')}
       />
-      {error === undefined ? null : (
-        <p id={`${id}-error`} className={styles.error}>
-          {error}
-        </p>
-      )}
       {children}
     </div>
   )

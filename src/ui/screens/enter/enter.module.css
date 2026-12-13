@@ -6,7 +6,7 @@
 }
 
 .summary:empty {
-  display: none;
+  margin: 0;
 }
 
 .checkGroup {
@@ -198,6 +198,19 @@
   padding-top: min(52svh, 24.5rem);
 }
 
+@media screen and (min-width: 64em) {
+  .deskCell {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    max-height: 100vh;
+  }
+
+  :global(body):has(dialog[open]) .deskCell {
+    position: relative;
+  }
+}
+
 .tallyBoard {
   position: relative;
   z-index: 2;
@@ -317,5 +330,20 @@
 
   .pencilArt {
     display: none;
+  }
+}
+
+@media screen and (max-width: 24em) {
+  .revealBox {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .checkRow {
+    flex-wrap: wrap;
+  }
+
+  .checkHint {
+    flex-basis: 100%;
+    text-align: left;
   }
 }

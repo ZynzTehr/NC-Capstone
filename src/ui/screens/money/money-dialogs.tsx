@@ -23,6 +23,7 @@ import dlg from '../../guide/guide-dialog.module.css'
 import { GuideIcon } from '../../guide/guide-icons'
 import { CustomCalendarPicker, formatReadableDate } from '../../parts/custom-calendar-picker'
 import { CustomSelect, type SelectOption } from '../../parts/custom-select'
+import { notCountedLines } from '../../parts/not-counted'
 import { PAY_NAMED } from '../../shell/memory'
 import type { ScreenId } from '../../shell/screen-ids'
 import type { Subject } from '../../shell/memory'
@@ -99,42 +100,24 @@ function reviewableBills(
   for (const cost of session.costs) {
     if (cost.schedule.kind === 'daily') continue
     const cents = cost.amount.kind === 'known' ? cost.amount.cents : null
-    if (cost.schedule.kind === 'once' && cost.schedule.on.kind === 'known') {
-      const date = cost.schedule.on.date
-      if (date >= from && date <= win.end) {
-        rows.push({
-          key: `${cost.id}:${date}`,
-          costId: cost.id,
-          label: cost.label,
-          date,
-          cents,
-          paid: cost.paid.includes(date),
-        })
-      }
-    } else if (cost.schedule.kind === 'weekly') {
-      for (const date of weeklyDates(cost.schedule, win.end)) {
-        if (date < from) continue
-        rows.push({
-          key: `${cost.id}:${date}`,
-          costId: cost.id,
-          label: cost.label,
-          date,
-          cents,
-          paid: cost.paid.includes(date),
-        })
-      }
-    } else if (cost.schedule.kind === 'monthly') {
-      for (const date of monthlyDates(cost.schedule, win.end)) {
-        if (date < from) continue
-        rows.push({
-          key: `${cost.id}:${date}`,
-          costId: cost.id,
-          label: cost.label,
-          date,
-          cents,
-          paid: cost.paid.includes(date),
-        })
-      }
+    const dates =
+      cost.schedule.kind === 'once'
+        ? cost.schedule.on.kind === 'known' && cost.schedule.on.date <= win.end
+          ? [cost.schedule.on.date]
+          : []
+        : cost.schedule.kind === 'weekly'
+          ? weeklyDates(cost.schedule, win.end)
+          : monthlyDates(cost.schedule, win.end)
+    for (const date of dates) {
+      if (date < from) continue
+      rows.push({
+        key: `${cost.id}:${date}`,
+        costId: cost.id,
+        label: cost.label,
+        date,
+        cents,
+        paid: cost.paid.includes(date),
+      })
     }
   }
   return rows.toSorted((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label))
@@ -414,11 +397,25 @@ export function MoneyDialog(props: {
                         ],
                       ]
                     : []),
-                  ...(snap.bank?.checking?.counted === true
-                    ? [['Checking account', formatAmount(snap.bank.checking.amount)]]
+                  ...(snap.bank?.checking !== undefined
+                    ? [
+                        [
+                          'Checking account',
+                          snap.bank.checking.counted
+                            ? formatAmount(snap.bank.checking.amount)
+                            : `${formatAmount(snap.bank.checking.amount)} · Not counted`,
+                        ],
+                      ]
                     : []),
-                  ...(snap.bank?.savings?.counted === true
-                    ? [['Savings account', formatAmount(snap.bank.savings.amount)]]
+                  ...(snap.bank?.savings !== undefined
+                    ? [
+                        [
+                          'Savings account',
+                          snap.bank.savings.counted
+                            ? formatAmount(snap.bank.savings.amount)
+                            : `${formatAmount(snap.bank.savings.amount)} · Not counted`,
+                        ],
+                      ]
                     : []),
                 ].map(([label, value]) => (
                   <div key={label} className={styles.pair}>
@@ -441,6 +438,15 @@ export function MoneyDialog(props: {
               <strong>{balancePhrase(plan.todayAfter, plan.labelOf)}</strong>
             </div>
           </div>
+          {session.plan !== null && plan.withoutPay.withdrawalsNotApplied.length > 0
+            ? [...notCountedLines(session, session.plan, plan.withoutPay.withdrawalsNotApplied).values()].map(
+                (line) => (
+                  <p key={line} className={dlg.note}>
+                    {line}
+                  </p>
+                ),
+              )
+            : null}
           {plan.shortfall !== null ? (
             <p className={dlg.note}>
               Without new pay, you’d be {dollarsOf(plan.shortfall.gapCents)} short on {shortDate(plan.shortfall.date)}.
@@ -465,6 +471,15 @@ export function MoneyDialog(props: {
         </div>
       ) : kind === 'options' ? (
         <div className={dlg.stack}>
+          {session.plan !== null && plan.withoutPay.withdrawalsNotApplied.length > 0
+            ? [...notCountedLines(session, session.plan, plan.withoutPay.withdrawalsNotApplied).values()].map(
+                (line) => (
+                  <p key={line} className={dlg.note}>
+                    {line}
+                  </p>
+                ),
+              )
+            : null}
           {plan.shortfall !== null ? (
             <p className={dlg.copy}>
               <strong>

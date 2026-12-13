@@ -211,6 +211,7 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
   const [checks, setChecks] = useState([false, false, false, false])
   const [showReplyEditor, setShowReplyEditor] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const [billFoldOpen, setBillFoldOpen] = useState(false)
   const [draft, setDraft] = useState<CardBillDraft>(() => {
     const held = cardBill.readDraft()
     return held !== null && held.session === session ? held.draft : toCardBillDraft(session, bill)
@@ -372,6 +373,8 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
     const next = toCardBillDraft(applied.session, billOf(applied.session, subject.costId))
     setDraft(next)
     cardBill.writeDraft({ draft: next, session: applied.session })
+    setBillFoldOpen(true)
+    pendingFocus.current = 'c:bill:kind'
     goStep('prepare')
   }
 
@@ -424,10 +427,20 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
             <p key={line}>{line}</p>
           ))}
           {helpLinks.map((link) => (
-            <p key={link.id}>
+            <div key={link.id}>
               <ExternalLink link={link} variant="plain" />
-            </p>
+            </div>
           ))}
+          <button
+            type="button"
+            className={controls.plain}
+            onClick={() => {
+              setBillFoldOpen(true)
+              pendingFocus.current = 'c:bill:kind'
+            }}
+          >
+            {words.changeAnswers}
+          </button>
         </section>
       ) : null}
 
@@ -442,10 +455,20 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
               <li key={q}>{q}</li>
             ))}
           </ol>
+          <button
+            type="button"
+            className={controls.plain}
+            onClick={() => {
+              setBillFoldOpen(true)
+              pendingFocus.current = 'c:bill:kind'
+            }}
+          >
+            {words.changeAnswers}
+          </button>
         </section>
       ) : null}
 
-      {step === 'prepare' ? (
+      {step === 'prepare' && baseMode !== 'help' && baseMode !== 'other' ? (
         <>
           <p className={spread.lede}>
             If you can’t pay the minimum, contact your credit card company. Ask whether they can lower it for a while or
@@ -469,9 +492,9 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
             </div>
           </details>
           {requestLinks.map((link) => (
-            <p key={link.id}>
+            <div key={link.id}>
               <ExternalLink link={link} text="What to do if you can’t pay the minimum" variant="plain" />
-            </p>
+            </div>
           ))}
           <section className={spread.serratedCard} aria-labelledby="prepare-call-heading">
             <h2 id="prepare-call-heading" className={spread.slipHead}>
@@ -529,128 +552,146 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
               </button>
             </p>
           )}
-
-          <details className={spread.fold}>
-            <summary>
-              <span>Check bill details or another kind of bill</span>
-              <GuideIcon name="caret" size={18} />
-            </summary>
-            <div className={spread.foldBody}>
-              {bill === null ? null : (
-                <ul className={styles.billLines}>
-                  <li>{bill.label}</li>
-                  <li>{`${bill.kind === 'currentCardMinimum' ? words.amountLabelCard : words.amountLabelOther}: ${formatAmount(bill.amount)}`}</li>
-                  <li>{`Due: ${dueLineOf(bill, plan)}`}</li>
-                  <li>{`Can be paid by: ${permittedWords[bill.permitted]} · Paid from: ${assignedWords[bill.assigned]}`}</li>
-                  {bill.kind === 'currentCardMinimum' && bill.issuer !== 'notApplicable' ? (
-                    <li>{`Bill from: ${issuerWords[bill.issuer]}`}</li>
-                  ) : null}
-                </ul>
-              )}
-              {req === null ? (
-                <>
-                  <StatusChoice
-                    id="c:bill:kind"
-                    legend={words.kindLegend}
-                    hint={words.kindHint}
-                    options={words.kindOptions.map((v) => ({ value: v, label: costKindWords[v] }))}
-                    value={draft.bill.kind}
-                    onChange={(v) => {
-                      const k = pick<CostKind>(words.kindOptions, v)
-                      if (k !== null)
-                        updateBill({ kind: k, issuer: k === 'currentCardMinimum' ? draft.bill.issuer : null }, [
-                          'c:bill:kind',
-                          'c:bill:issuer',
-                        ])
-                    }}
-                    error={errors.get('c:bill:kind')}
-                  />
-                  {draft.bill.kind === 'currentCardMinimum' ? (
-                    <StatusChoice
-                      id="c:bill:issuer"
-                      legend={words.issuerLegend}
-                      options={ISSUER_ORDER.map((v) => ({ value: v, label: issuerWords[v] }))}
-                      value={draft.bill.issuer}
-                      onChange={(v) => {
-                        const iss = pick(ISSUER_ORDER, v)
-                        if (iss !== null) updateBill({ issuer: iss }, ['c:bill:issuer'])
-                      }}
-                      error={errors.get('c:bill:issuer')}
-                    />
-                  ) : null}
-                  <MoneyField
-                    id="c:bill:amount"
-                    label={draft.bill.kind === 'currentCardMinimum' ? words.amountLabelCard : words.amountLabelOther}
-                    value={draft.bill.amount}
-                    allowUnknown
-                    onChange={(amount) => updateBill({ amount }, ['c:bill:amount'])}
-                    error={errors.get('c:bill:amount')}
-                  />
-                  <DayInput
-                    id="c:bill:on"
-                    label={plan === null ? words.dueNoPlanLabel : words.dueLabel}
-                    plan={plan}
-                    value={draft.bill.due}
-                    onChange={(due) => updateBill({ due }, ['c:bill:on'])}
-                    otherFieldLabel={words.dueOtherField}
-                    unknownLabel={words.dueUnknown}
-                    noPlanHint={words.dueNoPlanHint}
-                    error={errors.get('c:bill:on')}
-                  />
-                  <StatusChoice
-                    id="c:bill:permitted"
-                    legend={words.permittedLegend}
-                    options={PERMITTED_ORDER.map((v) => ({ value: v, label: permittedWords[v] }))}
-                    value={draft.bill.permitted}
-                    onChange={(v) => {
-                      const p = pick<PermittedMethod>(PERMITTED_ORDER, v)
-                      if (p !== null)
-                        updateBill({ permitted: p, assigned: 'unassigned' }, ['c:bill:permitted', 'c:bill:assigned'])
-                    }}
-                    error={errors.get('c:bill:permitted')}
-                  />
-                  {draft.bill.permitted === 'either' ? (
-                    <StatusChoice
-                      id="c:bill:assigned"
-                      legend={words.assignedLegend}
-                      hint={words.assignedHint}
-                      options={ASSIGNED_ORDER.map((v) => ({ value: v, label: assignedWords[v] }))}
-                      value={draft.bill.assigned}
-                      onChange={(v) => {
-                        const a = pick(ASSIGNED_ORDER, v)
-                        if (a !== null) updateBill({ assigned: a }, ['c:bill:assigned'])
-                      }}
-                      error={errors.get('c:bill:assigned')}
-                    />
-                  ) : null}
-                  <output className={styles.summary}>{summary}</output>
-                  <button type="button" className={controls.primary} onClick={onSaveBill}>
-                    {words.saveBill}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p>{words.lockedLine}</p>
-                  {confirmRemove ? (
-                    <div className={styles.linkRow}>
-                      <p>{words.removeAsk}</p>
-                      <button type="button" className={controls.plain} onClick={onRemoveYes}>
-                        {words.removeYes}
-                      </button>
-                      <button type="button" className={controls.plain} onClick={() => setConfirmRemove(false)}>
-                        {words.removeKeep}
-                      </button>
-                    </div>
-                  ) : (
-                    <button type="button" className={controls.plain} onClick={() => setConfirmRemove(true)}>
-                      {words.removeRequest}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </details>
         </>
+      ) : null}
+
+      {step !== 'script' ? (
+        <details className={spread.fold} open={billFoldOpen} onToggle={(e) => setBillFoldOpen(e.currentTarget.open)}>
+          <summary>
+            <span>Check bill details or another kind of bill</span>
+            <GuideIcon name="caret" size={18} />
+          </summary>
+          <div className={spread.foldBody}>
+            {bill === null ? null : (
+              <ul className={styles.billLines}>
+                <li>{bill.label}</li>
+                <li>{`${bill.kind === 'currentCardMinimum' ? words.amountLabelCard : words.amountLabelOther}: ${formatAmount(bill.amount)}`}</li>
+                <li>{`Due: ${dueLineOf(bill, plan)}`}</li>
+                <li>{`Can be paid by: ${permittedWords[bill.permitted]} · Paid from: ${assignedWords[bill.assigned]}`}</li>
+                {bill.kind === 'currentCardMinimum' && bill.issuer !== 'notApplicable' ? (
+                  <li>{`Bill from: ${issuerWords[bill.issuer]}`}</li>
+                ) : null}
+              </ul>
+            )}
+            {req === null ? (
+              <>
+                <StatusChoice
+                  id="c:bill:kind"
+                  legend={words.kindLegend}
+                  hint={words.kindHint}
+                  options={words.kindOptions.map((v) => ({ value: v, label: costKindWords[v] }))}
+                  value={draft.bill.kind}
+                  onChange={(v) => {
+                    const k = pick<CostKind>(words.kindOptions, v)
+                    if (k !== null)
+                      updateBill({ kind: k, issuer: k === 'currentCardMinimum' ? draft.bill.issuer : null }, [
+                        'c:bill:kind',
+                        'c:bill:issuer',
+                      ])
+                  }}
+                  error={errors.get('c:bill:kind')}
+                />
+                {draft.bill.kind === 'currentCardMinimum' ? (
+                  <StatusChoice
+                    id="c:bill:issuer"
+                    legend={words.issuerLegend}
+                    options={ISSUER_ORDER.map((v) => ({ value: v, label: issuerWords[v] }))}
+                    value={draft.bill.issuer}
+                    onChange={(v) => {
+                      const iss = pick(ISSUER_ORDER, v)
+                      if (iss !== null) updateBill({ issuer: iss }, ['c:bill:issuer'])
+                    }}
+                    error={errors.get('c:bill:issuer')}
+                  />
+                ) : null}
+                <MoneyField
+                  id="c:bill:amount"
+                  label={draft.bill.kind === 'currentCardMinimum' ? words.amountLabelCard : words.amountLabelOther}
+                  value={draft.bill.amount}
+                  allowUnknown
+                  onChange={(amount) => updateBill({ amount }, ['c:bill:amount'])}
+                  error={errors.get('c:bill:amount')}
+                />
+                <DayInput
+                  id="c:bill:on"
+                  label={plan === null ? words.dueNoPlanLabel : words.dueLabel}
+                  plan={plan}
+                  value={draft.bill.due}
+                  onChange={(due) => updateBill({ due }, ['c:bill:on'])}
+                  otherFieldLabel={words.dueOtherField}
+                  unknownLabel={words.dueUnknown}
+                  noPlanHint={words.dueNoPlanHint}
+                  error={errors.get('c:bill:on')}
+                />
+                <StatusChoice
+                  id="c:bill:permitted"
+                  legend={words.permittedLegend}
+                  options={PERMITTED_ORDER.map((v) => ({ value: v, label: permittedWords[v] }))}
+                  value={draft.bill.permitted}
+                  onChange={(v) => {
+                    const p = pick<PermittedMethod>(PERMITTED_ORDER, v)
+                    if (p !== null)
+                      updateBill({ permitted: p, assigned: 'unassigned' }, ['c:bill:permitted', 'c:bill:assigned'])
+                  }}
+                  error={errors.get('c:bill:permitted')}
+                />
+                {draft.bill.permitted === 'either' ? (
+                  <StatusChoice
+                    id="c:bill:assigned"
+                    legend={words.assignedLegend}
+                    hint={words.assignedHint}
+                    options={ASSIGNED_ORDER.map((v) => ({ value: v, label: assignedWords[v] }))}
+                    value={draft.bill.assigned}
+                    onChange={(v) => {
+                      const a = pick(ASSIGNED_ORDER, v)
+                      if (a !== null) updateBill({ assigned: a }, ['c:bill:assigned'])
+                    }}
+                    error={errors.get('c:bill:assigned')}
+                  />
+                ) : null}
+                <output className={styles.summary}>{summary}</output>
+                <button type="button" className={controls.primary} onClick={onSaveBill}>
+                  {words.saveBill}
+                </button>
+              </>
+            ) : (
+              <>
+                <p>{words.lockedLine}</p>
+                {confirmRemove ? (
+                  <div className={styles.linkRow}>
+                    <p>{words.removeAsk}</p>
+                    <button type="button" className={controls.plain} onClick={onRemoveYes}>
+                      {words.removeYes}
+                    </button>
+                    <button
+                      type="button"
+                      id="card-bill-keep-request"
+                      className={controls.plain}
+                      onClick={() => {
+                        setConfirmRemove(false)
+                        pendingFocus.current = 'card-bill-remove-request'
+                      }}
+                    >
+                      {words.removeKeep}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    id="card-bill-remove-request"
+                    className={controls.plain}
+                    onClick={() => {
+                      setConfirmRemove(true)
+                      pendingFocus.current = 'card-bill-keep-request'
+                    }}
+                  >
+                    {words.removeRequest}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </details>
       ) : null}
 
       {step === 'script' ? (
@@ -762,9 +803,11 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
               <span>Record their reply</span>
               <GuideIcon name="next" size={18} />
             </button>
-            <button type="button" className={spread.linkBtn} onClick={() => navigate('start')}>
-              All topics
-            </button>
+            {hasPicture ? (
+              <button type="button" className={spread.linkBtn} onClick={() => navigate('picture')}>
+                Review my plan
+              </button>
+            ) : null}
             <button type="button" className={spread.linkBtn} onClick={onPrintSheet}>
               <GuideIcon name="print" size={16} />
               <span>Print call notes</span>
@@ -777,6 +820,14 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
                 {words.sectionAnswer}
               </h3>
               <p className={spread.muted}>{`${notReliefHeading}. ${debtOwedNote}`}</p>
+              <MoneyField
+                id="proposed"
+                label={words.proposedLabel}
+                value={draft.terms.proposed}
+                allowUnknown
+                onChange={(proposed) => updateTerms({ proposed }, ['proposed'])}
+                error={errors.get('proposed')}
+              />
               <StatusChoice
                 id="status"
                 legend={words.statusLegend}
@@ -919,8 +970,10 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
                 </button>
               ) : null}
               {branches.length === 0 ? null : (
-                <div className={styles.section}>
-                  <h4 className={styles.subHeading}>{words.effectHeading}</h4>
+                <section aria-labelledby="card-bill-effect" className={styles.section}>
+                  <h4 id="card-bill-effect" className={styles.subHeading}>
+                    {words.effectHeading}
+                  </h4>
                   {branches.map((branch) => (
                     <div key={branch.heading} className={styles.branch}>
                       <strong>{branch.heading}</strong>
@@ -944,10 +997,9 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
                       </button>
                     </p>
                   )}
-                </div>
+                </section>
               )}
               <output className={styles.summary}>{summary}</output>
-              <output className={styles.status}>{statusMessage}</output>
               <div className={styles.linkRow}>
                 <button type="button" className={spread.primary} onClick={() => onSaveTerms(false)}>
                   {words.saveTerms}
@@ -960,6 +1012,7 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
               </div>
             </section>
           ) : null}
+          <output className={styles.status}>{statusMessage}</output>
 
           <section className={styles.section} aria-labelledby="confirm-heading">
             <h3 id="confirm-heading" className={spread.slipHead}>

@@ -272,7 +272,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   useEffect(() => cancelAll, [cancelAll])
   // The dock breathes once per visit, at Full only (ticket 62, stage 3). Nothing loops, and the flag is not on the dock, which is drawn
   // again whenever a dialog closes.
-  useEffect(() => breatheOnce(() => dock.current), [])
+  useEffect(() => breatheOnce(() => dock.current ?? barButton.current), [])
 
   // After a render that drew what was asked for, focus goes there.
   useEffect(() => {

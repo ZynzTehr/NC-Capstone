@@ -47,113 +47,125 @@ export function HumanHelpDialog(props: {
         onClose()
       }}
     >
-      <div className={styles.top}>
-        <MaterialBackdrop tone="green" />
-        <div className={styles.topInner}>
-          <GuideIcon name="heartHand" size={24} className={styles.heart} />
-          <h2 id="human-help-title" className={styles.title}>
-            You’re not alone.
-          </h2>
-          <button
-            type="button"
-            className={`${dlg.closeBtn} ${styles.closeBtn}`}
-            aria-label="Close help options"
-            onClick={onClose}
-          >
-            <GuideIcon name="close" size={20} />
-          </button>
-        </div>
-      </div>
-      <div className={styles.body}>
-        <MaterialBackdrop tone="paper" />
-        <div className={dlg.inner}>
-          <p className={styles.lead}>
-            <strong>Not sure who to call?</strong> In the U.S., dial or text 211 to ask about food, a place to stay, or
-            help with bills.
-          </p>
-          <div className={styles.callRow}>
-            <span className={styles.dialBadge}>
-              <GuideIcon name="phone" size={18} />
-              <span>Dial 211</span>
-            </span>
-            {directoryLink === undefined ? null : (
-              <ExternalLink link={directoryLink} text="Find state agencies (USAGov)" variant="plain" />
-            )}
+      {open ? (
+        <>
+          <div className={styles.top}>
+            <MaterialBackdrop tone="green" />
+            <div className={styles.topInner}>
+              <GuideIcon name="heartHand" size={24} className={styles.heart} />
+              <h2 id="human-help-title" className={styles.title}>
+                You’re not alone.
+              </h2>
+              <button
+                type="button"
+                className={`${dlg.closeBtn} ${styles.closeBtn}`}
+                aria-label="Close help options"
+                onClick={onClose}
+              >
+                <GuideIcon name="close" size={20} />
+              </button>
+            </div>
           </div>
-          <blockquote className={styles.script}>“I’m in ____. I need help with ____. Where can I go today?”</blockquote>
-          <p className={styles.note}>
-            Links open another site in a new tab. Your plan stays here. {name} cannot call for you or check local hours.
-          </p>
-
-          <details className={spread.fold}>
-            <summary>
-              <span>I need food today</span>
-              <GuideIcon name="caret" size={18} />
-            </summary>
-            <div className={spread.foldBody}>
-              <p>
-                Dial or text 211 for local food pantries and hot meals. No phone? Ask a public library desk, shelter, or
-                community worker to check hours and walk-up locations with you.
+          <div className={styles.body}>
+            <MaterialBackdrop tone="paper" />
+            <div className={dlg.inner}>
+              <p className={styles.lead}>
+                <strong>Not sure who to call?</strong> In the U.S., dial or text 211 to ask about food, a place to stay,
+                or help with bills.
               </p>
-              {emergencyFoodLink === undefined ? null : (
-                <p>
-                  <ExternalLink link={emergencyFoodLink} text="USAGov: emergency food help" variant="plain" />
-                </p>
-              )}
-            </div>
-          </details>
-
-          <details className={spread.fold}>
-            <summary>
-              <span>I need help with bills or debt</span>
-              <GuideIcon name="caret" size={18} />
-            </summary>
-            <div className={spread.foldBody}>
-              <p>
-                Ask utility companies, landlords, or card issuers early about hardship plans or local bill assistance
-                through 211. For collectors or old debts, read official guidance before paying.
+              <div className={styles.callRow}>
+                <span className={styles.dialBadge}>
+                  <GuideIcon name="phone" size={18} />
+                  <span>Dial 211</span>
+                </span>
+                {directoryLink === undefined ? null : (
+                  <ExternalLink link={directoryLink} text="Find state agencies (USAGov)" variant="plain" />
+                )}
+              </div>
+              <blockquote className={styles.script}>
+                “I’m in ____. I need help with ____. Where can I go today?”
+              </blockquote>
+              <p className={styles.note}>
+                Links open another site in a new tab. Your plan stays here. {name} cannot call for you or check local
+                hours.
               </p>
-              {cfpbBillsLink === undefined ? null : (
-                <p>
-                  <ExternalLink link={cfpbBillsLink} text="CFPB: trouble paying credit card bills" variant="plain" />
-                </p>
-              )}
-              {cfpbDebtLink === undefined ? null : (
-                <p>
-                  <ExternalLink link={cfpbDebtLink} text="CFPB: debt collection help" variant="plain" />
-                </p>
-              )}
-            </div>
-          </details>
 
-          <details className={spread.fold}>
-            <summary>
-              <span>I want free financial planning</span>
-              <GuideIcon name="caret" size={18} />
-            </summary>
-            <div className={spread.foldBody}>
-              <p>
-                Ask 211, a local public library, or a reentry center for nonprofit credit counseling, financial
-                coaching, or free legal aid in your area. Confirm upfront whether a session is free before sharing
-                personal details.
-              </p>
-            </div>
-          </details>
+              <details className={spread.fold}>
+                <summary>
+                  <span>I need food today</span>
+                  <GuideIcon name="caret" size={18} />
+                </summary>
+                <div className={spread.foldBody}>
+                  <p>
+                    Dial or text 211 for local food pantries and hot meals. No phone? Ask a public library desk,
+                    shelter, or community worker to check hours and walk-up locations with you.
+                  </p>
+                  {emergencyFoodLink === undefined ? null : (
+                    <div>
+                      <ExternalLink link={emergencyFoodLink} text="USAGov: emergency food help" variant="plain" />
+                    </div>
+                  )}
+                </div>
+              </details>
 
-          <details className={spread.fold}>
-            <summary>
-              <span>I want help choosing an advisor</span>
-              <GuideIcon name="caret" size={18} />
-            </summary>
-            <div className={spread.foldBody}>
-              <p>
-                Not all financial providers are free, nonprofit, or vetted fiduciaries. Before agreeing to paid advice,
-                ask: “Are you a fiduciary for this advice?” and “How are you paid, and what does this cost in writing?”
-              </p>
+              <details className={spread.fold}>
+                <summary>
+                  <span>I need help with bills or debt</span>
+                  <GuideIcon name="caret" size={18} />
+                </summary>
+                <div className={spread.foldBody}>
+                  <p>
+                    Ask utility companies, landlords, or card issuers early about hardship plans or local bill
+                    assistance through 211. For collectors or old debts, read official guidance before paying.
+                  </p>
+                  {cfpbBillsLink === undefined ? null : (
+                    <div>
+                      <ExternalLink
+                        link={cfpbBillsLink}
+                        text="CFPB: trouble paying credit card bills"
+                        variant="plain"
+                      />
+                    </div>
+                  )}
+                  {cfpbDebtLink === undefined ? null : (
+                    <div>
+                      <ExternalLink link={cfpbDebtLink} text="CFPB: debt collection help" variant="plain" />
+                    </div>
+                  )}
+                </div>
+              </details>
+
+              <details className={spread.fold}>
+                <summary>
+                  <span>I want free financial planning</span>
+                  <GuideIcon name="caret" size={18} />
+                </summary>
+                <div className={spread.foldBody}>
+                  <p>
+                    Ask 211, a local public library, or a reentry center for nonprofit credit counseling, financial
+                    coaching, or free legal aid in your area. Confirm upfront whether a session is free before sharing
+                    personal details.
+                  </p>
+                </div>
+              </details>
+
+              <details className={spread.fold}>
+                <summary>
+                  <span>I want help choosing an advisor</span>
+                  <GuideIcon name="caret" size={18} />
+                </summary>
+                <div className={spread.foldBody}>
+                  <p>
+                    Not all financial providers are free, nonprofit, or vetted fiduciaries. Before agreeing to paid
+                    advice, ask: “Are you a fiduciary for this advice?” and “How are you paid, and what does this cost
+                    in writing?”
+                  </p>
+                </div>
+              </details>
             </div>
-          </details>
-        </div>
-      </div>
+          </div>
+        </>
+      ) : null}
     </dialog>
   )
 }

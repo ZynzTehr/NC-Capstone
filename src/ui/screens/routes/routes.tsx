@@ -30,6 +30,7 @@ export function Routes(): ReactElement {
   const [checkOpen, setCheckOpen] = useState(false)
 
   const choices = routes(today)
+  const hasCalifornia = choices.some((c) => c.id === 'california')
   const hardship = hardshipTemplate(today)
   const billHelpLink = hardship !== null && 'cardLink' in hardship ? hardship.cardLink : null
 
@@ -93,9 +94,9 @@ export function Routes(): ReactElement {
             Dial or text <GuideIcon name="phone" size={16} /> <strong>211</strong> if available in your area. Or look up
             a nearby food bank online — no budget or sign-up needed.
           </p>
-          <p>
+          <div>
             <ExternalLink link={foodFinderLink()} text="Find my food bank" variant="primary" />
-          </p>
+          </div>
 
           <details className={spread.fold}>
             <summary>
@@ -115,9 +116,9 @@ export function Routes(): ReactElement {
             “Where can I pick up food today? What time should I come, and what should I bring?”
           </blockquote>
 
-          <details className={spread.fold} {...helpAttr('routes-places')}>
-            <summary>
-              <span>In California? Search by ZIP or county</span>
+          <details className={spread.fold}>
+            <summary {...helpAttr('routes-places')}>
+              <span>{hasCalifornia ? 'In California? Search by ZIP or county' : 'Choose your state or area'}</span>
               <GuideIcon name="caret" size={18} />
             </summary>
             <div className={spread.foldBody}>
@@ -142,9 +143,9 @@ export function Routes(): ReactElement {
           </details>
 
           {emergencyFoodLink === undefined ? null : (
-            <p>
+            <div>
               <ExternalLink link={emergencyFoodLink} text="More ways to get emergency food" variant="plain" />
-            </p>
+            </div>
           )}
         </section>
       ) : null}
@@ -152,7 +153,7 @@ export function Routes(): ReactElement {
       {tab === 'benefits' ? (
         <section className={spread.goldSlip} aria-labelledby="food-benefits-heading">
           <h2 id="food-benefits-heading" className={spread.slipHead}>
-            Monthly food benefits (SNAP / CalFresh)
+            {hasCalifornia ? 'Monthly food benefits (SNAP / CalFresh)' : 'Monthly food benefits (SNAP)'}
           </h2>
           <p className={spread.lede}>
             Food benefits help pay for groceries each month. Only the county or state agency decides who gets benefits
@@ -163,22 +164,24 @@ export function Routes(): ReactElement {
               <span>Check food help</span>
               <GuideIcon name="next" size={18} />
             </button>
-            <button
-              type="button"
-              className={spread.outline}
-              onClick={() => navigate('food', { place: 'california', county: null })}
-            >
-              <span>California county lookup</span>
-            </button>
+            {hasCalifornia ? (
+              <button
+                type="button"
+                className={spread.outline}
+                onClick={() => navigate('food', { place: 'california', county: null })}
+              >
+                <span>California county lookup</span>
+              </button>
+            ) : null}
           </div>
           {stateDirectoryLink === undefined ? null : (
-            <p>
+            <div>
               <ExternalLink
                 link={stateDirectoryLink}
-                text="Outside California? Find my state’s program"
+                text={hasCalifornia ? 'Outside California? Find my state’s program' : 'Find my state’s program'}
                 variant="plain"
               />
-            </p>
+            </div>
           )}
 
           <details className={spread.fold}>
@@ -226,9 +229,9 @@ export function Routes(): ReactElement {
             </button>
           </div>
           {billHelpLink === null ? null : (
-            <p>
+            <div>
               <ExternalLink link={billHelpLink} text="CFPB: What to do if you can’t pay a bill" variant="plain" />
-            </p>
+            </div>
           )}
           <p>
             <button type="button" className={spread.linkBtn} onClick={() => navigate('record')}>
@@ -243,13 +246,15 @@ export function Routes(): ReactElement {
           <GuideIcon name="heartHand" size={18} />
           <span>People who can help (211)</span>
         </button>
-        <button
-          type="button"
-          className={spread.linkBtn}
-          onClick={() => navigate('food', { place: 'california', county: null })}
-        >
-          California county steps
-        </button>
+        {hasCalifornia ? (
+          <button
+            type="button"
+            className={spread.linkBtn}
+            onClick={() => navigate('food', { place: 'california', county: null })}
+          >
+            California county steps
+          </button>
+        ) : null}
       </div>
     </GuideSpread>
   )

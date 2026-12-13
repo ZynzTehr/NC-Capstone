@@ -10,6 +10,7 @@ import {
   formatDate,
   formatMoney,
   incomesOf,
+  payReachDates,
   planWindow,
   toForecastInput,
   type CalendarDay,
@@ -118,9 +119,9 @@ export function shortDate(iso: LocalDate): string {
   return `${SHORT_MONTHS[month - 1] ?? ''} ${day}`
 }
 
-/** Dollar string from non-negative integer cents via domain formatter. */
+/** Dollar string from signed or non-negative integer cents via domain formatter. */
 export function dollarsOf(cents: Cents): string {
-  return formatAmount({ kind: 'known', cents })
+  return cents < 0 ? `−${formatAmount({ kind: 'known', cents: -cents })}` : formatAmount({ kind: 'known', cents })
 }
 
 /** Signed human-readable balance label matching the guide ("$66 left", "$11 short", "no figure yet"). */
@@ -225,15 +226,24 @@ function buildUpcomingPay(session: Session, input: ForecastInput): UpcomingPay |
 }
 
 export function buildSpendingPlan(session: Session): SpendingPlanData | null {
-  const input = toForecastInput(session)
-  if (input === null || session.snapshot === null || session.plan === null) return null
+  const baseInput = toForecastInput(session)
+  if (baseInput === null || session.snapshot === null || session.plan === null) return null
+
+  let input = baseInput
+  if (session.planLengthUnsure) {
+    const cal = calendarDays(baseInput, 'firstShort', null, payReachDates(baseInput, incomesOf(session)))
+    const count = cal?.length ?? baseInput.window.lengthDays
+    if (count > baseInput.window.lengthDays) {
+      input = { ...baseInput, window: { start: baseInput.window.start, lengthDays: count } }
+    }
+  }
 
   const withoutPay = forecast({ ...input, pay: undefined })
   const withPay = forecast(input)
   const hasCountedPay = (input.pay?.length ?? 0) > 0
   const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
   const asOf = session.snapshot.asOf
-  const planEndDate = planWindow(session.plan).end
+  const planEndDate = planWindow(input.window).end
   const calDays = calendarDays({ ...input, pay: undefined }, 'plan')
   const calByDate = new Map((calDays ?? []).map((day) => [day.date, day]))
   const todayDay = withoutPay.days[0]

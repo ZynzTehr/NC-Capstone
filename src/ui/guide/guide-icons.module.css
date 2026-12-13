@@ -4,30 +4,12 @@
   flex: none;
 }
 
-.alertFill {
-  fill: var(--g-gold-note);
-}
-
 .goldFill {
   fill: var(--g-gold);
 }
 
-.forestFill {
-  fill: var(--g-forest-deep);
-  stroke: var(--g-forest-deep);
-}
-
-.forestDot {
-  fill: var(--g-forest-deep);
-  stroke: none;
-}
-
 .forestStroke {
   stroke: var(--g-forest-deep);
-}
-
-.paperStroke {
-  stroke: var(--g-paper);
 }
 
 .redStroke {

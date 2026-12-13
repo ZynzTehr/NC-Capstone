@@ -1,5 +1,15 @@
 /* src/ui/screens/money/money.module.css */
 /* Third-build Spending Plan overview spread over table.webp Lightroom backdrop. */
+.section {
+  margin-top: 1.5rem;
+  padding: clamp(1.125rem, 2.5vw, 1.5rem);
+  border-radius: 0.25rem;
+  border-left: 6px solid var(--g-gold-edge);
+  background: var(--g-paper);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-paper);
+}
+
 .sectionHeading {
   margin: 0 0 var(--space-3);
   font-size: var(--text-h2);
@@ -157,6 +167,34 @@
 .ledeStrong {
   color: var(--g-gold-kicker);
   font-weight: 700;
+}
+
+.ledeNote {
+  margin: 0.375rem 0 0;
+  color: var(--g-paper);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.noteSection {
+  margin: 0.75rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--g-paper-rule);
+}
+
+.noteHeading {
+  margin: 0 0 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--g-navy);
+}
+
+.noteList {
+  margin: 0;
+  padding-left: 1.125rem;
+  color: var(--g-navy-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
 
 .infoBtn {
@@ -695,8 +733,9 @@
 }
 
 .inlineLink {
-  display: inline;
-  min-height: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -952,6 +991,7 @@
 }
 
 .findHelp {
+  text-decoration: underline;
   text-underline-offset: 4px;
 }
 
@@ -1014,6 +1054,13 @@
 
   .rowIcon {
     display: none;
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .calendarGrid {
+    grid-template-columns: repeat(7, minmax(2.75rem, 1fr));
+    overflow-x: auto;
   }
 }
 

@@ -87,13 +87,15 @@ export function DayPicker(props: DayPickerProps): ReactElement {
         disabled={plan === null}
         invalid={error !== undefined}
         describedBy={describedBy(id, hint, error)}
+        errorNode={
+          error === undefined ? undefined : (
+            <p id={`${id}-error`} className={styles.error}>
+              {error}
+            </p>
+          )
+        }
         onChange={(next) => onChange(draftOfSelect(next))}
       />
-      {error === undefined ? null : (
-        <p id={`${id}-error`} className={styles.error}>
-          {error}
-        </p>
-      )}
       {value.kind === 'other' && otherDate !== undefined ? (
         <div className={styles.date}>
           <DateField

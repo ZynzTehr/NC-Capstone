@@ -2,7 +2,7 @@
 // Third-build cover spread (frame 01-cover): tactile cream contents sheet on the left with stitched seam,
 // five numbered topic links, human-help and save-options links, bottom resumption links, and reactive denim pocket on the right.
 import { useState, type ReactElement } from 'react'
-import { forecast, formatMoney, isEmptySession, toForecastInput, type Projected } from '../../../packages/domain'
+import { forecast, formatMoney, toForecastInput, type Projected } from '../../../packages/domain'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
@@ -69,7 +69,6 @@ export function Start(): ReactElement {
   const forecastInput = toForecastInput(session)
   const planReady = forecastInput !== null
   const draftHeld = enterDraft.read() !== null
-  const hasWork = !isEmptySession(session) || draftHeld
   const usable = forecastInput === null ? null : forecast(forecastInput).usableTotal
   const moneyCopy = moneySubtitle(planReady, draftHeld, usable)
   const creditAvailable = screens.credit?.canShow(memory) === true
@@ -172,7 +171,7 @@ export function Start(): ReactElement {
             <button type="button" className={styles.supportLink} onClick={chrome.openHumanHelp}>
               <GuideIcon name="heartHand" size={18} />
               <span>
-                You’re not alone. <u className={styles.findHelp}>Find help</u>
+                You’re not alone. <span className={styles.findHelp}>Find help</span>
               </span>
               <GuideIcon name="next" size={16} />
             </button>
@@ -220,16 +219,14 @@ export function Start(): ReactElement {
             >
               Blank worksheet
             </button>
-            {hasWork ? null : (
-              <button
-                type="button"
-                className={styles.resumeLink}
-                {...helpAttr('start-example')}
-                onClick={() => navigate('examples')}
-              >
-                Try an example
-              </button>
-            )}
+            <button
+              type="button"
+              className={styles.resumeLink}
+              {...helpAttr('start-example')}
+              onClick={() => navigate('examples')}
+            >
+              Try an example
+            </button>
           </div>
         </div>
       </main>

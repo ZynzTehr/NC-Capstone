@@ -3,7 +3,14 @@
 // Full-bleed table.webp Lightroom scene, $75/$66 hero, red-clipped shortfall ticket, brass-spiral Coming up pad,
 // and expandable Money by day comparison (Without pay vs With pay) with List/Calendar toggle and serrated day receipt.
 import { useMemo, useRef, useState, type ReactElement } from 'react'
-import { formatDate, type LocalDate, type Session } from '../../../packages/domain'
+import {
+  formatAmount,
+  formatDate,
+  formatMoney,
+  unresolvedWords,
+  type LocalDate,
+  type Session,
+} from '../../../packages/domain'
 import { GuideArt } from '../../guide/guide-art'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
@@ -15,6 +22,7 @@ import { ScreenHeading } from '../../shell/screen-heading'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { helpAttr } from '../../wren/targets'
+import { FoodHelpSection, FoodHelpSources } from './food-help'
 import { MoneyDialog, type MoneyModalKind } from './money-dialogs'
 import styles from './money.module.css'
 import {
@@ -84,6 +92,10 @@ export function Money(): ReactElement | null {
       : (plan.shortfall?.date ?? activeForecast.days[0]?.date ?? plan.asOf)
   const receipt = dayReceipt(plan, session, activeDay, withPay)
   const heroFigure = balancePhrase(plan.usableTotal, plan.labelOf).replace(/ left$/, '')
+  const usableText = formatMoney(plan.usableTotal, plan.labelOf)
+  const endText = formatMoney(plan.withoutPay.endBalance, plan.labelOf)
+  const pocketShort = plan.withoutPay.pocketShortfall
+  const showPocketShort = pocketShort !== null && (plan.shortfall === null || pocketShort.date < plan.shortfall.date)
   const leadPadCount = activeForecast.days[0] !== undefined ? weekdayIndex(activeForecast.days[0].date) : 0
 
   return (
@@ -119,7 +131,7 @@ export function Money(): ReactElement | null {
           </div>
 
           <section className={styles.focusHead} aria-label="Today and upcoming shortfall">
-            <div className={styles.personalToday}>
+            <div className={styles.personalToday} {...helpAttr('picture-usable')}>
               <div className={styles.kickerRow}>
                 <div className={styles.nowKicker}>
                   {session.fictional !== null ? `Example · ` : ''}
@@ -144,6 +156,7 @@ export function Money(): ReactElement | null {
                   <GuideIcon name="info" size={20} />
                 </button>
               </p>
+              {usableText.lines.length > 0 ? <p className={styles.ledeNote}>{usableText.lines.join('; ')}</p> : null}
 
               <div className={styles.heroActions}>
                 <button
@@ -166,14 +179,17 @@ export function Money(): ReactElement | null {
               </div>
             </div>
 
-            <aside className={styles.aheadTicket}>
+            <aside className={styles.aheadTicket} {...helpAttr('picture-howlong')}>
               <MaterialBackdrop tone="paper" />
               <GuideArt name="clip" className={styles.clip} />
               <div className={styles.ticketInner}>
                 <div className={styles.ticketKicker}>
                   {plan.shortfall !== null ? `${shortDate(plan.shortfall.date)} · Without new pay` : 'Without new pay'}
                 </div>
-                <h2 className={styles.ticketHeading}>
+                <h2
+                  className={styles.ticketHeading}
+                  {...(plan.shortfall !== null ? helpAttr('picture-first-short') : {})}
+                >
                   {plan.shortfall !== null
                     ? `${dollarsOf(plan.shortfall.gapCents)} short`
                     : `${balancePhrase(plan.withoutPay.endBalance, plan.labelOf)} on ${shortDate(plan.planEndDate)}`}
@@ -216,9 +232,20 @@ export function Money(): ReactElement | null {
                   </>
                 ) : (
                   <p className={styles.ticketCopy}>
-                    Covers the costs you listed through {shortDate(plan.planEndDate)}.
+                    {plan.usableTotal.kind === 'unavailable'
+                      ? 'Enter the missing balance to see your plan by day.'
+                      : session.costs.length === 0
+                        ? 'No costs listed yet. Add a cost to see when money runs short.'
+                        : `Covers the costs you listed through ${shortDate(plan.planEndDate)}.`}
                   </p>
                 )}
+                {showPocketShort ? (
+                  <p className={styles.gapContrast}>
+                    {pocketShort.pocket === 'cash' ? 'Cash' : pocketShort.pocket === 'card' ? 'Card' : 'Bank'} runs
+                    short first: {formatDate(pocketShort.date)}, −{dollarsOf(-pocketShort.cents)} short.
+                  </p>
+                ) : null}
+                {endText.lines.length > 0 ? <p className={styles.rowNote}>{endText.lines.join('; ')}</p> : null}
                 <button
                   type="button"
                   className={styles.ticketLink}
@@ -291,7 +318,7 @@ export function Money(): ReactElement | null {
               ))}
 
               {plan.upcomingPay !== null ? (
-                <div className={styles.aheadRow}>
+                <div className={styles.aheadRow} {...helpAttr('picture-key-pay')}>
                   <button
                     type="button"
                     className={styles.aheadBtn}
@@ -366,6 +393,33 @@ export function Money(): ReactElement | null {
               {plan.upcomingBills.length === 0 && plan.upcomingPay === null ? (
                 <p className={styles.rowNote}>No upcoming bills or pay listed yet.</p>
               ) : null}
+
+              {plan.withoutPay.unresolved.length > 0 ? (
+                <section aria-label="Payment method unresolved" className={styles.noteSection}>
+                  <h3 className={styles.noteHeading}>Payment method unresolved</h3>
+                  <ul className={styles.noteList}>
+                    {plan.withoutPay.unresolved.map((item) => (
+                      <li key={item.costId}>
+                        {plan.labelOf(item.costId)}: {unresolvedWords[item.why]}.
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              {plan.withoutPay.owedLater.length > 0 ? (
+                <section aria-label="Owed later" className={styles.noteSection}>
+                  <h3 className={styles.noteHeading}>Owed later</h3>
+                  <ul className={styles.noteList}>
+                    {plan.withoutPay.owedLater.map((item) => (
+                      <li key={`${item.costId}-${item.on}`}>
+                        {plan.labelOf(item.costId)}: {formatAmount(item.amount)} on {formatDate(item.on)},{' '}
+                        {item.on.slice(0, 4)}. Owed later, and not in the end figure.
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
             </div>
           </section>
 
@@ -375,6 +429,7 @@ export function Money(): ReactElement | null {
               className={styles.togglePlanBtn}
               aria-expanded={showDaily}
               aria-controls="full-daily-plan"
+              {...helpAttr('picture-list-toggle')}
               onClick={() => {
                 const next = !showDaily
                 setShowDaily(next)
@@ -501,16 +556,24 @@ export function Money(): ReactElement | null {
                               key={day.date}
                               type="button"
                               aria-pressed={selected}
-                              aria-label={`${formatDate(day.date)}, ${balancePhrase(day.combined, plan.labelOf)}`}
                               className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${selected ? ` ${styles.calSelected}` : ''}`}
                               onClick={() => setSelectedDay(day.date)}
                             >
+                              <span className={styles.srOnly}>{formatDate(day.date).replace(/\s+\d+$/, '')} </span>
                               <strong className={styles.calNum}>{Number(day.date.slice(8, 10))}</strong>
+                              <span className={styles.srOnly}>, </span>
                               <span className={styles.calBal}>{compactBalance(day.combined)}</span>
+                              <span className={styles.srOnly}>
+                                {day.combined.kind === 'complete' || day.combined.kind === 'partial'
+                                  ? short
+                                    ? ' short'
+                                    : ' left'
+                                  : ' no figure'}
+                              </span>
                               {usableMark ? (
-                                <i className={styles.tagUsable}>Pay</i>
+                                <span className={styles.tagUsable}>Pay</span>
                               ) : expectedMark ? (
-                                <i className={styles.tagExpected}>Exp</i>
+                                <span className={styles.tagExpected}>Exp</span>
                               ) : null}
                             </button>
                           )
@@ -540,7 +603,7 @@ export function Money(): ReactElement | null {
                 </div>
 
                 {receipt === null ? null : (
-                  <aside className={styles.strip} aria-label={`Details for ${receipt.heading}`}>
+                  <aside className={styles.strip} aria-label={`Details for ${receipt.heading}`} data-day-panel="">
                     <MaterialBackdrop tone="receipt" />
                     <GuideArt name="clip" className={styles.stripClip} />
                     <div className={styles.stripInner}>
@@ -581,11 +644,14 @@ export function Money(): ReactElement | null {
             </section>
           ) : null}
 
+          <FoodHelpSection />
+          <FoodHelpSources />
+
           <div className={styles.supportFoot}>
             <button type="button" className={styles.supportBtn} onClick={chrome.openHumanHelp}>
               <GuideIcon name="heartHand" size={18} />
               <span>
-                You’re not alone. <u className={styles.findHelp}>Find help</u>
+                You’re not alone. <span className={styles.findHelp}>Find help</span>
               </span>
             </button>
             <div className={styles.quickNav}>

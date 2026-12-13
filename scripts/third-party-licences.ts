@@ -51,7 +51,6 @@ export const ENTRIES: readonly Entry[] = [
   { kind: 'package', name: 'react-dom', licenceFile: 'LICENSE' },
   { kind: 'package', name: 'scheduler', via: 'react-dom', licenceFile: 'LICENSE' },
   { kind: 'package', name: 'qrcode', licenceFile: 'license', headerFiles: ['lib/core/qrcode.js'] },
-  { kind: 'package', name: 'dijkstrajs', via: 'qrcode', licenceFile: 'LICENSE.md' },
   { kind: 'package', name: 'jsqr', licenceFile: 'LICENSE' },
   { kind: 'package', name: 'gsap' },
   {

@@ -424,9 +424,9 @@ export function WrenPanel(props: PanelProps): ReactElement {
                     <div className={styles.thinking}>
                       <span className={styles.sr}>{lookingLine}</span>
                       <span className={styles.dots} aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
+                        <span />
+                        <span />
+                        <span />
                       </span>
                     </div>
                   </div>

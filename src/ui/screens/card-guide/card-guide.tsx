@@ -1,7 +1,7 @@
 // src/ui/screens/card-guide/card-guide.tsx
 // Third-build Release Card spread (frames 03-card, 04-card-back, 05-fees, 06-mail).
 // Preserves reviewed card-guide content, freshness/withdrawn gates, question editor, and single-source-of-truth fees.
-import { useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useState, type ReactElement } from 'react'
 import {
   asksHeading,
   cardGuide,
@@ -22,7 +22,7 @@ import { GuideIcon } from '../../guide/guide-icons'
 import { GuideSpread } from '../../guide/guide-spread'
 import spread from '../../guide/guide-spread.module.css'
 import { SampleReleaseCard } from '../../guide/sample-release-card'
-import { Eyebrow } from '../../parts/eyebrow'
+import { useSwipe } from '../../guide/use-swipe'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import { TextArea } from '../../parts/text-area'
@@ -89,39 +89,10 @@ export function CardGuide(): ReactElement {
   }
 
   // Bounded horizontal touch/pen swipe flips the release card front/back (VISUAL.md) without conflicting with vertical scroll.
-  useEffect(() => {
-    const stage = stageNode
-    if (stage === null) return undefined
-    let startX: number | null = null
-    let startY: number | null = null
-    const onDown = (event: PointerEvent): void => {
-      if (event.pointerType === 'mouse') return
-      startX = event.clientX
-      startY = event.clientY
-    }
-    const onUp = (event: PointerEvent): void => {
-      if (startX === null || startY === null) return
-      const dx = event.clientX - startX
-      const dy = event.clientY - startY
-      startX = null
-      startY = null
-      if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        setFlipped((now) => !now)
-      }
-    }
-    const onCancel = (): void => {
-      startX = null
-      startY = null
-    }
-    stage.addEventListener('pointerdown', onDown)
-    stage.addEventListener('pointerup', onUp)
-    stage.addEventListener('pointercancel', onCancel)
-    return () => {
-      stage.removeEventListener('pointerdown', onDown)
-      stage.removeEventListener('pointerup', onUp)
-      stage.removeEventListener('pointercancel', onCancel)
-    }
-  }, [stageNode])
+  const flipBySwipe = useCallback(() => {
+    setFlipped((now) => !now)
+  }, [])
+  useSwipe(stageNode, tab === 'balance', flipBySwipe)
 
   if (guide === null || !('defaultQuestion' in guide)) {
     return (
@@ -318,8 +289,6 @@ export function CardGuide(): ReactElement {
           </button>
         )}
       </div>
-
-      <Eyebrow />
 
       {undoState === null ? null : (
         <output className={styles.undoBar}>
@@ -530,7 +499,7 @@ export function CardGuide(): ReactElement {
                   Try a fee example
                 </button>
                 <button type="button" className={spread.linkBtn} onClick={() => switchView('mail', false)}>
-                  Money back
+                  How to get my balance back
                 </button>
               </div>
             </>

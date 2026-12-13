@@ -301,7 +301,7 @@
   max-height: 91dvh;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+  overflow-y: auto;
   border: 0;
   border-radius: 1.125rem 1.125rem 0.75rem 0.75rem;
   background: var(--g-paper);
@@ -322,6 +322,7 @@
   gap: 0.625rem;
   min-height: 7.75rem;
   padding: 0.625rem 1.25rem 0 0.9375rem;
+  border-radius: 1.125rem 1.125rem 0 0;
   overflow: hidden;
   isolation: isolate;
   color: var(--g-paper);
@@ -576,7 +577,7 @@
   display: inline-flex;
   gap: var(--space-1);
 }
-.dots i {
+.dots span {
   width: 0.4375rem;
   height: 0.4375rem;
   border-radius: 50%;
@@ -622,6 +623,7 @@
   flex: none;
   padding: 1rem 1.625rem 1.125rem;
   border-top: 1px dashed var(--g-line);
+  border-radius: 0 0 0.75rem 0.75rem;
   background: var(--g-gold-wash);
 }
 .notice {

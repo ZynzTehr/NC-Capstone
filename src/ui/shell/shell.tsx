@@ -56,7 +56,7 @@ function ScreenEffects(props: { title: string; serial: number }): null {
       document.documentElement.scrollTop = 0
       return
     }
-    const heading = document.querySelector('main h1')
+    const heading = document.querySelector('main h1, h1[data-help="screen-heading"]')
     if (heading instanceof HTMLElement) heading.focus()
     document.documentElement.scrollTop = 0
   }, [title, serial, landingOpen])
