@@ -104,14 +104,14 @@ async function passLanding(page: Page): Promise<void> {
           return false
         },
         undefined,
-        { timeout: process.env['CI'] ? 5000 : 1000 },
+        { timeout: 1000 },
       )
       .then((handle) => handle.jsonValue())
     if (found !== 'button') return
   } catch {
     return
   }
-  await page.locator('[data-landing-chrome] button').first().click()
+  await page.locator('[data-landing-open] > [data-landing-chrome] button').first().click()
   await page.waitForLoadState('networkidle')
   await page.evaluate(() => {
     // Skip leaves Start's heading as the place the next Tab starts from. Focusing the body for a moment, and letting it go,

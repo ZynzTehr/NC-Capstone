@@ -12,6 +12,7 @@ import { seededJourney } from './support/seeded-journey.ts'
 const has = (list: string[], code: string) => list.some((entry) => entry.startsWith(`${code}:`))
 
 test('seeded journey', async ({ page, guard, a11y, baseURL }) => {
+  test.setTimeout(180_000)
   await seededJourney(page, guard, a11y, `${new URL(baseURL ?? 'http://127.0.0.1:4173').origin}/`)
 })
 

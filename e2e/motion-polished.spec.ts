@@ -88,6 +88,35 @@ function movingOf(page: Page, scope = 'document'): Promise<Moving[]> {
   }, scope)
 }
 
+/** Clicks a control and reads active animations two frames later inside one browser turn, so short fades do not finish over IPC. */
+function clickAndMoving(control: ReturnType<Page['locator']>, scope = 'document'): Promise<Moving[]> {
+  return control.evaluate(async (element, from) => {
+    if (element instanceof HTMLElement) element.click()
+    await new Promise((done) => requestAnimationFrame(done))
+    await new Promise((done) => requestAnimationFrame(done))
+    const SKIP = new Set(['offset', 'easing', 'composite', 'computedOffset'])
+    const root = from === 'document' ? null : document.querySelector(from)
+    if (from !== 'document' && root === null) return []
+    const animations = root === null ? document.getAnimations() : root.getAnimations({ subtree: true })
+    return animations.map((animation) => {
+      const timing = animation.effect?.getTiming()
+      const properties = new Set<string>()
+      for (const frame of animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []) {
+        for (const key of Object.keys(frame)) if (!SKIP.has(key)) properties.add(key)
+      }
+      const effect = animation.effect
+      const target = effect instanceof KeyframeEffect ? (effect.target?.tagName.toLowerCase() ?? '') : ''
+      return {
+        name: animation instanceof CSSAnimation ? animation.animationName : animation.id,
+        duration: Number(timing?.duration),
+        delay: Number(timing?.delay),
+        properties: [...properties].toSorted(),
+        target,
+      }
+    })
+  }, scope)
+}
+
 /** What a growth did, read by an observer that is armed before the press. */
 type Grew = {
   door: { left: number; top: number; width: number; height: number } | null
@@ -665,11 +694,10 @@ test.describe('no growth at Light, at Still, or under the device setting', () =>
     await openStart(page)
     await chooseMotion(page, 'Light')
     await arm(page)
-    await page.getByRole('button', { name: 'Work on my money', exact: true }).click()
+    const moving = await clickAndMoving(page.getByRole('button', { name: 'Work on my money', exact: true }), 'main')
     await expect(heading(page, 'A few questions first')).toBeFocused()
     const seen = await grew(page)
     expect(seen.addedAt).toBeNull()
-    const moving = await movingOf(page, 'main')
     expect(moving.length).toBeGreaterThan(0)
     for (const one of moving) {
       expect(one.properties, one.name).toEqual(['opacity'])
@@ -729,14 +757,12 @@ test.describe('the Polished motion of the screens, at Full', () => {
     a11y.notApplicable('MB15 reads the animations of the guided start')
     await page.goto('/')
     await openGuided(page)
-    await next(page)
-    let found = await movingOf(page)
+    let found = await clickAndMoving(page.getByRole('button', { name: 'Next', exact: true }))
     const forward = found.filter((one) => one.name === 'step-in-next')
     expect(forward.length).toBeGreaterThan(0)
     for (const one of forward) expect([one.duration, one.properties]).toEqual([240, ['opacity', 'transform']])
     await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
-    found = await movingOf(page)
+    found = await clickAndMoving(page.getByRole('button', { name: 'Back', exact: true }))
     expect(found.filter((one) => one.name === 'step-in-back').length).toBeGreaterThan(0)
     // The header with its bar, and the Back and Next row, stay where they are.
     expect(found.filter((one) => one.name.startsWith('step-in')).map((one) => one.target)).not.toContain('output')
