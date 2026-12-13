@@ -553,12 +553,15 @@ export default function LandingMotion(props: Props): ReactElement | null {
     })
 
     let textWatch: ResizeObserver | null = null
+    let resizeRaf = 0
     const stop = (): void => {
       if (torn) return
       torn = true
       stopping = true
       cancelAnimationFrame(rafId)
       rafId = 0
+      cancelAnimationFrame(resizeRaf)
+      resizeRaf = 0
       textWatch?.disconnect()
       reduce.removeEventListener('change', onReduce)
       phone.removeEventListener('change', onPhone)
@@ -592,7 +595,14 @@ export default function LandingMotion(props: Props): ReactElement | null {
     // The poster face may arrive after the film has started: the lines are measured again, and the film ends if they no longer fit.
     const onFont = (): void => ScrollTrigger.refresh()
     if (typeof ResizeObserver !== 'undefined') {
-      textWatch = new ResizeObserver(onResize)
+      textWatch = new ResizeObserver(() => {
+        if (resizeRaf === 0) {
+          resizeRaf = requestAnimationFrame(() => {
+            resizeRaf = 0
+            if (!torn && !stopping) onResize()
+          })
+        }
+      })
       for (const part of parts) textWatch.observe(part.text)
     }
     reduce.addEventListener('change', onReduce)

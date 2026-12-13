@@ -151,13 +151,20 @@ export function LightCanvas(props: {
     }
     element.addEventListener('webglcontextlost', lose)
     onHandle({ draw })
-    // A resize changes the buffer, which clears it: the last light is drawn again.
+    // A resize changes the buffer, which clears it: the last light is drawn again on the next frame so ResizeObserver never loops.
+    let watchRaf = 0
     const watch = new ResizeObserver(() => {
-      if (!lost && last !== null) draw(last)
+      if (watchRaf === 0) {
+        watchRaf = requestAnimationFrame(() => {
+          watchRaf = 0
+          if (!lost && last !== null) draw(last)
+        })
+      }
     })
     watch.observe(element)
     return () => {
       lost = true
+      cancelAnimationFrame(watchRaf)
       watch.disconnect()
       element.removeEventListener('webglcontextlost', lose)
       onHandle(null)
