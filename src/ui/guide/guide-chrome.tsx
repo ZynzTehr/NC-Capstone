@@ -6,8 +6,8 @@ import { createContext, useContext, type MouseEvent } from 'react'
 export type GuideChrome = {
   setAskSlot: (node: HTMLElement | null) => void
   showWren: boolean
-  openHumanHelp: (event: MouseEvent<HTMLElement>) => void
-  openSaveOptions: (event: MouseEvent<HTMLElement>) => void
+  openHumanHelp: (event?: MouseEvent<HTMLElement>) => void
+  openSaveOptions: (event?: MouseEvent<HTMLElement>) => void
 }
 
 const DEFAULT_CHROME: GuideChrome = {

@@ -17,9 +17,10 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useGuideChrome } from '../guide/guide-chrome'
 import { useMotionLevel } from '../motion/motion-provider'
 import { creditReader } from '../../packages/content/index'
-import { toReturnValues } from '../../packages/domain'
+import { toForecastInput, toReturnValues } from '../../packages/domain'
 import {
   useCardBill,
   useContinueDraft,
@@ -43,7 +44,12 @@ import { breatheOnce } from '../motion/moves'
 import { replyFor, replyForChip, type Facts } from './reply'
 import { Spotlight } from './spotlight'
 import { guidedTargetArrives, type TargetId, type WrenScreen } from './targets'
-import { evaluatePurchaseForWren, matchLocalClarification, type ClarifyChoice } from './wren-clarify'
+import {
+  buildUncertainClarification,
+  evaluatePurchaseForWren,
+  matchLocalClarification,
+  type ClarifyChoice,
+} from './wren-clarify'
 import type { Hop, Reply, Turn } from './wren-holder'
 import { WrenAvatar, type Pose } from './wren-avatar'
 import { WrenPanel } from './wren-panel'
@@ -116,6 +122,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const screen: WrenScreen = inside === undefined ? shellScreen : 'about'
   const scope: ParentNode = inside?.dialog.current ?? document
   const navigate = useNavigate()
+  const chrome = useGuideChrome()
   const memory = useMemory()
   const entryDraft = useEntryDraft()
   const cardBill = useCardBill()
@@ -455,27 +462,47 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     [holder, later, showMood, still],
   )
   const onAsk = (text: string): void => {
-    const priorPrice =
-      state.log.toReversed().find((turn) => turn.reply.kind === 'local' && turn.reply.priceCents !== undefined)
-        ?.reply ?? null
-    const priorCents = priorPrice !== null && priorPrice.kind === 'local' ? (priorPrice.priceCents ?? null) : null
+    // Only read pending price context from the immediately preceding turn so switching topics or cancelling clears it.
+    const prevReply = state.log.at(-1)?.reply
+    const priorCents = prevReply !== undefined && prevReply.kind === 'local' ? (prevReply.priceCents ?? null) : null
     const local = inside === undefined ? matchLocalClarification(text, memory.session, priorCents) : null
     if (local !== null) {
       answer(text, local, false)
       return
     }
-    answer(text, replyFor(answerFor(text, screen), screen, facts), false)
+    const matched = replyFor(answerFor(text, screen), screen, facts)
+    if (matched.kind === 'none' && inside === undefined) {
+      let streak = 0
+      for (let i = state.log.length - 1; i >= 0; i -= 1) {
+        const rep = state.log[i]?.reply
+        if (rep?.kind === 'none' || (rep?.kind === 'clarify' && rep.uncertain === true)) streak += 1
+        else break
+      }
+      answer(text, buildUncertainClarification(streak, toForecastInput(memory.session) !== null), false)
+      return
+    }
+    answer(text, matched, false)
   }
   const onClarifyChoice = (choice: ClarifyChoice): void => {
     if (choice.action.kind === 'tryPrice') {
       answer(choice.label, evaluatePurchaseForWren(memory.session, choice.action.cents), false)
       return
     }
+    if (choice.action.kind === 'navigate') {
+      closeQuiet()
+      navigate(choice.action.to, choice.action.subject)
+      return
+    }
+    if (choice.action.kind === 'openHumanHelp') {
+      closeQuiet()
+      chrome.openHumanHelp()
+      return
+    }
     answer(
       choice.label,
       {
         kind: 'local',
-        heading: 'Tell me what to try',
+        heading: 'Tell me what to check',
         lines: ['Type a question or dollar amount below, like “$12 today”. Your plan stays unchanged.'],
       },
       false,

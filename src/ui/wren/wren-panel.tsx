@@ -84,15 +84,31 @@ function Reply(props: {
         {reply.lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
+        {reply.choices === undefined || reply.choices.length === 0 ? null : (
+          <div className={styles.clarifyChoices}>
+            {reply.choices.map((choice) => (
+              <button
+                key={choice.label}
+                type="button"
+                className={styles.clarifyBtn}
+                onClick={() => onClarifyChoice(choice)}
+              >
+                <span>{choice.label}</span>
+                <GuideIcon name="next" size={18} />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     )
   }
   if (reply.kind === 'clarify') {
-    const primaryChoices = reply.choices.filter((choice) => choice.action.kind === 'tryPrice')
-    const otherChoices = reply.choices.filter((choice) => choice.action.kind !== 'tryPrice')
+    const primaryChoices = reply.choices.filter((choice) => choice.action.kind !== 'askAgain')
+    const otherChoices = reply.choices.filter((choice) => choice.action.kind === 'askAgain')
     return (
       <div className={styles.clarifyCard}>
         <p className={styles.clarifyPrompt}>{reply.prompt}</p>
+        {reply.note === '' ? null : <p className={styles.clarifyNote}>{reply.note}</p>}
         <div className={styles.clarifyChoices}>
           {primaryChoices.map((choice) => (
             <button

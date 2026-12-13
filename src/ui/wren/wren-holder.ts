@@ -15,8 +15,14 @@ export const LOG_LIMIT = 12
 export type Reply =
   | { kind: 'entry'; id: string; point: Point | null; alt: string | null }
   | { kind: 'refusal'; id: RefusalId; point?: Point | null }
-  | { kind: 'local'; heading?: string; lines: readonly string[]; priceCents?: number }
-  | { kind: 'clarify'; prompt: string; note: string; choices: readonly ClarifyChoice[] }
+  | {
+      kind: 'local'
+      heading?: string
+      lines: readonly string[]
+      priceCents?: number
+      choices?: readonly ClarifyChoice[]
+    }
+  | { kind: 'clarify'; prompt: string; note: string; choices: readonly ClarifyChoice[]; uncertain?: true }
   | { kind: 'none' }
 
 /** What an answer can do about the thing it names. `here` points at it on this screen; `hop` takes the person to another

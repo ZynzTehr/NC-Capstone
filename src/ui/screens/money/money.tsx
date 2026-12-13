@@ -41,7 +41,9 @@ export function Money(): ReactElement | null {
   const chrome = useGuideChrome()
 
   const plan = useMemo(() => buildSpendingPlan(session), [session])
-  const [modalKind, setModalKind] = useState<MoneyModalKind>(null)
+  const [modalKind, setModalKind] = useState<MoneyModalKind>(() =>
+    memory.subject.editCost === 'receipt' ? 'receipt' : memory.subject.editCost === 'delay' ? 'delay' : null,
+  )
   const [undoState, setUndoState] = useState<{ label: string; previous: Session } | null>(null)
   const modalRef = useRef<HTMLDialogElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)

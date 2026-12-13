@@ -176,12 +176,115 @@ function listCssModules(dir: string): string[] {
   return found.toSorted()
 }
 
+const KEPT_CLASS_NAMES = new Set([
+  'endBar',
+  'paidBar',
+  'plan',
+  'next',
+  'primary',
+  'selected',
+  'tag',
+  'codeSquare',
+  'poster',
+  'warning',
+])
+
 const CSS_MODULE_IDS = new Map(listCssModules('src').map((rel, index) => [rel, index.toString(36)]))
+const CSS_CLASS_IDS = new Map<string, string>()
+for (const rel of CSS_MODULE_IDS.keys()) {
+  const raw = readFileSync(resolve(process.cwd(), rel), 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '')
+  const names = [...new Set([...raw.matchAll(/\.([A-Za-z_][A-Za-z0-9_-]*)/g)].map((m) => m[1] ?? ''))].toSorted()
+  for (const cls of names) {
+    if (!KEPT_CLASS_NAMES.has(cls)) {
+      CSS_CLASS_IDS.set(`${rel}:${cls}`, `g${CSS_CLASS_IDS.size.toString(36)}`)
+    }
+  }
+}
 
 function cssScopeName(local: string, filename: string): string {
   const rel = relative(process.cwd(), filename.split('?')[0] ?? filename).replaceAll('\\', '/')
   const id = CSS_MODULE_IDS.get(rel) ?? 'z'
-  return `_${local}_${id}`
+  if (KEPT_CLASS_NAMES.has(local)) return `_${local}_${id}`
+  return CSS_CLASS_IDS.get(`${rel}:${local}`) ?? `_${local}_${id}`
+}
+
+/** Rewrites static `styles.foo` CSS-module reads into named imports at build time while preserving CSS side effects so Rolldown constant-folds class strings and drops lookup maps. */
+function foldCssModuleMaps(): Plugin {
+  const classCache = new Map<string, Set<string>>()
+  const classesOf = (cssPath: string): Set<string> => {
+    let set = classCache.get(cssPath)
+    if (set === undefined) {
+      const raw = readFileSync(cssPath, 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '')
+      set = new Set([...raw.matchAll(/\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1] ?? ''))
+      classCache.set(cssPath, set)
+    }
+    return set
+  }
+  return {
+    name: 'fold-css-module-maps',
+    apply: 'build',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!source.endsWith('.module.css')) return null
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+      return resolved === null ? null : { ...resolved, moduleSideEffects: true }
+    },
+    transform(code, id) {
+      const cleanId = id.split('?')[0] ?? id
+      if (!/\.(?:tsx?|jsx?)$/.test(cleanId) || !code.includes('.module.css')) return null
+      let next = code
+      let changed = false
+      let counter = 0
+      const importRe = /^import\s+([A-Za-z_$][\w$]*)\s+from\s+(['"])([^'"]+\.module\.css)\2[;\r]*$/gm
+      for (const m of code.matchAll(importRe)) {
+        const full = m[0]
+        const ident = m[1] ?? ''
+        const quote = m[2] ?? "'"
+        const spec = m[3] ?? ''
+        const cssPath = resolve(dirname(cleanId), spec)
+        if (!existsSync(cssPath) || new RegExp(`\\b${ident}\\s*\\[`).test(next)) continue
+        const known = classesOf(cssPath)
+        const used = new Map<string, string>()
+        const propRe = new RegExp(`(?<![.\\w$])${ident}\\.([A-Za-z_][A-Za-z0-9_]*)\\b`, 'g')
+        const bodyReplaced = next.replace(propRe, (whole, prop: string) => {
+          if (!known.has(prop)) return whole
+          let alias = used.get(prop)
+          if (alias === undefined) {
+            alias = `__c${counter++}`
+            used.set(prop, alias)
+          }
+          return alias
+        })
+        if (used.size === 0) continue
+        const withoutImport = bodyReplaced.replace(full, '')
+        const stillReferenced = new RegExp(`(?<![.\\w$])${ident}(?![\\w$])`).test(
+          withoutImport.replaceAll(/\/\/.*$/gm, '').replaceAll(/\/\*[\s\S]*?\*\//g, ''),
+        )
+        const named = [...used.entries()].map(([prop, alias]) => `${prop} as ${alias}`).join(', ')
+        const replacement = stillReferenced
+          ? `import ${ident}, { ${named} } from ${quote}${spec}${quote}`
+          : `import { ${named} } from ${quote}${spec}${quote}`
+        next = bodyReplaced.replace(full, replacement)
+        changed = true
+      }
+      return changed ? { code: next, map: null } : null
+    },
+  }
+}
+
+/** Preserves CSS emission for .module.css files whose JS bindings were constant-folded away. */
+function keepCssModules(): Plugin {
+  return {
+    name: 'keep-css-modules',
+    apply: 'build',
+    enforce: 'post',
+    transform(_code, id) {
+      if ((id.split('?')[0] ?? id).endsWith('.module.css')) {
+        return { code: _code, map: null, moduleSideEffects: 'no-treeshake' }
+      }
+      return null
+    },
+  }
 }
 
 export default defineConfig({
@@ -192,7 +295,15 @@ export default defineConfig({
     LANDING_FILE_NAMES: JSON.stringify(landingFiles()),
     GUIDE_FILE_NAMES: JSON.stringify(guideFiles()),
   },
-  plugins: [tailwindcss(), react(), documentValues(), gsapLicenceBanner(), ...(TEST_REGISTER ? [testRegister()] : [])],
+  plugins: [
+    tailwindcss(),
+    react(),
+    documentValues(),
+    gsapLicenceBanner(),
+    foldCssModuleMaps(),
+    keepCssModules(),
+    ...(TEST_REGISTER ? [testRegister()] : []),
+  ],
   build: {
     outDir: TEST_REGISTER ? 'artifacts/withdrawn-export' : 'out',
     emptyOutDir: true,

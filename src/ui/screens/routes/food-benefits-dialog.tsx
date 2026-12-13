@@ -1,0 +1,258 @@
+// src/ui/screens/routes/food-benefits-dialog.tsx
+// "Check food help" modal (frame 22-benefits): compares user-confirmed numbers against live reviewed
+// California CalFresh 1-person limits from src/packages/content + src/packages/domain/food-help.ts.
+import { useState, type ReactElement } from 'react'
+import { calfreshLimitsView, foodHelpHintWords as words, rentLine } from '../../../packages/content/index'
+import { somewhereElse } from '../../../packages/content/records/somewhere-else'
+import {
+  formatAmount,
+  incomeThisMonth,
+  moneyOnHand,
+  parseMoney,
+  rentThisMonth,
+  type Cents,
+} from '../../../packages/domain'
+import { GuideDialog } from '../../guide/guide-dialog'
+import dlg from '../../guide/guide-dialog.module.css'
+import { GuideIcon } from '../../guide/guide-icons'
+import spread from '../../guide/guide-spread.module.css'
+import { CustomSelect } from '../../parts/custom-select'
+import { ExternalLink } from '../../parts/external-link'
+import { useSession } from '../../shell/session-store'
+import { todayLocal } from '../../shell/today'
+
+const stateDirLink = somewhereElse.links[0]
+const HOUSEHOLD_OPTIONS = [
+  { value: 'unsure', label: 'I’m not sure' },
+  { value: '1', label: '1 person (just me)' },
+  { value: 'more', label: '2 or more people' },
+]
+
+const centsToInput = (c: Cents | null): string =>
+  c === null ? '' : c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2)
+
+function parseOpt(text: string): { kind: 'blank' } | { kind: 'known'; cents: Cents } | { kind: 'bad' } {
+  const t = text.trim()
+  if (t === '') return { kind: 'blank' }
+  const p = parseMoney(t)
+  return p.ok && p.amount.kind === 'known' ? { kind: 'known', cents: p.amount.cents } : { kind: 'bad' }
+}
+
+function MoneyRow(props: {
+  id: string
+  label: string
+  hint: string
+  value: string
+  onChange: (v: string) => void
+}): ReactElement {
+  return (
+    <div className={dlg.field}>
+      <label htmlFor={props.id} className={dlg.label}>
+        {props.label}
+      </label>
+      <div className={dlg.cashIn}>
+        <span aria-hidden="true">$</span>
+        <input
+          id={props.id}
+          type="text"
+          inputMode="decimal"
+          placeholder="Not sure"
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+        />
+      </div>
+      <p className={dlg.hint}>{props.hint}</p>
+    </div>
+  )
+}
+
+export function FoodBenefitsDialog(props: {
+  open: boolean
+  onClose: () => void
+  onOpenWren: () => void
+  onOpenCounty: () => void
+}): ReactElement {
+  const { open, onClose, onOpenWren, onOpenCounty } = props
+  const { session } = useSession()
+  const [today] = useState(() => {
+    try {
+      return todayLocal()
+    } catch {
+      return null
+    }
+  })
+
+  const planIncome = incomeThisMonth(session)
+  const planMoney = moneyOnHand(session)
+  const planRent = rentThisMonth(session)
+  const planRentCents = planRent?.kind === 'known' ? planRent.cents : null
+
+  const [household, setHousehold] = useState('unsure')
+  const [incomeText, setIncomeText] = useState(() => centsToInput(planIncome))
+  const [moneyText, setMoneyText] = useState(() => centsToInput(planMoney))
+  const [rentText, setRentText] = useState(() => centsToInput(planRentCents))
+  const [checked, setChecked] = useState(false)
+
+  const limitsView = calfreshLimitsView(today)
+  const inc = parseOpt(incomeText)
+  const hand = parseOpt(moneyText)
+  const rent = parseOpt(rentText)
+
+  const renderResult = (): ReactElement | null => {
+    if (!checked) return null
+    if (inc.kind === 'bad' || hand.kind === 'bad' || rent.kind === 'bad') {
+      return <p className={spread.warning}>Enter plain dollar amounts like 120 or 0, or leave unknown boxes blank.</p>
+    }
+    if (limitsView.kind === 'withdrawn') {
+      return (
+        <p className={spread.note}>
+          Official California CalFresh limits are not shown right now. Ask your county office directly.
+        </p>
+      )
+    }
+    if (limitsView.kind === 'stale') {
+      return (
+        <div className={spread.note}>
+          <p>{limitsView.warning}</p>
+          {limitsView.sources.map((link) => (
+            <ExternalLink key={link.id} link={link} variant="plain" />
+          ))}
+        </div>
+      )
+    }
+    if (household === 'more') {
+      return (
+        <div className={spread.note}>
+          <p>
+            This guide holds reviewed CalFresh limits for 1 person only. Larger households have higher state limits.
+          </p>
+          <p>{words.countyDecides}</p>
+        </div>
+      )
+    }
+    const { limits } = limitsView
+    const incC = inc.kind === 'known' ? inc.cents : null
+    const handC = hand.kind === 'known' ? hand.cents : null
+    const rentC = rent.kind === 'known' ? rent.cents : null
+    const incLine =
+      incC === null
+        ? words.limitOnly
+        : incC < limits.incomeUnderCents
+          ? words.incomeUnder
+          : 'Your entered gross monthly income is at or over the one-person CalFresh limit ($2,660 before taxes). Some households with deductions can still ask the county to check.'
+    const lowCash = handC !== null && handC <= limits.expeditedMoneyAtMostCents
+    const fastLine =
+      lowCash && incC === null
+        ? words.threeDaysIncomeUnknown
+        : lowCash && incC !== null && incC < limits.expeditedIncomeUnderCents
+          ? words.threeDaysIncomeUnder
+          : null
+    let rentMsg: string | null = null
+    if (handC !== null && rentC !== null && (incC === null || incC < limits.incomeUnderCents)) {
+      const total = incC === null ? handC : handC + incC
+      if (total < rentC) {
+        rentMsg = rentLine(
+          incC === null ? 'handOnly' : 'withIncome',
+          formatAmount({ kind: 'known', cents: rentC }),
+          formatAmount({ kind: 'known', cents: total }),
+        )
+      }
+    }
+    return (
+      <div className={spread.note}>
+        {household === 'unsure' ? <p>{words.oneHousehold}</p> : null}
+        <p>{incLine}</p>
+        {fastLine === null ? null : <p>{fastLine}</p>}
+        {rentMsg === null ? null : <p>{rentMsg}</p>}
+        <p>
+          <strong>{words.countyDecides}</strong> Possible food benefits are never counted as income in your plan.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <GuideDialog
+      open={open}
+      title="Check food help"
+      titleId="check-food-help-title"
+      onClose={onClose}
+      onOpenWren={onOpenWren}
+    >
+      <p className={spread.kicker}>California · CalFresh</p>
+      <p className={dlg.lead}>This check won’t send an application. Leave unknown amounts blank. Enter 0 for none.</p>
+      {stateDirLink === undefined ? null : (
+        <p>
+          <ExternalLink link={stateDirLink} text="Outside California? Find my state’s program" variant="plain" />
+        </p>
+      )}
+      <div className={dlg.field}>
+        <CustomSelect
+          id="food-household"
+          label="How many people are in your household?"
+          options={HOUSEHOLD_OPTIONS}
+          value={household}
+          onChange={(v) => {
+            setHousehold(v)
+            setChecked(false)
+          }}
+        />
+      </div>
+      <details className={spread.fold}>
+        <summary>
+          <span>Who should I count?</span>
+          <GuideIcon name="caret" size={18} />
+        </summary>
+        <div className={spread.foldBody}>
+          <p>Count yourself and anyone living with you who usually buys and makes food together.</p>
+        </div>
+      </details>
+      <MoneyRow
+        id="food-income"
+        label="Income this month before taxes"
+        hint={`Gross pay before taxes, not take-home pay.${planIncome === null ? '' : ' Suggested from your plan — change if gross pay differs.'}`}
+        value={incomeText}
+        onChange={(v) => {
+          setIncomeText(v)
+          setChecked(false)
+        }}
+      />
+      <MoneyRow
+        id="food-money"
+        label="Money you have now"
+        hint={`Cash, release card, and bank balances.${planMoney === null ? '' : ' Suggested from your plan — edit if needed.'}`}
+        value={moneyText}
+        onChange={(v) => {
+          setMoneyText(v)
+          setChecked(false)
+        }}
+      />
+      <MoneyRow
+        id="food-rent"
+        label="Rent and utilities this month (optional)"
+        hint={`Used to check 3-day help when rent exceeds income plus cash.${planRentCents === null ? '' : ' Suggested from your plan.'}`}
+        value={rentText}
+        onChange={(v) => {
+          setRentText(v)
+          setChecked(false)
+        }}
+      />
+      {renderResult()}
+      <div className={dlg.actions}>
+        <button type="button" className={dlg.primary} onClick={() => setChecked(true)}>
+          Compare with official limits
+        </button>
+        <button
+          type="button"
+          className={dlg.outline}
+          onClick={() => {
+            onClose()
+            onOpenCounty()
+          }}
+        >
+          Apply in my county
+        </button>
+      </div>
+    </GuideDialog>
+  )
+}

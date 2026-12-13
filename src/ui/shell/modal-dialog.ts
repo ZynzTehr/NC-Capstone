@@ -16,7 +16,7 @@ export type ModalDialog = {
   open: boolean
   dialogRef: RefObject<HTMLDialogElement | null>
   /** The click handler of the control that opens the dialog. */
-  show: (event: MouseEvent<HTMLElement>) => void
+  show: (event?: MouseEvent<HTMLElement>) => void
   /** The dialog's `onClose`: it runs when the dialog has closed, by Escape or by its Close button. */
   onClose: () => void
 }
@@ -29,7 +29,7 @@ export function useModalDialog(): ModalDialog {
     open,
     dialogRef,
     show: (event) => {
-      opener.current = event.currentTarget
+      opener.current = event?.currentTarget ?? null
       // The text is in the page before the dialog is shown, so focus lands on Close; a dialog the browser has just
       // closed, whose "close" has not reached the page yet, is shown again here.
       flushSync(() => setOpen(true))

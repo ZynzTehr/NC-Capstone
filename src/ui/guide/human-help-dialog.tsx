@@ -1,17 +1,22 @@
 // src/ui/guide/human-help-dialog.tsx
-// "You're not alone" modal dialog (frame 29-people): plain readable 211 guidance, words to say,
-// and verified official directory links through ExternalLink (no phone-scheme links, no unverified URLs).
+// "You're not alone." modal dialog (frame 29-people): plain readable 211 guidance, words to say,
+// four topic accordions (food, bills/debt, free planning, choosing an advisor with non-fiduciary caution),
+// and verified official links strictly through ExternalLink (no phone-scheme links, no unverified URLs).
 import { useEffect, type ReactElement, type RefObject } from 'react'
 import { name } from '../../../app.config'
+import { hardshipTemplateRecord } from '../../packages/content/records/hardship-template'
 import { somewhereElse } from '../../packages/content/records/somewhere-else'
 import { ExternalLink } from '../parts/external-link'
 import dlg from './guide-dialog.module.css'
 import { GuideIcon } from './guide-icons'
-import { MaterialBackdrop } from './lightroom'
+import spread from './guide-spread.module.css'
 import styles from './human-help-dialog.module.css'
+import { MaterialBackdrop } from './lightroom'
 
 const directoryLink = somewhereElse.links[0]
 const emergencyFoodLink = somewhereElse.links[1]
+const cfpbBillsLink = hardshipTemplateRecord.links[0]
+const cfpbDebtLink = hardshipTemplateRecord.links[1]
 
 export function HumanHelpDialog(props: {
   open: boolean
@@ -47,7 +52,7 @@ export function HumanHelpDialog(props: {
         <div className={styles.topInner}>
           <GuideIcon name="heartHand" size={24} className={styles.heart} />
           <h2 id="human-help-title" className={styles.title}>
-            You’re not alone
+            You’re not alone.
           </h2>
           <button
             type="button"
@@ -63,30 +68,90 @@ export function HumanHelpDialog(props: {
         <MaterialBackdrop tone="paper" />
         <div className={dlg.inner}>
           <p className={styles.lead}>
-            If you want to talk with a real person about food, housing, shelter, IDs, or bills, dial or text{' '}
-            <strong>211</strong> from a phone in the U.S.
+            <strong>Not sure who to call?</strong> In the U.S., dial or text 211 to ask about food, a place to stay, or
+            help with bills.
           </p>
-          <p className={styles.note}>
-            You don’t have to explain your whole story. If you don’t have a phone, ask a public library or community
-            worker to look up local numbers and hours with you.
-          </p>
-          <p className={styles.label}>Words you can use</p>
-          <blockquote className={styles.script}>
-            “I’m looking for local help with food, housing, or bills. What’s open near me today, and what do I need to
-            bring?”
-          </blockquote>
-          <div className={styles.links}>
-            {emergencyFoodLink === undefined ? null : (
-              <ExternalLink link={emergencyFoodLink} text="Find emergency food help (USAGov)" variant="primary" />
-            )}
+          <div className={styles.callRow}>
+            <span className={styles.dialBadge}>
+              <GuideIcon name="phone" size={18} />
+              <span>Dial 211</span>
+            </span>
             {directoryLink === undefined ? null : (
-              <ExternalLink link={directoryLink} text="Find my state social services agency (USAGov)" variant="ghost" />
+              <ExternalLink link={directoryLink} text="Find state agencies (USAGov)" variant="plain" />
             )}
           </div>
-          <p className={dlg.small}>
-            {name} cannot call for you or check whether a local office is open. Ask about hours, ID, and wait times
-            before traveling.
+          <blockquote className={styles.script}>“I’m in ____. I need help with ____. Where can I go today?”</blockquote>
+          <p className={styles.note}>
+            Links open another site in a new tab. Your plan stays here. {name} cannot call for you or check local hours.
           </p>
+
+          <details className={spread.fold}>
+            <summary>
+              <span>I need food today</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <p>
+                Dial or text 211 for local food pantries and hot meals. No phone? Ask a public library desk, shelter, or
+                community worker to check hours and walk-up locations with you.
+              </p>
+              {emergencyFoodLink === undefined ? null : (
+                <p>
+                  <ExternalLink link={emergencyFoodLink} text="USAGov: emergency food help" variant="plain" />
+                </p>
+              )}
+            </div>
+          </details>
+
+          <details className={spread.fold}>
+            <summary>
+              <span>I need help with bills or debt</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <p>
+                Ask utility companies, landlords, or card issuers early about hardship plans or local bill assistance
+                through 211. For collectors or old debts, read official guidance before paying.
+              </p>
+              {cfpbBillsLink === undefined ? null : (
+                <p>
+                  <ExternalLink link={cfpbBillsLink} text="CFPB: trouble paying credit card bills" variant="plain" />
+                </p>
+              )}
+              {cfpbDebtLink === undefined ? null : (
+                <p>
+                  <ExternalLink link={cfpbDebtLink} text="CFPB: debt collection help" variant="plain" />
+                </p>
+              )}
+            </div>
+          </details>
+
+          <details className={spread.fold}>
+            <summary>
+              <span>I want free financial planning</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <p>
+                Ask 211, a local public library, or a reentry center for nonprofit credit counseling, financial
+                coaching, or free legal aid in your area. Confirm upfront whether a session is free before sharing
+                personal details.
+              </p>
+            </div>
+          </details>
+
+          <details className={spread.fold}>
+            <summary>
+              <span>I want help choosing an advisor</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <p>
+                Not all financial providers are free, nonprofit, or vetted fiduciaries. Before agreeing to paid advice,
+                ask: “Are you a fiduciary for this advice?” and “How are you paid, and what does this cost in writing?”
+              </p>
+            </div>
+          </details>
         </div>
       </div>
     </dialog>

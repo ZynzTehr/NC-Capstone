@@ -1,56 +1,256 @@
 // src/ui/screens/routes/routes.tsx
-import type { ReactElement } from 'react'
-import { chooserIntro, releaseCardHeading, releaseCardLine, routes } from '../../../packages/content/index'
-import controls from '../../parts/controls.module.css'
-import surface from '../../parts/surface.module.css'
+// Third-build Food & Financial Help chapter (frames 21-food, 22-benefits).
+// Leads with immediate food today and human help even without a spending plan; keeps all reviewed routes accessible.
+import { useState, type ReactElement } from 'react'
+import { chooserIntro, foodFinderLink, hardshipTemplate, routes } from '../../../packages/content/index'
+import { somewhereElse } from '../../../packages/content/records/somewhere-else'
+import { useGuideChrome } from '../../guide/guide-chrome'
+import { GuideIcon } from '../../guide/guide-icons'
+import { GuideSpread } from '../../guide/guide-spread'
+import spread from '../../guide/guide-spread.module.css'
+import { ExternalLink } from '../../parts/external-link'
 import { WorksheetOffer } from '../../parts/worksheet-offer'
-import { growing, growInto } from '../../motion/grow-into'
-import { ScreenHeading } from '../../shell/screen-heading'
+import { useWrenHolder } from '../../shell/memory'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
-import styles from './routes.module.css'
 import { helpAttr } from '../../wren/targets'
+import { FoodBenefitsDialog } from './food-benefits-dialog'
+
+type HelpTab = 'today' | 'benefits' | 'bills'
+
+const emergencyFoodLink = somewhereElse.links[1]
+const stateDirectoryLink = somewhereElse.links[0]
 
 export function Routes(): ReactElement {
   const navigate = useNavigate()
-  const choices = routes(todayLocal())
+  const chrome = useGuideChrome()
+  const wrenHolder = useWrenHolder()
+  const [today] = useState(todayLocal)
+  const [tab, setTab] = useState<HelpTab>('today')
+  const [checkOpen, setCheckOpen] = useState(false)
+
+  const choices = routes(today)
+  const hardship = hardshipTemplate(today)
+  const billHelpLink = hardship !== null && 'cardLink' in hardship ? hardship.cardLink : null
+
   return (
-    <>
-      <ScreenHeading>Choose my assistance route</ScreenHeading>
-      <p>{chooserIntro}</p>
-      <ul className={styles.doors} {...helpAttr('routes-places')}>
-        {choices.map((choice) => (
-          <li key={choice.id} className={`${surface.raised} ${styles.door}`}>
-            <h2 className={styles.doorHeading}>
-              <button
-                type="button"
-                className={styles.doorButton}
-                onClick={(event) => {
-                  // The card grows into the window as the screen changes (ticket 62, stage 3); a press while it runs does nothing.
-                  if (growing()) return
-                  const card = event.currentTarget.closest('li')
-                  if (card !== null) growInto(card)
-                  navigate('food', { place: choice.id, county: null })
-                }}
-              >
-                {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
-              </button>
-            </h2>
-            <p className={styles.tier}>{choice.tierHeading}</p>
-            {choice.lines.map((line) => (
-              <p key={line} className={styles.line}>
-                {line}
+    <GuideSpread
+      scene="market"
+      layout="sceneLeft"
+      chapter={{ num: '03', label: 'Food & financial help', head: 'Help with', accent: 'essentials.' }}
+      after={
+        <FoodBenefitsDialog
+          open={checkOpen}
+          onClose={() => setCheckOpen(false)}
+          onOpenWren={() => wrenHolder.setOpen(true)}
+          onOpenCounty={() => navigate('food', { place: 'california', county: null })}
+        />
+      }
+    >
+      <div className={spread.subBar}>
+        <button type="button" className={spread.backLink} onClick={() => navigate('start')}>
+          <GuideIcon name="prev" size={16} />
+          <span>All topics</span>
+        </button>
+      </div>
+
+      <div className={spread.pillTabs} role="tablist" aria-label="Help topics">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'today'}
+          className={tab === 'today' ? `${spread.pillTab} ${spread.pillTabActive}` : spread.pillTab}
+          onClick={() => setTab('today')}
+        >
+          Food today
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'benefits'}
+          className={tab === 'benefits' ? `${spread.pillTab} ${spread.pillTabActive}` : spread.pillTab}
+          onClick={() => setTab('benefits')}
+        >
+          Food benefits
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'bills'}
+          className={tab === 'bills' ? `${spread.pillTab} ${spread.pillTabActive}` : spread.pillTab}
+          onClick={() => setTab('bills')}
+        >
+          Bill help
+        </button>
+      </div>
+
+      {tab === 'today' ? (
+        <section className={spread.goldSlip} aria-labelledby="food-today-heading">
+          <h2 id="food-today-heading" className={spread.slipHead}>
+            Where to get food today
+          </h2>
+          <p className={spread.lede}>
+            Dial or text <GuideIcon name="phone" size={16} /> <strong>211</strong> if available in your area. Or look up
+            a nearby food bank online — no budget or sign-up needed.
+          </p>
+          <p>
+            <ExternalLink link={foodFinderLink()} text="Find my food bank" variant="primary" />
+          </p>
+
+          <details className={spread.fold}>
+            <summary>
+              <span>No phone or ride?</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <p>
+                Ask a public library desk, community center, shelter, or reentry staff member to call 211 or check local
+                pantry hours with you. Ask whether a pantry has walk-up hours or mobile distribution near a bus line.
               </p>
-            ))}
-          </li>
-        ))}
-      </ul>
-      <WorksheetOffer />
-      <h2>{releaseCardHeading}</h2>
-      <p>{releaseCardLine}</p>
-      <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-        Back to start
-      </button>
-    </>
+            </div>
+          </details>
+
+          <p className={spread.kicker}>Call before you travel</p>
+          <blockquote className={spread.quoteBox}>
+            “Where can I pick up food today? What time should I come, and what should I bring?”
+          </blockquote>
+
+          <details className={spread.fold} {...helpAttr('routes-places')}>
+            <summary>
+              <span>In California? Search by ZIP or county</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <p>{chooserIntro}</p>
+              <div className={spread.pillTabs}>
+                {choices.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    className={spread.outline}
+                    onClick={() => navigate('food', { place: choice.id, county: null })}
+                  >
+                    {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
+                    <GuideIcon name="next" size={16} />
+                  </button>
+                ))}
+              </div>
+              <p className={spread.muted}>
+                Your ZIP or county choice stays in this tab and is never shared automatically.
+              </p>
+            </div>
+          </details>
+
+          {emergencyFoodLink === undefined ? null : (
+            <p>
+              <ExternalLink link={emergencyFoodLink} text="More ways to get emergency food" variant="plain" />
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {tab === 'benefits' ? (
+        <section className={spread.goldSlip} aria-labelledby="food-benefits-heading">
+          <h2 id="food-benefits-heading" className={spread.slipHead}>
+            Monthly food benefits (SNAP / CalFresh)
+          </h2>
+          <p className={spread.lede}>
+            Food benefits help pay for groceries each month. Only the county or state agency decides who gets benefits
+            and how fast help starts — applying is free.
+          </p>
+          <div className={spread.pillTabs}>
+            <button type="button" className={spread.primary} onClick={() => setCheckOpen(true)}>
+              <span>Check food help</span>
+              <GuideIcon name="next" size={18} />
+            </button>
+            <button
+              type="button"
+              className={spread.outline}
+              onClick={() => navigate('food', { place: 'california', county: null })}
+            >
+              <span>California county lookup</span>
+            </button>
+          </div>
+          {stateDirectoryLink === undefined ? null : (
+            <p>
+              <ExternalLink
+                link={stateDirectoryLink}
+                text="Outside California? Find my state’s program"
+                variant="plain"
+              />
+            </p>
+          )}
+
+          <details className={spread.fold}>
+            <summary>
+              <span>What proof you may be asked for</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <ul>
+                <li>Identity (an ID, release paperwork, or another document the county accepts)</li>
+                <li>Where you are staying (or let the county know if you do not have a fixed address)</li>
+                <li>Recent pay stubs or income details, if you have income</li>
+                <li>Rent and utility amounts, if you pay them</li>
+              </ul>
+              <p>
+                <strong>Missing papers?</strong> You can still start an application. Tell the worker what you do not
+                have yet and ask what backup proof they accept. Never upload documents on this site.
+              </p>
+            </div>
+          </details>
+
+          <div {...helpAttr('routes-places')}>
+            <WorksheetOffer />
+          </div>
+        </section>
+      ) : null}
+
+      {tab === 'bills' ? (
+        <section className={spread.goldSlip} aria-labelledby="bill-help-heading">
+          <h2 id="bill-help-heading" className={spread.slipHead}>
+            Help with bills and talking with someone
+          </h2>
+          <p className={spread.lede}>
+            If a credit card bill, utility, or rent payment will run short, reach out early. You can prepare a credit
+            card call script here or contact local human help.
+          </p>
+          <div className={spread.pillTabs} {...helpAttr('routes-places')}>
+            <button type="button" className={spread.primary} onClick={() => navigate('card-bill')}>
+              <span>Lower my credit card payment</span>
+              <GuideIcon name="next" size={18} />
+            </button>
+            <button type="button" className={spread.outline} onClick={chrome.openHumanHelp}>
+              <GuideIcon name="heartHand" size={18} />
+              <span>You’re not alone (211 &amp; people)</span>
+            </button>
+          </div>
+          {billHelpLink === null ? null : (
+            <p>
+              <ExternalLink link={billHelpLink} text="CFPB: What to do if you can’t pay a bill" variant="plain" />
+            </p>
+          )}
+          <p>
+            <button type="button" className={spread.linkBtn} onClick={() => navigate('record')}>
+              Record a call or outside action
+            </button>
+          </p>
+        </section>
+      ) : null}
+
+      <div className={spread.actions}>
+        <button type="button" className={spread.linkBtn} onClick={chrome.openHumanHelp}>
+          <GuideIcon name="heartHand" size={18} />
+          <span>People who can help (211)</span>
+        </button>
+        <button
+          type="button"
+          className={spread.linkBtn}
+          onClick={() => navigate('food', { place: 'california', county: null })}
+        >
+          California county steps
+        </button>
+      </div>
+    </GuideSpread>
   )
 }

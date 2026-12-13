@@ -17,15 +17,17 @@ import {
   zipTableSource,
   type OfficialLink,
 } from '../../../packages/content/index'
+import { GuideIcon } from '../../guide/guide-icons'
+import { GuideSpread } from '../../guide/guide-spread'
+import spread from '../../guide/guide-spread.module.css'
 import controls from '../../parts/controls.module.css'
 import { SourceIndex } from '../../parts/source-index'
 import surface from '../../parts/surface.module.css'
 import { WorksheetOffer } from '../../parts/worksheet-offer'
 import { useMemory } from '../../shell/memory'
-import { ScreenHeading } from '../../shell/screen-heading'
-import { recordWords } from '../record/record-words'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
+import { recordWords } from '../record/record-words'
 import styles from './california-food.module.css'
 import { CountyCard, StateNotice } from './county-card'
 import { FoodNow } from './food-now'
@@ -41,7 +43,6 @@ import {
   type Shown,
 } from './zip-search'
 
-/** Every link once, by address, in the order given. */
 function onceEach(links: OfficialLink[]): OfficialLink[] {
   const seen = new Set<string>()
   return links.filter((link) => {
@@ -64,12 +65,9 @@ function chipOf(shown: Extract<Shown, { kind: 'card' }>): string | null {
   }
 }
 
-/** The screen for California: a ZIP box and a county list, and the card of the county they lead to. The ZIP is state of
- *  this screen alone: it is not in the subject, the session, the history entry, the title, storage or a request. */
 export function CaliforniaFood(): ReactElement {
   const navigate = useNavigate()
   const county = useMemory().subject.county
-  // Read once, when the screen opens, so a card and the statewide parts are always judged on the same day.
   const [today] = useState(todayLocal)
   const [search, setSearch] = useState(() => startSearch(county))
   const state = route('california', today)
@@ -91,8 +89,17 @@ export function CaliforniaFood(): ReactElement {
   const showingCard = shown.kind === 'card' && view !== null
 
   return (
-    <>
-      <ScreenHeading>Start food assistance</ScreenHeading>
+    <GuideSpread
+      scene="market"
+      layout="sceneLeft"
+      chapter={{ num: '03', label: 'California · CalFresh', head: 'Start food', accent: 'assistance.' }}
+    >
+      <div className={spread.subBar}>
+        <button type="button" className={spread.backLink} onClick={() => navigate('routes')}>
+          <GuideIcon name="prev" size={16} />
+          <span>{chooseAnotherPlace}</span>
+        </button>
+      </div>
       {'intro' in state ? <p className={styles.purpose}>{state.intro[0]}</p> : null}
       <ZipForm
         zip={search.zip}
@@ -177,9 +184,6 @@ export function CaliforniaFood(): ReactElement {
       <SourceIndex
         links={onceEach([...(view === null ? [] : view.sourceIndex), ...state.sourceIndex, zipTableSource.link])}
       />
-      <button type="button" className={controls.plain} onClick={() => navigate('routes')}>
-        {chooseAnotherPlace}
-      </button>
-    </>
+    </GuideSpread>
   )
 }

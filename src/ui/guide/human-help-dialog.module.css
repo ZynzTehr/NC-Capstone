@@ -50,31 +50,43 @@
 }
 
 .lead {
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.875rem;
   max-width: none;
   font-size: 1.0625rem;
   line-height: 1.46;
 }
 
+.callRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.dialBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem 1.125rem;
+  border-radius: 0.4375rem;
+  background: var(--g-navy);
+  color: var(--g-paper);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 .note {
-  margin: 0 0 1rem;
+  margin: 0 0 0.875rem;
   max-width: none;
-  font-size: 0.96875rem;
+  font-size: 0.9375rem;
   line-height: 1.45;
   color: var(--g-muted);
 }
 
-.label {
-  margin: 0 0 0.375rem;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--g-ochre);
-}
-
 .script {
-  margin: 0 0 1.125rem;
+  margin: 0 0 0.875rem;
   padding: 0.9375rem 1rem;
   border-left: 3px solid var(--g-gold-border);
   background: var(--g-gold-note);
@@ -83,11 +95,4 @@
   font-weight: 500;
   line-height: 1.32;
   color: var(--g-navy);
-}
-
-.links {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
 }

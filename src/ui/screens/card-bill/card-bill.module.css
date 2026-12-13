@@ -1,89 +1,171 @@
 /* src/ui/screens/card-bill/card-bill.module.css */
-/* One column, no fill colour of its own, no transition, matching enter/request tokens. */
+/* Third-build Credit Card Payments / Hardship spread styles (frames 23-hardship, 24-call, 25-pending). */
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin: 0.75rem 0;
+}
 
-.warning {
+.inlineAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-indigo);
+  font-size: 0.96875rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.inlineAction:hover {
+  color: var(--g-navy);
+}
+
+.moneyRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 2px solid var(--g-navy);
+  margin: 0.5rem 0 0.75rem;
+}
+
+.dollar {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  color: var(--g-navy);
+}
+
+.moneyInput {
+  width: 100%;
+  min-height: var(--control);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  color: var(--g-navy);
+}
+
+.moneyInput:focus {
+  outline: none;
+}
+
+.moneyRow:has(.moneyInput:focus-visible) {
+  outline: 3px solid var(--g-focus-blue);
+  outline-offset: 3px;
+}
+
+.fullBtn {
+  width: 100%;
+  justify-content: space-between;
+  margin-top: 0.75rem;
+}
+
+.summaryTable {
+  margin: 1rem 0 1.25rem;
+  border-top: 2px solid var(--g-navy);
+  border-bottom: 2px solid var(--g-navy);
+}
+
+.summaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--g-line-soft);
+}
+
+.summaryRow:first-child {
+  border-top: 0;
+}
+
+.summaryVal {
+  font-size: 1.25rem;
   font-weight: 700;
+  color: var(--g-navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.statusLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 650;
+  color: var(--g-navy);
+}
+
+.dot {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  border-radius: 50%;
+  background: var(--g-gold);
+  border: 1.5px solid var(--g-ochre);
+  flex: none;
+}
+
+.dotDone {
+  background: var(--g-forest);
+  border-color: var(--g-forest);
+}
+
+.dotWarn {
+  background: var(--g-red-ink);
+  border-color: var(--g-red-ink);
 }
 
 .section {
-  margin: var(--space-5) 0;
-  padding-top: var(--space-4);
-  border-top: var(--edge) solid var(--rule);
-}
-
-.sectionHeading {
-  margin: 0 0 var(--space-3);
+  margin: 1.25rem 0;
 }
 
 .subHeading {
-  margin: var(--space-4) 0 var(--space-2);
-  font-size: var(--text-body);
+  margin: 1.25rem 0 0.5rem;
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  color: var(--g-navy);
 }
 
 .billLines {
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  list-style: none;
-}
-
-.billLines li {
-  margin: 0 0 var(--space-1);
-}
-
-.questions {
-  margin: var(--space-2) 0 var(--space-3);
-  padding-left: var(--space-5);
-}
-
-.questions li {
-  margin: 0 0 var(--space-2);
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
 }
 
 .extraGroup {
-  margin: var(--space-3) 0;
-  padding: var(--space-3);
-  border: var(--edge) solid var(--rule);
-  border-radius: var(--radius);
-}
-
-.extraLegend {
-  padding: 0 var(--space-1);
-  font-weight: 700;
+  margin: 0.75rem 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.375rem;
 }
 
 .branch {
-  margin: var(--space-3) 0;
+  margin: 0.75rem 0;
+  padding: 0.75rem 0.875rem;
+  border-left: 3px solid var(--g-indigo);
+  background: var(--g-paper);
 }
 
-.branchHeading {
+.branch p {
+  margin: 0.25rem 0 0;
+}
+
+.summary,
+.status {
   display: block;
-  margin: 0 0 var(--space-1);
-}
-
-.branchLine {
-  margin: 0 0 var(--space-1);
+  margin: 0.5rem 0;
+  font-weight: 650;
 }
 
 .summary {
-  display: block;
-  margin: var(--space-3) 0;
-  font-weight: 600;
+  color: var(--g-red-ink);
 }
 
 .status {
-  display: block;
-  margin: var(--space-2) 0;
-  font-weight: 600;
-}
-
-.actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-}
-
-.confirm {
-  margin: var(--space-2) 0;
+  color: var(--g-forest);
 }

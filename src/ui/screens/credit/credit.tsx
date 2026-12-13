@@ -1,91 +1,466 @@
 // src/ui/screens/credit/credit.tsx
-// The question screen of the credit section (ticket 57, K1 to K22): one question with up to five plain choices. It has no
-// field, stores nothing and reads nothing of the person's.
-import { useId, type ReactElement } from 'react'
-import { creditChoices, creditQuestionWords } from '../../../packages/content/index'
-import controls from '../../parts/controls.module.css'
-import { Tag } from '../../parts/eyebrow'
-import surface from '../../parts/surface.module.css'
-import { ScreenHeading } from '../../shell/screen-heading'
+// Third-build Credit & Identity chapter (frames 26-report, 27-identity, 28-support).
+// Interactive readable-text fictional credit report with numbered rows + Wren explanations,
+// identity theft example & IdentityTheft.gov handoff, and child support receipt comparison.
+import { useState, type ReactElement } from 'react'
+import { name } from '../../../../app.config'
+import {
+  creditChoices,
+  creditReader,
+  creditRoute,
+  type CreditRouteView,
+  type OfficialLink,
+} from '../../../packages/content/index'
+import { somewhereElse } from '../../../packages/content/records/somewhere-else'
+import { GuideIcon } from '../../guide/guide-icons'
+import { GuideSpread } from '../../guide/guide-spread'
+import spread from '../../guide/guide-spread.module.css'
+import { ExternalLink } from '../../parts/external-link'
+import { SourceIndex } from '../../parts/source-index'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import { helpAttr } from '../../wren/targets'
+import { WrenAvatar } from '../../wren/wren-avatar'
 import styles from './credit.module.css'
-import { Icon, ROUTE_ICON } from './icons'
+import { ReaderFallback } from './reader'
 
-const words = creditQuestionWords
+type CreditTabId = 'credit-report' | 'credit-debt' | 'credit-identity' | 'credit-protect' | 'credit-support'
+
+const TAB_LABELS: Record<CreditTabId, string> = {
+  'credit-report': 'Read a report',
+  'credit-debt': 'Unfamiliar debt',
+  'credit-identity': 'Identity theft',
+  'credit-protect': 'Freeze or fraud alert',
+  'credit-support': 'Child support',
+}
+
+const SAMPLE_ROWS = [
+  {
+    id: 'personal',
+    label: 'Personal information',
+    mono: 'Alex Rivera · 22 Maple St.',
+    sub: null,
+    wrenHead: 'Check names and addresses',
+    wrenText:
+      'Credit reports list names and addresses lenders sent in. An old address or spelling slip can be a plain mix-up, not always theft. Note anything you never used.',
+    nextLabel: 'How to get my free reports',
+    nextRoute: 'credit-report' as const,
+  },
+  {
+    id: 'account',
+    label: 'Account',
+    mono: 'Pine Bank · Store card ••24',
+    sub: 'Opened April 12, 2023',
+    wrenHead: 'Do you recognize this account?',
+    wrenText:
+      'Each account shows the lender, type, and date opened. If you do not remember opening it, pause before paying or calling it yours — find out first whether it is an error or identity theft.',
+    nextLabel: 'Steps for an unfamiliar debt',
+    nextRoute: 'credit-debt' as const,
+  },
+  {
+    id: 'balance',
+    label: 'Balance reported June 30',
+    mono: '$86',
+    sub: null,
+    wrenHead: 'Balances can lag behind today',
+    wrenText:
+      'A report shows what the lender reported on a past date, not always today’s balance. A credit report is also separate from a credit score, which is a number calculated from your report.',
+    nextLabel: 'See credit report words',
+    nextRoute: 'credit-report' as const,
+  },
+  {
+    id: 'history',
+    label: 'Payment history',
+    mono: null,
+    sub: null,
+    wrenHead: 'What does 30 mean?',
+    wrenText:
+      'In this example, the March payment was 30 days late. OK means the account was up to date. Check the key on your own report. It may use different marks.',
+    nextLabel: 'Ask a bureau to check an error',
+    nextRoute: 'credit-debt' as const,
+  },
+  {
+    id: 'inquiry',
+    label: 'Inquiry · May 9',
+    mono: 'Lake Auto Finance',
+    sub: null,
+    wrenHead: 'Who looked at your report?',
+    wrenText:
+      'An inquiry shows a company asked to view your credit file. If you never applied there, check your other accounts and consider a free credit freeze or IdentityTheft.gov.',
+    nextLabel: 'Steps if someone used my name',
+    nextRoute: 'credit-identity' as const,
+  },
+] as const
+
+const HISTORY_MONTHS = [
+  { month: 'Jan', code: 'OK', late: false },
+  { month: 'Feb', code: 'OK', late: false },
+  { month: 'Mar', code: '30', late: true },
+  { month: 'Apr', code: 'OK', late: false },
+  { month: 'May', code: 'OK', late: false },
+  { month: 'Jun', code: 'OK', late: false },
+] as const
+
+function linkById(view: CreditRouteView | null, id: string): OfficialLink | null {
+  if (view === null) return null
+  return view.sourceIndex.find((link) => link.id === id) ?? null
+}
+
+function UnavailableNotice(props: { view: CreditRouteView | null }): ReactElement {
+  const { view } = props
+  if (view === null) return <p className={spread.warning}>This route is not available right now.</p>
+  return (
+    <>
+      <p className={spread.warning}>{'warning' in view ? view.warning : 'notice' in view ? view.notice : ''}</p>
+      <SourceIndex links={view.sourceIndex} />
+    </>
+  )
+}
 
 export function Credit(): ReactElement {
   const navigate = useNavigate()
-  const choices = creditChoices(todayLocal())
-  const sideId = useId()
-  const open = (route: string): void => navigate('credit-route', { credit: { route, step: 1 } })
+  const [today] = useState(todayLocal)
+  const choices = creditChoices(today)
+  const availableTabs = (
+    ['credit-report', 'credit-debt', 'credit-identity', 'credit-protect', 'credit-support'] as const
+  ).filter((id) => choices.some((choice) => choice.id === id))
+
+  const [tab, setTab] = useState<CreditTabId>(() => availableTabs[0] ?? 'credit-report')
+  const [rowIdx, setRowIdx] = useState<number>(3)
+
+  const openRoute = (route: string, step = 1): void => navigate('credit-route', { credit: { route, step } })
+
+  const readerView = creditReader(today)
+  const activeRouteView = creditRoute(tab, today)
+  const row = SAMPLE_ROWS[rowIdx] ?? SAMPLE_ROWS[3]
+  const idTheftLink = linkById(activeRouteView, 'identitytheft-gov')
+  const freezeLink = linkById(activeRouteView, 'ftc-freezes-alerts')
+  const caSupportLink = linkById(activeRouteView, 'ca-child-support')
+  const disputeLink = linkById(activeRouteView, 'cfpb-dispute')
+  const timeLimitLink = linkById(activeRouteView, 'cfpb-time-limit')
+  const stateDirLink = somewhereElse.links[0]
+
   return (
-    <>
-      <p className={`${styles.eyebrow} screen-only`}>
-        <Tag>{words.label}</Tag>
-      </p>
-      <ScreenHeading>{words.heading}</ScreenHeading>
-      <div className={styles.layout}>
-        <div className={styles.main}>
-          <p className={styles.lead}>{words.lead}</p>
-          <h2 className={styles.question} {...helpAttr('credit-questions')}>
-            {words.question}
-          </h2>
-          <ul className={styles.options}>
-            {choices.map((choice) => (
-              <li key={choice.id} className={`${surface.raised} ${styles.option}`}>
-                <Icon name={ROUTE_ICON[choice.id] ?? 'report'} className={styles.optionIcon} />
-                <span className={styles.optionText}>
+    <GuideSpread
+      scene="lamp"
+      layout="sceneLeft"
+      chapter={{ num: '05', label: 'Money guide', head: 'Credit &', accent: 'identity.' }}
+    >
+      <div className={spread.subBar}>
+        <button type="button" className={spread.backLink} onClick={() => navigate('start')}>
+          <GuideIcon name="prev" size={16} />
+          <span>All topics</span>
+        </button>
+      </div>
+
+      <div
+        className={styles.tabStrip}
+        role="tablist"
+        aria-label="Credit and identity topics"
+        {...helpAttr('credit-questions')}
+      >
+        {availableTabs.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={tab === id ? `${styles.tabBtn} ${styles.tabBtnActive}` : styles.tabBtn}
+            onClick={() => setTab(id)}
+          >
+            {TAB_LABELS[id]}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'credit-report' ? (
+        readerView === null || !('sample' in readerView) ? (
+          readerView === null ? null : (
+            <ReaderFallback view={readerView} />
+          )
+        ) : (
+          <>
+            <p className={styles.lead}>
+              A credit report shows your accounts and how you’ve paid. It is different from a credit score. Try the
+              example below.
+            </p>
+            <section className={styles.reportCard} aria-labelledby="sample-report-heading">
+              <header className={styles.reportHead}>
+                <h2 id="sample-report-heading" className={styles.reportTitle}>
+                  Sample credit report
+                </h2>
+                <span className={styles.exampleStamp}>Example only</span>
+              </header>
+              <p className={styles.reportHint}>Choose a line. Wren will explain it.</p>
+              <ol className={styles.rowList}>
+                {SAMPLE_ROWS.map((item, idx) => {
+                  const active = idx === rowIdx
+                  return (
+                    <li key={item.id} className={styles.rowItem}>
+                      <button
+                        type="button"
+                        className={active ? `${styles.rowBtn} ${styles.rowBtnActive}` : styles.rowBtn}
+                        aria-pressed={active}
+                        onClick={() => setRowIdx(idx)}
+                      >
+                        <span className={active ? `${styles.rowNum} ${styles.rowNumActive}` : styles.rowNum}>
+                          {idx + 1}
+                        </span>
+                        <span className={styles.rowBody}>
+                          <span className={styles.rowLabel}>{item.label}</span>
+                          {item.mono === null ? null : <span className={styles.rowMono}>{item.mono}</span>}
+                          {item.sub === null ? null : <span className={styles.rowSub}>{item.sub}</span>}
+                          {item.id === 'history' ? (
+                            <span className={styles.months}>
+                              {HISTORY_MONTHS.map((m) => (
+                                <span key={m.month} className={styles.monthCell}>
+                                  <span className={styles.monthName}>{m.month}</span>
+                                  <span className={m.late ? styles.badgeLate : styles.badgeOk}>
+                                    {m.code}
+                                    {m.late ? <span className={styles.srOnly}> days late</span> : null}
+                                  </span>
+                                </span>
+                              ))}
+                            </span>
+                          ) : null}
+                        </span>
+                        <GuideIcon name="next" size={16} />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+
+              <div className={styles.wrenTray}>
+                <div className={styles.wrenTop}>
+                  <WrenAvatar pose="rest" className={styles.wrenBird} />
+                  <div>
+                    <p className={styles.wrenMeta}>{`Wren · ${rowIdx + 1} of ${SAMPLE_ROWS.length}`}</p>
+                    <h3 className={styles.wrenHead}>{row.wrenHead}</h3>
+                  </div>
+                </div>
+                <p>{row.wrenText}</p>
+                <div className={styles.wrenFoot}>
                   <button
                     type="button"
-                    className={styles.optionButton}
-                    aria-describedby={`${sideId}-${choice.id}`}
-                    onClick={() => open(choice.id)}
+                    className={spread.linkBtn}
+                    onClick={() => setRowIdx((i) => (i === 0 ? SAMPLE_ROWS.length - 1 : i - 1))}
                   >
-                    {choice.label}
+                    <GuideIcon name="prev" size={15} />
+                    <span>Back</span>
                   </button>
-                  {choice.tag === null ? null : (
-                    <span className={styles.optionTag} aria-hidden="true">
-                      <Tag>{choice.tag}</Tag>
-                    </span>
-                  )}
-                  <span id={`${sideId}-${choice.id}`} className={styles.optionLine}>
-                    {choice.line}
-                  </span>
-                </span>
-                <span className={styles.arrow} aria-hidden="true">
-                  &rarr;
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <aside className={styles.aside} aria-labelledby={`${sideId}-how`}>
-          <div>
-            <h2 id={`${sideId}-how`} className={styles.asideHeading}>
-              {words.sideHeading}
-            </h2>
-            <ul className={styles.notes}>
-              {words.sideLines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-          {choices.some((choice) => choice.id === 'credit-report') ? (
-            <div className={styles.notSure}>
-              <h2 className={styles.asideHeading}>{words.notSureHeading}</h2>
-              <p>{words.notSureLine}</p>
-              <button type="button" className={controls.choice} onClick={() => open('credit-report')}>
-                {words.notSureButton}
+                  <button
+                    type="button"
+                    className={spread.linkBtn}
+                    onClick={() =>
+                      openRoute(row.nextRoute, row.nextRoute === 'credit-report' && row.id === 'balance' ? 4 : 1)
+                    }
+                  >
+                    {row.nextLabel}
+                  </button>
+                  <button
+                    type="button"
+                    className={spread.primary}
+                    onClick={() => setRowIdx((i) => (i + 1) % SAMPLE_ROWS.length)}
+                  >
+                    <span>Next line</span>
+                    <GuideIcon name="next" size={16} />
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <p className={styles.muted}>
+              Fictional sample only. Keep your own report private — {name} never asks for your account numbers or Social
+              Security number.
+            </p>
+            <div className={spread.actions}>
+              <button type="button" className={spread.primary} onClick={() => openRoute('credit-report', 1)}>
+                <span>Get my free credit reports</span>
+                <GuideIcon name="next" size={18} />
+              </button>
+              <button type="button" className={spread.linkBtn} onClick={() => openRoute('credit-report', 4)}>
+                Credit report words
               </button>
             </div>
-          ) : null}
-        </aside>
-      </div>
-      <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-        Back to start
-      </button>
-    </>
+            {activeRouteView === null ? null : <SourceIndex links={activeRouteView.sourceIndex} />}
+          </>
+        )
+      ) : null}
+
+      {tab === 'credit-debt' ? (
+        activeRouteView === null || !('steps' in activeRouteView) ? (
+          <UnavailableNotice view={activeRouteView} />
+        ) : (
+          <>
+            <p className={styles.lead}>
+              An unfamiliar debt is not always identity theft and not always a mistake. Find out what it is before you
+              reply or pay.
+            </p>
+            <section className={styles.chatCard} aria-labelledby="debt-distinguish-heading">
+              <h2 id="debt-distinguish-heading" className={spread.slipHead}>
+                Mistake, old debt, or identity theft?
+              </h2>
+              <p>
+                A collector may be contacting you about an older balance, a mix-up with someone else’s file, or an
+                account opened without your permission.
+              </p>
+              <p className={styles.caution}>
+                The CFPB notes that making a partial payment on an old debt, or saying it is yours, may restart the
+                legal time limit in some states. Check the details first.
+              </p>
+            </section>
+            <div className={spread.actions}>
+              <button type="button" className={spread.primary} onClick={() => openRoute('credit-debt', 1)}>
+                <span>See step-by-step debt guide</span>
+                <GuideIcon name="next" size={18} />
+              </button>
+              {timeLimitLink === null ? null : (
+                <ExternalLink link={timeLimitLink} text="Read CFPB guidance on old debts" variant="plain" />
+              )}
+            </div>
+            <SourceIndex links={activeRouteView.sourceIndex} />
+          </>
+        )
+      ) : null}
+
+      {tab === 'credit-identity' ? (
+        activeRouteView === null || !('steps' in activeRouteView) ? (
+          <UnavailableNotice view={activeRouteView} />
+        ) : (
+          <>
+            <p className={styles.lead}>
+              If someone used your information, contact the business and make a recovery plan.
+            </p>
+            <section className={styles.chatCard} aria-labelledby="id-theft-example-heading">
+              <p className={styles.chatSender}>Example text · Unknown sender</p>
+              <blockquote className={styles.chatBubble}>“New card opened in your name. Tap here to cancel.”</blockquote>
+              <h2 id="id-theft-example-heading" className={spread.slipHead}>
+                Didn’t open a card?
+              </h2>
+              <p>Don’t tap the link or reply. Look up the company’s number yourself. Ask for the fraud department.</p>
+            </section>
+
+            {idTheftLink === null ? null : (
+              <p>
+                <ExternalLink link={idTheftLink} text="Make a recovery plan" variant="primary" />
+              </p>
+            )}
+            <p className={styles.muted}>IdentityTheft.gov opens in a new tab.</p>
+            <p>
+              Or report identity theft by phone:{' '}
+              <span className={styles.phoneLine}>
+                <GuideIcon name="phone" size={16} />
+                <span>877-438-4338</span>
+              </span>
+            </p>
+            <p className={styles.muted}>Keep your report private. {name} won’t ask for your Social Security number.</p>
+            <div className={spread.actions}>
+              <button type="button" className={spread.outline} onClick={() => openRoute('credit-identity', 1)}>
+                <span>See all identity theft steps</span>
+                <GuideIcon name="next" size={16} />
+              </button>
+            </div>
+            <SourceIndex links={activeRouteView.sourceIndex} />
+          </>
+        )
+      ) : null}
+
+      {tab === 'credit-protect' ? (
+        activeRouteView === null || !('steps' in activeRouteView) ? (
+          <UnavailableNotice view={activeRouteView} />
+        ) : (
+          <>
+            <p className={styles.lead}>
+              You can protect your credit file for free. A freeze and a fraud alert work differently.
+            </p>
+            <section className={styles.chatCard} aria-labelledby="freeze-compare-heading">
+              <h2 id="freeze-compare-heading" className={spread.slipHead}>
+                Free freeze vs. fraud alert
+              </h2>
+              <p>
+                <strong>Credit freeze:</strong> Stops new creditors from seeing your credit file until you lift it. Free
+                to place or lift with all three bureaus.
+              </p>
+              <p>
+                <strong>Fraud alert:</strong> Keeps your file open, but tells creditors to take extra steps to confirm
+                your identity. An initial alert lasts one year and is free.
+              </p>
+            </section>
+            <div className={spread.actions}>
+              {freezeLink === null ? null : (
+                <ExternalLink link={freezeLink} text="Read FTC freeze &amp; alert guide" variant="primary" />
+              )}
+              <button type="button" className={spread.outline} onClick={() => openRoute('credit-protect', 1)}>
+                <span>See all protection steps</span>
+                <GuideIcon name="next" size={16} />
+              </button>
+            </div>
+            <SourceIndex links={activeRouteView.sourceIndex} />
+          </>
+        )
+      ) : null}
+
+      {tab === 'credit-support' ? (
+        activeRouteView === null || !('steps' in activeRouteView) ? (
+          <UnavailableNotice view={activeRouteView} />
+        ) : (
+          <>
+            <p className={styles.lead}>
+              Child support is a court or agency order, separate from a consumer credit debt. If an amount looks wrong,
+              compare the agency’s payment history with your receipts.
+            </p>
+            <section className={styles.chatCard} aria-labelledby="support-example-heading">
+              <p className={styles.exampleStamp}>Example · Child support</p>
+              <div className={styles.compareGrid}>
+                <div className={styles.slipLeft}>
+                  <p className={styles.slipTitle}>Your receipt</p>
+                  <p className={styles.slipDate}>May 3</p>
+                  <p>
+                    Paid <span className={styles.slipAmt}>$80</span>
+                  </p>
+                </div>
+                <div className={styles.slipRight}>
+                  <p className={styles.slipTitle}>Agency record</p>
+                  <p className={styles.slipDate}>May 3</p>
+                  <p>
+                    Listed <span className={styles.slipAmt}>$50</span>
+                  </p>
+                </div>
+              </div>
+              <h2 id="support-example-heading" className={spread.slipHead}>
+                The amounts differ by $30.
+              </h2>
+              <p>Ask how the $80 was applied. There may be another entry. Keep your receipt.</p>
+            </section>
+
+            {caSupportLink === null ? null : (
+              <p>
+                <ExternalLink link={caSupportLink} text="Find my state agency (California)" variant="primary" />
+              </p>
+            )}
+            <p className={styles.muted}>
+              Opens another site in a new tab.
+              {stateDirLink === undefined ? '' : ' Outside California? '}
+              {stateDirLink === undefined ? null : (
+                <ExternalLink link={stateDirLink} text="Find my state agency directory" variant="plain" />
+              )}
+            </p>
+            {disputeLink === null ? null : (
+              <p>
+                <ExternalLink link={disputeLink} text="How to ask for a correction (file a dispute)" variant="plain" />
+              </p>
+            )}
+            <div className={spread.actions}>
+              <button type="button" className={spread.outline} onClick={() => openRoute('credit-support', 1)}>
+                <span>See all child support steps</span>
+                <GuideIcon name="next" size={16} />
+              </button>
+            </div>
+            <SourceIndex links={activeRouteView.sourceIndex} />
+          </>
+        )
+      ) : null}
+    </GuideSpread>
   )
 }

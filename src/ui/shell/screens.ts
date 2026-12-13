@@ -72,8 +72,15 @@ export const screens: Registry = {
     Component: Guided,
     wide: true,
   },
-  routes: { id: 'routes', title: 'Choose my assistance route', canShow: () => true, Component: Routes, wide: true },
-  food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food, wide: true },
+  routes: {
+    id: 'routes',
+    title: 'Choose my assistance route',
+    canShow: () => true,
+    Component: Routes,
+    wide: true,
+    spread: true,
+  },
+  food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food, wide: true, spread: true },
   'week-sheet': {
     id: 'week-sheet',
     title: 'My week sheet',
@@ -100,7 +107,14 @@ export const screens: Registry = {
     Component: Update,
   },
   record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
-  'card-bill': { id: 'card-bill', title: 'Ask about my card bill', canShow: () => true, Component: CardBill },
+  'card-bill': {
+    id: 'card-bill',
+    title: 'Ask about my card bill',
+    canShow: () => true,
+    Component: CardBill,
+    wide: true,
+    spread: true,
+  },
   'card-guide': {
     id: 'card-guide',
     title: cardGuideTitle,
@@ -119,6 +133,7 @@ export const screens: Registry = {
     Component: Credit,
     wide: true,
     eyebrow: true,
+    spread: true,
   },
   'credit-route': {
     id: 'credit-route',
@@ -127,5 +142,6 @@ export const screens: Registry = {
     Component: CreditRoute,
     wide: true,
     eyebrow: true,
+    spread: true,
   },
 }

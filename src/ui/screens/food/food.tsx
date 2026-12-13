@@ -15,39 +15,38 @@ import {
   type ChannelView,
   type RouteView,
 } from '../../../packages/content/index'
+import { GuideIcon } from '../../guide/guide-icons'
+import { GuideSpread } from '../../guide/guide-spread'
+import spread from '../../guide/guide-spread.module.css'
 import controls from '../../parts/controls.module.css'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import { WorksheetOffer } from '../../parts/worksheet-offer'
 import { useMemory } from '../../shell/memory'
-import { ScreenHeading } from '../../shell/screen-heading'
-import { recordWords } from '../record/record-words'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
+import { recordWords } from '../record/record-words'
 import { CaliforniaFood } from './california-food'
+import styles from './california-food.module.css'
 import { FoodNow } from './food-now'
-import styles from './food.module.css'
 
-/** Blocks 1 to 4 of the screen: the heading, the place, the checked line and the warning or notice. */
 function Top(props: { result: RouteView }): ReactElement {
   const { head } = props.result
   const full = 'channels' in props.result
   return (
     <>
-      <ScreenHeading>Start food assistance</ScreenHeading>
-      <p className={styles.place}>{head.program === null ? head.place : `${head.place} · ${head.program}`}</p>
-      <p className={styles.tier}>{head.tierHeading}</p>
-      <p>{head.checkedLine}</p>
+      <p className={spread.kicker}>{head.tierHeading}</p>
+      <h2 className={spread.slipHead}>{head.program === null ? head.place : `${head.place} · ${head.program}`}</h2>
+      <p className={spread.muted}>{head.checkedLine}</p>
       {full ? <p>{noMoneyLine}</p> : null}
       {'warning' in props.result && props.result.warning !== null ? (
-        <p className={styles.warning}>{props.result.warning}</p>
+        <p className={spread.warning}>{props.result.warning}</p>
       ) : null}
-      {'notice' in props.result ? <p className={styles.warning}>{props.result.notice}</p> : null}
+      {'notice' in props.result ? <p className={spread.warning}>{props.result.notice}</p> : null}
     </>
   )
 }
 
-/** Blocks 5 to 12 of the screen, for a view that has steps. */
 function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> }): ReactElement {
   const { result } = props
   const [first, ...others] = result.channels
@@ -63,8 +62,8 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
         <p key={line}>{line}</p>
       ))}
       {first === undefined ? null : (
-        <section>
-          <h2>{maintained ? applyOnlineHeading : entryOnlyHeading}</h2>
+        <section className={spread.goldSlip}>
+          <h3 className={styles.part}>{maintained ? applyOnlineHeading : entryOnlyHeading}</h3>
           {first.lines.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -73,11 +72,11 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
       )}
       {others.length > 0 ? (
         <section>
-          <h2>{otherWaysHeading}</h2>
+          <h3 className={styles.part}>{otherWaysHeading}</h3>
           <ul className={styles.others}>
             {others.map((channel) => (
               <li key={channel.id} className={styles.other}>
-                <p className={styles.label}>{channel.label}</p>
+                <p className={styles.otherLabel}>{channel.label}</p>
                 {channel.lines.map((line) => (
                   <p key={line}>{line}</p>
                 ))}
@@ -90,7 +89,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
       <WorksheetOffer />
       {block === null ? null : (
         <section>
-          <h2>{block.heading}</h2>
+          <h3 className={styles.part}>{block.heading}</h3>
           {block.lines.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -101,7 +100,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
       )}
       {trip.length > 0 ? (
         <section>
-          <h2>{beforeTripHeading}</h2>
+          <h3 className={styles.part}>{beforeTripHeading}</h3>
           <ul>
             {trip.map((line) => (
               <li key={line}>{line}</li>
@@ -121,8 +120,18 @@ export function Food(): ReactElement {
   if (place === 'california') return <CaliforniaFood />
   const result = place === null ? null : route(place, todayLocal())
   return (
-    <>
-      {result === null ? <ScreenHeading>Start food assistance</ScreenHeading> : <Top result={result} />}
+    <GuideSpread
+      scene="market"
+      layout="sceneLeft"
+      chapter={{ num: '03', label: 'Food & financial help', head: 'Start food', accent: 'assistance.' }}
+    >
+      <div className={spread.subBar}>
+        <button type="button" className={spread.backLink} onClick={() => navigate('routes')}>
+          <GuideIcon name="prev" size={16} />
+          <span>{chooseAnotherPlace}</span>
+        </button>
+      </div>
+      {result === null ? null : <Top result={result} />}
       {result !== null && 'channels' in result ? <Steps result={result} /> : null}
       {result !== null && !('channels' in result) ? <WorksheetOffer /> : null}
       {result === null || place === null ? null : (
@@ -149,9 +158,6 @@ export function Food(): ReactElement {
         </div>
       )}
       {result === null ? null : <SourceIndex links={result.sourceIndex} />}
-      <button type="button" className={controls.plain} onClick={() => navigate('routes')}>
-        {chooseAnotherPlace}
-      </button>
-    </>
+    </GuideSpread>
   )
 }

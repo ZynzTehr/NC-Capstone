@@ -1,43 +1,107 @@
 // src/ui/guide/guide-spread.tsx
-// Reusable third-build 53/47 editorial paper-and-scene spread shell shared across guide chapters.
+// Reusable third-build editorial paper-and-scene spread shell shared across guide chapters.
+// Supports both paper-left (53/47, card/bank/plan) and scene-left (45/55, food/hardship/credit) layouts.
 import type { ReactElement, ReactNode } from 'react'
+import { ScreenHeading } from '../shell/screen-heading'
 import { useGuideChrome } from './guide-chrome'
 import type { GuideSceneKey } from './guide-assets'
 import { GuideHeader } from './guide-header'
 import spread from './guide-spread.module.css'
 import { Lightroom, MaterialBackdrop, type ScrimKind } from './lightroom'
 
+export type SpreadChapter = {
+  num: string
+  label: string
+  head: string
+  accent: string
+  /** Optional custom ScreenHeading override when the screen needs a distinct H1 inside main instead. */
+  asHeading?: boolean
+}
+
 export function GuideSpread(props: {
   scene: GuideSceneKey
+  layout?: 'paperLeft' | 'sceneLeft'
   scrim?: ScrimKind
   playLight?: boolean
+  chapter?: SpreadChapter
   asideLabel?: string
   asideClassName?: string
   aside?: ReactNode
   children: ReactNode
   after?: ReactNode
 }): ReactElement {
-  const { scene, scrim = 'default', playLight = false, asideLabel, asideClassName, aside, children, after } = props
+  const {
+    scene,
+    layout = 'paperLeft',
+    scrim = layout === 'sceneLeft' ? 'portrait' : 'default',
+    playLight = false,
+    chapter,
+    asideLabel,
+    asideClassName,
+    aside,
+    children,
+    after,
+  } = props
   const chrome = useGuideChrome()
+  const left = layout === 'sceneLeft'
+  const sceneClasses = [left ? spread.sceneCellLeft : spread.sceneCell, asideClassName].filter(Boolean).join(' ')
+  const sceneHasContent = aside !== undefined || chapter !== undefined
+
+  const sceneEl = (
+    <aside className={sceneClasses} aria-label={asideLabel} aria-hidden={sceneHasContent ? undefined : true}>
+      <Lightroom scene={scene} scrim={scrim} playLight={playLight} />
+      {chapter === undefined ? null : (
+        <div className={spread.portraitTitle}>
+          <div className={spread.portraitTag}>
+            <span className={spread.portraitNum} aria-hidden="true">
+              {chapter.num}
+            </span>
+            <span className={spread.portraitLabel}>{chapter.label}</span>
+          </div>
+          {chapter.asHeading === false ? (
+            <p className={spread.portraitHead} aria-hidden="true">
+              {chapter.head}
+              <br />
+              <span className={spread.portraitAccent}>{chapter.accent}</span>
+            </p>
+          ) : (
+            <ScreenHeading className={spread.portraitHead}>
+              {chapter.head}
+              <br />
+              <span className={spread.portraitAccent}>{chapter.accent}</span>
+            </ScreenHeading>
+          )}
+        </div>
+      )}
+      {aside}
+    </aside>
+  )
+
+  const mainEl = (
+    <main id="main" className={left ? spread.mainCellRight : spread.mainCell}>
+      {children}
+    </main>
+  )
+
   return (
-    <div className={spread.spread}>
-      <div className={spread.paperLayer} aria-hidden="true">
+    <div className={left ? `${spread.spread} ${spread.spreadSceneLeft}` : spread.spread}>
+      <div className={left ? spread.paperLayerRight : spread.paperLayer} aria-hidden="true">
         <MaterialBackdrop tone="paper" />
       </div>
-      <div className={spread.headerCell}>
+      <div className={left ? spread.headerCellRight : spread.headerCell}>
         <GuideHeader variant="paper" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
-      <main id="main" className={spread.mainCell}>
-        {children}
-      </main>
-      <aside
-        className={asideClassName === undefined ? spread.sceneCell : `${spread.sceneCell} ${asideClassName}`}
-        aria-label={asideLabel}
-        aria-hidden={aside === undefined ? true : undefined}
-      >
-        <Lightroom scene={scene} scrim={scrim} playLight={playLight} />
-        {aside}
-      </aside>
+      {left ? (
+        <>
+          {sceneEl}
+          {mainEl}
+        </>
+      ) : (
+        <>
+          {mainEl}
+          {sceneEl}
+        </>
+      )}
       {after}
     </div>
   )
