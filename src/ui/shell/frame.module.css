@@ -54,9 +54,20 @@
 
 /* The name and the mark, drawn as the lockup of ../parts/brand-mark: it is as wide as the bar allows, up to 15.5 rem. */
 .brand {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   max-width: 100%;
   color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.brandMark {
+  width: 2rem;
+  height: 1.94rem;
+  flex: none;
 }
 
 /* The tabs: pills in the soft ink, the current one filled with Ink. Each is at least 44 by 44, taller than the mockup's

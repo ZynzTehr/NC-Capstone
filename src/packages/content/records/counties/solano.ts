@@ -1,68 +1,41 @@
 // src/packages/content/records/counties/solano.ts
-import type { CountyRecord } from '../../types.ts'
+import { county } from './county.ts'
 
-export const caSolano: CountyRecord = {
-  kind: 'county',
+export const caSolano = county({
   id: 'ca-solano',
-  version: 2,
-  owner: 'project owner',
-  primarySource: 'page',
-  links: [
-    {
-      id: 'page',
-      label: 'Solano County: CalFresh page',
-      url: 'https://www.solanocounty.gov/government/health-social-services-hss/employment-eligibility/calfresh',
-    },
-    {
-      id: 'offices',
-      label: 'Solano County: office list',
-      url: 'https://www.solanocounty.gov/government/health-social-services-hss/employment-eligibility/office-hours-locations',
-    },
-    {
-      id: 'source-a',
-      label: 'Solano County: page for proof',
-      url: 'https://www.solanocounty.gov/government/health-social-services-hss/employment-eligibility/benefitscal',
-    },
-  ],
-  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
-  status: 'currentGuidance',
-  applicability: {
-    state: 'California',
-    county: 'Solano County',
-    facility: null,
-    program: 'CalFresh',
-    channels: ['phone', 'fax', 'in-person', 'proof-return'],
-  },
-  tier: 'maintainedGuide',
-  withdrawn: false,
   name: 'Solano County',
-  place: 'Solano County, California',
-  program: 'CalFresh',
-  parent: 'california',
   fips: '06095',
   agency: 'Solano County Health and Social Services Department (Employment & Eligibility Services)',
-  page: 'page',
-  phone: {
-    lines: ['1-800-400-6001, to apply by phone with county assistance'],
-    links: [],
-    source: 'page',
-    caution: null,
-  },
-  mail: null,
-  fax: {
-    lines: ['eFax address EEfax@SolanoCounty.gov (the current county pages give no fax number)'],
-    links: [],
-    source: 'offices',
-    caution: null,
-  },
-  inPerson: {
-    lines: [
-      'Fairfield: 275 Beck Ave., Fairfield, CA 94533; Vallejo: 365 Tuolumne St., Vallejo CA 94590; Vacaville: 1119 E. Monte Vista Ave., Vacaville, CA 95688; Monday - Friday 8:00 AM to 5:00 PM.',
+  version: 2,
+  channels: ['phone', 'fax', 'in-person', 'proof-return'],
+  links: [
+    [
+      'page',
+      '~CalFresh page',
+      'https://www.solanocounty.gov/government/health-social-services-hss/employment-eligibility/calfresh',
     ],
-    links: ['offices'],
-    source: 'page',
-    caution: null,
-  },
-  proofReturn: { lines: ['Online through BenefitsCal'], links: [], source: 'source-a', caution: null },
-  readNote: null,
-}
+    [
+      'offices',
+      '~office list',
+      'https://www.solanocounty.gov/government/health-social-services-hss/employment-eligibility/office-hours-locations',
+    ],
+    [
+      'source-a',
+      '~page for proof',
+      'https://www.solanocounty.gov/government/health-social-services-hss/employment-eligibility/benefitscal',
+    ],
+  ],
+  ways: [
+    [['1-800-400-6001, to apply by phone with county assistance'], [], 'page'],
+    null,
+    [['eFax address EEfax@SolanoCounty.gov (the current county pages give no fax number)'], [], 'offices'],
+    [
+      [
+        'Fairfield: 275 Beck Ave., Fairfield, CA 94533; Vallejo: 365 Tuolumne St., Vallejo CA 94590; Vacaville: 1119 E. Monte Vista Ave., Vacaville, CA 95688; Monday - Friday 8:00 AM to 5:00 PM.',
+      ],
+      ['offices'],
+      'page',
+    ],
+    [['Online through BenefitsCal']],
+  ],
+})

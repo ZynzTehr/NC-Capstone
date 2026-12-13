@@ -166,14 +166,22 @@ function testRegister(): Plugin {
   }
 }
 
+function listCssModules(dir: string): string[] {
+  const found: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name)
+    if (entry.isDirectory()) found.push(...listCssModules(full))
+    else if (entry.name.endsWith('.module.css')) found.push(relative(process.cwd(), full).replaceAll('\\', '/'))
+  }
+  return found.toSorted()
+}
+
+const CSS_MODULE_IDS = new Map(listCssModules('src').map((rel, index) => [rel, index.toString(36)]))
+
 function cssScopeName(local: string, filename: string): string {
   const rel = relative(process.cwd(), filename.split('?')[0] ?? filename).replaceAll('\\', '/')
-  let h = 2166136261
-  for (let i = 0; i < rel.length; i += 1) {
-    h ^= rel.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return `_${local}_${(h >>> 0).toString(36).slice(0, 4)}`
+  const id = CSS_MODULE_IDS.get(rel) ?? 'z'
+  return `_${local}_${id}`
 }
 
 export default defineConfig({

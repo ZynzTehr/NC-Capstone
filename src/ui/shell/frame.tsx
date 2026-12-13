@@ -5,6 +5,7 @@ import { isEmptySession } from '../../packages/domain'
 import { GuidePreloader } from '../guide/guide-art'
 import { GuideChromeContext } from '../guide/guide-chrome'
 import { useGuideFonts } from '../guide/guide-fonts'
+import { PocketMark } from '../guide/guide-icons'
 import { HumanHelpDialog } from '../guide/human-help-dialog'
 import { SaveOptionsDialog } from '../guide/save-options-dialog'
 import { MotionDialog } from '../motion/motion-dialog'
@@ -15,7 +16,6 @@ import { helpAttr } from '../wren/targets'
 import { Wren, WrenBoundary } from '../wren/wren'
 import { wrenShown } from '../wren/wren-shown'
 import controls from '../parts/controls.module.css'
-import { BrandLockup } from '../parts/brand-mark'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
 import styles from './frame.module.css'
@@ -145,7 +145,8 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           <div className={styles.bar}>
             <header className={styles.banner}>
               <span className={styles.brand}>
-                <BrandLockup name={name} />
+                <PocketMark className={styles.brandMark} />
+                <span>{name}</span>
               </span>
             </header>
             {error ? null : (

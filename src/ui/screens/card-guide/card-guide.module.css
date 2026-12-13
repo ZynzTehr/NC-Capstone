@@ -1,27 +1,748 @@
 /* src/ui/screens/card-guide/card-guide.module.css */
-.warning {
+/* Third-build Release Card (03-card..06-mail) and Bank Accounts (07-bank) visuals on top of guide-spread.module.css. */
+.stepPills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  margin: 0.875rem 0 1.25rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--g-line);
+  border-bottom: 1px solid var(--g-line);
+}
+
+.stepBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--control);
+  padding: 0.375rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.96875rem;
+  font-weight: 650;
+}
+
+.stepBtn:hover {
+  background: var(--g-hover-tint);
+}
+
+.stepNum {
+  font-family: var(--font-head);
+  font-size: 0.9375rem;
+  color: var(--g-red-ink);
+}
+
+.stepActive {
+  background: var(--g-navy);
+  color: var(--g-paper);
+}
+
+.stepActive:hover {
+  background: var(--g-navy-hover);
+}
+
+.stepActive .stepNum {
+  color: var(--g-gold-bright);
+}
+
+.subHeading {
+  margin: 0 0 0.625rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+  font-weight: 560;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--g-navy);
+}
+
+.copy {
+  margin: 0 0 0.75rem;
+  max-width: 52ch;
+  font-size: 1rem;
+  line-height: 1.48;
+}
+
+.inlineAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.96875rem;
   font-weight: 700;
-  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.inlineAction:hover {
+  color: var(--g-indigo);
+}
+
+.fold {
+  margin: 0.75rem 0;
+  border-top: 1px solid var(--g-line);
+  border-bottom: 1px solid var(--g-line);
+}
+
+.foldSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--control);
+  padding: 0.625rem 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.96875rem;
+  font-weight: 650;
+  color: var(--g-navy);
+}
+
+.foldSummary::-webkit-details-marker {
+  display: none;
+}
+
+.foldBody {
+  padding: 0 0 0.875rem;
+  font-size: 0.96875rem;
+  line-height: 1.48;
+}
+
+.askBlock {
+  margin: 1rem 0 0.5rem;
+}
+
+.askQuote {
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 3px solid var(--g-gold-border);
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--g-navy);
+}
+
+.undoBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.625rem 0.875rem;
+  border-left: 3px solid var(--g-gold-border);
+  background: var(--g-gold-note);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.warning {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--g-red-ink);
+  background: var(--g-gold-note);
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
 
 .list {
+  margin: 0.375rem 0 0.75rem;
   padding-left: 1.25rem;
-}
-
-.list li + li {
-  margin-top: var(--space-1);
+  line-height: 1.48;
 }
 
 .example {
-  border-top: var(--edge) solid var(--rule);
-  padding-top: var(--space-3);
-  margin-top: var(--space-3);
+  margin: 0.875rem 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.375rem;
+  background: var(--g-paper-pure);
 }
 
-.actions {
+.feeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.feeChip {
+  min-width: 3.75rem;
+  min-height: 3.125rem;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--g-navy);
+  border-radius: 0.4375rem;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.feeChipOn {
+  background: var(--g-navy);
+  color: var(--g-paper);
+}
+
+.disclaimer {
+  margin: 0.875rem 0 0.375rem;
+  font-size: 0.875rem;
+  color: var(--g-muted);
+}
+
+/* Right-hand 3D flippable card stage (03-card, 04-card-back) */
+.stageInner {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: min(100%, 26rem);
+  padding-top: min(16svh, 6.5rem);
+}
+
+.cardStage {
+  width: 100%;
+  perspective: 1200px;
+  touch-action: pan-y;
+}
+
+.cardRotor {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.58;
+  transform-style: preserve-3d;
+  transform: rotate(-7deg);
+}
+
+.cardFlipped {
+  transform: rotate(-7deg) rotateY(180deg);
+}
+
+.cardFace {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 6% / 10%;
+  box-shadow: 0 22px 44px var(--g-scrim-photo-1);
+}
+
+.cardBack {
+  transform: rotateY(180deg);
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--g-card-grad-1), var(--g-card-grad-2));
+  color: var(--g-navy);
+  container-type: inline-size;
+}
+
+.magStripe {
+  position: absolute;
+  top: 12%;
+  left: 0;
+  right: 0;
+  height: 22%;
+  background: var(--g-navy);
+}
+
+.sigStrip {
+  position: absolute;
+  top: 40%;
+  left: 8%;
+  right: 8%;
+  height: 14%;
+  background: repeating-linear-gradient(-45deg, var(--g-paper-pure) 0 4px, var(--g-line-soft) 4px 7px);
+}
+
+.helpLine {
+  position: absolute;
+  bottom: 22%;
+  left: 8%;
+  right: 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-size: 4.5cqw;
+  font-weight: 700;
+}
+
+.phoneRing {
+  position: relative;
+  display: inline-block;
+  padding: 0.2em 0.5em;
+  white-space: nowrap;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 4.4cqw;
+  letter-spacing: 0.01em;
+}
+
+.ringOval {
+  position: absolute;
+  inset: -20% -8%;
+  width: 116%;
+  height: 140%;
+  pointer-events: none;
+}
+
+.ringPath {
+  fill: none;
+  stroke: var(--g-red-ink);
+  stroke-width: 2.2;
+}
+
+.backNote {
+  position: absolute;
+  bottom: 8%;
+  left: 8%;
+  font-size: 3cqw;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.stagePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.125rem;
+  padding: 0.5rem 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 700;
+  box-shadow: var(--g-shadow-paper);
+}
+
+.stagePill:hover {
+  background: var(--g-gold-selected);
+}
+
+.stageCaption {
+  margin: -0.5rem 0 0;
+  max-width: 30ch;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--g-paper);
+  text-shadow: 0 1px 6px var(--g-scrim-photo-1);
+}
+
+/* ATM practice receipt + coin (05-fees) */
+.atmReceipt {
+  position: relative;
+  width: min(100%, 26.5rem);
+  padding: 1.875rem 1.75rem 2rem;
+  border-top: 4px dashed var(--g-line);
+  border-bottom: 4px dashed var(--g-line);
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-pad);
+  transform: rotate(-2deg);
+}
+
+.coinArt {
+  position: absolute;
+  top: -1rem;
+  right: 0.75rem;
+  width: 4.5rem;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(2px 6px 8px var(--g-scrim-photo-1));
+}
+
+.receiptTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 2.8vw, 2.25rem);
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+
+.practiceTag {
+  margin: 0.2rem 0 1rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--g-muted);
+}
+
+.atmRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--g-line-soft);
+  font-size: 1.0625rem;
+}
+
+.atmRow strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.atmTotal {
+  padding-top: 0.875rem;
+  border-bottom: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+/* Mail check + rubber stamp (06-mail) */
+.mailCheck {
+  position: relative;
+  width: min(100%, 26rem);
+  padding: 0.5rem;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-pad);
+  transform: rotate(2.5deg);
+}
+
+.mailInner {
+  position: relative;
+  padding: 1.5rem 1.375rem 1.75rem;
+  border: 1.5px solid var(--g-navy);
+}
+
+.mailHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.125rem;
+}
+
+.mailTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.625rem;
+  font-weight: 560;
+}
+
+.mailTag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--g-muted);
+}
+
+.mailLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 0.5rem;
+  border-bottom: 1.5px solid var(--g-line-field);
+  font-size: 1rem;
+}
+
+.mailAmount {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stamp {
+  display: inline-block;
+  margin: 1rem 0 0 auto;
+  padding: 0.35rem 0.875rem;
+  border: 2.5px solid var(--g-red-ink);
+  color: var(--g-red-ink);
+  font-family: var(--font-head);
+  font-size: 1.375rem;
+  letter-spacing: 0.04em;
+  transform: rotate(-4deg);
+}
+
+.stampRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mailBtns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.mailBtn {
+  min-height: 2.875rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.4375rem;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  font-size: 0.96875rem;
+  font-weight: 700;
+  box-shadow: var(--g-shadow-paper);
+}
+
+.mailBtnOn {
+  background: var(--g-gold-bright);
+  color: var(--g-navy);
+}
+
+/* Bank guide quiz card + sprout + clipped checklist (07-bank) */
+.quizCard {
+  position: relative;
+  margin: 1.125rem 0 1.375rem;
+  padding: 1.375rem 1.5rem;
+  border-radius: 0.25rem;
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(-1.2deg);
+  isolation: isolate;
+}
+
+.quizInner {
+  position: relative;
+  z-index: 1;
+}
+
+.sproutArt {
+  position: absolute;
+  top: -1rem;
+  right: 0.75rem;
+  z-index: 2;
+  width: 5.5rem;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(1px 4px 5px var(--g-scrim-photo-1));
+}
+
+.quizBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
+}
+
+.quizBtn {
+  min-height: var(--control);
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--g-navy);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.96875rem;
+  font-weight: 700;
+}
+
+.quizBtnOn {
+  background: var(--g-navy);
+  color: var(--g-paper);
+}
+
+.quizFeedback {
+  margin: 0.75rem 0 0;
+  font-size: 0.96875rem;
+  font-weight: 600;
+  line-height: 1.42;
+}
+
+.bankSheet {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 29rem);
+  padding: 1.625rem 1.75rem 1.375rem;
+  border-left: 5px solid var(--g-gold-edge);
+  border-radius: 0.25rem;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-pad);
+  isolation: isolate;
+}
+
+.sheetClip {
+  position: absolute;
+  top: -1.375rem;
+  right: 1.125rem;
+  z-index: 3;
+  width: 2.75rem;
+  height: auto;
+  transform: rotate(3deg);
+  filter: drop-shadow(1px 2px 2px var(--g-clip-shadow));
+}
+
+.sheetInner {
+  position: relative;
+  z-index: 1;
+}
+
+.bankCheckRow {
+  position: relative;
+  display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--g-line);
+  cursor: pointer;
+}
+
+.bankCheckRow:focus-within {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: -2px;
+}
+
+.srCheck {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.checkBox {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: 0.125rem;
+  border: 1.5px solid var(--g-line-field);
+  border-radius: 0.25rem;
+  background: var(--g-paper-pure);
+  color: var(--g-white);
+}
+
+.checkBoxOn {
+  border-color: var(--g-indigo);
+  background: var(--g-indigo);
+}
+
+.bankCheckText strong {
+  display: block;
+  font-size: 0.96875rem;
+  font-weight: 700;
+  line-height: 1.28;
+}
+
+.bankCheckText span {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  line-height: 1.38;
+  color: var(--g-muted);
+}
+
+.printLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control);
+  margin-top: 0.75rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.96875rem;
+  font-weight: 700;
+}
+
+.printLink:hover {
+  color: var(--g-indigo);
+}
+
+/* Fee modal helpers */
+.savedList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.savedItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.375rem;
+  background: var(--g-paper-pure);
+}
+
+.checkInline {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--control);
+  font-size: 0.96875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkInline input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.fieldLabel {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.96875rem;
+  font-weight: 650;
+}
+
+.textIn {
+  width: 100%;
+  min-height: var(--control);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--g-line-field);
+  border-radius: 0.4375rem;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  font: inherit;
+}
+
+.error {
+  display: block;
+  min-height: 1.25rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--g-red-ink);
+}
+
+.error:empty {
+  min-height: 0;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .cardRotor {
+    transition: transform 0.68s cubic-bezier(0.22, 0.78, 0.22, 1);
+  }
+
+  :root[data-motion='light'] .stepBtn,
+  :root[data-motion='light'] .stagePill {
+    transition: background-color var(--motion-fast) var(--motion-ease-state);
+  }
+}
+
+@media screen and (max-width: 56.25em) {
+  .stageInner {
+    padding-top: 0.5rem;
+  }
+
+  .atmReceipt,
+  .mailCheck,
+  .quizCard {
+    transform: none;
+  }
 }

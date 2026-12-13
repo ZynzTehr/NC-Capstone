@@ -1,131 +1,635 @@
 // src/ui/screens/card-guide/card-guide.tsx
-import { useState, type ReactElement } from 'react'
+// Third-build Release Card spread (frames 03-card, 04-card-back, 05-fees, 06-mail).
+// Preserves reviewed card-guide content, freshness/withdrawn gates, question editor, and single-source-of-truth fees.
+import { useEffect, useState, type ReactElement } from 'react'
 import {
-  agreementsLine,
   asksHeading,
-  bankTitle,
   cardGuide,
   cardGuideTitle,
   examplesHeading,
   examplesIntro,
-  pendingHeading,
   printQuestions,
   questionHint,
   questionLabel,
   questionMaxLength,
   questionMaxLines,
-  termsHeading,
 } from '../../../packages/content/index'
-import controls from '../../parts/controls.module.css'
+import { listSessionCardFees, practiceAtmReceipt, type Session } from '../../../packages/domain'
+import { GuideArt } from '../../guide/guide-art'
+import { GuideDialog } from '../../guide/guide-dialog'
+import dlg from '../../guide/guide-dialog.module.css'
+import { GuideIcon } from '../../guide/guide-icons'
+import { GuideSpread } from '../../guide/guide-spread'
+import spread from '../../guide/guide-spread.module.css'
+import { SampleReleaseCard } from '../../guide/sample-release-card'
+import { Eyebrow } from '../../parts/eyebrow'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import { TextArea } from '../../parts/text-area'
-import { useGuideQuestion } from '../../shell/memory'
+import { useGuideQuestion, useWrenHolder } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
+import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
+import { dollarsOf } from '../money/spending-plan-model'
+import { CardFeeDialog } from './card-fee-dialog'
+import styles from './card-guide.module.css'
 import { ExampleBlock } from './example-block'
 import { rememberQuestion, startingQuestion } from './guide-question'
-import styles from './card-guide.module.css'
+
+type LessonTab = 'balance' | 'fees' | 'mail'
+type MailStage = 'requested' | 'mailed' | 'cashed'
+
+const MAIL_STAGES: readonly { id: MailStage; label: string; stamp: string; caption: string }[] = [
+  {
+    id: 'requested',
+    label: 'Requested',
+    stamp: 'REQUESTED',
+    caption: 'You asked for the $30 check. Count it once it clears.',
+  },
+  {
+    id: 'mailed',
+    label: 'Mailed',
+    stamp: 'IN THE MAIL',
+    caption: 'The $30 check is in the mail. You have $0 in cash so far.',
+  },
+  {
+    id: 'cashed',
+    label: 'Cashed',
+    stamp: 'CASHED',
+    caption: 'Now the $30 is cash you can spend.',
+  },
+]
+
+const PRACTICE_OWNER_FEES: readonly (0 | 300 | 500)[] = [0, 300, 500]
 
 export function CardGuide(): ReactElement {
   const navigate = useNavigate()
+  const { session, restore } = useSession()
   const holder = useGuideQuestion()
-  const guide = cardGuide(todayLocal())
+  const wrenHolder = useWrenHolder()
+  const today = todayLocal()
+  const guide = cardGuide(today)
+
   const defaultQuestion = guide !== null && 'defaultQuestion' in guide ? guide.defaultQuestion : ''
   const [question, setQuestion] = useState(() => startingQuestion(holder.read(), defaultQuestion))
+  const [tab, setTab] = useState<LessonTab>('balance')
+  const [tryFees, setTryFees] = useState(false)
+  const [flipped, setFlipped] = useState(false)
+  const [ownerFee, setOwnerFee] = useState<0 | 300 | 500>(300)
+  const [mailStage, setMailStage] = useState<MailStage>('mailed')
+  const [cardKindOpen, setCardKindOpen] = useState(false)
+  const [feeModalOpen, setFeeModalOpen] = useState(false)
+  const [undoState, setUndoState] = useState<{ label: string; previous: Session } | null>(null)
+  const [stageNode, setStageNode] = useState<HTMLDivElement | null>(null)
+  const switchView = (nextTab: LessonTab, nextTry: boolean): void => {
+    setTab(nextTab)
+    setTryFees(nextTry)
+    document.documentElement.scrollTop = 0
+  }
 
-  if (guide === null) {
+  // Bounded horizontal touch/pen swipe flips the release card front/back (VISUAL.md) without conflicting with vertical scroll.
+  useEffect(() => {
+    const stage = stageNode
+    if (stage === null) return undefined
+    let startX: number | null = null
+    let startY: number | null = null
+    const onDown = (event: PointerEvent): void => {
+      if (event.pointerType === 'mouse') return
+      startX = event.clientX
+      startY = event.clientY
+    }
+    const onUp = (event: PointerEvent): void => {
+      if (startX === null || startY === null) return
+      const dx = event.clientX - startX
+      const dy = event.clientY - startY
+      startX = null
+      startY = null
+      if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        setFlipped((now) => !now)
+      }
+    }
+    const onCancel = (): void => {
+      startX = null
+      startY = null
+    }
+    stage.addEventListener('pointerdown', onDown)
+    stage.addEventListener('pointerup', onUp)
+    stage.addEventListener('pointercancel', onCancel)
+    return () => {
+      stage.removeEventListener('pointerdown', onDown)
+      stage.removeEventListener('pointerup', onUp)
+      stage.removeEventListener('pointercancel', onCancel)
+    }
+  }, [stageNode])
+
+  if (guide === null || !('defaultQuestion' in guide)) {
     return (
-      <>
-        <ScreenHeading>{cardGuideTitle}</ScreenHeading>
-        <div className={styles.actions}>
-          <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-            Back to start
+      <GuideSpread scene="ride">
+        <ScreenHeading className={spread.headline}>{cardGuideTitle}</ScreenHeading>
+        {guide === null ? (
+          <p className={styles.copy}>
+            This release-card guide is temporarily unavailable while its sources are reviewed.
+          </p>
+        ) : (
+          <>
+            <p className={styles.copy}>{guide.head.checkedLine}</p>
+            <p className={styles.warning}>{guide.notice}</p>
+            <SourceIndex links={guide.sourceIndex} />
+          </>
+        )}
+        <div className={spread.actions}>
+          <button type="button" className={spread.primary} onClick={() => navigate('start')}>
+            <span>All topics</span>
           </button>
         </div>
-      </>
+      </GuideSpread>
     )
   }
 
-  if (!('defaultQuestion' in guide)) {
-    return (
-      <>
-        <ScreenHeading>{cardGuideTitle}</ScreenHeading>
-        <p>{guide.head.checkedLine}</p>
-        <p className={styles.warning}>{guide.notice}</p>
-        <SourceIndex links={guide.sourceIndex} />
-        <div className={styles.actions}>
-          <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-            Back to start
-          </button>
-        </div>
-      </>
-    )
-  }
+  const practice = practiceAtmReceipt(ownerFee)
+  const activeMail = MAIL_STAGES.find((stage) => stage.id === mailStage) ?? MAIL_STAGES[1]!
+  const feeCount = listSessionCardFees(session).length
+  const agreementsLink = guide.balanceSources[0]
+  const planReady = session.snapshot !== null && session.plan !== null
 
-  const directory = guide.balanceSources[0]
+  const aside = (
+    <div className={styles.stageInner}>
+      {tryFees ? (
+        <div className={styles.atmReceipt}>
+          <GuideArt name="coin" className={styles.coinArt} />
+          <h2 className={styles.receiptTitle}>ATM receipt</h2>
+          <div className={styles.practiceTag}>PRACTICE ONLY</div>
+          {(
+            [
+              ['Starting balance', dollarsOf(practice.startCents)],
+              ['Cash taken out', `−${dollarsOf(practice.cashCents)}`],
+              ['Card company fee', `−${dollarsOf(practice.issuerFeeCents)}`],
+              ['ATM owner’s fee', `−${dollarsOf(practice.ownerFeeCents)}`],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className={styles.atmRow}>
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
+          ))}
+          <div className={`${styles.atmRow} ${styles.atmTotal}`}>
+            <span>Still on card</span>
+            <strong>{dollarsOf(practice.remainingCardCents)}</strong>
+          </div>
+        </div>
+      ) : tab === 'mail' ? (
+        <>
+          <div className={styles.mailCheck}>
+            <div className={styles.mailInner}>
+              <div className={styles.mailHead}>
+                <h2 className={styles.mailTitle}>Money left on card</h2>
+                <span className={styles.mailTag}>EXAMPLE</span>
+              </div>
+              <div className={styles.mailLine}>
+                <span>Check amount</span>
+                <strong className={styles.mailAmount}>$30.00</strong>
+              </div>
+              <div className={styles.stampRow}>
+                <span className={styles.stamp}>{activeMail.stamp}</span>
+              </div>
+            </div>
+          </div>
+          <div className={styles.mailBtns}>
+            {MAIL_STAGES.map((stage) => (
+              <button
+                key={stage.id}
+                type="button"
+                aria-pressed={mailStage === stage.id}
+                className={mailStage === stage.id ? `${styles.mailBtn} ${styles.mailBtnOn}` : styles.mailBtn}
+                onClick={() => setMailStage(stage.id)}
+              >
+                {stage.label}
+              </button>
+            ))}
+          </div>
+          <output className={styles.stageCaption}>{activeMail.caption}</output>
+        </>
+      ) : (
+        <>
+          <div ref={setStageNode} className={styles.cardStage}>
+            <div className={flipped ? `${styles.cardRotor} ${styles.cardFlipped}` : styles.cardRotor}>
+              <div className={styles.cardFace} aria-hidden={flipped}>
+                <SampleReleaseCard variant="lesson" />
+              </div>
+              <div className={`${styles.cardFace} ${styles.cardBack}`} aria-hidden={!flipped}>
+                <div className={styles.magStripe} aria-hidden="true" />
+                <div className={styles.sigStrip} aria-hidden="true" />
+                <div className={styles.helpLine}>
+                  <span>Cardholder help</span>
+                  <span className={styles.phoneRing}>
+                    1-800-XXX-XXXX
+                    <svg className={styles.ringOval} viewBox="0 0 180 48" aria-hidden="true" focusable="false">
+                      <path
+                        className={styles.ringPath}
+                        d="M14 29C22 10 148 5 168 18C179 25 162 41 110 43C54 45 7 40 12 24"
+                      />
+                    </svg>
+                  </span>
+                </div>
+                <div className={styles.backNote}>EXAMPLE ONLY</div>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.stagePill}
+            aria-pressed={flipped}
+            onClick={() => setFlipped((now) => !now)}
+          >
+            <GuideIcon name="turn" size={18} />
+            <span>{flipped ? 'See the front' : 'Turn the card over'}</span>
+          </button>
+          <p className={styles.stageCaption}>
+            {flipped
+              ? 'Find the help number on your own card or paperwork.'
+              : 'Example card. Yours may look different.'}
+          </p>
+        </>
+      )}
+    </div>
+  )
+
   return (
-    <>
-      <ScreenHeading>{cardGuideTitle}</ScreenHeading>
-      <p>{guide.head.checkedLine}</p>
-      {guide.warning === null ? null : <p className={styles.warning}>{guide.warning}</p>}
-      {guide.intro.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      <h2>{termsHeading}</h2>
-      <TextArea
-        id="guide-question"
-        label={questionLabel}
-        hint={questionHint}
-        value={question}
-        maxLength={questionMaxLength}
-        maxLines={questionMaxLines}
-        onChange={(next) => {
-          setQuestion(next)
-          rememberQuestion(holder, next, guide.defaultQuestion)
-        }}
-      />
-      <h3>{asksHeading}</h3>
-      <ul className={styles.list}>
-        {guide.asks.map((ask) => (
-          <li key={ask}>{ask}</li>
-        ))}
-      </ul>
-      {guide.askNotes.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      <p>{agreementsLine}</p>
-      {directory === undefined ? null : <ExternalLink link={directory} variant="plain" />}
-      <h2>{examplesHeading}</h2>
-      {examplesIntro.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      {guide.examples.map((example) => (
-        <ExampleBlock key={example.head.id} example={example} />
-      ))}
-      <h2>{pendingHeading}</h2>
-      {guide.pending.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={controls.primary}
-          onClick={() => navigate('sheet', { sheet: { kind: 'cardGuide', ref: 'balance' } })}
-        >
-          {printQuestions}
-        </button>
-        <button type="button" className={controls.plain} onClick={() => navigate('bank')}>
-          {bankTitle}
-        </button>
+    <GuideSpread
+      scene="ride"
+      playLight
+      asideLabel="Interactive release card illustration"
+      aside={aside}
+      after={
+        <>
+          <GuideDialog
+            open={cardKindOpen}
+            title="Which kind of card do I have?"
+            titleId="card-kind-title"
+            onClose={() => setCardKindOpen(false)}
+            onOpenWren={() => wrenHolder.setOpen(true)}
+          >
+            <div className={dlg.stack}>
+              <p className={dlg.copy}>
+                <strong>Release card (prepaid):</strong> Given at release with your money loaded on it. No bank account
+                is attached, and it may have monthly or withdrawal fees.
+              </p>
+              <p className={dlg.copy}>
+                <strong>Bank debit card:</strong> Connected to a checking account you already opened at a bank or credit
+                union.
+              </p>
+              <p className={dlg.copy}>
+                <strong>Pay card:</strong> Issued by an employer to receive wages. Ask how to withdraw or transfer your
+                paycheck for free.
+              </p>
+              <div className={dlg.actions}>
+                <button type="button" className={dlg.primary} onClick={() => setCardKindOpen(false)}>
+                  Got it
+                </button>
+              </div>
+            </div>
+          </GuideDialog>
+          <CardFeeDialog
+            open={feeModalOpen}
+            session={session}
+            defaultDate={session.snapshot?.asOf ?? today}
+            onClose={() => setFeeModalOpen(false)}
+            onOpenWren={() => wrenHolder.setOpen(true)}
+            onCommit={(next, summary) => {
+              setUndoState({ label: summary, previous: session })
+              restore(next)
+            }}
+            onGoEnter={() => navigate('enter')}
+          />
+        </>
+      }
+    >
+      <div className={spread.subBar}>
+        {tryFees ? (
+          <button type="button" className={spread.backLink} onClick={() => switchView(tab, false)}>
+            <GuideIcon name="prev" size={16} />
+            <span>Release card</span>
+          </button>
+        ) : (
+          <button type="button" className={spread.backLink} onClick={() => navigate('start')}>
+            <GuideIcon name="prev" size={16} />
+            <span>All topics</span>
+          </button>
+        )}
       </div>
-      <SourceIndex links={guide.balanceSources} />
-      <div className={styles.actions}>
-        <button type="button" className={controls.plain} onClick={() => navigate('start')}>
-          Back to start
-        </button>
-      </div>
-    </>
+
+      <Eyebrow />
+
+      {undoState === null ? null : (
+        <output className={styles.undoBar}>
+          <span>{undoState.label}</span>
+          <button
+            type="button"
+            className={spread.linkBtn}
+            onClick={() => {
+              restore(undoState.previous)
+              setUndoState(null)
+            }}
+          >
+            Undo
+          </button>
+        </output>
+      )}
+
+      {tryFees ? (
+        <>
+          <div className={spread.chapterTag}>
+            <span className={spread.chapterNum} aria-hidden="true">
+              01
+            </span>
+            <span className={spread.chapterLabel}>Release card · Try it</span>
+          </div>
+
+          <ScreenHeading className={spread.headline}>
+            What does
+            <br />
+            cash <em className={spread.headlineAccent}>really cost?</em>
+          </ScreenHeading>
+
+          <p className={spread.lede}>
+            You have $50 on your card. You take out $20 in cash. The card company charges $2. Pick the ATM owner’s fee
+            to see what’s left.
+          </p>
+
+          <div>
+            <strong className={styles.fieldLabel}>ATM owner’s fee</strong>
+            <div className={styles.feeRow}>
+              {PRACTICE_OWNER_FEES.map((cents) => {
+                const selected = ownerFee === cents
+                return (
+                  <button
+                    key={cents}
+                    type="button"
+                    className={selected ? `${styles.feeChip} ${styles.feeChipOn}` : styles.feeChip}
+                    aria-pressed={selected}
+                    onClick={() => setOwnerFee(cents)}
+                  >
+                    {dollarsOf(cents)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <output className={spread.note} aria-live="polite">
+            You have {dollarsOf(practice.cashCents)} in cash and {dollarsOf(practice.remainingCardCents)} on the card.
+            You paid {dollarsOf(practice.totalFeesCents)} in fees.
+          </output>
+
+          <div className={spread.actions}>
+            <button type="button" className={spread.primary} onClick={() => setFeeModalOpen(true)}>
+              <span>{feeCount > 0 ? 'Edit my own fees' : 'Use my own fees'}</span>
+              <GuideIcon name="next" size={18} />
+            </button>
+            <button type="button" className={spread.linkBtn} onClick={() => switchView('mail', false)}>
+              How to get my balance back
+            </button>
+          </div>
+
+          <p className={styles.disclaimer}>Practice stays separate. Use your own fees to add them to your plan.</p>
+          {agreementsLink === undefined ? null : (
+            <ExternalLink link={agreementsLink} text="How to read a card’s fee list" variant="plain" />
+          )}
+        </>
+      ) : (
+        <>
+          <div className={spread.chapterTag}>
+            <span className={spread.chapterNum} aria-hidden="true">
+              01
+            </span>
+            <span className={spread.chapterLabel}>Release card</span>
+          </div>
+
+          <ScreenHeading className={spread.headline}>
+            Using <em className={spread.headlineAccent}>your card.</em>
+          </ScreenHeading>
+
+          <nav className={styles.stepPills} aria-label="Release card steps">
+            {(
+              [
+                ['balance', '1', 'Balance'],
+                ['fees', '2', 'Fees'],
+                ['mail', '3', 'Money back'],
+              ] as const
+            ).map(([id, num, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={tab === id ? 'step' : undefined}
+                className={tab === id ? `${styles.stepBtn} ${styles.stepActive}` : styles.stepBtn}
+                onClick={() => switchView(id, false)}
+              >
+                <span className={styles.stepNum} aria-hidden="true">
+                  {num}
+                </span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          {guide.warning === null ? null : <p className={styles.warning}>{guide.warning}</p>}
+
+          {tab === 'balance' ? (
+            <>
+              <h2 className={styles.subHeading}>Check your balance</h2>
+              <p className={styles.copy}>
+                A release card is a prepaid card you may have received when you came home. Your available balance is
+                what you can spend now.
+              </p>
+              <p className={styles.copy}>
+                Look for the phone number on the back. Some calls cost money. Check your fee list first if you have it.
+              </p>
+
+              <button type="button" className={styles.inlineAction} onClick={() => setCardKindOpen(true)}>
+                <span>Which kind of card do I have?</span>
+                <GuideIcon name="next" size={16} />
+              </button>
+
+              <details className={styles.fold}>
+                <summary className={styles.foldSummary}>
+                  <span>Where’s my fee list?</span>
+                  <GuideIcon name="caret" size={16} />
+                </summary>
+                <div className={styles.foldBody}>
+                  <p className={styles.copy}>
+                    Look in the card mailer or paperwork you received at release. Your own agreement decides what
+                    applies — not a brand or state name.
+                  </p>
+                  {agreementsLink === undefined ? null : <ExternalLink link={agreementsLink} variant="plain" />}
+                </div>
+              </details>
+
+              <div className={styles.askBlock}>
+                <div className={spread.kicker}>What to ask</div>
+                <blockquote className={styles.askQuote}>
+                  How much can I spend today? How can I check my balance for free?
+                </blockquote>
+              </div>
+
+              <div className={spread.actions}>
+                <button type="button" className={spread.primary} onClick={() => switchView('fees', false)}>
+                  <span>Check for fees</span>
+                  <GuideIcon name="next" size={18} />
+                </button>
+                <button type="button" className={spread.linkBtn} onClick={() => switchView('fees', true)}>
+                  Try a fee example
+                </button>
+              </div>
+            </>
+          ) : tab === 'fees' ? (
+            <>
+              <h2 className={styles.subHeading}>Watch for card fees</h2>
+              <p className={styles.copy}>
+                Some release cards charge for ATM withdrawals, declined transactions, paper checks, or a monthly
+                maintenance fee. Taking everything out in cash isn’t always safest or cheapest — check your fee list
+                before choosing.
+              </p>
+              <p className={styles.copy}>
+                If you already know a fee or withdrawal, add it to your plan once so both forecasts stay accurate.
+                {feeCount > 0
+                  ? ` You currently have ${feeCount} card fee ${feeCount === 1 ? 'entry' : 'entries'} in your plan.`
+                  : ''}
+              </p>
+
+              <details className={styles.fold}>
+                <summary className={styles.foldSummary}>
+                  <span>{examplesHeading}</span>
+                  <GuideIcon name="caret" size={16} />
+                </summary>
+                <div className={styles.foldBody}>
+                  {examplesIntro.map((line) => (
+                    <p key={line} className={styles.copy}>
+                      {line}
+                    </p>
+                  ))}
+                  {guide.examples.map((example) => (
+                    <ExampleBlock key={example.head.id} example={example} />
+                  ))}
+                </div>
+              </details>
+
+              <div className={styles.askBlock}>
+                <div className={spread.kicker}>What to ask</div>
+                <blockquote className={styles.askQuote}>
+                  Which ATM or teller options are free, and when does a monthly fee start?
+                </blockquote>
+              </div>
+
+              <div className={spread.actions}>
+                <button type="button" className={spread.primary} onClick={() => setFeeModalOpen(true)}>
+                  <span>{feeCount > 0 ? 'Edit my own fees' : 'Use my own fees'}</span>
+                  <GuideIcon name="next" size={18} />
+                </button>
+                <button type="button" className={spread.outline} onClick={() => switchView('fees', true)}>
+                  Try a fee example
+                </button>
+                <button type="button" className={spread.linkBtn} onClick={() => switchView('mail', false)}>
+                  Money back
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className={styles.subHeading}>Get the money left on your card</h2>
+              <p className={styles.copy}>
+                Ask whether you can get the money by check, bank transfer or cash pickup. Each option may cost a
+                different amount.
+              </p>
+              <p className={styles.copy}>
+                Ask what ID or address you need, how long it takes and whether the card will stop working. Count the
+                money once, when you can use it.
+              </p>
+
+              <details className={styles.fold}>
+                <summary className={styles.foldSummary}>
+                  <span>Can I move it to a bank?</span>
+                  <GuideIcon name="caret" size={16} />
+                </summary>
+                <div className={styles.foldBody}>
+                  {guide.pending.map((line) => (
+                    <p key={line} className={styles.copy}>
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              </details>
+
+              <div className={styles.askBlock}>
+                <div className={spread.kicker}>What to ask</div>
+                <blockquote className={styles.askQuote}>
+                  How can I get my full balance back? What will it cost and when can I use the money?
+                </blockquote>
+              </div>
+
+              <div className={spread.actions}>
+                <button
+                  type="button"
+                  className={spread.primary}
+                  onClick={() => navigate(planReady ? 'picture' : 'enter')}
+                >
+                  <span>{planReady ? 'See my plan' : 'Enter my balances'}</span>
+                  <GuideIcon name="next" size={18} />
+                </button>
+                <button type="button" className={spread.linkBtn} onClick={() => navigate('bank')}>
+                  Explore bank accounts
+                </button>
+              </div>
+            </>
+          )}
+
+          <details className={styles.fold}>
+            <summary className={styles.foldSummary}>
+              <span>Questions to ask & printable sheet ({guide.head.checkedLine})</span>
+              <GuideIcon name="caret" size={16} />
+            </summary>
+            <div className={styles.foldBody}>
+              <TextArea
+                id="guide-question"
+                label={questionLabel}
+                hint={questionHint}
+                value={question}
+                maxLength={questionMaxLength}
+                maxLines={questionMaxLines}
+                onChange={(next) => {
+                  setQuestion(next)
+                  rememberQuestion(holder, next, guide.defaultQuestion)
+                }}
+              />
+              <h3>{asksHeading}</h3>
+              <ul className={styles.list}>
+                {guide.asks.map((ask) => (
+                  <li key={ask}>{ask}</li>
+                ))}
+              </ul>
+              {guide.askNotes.map((line) => (
+                <p key={line} className={styles.copy}>
+                  {line}
+                </p>
+              ))}
+              <div className={spread.actions}>
+                <button
+                  type="button"
+                  className={spread.outline}
+                  onClick={() => navigate('sheet', { sheet: { kind: 'cardGuide', ref: 'balance' } })}
+                >
+                  <GuideIcon name="print" size={17} />
+                  <span>{printQuestions}</span>
+                </button>
+                <button type="button" className={spread.linkBtn} onClick={() => navigate('record')}>
+                  Record what happened
+                </button>
+              </div>
+              <SourceIndex links={guide.balanceSources} />
+            </div>
+          </details>
+        </>
+      )}
+    </GuideSpread>
   )
 }
