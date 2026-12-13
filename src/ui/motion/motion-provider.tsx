@@ -175,5 +175,18 @@ export function MotionProvider(props: { children: ReactNode }): ReactElement {
     if (applied.current !== null && applied.current !== level) finishAnimations()
     applied.current = level
   }, [level])
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return undefined
+    const mq = matchMedia('print')
+    const onPrint = (): void => {
+      if (mq.matches) finishAnimations()
+    }
+    mq.addEventListener('change', onPrint)
+    addEventListener('beforeprint', finishAnimations)
+    return () => {
+      mq.removeEventListener('change', onPrint)
+      removeEventListener('beforeprint', finishAnimations)
+    }
+  }, [])
   return <MotionContext value={value}>{props.children}</MotionContext>
 }

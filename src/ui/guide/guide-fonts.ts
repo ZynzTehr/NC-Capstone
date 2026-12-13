@@ -16,30 +16,43 @@ const GUIDE_FACES: readonly FaceSpec[] = [
   { family: 'DM Sans', path: GUIDE_FILES.dmSans, descriptors: { weight: '400 500', style: 'normal' } },
   { family: 'DM Sans', path: GUIDE_FILES.dmSansSemibold, descriptors: { weight: '600 800', style: 'normal' } },
   { family: 'Hand', path: GUIDE_FILES.hand, descriptors: { weight: '400', style: 'normal' } },
-  { family: 'Anton', path: LANDING_FILES.antonLatin, descriptors: { weight: '400', style: 'normal' } },
 ]
 
-let started = false
+const ANTON_FACE: FaceSpec = {
+  family: 'Anton',
+  path: LANDING_FILES.antonLatin,
+  descriptors: { weight: '400', style: 'normal' },
+}
 
-/** Loads the closed set of local guide fonts once after the opening film ends. */
+let guideStarted = false
+let antonStarted = false
+
+function loadFace(spec: FaceSpec): void {
+  if (spec.path === undefined) return
+  const face = new FontFace(spec.family, `url(${spec.path})`, spec.descriptors)
+  face.load().then(
+    () => {
+      document.fonts.add(face)
+    },
+    () => {
+      // Fallback system stack renders immediately if a font file cannot load.
+    },
+  )
+}
+
+/** Loads the closed set of local guide fonts once on mount so Start renders with final metrics under the opening film,
+ *  and ensures Anton is present after the film ends. */
 export function useGuideFonts(active: boolean): void {
   useEffect(() => {
-    if (!active || started || typeof FontFace === 'undefined') return
-    started = true
-    for (const spec of GUIDE_FACES) {
-      if (spec.path === undefined) continue
-      const alreadyLoaded =
-        spec.family === 'Anton' && [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Anton')
-      if (alreadyLoaded) continue
-      const face = new FontFace(spec.family, `url(${spec.path})`, spec.descriptors)
-      face.load().then(
-        () => {
-          document.fonts.add(face)
-        },
-        () => {
-          // Fallback system stack renders immediately if a font file cannot load.
-        },
-      )
+    if (typeof FontFace === 'undefined') return
+    if (!guideStarted) {
+      guideStarted = true
+      for (const spec of GUIDE_FACES) loadFace(spec)
+    }
+    if (active && !antonStarted) {
+      antonStarted = true
+      const alreadyLoaded = [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Anton')
+      if (!alreadyLoaded) loadFace(ANTON_FACE)
     }
   }, [active])
 }

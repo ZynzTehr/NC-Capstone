@@ -2,7 +2,16 @@
 // Shared accessible third-build modal dialog primitive used across Cover, Entry, Spending Plan, and Save flows.
 // Handles native showModal()/close(), backdrop click dismissal, Escape cancel, dirty-editor discard guard,
 // paper backdrop, and optional Ask Wren link.
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { WrenAvatar } from '../wren/wren-avatar'
 import { GuideIcon } from './guide-icons'
 import { MaterialBackdrop } from './lightroom'
@@ -40,7 +49,7 @@ export function GuideDialog(props: {
     onClose()
   }, [dirty, showDiscard, onClose])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = activeRef.current
     if (dialog === null) return undefined
     if (open && !dialog.open) dialog.showModal()
@@ -49,7 +58,10 @@ export function GuideDialog(props: {
       if (event.target === dialog) requestClose()
     }
     dialog.addEventListener('click', onBackdrop)
-    return () => dialog.removeEventListener('click', onBackdrop)
+    return () => {
+      dialog.removeEventListener('click', onBackdrop)
+      if (dialog.open) dialog.close()
+    }
   }, [open, activeRef, requestClose])
 
   return (

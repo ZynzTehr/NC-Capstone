@@ -82,7 +82,10 @@ export function Money(): ReactElement | null {
     setModalKind(null)
     const back = openerRef.current
     openerRef.current = null
-    if (back !== null) queueMicrotask(() => back.focus())
+    if (back !== null)
+      queueMicrotask(() => {
+        if (back.isConnected) back.focus()
+      })
   }
 
   const activeForecast = withPay && plan.hasCountedPay ? plan.withPay : plan.withoutPay
