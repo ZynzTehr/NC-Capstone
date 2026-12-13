@@ -413,7 +413,7 @@ test.describe('the still version', () => {
     const layer = page.locator('[inert]')
     await expect(layer).toHaveCSS('position', 'static')
     await expect(layer).toHaveCSS('visibility', 'visible')
-    await expect(page.locator('main h1')).toHaveText('What do you need today?')
+    await expect(layer.locator('main h1')).toHaveText('What do you need today?')
   })
 
   for (const [width, height, text] of [

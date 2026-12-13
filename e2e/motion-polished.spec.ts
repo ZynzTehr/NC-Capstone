@@ -1281,10 +1281,14 @@ test.describe('Light keeps to fades', () => {
       .catch(() => undefined)
     await read()
     await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    await aboutButton(page).click()
+    const found = await clickAndMoving(aboutButton(page), 'dialog')
     await expect(aboutDialog(page)).toBeVisible()
-    await read()
-    const found = await movingOf(page, 'dialog')
+    for (const one of found) {
+      if (one.name === '') continue
+      expect(one.properties, `${one.name} ${one.target}`).toEqual(['opacity'])
+      expect(one.duration, one.name).toBeLessThanOrEqual(150)
+      expect(one.delay, one.name).toBe(0)
+    }
     expect(found.some((one) => one.name === 'dialog-fade')).toBe(true)
   })
 

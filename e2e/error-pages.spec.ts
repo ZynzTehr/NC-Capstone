@@ -126,7 +126,7 @@ test('EP4b at 320 wide with text at 200 percent no word of the error heading is 
 })
 
 test.describe('with scripts turned off', () => {
-  test.use({ javaScriptEnabled: false })
+  test.use({ javaScriptEnabled: false, landing: true })
 
   for (const size of SIZES) {
     test(`EP5 at ${size.width} wide the note is drawn on a card in the site look, and no task button shows`, async ({
@@ -176,110 +176,128 @@ test.describe('with scripts turned off', () => {
 })
 
 test.describe('a load that did not finish', () => {
-  for (const size of SIZES) {
-    test(`EP7 at ${size.width} wide nothing shows at first, and a screen reader meets nothing, until about 8 seconds, then the words and a button-like link`, async ({
+  test.describe('with app script blocked', () => {
+    test.use({ landing: true })
+
+    for (const size of SIZES) {
+      test(`EP7 at ${size.width} wide nothing shows at first, and a screen reader meets nothing, until about 8 seconds, then the words and a button-like link`, async ({
+        page,
+        a11y,
+      }) => {
+        test.slow()
+        await page.setViewportSize(size)
+        await blockApp(page)
+        const began = Date.now()
+        await page.goto('/')
+        const note = page.locator('.load-failed')
+        await expect(note).toHaveCount(1)
+        // At the start: hidden from the eye and from the accessibility tree, with its animation waiting for 8 seconds.
+        expect(await note.evaluate((element) => getComputedStyle(element).visibility)).toBe('hidden')
+        await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeHidden()
+        await expect(page.getByRole('link', { name: 'Try again', exact: true })).toHaveCount(0)
+        const wait = await note.evaluate((element) => {
+          const animation = element.getAnimations()[0]
+          const timing = animation?.effect?.getComputedTiming()
+          return { delay: timing?.delay ?? -1, name: animation instanceof CSSAnimation ? animation.animationName : '' }
+        })
+        expect(wait.delay).toBeGreaterThanOrEqual(7500)
+        expect(wait.delay).toBeLessThanOrEqual(8500)
+        await page.waitForTimeout(3000)
+        await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeHidden()
+        // After the delay: the words and the link show, drawn as the primary button.
+        await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeVisible({ timeout: 12_000 })
+        const elapsed = Date.now() - began
+        expect(elapsed).toBeGreaterThanOrEqual(7500)
+        expect(elapsed).toBeLessThanOrEqual(12_000)
+        const link = page.getByRole('link', { name: 'Try again', exact: true })
+        await expect(link).toBeVisible()
+        await expect(link).toHaveAttribute('href', '/')
+        const look = await link.evaluate((element) => {
+          const style = getComputedStyle(element)
+          const box = element.getBoundingClientRect()
+          return {
+            background: style.backgroundColor,
+            color: style.color,
+            height: box.height,
+            width: box.width,
+            sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          }
+        })
+        expect(look.background).toBe(PRIMARY)
+        expect(look.color).toBe(WHITE)
+        expect(look.height).toBeGreaterThanOrEqual(44)
+        expect(look.width).toBeGreaterThanOrEqual(44)
+        expect(look.sideways).toBe(0)
+        await a11y.check('load-failed/empty')
+      })
+    }
+
+    test('EP7b the note for scripts off, drawn in a page where scripts run (the noscript tags swapped for a div and the app script blocked), passes the accessibility checks at 320, 1280 and 640 at 200 percent text', async ({
       page,
       a11y,
     }) => {
       test.slow()
-      await page.setViewportSize(size)
       await blockApp(page)
-      const began = Date.now()
+      await page.route(
+        (url) => url.pathname === '/',
+        async (route) => {
+          const response = await route.fetch()
+          const body = (await response.text()).replace('<noscript>', '<div>').replace('</noscript>', '</div>')
+          await route.fulfill({ response, body })
+        },
+      )
       await page.goto('/')
-      const note = page.locator('.load-failed')
-      await expect(note).toHaveCount(1)
-      // At the start: hidden from the eye and from the accessibility tree, with its animation waiting for 8 seconds.
-      expect(await note.evaluate((element) => getComputedStyle(element).visibility)).toBe('hidden')
-      await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeHidden()
-      await expect(page.getByRole('link', { name: 'Try again', exact: true })).toHaveCount(0)
-      const wait = await note.evaluate((element) => {
-        const animation = element.getAnimations()[0]
-        const timing = animation?.effect?.getComputedTiming()
-        return { delay: timing?.delay ?? -1, name: animation instanceof CSSAnimation ? animation.animationName : '' }
-      })
-      expect(wait.delay).toBeGreaterThanOrEqual(7500)
-      expect(wait.delay).toBeLessThanOrEqual(8500)
-      await page.waitForTimeout(3000)
-      await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeHidden()
-      // After the delay: the words and the link show, drawn as the primary button.
+      await expect(page.getByText(NO_SCRIPT_TEXT, { exact: true })).toBeVisible()
+      await a11y.check('no-script/empty')
+    })
+
+    test('EP12 with the script blocked, at 320 wide and 200 percent text, the connection note is the first thing read after the delay: it sits above the older-browser notice and inside the first screen', async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('EP12 reads the static notes, which EP7 and EP7b check')
+      test.slow()
+      await page.setViewportSize({ width: 320, height: 640 })
+      await blockApp(page)
+      await page.goto('/')
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+      // Before the delay the note takes no room and the older-browser notice is the page.
+      const early = await page.evaluate(
+        () => document.querySelector('.load-failed')?.getBoundingClientRect().height ?? -1,
+      )
+      expect(early).toBe(0)
       await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeVisible({ timeout: 12_000 })
-      const elapsed = Date.now() - began
-      expect(elapsed).toBeGreaterThanOrEqual(7500)
-      expect(elapsed).toBeLessThanOrEqual(12_000)
-      const link = page.getByRole('link', { name: 'Try again', exact: true })
-      await expect(link).toBeVisible()
-      await expect(link).toHaveAttribute('href', '/')
-      const look = await link.evaluate((element) => {
-        const style = getComputedStyle(element)
-        const box = element.getBoundingClientRect()
+      const place = await page.evaluate(() => {
+        const note = document.querySelector('.load-failed-card')?.getBoundingClientRect()
+        const notice = document.querySelector('.fallback')?.getBoundingClientRect()
+        const link = [...document.querySelectorAll('.load-failed-card a')].at(0)?.getBoundingClientRect()
         return {
-          background: style.backgroundColor,
-          color: style.color,
-          height: box.height,
-          width: box.width,
+          noteTop: note?.top ?? -1,
+          noticeTop: notice?.top ?? -1,
+          linkBottom: link?.bottom ?? 1e9,
+          height: window.innerHeight,
           sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         }
       })
-      expect(look.background).toBe(PRIMARY)
-      expect(look.color).toBe(WHITE)
-      expect(look.height).toBeGreaterThanOrEqual(44)
-      expect(look.width).toBeGreaterThanOrEqual(44)
-      expect(look.sideways).toBe(0)
-      await a11y.check('load-failed/empty')
+      expect(place.noteTop).toBeGreaterThanOrEqual(0)
+      expect(place.noteTop).toBeLessThan(place.noticeTop)
+      expect(place.linkBottom).toBeLessThanOrEqual(place.height)
+      expect(place.sideways).toBe(0)
     })
-  }
 
-  test('EP7b the note for scripts off, drawn in a page where scripts run (the noscript tags swapped for a div and the app script blocked), passes the accessibility checks at 320, 1280 and 640 at 200 percent text', async ({
-    page,
-    a11y,
-  }) => {
-    test.slow()
-    await blockApp(page)
-    await page.route(
-      (url) => url.pathname === '/',
-      async (route) => {
-        const response = await route.fetch()
-        const body = (await response.text()).replace('<noscript>', '<div>').replace('</noscript>', '</div>')
-        await route.fulfill({ response, body })
-      },
-    )
-    await page.goto('/')
-    await expect(page.getByText(NO_SCRIPT_TEXT, { exact: true })).toBeVisible()
-    await a11y.check('no-script/empty')
-  })
-
-  test('EP12 with the script blocked, at 320 wide and 200 percent text, the connection note is the first thing read after the delay: it sits above the older-browser notice and inside the first screen', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('EP12 reads the static notes, which EP7 and EP7b check')
-    test.slow()
-    await page.setViewportSize({ width: 320, height: 640 })
-    await blockApp(page)
-    await page.goto('/')
-    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-    // Before the delay the note takes no room and the older-browser notice is the page.
-    const early = await page.evaluate(
-      () => document.querySelector('.load-failed')?.getBoundingClientRect().height ?? -1,
-    )
-    expect(early).toBe(0)
-    await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeVisible({ timeout: 12_000 })
-    const place = await page.evaluate(() => {
-      const note = document.querySelector('.load-failed-card')?.getBoundingClientRect()
-      const notice = document.querySelector('.fallback')?.getBoundingClientRect()
-      const link = [...document.querySelectorAll('.load-failed-card a')].at(0)?.getBoundingClientRect()
-      return {
-        noteTop: note?.top ?? -1,
-        noticeTop: notice?.top ?? -1,
-        linkBottom: link?.bottom ?? 1e9,
-        height: window.innerHeight,
-        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      }
+    test('EP10 under reduced motion the note still shows, because the delay moves nothing', async ({ page, a11y }) => {
+      a11y.notApplicable('EP10 repeats EP7 with reduced motion')
+      test.slow()
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await blockApp(page)
+      await page.goto('/')
+      await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeVisible({ timeout: 12_000 })
+      const moves = await page.locator('.load-failed').evaluate((element) => {
+        const style = getComputedStyle(element)
+        return `${style.transform} ${style.opacity}`
+      })
+      expect(moves).toBe('none 1')
     })
-    expect(place.noteTop).toBeGreaterThanOrEqual(0)
-    expect(place.noteTop).toBeLessThan(place.noticeTop)
-    expect(place.linkBottom).toBeLessThanOrEqual(place.height)
-    expect(place.sideways).toBe(0)
   })
 
   test('EP8 Try again loads the page again, and with the script back the app starts and the note is gone', async ({
@@ -329,20 +347,6 @@ test.describe('a load that did not finish', () => {
     if (!Array.isArray(seen)) return
     expect(seen.length).toBeGreaterThan(0)
     expect(seen.every((value) => value === 'hidden')).toBe(true)
-  })
-
-  test('EP10 under reduced motion the note still shows, because the delay moves nothing', async ({ page, a11y }) => {
-    a11y.notApplicable('EP10 repeats EP7 with reduced motion')
-    test.slow()
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await blockApp(page)
-    await page.goto('/')
-    await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeVisible({ timeout: 12_000 })
-    const moves = await page.locator('.load-failed').evaluate((element) => {
-      const style = getComputedStyle(element)
-      return `${style.transform} ${style.opacity}`
-    })
-    expect(moves).toBe('none 1')
   })
 })
 

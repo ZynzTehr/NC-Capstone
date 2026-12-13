@@ -144,7 +144,7 @@ test('A26 top-level navigation and meta refresh are not governed by CSP (Finding
   await page.evaluate(() => {
     location.assign('https://other.example/n')
   })
-  await page.waitForTimeout(300)
+  await expect.poll(() => reached, { timeout: 5000 }).toContain('https://other.example/n')
   await page.goto('/')
   await page.evaluate(() => {
     const m = document.createElement('meta')
@@ -152,9 +152,7 @@ test('A26 top-level navigation and meta refresh are not governed by CSP (Finding
     m.content = '0;url=https://other.example/r'
     document.head.append(m)
   })
-  await page.waitForTimeout(500)
-  expect(reached).toContain('https://other.example/n')
-  expect(reached).toContain('https://other.example/r')
+  await expect.poll(() => reached, { timeout: 5000 }).toContain('https://other.example/r')
   test.info().annotations.push({ type: 'F1', description: 'Top-level navigation not governed by CSP (Info)' })
   expect(policyProblems(await guard.problems(), ['url', 'request-other-host', 'console'], null)).toEqual([])
 })
@@ -229,17 +227,21 @@ test('N4 planted markup is caught by domProblems and blocked from running by CSP
   ).toEqual([])
 })
 
-test('N5 hostile query string and hash fragment execute nothing and inject no DOM', async ({ page, guard }) => {
-  test.skip(target === 'live', 'query/hash test runs on export only')
-  await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
-  await page.goto('/?q=<script>window.__pwn=1</script>#<img src=x onerror=window.__pwn=1>')
-  await expect(page.getByRole('heading', { level: 1, name: 'The door opens ahead of you.' })).toBeVisible()
-  expect(await sentinelProblems(page)).toEqual([])
-  await page.getByRole('button', { name: 'Skip to the app' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
-  expect(await domProblems(page)).toEqual([])
-  expect(await sentinelProblems(page)).toEqual([])
-  expect(policyProblems(await guard.problems(), ['url', 'request-query'], null)).toEqual([])
+test.describe('N5 query and hash on landing', () => {
+  test.use({ landing: true })
+
+  test('N5 hostile query string and hash fragment execute nothing and inject no DOM', async ({ page, guard }) => {
+    test.skip(target === 'live', 'query/hash test runs on export only')
+    await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
+    await page.goto('/?q=<script>window.__pwn=1</script>#<img src=x onerror=window.__pwn=1>')
+    await expect(page.getByRole('heading', { level: 1, name: 'The door opens ahead of you.' })).toBeVisible()
+    expect(await sentinelProblems(page)).toEqual([])
+    await page.getByRole('button', { name: 'Skip to the app' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+    expect(await domProblems(page)).toEqual([])
+    expect(await sentinelProblems(page)).toEqual([])
+    expect(policyProblems(await guard.problems(), ['url', 'request-query'], null)).toEqual([])
+  })
 })
 
 test('A27a live CSP refuses A1 to A18, A20 to A24, A28 and A29 on one page load', async ({
@@ -337,7 +339,7 @@ test('A27d live F1 top-level navigation observation (A26)', async ({ page, guard
   await page.evaluate(() => {
     location.assign('https://other.example/n')
   })
-  await page.waitForTimeout(300)
+  await expect.poll(() => reached, { timeout: 5000 }).toContain('https://other.example/n')
   await page.goto('/')
   await page.evaluate(() => {
     const m = document.createElement('meta')
@@ -345,9 +347,7 @@ test('A27d live F1 top-level navigation observation (A26)', async ({ page, guard
     m.content = '0;url=https://other.example/r'
     document.head.append(m)
   })
-  await page.waitForTimeout(500)
-  expect(reached).toContain('https://other.example/n')
-  expect(reached).toContain('https://other.example/r')
+  await expect.poll(() => reached, { timeout: 5000 }).toContain('https://other.example/r')
   test.info().annotations.push({ type: 'F1', description: 'Top-level navigation not governed by CSP (Info)' })
   expect(policyProblems(await guard.problems(), ['url', 'request-other-host', 'console'], null)).toEqual([])
 })
