@@ -1,8 +1,6 @@
 // src/ui/wren/wren-avatar.tsx
-// Wren, drawn: a small round wren with a tawny body, a cream belly, a tail cocked up, one wing that is a folded sheet of paper
-// with a pencil-red fold line, and a dotted pencil-red thread off the tail that echoes the dotted line of the logo. It is original
-// SVG in this file, six poses from one function, with no image file. Every colour is a class of wren.module.css that reads a
-// token, so the drawing carries no inline colour. It is decorative beside text, so it is hidden from assistive technology.
+// Illustrated Wren: barred tail, warm crown and chest, bright eye, and folded-notebook wing with a pencil-red fold line.
+// Original SVG in this file, six poses from one function, no image file, no inline colours or attributes.
 import type { ReactElement } from 'react'
 import styles from './wren.module.css'
 
@@ -11,127 +9,104 @@ export type Pose = (typeof POSES)[number]
 
 type Look = {
   tilt: number
-  eye: 'dot' | 'big' | 'up' | 'happy'
-  brow?: string
-  wing?: 'point' | 'chin'
+  wingShift?: 'point' | 'glad' | 'think'
   dots?: true
-  blush?: true
   spark?: true
 }
 
 const LOOKS: Record<Pose, Look> = {
-  rest: { tilt: 0, eye: 'dot' },
-  listening: { tilt: -5, eye: 'big', brow: 'M37 40 Q44 34 51 39' },
-  thinking: { tilt: 5, eye: 'up', brow: 'M37 38 L51 42', wing: 'chin', dots: true },
-  pointing: { tilt: -3, eye: 'dot', wing: 'point' },
-  glad: { tilt: -4, eye: 'happy', blush: true, spark: true },
-  unsure: { tilt: 6, eye: 'dot', brow: 'M38 43 L51 37' },
+  rest: { tilt: 0 },
+  listening: { tilt: -9 },
+  thinking: { tilt: 6, wingShift: 'think', dots: true },
+  pointing: { tilt: -15, wingShift: 'point' },
+  glad: { tilt: 6, wingShift: 'glad', spark: true },
+  unsure: { tilt: 9 },
 }
 
-function Eye(props: { kind: Look['eye'] }): ReactElement {
-  switch (props.kind) {
-    case 'big':
-      return (
-        <>
-          <circle className={styles.inkFill} cx="44" cy="51" r="5.4" />
-          <circle className={styles.lightFill} cx="45.8" cy="49.2" r="1.8" />
-        </>
-      )
-    case 'up':
-      return (
-        <>
-          <circle className={styles.eyeUp} cx="44" cy="51" r="5.2" strokeWidth="2" />
-          <circle className={styles.inkFill} cx="42.6" cy="48.8" r="2.8" />
-        </>
-      )
-    case 'happy':
-      return <path className={styles.line} d="M38.5 52 Q44 44.5 49.5 52" strokeWidth="3.4" />
-    default:
-      return (
-        <>
-          <circle className={styles.inkFill} cx="44" cy="51" r="4.2" />
-          <circle className={styles.lightFill} cx="45.4" cy="49.6" r="1.4" />
-        </>
-      )
-  }
-}
-
-/** The wing: a folded sheet of paper with a pencil fold line. It rests at the side, reaches out when pointing, and rises to
- *  the chin when thinking. */
-function Wing(props: { kind: Look['wing'] }): ReactElement {
-  if (props.kind === 'point') {
-    return (
-      <g className={styles.outline} strokeWidth="2.6" strokeLinejoin="round">
-        <path className={styles.paper} d="M64 62 L12 42 L38 64 L66 80Z" />
-        <path className={styles.fold} d="M12 42 L50 66 L38 64Z" />
-        <path className={styles.pencilLine} d="M12 42 L50 66" strokeWidth="2" />
-      </g>
-    )
-  }
-  if (props.kind === 'chin') {
-    return (
-      <g className={styles.outline} strokeWidth="2.6" strokeLinejoin="round">
-        <path className={styles.paper} d="M62 66 L50 50 L34 60 L58 84Z" />
-        <path className={styles.fold} d="M50 50 L48 70 L34 60Z" />
-      </g>
-    )
-  }
-  return (
-    <g className={styles.outline} strokeWidth="2.6" strokeLinejoin="round">
-      <path className={styles.paper} d="M56 62 C68 56 80 56 90 60 C88 74 80 86 62 88 C54 80 52 70 56 62Z" />
-      <path className={styles.fold} d="M90 60 L68 74 L62 88 C80 86 88 74 90 60Z" />
-      <path className={styles.pencilLine} d="M90 60 L68 74" strokeWidth="2" />
-    </g>
-  )
+const WING_TRANSFORM: Record<NonNullable<Look['wingShift']>, string> = {
+  point: 'rotate(-16 60 70)',
+  glad: 'rotate(-10 60 70)',
+  think: 'rotate(8 60 70)',
 }
 
 /** Wren in one pose. `className` sizes it. */
 export function WrenAvatar(props: { pose: Pose; className?: string }): ReactElement {
   const look = LOOKS[props.pose]
+  const wingTransform = look.wingShift === undefined ? undefined : WING_TRANSFORM[look.wingShift]
   return (
-    <svg className={props.className} viewBox="0 0 120 120" aria-hidden="true" focusable="false" data-pose={props.pose}>
-      <path className={styles.thread} d="M102 29 C110 22 114 14 118 8" />
-      <g transform={`rotate(${look.tilt} 60 100)`}>
-        <path
-          className={`${styles.tail} ${styles.outline}`}
-          strokeWidth="2.6"
-          strokeLinejoin="round"
-          d="M84 72 C98 66 106 50 101 31 C99 26 93 28 94 33 C95 46 89 54 79 58Z"
-        />
-        <path className={styles.mark} d="M92 50 l8 -4 M91 41 l8 -3.5" strokeWidth="2" strokeLinecap="round" />
-        <path className={styles.legs} d="M52 98v10M64 98v10M48 109h9M60 109h9" strokeWidth="3" strokeLinecap="round" />
-        <path
-          className={`${styles.body} ${styles.outline}`}
-          strokeWidth="2.8"
-          strokeLinejoin="round"
-          d="M29 62 C27 40 44 27 61 30 C81 33 93 51 91 73 C89 93 71 103 52 101 C38 99 30 83 29 62Z"
-        />
-        <path className={styles.belly} d="M34 66 C38 88 56 96 70 90 C60 86 48 80 44 70 C42 64 40 62 34 66Z" />
-        <path className={styles.mark} d="M33 54 C30 56 29 60 30 64" strokeWidth="2" />
-        <path
-          className={`${styles.beak} ${styles.outline}`}
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-          d="M31 55 L14 58.5 L31 63Z"
-        />
-        {look.blush === true ? <ellipse className={styles.blush} cx="50" cy="63" rx="5.5" ry="3.4" /> : null}
-        {look.brow === undefined ? null : <path className={styles.line} d={look.brow} strokeWidth="2.6" />}
-        <Eye kind={look.eye} />
-        <Wing kind={look.wing} />
+    <svg
+      className={props.className === undefined ? styles.bird : `${styles.bird} ${props.className}`}
+      viewBox="0 0 150 130"
+      aria-hidden="true"
+      focusable="false"
+      data-pose={props.pose}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    >
+      <g className={styles.outline} strokeWidth="3">
+        <g className={styles.legGroup}>
+          <path d="M60 100l-3 15-10 4m10-4 4 4m15-17-2 13-7 4m7-4 6 4" />
+          <path className={styles.legTint} strokeWidth="1.5" d="m57 113-9 4m26-3-7 3" />
+        </g>
+        <g className={styles.wrBody}>
+          <g className={styles.wrTail}>
+            <path
+              className={styles.tail}
+              d="M87 72Q107 59 130 14C134 7 139 11 138 20L136 32C146 24 147 33 143 42Q130 78 96 89Z"
+            />
+            <path className={styles.tailBar} d="m118 35 6-9 12 6-1 9zm-10 15 5-7 28 5-5 9zm-8 12 5-7 27 6-7 7z" />
+            <path className={styles.tailHighlight} strokeWidth="2" d="M104 69Q123 51 136 27m-11 11 6 2m-13 10 15 3" />
+          </g>
+          <path className={styles.body} d="M34 45Q66 14 100 62L118 78Q117 85 103 88C86 118 46 116 30 91Q18 67 34 45Z" />
+          <path className={styles.belly} d="M31 54Q15 100 60 108Q80 111 95 95Q62 94 64 56Z" />
+          <path className={styles.bellySoft} d="M35 58Q24 91 58 99Q73 102 85 92Q60 89 60 58Z" />
+          <g className={styles.feather} strokeWidth="2">
+            <path d="m39 78 3 2 2-2m4 7 3 2 2-2m-16 4 3 2 2-2m14 6 3 2 2-2m6 3 3 2 2-2" />
+          </g>
+          <g transform={`rotate(${look.tilt} 53 56)`}>
+            <g className={styles.wrHead}>
+              <path
+                className={styles.crown}
+                d="M25 47Q22 22 42 15L38 10Q42 9 50 11L48 6Q76 6 84 36L90 49Q82 51 73 58Q58 72 32 61Z"
+              />
+              <path className={styles.cheek} d="M26 42Q47 26 80 39L71 44 79 46Q51 62 26 50Z" />
+              <path className={styles.brow} d="M25 39Q44 18 81 31Q50 26 26 45Z" />
+              <path className={styles.belly} d="M27 49Q51 65 78 49Q59 72 27 70Z" />
+              <path
+                className={styles.crownHighlight}
+                strokeWidth="2"
+                d="m42 20 7-2m5-3 6 2m-2 5 6 2m3 19 6-2m-7 7 3-1"
+              />
+              <path className={styles.beakTop} strokeWidth="2" d="M31 43Q15 41 4 52L31 53Z" />
+              <path className={styles.beak} strokeWidth="1.7" d="M6 52 31 49 30 55Z" />
+              <g className={styles.wrEye}>
+                <circle className={styles.eyeDark} cx="46" cy="42" r="10.7" strokeWidth="2" />
+                <circle className={styles.eyeLight} cx="42.8" cy="38.2" r="3.35" />
+                <circle className={styles.eyeWarm} cx="50.6" cy="45.5" r="1.7" />
+              </g>
+            </g>
+          </g>
+          <g className={styles.wrWing} transform={wingTransform}>
+            <path className={styles.wingDark} d="M56 71Q61 52 92 64L119 83Q90 104 64 91Q52 85 56 71Z" />
+            <path className={styles.paper} strokeWidth="2.1" d="M56 67Q70 53 86 61L119 81 76 89Q54 89 56 67Z" />
+            <path className={styles.fold} strokeWidth="1.4" d="m119 81-37-8-13 14 15-4Z" />
+            <path className={styles.pencilLine} d="M58 66 82 76 116 81" />
+            <path className={styles.wingRule} strokeWidth="1.6" d="m68 63 14 6m-7-8 12 5" />
+          </g>
+        </g>
       </g>
       {look.dots === true ? (
         <g className={styles.inkFill}>
-          <circle cx="30" cy="22" r="2.2" />
-          <circle cx="38" cy="16" r="2.6" />
-          <circle cx="48" cy="12" r="3" />
+          <circle cx="14" cy="24" r="2.6" />
+          <circle cx="24" cy="16" r="3.1" />
+          <circle cx="36" cy="11" r="3.5" />
         </g>
       ) : null}
       {look.spark === true ? (
         <path
           className={`${styles.beak} ${styles.outline}`}
           strokeWidth="1.6"
-          strokeLinejoin="round"
-          d="M20 26 l2.4 6.2 6.2 2.4 -6.2 2.4 -2.4 6.2 -2.4 -6.2 -6.2 -2.4 6.2 -2.4z"
+          d="M16 14 l2.4 6.2 6.2 2.4 -6.2 2.4 -2.4 6.2 -2.4 -6.2 -6.2 -2.4 6.2 -2.4z"
         />
       ) : null}
     </svg>

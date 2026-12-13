@@ -57,41 +57,75 @@
     <div class="column">
       <main>
         <div class="title">
-          <svg class="wren" viewBox="0 0 120 120" aria-hidden="true" focusable="false" data-pose="unsure">
-            <path class="thread" d="M102 29 C110 22 114 14 118 8" />
-            <g transform="rotate(6 60 100)">
-              <path
-                class="tail outline"
-                stroke-width="2.6"
-                stroke-linejoin="round"
-                d="M84 72 C98 66 106 50 101 31 C99 26 93 28 94 33 C95 46 89 54 79 58Z"
-              />
-              <path class="mark" d="M92 50 l8 -4 M91 41 l8 -3.5" stroke-width="2" stroke-linecap="round" />
-              <path
-                class="legs"
-                d="M52 98v10M64 98v10M48 109h9M60 109h9"
-                stroke-width="3"
-                stroke-linecap="round"
-              />
-              <path
-                class="body outline"
-                stroke-width="2.8"
-                stroke-linejoin="round"
-                d="M29 62 C27 40 44 27 61 30 C81 33 93 51 91 73 C89 93 71 103 52 101 C38 99 30 83 29 62Z"
-              />
-              <path class="belly" d="M34 66 C38 88 56 96 70 90 C60 86 48 80 44 70 C42 64 40 62 34 66Z" />
-              <path class="mark" d="M33 54 C30 56 29 60 30 64" stroke-width="2" />
-              <path class="beak outline" stroke-width="2.4" stroke-linejoin="round" d="M31 55 L14 58.5 L31 63Z" />
-              <path class="line" d="M38 43 L51 37" stroke-width="2.6" />
-              <circle class="inkFill" cx="44" cy="51" r="4.2" />
-              <circle class="lightFill" cx="45.4" cy="49.6" r="1.4" />
-              <g class="outline" stroke-width="2.6" stroke-linejoin="round">
+          <svg
+            class="wren"
+            viewBox="0 0 150 130"
+            aria-hidden="true"
+            focusable="false"
+            data-pose="unsure"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          >
+            <g class="outline" stroke-width="3">
+              <g class="legGroup">
+                <path d="M60 100l-3 15-10 4m10-4 4 4m15-17-2 13-7 4m7-4 6 4" />
+                <path class="legTint" stroke-width="1.5" d="m57 113-9 4m26-3-7 3" />
+              </g>
+              <g class="wrBody">
+                <g class="wrTail">
+                  <path
+                    class="tail"
+                    d="M87 72Q107 59 130 14C134 7 139 11 138 20L136 32C146 24 147 33 143 42Q130 78 96 89Z"
+                  />
+                  <path
+                    class="tailBar"
+                    d="m118 35 6-9 12 6-1 9zm-10 15 5-7 28 5-5 9zm-8 12 5-7 27 6-7 7z"
+                  />
+                  <path
+                    class="tailHighlight"
+                    stroke-width="2"
+                    d="M104 69Q123 51 136 27m-11 11 6 2m-13 10 15 3"
+                  />
+                </g>
                 <path
-                  class="paper"
-                  d="M56 62 C68 56 80 56 90 60 C88 74 80 86 62 88 C54 80 52 70 56 62Z"
+                  class="body"
+                  d="M34 45Q66 14 100 62L118 78Q117 85 103 88C86 118 46 116 30 91Q18 67 34 45Z"
                 />
-                <path class="fold" d="M90 60 L68 74 L62 88 C80 86 88 74 90 60Z" />
-                <path class="pencilLine" d="M90 60 L68 74" stroke-width="2" />
+                <path class="belly" d="M31 54Q15 100 60 108Q80 111 95 95Q62 94 64 56Z" />
+                <path class="bellySoft" d="M35 58Q24 91 58 99Q73 102 85 92Q60 89 60 58Z" />
+                <g class="feather" stroke-width="2">
+                  <path d="m39 78 3 2 2-2m4 7 3 2 2-2m-16 4 3 2 2-2m14 6 3 2 2-2m6 3 3 2 2-2" />
+                </g>
+                <g transform="rotate(9 53 56)">
+                  <g class="wrHead">
+                    <path
+                      class="crown"
+                      d="M25 47Q22 22 42 15L38 10Q42 9 50 11L48 6Q76 6 84 36L90 49Q82 51 73 58Q58 72 32 61Z"
+                    />
+                    <path class="cheek" d="M26 42Q47 26 80 39L71 44 79 46Q51 62 26 50Z" />
+                    <path class="brow" d="M25 39Q44 18 81 31Q50 26 26 45Z" />
+                    <path class="belly" d="M27 49Q51 65 78 49Q59 72 27 70Z" />
+                    <path
+                      class="crownHighlight"
+                      stroke-width="2"
+                      d="m42 20 7-2m5-3 6 2m-2 5 6 2m3 19 6-2m-7 7 3-1"
+                    />
+                    <path class="beakTop" stroke-width="2" d="M31 43Q15 41 4 52L31 53Z" />
+                    <path class="beak" stroke-width="1.7" d="M6 52 31 49 30 55Z" />
+                    <g class="wrEye">
+                      <circle class="eyeDark" cx="46" cy="42" r="10.7" stroke-width="2" />
+                      <circle class="eyeLight" cx="42.8" cy="38.2" r="3.35" />
+                      <circle class="eyeWarm" cx="50.6" cy="45.5" r="1.7" />
+                    </g>
+                  </g>
+                </g>
+                <g class="wrWing">
+                  <path class="wingDark" d="M56 71Q61 52 92 64L119 83Q90 104 64 91Q52 85 56 71Z" />
+                  <path class="paper" stroke-width="2.1" d="M56 67Q70 53 86 61L119 81 76 89Q54 89 56 67Z" />
+                  <path class="fold" stroke-width="1.4" d="m119 81-37-8-13 14 15-4Z" />
+                  <path class="pencilLine" d="M58 66 82 76 116 81" />
+                  <path class="wingRule" stroke-width="1.6" d="m68 63 14 6m-7-8 12 5" />
+                </g>
               </g>
             </g>
           </svg>

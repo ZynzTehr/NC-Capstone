@@ -1,384 +1,430 @@
 /* src/ui/screens/start/start.module.css */
-/* Start, after the redesign mockup (ticket 55): a large heading, the purpose line, two doors (money and credit, ticket 57) and a quiet row that begins with food. One
-   column below 64em; from 64em the frame is wide and the doors sit side by side. The type sizes, the navy door and the
-   pictures are for the screen: on paper Start keeps the print colours and the type of before ticket 55. */
-
-.hero h1 {
-  margin-bottom: 0.875rem;
-}
-
-.purpose {
-  max-width: 40rem;
-  margin-bottom: 0;
-  color: var(--muted-ink);
-}
-
-/* The warning that nothing typed is saved sits straight under the purpose line, in smaller type, so the doors rise. */
-.intro {
-  max-width: 40rem;
-  margin: var(--space-1) 0 0;
-  color: var(--muted-ink);
-  font-size: var(--text-label);
-  line-height: 1.5;
-}
-
-/* The doors: two raised cards. The label button is stretched over its card, so the whole card opens the entry, while
-   the button's name stays its label and the description stays outside it. The stretch sits above the picture, whose
-   filter makes a layer of its own. */
-.doors {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.75rem;
-  max-width: none;
-  margin: var(--space-6) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.door {
+.coverGrid {
   position: relative;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: 53% 47%;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  overflow: hidden;
+  background: var(--g-dark-stage);
+}
+
+.paperLayer {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--g-paper);
+  box-shadow: 6px 0 17px var(--g-scrim-photo-2);
+}
+
+.paperLayer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  width: 1.25rem;
+  box-shadow: inset -6px 0 6px var(--g-seam-shade);
+  border-right: 2px dashed var(--g-seam);
+  transform: translateX(-0.625rem);
+  pointer-events: none;
+}
+
+.headerCell {
+  grid-column: 1;
+  grid-row: 1;
+  z-index: 4;
+  padding: 1.5svh clamp(1.5rem, 5.2vw, 7.25rem) 0 max(5.8vw, (100vw - 98.125rem) / 2);
+}
+
+.mainCell {
+  grid-column: 1;
+  grid-row: 2;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 0.875rem;
-  padding: 1.25rem;
-  border-radius: var(--radius-large);
+  padding: 0 clamp(1.5rem, 5.2vw, 7.25rem) 2.6svh max(5.8vw, (100vw - 98.125rem) / 2);
+  color: var(--g-navy);
+  font-family: var(--font-body);
 }
 
-.doorHeading {
+.asideCell {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  z-index: 0;
+}
+
+.inside {
+  margin: auto 0;
+  padding: 1.5svh 0 2svh;
+  min-width: 0;
+}
+
+.headline {
   margin: 0;
-}
-
-.doorButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-}
-
-.doorButton::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  border-radius: var(--radius-large);
-}
-
-.doorNote {
   max-width: none;
-  margin: 0;
-}
-
-/* The line at the door's foot, pinned to the bottom of a door that is taller than its text. */
-.go {
-  margin-top: auto;
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-
-/* A door's picture: a small card right under the description, with a tag over its top edge. */
-.art {
-  position: relative;
-  container-type: inline-size;
-  padding: var(--space-3);
-  border: var(--edge-card) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  color: var(--ink);
-}
-
-.mono {
-  filter: grayscale(1);
-}
-
-.artTag {
-  position: absolute;
-  top: -0.875rem;
-  right: var(--space-3);
-}
-
-.month {
-  margin-bottom: 0.375rem;
-  color: var(--muted-ink);
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
-.calendar {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.1875rem;
-}
-
-.day,
-.short,
-.outside {
-  display: grid;
-  place-items: center;
-  height: 2.25rem;
-  border: var(--edge) solid var(--rule);
-  border-radius: var(--radius-small);
-  background-color: var(--cell-fill);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
-}
-
-.short {
-  background-color: var(--hatch-fill);
-  background-image: var(--hatch);
-}
-
-.outside {
-  border-color: transparent;
-  background-color: transparent;
-}
-
-/* The picture is for the eye alone. Where its room is under 11 rem (a 320 pixel phone at large text) a figure no longer fits its
-   day, so the days are drawn without figures (ticket 61, stage 3a, D5). */
-@container (max-width: 11rem) {
-  .day,
-  .short {
-    font-size: 0;
-  }
-}
-
-/* Where the picture's room is narrow, the tag is not hung over its top edge, where it wraps and covers the month: it sits inside, above
-   the month, with room under it. */
-@container (max-width: 13rem) {
-  .artTag {
-    position: static;
-    display: block;
-    margin-bottom: var(--space-2);
-    text-align: right;
-  }
-}
-
-/* The credit door's picture: the section's first question as a small card, then three choices as pills and "and more". */
-.question {
-  padding-top: var(--space-4);
-}
-
-.questionLine {
-  margin-bottom: var(--space-1);
-  font-family: var(--serif);
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.pill {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.375rem 0;
-  border-top: var(--edge) dashed var(--rule);
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.pillLabel {
-  flex: 1 1 0;
-  overflow-wrap: break-word;
-}
-
-.pillDot {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  border: var(--edge-field) solid var(--ink);
-  border-radius: 50%;
-  background: var(--card);
-}
-
-.pillMore {
-  color: var(--muted-ink);
+  font-family: var(--font-head);
+  font-size: clamp(2.875rem, min(5.8vw, 9.2vh), 6.875rem);
   font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.026em;
+  text-transform: uppercase;
+  color: var(--g-navy);
 }
 
-.pillDotMore {
-  border-style: dashed;
+.headlineAccent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.14em;
+  line-height: 0.9;
+  letter-spacing: -0.07em;
+  text-transform: lowercase;
+  color: var(--g-indigo);
 }
 
-/* The quiet row: the other entries side by side, each a bold label with its short description beside it and a 2 pixel Ink
-   rule under both. The label button is stretched over its entry, so the whole entry opens it. */
-.quiet {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) 1.75rem;
-  max-width: none;
-  margin: 1.875rem 0 0;
-  padding: 0;
-  list-style: none;
+.lede {
+  margin: 0.5rem 0 clamp(0.875rem, 2.2svh, 1.875rem);
+  max-width: 50ch;
+  font-size: clamp(1.0625rem, 1.42vw, 1.4375rem);
+  line-height: 1.42;
+  color: var(--g-navy);
 }
 
-.quietItem {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  border-bottom: var(--edge-field) solid var(--ink);
-}
-
-.quietButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font-weight: 700;
-  text-align: left;
-}
-
-.quietIcon {
-  flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-right: 0.5rem;
-  vertical-align: middle;
-}
-
-.quietButton::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.quietNote {
-  color: var(--muted-ink);
-  font-size: var(--text-label);
-}
-
-/* Sign up (ticket 61, stage 3e): its small tag sits where the other entries have their note, and the note it opens comes under the
-   row, in the quiet type with the Ink rule at its left. The button stays a quiet one: nothing here is a strong button. */
-.signUpTag {
+.startHelp {
   display: inline-flex;
   align-items: center;
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0 0.125rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-indigo);
+  font-size: 0.94em;
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-.signUpStatus {
+.startHelp:hover {
+  color: var(--g-navy);
+}
+
+.topicNav {
+  border-top: 2px solid var(--g-navy);
+}
+
+.topic {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(0.75rem, 1.45vw, 1.875rem);
+  width: 100%;
+  min-height: clamp(4.5rem, 10svh, 7.25rem);
+  padding: 0.75rem 0.25rem 0.75rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--g-line);
+  background: transparent;
+  color: var(--g-navy);
+  font-family: var(--font-body);
+  font-size: clamp(1.1875rem, 1.62vw, 1.75rem);
+  text-align: left;
+}
+
+.topic:hover,
+.topic:focus-visible {
+  color: var(--g-indigo);
+}
+
+.idx {
+  display: grid;
+  place-items: center;
+  width: clamp(2.25rem, 3.2vw, 3.25rem);
+  aspect-ratio: 1;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-family: var(--font-head);
+  font-size: clamp(1.0625rem, 1.4vw, 1.5rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  color: var(--g-indigo);
+}
+
+.topic:hover .idx,
+.topic:focus-visible .idx {
+  background: var(--g-gold);
+  color: var(--g-navy);
+  border-color: var(--g-navy);
+}
+
+.topicText {
+  min-width: 0;
+}
+
+.topicTitle {
   display: block;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
 }
 
-.signUpNote {
+.topicSub {
   display: block;
-  max-width: 40rem;
-  margin: var(--space-3) 0 0;
-  padding-left: var(--space-3);
-  border-left: var(--edge-field) solid var(--ink);
-  color: var(--ink);
-  font-size: var(--text-label);
-  line-height: 1.5;
+  margin-top: 0.2rem;
+  font-size: clamp(0.9375rem, 1.12vw, 1.15rem);
+  font-weight: 400;
+  line-height: 1.38;
+  color: var(--g-muted);
 }
 
-@media screen {
-  .hero h1 {
-    font-size: clamp(2.5rem, 9vw, 3.25rem);
-    letter-spacing: -0.025em;
+.topicArrow {
+  flex: none;
+  color: currentColor;
+}
+
+.supportRow {
+  margin-top: 0.75rem;
+}
+
+.supportLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-forest);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-align: left;
+}
+
+.findHelp {
+  text-underline-offset: 4px;
+}
+
+.supportLink:hover .findHelp {
+  background: var(--g-gold-pill);
+}
+
+.keepMark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--g-muted);
+}
+
+.saveBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.saveBadge:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.keepNotice {
+  flex: 1 1 13.75rem;
+}
+
+.resumeLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.375rem;
+  margin-top: 0.375rem;
+}
+
+.resumeLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.resumeLink:hover {
+  color: var(--g-indigo);
+}
+
+@media screen and (min-width: 56.3125em) and (max-height: 49.375em) {
+  .inside {
+    padding-block: 0.5rem;
   }
-  .purpose {
+
+  .lede {
+    margin: 0.4375rem 0 1rem;
+  }
+
+  .topic {
+    min-height: 4.375rem;
+    padding-block: 0.5rem;
+  }
+}
+
+@media screen and (min-width: 56.3125em) and (max-width: 70em) {
+  .headerCell,
+  .mainCell {
+    padding-inline: 4vw;
+  }
+
+  .topic {
+    font-size: 1.1875rem;
+  }
+
+  .topicSub {
+    font-size: 0.875rem;
+  }
+}
+
+@media screen and (max-width: 56.25em) {
+  .coverGrid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(clamp(9.6875rem, 32vw, 15.3125rem), auto) 1fr;
+  }
+
+  .asideCell {
+    grid-column: 1;
+    grid-row: 1;
+    z-index: 0;
+  }
+
+  .headerCell {
+    grid-column: 1;
+    grid-row: 1;
+    z-index: 4;
+    align-self: center;
+    padding: 0.75rem 6vw;
+  }
+
+  .paperLayer {
+    grid-column: 1;
+    grid-row: 2;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  .paperLayer::after {
+    top: -0.5625rem;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 0.625rem;
+    border: 0;
+    transform: none;
+    box-shadow: none;
+    background: var(--g-paper);
+    clip-path: polygon(
+      0 55%,
+      13% 38%,
+      20% 42%,
+      25% 50%,
+      44% 23%,
+      55% 68%,
+      62% 42%,
+      80% 65%,
+      90% 32%,
+      100% 37%,
+      100% 100%,
+      0 100%
+    );
+  }
+
+  .mainCell {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 1.5rem 6vw 1.75rem;
+  }
+
+  .inside {
+    margin: 0;
+    padding: 0;
+  }
+
+  .headline {
+    font-size: clamp(2.5rem, 8.7vw, 4.5625rem);
+  }
+
+  .topic {
     font-size: 1.25rem;
+    min-height: 5rem;
   }
-  /* The first door is filled with the primary navy. Two classes, so it wins over the raised card's fill. */
-  .door.lead {
-    background: var(--primary);
-    color: var(--on-action);
+
+  .topicSub {
+    font-size: 0.96875rem;
   }
-  .doorHeading {
-    font-size: max(var(--floor-h2), min(1.75rem, 8.75vw));
-    line-height: 1.12;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .topicArrow {
+    transition: transform var(--motion-control) var(--motion-ease-state);
   }
-  .doorNote,
-  .quietButton {
-    font-size: 1.125rem;
+
+  :root[data-motion='full'] .topic:hover .topicArrow,
+  :root[data-motion='full'] .topic:focus-visible .topicArrow {
+    transform: translateX(5px);
+  }
+
+  :root[data-motion='full'] .idx {
+    transition:
+      background-color var(--motion-control) var(--motion-ease-state),
+      color var(--motion-control) var(--motion-ease-state);
+  }
+
+  :root[data-motion='light'] .idx {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease-state),
+      color var(--motion-fast) var(--motion-ease-state);
   }
 }
 
 @media print {
-  .art,
-  .go {
+  .coverGrid {
+    display: block;
+    min-height: 0;
+    background: transparent;
+  }
+
+  .paperLayer,
+  .supportRow,
+  .keepMark,
+  .resumeLinks {
     display: none;
   }
-}
 
-@media screen and (min-width: 64em) {
-  /* Wren's dock is the pill at the window's bottom right, about 15.5 rem from the edge: the quiet row stops short of it, so its last
-     entry wraps under the others and is not under the dock in the first view (ticket 61, stage 3a, D3). */
-  .quiet {
-    padding-right: 15.5rem;
-  }
-  .hero h1 {
-    font-size: clamp(3.25rem, 6.4vw, 4.75rem);
-  }
-  .doors {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .door {
-    padding: 1.625rem;
-  }
-  .doorHeading {
-    font-size: 2rem;
-  }
-}
-
-/* A phone, as the mockup draws it below 640 pixels: a smaller shadow, and the quiet entries in a column with the
-   description under its label, both underlined instead of ruled. */
-@media screen and (max-width: 40em) {
-  .door {
-    box-shadow: 4px 4px 0 var(--ink);
-  }
-  .quiet {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.875rem;
-  }
-  .quietItem {
-    display: block;
-    border-bottom: 0;
-  }
-  .quietButton,
-  .quietNote {
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
-  }
-  .quietNote {
-    display: block;
-  }
-  /* The flex gap is gone with the block, so the Coming soon tag sits under its label as the other entries' notes do. */
-  .signUpTag {
-    display: flex;
-    width: fit-content;
-    margin-top: var(--space-1);
-  }
-}
-
-/* The door answers the hand at Full, where the device can hover and has not asked for less motion (ticket 62): it lifts under a
-   pointer on the shared curve and presses down like a key when it is pressed. Light and Still leave it still. */
-@media screen and (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root[data-motion='full'] .door {
-    transition:
-      transform var(--motion-dialog) var(--motion-ease),
-      box-shadow var(--motion-dialog) var(--motion-ease);
-  }
-
-  :root[data-motion='full'] .door:not(canvas):hover {
-    transform: translate(-2px, -2px);
-  }
-
-  :root[data-motion='full'] .door:not(canvas):active {
-    transform: translate(2px, 2px);
-  }
-
-  /* The copy that grows from a door (a canvas, motion/grow-into) takes the shadow its door had at the press, by data-held. */
-  :root[data-motion='full'] .door:not(canvas):hover,
-  :root[data-motion='full'] .door[data-held='hover'] {
-    box-shadow: 8px 8px 0 var(--ink);
-  }
-
-  :root[data-motion='full'] .door:not(canvas):active,
-  :root[data-motion='full'] .door[data-held='active'] {
-    box-shadow: 2px 2px 0 var(--ink);
+  .headerCell,
+  .mainCell {
+    padding: 0;
   }
 }

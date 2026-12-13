@@ -8,6 +8,13 @@
   text-align: left;
 }
 
+.spreadColumn {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
 /* A screen that is one column keeps its boxes at the measure, at the left edge of the wide frame. */
 .measure {
   max-width: var(--measure);
@@ -72,7 +79,8 @@
 }
 
 .askSlot {
-  display: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 .tab {

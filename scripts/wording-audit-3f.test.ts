@@ -81,12 +81,6 @@ const ROWS: Row[] = [
   },
   {
     card: 'saved to kept',
-    file: 'src/ui/screens/start/start.tsx',
-    now: 'Nothing you type is kept. Closing or reloading this page',
-    was: 'Nothing you type is saved. Closing or reloading this page',
-  },
-  {
-    card: 'saved to kept',
     file: 'src/ui/screens/about/about.tsx',
     now: "What you type stays in this browser tab's memory. It is not kept and it is not sent anywhere.",
     was: "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
@@ -289,6 +283,12 @@ describe('the sweep: no string a person reads says this computer, or says saved 
     'Six records are saved. Remove one to add another.',
     'Record  saved.',
     'Save without printing',
+    // Third-build cover and authorized personal-device saving labels (docs/third-build/PRIVATE-SAVE.md).
+    'Save options',
+    'Open a saved plan',
+    'Save or print',
+    'This tab only · Nothing is saved unless you choose it.',
+    'unless you choose to save an encrypted copy on your own device',
   ]
   const KEEP_WHOLE = ['Saved.']
   test('"this computer" is in no source string', () => {

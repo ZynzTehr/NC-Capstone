@@ -2,67 +2,113 @@
 /* Wren, the helper in the corner (ticket 58). Every colour is a token. Nothing here is drawn on paper: each Wren element also
    has the screen-only class. Motion is stage E's, and sits only behind prefers-reduced-motion: no-preference. */
 
-/* The drawing. Each class reads a token, so the SVG carries no style. */
+/* The drawing. Each class reads a token from tokens.css, so the SVG carries no inline colour. */
+.bird {
+  overflow: visible;
+  flex-shrink: 0;
+}
 .outline {
-  stroke: var(--ink);
+  stroke: var(--g-wren-outline);
 }
 .inkFill {
   fill: var(--ink);
 }
-.lightFill {
-  fill: var(--card);
-}
-.eyeUp {
-  fill: var(--card);
-  stroke: var(--ink);
-}
-.line {
+.legGroup {
   fill: none;
-  stroke: var(--ink);
-  stroke-linecap: round;
 }
-.paper {
-  fill: var(--wren-wing);
-}
-.fold {
-  fill: var(--paper-2);
-}
-.pencilLine {
-  fill: none;
-  stroke: var(--pencil);
-  stroke-linecap: round;
+.legTint {
+  stroke: var(--g-wren-leg);
 }
 .tail {
-  fill: var(--wren-body);
+  fill: var(--g-wren-back-2);
+}
+.tailBar {
+  fill: var(--g-wren-tail-bar);
+  stroke: none;
+}
+.tailHighlight {
+  fill: none;
+  stroke: var(--g-wren-back-1);
 }
 .body {
   fill: var(--wren-body);
 }
 .belly {
   fill: var(--wren-belly);
+  stroke: none;
+}
+.bellySoft {
+  fill: var(--g-wren-chest-1);
+  stroke: none;
+}
+.feather {
+  fill: none;
+  stroke: var(--g-wren-feather);
+}
+.crown {
+  fill: var(--g-wren-crown-2);
+}
+.cheek {
+  fill: var(--g-wren-cheek);
+  stroke: none;
+}
+.brow {
+  fill: var(--g-wren-brow);
+  stroke: none;
+}
+.crownHighlight {
+  fill: none;
+  stroke: var(--g-wren-crown-1);
+}
+.beakTop {
+  fill: var(--g-wren-beak-top);
 }
 .beak {
   fill: var(--wren-beak);
 }
-.mark {
-  fill: none;
-  stroke: var(--ink);
-  stroke-opacity: 0.4;
+.eyeDark {
+  fill: var(--g-wren-eye-dark);
+  stroke: var(--g-wren-eye-ring);
 }
-.legs {
-  fill: none;
-  stroke: var(--ink);
+.eyeLight {
+  fill: var(--g-white);
+  stroke: none;
 }
-.blush {
-  fill: var(--pencil);
-  fill-opacity: 0.38;
+.eyeWarm {
+  fill: var(--g-wren-chest-2);
+  stroke: none;
 }
-.thread {
+.wingDark {
+  fill: var(--g-wren-wing-dark);
+}
+.paper {
+  fill: var(--wren-wing);
+}
+.fold {
+  fill: var(--g-wren-wing-fold);
+}
+.pencilLine {
   fill: none;
   stroke: var(--pencil);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 0.5 7;
+}
+.wingRule {
+  fill: none;
+  stroke: var(--g-wren-wing-line);
+}
+.wrEye {
+  transform-origin: 46px 42px;
+}
+.wrTail {
+  transform-origin: 96px 74px;
+}
+.wrWing {
+  transform-origin: 60px 70px;
+}
+.wrHead {
+  transform-origin: 52px 55px;
+}
+.wrBody {
+  transform-origin: 65px 80px;
 }
 
 /* The dock: a pill at the bottom right with the drawing and two lines. At 40em and narrower it is the drawing alone in a
@@ -168,25 +214,64 @@
   }
 }
 
-/* The top bar's Ask Wren: a pill beside the screen tabs, drawn below 40em by the frame's slot. It keeps its place while the panel
-   is open, so the bar does not move. It has no motion. */
+/* The top bar's Ask Wren: third-build cream pill button with the illustrated Wren avatar, shown at all viewport widths
+   inside the mast. Keeps its place while the panel is open so the mast does not jump. */
 .askBar {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  padding: 0 var(--space-3);
-  border: var(--edge-field) solid var(--ink);
+  gap: 0.25rem;
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0 0.875rem 0 0.2rem;
+  border: 1px solid var(--g-line);
   border-radius: 999px;
-  background: var(--card);
-  color: var(--ink);
+  background: var(--g-paper);
+  box-shadow: 0 2px 0 var(--g-line-soft);
+  color: var(--g-navy);
+  font-family: var(--font-body);
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: none;
 }
-.askBar:hover {
-  background: var(--paper-2);
+.askBar:hover,
+.askBar:focus-visible {
+  background: var(--g-gold-selected);
 }
 .askBar[hidden] {
   display: inline-flex;
   visibility: hidden;
+}
+.askBarBird {
+  width: 2.35rem;
+  height: 2.2rem;
+  display: block;
+}
+@media screen and (max-width: 38rem) {
+  .askBar {
+    padding: 0 0.625rem 0 0.15rem;
+    font-size: 0.875rem;
+  }
+  .askBarBird {
+    width: 2rem;
+    height: 1.9rem;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .askBarBird {
+    transition: transform var(--motion-control) var(--motion-ease-state);
+    transform-origin: 50% 90%;
+  }
+  :root[data-motion='full'] .askBar:hover .askBarBird,
+  :root[data-motion='full'] .askBar:focus-visible .askBarBird {
+    transform: rotate(-8deg) translateY(-1px);
+  }
+  :root[data-motion='light'] .askBar {
+    transition: background-color var(--motion-fast) var(--motion-ease-state);
+  }
 }
 
 /* The panel: a non-modal dialog at the bottom right, over the dock's place. On a phone it spans the width and is at most

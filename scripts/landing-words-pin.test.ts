@@ -5,7 +5,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../app.config.ts'
-import { START_HEADING, START_PURPOSE } from '../src/ui/landing/landing-words.ts'
 
 const FOLDER = 'src/ui/landing'
 const files = (): string[] =>
@@ -15,9 +14,9 @@ describe('the words of the opening page, read from its files', () => {
   test('LS2 no file of the landing nor the gate types the working name', () => {
     for (const path of files()) expect(readFileSync(path, 'utf8'), path).not.toContain(name)
   })
-  test("LS6 the window's two lines of Start are the words of the Start screen", () => {
+  test('LS6 the cover screen holds the third-build headline and guide introduction', () => {
     const start = readFileSync('src/ui/screens/start/start.tsx', 'utf8')
-    expect(start).toContain(START_HEADING)
-    expect(start).toContain(START_PURPOSE)
+    expect(start).toContain('What do you')
+    expect(start).toContain('A money guide for life after release.')
   })
 })

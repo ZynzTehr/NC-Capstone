@@ -1,193 +1,221 @@
 // src/ui/screens/start/start.tsx
-import { useMemo, useState, type ReactElement } from 'react'
-import { creditStartWords } from '../../../packages/content/index'
-import { toForecastInput } from '../../../packages/domain'
-import controls from '../../parts/controls.module.css'
-import { Tag } from '../../parts/eyebrow'
-import surface from '../../parts/surface.module.css'
-import { Icon } from '../credit/icons'
-import { growing, growInto } from '../../motion/grow-into'
-import { helpAttr, type TargetId } from '../../wren/targets'
+// Third-build cover spread (frame 01-cover): tactile cream contents sheet on the left with stitched seam,
+// five numbered topic links, human-help and save-options links, bottom resumption links, and reactive denim pocket on the right.
+import { useState, type ReactElement } from 'react'
+import { forecast, formatMoney, isEmptySession, toForecastInput, type Projected } from '../../../packages/domain'
+import { useGuideChrome } from '../../guide/guide-chrome'
+import { GuideHeader } from '../../guide/guide-header'
+import { GuideIcon } from '../../guide/guide-icons'
+import { MaterialBackdrop } from '../../guide/lightroom'
+import { Eyebrow } from '../../parts/eyebrow'
 import { useEntryDraft, useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
-import { screens } from '../../shell/screens'
+import { screens, type ScreenId } from '../../shell/screens'
 import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
-import { creditDoorPicture, moneyDoorPicture } from './door-picture'
+import { helpAttr, type TargetId } from '../../wren/targets'
+import { PocketScene } from './pocket-scene'
 import styles from './start.module.css'
-import { SIGN_UP_LABEL, SIGN_UP_NOTE, SIGN_UP_TAG } from './signup-words'
-import { startEntries, targetOf, visibleEntries, type StartEntry } from './start-entries'
 
-/** The two entries drawn as doors. Every other entry is a quiet line under them, in list order, with food the first of them. */
-const DOORS = ['money', 'credit']
-
-/** The things on this screen Wren points at (ticket 58): the entries that have a written answer. */
-const HELP: Readonly<Record<string, TargetId>> = {
-  money: 'start-money',
-  food: 'start-food',
-  continue: 'start-continue',
-  example: 'start-example',
-  'blank-sheet': 'start-blank-sheet',
+type CoverTopic = {
+  id: 'release' | 'money' | 'food' | 'hardship' | 'credit'
+  sceneIndex: number
+  title: string
+  subtitle: string
+  to: ScreenId
+  help?: TargetId
 }
 
-/** The attribute that marks an entry's button for Wren, or nothing. */
-function helpOf(id: string): { 'data-help'?: TargetId } {
-  const target = HELP[id]
-  return target === undefined ? {} : helpAttr(target)
-}
-
-/** The line at the foot of each door, as the mockup writes it. The line and its arrow are for the eye: the button is
- *  named by the door's heading, and the picture above the line is hidden too. */
-const DOOR_FOOT: Record<string, string> = { money: 'Start with my money', credit: creditStartWords.doorFoot }
-
-/** The money door's picture, for the eye alone and hidden from assistive technology: Dana's own December calendar, three
- *  weeks of it, with the figures the example shows and its last four days hatched, under the tag that says it is
- *  fictional. */
-function MoneyArt(): ReactElement {
-  const picture = useMemo(() => moneyDoorPicture(), [])
-  return (
-    <div className={`${styles.art} ${styles.mono}`} aria-hidden="true">
-      <span className={styles.artTag}>
-        <Tag>{picture.tag}</Tag>
-      </span>
-      <div className={styles.month}>{picture.title}</div>
-      <div className={styles.calendar}>
-        {picture.cells.map((cell, index) => (
-          <span key={index} className={styles[cell.kind]}>
-            {cell.figure}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/** The credit door's picture, hidden in the same way: the first question of the section as a small card, three of its live
- *  choices as pills and "and more", under a tag that says it is a sample. A withdrawn route is never a pill. */
-function CreditArt(): ReactElement {
-  const picture = useMemo(() => creditDoorPicture(), [])
-  return (
-    <div className={`${styles.art} ${styles.question}`} aria-hidden="true">
-      <span className={styles.artTag}>
-        <Tag>{picture.tag}</Tag>
-      </span>
-      <div className={styles.questionLine}>{picture.question}</div>
-      {picture.pills.map((pill) => (
-        <div key={pill} className={styles.pill}>
-          <span className={styles.pillDot} />
-          <span className={styles.pillLabel}>{pill}</span>
-        </div>
-      ))}
-      {picture.more === null ? null : (
-        <div className={`${styles.pill} ${styles.pillMore}`}>
-          <span className={`${styles.pillDot} ${styles.pillDotMore}`} />
-          <span className={styles.pillLabel}>{picture.more}</span>
-        </div>
-      )}
-    </div>
-  )
+function moneySubtitle(
+  ready: boolean,
+  draftHeld: boolean,
+  usable: Projected | null,
+): { title: string; subtitle: string } {
+  if (ready) {
+    const startLabel =
+      usable !== null && (usable.kind === 'complete' || usable.kind === 'partial')
+        ? `${formatMoney(usable, () => '').figure} to start`
+        : 'Check balances'
+    return {
+      title: 'See my spending plan',
+      subtitle: `${startLabel} · Review what’s left after bills and daily costs.`,
+    }
+  }
+  if (draftHeld) {
+    return {
+      title: 'Continue my plan',
+      subtitle: 'Pick up where you left off in this tab.',
+    }
+  }
+  return {
+    title: 'Plan my money',
+    subtitle: 'See what’s left after bills and daily costs.',
+  }
 }
 
 export function Start(): ReactElement {
   const navigate = useNavigate()
   const { session } = useSession()
-  const enterDraft = useEntryDraft()
   const memory = useMemory()
-  const entries = visibleEntries(startEntries, screens, memory)
-  const doors = entries.filter((entry) => DOORS.includes(entry.id))
-  const quiet = entries.filter((entry) => !DOORS.includes(entry.id))
-  // Sign up (ticket 61, stage 3e): a button that shows a note, and nothing else. It keeps no state beyond whether the note is open.
-  const [signUpOpen, setSignUpOpen] = useState(false)
-  const open = (entry: StartEntry): void =>
-    navigate(targetOf(entry, session, screens, enterDraft.read() !== null), entry.subject)
-  // A door grows into the window as the screen changes (ticket 62, stage 3): the screen changes at once, under the growth, and a
-  // press while it runs does not navigate again. The door's box is read before the screen changes.
-  const openDoor = (entry: StartEntry, door: HTMLElement | null): void => {
-    if (growing()) return
-    if (door !== null) growInto(door)
-    open(entry)
-  }
+  const enterDraft = useEntryDraft()
+  const chrome = useGuideChrome()
+  const [hovered, setHovered] = useState<number | null>(null)
+
+  const forecastInput = toForecastInput(session)
+  const planReady = forecastInput !== null
+  const draftHeld = enterDraft.read() !== null
+  const hasWork = !isEmptySession(session) || draftHeld
+  const usable = forecastInput === null ? null : forecast(forecastInput).usableTotal
+  const moneyCopy = moneySubtitle(planReady, draftHeld, usable)
+  const creditAvailable = screens.credit?.canShow(memory) === true
+
+  const topics: CoverTopic[] = [
+    {
+      id: 'release',
+      sceneIndex: 0,
+      title: 'Use my release card',
+      subtitle: 'Check your balance and the cost of getting cash.',
+      to: 'card-guide',
+    },
+    {
+      id: 'money',
+      sceneIndex: 1,
+      title: moneyCopy.title,
+      subtitle: moneyCopy.subtitle,
+      to: planReady ? 'picture' : 'enter',
+      help: 'start-money',
+    },
+    {
+      id: 'food',
+      sceneIndex: 2,
+      title: 'Food & financial help',
+      subtitle: 'Find food today, check for benefits or get help with bills.',
+      to: 'routes',
+      help: 'start-food',
+    },
+    {
+      id: 'hardship',
+      sceneIndex: 3,
+      title: 'Lower my credit card payment',
+      subtitle: 'Plan a call to your credit card company.',
+      to: 'card-bill',
+    },
+    ...(creditAvailable
+      ? [
+          {
+            id: 'credit' as const,
+            sceneIndex: 4,
+            title: 'Credit & identity theft',
+            subtitle: 'Read a report, check a debt or protect your name.',
+            to: 'credit' as const,
+          },
+        ]
+      : []),
+  ]
+
+  const canGuide = screens.guided?.canShow(memory) === true
+
   return (
-    <>
-      <div className={styles.hero}>
-        <ScreenHeading>What do you need today?</ScreenHeading>
-        <p className={styles.purpose}>No account, personal phone or AI needed.</p>
-        <p className={styles.intro}>
-          Nothing you type is kept. Closing or reloading this page loses your work, so print or copy what you need
-          before you leave.
-        </p>
+    <div className={styles.coverGrid}>
+      <div className={styles.paperLayer} aria-hidden="true">
+        <MaterialBackdrop tone="paper" />
       </div>
-      {doors.length > 0 ? (
-        <ul className={styles.doors}>
-          {doors.map((entry) => (
-            <li
-              key={entry.id}
-              className={`${surface.raised} ${styles.door}${entry.id === 'money' ? ` ${styles.lead}` : ''}`}
-            >
-              <h2 className={styles.doorHeading}>
-                <button
-                  type="button"
-                  className={styles.doorButton}
-                  aria-describedby={`start-${entry.id}-note`}
-                  {...helpOf(entry.id)}
-                  onClick={(event) => openDoor(entry, event.currentTarget.closest('li'))}
-                >
-                  {entry.label}
-                </button>
-              </h2>
-              <p id={`start-${entry.id}-note`} className={styles.doorNote}>
-                {entry.description}
-              </p>
-              {entry.id === 'money' ? <MoneyArt /> : <CreditArt />}
-              <span className={styles.go} aria-hidden="true">
-                {DOOR_FOOT[entry.id]} &rarr;
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <ul className={styles.quiet}>
-        {quiet.map((entry) => (
-          <li key={entry.id} className={styles.quietItem}>
+
+      <div className={styles.headerCell}>
+        <GuideHeader variant="cover" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
+      </div>
+
+      <main id="main" className={styles.mainCell}>
+        <div className={styles.inside}>
+          <Eyebrow />
+          <ScreenHeading className={styles.headline}>
+            What do you <em className={styles.headlineAccent}>need?</em>
+          </ScreenHeading>
+          <p className={styles.lede}>
+            A money guide for life after release.{' '}
             <button
               type="button"
-              className={styles.quietButton}
-              aria-describedby={`start-${entry.id}-note`}
-              {...helpOf(entry.id)}
-              onClick={() => open(entry)}
+              className={styles.startHelp}
+              onClick={() => navigate(canGuide ? 'guided' : planReady ? 'picture' : 'enter')}
             >
-              {entry.id === 'food' ? <Icon name="plate" className={styles.quietIcon} /> : null}
-              {entry.label}
+              Where do I start?
             </button>
-            <span id={`start-${entry.id}-note`} className={styles.quietNote}>
-              {entry.description}
-            </span>
-          </li>
-        ))}
-        <li className={`${styles.quietItem} screen-only`}>
-          <button
-            type="button"
-            className={styles.quietButton}
-            aria-expanded={signUpOpen}
-            aria-controls="start-sign-up-note"
-            aria-describedby="start-sign-up-tag"
-            onClick={() => setSignUpOpen((now) => !now)}
-          >
-            {SIGN_UP_LABEL}
-          </button>
-          <span id="start-sign-up-tag" className={styles.signUpTag}>
-            <Tag>{SIGN_UP_TAG}</Tag>
-          </span>
-        </li>
-      </ul>
-      <output id="start-sign-up-note" className={`${styles.signUpStatus} screen-only`}>
-        {signUpOpen ? <span className={styles.signUpNote}>{SIGN_UP_NOTE}</span> : null}
-      </output>
-      {toForecastInput(session) === null ? null : (
-        <button type="button" className={controls.plain} onClick={() => navigate('picture')}>
-          Back to my money picture
-        </button>
-      )}
-    </>
+          </p>
+
+          <nav className={styles.topicNav} aria-label="Choose a topic">
+            {topics.map((topic, index) => (
+              <button
+                key={topic.id}
+                type="button"
+                className={styles.topic}
+                {...(topic.help === undefined ? {} : helpAttr(topic.help))}
+                onMouseEnter={() => setHovered(topic.sceneIndex)}
+                onMouseLeave={() => setHovered((now) => (now === topic.sceneIndex ? null : now))}
+                onFocus={() => setHovered(topic.sceneIndex)}
+                onBlur={() => setHovered((now) => (now === topic.sceneIndex ? null : now))}
+                onClick={() => navigate(topic.to)}
+              >
+                <span className={styles.idx} aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span className={styles.topicText}>
+                  <strong className={styles.topicTitle}>{topic.title}</strong>
+                  <small className={styles.topicSub}>{topic.subtitle}</small>
+                </span>
+                <GuideIcon name="next" size={22} className={styles.topicArrow} />
+              </button>
+            ))}
+          </nav>
+
+          <div className={styles.supportRow}>
+            <button type="button" className={styles.supportLink} onClick={chrome.openHumanHelp}>
+              <GuideIcon name="heartHand" size={18} />
+              <span>
+                You’re not alone. <u className={styles.findHelp}>Find help</u>
+              </span>
+            </button>
+          </div>
+
+          <div className={styles.keepMark}>
+            <button type="button" className={styles.saveBadge} onClick={chrome.openSaveOptions}>
+              <GuideIcon name="lock" size={16} />
+              <span>Save options</span>
+            </button>
+            <span className={styles.keepNotice}>This tab only · Nothing is saved unless you choose it.</span>
+          </div>
+
+          <div className={styles.resumeLinks}>
+            <button
+              type="button"
+              className={styles.resumeLink}
+              {...helpAttr('start-continue')}
+              onClick={() => navigate('continue')}
+            >
+              Open a saved plan
+            </button>
+            <button
+              type="button"
+              className={styles.resumeLink}
+              {...helpAttr('start-blank-sheet')}
+              onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
+            >
+              Blank worksheet
+            </button>
+            {hasWork ? null : (
+              <button
+                type="button"
+                className={styles.resumeLink}
+                {...helpAttr('start-example')}
+                onClick={() => navigate('examples')}
+              >
+                Try an example
+              </button>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <PocketScene hovered={hovered} className={styles.asideCell} />
+    </div>
   )
 }

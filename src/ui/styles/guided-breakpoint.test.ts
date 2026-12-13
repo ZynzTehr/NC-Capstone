@@ -42,10 +42,14 @@ describe('the guided start breakpoint', () => {
       widthQueries(text).map((condition) => ({ file, condition })),
     )
     expect(found.length).toBeGreaterThan(5)
-    // The desktop layout begins at 64em. The mockup's phone type and spacing (ticket 56) apply at 40em and below, in the
-    // frame and on Start only: the guided start and the parts it shares keep their one breakpoint.
-    const phoneTweaks = ['frame.module.css', 'start.module.css']
+    // The desktop layout begins at 64em; frame keeps 40em phone tweaks; third-build cover switches its 53/47 split at 56.25em (900px) in em units.
+    const phoneTweaks = ['frame.module.css']
     for (const { file, condition } of found) {
+      if (file === 'start.module.css') {
+        expect(condition, file).toMatch(/em\)/)
+        expect(condition, file).not.toMatch(/px/)
+        continue
+      }
       const allowed = phoneTweaks.includes(file)
         ? /^(screen and )?\((min-width: 64em|max-width: 40em)\)$/
         : /^(screen and )?\(min-width: 64em\)$/

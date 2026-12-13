@@ -516,27 +516,30 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
               hidden={state.open || spot !== null}
               onClick={open}
             >
-              {dockWords.lead}
+              <WrenAvatar pose="rest" className={styles.askBarBird} />
+              <span>{dockWords.lead}</span>
             </button>,
             bar,
           )}
-      <button
-        ref={dock}
-        type="button"
-        className={`${styles.dock}${inside === undefined ? '' : ` ${styles.inside}`} screen-only`}
-        aria-label={dockWords.name}
-        data-wren="dock"
-        aria-expanded={state.open}
-        hidden={state.open || spot !== null}
-        onClick={open}
-      >
-        <span className={styles.face}>
-          <WrenAvatar pose="rest" />
-        </span>
-        <span className={styles.dockLabel}>
-          {dockWords.lead} <span className={styles.dockSub}>{dockWords.sub}</span>
-        </span>
-      </button>
+      {bar === undefined || bar === null ? (
+        <button
+          ref={dock}
+          type="button"
+          className={`${styles.dock}${inside === undefined ? '' : ` ${styles.inside}`} screen-only`}
+          aria-label={dockWords.name}
+          data-wren="dock"
+          aria-expanded={state.open}
+          hidden={state.open || spot !== null}
+          onClick={open}
+        >
+          <span className={styles.face}>
+            <WrenAvatar pose="rest" />
+          </span>
+          <span className={styles.dockLabel}>
+            {dockWords.lead} <span className={styles.dockSub}>{dockWords.sub}</span>
+          </span>
+        </button>
+      ) : null}
       {state.open ? (
         <WrenPanel
           screen={screen}

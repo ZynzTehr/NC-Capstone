@@ -1,0 +1,70 @@
+/* src/ui/guide/guide-icons.module.css */
+.icon {
+  display: inline-block;
+  flex: none;
+}
+
+.alertFill {
+  fill: var(--g-gold-note);
+}
+
+.goldFill {
+  fill: var(--g-gold);
+}
+
+.forestFill {
+  fill: var(--g-forest-deep);
+  stroke: var(--g-forest-deep);
+}
+
+.forestDot {
+  fill: var(--g-forest-deep);
+  stroke: none;
+}
+
+.forestStroke {
+  stroke: var(--g-forest-deep);
+}
+
+.paperStroke {
+  stroke: var(--g-paper);
+}
+
+.redStroke {
+  stroke: var(--g-red);
+}
+
+.heartFill {
+  fill: var(--g-gold);
+  stroke: var(--g-forest);
+}
+
+/* PocketMark stitched pocket emblem */
+.markCoin {
+  fill: var(--g-mark-coin);
+  stroke: var(--g-mark-bg);
+}
+
+.markHighlight {
+  fill: none;
+  stroke: var(--g-mark-stitch);
+}
+
+.markPocket {
+  fill: var(--g-mark-bg);
+}
+
+.markLip {
+  fill: none;
+  stroke: var(--g-mark-stitch);
+}
+
+.markStitch {
+  fill: none;
+  stroke: var(--g-mark-stitch);
+}
+
+.markSpark {
+  fill: none;
+  stroke: var(--g-mark-spark);
+}

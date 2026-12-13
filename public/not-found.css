@@ -21,6 +21,25 @@
   --wren-belly: #f3dcb8;
   --wren-wing: #fffdf7;
   --wren-beak: #c79a1b;
+  --g-white: #ffffff;
+  --g-wren-outline: #281f26;
+  --g-wren-tail-bar: #58302a;
+  --g-wren-crown-1: #ffda79;
+  --g-wren-crown-2: #ed8a30;
+  --g-wren-back-1: #ffcf67;
+  --g-wren-back-2: #d46a22;
+  --g-wren-chest-1: #fffcdf;
+  --g-wren-chest-2: #ffe1a2;
+  --g-wren-eye-ring: #ffcc7c;
+  --g-wren-eye-dark: #151721;
+  --g-wren-wing-dark: #893e26;
+  --g-wren-wing-fold: #e9c594;
+  --g-wren-wing-line: #906b4b;
+  --g-wren-cheek: #743522;
+  --g-wren-brow: #fff2c3;
+  --g-wren-beak-top: #33242a;
+  --g-wren-leg: #df7a35;
+  --g-wren-feather: #b76532;
   --texture: radial-gradient(rgb(27 36 51 / 0.045) 1px, transparent 1.2px);
   --texture-size: 14px 14px;
   --header-fill: rgb(244 239 228 / 0.92);
@@ -250,57 +269,89 @@ main p {
 
 /* The logo and Wren are drawn from classes, so the drawings carry no style. */
 .outline {
-  stroke: var(--ink);
+  stroke: var(--g-wren-outline);
 }
-.inkFill {
-  fill: var(--ink);
-}
-.lightFill {
-  fill: var(--card);
-}
-.line {
+.legGroup {
   fill: none;
-  stroke: var(--ink);
-  stroke-linecap: round;
 }
-.paper {
-  fill: var(--wren-wing);
-}
-.fold {
-  fill: var(--paper-2);
-}
-.pencilLine {
-  fill: none;
-  stroke: var(--pencil);
-  stroke-linecap: round;
+.legTint {
+  stroke: var(--g-wren-leg);
 }
 .tail {
-  fill: var(--wren-body);
+  fill: var(--g-wren-back-2);
+}
+.tailBar {
+  fill: var(--g-wren-tail-bar);
+  stroke: none;
+}
+.tailHighlight {
+  fill: none;
+  stroke: var(--g-wren-back-1);
 }
 .body {
   fill: var(--wren-body);
 }
 .belly {
   fill: var(--wren-belly);
+  stroke: none;
+}
+.bellySoft {
+  fill: var(--g-wren-chest-1);
+  stroke: none;
+}
+.feather {
+  fill: none;
+  stroke: var(--g-wren-feather);
+}
+.crown {
+  fill: var(--g-wren-crown-2);
+}
+.cheek {
+  fill: var(--g-wren-cheek);
+  stroke: none;
+}
+.brow {
+  fill: var(--g-wren-brow);
+  stroke: none;
+}
+.crownHighlight {
+  fill: none;
+  stroke: var(--g-wren-crown-1);
+}
+.beakTop {
+  fill: var(--g-wren-beak-top);
 }
 .beak {
   fill: var(--wren-beak);
 }
-.mark {
-  fill: none;
-  stroke: var(--ink);
-  stroke-opacity: 0.4;
+.eyeDark {
+  fill: var(--g-wren-eye-dark);
+  stroke: var(--g-wren-eye-ring);
 }
-.legs {
-  fill: none;
-  stroke: var(--ink);
+.eyeLight {
+  fill: var(--g-white);
+  stroke: none;
 }
-.thread {
+.eyeWarm {
+  fill: var(--g-wren-chest-2);
+  stroke: none;
+}
+.wingDark {
+  fill: var(--g-wren-wing-dark);
+}
+.paper {
+  fill: var(--wren-wing);
+}
+.fold {
+  fill: var(--g-wren-wing-fold);
+}
+.pencilLine {
   fill: none;
   stroke: var(--pencil);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 0.5 7;
+}
+.wingRule {
+  fill: none;
+  stroke: var(--g-wren-wing-line);
 }
 
 @media (min-width: 64em) {

@@ -1,7 +1,12 @@
 // src/ui/shell/frame.tsx
-import { useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
+import { GuidePreloader } from '../guide/guide-art'
+import { GuideChromeContext } from '../guide/guide-chrome'
+import { useGuideFonts } from '../guide/guide-fonts'
+import { HumanHelpDialog } from '../guide/human-help-dialog'
+import { SaveOptionsDialog } from '../guide/save-options-dialog'
 import { MotionDialog } from '../motion/motion-dialog'
 import { useMotionLevel } from '../motion/motion-provider'
 import { footLabel } from '../motion/motion-words'
@@ -96,51 +101,63 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   // Closing one puts focus back on the control that opened it, whether or not the browser does.
   const about = useModalDialog()
   const motion = useModalDialog()
+  const humanHelp = useModalDialog()
+  const saveOptions = useModalDialog()
   const { level } = useMotionLevel()
   // Wren, the helper in the corner, is drawn on every screen but not while the opening page is open and not on the error screen.
   const landingOpen = useLandingOpen()
   const helper = wrenShown(screen, landingOpen, error)
-  // Below 40em Ask Wren is a button in the top bar, after the screen tabs, and the dock is not drawn (ticket 61, stage 3a, D3). The
-  // slot is its place in the bar; Wren draws the button into it, so the page order is the Tab order.
+  // Load guide fonts and preload the fixed /guide/ art set once the opening film ends.
+  useGuideFonts(!landingOpen)
   const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
+  const guideChrome = useMemo(
+    () => ({
+      setAskSlot,
+      showWren: helper,
+      openHumanHelp: humanHelp.show,
+      openSaveOptions: saveOptions.show,
+    }),
+    [helper, humanHelp.show, saveOptions.show],
+  )
   // A blocked screen offers Clear my work too, so the two buttons take their positions.
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
+  const spread = !error && def?.spread === true
   const guided = !error && screen === 'guided' ? ` ${styles.guided}` : ''
   const picture = !error && screen === 'picture' ? ` ${styles.picture}` : ''
   const withHelper = helper ? ` ${styles.withHelper}` : ''
-  // A fictional example's screens print FICTIONAL on every page (authored-content rule 5). A real table header is repeated on every
-  // printed page by every browser that prints tables, which a page margin box is not, so the screens that print as a picture sit in a
-  // presentation table whose header holds the line. The table is around `main`, not inside it, so the motion rules that read
-  // `main > *` and the order of the page are unchanged; on screen every part of it is a plain block. The choice depends on the
-  // screen only, never on whether the session is fictional, so the tree does not change when the Clear screen empties the session.
-  // The sheets, the week sheet and the copy-by-hand screen print their own pages and have no line.
   const fictional = memory.session.fictional !== null
   const plain = screen === 'sheet' || screen === 'week-sheet' || screen === 'copy'
-  const mainRegion = (
+  const modalOpen = about.open || motion.open || humanHelp.open || saveOptions.open
+  const mainRegion = spread ? (
+    <ModalOpenContext value={modalOpen}>{props.children}</ModalOpenContext>
+  ) : (
     <main className={def?.wide === true ? undefined : styles.measure}>
       {def?.eyebrow === true ? null : <Eyebrow />}
-      <ModalOpenContext value={about.open || motion.open}>{props.children}</ModalOpenContext>
+      <ModalOpenContext value={modalOpen}>{props.children}</ModalOpenContext>
     </main>
   )
   return (
-    <>
-      <div className={`${styles.top} screen-only`} data-frame="top">
-        <div className={styles.bar}>
-          <header className={styles.banner}>
-            <span className={styles.brand}>
-              <BrandLockup name={name} />
-            </span>
-          </header>
-          {error ? null : (
-            <div className={styles.barEnd}>
-              <Tabs />
-              {helper ? <span ref={setAskSlot} className={styles.askSlot} /> : null}
-            </div>
-          )}
+    <GuideChromeContext value={guideChrome}>
+      {landingOpen ? null : <GuidePreloader />}
+      {spread ? null : (
+        <div className={`${styles.top} screen-only`} data-frame="top">
+          <div className={styles.bar}>
+            <header className={styles.banner}>
+              <span className={styles.brand}>
+                <BrandLockup name={name} />
+              </span>
+            </header>
+            {error ? null : (
+              <div className={styles.barEnd}>
+                <Tabs />
+                {helper ? <span ref={setAskSlot} className={styles.askSlot} /> : null}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-      <div className={`${styles.column}${guided}${picture}${withHelper}`}>
+      )}
+      <div className={spread ? styles.spreadColumn : `${styles.column}${guided}${picture}${withHelper}`}>
         {plain ? (
           mainRegion
         ) : (
@@ -158,7 +175,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           </table>
         )}
       </div>
-      <footer className={`${styles.foot} screen-only${helper ? ` ${styles.footHelper}` : ''}`} data-frame="foot">
+      <footer className={`${styles.foot} screen-only`} data-frame="foot">
         <div className={styles.bar}>
           <span className={styles.saved} {...helpAttr('foot-saved')}>
             {SAVED_LINE}
@@ -186,11 +203,13 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       </footer>
       <AboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} wren={helper} />
       <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
+      <HumanHelpDialog open={humanHelp.open} dialogRef={humanHelp.dialogRef} onClose={humanHelp.onClose} />
+      <SaveOptionsDialog open={saveOptions.open} dialogRef={saveOptions.dialogRef} onClose={saveOptions.onClose} />
       {helper && !about.open ? (
         <WrenBoundary>
           <Wren bar={askSlot} />
         </WrenBoundary>
       ) : null}
-    </>
+    </GuideChromeContext>
   )
 }

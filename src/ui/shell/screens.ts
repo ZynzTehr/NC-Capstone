@@ -48,12 +48,14 @@ export type ScreenDef = {
   /** The screen draws its own line over its heading ("Step 1 of 2" and the fictional tag). Any other screen gets the
    *  shell's line, which holds the fictional tag alone. */
   eyebrow?: true
+  /** The screen renders a full-bleed third-build spread with its own top-level GuideHeader and main region. */
+  spread?: true
 }
 /** Only built screens are in the registry. An id with no entry cannot be shown. */
 export type Registry = Partial<Record<ScreenId, ScreenDef>>
 
 export const screens: Registry = {
-  start: { id: 'start', title: 'Start', canShow: () => true, Component: Start, wide: true },
+  start: { id: 'start', title: 'Start', canShow: () => true, Component: Start, wide: true, spread: true },
   enter: {
     id: 'enter',
     title: 'Enter money and costs',
