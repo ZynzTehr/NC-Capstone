@@ -8,7 +8,9 @@
 // fixed at 2026-12-01 noon and window.print is stubbed.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { domStops, walkStops } from './support/keyboard.ts'
+import { openWeekSheet } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
 
 type Locator = ReturnType<Page['locator']>
@@ -24,17 +26,15 @@ async function openStart(page: Page): Promise<void> {
     window.print = () => undefined
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function openDanaPreview(page: Page): Promise<void> {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await expectPicture(page)
+  await openWeekSheet(page)
 }
 
 async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
@@ -116,8 +116,9 @@ test('SL3 the Tab order is the page order at 1280 and 390: the controls, then th
     // The six ticks come first, then the buttons beside the paper in the order of the screen.
     const at = walked.indexOf('Print this sheet')
     expect(at, `${width}: the ticks come before Print`).toBeGreaterThanOrEqual(5)
-    expect(walked.slice(at, at + 7), `${width}`).toEqual([
+    expect(walked.slice(at, at + 8), `${width}`).toEqual([
       'Print this sheet',
+      'Save options',
       'Back to my money picture',
       'Change my money and costs',
       'Use a blank handwriting sheet',
@@ -169,7 +170,7 @@ test('SL5 the blank sheet takes the same desk and column, and the sheet stays th
   a11y.notApplicable('SL5 measures the layout; the blank sheet is checked in blank-print')
   await page.setViewportSize({ width: 1280, height: 800 })
   await openStart(page)
-  await page.getByRole('button', { name: 'Print a blank week sheet', exact: true }).click()
+  await page.getByRole('button', { name: 'Blank worksheet', exact: true }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   const [column, table] = await Promise.all([controls(page), desk(page)].map(boxOf))
   if (column === undefined || table === undefined) throw new Error('a part is missing')
@@ -333,7 +334,10 @@ test('SL9 each tick is a bold title over a 15 pixel soft description tied to its
   const fits = await column.evaluate((element) => element.getBoundingClientRect().height <= window.innerHeight)
   const position = await column.evaluate((element) => getComputedStyle(element).position)
   expect(position).toBe(fits ? 'sticky' : 'relative')
-  await page.setViewportSize({ width: 1280, height: 1700 })
+  const tallHeight = await column.evaluate((element) =>
+    Math.max(1700, Math.ceil(element.getBoundingClientRect().height) + 260),
+  )
+  await page.setViewportSize({ width: 1280, height: tallHeight })
   await expect(column).toHaveCSS('position', 'sticky')
   // Below 64em the ticks come first and are not sticky.
   await page.setViewportSize({ width: 390, height: 844 })

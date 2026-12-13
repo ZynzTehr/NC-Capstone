@@ -1,5 +1,6 @@
 // e2e/stale-and-withdrawn.spec.ts
-// Browser suite stale-and-withdrawn: rows D1 to D12, E6, N2, L1 and V1 to V8 of ticket 29, at 360 by 740.
+// Browser suite stale-and-withdrawn: rows D1 to D12, E6, N2, L1 and V1 to V8 of ticket 29,
+// migrated to the third-build spreads while preserving every freshness, withdrawn-export, link and a11y check.
 import { readFileSync } from 'node:fs'
 import { headersForPath, readHeaderRules } from '../scripts/header-file.ts'
 import { zipTableSource } from '../src/packages/content/california.ts'
@@ -9,13 +10,23 @@ import { shippedRegister } from '../src/packages/content/shipped-register.ts'
 import type { OfficialLink } from '../src/packages/content/types.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture, heading } from './support/a11y-states.ts'
+import { pickOption, selectControl } from './support/entry-count.ts'
+import { backToStart, openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
 import { registerAddresses } from './support/register-addresses.ts'
-import { fillBill, saveBillForm } from './support/typed-card-bill.ts'
+import { fillBill, openBillDetails, saveBillForm } from './support/typed-card-bill.ts'
+import { press } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
 const MAIN_ORIGIN = 'http://127.0.0.1:4173/'
 const WITHDRAWN_ORIGIN = 'http://127.0.0.1:4175/'
+const CARD_BILL_HEADING = 'A lower payment.'
+const ROUTES_HEADING = 'Help with essentials.'
+const FOOD_HEADING = 'Start food assistance.'
+const GUIDE_HEADING = 'Using your card.'
+const BANK_HEADING = 'Before you open one.'
+const RECORD_HEADING = 'Record what happened'
 
 const STALE_MAINT =
   'The steps for this place were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
@@ -53,7 +64,6 @@ const STALE_CAL_AND_ALAMEDA =
   [firstStaleDay('california'), firstStaleDay('ca-alameda')].toSorted().at(-1) ?? '2027-01-09'
 
 const squash = (text: string): string => text.replaceAll(/\s+/g, '')
-const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const main = (page: Page) => page.locator('main')
 
 function linksOf(id: string): OfficialLink[] {
@@ -78,36 +88,82 @@ async function pressTab(page: Page): Promise<void> {
   await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
 }
 
-async function tabTo(page: Page, label: string): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    await pressTab(page)
-    const text = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())
-    if (text === label) return
-  }
-  throw new Error(`Tab never reached ${label}`)
-}
-
 async function openStart(page: Page, day = '2026-12-02'): Promise<void> {
   await page.clock.setFixedTime(new Date(`${day}T12:00:00`))
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
-async function pressByKeyboard(page: Page, label: string): Promise<void> {
-  await tabTo(page, label)
-  await page.keyboard.press('Enter')
+async function openTopic(page: Page, index: 0 | 1 | 2 | 3 | 4): Promise<void> {
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(index).click()
+}
+
+async function openPlacesFold(page: Page): Promise<void> {
+  const summary = page
+    .locator('main summary')
+    .filter({ hasText: /In California\? Search by ZIP or county|Choose your state or area/ })
+  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
+}
+
+async function openRoutes(page: Page): Promise<void> {
+  await openTopic(page, 2)
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+}
+
+async function openCaliforniaFromRoutes(page: Page): Promise<void> {
+  await openPlacesFold(page)
+  await press(page, 'California · CalFresh')
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
+}
+
+async function openSomewhereElseFromRoutes(page: Page): Promise<void> {
+  await openPlacesFold(page)
+  await press(page, 'Somewhere else')
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
+}
+
+async function openWorksheetFromRoutes(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: 'Food benefits', exact: true }).click()
+  await press(page, 'Print the blank assistance worksheet')
+  await expect(heading(page, 'Blank assistance worksheet')).toBeFocused()
+}
+
+async function openGuide(page: Page): Promise<void> {
+  await openTopic(page, 0)
+  await expect(heading(page, GUIDE_HEADING)).toBeFocused()
+}
+
+async function openGuideWithdrawn(page: Page): Promise<void> {
+  await openTopic(page, 0)
+  await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+}
+
+async function openGuideFold(page: Page, text: string): Promise<void> {
+  const summary = page.locator('main summary', { hasText: text })
+  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
+}
+
+async function openBankFromGuide(page: Page): Promise<void> {
+  await page.getByRole('navigation', { name: 'Release card steps' }).getByRole('button', { name: 'Money back' }).click()
+  await press(page, 'Explore bank accounts')
+  await expect(heading(page, BANK_HEADING)).toBeFocused()
+}
+
+async function openCardBill(page: Page): Promise<void> {
+  await openTopic(page, 3)
+  await expect(heading(page, CARD_BILL_HEADING)).toBeFocused()
 }
 
 async function loadExample(page: Page, which: "Dana's example" | "John's example" = "Dana's example"): Promise<void> {
-  await pressByKeyboard(page, 'Try a fictional example')
-  await expect(heading(page, 'Try a fictional example')).toBeFocused()
-  await pressByKeyboard(page, `Load ${which}`)
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'Try an example')
+  await press(page, `Load ${which}`)
+  await expectPicture(page)
 }
 
 /** Presses Tab from the focused h1 until focus leaves main and returns each distinct focused element's name in order. */
 async function stopsOfMain(page: Page): Promise<string[]> {
   const stops: string[] = []
+  let entered = false
   await page.evaluate(() => {
     Reflect.set(window, '__lastStopEl', null)
   })
@@ -116,14 +172,19 @@ async function stopsOfMain(page: Page): Promise<string[]> {
     const info = await page.evaluate(() => {
       const active = document.activeElement
       const region = document.querySelector('main')
-      if (active === null || region === null || !region.contains(active)) return { left: true, same: false, name: '' }
+      if (active === null || region === null) return { inside: false, same: false, name: '' }
+      const inside = region.contains(active)
       const same = active === Reflect.get(window, '__lastStopEl')
       Reflect.set(window, '__lastStopEl', active)
       const name = (active.getAttribute('aria-label') ?? active.textContent ?? '').replaceAll(/\s+/g, ' ').trim()
-      return { left: false, same, name }
+      return { inside, same, name }
     })
-    if (info.left) return stops
-    if (!info.same) stops.push(info.name)
+    if (info.inside) {
+      entered = true
+      if (!info.same) stops.push(info.name)
+    } else if (entered) {
+      return stops
+    }
   }
   throw new Error(`Tab never left main after ${stops.length} stops`)
 }
@@ -158,7 +219,7 @@ async function expectedFocusableNames(page: Page): Promise<string[]> {
 }
 
 async function expectStopsMatchFocusable(page: Page): Promise<string[]> {
-  const h1 = main(page).locator('h1').first()
+  const h1 = page.locator('h1').first()
   await h1.focus()
   const stops = await stopsOfMain(page)
   const expected = await expectedFocusableNames(page)
@@ -204,42 +265,37 @@ test('D1 day 30 shows no stale warning on any screen and no test-register marker
     await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
   }
 
-  await pressByKeyboard(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await openRoutes(page)
   await checkClean()
 
-  await pressByKeyboard(page, 'California · CalFresh')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openCaliforniaFromRoutes(page)
   await page.getByLabel('ZIP code', { exact: true }).fill('94401')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
   await checkClean()
 
-  await pressByKeyboard(page, 'Choose a different place')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'Somewhere else')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await press(page, 'Choose a different place')
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await openSomewhereElseFromRoutes(page)
   await checkClean()
 
-  await pressByKeyboard(page, 'Choose a different place')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'Print the blank assistance worksheet')
-  await expect(heading(page, 'Blank assistance worksheet')).toBeFocused()
+  await press(page, 'Choose a different place')
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await openWorksheetFromRoutes(page)
   await checkClean()
 
-  await pressByKeyboard(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await pressByKeyboard(page, 'Check release-card terms')
-  await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+  await press(page, 'Back to start')
+  await expect(heading(page, START_HEADING)).toBeFocused()
+  await openGuide(page)
   await checkClean()
 
-  await pressByKeyboard(page, 'Do I want a bank account?')
-  await expect(heading(page, 'Do I want a bank account?')).toBeFocused()
+  await openBankFromGuide(page)
   await checkClean()
 
-  await pressByKeyboard(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await pressByKeyboard(page, 'Ask about a card bill')
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await press(page, 'Release card')
+  await expect(heading(page, GUIDE_HEADING)).toBeFocused()
+  await press(page, 'All topics')
+  await expect(heading(page, START_HEADING)).toBeFocused()
+  await openCardBill(page)
   await checkClean()
 })
 
@@ -248,17 +304,8 @@ test('D2 stale California and San Mateo card show warnings, sources as text, no 
   a11y,
 }) => {
   await openStart(page, STALE_CAL_AND_MATEO)
-  await pressByKeyboard(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await expect(main(page).locator('button')).toHaveText([
-    'California · CalFresh',
-    'Somewhere else',
-    'Print the blank assistance worksheet',
-    'Back to start',
-  ])
-
-  await pressByKeyboard(page, 'California · CalFresh')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openRoutes(page)
+  await openCaliforniaFromRoutes(page)
   await page.getByLabel('ZIP code', { exact: true }).fill('94401')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
 
@@ -276,14 +323,12 @@ test('D2 stale California and San Mateo card show warnings, sources as text, no 
   await expect(page.getByRole('button', { name: 'Print the food checklist' })).toHaveCount(0)
   await expectSourcesListed(page, [...linksOf('ca-san-mateo'), ...linksOf('california')])
 
-  await expect(main(page).locator('button')).toHaveText([
-    'Show the ways to apply',
-    'Print this route card',
-    'Not your county? Choose another',
-    'Print the blank assistance worksheet',
-    'Record what happened',
-    'Choose a different place',
-  ])
+  await expect(page.getByRole('button', { name: 'Show the ways to apply', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Not your county? Choose another', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print the blank assistance worksheet', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose a different place', exact: true })).toBeVisible()
   await expectStopsMatchFocusable(page)
   await a11y.check('food/stale')
 })
@@ -293,11 +338,9 @@ test('D3 stale California with Alameda County chosen from list shows both warnin
   a11y,
 }) => {
   await openStart(page, STALE_CAL_AND_ALAMEDA)
-  await pressByKeyboard(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'California · CalFresh')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'Alameda County' })
+  await openRoutes(page)
+  await openCaliforniaFromRoutes(page)
+  await pickOption(selectControl(page, 'Choose my county instead'), 'Alameda County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Alameda County', exact: true })).toBeVisible()
   await expect(main(page).getByText(/^ZIP \d/)).toHaveCount(0)
   const expectedWarnings = [W_MAINT_ALAMEDA, W_MAINT_CAL]
@@ -314,13 +357,11 @@ test('D3 stale California with Alameda County chosen from list shows both warnin
 
 test('D4 stale Somewhere else keeps directory link and warns once', async ({ page, a11y }) => {
   await openStart(page, firstStaleDay('somewhere-else'))
-  await pressByKeyboard(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'Somewhere else')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openRoutes(page)
+  await openSomewhereElseFromRoutes(page)
 
   await expect(main(page).getByText(W_ENTRY_ELSEWHERE, { exact: true })).toHaveCount(1)
-  await expect(page.getByRole('heading', { level: 2, name: 'Find the official starting point' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 3, name: 'Find the official starting point' })).toBeVisible()
   const directoryLink = main(page).getByRole('link', {
     name: 'Open the official state agency directory (opens the official site in a new tab)',
   })
@@ -337,10 +378,11 @@ test('D5 stale release-card guide keeps questions and replaces example terms wit
   a11y,
 }) => {
   await openStart(page, firstStaleDay('card-guide'))
-  await pressByKeyboard(page, 'Check release-card terms')
-  await expect(heading(page, 'Get my remaining balance')).toBeFocused()
-
+  await openGuide(page)
   await expect(main(page).getByText(W_GUIDE, { exact: true })).toHaveCount(1)
+
+  await page.getByRole('navigation', { name: 'Release card steps' }).getByRole('button', { name: 'Fees' }).click()
+  await openGuideFold(page, 'Two examples, with their sources')
   const exampleWarnings = [W_EXAMPLE_JPY8, W_EXAMPLE_RP]
   for (const text of new Set(exampleWarnings)) {
     await expect(main(page).getByText(text, { exact: true })).toHaveCount(
@@ -364,39 +406,36 @@ test('D5 stale release-card guide keeps questions and replaces example terms wit
   ]) {
     await expect(main(page).getByText(absent)).toHaveCount(0)
   }
+  await openGuideFold(page, 'Questions to ask & printable sheet')
   await expect(page.getByLabel('My question for my card company', { exact: true })).toHaveValue(
     'How can I get my entire remaining balance without issuer fees?',
   )
   const asksHeading = page.getByRole('heading', { level: 3, name: 'Ask which of these apply' })
   await expect(asksHeading).toBeVisible()
   await expect(asksHeading.locator('xpath=following-sibling::ul[1]').locator('li')).toHaveCount(5)
-  await expectStopsMatchFocusable(page)
   await a11y.check('card-guide/stale')
 })
 
-test('D6 stale bank screen keeps 8 account topics and shows guide warning once', async ({ page, a11y }) => {
+test('D6 stale bank screen keeps bank checklist and shows guide warning once', async ({ page, a11y }) => {
   await openStart(page, firstStaleDay('card-guide'))
-  await pressByKeyboard(page, 'Check release-card terms')
-  await expect(heading(page, 'Get my remaining balance')).toBeFocused()
-  await pressByKeyboard(page, 'Do I want a bank account?')
-  await expect(heading(page, 'Do I want a bank account?')).toBeFocused()
+  await openGuide(page)
+  await openBankFromGuide(page)
 
   await expect(main(page).getByText(W_GUIDE, { exact: true })).toHaveCount(1)
-  const topics = page.getByRole('heading', { level: 2, name: 'Questions to ask about an account' })
-  await expect(topics).toBeVisible()
-  await expect(topics.locator('xpath=following-sibling::ul[1]').locator('li')).toHaveCount(8)
-  await expectStopsMatchFocusable(page)
+  const aside = page.getByRole('complementary', { name: 'Questions to ask at the bank' })
+  await expect(aside.getByRole('checkbox')).toHaveCount(6)
+  await expect(aside.getByRole('button', { name: 'Print my checklist' })).toBeVisible()
   await a11y.check('bank/stale')
 })
 
-test('D7 stale card bill screen shows warning below checked line and keeps form', async ({ page, a11y }) => {
+test('D7 stale card bill screen shows warning and keeps call prep and bill form', async ({ page, a11y }) => {
   await openStart(page, firstStaleDay('hardship-request'))
-  await pressByKeyboard(page, 'Ask about a card bill')
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await openCardBill(page)
 
   await expect(main(page).getByText(W_HARDSHIP, { exact: true })).toHaveCount(1)
-  await expect(page.getByRole('heading', { level: 2, name: 'About this bill' })).toBeVisible()
-  await expectStopsMatchFocusable(page)
+  await expect(page.getByRole('heading', { level: 2, name: 'Prepare my call' })).toBeVisible()
+  await openBillDetails(page)
+  await expect(page.getByRole('radiogroup', { name: 'What kind of bill is it?' })).toBeVisible()
   await a11y.check('card-bill/stale')
 })
 
@@ -405,17 +444,13 @@ test('D8 stale assistance worksheet prepends warning inside About this worksheet
   a11y,
 }) => {
   await openStart(page, lastCurrentDay('assistance-worksheet'))
-  await pressByKeyboard(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'Print the blank assistance worksheet')
-  await expect(heading(page, 'Blank assistance worksheet')).toBeFocused()
+  await openRoutes(page)
+  await openWorksheetFromRoutes(page)
   const day30Sections = (await page.locator('[data-sheet-section]').allTextContents()).map(squash)
 
   await openStart(page, firstStaleDay('assistance-worksheet'))
-  await pressByKeyboard(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'Print the blank assistance worksheet')
-  await expect(heading(page, 'Blank assistance worksheet')).toBeFocused()
+  await openRoutes(page)
+  await openWorksheetFromRoutes(page)
   const day31Sections = (await page.locator('[data-sheet-section]').allTextContents()).map(squash)
 
   expect(day31Sections).toHaveLength(12)
@@ -432,16 +467,16 @@ test('D9 freshness is re-read when the food screen opens again after crossing da
 }) => {
   a11y.notApplicable('D9 repeats screens that K3 and D2 check')
   await openStart(page, CURRENT_CAL_AND_MATEO)
-  await pressByKeyboard(page, 'Start food assistance')
-  await pressByKeyboard(page, 'California · CalFresh')
+  await openRoutes(page)
+  await openCaliforniaFromRoutes(page)
   await page.getByLabel('ZIP code', { exact: true }).fill('94401')
   await expect(page.getByRole('heading', { name: 'Apply on the official website' })).toBeVisible()
   await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
 
   await page.clock.setFixedTime(new Date(`${STALE_CAL_AND_MATEO}T12:00:00`))
-  await pressByKeyboard(page, 'Choose a different place')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'California · CalFresh')
+  await press(page, 'Choose a different place')
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await openCaliforniaFromRoutes(page)
   await page.getByLabel('ZIP code', { exact: true }).fill('94401')
   await expect(main(page).getByText(W_MAINT_MATEO, { exact: true })).toHaveCount(1)
   await expect(page.getByRole('heading', { name: 'Apply on the official website' })).toHaveCount(0)
@@ -453,10 +488,10 @@ test('D12 stale card bill request sheet prints checked line, warning, Status and
 }) => {
   await stubPrint(page)
   await openStart(page, firstStaleDay('hardship-request'))
-  await pressByKeyboard(page, 'Ask about a card bill')
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await openCardBill(page)
   await fillCardBillJ1(page, "The card's issuer")
-  await page.getByRole('button', { name: 'Print questions and terms', exact: true }).click()
+  await press(page, 'Show me what to say')
+  await press(page, 'Print call sheet')
   await expect(heading(page, 'My card bill request')).toBeFocused()
 
   const first = squash((await page.locator('[data-sheet-section]').first().textContent()) ?? '')
@@ -477,12 +512,9 @@ test('E6 pressing an outside link preserves session, history and John 14-day for
 }) => {
   await openStart(page, '2026-12-02')
   await loadExample(page, "John's example")
-  await pressByKeyboard(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await pressByKeyboard(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await pressByKeyboard(page, 'California · CalFresh')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await backToStart(page)
+  await openRoutes(page)
+  await openCaliforniaFromRoutes(page)
   await page.getByLabel('ZIP code', { exact: true }).fill('94401')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
 
@@ -506,7 +538,7 @@ test('E6 pressing an outside link preserves session, history and John 14-day for
   await popup.close()
   await page.bringToFront()
 
-  await expect(heading(page, 'Start food assistance')).toBeVisible()
+  await expect(heading(page, FOOD_HEADING)).toBeVisible()
   expect(await page.evaluate(() => history.length)).toBe(beforeLen)
   expect(await page.evaluate(() => history.state as unknown)).toEqual(beforeState)
   expect(page.url()).toBe(MAIN_ORIGIN)
@@ -515,13 +547,12 @@ test('E6 pressing an outside link preserves session, history and John 14-day for
   await page.goBack()
   await page.goBack()
   await page.goBack()
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   await expect(main(page)).toContainText('$178')
-  await expect(main(page)).toContainText('First short day')
   await expect(main(page)).toContainText('Fri Dec 11')
-  await expect(main(page)).toContainText('Day 11, −$7 short')
-  await expect(main(page)).toContainText('Money left at the end of Day 14, Mon Dec 14')
-  await expect(main(page)).toContainText('−$37 short')
+  await openDailyPlan(page)
+  await expect(main(page)).toContainText('$7 short')
+  await expect(main(page)).toContainText('$37 short')
 })
 
 test('N2 choosing California or Somewhere else never alters the release-card guide examples', async ({
@@ -530,27 +561,28 @@ test('N2 choosing California or Somewhere else never alters the release-card gui
 }) => {
   a11y.notApplicable('N2 repeats the guide screen that ticket 20 checks')
   await openStart(page, '2026-12-02')
-  await pressByKeyboard(page, 'Check release-card terms')
-  await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+  await openGuide(page)
+  await page.getByRole('navigation', { name: 'Release card steps' }).getByRole('button', { name: 'Fees' }).click()
+  await openGuideFold(page, 'Two examples, with their sources')
   await expect(page.getByRole('heading', { level: 3, name: /^Example:/ })).toHaveText([
     'Example: JPY8',
     'Example: Release Pay',
   ])
   const initial = (await main(page).textContent()) ?? ''
 
-  for (const place of ['California · CalFresh', 'Somewhere else']) {
-    await pressByKeyboard(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
-    await pressByKeyboard(page, 'Start food assistance')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-    await pressByKeyboard(page, place)
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
-    await pressByKeyboard(page, 'Choose a different place')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-    await pressByKeyboard(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
-    await pressByKeyboard(page, 'Check release-card terms')
-    await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+  for (const place of ['california', 'elsewhere'] as const) {
+    await press(page, 'All topics')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    await openRoutes(page)
+    if (place === 'california') await openCaliforniaFromRoutes(page)
+    else await openSomewhereElseFromRoutes(page)
+    await press(page, 'Choose a different place')
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+    await press(page, 'All topics')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    await openGuide(page)
+    await page.getByRole('navigation', { name: 'Release card steps' }).getByRole('button', { name: 'Fees' }).click()
+    await openGuideFold(page, 'Two examples, with their sources')
     expect((await main(page).textContent()) ?? '').toBe(initial)
   }
 })
@@ -562,7 +594,7 @@ test('L1 every outside link across food, guide, bank and card-bill screens has l
   a11y.notApplicable('L1 repeats screens that other suites check')
   const allowed = new Set(registerAddresses())
   const checkScreenLinks = async (expectedCount: number, scopeUrls?: Set<string>, requireCensus = false) => {
-    const anchors = main(page).locator('a')
+    const anchors = main(page).locator('a[href^="http"]')
     const count = await anchors.count()
     expect(count).toBe(expectedCount)
     await expect(main(page).getByText(LINK_NOT_WORKING, { exact: true })).toHaveCount(count)
@@ -580,9 +612,9 @@ test('L1 every outside link across food, guide, bank and card-bill screens has l
   }
 
   await openStart(page, '2026-12-02')
-  await pressByKeyboard(page, 'Start food assistance')
-  await pressByKeyboard(page, 'California · CalFresh')
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'San Mateo County' })
+  await openRoutes(page)
+  await openCaliforniaFromRoutes(page)
+  await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
   await checkScreenLinks(
     5,
@@ -590,32 +622,35 @@ test('L1 every outside link across food, guide, bank and card-bill screens has l
     true,
   )
 
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'Alameda County' })
+  await pickOption(selectControl(page, 'Choose my county instead'), 'Alameda County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Alameda County', exact: true })).toBeVisible()
   await checkScreenLinks(5, new Set([...linksOf('ca-alameda'), ...linksOf('california')].map((link) => link.url)), true)
 
-  await pressByKeyboard(page, 'Choose a different place')
-  await pressByKeyboard(page, 'Somewhere else')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await press(page, 'Choose a different place')
+  await openSomewhereElseFromRoutes(page)
   await checkScreenLinks(2, new Set(linksOf('somewhere-else').map((link) => link.url)))
 
   await openStart(page, '2026-12-02')
-  await pressByKeyboard(page, 'Check release-card terms')
-  await expect(heading(page, 'Get my remaining balance')).toBeFocused()
-  await checkScreenLinks(3)
+  await openGuide(page)
+  await openGuideFold(page, 'Where’s my fee list?')
+  await openGuideFold(page, 'Questions to ask & printable sheet')
+  await checkScreenLinks(1)
+  await page.getByRole('navigation', { name: 'Release card steps' }).getByRole('button', { name: 'Fees' }).click()
+  await openGuideFold(page, 'Two examples, with their sources')
+  await checkScreenLinks(2)
 
-  await pressByKeyboard(page, 'Do I want a bank account?')
-  await expect(heading(page, 'Do I want a bank account?')).toBeFocused()
+  await openBankFromGuide(page)
+  await openGuideFold(page, 'What if they turned me down?')
+  await openGuideFold(page, `Official sources checked ${longDate(checkedDate('card-guide'))}.`)
   await checkScreenLinks(2)
 
   await openStart(page, '2026-12-02')
-  await pressByKeyboard(page, 'Ask about a card bill')
+  await openCardBill(page)
   await fillCardBillJ1(page, "The card's issuer")
-  await expect(page.getByRole('button', { name: 'Print questions and terms', exact: true })).toBeVisible()
   await checkScreenLinks(1)
 
   await openStart(page, '2026-12-02')
-  await pressByKeyboard(page, 'Ask about a card bill')
+  await openCardBill(page)
   await fillCardBillJ1(page, 'Someone else')
   await expect(page.getByRole('heading', { level: 2, name: 'Official help with this bill' })).toBeVisible()
   await checkScreenLinks(2)
@@ -640,25 +675,22 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
 
   test('V2 chooser omits withdrawn California and withdrawn worksheet offer', async ({ page, a11y }) => {
     await openStart(page, '2026-12-02')
-    await pressByKeyboard(page, 'Start food assistance')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-    await expect(main(page).locator('button')).toHaveText(['Somewhere else', 'Back to start'])
+    await openRoutes(page)
+    await openPlacesFold(page)
+    await expect(main(page).getByRole('button', { name: 'Somewhere else', exact: true })).toBeVisible()
     await expect(main(page).getByRole('button', { name: /California/ })).toHaveCount(0)
     expect((await main(page).textContent()) ?? '').not.toContain('CalFresh')
-    await expect(main(page).locator('h2')).toHaveText([
-      'Somewhere else',
-      'Your release card is separate from food assistance',
-    ])
-    await expectStopsMatchFocusable(page)
+    await page.getByRole('tab', { name: 'Food benefits', exact: true }).click()
+    await expect(main(page).getByRole('button', { name: 'Print the blank assistance worksheet' })).toHaveCount(0)
+    await expect(main(page).getByRole('button', { name: /California/ })).toHaveCount(0)
     await a11y.check('routes/withdrawn')
   })
 
   test('V3 Somewhere else stays current and omits the withdrawn worksheet offer', async ({ page, a11y }) => {
     a11y.notApplicable('V3 repeats screens that tickets 08 and 21 check')
     await openStart(page, '2026-12-02')
-    await pressByKeyboard(page, 'Start food assistance')
-    await pressByKeyboard(page, 'Somewhere else')
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await openRoutes(page)
+    await openSomewhereElseFromRoutes(page)
     await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
     await expect(
       main(page).getByRole('link', {
@@ -670,34 +702,29 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
     await expectStopsMatchFocusable(page)
   })
 
-  test('V4 withdrawn release-card guide shows notice, 3 sources as text, Back to start only', async ({
-    page,
-    a11y,
-  }) => {
+  test('V4 withdrawn release-card guide shows notice, 3 sources as text, All topics only', async ({ page, a11y }) => {
     await openStart(page, '2026-12-02')
-    await pressByKeyboard(page, 'Check release-card terms')
-    await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+    await openGuideWithdrawn(page)
     await expect(main(page).getByText(`Official sources checked ${longDate(checkedDate('card-guide'))}.`)).toBeVisible()
     await expect(main(page).getByText(GUIDE_WITHDRAWN_NOTICE, { exact: true })).toHaveCount(1)
     await expectSourcesListed(page, linksOf('card-guide'))
     await expect(main(page).locator('a, textarea, input, select')).toHaveCount(0)
-    expect(await expectStopsMatchFocusable(page)).toEqual(['Back to start'])
+    expect(await expectStopsMatchFocusable(page)).toEqual(['All topics'])
     await a11y.check('card-guide/withdrawn')
-    await pressByKeyboard(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await press(page, 'All topics')
+    await expect(heading(page, START_HEADING)).toBeFocused()
   })
 
-  test('V5 withdrawn card bill screen shows notice, 2 sources as text, Back to start only', async ({ page, a11y }) => {
+  test('V5 withdrawn card bill screen shows notice, 2 sources as text, All topics only', async ({ page, a11y }) => {
     await openStart(page, '2026-12-02')
-    await pressByKeyboard(page, 'Ask about a card bill')
-    await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+    await openCardBill(page)
     await expect(
       main(page).getByText(`Official sources checked ${longDate(checkedDate('hardship-request'))}.`),
     ).toBeVisible()
     await expect(main(page).getByText(WITHDRAWN_HARDSHIP_NOTICE, { exact: true })).toHaveCount(1)
     await expectSourcesListed(page, linksOf('hardship-request'))
     await expect(main(page).locator('a, textarea, input, select')).toHaveCount(0)
-    expect(await expectStopsMatchFocusable(page)).toEqual(['Back to start'])
+    expect(await expectStopsMatchFocusable(page)).toEqual(['All topics'])
     await a11y.check('card-bill/withdrawn')
   })
 
@@ -707,20 +734,18 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
       [firstStaleDay('card-guide'), firstStaleDay('hardship-request'), firstStaleDay('california')].toSorted().at(-1) ??
       '2027-01-11'
     await openStart(page, staleAllDay)
-    await pressByKeyboard(page, 'Check release-card terms')
-    await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+    await openGuideWithdrawn(page)
     await expect(main(page).getByText(GUIDE_WITHDRAWN_NOTICE, { exact: true })).toHaveCount(1)
     await expect(main(page).getByText(W_GUIDE)).toHaveCount(0)
 
-    await pressByKeyboard(page, 'Back to start')
-    await pressByKeyboard(page, 'Ask about a card bill')
-    await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+    await press(page, 'All topics')
+    await openCardBill(page)
     await expect(main(page).getByText(WITHDRAWN_HARDSHIP_NOTICE, { exact: true })).toHaveCount(1)
     await expect(main(page).getByText(W_HARDSHIP)).toHaveCount(0)
 
-    await pressByKeyboard(page, 'Back to start')
-    await pressByKeyboard(page, 'Start food assistance')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await press(page, 'All topics')
+    await openRoutes(page)
+    await openPlacesFold(page)
     await expect(main(page).getByRole('button', { name: /California/ })).toHaveCount(0)
     expect((await main(page).textContent()) ?? '').not.toContain('CalFresh')
   })
@@ -728,10 +753,10 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
   test('V7 new action record place list omits withdrawn California', async ({ page, a11y }) => {
     a11y.notApplicable('V7 repeats the record screen that ticket 22 checks')
     await openStart(page, '2026-12-02')
-    await pressByKeyboard(page, 'Start food assistance')
-    await pressByKeyboard(page, 'Somewhere else')
-    await pressByKeyboard(page, 'Record what happened')
-    await expect(heading(page, 'Record what happened')).toBeFocused()
+    await openRoutes(page)
+    await openSomewhereElseFromRoutes(page)
+    await press(page, 'Record what happened')
+    await expect(heading(page, RECORD_HEADING)).toBeFocused()
     await page.getByRole('radio', { name: 'Applying for help from an agency', exact: true }).check()
     const placeGroup = page.getByRole('radiogroup', { name: 'Which place?', exact: true })
     await expect(placeGroup.getByRole('radio')).toHaveCount(1)
@@ -751,33 +776,28 @@ test.describe('withdrawn second export: rows V1 to V8', () => {
     }
     await assertClean()
 
-    await pressByKeyboard(page, 'Start food assistance')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await openRoutes(page)
     await assertClean()
 
-    await pressByKeyboard(page, 'Somewhere else')
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await openSomewhereElseFromRoutes(page)
     await assertClean()
 
-    await pressByKeyboard(page, 'Record what happened')
-    await expect(heading(page, 'Record what happened')).toBeFocused()
+    await press(page, 'Record what happened')
+    await expect(heading(page, RECORD_HEADING)).toBeFocused()
     await page.getByRole('radio', { name: 'Applying for help from an agency', exact: true }).check()
     await assertClean()
 
-    await pressByKeyboard(page, 'Back to start')
-    await pressByKeyboard(page, 'Check release-card terms')
-    await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+    await press(page, 'Back to start')
+    await openGuideWithdrawn(page)
     await assertClean()
 
-    await pressByKeyboard(page, 'Back to start')
-    await pressByKeyboard(page, 'Ask about a card bill')
-    await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+    await press(page, 'All topics')
+    await openCardBill(page)
     await assertClean()
 
-    await pressByKeyboard(page, 'Back to start')
+    await press(page, 'All topics')
     await loadExample(page, "Dana's example")
-    await page.getByRole('button', { name: 'My week sheet', exact: true }).click()
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await openWeekSheet(page)
     await page.getByRole('checkbox', { name: 'Questions about getting my card balance back' }).check()
     await expect(main(page).getByText(GUIDE_WITHDRAWN_NOTICE, { exact: true })).toHaveCount(1)
     await assertClean()

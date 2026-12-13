@@ -2,8 +2,7 @@
 // Types a person's money and costs through the entry screen, by role and name. Shared by the suites that need typed input.
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
-import type { EntryCounter } from './entry-count.ts'
-import { noteDownFold, openNoteDown } from './note-down.ts'
+import { dateControl, selectControl, type EntryCounter } from './entry-count.ts'
 import { chooseIncomeKind } from './typed-income.ts'
 
 export const DAY_1 = 'Day 1, Tue Dec 1'
@@ -11,6 +10,12 @@ export const press = (page: Page, label: string) => page.getByRole('button', { n
 export const costBox = (page: Page) => page.getByRole('group', { name: /^Cost(, \d+ of \d+)?$/ })
 export const amountIn = (page: Page, legend: string) =>
   page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
+
+/** Ensures an Enter checklist section (#chk-cash, #chk-card, #chk-bills, #chk-pay, etc.) is checked when present. */
+export async function ensureCheck(page: Page, id: string): Promise<void> {
+  const box = page.locator(`#${id}`)
+  if ((await box.count()) > 0 && !(await box.isChecked())) await box.check({ force: true })
+}
 
 export type CostSpec = {
   label: string
@@ -42,7 +47,9 @@ export const DANA_COSTS: CostSpec[] = [
 ]
 
 export async function typeBalances(page: Page, c: EntryCounter, cash: string, card: string | null): Promise<void> {
+  await ensureCheck(page, 'chk-cash')
   await c.fill(amountIn(page, 'Cash'), cash)
+  await ensureCheck(page, 'chk-card')
   if (card === null) await c.check(page.getByRole('checkbox', { name: 'No card', exact: true }))
   else {
     await c.fill(amountIn(page, 'Money on my release card'), card)
@@ -51,15 +58,30 @@ export async function typeBalances(page: Page, c: EntryCounter, cash: string, ca
 }
 
 export async function typePay(page: Page, c: EntryCounter, date = '2026-12-15'): Promise<void> {
-  // On Enter the pay is in the "Also add" fold (ticket 55); Continue my work has no fold.
-  if ((await noteDownFold(page).count()) > 0) await openNoteDown(page)
-  await press(page, 'Add pay I expect')
-  const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
-  await chooseIncomeKind(pay, 'Pay from a job', 'Just once', c)
-  await c.select(page.getByLabel('Day I expect it', { exact: true }), 'Another date')
-  await c.fill(page.getByLabel('Date I expect it', { exact: true }), date)
-  await c.check(pay.getByRole('group', { name: 'Amount', exact: true }).getByRole('checkbox', { name: "I don't know" }))
-  await c.select(page.getByLabel('Day I can use it', { exact: true }), "I don't know")
+  await ensureCheck(page, 'chk-pay')
+  const addPayBtn = page.getByRole('button', { name: 'Add pay I expect', exact: true })
+  if ((await addPayBtn.count()) > 0) {
+    await addPayBtn.click()
+    const pay = page.getByRole('group', { name: 'Pay I expect', exact: true })
+    await chooseIncomeKind(pay, 'Pay from a job', 'Just once', c)
+    await c.select(selectControl(page, 'Day I expect it'), 'Another date')
+    await c.fill(dateControl(page, 'Date I expect it'), date)
+    await c.check(
+      pay.getByRole('group', { name: 'Amount', exact: true }).getByRole('checkbox', { name: "I don't know" }),
+    )
+    await c.select(selectControl(page, 'Day I can use it'), "I don't know")
+    await c.check(
+      page
+        .getByRole('radiogroup', { name: 'Has the employer confirmed it?', exact: true })
+        .getByRole('radio', { name: 'No', exact: true }),
+    )
+    return
+  }
+  // Third-build Enter opens AddPayDialog when adding the first expected pay, then renders PaySection inline.
+  await page.getByRole('button', { name: '+ Add expected pay', exact: true }).click()
+  const dlg = page.getByRole('dialog', { name: 'Add expected pay', exact: true })
+  await c.fill(dateControl(dlg, 'Pay expected on'), date)
+  await dlg.getByRole('button', { name: 'Add expected pay', exact: true }).click()
   await c.check(
     page
       .getByRole('radiogroup', { name: 'Has the employer confirmed it?', exact: true })
@@ -69,6 +91,7 @@ export async function typePay(page: Page, c: EntryCounter, date = '2026-12-15'):
 
 /** Adds one cost through the screen. The row it opens is the one filled, and it stays open. */
 export async function addCost(page: Page, c: EntryCounter, spec: CostSpec): Promise<void> {
+  await ensureCheck(page, 'chk-bills')
   await press(page, 'Add a cost')
   const box = costBox(page)
   await expect(box.getByLabel('What it is', { exact: true })).toBeFocused()
@@ -79,15 +102,15 @@ export async function addCost(page: Page, c: EntryCounter, spec: CostSpec): Prom
   if (spec.when !== undefined) {
     await c.check(box.getByRole('radiogroup', { name: 'When', exact: true }).getByRole('radio', { name: spec.when }))
   }
-  if (spec.day !== undefined) await c.select(box.getByLabel('Day', { exact: true }), spec.day)
+  if (spec.day !== undefined) await c.select(selectControl(box, 'Day'), spec.day)
   if (spec.after !== undefined) {
-    await c.select(box.getByLabel('Day', { exact: true }), 'A date after the plan ends')
-    await c.fill(box.getByLabel('Date', { exact: true }), spec.after)
+    await c.select(selectControl(box, 'Day'), 'A date after the plan ends')
+    await c.fill(dateControl(box, 'Date'), spec.after)
   }
-  if (spec.first !== undefined) await c.select(box.getByLabel('First day', { exact: true }), spec.first)
-  if (spec.last !== undefined) await c.select(box.getByLabel('Last day', { exact: true }), spec.last)
-  if (spec.due !== undefined) await c.fill(box.getByLabel('First due date', { exact: true }), spec.due)
-  if (spec.dueLast !== undefined) await c.fill(box.getByLabel('Last due date', { exact: true }), spec.dueLast)
+  if (spec.first !== undefined) await c.select(selectControl(box, 'First day'), spec.first)
+  if (spec.last !== undefined) await c.select(selectControl(box, 'Last day'), spec.last)
+  if (spec.due !== undefined) await c.fill(dateControl(box, 'First due date'), spec.due)
+  if (spec.dueLast !== undefined) await c.fill(dateControl(box, 'Last due date'), spec.dueLast)
   if (spec.dueDay !== undefined)
     await c.fill(box.getByLabel('Day of the month on my sheet', { exact: true }), spec.dueDay)
   await c.check(

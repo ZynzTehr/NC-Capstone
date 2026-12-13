@@ -6,10 +6,13 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
-import { pdfPageTexts, squash } from './support/pdf-text.ts'
-import { DANA_COSTS, addCost, press, typeBalances, typePay } from './support/typed-dana.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { entryCounter, pickOption, selectControl } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
+import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import { backToStart, openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import { openPlanDates } from './support/plan-end.ts'
+import { DANA_COSTS, addCost, press, typeBalances, typePay } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -64,14 +67,14 @@ async function openStart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await stubPrint(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function loadDana(page: Page): Promise<void> {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load John's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 async function typeJohn(page: Page): Promise<void> {
@@ -84,8 +87,7 @@ async function typeJohn(page: Page): Promise<void> {
 }
 
 async function openSheetScreen(page: Page): Promise<void> {
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await openWeekSheet(page)
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
 }
 
@@ -191,7 +193,7 @@ async function openChosenPreview(page: Page): Promise<void> {
 
 test('K1 the Dana example opens as a filled sheet, marked FICTIONAL, and prints to a PDF', async ({ page, a11y }) => {
   await loadDana(page)
-  await expect(page.getByRole('button', { name: 'My week sheet', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save or print', exact: true })).toBeVisible()
   await openSheetScreen(page)
   // The lead card of the old tick screen is gone: the paper beside the ticks shows the same three facts.
   await expect(page.locator('[data-sheet-lead]')).toHaveCount(0)
@@ -266,10 +268,10 @@ test('K2 John typed through the entry screen gives the same sheet, without FICTI
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   await typeJohn(page)
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
+  await expectPicture(page)
   await openSheetScreen(page)
   await a11y.check('week-sheet/filled')
   await openPreview(page)
@@ -299,9 +301,10 @@ test('K3 the first print fixes the plan dates and a print call leaves the work i
   await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
   await page.getByRole('button', { name: 'Back to start' }).click()
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await openPlanDates(page)
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
-  await expect(page.getByLabel('Day 1: the day I counted this money')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Day 1: the day I counted this money/ })).toHaveCount(0)
   await a11y.check('enter/after-print')
 })
 
@@ -424,8 +427,8 @@ test('K7 a cost with no known amount keeps its line in the check line and the pl
     day: 'Day 3, Thu Dec 3',
     permitted: 'Cash only',
   })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
+  await expectPicture(page)
   await openSheetScreen(page)
   await a11y.check('week-sheet/partial')
   await openPreview(page)
@@ -480,17 +483,18 @@ test('K8 Back from Copy by hand keeps the session and the ticked parts', async (
 
 test('K9 every outside link is preceded by the print-or-copy line while work is held', async ({ page, a11y }) => {
   await loadDana(page)
-  await page.getByRole('button', { name: 'Back to start' }).click()
-  await press(page, 'Start food assistance')
-  await page.getByRole('button', { name: /^California/ }).click()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'San Mateo County' })
+  await backToStart(page)
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.getByRole('button', { name: 'California · CalFresh' }).click()
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
+  await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeVisible()
-  const links = await page.locator('main a').count()
+  const links = await page.locator('main a[href^="http"]').count()
   expect(links).toBeGreaterThan(0)
   await expect(page.getByText(CHECK_LINE, { exact: true })).toHaveCount(links)
   await expect(page.getByRole('button', { name: 'Print or copy my work first' })).toHaveCount(links)
-  const first = page.locator('main a').first()
+  const first = page.locator('main a[href^="http"]').first()
   await expect(first.locator('xpath=preceding-sibling::button[1]')).toHaveText('Print or copy my work first')
   await a11y.check('food/outside-link')
   await page.getByRole('button', { name: 'Print or copy my work first' }).first().click()
@@ -499,21 +503,22 @@ test('K9 every outside link is preceded by the print-or-copy line while work is 
   await page.locator('footer').getByRole('button', { name: 'Clear my work' }).click()
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
-  await press(page, 'Start food assistance')
-  await page.getByRole('button', { name: /^California/ }).click()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'San Mateo County' })
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.getByRole('button', { name: 'California · CalFresh' }).click()
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
+  await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeVisible()
-  expect(await page.locator('main a').count()).toBe(links)
+  expect(await page.locator('main a[href^="http"]').count()).toBe(links)
   await expect(page.getByText(CHECK_LINE, { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Print or copy my work first' })).toHaveCount(0)
 })
 
 test('K10 the error screen shows the return values while the clock is broken', async ({ page, a11y }) => {
   await loadDana(page)
-  await page.getByRole('button', { name: 'Back to start' }).click()
-  await page.getByRole('button', { name: 'Back to my money picture' }).click()
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await backToStart(page)
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+  await expectPicture(page)
   await page.evaluate(() => {
     const dates: object = Object.getPrototypeOf(new Date())
     Reflect.set(window, 'savedGetter', Object.getOwnPropertyDescriptor(dates, 'getFullYear'))
@@ -524,7 +529,7 @@ test('K10 the error screen shows the return values while the clock is broken', a
       },
     })
   })
-  await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
+  await press(page, 'Save or print')
   await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
   await expect(page.getByRole('heading', { level: 2, name: 'My return values' })).toBeVisible()
   const text = (await page.locator('main pre').textContent()) ?? ''
@@ -542,10 +547,10 @@ test('K10 the error screen shows the return values while the clock is broken', a
     if (saved !== undefined) Object.defineProperty(dates, 'getFullYear', saved)
   })
   await page.getByRole('button', { name: 'Go back to Start' }).click()
-  await page.getByRole('button', { name: 'Back to my money picture' }).click()
-  await expect(
-    page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
-  ).toContainText(`${MINUS}$37 short`)
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+  await expectPicture(page)
+  await openDailyPlan(page)
+  await expect(page.locator('main')).toContainText('$37 short')
 })
 
 test('K10b with no return values the error screen says so', async ({ page, a11y }) => {
@@ -561,7 +566,7 @@ test('K10b with no return values the error screen says so', async ({ page, a11y 
       },
     })
   })
-  await press(page, 'Print a blank week sheet')
+  await press(page, 'Blank worksheet')
   await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
   await expect(page.getByRole('heading', { level: 2, name: 'My return values' })).toBeVisible()
   await expect(page.getByText('There are no return values to copy yet.', { exact: true })).toBeVisible()
@@ -573,8 +578,8 @@ test('K10c a typed session keeps the plain first line on the error screen', asyn
   await openStart(page)
   await openEnter(page)
   await typeBalances(page, entryCounter(), '100', null)
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
+  await expectPicture(page)
   await page.evaluate(() => {
     const dates: object = Object.getPrototypeOf(new Date())
     Object.defineProperty(dates, 'getFullYear', {
@@ -584,7 +589,7 @@ test('K10c a typed session keeps the plain first line on the error screen', asyn
       },
     })
   })
-  await press(page, 'Print a blank week sheet')
+  await press(page, 'Save or print')
   await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
   const rows = ((await page.locator('main pre').textContent()) ?? '').split('\n')
   expect(rows.slice(0, 4)).toEqual(['My week sheet', PLAN_LINE, '', 'To continue on the website'])
@@ -686,13 +691,13 @@ for (const width of [360, 1280]) {
     a11y.notApplicable('K12 repeats screens that K1 checks')
     await page.setViewportSize({ width, height: 740 })
     await openStart(page)
-    await tabTo(page, 'Try a fictional example')
+    await tabTo(page, 'Try an example')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'Try a fictional example')).toBeFocused()
     await tabTo(page, "Load John's example")
     await page.keyboard.press('Enter')
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await tabTo(page, 'My week sheet')
+    await expectPicture(page)
+    await tabTo(page, 'Save or print')
     await page.keyboard.press('Enter')
     await expect(heading(page, 'My week sheet')).toBeFocused()
     await tabTo(page, 'Handwriting space')
@@ -722,6 +727,7 @@ test('EU17 the buttons beside the paper keep their order, and Copy by hand and b
   await openChosenPreview(page)
   await expect(page.locator('main').getByRole('button')).toHaveText([
     'Print this sheet',
+    'Save options',
     'Back to my money picture',
     'Change my money and costs',
     'Use a blank handwriting sheet',

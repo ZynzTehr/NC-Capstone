@@ -5,6 +5,7 @@
 // under the privacy guard, in Chromium and WebKit.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { dateControl, selectControl } from './support/entry-count.ts'
 import { chooseMotion, FAST_DEVICE, stubDevice } from './support/motion.ts'
 import { arrived, fillBill, fillCost, next, openGuided, openOption, option, panel } from './support/typed-guided.ts'
 
@@ -14,11 +15,11 @@ const INK = 'rgb(27, 36, 51)'
 
 /** The place and the look of the date field's parts: its label, its hint (when it has one), its box and the tick. */
 async function read(scope: Locator, name: string): Promise<Record<string, unknown>> {
-  const box = scope.getByLabel(name, { exact: true })
-  return box.evaluate((input) => {
-    const cell = input.parentElement
+  const box = dateControl(scope, name)
+  return box.evaluate((control) => {
+    const cell = control.parentElement?.parentElement ?? control.parentElement
     // Places are measured from the top left of the open option, so a scroll of the page is not a move.
-    const room = input.closest('fieldset, [role="group"]')?.getBoundingClientRect()
+    const room = control.closest('fieldset, [role="group"]')?.getBoundingClientRect()
     const rect = (element: Element | null): number[] | null => {
       if (element === null) return null
       const found = element.getBoundingClientRect()
@@ -26,24 +27,25 @@ async function read(scope: Locator, name: string): Promise<Record<string, unknow
         (value) => Math.round(value * 10) / 10,
       )
     }
-    const label = cell?.querySelector(`label[for="${input.id}"]`) ?? null
+    const label = document.getElementById(`${control.id}-label`)
     const hint = cell?.querySelector('p[id$="-hint"]') ?? null
     const tick = cell?.querySelector('input[type="checkbox"]') ?? null
-    const below = input.closest('fieldset, [role="group"]')?.querySelector('[id$=":permitted"]') ?? null
-    let behind: Element | null = input
+    const below = control.closest('fieldset, [role="group"]')?.querySelector('[id$=":permitted"]') ?? null
+    let behind: Element | null = control
     let ground = 'rgba(0, 0, 0, 0)'
     while (behind !== null) {
       ground = getComputedStyle(behind).backgroundColor
       if (ground !== 'rgba(0, 0, 0, 0)') break
       behind = behind.parentElement
     }
+    const valueText = document.getElementById(`${control.id}-value`)?.textContent?.trim() ?? ''
     return {
-      places: [rect(label), rect(hint), rect(input), rect(tick), rect(below)],
+      places: [rect(label), rect(hint), rect(control), rect(tick), rect(below)],
       labelColour: label === null ? null : getComputedStyle(label).color,
       hintColour: hint === null ? null : getComputedStyle(hint).color,
       hasHint: hint !== null,
-      disabled: input instanceof HTMLInputElement && input.disabled,
-      value: input instanceof HTMLInputElement ? input.value : '',
+      disabled: control instanceof HTMLButtonElement && control.disabled,
+      value: valueText === 'Choose a date' ? '' : valueText,
       ground,
     }
   })
@@ -83,8 +85,8 @@ for (const width of [390, 1280]) {
       await tick.check()
       const during = await read(food, 'First due date')
       // The label, the hint and the box are in place, in the muted colour, and the box is disabled and holds no date.
-      await expect(food.getByLabel('First due date', { exact: true })).toBeVisible()
-      await expect(food.getByLabel('First due date', { exact: true })).toBeDisabled()
+      await expect(dateControl(food, 'First due date')).toBeVisible()
+      await expect(dateControl(food, 'First due date')).toBeDisabled()
       await expect(food.getByText('Choose the next day it is due.', { exact: true })).toBeVisible()
       expect(during['hasHint']).toBe(true)
       expect([during['labelColour'], during['hintColour']]).toEqual([MUTED_INK, MUTED_INK])
@@ -97,7 +99,7 @@ for (const width of [390, 1280]) {
       const after = await read(food, 'First due date')
       expect(after['disabled']).toBe(false)
       expect(after['labelColour']).toBe(INK)
-      expect(after['value']).toBe('2026-12-15')
+      expect(after['value']).toBe('Dec 15, 2026')
       expect(after['places']).toEqual(before['places'])
     })
 
@@ -110,7 +112,7 @@ for (const width of [390, 1280]) {
       const before = await read(rent, 'Due date')
       await rent.getByRole('checkbox', { name: "I don't know the date" }).check()
       const during = await read(rent, 'Due date')
-      await expect(rent.getByLabel('Due date', { exact: true })).toBeDisabled()
+      await expect(dateControl(rent, 'Due date')).toBeDisabled()
       expect([during['labelColour'], during['hintColour']]).toEqual([MUTED_INK, MUTED_INK])
       expect(during['places']).toEqual(before['places'])
       a11y.notApplicable('DT1 runs axe on the muted state')
@@ -166,12 +168,12 @@ test.describe('the field How often brings in grows in', () => {
   }) => {
     a11y.notApplicable('DT3 reads the animations')
     const food = await toFood(page)
-    for (const [often, label] of [
-      ['Every day', 'First day'],
-      ['Every month', 'First due date'],
+    for (const [often, kind, label] of [
+      ['Every day', 'select', 'First day'],
+      ['Every month', 'date', 'First due date'],
     ] as const) {
       await food.getByRole('radiogroup', { name: 'How often', exact: true }).getByRole('radio', { name: often }).check()
-      await expect(food.getByLabel(label, { exact: true })).toBeVisible()
+      await expect(kind === 'select' ? selectControl(food, label) : dateControl(food, label)).toBeVisible()
       const found = await grown(page)
       expect(found, often).toHaveLength(1)
       expect(found?.[0]?.duration).toBe(220)
@@ -183,7 +185,7 @@ test.describe('the field How often brings in grows in', () => {
       .getByRole('radiogroup', { name: 'How often', exact: true })
       .getByRole('radio', { name: 'Once, on a date' })
       .check()
-    await expect(food.getByLabel('Date', { exact: true })).toBeVisible()
+    await expect(dateControl(food, 'Date')).toBeVisible()
     expect(await grown(page)).toEqual([])
     // Focus stays on the radio the person chose (Safari does not focus a radio that is clicked, so only Chromium is asked).
     if (page.context().browser()?.browserType().name() === 'chromium') {
@@ -203,7 +205,7 @@ test.describe('the field How often brings in grows in', () => {
     await expect(option(page, 'Food')).toHaveAttribute('aria-expanded', 'false')
     await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
     await option(page, 'Food').click()
-    await expect(food.getByLabel('First due date', { exact: true })).toBeVisible()
+    await expect(dateControl(food, 'First due date')).toBeVisible()
     // Only the panel's own growth: the field that was already chosen does not grow again inside it.
     expect(await grown(page)).toHaveLength(1)
   })
@@ -239,7 +241,7 @@ test.describe('the field How often brings in grows in', () => {
       .getByRole('radiogroup', { name: 'How often', exact: true })
       .getByRole('radio', { name: 'Every month' })
       .check()
-    await expect(food.getByLabel('First due date', { exact: true })).toBeVisible()
+    await expect(dateControl(food, 'First due date')).toBeVisible()
     expect(await grown(page)).toEqual([])
   })
 })
@@ -257,7 +259,7 @@ test.describe('the device asks for less motion', () => {
       .getByRole('radiogroup', { name: 'How often', exact: true })
       .getByRole('radio', { name: 'Every day' })
       .check()
-    await expect(food.getByLabel('First day', { exact: true })).toBeVisible()
+    await expect(selectControl(food, 'First day')).toBeVisible()
     expect(
       await page.evaluate(() => document.getAnimations().filter((animation) => animation.id === 'panel-grow')),
     ).toEqual([])

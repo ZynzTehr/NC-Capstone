@@ -5,6 +5,7 @@
 // guided start keeps its own error look (GL5). The clock is 2026-12-01 noon.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { dateControl, selectControl } from './support/entry-count.ts'
 import { back, next, openGuided, openOption, panel, stepHeading, toStep, typeAmount } from './support/typed-guided.ts'
 import { press } from './support/typed-dana.ts'
 
@@ -58,7 +59,7 @@ test('GM1 the card is 1120 pixels wide at 80, straight under its heading, with 1
   expect(second.width).toBeGreaterThan(900)
   // The end date is a standard 44 pixel box, 14 rem wide, like every other field (ticket 61, stage 3d, the owner's pick of
   // 2026-12-08: it was as wide as its content and 52 pixels tall; row AL6 of guided-align.spec.ts checks its edge).
-  const date = await boxOf(page.getByLabel('When does this plan end?'))
+  const date = await boxOf(dateControl(page, 'When does this plan end?'))
   expect(date.height).toBeGreaterThanOrEqual(44)
   expect(date.height).toBeLessThanOrEqual(45)
   expect(date.width).toBeCloseTo(224, 0)
@@ -140,7 +141,7 @@ test('GM4 the income option lays its three fields in columns of 14 rem, 14 rem a
   await openGuided(page)
   await toStep(page, 5, 'Income')
   await openOption(page, 'Pay from a job')
-  const row = panel(page, 'Pay from a job').locator('xpath=.//div[contains(@class, "income")]')
+  const row = selectControl(panel(page, 'Pay from a job'), 'Day I expect it').locator('xpath=ancestor::div[3]')
   // Ticket 54 stage 2: How often takes a row of its own and How it will be paid sits under the three fields. Ticket 61, stage 3d
   // (the owner's pick of 2026-12-08): every box is one width, 14 rem, so the first two tracks are 224 pixels, the third takes the
   // rest, and Remove is no longer a fourth track: it has a line of its own under the fields (rows AL4 of guided-align.spec.ts).

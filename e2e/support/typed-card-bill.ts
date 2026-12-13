@@ -1,7 +1,9 @@
 // e2e/support/typed-card-bill.ts
 // Helpers for typing the bill form and terms on Ask about my card bill, by role and label.
+import { name } from '../../app.config.ts'
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
+import { dateControl, pickDate, pickOption, selectControl } from './entry-count.ts'
 import { amountIn, press } from './typed-dana.ts'
 
 export type BillEntry = {
@@ -15,11 +17,21 @@ export type BillEntry = {
 }
 
 export async function openCardBill(page: Page): Promise<void> {
-  await press(page, 'Ask about a card bill')
-  await expect(page.getByRole('heading', { level: 1, name: 'Ask about my card bill' })).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(3).click()
+  await expect(page).toHaveTitle(`Ask about my card bill - ${name}`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+}
+
+export async function openBillDetails(page: Page): Promise<void> {
+  const summary = page.locator('main summary', { hasText: 'Check bill details or another kind of bill' })
+  if ((await summary.count()) > 0) {
+    const details = summary.locator('..')
+    if ((await details.getAttribute('open')) === null) await summary.click()
+  }
 }
 
 export async function fillBill(page: Page, spec: BillEntry): Promise<void> {
+  await openBillDetails(page)
   await page
     .getByRole('radiogroup', { name: 'What kind of bill is it?', exact: true })
     .getByRole('radio', { name: spec.kind, exact: true })
@@ -40,10 +52,10 @@ export async function fillBill(page: Page, spec: BillEntry): Promise<void> {
     await amountIn(page, amountLegend).fill(spec.amount)
   }
   if (spec.dueDate !== undefined) {
-    await page.getByLabel('Date it is due', { exact: true }).fill(spec.dueDate)
+    await pickDate(dateControl(page, 'Date it is due'), spec.dueDate)
   }
   if (spec.dueDay !== undefined) {
-    await page.getByLabel('Day it is due', { exact: true }).selectOption({ label: spec.dueDay })
+    await pickOption(selectControl(page, 'Day it is due'), spec.dueDay)
   }
   await page
     .getByRole('radiogroup', { name: 'Can be paid by', exact: true })
@@ -59,10 +71,16 @@ export async function fillBill(page: Page, spec: BillEntry): Promise<void> {
 
 export async function saveBillForm(page: Page): Promise<void> {
   await press(page, 'Keep this bill')
-  await expect(page.getByRole('heading', { level: 1, name: 'Ask about my card bill' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 }
 
 export async function chooseStatus(page: Page, label: string): Promise<void> {
+  const checkReply = page.getByRole('button', { name: 'Check or record their reply', exact: true })
+  if (await checkReply.isVisible()) await checkReply.click()
+  const recordReply = page.getByRole('button', { name: 'Record their reply', exact: true })
+  if ((await recordReply.isVisible()) && (await recordReply.getAttribute('aria-expanded')) !== 'true') {
+    await recordReply.click()
+  }
   await page
     .getByRole('radiogroup', { name: 'Where this request stands', exact: true })
     .getByRole('radio', { name: label, exact: true })

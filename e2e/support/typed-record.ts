@@ -2,6 +2,7 @@
 // Types one record through the Record what happened screen, by role and name.
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
+import { dateControl, pickDate, pickOption, selectControl } from './entry-count.ts'
 
 /** How a reported fact's day is answered. A plan day is the option text, such as `Day 2, Wed Dec 2`. */
 export type DayAnswer = 'unknown' | { day: string } | { typed: string }
@@ -55,20 +56,20 @@ export const choose = (page: Page, legend: string, label: string) =>
 async function answerFact(page: Page, key: keyof typeof DAY_LABELS, kind: Kind, answer: DayAnswer): Promise<void> {
   await choose(page, LEGENDS[key][kind], 'Yes')
   const [dayLabel, dateLabel] = DAY_LABELS[key]
-  const dayList = page.getByLabel(dayLabel, { exact: true })
+  const dayList = selectControl(page, dayLabel)
   const planned = (await dayList.count()) > 0
   if (answer === 'unknown') {
-    if (planned) await dayList.selectOption({ label: 'Date not known' })
+    if (planned) await pickOption(dayList, 'Date not known')
     else await choose(page, dayLabel, 'Date not known')
     return
   }
   if ('day' in answer) {
-    await dayList.selectOption({ label: answer.day })
+    await pickOption(dayList, answer.day)
     return
   }
-  if (planned) await dayList.selectOption({ label: 'A date outside the plan' })
+  if (planned) await pickOption(dayList, 'A date outside the plan')
   else await choose(page, dayLabel, 'I know the date')
-  await page.getByLabel(dateLabel, { exact: true }).fill(answer.typed)
+  await pickDate(dateControl(page, dateLabel), answer.typed)
 }
 
 /** Fills the form from the first field to the note. It does not press Write this record down. */

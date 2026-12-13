@@ -5,7 +5,7 @@ import { creditReader } from '../src/packages/content/index.ts'
 import { firstStaleDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { heading, openAt, z0, z1 } from './support/a11y-states.ts'
+import { ENTER_HEADING, START_HEADING, heading, openAt, z0, z1 } from './support/a11y-states.ts'
 import { openEnter } from './support/open-enter.ts'
 import { fillBill, saveBillForm } from './support/typed-card-bill.ts'
 import { press } from './support/typed-dana.ts'
@@ -15,24 +15,26 @@ import { askWren, card, closeButton, log, openWren, panel, showMe, target, wrenH
 test.use({ viewport: { width: 1280, height: 900 } })
 
 const DAY_1 = '2026-12-01'
+const CREDIT_HEADING = 'Credit & identity.'
+const CARD_BILL_HEADING = 'A lower payment.'
 const marks = (page: Page) => page.locator('[data-help-mark]')
 
 async function openEnterWithCost(page: Page): Promise<void> {
   await openAt(page, DAY_1)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await page.locator('#chk-card').check({ force: true })
+  await page.locator('#chk-bills').check({ force: true })
+  await page.locator('main summary', { hasText: /^Plan dates/ }).click()
   await press(page, 'Add a cost')
 }
 
 async function openGlossary(page: Page, day = '2026-12-06'): Promise<void> {
   await openAt(page, day)
-  await press(page, 'Check my credit and identity')
-  await press(page, 'I want to see my credit report')
-  await page
-    .getByRole('complementary', { name: 'Your route' })
-    .getByRole('button', { name: 'The words a report uses' })
-    .click()
-  await expect(page.getByRole('heading', { level: 2, name: 'The words a report uses' })).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+  await expect(heading(page, CREDIT_HEADING)).toBeFocused()
+  await press(page, 'Credit report words')
+  await expect(page.getByRole('heading', { level: 2, name: 'The words a report uses' })).toBeVisible()
 }
 
 test.describe('stage D "?" word marks and Words on this screen', () => {
@@ -45,20 +47,15 @@ test.describe('stage D "?" word marks and Words on this screen', () => {
     const enterMarks = marks(page)
     await expect(enterMarks).toHaveCount(4)
     expect(await enterMarks.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))).toEqual([
-      'What does Day 1 mean?',
-      'What does plan end mean?',
       'What does card access mean?',
       'What does can be paid by mean?',
+      'What does Day 1 mean?',
+      'What does plan end mean?',
     ])
 
     await z1(page)
-    const pictureMarks = marks(page)
-    await expect(pictureMarks).toHaveCount(3)
-    expect(await pictureMarks.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))).toEqual([
-      'What does not an all-clear mean?',
-      'What does short mean?',
-      'What does usable mean?',
-    ])
+    // Third-build Spending Plan uses the (i) info button and Wren dock rather than inline "?" marks.
+    await expect(marks(page)).toHaveCount(0)
 
     await openGuided(page)
     const guidedMarks = marks(page)
@@ -72,9 +69,8 @@ test.describe('stage D "?" word marks and Words on this screen', () => {
   }) => {
     await openEnterWithCost(page)
 
-    // HM4: clicking the Day 1 label focuses the date input and does NOT open Wren.
-    await page.locator('label[for="start"]').click()
-    await expect(page.locator('#start')).toBeFocused()
+    // HM4: clicking the Day 1 label does NOT open Wren (CustomCalendarPicker uses button #start).
+    await page.getByText('Day 1: the day I counted this money', { exact: true }).click()
     await expect(panel(page)).toHaveCount(0)
 
     // HM2: pressing the Day 1 "?" opens Wren on W13 under the Word tag with Show me and heading focus.
@@ -97,7 +93,8 @@ test.describe('stage D "?" word marks and Words on this screen', () => {
     await openWren(page)
     await expect(panel(page)).toHaveCount(1)
     const planEndMark = page.getByRole('button', { name: 'What does plan end mean?', exact: true })
-    await planEndMark.click()
+    await planEndMark.focus()
+    await page.keyboard.press('Enter')
     await expect(panel(page)).toHaveCount(1)
     await expect(log(page).locator('[data-turn]')).toHaveCount(2)
     await expect(log(page)).toContainText('When does my plan end?')
@@ -116,7 +113,6 @@ test.describe('stage D "?" word marks and Words on this screen', () => {
 
     for (const [label, reach, count] of [
       ['enter', openEnterWithCost, 4],
-      ['picture', z1, 3],
       ['guided', openGuided, 1],
       ['credit-route', openGlossary, 6],
     ] as const) {
@@ -143,9 +139,12 @@ test.describe('stage D "?" word marks and Words on this screen', () => {
     a11y.notApplicable('HM7 checks repeated-word placement and group names')
     await openAt(page, DAY_1)
     await openEnter(page)
+    await page.locator('#chk-card').check({ force: true })
+    await page.locator('#chk-bills').check({ force: true })
+    await page.locator('main summary', { hasText: /^Plan dates/ }).click()
     await press(page, 'Add a cost')
     await press(page, 'Add a cost')
-    await press(page, 'Review my money picture')
+    await press(page, 'See my spending plan')
 
     const groups = page.getByRole('radiogroup', { name: 'Can be paid by', exact: true })
     await expect(groups).toHaveCount(2)
@@ -228,8 +227,8 @@ test.describe('stage F credit integration and card-bill clear-button arrives', (
     a11y.notApplicable('CR2 tests stale fallback behaviour of credit words')
     const staleDay = firstStaleDay('credit-reader')
     await openAt(page, staleDay)
-    await press(page, 'Check my credit and identity')
-    await expect(heading(page, 'Credit and identity')).toBeFocused()
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+    await expect(heading(page, CREDIT_HEADING)).toBeFocused()
     await expect(marks(page)).toHaveCount(0)
 
     await openWren(page)
@@ -242,7 +241,7 @@ test.describe('stage F credit integration and card-bill clear-button arrives', (
     }
     await page.keyboard.press('Escape')
 
-    await press(page, 'I want to see my credit report')
+    await page.getByRole('button', { name: 'Get my free credit reports' }).click()
     await expect(heading(page, 'See my credit report')).toBeFocused()
     await expect(marks(page)).toHaveCount(0)
     await openWren(page)
@@ -263,7 +262,7 @@ test.describe('stage F credit integration and card-bill clear-button arrives', (
     const hop = panel(page).getByRole('button', { name: 'Take me to Credit and identity and show me', exact: true })
     await expect(hop).toHaveCount(1)
     await hop.click()
-    await expect(heading(page, 'Credit and identity')).toBeVisible()
+    await expect(heading(page, CREDIT_HEADING)).toBeVisible()
     await expect(card(page)).toBeVisible()
     await expect(target(page, 'credit-questions')).toBeInViewport()
     await page.keyboard.press('Escape')
@@ -280,8 +279,8 @@ test.describe('stage F credit integration and card-bill clear-button arrives', (
   }) => {
     a11y.notApplicable('checks Clear my work hop arrival rule for cardBill draft')
     await z0(page)
-    await press(page, 'Ask about a card bill')
-    await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(3).click()
+    await expect(heading(page, CARD_BILL_HEADING)).toBeFocused()
     await fillBill(page, {
       kind: 'Credit card minimum',
       issuer: "The card's issuer",
@@ -290,8 +289,8 @@ test.describe('stage F credit integration and card-bill clear-button arrives', (
       permitted: 'Cash only',
     })
     await saveBillForm(page)
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await page.locator('[data-guide-header] header button').click()
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await openWren(page)
     await askWren(page, 'clear my work')
     await expect(

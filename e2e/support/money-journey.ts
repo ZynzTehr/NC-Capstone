@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { name } from '../../app.config.ts'
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
+import { expectPicture } from './a11y-states.ts'
 import type { EntryCounter } from './entry-count.ts'
 import { openEnter } from './open-enter.ts'
 import { pdfPageTexts, squash } from './pdf-text.ts'
@@ -30,7 +31,7 @@ export async function openStart(page: Page): Promise<void> {
   await page.addInitScript(PRINT_STUB)
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'What do you need?' })).toBeVisible()
 }
 
 export const printCalls = (page: Page): Promise<number> =>
@@ -76,10 +77,10 @@ const cardMinimum = () =>
     issuer: "The card's issuer",
   }) as const
 
-/** Opens Enter from Start, types the person and presses Review my money picture. */
+/** Opens Enter from Start, types the person and leaves the screen ready to submit. */
 export async function reviewTyped(page: Page, type: (page: Page, c: EntryCounter) => Promise<void>, c: EntryCounter) {
   await openEnter(page)
-  await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'My spending plan.' })).toBeFocused()
   await type(page, c)
 }
 
@@ -141,7 +142,7 @@ export async function printMediaProblems(page: Page): Promise<string[]> {
     for (const element of [sheet, ...sheet.querySelectorAll('*')]) {
       const tag = element.tagName.toLowerCase()
       const style = getComputedStyle(element)
-      const inSquare = element.closest('[class*="codeSquare"]') !== null
+      const inSquare = element.closest('[data-qr-square], [class*="codeSquare"]') !== null
       if (style.opacity !== '1') found.push(`${tag} opacity ${style.opacity}`)
       if (element.closest('svg') !== null && tag !== 'svg') {
         if (!inSquare || tag === 'title') continue
@@ -201,7 +202,7 @@ export async function addTwoRecords(page: Page): Promise<void> {
   await expect(page.getByText('Record 1: California, Online', { exact: true })).toBeVisible()
   await expect(page.getByText('Record 2: Card balance return', { exact: true })).toBeVisible()
   await press(page, 'Back to my money picture')
-  await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+  await expectPicture(page)
 }
 
 /** Ticks or unticks one box of the group `What prints on my sheet`. */

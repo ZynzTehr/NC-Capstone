@@ -43,8 +43,31 @@ async function read(page: Page): Promise<Read> {
     ) {
       label = (active.labels?.[0]?.textContent ?? '').trim()
     }
+    if (label === '') {
+      const by = active.getAttribute('aria-labelledby')
+      if (by !== null) {
+        const ids = active.getAttribute('aria-haspopup') === 'dialog' ? [by.split(/\s+/)[0] ?? ''] : by.split(/\s+/)
+        label = ids
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' ')
+          .trim()
+      }
+    }
     if (label === '') label = active.getAttribute('aria-label') ?? (active.textContent ?? '').trim()
+    const browser = window
+    const hasRing = (el: Element | null | undefined): boolean => {
+      if (!(el instanceof Element)) return false
+      const s = browser.getComputedStyle(el)
+      return s.outlineStyle === 'solid' && s.outlineWidth === '3px' && s.outlineColor === 'rgb(29, 78, 216)'
+    }
     const style = getComputedStyle(active)
+    const ring =
+      hasRing(active) ||
+      (active instanceof HTMLInputElement &&
+        style.opacity === '0' &&
+        (hasRing(active.parentElement) ||
+          [...(active.parentElement?.children ?? [])].some((child) => hasRing(child)))) ||
+      (active instanceof HTMLInputElement && hasRing(active.parentElement))
     const legend = active.closest('fieldset')?.querySelector(':scope > legend')
     // The last stop of the page, where a walk ends: Wren's dock when it is drawn (ticket 58; below 40em it is not drawn and Ask Wren
     // is in the top bar, ticket 61, stage 3a), else the foot's last link or button.
@@ -54,7 +77,7 @@ async function read(page: Page): Promise<Read> {
     return {
       last: footControls.length > 0 && footControls[footControls.length - 1] === active,
       name: label,
-      ring: style.outlineStyle === 'solid' && style.outlineWidth === '3px' && style.outlineColor === 'rgb(29, 78, 216)',
+      ring,
       group: legend === null || legend === undefined ? null : (legend.textContent ?? '').trim(),
       body: false,
       radio: active instanceof HTMLInputElement && active.type === 'radio',
@@ -74,7 +97,7 @@ export async function stopOf(page: Page): Promise<Stop> {
  *  `max` presses pass without a match. It never presses Shift+Tab. */
 export async function tabTo(
   page: Page,
-  target: string | null,
+  target: string | RegExp | null,
   options: { group?: string; max?: number } = {},
 ): Promise<Stop[]> {
   const stops: Stop[] = []
@@ -84,12 +107,15 @@ export async function tabTo(
     const stop = await read(page)
     stops.push({ name: stop.name, ring: stop.ring })
     expect(stop.ring, `the stop '${stop.name}' shows no focus ring`).toBe(true)
-    if (target !== null && stop.name !== target) continue
+    if (target !== null) {
+      const matched = typeof target === 'string' ? stop.name === target : target.test(stop.name)
+      if (!matched) continue
+    }
     if (options.group !== undefined && stop.group !== options.group) continue
     return stops
   }
   throw new Error(
-    `Tab never reached '${target ?? 'a control'}'${options.group === undefined ? '' : ` in '${options.group}'`}`,
+    `Tab never reached '${String(target ?? 'a control')}'${options.group === undefined ? '' : ` in '${options.group}'`}`,
   )
 }
 
@@ -114,15 +140,38 @@ export async function chooseRadio(page: Page, group: string, option: string): Pr
   await expect(page.locator(':focus')).toBeChecked()
 }
 
-/** Reaches the control by Tab and types into it. A day list is a native select, so typing the start of an option's text
- *  chooses it. A date box is typed as MM/DD/YYYY. */
+/** Reaches the control by Tab and types into it. Handles CustomSelect (ARIA combobox typeahead + Enter),
+ *  CustomCalendarPicker (Enter -> Type a date instead -> ISO date -> Use date), native select, and text inputs. */
 export async function typeAt(page: Page, label: string, text: string): Promise<void> {
   await tabTo(page, label)
+  const kind = await page.evaluate(() => {
+    const active = document.activeElement
+    if (active === null) return 'text'
+    if (active.getAttribute('role') === 'combobox') return 'combobox'
+    if (active.getAttribute('aria-haspopup') === 'dialog') return 'calendar'
+    if (active instanceof HTMLSelectElement) return 'select'
+    return 'text'
+  })
+  if (kind === 'combobox') {
+    await page.keyboard.type(text)
+    await page.keyboard.press('Enter')
+    return
+  }
+  if (kind === 'calendar') {
+    const iso = /^(\d{2})\/(\d{2})\/(\d{4})$/.test(text)
+      ? `${text.slice(6, 10)}-${text.slice(0, 2)}-${text.slice(3, 5)}`
+      : text
+    await page.keyboard.press('Enter')
+    await tabTo(page, 'Type a date instead')
+    await page.keyboard.press('Enter')
+    await tabTo(page, 'Date (YYYY-MM-DD)')
+    await page.keyboard.type(iso)
+    await tabTo(page, 'Use date')
+    await page.keyboard.press('Enter')
+    return
+  }
   await page.keyboard.type(text)
-  // WebKit's type-ahead in a list does not refine past a space, so `Day 5,` leaves the first `Day` option chosen, and
-  // its arrow keys open a menu that the test cannot reach. There, and only there, the option is chosen through the page
-  // API, which is not a key press. That gap is listed as unverified: a real keyboard in Safari is not run here. In
-  // every other browser the typing itself must have chosen the option.
+  if (kind !== 'select') return
   const chosen = await page.evaluate((wanted) => {
     const active = document.activeElement
     if (!(active instanceof HTMLSelectElement)) return { list: false, ok: true, index: -1 }
@@ -148,7 +197,7 @@ export async function enterTo(page: Page, heading: string, title: string): Promi
  *  walk passes the tabs before the screen. */
 export async function walkStops(page: Page, options: { from?: 'heading' | 'top' } = {}): Promise<Stop[]> {
   if (options.from === 'top') await page.mouse.click(1, 1)
-  else await page.locator('main h1').focus()
+  else await page.locator('main h1, h1[data-help="screen-heading"]').first().focus()
   await read(page)
   const stops: Stop[] = []
   for (let press = 0; press < 150; press += 1) {
@@ -169,7 +218,7 @@ export async function domStops(page: Page, options: { from?: 'heading' | 'top' }
     const selector = 'a[href], button, input, select, textarea, summary, [tabindex]'
     const names: string[] = []
     const groups = new Set<string>()
-    const heading = from === 'top' ? null : document.querySelector('main h1')
+    const heading = from === 'top' ? null : document.querySelector('main h1, h1[data-help="screen-heading"]')
     for (const element of document.querySelectorAll(selector)) {
       if (heading !== null && (heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) {
         continue
@@ -204,6 +253,16 @@ export async function domStops(page: Page, options: { from?: 'heading' | 'top' }
         element instanceof HTMLTextAreaElement
       ) {
         label = (element.labels?.[0]?.textContent ?? '').trim()
+      }
+      if (label === '') {
+        const by = element.getAttribute('aria-labelledby')
+        if (by !== null) {
+          const ids = element.getAttribute('aria-haspopup') === 'dialog' ? [by.split(/\s+/)[0] ?? ''] : by.split(/\s+/)
+          label = ids
+            .map((id) => document.getElementById(id)?.textContent ?? '')
+            .join(' ')
+            .trim()
+        }
       }
       if (label === '') label = element.getAttribute('aria-label') ?? (element.textContent ?? '').trim()
       names.push(label)

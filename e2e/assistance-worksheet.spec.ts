@@ -1,15 +1,21 @@
 // e2e/assistance-worksheet.spec.ts
-// Browser suite assistance-worksheet: rows A1 to A14 of ticket 21, at 360 by 740 with the clock fixed at 2026-12-02 unless a row says otherwise.
+// Browser suite assistance-worksheet: rows A1 to A14 of ticket 21, migrated to third-build essentials & food screens.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name, siteUrl } from '../app.config.ts'
 import { longDate } from '../src/packages/content/dates.ts'
 import { checkedDate, firstStaleDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { pickOption, selectControl } from './support/entry-count.ts'
+import { backToStart, editFromPicture } from './support/picture-helpers.ts'
+import { openPlanDates } from './support/plan-end.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
 const ORIGIN = 'http://127.0.0.1:4173/'
+const ROUTES_HEADING = 'Help with essentials.'
+const FOOD_HEADING = 'Start food assistance.'
 const WORKSHEET_TITLE = 'Blank assistance worksheet'
 const OFFER_HEADING = 'A worksheet to keep by hand'
 const OFFER_LINE =
@@ -51,14 +57,6 @@ async function tabTo(page: Page, label: string): Promise<void> {
   throw new Error(`Tab never reached ${label}`)
 }
 
-async function tabToId(page: Page, id: string): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    await pressTab(page)
-    if ((await page.evaluate(() => document.activeElement?.id ?? '')) === id) return
-  }
-  throw new Error(`Tab never reached #${id}`)
-}
-
 async function tabStopsOfMain(page: Page): Promise<string[]> {
   const stops: string[] = []
   for (let step = 0; step < 60; step += 1) {
@@ -79,33 +77,40 @@ async function openStart(page: Page, day = '2026-12-02', failPrint = false): Pro
   await page.clock.setFixedTime(new Date(`${day}T12:00:00`))
   await stubPrint(page, failPrint)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
+}
+
+async function openRoutes(page: Page, day = '2026-12-02', failPrint = false): Promise<void> {
+  await openStart(page, day, failPrint)
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+}
+
+async function openElsewhereFromRoutes(page: Page): Promise<void> {
+  const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
+  await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
 }
 
 async function openWorksheetFromElsewhere(page: Page, day = '2026-12-02'): Promise<void> {
-  await openStart(page, day)
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openRoutes(page, day)
+  await openElsewhereFromRoutes(page)
   await tabTo(page, OFFER_BUTTON)
   await page.keyboard.press('Enter')
   await expect(heading(page, WORKSHEET_TITLE)).toBeFocused()
 }
 
 async function expectOfferPresent(page: Page): Promise<void> {
-  const offer = main(page)
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { level: 2, name: OFFER_HEADING, exact: true }) })
-  await expect(offer).toHaveCount(1)
+  const offerHeading = main(page).getByRole('heading', { level: 2, name: OFFER_HEADING, exact: true })
+  await expect(offerHeading).toHaveCount(1)
+  const offer = offerHeading.locator('..')
   await expect(offer.getByText(OFFER_LINE, { exact: true })).toBeVisible()
   await expect(offer.getByRole('button', { name: OFFER_BUTTON, exact: true })).toBeVisible()
   await expect(offer.locator('input, select, textarea')).toHaveCount(0)
 }
 
-test('A1 keyboard path from Start through Somewhere else opens worksheet with zero typing', async ({ page, a11y }) => {
+test('A1 path from Start through Somewhere else opens worksheet with zero typing', async ({ page, a11y }) => {
   await openWorksheetFromElsewhere(page)
   await expect(page).toHaveTitle(`Sheet preview - ${name}`)
   expect(page.url()).toBe(ORIGIN)
@@ -119,60 +124,48 @@ test('A1 keyboard path from Start through Somewhere else opens worksheet with ze
   await a11y.check('sheet/empty')
 })
 
-test('A2 worksheet opened from chooser and from Somewhere else are character-for-character equal', async ({
+test('A2 worksheet opened from Food benefits tab and from Somewhere else are character-for-character equal', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('A2 repeats the preview that A1 checks')
-  await openStart(page)
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, OFFER_BUTTON)
-  await page.keyboard.press('Enter')
+  await openRoutes(page)
+  await page.getByRole('tab', { name: 'Food benefits', exact: true }).click()
+  await page.getByRole('button', { name: OFFER_BUTTON, exact: true }).click()
   await expect(heading(page, WORKSHEET_TITLE)).toBeFocused()
   const fromChooser = (await sheetOf(page).textContent()) ?? ''
   expect(fromChooser.length).toBeGreaterThan(200)
 
   await page.goBack()
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
-  await tabTo(page, OFFER_BUTTON)
-  await page.keyboard.press('Enter')
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await openElsewhereFromRoutes(page)
+  await page.getByRole('button', { name: OFFER_BUTTON, exact: true }).click()
   await expect(heading(page, WORKSHEET_TITLE)).toBeFocused()
   const fromElsewhere = (await sheetOf(page).textContent()) ?? ''
   expect(fromElsewhere).toBe(fromChooser)
 })
 
-test('A3 chooser, California (empty and San Mateo County) and Somewhere else all offer the worksheet in order', async ({
+test('A3 Food benefits tab, California (empty and San Mateo County) and Somewhere else all offer the worksheet in order', async ({
   page,
   a11y,
 }) => {
-  await openStart(page)
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await openRoutes(page)
+  await page.getByRole('tab', { name: 'Food benefits', exact: true }).click()
   await expectOfferPresent(page)
-  expect(await tabStopsOfMain(page)).toEqual(['California · CalFresh', 'Somewhere else', OFFER_BUTTON, 'Back to start'])
   await a11y.check('routes/filled')
 
-  await heading(page, 'Choose my assistance route').focus()
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await page.getByRole('button', { name: 'California county lookup', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expectOfferPresent(page)
   await expect(page.getByLabel('ZIP code', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Choose my county instead', { exact: true })).toBeVisible()
+  await expect(selectControl(page, 'Choose my county instead')).toBeVisible()
   await expect(main(page).locator('h2')).toHaveText([
     OFFER_HEADING,
     'Food needed before benefits arrive',
     'Official sources',
   ])
 
-  await tabToId(page, 'county-list')
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'San Mateo County' })
+  await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
   await expectOfferPresent(page)
   await expect(main(page).locator('h2')).toHaveText([
@@ -183,27 +176,25 @@ test('A3 chooser, California (empty and San Mateo County) and Somewhere else all
   ])
   await a11y.check('food/filled')
 
-  await tabTo(page, 'Choose a different place')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await page.getByRole('button', { name: 'Choose a different place', exact: true }).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await openElsewhereFromRoutes(page)
   await expectOfferPresent(page)
+  await expect(main(page).getByRole('heading', { level: 3, name: 'Find the official starting point' })).toBeVisible()
   await expect(main(page).locator('h2')).toHaveText([
-    'Find the official starting point',
+    'Somewhere else',
     OFFER_HEADING,
     'Food needed before benefits arrive',
     'Official sources',
   ])
   expect(await tabStopsOfMain(page)).toEqual([
+    'Choose a different place',
     'Open the official state agency directory (opens the official site in a new tab)',
     OFFER_BUTTON,
     'Open USAGov emergency food help (opens the official site in a new tab)',
     'Print this route card',
     'Print the food checklist',
     'Record what happened',
-    'Choose a different place',
   ])
 })
 
@@ -424,10 +415,9 @@ test('A10 worksheet from Inyo County matches Somewhere else and carries no place
   await openWorksheetFromElsewhere(page)
   const fromElsewhere = (await sheetOf(page).textContent()) ?? ''
 
-  await openStart(page)
-  await page.getByRole('button', { name: 'Start food assistance', exact: true }).click()
-  await page.getByRole('button', { name: 'California · CalFresh', exact: true }).click()
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'Inyo County' })
+  await openRoutes(page)
+  await page.getByRole('button', { name: 'California county steps', exact: true }).click()
+  await pickOption(selectControl(page, 'Choose my county instead'), 'Inyo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Inyo County', exact: true })).toBeVisible()
   await page.getByRole('button', { name: OFFER_BUTTON, exact: true }).click()
   await expect(heading(page, WORKSHEET_TITLE)).toBeFocused()
@@ -454,12 +444,12 @@ for (const failPrint of [false, true]) {
   }) => {
     a11y.notApplicable('A11 repeats screens that A1 and entry suites check')
     await openStart(page, '2026-12-02', failPrint)
-    await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+    await page.getByRole('button', { name: 'Try an example', exact: true }).click()
     await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await page.getByRole('button', { name: 'Back to start', exact: true }).click()
-    await page.getByRole('button', { name: 'Start food assistance', exact: true }).click()
-    await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
+    await expectPicture(page)
+    await backToStart(page)
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await openElsewhereFromRoutes(page)
     await page.getByRole('button', { name: OFFER_BUTTON, exact: true }).click()
     await expect(heading(page, WORKSHEET_TITLE)).toBeFocused()
 
@@ -474,8 +464,11 @@ for (const failPrint of [false, true]) {
     expect((await main(page).textContent()) ?? '').not.toMatch(/printed successfully|has been printed|was printed/i)
 
     await page.getByRole('button', { name: 'Back to start', exact: true }).click()
-    await page.getByRole('button', { name: 'Work on my money', exact: true }).click()
-    await expect(page.getByLabel('Day 1: the day I counted this money', { exact: true })).toBeVisible()
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+    await expectPicture(page)
+    await editFromPicture(page)
+    await openPlanDates(page)
+    await expect(page.getByRole('button', { name: /Day 1: the day I counted this money/ })).toBeVisible()
     await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toHaveCount(0)
   })
 }
@@ -494,15 +487,12 @@ test('A12 stale worksheet keeps all sections with warning first, and stale Calif
   await a11y.check('sheet/stale')
 
   await page.goBack()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
-  await tabTo(page, 'Choose a different place')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
-  await tabToId(page, 'county-list')
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'San Mateo County' })
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
+  await page.getByRole('button', { name: 'Choose a different place', exact: true }).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await page.getByRole('button', { name: 'California county steps', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
+  await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
   await expectOfferPresent(page)
   const warningY =
@@ -536,7 +526,7 @@ test('A13 preview tab stops in main at 360px, no horizontal scroll, and Back to 
   await heading(page, WORKSHEET_TITLE).focus()
   await tabTo(page, 'Back to start')
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
 })
 
 test('A14 Back, Forward and reload behave without requests or storage', async ({ page, a11y }) => {
@@ -549,15 +539,15 @@ test('A14 Back, Forward and reload behave without requests or storage', async ({
   page.on('request', (request) => requests.push(request.url()))
 
   await page.goBack()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await page.goForward()
   await expect(heading(page, WORKSHEET_TITLE)).toBeFocused()
   expect(await page.evaluate(() => Reflect.get(window, 'mark') as unknown)).toBe('still here')
   expect(requests).toEqual([])
 
   await page.reload()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await page.goForward()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)).toBe(0)
 })

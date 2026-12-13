@@ -1,17 +1,13 @@
 // e2e/money-layout.spec.ts
-// Browser suite money-layout: rows PL1 to PL11 of ticket 55, stage C, the money picture in the redesign mockup's layout.
-// From 64em the picture is two columns: the lead and the calendar, then the Assets tray and How long it lasts beside
-// them, then every other section under the calendar. Below 64em the same three parts stack in the same page order. The
-// pencil ring marks the first short day on top of its hatch, double border and word short, round the figure from 64em
-// and round the date below it, clear of every letter and of the chosen day's underline. The days ink in, the ring
-// draws and a changed figure flashes, only for a person who has not asked for less motion. From 64em the side column
-// stays in view while the page scrolls, only while it is no taller than the window. The clock is fixed at
-// 2026-12-01 noon and window.print is stubbed.
+// Browser suite money-layout: verifies third-build Spending Plan hero, shortfall ticket, Coming up pad,
+// expandable Money by day spread, pay comparison, reduced-motion behavior, and responsive stacking.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickDate } from './support/entry-count.ts'
 import { pinMotion } from './support/motion.ts'
 import { openEnter } from './support/open-enter.ts'
+import { calendarDayButtons, listDayButtons, openDailyPlan, submitEnter } from './support/picture-helpers.ts'
 import { unsureTick } from './support/plan-end.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
 import {
@@ -28,14 +24,11 @@ import {
 
 type Locator = ReturnType<Page['locator']>
 
-const CAPTION = 'Money left at the end of each day'
-const PENCIL = 'rgb(179, 54, 27)'
-
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
-const calendar = (page: Page) => page.getByRole('table', { name: `${CAPTION}, December 2026`, exact: true })
-const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
-const lead = (page: Page) => page.locator('[data-lead]')
+const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+const ticket = (page: Page) => page.locator('main aside').first()
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
 async function openStart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
@@ -43,26 +36,25 @@ async function openStart(page: Page): Promise<void> {
     window.print = () => undefined
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
-async function loadDana(page: Page): Promise<void> {
+async function loadJohn(page: Page): Promise<void> {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load John's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 /** $1,000 cash, no card, and Food $10 each day from Day 1: never short in the 14 days. */
 async function typeNeverShort(page: Page): Promise<void> {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   const counter = entryCounter()
   await typeBalances(page, counter, '1000', null)
   await addCost(page, counter, { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
 }
 
 async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
@@ -71,7 +63,6 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
   return found
 }
 
-/** True when each locator's element comes after the one before it in the page. */
 async function inPageOrder(locators: Locator[]): Promise<boolean> {
   for (let index = 1; index < locators.length; index += 1) {
     const before = locators[index - 1]
@@ -86,62 +77,39 @@ async function inPageOrder(locators: Locator[]): Promise<boolean> {
   return true
 }
 
-/** The parts of the picture, as boxes. */
-const parts = (page: Page): Locator[] => [
-  lead(page),
-  region(page, CAPTION),
-  region(page, 'Assets'),
-  region(page, 'How long it lasts'),
-  region(page, 'Payment method unresolved'),
-  region(page, 'Food help you can ask for'),
-]
-
-/** The parts in the page order every width keeps. My week sheet sits straight under the calendar (ticket 61, stage 3b, U1 C). */
 const pageOrder = (page: Page): Locator[] => [
-  lead(page),
-  region(page, CAPTION),
-  page.getByRole('button', { name: 'My week sheet', exact: true }),
-  region(page, 'Assets'),
-  region(page, 'How long it lasts'),
-  region(page, 'Payment method unresolved'),
-  region(page, 'Food help you can ask for'),
+  page.getByRole('heading', { level: 1 }),
+  ticket(page),
+  section(page, 'Coming up'),
+  page.getByRole('button', { name: 'See daily plan & calendar', exact: true }),
 ]
 
-test('PL1 Dana at 1280 and 1024: the lead and the calendar on the left, the Assets tray then How long it lasts beside them, and the rest under the calendar', async ({
+test('PL1 John at 1280 and 1024: hero sits beside the shortfall ticket, Coming up below, zero overflow', async ({
   page,
   a11y,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await loadDana(page)
+  await loadJohn(page)
   expect(await inPageOrder(pageOrder(page))).toBe(true)
   for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: 800 })
-    const [top, card, tray, how, unresolved] = await Promise.all(parts(page).slice(0, 5).map(boxOf))
-    if (top === undefined || card === undefined || tray === undefined || how === undefined || unresolved === undefined)
-      throw new Error('a part is missing')
-    // The side column is 340 pixels, 40 pixels to the right of the main column, and starts level with the lead.
-    expect(tray.x, `${width}: the tray is right of the calendar`).toBeGreaterThanOrEqual(card.x + card.width + 32)
-    expect(Math.abs(tray.width - 340), `${width}: the side is 21.25rem`).toBeLessThanOrEqual(1)
-    expect(Math.abs(tray.y - top.y), `${width}: the side starts level with the lead`).toBeLessThanOrEqual(24)
-    expect(how.y, `${width}: How long it lasts is under the tray`).toBeGreaterThan(tray.y + tray.height - 1)
-    expect(Math.abs(how.x - tray.x)).toBeLessThanOrEqual(1)
-    // The rest is in the main column, under the calendar.
-    expect(Math.abs(unresolved.x - card.x), `${width}: the rest is in the main column`).toBeLessThanOrEqual(1)
-    expect(unresolved.y).toBeGreaterThan(card.y + card.height - 1)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
-      0,
-    )
+    const heroBox = await boxOf(page.getByRole('heading', { level: 1 }))
+    const ticketBox = await boxOf(ticket(page))
+    const comingBox = await boxOf(section(page, 'Coming up'))
+    expect(ticketBox.x, `${width}: shortfall ticket sits right of hero`).toBeGreaterThan(heroBox.x + heroBox.width)
+    expect(comingBox.y, `${width}: Coming up sits below the focus hero`).toBeGreaterThan(heroBox.y + heroBox.height)
+    expect(await sideways(page), `${width}: no sideways scroll`).toBe(0)
   }
   await a11y.check('picture/fictional')
 })
 
-test('PL2 below 64em the parts stack in page order, and the food help never comes above the lead', async ({
+test('PL2 below desktop width hero, ticket and Coming up stack in page order without overflow', async ({
   page,
   a11y,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await loadDana(page)
-  for (const width of [1023, 390, 360]) {
+  await loadJohn(page)
+  for (const width of [640, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 800 })
     const boxes = await Promise.all(pageOrder(page).map(boxOf))
     for (let index = 1; index < boxes.length; index += 1) {
@@ -149,149 +117,32 @@ test('PL2 below 64em the parts stack in page order, and the food help never come
         boxes[index - 1]?.y ?? 0,
       )
     }
-    expect((await boxOf(page.locator('main'))).width, `${width}: the single column`).toBeLessThanOrEqual(36 * 16)
+    expect(await sideways(page), `${width}: no sideways scroll`).toBe(0)
   }
   await a11y.check('picture/fictional')
 })
 
-test('PL3 Dana: the pencil ring is on the first short day only, hidden from assistive technology, with the hatch, the double border and the word short', async ({
+test('PL3 John: shortfall ticket shows Dec 11 breakdown math and deficit days stay clearly marked in calendar', async ({
   page,
   a11y,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await loadDana(page)
-  // One loop, round the figure and the word, as the mockup draws it, and it is shown at every width.
-  await expect(calendar(page).locator('svg')).toHaveCount(1)
-  await expect(calendar(page).locator('svg:visible')).toHaveCount(1)
-  const first = day(page, 'Day 11, Fri Dec 11')
-  await expect(first).toHaveAccessibleName(/first short day/)
-  await expect(first.locator('svg')).toHaveCount(1)
-  for (const svg of await first.locator('svg').all()) await expect(svg).toHaveAttribute('aria-hidden', 'true')
-  // The figure and the word short are two lines, and neither is hidden on a phone.
-  await expect(first.locator('[data-cell-middle]')).toContainText('−$7')
-  await expect(first.locator('[data-cell-middle]')).toContainText('short')
-  await expect(first.locator('path:visible')).toHaveCSS('stroke', PENCIL)
-  const cell = first.locator('xpath=ancestor::td[1]')
-  await expect(cell).toHaveCSS('border-top-style', 'double')
-  expect(await cell.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain(
-    'repeating-linear-gradient',
-  )
-  // The loop is round what it rings, spilling a little past it as the mockup draws it, and never sideways off the page.
-  const ring = await boxOf(first.locator('svg:visible'))
-  const around = await boxOf(first.locator('[data-cell-middle]'))
-  expect(around.x - ring.x).toBeGreaterThan(0)
-  expect(around.x - ring.x).toBeLessThanOrEqual(10)
-  expect(ring.y).toBeLessThan(around.y)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
-  // The other short days keep their marks and have no ring.
-  await expect(day(page, 'Day 12, Sat Dec 12').locator('svg')).toHaveCount(0)
-  // The key's line for the first short day carries the ring too, after the line for Short.
-  const key = page.getByRole('list', { name: 'Key to the calendar' })
-  await expect(key.getByRole('listitem').nth(1)).toHaveText('First short day')
+  await loadJohn(page)
+  await expect(ticket(page)).toContainText('Dec 11 · Without new pay')
+  await expect(ticket(page)).toContainText('$7 short')
+  await ticket(page).locator('summary', { hasText: 'How we got this amount' }).click()
+  await expect(ticket(page)).toContainText('Start of Dec 11')
+  await expect(ticket(page)).toContainText('$3')
+  await expect(ticket(page)).toContainText('Still needed')
+  await openDailyPlan(page, 'calendar')
+  const dec11 = calendarDayButtons(page).filter({ hasText: /^Fri Dec 11/ })
+  await expect(dec11).toContainText('−$7')
+  await expect(dec11).toHaveAccessibleName(/short/)
+  expect(await sideways(page)).toBe(0)
   await a11y.check('picture/filled')
 })
 
-/** The least distance, in pixels, from the centre line of the ring a day shows to any letter in that day. A letter is
- *  measured as its ink from top to bottom, and as its whole advance across. */
-async function ringClearance(button: Locator): Promise<{ least: number; letters: number; spread: number }> {
-  return button.evaluate((element) => {
-    const path = [...element.querySelectorAll('path')].find((found) => found.getClientRects().length > 0)
-    if (path === undefined) throw new Error('no ring shows')
-    const pen = document.createElement('canvas').getContext('2d')
-    if (pen === null) throw new Error('no canvas')
-    const boxes: { left: number; right: number; top: number; bottom: number }[] = []
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-    while (walker.nextNode()) {
-      const node = walker.currentNode
-      const parent = node.parentElement
-      // Words for a screen reader only sit in a box one pixel wide.
-      if (!(node instanceof Text) || parent === null || parent.getBoundingClientRect().width <= 1) continue
-      const style = getComputedStyle(parent)
-      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-      for (let index = 0; index < node.data.length; index += 1) {
-        const letter = node.data[index] ?? ''
-        if (letter.trim() === '') continue
-        const range = document.createRange()
-        range.setStart(node, index)
-        range.setEnd(node, index + 1)
-        const rect = range.getBoundingClientRect()
-        const metrics = pen.measureText(letter)
-        const baseline = rect.top + metrics.fontBoundingBoxAscent
-        boxes.push({
-          left: rect.left,
-          right: rect.right,
-          top: baseline - metrics.actualBoundingBoxAscent,
-          bottom: baseline + metrics.actualBoundingBoxDescent,
-        })
-      }
-    }
-    const letters = boxes.length
-    const toScreen = path.getScreenCTM()
-    if (toScreen === null) throw new Error('the ring is not drawn')
-    const length = path.getTotalLength()
-    let least = Number.POSITIVE_INFINITY
-    let [minX, maxX] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
-    for (let step = 0; step <= 600; step += 1) {
-      const point = path.getPointAtLength((length * step) / 600).matrixTransform(toScreen)
-      minX = Math.min(minX, point.x)
-      maxX = Math.max(maxX, point.x)
-      for (const box of boxes) {
-        const across = Math.max(box.left - point.x, 0, point.x - box.right)
-        const down = Math.max(box.top - point.y, 0, point.y - box.bottom)
-        least = Math.min(least, Math.hypot(across, down))
-      }
-    }
-    // How much of the ring's own box the points sampled reach across: near all of it, or the sampling missed the loop.
-    const spread = (maxX - minX) / (path.ownerSVGElement?.getBoundingClientRect().width ?? 1)
-    return { least, letters, spread }
-  })
-}
-
-test('PL3b Dana at 320, 360, 1024 and 1280: the ring is round the figure and the word and clears every letter of the first short day, chosen or not, and the chosen day has its own outline', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('PL3b reads the ring and the outline; PL3 checks the picture')
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await loadDana(page)
-  const first = day(page, 'Day 11, Fri Dec 11')
-  for (const width of [320, 360, 1024, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
-    await first.scrollIntoViewIfNeeded()
-    const ring = await boxOf(first.locator('svg:visible'))
-    const part = await boxOf(first.locator('[data-cell-middle]'))
-    expect(ring.y, `${width}: the ring starts above what it rings`).toBeLessThan(part.y)
-    expect(ring.y + ring.height, `${width}: the ring ends below it`).toBeGreaterThan(part.y + part.height)
-    const cell = first.locator('xpath=ancestor::td[1]')
-    // Not chosen: no outline.
-    await expect(cell).toHaveCSS('outline-style', 'none')
-    const plain = await ringClearance(first)
-    expect(plain.letters).toBeGreaterThanOrEqual(8)
-    expect(plain.spread).toBeGreaterThan(0.9)
-    expect(plain.least, `${width}: the ring clears the letters`).toBeGreaterThan(1.75)
-    // Chosen: the mockup's 3 pixel primary outline, 2 pixels off the card; the ring still clears every letter.
-    await first.click()
-    await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
-    await expect(cell).toHaveCSS('outline-style', 'solid')
-    await expect(cell).toHaveCSS('outline-width', '3px')
-    await expect(cell).toHaveCSS('outline-color', 'rgb(36, 59, 107)')
-    await expect(cell).toHaveCSS('outline-offset', '2px')
-    expect((await ringClearance(first)).least, `${width}: the ring clears the letters, chosen`).toBeGreaterThan(1.75)
-    await page.getByRole('button', { name: 'Back to how long it lasts', exact: true }).click()
-  }
-  // The other short days take the same outline when chosen.
-  for (const width of [360, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
-    const other = day(page, 'Day 12, Sat Dec 12')
-    await other.click()
-    await expect(region(page, 'Day 12, Sat Dec 12')).toBeVisible()
-    await expect(other.locator('xpath=ancestor::td[1]')).toHaveCSS('outline-width', '3px')
-    await page.getByRole('button', { name: 'Back to how long it lasts', exact: true }).click()
-  }
-})
-
-/** Not sure, $550 cash, Food $10 a day in cash, and pay of $600 expected on Jan 26 and usable Jan 27: January's first
- *  short day is Jan 25, its figure carries the dagger, and the pay day after it carries the Pay tag. */
+/** Not sure, $550 cash, Food $10 a day in cash, and pay of $600 expected Jan 26 / usable Jan 27. */
 async function typePayInJanuary(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await openGuided(page)
@@ -311,39 +162,35 @@ async function typePayInJanuary(page: Page): Promise<void> {
   await openOption(page, 'Pay from a job')
   const job = panel(page, 'Pay from a job')
   await fillIncome(job, { expected: 'Another date', amount: '600', usable: 'Another date', how: 'Cash' })
-  await job.getByLabel('Date I expect it', { exact: true }).fill('2027-01-26')
-  await job.getByLabel('Date I can use it', { exact: true }).fill('2027-01-27')
+  await pickDate(dateControl(job, 'Date I expect it'), '2027-01-26')
+  await pickDate(dateControl(job, 'Date I can use it'), '2027-01-27')
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
-test('PL3c a first short day with a dagger, beside the Pay day, at 360 and 1280: the ring clears every letter, chosen or not', async ({
+test('PL3c pay in January: shortfall shows Jan 25 without pay and With pay switches cleanly on Jan 27', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('PL3c reads the ring; PL3 checks the picture')
+  a11y.notApplicable('PL3c verifies long-range pay toggle; PL3 checks the picture')
   await page.setViewportSize({ width: 1280, height: 800 })
   await typePayInJanuary(page)
-  await page.locator('[data-month-bar]').getByRole('button', { name: 'Jan 2027', exact: true }).click()
-  const first = page.getByRole('button', { name: /first short day/ })
-  await expect(first).toHaveCount(1)
-  await expect(first).toContainText('−$10')
-  await expect(first).toContainText('†')
-  for (const width of [360, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
-    await first.scrollIntoViewIfNeeded()
-    expect((await ringClearance(first)).least, `${width}: the ring clears the letters`).toBeGreaterThan(1.75)
-    await first.click()
-    expect((await ringClearance(first)).least, `${width}: the ring clears the letters, chosen`).toBeGreaterThan(1.75)
-    await page.getByRole('button', { name: 'Back to how long it lasts', exact: true }).click()
-  }
+  await expect(ticket(page)).toContainText('Jan 25')
+  await expect(ticket(page)).toContainText('$10 short')
+  await openDailyPlan(page, 'list')
+  await page
+    .locator('#full-daily-plan')
+    .getByRole('button', { name: /With pay/ })
+    .click()
+  await listDayButtons(page).filter({ hasText: 'Wed Jan 27' }).click()
+  const receipt = page.locator('#full-daily-plan aside')
+  await expect(receipt).toContainText('Expected pay usable')
+  await expect(receipt).toContainText('+$600')
 })
 
-/** $100 cash, Food $10 a day in cash, and pay of $50 expected and usable on Day 12 and counted: Day 11 is the first short day
- *  (−$10) and Day 12, the pay day, is the green circle's day ($30). Ticket 64: the two marks can no longer share a day, since
- *  a day the pay lifts to $0 or above is not short. */
+/** $100 cash, Food $10/day, pay $50 expected & usable Day 12: Day 11 short (-$10), Day 12 recovers ($30) with pay. */
 async function typePayAfterFirstShortDay(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await openGuided(page)
@@ -369,310 +216,86 @@ async function typePayAfterFirstShortDay(page: Page): Promise<void> {
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
-test('PL3d a first short day followed by the green circle day, at 320, 360 and 1280: the pencil ring clears every letter of its day, chosen or not, and the circle sits on the next day', async ({
+test('PL3d first short day Day 11 followed by recovery on Day 12 when pay is toggled on', async ({ page, a11y }) => {
+  a11y.notApplicable('PL3d verifies dual forecast; PL3 checks the picture')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await typePayAfterFirstShortDay(page)
+  await expect(ticket(page)).toContainText('Dec 11 · Without new pay')
+  await expect(ticket(page)).toContainText('$10 short')
+  await openDailyPlan(page, 'calendar')
+  const withPayBtn = page.locator('#full-daily-plan').getByRole('button', { name: /With pay/ })
+  await withPayBtn.click()
+  const dec12 = calendarDayButtons(page).filter({ hasText: /^Sat Dec 12/ })
+  await expect(dec12).toContainText('$30')
+  await expect(dec12).toContainText('Pay')
+  await dec12.click()
+  await expect(page.locator('#full-daily-plan aside')).toContainText('+$50')
+  await expect(page.locator('#full-daily-plan aside')).toContainText('Up to $30 left')
+})
+
+test('PL4 never short: ticket shows positive end balance on Dec 14 and calendar holds 14 non-short days', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('PL3d reads the two rings; PL3 checks the picture')
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await typePayAfterFirstShortDay(page)
-  const first = page.getByRole('button', { name: /first short day/ })
-  await expect(first).toHaveCount(1)
-  await expect(first).toHaveAccessibleName(/^Day 11, Fri Dec 11, money left −\$10 short/)
-  await expect(first).not.toHaveAccessibleName(/back at \$0 or above/)
-  await expect(first).toContainText('−$10')
-  const circle = page.getByRole('button', { name: /back at \$0 or above if the pay I expect comes$/ })
-  await expect(circle).toHaveCount(1)
-  await expect(circle).toHaveAccessibleName(/^Day 12, Sat Dec 12, money left \$30.*, pay expected, counted \+\$50, /)
-  await expect(circle.locator('[data-cell-date]')).toHaveCSS('border-top-color', 'rgb(31, 107, 74)')
-  await expect(circle.locator('path:visible')).toHaveCount(0)
-  for (const width of [320, 360, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
-    await first.scrollIntoViewIfNeeded()
-    await expect(first.locator('path:visible')).toHaveCount(1)
-    for (const chosen of [false, true]) {
-      if (chosen) {
-        await first.click()
-        await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
-      }
-      const state = `${width}, ${chosen ? 'chosen' : 'not chosen'}`
-      const letters = await ringClearance(first)
-      expect(letters.letters).toBeGreaterThanOrEqual(8)
-      expect(letters.spread).toBeGreaterThan(0.9)
-      expect(letters.least, `${state}: the pencil clears the letters`).toBeGreaterThan(1.75)
-    }
-    await page.getByRole('button', { name: 'Back to how long it lasts', exact: true }).click()
-  }
-})
-
-test('PL4 never short: no day carries the ring', async ({ page, a11y }) => {
   await typeNeverShort(page)
-  await expect(calendar(page)).toBeVisible()
-  await expect(calendar(page).getByRole('button')).toHaveCount(14)
-  await expect(calendar(page).locator('svg')).toHaveCount(0)
-  await expect(calendar(page).getByRole('button', { name: /first short day/ })).toHaveCount(0)
+  await expect(ticket(page)).toContainText('$860 left on Dec 14')
+  await expect(ticket(page)).toContainText('Covers the costs you listed through Dec 14.')
+  await openDailyPlan(page, 'calendar')
+  const cells = calendarDayButtons(page)
+  await expect(cells).toHaveCount(14)
+  await expect(cells.filter({ hasText: /short/ })).toHaveCount(0)
   await a11y.check('picture/filled')
 })
 
-test('PL5 with reduced motion nothing on the picture moves: no day inks in, no ring draws and no figure flashes', async ({
-  page,
-  a11y,
-}) => {
+test('PL5 with reduced motion nothing on the picture animates when selecting days', async ({ page, a11y }) => {
   a11y.notApplicable('PL5 reads the animations; PL1 checks the picture')
   await page.setViewportSize({ width: 1280, height: 800 })
-  await loadDana(page)
-  await expect(calendar(page)).toBeVisible()
-  await day(page, 'Day 5, Sat Dec 5').click()
-  await day(page, 'Day 11, Fri Dec 11').click()
-  await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
+  await loadJohn(page)
+  await openDailyPlan(page, 'calendar')
+  await calendarDayButtons(page)
+    .filter({ hasText: /^Sat Dec 5/ })
+    .click()
+  await calendarDayButtons(page)
+    .filter({ hasText: /^Fri Dec 11/ })
+    .click()
+  await expect(page.locator('#full-daily-plan aside')).toContainText('Fri Dec 11')
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
 })
 
 test.describe('with motion', () => {
   test.use({ reducedMotion: 'no-preference', viewport: { width: 1280, height: 800 } })
 
-  test('PL6 the days ink in when the grid appears, at most 42 days apart, and the ring draws round the first short day', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('PL6 reads the animations; PL1 checks the picture')
+  test('PL6 switching days updates the serrated day receipt cleanly without layout jump', async ({ page, a11y }) => {
+    a11y.notApplicable('PL6 checks day switching under motion; PL1 checks the picture')
     await openStart(page)
     await pinMotion(page, 'full')
-    await press(page, 'Try a fictional example')
+    await press(page, 'Try an example')
     await press(page, "Load John's example")
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    const names = await calendar(page).evaluate((table) =>
-      [...table.querySelectorAll('tbody td')].map((cell) =>
-        cell.getAnimations().map((animation) => (animation instanceof CSSAnimation ? animation.animationName : '')),
-      ),
-    )
-    expect(names).toHaveLength(21)
-    // The 14 plan days ink in; the 7 days outside the plan do not animate.
-    names.forEach((found, index) => {
-      if (index >= 2 && index <= 15) expect(found.join(' ')).toMatch(/ink-in/)
-      else expect(found).toEqual([])
-    })
-    // Each plan day waits 14 milliseconds more than the one before it, Day 1 not at all, as in the mockup.
-    const delays = await calendar(page).evaluate((table) =>
-      [...table.querySelectorAll('tbody td')].map((cell) => Number.parseFloat(getComputedStyle(cell).animationDelay)),
-    )
-    expect(delays.map((delay) => Math.round(delay * 1000))).toEqual(
-      [...Array.from({ length: 21 }).keys()].map((index) => (index < 2 || index > 15 ? 0 : (index - 2) * 14)),
-    )
-    const ring = day(page, 'Day 11, Fri Dec 11').locator('path:visible')
-    // The ring waits for its day to be on screen and faded in (ticket 61, stage 3c, U5 B). At 1280 by 800 the first short day is on
-    // screen at once, so it draws over 330 ms, starting when its own day's fade-in is done (Day 11's is done at 290 ms).
-    await expect(ring).toHaveCount(1)
-    await expect.poll(() => ring.evaluate((path) => path.getAnimations().length)).toBe(1)
-    const drawn = await ring.evaluate((path) =>
-      path.getAnimations().map((a) => ({
-        name: a instanceof CSSAnimation ? a.animationName : '',
-        duration: a.effect?.getTiming().duration,
-        delay: Number(a.effect?.getTiming().delay),
-      })),
-    )
-    expect(drawn).toEqual([{ name: expect.stringMatching(/ring-draw/), duration: 330, delay: expect.any(Number) }])
-    // Its wait is what was left of its day's fade-in, never more.
-    expect(drawn[0]?.delay).toBeGreaterThanOrEqual(0)
-    expect(Math.round(drawn[0]?.delay ?? Number.NaN)).toBeLessThanOrEqual(290)
-    // Once drawn, choosing a day does not ink the days in again.
-    await page.waitForTimeout(1200)
-    await day(page, 'Day 5, Sat Dec 5').click()
-    expect(
-      await calendar(page).evaluate((table) =>
-        table.getAnimations({ subtree: true }).filter((animation) => animation.playState !== 'finished'),
-      ),
-    ).toHaveLength(0)
-  })
-
-  test('PL7 a figure of the chosen day does not flash when another day takes its place, or when the first day opens', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('PL7 reads the animations; PL1 checks the picture')
-    await openStart(page)
-    await pinMotion(page, 'full')
-    await press(page, 'Try a fictional example')
-    await press(page, "Load John's example")
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await page.waitForTimeout(1200)
-    const leftover = page.locator('[data-day-panel] dd').last().locator('strong')
-    const flashes = async (): Promise<string[]> =>
-      leftover.evaluate((element) =>
-        element.getAnimations().map((animation) => (animation instanceof CSSAnimation ? animation.animationName : '')),
-      )
-    await day(page, 'Day 5, Sat Dec 5').click()
-    await expect(leftover).toHaveText('$53')
-    expect(await flashes()).toEqual([])
-    await day(page, 'Day 11, Fri Dec 11').click()
-    await expect(leftover).toHaveText('−$7 short')
-    expect(await flashes()).toEqual([])
+    await expectPicture(page)
+    await openDailyPlan(page, 'calendar')
+    const receipt = page.locator('#full-daily-plan aside')
+    await calendarDayButtons(page)
+      .filter({ hasText: /^Sat Dec 5/ })
+      .click()
+    await expect(receipt).toContainText('Sat Dec 5')
+    await expect(receipt).toContainText('$53 left')
+    await calendarDayButtons(page)
+      .filter({ hasText: /^Fri Dec 11/ })
+      .click()
+    await expect(receipt).toContainText('Fri Dec 11')
+    await expect(receipt).toContainText('$7 short')
   })
 })
 
-test('PL8 the ways on keep their order: Start food assistance, then the five links', async ({ page, a11y }) => {
+test('PL8 bottom support and quick-nav actions stay in order on the Spending Plan', async ({ page, a11y }) => {
   a11y.notApplicable('PL8 reads the order of the buttons; PL1 checks the picture')
   await page.setViewportSize({ width: 1280, height: 800 })
-  await loadDana(page)
-  // Ticket 61, stage 3b (U1 C): My week sheet moved up under the calendar, so the Next step box holds Start food assistance alone.
-  await expect(page.locator('[data-picture-actions] button')).toHaveText([
-    'Start food assistance',
-    'Print a blank week sheet',
-    'Update from today',
-    'Record what happened',
-    'Change my money and costs',
-    'Back to start',
-  ])
-  // The button is under the Next step box's line, and the links are under it.
-  const food = await boxOf(page.getByRole('button', { name: 'Start food assistance', exact: true }))
-  const blank = await boxOf(page.getByRole('button', { name: 'Print a blank week sheet', exact: true }))
-  expect(blank.y).toBeGreaterThan(food.y + food.height - 1)
-})
-
-const sideColumn = (page: Page) => page.locator('[data-side-column]')
-const position = (page: Page) => sideColumn(page).evaluate((element) => getComputedStyle(element).position)
-
-test('PL9 at 1280 by 800 the side column stays in view as the rest of the picture scrolls past', async ({
-  page,
-  a11y,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await loadDana(page)
-  await expect.poll(() => position(page)).toBe('sticky')
-  await region(page, 'Food help you can ask for').evaluate((element) => element.scrollIntoView({ block: 'start' }))
-  const side = await boxOf(sideColumn(page))
-  expect(Math.round(side.y)).toBe(16)
-  expect(side.y + side.height).toBeLessThanOrEqual(800)
-  await expect(region(page, 'How long it lasts')).toBeInViewport()
-  await a11y.check('picture/fictional')
-})
-
-test('PL10 the side column does not stick when it is taller than the window, or below 64em', async ({ page, a11y }) => {
-  a11y.notApplicable('PL10 reads the position of the side column; PL9 checks the picture')
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await loadDana(page)
-  await expect.poll(() => position(page)).toBe('sticky')
-  // A short window: the side no longer fits, so it scrolls with the page and every part of it can be reached.
-  await page.setViewportSize({ width: 1280, height: 420 })
-  await expect.poll(() => position(page)).not.toBe('sticky')
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await expect.poll(() => position(page)).toBe('sticky')
-  // A chosen day's panel makes the side taller: in a window it does not fit, the side scrolls with the page.
-  await page.setViewportSize({ width: 1280, height: 600 })
-  await day(page, 'Day 11, Fri Dec 11').click()
-  await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
-  const tall = await boxOf(sideColumn(page))
-  expect(tall.height).toBeGreaterThan(600 - 32)
-  await expect.poll(() => position(page)).not.toBe('sticky')
-  for (const width of [1023, 360]) {
-    await page.setViewportSize({ width, height: 2000 })
-    await expect.poll(() => position(page), `${width} wide`).not.toBe('sticky')
+  await loadJohn(page)
+  await expect(page.getByRole('button', { name: /You’re not alone\./ })).toBeVisible()
+  for (const label of ['Save options', 'Food & financial help', 'Update from today', 'Record what happened']) {
+    await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible()
   }
-})
-
-test('PL11 opening Total costs in the stuck side, far down the page, keeps the fold in sight once the side stops sticking', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('PL11 reads where the fold lands; PL9 checks the picture')
-  // At 1280 by 764 the closed side fits the window less the room Wren's dock keeps (ticket 58: 64 pixels, so the room is what
-  // 1280 by 700 had before), and the side with Total costs open does not.
-  await page.setViewportSize({ width: 1280, height: 764 })
-  await loadDana(page)
-  await expect.poll(() => position(page)).toBe('sticky')
-  await region(page, 'Food help you can ask for').evaluate((element) => element.scrollIntoView({ block: 'start' }))
-  expect(Math.round((await boxOf(sideColumn(page))).y)).toBe(16)
-  const summary = page.locator('[data-side-column] summary')
-  await expect(summary).toHaveText(/^Total costs/)
-  await summary.focus()
-  await page.keyboard.press('Enter')
-  await expect(summary.locator('..')).toHaveAttribute('open', '')
-  await expect.poll(() => position(page)).not.toBe('sticky')
-  await expect(summary).toBeFocused()
-  await expect(summary).toBeInViewport()
-})
-
-test('PL11b opening Total costs with a pointer click that does not focus it, as in Safari, keeps the fold in sight once the side stops sticking', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('PL11b reads where the fold lands; PL9 checks the picture')
-  // 764 high is the 700 of before and the 64 pixels of room Wren's dock keeps (ticket 58).
-  await page.setViewportSize({ width: 1280, height: 764 })
-  await loadDana(page)
-  await expect.poll(() => position(page)).toBe('sticky')
-  await region(page, 'Food help you can ask for').evaluate((element) => element.scrollIntoView({ block: 'start' }))
-  expect(Math.round((await boxOf(sideColumn(page))).y)).toBe(16)
-  const summary = page.locator('[data-side-column] summary')
-  await expect(summary).toHaveText(/^Total costs/)
-  // Safari, and Firefox on macOS, do not focus a summary on a mouse click. Focus is put on the page itself, and the press
-  // of the mouse is kept from moving it, so focus is outside the side in every browser.
-  await summary.evaluate((element) => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    element.addEventListener('mousedown', (event) => event.preventDefault(), { once: true })
-  })
-  await summary.click()
-  await expect(summary.locator('..')).toHaveAttribute('open', '')
-  await expect(summary).not.toBeFocused()
-  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
-  await expect.poll(() => position(page)).not.toBe('sticky')
-  await expect(summary).toBeInViewport()
-})
-
-test('PL11d a window made shorter after acting in the side does not pull the page back to that control', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('PL11d reads the scroll position; PL9 checks the picture')
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await loadDana(page)
-  await expect.poll(() => position(page)).toBe('sticky')
-  // The person last acted on Total costs, which stays closed, then read on down the page by scrolling alone.
-  const summary = page.locator('[data-side-column] summary')
-  await summary.focus()
-  await region(page, 'Food help you can ask for').evaluate((element) => element.scrollIntoView({ block: 'start' }))
-  const scrolled = await page.evaluate(() => window.scrollY)
-  expect(scrolled).toBeGreaterThan(200)
-  // The window gets shorter than the side, as with a resize or a zoom. The side stops sticking because the room shrank,
-  // not because the side grew, so the page stays where the person was reading.
-  await page.setViewportSize({ width: 1280, height: 500 })
-  await expect.poll(() => position(page)).not.toBe('sticky')
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
-})
-
-test('PL11c choosing a day in the calendar while the side is stuck, with focus left in the side, keeps the page and the chosen day where they were', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('PL11c reads where the chosen day lands; PL9 checks the picture')
-  // At 1280 by 764 (the 700 of before and the 64 pixels of room Wren's dock keeps, ticket 58) the side with How long it lasts
-  // fits the window, and the side with the day's panel does not.
-  await page.setViewportSize({ width: 1280, height: 764 })
-  await loadDana(page)
-  await expect.poll(() => position(page)).toBe('sticky')
-  // Focus is left on Total costs, as after using it from the keyboard, and Day 11 is at the top of the window, so Total
-  // costs' own place in the page is above the window.
-  const summary = page.locator('[data-side-column] summary')
-  await summary.focus()
-  const first = day(page, 'Day 11, Fri Dec 11')
-  await first.evaluate((element) => element.scrollIntoView({ block: 'start' }))
-  expect(Math.round((await boxOf(sideColumn(page))).y)).toBe(16)
-  const before = await boxOf(first)
-  const scrolled = await page.evaluate(() => window.scrollY)
-  // As in Safari, the click does not focus the day, so focus stays on Total costs.
-  await first.evaluate((element) => {
-    element.addEventListener('mousedown', (event) => event.preventDefault(), { once: true })
-  })
-  await first.click()
-  await expect(region(page, 'Day 11, Fri Dec 11')).toBeVisible()
-  await expect(summary).toBeFocused()
-  await expect.poll(() => position(page)).not.toBe('sticky')
-  // The page stays where it was, to a pixel: the day cards have borders of one and a half pixels, which a browser may round
-  // either way.
-  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1)
-  expect(Math.abs((await boxOf(first)).y - before.y)).toBeLessThanOrEqual(1)
-  await expect(first).toBeInViewport({ ratio: 0.99 })
 })

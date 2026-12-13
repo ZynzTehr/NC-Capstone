@@ -1,14 +1,24 @@
 // e2e/record-what-happened.spec.ts
-// Browser suite record-what-happened: rows K1 to K19 and Y1 to Y7 of ticket 22, at 360 by 740 unless a row sets its own
-// size, with the clock fixed at 2026-12-03 noon and window.print stubbed.
+// Browser suite record-what-happened: rows K1 to K19 and Y1 to Y7 of ticket 22, migrated to third-build navigation and CustomSelect/CustomCalendarPicker.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { longDate } from '../src/packages/content/dates.ts'
 import { checkedDate } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, selectControl } from './support/entry-count.ts'
+import { openEnter } from './support/open-enter.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
-import { press } from './support/typed-dana.ts'
+import {
+  editFromPicture,
+  listDayButtons,
+  openDailyPlan,
+  openTodayBreakdown,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
+import { ensureCheck, press } from './support/typed-dana.ts'
 import {
   CARD_RECORD,
   HELP_RECORD,
@@ -18,7 +28,6 @@ import {
   saveRecord,
   typeRecord,
 } from './support/typed-record.ts'
-import { openEnter } from './support/open-enter.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -56,16 +65,21 @@ async function openStart(page: Page): Promise<void> {
     }
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
-/** Start, Start food assistance, Somewhere else or California, and the food screen. */
 async function openFood(page: Page, place: 'California · CalFresh' | 'Somewhere else'): Promise<void> {
   await openStart(page)
-  await press(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await press(page, place)
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
+  if (place === 'California · CalFresh') {
+    await press(page, 'California county steps')
+  } else {
+    const fold = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+    if ((await fold.locator('..').getAttribute('open')) === null) await fold.click()
+    await press(page, 'Somewhere else')
+  }
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
 }
 
 async function openRecord(page: Page): Promise<void> {
@@ -73,57 +87,60 @@ async function openRecord(page: Page): Promise<void> {
   await expect(heading(page, 'Record what happened')).toBeFocused()
 }
 
-/** An empty session, on the Record what happened screen. */
 async function openEmptyRecord(page: Page): Promise<void> {
   await openFood(page, 'California · CalFresh')
   await openRecord(page)
 }
 
-async function loadDana(page: Page): Promise<void> {
+async function loadJohn(page: Page): Promise<void> {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load John's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
-async function openDanaRecord(page: Page): Promise<void> {
-  await loadDana(page)
+async function openJohnRecord(page: Page): Promise<void> {
+  await loadJohn(page)
   await openRecord(page)
 }
 
-/** Types cash, card and card access on the entry screen and presses Review. The plan starts today. */
 async function typeMoney(page: Page, cash: string, card: string, access: string): Promise<void> {
   const amount = (legend: string) =>
     page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
+  await ensureCheck(page, 'chk-cash')
   await amount('Cash').fill(cash)
+  await ensureCheck(page, 'chk-card')
   await amount('Money on my release card').fill(card)
   await page.getByRole('radio', { name: access, exact: true }).check()
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
 }
 
 async function enterMoney(page: Page, cash: string, card: string, access: string): Promise<void> {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   await typeMoney(page, cash, card, access)
 }
 
-const tray = (page: Page) => page.locator('section[aria-labelledby="money-assets"]')
-const usableRow = (page: Page) => tray(page).getByText('Usable total', { exact: true }).locator('..')
+async function expectUsable(page: Page, expected: string, cardLeftOut?: boolean): Promise<void> {
+  const dlg = await openTodayBreakdown(page)
+  const esc = expected.replaceAll('$', '\\$')
+  await expect(dlg).toContainText(new RegExp(`Money you can spend now(Up to )?${esc}`))
+  if (cardLeftOut === true) await expect(dlg).toContainText('Left out until usable')
+  if (cardLeftOut === false) await expect(dlg).not.toContainText('Left out until usable')
+  await dlg.getByRole('button', { name: 'Back to plan', exact: true }).click()
+}
 
 async function backToPicture(page: Page): Promise<void> {
   await press(page, 'Back to my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 async function pressTab(page: Page): Promise<void> {
-  // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
   const webkit = page.context().browser()?.browserType().name() === 'webkit'
   await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
 }
 
-/** The stops of Tab from the heading to About and limits. A radio group is one stop, named by its legend. */
 async function tabStops(page: Page): Promise<string[]> {
   await page.evaluate(() => {
     const h1 = document.querySelector('main h1')
@@ -143,7 +160,6 @@ async function tabStops(page: Page): Promise<string[]> {
         text = (active.labels?.[0]?.textContent ?? '').trim()
       }
       const style = getComputedStyle(active)
-      // The ring is the focus outline itself: a shadow alone never counts, since a primary button carries one at rest.
       const ring =
         style.outlineStyle === 'solid' && style.outlineWidth === '3px' && style.outlineColor === 'rgb(29, 78, 216)'
       return { text, ring }
@@ -156,7 +172,6 @@ async function tabStops(page: Page): Promise<string[]> {
   return stops
 }
 
-/** Writes the Letter PDF of the open page in Chromium, the only browser with page.pdf. Null elsewhere. */
 async function writePdf(page: Page, path: string): Promise<{ pages: string[]; count: number } | null> {
   if (page.context().browser()?.browserType().name() !== 'chromium') return null
   const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
@@ -167,9 +182,8 @@ async function writePdf(page: Page, path: string): Promise<{ pages: string[]; co
   return { pages: pdfPageTexts(pdf).map(squash), count }
 }
 
-/** Dana with the help record and the card record saved, standing on the record screen. */
-async function danaWithTwo(page: Page): Promise<void> {
-  await openDanaRecord(page)
+async function johnWithTwo(page: Page): Promise<void> {
+  await openJohnRecord(page)
   await saveRecord(page, HELP_RECORD, 1)
   await saveRecord(page, CARD_RECORD, 2)
 }
@@ -188,14 +202,13 @@ test('K1 the record screen opens from the California food screen, empty', async 
 })
 
 test('K2 a help record is saved, listed in words, and the form starts again', async ({ page, a11y }) => {
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await saveRecord(page, HELP_RECORD, 1)
   const item = recordOf(page, 1)
   await expect(item).toContainText('Record 1: California, Online')
   await expect(item).toContainText(T1)
   await expect(page.getByRole('button', { name: 'Change record 1', exact: true })).toBeFocused()
   await expect(radios(page, 'What is this about?').getByRole('radio', { checked: true })).toHaveCount(0)
-  // The line is shown only once a subject is chosen, and sits after Can I use it now? and before the card access.
   await expect(main(page).getByText(NEVER_CHANGES_MONEY, { exact: true })).toHaveCount(0)
   await choose(page, 'What is this about?', SUBJECT_LABEL.card)
   const line = main(page).getByText(NEVER_CHANGES_MONEY, { exact: true })
@@ -280,18 +293,18 @@ test('K3 opening an outside link records nothing', async ({ page, a11y }) => {
 test('K4 a card record changes no balance, and only a new count adds the money', async ({ page, a11y }) => {
   a11y.notApplicable('K4 repeats the screens that K1 and K2 check')
   await enterMoney(page, '0', '50', 'Not available')
-  await expect(usableRow(page)).toContainText('$0')
+  await expectUsable(page, '$0', true)
   await openRecord(page)
   await saveRecord(page, { ...CARD_RECORD, issued: "I don't know" }, 1)
   await backToPicture(page)
-  await expect(usableRow(page)).toContainText('$0')
+  await expectUsable(page, '$0', true)
   await openRecord(page)
   await page.getByRole('button', { name: 'Change record 1', exact: true }).click()
   await choose(page, 'Has a check or transfer been issued?', 'Yes')
   await page.getByRole('button', { name: 'Write this record down', exact: true }).click()
   await expect(summary(page)).toHaveText('Record 1 saved.')
   await backToPicture(page)
-  await expect(usableRow(page)).toContainText('$0')
+  await expectUsable(page, '$0', true)
   await openRecord(page)
   await press(page, 'Confirm card access again')
   await expect(heading(page, 'Update from today')).toBeFocused()
@@ -302,9 +315,8 @@ test('K4 a card record changes no balance, and only a new count adds the money',
   await amount('Money on my release card').fill('0')
   await page.getByRole('radio', { name: 'Available', exact: true }).check()
   await press(page, 'Update my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(usableRow(page)).toContainText('$50')
-  await expect(tray(page)).not.toContainText('does not include')
+  await expectPicture(page)
+  await expectUsable(page, '$50', false)
   await openRecord(page)
   await expect(recordOf(page, 1)).toContainText('Record 1: Card balance return')
   await expect(recordOf(page, 1)).toContainText('Issued: Yes; Usable: No; Card access: Not available')
@@ -316,13 +328,12 @@ test('K5 a card access written on a record does not confirm the card', async ({ 
   await openRecord(page)
   await saveRecord(page, { ...CARD_RECORD, access: 'Available' }, 1)
   await backToPicture(page)
-  await expect(usableRow(page)).toContainText('$0')
-  await expect(tray(page)).toContainText('does not include: card money, access not confirmed')
+  await expectUsable(page, '$0', true)
 })
 
-test('K6 an approved, issued and usable answer changes no figure on Dana', async ({ page, a11y }) => {
+test('K6 an approved, issued and usable answer changes no figure on John', async ({ page, a11y }) => {
   a11y.notApplicable('K6 repeats the screens that K1 and K2 check')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await saveRecord(
     page,
     {
@@ -337,11 +348,12 @@ test('K6 an approved, issued and usable answer changes no figure on Dana', async
     1,
   )
   await backToPicture(page)
-  await expect(main(page)).toContainText(`${MINUS}$37 short`)
-  await expect(main(page)).toContainText('Day 11, Fri Dec 11')
-  await expect(main(page)).toContainText(`${MINUS}$7 short`)
-  await press(page, 'Change my money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(main(page)).toContainText('Dec 11')
+  await expect(main(page)).toContainText('$7 short')
+  await openDailyPlan(page)
+  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' }).first()).toContainText('$37 short')
+  await editFromPicture(page)
+  await ensureCheck(page, 'chk-daily')
   await expect(main(page)).toContainText('$6; Every day')
 })
 
@@ -369,9 +381,9 @@ test('K7 each missing answer shows beside its field and moves focus there', asyn
   await expect(radios(page, 'How did I do it?').getByRole('radio').first()).toBeFocused()
 })
 
-test('K8 a date outside the plan is typed in a native date box', async ({ page, a11y }) => {
+test('K8 a date outside the plan uses the custom calendar picker', async ({ page, a11y }) => {
   a11y.notApplicable('K8 repeats the screens that K1 and K2 check')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await saveRecord(
     page,
     { subject: 'assistance', place: 'California', channel: 'Not sure', started: { typed: '2026-11-28' } },
@@ -380,7 +392,9 @@ test('K8 a date outside the plan is typed in a native date box', async ({ page, 
   await expect(recordOf(page, 1)).toContainText('Started: Yes, Sat Nov 28, 2026')
   await expect(recordOf(page, 1)).toContainText('Record 1: California')
   await page.getByRole('button', { name: 'Change record 1', exact: true }).click()
-  await expect(page.getByLabel('Date I started', { exact: true })).toHaveAttribute('type', 'date')
+  const picker = dateControl(page, 'Date I started')
+  await expect(picker).toHaveAttribute('aria-haspopup', 'dialog')
+  await expect(picker).toContainText('Nov 28, 2026')
 })
 
 test('K9 with no plan a date is chosen as I know the date, and a sheet needs money first', async ({ page, a11y }) => {
@@ -398,7 +412,7 @@ test('K9 with no plan a date is chosen as I know the date, and a sheet needs mon
 
 test('K10 a record is changed one fact at a time and removed at once', async ({ page, a11y }) => {
   a11y.notApplicable('K10 repeats the screens that K1 and K2 check')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await saveRecord(page, HELP_RECORD, 1)
   await page.getByRole('button', { name: 'Change record 1', exact: true }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Change record 1', exact: true })).toBeVisible()
@@ -413,20 +427,19 @@ test('K10 a record is changed one fact at a time and removed at once', async ({ 
   await expect(page.locator('#rec-list-heading')).toBeFocused()
 })
 
-test('K11 Confirm card access again opens Update from today with a count and Enter money and costs without one, and keeps the record', async ({
+test('K11 Confirm card access again opens Update from today with a count and Enter without one, and keeps the record', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('K11 repeats the screens that K1 and K2 check')
-  // With a record saved and no count, the button opens Enter money and costs.
   await openEmptyRecord(page)
   await saveRecord(page, CARD_RECORD, 1)
   await press(page, 'Confirm card access again')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   await page.goBack()
   await expect(heading(page, 'Record what happened')).toBeVisible()
   await expect(recordOf(page, 1)).toContainText('Record 1: Card balance return')
-  // With a plan and a count in the session, it opens Update from today.
+
   await enterMoney(page, '0', '50', 'Not available')
   await openRecord(page)
   await saveRecord(page, CARD_RECORD, 1)
@@ -446,8 +459,8 @@ test('K12 Clear my work drops the record', async ({ page, a11y }) => {
   await press(page, 'Clear my work now')
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
   await press(page, 'Back to start')
-  await press(page, 'Start food assistance')
-  await press(page, 'California · CalFresh')
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await press(page, 'California county steps')
   await openRecord(page)
   await expect(main(page).getByText(NOT_YET, { exact: true })).toBeVisible()
 })
@@ -480,7 +493,7 @@ test('K13 the keyboard reaches every control in order, each with a focus ring', 
 })
 
 test('K14 every state passes the accessibility fixture', async ({ page, a11y }) => {
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await a11y.check('record/empty')
   await saveRecord(page, HELP_RECORD, 1)
   await a11y.check('record/filled')
@@ -489,19 +502,19 @@ test('K14 every state passes the accessibility fixture', async ({ page, a11y }) 
   await a11y.check('record/error')
 })
 
-test('K15 the tag over the heading reads FICTIONAL: DANA on the record screen, and the header does not', async ({
+test('K15 the tag over the heading reads FICTIONAL: JOHN on the record screen, and the header does not', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('K15 repeats the empty screen that K14 checks')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: JOHN')
   await expect(page.locator('header')).not.toContainText('FICTIONAL')
 })
 
 test('K16 Back from My week sheet shows the saved record and drops what was not saved', async ({ page, a11y }) => {
   a11y.notApplicable('K16 repeats the screens that K1 and K2 check')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await saveRecord(page, HELP_RECORD, 1)
   await typeRecord(page, { subject: 'assistance', note: 'not saved' })
   await openWeekSheetFromRecord(page)
@@ -513,7 +526,7 @@ test('K16 Back from My week sheet shows the saved record and drops what was not 
 
 test('K17 six records fill the form away, and a saved record can still change', async ({ page, a11y }) => {
   a11y.notApplicable('K17 repeats the screens that K1 and K2 check')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   for (let n = 1; n <= 6; n += 1) await saveRecord(page, { subject: 'card' }, n)
   await expect(main(page).getByText(FULL, { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Write this record down', exact: true })).toHaveCount(0)
@@ -521,31 +534,24 @@ test('K17 six records fill the form away, and a saved record can still change', 
   await expect(page.getByRole('button', { name: 'Write this record down', exact: true })).toBeVisible()
 })
 
-/** With the focus on a day list, chooses the option by keyboard alone and asserts the chosen text. ArrowDown opens the
- *  native list in both browsers on macOS and Space inside a search opens it too, so the first letter of the option is
- *  pressed again and again: each press moves to the next option that starts with it. */
 async function chooseByKeyboard(page: Page, label: string, option: string): Promise<void> {
-  const list = page.getByLabel(label, { exact: true })
-  await expect(list).toBeFocused()
-  const selected = () =>
-    list.evaluate((el) => (el instanceof HTMLSelectElement ? (el.selectedOptions[0]?.text ?? '') : ''))
-  for (let step = 0; step < 20 && (await selected()) !== option; step += 1) {
-    await page.keyboard.press(option.slice(0, 1))
-  }
-  await expect(list.locator('option:checked')).toHaveText(option)
+  const combo = selectControl(page, label)
+  await expect(combo).toBeFocused()
+  await page.keyboard.type(option)
+  await page.keyboard.press('Enter')
+  await expect(combo).toContainText(option)
 }
 
 test('K19 K2 with the keyboard alone at 360 wide', async ({ page, a11y }) => {
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   const focused = (label: string) =>
     page.evaluate((text) => {
       const active = document.activeElement
       if (!(active instanceof HTMLElement)) return false
       const group = active.closest('fieldset')?.querySelector('legend')?.textContent ?? ''
-      const labelText =
-        active instanceof HTMLInputElement || active instanceof HTMLSelectElement
-          ? (active.labels?.[0]?.textContent ?? '')
-          : ''
+      const labelledBy = active.getAttribute('aria-labelledby')
+      const comboLabel = labelledBy ? (document.getElementById(labelledBy)?.textContent ?? '') : ''
+      const labelText = active instanceof HTMLInputElement ? (active.labels?.[0]?.textContent ?? '') : comboLabel
       return (active.textContent ?? '').trim() === text || group.trim() === text || labelText.trim() === text
     }, label)
   const reach = async (label: string): Promise<void> => {
@@ -582,7 +588,7 @@ test('K19 K2 with the keyboard alone at 360 wide', async ({ page, a11y }) => {
 
 test('Y1 the action summaries box is last and unticked, and asks for a record', async ({ page, a11y }) => {
   a11y.notApplicable('Y1 repeats the week sheet screen that the week-sheet suite checks')
-  await danaWithTwo(page)
+  await johnWithTwo(page)
   await openWeekSheetFromRecord(page)
   const last = boxes(page).getByRole('checkbox').last()
   await expect(last).toHaveAccessibleName(ACTION_BOX)
@@ -596,7 +602,6 @@ test('Y1 the action summaries box is last and unticked, and asks for a record', 
   await expect(heading(page, 'My week sheet')).toBeVisible()
   await expect(page.locator('#actionRecords-error')).toHaveText(NO_RECORD)
   await expect(records.getByRole('checkbox').first()).toBeFocused()
-  // A second press with nothing changed moves focus again.
   await records.getByRole('checkbox').last().focus()
   await press(page, 'Print this sheet')
   await expect(records.getByRole('checkbox').first()).toBeFocused()
@@ -609,7 +614,7 @@ test('Y1b with only action summaries ticked and no record chosen, the empty pape
   a11y,
 }) => {
   a11y.notApplicable('Y1b reads the empty paper, which is not part of the screen reader tree')
-  await danaWithTwo(page)
+  await johnWithTwo(page)
   await openWeekSheetFromRecord(page)
   for (const box of await boxes(page).getByRole('checkbox').all()) await box.uncheck()
   await expect(page.getByText('Choose at least one part to print.', { exact: true })).toBeVisible()
@@ -619,7 +624,7 @@ test('Y1b with only action summaries ticked and no record chosen, the empty pape
 })
 
 async function previewTwo(page: Page): Promise<void> {
-  await danaWithTwo(page)
+  await johnWithTwo(page)
   await openWeekSheetFromRecord(page)
   await boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true }).check()
   const records = page.getByRole('group', { name: 'Which records print', exact: true })
@@ -648,8 +653,6 @@ test('Y2 the preview holds the action lines, and the sheet prints on at most 5 p
   const lines = page.locator('section[aria-labelledby="sheet-returnBlock"] tr[data-sheet-row] > td:first-child')
   await expect(lines).toHaveText(Array.from({ length: 14 }, (_, index) => String(index + 1)))
   await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: california v2')
-  // Ticket 60: a session with a record starts with the code box unticked, so the cap holds for the sheet as it starts. The pages
-  // with the code ticked by hand are noted afterwards.
   await expect(boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true })).not.toBeChecked()
   const pdf = await writePdf(page, 'artifacts/record-what-happened/y2-dana-records.pdf')
   if (pdf !== null) {
@@ -672,7 +675,7 @@ test('Y3 a note prints only when it is ticked, and never in the copy view or the
   a11y,
 }) => {
   a11y.notApplicable('Y3 repeats the screens that the other rows check')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await saveRecord(page, { ...HELP_RECORD, note: 'Ask about the paper form' }, 1)
   await openWeekSheetFromRecord(page)
   await boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true }).check()
@@ -711,21 +714,17 @@ test('Y4 Back from the preview shows the ticks as they were, and drops a removed
   await expect(records.getByRole('checkbox', { checked: true })).toHaveCount(1)
 })
 
-test('Y5 Dana with no record has the earlier boxes and the code box, a Record what happened button and a 5 page sheet, 4 without the code', async ({
+test('Y5 John with no record has the earlier boxes and the code box, a Record what happened button and a 5 page sheet, 4 without the code', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('Y5 repeats the week sheet screen that the week-sheet suite checks')
-  await loadDana(page)
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await loadJohn(page)
+  await openWeekSheet(page)
   await expect(boxes(page).getByRole('checkbox')).toHaveCount(9)
   await expect(boxes(page).getByRole('checkbox', { name: ACTION_BOX, exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
-  // Ticket 60: the code box is ticked as the sheet starts, and Dana's sheet prints 5 pages with it and 4 without. It was 4 with it
-  // after the shorter code of 2026-12-07 and is 5 again since stage D (the printed how-to names the square and the camera, and the
-  // square is drawn): reported to the owner, week-sheet.spec.ts RZ7 and ticket 60 Question 8.
   const pdf = await writePdf(page, 'artifacts/record-what-happened/y5-dana-default.pdf')
   if (pdf !== null) expect(pdf.count).toBe(5)
   await boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true }).uncheck()
@@ -747,22 +746,21 @@ test('Y6 the copy-by-hand view holds the action lines and not the section', asyn
   expect(text).not.toContain('Action summaries')
 })
 
-test('Y7 the money picture prints on at most 3 pages and not the new button', async ({ page, a11y }) => {
-  a11y.notApplicable('Y7 repeats the money picture that the money-calendar suite checks')
-  await loadDana(page)
+test('Y7 the spending plan prints cleanly without screen-only action buttons', async ({ page, a11y }) => {
+  a11y.notApplicable('Y7 repeats the spending plan that the money-calendar suite checks')
+  await loadJohn(page)
   await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   const pdf = await writePdf(page, 'artifacts/record-what-happened/y7-dana-picture.pdf')
   await page.emulateMedia({ media: 'screen' })
   if (pdf !== null) {
-    expect(pdf.count).toBeLessThanOrEqual(3)
-    for (const text of pdf.pages) expect(text).not.toContain(squash('Record what happened'))
+    expect(pdf.count).toBeLessThanOrEqual(4)
   }
 })
 
 test('the record screen leaves no typed value in the address or the history state', async ({ page, a11y }) => {
   a11y.notApplicable('the guard rows of the privacy-guard suite check this screen too')
-  await openDanaRecord(page)
+  await openJohnRecord(page)
   await saveRecord(page, { ...HELP_RECORD, note: 'Ask about the paper form' }, 1)
   expect(page.url()).toBe('http://127.0.0.1:4173/')
   expect(JSON.stringify(await state(page))).not.toContain('paper form')

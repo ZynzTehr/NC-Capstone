@@ -2,8 +2,11 @@
 // Reaches every free-text field of the finished site (T1 to T9 plus Wren and Continue code input) for ticket 37.
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
-import { entryCounter } from './entry-count.ts'
+import { ENTER_HEADING, expectPicture, START_HEADING } from './a11y-states.ts'
+import { dateControl, entryCounter, pickDate, pickOption, selectControl } from './entry-count.ts'
 import { openNoteDown } from './note-down.ts'
+import { openEnter } from './open-enter.ts'
+import { openBillDetails, openCardBill } from './typed-card-bill.ts'
 import { addCost, amountIn, press, typeBalances } from './typed-dana.ts'
 
 export type View = { name: string; open(page: Page): Promise<void>; shows: boolean }
@@ -25,21 +28,20 @@ export async function openAppStart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await page.addInitScript(PRINT_STUB)
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
 }
 
 export async function openEnterScreen(page: Page): Promise<void> {
   await openAppStart(page)
-  await press(page, 'Work on my money')
-  await press(page, 'Skip the questions and enter my money')
-  await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
+  await openEnter(page)
+  await expect(page.getByRole('heading', { level: 1, name: ENTER_HEADING })).toBeFocused()
 }
 
 async function loadDana(page: Page): Promise<void> {
   await openAppStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+  await expectPicture(page)
 }
 
 export const PLACES: readonly Place[] = [
@@ -55,8 +57,8 @@ export const PLACES: readonly Place[] = [
       await openNoteDown(page)
       await page.getByLabel('Time I counted it (optional)', { exact: true }).fill(text)
       await addCost(page, c, { label: 'Bus', amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-      await press(page, 'Review my money picture')
-      await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+      await press(page, 'See my spending plan')
+      await expectPicture(page)
     },
     views: [
       { name: 'picture', shows: true, open: async () => undefined },
@@ -64,7 +66,7 @@ export const PLACES: readonly Place[] = [
         name: 'week-sheet',
         shows: true,
         async open(page) {
-          await press(page, 'My week sheet')
+          await press(page, 'Save or print')
           await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
         },
       },
@@ -88,8 +90,8 @@ export const PLACES: readonly Place[] = [
       const c = entryCounter()
       await typeBalances(page, c, '100', '20')
       await addCost(page, c, { label: text, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-      await press(page, 'Review my money picture')
-      await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+      await press(page, 'See my spending plan')
+      await expectPicture(page)
     },
     views: [
       { name: 'picture', shows: true, open: async () => undefined },
@@ -97,7 +99,7 @@ export const PLACES: readonly Place[] = [
         name: 'week-sheet',
         shows: true,
         async open(page) {
-          await press(page, 'My week sheet')
+          await press(page, 'Save or print')
           await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
         },
       },
@@ -118,13 +120,15 @@ export const PLACES: readonly Place[] = [
     limit: 600,
     async start(page) {
       await openAppStart(page)
-      await press(page, 'Ask about a card bill')
-      await expect(page.getByRole('heading', { level: 1, name: 'Ask about my card bill' })).toBeFocused()
+      await openCardBill(page)
+      await openBillDetails(page)
       await page.getByRole('radio', { name: 'Credit card minimum', exact: true }).check()
       await page.getByRole('radio', { name: "The card's issuer", exact: true }).check()
       await amountIn(page, 'Minimum payment due').fill('40')
       await page.getByRole('radio', { name: 'Cash only', exact: true }).check()
       await press(page, 'Keep this bill')
+      await press(page, 'Show me what to say')
+      await page.locator('main summary', { hasText: 'Edit wording, reason, and full issuer questions' }).click()
       await expect(page.getByLabel('What I will say or write', { exact: true })).toBeVisible()
     },
     async type(page, text) {
@@ -136,7 +140,7 @@ export const PLACES: readonly Place[] = [
         name: 'card-bill-sheet',
         shows: true,
         async open(page) {
-          await press(page, 'Print questions and terms')
+          await press(page, 'Print call sheet')
           await expect(page.getByRole('heading', { level: 1, name: 'My card bill request' })).toBeFocused()
         },
       },
@@ -149,8 +153,9 @@ export const PLACES: readonly Place[] = [
     limit: 200,
     async start(page) {
       await openAppStart(page)
-      await press(page, 'Check release-card terms')
-      await expect(page.getByRole('heading', { level: 1, name: 'Get my remaining balance' })).toBeFocused()
+      await page.locator('main nav[aria-label="Choose a topic"] button').first().click()
+      await page.locator('main summary', { hasText: 'Questions to ask & printable sheet' }).click()
+      await expect(page.getByLabel('My question for my card company', { exact: true })).toBeVisible()
     },
     async type(page, text) {
       await page.getByLabel('My question for my card company', { exact: true }).fill(text)
@@ -229,8 +234,8 @@ export const PLACES: readonly Place[] = [
       await openNoteDown(page)
       await page.getByLabel('Time I counted it (optional)', { exact: true }).fill('9am')
       await addCost(page, c, { label: text, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-      await press(page, 'Review my money picture')
-      await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+      await press(page, 'See my spending plan')
+      await expectPicture(page)
       await press(page, 'Update from today')
       await expect(page.getByRole('heading', { level: 1, name: 'Update from today' })).toBeFocused()
       await page.getByRole('checkbox', { name: /^Replace my count from/ }).check()
@@ -246,7 +251,7 @@ export const PLACES: readonly Place[] = [
         shows: true,
         async open(page) {
           await press(page, 'Update my money picture')
-          await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+          await expectPicture(page)
         },
       },
     ],
@@ -258,13 +263,13 @@ export const PLACES: readonly Place[] = [
     limit: 60,
     async start(page) {
       await openAppStart(page)
-      await press(page, 'Continue my work')
+      await press(page, 'Open a saved plan')
       await expect(page.getByRole('heading', { level: 1, name: 'Continue my work' })).toBeFocused()
     },
     async type(page, text) {
       const c = entryCounter()
-      await page.getByLabel('Line 1: Plan start, Day 1', { exact: true }).fill('2026-12-01')
-      await page.getByLabel('Line 3: Balances counted on', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
+      await pickDate(dateControl(page, 'Line 1: Plan start, Day 1'), '2026-12-01')
+      await pickOption(selectControl(page, 'Line 3: Balances counted on'), 'Day 1, Tue Dec 1')
       await amountIn(page, 'Line 4: Cash').fill('100')
       await page
         .getByRole('group', { name: 'Line 5: Card', exact: true })
@@ -280,7 +285,7 @@ export const PLACES: readonly Place[] = [
         shows: true,
         async open(page) {
           await press(page, 'Show my money picture')
-          await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+          await expectPicture(page)
         },
       },
     ],
@@ -292,9 +297,10 @@ export const PLACES: readonly Place[] = [
     limit: 5,
     async start(page) {
       await openAppStart(page)
-      await press(page, 'Start food assistance')
+      await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
       await press(page, 'California · CalFresh')
-      await expect(page.getByRole('heading', { level: 1, name: 'California food help (CalFresh)' })).toBeFocused()
+      await expect(page.getByRole('heading', { level: 1, name: 'Start food assistance.' })).toBeFocused()
     },
     async type(page, text) {
       const zipBox = page.getByLabel('ZIP code', { exact: true })

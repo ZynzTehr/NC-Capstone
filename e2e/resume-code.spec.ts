@@ -1,18 +1,18 @@
 // e2e/resume-code.spec.ts
-// Browser suite resume-code (ticket 60, stages B to D): the code card on the money picture, "Use my code" in Continue my work,
-// the words and the square on the week sheet, "Scan a code" with a camera the test supplies, and the privacy rows, under the
-// privacy guard and the accessibility fixture, with the clock fixed at 2026-12-01 noon and window.print stubbed. The words of Dana's and Renee's codes are the golden literals of
-// src/packages/domain/resume-code.test.ts (the 18-word form of 2026-12-07: lines of six, the last line short).
+// Browser suite resume-code (ticket 60, stages B to D): resume code words and QR square on My week sheet,
+// Copy by hand, Continue my work word grid, Scan a code with camera & BarcodeDetector/jsQR, and privacy rows,
+// migrated to the third-build Start / Spending Plan / My week sheet / Continue my work flows.
 import { name } from '../app.config.ts'
 import { compactOf } from '../src/packages/domain/resume-code.ts'
 import { RESUME_WORDS } from '../src/packages/domain/resume-words.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
-import { FAST_DEVICE, stubDevice } from './support/motion.ts'
-import { openEnter } from './support/open-enter.ts'
 import { closeAbout, openAbout } from './support/about-dialog.ts'
-import { costBox, press, typeBalances, typeDana } from './support/typed-dana.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter } from './support/entry-count.ts'
+import { openEnter } from './support/open-enter.ts'
+import { backToStart, editFromPicture, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import { costBox, ensureCheck, press, typeBalances, typeDana } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -21,18 +21,16 @@ const DANA =
 const JOHN =
   'bedroll moss oregano lodge bloom wildcat aviary juniper brush croquet banana goat briskly swallow drawer axle agate kernel bagel monocle kiln cookie arctic saddle local doorway sieve banana abalone elixir'
 const RENEE = 'barbell bucket oregano lovebird jonquil mesa castle dugout cobalt moth abalone jonquil'
-/** Dana's values with no fictional mark: a person's own numbers that equal Dana's. */
 const OWN =
   'basalt acacia oregano lodge bloom bundle aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
-/** Dana's code with its version bits set to 0 and every check word made right again. */
 const EARLIER =
   'alder balloon oregano lodge bloom dingo aviary juniper brush croquet banana curious barley oxbow bayou cradle marigold towpath'
-/** Dana's count on Day 7 with no cost marked paid, so the costs from before Day 7 are asked about. */
 const DAY7_UNPAID =
   'beeswax balloon oriole hallway airy leek gust chowder secure anew pickle canvas drawer omelet marsh filbert aroma carrot bottle drawer lookout silk dogwood lintel valid sheep build kiln closet boot abalone gypsum'
 
 const MINUS = '−'
 const ORIGIN = 'http://127.0.0.1:4173/'
+const SHEET_SECTION = 'section[aria-labelledby="sheet-resumeCode"]'
 
 const linesOf = (text: string): string[] => {
   const each = text.split(' ')
@@ -41,8 +39,6 @@ const linesOf = (text: string): string[] => {
   return lines
 }
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const card = (page: Page) => page.locator('[data-code-card]')
-const cardWords = (page: Page) => page.locator('[data-code-words]')
 const wordBox = (page: Page) => page.getByLabel('Line 1, word 1', { exact: true })
 const gridInputs = (page: Page) => page.locator('[data-code-grid] input')
 const gridWords = async (page: Page): Promise<string> =>
@@ -65,218 +61,104 @@ async function openStart(page: Page, clock = '2026-12-01T12:00:00'): Promise<voi
   await page.clock.setFixedTime(new Date(clock))
   await stubPrint(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function loadExample(page: Page, who: 'Dana' | 'John' | 'Renee' = 'John'): Promise<void> {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, `Load ${who}'s example`)
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 async function openContinue(page: Page): Promise<void> {
-  await press(page, 'Continue my work')
+  await press(page, 'Open a saved plan')
   await expect(heading(page, 'Continue my work')).toBeFocused()
 }
 
-/** The text of every line of the card, as the person reads it: the line's label, then its words. */
-const cardLines = (page: Page) => cardWords(page).locator('li')
-
-async function words(page: Page): Promise<string[]> {
-  return cardLines(page).evaluateAll((all) =>
-    all.map((el) =>
-      [...el.querySelectorAll('span')]
-        .slice(1)
-        .map((span) => span.textContent.trim())
-        .join(' '),
-    ),
-  )
-}
-
-// ---------------------------------------------------------------- the card
-
-test('RS1 RS2 RS7 RS11: Dana on the money picture has the card, with her words line for line, marked as an example', async ({
-  page,
-  a11y,
-}) => {
-  await loadExample(page)
-  const inCard = card(page)
-  await expect(inCard.getByRole('heading', { level: 2, name: 'Keep my place' })).toBeVisible()
-  await expect(
-    inCard.getByText(
-      'These words hold the numbers I entered, so I can continue on another day. This site keeps nothing.',
-      {
-        exact: true,
-      },
-    ),
-  ).toBeVisible()
-  await expect(inCard.getByText('30 words in 5 lines', { exact: true })).toBeVisible()
-  await expect(cardWords(page)).toHaveAttribute('aria-label', 'My words')
-  await expect(cardLines(page)).toHaveCount(5)
-  expect(await words(page)).toEqual(linesOf(JOHN))
-  for (let line = 1; line <= 5; line += 1) await expect(cardLines(page).nth(line - 1)).toContainText(`Line ${line}`)
-  await expect(
-    inCard.getByText(
-      'To copy the words, tap or click them to select them all, then use copy on my device. Or write them down.',
-      { exact: true },
-    ),
-  ).toBeVisible()
-  await expect(
-    inCard.getByText(
-      'Anyone who sees these words or this square can read the numbers in them. They are not a password.',
-      { exact: true },
-    ),
-  ).toBeVisible()
-  await expect(
-    inCard.getByText('If I change a number, the words change too. I copy or print them again.', { exact: true }),
-  ).toBeVisible()
-  await expect(
-    inCard.getByText("Fictional example: these words hold an example's numbers.", { exact: true }),
-  ).toBeVisible()
-  await expect(inCard.getByRole('button', { name: 'Put them on my week sheet', exact: true })).toBeVisible()
-  await a11y.check('picture/fictional')
-})
-
-test("RS2 RS7: Renee's card, and a person's own numbers carry no example note", async ({ page, a11y }) => {
-  await loadExample(page, 'Renee')
-  expect(await words(page)).toEqual(linesOf(RENEE))
-  await expect(card(page).getByText('12 words in 2 lines', { exact: true })).toBeVisible()
-  await expect(card(page).getByText("Fictional example: these words hold an example's numbers.")).toBeVisible()
-  a11y.notApplicable('the card is checked on the example picture')
-})
-
-test('RS3 RS7: a changed cost changes the words, and own numbers show no example note', async ({ page, a11y }) => {
-  await openStart(page)
-  await openEnter(page)
-  const counter = entryCounter()
-  await typeDana(page, counter)
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(card(page).getByRole('heading', { level: 2, name: 'Keep my place' })).toBeVisible()
-  await expect(card(page).getByText('Fictional example', { exact: false })).toHaveCount(0)
-  const first = await words(page)
-  expect(first.length).toBeGreaterThanOrEqual(2)
-  await a11y.check('picture/filled')
-  await press(page, 'Change my money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  // A cost is edited: the Bus costs $5 a day, not $4.
-  await press(page, 'Change Bus')
-  await costBox(page)
-    .getByRole('group', { name: /^Amount/ })
-    .getByLabel('Amount in dollars')
-    .fill('5')
-  await press(page, 'Close this cost')
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  const second = await words(page)
-  expect(second).not.toEqual(first)
-})
-
-test('RS4 RS5: no card on Start, Enter, Update, About or the sheet screen, and none with no plan', async ({
-  page,
-  a11y,
-}) => {
-  await openStart(page)
-  await expect(card(page)).toHaveCount(0)
-  await press(page, 'Work on my money')
-  await expect(page.getByRole('button', { name: 'Skip the questions and enter my money', exact: true })).toBeVisible()
-  await expect(card(page)).toHaveCount(0)
-  await openAbout(page)
-  await expect(card(page)).toHaveCount(0)
-  // About names the libraries behind the square (R60), under a level 3 heading that reuses the card's name.
-  await expect(
-    page.getByText(
-      'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
-      {
-        exact: true,
-      },
-    ),
-  ).toBeVisible()
-  await closeAbout(page)
-  await press(page, 'Skip the questions and enter my money')
-  await expect(card(page)).toHaveCount(0)
-  await typeDana(page, entryCounter())
-  await expect(card(page)).toHaveCount(0)
-  await press(page, 'Review my money picture')
-  await expect(card(page)).toBeVisible()
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(card(page)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Back to my money picture', exact: true }).click()
-  await press(page, 'Update from today')
-  await expect(card(page)).toHaveCount(0)
-  a11y.notApplicable('the card is checked on the example picture')
-})
-
-test('RS6: numbers that cannot be coded say so in the place of the words, and the picture stands', async ({
-  page,
-  a11y,
-}) => {
-  // The plan starts on the day of the count. A date before 2026-01-01 cannot be coded.
-  await openStart(page, '2025-12-31T12:00:00')
-  await openEnter(page)
-  await typeBalances(page, entryCounter(), '50', '20')
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  const inCard = card(page)
-  await expect(inCard.getByRole('heading', { level: 2, name: 'Keep my place' })).toBeVisible()
-  await expect(
-    inCard.getByText('These numbers do not fit in a code. My week sheet still prints them.', { exact: true }),
-  ).toBeVisible()
-  await expect(cardWords(page)).toHaveCount(0)
-  // No words, so no sentence about "these words" either.
-  await expect(inCard.getByText('These words hold the numbers I entered', { exact: false })).toHaveCount(0)
-  await expect(inCard.getByText('Anyone who sees these words', { exact: false })).toHaveCount(0)
-  await expect(inCard.getByText('If I change a number, the words change too.', { exact: false })).toHaveCount(0)
-  await expect(page.getByRole('heading', { level: 2, name: 'Next step' })).toBeVisible()
-  await a11y.check('picture/partial')
-})
-
-test('RS8: one tap on the words selects every word, and the clipboard is never touched', async ({ page, a11y }) => {
-  await page.addInitScript(() => {
-    Reflect.set(window, 'clipboardReads', 0)
-    Object.defineProperty(Navigator.prototype, 'clipboard', {
-      get() {
-        Reflect.set(window, 'clipboardReads', Number(Reflect.get(window, 'clipboardReads')) + 1)
-        return undefined
-      },
-    })
-  })
-  await loadExample(page)
-  await cardWords(page).scrollIntoViewIfNeeded()
-  await cardWords(page).locator('li').first().click()
-  const selected = await page.evaluate(() => document.getSelection()?.toString() ?? '')
-  const picked = selected.split(/[^A-Za-z]+/).filter((word) => word !== '' && word !== 'Line')
-  expect(picked).toEqual(JOHN.split(' '))
-  expect(await page.evaluate(() => Number(Reflect.get(window, 'clipboardReads')))).toBe(0)
-  a11y.notApplicable('the card is checked on the example picture')
-})
-
-test('RS9: Put them on my week sheet opens the sheet with the code ticked and on the paper', async ({ page, a11y }) => {
-  await loadExample(page)
-  await press(page, 'Put them on my week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
-  await expect(page).toHaveTitle(`My week sheet - ${name}`)
-  const box = page.getByRole('checkbox', { name: 'Code to continue later', exact: true })
-  await expect(box).toBeChecked()
-  await expect(
-    page.getByText('My words and a square, made from the same values as the return values.', { exact: false }),
-  ).toBeVisible()
-  const section = page.locator('section[aria-labelledby="sheet-resumeCode"]')
-  await expect(section.getByRole('heading', { level: 2, name: 'My code to continue later' })).toBeVisible()
-  await expect(section).toContainText('30 words in 5 lines')
-  const text = (await section.locator('[data-sheet-code] li').allInnerTexts()).map((line) =>
+async function sheetWords(page: Page): Promise<string[]> {
+  return (await page.locator(`${SHEET_SECTION} [data-sheet-code] li`).allInnerTexts()).map((line) =>
     line
       .replace(/^\d+\s+/, '')
       .trim()
       .split(/\s+/)
       .join(' '),
   )
-  expect(text).toEqual(linesOf(JOHN))
+}
+
+// ---------------------------------------------------------------- week sheet resume code
+
+test('RS1 RS2 RS7 RS9: John on My week sheet holds his 30 words in 5 lines, marked FICTIONAL, and toggles cleanly', async ({
+  page,
+  a11y,
+}) => {
+  await loadExample(page, 'John')
+  await openWeekSheet(page)
+  await expect(page).toHaveTitle(`My week sheet - ${name}`)
+  const box = page.getByRole('checkbox', { name: 'Code to continue later', exact: true })
+  await expect(box).toBeChecked()
+  await expect(
+    page.getByText('My words and a square, made from the same values as the return values.', { exact: false }),
+  ).toBeVisible()
+  const section = page.locator(SHEET_SECTION)
+  await expect(section.getByRole('heading', { level: 2, name: 'My code to continue later' })).toBeVisible()
+  await expect(section).toContainText('30 words in 5 lines')
+  expect(await sheetWords(page)).toEqual(linesOf(JOHN))
   await box.uncheck()
   await expect(section).toHaveCount(0)
+  await box.check()
+  await expect(section).toBeVisible()
   await a11y.check('week-sheet/fictional')
+})
+
+test("RS2: Renee's sheet holds her 12 words in 2 lines", async ({ page, a11y }) => {
+  await loadExample(page, 'Renee')
+  await openWeekSheet(page)
+  const section = page.locator(SHEET_SECTION)
+  await expect(section).toContainText('12 words in 2 lines')
+  expect(await sheetWords(page)).toEqual(linesOf(RENEE))
+  a11y.notApplicable('the sheet is checked on John')
+})
+
+test('RS3 RS7: a changed cost changes the words on My week sheet', async ({ page, a11y }) => {
+  await openStart(page)
+  await openEnter(page)
+  await typeDana(page, entryCounter())
+  await submitEnter(page)
+  await expectPicture(page)
+  await openWeekSheet(page)
+  const first = await sheetWords(page)
+  expect(first.length).toBeGreaterThanOrEqual(2)
+  await a11y.check('week-sheet/filled')
+  await press(page, 'Back to my money picture')
+  await expectPicture(page)
+  await editFromPicture(page)
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await ensureCheck(page, 'chk-daily')
+  await press(page, 'Change Bus')
+  await costBox(page)
+    .getByRole('group', { name: /^Amount/ })
+    .getByLabel('Amount in dollars')
+    .fill('5')
+  await press(page, 'Close this cost')
+  await submitEnter(page)
+  await expectPicture(page)
+  await openWeekSheet(page)
+  const second = await sheetWords(page)
+  expect(second).not.toEqual(first)
+})
+
+test('RS4: About names the QR libraries behind the square', async ({ page, a11y }) => {
+  await openStart(page)
+  await openAbout(page)
+  await expect(
+    page.getByText(
+      'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  await closeAbout(page)
+  a11y.notApplicable('About dialog checked in smoke/accessibility')
 })
 
 test('RZ5: the copy-by-hand view holds the heading, the lines as Line n: words, and the three notes', async ({
@@ -284,8 +166,7 @@ test('RZ5: the copy-by-hand view holds the heading, the lines as Line n: words, 
   a11y,
 }) => {
   await loadExample(page)
-  await press(page, 'Put them on my week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await openWeekSheet(page)
   await press(page, 'Copy by hand instead')
   await expect(heading(page, 'Copy by hand')).toBeFocused()
   const text = (await page.locator('main pre').textContent()) ?? ''
@@ -297,19 +178,16 @@ test('RZ5: the copy-by-hand view holds the heading, the lines as Line n: words, 
     '30 words in 5 lines',
     ...linesOf(JOHN).map((line, index) => `Line ${index + 1}: ${line}`),
   ])
-  // Copy by hand draws no square, so its notes are R16 and R18, which speak of the words only; the printed sheet keeps R16d, R18d.
   expect(rows[at + 7]).toBe(
     'To continue, go to the website address at the foot of this page, choose Continue my work, and type these words. Capital letters, spaces and the line numbers do not matter.',
   )
   expect(rows[at + 9]).toBe('Keep this sheet private. Anyone who sees these words can read the numbers in them.')
   expect(rows.slice(at).join('\n')).not.toMatch(/square|camera|scan/i)
-  // The square has no place in plain text: neither its text nor its caption is there.
   expect(text).not.toContain(compactOf(DANA.split(' ')))
   expect(text).not.toContain('The same code as a square')
   await a11y.check('copy/fictional')
 })
 
-/** For each line of a block of words: the words in each row, the number of labels, and the words that split across rows. */
 async function shapeOf(
   page: Page,
   block: string,
@@ -342,7 +220,6 @@ async function shapeOf(
   )
 }
 
-/** The serifs the --serif stack names and the faces it can fall to, each tried as the only face. */
 const SERIFS = [
   "'Iowan Old Style'",
   "'Palatino Linotype'",
@@ -355,8 +232,6 @@ const SERIFS = [
 const useSerif = async (page: Page, face: string): Promise<void> => {
   await page.evaluate((found) => document.documentElement.style.setProperty('--serif', found), face)
 }
-/** Puts the six widest words of the whole list, as the face now in use sets them, into every line of a block, so a row proves
- *  that no word of any code splits and not only the words of Dana's. The page is only measured and not read afterwards. */
 async function fillWidest(page: Page, block: string): Promise<string[]> {
   return page.locator(block).evaluate(
     (list, listed) => {
@@ -386,31 +261,12 @@ async function fillWidest(page: Page, block: string): Promise<string[]> {
 test.describe('the shape of a line of six words', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } })
-    test('RL1: below 40em a line is three rows of two words with its label once, and no word splits in any serif', async ({
+    test('RL2: the sheet on a phone has three rows of two, with its number once, and no word splits', async ({
       page,
       a11y,
     }) => {
       await loadExample(page)
-      for (const face of SERIFS) {
-        await useSerif(page, face)
-        expect(await fillWidest(page, '[data-code-words]'), face).toHaveLength(6)
-        const lines = await shapeOf(page, '[data-code-words]')
-        expect(lines, face).toHaveLength(5)
-        for (const line of lines) {
-          expect(line.rows, face).toEqual([2, 2, 2])
-          expect(line.labels, face).toBe(1)
-          expect(line.split, face).toBe(0)
-          expect(line.widest, face).toBeLessThanOrEqual(line.narrowest)
-        }
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-      a11y.notApplicable('the card is checked on the example picture')
-    })
-
-    test('RL2: the sheet on a phone has the same three rows of two, with its number once', async ({ page, a11y }) => {
-      await loadExample(page)
-      await press(page, 'Put them on my week sheet')
-      await expect(heading(page, 'My week sheet')).toBeFocused()
+      await openWeekSheet(page)
       for (const face of SERIFS) {
         await useSerif(page, face)
         expect(await fillWidest(page, '[data-sheet-code]'), face).toHaveLength(6)
@@ -424,30 +280,11 @@ test.describe('the shape of a line of six words', () => {
     })
   })
 
-  test.describe('on a wide screen', () => {
+  test.describe('on paper', () => {
     test.use({ viewport: { width: 1280, height: 800 } })
-    test('RL3: a line is one row of six words, and no word splits in any serif the stack can fall back to', async ({
-      page,
-      a11y,
-    }) => {
-      await loadExample(page)
-      for (const face of SERIFS) {
-        await useSerif(page, face)
-        expect(await fillWidest(page, '[data-code-words]'), face).toHaveLength(6)
-        for (const line of await shapeOf(page, '[data-code-words]')) {
-          expect(line.rows, face).toEqual([6])
-          expect(line.labels, face).toBe(1)
-          expect(line.split, face).toBe(0)
-          expect(line.widest, face).toBeLessThanOrEqual(line.narrowest)
-        }
-      }
-      a11y.notApplicable('the card is checked on the example picture')
-    })
-
     test('RL4: on paper a line of the sheet is one row of six words and none splits', async ({ page, a11y }) => {
       await loadExample(page)
-      await press(page, 'Put them on my week sheet')
-      await expect(heading(page, 'My week sheet')).toBeFocused()
+      await openWeekSheet(page)
       await page.emulateMedia({ media: 'print' })
       await page.setViewportSize({ width: 720, height: 960 })
       expect(await fillWidest(page, '[data-sheet-code]')).toHaveLength(6)
@@ -459,53 +296,6 @@ test.describe('the shape of a line of six words', () => {
       }
       a11y.notApplicable('K1 checks the sheet screen')
     })
-  })
-
-  test.describe('in a narrow column on a wide screen', () => {
-    test.use({ viewport: { width: 900, height: 800 } })
-    test('RL5: where the block is too narrow for six words a line is two rows of three, and no word splits', async ({
-      page,
-      a11y,
-    }) => {
-      await loadExample(page)
-      for (const face of SERIFS) {
-        await useSerif(page, face)
-        expect(await fillWidest(page, '[data-code-words]'), face).toHaveLength(6)
-        for (const line of await shapeOf(page, '[data-code-words]')) {
-          expect(line.rows, face).toEqual([3, 3])
-          expect(line.split, face).toBe(0)
-          expect(line.widest, face).toBeLessThanOrEqual(line.narrowest)
-        }
-      }
-      a11y.notApplicable('the card is checked on the example picture')
-    })
-  })
-})
-
-test.describe('motion', () => {
-  test('RS10: with reduced motion the words appear with no animation', async ({ page, a11y }) => {
-    await loadExample(page)
-    const names = await cardLines(page).evaluateAll((all) => all.map((el) => getComputedStyle(el).animationName))
-    expect(names).toEqual(Array.from({ length: 5 }, () => 'none'))
-    a11y.notApplicable('the card is checked on the example picture')
-  })
-})
-
-test.describe('motion allowed', () => {
-  test.use({ reducedMotion: 'no-preference' })
-  // Automatic is read from the device and from real frames, so a busy machine could lower it mid-row. The device is stood in for
-  // (ticket 62, decision 15) and the level stays Full.
-  test.beforeEach(async ({ page }) => {
-    await stubDevice(page, FAST_DEVICE)
-  })
-  test('RS10: with motion allowed the lines settle in one after another', async ({ page, a11y }) => {
-    await loadExample(page)
-    const delays = await cardLines(page).evaluateAll((all) =>
-      all.map((el) => ({ name: getComputedStyle(el).animationName, delay: getComputedStyle(el).animationDelay })),
-    )
-    expect(delays.every((entry) => entry.name !== 'none')).toBe(true)
-    expect(new Set(delays.map((entry) => entry.delay)).size).toBeGreaterThan(1)
-    a11y.notApplicable('the card is checked on the example picture')
   })
 })
 
@@ -528,7 +318,6 @@ test('RN1 RN14 RN16: Dana’s words give the PRD figures, then the picture, then
   await expect(
     page.getByText("Fictional example: these figures come from an example's code.", { exact: true }),
   ).toBeVisible()
-  // The note is read straight after the heading that has focus, before the figures.
   await expect(page.locator('#continue-result + p')).toHaveText(
     "Fictional example: these figures come from an example's code.",
   )
@@ -546,22 +335,20 @@ test('RN1 RN14 RN16: Dana’s words give the PRD figures, then the picture, then
   await expect(rows.nth(2)).toContainText('First short day')
   await expect(rows.nth(2)).toContainText(`Day 11, Fri Dec 11, ${MINUS}$7 short`)
   await a11y.check('continue/filled')
-  // RN16: Use a different code closes the result, puts focus in the first box and leaves the words.
   await press(page, 'Use a different code')
   await expect(wordBox(page)).toBeFocused()
   expect(await gridWords(page)).toBe(DANA)
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
   await press(page, 'Read my code')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toBeFocused()
-  // RN14: the picture shows the rebuilt figures; Continue is not blocked and starts with an empty grid.
   await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   await expect(page.getByText('$178').first()).toBeVisible()
-  await press(page, 'Back to start')
+  await backToStart(page)
   await openContinue(page)
   expect(await gridWords(page)).toBe('')
   await expect(gridInputs(page)).toHaveCount(6)
-  await expect(page.getByLabel('Line 1: Plan start, Day 1', { exact: true })).toBeVisible()
+  await expect(dateControl(page, 'Line 1: Plan start, Day 1')).toBeVisible()
   await expect(page.getByText('Continuing from paper or a code replaces', { exact: false })).toHaveCount(0)
 })
 
@@ -593,7 +380,6 @@ test('RN10: after a rebuild from a code, Clear my work leaves no word of it in t
   await openContinue(page)
   expect(await gridWords(page)).toBe('')
   const body = await page.locator('body').innerText()
-  // Every word that is only in Dana's code: none is anywhere on the page.
   for (const word of new Set(['basalt', 'balloon', 'oregano', 'lodge', 'towpath', 'marigold', 'juniper', 'aviary']))
     expect(body).not.toContain(word)
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toHaveCount(0)
@@ -650,14 +436,11 @@ test('word grid: starts with 6 boxes, Space advances, Backspace steps back, Add 
   await openStart(page)
   await openContinue(page)
   await expect(gridInputs(page)).toHaveCount(6)
-  // Add another line adds Line 2 (6 more boxes) and focuses Line 2, word 1.
   await press(page, 'Add another line')
   await expect(gridInputs(page)).toHaveCount(12)
   await expect(page.getByLabel('Line 2, word 1', { exact: true })).toBeFocused()
-  // Backspace on an empty box steps back to the previous box.
   await page.keyboard.press('Backspace')
   await expect(page.getByLabel('Line 1, word 6', { exact: true })).toBeFocused()
-  // Typing Dana's Line 1 one word per box with Space advances box to box and auto-opens Line 3 once Line 1 matches.
   await wordBox(page).focus()
   for (const word of DANA.split(' ').slice(0, 6)) {
     await page.keyboard.type(`${word} `)
@@ -665,7 +448,6 @@ test('word grid: starts with 6 boxes, Space advances, Backspace steps back, Add 
   await expect(gridInputs(page)).toHaveCount(18)
   await expect(page.getByLabel('Line 2, word 1', { exact: true })).toBeFocused()
   await expect(page.locator('[data-chip-state]').first()).toContainText('Line 1 matches')
-  // Clear the words resets to one empty 6-box line and returns focus to Line 1, word 1.
   await press(page, 'Clear the words')
   await expect(gridInputs(page)).toHaveCount(6)
   await expect(wordBox(page)).toBeFocused()
@@ -708,26 +490,23 @@ test('RN4 RN5 RN6: a wrong word in line 2, the last line left off, and an earlie
       { exact: true },
     ),
   ).toBeFocused()
-  // The typed-values form below it is unchanged.
-  await expect(page.getByLabel('Line 1: Plan start, Day 1', { exact: true })).toBeVisible()
+  await expect(dateControl(page, 'Line 1: Plan start, Day 1')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Rebuild my figures', exact: true })).toBeVisible()
   a11y.notApplicable('the error state is checked on the typo')
 })
 
 test('RN7: with work in memory Continue says so, with no code part and no boxes', async ({ page, a11y }) => {
   await loadExample(page)
-  await press(page, 'Back to start')
-  await page.getByRole('button', { name: 'Continue my work', exact: true }).click()
+  await backToStart(page)
+  await openContinue(page)
   await expect(
     page.getByText(
       'Continuing from paper or a code replaces the work on this page. To keep that work, print my week sheet first. Then clear my work.',
-      {
-        exact: true,
-      },
+      { exact: true },
     ),
   ).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Use my code' })).toHaveCount(0)
-  await expect(page.getByLabel('Line 1: Plan start, Day 1', { exact: true })).toHaveCount(0)
+  await expect(dateControl(page, 'Line 1: Plan start, Day 1')).toHaveCount(0)
   a11y.notApplicable('the blocked state is checked by the paper return suite')
 })
 
@@ -772,8 +551,6 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
   guard,
   a11y,
 }) => {
-  // The code words cannot be a seed of the guard (a seed starts with SEED-, row S1 of scripts/seed-hygiene.test.ts), so this
-  // test looks for them itself: every word of the code that is five letters or more, in every place a word could be written.
   const needles = [...new Set(DANA.split(' ').filter((entry) => entry.length >= 5))]
   const seen: string[] = []
   const requests: { method: string; url: string; body: string | null }[] = []
@@ -802,19 +579,15 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
     expect(held).toEqual({ local: [], session: [], cookie: '', windowName: '' })
     seen.push(page.url(), JSON.stringify(state), title, JSON.stringify(held))
   }
-  await guard.step('open the example and the card', async () => {
+  await guard.step('open the example and week sheet', async () => {
     await loadExample(page)
-    await expect(card(page)).toBeVisible()
-    await marker()
-  })
-  await guard.step('open the week sheet', async () => {
-    await press(page, 'Put them on my week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await openWeekSheet(page)
+    await expect(page.locator(SHEET_SECTION)).toBeVisible()
     await marker()
   })
   await guard.step('go to Continue my work in a fresh load, paste and rebuild', async () => {
     await page.reload()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await marker()
     await openContinue(page)
     await wordBox(page).fill(DANA)
@@ -824,10 +597,9 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
   })
   await guard.step('leave', async () => {
     await press(page, 'Show my money picture')
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
+    await expectPicture(page)
     await marker()
   })
-  // RB3: every request is a same-origin GET with no query string and no body.
   for (const request of requests) {
     expect(request.method, request.url).toBe('GET')
     const address = new URL(request.url)
@@ -836,14 +608,11 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
     expect(request.body, request.url).toBeNull()
     seen.push(decodeURIComponent(request.url))
   }
-  // RB2: not one word of the code is in any of those places, and nothing was written to the console.
   expect(logged).toEqual([])
   const everything = seen.join('\n').toLowerCase()
   expect(needles.filter((word) => everything.includes(word))).toEqual([])
-  // RB4: a reload loses the words and the work; Start shows.
   await page.reload()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Keep my place' })).toHaveCount(0)
+  await expect(heading(page, START_HEADING)).toBeVisible()
   expect(await page.evaluate(() => document.body.innerText)).not.toContain('basalt balloon')
   a11y.notApplicable('the accessibility suite checks these states')
 })
@@ -853,14 +622,11 @@ test('RB1 to RB4: the code never reaches an address, a title, the history state,
 const COMPACT_DANA = compactOf(DANA.split(' '))
 const SQUARE_NAME = 'A square code that holds the same numbers as the words'
 const SQUARE_CAPTION = 'The same code as a square'
-const CARD_CAPTION = 'The same code as a square. Continue my work can read it with a camera.'
 const NOT_A_CODE = 'ZZ-TEXT-OF-ANOTHER-SQUARE-9X'
 
 type Square = { size: number; path: string }
-
 const squares = (page: Page, scope: string) => page.locator(`${scope} svg[data-qr-square]`)
 
-/** The drawing of a square as the page shows it: the size in modules and the one path of its dark modules. */
 async function readSquare(page: Page, scope: string): Promise<Square> {
   return squares(page, scope)
     .first()
@@ -870,8 +636,6 @@ async function readSquare(page: Page, scope: string): Promise<Square> {
     }))
 }
 
-/** Puts a camera of the test's own in the place of the device: a canvas that draws the square, and is the stream. It counts
- *  the asks and writes the state of every track to data attributes of the page, so a row reads them without a global. */
 async function installCamera(
   page: Page,
   options: { square: Square | null; refuse: string | null; hold?: boolean },
@@ -885,8 +649,6 @@ async function installCamera(
     const publish = (): void => {
       root.dataset['cameraTracks'] = tracks.map((track) => track.readyState).join(',')
     }
-    // On the prototype, not on the instance: WebKit may hand the page a new wrapper of the media devices object, which has lost a property
-    // set on the old one.
     MediaDevices.prototype.getUserMedia = (): Promise<MediaStream> => {
       root.dataset['cameraAsks'] = String(Number(root.dataset['cameraAsks']) + 1)
       if (refuse !== null) return Promise.reject(new DOMException('refused for the test', refuse))
@@ -906,8 +668,6 @@ async function installCamera(
             context.fillRect(Number(run[1]) * scale, Number(run[2]) * scale, Number(run[3]) * scale, scale)
           }
         }
-        // A small dot that moves across the empty margin in the corner, so that every frame differs from the last: a browser that
-        // sends no frame for a picture that has not changed (WebKit) still has a picture to play. The margin is white by design.
         frame += 1
         context.fillRect(2 + (frame % 20), 2, 3, 3)
       }
@@ -929,8 +689,6 @@ async function installCamera(
   }, options)
 }
 
-/** The browser's own reader: absent, present with qr_code, or present without it. The text it finds is read from the page each
- *  time, so a row can change it while the camera looks; a text of 'throw' makes a frame fail. */
 async function installDetector(page: Page, kind: 'none' | 'qr' | 'noqr', found = ''): Promise<void> {
   await page.evaluate(
     ({ kind: which, found: finds }) => {
@@ -970,13 +728,13 @@ async function clearWork(page: Page): Promise<void> {
   await press(page, 'Back to start')
 }
 
-/** Dana's example, its square read off the card, the work cleared, and Continue open with a camera of the test's own. */
 async function openScanning(
   page: Page,
   options: { refuse?: string; blank?: boolean; hold?: boolean; detector?: 'none' | 'qr' | 'noqr'; text?: string } = {},
 ): Promise<Square> {
   await loadExample(page)
-  const square = await readSquare(page, '[data-code-card]')
+  await openWeekSheet(page)
+  const square = await readSquare(page, SHEET_SECTION)
   await clearWork(page)
   await openContinue(page)
   await installCamera(page, {
@@ -998,74 +756,26 @@ const CAMERA_NOTE =
 const RESULT = (page: Page) => page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })
 
 test.describe('the square', () => {
-  test('RQ3 RS1: on the card the square follows the words, is an svg that is a named picture, and is never an image or a data address', async ({
+  test('RQ3 RQ5 RZ2: on the sheet the square is a named svg, is at least 40 mm in print, and is ink on white', async ({
     page,
     a11y,
   }) => {
     await loadExample(page)
-    const inCard = card(page)
-    const drawing = squares(page, '[data-code-card]')
+    await openWeekSheet(page)
+    const section = page.locator(SHEET_SECTION)
+    const drawing = squares(page, SHEET_SECTION)
     await expect(drawing).toHaveCount(1)
     await expect(drawing).toHaveAttribute('role', 'img')
-    await expect(inCard.getByRole('img', { name: SQUARE_NAME, exact: true })).toBeVisible()
+    await expect(section.getByRole('img', { name: SQUARE_NAME, exact: true })).toBeVisible()
     await expect(drawing.locator('title')).toHaveText(SQUARE_NAME)
-    await expect(inCard.getByText(CARD_CAPTION, { exact: true })).toBeVisible()
-    // The square comes after the words and their selection line, in the page's order, and before the warning.
-    const order = await inCard.evaluate((el) => {
-      const at = (selector: string): number => {
-        const found = el.querySelector(selector)
-        return found === null ? -1 : [...el.querySelectorAll('*')].indexOf(found)
-      }
-      return { words: at('[data-code-words]'), square: at('[data-qr-square]'), warning: at('p[class*="warning"]') }
-    })
-    expect(order.words).toBeGreaterThan(-1)
-    expect(order.square).toBeGreaterThan(order.words)
-    expect(order.warning).toBeGreaterThan(order.square)
-    // No <img>, no <image>, no address of any kind in the picture.
-    await expect(inCard.locator('img, image, picture, canvas, object, embed')).toHaveCount(0)
+    await expect(section.locator('img, image, picture, canvas, object, embed')).toHaveCount(0)
     const markup = await drawing.evaluate((svg) => svg.outerHTML)
     expect(markup).not.toMatch(/data:|https?:|href|src=|url\(/i)
     expect(markup).toContain('<path')
-    // The square holds only ink on its own paper: two colours, the ink token and the sheet's white.
-    const colours = await drawing.evaluate((svg) => ({
-      modules: getComputedStyle(svg.querySelector('path') ?? svg).fill,
-      paper: getComputedStyle(svg.querySelector('rect') ?? svg).fill,
-    }))
-    expect(colours).toEqual({ modules: 'rgb(27, 36, 51)', paper: 'rgb(255, 255, 255)' })
-    // RS8 stays true: a tap on the words selects the words, and the square is not part of the selection.
-    await expect(
-      inCard.getByText('Anyone who sees these words or this square can read', { exact: false }),
-    ).toBeVisible()
-    await a11y.check('picture/fictional')
-  })
-
-  test('RQ3: a person with no plan, and numbers that cannot be coded, get no square', async ({ page, a11y }) => {
-    await openStart(page, '2025-12-31T12:00:00')
-    await openEnter(page)
-    await typeBalances(page, entryCounter(), '50', '20')
-    await press(page, 'Review my money picture')
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await expect(card(page)).toBeVisible()
-    await expect(squares(page, '[data-code-card]')).toHaveCount(0)
-    await expect(card(page).getByText('The same code as a square', { exact: false })).toHaveCount(0)
-    await expect(card(page).getByText('this square', { exact: false })).toHaveCount(0)
-    a11y.notApplicable('the card is checked on the example picture')
-  })
-
-  test('RQ5 RZ2: on the sheet the square follows the words with its caption, is at least 40 mm across in print, and is ink on white', async ({
-    page,
-    a11y,
-  }) => {
-    await loadExample(page)
-    await press(page, 'Put them on my week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
-    const section = page.locator('section[aria-labelledby="sheet-resumeCode"]')
-    await expect(squares(page, 'section[aria-labelledby="sheet-resumeCode"]')).toHaveCount(1)
     const lines = (await section.innerText())
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '')
-    // The order of the section: the heading, the count, the numbered words, the square's caption, then the three notes.
     const at = (text: string): number => lines.findIndex((line) => line.startsWith(text))
     const indexes = [
       at('My code to continue later'),
@@ -1085,15 +795,8 @@ test.describe('the square', () => {
     expect(lines[at('Keep this sheet private.')]).toBe(
       'Keep this sheet private. Anyone who sees these words or this square can read the numbers in them.',
     )
-    // The square is the same drawing as the card's, because both are the same code.
-    const onSheet = await readSquare(page, 'section[aria-labelledby="sheet-resumeCode"]')
-    await press(page, 'Back to my money picture')
-    expect(await readSquare(page, '[data-code-card]')).toEqual(onSheet)
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
-    // On paper.
     await page.emulateMedia({ media: 'print' })
-    const printed = await squares(page, 'section[aria-labelledby="sheet-resumeCode"]').evaluate((svg) => {
+    const printed = await drawing.evaluate((svg) => {
       const rect = svg.getBoundingClientRect()
       return {
         widthMm: (rect.width / 96) * 25.4,
@@ -1110,17 +813,14 @@ test.describe('the square', () => {
     await a11y.check('week-sheet/fictional')
   })
 
-  test('RQ5: a large square (the class a longer code gets) prints at 64 mm on the sheet, not held to the width of the first column', async ({
+  test('RQ5: a large square prints at 64 mm on the sheet, not held to the width of the first column', async ({
     page,
     a11y,
   }) => {
     await loadExample(page)
-    await press(page, 'Put them on my week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await openWeekSheet(page)
     await page.emulateMedia({ media: 'print' })
-    const printed = await squares(page, 'section[aria-labelledby="sheet-resumeCode"]').evaluate((svg) => {
-      // A code of more than 50 words is not on any example, so the sheet's own square is given the class that such a code gets,
-      // read from the stylesheet (the print rule that sets 64 mm), and measured where it sits.
+    const printed = await squares(page, SHEET_SECTION).evaluate((svg) => {
       const names = new Set<string>()
       const visit = (rules: CSSRuleList): void => {
         for (const rule of Array.from(rules)) {
@@ -1141,27 +841,26 @@ test.describe('the square', () => {
     a11y.notApplicable('the sheet is checked on the example')
   })
 
-  test('RZ8 RQ3: the sheet that cannot be coded has no square either', async ({ page, a11y }) => {
+  test('RZ8 RQ3: the sheet that cannot be coded has no square', async ({ page, a11y }) => {
     await openStart(page, '2025-12-31T12:00:00')
     await openEnter(page)
     await typeBalances(page, entryCounter(), '50', '20')
-    await press(page, 'Review my money picture')
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await submitEnter(page)
+    await expectPicture(page)
+    await openWeekSheet(page)
     await expect(squares(page, 'main')).toHaveCount(0)
     a11y.notApplicable('the sheet is checked on the example')
   })
 })
 
 test.describe('Scan a code', () => {
-  test('RM1 RB3: a square on the camera is read within 5 seconds; the note comes first, the camera is off after, and the figures are Dana’s', async ({
+  test('RM1 RB3: a square on the camera is read within 5 seconds; the note comes first, the camera is off after, and the figures are John’s', async ({
     page,
     a11y,
   }) => {
     const requests: { method: string; url: string }[] = []
     page.on('request', (request) => requests.push({ method: request.method(), url: request.url() }))
     await openScanning(page, { hold: true })
-    // Before anything is pressed: the note is on the screen, the browser has not been asked, and the reader has not been fetched.
     await expect(page.getByText(CAMERA_NOTE, { exact: true })).toBeVisible()
     await expect(scanButton(page)).toBeVisible()
     expect(await cameraAsks(page)).toBe(0)
@@ -1181,10 +880,8 @@ test.describe('Scan a code', () => {
     })
     await expect(RESULT(page)).toBeFocused({ timeout: 5000 })
     await expect(page.getByText('Code read. The camera is off.', { exact: true })).toBeVisible()
-    // The camera is off: every track ended, and the picture of it is gone.
     expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
     await expect(video(page)).toHaveCount(0)
-    // The result is the one a typed code gives (RN1).
     const rows = figures(page).locator('> div')
     await expect(rows.nth(0)).toContainText('$178')
     await expect(rows.nth(1)).toContainText(`${MINUS}$37 short`)
@@ -1192,7 +889,6 @@ test.describe('Scan a code', () => {
     await expect(
       page.getByText("Fictional example: these figures come from an example's code.", { exact: true }),
     ).toBeVisible()
-    // RB3: the reader was asked for once, on the press, as a same-origin GET with no query string, and no other request left the page.
     const reader = requests.filter((request) => request.url.includes('/assets/jsQR-'))
     expect(reader).toHaveLength(1)
     for (const request of requests) {
@@ -1202,7 +898,6 @@ test.describe('Scan a code', () => {
       expect(address.search, request.url).toBe('')
     }
     expect(requests.filter((request) => /qrcode|qr-square/i.test(request.url))).toHaveLength(0)
-    // The words went into the grid, as a typed code would have, and Use a different code finds them there.
     await press(page, 'Use a different code')
     await expect(wordBox(page)).toBeFocused()
     expect(await gridWords(page)).toBe(JOHN)
@@ -1253,7 +948,6 @@ test.describe('Scan a code', () => {
       await wordBox(page).fill(`basalt balloon ${refusal.length}`)
       await wordBox(page).fill('basalt balloon')
     }
-    // Typing still works after all that: the whole of Dana's words read.
     await wordBox(page).fill(DANA)
     await press(page, 'Read my code')
     await expect(RESULT(page)).toBeFocused()
@@ -1296,7 +990,6 @@ test.describe('Scan a code', () => {
       )
       await expect(stopButton(page)).toBeVisible()
       expect(await trackStates(page)).toMatch(/^live(,live)*$/)
-      // Its text is nowhere on the page.
       const body = await page.locator('body').innerText()
       expect(body).not.toContain(NOT_A_CODE)
       expect(await page.evaluate(() => document.body.innerHTML)).not.toContain('ZZ-TEXT-OF-ANOTHER')
@@ -1305,7 +998,6 @@ test.describe('Scan a code', () => {
     await guard.step('a frame the reader cannot parse', async () => {
       await installDetector(page, 'qr', 'throw')
       await page.waitForTimeout(600)
-      // The status is as it was: nothing is said about a frame that did not read, and the camera is still looking.
       await expect(stopButton(page)).toBeVisible()
       expect(await trackStates(page)).toMatch(/^live(,live)*$/)
     })
@@ -1320,7 +1012,6 @@ test.describe('Scan a code', () => {
     page,
     a11y,
   }) => {
-    // The last two characters changed: the line's check word no longer matches.
     const damaged = `${COMPACT_DANA.slice(0, -2)}00`
     await openScanning(page, { detector: 'qr', text: damaged })
     await scanButton(page).click()
@@ -1338,7 +1029,6 @@ test.describe('Scan a code', () => {
     a11y,
   }) => {
     await openScanning(page, { blank: true })
-    // Stop the camera.
     await scanButton(page).click()
     await expect(status(page)).toHaveText('Looking for a code.', { timeout: 5000 })
     expect(await trackStates(page)).toMatch(/^live(,live)*$/)
@@ -1347,15 +1037,13 @@ test.describe('Scan a code', () => {
     await expect(scanButton(page)).toBeFocused()
     await expect(video(page)).toHaveCount(0)
     expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
-    // Leaving Continue while it looks.
     await installCamera(page, { square: null, refuse: null })
     await scanButton(page).click()
     await expect(status(page)).toHaveText('Looking for a code.', { timeout: 5000 })
     expect(await trackStates(page)).toMatch(/^live(,live)*$/)
     await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
-    // The page being hidden.
     await openContinue(page)
     await installCamera(page, { square: null, refuse: null })
     await scanButton(page).click()
@@ -1392,7 +1080,6 @@ test.describe('Scan a code', () => {
     a11y,
   }) => {
     await openScanning(page, { blank: true })
-    // The live region is in the accessibility tree before the press (not display:none, not hidden), so the first message is announced.
     await expect(status(page)).toHaveText('')
     await expect(status(page)).toHaveAttribute('aria-live', 'polite')
     expect(await status(page).evaluate((element) => getComputedStyle(element).display)).not.toBe('none')
@@ -1407,14 +1094,11 @@ test.describe('Scan a code', () => {
     await expect(video(page)).toHaveAttribute('playsinline', '')
     await expect(video(page)).not.toHaveAttribute('controls', /.*/)
     await expect(video(page)).not.toHaveAttribute('autoplay', /.*/)
-    // The status is a polite live region that is on the page before it is written, not an alert and not a second output.
     await expect(status(page)).toHaveAttribute('aria-live', 'polite')
     await expect(page.locator('main output')).toHaveCount(1)
     await expect(page.locator('[role="alert"], [aria-live="assertive"]')).toHaveCount(0)
-    // Tab walks from the last word box through Add another line, Read my code, Clear the words and Stop the camera: the order of the page.
     await page.getByLabel('Line 1, word 6', { exact: true }).focus()
     await expect(page.getByLabel('Line 1, word 6', { exact: true })).toBeFocused()
-    // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
     const tab = page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab'
     for (const label of ['Add another line', 'Read my code', 'Clear the words', 'Stop the camera']) {
       await page.keyboard.press(tab)
@@ -1435,13 +1119,11 @@ test.describe('Scan a code', () => {
     await expect(stopButton(page)).toBeFocused()
     expect(await trackStates(page)).toMatch(/^live(,live)*$/)
 
-    // Escape stops camera and returns focus to Scan a code.
     await page.keyboard.press('Escape')
     await expect(video(page)).toHaveCount(0)
     await expect(scanButton(page)).toBeFocused()
     expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
 
-    // Opening About stops an active camera immediately.
     await scanButton(page).click()
     await expect(video(page)).toBeVisible()
     await page.getByRole('contentinfo').getByRole('button', { name: 'About and limits', exact: true }).click()
@@ -1450,7 +1132,6 @@ test.describe('Scan a code', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'About and limits', exact: true })).toHaveCount(0)
 
-    // Opening Motion stops an active camera immediately.
     await scanButton(page).click()
     await expect(video(page)).toBeVisible()
     await page
@@ -1461,7 +1142,6 @@ test.describe('Scan a code', () => {
     expect(await trackStates(page)).toMatch(/^ended(,ended)*$/)
     await page.keyboard.press('Escape')
 
-    // pagehide stops an active camera immediately.
     await scanButton(page).click()
     await expect(video(page)).toBeVisible()
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
@@ -1485,17 +1165,9 @@ test.describe('Scan a code', () => {
     await press(page, 'Use a different code')
     await expect(wordBox(page)).toBeFocused()
     expect(await gridWords(page)).toBe(DANA)
-    // Applied session was cleared: Clear my work is gone from footer, and Calendar tab disappears.
     await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(
       0,
     )
-    await expect(
-      page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Calendar', exact: true }),
-    ).toHaveCount(0)
-    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
-    await expect(
-      page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Calendar', exact: true }),
-    ).toHaveCount(0)
   })
 })
 
@@ -1527,19 +1199,18 @@ test.describe('the privacy rows with the square', () => {
       expect(held).toEqual({ local: [], session: [], cookie: '', windowName: '' })
       seen.push(page.url(), JSON.stringify(state), await page.title(), JSON.stringify(held))
     }
-    await guard.step('the card and the sheet draw the square', async () => {
+    await guard.step('the sheet draws the square', async () => {
       await loadExample(page)
-      await expect(squares(page, '[data-code-card]')).toHaveCount(1)
-      await sweep()
-      await press(page, 'Put them on my week sheet')
-      await expect(squares(page, 'section[aria-labelledby="sheet-resumeCode"]')).toHaveCount(1)
+      await openWeekSheet(page)
+      await expect(squares(page, SHEET_SECTION)).toHaveCount(1)
       await sweep()
     })
     await guard.step('scan it in Continue', async () => {
       await page.reload()
-      await expect(heading(page, 'What do you need today?')).toBeVisible()
+      await expect(heading(page, START_HEADING)).toBeVisible()
       await loadExample(page)
-      const square = await readSquare(page, '[data-code-card]')
+      await openWeekSheet(page)
+      const square = await readSquare(page, SHEET_SECTION)
       await clearWork(page)
       await openContinue(page)
       await installCamera(page, { square, refuse: null })
@@ -1558,7 +1229,7 @@ test.describe('the privacy rows with the square', () => {
     const everything = seen.join('\n').toLowerCase()
     expect(needles.filter((word) => everything.includes(word))).toEqual([])
     await page.reload()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     expect(await page.evaluate(() => document.body.innerHTML)).not.toContain('<svg role="img"')
     a11y.notApplicable('the accessibility suite checks these states')
   })

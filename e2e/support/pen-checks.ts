@@ -122,6 +122,10 @@ export async function domProblems(page: Page): Promise<string[]> {
             tag === 'svg' &&
             el.hasAttribute('data-qr-square') &&
             [...el.querySelectorAll('*')].every((child) => qrSvgTags.has(child.tagName.toLowerCase()))
+          const isGuideImg =
+            tag === 'img' &&
+            el.getAttribute('alt') === '' &&
+            /^\/guide\/[a-z0-9-]+\.(?:webp|png|svg)$/.test(el.getAttribute('src') ?? '')
           const isStaticSvg = isDecorativeSvg || isQrSvg
           const isZipForm = tag === 'form' && el.hasAttribute('novalidate') && el.querySelector('#zip-code') !== null
           const isWrenForm =
@@ -133,7 +137,7 @@ export async function domProblems(page: Page): Promise<string[]> {
             !el.hasAttribute('action') &&
             !el.hasAttribute('method') &&
             !el.hasAttribute('target')
-          if (!isStaticSvg && !isClientForm) problems.push(`dom: forbidden <${tag}>`)
+          if (!isStaticSvg && !isClientForm && !isGuideImg) problems.push(`dom: forbidden <${tag}>`)
         }
         for (const attr of el.attributes) {
           const name = attr.name.toLowerCase()
@@ -144,7 +148,11 @@ export async function domProblems(page: Page): Promise<string[]> {
           if (name === 'style' && !customVarsOnly.test(attr.value.trim())) {
             problems.push(`dom: style attribute on <${tag}>`)
           }
-          if (name === 'src' && tag !== 'script') problems.push(`dom: unexpected src attribute on <${tag}>`)
+          const isGuideImgSrc =
+            tag === 'img' && el.getAttribute('alt') === '' && /^\/guide\/[a-z0-9-]+\.(?:webp|png|svg)$/.test(attr.value)
+          if (name === 'src' && tag !== 'script' && !isGuideImgSrc) {
+            problems.push(`dom: unexpected src attribute on <${tag}>`)
+          }
           if (name === 'href' && tag !== 'link') {
             if (tag !== 'a') {
               problems.push(`dom: unexpected href attribute on <${tag}>`)

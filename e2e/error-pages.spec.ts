@@ -8,7 +8,7 @@ import { name } from '../app.config.ts'
 import { CONTENT_SECURITY_POLICY, DEMONSTRATION_LINE, REFERRER_POLICY } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { breakScreen, heading } from './support/a11y-states.ts'
+import { breakScreen, heading, START_HEADING } from './support/a11y-states.ts'
 
 const NO_SCRIPT_TEXT =
   "This site needs JavaScript to work. Turn it on in your browser's settings, then reload. Nothing you type here leaves your device."
@@ -45,7 +45,7 @@ for (const size of SIZES) {
     }) => {
       test.slow()
       await page.goto('/')
-      await expect(heading(page, 'What do you need today?')).toBeVisible()
+      await expect(heading(page, START_HEADING)).toBeVisible()
       await breakScreen(page)
       await expect(heading(page, ERROR_HEADING)).toBeFocused()
       await expect(page).toHaveTitle(`${ERROR_HEADING} - ${name}`)
@@ -96,7 +96,7 @@ test('EP4b at 320 wide with text at 200 percent no word of the error heading is 
   test.slow()
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await breakScreen(page)
   await expect(heading(page, ERROR_HEADING)).toBeFocused()
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
@@ -311,7 +311,7 @@ test.describe('a load that did not finish', () => {
     await expect(page.getByText(LOAD_TEXT, { exact: true })).toBeVisible({ timeout: 12_000 })
     await page.unrouteAll()
     await page.getByRole('link', { name: 'Try again', exact: true }).click()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await expect(page.locator('.load-failed')).toHaveCount(0)
     await expect(page.getByText(LOAD_TEXT, { exact: true })).toHaveCount(0)
   })
@@ -340,7 +340,7 @@ test.describe('a load that did not finish', () => {
       },
     )
     await page.goto('/')
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await expect(page.locator('.load-failed')).toHaveCount(0)
     const seen: unknown = await page.evaluate(() => Reflect.get(window, 'noteSeen'))
     expect(Array.isArray(seen)).toBe(true)

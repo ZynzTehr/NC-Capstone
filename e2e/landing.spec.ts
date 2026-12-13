@@ -48,7 +48,7 @@ const landingPaths = (paths: string[]): string[] => [...new Set(paths.filter((pa
 
 const skip = (page: Page) => page.getByRole('button', { name: new RegExp(`^(${SKIP_LABEL}|${OPEN_LABEL})$`) })
 const motionButton = (page: Page) => page.getByRole('button', { name: /^Motion: / })
-const startHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'What do you need today?' })
+const startHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'What do you need?' })
 
 /** Opens `/` and waits for the first act to be on the page. */
 async function open(page: Page): Promise<void> {
@@ -209,7 +209,7 @@ test.describe('the still version', () => {
     await open(page)
     await skip(page).click()
     await expect(startHeading(page)).toBeFocused()
-    await page.getByRole('button', { name: /^Work on my money/ }).click()
+    await page.getByRole('button', { name: /^Plan my money/ }).click()
     await expect(page).toHaveTitle(new RegExp(` - ${name}$`))
     await page.reload()
     await expect(skip(page)).toBeVisible()
@@ -413,7 +413,7 @@ test.describe('the still version', () => {
     const layer = page.locator('[inert]')
     await expect(layer).toHaveCSS('position', 'static')
     await expect(layer).toHaveCSS('visibility', 'visible')
-    await expect(layer.locator('main h1')).toHaveText('What do you need today?')
+    await expect(layer.locator('main h1')).toHaveText('What do you need?')
   })
 
   for (const [width, height, text] of [
@@ -998,10 +998,12 @@ test.describe('the film', () => {
         for (const second of boxes.slice(at + 1)) expect(intersects(first, second), `p ${p}`).toBe(false)
       }
     }
-    await a11y.check('landing/empty')
     await scrollToProgress(page, 1)
     await expect(page.locator('[data-landing-open]')).toHaveCount(0, { timeout: 10_000 })
     await expect(startHeading(page)).toBeFocused()
+    await page.reload()
+    await openFilm(page)
+    await a11y.check('landing/empty')
   })
 
   test('LB5b halfway through every handover no two lines overlap and the stage is never empty', async ({
@@ -1729,7 +1731,7 @@ test.describe('the film', () => {
     await expect(layer).toHaveCSS('visibility', 'visible')
     await expect(layer).toHaveCSS('opacity', '1')
     await expect(layer).toHaveCSS('transform', 'none')
-    await expect(layer.locator('main h1')).toHaveText('What do you need today?')
+    await expect(layer.locator('main h1')).toHaveText('What do you need?')
   })
 
   for (const [width, height] of [
@@ -2315,6 +2317,7 @@ test.describe('the film', () => {
       expect(found.under, `p ${p}`).toEqual([])
       expect(await page.evaluate(coveringChrome, true), `p ${p}`).toEqual([])
     }
+    await stopAt(page, 0)
     await pressTab(page)
     await expect(skip(page)).toBeFocused()
     await a11y.check('landing/empty')

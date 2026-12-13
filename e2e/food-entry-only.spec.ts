@@ -1,15 +1,18 @@
 // e2e/food-entry-only.spec.ts
-// Browser suite food-entry-only: rows F1 to F14, at 360 by 740, with the clock fixed at 2026-12-02 unless a row says otherwise.
+// Browser suite food-entry-only: rows F1 to F14, migrated to third-build Help with essentials & Somewhere else screens.
 import { name } from '../app.config.ts'
 import { longDate } from '../src/packages/content/dates.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
 import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING } from './support/a11y-states.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
 const ORIGIN = 'http://127.0.0.1:4173/'
+const ROUTES_HEADING = 'Help with essentials.'
+const FOOD_HEADING = 'Start food assistance.'
 const DIRECTORY = 'https://www.usa.gov/state-social-services'
 const FOOD_PAGE = 'https://www.usa.gov/emergency-food-assistance'
 const DIRECTORY_TEXT = 'Open the official state agency directory (opens the official site in a new tab)'
@@ -34,13 +37,12 @@ async function fixClock(page: Page, day: string): Promise<void> {
 }
 
 async function pressTab(page: Page): Promise<void> {
-  // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
   const webkit = page.context().browser()?.browserType().name() === 'webkit'
   await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
 }
 
 async function tabTo(page: Page, label: string): Promise<void> {
-  for (let step = 0; step < 14; step += 1) {
+  for (let step = 0; step < 30; step += 1) {
     await pressTab(page)
     const text = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())
     if (text === label) return
@@ -51,57 +53,50 @@ async function tabTo(page: Page, label: string): Promise<void> {
 async function openStart(page: Page, day = '2026-12-02'): Promise<void> {
   await fixClock(page, day)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function openChooser(page: Page, day = '2026-12-02'): Promise<void> {
   await openStart(page, day)
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+}
+
+async function openPlacesFold(page: Page): Promise<void> {
+  const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
 }
 
 async function openFood(page: Page, day = '2026-12-02'): Promise<void> {
   await openChooser(page, day)
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openPlacesFold(page)
+  await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
 }
 
-test('F1 Start shows the entry with its description', async ({ page, a11y }) => {
+test('F1 Start shows the Food & financial help topic with its description', async ({ page, a11y }) => {
   a11y.notApplicable('F1 repeats Start, which S1 checks')
   await openStart(page)
-  await expect(page.getByRole('button', { name: 'Start food assistance' })).toBeVisible()
-  await expect(page.getByText('Choose an official online or paper route. No money questions are asked.')).toBeVisible()
+  const topic = page.locator('main nav[aria-label="Choose a topic"] button').nth(2)
+  await expect(topic).toContainText('Food & financial help')
+  await expect(topic).toContainText('Find food today, check for benefits or get help with bills.')
 })
 
-test('F2 the route chooser lists California and Somewhere else', async ({ page, a11y }) => {
+test('F2 the Help with essentials spread lists California and Somewhere else and no money questions are asked', async ({
+  page,
+  a11y,
+}) => {
   const before = await (async () => {
     await openStart(page)
     return page.evaluate(() => history.length)
   })()
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
+  await openPlacesFold(page)
   await expect(page.getByText('Pick the place where you will apply. No money questions are asked.')).toBeVisible()
-  await expect(page.locator('main button')).toHaveText([
-    'California · CalFresh',
-    'Somewhere else',
-    'Print the blank assistance worksheet',
-    'Back to start',
-  ])
-  await expect(page.getByText('Official starting point only')).toBeVisible()
-  await expect(
-    page.getByText('Open the USAGov state agency directory. Local steps are not reviewed here.'),
-  ).toBeVisible()
-  await expect(page.getByText('This choice is for places outside California.')).toBeVisible()
-  await expect(
-    page.getByRole('heading', { level: 2, name: 'Your release card is separate from food assistance' }),
-  ).toBeVisible()
-  await expect(
-    page.getByText('This list is only for food assistance. For card fees, check your own card and its agreement.'),
-  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'California · CalFresh', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Somewhere else', exact: true })).toBeVisible()
   expect(page.url()).toBe(ORIGIN)
   await a11y.check('routes/filled')
 })
@@ -109,9 +104,9 @@ test('F2 the route chooser lists California and Somewhere else', async ({ page, 
 test('F3 the food screen for Somewhere else', async ({ page, a11y }) => {
   await openChooser(page)
   const before = await page.evaluate(() => history.length)
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openPlacesFold(page)
+  await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
   const main = page.locator('main')
   await expect(main.getByText('Somewhere else', { exact: true })).toBeVisible()
@@ -130,12 +125,10 @@ test('F3 the food screen for Somewhere else', async ({ page, a11y }) => {
   ]) {
     await expect(main.getByText(line)).toBeVisible()
   }
-  await expect(main.locator('h2')).toHaveText([
-    'Find the official starting point',
-    'A worksheet to keep by hand',
-    'Food needed before benefits arrive',
-    'Official sources',
-  ])
+  await expect(main.getByRole('heading', { level: 3, name: 'Find the official starting point' })).toBeVisible()
+  await expect(main.getByRole('heading', { level: 2, name: 'A worksheet to keep by hand' })).toBeVisible()
+  await expect(main.getByRole('heading', { level: 2, name: 'Food needed before benefits arrive' })).toBeVisible()
+  await expect(main.getByRole('heading', { level: 2, name: 'Official sources' })).toBeVisible()
   await expect(main.getByRole('link', { name: DIRECTORY_TEXT })).toBeVisible()
   await expect(main.getByRole('link', { name: FOOD_TEXT })).toBeVisible()
   const primary = await main.getByRole('link', { name: DIRECTORY_TEXT }).evaluate((element) => {
@@ -206,7 +199,7 @@ for (const [row, text, address] of [
     expect(seen[0]?.url).toBe(address)
     expect(seen[0]?.headers['referer']).toBeUndefined()
     await page.bringToFront()
-    await expect(heading(page, 'Start food assistance')).toBeVisible()
+    await expect(heading(page, FOOD_HEADING)).toBeVisible()
     expect(await entryState(page)).toEqual(stateBefore)
     const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)
     expect(stored).toBe(0)
@@ -222,13 +215,13 @@ test('F7 Back and Forward move between the screens without a reload or a request
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
   await page.goBack()
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
   await page.goBack()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
   await page.goForward()
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
   await page.goForward()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(page.locator('main').getByText('Somewhere else', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => Reflect.get(window, 'mark') as unknown)).toBe('still here')
   expect(requests).toEqual([])
@@ -237,25 +230,23 @@ test('F7 Back and Forward move between the screens without a reload or a request
 test('F8 Choose a different place returns to the chooser', async ({ page, a11y }) => {
   a11y.notApplicable('F8 repeats a screen that F2 checks')
   await openFood(page)
-  await tabTo(page, 'Choose a different place')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await page.locator('main').getByRole('button', { name: 'Choose a different place', exact: true }).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
 })
 
-test('F2 Back to start on the chooser returns to Start', async ({ page, a11y }) => {
+test('F2 All topics on Help with essentials returns to Start', async ({ page, a11y }) => {
   a11y.notApplicable('this row repeats screens that S1 and F2 check')
   await openChooser(page)
-  await tabTo(page, 'Back to start')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await page.locator('main').getByRole('button', { name: 'All topics', exact: true }).click()
+  await expect(heading(page, START_HEADING)).toBeFocused()
 })
 
 test('F9 a stale record keeps the links and shows the warning', async ({ page, a11y }) => {
   await openChooser(page, firstStaleDay('somewhere-else'))
-  await expect(page.getByRole('button', { name: 'Somewhere else' })).toBeVisible()
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openPlacesFold(page)
+  await expect(page.getByRole('button', { name: 'Somewhere else', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(page.getByText(STALE_WARNING)).toBeVisible()
   await expect(page.locator('main').getByRole('link', { name: DIRECTORY_TEXT })).toHaveAttribute('href', DIRECTORY)
   await expect(page.getByRole('heading', { level: 2, name: 'Official sources' })).toBeVisible()
@@ -312,7 +303,7 @@ test('F12 an app script that does nothing leaves the notice showing', async ({ p
 test('F13 the notice is gone when the app starts', async ({ page, a11y }) => {
   a11y.notApplicable('F13 repeats Start, which S1 checks')
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await expect(page.getByText('The task buttons have not started in this browser.')).toHaveCount(0)
   await expect(page.locator('.fallback')).toHaveCount(0)
 })
@@ -321,17 +312,17 @@ test('F14 an entry from an earlier load never shows a place', async ({ page, a11
   a11y.notApplicable('F14 repeats Start, which S1 checks')
   await openFood(page)
   await page.reload()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await page.goBack()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
   await page.goForward()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await expect(page.getByRole('heading', { level: 1, name: 'Start food assistance' })).toHaveCount(0)
+  await expect(heading(page, START_HEADING)).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: FOOD_HEADING })).toHaveCount(0)
   await page.goBack()
   await page.goBack()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await page.goForward()
   await page.goForward()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: 'Start food assistance' })).toHaveCount(0)
+  await expect(heading(page, START_HEADING)).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: FOOD_HEADING })).toHaveCount(0)
 })

@@ -7,11 +7,15 @@ import { longDate, register } from '../src/packages/content/index.ts'
 import { checkedDate } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { pickOption, selectControl } from './support/entry-count.ts'
+import { backToStart, openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
 
 const ORIGIN = 'http://127.0.0.1:4173/'
 const AFTER_PRINT =
   'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
-const DANA_END = 'Money left at the end of Day 14, Mon Dec 14'
+const ROUTES_HEADING = 'Help with essentials.'
+const FOOD_HEADING = 'Start food assistance.'
 
 const DIRECTORY = 'https://www.usa.gov/state-social-services'
 const EMERGENCY = 'https://www.usa.gov/emergency-food-assistance'
@@ -22,9 +26,6 @@ const CALIFORNIA = 'California · CalFresh'
 const COUNTY = 'San Mateo County'
 const COUNTY_PAGE = countyPage('ca-san-mateo')
 const ELSEWHERE = 'Somewhere else'
-/** What Sign up shows when pressed (ticket 61, stage 3e): a note, with no form, no field and no request. */
-const SIGN_UP_NOTE =
-  "Accounts are coming after the demonstration. You don't need one now: this site keeps nothing you type."
 
 /** The address of a county's own CalFresh page, read from the register. */
 function countyPage(id: string): string {
@@ -40,7 +41,6 @@ const heading = (page: Page, text: string) => page.getByRole('heading', { level:
 /** The tag over a fictional example's screen: the word FICTIONAL, a colon and the example's name. It is not in the header. */
 const strip = (page: Page) => page.locator('[data-fictional-tag]')
 const foot = (page: Page) => page.locator('footer')
-const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
 const href = (page: Page, address: string) => page.locator(`main a[href="${address}"]`)
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
@@ -55,7 +55,7 @@ async function openStart(page: Page): Promise<void> {
     }
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 const printCalls = (page: Page) => page.evaluate(() => Number(Reflect.get(window, 'printCalls')))
 
@@ -69,26 +69,27 @@ async function expectNothingToType(page: Page): Promise<void> {
 
 /** The county list is a pick from a list, not typing, so a screen with it still takes no typed text. */
 async function chooseCounty(page: Page, county: string): Promise<void> {
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: county })
+  await pickOption(selectControl(page, 'Choose my county instead'), county)
   await expect(page.getByRole('heading', { level: 2, name: `CalFresh, ${county}` })).toBeVisible()
 }
 
-/** Start to the place chooser, then to the food screen for one place. Returns the number of presses. */
+/** Start to the place chooser, then to the food screen for one place. Returns the number of screen transitions. */
 async function openFood(page: Page, place: string): Promise<number> {
-  await press(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
   await expectNothingToType(page)
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
   await press(page, place)
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expectNothingToType(page)
   return 2
 }
 
 async function loadDana(page: Page): Promise<void> {
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
   await press(page, "Load John's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 /** Presses an outside link and returns what the one request and the new tab showed. */
@@ -163,8 +164,7 @@ test.describe('guest paths at 360px', () => {
     a11y.notApplicable('G4 repeats screens that G10 checks')
     await openStart(page)
     await loadDana(page)
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await backToStart(page)
     await openFood(page, ELSEWHERE)
     const { seen, opener } = await handoff(page, DIRECTORY)
     expect(seen).toHaveLength(1)
@@ -172,22 +172,23 @@ test.describe('guest paths at 360px', () => {
     expect(seen[0]?.method).toBe('GET')
     expect(seen[0]?.referer).toBeUndefined()
     expect(opener).toBeNull()
-    await expect(heading(page, 'Start food assistance')).toBeVisible()
+    await expect(heading(page, FOOD_HEADING)).toBeVisible()
     expect(page.url()).toBe(ORIGIN)
     await expect(strip(page)).toContainText('FICTIONAL')
     await press(page, 'Choose a different place')
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
-    await press(page, 'Back to my money picture')
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await expect(rowOf(page, DANA_END)).toContainText('−$37 short')
+    await press(page, 'All topics')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+    await expectPicture(page)
+    await openDailyPlan(page)
+    await expect(page.locator('#full-daily-plan')).toContainText('$37 short')
     await expect(page.getByText(/\b(started|filed|submitted)\b/i)).toHaveCount(0)
   })
 
   test('G5 the blank week sheet previews after one press and prints after the second', async ({ page, a11y }) => {
     a11y.notApplicable('G5 repeats screens that G10 checks')
     await openStart(page)
-    await press(page, 'Print a blank week sheet')
+    await press(page, 'Blank worksheet')
     await expect(heading(page, 'Blank week sheet')).toBeFocused()
     expect(await printCalls(page)).toBe(0)
     await expectNothingToType(page)
@@ -201,15 +202,18 @@ test.describe('guest paths at 360px', () => {
     a11y.notApplicable('G6 repeats screens that G10 checks')
     await openStart(page)
     await loadDana(page)
-    await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
-    await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
-    await expect(rowOf(page, DANA_END)).toContainText('−$37 short')
+    await expect(page.locator('main')).toContainText('Dec 11')
+    await expect(page.locator('main')).toContainText('$7 short')
+    await openDailyPlan(page)
+    await expect(page.locator('#full-daily-plan')).toContainText('$37 short')
     await foot(page).getByRole('button', { name: 'Clear my work' }).click()
     await press(page, 'Clear my work now')
     await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await expect(strip(page)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Back to my money picture' })).toHaveCount(0)
+    await expect(page.locator('main nav[aria-label="Choose a topic"] button').nth(1)).not.toContainText(
+      'See my spending plan',
+    )
   })
 
   test('G7 the whole of G1 to G6 in one context types nothing, stores nothing and leaves the address alone', async ({
@@ -229,11 +233,6 @@ test.describe('guest paths at 360px', () => {
       seenStates.push(await entryState(page))
     }
     await visit()
-    // Sign up on Start shows its note and asks for nothing: no field appears, and the request and storage checks at the foot of
-    // this row cover it.
-    await press(page, 'Sign up')
-    await expect(page.getByText(SIGN_UP_NOTE)).toBeVisible()
-    await visit()
 
     // G1
     await openFood(page, ELSEWHERE)
@@ -243,44 +242,46 @@ test.describe('guest paths at 360px', () => {
     await page.setViewportSize({ width: 360, height: 740 })
     // G2
     await press(page, 'Choose a different place')
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
     await press(page, CALIFORNIA)
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await expect(heading(page, FOOD_HEADING)).toBeFocused()
     await chooseCounty(page, COUNTY)
     await expect(href(page, COUNTY_PAGE).first()).toBeVisible()
     await visit()
     await press(page, 'Choose a different place')
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await press(page, 'All topics')
+    await expect(heading(page, START_HEADING)).toBeFocused()
     // G4
     await loadDana(page)
     await visit()
-    await press(page, 'Back to start')
+    await backToStart(page)
     await openFood(page, ELSEWHERE)
     await visit()
     const { seen } = await handoff(page, DIRECTORY)
     expect(seen).toHaveLength(1)
     await expect(strip(page)).toContainText('FICTIONAL')
     await press(page, 'Choose a different place')
-    await press(page, 'Back to start')
-    await press(page, 'Back to my money picture')
-    await expect(rowOf(page, DANA_END)).toContainText('−$37 short')
+    await press(page, 'All topics')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+    await expectPicture(page)
+    await openDailyPlan(page)
+    await expect(page.locator('#full-daily-plan')).toContainText('$37 short')
     await visit()
     // G5
-    await press(page, 'Print a blank week sheet')
+    await openWeekSheet(page)
+    await press(page, 'Use a blank handwriting sheet')
     await expect(heading(page, 'Blank week sheet')).toBeFocused()
     await visit()
     await press(page, 'Print this sheet')
     await expect(page.getByText(AFTER_PRINT)).toBeVisible()
     await visit()
     // G6
-    await page.goBack()
-    await expect(heading(page, 'Will my money last?')).toBeVisible()
     await foot(page).getByRole('button', { name: 'Clear my work' }).click()
     await visit()
     await press(page, 'Clear my work now')
     await visit()
     await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await visit()
 
     // Only same-origin static GET requests were made after Start loaded, apart from the one handoff.
@@ -311,13 +312,13 @@ test.describe('guest paths at 360px', () => {
     const requests: string[] = []
     page.on('request', (request) => requests.push(request.url()))
     await page.goBack()
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
     await page.goBack()
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await page.goForward()
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
     await page.goForward()
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await expect(heading(page, FOOD_HEADING)).toBeFocused()
     await expect(page.locator('main').getByText(ELSEWHERE, { exact: true })).toBeVisible()
     expect(await page.evaluate(() => Reflect.get(window, 'mark') as unknown)).toBe('still here')
     expect(requests).toEqual([])
@@ -332,52 +333,51 @@ test.describe('guest paths at 360px', () => {
     })
     await openStart(page)
     await loadDana(page)
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await backToStart(page)
     await openFood(page, ELSEWHERE)
     await page.reload()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     expect(dialogs).toEqual(['beforeunload'])
     await expect(strip(page)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Back to my money picture' })).toHaveCount(0)
   })
 
   test('G10 every screen and state visited in G1 to G6 passes the accessibility checks', async ({ page, a11y }) => {
     await openStart(page)
     await a11y.check('start/empty')
-    await press(page, 'Start food assistance')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
     await a11y.check('routes/filled')
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
     await press(page, ELSEWHERE)
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await expect(heading(page, FOOD_HEADING)).toBeFocused()
     await a11y.check('food/outside-link')
     await press(page, 'Choose a different place')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
     await press(page, CALIFORNIA)
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await expect(heading(page, FOOD_HEADING)).toBeFocused()
     await a11y.check('food/empty')
     await chooseCounty(page, COUNTY)
     await a11y.check('food/filled')
     await press(page, 'Choose a different place')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-    await press(page, 'Back to start')
-    await press(page, 'Try a fictional example')
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+    await press(page, 'All topics')
+    await press(page, 'Try an example')
     await expect(heading(page, 'Try a fictional example')).toBeFocused()
     await a11y.check('examples/empty')
     await press(page, "Load Dana's example")
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
+    await expectPicture(page)
     await a11y.check('picture/unresolved')
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await backToStart(page)
     await a11y.check('start/fictional')
-    await press(page, 'Print a blank week sheet')
+    await press(page, 'Blank worksheet')
     await expect(heading(page, 'Blank week sheet')).toBeFocused()
     await a11y.check('sheet/empty')
     await press(page, 'Print this sheet')
     await expect(page.getByText(AFTER_PRINT)).toBeVisible()
     await a11y.check('sheet/after-print')
     await page.goBack()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await foot(page).getByRole('button', { name: 'Clear my work' }).click()
     await expect(heading(page, 'Clear my work')).toBeFocused()
     await a11y.check('clear/fictional')
@@ -385,7 +385,7 @@ test.describe('guest paths at 360px', () => {
     await expect(heading(page, 'No work is held on this page')).toBeFocused()
     await a11y.check('clear/empty')
     await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await a11y.check('start/empty')
   })
 })

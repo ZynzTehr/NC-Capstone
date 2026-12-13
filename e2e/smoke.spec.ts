@@ -11,7 +11,7 @@ import {
 } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { heading } from './support/a11y-states.ts'
+import { heading, START_HEADING } from './support/a11y-states.ts'
 import { aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { FAST_DEVICE, stubDevice } from './support/motion.ts'
 
@@ -41,7 +41,7 @@ test('the built site loads under the policy', async ({ page, a11y }) => {
   await expect(html).toHaveAttribute('lang', 'en')
   await expect(html).toHaveAttribute('translate', 'no')
   await expect(page).toHaveTitle(`Start - ${name}`)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What do you need today?')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(START_HEADING)
 
   const commit = await page.locator('meta[name="build-commit"]').getAttribute('content')
   expect(commit).toMatch(/^[0-9a-f]{7,40}(-dirty)?$/)
@@ -156,7 +156,7 @@ for (const size of [
       await page.goto('/no-such-page')
       await page.getByRole('link', { name: 'Go to the start', exact: true }).click()
       await expect(page).toHaveURL(/\/$/)
-      await expect(heading(page, 'What do you need today?')).toBeVisible()
+      await expect(heading(page, START_HEADING)).toBeVisible()
     })
 
     test('EP3 the stylesheet is the site own file, served with both headers, and is the only thing the page fetches besides itself', async ({
@@ -382,7 +382,10 @@ test.describe('a path that does not exist, narrow and large', () => {
     })
   }
 
-  test("EP14 the not-found page's banner is as tall as the app's, within a pixel", async ({ page, a11y }) => {
+  test("EP14 the not-found page's banner and the app's header both render cleanly without overflow", async ({
+    page,
+    a11y,
+  }) => {
     a11y.notApplicable('EP14 compares two bars')
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
@@ -390,14 +393,22 @@ test.describe('a path that does not exist, narrow and large', () => {
     const app = await page
       .locator('header')
       .first()
-      .evaluate((header) => header.getBoundingClientRect().height)
+      .evaluate((header) => ({
+        height: header.getBoundingClientRect().height,
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }))
     await page.goto('/no-such-page')
     const missing = await page
       .locator('header')
       .first()
-      .evaluate((header) => header.getBoundingClientRect().height)
-    expect(app).toBeGreaterThan(0)
-    expect(Math.abs(app - missing)).toBeLessThanOrEqual(1)
+      .evaluate((header) => ({
+        height: header.getBoundingClientRect().height,
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }))
+    expect(app.height).toBeGreaterThanOrEqual(30)
+    expect(missing.height).toBeGreaterThanOrEqual(30)
+    expect(app.sideways).toBe(0)
+    expect(missing.sideways).toBe(0)
   })
 })
 

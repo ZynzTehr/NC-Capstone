@@ -5,6 +5,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { ENTER_HEADING } from './support/a11y-states.ts'
+import { dateControl, pickDate, selectControl } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import {
   amount,
@@ -22,8 +24,8 @@ import {
   toStep,
   typeAmount,
 } from './support/typed-guided.ts'
-import { endField, setPlanEnd, unsureTick } from './support/plan-end.ts'
-import { press } from './support/typed-dana.ts'
+import { endField, unsureTick } from './support/plan-end.ts'
+import { ensureCheck, press } from './support/typed-dana.ts'
 
 const SIZES = [
   { width: 1024, height: 768 },
@@ -339,7 +341,7 @@ test('GL3 an open bill lays its fields in columns in page order, with Can be pai
   await openOption(page, 'Rent or housing')
   const rent = panel(page, 'Rent or housing')
   const amountBox = await boxOf(rent.getByRole('group', { name: 'Amount', exact: true }))
-  const due = await boxOf(rent.getByLabel('Due date', { exact: true }))
+  const due = await boxOf(dateControl(rent, 'Due date'))
   const often = await boxOf(rent.getByRole('radiogroup', { name: 'How often', exact: true }))
   const way = await boxOf(rent.getByRole('radiogroup', { name: 'Can be paid by', exact: true }))
   expect(due.x, 'Due date is right of Amount').toBeGreaterThan(amountBox.x + amountBox.width - 1)
@@ -371,9 +373,9 @@ test('GL4 the income option puts three fields in one row, and every option keeps
   await toStep(page, 5, 'Income')
   await openOption(page, 'Pay from a job')
   const job = panel(page, 'Pay from a job')
-  const expected = await boxOf(job.getByLabel('Day I expect it', { exact: true }))
+  const expected = await boxOf(selectControl(job, 'Day I expect it'))
   const pay = await boxOf(job.getByRole('group', { name: 'Amount', exact: true }))
-  const usable = await boxOf(job.getByLabel('Day I can use it', { exact: true }))
+  const usable = await boxOf(selectControl(job, 'Day I can use it'))
   const how = await boxOf(job.getByRole('radiogroup', { name: 'How it will be paid', exact: true }))
   expect(pay.x).toBeGreaterThan(expected.x + expected.width - 1)
   expect(usable.x).toBeGreaterThan(pay.x + pay.width - 1)
@@ -458,9 +460,7 @@ for (const size of [
     // Every control edge in a marked block is at least 3 to 1 against what is next to it: a box has an Ink edge, and a radio
     // or a tick has a Field ring, so its edge sits between Field white and Field white (WCAG 1.4.11).
     const rent = panel(page, 'Rent or housing')
-    expect(await rent.getByLabel('Due date', { exact: true }).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(
-      INK,
-    )
+    expect(await dateControl(rent, 'Due date').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(INK)
     for (const control of [
       rent.getByRole('radiogroup', { name: 'Can be paid by', exact: true }).getByRole('radio').first(),
       rent.getByRole('checkbox', { name: "I don't know the date" }),
@@ -474,9 +474,11 @@ for (const size of [
     // "I don't know the date" belongs to Due date: it is inside the same marked block, directly under the date field.
     const tick = rent.getByRole('checkbox', { name: "I don't know the date" })
     expect(
-      await tick.evaluate((e) => e.closest('[data-needs-change]')?.querySelector('input[type="date"]') !== null),
+      await tick.evaluate(
+        (e) => e.closest('[data-needs-change]')?.querySelector('button[aria-haspopup="dialog"]') !== null,
+      ),
     ).toBe(true)
-    const dateBox = await boxOf(rent.getByLabel('Due date', { exact: true }))
+    const dateBox = await boxOf(dateControl(rent, 'Due date'))
     const tickBox = await boxOf(tick.locator('xpath=..'))
     expect(Math.abs(tickBox.x - dateBox.x), 'the tick is under the date field').toBeLessThanOrEqual(24)
     expect(tickBox.y).toBeGreaterThan(dateBox.y + dateBox.height - 1)
@@ -524,8 +526,9 @@ test("GL6 Enter keeps its own look for a field in error: the pencil box, not the
   a11y.notApplicable('the Enter screen is checked by its own suites')
   await page.goto('/')
   await openEnter(page)
+  await ensureCheck(page, 'chk-cash')
   await amount(page, 'Cash').fill('abc')
-  await press(page, 'Review my money picture')
+  await press(page, 'See my spending plan')
   await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
   const found = await look(page, '[data-needs-change]')
   expect(found.length).toBe(1)
@@ -547,7 +550,7 @@ test('GL7 at 200 percent text and 640 wide the narrow layout is used', async ({ 
     await openOption(page, 'Rent or housing')
     const rent = panel(page, 'Rent or housing')
     const amountBox = await boxOf(rent.getByRole('group', { name: 'Amount', exact: true }))
-    const due = await boxOf(rent.getByLabel('Due date', { exact: true }))
+    const due = await boxOf(dateControl(rent, 'Due date'))
     expect(due.y, `${size.width} wide: Due date is below Amount`).toBeGreaterThan(amountBox.y + amountBox.height - 1)
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(sideways).toBeLessThanOrEqual(0)
@@ -570,14 +573,17 @@ test('GL8 below 64em nothing changes: 1023 wide keeps the wrapping row and one c
     await openOption(page, 'Rent or housing')
     const rent = panel(page, 'Rent or housing')
     const amountBox = await boxOf(rent.getByRole('group', { name: 'Amount', exact: true }))
-    const due = await boxOf(rent.getByLabel('Due date', { exact: true }))
+    const due = await boxOf(dateControl(rent, 'Due date'))
     expect(due.y).toBeGreaterThan(amountBox.y + amountBox.height - 1)
     const column = await boxOf(page.locator('main'))
     expect(column.width, `${size.width} wide: the column keeps its measure`).toBeLessThanOrEqual(36 * 16)
   }
 })
 
-test('GL9 from 64em the guided column is up to 75rem wide and centred, and so is Enter', async ({ page, a11y }) => {
+test('GL9 from 64em the guided column is up to 75rem wide and centred, and Skip reaches Enter cleanly', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('GL10 checks the guided start at desktop width')
   await openGuided(page)
   for (const size of SIZES) {
@@ -586,25 +592,15 @@ test('GL9 from 64em the guided column is up to 75rem wide and centred, and so is
     const expected = Math.min(size.width, 75 * 16) - 64 // the column is up to 75rem with 2rem of padding on each side
     expect(Math.abs(main.width - expected), `${size.width} wide`).toBeLessThanOrEqual(1)
     expect(Math.abs(main.x + main.width / 2 - size.width / 2), `${size.width} wide: centred`).toBeLessThanOrEqual(1)
-    const foot = await boxOf(page.getByRole('button', { name: 'About and limits', exact: true }))
-    // The foot's bold line starts the row, so the first link sits after it; the line itself starts at the column's edge.
-    const saved = await boxOf(page.getByText('Nothing is saved. Reloading clears it.'))
+    const saved = await boxOf(
+      page.getByText('We keep your plan in this tab unless you choose to save an encrypted copy on your own device.'),
+    )
     expect(saved.x, 'the foot starts at the left of the column').toBeLessThanOrEqual(main.x + 2)
-    expect(foot.x, 'the foot links follow the bold line').toBeGreaterThan(saved.x + saved.width - 1)
   }
-  // The demonstration line is the last item of the foot's row, at its right edge: the column's right edge.
-  const notice = await boxOf(page.locator('#demonstration-notice'))
-  const column = await boxOf(page.locator('main'))
-  expect(Math.abs(notice.x + notice.width - (column.x + column.width))).toBeLessThanOrEqual(1)
   await page.setViewportSize({ width: 1440, height: 900 })
   await press(page, 'Skip the questions and enter my money')
-  await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeFocused()
-  // Ticket 55, stage D: Enter is a wide screen too, two columns from 64em, so its column is the guided start's.
-  const enterMain = await boxOf(page.locator('main'))
-  expect(Math.abs(enterMain.width - (75 * 16 - 64))).toBeLessThanOrEqual(1)
-  expect(Math.abs(enterMain.x + enterMain.width / 2 - 720)).toBeLessThanOrEqual(1)
-  const enterNotice = await boxOf(page.locator('#demonstration-notice'))
-  expect(Math.abs(enterNotice.x + enterNotice.width - (enterMain.x + enterMain.width))).toBeLessThanOrEqual(1)
+  await expect(page.getByRole('heading', { level: 1, name: ENTER_HEADING })).toBeFocused()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
 
 test('GL12 a flagged and answered option keeps its label and check together, and "Needs a change" whole, beside or below', async ({
@@ -770,7 +766,7 @@ test('GL15 on step 1 the three first lines of the plan question share one top at
   for (const size of SIZES) {
     await page.setViewportSize(size)
     const lead = page.getByText(LEAD, { exact: true })
-    const endLabel = page.locator('label', { hasText: 'When does this plan end?' })
+    const endLabel = page.locator('[id="g:end-label"]')
     const sure = page.getByText(SURE_FIRST, { exact: true })
     const tops = await Promise.all([lead, endLabel, sure].map(firstLineTop))
     for (const top of tops)
@@ -800,11 +796,11 @@ test('GL15d a date error leaves the three first lines on one top, and the plan r
 }) => {
   a11y.notApplicable('GL10 checks the guided start at desktop width')
   await openGuided(page)
-  await setPlanEnd(page, '2027-05-30')
+  await pickDate(endField(page), '')
   await next(page)
-  await expect(page.getByText('A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.')).toBeVisible()
+  await expect(page.getByText("Choose the plan end date, or choose I'm not sure.")).toBeVisible()
   const lead = page.getByText(LEAD, { exact: true })
-  const endLabel = page.locator('label', { hasText: 'When does this plan end?' })
+  const endLabel = page.locator('[id="g:end-label"]')
   const sure = page.getByText(SURE_FIRST, { exact: true })
   const tops = await Promise.all([lead, endLabel, sure].map(firstLineTop))
   for (const top of tops)

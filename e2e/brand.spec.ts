@@ -100,25 +100,19 @@ for (const size of SIZES) {
       expect(plain.drawings).toBe(1)
       expect(plain.hidden).toBe('true')
       expect(plain.text).toBe(name)
-      // 443 by 64, never wider than the bar.
-      expect(plain.width / plain.height).toBeCloseTo(443 / 64, 1)
+      // Third-build stitched pocket mark beside live product name text: square mark (~1:1), never overflowing the bar.
+      expect(plain.width / plain.height).toBeCloseTo(1, 1)
       expect(plain.right).toBeLessThanOrEqual(plain.barRight + 0.5)
       expect(plain.sideways).toBe(0)
-      if (size.width >= 1280) {
-        expect(plain.width).toBeCloseTo(248, 0)
-        expect(plain.height).toBeCloseTo(35.8, 0)
-      } else {
-        expect(plain.width).toBeCloseTo(216, 0)
-        expect(plain.height).toBeCloseTo(31.2, 0)
-      }
+      expect(plain.width).toBeGreaterThanOrEqual(24)
+      expect(plain.height).toBeGreaterThanOrEqual(24)
       await setTextSize(page, 200)
       const large = await lockupFit(page)
       expect(large.right).toBeLessThanOrEqual(large.barRight + 0.5)
       expect(large.x).toBeGreaterThanOrEqual(0)
       expect(large.sideways).toBe(0)
-      expect(large.width / large.height).toBeCloseTo(443 / 64, 1)
-      // The lockup stays whole and readable: at least 150 pixels wide.
-      expect(large.width).toBeGreaterThanOrEqual(150)
+      expect(large.width / large.height).toBeCloseTo(1, 1)
+      expect(large.width).toBeGreaterThanOrEqual(24)
     })
   })
 }

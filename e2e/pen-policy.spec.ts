@@ -3,9 +3,11 @@
 // cross-origin framing, negative React-escaping proofs with CSP stripped, and planted-DOM detection proof.
 import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
+import { expectPicture, START_HEADING } from './support/a11y-states.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { openAppStart } from './support/injection-places.ts'
 import { openNoteDown } from './support/note-down.ts'
+import { openEnter } from './support/open-enter.ts'
 import { fitTo, payloadById } from './support/payloads.ts'
 import { checkView, domProblems, logRequests, sentinelProblems } from './support/pen-checks.ts'
 import {
@@ -53,7 +55,7 @@ for (const attack of ATTACKS) {
     await installViolationRecorder(page)
     await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
 
     const refused = await runAttack(page, attack)
     expect(refused.effect, `${attack.id} must have no effect under real CSP`).toBe(false)
@@ -74,7 +76,7 @@ for (const attack of ATTACKS) {
       const loosened = loosenDirective(CONTENT_SECURITY_POLICY, directive)
       await withPolicy(page, loosened, origin)
       await page.goto('/')
-      await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
       const control = await runAttack(page, attack)
       if (attack.effect === 'none') {
         expect(
@@ -174,8 +176,7 @@ for (const [row, ids] of [
     for (const id of ids) {
       const payload = payloadById(id)
       await openAppStart(page)
-      await press(page, 'Work on my money')
-      await press(page, 'Skip the questions and enter my money')
+      await openEnter(page)
       const c = entryCounter()
       await typeBalances(page, c, '100', '20')
       await openNoteDown(page)
@@ -187,8 +188,14 @@ for (const [row, ids] of [
         day: 'Day 1, Tue Dec 1',
         permitted: 'Cash only',
       })
-      await press(page, 'Review my money picture')
-      await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+      await press(page, 'See my spending plan')
+      await expectPicture(page)
+      await press(page, 'See daily plan & calendar')
+      expect(
+        await checkView(page, log, [{ text: fitTo(payload.text, 60), shows: true }], `${row}/${id}/picture`),
+      ).toEqual([])
+      await press(page, 'Save or print')
+      await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
       expect(
         await checkView(
           page,
@@ -197,7 +204,7 @@ for (const [row, ids] of [
             { text: timeText, shows: true },
             { text: fitTo(payload.text, 60), shows: true },
           ],
-          `${row}/${id}/picture`,
+          `${row}/${id}/week-sheet`,
         ),
       ).toEqual([])
       expect(policyProblems(await guard.problems(), ['response-policy'], null)).toEqual([])
@@ -209,7 +216,7 @@ test('N4 planted markup is caught by domProblems and blocked from running by CSP
   test.skip(target === 'live', 'planted DOM test runs on export only')
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
   await page.evaluate(() => {
     document.body.insertAdjacentHTML('beforeend', '<img src="x:" onerror="window.__pwn=1">')
   })
@@ -237,7 +244,7 @@ test.describe('N5 query and hash on landing', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'The door opens ahead of you.' })).toBeVisible()
     expect(await sentinelProblems(page)).toEqual([])
     await page.getByRole('button', { name: 'Skip to the app' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
     expect(await domProblems(page)).toEqual([])
     expect(await sentinelProblems(page)).toEqual([])
     expect(policyProblems(await guard.problems(), ['url', 'request-query'], null)).toEqual([])
@@ -252,7 +259,7 @@ test('A27a live CSP refuses A1 to A18, A20 to A24, A28 and A29 on one page load'
   test.skip(target !== 'live', 'live-only row')
   await installViolationRecorder(page)
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'What do you need today?' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
   for (const attack of ATTACKS) {
     if (attack.id === 'A19') continue
     const outcome = await runAttack(page, attack)

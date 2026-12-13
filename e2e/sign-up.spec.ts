@@ -1,14 +1,14 @@
 // e2e/sign-up.spec.ts
-// Rows SU1 to SU8 of ticket 61, stage 3e (the owner's answers of 2026-12-08, ticket 35): a Sign up button on Start that shows the
-// site has plans for accounts after the demonstration. It sits in the quiet row under the two doors, never competes with them, and
-// collects nothing: no form, no field, no request, no storage, no change of the address or the title.
+// Third-build cover save-options boundary (replacing the retired second-build "Sign up / Coming soon" notice):
+// No account creation form exists anywhere on Start. Instead, a quiet "Save options" control sits below the topics,
+// announces that this tab holds nothing on disk unless explicitly chosen, opens the Save options dialog with zero network,
+// storage, or history side effects, and meets all touch-target, keyboard, and WCAG 2.2 AA requirements.
 import { name } from '../app.config.ts'
 import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
-import { heading } from './support/a11y-states.ts'
+import { heading, START_HEADING } from './support/a11y-states.ts'
 import { pressBack, pressTab } from './support/keyboard.ts'
 
-const NOTE = "Accounts are coming after the demonstration. You don't need one now: this site keeps nothing you type."
 const SIZES = [
   { width: 390, height: 844 },
   { width: 1280, height: 900 },
@@ -18,48 +18,40 @@ for (const size of SIZES) {
   test.describe(`Start at ${size.width} wide`, () => {
     test.use({ viewport: size })
 
-    test('SU1 Sign up is a plain button with the tag Coming soon in the quiet row under the doors, and the note is not shown', async ({
+    test('SU1 Save options sits quietly under the topic list with the this-tab-only notice and zero account forms', async ({
       page,
       a11y,
     }) => {
       await page.goto('/')
-      await expect(heading(page, 'What do you need today?')).toBeVisible()
-      const button = page.getByRole('button', { name: 'Sign up', exact: true })
+      await expect(heading(page, START_HEADING)).toBeVisible()
+      const button = page.getByRole('button', { name: 'Save options', exact: true })
       await expect(button).toBeVisible()
-      await expect(button).toHaveAttribute('aria-expanded', 'false')
-      await expect(page.getByText('Coming soon', { exact: true })).toBeVisible()
-      await expect(page.getByText(NOTE)).toHaveCount(0)
+      await expect(page.getByText(/This tab only/)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Sign up', exact: true })).toHaveCount(0)
       const placed = await page.evaluate(() => {
-        const sign = [...document.querySelectorAll('main button')].find((item) => item.textContent === 'Sign up')
-        const row = sign?.closest('ul')
-        const doors = document.querySelectorAll('main ul > li:has(h2)')
-        const lastDoor = doors.item(doors.length - 1)
+        const saveBtn = [...document.querySelectorAll('main button')].find((item) =>
+          (item.textContent ?? '').includes('Save options'),
+        )
+        const nav = document.querySelector('main nav[aria-label="Choose a topic"]')
         return {
-          inQuietRow: row !== null && row !== undefined && row.querySelector('h2') === null,
-          afterDoors:
-            lastDoor !== null &&
-            sign !== undefined &&
-            (lastDoor.compareDocumentPosition(sign) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-          below: (sign?.getBoundingClientRect().top ?? 0) > (lastDoor?.getBoundingClientRect().bottom ?? 1e9) - 1,
+          afterTopics:
+            nav !== null &&
+            saveBtn !== undefined &&
+            (nav.compareDocumentPosition(saveBtn) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+          below: (saveBtn?.getBoundingClientRect().top ?? 0) > (nav?.getBoundingClientRect().bottom ?? 1e9) - 1,
           forms: document.querySelectorAll('form, input, textarea, select').length,
-          controls: sign?.getAttribute('aria-controls') ?? '',
         }
       })
-      expect(placed.inQuietRow).toBe(true)
-      expect(placed.afterDoors).toBe(true)
+      expect(placed.afterTopics).toBe(true)
       expect(placed.below).toBe(true)
       expect(placed.forms).toBe(0)
-      expect(placed.controls).not.toBe('')
       await a11y.check('start/empty')
     })
 
-    test('SU2 it is a quiet button: not drawn as the primary button, at least 44 by 44, with a visible focus ring', async ({
-      page,
-      a11y,
-    }) => {
+    test('SU2 Save options is a quiet button at least 44 by 44 with a visible focus ring', async ({ page, a11y }) => {
       a11y.notApplicable('SU2 reads the style of the button of SU1')
       await page.goto('/')
-      const button = page.getByRole('button', { name: 'Sign up', exact: true })
+      const button = page.getByRole('button', { name: 'Save options', exact: true })
       const look = await button.evaluate((element) => {
         const box = element.getBoundingClientRect()
         const style = getComputedStyle(element)
@@ -80,13 +72,13 @@ for (const size of SIZES) {
       expect(Number.parseFloat(ring.width)).toBeGreaterThanOrEqual(2)
     })
 
-    test('SU3 pressing it shows the note in place, announced, with aria-expanded and aria-controls, and nothing is sent, kept or changed', async ({
+    test('SU3 opening Save options explains privacy and storage honestly with zero network, storage, or history side effects', async ({
       page,
       a11y,
       guard,
     }) => {
       await page.goto('/')
-      await expect(heading(page, 'What do you need today?')).toBeVisible()
+      await expect(heading(page, START_HEADING)).toBeVisible()
       const before = await page.evaluate(() => ({
         title: document.title,
         href: location.href,
@@ -95,30 +87,13 @@ for (const size of SIZES) {
       }))
       const requests: string[] = []
       page.on('request', (request) => requests.push(request.url()))
-      const button = page.getByRole('button', { name: 'Sign up', exact: true })
+      const button = page.getByRole('button', { name: 'Save options', exact: true })
       await button.click()
-      await expect(button).toHaveAttribute('aria-expanded', 'true')
-      const region = page.locator(`[id="${await button.getAttribute('aria-controls')}"]`)
-      await expect(region).toHaveCount(1)
-      await expect(region).toHaveRole('status')
-      await expect(region).toContainText(NOTE)
-      await expect(page.getByText(NOTE, { exact: true })).toBeVisible()
-      // In place: the note is within a screen of the button, and no field or form appeared.
-      const near = await page.evaluate(
-        (id) => {
-          const sign = [...document.querySelectorAll('main button')].find((item) => item.textContent === 'Sign up')
-          const note = document.getElementById(id)
-          return {
-            gap: Math.abs((note?.getBoundingClientRect().top ?? 1e9) - (sign?.getBoundingClientRect().bottom ?? 0)),
-            fields: document.querySelectorAll('form, input, textarea, select').length,
-            storage: localStorage.length + sessionStorage.length,
-          }
-        },
-        (await button.getAttribute('aria-controls')) ?? '',
-      )
-      expect(near.gap).toBeLessThan(200)
-      expect(near.fields).toBe(0)
-      expect(near.storage).toBe(0)
+      const dialog = page.getByRole('dialog', { name: 'Whose device is this?', exact: true })
+      await expect(dialog).toBeVisible()
+      await expect(dialog).toContainText(/encrypted|paper|this tab/i)
+      const storageCount = await page.evaluate(() => localStorage.length + sessionStorage.length)
+      expect(storageCount).toBe(0)
       const after = await page.evaluate(() => ({
         title: document.title,
         href: location.href,
@@ -127,65 +102,68 @@ for (const size of SIZES) {
       }))
       expect(after).toEqual(before)
       expect(requests).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
       await a11y.check('start/empty')
       await guard.check()
     })
 
-    test('SU4 pressing it again hides the note, and the Enter key and the space key both work', async ({
+    test('SU4 Save options opens via Enter and Space and closes via Escape without breaking the demonstration line', async ({
       page,
       a11y,
     }) => {
       a11y.notApplicable('SU4 repeats the button of SU3')
       await page.goto('/')
-      const button = page.getByRole('button', { name: 'Sign up', exact: true })
+      const button = page.getByRole('button', { name: 'Save options', exact: true })
+      const dialog = page.getByRole('dialog', { name: 'Whose device is this?', exact: true })
       await button.focus()
       await page.keyboard.press('Enter')
-      await expect(page.getByText(NOTE, { exact: true })).toBeVisible()
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await button.focus()
       await page.keyboard.press('Space')
-      await expect(page.getByText(NOTE)).toHaveCount(0)
-      await expect(button).toHaveAttribute('aria-expanded', 'false')
-      await page.keyboard.press('Space')
-      await expect(button).toHaveAttribute('aria-expanded', 'true')
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
       await expect(page.getByText(DEMONSTRATION_LINE, { exact: true })).toBeVisible()
     })
 
-    test('SU5 the top bar is as it was: Sign up is not in the banner or the tabs, and the page has one Sign up', async ({
-      page,
-      a11y,
-    }) => {
+    test('SU5 the top header holds only the site brand and Save options stays inside main', async ({ page, a11y }) => {
       a11y.notApplicable('SU5 repeats Start, which S1 checks')
       await page.goto('/')
-      await expect(heading(page, 'What do you need today?')).toBeVisible()
+      await expect(heading(page, START_HEADING)).toBeVisible()
       await expect(page.getByRole('banner')).toHaveText(name)
-      await expect(page.getByRole('navigation', { name: 'Screens' }).getByText('Sign up')).toHaveCount(0)
-      await expect(page.locator('.screen-only').first().getByText('Sign up')).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Sign up', exact: true })).toHaveCount(1)
+      await expect(page.locator('[data-guide-header]').getByText('Save options')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Save options', exact: true })).toHaveCount(1)
     })
   })
 }
 
 for (const size of [{ width: 320, height: 640 }, ...SIZES]) {
-  test.describe(`the Coming soon tag at ${size.width} wide`, () => {
+  test.describe(`the Save options row at ${size.width} wide`, () => {
     test.use({ viewport: size })
 
-    test('SU9 the tag never touches the Sign up text: it has clear space to its left or sits below it', async ({
+    test('SU9 the this-tab notice never touches the Save options button and causes zero sideways scroll', async ({
       page,
       a11y,
     }) => {
       a11y.notApplicable('SU9 reads the layout of Start, which S1 checks')
       await page.goto('/')
-      await expect(heading(page, 'What do you need today?')).toBeVisible()
+      await expect(heading(page, START_HEADING)).toBeVisible()
       const gap = await page.evaluate(() => {
-        const sign = [...document.querySelectorAll('main button')].find((item) => item.textContent === 'Sign up')
-        const tag = [...document.querySelectorAll('main span')].find((item) => item.textContent === 'Coming soon')
-        if (sign === undefined || tag === undefined) return null
-        const word = document.createRange()
-        word.selectNodeContents(sign)
-        const text = word.getBoundingClientRect()
-        const chip = tag.getBoundingClientRect()
+        const btn = [...document.querySelectorAll('main button')].find((item) =>
+          (item.textContent ?? '').includes('Save options'),
+        )
+        const notice = [...document.querySelectorAll('main span')].find((item) =>
+          (item.textContent ?? '').includes('This tab only'),
+        )
+        if (btn === undefined || notice === undefined) return null
+        const b = btn.getBoundingClientRect()
+        const n = notice.getBoundingClientRect()
         return {
-          sideGap: chip.left - text.right,
-          below: chip.top - text.bottom,
+          sideGap: n.left - b.right,
+          below: n.top - b.bottom,
           sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         }
       })

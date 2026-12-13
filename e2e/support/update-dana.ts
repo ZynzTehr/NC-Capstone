@@ -3,6 +3,7 @@
 // count and press Update. Controls are found by role and name.
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
+import { expectPicture, START_HEADING } from './a11y-states.ts'
 import { press } from './typed-dana.ts'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -16,10 +17,10 @@ export async function setDay(page: Page, day: string): Promise<void> {
 export async function openDana(page: Page, day: string): Promise<void> {
   await setDay(page, day)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await press(page, 'Try a fictional example')
+  await expect(heading(page, START_HEADING)).toBeVisible()
+  await press(page, 'Try an example')
   await press(page, "Load John's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 /** Sets the clock to `day`, presses Update from today on the picture and waits for the focused heading. */
@@ -47,5 +48,5 @@ export async function count(page: Page, input: Count): Promise<void> {
 /** Presses Update my money picture and returns when the picture is shown. */
 export async function pressUpdate(page: Page): Promise<void> {
   await press(page, 'Update my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }

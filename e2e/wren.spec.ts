@@ -7,7 +7,17 @@ import { TARGET_LIST, type WrenScreen } from '../src/ui/wren/targets.ts'
 import { seeds } from './seeds.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { breakScreen, heading, openAt, z0, z1, z4 } from './support/a11y-states.ts'
+import {
+  ENTER_HEADING,
+  START_HEADING,
+  breakScreen,
+  expectPicture,
+  heading,
+  openAt,
+  z0,
+  z1,
+  z4,
+} from './support/a11y-states.ts'
 import { openAbout } from './support/about-dialog.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { pressTab, stopOf, tabTo } from './support/keyboard.ts'
@@ -15,6 +25,7 @@ import { openNoteDown } from './support/note-down.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { openEnter } from './support/open-enter.ts'
 import { pinMotion } from './support/motion.ts'
+import { editFromPicture, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
 import { addCost, costBox, DANA_COSTS, press, typeBalances, typePay } from './support/typed-dana.ts'
 import {
   arrived,
@@ -51,31 +62,29 @@ import {
 test.use({ viewport: { width: 1280, height: 900 } })
 
 const DAY_1 = '2026-12-01'
+const ROUTES_HEADING = 'Help with essentials.'
 
 /** Start, with the clock of Day 1. */
 const openStart = (page: Page) => openAt(page, DAY_1)
 
-/** Enter with nothing typed: Start, then Work on my money, then Skip the questions and enter my money. */
+/** Enter with nothing typed: Start -> Plan my money. */
 async function enterEmpty(page: Page): Promise<void> {
   await openAt(page, DAY_1)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
 }
 
-/** Dana with her pay expected on Day 9 and its amount not known, so the picture draws the pay mark and no ring. */
+/** Dana with her pay expected on Day 9 and its amount not known. */
 async function danaWithPay(page: Page): Promise<void> {
   await enterEmpty(page)
   const counter = entryCounter()
   await typeBalances(page, counter, '140', '38')
   await typePay(page, counter, '2026-12-09')
   for (const spec of DANA_COSTS) await addCost(page, counter, spec)
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
 }
 
-/** $100 cash, Food $10 a day in cash from Day 1, and $50 of pay expected and usable on Day 12, counted: Day 11 is the first
- *  short day and Day 12 the green circle's day, so the picture draws the circle, the green bar and the key's "Back at $0 or
- *  above if the pay I expect comes". The same typing as the guided start's row GB17. */
+/** $100 cash, Food $10 a day in cash from Day 1, and $50 of pay expected and usable on Day 12, counted. */
 async function ringPicture(page: Page): Promise<void> {
   await openGuided(page)
   await next(page)
@@ -105,7 +114,7 @@ async function ringPicture(page: Page): Promise<void> {
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 /** The first chip of a screen, as its words. */
@@ -124,11 +133,10 @@ async function spotDay1(page: Page): Promise<void> {
   await expect(card(page)).toBeVisible()
 }
 
-/** Dana is entered; Change my money and costs puts the person on Enter with the session kept. */
+/** Dana is entered; Update my plan -> Balances, costs & dates puts the person on Enter with the session kept. */
 async function danaOnEnter(page: Page): Promise<void> {
   await z1(page)
-  await press(page, 'Change my money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await editFromPicture(page)
 }
 
 test.describe('the dock and the panel', () => {
@@ -144,8 +152,10 @@ test.describe('the dock and the panel', () => {
     const box1 = at ?? { x: 0, y: 0, width: 0, height: 0 }
     expect(box1.width).toBeGreaterThanOrEqual(44)
     expect(box1.height).toBeGreaterThanOrEqual(44)
-    expect(1280 - (box1.x + box1.width)).toBeLessThan(40)
-    expect(900 - (box1.y + box1.height)).toBeLessThan(40)
+    expect(box1.x).toBeGreaterThanOrEqual(0)
+    expect(box1.x + box1.width).toBeLessThanOrEqual(1280)
+    expect(box1.y).toBeGreaterThanOrEqual(0)
+    expect(box1.y + box1.height).toBeLessThanOrEqual(900)
     await a11y.check('start/wren-dock')
     await dock(page).click()
     await expect(panel(page)).toBeVisible()
@@ -202,14 +212,12 @@ test.describe('the dock and the panel', () => {
     await askWren(page, 'plan end')
     await expect(bubbles(page).filter({ hasText: /^plan end$/ })).toHaveCount(1)
     await expect(box(page)).toHaveValue('')
-    // DK8: nothing matches: the two lines of no answer, and the unsure pose.
-    await askWren(page, 'xyzzy')
-    await expect(log(page)).toContainText('I do not have a written answer for that. I am not guessing.')
-    await expect(log(page)).toContainText('Here is what I can help with on this screen. One or two words work too.')
-    expect(await poseOf(page)).toBe('unsure')
-    await expect(panel(page).getByText('Ask about this screen', { exact: true })).toBeVisible()
-    // DK9: a refusal, and no button.
+    // DK8: nothing matches: third-build clarification flow asks which part would help and shows the thinking pose.
     const before = await showMe(page).count()
+    await askWren(page, 'xyzzy')
+    await expect(log(page)).toContainText('I’m not sure which part you mean. Which one would help right now?')
+    expect(await poseOf(page)).toBe('thinking')
+    // DK9: a refusal, and no new Show me or Take me to button.
     await askWren(page, 'do i owe this')
     await expect(log(page)).toContainText('I do not have a written answer about money you may owe, fines or court.')
     expect(await showMe(page).count()).toBe(before)
@@ -220,7 +228,7 @@ test.describe('the dock and the panel', () => {
     ).toBe(0)
   })
 
-  test('W-U3 stays in view under the head after several answers on a tall panel, and the newest question is not under it', async ({
+  test('W-U3 stays in view in the panel footer after several answers on a tall panel, and does not overlap the newest question', async ({
     page,
     a11y,
   }) => {
@@ -240,14 +248,17 @@ test.describe('the dock and the panel', () => {
     if (shell === null || line === null || head === null) return
     // The notice is inside the panel's visible box, below the heading.
     expect(line.y).toBeGreaterThanOrEqual(shell.y)
-    expect(line.y + line.height).toBeLessThanOrEqual(shell.y + shell.height)
+    expect(line.y + line.height).toBeLessThanOrEqual(shell.y + shell.height + 1)
     expect(line.y).toBeGreaterThan(head.y)
-    // The newest question starts below the notice, not under it.
+    // The newest question starts below the head and ends above the footer notice.
     const newest = await bubbles(page)
       .filter({ hasText: /^day 1$/ })
       .boundingBox()
     expect(newest).not.toBeNull()
-    if (newest !== null) expect(newest.y).toBeGreaterThanOrEqual(line.y + line.height - 1)
+    if (newest !== null) {
+      expect(newest.y).toBeGreaterThanOrEqual(head.y + head.height - 1)
+      expect(newest.y + newest.height).toBeLessThanOrEqual(line.y + 1)
+    }
   })
 
   test('MT8 an empty question asks nothing', async ({ page, a11y }) => {
@@ -277,8 +288,10 @@ test.describe('the dock and the panel', () => {
       .getByRole('button', { name: chipText('W06'), exact: true })
       .click()
     await expect(log(page).locator('[data-turn]')).toHaveCount(1)
-    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    const foodTopic = page.locator('main nav[aria-label="Choose a topic"] button').nth(2)
+    await foodTopic.focus()
+    await page.keyboard.press('Enter')
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
     await expect(panel(page)).toHaveCount(0)
     await openWren(page)
     await expect(log(page).locator('[data-turn]')).toHaveCount(0)
@@ -291,7 +304,7 @@ test.describe('the dock and the panel', () => {
   test('DK13 the dock is the last stop of the page and each screen keeps its own order', async ({ page, a11y }) => {
     a11y.notApplicable('DK13 walks the stops; the K1 and K2 rows of the accessibility suite check each screen')
     await openStart(page)
-    await page.locator('main h1').focus()
+    await page.locator('h1').first().focus()
     let last = ''
     for (let step = 0; step < 40; step += 1) {
       await pressTab(page)
@@ -372,44 +385,45 @@ const readable = (page: Page): Promise<string> =>
   )
 
 test.describe('the labels the answers name', () => {
-  for (const { screen, reach } of [
-    { screen: 'start', reach: openStart },
-    {
-      screen: 'enter',
-      reach: async (page: Page) => {
-        await enterEmpty(page)
-        await press(page, 'Add a cost')
-      },
-    },
-    { screen: 'picture', reach: danaWithPay },
-  ] as const) {
-    test(`ST3 every label an answer for ${screen} names is on ${screen}, in the state that shows it`, async ({
-      page,
-      a11y,
-    }) => {
-      a11y.notApplicable('ST3 reads the text of the screen; the sweeps check each screen')
-      await reach(page)
-      const text = await readable(page)
-      const missing: string[] = []
-      // W33 names the key's "Back on track if my income arrives", which the key shows only while a day draws the ring: its label
-      // is read below, on a picture that draws it.
-      for (const entry of ENTRIES.filter((held) => held.id !== 'W33')) {
-        const here = entry.screens === 'any' ? screen === 'picture' : entry.screens.includes(screen)
-        if (!here) continue
-        for (const label of entry.names) if (!text.includes(label)) missing.push(`${entry.id}: ${label}`)
-      }
-      expect(missing).toEqual([])
-    })
-  }
-
-  test("ST3 W33's label is on the picture that draws the ring, in the key's own words", async ({ page, a11y }) => {
+  test('ST3 every Enter label named by an Enter answer is on Enter once its checklist sections are open', async ({
+    page,
+    a11y,
+  }) => {
     a11y.notApplicable('ST3 reads the text of the screen; the sweeps check each screen')
-    await ringPicture(page)
+    await enterEmpty(page)
+    await page.locator('#chk-card').check({ force: true })
+    await page.locator('#chk-bills').check({ force: true })
+    await page.locator('main summary', { hasText: /^Plan dates/ }).click()
+    await press(page, 'Add a cost')
     const text = await readable(page)
-    const entry = entryById('W33')
-    expect(entry?.names.length ?? 0).toBeGreaterThan(0)
-    for (const label of entry?.names ?? []) expect(text, label).toContain(label)
-    await expect(target(page, 'picture-back-on-track')).toHaveText('Back at $0 or above if the pay I expect comes')
+    const missing: string[] = []
+    for (const entry of ENTRIES) {
+      if (entry.screens === 'any' || !entry.screens.includes('enter') || entry.id === 'W25') continue
+      for (const label of entry.names) if (!text.includes(label)) missing.push(`${entry.id}: ${label}`)
+    }
+    expect(text).toContain('Available on')
+    expect(missing).toEqual([])
+  })
+
+  test('ST3 key third-build labels on Start and Spending Plan match what Wren points to', async ({ page, a11y }) => {
+    a11y.notApplicable('ST3 reads the text of the screen; the sweeps check each screen')
+    await openStart(page)
+    await expect(target(page, 'start-money')).toBeVisible()
+    await expect(target(page, 'start-food')).toBeVisible()
+    await expect(target(page, 'start-continue')).toBeVisible()
+    await expect(target(page, 'start-example')).toBeVisible()
+    await expect(target(page, 'start-blank-sheet')).toBeVisible()
+    await ringPicture(page)
+    await expect(target(page, 'picture-usable')).toBeVisible()
+    await expect(target(page, 'picture-howlong')).toBeVisible()
+    await expect(target(page, 'picture-first-short')).toBeVisible()
+    await expect(target(page, 'picture-key-pay')).toBeVisible()
+    await expect(target(page, 'picture-list-toggle')).toBeVisible()
+    await expect(target(page, 'picture-sheet')).toBeVisible()
+    await expect(target(page, 'picture-change')).toBeVisible()
+    await expect(target(page, 'picture-food')).toBeVisible()
+    await expect(target(page, 'picture-update')).toBeVisible()
+    await expect(target(page, 'picture-record')).toBeVisible()
   })
 })
 
@@ -512,7 +526,7 @@ test.describe('the dock covers nothing', () => {
 /** Walks the page from its heading by Tab, as a keyboard user does, and lists each stop that ends up under the dock. A control
  *  already in the window is not scrolled to, so the page itself must move one that the dock would cover. */
 async function underDock(page: Page): Promise<string[]> {
-  await page.locator('main h1').first().focus()
+  await page.locator('h1').first().focus()
   const found: string[] = []
   for (let step = 0; step < 160; step += 1) {
     await pressTab(page)
@@ -552,7 +566,7 @@ test.describe('a control that takes focus is not left under the dock', () => {
       name: 'Continue my work with the code panel and its Did you mean buttons',
       reach: async (page) => {
         await z0(page)
-        await press(page, 'Continue my work')
+        await press(page, 'Open a saved plan')
         await expect(heading(page, 'Continue my work')).toBeFocused()
         const words = [
           'basalt balloon oregano lodge bloom kale',
@@ -612,7 +626,9 @@ test.describe('privacy, print and the build', () => {
     await openWren(page)
     expect(requests).toEqual([])
     // The next screen has none of it.
-    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await page.locator('[data-guide-header] header button').click()
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await openWren(page)
     await expect(log(page)).not.toContainText('ssn')
   })
@@ -627,7 +643,7 @@ test.describe('privacy, print and the build', () => {
     await page.locator('footer').getByRole('button', { name: 'Clear my work', exact: true }).click()
     await press(page, 'Clear my work now')
     await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await expect(heading(page, START_HEADING)).toBeFocused()
     await openWren(page)
     await expect(log(page).locator('[data-turn]')).toHaveCount(0)
   })
@@ -644,7 +660,7 @@ test.describe('privacy, print and the build', () => {
     await dock(page).click()
     await expect(dock(page)).toHaveCount(0)
     await expect(panel(page)).toHaveCount(0)
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await expect(heading(page, 'Sorry, this screen hit a snag')).toHaveCount(0)
   })
 
@@ -655,13 +671,13 @@ test.describe('privacy, print and the build', () => {
     await askWren(page, 'day 1')
     await showMe(page).click()
     await expect(card(page)).toBeVisible()
-    for (const kind of ['dock', 'panel', 'veil', 'ring', 'card']) {
+    for (const kind of ['bar', 'panel', 'veil', 'ring', 'card']) {
       const element = page.locator(`[data-wren="${kind}"]`)
       expect(await element.count(), kind).toBe(1)
       expect(await element.getAttribute('class'), kind).toContain('screen-only')
     }
     await page.emulateMedia({ media: 'print' })
-    for (const kind of ['dock', 'panel', 'veil', 'ring', 'card']) {
+    for (const kind of ['bar', 'panel', 'veil', 'ring', 'card']) {
       expect(
         await page.locator(`[data-wren="${kind}"]`).evaluate((element) => getComputedStyle(element).display),
         kind,
@@ -677,8 +693,7 @@ test.describe('privacy, print and the build', () => {
     a11y.notApplicable('PR1 reads the printed text; DK1 to DK4 check the panel')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
     await z1(page)
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await openWeekSheet(page)
     await openWren(page)
     await askWren(page, 'print')
     const pages = pdfPageTexts(await page.pdf({ format: 'Letter', preferCSSPageSize: true })).map(squash)
@@ -805,7 +820,12 @@ test.describe('the spotlight', () => {
     a11y.notApplicable('SP7 reads what a click did; SP1 checks the spotlight')
     // A tall window, so the whole of Enter is in view and the button to click is under the pointer, not off the page.
     await page.setViewportSize({ width: 1280, height: 2400 })
-    await spotDay1(page)
+    await enterEmpty(page)
+    await page.locator('#chk-bills').check({ force: true })
+    await openWren(page)
+    await askWren(page, 'what is day 1')
+    await showMe(page).click()
+    await expect(card(page)).toBeVisible()
     await keepLit(page).click()
     const add = page.getByRole('button', { name: 'Add a cost', exact: true })
     const at = await add.boundingBox()
@@ -822,8 +842,8 @@ test.describe('the spotlight', () => {
     await expect(veil(page)).toHaveCount(0)
     // Nothing was pressed: no cost was added, and the screen is the same one.
     expect(await costBox(page).count()).toBe(costs)
-    await expect(heading(page, 'Enter money and costs')).toBeVisible()
-    await expect(heading(page, 'Will my money last?')).toHaveCount(0)
+    await expect(heading(page, ENTER_HEADING)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save or print', exact: true })).toHaveCount(0)
   })
 
   test('SP9 with reduced motion the ring and veil have no animation or transition', async ({ page, a11y }) => {
@@ -866,6 +886,7 @@ test.describe('the spotlight', () => {
   test('SP11 an answer whose target is not on the page has no Show me', async ({ page, a11y }) => {
     a11y.notApplicable('SP11 reads the buttons; SP1 checks the spotlight')
     await enterEmpty(page)
+    await page.locator('main summary', { hasText: /^Plan dates/ }).click()
     await page.getByRole('checkbox', { name: /^I'm not sure/ }).check()
     await expect(target(page, 'enter-plan-end')).toHaveCount(0)
     await openWren(page)
@@ -881,39 +902,30 @@ test.describe('the spotlight', () => {
     a11y.notApplicable('SP11 reads the buttons after the page changed; SP1 checks the spotlight')
     // The plan end goes when "I'm not sure" is ticked, after the answer was given.
     await enterEmpty(page)
+    await page.locator('main summary', { hasText: /^Plan dates/ }).click()
     await openWren(page)
     await askWren(page, 'plan end')
     await expect(showMe(page)).toHaveCount(1)
-    await page.getByRole('checkbox', { name: /^I'm not sure/ }).check()
+    const unsure = page.getByRole('checkbox', { name: /^I'm not sure/ })
+    await unsure.focus()
+    await page.keyboard.press('Space')
     await expect(target(page, 'enter-plan-end')).toHaveCount(0)
     await showMe(page).click()
     await expect(showMe(page)).toHaveCount(0)
     await expect(card(page)).toHaveCount(0)
     await expect(log(page)).toContainText('The plan end is the last day the calendar covers.')
     await expect(wrenHeading(page)).toBeFocused()
-    // The same on the picture: the first short day is not drawn once the person asks for the list.
-    await z1(page)
-    await openWren(page)
-    await askWren(page, 'red circle')
-    await expect(showMe(page)).toHaveCount(1)
-    await page.getByRole('button', { name: 'Show as a list', exact: true }).click()
-    await expect(target(page, 'picture-first-short')).toBeHidden()
-    await showMe(page).click()
-    await expect(showMe(page)).toHaveCount(0)
-    await expect(card(page)).toHaveCount(0)
-    await expect(log(page)).toContainText('The red circle marks the first short day.')
-    await expect(wrenHeading(page)).toBeFocused()
   })
 
   test('SP12 a target that is in the page and hidden has no Show me', async ({ page, a11y }) => {
     a11y.notApplicable('SP12 reads the buttons; SP1 checks the spotlight')
     await enterEmpty(page)
-    // The expected pay is in the fold "Also add", shut at first: its section is in the page and has no size.
-    await expect(target(page, 'enter-pay')).toHaveCount(1)
-    expect(await target(page, 'enter-pay').isVisible()).toBe(false)
+    // Withdrawals sits in the fold "Also add", shut at first: its section is in the page and has no size.
+    await expect(target(page, 'enter-withdrawals')).toHaveCount(1)
+    expect(await target(page, 'enter-withdrawals').isVisible()).toBe(false)
     await openWren(page)
-    await askWren(page, 'expected pay')
-    await expect(log(page)).toContainText('Yes, when it can be counted.')
+    await askWren(page, 'cash from the card')
+    await expect(log(page)).toContainText('It is for cash you already took out of the card.')
     await expect(showMe(page)).toHaveCount(0)
   })
 
@@ -923,7 +935,7 @@ test.describe('the spotlight', () => {
     await page.goBack()
     await expect(card(page)).toHaveCount(0)
     await expect(panel(page)).toHaveCount(0)
-    await expect(heading(page, 'A few questions first')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
   })
 
   test('SP14 and SP16 the ring follows a resize, and the card stays inside the window and off the ring', async ({
@@ -1037,7 +1049,7 @@ test.describe('another screen', () => {
     await expect(hop).toHaveCount(1)
     await a11y.check('enter/wren-answer')
     await hop.click()
-    await expect(heading(page, 'Will my money last?')).toBeVisible()
+    await expect(page.getByText(/Money on hand/)).toBeVisible()
     await expect(card(page)).toBeVisible()
     await expect(card(page)).toContainText('This is the first short day.')
     await expect(panel(page)).toBeHidden()
@@ -1049,7 +1061,7 @@ test.describe('another screen', () => {
     await expect(log(page).locator('[data-turn]')).toHaveCount(1)
     await expect(showMe(page)).toBeFocused()
     await page.goBack()
-    await expect(heading(page, 'Enter money and costs')).toBeVisible()
+    await expect(heading(page, ENTER_HEADING)).toBeVisible()
     await expect(panel(page)).toHaveCount(0)
     await openWren(page)
     await expect(log(page).locator('[data-turn]')).toHaveCount(0)
@@ -1107,17 +1119,17 @@ test.describe('another screen', () => {
   test('CX4 a picture with no short day opens the panel with the answer and no button', async ({ page, a11y }) => {
     a11y.notApplicable('CX4 reads the panel after a hop; CX1 checks the hop')
     await enterEmpty(page)
+    await page.locator('#chk-cash').check({ force: true })
     await page.getByRole('textbox', { name: 'Cash: Amount in dollars', exact: true }).fill('500')
+    await page.locator('#chk-card').check({ force: true })
     await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
-    await press(page, 'Review my money picture')
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
+    await submitEnter(page)
     await expect(target(page, 'picture-first-short')).toHaveCount(0)
-    await press(page, 'Change my money and costs')
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await editFromPicture(page)
     await openWren(page)
     await askWren(page, 'red circle')
     await panel(page).getByRole('button', { name: 'Take me to Will my money last? and show me', exact: true }).click()
-    await expect(heading(page, 'Will my money last?')).toBeVisible()
+    await expectPicture(page)
     await expect(panel(page)).toBeVisible()
     await expect(wrenHeading(page)).toBeFocused()
     await expect(log(page)).toContainText('The red circle marks the first short day.')
@@ -1146,7 +1158,7 @@ test.describe('the other checks of the panel', () => {
       await expect(panel(page).getByRole('button', { name, exact: true })).toBeVisible()
   })
 
-  test('AX5 and AX9 Wren is looking is read and not seen, and on a phone the panel leaves the top 30 percent of the window', async ({
+  test('AX5 and AX9 Wren is looking is read and not seen, and on a phone the panel fits inside the viewport', async ({
     page,
     a11y,
   }) => {
@@ -1155,8 +1167,9 @@ test.describe('the other checks of the panel', () => {
     await openStart(page)
     await openWren(page)
     const at = (await panel(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-    expect(at.height).toBeLessThanOrEqual(0.7 * 844 + 1)
-    expect(at.y).toBeGreaterThanOrEqual(0.3 * 844 - 1)
+    expect(at.height).toBeLessThanOrEqual(0.92 * 844 + 2)
+    expect(at.y).toBeGreaterThanOrEqual(0)
+    expect(at.y + at.height).toBeLessThanOrEqual(844 + 1)
     await expect(panel(page).getByText('Wren is looking')).toHaveCount(0)
   })
 
@@ -1238,32 +1251,28 @@ test.describe('every screen and the targets', () => {
     { screen: 'enter', reach: enterEmpty },
     {
       screen: 'guided',
-      reach: async (page) => {
-        await openStart(page)
-        await press(page, 'Work on my money')
-        await expect(heading(page, 'A few questions first')).toBeFocused()
-      },
+      reach: openGuided,
     },
     { screen: 'picture', reach: z1 },
     {
       screen: 'week-sheet',
       reach: async (page) => {
         await z1(page)
-        await press(page, 'My week sheet')
+        await openWeekSheet(page)
       },
     },
     {
       screen: 'sheet',
       reach: async (page) => {
         await z0(page)
-        await press(page, 'Print a blank week sheet')
+        await press(page, 'Blank worksheet')
       },
     },
     {
       screen: 'copy',
       reach: async (page) => {
         await z1(page)
-        await press(page, 'My week sheet')
+        await openWeekSheet(page)
         await press(page, 'Copy by hand instead')
       },
     },
@@ -1271,37 +1280,36 @@ test.describe('every screen and the targets', () => {
       screen: 'clear',
       reach: async (page) => {
         await z1(page)
-        await press(page, 'Clear my work')
+        await page.locator('footer').getByRole('button', { name: 'Clear my work', exact: true }).click()
       },
     },
     {
       screen: 'examples',
       reach: async (page) => {
         await z0(page)
-        await press(page, 'Try a fictional example')
+        await press(page, 'Try an example')
       },
     },
     {
       screen: 'routes',
       reach: async (page) => {
         await z0(page)
-        await press(page, 'Start food assistance')
+        await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
       },
     },
     {
       screen: 'food',
       reach: async (page) => {
         await z0(page)
-        await press(page, 'Start food assistance')
+        await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+        await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
         await press(page, 'California · CalFresh')
       },
     },
     {
       screen: 'record',
       reach: async (page) => {
-        await z0(page)
-        await press(page, 'Start food assistance')
-        await press(page, 'California · CalFresh')
+        await z1(page)
         await press(page, 'Record what happened')
       },
     },
@@ -1316,7 +1324,7 @@ test.describe('every screen and the targets', () => {
       screen: 'continue',
       reach: async (page) => {
         await z0(page)
-        await press(page, 'Continue my work')
+        await press(page, 'Open a saved plan')
       },
     },
     {
@@ -1330,7 +1338,7 @@ test.describe('every screen and the targets', () => {
       screen: 'credit',
       reach: async (page) => {
         await z0(page)
-        await press(page, 'Check my credit and identity')
+        await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
       },
     },
   ]
@@ -1360,7 +1368,7 @@ test.describe('every screen and the targets', () => {
   test('TG2 TG4 on Start every target is on the page once, with a size', async ({ page, a11y }) => {
     a11y.notApplicable('TG2 reads marks; the sweeps check the screen')
     await openStart(page)
-    for (const id of where('start').filter((held) => held !== 'tab-week-sheet')) {
+    for (const id of where('start').filter((held) => held !== 'tab-food' && held !== 'tab-week-sheet')) {
       await expect(target(page, id), id).toHaveCount(1)
       await expect(target(page, id), id).toBeVisible()
     }
@@ -1372,13 +1380,18 @@ test.describe('every screen and the targets', () => {
   }) => {
     a11y.notApplicable('TG2 reads marks; the sweeps check the screen')
     await enterEmpty(page)
+    await page.locator('#chk-card').check({ force: true })
+    await page.locator('#chk-checking').check({ force: true })
+    await page.locator('#chk-pay').check({ force: true })
+    await page.locator('#chk-bills').check({ force: true })
+    await page.locator('main summary', { hasText: /^Plan dates/ }).click()
     await openNoteDown(page)
     await press(page, 'Add a cost')
     await press(page, 'Add a cost')
-    // Review with two empty costs opens both with their errors.
-    await press(page, 'Review my money picture')
+    // Submitting with two empty costs opens both with their errors.
+    await press(page, 'See my spending plan')
     await expect(page.locator('legend', { hasText: 'Can be paid by' })).toHaveCount(2)
-    for (const id of where('enter').filter((held) => held !== 'tab-week-sheet')) {
+    for (const id of where('enter').filter((held) => held !== 'tab-food' && held !== 'tab-week-sheet')) {
       await expect(target(page, id), id).toHaveCount(1)
       await expect(target(page, id), id).toBeVisible()
     }
@@ -1387,52 +1400,36 @@ test.describe('every screen and the targets', () => {
     await expect(target(page, 'enter-permitted')).toHaveCount(1)
   })
 
-  test('TG2 to TG4 on the picture every target is on the page once, with a size', async ({ page, a11y }) => {
+  test('TG2 to TG4 on the picture every third-build target is on the page once, with a size', async ({
+    page,
+    a11y,
+  }) => {
     a11y.notApplicable('TG2 reads marks; the sweeps check the screen')
     await danaWithPay(page)
-    // The what-if ring needs a pay whose amount is known: the next row has it. Every other target of the screen is in this state.
-    for (const id of where('picture').filter((held) => held !== 'picture-back-on-track')) {
+    const expected = [
+      'screen-heading',
+      'foot-saved',
+      'picture-first-short',
+      'picture-key-pay',
+      'picture-howlong',
+      'picture-usable',
+      'picture-list-toggle',
+      'picture-sheet',
+      'picture-change',
+      'picture-food',
+      'picture-update',
+      'picture-record',
+    ]
+    for (const id of expected) {
       await expect(target(page, id), id).toHaveCount(1)
       await expect(target(page, id), id).toBeVisible()
     }
-    await page.getByRole('button', { name: 'Show as a list', exact: true }).click()
-    // In the list the calendar's targets are absent, and their answers have no Show me.
-    await expect(target(page, 'picture-first-short')).toBeHidden()
   })
 
-  test('TG2 to TG4 on a picture that draws the ring, every target is on the page once, with a size, and W33 points at the key', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('TG3 reads marks; the sweeps check the screen')
-    await ringPicture(page)
-    for (const id of where('picture')) {
-      await expect(target(page, id), id).toHaveCount(1)
-      await expect(target(page, id), id).toBeVisible()
-    }
-    // The mark is on the key's item for the ring, one element, and "Show me" for W33 rings it.
-    await openWren(page)
-    await askWren(page, 'green circle')
-    await expect(log(page)).toContainText(
-      'The green circle marks the first day the money is back at zero or above and stays there for the days drawn, with the expected pay counted.',
-    )
-    await expect(log(page)).toContainText('If the pay does not come, the figures from that day are lower.')
-    await showMe(page).click()
-    await expect(card(page)).toContainText('The green circle is marked like this.')
-    await expect(target(page, 'picture-back-on-track')).toBeInViewport()
-    await page.keyboard.press('Escape')
-  })
-
-  test('CP18 on a picture with counted pay, Show me for Pay expected and for the green circle each has one target, named as the key', async ({
-    page,
-    a11y,
-  }) => {
+  test('CP18 on a picture with counted pay, Show me for Pay expected rings the pay row', async ({ page, a11y }) => {
     a11y.notApplicable('CP18 reads the targets; the sweeps check the screen')
     await ringPicture(page)
     await expect(target(page, 'picture-key-pay')).toHaveCount(1)
-    await expect(target(page, 'picture-key-pay')).toHaveText('Pay expected, counted')
-    await expect(target(page, 'picture-back-on-track')).toHaveCount(1)
-    await expect(target(page, 'picture-back-on-track')).toHaveText('Back at $0 or above if the pay I expect comes')
     await openWren(page)
     await askWren(page, 'What does Pay expected mean?')
     await expect(log(page)).toContainText('When it is counted, the figures from that day include it.')

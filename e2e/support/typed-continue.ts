@@ -2,7 +2,7 @@
 // Types a printed sheet's values through Continue my work, by role and name, and reads the reprinted return block.
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
-import type { EntryCounter } from './entry-count.ts'
+import { dateControl, selectControl, type EntryCounter } from './entry-count.ts'
 import { addCost, amountIn, press, typePay, type CostSpec } from './typed-dana.ts'
 
 export type ReturnSpec = {
@@ -47,9 +47,9 @@ async function typeAmount(page: Page, c: EntryCounter, legend: string, value: st
 
 /** The first line to the last of the box, as Rebuild my figures needs them. Presses nothing at the end. */
 export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec): Promise<void> {
-  await c.fill(page.getByLabel('Line 1: Plan start, Day 1', { exact: true }), spec.start)
+  await c.fill(dateControl(page, 'Line 1: Plan start, Day 1'), spec.start)
   if (spec.length !== undefined) await c.fill(page.getByLabel('Line 2: Plan length', { exact: true }), spec.length)
-  await c.select(page.getByLabel('Line 3: Balances counted on', { exact: true }), spec.countedOn)
+  await c.select(selectControl(page, 'Line 3: Balances counted on'), spec.countedOn)
   await typeAmount(page, c, 'Line 4: Cash', spec.cash)
   await typeAmount(page, c, 'Line 5: Card', spec.card)
   if (spec.access !== undefined) {
@@ -76,11 +76,11 @@ export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec):
         .getByRole('radiogroup', { name: 'Which cost line says it is still owed?', exact: true })
         .getByRole('radio', { name: owed.cost, exact: true }),
     )
-    await c.select(box.getByLabel('Day it was due', { exact: true }), owed.due)
-    if (owed.on !== undefined) await c.select(box.getByLabel('Counts on', { exact: true }), owed.on)
+    await c.select(selectControl(box, 'Day it was due'), owed.due)
+    if (owed.on !== undefined) await c.select(selectControl(box, 'Counts on'), owed.on)
     if (owed.after !== undefined) {
-      await c.select(box.getByLabel('Counts on', { exact: true }), 'A date after the plan ends')
-      await c.fill(box.getByLabel('Date it counts on', { exact: true }), owed.after)
+      await c.select(selectControl(box, 'Counts on'), 'A date after the plan ends')
+      await c.fill(dateControl(box, 'Date it counts on'), owed.after)
     }
   }
   if (spec.hardship !== undefined) {
@@ -114,9 +114,9 @@ export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec):
         box.getByRole('group', { name: 'Confirmed payment', exact: true }).getByLabel('Amount in dollars'),
         h.payment,
       )
-      if (h.from !== undefined) await c.select(box.getByLabel('Confirmed from day', { exact: true }), h.from)
-      if (h.through !== undefined) await c.select(box.getByLabel('Confirmed through day', { exact: true }), h.through)
-      if (h.on !== undefined) await c.select(box.getByLabel('Confirmed on', { exact: true }), h.on)
+      if (h.from !== undefined) await c.select(selectControl(box, 'Confirmed from day'), h.from)
+      if (h.through !== undefined) await c.select(selectControl(box, 'Confirmed through day'), h.through)
+      if (h.on !== undefined) await c.select(selectControl(box, 'Confirmed on'), h.on)
     }
     if (h.paid === true) {
       await c.check(
@@ -142,7 +142,7 @@ export async function typeReturn(page: Page, c: EntryCounter, spec: ReturnSpec):
           extra.amount,
         )
       }
-      await c.select(row.getByLabel('Day of the fee or catch-up', { exact: true }), extra.on)
+      await c.select(selectControl(row, 'Day of the fee or catch-up'), extra.on)
     }
     for (const term of h.unknownTerms ?? []) {
       await c.check(
@@ -322,6 +322,6 @@ export const E8: ReturnSpec = {
 
 /** Opens Continue my work from Start. */
 export async function openContinue(page: Page): Promise<void> {
-  await press(page, 'Continue my work')
+  await press(page, 'Open a saved plan')
   await expect(page.getByRole('heading', { level: 1, name: 'Continue my work' })).toBeFocused()
 }

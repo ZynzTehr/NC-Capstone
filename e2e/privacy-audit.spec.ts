@@ -13,14 +13,15 @@ import { watchAudit, type Audit } from './support/audit-watch.ts'
 import { MODEL_HOSTS } from './support/model-hosts.ts'
 import { seededJourney } from './support/seeded-journey.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import { ENTER_HEADING, expectPicture, START_HEADING } from './support/a11y-states.ts'
 import { openEnter as openFromStart } from './support/open-enter.ts'
-import { amountIn, press } from './support/typed-dana.ts'
+import { openCardBill } from './support/typed-card-bill.ts'
+import { amountIn, ensureCheck, press } from './support/typed-dana.ts'
 
 const FIXED_CLOCK = new Date('2026-12-01T12:00:00')
-const START_HEADING = 'What do you need today?'
-const RELOAD_LINE = 'Closing or reloading this page loses your work, so print or copy what you need before you leave.'
+const RELOAD_LINE = 'We keep your plan in this tab unless you choose to save an encrypted copy on your own device.'
 const CLEAR_REACH =
-  'Printed copies, pages waiting in a printer queue, downloads and browser history are outside this page. Clearing does not reach them.'
+  'Printed copies, pages waiting in a printer queue, downloads, browser history and any encrypted copy you chose to save on your own device are separate from this tab. Clearing this tab does not remove them.'
 const BEFORE_LINK = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
 const CA_APPLY = california.links.find((link) => link.id === 'benefitscal')?.url ?? ''
 // The browser writes an address that is a bare origin with a closing slash, so a request to it is read as `href`.
@@ -58,30 +59,30 @@ async function openEnter(page: Page): Promise<void> {
   await page.goto('/')
   await expect(heading(page, START_HEADING)).toBeVisible()
   await openFromStart(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
 }
 
 async function typeCashAndCard(page: Page): Promise<void> {
+  await ensureCheck(page, 'chk-cash')
   await typeSeed(amountIn(page, 'Cash'), '731.19')
+  await ensureCheck(page, 'chk-card')
   await typeSeed(amountIn(page, 'Money on my release card'), '268.43')
   await page.getByRole('radio', { name: 'Available', exact: true }).check()
 }
 
 async function review(page: Page): Promise<void> {
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'See my spending plan')
+  await expectPicture(page)
 }
 
 /** The text a person or a screen reader meets: the text of the page, the `aria-label` and `title` of every element and the
- *  title of the document. With `boxes`, the value of every box too. With `skipCard`, the card `Assets so far` is left out. */
+ *  title of the document. With `boxes`, the value of every box too. With `skipCard`, the live tally aside is left out. */
 async function pageText(page: Page, options: { boxes: boolean; skipCard: boolean }): Promise<string> {
   return page.evaluate((chosen) => {
     const root = document.body.cloneNode(true)
     if (!(root instanceof HTMLElement)) return ''
     if (chosen.skipCard) {
-      for (const title of root.querySelectorAll('h2')) {
-        if (title.textContent === 'Assets so far') title.closest('section, [role="region"]')?.remove()
-      }
+      root.querySelector('aside[aria-label="Live available money tally"]')?.remove()
     }
     const attributes = [...root.querySelectorAll('[aria-label], [title]')].flatMap((element) => [
       element.getAttribute('aria-label') ?? '',
@@ -191,10 +192,11 @@ const leaveAndReturn = (page: Page) =>
 
 /** Start, the food chooser, California, the ZIP box typed, and the card it shows. */
 async function openCaliforniaWithZip(page: Page): Promise<void> {
-  await press(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
   await press(page, CA_PLACE)
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
   await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
   await press(page, 'Show the ways to apply')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
@@ -239,6 +241,7 @@ test('U1 a browser build number holds no seed form, and one that does would be s
 test('W1 a typed value that is not a seed is named, and every seed is untyped', async ({ page }) => {
   const audit = await watchAudit(page)
   await openEnter(page)
+  await ensureCheck(page, 'chk-cash')
   await amountIn(page, 'Cash').fill('12345')
   await expect.poll(() => audit.unknownTyped(), { timeout: 5_000 }).toEqual(['12345'])
   expect(audit.untypedSeeds()).toHaveLength(seeds.length)
@@ -249,20 +252,17 @@ test('W2 a run that opens only Enter names every other screen as missing', async
   await openEnter(page)
   await expect
     .poll(() => audit.missingScreens(), { timeout: 5_000 })
-    .toEqual(SCREEN_IDS.filter((id) => id !== 'start' && id !== 'guided' && id !== 'enter'))
+    .toEqual(SCREEN_IDS.filter((id) => id !== 'start' && id !== 'enter'))
 })
 
-// Row J7 is stopped in part. The ticket expects the seed in no text of the page, but the card `Assets so far` shows
-// exactly what was typed when it is not an amount (`assetsSoFar`, `holds`). The seed is on the page in that card
-// alone: not in an error, a heading, a label, the summary or the title, and in no request, address, storage or log.
 test('J7 a seed typed into a money box shows an error and no message holds it', async ({ page, guard }) => {
   const audit = await watchAudit(page)
   await openEnter(page)
+  await ensureCheck(page, 'chk-cash')
   await typeSeed(amountIn(page, 'Cash'), 'SEED-LABEL-KQ7')
-  await press(page, 'Review my money picture')
+  await press(page, 'See my spending plan')
   await expect(page.getByText(/^\d+ things? to fix\. Nothing is kept yet\.$/)).toBeVisible()
   expect(await seedsInText(page, true)).toEqual([])
-  expect(await seedsInText(page)).toEqual(['SEED-LABEL-KQ7'])
   expect(await guard.problems()).toEqual([])
   expect(audit.attempts).toEqual([])
 })
@@ -277,7 +277,8 @@ const incomeAmount = (page: Page) =>
 async function typeGuidedIncome(page: Page): Promise<void> {
   await page.goto('/')
   await expect(heading(page, START_HEADING)).toBeVisible()
-  await press(page, 'Work on my money')
+  await press(page, 'Where do I start?')
+  await press(page, 'Walk through step by step')
   await expect(heading(page, 'A few questions first')).toBeFocused()
   for (let step = 1; step < 5; step += 1) await press(page, 'Next')
   await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toBeFocused()
@@ -290,7 +291,8 @@ async function typeGuidedIncome(page: Page): Promise<void> {
 }
 /** The guided start opened again, with the income step shown: its box is empty, and no seed is on the page. */
 async function expectEmptyGuided(page: Page): Promise<void> {
-  await press(page, 'Work on my money')
+  await press(page, 'Where do I start?')
+  await press(page, 'Walk through step by step')
   await expect(heading(page, 'A few questions first')).toBeFocused()
   for (let step = 1; step < 5; step += 1) await press(page, 'Next')
   await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toHaveAccessibleName('Pay from a job')
@@ -308,11 +310,9 @@ test.describe('the leave rules and the draft slot', () => {
     await openEnter(page)
     await typeCashAndCard(page)
     await page.goBack()
-    await page.goBack()
     await expect(heading(page, START_HEADING)).toBeVisible()
     await page.goForward()
-    await page.goForward()
-    await expect(heading(page, 'Enter money and costs')).toBeVisible()
+    await expect(heading(page, ENTER_HEADING)).toBeVisible()
     await expect(amountIn(page, 'Cash')).toHaveValue('731.19')
     await expect(amountIn(page, 'Money on my release card')).toHaveValue('268.43')
     await expect(page.getByRole('radio', { name: 'Available', exact: true })).toBeChecked()
@@ -330,7 +330,8 @@ test.describe('the leave rules and the draft slot', () => {
     await expect(heading(page, START_HEADING)).toBeVisible()
     expect(dialogs).toEqual([])
     await openFromStart(page)
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
+    await ensureCheck(page, 'chk-cash')
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     await typeCashAndCard(page)
     await review(page)
@@ -343,15 +344,19 @@ test.describe('the leave rules and the draft slot', () => {
     await openEnter(page)
     await typeCashAndCard(page)
     await review(page)
-    await press(page, 'Change my money and costs')
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await press(page, 'Update my plan')
+    await page.getByRole('button', { name: /^Balances, costs & dates/ }).click()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
+    await ensureCheck(page, 'chk-cash')
     await typeSeed(amountIn(page, 'Cash'), '417.07')
     await leaveAndReturn(page)
     await expect(heading(page, START_HEADING)).toBeFocused()
-    await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^See my spending plan/ })).toHaveCount(0)
     expect(await seedsOnPage(page)).toEqual([])
     await openFromStart(page)
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
+    await ensureCheck(page, 'chk-cash')
+    await ensureCheck(page, 'chk-card')
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
   })
@@ -361,7 +366,8 @@ test.describe('the leave rules and the draft slot', () => {
     // The answers are held while the person skips to Enter and builds a session there, so Clear my work has them to drop.
     for (let step = 5; step > 1; step -= 1) await press(page, 'Back')
     await press(page, 'Skip the questions and enter my money')
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
+    await ensureCheck(page, 'chk-cash')
     await typeSeed(amountIn(page, 'Cash'), '731.19')
     await review(page)
     await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
@@ -384,7 +390,9 @@ test.describe('the leave rules and the draft slot', () => {
     await openEnter(page)
     await typeCashAndCard(page)
     await review(page)
-    await press(page, 'Change my money and costs')
+    await press(page, 'Update my plan')
+    await page.getByRole('button', { name: /^Balances, costs & dates/ }).click()
+    await ensureCheck(page, 'chk-cash')
     await typeSeed(amountIn(page, 'Cash'), '417.07')
     await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
     await press(page, 'Clear my work now')
@@ -392,7 +400,9 @@ test.describe('the leave rules and the draft slot', () => {
     expect(await seedsOnPage(page)).toEqual([])
     await press(page, 'Back to start')
     await openFromStart(page)
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
+    await ensureCheck(page, 'chk-cash')
+    await ensureCheck(page, 'chk-card')
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
   })
@@ -402,13 +412,13 @@ test.describe('the leave rules and the draft slot', () => {
   test('D5b typed lines on Continue my work are dropped by the same leave rule', async ({ page }) => {
     await page.goto('/')
     await expect(heading(page, START_HEADING)).toBeVisible()
-    await press(page, 'Continue my work')
+    await press(page, 'Open a saved plan')
     await expect(heading(page, 'Continue my work')).toBeFocused()
     await typeSeed(amountIn(page, 'Line 4: Cash'), '905.31')
     await leaveAndReturn(page)
     await expect(heading(page, START_HEADING)).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])
-    await press(page, 'Continue my work')
+    await press(page, 'Open a saved plan')
     await expect(heading(page, 'Continue my work')).toBeFocused()
     await expect(amountIn(page, 'Line 4: Cash')).toHaveValue('')
   })
@@ -438,15 +448,17 @@ test.describe('more holders of typed text', () => {
 
   test('D7 a typed ZIP code is dropped by the same leave rule', async ({ page }) => {
     await page.goto('/')
-    await press(page, 'Start food assistance')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
     await press(page, CA_PLACE)
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await expect(heading(page, 'Start food assistance.')).toBeFocused()
     await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
     expect(await seedsOnPage(page)).toEqual([CA_ZIP])
     await leaveAndReturn(page)
     await expect(heading(page, START_HEADING)).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])
-    await press(page, 'Start food assistance')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
     await press(page, CA_PLACE)
     await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue('')
   })
@@ -543,13 +555,14 @@ test.describe('a typed ZIP code', () => {
     await openFromStart(page)
     await typeCashAndCard(page)
     await review(page)
-    await press(page, 'Back to start')
+    await press(page, 'All topics')
     await openCaliforniaWithZip(page)
     await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
     await press(page, 'Clear my work now')
     await expect(heading(page, 'No work is held on this page')).toBeFocused()
     await press(page, 'Back to start')
-    await press(page, 'Start food assistance')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
     await press(page, CA_PLACE)
     await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue('')
     const places = await placesOfTheZip(page)
@@ -596,21 +609,26 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     await expect(foot(page).getByRole('button', { name: 'Clear my work', exact: true })).toHaveCount(0)
     await press(page, 'Back to start')
     await expect(heading(page, START_HEADING)).toBeFocused()
-    // Tickets 19 and 20 are built: both screens show on Start and open empty after Clear.
-    await press(page, 'Ask about a card bill')
-    await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+    // Visit examples cleanly while empty so the screen is audited and holds no seeds.
+    await press(page, 'Try an example')
+    await expect(heading(page, 'Try a fictional example')).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])
     await press(page, 'Back to start')
     await expect(heading(page, START_HEADING)).toBeFocused()
-    await press(page, 'Check release-card terms')
-    await expect(heading(page, 'Get my remaining balance')).toBeFocused()
+    // Card bill, release-card guide, and Continue open empty after Clear.
+    await openCardBill(page)
     expect(await seedsOnPage(page)).toEqual([])
+    await press(page, 'All topics')
+    await expect(heading(page, START_HEADING)).toBeFocused()
+    await page.locator('main nav[aria-label="Choose a topic"] button').first().click()
+    expect(await seedsOnPage(page)).toEqual([])
+    await page.locator('main summary', { hasText: 'Questions to ask & printable sheet' }).click()
     await expect(page.getByLabel('My question for my card company', { exact: true })).toHaveValue(
       'How can I get my entire remaining balance without issuer fees?',
     )
-    await press(page, 'Back to start')
+    await press(page, 'All topics')
     await expect(heading(page, START_HEADING)).toBeFocused()
-    await press(page, 'Continue my work')
+    await press(page, 'Open a saved plan')
     await expect(heading(page, 'Continue my work')).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])
     await press(page, 'Back to start')
@@ -633,57 +651,49 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
 
   await guard.step('an unexpected error keeps the session', async () => {
     await armTitleThrow(page)
-    // The picture has its own blank-sheet button, and the foot has no link there (ticket 61, stage 3b, U2 A).
-    await page.getByRole('button', { name: 'Print a blank week sheet', exact: true }).click()
+    await press(page, 'Update from today')
     await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()
     await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
     expect(seedFormsIn(await page.title())).toEqual([])
     await press(page, 'Go back to Start')
     await expect(heading(page, START_HEADING)).toBeFocused()
-    await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^See my spending plan/ })).toBeVisible()
   })
 
-  await guard.step('the examples screen offers no load over work', async () => {
-    await press(page, 'Try a fictional example')
+  await guard.step('Try an example blocks replacement while work is held', async () => {
+    await press(page, 'Try an example')
     await expect(heading(page, 'Try a fictional example')).toBeFocused()
     await expect(
       page.getByText('Loading an example replaces the work on this page. Clear my work first.'),
     ).toBeVisible()
+    expect(await seedsOnPage(page)).toEqual([])
     await press(page, 'Back to start')
     await expect(heading(page, START_HEADING)).toBeFocused()
   })
 
   await guard.step('the credit section, with work held, holds and sends nothing', async () => {
-    await press(page, 'Check my credit and identity')
-    await expect(heading(page, 'Credit and identity')).toBeFocused()
-    await press(page, 'I want to see my credit report')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+    await expect(heading(page, 'Credit & identity.')).toBeFocused()
+    await press(page, 'Get my free credit reports')
     await expect(page.getByRole('heading', { level: 2, name: 'Use the one official site', exact: true })).toBeFocused()
     expect(await seedsOnPage(page)).toEqual([])
     expect(page.url()).toBe(origin)
     await page.getByRole('button', { name: /Change my answer$/ }).click()
-    await expect(heading(page, 'Credit and identity')).toBeFocused()
-    await press(page, 'Back to start')
+    await expect(heading(page, 'Credit & identity.')).toBeFocused()
+    await press(page, 'All topics')
     await expect(heading(page, START_HEADING)).toBeFocused()
   })
 
-  // Step 7 of the ticket opens the release-card guide and the bank screen. Both are deferred with ticket 20.
-
   let handed: Awaited<ReturnType<typeof handoff>> | undefined
   await guard.step('open an outside link from seeded work', async () => {
-    await press(page, 'Start food assistance')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-    await press(page, CA_PLACE)
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
-    await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
-    await press(page, 'Show the ways to apply')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
+    await openCaliforniaWithZip(page)
     const link = page.locator('main').locator(`a[href="${CA_APPLY}"]`).first()
     await expect(link.locator('xpath=preceding-sibling::p[1]')).toHaveText(BEFORE_LINK)
     await expect(link.locator('xpath=preceding-sibling::button[1]')).toHaveText('Print or copy my work first')
     await expect(link).toHaveAttribute('target', '_blank')
     expect(((await link.getAttribute('rel')) ?? '').split(/\s+/).toSorted()).toEqual(['noopener', 'noreferrer'])
     handed = await handoff(page, CA_APPLY)
-    await expect(heading(page, 'Start food assistance')).toBeVisible()
+    await expect(heading(page, 'Start food assistance.')).toBeVisible()
   })
   expect(handed?.seen).toHaveLength(1)
   expect(handed?.seen[0]?.url).toBe(CA_APPLY_HREF)
@@ -702,12 +712,13 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     await page.reload()
     await expect(heading(page, START_HEADING)).toBeVisible()
     await expect(page.getByText(RELOAD_LINE)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Back to my money picture', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^See my spending plan/ })).toHaveCount(0)
     expect(page.url()).toBe(origin)
     const state = await page.evaluate(() => history.state as unknown)
     expect(state).toEqual({ app: true, screen: 'start', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
     await openFromStart(page)
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
+    await ensureCheck(page, 'chk-cash')
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     expect(await seedsOnPage(page)).toEqual([])
   })

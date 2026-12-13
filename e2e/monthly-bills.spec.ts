@@ -1,13 +1,15 @@
 // e2e/monthly-bills.spec.ts
-// Browser suite monthly-bills: rows MB1 to MB8 of ticket 45, at 360 by 740 under the privacy guard and the accessibility
+// Browser suite monthly-bills: rows MB1 to MB11 of ticket 45, at 360 by 740 under the privacy guard and the accessibility
 // fixture. The clock is fixed at 2026-12-01 noon, and window.print is stubbed. Controls are found by role and name.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
-import { extendPlanTo, setPlanEnd, unsureTick } from './support/plan-end.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickDate } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
-import { addCost, costBox, press, typeBalances, type CostSpec } from './support/typed-dana.ts'
+import { listDayButtons, openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import { extendPlanTo, openPlanDates, setPlanEnd, unsureTick } from './support/plan-end.ts'
 import { openContinue, returnLinesOf, typeReturn } from './support/typed-continue.ts'
+import { addCost, costBox, ensureCheck, press, typeBalances, type CostSpec } from './support/typed-dana.ts'
 import { count, pressUpdate, setDay } from './support/update-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -17,7 +19,6 @@ const RENT_WORDS = `Rent: $600; Every month on the 1st, from Day 1, Tue Dec 1; C
 const BEFORE_DAY_1 = 'This date is before Day 1. Choose Day 1 or later.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const region = (page: Page) => page.getByRole('region', { name: 'How long it lasts', exact: true })
 const rent = (over: Partial<CostSpec> = {}): CostSpec => ({
   label: 'Rent',
   amount: '600',
@@ -36,13 +37,13 @@ async function openStart(page: Page): Promise<void> {
     }
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function openEntry(page: Page): Promise<void> {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
 }
 
 /** Cash, No card and one monthly cost, left open. */
@@ -52,51 +53,45 @@ async function typeRent(page: Page, cash: string, spec: CostSpec = rent()): Prom
   await addCost(page, counter, spec)
 }
 
-async function review(page: Page): Promise<void> {
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-}
-
 test('MB1 Rent every month: the closed row, how long it lasts and the monthly clause', async ({ page, a11y }) => {
   await openEntry(page)
   await typeRent(page, '1000')
   await a11y.check('enter/filled')
   await press(page, 'Close this cost')
-  const rows = page.getByRole('region', { name: 'Costs I need to cover', exact: true }).getByRole('listitem')
+  const rows = page.locator('main ul > li')
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText(RENT_WORDS.replace('Rent: ', ''))
   await expect(rows.first()).toContainText('Rent')
   await a11y.check('enter/filled')
-  await review(page)
-  const how = region(page)
-  await expect(how.locator('p')).toHaveText([
-    'Covers your listed costs for 31 days.',
-    '(Money runs short Fri Jan 1)',
-    'Monthly costs carry on past the plan end.',
-  ])
+  await submitEnter(page)
+  await expect(page.locator('main h1')).toHaveText('$1,000')
+  await expect(page.locator('main aside')).toContainText('$400 left on Dec 14')
   await a11y.check('picture/filled')
+  await openWeekSheet(page)
+  const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')
+  await expect(gap).toContainText('Covers your listed costs for 31 days.')
+  await expect(gap).toContainText('(Money runs short Fri Jan 1)')
+  await expect(gap).toContainText('Monthly costs carry on past the plan end.')
 })
 
-test('MB2 not sure about the plan: the calendar draws Day 1 to Day 32 with the rent in the cell names', async ({
+test('MB2 not sure about the plan: Rent repeats monthly into Jan 2027 and week sheet reports Day 32 shortfall', async ({
   page,
   a11y,
 }) => {
   await openEntry(page)
   await typeRent(page, '1000')
+  await openPlanDates(page)
   await unsureTick(page).check()
-  await review(page)
-  const day1 = page.getByRole('button', { name: /^Day 1, Tue Dec 1, money left \$400, monthly cost: Rent −\$600$/ })
-  await expect(day1).toBeVisible()
-  await page.getByRole('button', { name: 'Jan 2027', exact: true }).click()
-  const day32 = page.getByRole('button', {
-    name: /^Day 32, Fri Jan 1, money left −\$200.*first short day.*monthly cost: Rent −\$600$/,
-  })
-  await expect(day32).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Day 33, / })).toHaveCount(0)
-  await expect(page.getByRole('list', { name: 'Key to the calendar', exact: true })).toHaveText(
-    /Short.*First short day.*Cost due that day/s,
-  )
+  await submitEnter(page)
+  await expect(page.locator('main aside')).toContainText('$400 left on Dec 14')
+  await openDailyPlan(page, 'list')
+  await expect(listDayButtons(page).first()).toContainText('$400')
   await a11y.check('picture/filled')
+  await openWeekSheet(page)
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
+    'Covers your listed costs for 31 days.',
+  )
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText('(Money runs short Fri Jan 1)')
 })
 
 test('MB3 a first due date after the plan: owed later, and the Day 14 figure is the cash entered', async ({
@@ -105,30 +100,28 @@ test('MB3 a first due date after the plan: owed later, and the Day 14 figure is 
 }) => {
   await openEntry(page)
   await typeRent(page, '1000', rent({ due: '2027-01-01' }))
-  await review(page)
+  await submitEnter(page)
   await expect(page.getByText('Rent: $600 on Fri Jan 1, 2027. Owed later, and not in the end figure.')).toBeVisible()
-  await expect(
-    page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
-  ).toContainText('$1,000')
+  await expect(page.locator('main aside')).toContainText('$1,000 left on Dec 14')
   await a11y.check('picture/filled')
 })
 
 test('MB4 a first due date before Day 1 is refused beside the field and nothing is cleared', async ({ page, a11y }) => {
   await openEntry(page)
   await typeRent(page, '1000', rent({ due: '2026-11-30' }))
-  await press(page, 'Review my money picture')
+  await press(page, 'See my spending plan')
   const box = costBox(page)
   await expect(box.getByText(BEFORE_DAY_1, { exact: true })).toBeVisible()
-  await expect(box.getByLabel('First due date', { exact: true })).toHaveValue('2026-11-30')
+  await expect(dateControl(box, 'First due date')).toContainText('Nov 30, 2026')
   await expect(box.getByLabel('What it is', { exact: true })).toHaveValue('Rent')
-  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  await expect(heading(page, ENTER_HEADING)).toBeVisible()
   await a11y.check('enter/error')
 })
 
 test('MB5 update on Day 8: Paid and Still owed are offered and Take it off my list is not', async ({ page, a11y }) => {
   await openEntry(page)
   await typeRent(page, '1000')
-  await review(page)
+  await submitEnter(page)
   await setDay(page, '2026-12-08')
   await press(page, 'Update from today')
   await expect(heading(page, 'Update from today')).toBeFocused()
@@ -142,9 +135,8 @@ test('MB5 update on Day 8: Paid and Still owed are offered and Take it off my li
   await a11y.check('update/filled')
   await question.getByRole('radio', { name: 'Paid', exact: true }).check()
   await pressUpdate(page)
-  await page.getByRole('button', { name: 'Show as a list', exact: true }).click()
-  const table = page.getByRole('table', { name: 'Money left at the end of each day', exact: true })
-  const rows = (await table.locator('tbody tr').allInnerTexts()).map((row) => row.replaceAll(/\s+/g, ' ').trim())
+  await openDailyPlan(page, 'list')
+  const rows = await listDayButtons(page).allInnerTexts()
   expect(rows).toHaveLength(7)
   for (const row of rows) expect(row).toContain('$400')
 })
@@ -157,7 +149,7 @@ test('MB6 typed amounts and dates reach no address, history entry, title or log'
   const origin = page.url()
   await typeRent(page, '731.19', rent({ amount: '598.61', due: '2026-12-09', dueLast: '2027-02-03' }))
   await a11y.check('enter/filled')
-  await review(page)
+  await submitEnter(page)
   const state = await page.evaluate(() => history.state as unknown)
   expect(state).toEqual({ app: true, screen: expect.any(String), load: expect.stringMatching(/^[0-9a-f]{16}$/) })
   expect(page.url()).toBe(origin)
@@ -174,9 +166,8 @@ test('MB7 the printed line of Rent types into Continue my work and rebuilds the 
 }) => {
   await openEntry(page)
   await typeRent(page, '1000')
-  await review(page)
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await submitEnter(page)
+  await openWeekSheet(page)
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const printed = await returnLinesOf(page)
   const line = printed.find((entry) => entry.number === '9')
@@ -190,7 +181,7 @@ test('MB7 the printed line of Rent types into Continue my work and rebuilds the 
     void dialog.accept()
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await openContinue(page)
   await typeReturn(page, entryCounter(), {
     start: '2026-12-01',
@@ -203,9 +194,8 @@ test('MB7 the printed line of Rent types into Continue my work and rebuilds the 
   await press(page, 'Rebuild my figures')
   await expect(page.getByRole('heading', { level: 2, name: 'What my sheet rebuilds to' })).toBeFocused()
   await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await expectPicture(page)
+  await openWeekSheet(page)
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   expect(await check.innerText()).toBe(printedCheck)
   expect(await returnLinesOf(page)).toEqual(printed)
@@ -215,6 +205,7 @@ test('MB8 axe, 44 by 44 and the keyboard on Every month, open and closed', async
   await openEntry(page)
   const counter = entryCounter()
   await typeBalances(page, counter, '1000', null)
+  await ensureCheck(page, 'chk-bills')
   await press(page, 'Add a cost')
   const box = costBox(page)
   await expect(box.getByLabel('What it is', { exact: true })).toBeFocused()
@@ -224,13 +215,13 @@ test('MB8 axe, 44 by 44 and the keyboard on Every month, open and closed', async
   await when.getByRole('radio', { name: 'One day', exact: true }).focus()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
   await expect(when.getByRole('radio', { name: 'Every month', exact: true })).toBeChecked()
   await expect(box.getByRole('group', { name: 'Amount each month', exact: true })).toBeVisible()
-  await page.keyboard.press('Tab')
-  const first = box.getByLabel('First due date', { exact: true })
-  await expect(first).toBeFocused()
-  await first.fill('2026-12-01')
-  await expect(first).toHaveValue('2026-12-01')
+  const first = dateControl(box, 'First due date')
+  await expect(first).toBeVisible()
+  await pickDate(first, '2026-12-01')
+  await expect(first).toContainText('Dec 1, 2026')
   await expect(box.getByText('Choose the next day it is due. It repeats on this day of each month.')).toBeVisible()
   await expect(box.getByText('Leave empty if it goes on.')).toBeVisible()
   await a11y.check('enter/filled')
@@ -239,24 +230,19 @@ test('MB8 axe, 44 by 44 and the keyboard on Every month, open and closed', async
   await a11y.check('enter/filled')
 })
 
-test('MB9 a 21 day plan with rent on Day 18: counted on its day, the next due date owed later, and the key says Cost due that day', async ({
+test('MB9 a 21 day plan with rent on Day 18: counted on its day and next due date owed later', async ({
   page,
   a11y,
 }) => {
   await openEntry(page)
   await typeRent(page, '700', rent({ due: '2026-12-18' }))
   await setPlanEnd(page, '2026-12-21')
-  await review(page)
-  await expect(
-    page.getByText('Money left at the end of Day 21, Mon Dec 21', { exact: true }).locator('..'),
-  ).toContainText('$100')
-  // Only the next due date after the plan is owed later, and it is not in the end figure.
+  await submitEnter(page)
+  await expect(page.locator('main aside')).toContainText('$100 left on Dec 21')
   await expect(page.getByText('Rent: $600 on Fri Dec 18, 2026. Owed later, and not in the end figure.')).toHaveCount(0)
   await expect(page.getByText('Rent: $600 on Mon Jan 18, 2027. Owed later, and not in the end figure.')).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: /^Day 18, Fri Dec 18, money left \$100, monthly cost: Rent −\$600$/ }),
-  ).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Key to the calendar', exact: true })).toContainText('Cost due that day')
+  await openDailyPlan(page, 'list')
+  await expect(listDayButtons(page).filter({ hasText: 'Fri Dec 18' })).toContainText('$100 left')
   await a11y.check('picture/filled')
 })
 
@@ -266,7 +252,7 @@ test('MB10 a 14 day plan with rent on Day 18 is owed later, and extending to 21 
 }) => {
   await openEntry(page)
   await typeRent(page, '1000', rent({ due: '2026-12-18' }))
-  await review(page)
+  await submitEnter(page)
   await expect(page.getByText('Rent: $600 on Fri Dec 18, 2026. Owed later, and not in the end figure.')).toBeVisible()
   await setDay(page, '2026-12-07')
   await press(page, 'Update from today')
@@ -275,11 +261,7 @@ test('MB10 a 14 day plan with rent on Day 18 is owed later, and extending to 21 
   await extendPlanTo(page, '2026-12-21')
   await a11y.check('update/filled')
   await pressUpdate(page)
-  await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 21, Mon Dec 21.', { exact: true })).toBeVisible()
-  await expect(
-    page.getByText('Money left at the end of Day 21, Mon Dec 21', { exact: true }).locator('..'),
-  ).toContainText('$400')
-  // Only the next due date after the plan is owed later, and it is not in the end figure.
+  await expect(page.locator('main aside')).toContainText('$400 left on Dec 21')
   await expect(page.getByText('Rent: $600 on Fri Dec 18, 2026. Owed later, and not in the end figure.')).toHaveCount(0)
   await expect(page.getByText('Rent: $600 on Mon Jan 18, 2027. Owed later, and not in the end figure.')).toBeVisible()
 })
@@ -312,9 +294,9 @@ test('MB11 a clamped first due date prints as one monthly line that names the 31
   await press(page, 'Rebuild my figures')
   await expect(page.getByRole('heading', { level: 2, name: 'What my sheet rebuilds to' })).toBeFocused()
   await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   await expect(page.getByText('Phone: $40 on Sun Feb 28, 2027. Owed later, and not in the end figure.')).toBeVisible()
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   const line = (await returnLinesOf(page)).find((entry) => entry.number === '9')
   expect(line?.value).toBe(

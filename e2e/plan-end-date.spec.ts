@@ -1,22 +1,26 @@
 // e2e/plan-end-date.spec.ts
-// Browser suite plan-end-date: rows EB1 to EB10 of ticket 47, a plan of any length from 1 to 180 days chosen by a date. The
-// clock is fixed at 2026-12-01 noon and every row runs under the privacy guard and the accessibility fixture. Row EB11 is
-// the Dana and Renee rows of fictional-example.spec.ts and guided-start.spec.ts, which pass unedited.
+// Browser suite plan-end-date: rows EB1 to EB12 of ticket 47, a plan of any length from 1 to 180 days chosen by a date.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
+import { ENTER_HEADING, START_HEADING } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickDate, pickOption, selectControl } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
-import { UNSURE_LABEL, endField, extendPlanTo, setPlanEnd, unsureTick } from './support/plan-end.ts'
+import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import {
+  editFromPicture,
+  listDayButtons,
+  openDailyPlan,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
+import { UNSURE_LABEL, endField, extendPlanTo, openPlanDates, setPlanEnd, unsureTick } from './support/plan-end.ts'
 import { openContinue, typeReturn } from './support/typed-continue.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
-import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { count, pressUpdate, setDay } from './support/update-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const calendar = (page: Page) => page.getByRole('table', { name: /^Money left at the end of each day/ })
-const monthBar = (page: Page) => page.locator('[data-month-bar]')
 
 async function openStart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
@@ -27,15 +31,17 @@ async function openStart(page: Page): Promise<void> {
     }
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
-/** Enter with the money typed and Food $10 every day through plan end, Cash only. The end date is the caller's. */
 async function typeFood(page: Page, cash: string, end: string | null, day1: string | null = null): Promise<void> {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  if (day1 !== null) await page.getByLabel('Day 1: the day I counted this money', { exact: true }).fill(day1)
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  if (day1 !== null) {
+    await openPlanDates(page)
+    await pickDate(dateControl(page, 'Day 1: the day I counted this money'), day1)
+  }
   if (end !== null) await setPlanEnd(page, end)
   const counter = entryCounter()
   await typeBalances(page, counter, cash, null)
@@ -46,59 +52,48 @@ async function typeFood(page: Page, cash: string, end: string | null, day1: stri
     first: day1 === null ? DAY_1 : 'Day 1, Sun Dec 20',
     permitted: 'Cash only',
   })
-  await press(page, 'Review my money picture')
+  await submitEnter(page)
 }
 
 test('EB1 a 10 day plan: the plan line, the end balance and 10 days drawn', async ({ page, a11y }) => {
   await typeFood(page, '100', '2026-12-10')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 10, Thu Dec 10.', { exact: true })).toBeVisible()
-  await expect(
-    page.getByText('Money left at the end of Day 10, Thu Dec 10', { exact: true }).locator('..'),
-  ).toContainText('$0')
-  await expect(calendar(page).getByRole('button')).toHaveCount(10)
+  await expect(page.locator('main aside')).toContainText('$0 left on Dec 10')
+  await openDailyPlan(page, 'list')
+  await expect(page.locator('#full-daily-plan')).toContainText('Dec 1 – Dec 10')
+  await expect(listDayButtons(page)).toHaveCount(10)
   await a11y.check('picture/filled')
 })
 
 test('EB2 a 30 day plan across a month end', async ({ page, a11y }) => {
   await typeFood(page, '300', '2027-01-18', '2026-12-20')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(monthBar(page).getByRole('button')).toHaveText(['Dec 2026', 'Jan 2027'])
-  await expect(
-    page.getByText('Money left at the end of Day 30, Mon Jan 18', { exact: true }).locator('..'),
-  ).toContainText('$0')
+  await expect(page.locator('main aside')).toContainText('$0 left on Jan 18')
+  await openDailyPlan(page, 'list')
+  await expect(listDayButtons(page)).toHaveCount(30)
   await a11y.check('picture/filled')
 })
 
-test('EB3 Day 180 is accepted, the day after it is refused, and the picture splits into months', async ({
-  page,
-  a11y,
-}) => {
+test('EB3 Day 180 is accepted, the day after it is refused, and all 180 days are tracked', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   const counter = entryCounter()
   await typeBalances(page, counter, '180', null)
   await addCost(page, counter, { label: 'Food', amount: '1', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
-  await setPlanEnd(page, '2027-05-30')
-  await press(page, 'Review my money picture')
-  await expect(
-    page.getByText('A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.', { exact: true }),
-  ).toBeVisible()
-  await expect(endField(page)).toBeFocused()
+  await openPlanDates(page)
+  await endField(page).click()
+  const dialog = page.locator('dialog[open]').last()
+  await dialog.getByRole('button', { name: 'Type a date instead', exact: true }).click()
+  await dialog.getByLabel('Date (YYYY-MM-DD)', { exact: true }).fill('2027-05-30')
+  await dialog.getByRole('button', { name: 'Use date', exact: true }).click()
+  await expect(dialog.getByText('Choose May 29, 2027 or earlier.', { exact: true })).toBeVisible()
   await a11y.check('enter/error')
-  await setPlanEnd(page, '2027-05-29')
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 180, Sat May 29.', { exact: true })).toBeVisible()
-  await expect(monthBar(page).getByRole('button')).toHaveText([
-    'Dec 2026',
-    'Jan 2027',
-    'Feb 2027',
-    'Mar 2027',
-    'Apr 2027',
-    'May 2027',
-  ])
+  await dialog.getByLabel('Date (YYYY-MM-DD)', { exact: true }).fill('2027-05-29')
+  await dialog.getByRole('button', { name: 'Use date', exact: true }).click()
+  await expect(endField(page)).toContainText('May 29, 2027')
+  await submitEnter(page)
+  await expect(page.locator('main aside')).toContainText('$0 left on May 29')
+  await openDailyPlan(page, 'list')
+  await expect(listDayButtons(page)).toHaveCount(180)
   await a11y.check('picture/filled')
 })
 
@@ -109,36 +104,34 @@ test('EB4b on Enter the tick has its second line muted and on its own line, and 
   a11y.notApplicable('EB4 checks Enter with the tick on and off')
   await openStart(page)
   await openEnter(page)
+  await openPlanDates(page)
   await expect(unsureTick(page)).toHaveAccessibleName("I'm not sure. Show me how long my money will last")
   const first = page.getByText("I'm not sure.", { exact: true })
   const muted = page.getByText('Show me how long my money will last', { exact: true })
   const [firstBox, mutedBox] = [await first.boundingBox(), await muted.boundingBox()]
   expect((mutedBox?.y ?? 0) > (firstBox?.y ?? 0) + (firstBox?.height ?? 0) - 1).toBe(true)
   expect(await muted.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(72, 81, 100)')
-  expect(await first.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(27, 36, 51)')
+  expect(await first.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(16, 42, 69)')
 })
 
 test('EB4 the tick hides the field and keeps the 14 day behavior', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   await setPlanEnd(page, '2026-12-20')
   await unsureTick(page).check()
   await expect(endField(page)).toHaveCount(0)
   await expect(page.getByText('Set to 14 days. The picture shows how long it lasts.', { exact: true })).toBeVisible()
   await expect(page.getByText('Plan end: Day 14, Mon Dec 14', { exact: true })).toBeVisible()
   await unsureTick(page).uncheck()
-  await expect(endField(page)).toHaveValue('2026-12-20')
+  await expect(endField(page)).toContainText('Dec 20, 2026')
   await expect(page.getByText('Plan end: Day 20, Sun Dec 20', { exact: true })).toBeVisible()
   await a11y.check('enter/filled')
 })
 
-/** Opens the week sheet preview of the plan typed and returns the text of each page of its Letter PDF, in Chromium only. */
 async function sheetPages(page: Page, cash: string, end: string, day1: string | null): Promise<string[] | null> {
   await typeFood(page, cash, end, day1)
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await openWeekSheet(page)
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   if (page.context().browser()?.browserType().name() !== 'chromium') return null
   const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
@@ -148,15 +141,13 @@ async function sheetPages(page: Page, cash: string, end: string, day1: string | 
 test('EB5 the week sheet of a 180 day plan: the notice, and the pages it prints', async ({ page, a11y }) => {
   a11y.notApplicable('EB1 to EB3 check the money picture and the entry screen')
   await typeFood(page, '1800', '2027-05-29')
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await openWeekSheet(page)
   await expect(
     page.getByText(
       'This plan is 180 days, so the calendar prints 26 weeks. To print fewer pages, untick Costs and the calendar.',
       { exact: true },
     ),
   ).toBeVisible()
-  // The page counts are measured and recorded, never pinned.
   const sheets = {
     days10: await sheetPages(page, '100', '2026-12-10', null),
     days30: await sheetPages(page, '300', '2027-01-18', '2026-12-20'),
@@ -168,14 +159,10 @@ test('EB5 the week sheet of a 180 day plan: the notice, and the pages it prints'
     days180: sheets.days180?.length ?? null,
   }
   test.info().annotations.push({ type: 'pdf-pages', description: JSON.stringify(counts) })
-  console.log(`week sheet pages ${JSON.stringify(counts)}`)
   const pages = sheets.days180
   if (pages === null) return
-  // The footer is on every page.
   for (const [index, text] of pages.entries())
     expect(text, `footer on page ${index + 1}`).toContain(squash('Print date:'))
-  // Each calendar cell holds one "Actual:" line. Day 1 is a Tuesday, so the first week row holds 5 days and every other
-  // week row 7. A page boundary that falls inside a week row leaves a count that is not 5 more than a whole number of weeks.
   let cells = 0
   for (const text of pages.slice(0, -1)) {
     cells += text.split('Actual:').length - 1
@@ -208,13 +195,12 @@ test('EB7 Update from today extends the plan to a date, then again to a later on
   await openEnter(page)
   const counter = entryCounter()
   await typeBalances(page, counter, '100', null)
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
   await setDay(page, '2026-12-17')
   await press(page, 'Update from today')
   await expect(heading(page, 'Update from today')).toBeFocused()
-  await page.getByLabel('Day I counted this money', { exact: true }).selectOption({ label: 'Another date' })
-  await page.getByLabel('Date I counted this money', { exact: true }).fill('2026-12-17')
+  await pickOption(selectControl(page, 'Day I counted this money'), 'Another date')
+  await pickDate(dateControl(page, 'Date I counted this money'), '2026-12-17')
   await count(page, { cash: '50', card: null, access: null })
   await extendPlanTo(page, '2026-12-21')
   await expect(
@@ -222,17 +208,16 @@ test('EB7 Update from today extends the plan to a date, then again to a later on
   ).toBeVisible()
   await a11y.check('update/filled')
   await pressUpdate(page)
-  await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 21, Mon Dec 21.', { exact: true })).toBeVisible()
+  await expect(page.locator('main aside')).toContainText('$50 left on Dec 21')
   await setDay(page, '2026-12-22')
   await press(page, 'Update from today')
   await expect(heading(page, 'Update from today')).toBeFocused()
-  await page.getByLabel('Day I counted this money', { exact: true }).selectOption({ label: 'Another date' })
-  await page.getByLabel('Date I counted this money', { exact: true }).fill('2026-12-22')
+  await pickOption(selectControl(page, 'Day I counted this money'), 'Another date')
+  await pickDate(dateControl(page, 'Date I counted this money'), '2026-12-22')
   await count(page, { cash: '40', card: null, access: null })
   await extendPlanTo(page, '2027-01-15')
   await pressUpdate(page)
-  await expect(page.getByText('Plan: Day 1, Tue Dec 1 to Day 46, Fri Jan 15.', { exact: true })).toBeVisible()
-  await expect(page.getByText('Day 21, Mon Dec 21.', { exact: false })).toHaveCount(0)
+  await expect(page.locator('main aside')).toContainText('$40 left on Jan 15')
 })
 
 test('EB8 nothing typed reaches the address, the history state or storage', async ({ page, a11y }) => {
@@ -263,25 +248,32 @@ test('EB10 the plan question by keyboard alone, in order, with named controls of
   a11y.notApplicable('EB1 and EB4 check the entry screen')
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await page.getByLabel('Day 1: the day I counted this money', { exact: true }).focus()
+  await openPlanDates(page)
+  await dateControl(page, 'Day 1: the day I counted this money').focus()
   const seen: string[] = []
-  for (let step = 0; step < 12 && seen.length < 8; step += 1) {
-    // WebKit leaves a checkbox out of Tab unless Option is held.
+  for (let step = 0; step < 10 && seen.length < 6; step += 1) {
     await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
     const name = await page.evaluate(() => {
       const el = document.activeElement
       if (!(el instanceof HTMLElement)) return ''
+      const labelled = el.getAttribute('aria-labelledby')
+      if (labelled !== null) {
+        return labelled
+          .split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' ')
+          .trim()
+      }
       return (
         el.getAttribute('aria-label') ??
         el.closest('label')?.textContent ??
         document.querySelector(`label[for="${el.id}"]`)?.textContent ??
         ''
-      )
+      ).trim()
     })
     if (name !== '' && seen.at(-1) !== name) seen.push(name)
   }
-  const endAt = seen.indexOf('When does this plan end?')
+  const endAt = seen.findIndex((item) => item.startsWith('When does this plan end?'))
   expect(endAt).toBeGreaterThanOrEqual(0)
   expect(seen[endAt + 1]).toBe("I'm not sure. Show me how long my money will last")
   for (const box of [endField(page), page.getByText(UNSURE_LABEL, { exact: true })]) {
@@ -297,7 +289,7 @@ test('EB10 the plan question by keyboard alone, in order, with named controls of
 test('EB12 with the tick on, a cost after Day 14 is reported beside the tick', async ({ page, a11y }) => {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   await setPlanEnd(page, '2026-12-21')
   const counter = entryCounter()
   await typeBalances(page, counter, '100', null)
@@ -309,11 +301,11 @@ test('EB12 with the tick on, a cost after Day 14 is reported beside the tick', a
     last: 'Day 18, Fri Dec 18',
     permitted: 'Cash only',
   })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
+  await submitEnter(page)
+  await editFromPicture(page)
+  await openPlanDates(page)
   await unsureTick(page).check()
-  await press(page, 'Review my money picture')
+  await press(page, 'See my spending plan')
   const message =
     "I'm not sure sets the plan to 14 days, and a count or cost is dated after that. Change or remove it, or untick I'm not sure and choose an end date."
   await expect(page.getByText(message, { exact: true })).toBeVisible()

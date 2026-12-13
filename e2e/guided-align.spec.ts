@@ -6,6 +6,7 @@
 // flagged mistake never moves its field, and nothing scrolls sideways at 320 with 200 percent text. Day 1 is Tue Dec 1, 2026.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { dateControl, pickDate } from './support/entry-count.ts'
 import { openGuided, openOption, next, panel, toStep, typeAmount } from './support/typed-guided.ts'
 
 const SIZES = [
@@ -77,21 +78,31 @@ async function measure(page: Page, where: Where): Promise<Facts> {
       const contentLeft = onPlan
         ? box.left
         : box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
-      const boxes = [...scope.querySelectorAll('input[type=text], input[type=date], select')]
+      const boxes = [
+        ...scope.querySelectorAll('input[type=text], button[aria-haspopup="dialog"], button[role="combobox"]'),
+      ]
         .filter((e) => e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().height > 1)
         .map((element) => {
           const rect = element.getBoundingClientRect()
+          const customLabel = element.id === '' ? null : document.getElementById(`${element.id}-label`)
           const labelled =
             element instanceof HTMLInputElement || element instanceof HTMLSelectElement
               ? element.labels?.[0]
               : undefined
           const label =
-            labelled !== undefined && labelled.getBoundingClientRect().width > 1
-              ? labelled
-              : (element.closest('fieldset')?.querySelector('legend') ?? null)
+            customLabel !== null && customLabel.getBoundingClientRect().width > 1
+              ? customLabel
+              : labelled !== undefined && labelled.getBoundingClientRect().width > 1
+                ? labelled
+                : (element.closest('fieldset')?.querySelector('legend') ?? null)
           return {
             id: element.id,
-            kind: element instanceof HTMLInputElement ? element.type : 'select',
+            kind:
+              element instanceof HTMLInputElement
+                ? element.type
+                : element.getAttribute('role') === 'combobox'
+                  ? 'select'
+                  : 'date',
             left: rect.left,
             top: rect.top,
             width: rect.width,
@@ -389,7 +400,7 @@ for (const size of SIZES) {
         const style = getComputedStyle(scope)
         const contentLeft =
           scope.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
-        const boxes = [...scope.querySelectorAll('input[type=text], select')]
+        const boxes = [...scope.querySelectorAll('input[type=text], button[role="combobox"]')]
           .filter((e) => e.getBoundingClientRect().width > 1)
           .map((e) => ({ left: e.getBoundingClientRect().left, width: e.getBoundingClientRect().width }))
         return { contentLeft, boxes }
@@ -452,11 +463,11 @@ for (const size of SIZES) {
     }) => {
       a11y.notApplicable('GL10 and AL9 check the guided start with axe')
       await reach(page, 'step1')
-      const date = page.getByLabel('When does this plan end?', { exact: true })
-      await date.fill('2026-12-02')
-      await date.fill('')
+      const date = dateControl(page, 'When does this plan end?')
+      await pickDate(date, '2026-12-02')
+      await pickDate(date, '')
       await next(page)
-      await expect(date).toHaveAttribute('aria-invalid', 'true')
+      await expect(date).toHaveAttribute('data-invalid', 'true')
       const gap = await page.evaluate(() => {
         const box = document.getElementById('g:end')
         const hint = document.getElementById('g:end-hint')
@@ -470,7 +481,7 @@ for (const size of SIZES) {
     test('AL6 on step 1 the date is a standard 44 pixel box like the other fields', async ({ page, a11y }) => {
       a11y.notApplicable('GL10 and AL9 check the guided start with axe')
       await reach(page, 'step1')
-      const date = page.getByLabel('When does this plan end?', { exact: true })
+      const date = dateControl(page, 'When does this plan end?')
       const facts = await date.evaluate((element) => {
         const rect = element.getBoundingClientRect()
         const style = getComputedStyle(element)
@@ -539,7 +550,11 @@ test.describe('guided alignment at 320 wide with 200 percent text', () => {
       await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
       const facts = await page.evaluate(() => ({
         sideways: document.documentElement.scrollWidth - window.innerWidth,
-        cut: [...document.querySelectorAll('main input[type=text], main input[type=date], main select')]
+        cut: [
+          ...document.querySelectorAll(
+            'main input[type=text], main button[aria-haspopup="dialog"], main button[role="combobox"]',
+          ),
+        ]
           .filter((e) => e.getBoundingClientRect().width > 1)
           .filter(
             (e) => e.getBoundingClientRect().right > window.innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5,

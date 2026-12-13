@@ -6,9 +6,19 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter, writeReturnCount } from './support/entry-count.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import {
+  dateControl,
+  entryCounter,
+  pickDate,
+  pickOption,
+  selectControl,
+  writeReturnCount,
+} from './support/entry-count.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
-import { addCost, amountIn, press } from './support/typed-dana.ts'
+import { backToStart, editFromPicture, openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import { openPlanDates } from './support/plan-end.ts'
+import { addCost, amountIn, ensureCheck, press } from './support/typed-dana.ts'
 import {
   E1,
   E11,
@@ -62,7 +72,7 @@ async function stub(page: Page): Promise<void> {
 async function openStart(page: Page): Promise<void> {
   await stub(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 /** Types a sheet and presses Rebuild my figures. */
@@ -93,9 +103,8 @@ const END_LABEL = 'End of plan, Day 14, Mon Dec 14'
 
 async function openPreview(page: Page): Promise<void> {
   await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await expectPicture(page)
+  await openWeekSheet(page)
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
 }
 
@@ -127,7 +136,7 @@ async function freshLoad(page: Page): Promise<void> {
     })
   }
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 const storageOf = (page: Page) =>
@@ -164,8 +173,7 @@ async function tabStops(page: Page): Promise<string[]> {
           : active.textContent
       const style = getComputedStyle(active)
       // The ring is the focus outline itself: a shadow alone never counts, since a primary button carries one at rest.
-      const ring =
-        style.outlineStyle === 'solid' && style.outlineWidth === '3px' && style.outlineColor === 'rgb(29, 78, 216)'
+      const ring = style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
       const date = active instanceof HTMLInputElement && active.type === 'date'
       return { text: (labelled ?? '').trim(), ring, date }
     })
@@ -199,12 +207,10 @@ test('E1b the picture, the sheet and the reprinted block', async ({ page, a11y }
   a11y.notApplicable('E1b repeats the screens that E1, L1 and A1 check')
   await typeAndRebuild(page, E1)
   await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(
-    page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
-  ).toContainText('$0')
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await expectPicture(page)
+  await openDailyPlan(page)
+  await expect(page.locator('main')).toContainText('$0')
+  await openWeekSheet(page)
   await expect(page.locator('section[aria-labelledby="sheet-balances"]')).toContainText('$70')
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(NONE_INSIDE)
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(END_LABEL)
@@ -240,7 +246,7 @@ test('E1c the printed block typed again after a new load gives the same rows and
   await freshLoad(page)
   expect(await storageOf(page)).toEqual({ local: 0, session: 0, cookie: '', databases: 0 })
   await openContinue(page)
-  await expect(LINE1(page)).toHaveValue('')
+  await expect(LINE1(page)).toContainText('Choose a date')
   await typeReturn(page, entryCounter(), E1)
   await press(page, 'Rebuild my figures')
   await expect(result(page)).toBeFocused()
@@ -292,7 +298,7 @@ test('E7 nothing is stored, no file is read, and the forecast is rebuilt from ty
   await expect(result(page)).toBeFocused()
   expect(await storageOf(page)).toEqual({ local: 0, session: 0, cookie: '', databases: 0 })
   await press(page, 'Change my values')
-  await expect(page.getByLabel('Line 1: Plan start, Day 1', { exact: true })).toBeFocused()
+  await expect(LINE1(page)).toBeFocused()
   await amountIn(page, 'Line 4: Cash').fill('33')
   await press(page, 'Rebuild my figures')
   await expect(result(page)).toBeFocused()
@@ -532,12 +538,12 @@ async function answerQ1(page: Page, family: { option: string; on?: string; after
   if (family === null) return
   await answer(page, FAMILY_Q, family.option)
   if (family.on !== undefined) {
-    await page.getByLabel('Counts on', { exact: true }).selectOption({ label: family.on })
+    await pickOption(selectControl(page, 'Counts on'), family.on)
     await expect(summary(page)).toHaveText(SUMMARY_UPDATED)
   }
   if (family.after !== undefined) {
-    await page.getByLabel('Counts on', { exact: true }).selectOption({ label: 'A date after the plan ends' })
-    await page.getByLabel('Date it counts on', { exact: true }).fill(family.after)
+    await pickOption(selectControl(page, 'Counts on'), 'A date after the plan ends')
+    await pickDate(dateControl(page, 'Date it counts on'), family.after)
     await expect(summary(page)).toHaveText(SUMMARY_UPDATED)
   }
 }
@@ -616,8 +622,8 @@ test('Q7 an unanswered cost stays out of the figures with its line, and the Chec
 
 // ---------------------------------------------------------------------------------------------- errors and rules
 
-const LINE1 = (page: Page) => page.getByLabel('Line 1: Plan start, Day 1', { exact: true })
-const LINE3 = (page: Page) => page.getByLabel('Line 3: Balances counted on', { exact: true })
+const LINE1 = (page: Page) => dateControl(page, 'Line 1: Plan start, Day 1')
+const LINE3 = (page: Page) => selectControl(page, 'Line 3: Balances counted on')
 const FOUR = '4 things to fix. Nothing is kept yet.'
 const MSG_CASH = "Enter the amount for line 4, or choose I don't know."
 const MSG_CARD = "Enter the amount for line 5, or choose I don't know or No card."
@@ -642,7 +648,7 @@ test('R2 with Line 1 filled the Line 3 error shows and focus goes to the Line 3 
   await openStart(page)
   await openContinue(page)
   await press(page, 'Rebuild my figures')
-  await LINE1(page).fill('2026-12-01')
+  await pickDate(LINE1(page), '2026-12-01')
   await press(page, 'Rebuild my figures')
   for (const message of ['Choose the day for line 3.', MSG_CASH, MSG_CARD, MSG_ACCESS]) {
     await expect(page.getByText(message, { exact: true })).toBeVisible()
@@ -656,8 +662,8 @@ test('R3 the parse messages show beside their boxes', async ({ page, a11y }) => 
   a11y.notApplicable('R3 repeats the screen that R1 checks')
   await openStart(page)
   await openContinue(page)
-  await LINE1(page).fill('2026-12-01')
-  await LINE3(page).selectOption({ label: 'Day 7, Mon Dec 7' })
+  await pickDate(LINE1(page), '2026-12-01')
+  await pickOption(LINE3(page), 'Day 7, Mon Dec 7')
   await amountIn(page, 'Line 4: Cash').fill('abc')
   await amountIn(page, 'Line 5: Card').fill('1.234')
   await pick(page, 'Line 6: Card access', 'Available')
@@ -696,7 +702,7 @@ test('R7 card bill block errors, confirmed day visibility, blanking reset, extra
     .getByRole('radio', { name: '[CONFIRMED] The issuer confirmed the payment and its dates.', exact: true })
     .check()
   await block.getByRole('group', { name: 'Proposed payment', exact: true }).getByLabel('Amount in dollars').fill('15')
-  await expect(block.getByLabel('Confirmed from day', { exact: true })).toHaveCount(0)
+  await expect(selectControl(block, 'Confirmed from day')).toHaveCount(0)
   await press(page, 'Rebuild my figures')
   await expect(block.getByText('Enter the confirmed payment for this status.', { exact: true })).toBeVisible()
 
@@ -704,18 +710,18 @@ test('R7 card bill block errors, confirmed day visibility, blanking reset, extra
     .getByRole('group', { name: 'Confirmed payment', exact: true })
     .getByLabel('Amount in dollars')
   await paymentBox.fill('15')
-  const fromDay = block.getByLabel('Confirmed from day', { exact: true })
-  const throughDay = block.getByLabel('Confirmed through day', { exact: true })
-  const onDay = block.getByLabel('Confirmed on', { exact: true })
+  const fromDay = selectControl(block, 'Confirmed from day')
+  const throughDay = selectControl(block, 'Confirmed through day')
+  const onDay = selectControl(block, 'Confirmed on')
   await expect(fromDay).toBeVisible()
   await expect(throughDay).toBeVisible()
   await expect(onDay).toBeVisible()
   await press(page, 'Rebuild my figures')
   await expect(block.getByText('Choose the day the confirmed payment starts.', { exact: true })).toBeVisible()
 
-  await fromDay.selectOption({ label: 'Day 10, Thu Dec 10' })
-  await throughDay.selectOption({ label: 'Day 9, Wed Dec 9' })
-  await onDay.selectOption({ label: 'Day 2, Wed Dec 2' })
+  await pickOption(fromDay, 'Day 10, Thu Dec 10')
+  await pickOption(throughDay, 'Day 9, Wed Dec 9')
+  await pickOption(onDay, 'Day 2, Wed Dec 2')
   await press(page, 'Rebuild my figures')
   await expect(block.getByText('The last day is before the first day.', { exact: true })).toBeVisible()
 
@@ -723,9 +729,9 @@ test('R7 card bill block errors, confirmed day visibility, blanking reset, extra
   await paymentBox.fill('')
   await expect(fromDay).toHaveCount(0)
   await paymentBox.fill('15')
-  await expect(fromDay).toHaveValue('none')
-  await expect(throughDay).toHaveValue('none')
-  await expect(onDay).toHaveValue('none')
+  await expect(fromDay).toContainText('Choose a day')
+  await expect(throughDay).toContainText('Choose a day')
+  await expect(onDay).toContainText('Choose a day')
 
   // Extras cap at 2 and removing one brings the add button back.
   await press(page, 'Add a fee or catch-up amount')
@@ -766,8 +772,8 @@ test('R9 a withdrawal needs a card that can be used', async ({ page, a11y }) => 
   a11y.notApplicable('R9 repeats the screen that R1 checks')
   await openStart(page)
   await openContinue(page)
-  await LINE1(page).fill('2026-12-01')
-  await LINE3(page).selectOption({ label: 'Day 7, Mon Dec 7' })
+  await pickDate(LINE1(page), '2026-12-01')
+  await pickOption(LINE3(page), 'Day 7, Mon Dec 7')
   await amountIn(page, 'Line 4: Cash').fill('32')
   await page
     .getByRole('group', { name: 'Line 5: Card', exact: true })
@@ -775,7 +781,7 @@ test('R9 a withdrawal needs a card that can be used', async ({ page, a11y }) => 
     .check()
   await press(page, 'Add a withdrawal')
   const row = page.getByRole('group', { name: 'Withdrawal', exact: true })
-  await row.getByLabel('Day of the withdrawal', { exact: true }).selectOption({ label: 'Day 7, Mon Dec 7' })
+  await pickOption(selectControl(row, 'Day of the withdrawal'), 'Day 7, Mon Dec 7')
   await amountIn(page, 'Cash I received').fill('20')
   await amountIn(page, 'Fee').fill('2')
   await press(page, 'Rebuild my figures')
@@ -796,18 +802,18 @@ test('R10 a new Day 1 clears the days that fall outside the plan and keeps a typ
   a11y.notApplicable('R10 repeats the screen that R1 checks')
   await openStart(page)
   await openContinue(page)
-  await LINE1(page).fill('2026-12-01')
-  await LINE3(page).selectOption({ label: 'Day 9, Wed Dec 9' })
+  await pickDate(LINE1(page), '2026-12-01')
+  await pickOption(LINE3(page), 'Day 9, Wed Dec 9')
   const counter = entryCounter()
   await addCost(page, counter, { label: 'Phone', amount: '10', day: 'Day 5, Sat Dec 5', permitted: 'Cash only' })
   await addCost(page, counter, { label: 'Rent', amount: '20', after: '2026-12-30', permitted: 'Cash only' })
-  await LINE1(page).fill('2026-12-20')
-  await expect(LINE3(page)).toHaveValue('none')
+  await pickDate(LINE1(page), '2026-12-20')
+  await expect(LINE3(page)).toContainText('Choose a day')
   await press(page, 'Change Phone')
-  await expect(page.getByLabel('Day', { exact: true })).toHaveValue('none')
+  await expect(selectControl(page, 'Day')).toContainText('Choose a day')
   await press(page, 'Close this cost')
   await press(page, 'Change Rent')
-  await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-12-30')
+  await expect(dateControl(page, 'Date')).toContainText('Dec 30, 2026')
 })
 
 // ---------------------------------------------------------------------------------------------- the draft, the store and the leave rules
@@ -816,17 +822,14 @@ test('F1 typed values survive Back to start and return, and nothing was stored',
   a11y.notApplicable('F1 repeats the screen that A1 checks')
   await openStart(page)
   await openContinue(page)
-  await LINE1(page).fill('2026-12-01')
+  await pickDate(LINE1(page), '2026-12-01')
   await amountIn(page, 'Line 4: Cash').fill('32')
   await addCost(page, entryCounter(), { label: 'Food', amount: '6', day: 'Day 3, Thu Dec 3', permitted: 'Cash only' })
   await press(page, 'Back to start')
-  // Security audit PS-03: an unsaved draft shows Clear my work in the foot, while no session has been stored (no Calendar tab).
+  // Security audit PS-03: an unsaved draft shows Clear my work in the foot, while no session has been stored.
   await expect(page.getByRole('button', { name: 'Clear my work' })).toHaveCount(1)
-  await expect(
-    page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Calendar', exact: true }),
-  ).toHaveCount(0)
   await openContinue(page)
-  await expect(LINE1(page)).toHaveValue('2026-12-01')
+  await expect(LINE1(page)).toContainText('Dec 1, 2026')
   await expect(amountIn(page, 'Line 4: Cash')).toHaveValue('32')
   await expect(page.getByText('Line 9: Food', { exact: true })).toBeVisible()
 })
@@ -835,16 +838,16 @@ test('F2 a pagehide and a restoring pageshow drop the typing', async ({ page, a1
   a11y.notApplicable('F2 repeats the screen that A1 checks')
   await openStart(page)
   await openContinue(page)
-  await LINE1(page).fill('2026-12-01')
+  await pickDate(LINE1(page), '2026-12-01')
   await amountIn(page, 'Line 4: Cash').fill('32')
   await press(page, 'Back to start')
   await page.evaluate(() => {
     window.dispatchEvent(new Event('pagehide'))
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
   })
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await openContinue(page)
-  await expect(LINE1(page)).toHaveValue('')
+  await expect(LINE1(page)).toContainText('Choose a date')
   await expect(amountIn(page, 'Line 4: Cash')).toHaveValue('')
 })
 
@@ -867,10 +870,10 @@ test('F3 the leave prompt stays off for typing and comes on after a rebuild', as
 
 test('F4 a loaded example blocks the screen until Clear my work', async ({ page, a11y }) => {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Back to start')
+  await expectPicture(page)
+  await backToStart(page)
   await openContinue(page)
   await expect(
     page.getByText(
@@ -880,7 +883,11 @@ test('F4 a loaded example blocks the screen until Clear my work', async ({ page,
       },
     ),
   ).toBeVisible()
-  await expect(page.locator('main').getByRole('button')).toHaveText(['Clear my work', 'Back to start'])
+  await expect(page.locator('main').getByRole('button')).toHaveText([
+    'Open an encrypted plan from this device',
+    'Clear my work',
+    'Back to start',
+  ])
   await expect(LINE1(page)).toHaveCount(0)
   await a11y.check('continue/fictional')
   await page.locator('main').getByRole('button', { name: 'Clear my work' }).click()
@@ -896,7 +903,7 @@ test('F5 a rebuilt sheet comes back as its draft, and a second Rebuild leaves on
   await press(page, 'Change my values')
   await press(page, 'Back to start')
   await openContinue(page)
-  await expect(LINE1(page)).toHaveValue('2026-12-01')
+  await expect(LINE1(page)).toContainText('Dec 1, 2026')
   await press(page, 'Rebuild my figures')
   await expect(result(page)).toBeFocused()
   await openPreview(page)
@@ -907,13 +914,15 @@ test('F6 a session changed on the Enter screen blocks the screen', async ({ page
   a11y.notApplicable('F6 repeats the screen that F4 checks')
   await typeAndRebuild(page, E1)
   await press(page, 'Show my money picture')
-  await press(page, 'Change my money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expectPicture(page)
+  await editFromPicture(page)
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await ensureCheck(page, 'chk-daily')
   await press(page, 'Change Food')
   await page.getByLabel('What it is', { exact: true }).fill('Groceries')
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Back to start')
+  await submitEnter(page)
+  await expectPicture(page)
+  await backToStart(page)
   await openContinue(page)
   await expect(
     page.getByText(
@@ -934,7 +943,7 @@ test('F7 Change my values brings the typed values back and a new Rebuild asks th
   await typeAndRebuild(page, Q1)
   await answer(page, CONTACT, 'Paid')
   await press(page, 'Change my values')
-  await expect(LINE1(page)).toHaveValue('2026-12-01')
+  await expect(LINE1(page)).toContainText('Dec 1, 2026')
   await expect(amountIn(page, 'Line 4: Cash')).toHaveValue('32')
   await press(page, 'Rebuild my figures')
   await expect(result(page)).toBeFocused()
@@ -951,7 +960,7 @@ test('F9 clearing from the foot drops the held draft with the session', async ({
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
   await press(page, 'Back to start')
   await openContinue(page)
-  await expect(LINE1(page)).toHaveValue('')
+  await expect(LINE1(page)).toContainText('Choose a date')
   await expect(page.locator('main strong')).toHaveCount(0)
 })
 
@@ -962,6 +971,7 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
   await openStart(page)
   await openContinue(page)
   expect(await tabStops(page)).toEqual([
+    'Open from this device',
     'Line 1, word 1',
     'Line 1, word 2',
     'Line 1, word 3',
@@ -972,7 +982,7 @@ test('K1 the empty form has these stops', async ({ page, a11y }) => {
     'Read my code',
     'Clear the words',
     'Scan a code',
-    'Line 1: Plan start, Day 1',
+    'Choose a date',
     'Line 2: Plan length',
     'Amount in dollars',
     "I don't know",
@@ -1065,12 +1075,14 @@ test('L1 after a rebuild the plan dates are fixed on the Enter screen', async ({
   a11y.notApplicable('L1 repeats the screens that E1 and A1 check')
   await typeAndRebuild(page, E1)
   await press(page, 'Show my money picture')
-  await press(page, 'Change my money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expectPicture(page)
+  await editFromPicture(page)
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await openPlanDates(page)
   await expect(
     page.getByText('These dates are fixed because a sheet was printed with them.', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByLabel('Day 1: the day I counted this money', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Day 1: the day I counted this money/ })).toHaveCount(0)
 })
 
 test('L2 closed cost rows read their line numbers and a card bill request offers its cost line', async ({

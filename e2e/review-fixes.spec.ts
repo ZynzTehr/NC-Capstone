@@ -4,10 +4,19 @@
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
-import { addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickOption, selectControl } from './support/entry-count.ts'
+import { addCost, amountIn, ensureCheck, press, typeBalances } from './support/typed-dana.ts'
 import { openEnter } from './support/open-enter.ts'
 import { openNoteDown } from './support/note-down.ts'
+import {
+  backToStart,
+  editFromPicture,
+  openTodayBreakdown,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
+import { openPlanDates } from './support/plan-end.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -30,29 +39,30 @@ async function openStart(page: Page): Promise<void> {
     }
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function openEntry(page: Page): Promise<void> {
   await openStart(page)
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
 }
 
 async function loadDana(page: Page): Promise<void> {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 async function review(page: Page): Promise<void> {
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
 }
 
 async function typeForty(page: Page): Promise<void> {
+  await ensureCheck(page, 'chk-cash')
   await amountIn(page, 'Cash').fill('40')
+  await ensureCheck(page, 'chk-card')
   await amountIn(page, 'Money on my release card').fill('140')
   await choose(page, 'Available')
 }
@@ -60,7 +70,7 @@ async function typeForty(page: Page): Promise<void> {
 async function addDayTwoWithdrawal(page: Page): Promise<void> {
   await openNoteDown(page)
   await press(page, 'Add a withdrawal')
-  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: DAY_TWO })
+  await pickOption(selectControl(page, 'Day I took the cash out'), DAY_TWO)
   await amountIn(page, 'Cash I received').fill('100')
   await amountIn(page, 'Fee').fill('2')
 }
@@ -75,7 +85,7 @@ test('R1 costs typed first do not change the transfer line', async ({ page, a11y
   await press(page, 'Close this cost')
   await openNoteDown(page)
   await press(page, 'Add a withdrawal')
-  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
+  await pickOption(selectControl(page, 'Day I took the cash out'), 'Day 1, Tue Dec 1')
   await amountIn(page, 'Cash I received').fill('100')
   await amountIn(page, 'Fee').fill('2')
   await choose(page, 'No, not yet')
@@ -85,13 +95,13 @@ test('R1 costs typed first do not change the transfer line', async ({ page, a11y
 test('R2 Clear my work offers to clear an unreviewed draft after the work was cleared', async ({ page, a11y }) => {
   a11y.notApplicable('F6 checks the clear screen')
   await loadDana(page)
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
+  await press(page, 'Clear entries')
   await press(page, 'Clear my work now')
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
   await press(page, 'Back to start')
   await openEnter(page)
+  await ensureCheck(page, 'chk-cash')
   await amountIn(page, 'Cash').fill('731.19')
-  await page.goBack()
   await page.goBack()
   await page.goBack()
   await expect(heading(page, 'Clear my work')).toBeVisible()
@@ -99,9 +109,10 @@ test('R2 Clear my work offers to clear an unreviewed draft after the work was cl
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
   // Security audit PS-02: Clear rotates the load id so earlier history entries resolve to Start rather than reopening prior screens.
   await page.goForward()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await openEnter(page)
-  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  await expect(heading(page, ENTER_HEADING)).toBeVisible()
+  await ensureCheck(page, 'chk-cash')
   await expect(amountIn(page, 'Cash')).toHaveValue('')
 })
 
@@ -123,12 +134,16 @@ for (const [id, change] of [
     await typeForty(page)
     await addDayTwoWithdrawal(page)
     await review(page)
-    await expect(page.getByText(NOT_COUNTED, { exact: true })).toHaveCount(0)
-    await press(page, 'Change my money and costs')
+    const before = await openTodayBreakdown(page)
+    await expect(before.getByText(NOT_COUNTED, { exact: true })).toHaveCount(0)
+    await before.getByRole('button', { name: 'Back to plan', exact: true }).click()
+    await editFromPicture(page)
     await change(page)
     await review(page)
-    await expect(page.getByRole('region', { name: 'Assets', exact: true })).toContainText(NOT_COUNTED)
-    await press(page, 'Change my money and costs')
+    const after = await openTodayBreakdown(page)
+    await expect(after).toContainText(NOT_COUNTED)
+    await after.getByRole('button', { name: 'Back to plan', exact: true }).click()
+    await editFromPicture(page)
     await expect(withdrawalBox(page)).toContainText(NOT_COUNTED)
   })
 }
@@ -136,53 +151,62 @@ for (const [id, change] of [
 test('R4a printing from the browser menu fixes the plan dates of a filled week sheet', async ({ page, a11y }) => {
   a11y.notApplicable('K1 checks the week sheet screens')
   await loadDana(page)
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
   await press(page, 'Back to start')
   await openEnter(page)
+  await openPlanDates(page)
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
 })
 
 test('R4c printing from the browser menu with nothing on the paper fixes nothing', async ({ page, a11y }) => {
   a11y.notApplicable('K6 of week-sheet checks the empty week sheet screen')
   await loadDana(page)
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   const ticks = page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox')
   for (const box of await ticks.all()) await box.uncheck()
   await expect(page.getByText('Choose at least one part to print.', { exact: true })).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
   await press(page, 'Back to start')
   await openEnter(page)
+  await openPlanDates(page)
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toHaveCount(0)
 })
 
 test('R4b printing a blank week sheet from the browser menu fixes nothing', async ({ page, a11y }) => {
   a11y.notApplicable('B1 checks the entry screen')
   await loadDana(page)
-  await press(page, 'Back to start')
-  await press(page, 'Print a blank week sheet')
+  await backToStart(page)
+  await press(page, 'Blank worksheet')
   await expect(page.getByRole('button', { name: 'Print this sheet' })).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
   await press(page, 'Back to start')
   await openEnter(page)
-  await expect(page.getByLabel('Day 1: the day I counted this money', { exact: true })).toBeVisible()
+  await openPlanDates(page)
+  await expect(dateControl(page, 'Day 1: the day I counted this money')).toBeVisible()
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toHaveCount(0)
 })
 
 test('R5 focus moves on purpose when pay and withdrawal groups are added and removed', async ({ page, a11y }) => {
   a11y.notApplicable('B1 checks the entry screen')
   await openEntry(page)
-  await openNoteDown(page)
+  await ensureCheck(page, 'chk-pay')
+  await press(page, '+ Add expected pay')
+  const payDlg = page.getByRole('dialog', { name: 'Add expected pay', exact: true })
+  await payDlg.getByRole('button', { name: 'Add expected pay', exact: true }).click()
   await press(page, 'Add pay I expect')
   // A new income opens on its first field, What kind of income (ticket 54, decision 13).
   await expect(
-    page.getByRole('radiogroup', { name: 'What kind of income', exact: true }).getByRole('radio').first(),
+    page.getByRole('group', { name: 'Pay I expect, 2 of 2', exact: true }).getByRole('radio').first(),
   ).toBeFocused()
+  await press(page, 'Remove expected pay, 2 of 2')
+  expect(await activeId(page)).toBe('add-pay')
   await press(page, 'Remove expected pay')
   expect(await activeId(page)).toBe('add-pay')
+  await openNoteDown(page)
   await press(page, 'Add a withdrawal')
-  await expect(page.getByLabel('Day I took the cash out', { exact: true })).toBeFocused()
+  await expect(selectControl(page, 'Day I took the cash out')).toBeFocused()
   await press(page, 'Remove this withdrawal')
   expect(await activeId(page)).toBe('add-withdrawal')
 })
@@ -213,7 +237,7 @@ test('R7 a 60 character label with no spaces causes no sideways scroll on four s
   await review(page)
   expect(await wide(page)).toBe(false)
   await a11y.check('picture/filled')
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
   expect(await wide(page)).toBe(false)
   await a11y.check('week-sheet/filled')
@@ -226,7 +250,7 @@ test('R7 a 60 character label with no spaces causes no sideways scroll on four s
 test('R8 the after-print line is plain when the sheet has no boxed lines', async ({ page, a11y }) => {
   a11y.notApplicable('K2 checks the preview')
   await loadDana(page)
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   await page
     .getByRole('group', { name: 'What prints on my sheet' })
     .getByRole('checkbox', { name: 'Return values, to continue on the website', exact: true })
@@ -240,14 +264,18 @@ test('R8 the after-print line is plain when the sheet has no boxed lines', async
   await expect(page.getByRole('status')).toHaveText(AFTER_PRINT_PLAIN)
 })
 
-test('R9 an edited example no longer shows the example note', async ({ page, a11y }) => {
+test('R9 an edited example keeps its fictional tag off the banner and updates the spending plan figure', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('F2 checks the example picture')
   await loadDana(page)
-  await expect(page.getByText(/Made-up \$4,000 release card balance/)).toBeVisible()
-  await press(page, 'Change my money and costs')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('$4,000')
+  await editFromPicture(page)
+  await ensureCheck(page, 'chk-cash')
   await amountIn(page, 'Cash').fill('41')
   await review(page)
-  await expect(page.getByText(/Made-up \$4,000 release card balance/)).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('$4,041')
   await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: DANA')
   await expect(page.getByRole('banner')).not.toContainText('FICTIONAL')
 })
@@ -258,7 +286,7 @@ test('R10 the transfer sentence reads as one sentence with inline figures', asyn
   await typeForty(page)
   await openNoteDown(page)
   await press(page, 'Add a withdrawal')
-  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
+  await pickOption(selectControl(page, 'Day I took the cash out'), 'Day 1, Tue Dec 1')
   await amountIn(page, 'Cash I received').fill('100')
   await amountIn(page, 'Fee').fill('2')
   await choose(page, 'No, not yet')
@@ -301,7 +329,7 @@ test('R11 no word of a normal Dana sheet breaks inside, on screen and in print, 
 }) => {
   a11y.notApplicable('K1 checks the preview')
   await loadDana(page)
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   await expect(page).toHaveTitle(`My week sheet - ${name}`)
   const screen = await measureSheet(page)
   expect(screen.broken).toEqual([])
@@ -335,11 +363,11 @@ test('R12 no figure splits in the middle of a number on the entry, picture and c
       return split
     })
   expect(await figures()).toEqual([])
-  await press(page, 'Change my money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeVisible()
+  await editFromPicture(page)
+  await expect(heading(page, ENTER_HEADING)).toBeVisible()
   expect(await figures()).toEqual([])
   await review(page)
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   await press(page, 'Copy by hand instead')
   await expect(page).toHaveTitle(`Copy by hand - ${name}`)
   expect(await figures()).toEqual([])

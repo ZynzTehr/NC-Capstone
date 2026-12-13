@@ -7,6 +7,7 @@
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { heading, z0, z1 } from './support/a11y-states.ts'
+import { openWeekSheet } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
 import { askWren, boxOf, card, gotIt, log, openWren, panel, showMe, target } from './support/wren.ts'
 
@@ -24,18 +25,17 @@ const E =
 
 const toContinue = async (page: Page): Promise<void> => {
   await z0(page)
-  await press(page, 'Continue my work')
+  await press(page, 'Open a saved plan')
   await expect(heading(page, 'Continue my work')).toBeFocused()
 }
 const toPicture = z1
 const toWeekSheet = async (page: Page): Promise<void> => {
   await z1(page)
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await openWeekSheet(page)
 }
 const toBlankSheet = async (page: Page): Promise<void> => {
   await z0(page)
-  await press(page, 'Print a blank week sheet')
+  await press(page, 'Blank worksheet')
   await expect(page.getByRole('button', { name: 'Print this sheet', exact: true })).toBeVisible()
 }
 const toCopy = async (page: Page): Promise<void> => {
@@ -188,7 +188,7 @@ test.describe('PH4 the code on Continue (W73 and W74)', () => {
     await pointAt(page, 'continue-code', 'Check the marked boxes here.')
     await askWren(page, 'numbered values')
     await expect(log(page)).toContainText(
-      'You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
+      'You can also type the numbered values from "To continue on the website", or unlock an encrypted copy on your own device.',
     )
   })
 })

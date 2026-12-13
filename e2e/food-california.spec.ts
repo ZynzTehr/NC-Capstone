@@ -1,6 +1,5 @@
 // e2e/food-california.spec.ts
-// Browser suite food-california: rows K1 to K41 of ticket 40, at 360 by 740 unless a row sets its own size.
-// The clock is fixed at 2026-12-03 with page.clock.setFixedTime, except in rows K18 and K19, which set their own.
+// Browser suite food-california: rows K1 to K44 of ticket 40, migrated to third-build GuideSpread and CustomSelect.
 import { openAbout } from './support/about-dialog.ts'
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { siteUrl } from '../app.config.ts'
@@ -9,19 +8,20 @@ import { withdrawnNotice } from '../src/packages/content/strings.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { pickOption, selectControl } from './support/entry-count.ts'
+import { backToStart } from './support/picture-helpers.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
+const ROUTES_HEADING = 'Help with essentials.'
+const FOOD_HEADING = 'Start food assistance.'
 const NEW_TAB = '(opens the official site in a new tab)'
 const NOT_WORKING = 'Link not working? The official addresses are written out under Official sources on this page.'
 const PRINT_OR_COPY = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
 const AFTER_PRINT = 'If nothing printed, your work is still here.'
 const TODAY = '2026-12-03'
 
-const CHOOSER_ONE =
-  "Enter your ZIP code or choose your county. You see the ways to apply that the county's own page states."
-const CHOOSER_ELSEWHERE_ONE = 'Open the USAGov state agency directory. Local steps are not reviewed here.'
-const CHOOSER_ELSEWHERE_TWO = 'This choice is for places outside California.'
 const PURPOSE = 'Enter your ZIP code to see the official ways to apply.'
 const ZIP_HINT = 'Stays on this device. Nothing is kept or sent.'
 const FOOD_LINE =
@@ -39,10 +39,9 @@ const S20 = 'Opening a link is not applying.'
 const staleSteps = (id: string) =>
   `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`
 const checkedLineOf = (id: string) => `Official sources checked ${longDate(checkedDate(id))}.`
-/** An Alameda card reads the statewide record too, so a clock for the card must suit both records. */
 const LAST_CURRENT_BOTH = [lastCurrentDay('california'), lastCurrentDay('ca-alameda')].toSorted()[0] ?? ''
 const FIRST_STALE_BOTH = [firstStaleDay('california'), firstStaleDay('ca-alameda')].toSorted().at(-1) ?? ''
-/** The county's warning and the statewide warning, each once, or the one text twice when the two records share a date. */
+
 async function expectBothWarnings(page: Page): Promise<void> {
   const warnings = [staleSteps('ca-alameda'), staleSteps('california')]
   for (const warning of new Set(warnings)) {
@@ -51,6 +50,7 @@ async function expectBothWarnings(page: Page): Promise<void> {
     )
   }
 }
+
 const LIMITS =
   'This card is not an official form. Submitted does not mean accepted. The agency decides eligibility and timing.'
 const CHECK_ROWS = [
@@ -94,12 +94,11 @@ const heading = (page: Page, text: string) => page.getByRole('heading', { level:
 const card = (page: Page, county: string) =>
   page.getByRole('heading', { level: 2, name: `CalFresh, ${county}`, exact: true })
 const zipBox = (page: Page) => page.getByLabel('ZIP code', { exact: true })
-const countyList = (page: Page) => page.getByLabel('Choose my county instead', { exact: true })
+const countyList = (page: Page) => selectControl(page, 'Choose my county instead')
 const status = (page: Page) => page.getByRole('status')
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
 const sheetOf = (page: Page) => page.locator('[data-sheet-strip]').locator('..')
 const main = (page: Page) => page.locator('main')
-/** The summary of the proof fold on a county's card: the serif "Show the options". */
 const proofSummary = (page: Page) => main(page).locator('summary', { hasText: 'Show the options' })
 const proofFold = (page: Page) =>
   page.locator('main details', { has: page.locator('summary', { hasText: 'Show the options' }) })
@@ -115,7 +114,6 @@ async function stubPrint(page: Page): Promise<void> {
 }
 
 async function pressTab(page: Page): Promise<void> {
-  // WebKit on macOS moves plain Tab between form fields only. Alt+Tab reaches buttons and links.
   const webkit = page.context().browser()?.browserType().name() === 'webkit'
   await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
 }
@@ -141,34 +139,52 @@ async function openStart(page: Page, day = TODAY): Promise<void> {
   await page.clock.setFixedTime(new Date(`${day}T12:00:00`))
   await stubPrint(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
+}
+
+async function clickFoodTopic(page: Page): Promise<void> {
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+}
+
+async function openPlacesFold(page: Page): Promise<void> {
+  const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
 }
 
 async function openChooser(page: Page, day = TODAY): Promise<void> {
   await openStart(page, day)
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await clickFoodTopic(page)
+}
+
+async function openCaliforniaFromChooser(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'California county steps', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
+}
+
+async function openElsewhereFromChooser(page: Page): Promise<void> {
+  await openPlacesFold(page)
+  await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
 }
 
 async function openCalifornia(page: Page, day = TODAY): Promise<void> {
   await openChooser(page, day)
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openCaliforniaFromChooser(page)
 }
 
 async function openElsewhere(page: Page, day = TODAY): Promise<void> {
   await openChooser(page, day)
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openElsewhereFromChooser(page)
 }
 
-/** Chooses a county in the list and waits for its card. */
 async function chooseCounty(page: Page, county: string): Promise<void> {
-  await countyList(page).selectOption({ label: county })
+  await pickOption(countyList(page), county)
   await expect(card(page, county)).toBeVisible()
+}
+
+async function clearCounty(page: Page): Promise<void> {
+  await pickOption(countyList(page), 'Choose a county')
 }
 
 async function typeZip(page: Page, zip: string): Promise<void> {
@@ -181,7 +197,6 @@ async function openCard(page: Page, county: string, day = TODAY): Promise<void> 
   await chooseCounty(page, county)
 }
 
-/** Every outside link in main, as text and href, with the line that follows it. */
 async function checkLinks(page: Page, expected: [string, string][]): Promise<void> {
   const links = main(page).locator('a')
   await expect(links).toHaveCount(expected.length)
@@ -203,7 +218,6 @@ async function expectSourceIndex(page: Page, entries: string[]): Promise<void> {
   await expect(sources.getByRole('link')).toHaveCount(0)
 }
 
-/** Presses an outside link by keyboard and checks the one request and the page it left. */
 async function seeHandoff(page: Page, address: string, text: string, zip: string | null): Promise<void> {
   const href = new URL(address).href
   const stateBefore = await entryState(page)
@@ -228,15 +242,14 @@ async function seeHandoff(page: Page, address: string, text: string, zip: string
   expect(seen[0]?.headers['referer']).toBeUndefined()
   if (zip !== null) expect(seen[0]?.url).not.toContain(zip)
   await page.bringToFront()
-  await expect(heading(page, 'Start food assistance')).toBeVisible()
+  await expect(heading(page, FOOD_HEADING)).toBeVisible()
   expect(await entryState(page)).toEqual(stateBefore)
   const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)
   expect(stored).toBe(0)
 }
 
 async function openSheet(page: Page, button: string, title: string): Promise<void> {
-  await tabTo(page, button)
-  await page.keyboard.press('Enter')
+  await main(page).getByRole('button', { name: button, exact: true }).click()
   await expect(heading(page, title)).toBeFocused()
 }
 
@@ -261,7 +274,6 @@ async function expectSheetText(page: Page, parts: string[]): Promise<void> {
   }
 }
 
-/** Each button above the sheet sits on a line of its own, below the one before it, in a narrow and a wide window. */
 async function expectOwnLines(page: Page): Promise<void> {
   const size = page.viewportSize()
   for (const viewport of [
@@ -286,11 +298,10 @@ async function expectOwnLines(page: Page): Promise<void> {
   if (size !== null) await page.setViewportSize(size)
 }
 
-/** No sideways scroll, and every button, link, box and list at least 44 by 44. */
 async function expectFits(page: Page): Promise<void> {
   const measured = await page.evaluate(() => {
     const small: string[] = []
-    for (const element of document.querySelectorAll('main a, main button, main input, main select')) {
+    for (const element of document.querySelectorAll('main a, main button, main input')) {
       if (element.getClientRects().length === 0) continue
       const { width, height } = element.getBoundingClientRect()
       if (width < 44 || height < 44) small.push(`${element.tagName} ${(element.textContent ?? '').trim().slice(0, 30)}`)
@@ -302,37 +313,21 @@ async function expectFits(page: Page): Promise<void> {
 }
 
 async function loadDana(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Try a fictional example', exact: true }).click()
+  await page.getByRole('button', { name: 'Try an example', exact: true }).click()
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
   await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
-test('K1 the chooser lists California and Somewhere else', async ({ page, a11y }) => {
+test('K1 the essentials screen lists California and Somewhere else and routes state', async ({ page, a11y }) => {
   await openStart(page)
   const before = await page.evaluate(() => history.length)
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await clickFoodTopic(page)
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
-  await expect(page.locator('main button')).toHaveText([
-    'California · CalFresh',
-    'Somewhere else',
-    'Print the blank assistance worksheet',
-    'Back to start',
-  ])
-  await expect(page.getByText('Checked steps for applying', { exact: true })).toBeVisible()
-  await expect(page.getByText(CHOOSER_ONE, { exact: true })).toBeVisible()
-  await expect(page.getByText('Official starting point only', { exact: true })).toBeVisible()
-  await expect(page.getByText(CHOOSER_ELSEWHERE_ONE, { exact: true })).toBeVisible()
-  await expect(page.getByText(CHOOSER_ELSEWHERE_TWO, { exact: true })).toBeVisible()
+  await openPlacesFold(page)
+  await expect(page.getByRole('button', { name: 'California · CalFresh', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Somewhere else', exact: true })).toBeVisible()
   await expect(page.getByText('This choice also covers every other California county.')).toHaveCount(0)
-  await expect(
-    page.getByRole('heading', { level: 2, name: 'Your release card is separate from food assistance' }),
-  ).toBeVisible()
-  await expect(
-    page.getByText('This list is only for food assistance. For card fees, check your own card and its agreement.'),
-  ).toBeVisible()
   expect(await entryState(page)).toEqual({ app: true, screen: 'routes', load: expect.stringMatching(/^[a-f0-9]{16}$/) })
   await a11y.check('routes/empty')
 })
@@ -340,9 +335,7 @@ test('K1 the chooser lists California and Somewhere else', async ({ page, a11y }
 test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
   await openChooser(page)
   const before = await page.evaluate(() => history.length)
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await openCaliforniaFromChooser(page)
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
   expect(await entryState(page)).toEqual({ app: true, screen: 'food', load: expect.stringMatching(/^[a-f0-9]{16}$/) })
   await expect(page.getByText(PURPOSE, { exact: true })).toBeVisible()
@@ -350,7 +343,7 @@ test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
   await expect(page.getByText(ZIP_HINT, { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Show the ways to apply', exact: true })).toBeVisible()
   await expect(countyList(page)).toBeVisible()
-  await expect(countyList(page).locator('option').first()).toHaveText('Choose a county')
+  await expect(countyList(page)).toContainText('Choose a county')
   await expect(page.getByText(FOOD_LINE, { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: linkText('Open the food bank finder') })).toHaveAttribute(
     'href',
@@ -359,9 +352,9 @@ test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
   await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Print the food checklist', exact: true })).toBeVisible()
-  // The order of the screen, top to bottom.
   const tops = await Promise.all(
     [
+      page.getByRole('button', { name: 'Choose a different place', exact: true }),
       page.getByText(PURPOSE, { exact: true }),
       zipBox(page),
       page.getByRole('button', { name: 'Show the ways to apply', exact: true }),
@@ -371,7 +364,6 @@ test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
       page.getByRole('button', { name: 'Print the food checklist', exact: true }),
       page.getByRole('button', { name: 'Record what happened', exact: true }),
       page.getByRole('heading', { level: 2, name: 'Official sources' }),
-      page.getByRole('button', { name: 'Choose a different place', exact: true }),
     ].map(async (locator) => (await locator.boundingBox())?.y ?? -1),
   )
   expect(tops.every((top) => top >= 0)).toBe(true)
@@ -380,7 +372,7 @@ test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
 })
 
 test('K3 a ZIP of five digits shows its county at once', async ({ page, a11y }) => {
-  a11y.notApplicable('K3 repeats the card that K9 and K26 check')
+  a11y.notApplicable('K3 repeats the card that K9 checks')
   await openCalifornia(page)
   await zipBox(page).pressSequentially('94401')
   await expect(card(page, 'San Mateo County')).toBeVisible()
@@ -420,13 +412,12 @@ test('K5 fewer than five digits and a press shows the error and clears nothing e
   await expect(zipBox(page)).toHaveValue('944')
   await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
   await a11y.check('food/empty')
-  // With a card from the list showing, the press leaves it there.
   await chooseCounty(page, 'Alameda County')
   await zipBox(page).pressSequentially('944')
   await page.getByRole('button', { name: 'Show the ways to apply', exact: true }).click()
   await expect(error).toBeVisible()
   await expect(card(page, 'Alameda County')).toBeVisible()
-  await expect(countyList(page)).toHaveValue(/ca-alameda/)
+  await expect(countyList(page)).toContainText('Alameda County')
 })
 
 test('K6 a ZIP in more than one county asks which', async ({ page, a11y }) => {
@@ -468,7 +459,7 @@ test('K7 a ZIP the list does not hold says so and points to the county list', as
     ).toBeVisible()
     await expect(status(page)).toHaveText('That ZIP code is not in the California list.')
     await expect(countyList(page)).toBeVisible()
-    await expect(countyList(page)).toHaveValue('')
+    await expect(countyList(page)).toContainText('Choose a county')
   }
   await a11y.check('food/filled')
   await chooseCounty(page, 'Alameda County')
@@ -487,20 +478,20 @@ test('K8 a changed ZIP changes the result, and a ZIP after a list choice shows i
   await expect(
     page.getByRole('heading', { level: 2, name: 'ZIP code 90000 is not in the California list.' }),
   ).toBeVisible()
-  await expect(countyList(page)).toHaveValue('')
+  await expect(countyList(page)).toContainText('Choose a county')
   await chooseCounty(page, 'Alameda County')
   await expect(zipBox(page)).toHaveValue('')
   await zipBox(page).pressSequentially('94401')
   await expect(card(page, 'San Mateo County')).toBeVisible()
   await expect(card(page, 'Alameda County')).toHaveCount(0)
-  await expect(countyList(page)).toHaveValue('')
+  await expect(countyList(page)).toContainText('Choose a county')
 })
 
-/** Types a county's name in the closed list, then checks the card, that focus stays in the list and the status line. */
+/** Types a county's name in CustomSelect, presses Enter to select, and verifies card, focus and status. */
 async function typeCountyInList(page: Page, name: string): Promise<void> {
   await page.keyboard.type(name)
+  await page.keyboard.press('Enter')
   await expect(card(page, `${name} County`)).toBeVisible()
-  // Typing does not stop at the first county that matches the first letter.
   await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(1)
   await expect(countyList(page)).toBeFocused()
   await expect(status(page)).toHaveText(`Showing the ways to apply for ${name} County.`)
@@ -508,18 +499,13 @@ async function typeCountyInList(page: Page, name: string): Promise<void> {
   await expect(main(page).getByText(S20, { exact: true })).toBeVisible()
   await expect(main(page).getByText(S19, { exact: true })).toBeVisible()
   await expect(zipBox(page)).toHaveValue('')
-  // Let the type-ahead buffer lapse before the next name.
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(800)
 }
 
-test('K9 typing San Mateo, then Yuba, in the closed list shows each card and keeps focus in the list', async ({
+test('K9 typing San Mateo, then Yuba, in the county combobox shows each card and keeps focus on it', async ({
   page,
-  browserName,
   a11y,
 }) => {
-  // WebKit under Playwright ends the type-ahead at a space: typing "San Mateo" lands on San Benito. The row is not
-  // weakened for it, and the names with no space are run on both engines by the next row.
-  test.fixme(browserName === 'webkit', 'WebKit select type-ahead stops at a space')
   await openCalifornia(page)
   await zipBox(page).pressSequentially('944')
   await tabToId(page, 'county-list')
@@ -529,7 +515,7 @@ test('K9 typing San Mateo, then Yuba, in the closed list shows each card and kee
   await a11y.check('food/filled')
 })
 
-test('K9 typing Yuba, then Alameda, in the closed list shows each card and keeps focus in the list, in both engines', async ({
+test('K9 typing Yuba, then Alameda, in the county combobox shows each card and keeps focus on it', async ({
   page,
   a11y,
 }) => {
@@ -621,7 +607,6 @@ test("K12 Lassen, withdrawn on the owner's word of 2026-12-09, shows the withdra
 test('K13 the proof fold is closed on arrival and opens and closes by keyboard', async ({ page, a11y }) => {
   a11y.notApplicable('K13 repeats the card that K9 checks')
   await openCard(page, 'San Mateo County')
-  // A native fold: its summary is the serif "Show the options", and the proof is its body.
   const fold = proofFold(page)
   await expect(fold).toHaveJSProperty('open', false)
   const body = fold.getByText(SAN_MATEO_PROOF, { exact: false })
@@ -678,13 +663,9 @@ test("K15 with Dana's work held, each link has the print-or-copy line, and a lin
   a11y.notApplicable('K15 repeats the card that K9 checks')
   await openStart(page)
   await loadDana(page)
-  await page.getByRole('button', { name: 'Back to start', exact: true }).click()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await backToStart(page)
+  await clickFoodTopic(page)
+  await openCaliforniaFromChooser(page)
   await chooseCounty(page, 'Alameda County')
   const benefits = main(page).getByRole('link', { name: linkText('Open BenefitsCal') })
   await expect(benefits.locator('xpath=preceding-sibling::p[1]')).toHaveText(PRINT_OR_COPY)
@@ -761,7 +742,7 @@ test('K17 Back to food assistance shows the county card with no chip and an empt
   await zipBox(page).pressSequentially('94401')
   await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
   await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(card(page, 'San Mateo County')).toBeVisible()
   await expect(main(page).getByText(/^ZIP \d/)).toHaveCount(0)
   await expect(main(page).getByText('You chose this county', { exact: false })).toHaveCount(0)
@@ -775,6 +756,7 @@ test('K18 on day 31 a county and the state show their warnings in place of their
   await expect(page.getByRole('heading', { level: 2, name: 'Food needed before benefits arrive' })).toHaveCount(0)
   await tabToId(page, 'county-list')
   await page.keyboard.type('Alameda')
+  await page.keyboard.press('Enter')
   await expect(card(page, 'Alameda County')).toBeVisible()
   await expect(countyList(page)).toBeFocused()
   await expectBothWarnings(page)
@@ -801,9 +783,7 @@ test('K18 on day 31 a county and the state show their warnings in place of their
   await expect(main(page).getByRole('button', { name: 'Print this route card', exact: true })).toBeVisible()
   await expect(main(page).getByRole('button', { name: 'Print the food checklist', exact: true })).toHaveCount(0)
   await a11y.check('food/stale')
-  await tabTo(page, 'Print this route card')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Food assistance route: Alameda County, California · CalFresh')).toBeFocused()
+  await openSheet(page, 'Print this route card', 'Food assistance route: Alameda County, California · CalFresh')
   await expectSheetText(page, [
     'Food assistance route: Alameda County, California · CalFresh',
     staleSteps('ca-alameda'),
@@ -822,12 +802,9 @@ test('K19 day 30 shows the steps, and the clock is read again each time the scre
   await expect(main(page).getByText(/more than 30 days ago/)).toHaveCount(0)
   await expect(main(page).getByRole('link', { name: linkText('Open BenefitsCal') })).toBeVisible()
   await page.clock.setFixedTime(new Date(`${FIRST_STALE_BOTH}T12:00:00`))
-  await tabTo(page, 'Choose a different place')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await openCaliforniaFromChooser(page)
   await chooseCounty(page, 'Alameda County')
   await expectBothWarnings(page)
   await expect(main(page).getByRole('link', { name: linkText('Open BenefitsCal') })).toHaveCount(0)
@@ -871,14 +848,12 @@ test('K21 a ZIP is on no sheet, is gone after a reload, and arms no leave-page p
   await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
   expect((await main(page).textContent()) ?? '').not.toContain('94401')
   await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await page.reload()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   expect(dialogs).toEqual([])
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
+  await clickFoodTopic(page)
+  await openCaliforniaFromChooser(page)
   await expect(zipBox(page)).toHaveValue('')
   expect(dialogs).toEqual([])
 })
@@ -932,7 +907,6 @@ test('K23 the whole path by keyboard, with every control reached in reading orde
   }
   expect(seen.at(-1)).toBe('Print this route card')
   expect(seen.indexOf(linkText('Open BenefitsCal'))).toBeLessThan(seen.indexOf('Show the options'))
-  // The card's foot holds the ghost print button, then the link that chooses another county; the food bank box follows.
   expect(seen.indexOf('Show the options')).toBeLessThan(seen.indexOf('Print this route card'))
   await pressTab(page)
   expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
@@ -953,7 +927,7 @@ test('K23 the whole path by keyboard, with every control reached in reading orde
   await expect(heading(page, SAN_MATEO_TITLE)).toBeFocused()
   await tabTo(page, 'Back to food assistance')
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(card(page, 'San Mateo County')).toBeVisible()
 })
 
@@ -995,10 +969,11 @@ test('K25 the names and roles of the box, the list, the status line, the notice,
   await expect(proofFold(page)).toHaveJSProperty('open', false)
 })
 
-test('K27 the county list holds 58 counties by name after the placeholder', async ({ page, a11y }) => {
+test('K27 the county combobox holds 58 counties by name after the placeholder', async ({ page, a11y }) => {
   a11y.notApplicable('K27 repeats the screen that K2 checks')
   await openCalifornia(page)
-  const options = countyList(page).locator('option')
+  await countyList(page).click()
+  const options = page.locator('#county-list-listbox [role="option"]')
   await expect(options).toHaveCount(59)
   const texts = await options.allTextContents()
   expect(texts[0]).toBe('Choose a county')
@@ -1029,14 +1004,14 @@ test('K28 the About dialog has the section ZIP codes', async ({ page, a11y }) =>
   await a11y.check('about/empty')
 })
 
-test('K29 Somewhere else is as before, with its new chooser line and nothing of California', async ({ page, a11y }) => {
+test('K29 Somewhere else is as before, with its chooser line and nothing of California', async ({ page, a11y }) => {
   await openElsewhere(page)
   await expect(main(page).locator('button')).toHaveText([
+    'Choose a different place',
     'Print the blank assistance worksheet',
     'Print this route card',
     'Print the food checklist',
     'Record what happened',
-    'Choose a different place',
   ])
   await expect(
     main(page).getByRole('link', { name: linkText('Open the official state agency directory') }),
@@ -1060,7 +1035,7 @@ test('K30 Print calls print once, and Back returns to the California screen with
   expect(await page.evaluate(() => Number(Reflect.get(window, 'printCalls')))).toBe(1)
   await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
   await page.goBack()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(zipBox(page)).toHaveValue('')
 })
 
@@ -1079,11 +1054,8 @@ test('K31 the Somewhere else card and the San Bernardino card print', async ({ p
   await writePdf(page, browserName, 'route-card-somewhere-else.pdf')
 
   await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-  await tabTo(page, 'Choose a different place')
-  await page.keyboard.press('Enter')
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
+  await openCaliforniaFromChooser(page)
   await chooseCounty(page, 'San Bernardino County')
   await openSheet(page, 'Print this route card', 'Food assistance route: San Bernardino County, California · CalFresh')
   await expectSheetText(page, [
@@ -1136,17 +1108,14 @@ test('K32 the food checklist for California with and without a county, and for S
 test('K33 Back after choosing another place shows the place the holder has', async ({ page, a11y }) => {
   a11y.notApplicable('K33 repeats screens that K1 and K29 check')
   await openCalifornia(page)
-  await tabTo(page, 'Choose a different place')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await openElsewhereFromChooser(page)
   await expect(main(page).getByText('Somewhere else', { exact: true })).toBeVisible()
   await page.goBack()
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
   await page.goBack()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(main(page).getByText('Somewhere else', { exact: true })).toBeVisible()
   await expect(zipBox(page)).toHaveCount(0)
 })
@@ -1155,32 +1124,27 @@ test('K34 a checklist button pressed after the state went stale lands on Start',
   a11y.notApplicable('K34 repeats screens that K2 and K18 check')
   await openCalifornia(page, lastCurrentDay('california'))
   await page.clock.setFixedTime(new Date(`${firstStaleDay('california')}T12:00:00`))
-  await tabTo(page, 'Print the food checklist')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await main(page).getByRole('button', { name: 'Print the food checklist', exact: true }).click()
+  await expect(heading(page, START_HEADING)).toBeFocused()
   await expect(page.getByRole('heading', { level: 1, name: /something went wrong/i })).toHaveCount(0)
 })
 
 test('K35 Back to a copy entry whose sheet has nothing to copy lands on Start', async ({ page, a11y }) => {
   a11y.notApplicable('K35 repeats screens that K16 checks')
   await openStart(page)
-  await page.getByRole('button', { name: 'Print a blank week sheet' }).click()
+  await page.getByRole('button', { name: 'Blank worksheet', exact: true }).click()
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   await page.getByRole('button', { name: 'Copy by hand instead' }).click()
   await expect(heading(page, 'Copy by hand')).toBeFocused()
   await page.getByRole('button', { name: 'Back to the sheet' }).click()
   await page.getByRole('button', { name: 'Back to start' }).click()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await tabTo(page, 'California · CalFresh')
-  await page.keyboard.press('Enter')
+  await expect(heading(page, START_HEADING)).toBeFocused()
+  await clickFoodTopic(page)
+  await openCaliforniaFromChooser(page)
   await chooseCounty(page, 'Alameda County')
-  await tabTo(page, 'Print this route card')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Food assistance route: Alameda County, California · CalFresh')).toBeFocused()
+  await openSheet(page, 'Print this route card', 'Food assistance route: Alameda County, California · CalFresh')
   for (let step = 0; step < 5; step += 1) await page.goBack()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
   await expect(page.getByRole('heading', { level: 1, name: /something went wrong/i })).toHaveCount(0)
 })
 
@@ -1213,7 +1177,7 @@ test('K37 a food checklist preview leads back to the California screen with no c
     'Back to start',
   ])
   await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(zipBox(page)).toHaveValue('')
   await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
 })
@@ -1227,29 +1191,24 @@ test('K38 the way back opens the county the sheet was built for, not a place ope
   await chooseCounty(page, 'San Mateo County')
   await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
   await page.getByRole('button', { name: 'Back to start', exact: true }).click()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
-  await tabTo(page, 'Start food assistance')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await tabTo(page, 'Somewhere else')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
+  await clickFoodTopic(page)
+  await openElsewhereFromChooser(page)
   await expect(main(page).getByText('Somewhere else', { exact: true })).toBeVisible()
   await page.goBack()
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
   await page.goBack()
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
   await page.goBack()
   await expect(heading(page, SAN_MATEO_TITLE)).toBeFocused()
   await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(card(page, 'San Mateo County')).toBeVisible()
   await expect(main(page).getByText('Somewhere else', { exact: true })).toHaveCount(0)
 })
 
 const LONGEST = ['Sonoma County', 'Sacramento County', 'Santa Barbara County', 'Butte County', 'Kern County']
 
-/** Opens a county's route card preview and writes its PDF. The count is Chromium's and is recorded as pdf-pages. */
 async function pagesOfCard(page: Page, browserName: string, county: string): Promise<number> {
   await openCard(page, county)
   await openSheet(page, 'Print this route card', `Food assistance route: ${county}, California · CalFresh`)
@@ -1269,8 +1228,6 @@ test('K39 the longest cards print on at most 5 pages and the shortest on at most
       expect(pages, county).toBeLessThanOrEqual(county === 'San Bernardino County' ? 3 : 5)
     }
     await page.emulateMedia({ media: 'print' })
-    // Every section is whole but the ways to apply, which are about a page long and break between their ways, so page 1 is
-    // not left almost empty (review-12 F-10, row PF3 of print-fixes).
     const splits = await page
       .locator('[data-sheet-section]')
       .evaluateAll((sections) =>
@@ -1282,7 +1239,6 @@ test('K39 the longest cards print on at most 5 pages and the shortest on at most
       splits.filter((id) => id !== 'sheet-ways'),
       county,
     ).toEqual([])
-    // Back to the browser's own media, so the next PDF is made in print media.
     await page.emulateMedia({ media: null })
     await page.setViewportSize({ width: 320, height: 640 })
     expect(
@@ -1303,7 +1259,7 @@ test('K40 pasted and typed ZIPs are read the same way', async ({ page, a11y }) =
     ['abc94401xyz', '94401', 'San Mateo County'],
   ] as const) {
     await box.fill('')
-    await countyList(page).selectOption('')
+    await clearCounty(page)
     await box.fill(pasted)
     await expect(box).toHaveValue(shown)
     if (county === null) await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
@@ -1316,21 +1272,20 @@ test('K41 setting the list back drops a card from the list and keeps one from a 
   a11y.notApplicable('K41 repeats the card that K9 checks')
   await openCalifornia(page)
   await chooseCounty(page, 'Alameda County')
-  await countyList(page).selectOption('')
+  await clearCounty(page)
   await expect(card(page, 'Alameda County')).toHaveCount(0)
   await zipBox(page).pressSequentially('94401')
   await expect(card(page, 'San Mateo County')).toBeVisible()
-  await countyList(page).selectOption('')
+  await clearCounty(page)
   await expect(card(page, 'San Mateo County')).toBeVisible()
 })
 
-/** Shows San Mateo's card by a ZIP, prints it and comes back with Back to food assistance, so the memory holds that county. */
 async function returnToSanMateo(page: Page): Promise<void> {
   await openCalifornia(page)
   await zipBox(page).pressSequentially('94401')
   await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
   await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(card(page, 'San Mateo County')).toBeVisible()
 }
 
@@ -1343,7 +1298,7 @@ test('K42 a screen left and opened again by browser Back shows no card, even aft
   await chooseCounty(page, 'Alameda County')
   await openSheet(page, 'Print this route card', 'Food assistance route: Alameda County, California · CalFresh')
   await page.goBack()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(zipBox(page)).toHaveValue('')
   await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
 })
@@ -1354,11 +1309,10 @@ test('K43 Choose a different place and browser Back shows no card, even after Ba
 }) => {
   a11y.notApplicable('K43 repeats the screens that K16 and K17 check')
   await returnToSanMateo(page)
-  await tabTo(page, 'Choose a different place')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
   await page.goBack()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
 })
 
@@ -1367,6 +1321,6 @@ test('K44 the checklist button leaves no card behind either', async ({ page, a11
   await returnToSanMateo(page)
   await openSheet(page, 'Print the food checklist', 'Before I go for food: checklist')
   await page.goBack()
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
   await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
 })

@@ -11,8 +11,9 @@ import { expect, test } from './accessibility-fixture.ts'
 import { duplicateNames } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
-import { breakScreen } from './support/a11y-states.ts'
+import { ENTER_HEADING, START_HEADING, breakScreen, expectPicture } from './support/a11y-states.ts'
 import { entryCounter } from './support/entry-count.ts'
+import { openWeekSheet } from './support/picture-helpers.ts'
 import {
   chooseMotion,
   closeMotion,
@@ -46,48 +47,35 @@ async function openStart(page: Page): Promise<void> {
     window.print = () => undefined
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function loadDana(page: Page): Promise<void> {
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load John's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
-/** The animations of the picture, as MB7 reads them: every one with its name, timing and keyframe properties, and the
- *  names of those on the calendar's table, on its day cells (in order) and on the ring. */
+/** The animations of the active screen, with their name, timing and keyframe properties. */
 async function animationsOf(page: Page) {
   return page.evaluate(() => {
     const KEYS = new Set(['offset', 'easing', 'composite', 'computedOffset'])
-    const found = {
-      all: [] as { name: string; duration: number; delay: number; properties: string[] }[],
-      table: [] as string[],
-      days: [] as string[][],
-      rings: [] as string[],
-    }
-    const cells = [...document.querySelectorAll('table[data-month-grid] tbody td')]
-    found.days = cells.map(() => [])
+    const all: { name: string; duration: number; delay: number; properties: string[] }[] = []
     for (const animation of document.getAnimations()) {
       const timing = animation.effect?.getTiming()
       const properties = new Set<string>()
       for (const frame of animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []) {
         for (const key of Object.keys(frame)) if (!KEYS.has(key)) properties.add(key)
       }
-      const name = animation instanceof CSSAnimation ? animation.animationName : ''
-      found.all.push({
+      const name = animation instanceof CSSAnimation ? animation.animationName : animation.id
+      all.push({
         name,
         duration: Number(timing?.duration),
         delay: Number(timing?.delay),
         properties: [...properties].toSorted(),
       })
-      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null
-      if (target === null) continue
-      if (target.matches('table[data-month-grid]')) found.table.push(name)
-      else if (target.closest('path') !== null) found.rings.push(name)
-      else found.days[cells.indexOf(target.closest('td') ?? target)]?.push(name)
     }
-    return found
+    return { all }
   })
 }
 
@@ -117,7 +105,8 @@ const SCREENS: { name: string; reach: (page: Page) => Promise<void> }[] = [
   {
     name: 'the guided start, step 1',
     reach: async (page) => {
-      await press(page, 'Work on my money')
+      await press(page, 'Where do I start?')
+      await press(page, 'Walk through step by step')
       await expect(heading(page, 'A few questions first')).toBeFocused()
     },
   },
@@ -125,7 +114,7 @@ const SCREENS: { name: string; reach: (page: Page) => Promise<void> }[] = [
     name: 'Enter',
     reach: async (page) => {
       await press(page, 'Skip the questions and enter my money')
-      await expect(heading(page, 'Enter money and costs')).toBeFocused()
+      await expect(heading(page, ENTER_HEADING)).toBeFocused()
     },
   },
 ]
@@ -161,11 +150,10 @@ test.describe('the device asks for less motion (the default of every suite)', ()
     await openStart(page)
     await loadDana(page)
     await check('the picture with Dana')
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await openWeekSheet(page)
     await check('the week sheet')
     await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await expect(heading(page, 'Help with essentials.')).toBeFocused()
     await check('Food')
   })
 
@@ -291,24 +279,20 @@ test.describe('motion is allowed by the device', () => {
       if (label === 'Still') {
         expect(found.all, label).toEqual([])
       } else if (label === 'Light') {
-        expect(found.table.join(' '), label).toMatch(/grid-fade/u)
-        expect(found.table, label).toHaveLength(1)
-        expect(found.days.flat(), label).toEqual([])
-        expect(found.rings, label).toEqual([])
-        for (const animation of found.all) {
+        const fades = found.all.filter((one) => /screen-fade/u.test(one.name))
+        expect(fades.length, label).toBeGreaterThan(0)
+        for (const animation of fades) {
           expect(animation.properties, `${label} ${animation.name}`).toEqual(['opacity'])
           expect(animation.duration, `${label} ${animation.name}`).toBeLessThanOrEqual(150)
           expect(animation.delay, `${label} ${animation.name}`).toBe(0)
         }
       } else {
-        // Full, and Automatic with nothing to lower it: the 14 plan days ink in, as PL6 reads them, and the ring draws once its day is
-        // on screen and faded in (ticket 61, stage 3c), which it is at once in this window.
-        const inked = found.days.map((names) => names.join(' ')).filter((names) => /ink-in/u.test(names))
-        expect(inked, label).toHaveLength(14)
-        await expect
-          .poll(async () => (await animationsOf(page)).rings.join(' '), { message: label })
-          .toMatch(/ring-draw/u)
-        expect(found.table, label).toEqual([])
+        // Full, and Automatic with nothing to lower it: screen sections animate in with opacity + transform.
+        const rises = found.all.filter((one) => /screen-in/u.test(one.name))
+        expect(rises.length, label).toBeGreaterThan(0)
+        for (const animation of rises) {
+          expect(animation.properties, `${label} ${animation.name}`).toEqual(['opacity', 'transform'])
+        }
       }
       if (label === 'Automatic') {
         await openMotion(page)
@@ -374,7 +358,7 @@ test.describe('motion is allowed by the device', () => {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'light')
     await expect(motionButton(page)).toHaveText('Motion: Light')
     await page.reload()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
     await expect(motionButton(page)).toHaveText('Motion: Full')
     await openMotion(page)
@@ -434,8 +418,7 @@ test.describe('motion is allowed by the device', () => {
     await page.emulateMedia({ media: 'print' })
     await nothingMoves(page, 'the picture')
     await page.emulateMedia({ media: 'screen' })
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await openWeekSheet(page)
     await page.emulateMedia({ media: 'print' })
     await nothingMoves(page, 'the week sheet')
     await page.emulateMedia({ media: 'screen' })
@@ -666,7 +649,7 @@ test.describe('Automatic reads how fast the page draws (stage 2)', () => {
         changes.push({
           level: document.documentElement.dataset['motion'],
           unfinished: document.getAnimations().filter((animation) => animation.playState !== 'finished').length,
-          picture: document.querySelector('table[data-month-grid]') !== null,
+          picture: document.querySelector('[data-help="picture-sheet"]') !== null,
         })
       }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-motion'] })
     })
@@ -722,7 +705,7 @@ test.describe('the hints and the probe leave nothing behind (stage 2)', () => {
     const before = page.url()
     await chooseMotion(page, 'Full')
     await openEnter(page)
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
     const c = entryCounter()
     await typeBalances(page, c, '731.19', '268.43')
     await addCost(page, c, { label: 'SEED-LABEL-KQ7', amount: '417.07', permitted: 'Cash or card' })

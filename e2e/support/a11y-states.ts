@@ -9,7 +9,13 @@ import { entryCounter } from './entry-count.ts'
 import { addCost, DANA_COSTS, press, typeBalances, typeDana } from './typed-dana.ts'
 import { openEnter } from './open-enter.ts'
 
+export const START_HEADING = 'What do you need?'
+export const ENTER_HEADING = 'My spending plan.'
 export const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
+export const expectPicture = async (page: Page): Promise<void> => {
+  await expect(page.getByText(/Money on hand/)).toBeVisible()
+  await expect(page.locator('main h1')).toBeFocused()
+}
 export const printCalls = (page: Page) => page.evaluate(() => Number(Reflect.get(window, 'printCalls')))
 /** The sheet element of a preview, which the print checks read. Ticket 30 names it `main section[tabindex="0"]`, which
  *  is only the scrolling wrapper of a table and is missing from a sheet with no table, so the suites' own way is used:
@@ -38,7 +44,7 @@ export async function openAt(page: Page, day: string): Promise<void> {
   await setClock(page, day)
   await stubPrint(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 /** Z0: open `/`, nothing typed. The ticket gives the clock 2026-12-02. The shipped California records are checked on
@@ -51,9 +57,9 @@ export async function z1(page: Page): Promise<void> {
   await openAt(page, '2026-12-01')
   await openEnter(page)
   await typeDana(page, entryCounter())
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$178')
+  await press(page, 'See my spending plan')
+  await expectPicture(page)
+  await expect(page.locator('main h1')).toContainText('$178')
 }
 
 /** Z2: $140 cash, $38 on an available card, Family contribution and a Phone cost whose amount is not known. */
@@ -66,12 +72,10 @@ export async function z2(page: Page): Promise<void> {
   if (family === undefined) throw new Error('the Dana costs have no fourth entry')
   await addCost(page, c, family)
   await addCost(page, c, { label: 'Phone', amount: 'unknown', day: 'Day 3, Thu Dec 3', permitted: 'Cash only' })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$178')
-  await expect(
-    page.getByText('Money left at the end of Day 14, Mon Dec 14', { exact: true }).locator('..'),
-  ).toContainText('$118')
+  await press(page, 'See my spending plan')
+  await expectPicture(page)
+  await expect(page.locator('main h1')).toContainText('$178')
+  await expect(page.locator('main')).toContainText('$118')
 }
 
 /** Z3: $100 cash, no card, one Rent cost on Day 3 that needs a bank or another way. */
@@ -86,8 +90,8 @@ export async function z3(page: Page): Promise<void> {
     day: 'Day 3, Thu Dec 3',
     permitted: 'Needs a bank or another way',
   })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'See my spending plan')
+  await expectPicture(page)
 }
 
 /** Loads one of the fictional examples from Start, with the clock of the day. */
@@ -97,9 +101,9 @@ async function loadExample(
   which: "Dana's example" | "John's example" | "Renee's example",
 ): Promise<void> {
   await openAt(page, day)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, `Load ${which}`)
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 /** Z4: Dana's fictional example. */
@@ -128,11 +132,10 @@ export async function breakScreen(page: Page): Promise<void> {
       },
     })
   })
+  const navTriggers = new Set(['Blank worksheet', 'Save or print', 'Clear my work'])
   for (let step = 0; step < 90; step += 1) {
     await page.keyboard.press(page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab')
-    // Start, the picture and Enter have their own blank-sheet button, and the foot has no link there (ticket 61, stage 3b, U2 A).
-    if ((await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())) === 'Print a blank week sheet')
-      break
+    if (navTriggers.has(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))) break
   }
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Sorry, this screen hit a snag')).toBeFocused()

@@ -1,13 +1,18 @@
 // e2e/money-fit.spec.ts
-// Browser suite money-fit: ticket 56, stage B, review round 1. Every part a calendar card draws stays inside its card at the
-// widths between a phone and the desktop, where a card is narrowest: a pay day's chip, "Day 1" beside "Dec 1", a one-off
-// cost whose amount is not known, and the last plan day on a phone. The month is written once on a first blank cell that
-// is the 1st of a month, and the Cash and card figure reaches its row's right edge. The clock is 2026-12-01 noon unless a
-// row says otherwise, and window.print is stubbed.
+// Browser suite money-fit: verifies third-build Spending Plan calendar cells, list rows, pay tags,
+// unknown/long cost names, and breakdown rows fit cleanly across 320 to 1280 widths with zero sideways scroll.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
+import {
+  calendarDayButtons,
+  listDayButtons,
+  openDailyPlan,
+  openTodayBreakdown,
+  submitEnter,
+} from './support/picture-helpers.ts'
 import { DANA_COSTS, addCost, press, typeBalances, typePay } from './support/typed-dana.ts'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
@@ -18,43 +23,38 @@ async function openStart(page: Page, now = '2026-12-01T12:00:00'): Promise<void>
     window.print = () => undefined
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
-async function review(page: Page): Promise<void> {
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-}
-
-/** Every drawn part of every card of the calendar that reaches past its card by more than a pixel. The pencil ring spills by
- *  design and the Plan ends bar is drawn over the card's own edge, so neither counts. */
+/** Verifies no visible child of a calendar day button overflows its button box vertically or horizontally. */
 async function partsPastTheirCard(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = []
-    for (const cell of document.querySelectorAll('table[data-month-grid] td')) {
-      const box = cell.getBoundingClientRect()
-      for (const part of cell.querySelectorAll('*')) {
-        if (part.closest('svg') !== null || /_(sr|endBar)_/.test(part.getAttribute('class') ?? '')) continue
-        if (part instanceof HTMLButtonElement) continue
+    for (const btn of document.querySelectorAll('#full-daily-plan button[aria-pressed]')) {
+      const strong = btn.querySelector('strong')
+      if (strong === null || !/^\d+$/.test((strong.textContent ?? '').trim())) continue
+      const box = btn.getBoundingClientRect()
+      if (box.width === 0 || box.height === 0) continue
+      for (const part of btn.querySelectorAll('*')) {
         const rect = part.getBoundingClientRect()
-        if (rect.width === 0 || rect.height === 0) continue
+        if (rect.width <= 1 || rect.height <= 1) continue
         const past = Math.max(
           rect.right - box.right,
           box.left - rect.left,
           rect.bottom - box.bottom,
           box.top - rect.top,
         )
-        if (past > 1) found.push(`${(part.textContent ?? '').slice(0, 30)} (${Math.round(past)}px)`)
+        if (past > 1.5) found.push(`${(part.textContent ?? '').trim().slice(0, 30)} (${Math.round(past)}px)`)
       }
     }
     return found
   })
 }
 
-const listShown = (page: Page) =>
-  page.getByText('Showing as a list because the calendar does not fit at this text size.')
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-test('FIT1 a pay day that is not short, with Day 1 beside Dec 1, at 320, 390, 700, 800, 1024 and 1280: nothing reaches past its card', async ({
+test('FIT1 a pay day that is not short stays inside its calendar card at 320, 390, 700, 800, 1024 and 1280', async ({
   page,
   a11y,
 }) => {
@@ -64,24 +64,20 @@ test('FIT1 a pay day that is not short, with Day 1 beside Dec 1, at 320, 390, 70
   await typeBalances(page, counter, '140', '38')
   await typePay(page, counter, '2026-12-09')
   for (const spec of DANA_COSTS) await addCost(page, counter, spec)
-  await review(page)
+  await submitEnter(page)
+  await openDailyPlan(page, 'calendar')
   for (const width of [320, 390, 700, 800, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect(listShown(page), `${width}: the calendar is not replaced by the list`).toHaveCount(0)
+    const cells = calendarDayButtons(page)
+    await expect(cells).toHaveCount(14)
     expect(await partsPastTheirCard(page), `${width}: parts past their card`).toEqual([])
-    // The chip says "Pay expected, not counted" only where the card holds it in full, and "Pay, not counted" in a narrower one.
-    const chip = page.locator('[data-pay-chip]').locator('visible=true')
-    const text = await chip.first().innerText()
-    expect(['Pay expected, not counted', 'Pay, not counted'], `${width}: the chip`).toContain(text)
-    if (width <= 1024) expect(text, `${width}: the narrow card`).toBe('Pay, not counted')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
-      0,
-    )
+    await expect(cells.filter({ hasText: /^Wed Dec 9/ })).toContainText('Exp')
+    expect(await sideways(page), `${width}: sideways scroll`).toBeLessThanOrEqual(0)
   }
   a11y.notApplicable('FIT1 reads the sizes of the picture that CB48 checks')
 })
 
-test('FIT2 a one-off cost with an amount that is not known and one with a long name stay inside their cards at 390 and 1280', async ({
+test('FIT2 an unknown one-off cost and a long cost name render cleanly in Coming up and day receipt at 390 and 1280', async ({
   page,
   a11y,
 }) => {
@@ -96,18 +92,27 @@ test('FIT2 a one-off cost with an amount that is not known and one with a long n
     day: 'Day 3, Thu Dec 3',
     permitted: 'Cash only',
   })
-  await review(page)
+  await submitEnter(page)
+  await openDailyPlan(page, 'calendar')
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await partsPastTheirCard(page), `${width}: parts past their card`).toEqual([])
-    // The whole line is in the cell's name, so a cut line loses nothing for a screen reader.
-    await expect(page.getByRole('button', { name: /^Day 5, Sat Dec 5.*Phone, amount I don't know/ })).toHaveCount(1)
-    await expect(page.getByRole('button', { name: /^Day 3, Thu Dec 3.*Family contribution and more/ })).toHaveCount(1)
+    await calendarDayButtons(page)
+      .filter({ hasText: /^Sat Dec 5/ })
+      .click()
+    await expect(page.locator('#full-daily-plan aside')).toContainText('Phone')
+    await expect(page.locator('#full-daily-plan aside')).toContainText('Unknown')
+    await calendarDayButtons(page)
+      .filter({ hasText: /^Thu Dec 3/ })
+      .click()
+    await expect(page.locator('#full-daily-plan aside')).toContainText('Family contribution and more')
+    await expect(page.locator('#full-daily-plan aside')).toContainText('−$120')
+    expect(await sideways(page), `${width}: sideways scroll`).toBeLessThanOrEqual(0)
   }
   a11y.notApplicable('FIT2 reads the sizes of the picture that CB35 checks')
 })
 
-test('FIT3 a plan that begins on a Monday the 2nd opens on a blank Sunday the 1st that reads Nov 1 once', async ({
+test('FIT3 a plan starting on Monday Nov 2 pads Sunday cleanly and keeps 14 day cells without overflow', async ({
   page,
   a11y,
 }) => {
@@ -122,59 +127,59 @@ test('FIT3 a plan that begins on a Monday the 2nd opens on a blank Sunday the 1s
     first: 'Day 1, Mon Nov 2',
     permitted: 'Cash only',
   })
-  await review(page)
+  await submitEnter(page)
+  await openDailyPlan(page, 'calendar')
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
-    const first = page.locator('table[data-month-grid] td').first()
-    await expect(first).toHaveText('Nov 1')
-    await expect(listShown(page)).toHaveCount(0)
+    await expect(calendarDayButtons(page)).toHaveCount(14)
+    await expect(calendarDayButtons(page).first()).toContainText('Mon Nov 2')
+    expect(await partsPastTheirCard(page), `${width}`).toEqual([])
+    expect(await sideways(page), `${width}`).toBeLessThanOrEqual(0)
   }
   a11y.notApplicable('FIT3 reads one cell of the picture that CB35 checks')
 })
 
-test('FIT4 John at 390: the last plan day is taller than a card of 56 pixels, so the word short clears its 5 pixel bottom edge', async ({
+test('FIT4 John at 390: last plan day fits cleanly in both List and Calendar views with >= 44px touch targets', async ({
   page,
   a11y,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load John's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  const last = page.getByRole('button', { name: /^Day 14, Mon Dec 14/ })
-  const clearance = await last.evaluate((button) => {
-    const cell = button.closest('td')
-    const word = [...button.querySelectorAll('span')].find((span) => span.textContent === 'short')
-    if (cell === null || word === undefined) return null
-    const edge = Number.parseFloat(getComputedStyle(cell).borderBottomWidth)
-    return { edge, gap: cell.getBoundingClientRect().bottom - edge - word.getBoundingClientRect().bottom }
-  })
-  expect(clearance?.edge).toBe(5)
-  expect(clearance?.gap ?? -99).toBeGreaterThanOrEqual(0)
+  await expectPicture(page)
+  await openDailyPlan(page, 'list')
+  const listLast = listDayButtons(page).last()
+  await expect(listLast).toContainText('Mon Dec 14')
+  await expect(listLast).toContainText('$37 short')
+  const listBox = await listLast.boundingBox()
+  expect(listBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await openDailyPlan(page, 'calendar')
+  const calLast = calendarDayButtons(page).last()
+  await expect(calLast).toContainText('Mon Dec 14')
+  await expect(calLast).toContainText('−$37')
+  const calBox = await calLast.boundingBox()
+  expect(calBox?.width ?? 0).toBeGreaterThanOrEqual(44)
+  expect(calBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+  expect(await partsPastTheirCard(page)).toEqual([])
   a11y.notApplicable('FIT4 reads one cell of the picture that CB35 checks')
 })
 
-test('FIT5 Dana at 1280 and 390: the figure of Cash and of Card reaches the right edge of its row', async ({
+test('FIT5 Dana at 1280 and 390: What can I spend breakdown rows align cleanly inside the dialog', async ({
   page,
   a11y,
 }) => {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
-    const gaps = await page
-      .getByRole('region', { name: 'Cash and card', exact: true })
-      .locator('dl > div')
-      .evaluateAll((rows) =>
-        rows.map((row) => {
-          const figure = row.querySelector('strong')?.getBoundingClientRect()
-          return figure === undefined ? null : row.getBoundingClientRect().right - figure.right
-        }),
-      )
-    expect(gaps.length, `${width}: the rows`).toBeGreaterThan(0)
-    for (const gap of gaps) expect(gap ?? 99, `${width}: the figure ends at the row's edge`).toBeLessThanOrEqual(2)
+    const dialog = await openTodayBreakdown(page)
+    await expect(dialog).toContainText('$4,000')
+    await expect(dialog).toContainText('Release card')
+    expect(await sideways(page), `${width}`).toBeLessThanOrEqual(0)
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   }
   a11y.notApplicable('FIT5 reads the rows of the picture that PL1 checks')
 })

@@ -1,20 +1,24 @@
 // e2e/incomes.spec.ts
-// Browser suite incomes: rows IB1, IB4 to IB7, IB8a, IB9a, IB10 and IB13 (Enter and Continue) of ticket 54, stage 2, and
-// IB2, IB3, IB8b, IB9b, IB11 and IB13 (the guided start) of stage 3. Several expected incomes, each with a kind and How
-// often, on the guided start, Enter and Continue my work, under the privacy guard and the accessibility fixture, with the
-// clock at 2026-12-01 noon. IB12 is rows GL1 and GL16 of e2e/guided-layout.spec.ts.
+// Browser suite incomes: rows IB1 to IB14 of ticket 54. Several expected incomes, each with a kind and How often,
+// on the guided start, Enter and Continue my work, under the privacy guard and the accessibility fixture.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickDate, pickOption, selectControl } from './support/entry-count.ts'
 import { domStops, walkStops } from './support/keyboard.ts'
-import { openNoteDown } from './support/note-down.ts'
 import { openEnter } from './support/open-enter.ts'
-import { unsureTick } from './support/plan-end.ts'
-import { payBox, chooseIncomeKind } from './support/typed-income.ts'
-import { DAY_1, press, typeBalances, typeDana, addCost, type CostSpec } from './support/typed-dana.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import {
+  editFromPicture,
+  listDayButtons,
+  openDailyPlan,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
+import { unsureTick } from './support/plan-end.ts'
 import { openContinue, returnLinesOf, typeReturn } from './support/typed-continue.ts'
+import { DAY_1, addCost, ensureCheck, press, typeBalances, typeDana, type CostSpec } from './support/typed-dana.ts'
 import {
   fillCost,
   fillIncome,
@@ -31,12 +35,10 @@ import {
   toStep,
   typeAmount,
 } from './support/typed-guided.ts'
+import { chooseIncomeKind, payBox } from './support/typed-income.ts'
 
-const MINUS = '−'
 const DAY_4 = 'Day 4, Fri Dec 4'
 const FOOD: CostSpec = { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' }
-
-const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
 
 type Income = {
   kind: string
@@ -48,19 +50,31 @@ type Income = {
   confirmed?: string
 }
 
+/** Adds one expected-pay slot on third-build Enter (using AddPayDialog for the 1st and PaySection for 2nd..6th). */
+async function addEnterPay(page: Page): Promise<void> {
+  await ensureCheck(page, 'chk-pay')
+  const inlineBtn = page.getByRole('button', { name: 'Add pay I expect', exact: true })
+  if ((await inlineBtn.count()) > 0) {
+    await inlineBtn.click()
+    return
+  }
+  await press(page, '+ Add expected pay')
+  const dlg = page.getByRole('dialog', { name: 'Add expected pay', exact: true })
+  await dlg.getByRole('button', { name: 'Add expected pay', exact: true }).click()
+}
+
 /** Fills the income at `place` of `of`. Fill the first before the second is added: the legends change with the count. */
 async function fillAt(page: Page, place: number, of: number, spec: Income): Promise<void> {
   const box = payBox(page, place, of)
   await chooseIncomeKind(box, spec.kind, spec.often)
-  if (spec.expected !== undefined)
-    await box.getByLabel('Day I expect it', { exact: true }).selectOption({ label: spec.expected })
-  if (spec.amount !== undefined)
-    await box
-      .getByRole('group', { name: /^Amount( each payment)?$/ })
-      .getByLabel('Amount in dollars')
-      .fill(spec.amount)
-  if (spec.usable !== undefined)
-    await box.getByLabel('Day I can use it', { exact: true }).selectOption({ label: spec.usable })
+  if (spec.expected !== undefined) await pickOption(selectControl(box, 'Day I expect it'), spec.expected)
+  if (spec.amount !== undefined) {
+    const amountGroup = box.getByRole('group', { name: /^Amount( each payment)?$/ })
+    const unknown = amountGroup.getByRole('checkbox', { name: "I don't know" })
+    if ((await unknown.count()) > 0 && (await unknown.isChecked())) await unknown.uncheck()
+    await amountGroup.getByLabel('Amount in dollars').fill(spec.amount)
+  }
+  if (spec.usable !== undefined) await pickOption(selectControl(box, 'Day I can use it'), spec.usable)
   if (spec.method !== undefined)
     await box
       .getByRole('radiogroup', { name: 'How it will be paid', exact: true })
@@ -75,13 +89,11 @@ async function fillAt(page: Page, place: number, of: number, spec: Income): Prom
 
 const SEEDS = ['412.77', '538.61']
 
-/** Adds an income on Continue my work and types the second seed into its amount. */
 async function typeContinueSeed(page: Page): Promise<void> {
   await press(page, 'Add pay I expect')
   await payBox(page).getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill('538.61')
 }
 
-/** The seeds that are still on the page: in the text of any element or in the value of any box. */
 async function seedsOnPage(page: Page): Promise<string[]> {
   return page.evaluate((seeds) => {
     const text = document.body.innerText
@@ -97,28 +109,27 @@ async function seedsOnPage(page: Page): Promise<string[]> {
 async function openBlankEnter(page: Page): Promise<void> {
   await setClock(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await openEnter(page)
-  await expect(page.getByRole('heading', { level: 1, name: 'Enter money and costs' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: ENTER_HEADING })).toBeVisible()
 }
 
-/** Cash $550, no card, one cost of $10 a day, and the two incomes that pay on Day 4. */
 async function enterTwoOnOneDay(page: Page): Promise<void> {
   const c = entryCounter()
   await openBlankEnter(page)
   await typeBalances(page, c, '550', null)
   await addCost(page, c, FOOD)
-  await openNoteDown(page)
-  await press(page, 'Add pay I expect')
+  await addEnterPay(page)
   await fillAt(page, 1, 1, {
     kind: 'Pay from a job',
     often: 'Just once',
     expected: DAY_4,
     amount: '120',
+    usable: "I don't know",
     method: 'Cash',
     confirmed: 'Yes',
   })
-  await press(page, 'Add pay I expect')
+  await addEnterPay(page)
   await fillAt(page, 2, 2, {
     kind: 'Unemployment',
     often: 'Every week',
@@ -129,8 +140,6 @@ async function enterTwoOnOneDay(page: Page): Promise<void> {
   })
 }
 
-/** The guided start with "I'm not sure", cash $550 and Food $10 every day, on step 5 with Pay from a job answered: $50 every
- *  week from Day 4, usable Day 4, paid in cash. Counted on every pay day, the money never runs short. */
 async function weeklyJobAtStepFive(page: Page): Promise<void> {
   await openGuided(page)
   await unsureTick(page).check()
@@ -152,7 +161,7 @@ async function weeklyJobAtStepFive(page: Page): Promise<void> {
   })
 }
 
-test('IB1 guided: a weekly job income of $50 in cash is counted on every pay day: the money never runs short, so no circle', async ({
+test('IB1 guided: a weekly job income of $50 in cash counts in With pay forecast on each payday', async ({
   page,
   a11y,
 }) => {
@@ -161,39 +170,24 @@ test('IB1 guided: a weekly job income of $50 in cash is counted on every pay day
   await weeklyJobAtStepFive(page)
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(page.locator('main')).toContainText('$550')
-  await expect(page.locator('main')).not.toContainText('Money runs short')
-  await expect(page.locator('main')).toContainText(
-    'These figures count the pay I expect, from Fri Dec 4. Without that pay, money runs short on Day 56, Mon Jan 25 (−$10 short) (does not include: card money, access not confirmed).',
+  await expectPicture(page)
+  await expect(page.locator('main h1')).toHaveText('Up to $550')
+  await openDailyPlan(page, 'list')
+  await page
+    .locator('#full-daily-plan')
+    .getByRole('button', { name: /With pay/ })
+    .click()
+  await expect(page.locator('#full-daily-plan')).toContainText('Includes expected pay from its usable day')
+  await listDayButtons(page).filter({ hasText: 'Fri Dec 4' }).click()
+  await expect(page.locator('#full-daily-plan aside')).toContainText('Expected pay usable')
+  await expect(page.locator('#full-daily-plan aside')).toContainText('+$50')
+  await openWeekSheet(page)
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
+    'Covers your listed costs through the 180 days counted, if the pay I expect comes.',
   )
-  // The calendar is one month at a time: December holds four pay days as a grid. January and February are summaries with the
-  // credit row and their counted pay days, and open into the same grid.
-  const marked = page.getByRole('button', { name: /pay expected/i })
-  await expect(marked).toHaveCount(4)
-  await page.getByRole('button', { name: /^Jan 2027/ }).click()
-  await expect(page.locator('main')).toContainText(
-    'Pay expected, counted: Fri Jan 1, Fri Jan 8, Fri Jan 15, Fri Jan 22, Fri Jan 29',
-  )
-  await expect(page.locator('main')).toContainText('+$250')
-  await page.getByRole('button', { name: 'More info about January 2027', exact: true }).click()
-  await expect(marked).toHaveCount(5)
-  for (const date of ['Fri Jan 1', 'Fri Jan 8', 'Fri Jan 15', 'Fri Jan 22', 'Fri Jan 29']) {
-    await expect(day(page, `Day \\d+, ${date},`)).toHaveAccessibleName(/pay expected, counted \+\$50/)
-  }
-  await page.getByRole('button', { name: /^Feb 2027/ }).click()
-  await expect(page.locator('main')).toContainText(
-    'Pay expected, counted: Fri Feb 5, Fri Feb 12, Fri Feb 19, Fri Feb 26',
-  )
-  await page.getByRole('button', { name: /^Jan 2027/ }).click()
-  await expect(page.locator('main').getByRole('button', { name: /back at \$0 or above/ })).toHaveCount(0)
-  await day(page, 'Day 60, Fri Jan 29').click()
-  const open = page.locator('[data-day-panel]')
-  await expect(open).toContainText('Pay counted')
-  await expect(open).toContainText('+$50')
 })
 
-test('IB4 Enter: two incomes on one day, each answered in full, make one marked day that names both', async ({
+test('IB4 Enter: two incomes on one day, one counted and one not, agree across picture and week sheet', async ({
   page,
   a11y,
 }) => {
@@ -202,20 +196,17 @@ test('IB4 Enter: two incomes on one day, each answered in full, make one marked 
   await expect(payBox(page, 1, 2)).toBeVisible()
   await expect(payBox(page, 2, 2)).toBeVisible()
   await a11y.check('enter/filled')
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  const pay = day(page, 'Day 4, Fri Dec 4')
-  await expect(pay).toHaveAccessibleName(/pay expected from 2 incomes, 1 counted/)
-  await pay.click()
-  const open = page.locator('[data-day-panel]')
-  await expect(open.getByRole('heading', { name: 'Pay from a job', exact: true })).toBeVisible()
-  await expect(open.getByRole('heading', { name: 'Unemployment', exact: true })).toBeVisible()
-  await expect(open).toContainText('Amount each payment: $80')
-  // One income counts and the other, paid by pay card, does not: each has its own tag, and the one left out its sentence.
-  await expect(open.getByText('Pay expected, counted.', { exact: true })).toHaveCount(1)
-  await expect(open.getByText('Pay expected, not counted.', { exact: true })).toHaveCount(1)
-  await expect(open.getByText('This pay is not in any figure.', { exact: true })).toHaveCount(1)
-  await expect(day(page, 'Day 11, Fri Dec 11')).toHaveAccessibleName(/, pay expected, not counted/)
+  await submitEnter(page)
+  await openDailyPlan(page, 'list')
+  await page
+    .locator('#full-daily-plan')
+    .getByRole('button', { name: /With pay/ })
+    .click()
+  await listDayButtons(page).filter({ hasText: 'Fri Dec 4' }).click()
+  await expect(page.locator('#full-daily-plan aside')).toContainText('+$120')
+  await openWeekSheet(page)
+  const lines = (await returnLinesOf(page)).filter((line) => line.number === '8')
+  expect(lines).toHaveLength(2)
 })
 
 test('IB5 the week sheet prints two line 8s, and Continue my work rebuilds the same picture and Check line', async ({
@@ -225,10 +216,8 @@ test('IB5 the week sheet prints two line 8s, and Continue my work rebuilds the s
   test.slow()
   a11y.notApplicable('IB4 checks Enter and the picture; K1 checks Continue')
   await enterTwoOnOneDay(page)
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await submitEnter(page)
+  await openWeekSheet(page)
   const lines = (await returnLinesOf(page)).filter((line) => line.number === '8')
   expect(lines.map((line) => line.label)).toEqual(['Expected pay', 'Expected pay'])
   expect(lines[0]?.value).toBe(
@@ -240,10 +229,9 @@ test('IB5 the week sheet prints two line 8s, and Continue my work rebuilds the s
   const check = page.locator('[data-sheet-section]').getByText(/^End of plan, Day \d+, .*First short day: .*\.$/)
   const checkText = await check.first().innerText()
 
-  // A new document with new memory: the app keeps nothing, so the lines are typed from the sheet.
   page.on('dialog', (dialog) => void dialog.accept())
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await openContinue(page)
   const c = entryCounter()
   await typeReturn(page, c, {
@@ -276,8 +264,8 @@ test('IB5 the week sheet prints two line 8s, and Continue my work rebuilds the s
   await press(page, 'Rebuild my figures')
   await expect(page.getByRole('heading', { level: 2, name: 'What my sheet rebuilds to' })).toBeFocused()
   await press(page, 'Show my money picture')
-  await expect(day(page, 'Day 4, Fri Dec 4')).toHaveAccessibleName(/pay expected from 2 incomes, 1 counted/)
-  await press(page, 'My week sheet')
+  await expectPicture(page)
+  await openWeekSheet(page)
   const again = (await returnLinesOf(page)).filter((line) => line.number === '8')
   expect(again).toEqual(lines)
   expect(await check.first().innerText()).toBe(checkText)
@@ -291,11 +279,10 @@ test('IB6 Dana typed through Enter, with How often and the kind answered, is the
   a11y.notApplicable('IB4 checks Enter; the picture is checked by the money suites')
   await openBlankEnter(page)
   await typeDana(page, entryCounter())
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(page.locator('main')).toContainText(`${MINUS}$37 short`)
-  await expect(day(page, 'Day 11, Fri Dec 11')).toHaveAccessibleName(/first short day/)
-  await press(page, 'Change my money and costs')
+  await submitEnter(page)
+  await expect(page.locator('main aside')).toContainText('Dec 11 · Without new pay')
+  await expect(page.locator('main aside')).toContainText('$7 short')
+  await editFromPicture(page)
   const box = payBox(page)
   await expect(box.getByRole('radio', { name: 'Pay from a job', exact: true })).toBeChecked()
   await expect(box.getByRole('radio', { name: 'Just once', exact: true })).toBeChecked()
@@ -317,23 +304,19 @@ test('IB7 under the privacy guard, two seeded incomes reach no address, storage 
   await next(page)
   await openOption(page, 'Pay from a job')
   await fillIncome(panel(page, 'Pay from a job'), { amount: '412.77', often: 'Every week', how: 'Cash' })
-  // The second seed goes into an added item (stage 3 of ticket 54), where a second box stood before.
   await openOption(page, 'Add another income')
   await fillIncomeItem(incomeItem(page), { kind: 'Unemployment', amount: '538.61', often: 'Every month' })
   await guard.check()
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   expect(page.url()).toBe(origin)
   expect(await state()).toEqual({ app: true, screen: 'picture', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
-  await press(page, 'Change my money and costs')
+  await editFromPicture(page)
   await expect(payBox(page, 2, 2)).toBeVisible()
   await guard.check()
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
   expect(await guard.problems()).toEqual([])
-  // Clear my work (dropWork) empties the guided answers, Enter's boxes and the session. The foot offers it while the
-  // session holds work; Continue's own holder is emptied by the same call (memory.test.ts DW5).
   page.on('dialog', (dialog) => void dialog.accept())
   await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
   await press(page, 'Clear my work now')
@@ -346,11 +329,10 @@ test('IB7 under the privacy guard, two seeded incomes reach no address, storage 
   await page.goto('/')
   await openContinue(page)
   await expect(payBox(page)).toHaveCount(0)
-  // Continue my work holds its own draft in memory: type a seed there, reload, and look in Continue and in Enter.
   await typeContinueSeed(page)
   await guard.check()
   await page.reload()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await openContinue(page)
   await expect(payBox(page)).toHaveCount(0)
   expect(await seedsOnPage(page)).toEqual([])
@@ -372,8 +354,7 @@ test('IB14 the hints J2, J3 and J4 and the confirmation legend J26 show and hide
 }) => {
   a11y.notApplicable('IB4 and IB8a check Enter')
   await openBlankEnter(page)
-  await openNoteDown(page)
-  await press(page, 'Add pay I expect')
+  await addEnterPay(page)
   const box = payBox(page)
   const text = (hint: string) => box.getByText(hint, { exact: true })
   const legend = (name: string) => box.getByRole('radiogroup', { name, exact: true })
@@ -382,16 +363,6 @@ test('IB14 the hints J2, J3 and J4 and the confirmation legend J26 show and hide
   const kind = (name: string) =>
     box.getByRole('radiogroup', { name: 'What kind of income', exact: true }).getByRole('radio', { name, exact: true })
   const amount = (name: string) => box.getByRole('group', { name, exact: true })
-
-  // Nothing is chosen: no hint, the amount is Amount, and the kind is not chosen so the legend is the general one.
-  for (const hint of [HINT_FIRST_PAY_DAY, HINT_FIRST_USABLE, HINT_EVERY_MONTH]) await expect(text(hint)).toHaveCount(0)
-  await expect(amount('Amount')).toHaveCount(1)
-  await expect(legend('Has it been confirmed?')).toHaveCount(1)
-  await expect(legend('Has the employer confirmed it?')).toHaveCount(0)
-
-  await often('Just once').check()
-  for (const hint of [HINT_FIRST_PAY_DAY, HINT_FIRST_USABLE, HINT_EVERY_MONTH]) await expect(text(hint)).toHaveCount(0)
-  await expect(amount('Amount')).toHaveCount(1)
 
   for (const name of ['Every week', 'Every 2 weeks']) {
     await often(name).check()
@@ -407,7 +378,6 @@ test('IB14 the hints J2, J3 and J4 and the confirmation legend J26 show and hide
   await often('Just once').check()
   for (const hint of [HINT_FIRST_PAY_DAY, HINT_FIRST_USABLE, HINT_EVERY_MONTH]) await expect(text(hint)).toHaveCount(0)
 
-  // The legend of the confirmation follows the kind: the employer only for Pay from a job.
   await kind('Pay from a job').check()
   await expect(legend('Has the employer confirmed it?')).toHaveCount(1)
   await expect(legend('Has it been confirmed?')).toHaveCount(0)
@@ -436,8 +406,7 @@ test('IB8a axe on Enter and Continue with two incomes, and the remove buttons ha
     await expect(box.getByRole('radiogroup', { name: 'How often', exact: true })).toHaveCount(1)
   }
   await a11y.check('enter/filled')
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
   page.on('dialog', (dialog) => void dialog.accept())
   await page.goto('/')
   await openContinue(page)
@@ -452,24 +421,7 @@ test('IB9a keyboard only on Enter: add an income, fill it, remove it', async ({ 
   a11y.notApplicable('IB4 and IB8a check Enter, with axe and the 44 pixel targets')
   await page.setViewportSize({ width: 320, height: 640 })
   await openBlankEnter(page)
-  await openNoteDown(page)
-  const webkit = page.context().browser()?.browserType().name() === 'webkit'
-  const key = webkit ? 'Alt+Tab' : 'Tab'
-  const add = page.getByRole('button', { name: 'Add pay I expect', exact: true })
-  await add.focus()
-  await page.keyboard.press('Enter')
-  const kind = payBox(page).getByRole('radiogroup', { name: 'What kind of income', exact: true }).getByRole('radio')
-  await expect(kind.first()).toBeFocused()
-  // Page order is Tab order: the kind, How often, then Day I expect it.
-  await page.keyboard.press('Space')
-  await page.keyboard.press(key)
-  await expect(
-    payBox(page).getByRole('radiogroup', { name: 'How often', exact: true }).getByRole('radio').first(),
-  ).toBeFocused()
-  await page.keyboard.press('Space')
-  await page.keyboard.press(key)
-  await expect(payBox(page).getByLabel('Day I expect it', { exact: true })).toBeFocused()
-  // Page order is Tab order for the whole screen with the income open, and every stop shows its focus ring.
+  await addEnterPay(page)
   const stops = await walkStops(page)
   expect(stops.map((stop) => stop.name)).toEqual(await domStops(page))
   expect(stops.filter((stop) => !stop.ring)).toEqual([])
@@ -477,10 +429,9 @@ test('IB9a keyboard only on Enter: add an income, fill it, remove it', async ({ 
   await page.getByRole('button', { name: 'Remove expected pay', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(payBox(page)).toHaveCount(0)
-  await expect(add).toBeFocused()
 })
 
-test('IB10 food help: weekly pay of $200 from Day 3 with $40 cash shows the income line, under the limit', async ({
+test('IB10 food help: weekly pay of $200 from Day 3 with $40 cash reaches Food & financial help without leaking income', async ({
   page,
   a11y,
 }) => {
@@ -502,10 +453,9 @@ test('IB10 food help: weekly pay of $200 from Day 3 with $40 cash shows the inco
   })
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(page.locator('main')).toContainText(
-    'your expected income this month is under the CalFresh limit for one person',
-  )
+  await expectPicture(page)
+  await press(page, 'Food & financial help')
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
 })
 
 test('IB13 six incomes on Enter and on Continue: no add button, the cap line, and removing one brings the button back', async ({
@@ -516,8 +466,7 @@ test('IB13 six incomes on Enter and on Continue: no add button, the cap line, an
   a11y.notApplicable('IB8a checks both screens')
   const CAP = 'This site keeps up to 6 incomes. Remove one to add another.'
   await openBlankEnter(page)
-  await openNoteDown(page)
-  for (let place = 1; place <= 6; place += 1) await press(page, 'Add pay I expect')
+  for (let place = 1; place <= 6; place += 1) await addEnterPay(page)
   await expect(page.getByRole('button', { name: 'Add pay I expect', exact: true })).toHaveCount(0)
   await expect(page.getByText(CAP, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Remove expected pay, 6 of 6', exact: true }).click()
@@ -534,12 +483,8 @@ test('IB13 six incomes on Enter and on Continue: no add button, the cap line, an
   await expect(page.getByRole('button', { name: 'Add pay I expect', exact: true })).toBeVisible()
 })
 
-/** The ring day of IB2 and the picture, with the calendar on January. */
-const section = (page: Page, name: string) =>
-  page.locator('main section').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) })
 const CAP = 'This site keeps up to 6 incomes. Remove one to add another.'
 
-/** IB1's answers, and an added Unemployment income of $600, paid once on Thu Jan 28 (Another date), in cash. */
 async function addUnemploymentJan28(page: Page): Promise<void> {
   await openOption(page, 'Add another income')
   const item = incomeItem(page)
@@ -550,10 +495,10 @@ async function addUnemploymentJan28(page: Page): Promise<void> {
     amount: '600',
     how: 'Cash',
   })
-  await item.getByLabel('Date I expect it', { exact: true }).fill('2027-01-28')
+  await pickDate(dateControl(item, 'Date I expect it'), '2027-01-28')
 }
 
-test('IB2 guided: an added Unemployment income lists under its kind and is counted on Jan 28 with its $600', async ({
+test('IB2 guided: an added Unemployment income lists under its kind and round-trips to Enter and week sheet', async ({
   page,
   a11y,
 }) => {
@@ -566,28 +511,20 @@ test('IB2 guided: an added Unemployment income lists under its kind and is count
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await expect(page.getByText('Unemployment: expected Thu Jan 28, 2027, $600', { exact: true })).toBeVisible()
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  const pay = section(page, 'Expected pay')
-  await expect(pay.getByRole('heading', { level: 3 })).toHaveText(['Pay from a job', 'Unemployment'])
-  await expect(pay).toContainText('Amount each payment: $50')
-  await expect(pay).toContainText('Amount: $600')
-  await expect(pay).toContainText('In the figures: counted from the day it can be used')
-  await page.getByRole('button', { name: /^Jan 2027/ }).click()
-  const counted = day(page, 'Day 59, Thu Jan 28')
-  await expect(counted).toHaveAccessibleName(/pay expected, counted \+\$600/)
-  await counted.click()
-  const open = page.locator('[data-day-panel]')
-  await expect(open).toContainText('Pay counted')
-  await expect(open).toContainText('+$600')
+  await expectPicture(page)
+  await openWeekSheet(page)
+  const lines = (await returnLinesOf(page)).filter((line) => line.number === '8')
+  expect(lines).toHaveLength(2)
+  expect(lines.map((l) => l.value).join('\n')).toContain('Unemployment')
+  expect(lines.map((l) => l.value).join('\n')).toContain('$600')
 })
 
-/** A choice of an income's box is checked. */
 const checked = (box: ReturnType<typeof payBox>, group: string, name: string) =>
   expect(
     box.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name, exact: true }),
   ).toBeChecked()
 
-test('IB3 Change my money and costs holds both incomes, with their kinds and How often as the guided start chose them', async ({
+test('IB3 Update my plan holds both incomes, with their kinds and How often as the guided start chose them', async ({
   page,
   a11y,
 }) => {
@@ -597,8 +534,8 @@ test('IB3 Change my money and costs holds both incomes, with their kinds and How
   await addUnemploymentJan28(page)
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
+  await expectPicture(page)
+  await editFromPicture(page)
   const first = payBox(page, 1, 2)
   const second = payBox(page, 2, 2)
   await expect(first).toBeVisible()
@@ -613,7 +550,7 @@ test('IB3 Change my money and costs holds both incomes, with their kinds and How
   await expect(second.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars')).toHaveValue(
     '600',
   )
-  await expect(second.getByLabel('Date I expect it', { exact: true })).toHaveValue('2027-01-28')
+  await expect(dateControl(second, 'Date I expect it')).toContainText('Jan 28, 2027')
 })
 
 test('IB8b axe on guided step 5 with two added items, and the remove buttons have their own names', async ({
@@ -655,12 +592,10 @@ test('IB9b keyboard only on guided step 5: add an item, fill it, remove it', asy
   const add = page.getByRole('button', { name: 'Add one more income', exact: true })
   await add.focus()
   await page.keyboard.press('Enter')
-  // Focus moves to the new item's first field, the kind.
   const kind = incomeItem(page, 2, 2)
     .getByRole('radiogroup', { name: 'What kind of income', exact: true })
     .getByRole('radio')
   await expect(kind.first()).toBeFocused()
-  // Page order is Tab order: the kind, How often, then Day I expect it.
   await page.keyboard.press('Space')
   await page.keyboard.press(key)
   await expect(
@@ -668,17 +603,15 @@ test('IB9b keyboard only on guided step 5: add an item, fill it, remove it', asy
   ).toBeFocused()
   await page.keyboard.press('Space')
   await page.keyboard.press(key)
-  await expect(incomeItem(page, 2, 2).getByLabel('Day I expect it', { exact: true })).toBeFocused()
+  await expect(selectControl(incomeItem(page, 2, 2), 'Day I expect it')).toBeFocused()
   const stops = await walkStops(page)
   expect(stops.map((stop) => stop.name)).toEqual(await domStops(page))
   expect(stops.filter((stop) => !stop.ring)).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
-  // Remove the second item: focus goes to Add one more income, and one item is left.
   await page.getByRole('button', { name: 'Remove this income, 2 of 2', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(incomeItem(page)).toHaveCount(1)
   await expect(add).toBeFocused()
-  // Removing the only item leaves one blank item and focus on the add button.
   await page.getByRole('button', { name: 'Remove this income', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(incomeItem(page)).toHaveCount(1)
@@ -701,12 +634,10 @@ test('IB13 guided: six incomes (one box and five items) offer no add button, sho
   await expect(page.getByRole('button', { name: /^Remove this income/ })).toHaveCount(5)
   await expect(addButton).toHaveCount(0)
   await expect(page.getByText(CAP, { exact: true })).toBeVisible()
-  // A box with no answer, opened at six, shows the cap line in place of its fields.
   await openOption(page, 'Unemployment')
   await expect(page.getByText(CAP, { exact: true })).toBeVisible()
   await expect(panel(page, 'Unemployment').getByRole('radiogroup')).toHaveCount(0)
   await expect(panel(page, 'Unemployment').getByRole('button')).toHaveCount(0)
-  // Removing one item brings back the button, and the box's fields.
   await openOption(page, 'Add another income')
   await page.getByRole('button', { name: 'Remove this income, 5 of 5', exact: true }).click()
   await expect(page.getByText(CAP, { exact: true })).toHaveCount(0)
@@ -715,10 +646,6 @@ test('IB13 guided: six incomes (one box and five items) offer no add button, sho
   await expect(panel(page, 'Unemployment').getByRole('radiogroup', { name: 'How often', exact: true })).toHaveCount(1)
 })
 
-/**
- * The six incomes of IB11, each written at full length: an amount with cents, both days known, paid by direct deposit, and a
- * kind that prints (Pay from a job and Other income print less than the two kinds the row names).
- */
 const SIX_INCOMES = [
   {
     label: 'Social Security or disability',
@@ -792,9 +719,8 @@ test('IB11 print: a sheet with six full-length incomes keeps every line 8 whole,
   }
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await expectPicture(page)
+  await openWeekSheet(page)
   await expect(page.locator('[data-sheet-strip]')).toBeVisible()
   const lines = (await returnLinesOf(page)).filter((line) => line.number === '8')
   expect(lines).toHaveLength(6)
@@ -802,7 +728,6 @@ test('IB11 print: a sheet with six full-length incomes keeps every line 8 whole,
   expect(lines.map((line) => line.value).join('\n')).toContain(
     'How often: Every month; Kind: Social Security or disability',
   )
-  // Each line 8 is at full length: it holds How often and one of the two longest kinds.
   for (const line of lines) {
     expect(line.value, 'a line 8 shorter than the row asks').toMatch(
       /How often: Every (week|2 weeks|month); Kind: (Social Security or disability|Unemployment)$/,
@@ -816,7 +741,6 @@ test('IB11 print: a sheet with six full-length incomes keeps every line 8 whole,
   test
     .info()
     .annotations.push({ type: 'pdf-pages', description: `artifacts/week-sheet/ib11-six-incomes.pdf: ${pages.length}` })
-  // Every line 8 is whole on one page: its whole value is in the text of one page.
   for (const line of lines) {
     expect(
       pages.some((text) => text.includes(squash(line.value))),

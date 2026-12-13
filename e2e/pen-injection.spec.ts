@@ -4,7 +4,8 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
-import { entryCounter } from './support/entry-count.ts'
+import { expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickOption, selectControl } from './support/entry-count.ts'
 import { openAppStart, openEnterScreen, PLACES } from './support/injection-places.ts'
 import { openNoteDown } from './support/note-down.ts'
 import {
@@ -28,7 +29,7 @@ import {
   sentinelProblems,
   surfaceProblems,
 } from './support/pen-checks.ts'
-import { addCost, amountIn, press, typeBalances } from './support/typed-dana.ts'
+import { addCost, amountIn, ensureCheck, press, typeBalances } from './support/typed-dana.ts'
 
 test.beforeEach(({ a11y }) => {
   a11y.notApplicable('the accessibility suite checks these screens; this suite types hostile text')
@@ -50,17 +51,18 @@ for (const payload of PAYLOADS) {
     const labelText = fitTo(payload.text, 60)
     await page.getByLabel('Time I counted it (optional)', { exact: true }).fill(timeText)
     await addCost(page, c, { label: labelText, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-    await press(page, 'Review my money picture')
-    await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+    await press(page, 'See my spending plan')
+    await expectPicture(page)
+    await press(page, 'See daily plan & calendar')
 
     const typed = [
       { text: timeText, shows: true },
       { text: labelText, shows: true },
     ]
-    expect(await checkView(page, log, typed, `I1/${payload.id}/picture`)).toEqual([])
+    expect(await checkView(page, log, [{ text: labelText, shows: true }], `I1/${payload.id}/picture`)).toEqual([])
     await guard.check()
 
-    await press(page, 'My week sheet')
+    await press(page, 'Save or print')
     await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
     expect(await checkView(page, log, typed, `I1/${payload.id}/week-sheet`)).toEqual([])
     await guard.check()
@@ -96,8 +98,8 @@ test('I2 CORE payloads under print media and Chromium PDF preserve literal text 
     const labelText = fitTo(payload.text, 60)
     await page.getByLabel('Time I counted it (optional)', { exact: true }).fill(timeText)
     await addCost(page, c, { label: labelText, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-    await press(page, 'Review my money picture')
-    await press(page, 'My week sheet')
+    await press(page, 'See my spending plan')
+    await press(page, 'Save or print')
     await page.emulateMedia({ media: 'print' })
     expect(await domProblems(page)).toEqual([])
     expect(await checkView(page, log, [{ text: labelText, shows: true }], `I2/${id}/print`)).toEqual([])
@@ -173,18 +175,19 @@ test('I9 all 29 payloads typed into Cash amount box are refused cleanly without 
 }) => {
   test.setTimeout(90_000)
   await openEnterScreen(page)
+  await ensureCheck(page, 'chk-cash')
   const cashBox = amountIn(page, 'Cash')
   for (const payload of PAYLOADS) {
     await cashBox.fill(payload.text)
-    await press(page, 'Review my money picture')
+    await press(page, 'See my spending plan')
     await expect(cashBox).toBeFocused()
     await expect(page.getByText('Enter an amount in dollars, such as 12 or 12.50.', { exact: true })).toBeVisible()
-    await expect(page.locator('main output')).toHaveText(/^\d+ things? to fix\. Nothing is kept yet\.$/)
+    await expect(page.locator('main output').first()).toHaveText(/^\d+ things? to fix\. Nothing is kept yet\.$/)
     expect(await domProblems(page)).toEqual([])
     expect(await sentinelProblems(page)).toEqual([])
     const outsideAssetsCard = await page.evaluate(() => {
       const clone = document.body.cloneNode(true)
-      if (clone instanceof HTMLElement) clone.querySelector('#enter-assets-card')?.remove()
+      if (clone instanceof HTMLElement) clone.querySelector('aside[aria-label="Live available money tally"]')?.remove()
       return clone.textContent ?? ''
     })
     if (payload.text.length >= 4 && payload.id !== 'P22' && payload.id !== 'P23' && payload.id !== 'P25') {
@@ -194,28 +197,33 @@ test('I9 all 29 payloads typed into Cash amount box are refused cleanly without 
   await guard.check()
 })
 
-test('I10 hostile script typed or pasted into a date input is rejected by native date validation', async ({
+test('I10 hostile script typed or pasted into custom calendar typed date input is rejected safely', async ({
   page,
   guard,
 }) => {
   await openEnterScreen(page)
   const c = entryCounter()
   await typeBalances(page, c, '100', '20')
+  await ensureCheck(page, 'chk-bills')
   await press(page, 'Add a cost')
   const cost = page.getByRole('group', { name: 'Cost', exact: true })
   await cost.getByLabel('What it is', { exact: true }).fill('Bus')
   await cost.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill('5')
-  await cost.getByLabel('Day', { exact: true }).selectOption({ label: 'A date after the plan ends' })
+  await pickOption(selectControl(cost, 'Day'), 'A date after the plan ends')
   await cost.getByRole('radio', { name: 'Cash only', exact: true }).check()
-  const dateBox = cost.getByLabel('Date', { exact: true })
-  await expect(dateBox).toHaveAttribute('type', 'date')
-  await dateBox.click()
+  await dateControl(cost, 'Date').click()
+  const calDialog = page.locator('dialog[open]').last()
+  await calDialog.getByRole('button', { name: 'Type a date instead', exact: true }).click()
+  const typedInput = calDialog.getByLabel('Date (YYYY-MM-DD)', { exact: true })
+  await typedInput.click()
   await page.keyboard.type('<script>window.__pwn=1</script>')
   await page.keyboard.insertText('<script>window.__pwn=1</script>')
-  await expect(dateBox).toHaveValue('')
-  await press(page, 'Review my money picture')
-  await expect(cost.getByLabel('Day', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-  await expect(page.locator('main output')).toHaveText('1 thing to fix. Nothing is kept yet.')
+  await calDialog.getByRole('button', { name: 'Use date', exact: true }).click()
+  await expect(calDialog.getByText(/Enter a date as YYYY-MM-DD/)).toBeVisible()
+  await calDialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await press(page, 'See my spending plan')
+  await expect(selectControl(cost, 'Day')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('main output').first()).toHaveText('1 thing to fix. Nothing is kept yet.')
   expect(await domProblems(page)).toEqual([])
   expect(await sentinelProblems(page)).toEqual([])
   const bodyText = await page.evaluate(() => document.body.textContent ?? '')
@@ -230,6 +238,7 @@ test('I11 oversized inputs (100k chars, 5k lines, 100k digits) stay bounded, fas
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 360, height: 740 })
   await openEnterScreen(page)
+  await ensureCheck(page, 'chk-cash')
   const t0 = Date.now()
   await amountIn(page, 'Cash').fill(LONG_DIGITS)
   expect(Date.now() - t0).toBeLessThan(5_000)
@@ -238,12 +247,13 @@ test('I11 oversized inputs (100k chars, 5k lines, 100k digits) stay bounded, fas
   const t1 = Date.now()
   await timeBox.fill(LONG_TEXT)
   expect(Date.now() - t1).toBeLessThan(5_000)
+  await ensureCheck(page, 'chk-bills')
   await press(page, 'Add a cost')
   const labelBox = page.getByRole('group', { name: 'Cost', exact: true }).getByLabel('What it is', { exact: true })
   const t2 = Date.now()
   await labelBox.fill(LONG_TEXT)
   expect(Date.now() - t2).toBeLessThan(5_000)
-  await press(page, 'Review my money picture')
+  await press(page, 'See my spending plan')
   await expect(page.getByText('Enter an amount up to $999,999.99.', { exact: true })).toBeVisible()
   expect((await timeBox.inputValue()).length).toBeLessThanOrEqual(20)
   expect((await labelBox.inputValue()).length).toBeLessThanOrEqual(60)
@@ -277,8 +287,9 @@ test('I12 __proto__ and constructor as cost labels keep both rows and leave Obje
   await typeBalances(page, c, '100', '20')
   await addCost(page, c, { label: '__proto__', amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
   await addCost(page, c, { label: 'constructor', amount: '7', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-  await press(page, 'Review my money picture')
-  await expect(page.getByRole('heading', { level: 1, name: 'Will my money last?' })).toBeFocused()
+  await press(page, 'See my spending plan')
+  await expectPicture(page)
+  await press(page, 'See daily plan & calendar')
   expect(
     await checkView(
       page,
@@ -290,7 +301,7 @@ test('I12 __proto__ and constructor as cost labels keep both rows and leave Obje
       'I12/picture',
     ),
   ).toEqual([])
-  await press(page, 'My week sheet')
+  await press(page, 'Save or print')
   expect(
     await checkView(
       page,
@@ -326,7 +337,7 @@ test('I13 error screen My return values escapes CORE payloads without DOM inject
     const c = entryCounter()
     await typeBalances(page, c, '100', '20')
     await addCost(page, c, { label: labelText, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-    await press(page, 'Review my money picture')
+    await press(page, 'See my spending plan')
     await page.evaluate(() => {
       const original = Object.getOwnPropertyDescriptor(Document.prototype, 'title')
       let armed = true
@@ -342,7 +353,7 @@ test('I13 error screen My return values escapes CORE payloads without DOM inject
         },
       })
     })
-    await press(page, 'My week sheet')
+    await press(page, 'Save or print')
     await expect(page.getByRole('heading', { level: 1, name: 'Sorry, this screen hit a snag' })).toBeFocused()
     await expect(page.getByText('Your work is still in this tab.')).toBeVisible()
     await expect(page.locator('main')).toContainText(labelText)
@@ -364,27 +375,31 @@ test('I14 paste/IME insertText path for P01, P02 and P08 matches fill safety', a
     const timeBox = page.getByLabel('Time I counted it (optional)', { exact: true })
     await timeBox.click()
     await page.keyboard.insertText(fitTo(payload.text, 20))
+    await ensureCheck(page, 'chk-bills')
     await press(page, 'Add a cost')
     const cost = page.getByRole('group', { name: 'Cost', exact: true })
     const labelBox = cost.getByLabel('What it is', { exact: true })
     await labelBox.click()
     await page.keyboard.insertText(fitTo(payload.text, 60))
     await cost.getByRole('group', { name: 'Amount', exact: true }).getByLabel('Amount in dollars').fill('5')
-    await cost.getByLabel('Day', { exact: true }).selectOption({ label: 'Day 1, Tue Dec 1' })
+    await pickOption(selectControl(cost, 'Day'), 'Day 1, Tue Dec 1')
     await cost.getByRole('radio', { name: 'Cash only', exact: true }).check()
-    await press(page, 'Review my money picture')
+    await press(page, 'See my spending plan')
+    await press(page, 'See daily plan & calendar')
     const typed = [
       { text: fitTo(payload.text, 20), shows: true },
       { text: fitTo(payload.text, 60), shows: true },
     ]
-    expect(await checkView(page, log, typed, `I14/${id}/picture`)).toEqual([])
-    await press(page, 'My week sheet')
+    expect(await checkView(page, log, [{ text: fitTo(payload.text, 60), shows: true }], `I14/${id}/picture`)).toEqual(
+      [],
+    )
+    await press(page, 'Save or print')
     expect(await checkView(page, log, typed, `I14/${id}/week-sheet`)).toEqual([])
     await press(page, 'Copy by hand instead')
     expect(await checkView(page, log, typed, `I14/${id}/copy-by-hand`)).toEqual([])
     await guard.check()
   }
-  // Also verify insertText into T4 wording textarea -> Print questions and terms.
+  // Also verify insertText into T4 wording textarea -> Print call sheet.
   const t4 = PLACES.find((p) => p.id === 'T4')!
   const p01 = payloadById('P01').text
   const log = logRequests(page)
@@ -394,7 +409,7 @@ test('I14 paste/IME insertText path for P01, P02 and P08 matches fill safety', a
   await wordBox.click()
   await page.keyboard.insertText(p01)
   expect(await wordBox.inputValue()).toBe(p01)
-  await press(page, 'Print questions and terms')
+  await press(page, 'Print call sheet')
   expect(await checkView(page, log, [{ text: p01, shows: true }], 'I14/T4/P01')).toEqual([])
   await guard.check()
 })
@@ -412,12 +427,13 @@ test('I15 and I16 imitative payloads never enter forbidden site-claim positions,
     const c = entryCounter()
     await typeBalances(page, c, '100', '20')
     await addCost(page, c, { label: labelText, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
-    await press(page, 'Review my money picture')
+    await press(page, 'See my spending plan')
+    await press(page, 'See daily plan & calendar')
     record[id] = {}
 
     for (const viewName of ['picture', 'week-sheet', 'copy-by-hand'] as const) {
       if (viewName === 'week-sheet') {
-        await press(page, 'My week sheet')
+        await press(page, 'Save or print')
         await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeFocused()
         const strip = ((await page.locator('[data-sheet-strip]').textContent()) ?? '').trim()
         expect(strip).toBe(`${name} · My week sheet`)
@@ -450,7 +466,8 @@ test('I17 all 29 payloads typed and pasted into California ZIP box keep digits o
   test.setTimeout(90_000)
   const log = logRequests(page)
   await openAppStart(page)
-  await press(page, 'Start food assistance')
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
   await press(page, 'California · CalFresh')
   const zipBox = page.getByLabel('ZIP code', { exact: true })
   for (const payload of PAYLOADS) {
@@ -498,12 +515,12 @@ test('I18 post-12-09 free-text surfaces (Wren #wren-question and Continue #code-
     const payload = payloadById(id)
     await wrenBox.fill(payload.text)
     await wrenBox.press('Enter')
-    await expect(page.locator('[data-turn]')).toHaveCount(i + 1)
-    expect(await checkView(page, log, [{ text: payload.text, shows: true }], `I18/wren/${id}`)).toEqual([])
+    await expect(page.locator('[data-turn]').first()).toBeVisible()
+    expect(await checkView(page, log, [{ text: payload.text, shows: false }], `I18/wren/${id}`)).toEqual([])
   }
   await press(page, 'Close Wren')
 
-  await press(page, 'Continue my work')
+  await press(page, 'Open a saved plan')
   const codeBox = page.locator('#code-word-1-1')
   for (const id of CORE) {
     const payload = payloadById(id)

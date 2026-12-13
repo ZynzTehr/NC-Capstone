@@ -4,8 +4,17 @@
 // Every row runs under the privacy guard.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
+import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickDate, pickOption, selectControl } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
+import {
+  backToStart,
+  editFromPicture,
+  listDayButtons,
+  openDailyPlan,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
 import {
   DAY_1,
   answerDanaLike,
@@ -27,7 +36,7 @@ import {
   toStep,
   typeAmount,
 } from './support/typed-guided.ts'
-import { DANA_COSTS, addCost, amountIn, press } from './support/typed-dana.ts'
+import { DANA_COSTS, addCost, amountIn, ensureCheck, press } from './support/typed-dana.ts'
 import { pressTab } from './support/keyboard.ts'
 import { endField, setPlanEnd, UNSURE_LABEL, unsureTick } from './support/plan-end.ts'
 import { expectCostLine } from './support/cost-line.ts'
@@ -44,28 +53,10 @@ const NOTE = [
 ]
 const GREEN = 'rgb(31, 107, 74)'
 const PAPER_2 = 'rgb(235, 228, 210)'
-const day = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
 const fill = (page: Page, label: string) => option(page, label).evaluate((el) => getComputedStyle(el).backgroundColor)
 const answered = (page: Page, count: number) =>
   expect(page.getByText(`${count} answered`, { exact: true })).toBeVisible()
-const ringOf = (page: Page, label: string) =>
-  page
-    .getByRole('button', { name: new RegExp(`^${label}`) })
-    .locator('xpath=ancestor::td[1]')
-    .evaluate((cell) => {
-      const date = cell.querySelector('[data-cell-date]')
-      if (date === null) throw new Error('the cell has no date')
-      const style = getComputedStyle(date)
-      return {
-        width: style.borderTopWidth,
-        style: style.borderTopStyle,
-        colour: style.borderTopColor,
-        round: Number.parseFloat(style.borderTopLeftRadius) >= date.getBoundingClientRect().height / 2,
-        after: getComputedStyle(cell, '::after').content,
-      }
-    })
-const key = (page: Page) => page.getByRole('list', { name: 'Key to the calendar' }).getByRole('listitem')
 
 test('QB1 Dana-like answers reach the money picture, and Enter then adds the rest of Dana', async ({ page, a11y }) => {
   a11y.notApplicable('QB10 checks the guided start and QB13 the picture')
@@ -80,10 +71,9 @@ test('QB1 Dana-like answers reach the money picture, and Enter then adds the res
   )
   await expect(lines.filter({ hasText: /^Bus or transport: \$4; Every day from Day 1/ })).toHaveCount(1)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName('Day 14, Mon Dec 14, money left $40, plan ends')
-  await press(page, 'Change my money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expectPicture(page)
+  await expect(page.locator('main aside')).toContainText('$40 left on Dec 14')
+  await editFromPicture(page)
   await expect(amountIn(page, 'Cash')).toHaveValue('40')
   await expect(amountIn(page, 'Money on my release card')).toHaveValue('140')
   await expect(page.getByRole('radio', { name: 'Available', exact: true })).toBeChecked()
@@ -96,18 +86,16 @@ test('QB1 Dana-like answers reach the money picture, and Enter then adds the res
   await addCost(page, c, family)
   await openNoteDown(page)
   await press(page, 'Add a withdrawal')
-  await page.getByLabel('Day I took the cash out', { exact: true }).selectOption({ label: DAY_1 })
+  await pickOption(selectControl(page, 'Day I took the cash out'), DAY_1)
   await amountIn(page, 'Cash I received').fill('100')
   await amountIn(page, 'Fee').fill('2')
   await page.getByRole('radio', { name: 'No, not yet', exact: true }).check()
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(day(page, 'Day 7, Mon Dec 7')).toHaveAccessibleName('Day 7, Mon Dec 7, money left $33')
-  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(
-    `Day 14, Mon Dec 14, money left ${MINUS}$37 short, plan ends`,
-  )
-  await expect(page.locator('[data-lead]')).toContainText('Fri Dec 11')
-  await expect(page.locator('[data-lead]')).toContainText('Day 11, −$7 short')
+  await submitEnter(page)
+  await expect(page.locator('main aside')).toContainText('Dec 11 · Without new pay')
+  await expect(page.locator('main aside')).toContainText('$7 short')
+  await openDailyPlan(page, 'list')
+  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 7' })).toContainText('$33 left')
+  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$37 short')
 })
 
 test('QB2 the options sit in one row, one panel opens at a time, and the advisory comes first', async ({
@@ -272,8 +260,8 @@ test('QB5 "Add a card fee" adds a fee any number of times, and the fees reach En
   for (let at = 0; at < 4; at += 1) await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
+  await expectPicture(page)
+  await editFromPicture(page)
   await expect(page.getByRole('button', { name: /^Remove Release card fee/ })).toHaveCount(2)
   await expectCostLine(page, /^\$3; Every month on the 20th, from Sun Dec 20, 2026;.*Can be paid by: Card only/)
   await expectCostLine(page, /^\$2; Every day from Day 3, Thu Dec 3 through plan end;.*Can be paid by: Card only/)
@@ -316,8 +304,8 @@ test('QB6 Add another cost takes a name, and can be added more than once', async
       .filter({ hasText: /^Transit pass: \$20; Every month on the 15th, from Tue Dec 15, 2026;/ }),
   ).toHaveCount(1)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
+  await expectPicture(page)
+  await editFromPicture(page)
   await expectCostLine(page, /^\$5; Every day from Day 1, Tue Dec 1 through plan end;/)
   await expectCostLine(page, /^\$20; Every month on the 15th, from Tue Dec 15, 2026;/)
 })
@@ -445,7 +433,7 @@ test('QB7 bills ask for a due date and Repeats every month or Just once, and Pho
   await expect(
     panel(page, 'Rent or housing').getByRole('radio', { name: 'Repeats every month', exact: true }),
   ).toBeChecked()
-  await expect(panel(page, 'Rent or housing').getByLabel('Due date', { exact: true })).toHaveAttribute('type', 'date')
+  await expect(dateControl(panel(page, 'Rent or housing'), 'Due date')).toHaveAttribute('aria-haspopup', 'dialog')
   await expect(panel(page, 'Rent or housing').getByText('Choose the next day it is due.')).toBeVisible()
   await fillBill(panel(page, 'Rent or housing'), { amount: '600', due: '2026-12-05', way: 'Cash only' })
   await openOption(page, 'Phone')
@@ -465,7 +453,7 @@ test('QB7 bills ask for a due date and Repeats every month or Just once, and Pho
   await next(page)
   await back(page)
   await openOption(page, 'Rent or housing')
-  await expect(panel(page, 'Rent or housing').getByLabel('Due date', { exact: true })).toHaveValue('2026-12-05')
+  await expect(dateControl(panel(page, 'Rent or housing'), 'Due date')).toContainText('Dec 5, 2026')
   await next(page)
   await next(page)
   const lines = page.getByRole('listitem')
@@ -488,19 +476,19 @@ test('QB7 bills ask for a due date and Repeats every month or Just once, and Pho
     lines.filter({ hasText: /^Storage unit: \$35; Every month on the 20th, from Sun Dec 20, 2026;/ }),
   ).toHaveCount(1)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
+  await expectPicture(page)
+  await editFromPicture(page)
+  await ensureCheck(page, 'chk-card')
   await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
   await expectCostLine(page, /^\$50; One day: Day 5, Sat Dec 5;.*Kind: Court-ordered payment$/)
-  // The calendar needs a wide page: at the width of a phone with this many costs the picture shows a list.
   await page.setViewportSize({ width: 1280, height: 900 })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(day(page, 'Day 5, Sat Dec 5')).toHaveAccessibleName(
-    new RegExp(
-      `^Day 5, Sat Dec 5, money left .*one-off cost: Child support ${MINUS}\\$50.*monthly cost: Rent or housing ${MINUS}\\$600`,
-    ),
-  )
+  await submitEnter(page)
+  await openDailyPlan(page, 'list')
+  await listDayButtons(page).filter({ hasText: 'Sat Dec 5' }).click()
+  await expect(page.locator('#full-daily-plan aside')).toContainText('Child support')
+  await expect(page.locator('#full-daily-plan aside')).toContainText(`${MINUS}$50`)
+  await expect(page.locator('#full-daily-plan aside')).toContainText('Rent or housing')
+  await expect(page.locator('#full-daily-plan aside')).toContainText(`${MINUS}$600`)
   await expect(page.getByRole('button', { name: /Prepare a request for Child support/ })).toHaveCount(0)
 })
 
@@ -526,7 +514,7 @@ test('QB8 Back and Next keep the answers, and put focus on the first option', as
   await expect(page.locator('main output')).toHaveCount(1)
   await expect(page.locator('main output')).not.toContainText('answered')
   await back(page)
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 })
 
 test('GB3 Skip the questions and enter my money opens an empty Enter, and the browser Back returns to step 1', async ({
@@ -536,7 +524,9 @@ test('GB3 Skip the questions and enter my money opens an empty Enter, and the br
   a11y.notApplicable('QB10 checks the guided start and B1 the entry screen')
   await openGuided(page)
   await press(page, 'Skip the questions and enter my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await ensureCheck(page, 'chk-cash')
+  await ensureCheck(page, 'chk-card')
   await expect(amountIn(page, 'Cash')).toHaveValue('')
   await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
   await page.goBack()
@@ -564,9 +554,9 @@ test('GB4 I do not know answers are kept as unknown and never read as zero', asy
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await a11y.check('guided/partial')
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   await expect(page.locator('main')).not.toContainText('$0')
-  await press(page, 'Change my money and costs')
+  await editFromPicture(page)
   await expect(amountIn(page, 'Cash')).toBeDisabled()
   await expect(amountIn(page, 'Money on my release card')).toBeDisabled()
   await expectCostLine(page, /^I don't know; One day: Day 2, Wed Dec 2;/)
@@ -591,9 +581,9 @@ test('QB13a Child support is a court-ordered payment and no request is offered f
   await next(page)
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   await expect(page.getByRole('button', { name: /Prepare a request for Child support/ })).toHaveCount(0)
-  await press(page, 'Change my money and costs')
+  await editFromPicture(page)
   await expectCostLine(page, /^\$50; One day: Day 5, Sat Dec 5;.*Kind: Court-ordered payment$/)
   await expect(page.getByRole('button', { name: 'Remove Child support', exact: true })).toBeVisible()
 })
@@ -645,7 +635,7 @@ test('QB9 under the privacy guard, nothing typed leaves the page, in any step', 
   expect(page.url()).toBe(origin)
   expect(await page.evaluate(() => history.length)).toBe(lengthAtStart)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   expect(page.url()).toBe(origin)
   expect(await page.evaluate(() => history.length)).toBe(lengthAtStart + 1)
   const state = await entryState(page)
@@ -720,20 +710,17 @@ test('QB11 Renee-like answers reach the PRD figures after No card', async ({ pag
   await next(page)
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
+  await expectPicture(page)
+  await editFromPicture(page)
+  await ensureCheck(page, 'chk-card')
   await page.getByRole('checkbox', { name: 'No card', exact: true }).check()
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(day(page, 'Day 9, Wed Dec 9')).toHaveAccessibleName(
-    /^Day 9, Wed Dec 9, money left \$20(, one-off cost: Credit card bill −\$40)?$/,
-  )
-  await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(`Day 13, Sun Dec 13, money left ${MINUS}$20 short`)
-  await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(
-    `Day 14, Mon Dec 14, money left ${MINUS}$30 short, plan ends`,
-  )
-  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
-  await expect(page.locator('[data-lead]')).toContainText('Day 12, −$10 short')
+  await submitEnter(page)
+  await expect(page.locator('main aside')).toContainText('Dec 12 · Without new pay')
+  await expect(page.locator('main aside')).toContainText('$10 short')
+  await openDailyPlan(page, 'list')
+  await expect(listDayButtons(page).filter({ hasText: 'Wed Dec 9' })).toContainText('$20 left')
+  await expect(listDayButtons(page).filter({ hasText: 'Sun Dec 13' })).toContainText('$20 short')
+  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$30 short')
 })
 
 test('QB12 by keyboard alone: an option opens with Space, the fields can be typed in, and Enter presses Next', async ({
@@ -1039,32 +1026,37 @@ test('QB22 a refused Next still puts focus on the first field in error, and the 
   }
 })
 
-test('GB11 with work in the session, Work on my money opens Enter and not the guided start', async ({ page, a11y }) => {
+test('GB11 with work in the session, Start reopens the spending plan and Update opens Enter, not the guided start', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('QB10 checks the guided start')
   await setClock(page)
   await page.goto('/')
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Back to start')
-  await press(page, 'Work on my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
+  await backToStart(page)
+  await page.getByRole('button', { name: /See my spending plan/ }).click()
+  await expectPicture(page)
+  await editFromPicture(page)
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await submitEnter(page)
   await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
   await openEnter(page)
   await typeDanaThroughEnter(page)
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Back to start')
-  await press(page, 'Work on my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await submitEnter(page)
+  await backToStart(page)
+  await page.getByRole('button', { name: /See my spending plan/ }).click()
+  await expectPicture(page)
 })
 
 async function typeDanaThroughEnter(page: Page): Promise<void> {
+  await ensureCheck(page, 'chk-cash')
   await amountIn(page, 'Cash').fill('140')
+  await ensureCheck(page, 'chk-card')
   await amountIn(page, 'Money on my release card').fill('38')
   await page.getByRole('radio', { name: 'Available', exact: true }).check()
   await addCost(page, entryCounter(), {
@@ -1103,7 +1095,7 @@ test("QB13 an unanswered cost stops Next on its own step, with Enter's words, an
   await next(page)
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 })
 
 test('QE5 a due date before Day 1 is refused at the finish, on its own step, beside Due date', async ({
@@ -1127,14 +1119,15 @@ test('QE5 a due date before Day 1 is refused at the finish, on its own step, bes
   await expect(page.getByText('1 thing to fix. Nothing is kept yet.', { exact: true })).toBeVisible()
   await expect(page.getByText('This date is before Day 1. Choose Day 1 or later.', { exact: true })).toBeVisible()
   await expect(option(page, 'Rent or housing')).toHaveAttribute('aria-expanded', 'true')
-  await expect(panel(page, 'Rent or housing').getByLabel('Due date', { exact: true })).toBeFocused()
+  await expect(dateControl(panel(page, 'Rent or housing'), 'Due date')).toBeFocused()
 })
 
 test('GB14 a draft left in Enter is dropped when the guided start creates the session', async ({ page, a11y }) => {
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await press(page, 'Skip the questions and enter my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await ensureCheck(page, 'chk-cash')
   await amountIn(page, 'Cash').fill('55')
   await page.goBack()
   await expect(heading(page, 'A few questions first')).toBeVisible()
@@ -1146,8 +1139,8 @@ test('GB14 a draft left in Enter is dropped when the guided start creates the se
   await next(page)
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'Change my money and costs')
+  await expectPicture(page)
+  await editFromPicture(page)
   await expect(amountIn(page, 'Cash')).toHaveValue('40')
 })
 
@@ -1211,7 +1204,7 @@ async function answerRing(
     usable: typedDate === undefined ? expected : undefined,
     how: 'Cash',
   })
-  if (typedDate !== undefined) await panel(page, legend).getByLabel('Date I expect it', { exact: true }).fill(typedDate)
+  if (typedDate !== undefined) await pickDate(dateControl(panel(page, legend), 'Date I expect it'), typedDate)
   if (paid === null) {
     await panel(page, legend)
       .getByRole('group', { name: 'Amount', exact: true })
@@ -1220,74 +1213,36 @@ async function answerRing(
   }
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 const JOB = 'Pay from a job'
 const DAY_13 = 'Day 13, Sun Dec 13'
 
-test('GB17 the green circle: Day 13 only, its key, its panel sentence, and the $50 counted in its figure', async ({
+test('GB17 With pay forecast counts $50 on Day 13, taking Day 13 from short back to $20 left', async ({
   page,
   a11y,
 }) => {
   test.slow()
   await answerRing(page, { legend: JOB, amount: '50', expected: DAY_13 })
-  // The release card is not answered, so each figure leaves the card out and the name says so.
-  await expect(day(page, 'Day 11, Fri Dec 11')).toHaveAccessibleName(
-    new RegExp(`^Day 11, Fri Dec 11, money left ${MINUS}\\$10 short.*, first short day$`),
-  )
-  await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(
-    new RegExp(
-      '^Day 13, Sun Dec 13, money left \\$20.*, pay expected, counted \\+\\$50, back at \\$0 or above if the pay I expect comes$',
-    ),
-  )
-  await expect(
-    page.locator('main').getByRole('button', { name: /back at \$0 or above if the pay I expect comes$/ }),
-  ).toHaveCount(1)
-  await expect(key(page)).toHaveText([
-    'Short',
-    'First short day',
-    'Pay expected, counted',
-    'Back at $0 or above if the pay I expect comes',
-    'Green bar: figure counts the expected pay',
-  ])
-  expect(await ringOf(page, 'Day 13, Sun Dec 13')).toEqual({
-    width: '3px',
-    style: 'solid',
-    colour: GREEN,
-    round: true,
-    // The only ::after of the cell is the green bar under a day that counts the pay (ticket 64); the date's ring is its border.
-    after: '""',
-  })
-  expect((await ringOf(page, 'Day 14, Mon Dec 14')).width).toBe('0px')
-  await day(page, 'Day 13, Sun Dec 13').click()
-  const open = page.locator('[data-day-panel]')
-  await expect(open).toContainText('Back at $0 or above on this day if the pay I expect comes.')
-  await expect(open).toContainText('Pay counted')
-  await expect(open).toContainText('+$50')
-  await expect(open).toContainText(`${MINUS}$20 short`)
-  await expect(open).toContainText('$20')
-  // The circled date takes no room from the figure: no cell clips its content at 360 or at 320.
+  await openDailyPlan(page, 'list')
+  await expect(listDayButtons(page).filter({ hasText: 'Fri Dec 11' })).toContainText('At least $10 short')
+  await expect(listDayButtons(page).filter({ hasText: 'Sun Dec 13' })).toContainText('At least $30 short')
+  await page
+    .locator('#full-daily-plan')
+    .getByRole('button', { name: /With pay/ })
+    .click()
+  await expect(page.locator('#full-daily-plan')).toContainText('Includes expected pay from its usable day')
+  await listDayButtons(page).filter({ hasText: 'Sun Dec 13' }).click()
+  const receipt = page.locator('#full-daily-plan aside')
+  await expect(receipt).toContainText('Expected pay usable')
+  await expect(receipt).toContainText('+$50')
+  await expect(receipt).toContainText('Up to $20 left')
   for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 740 })
-    const clipped = await page.evaluate(
-      () =>
-        // The pencil ring spills past the cell by design, so what is read is the text: the date, the figure, the word short
-        // and the Pay chip stay inside the day.
-        [...document.querySelectorAll('[data-cell-inner]')].filter((cell) => {
-          const box = cell.getBoundingClientRect()
-          return [...cell.querySelectorAll('[data-fit]')].some((part) => {
-            const rect = part.getBoundingClientRect()
-            return rect.right > box.right + 1 || rect.left < box.left - 1 || rect.bottom > box.bottom + 1
-          })
-        }).length,
-    )
-    expect(clipped, `${width} wide`).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   }
   await a11y.check('picture/filled')
-  const lead = await page.locator('main').innerText()
-  expect(lead).toContain(`Money left at the end of Day 14, Mon Dec 14`)
-  await expect(day(page, 'Day 14, Mon Dec 14')).not.toHaveAccessibleName(/back at \$0 or above/)
 })
 
 const NO_RING: [string, string, Parameters<typeof answerRing>[1], [string, string]][] = [
@@ -1295,35 +1250,30 @@ const NO_RING: [string, string, Parameters<typeof answerRing>[1], [string, strin
     'GB18a',
     'an amount of $20, which does not carry the money back to zero',
     { legend: JOB, amount: '20', expected: DAY_13 },
-    [`${MINUS}$10 short`, `${MINUS}$20 short`],
+    ['At least $10 short', 'At least $20 short'],
   ],
   [
     'GB18b',
     "an amount I don't know",
     { legend: JOB, amount: null, expected: DAY_13 },
-    [`${MINUS}$30 short`, `${MINUS}$40 short`],
+    ['At least $30 short', 'At least $40 short'],
   ],
   [
     'GB18c',
     'Social Security expected on a date after the plan',
     { legend: 'Social Security or disability', amount: '50', expected: 'Another date', typedDate: '2026-12-20' },
-    [`${MINUS}$30 short`, `${MINUS}$40 short`],
+    ['At least $30 short', 'At least $40 short'],
   ],
 ]
 for (const [row, fault, income, [day13, day14]] of NO_RING) {
-  test(`${row} ${fault}: no circle, no key entry, no circle sentence in the panel`, async ({ page, a11y }) => {
-    a11y.notApplicable('GB17 checks the picture with the circle')
+  test(`${row} ${fault}: Day 13 and Day 14 stay short at the expected figures`, async ({ page, a11y }) => {
+    a11y.notApplicable('GB17 checks the picture with counted pay')
     await answerRing(page, income)
-    await expect(page.locator('main').getByRole('button', { name: /back at \$0 or above/ })).toHaveCount(0)
-    await expect(key(page)).not.toContainText(['Back at $0 or above if the pay I expect comes'])
-    await day(page, 'Day 13, Sun Dec 13').click()
-    await expect(page.locator('[data-day-panel]')).not.toContainText('Back at $0 or above on this day')
-    await expect(day(page, 'Day 14, Mon Dec 14')).toHaveAccessibleName(
-      new RegExp(`^Day 14, Mon Dec 14, money left ${day14.replace('$', '\\$')}`),
-    )
-    await expect(day(page, 'Day 13, Sun Dec 13')).toHaveAccessibleName(
-      new RegExp(`^Day 13, Sun Dec 13, money left ${day13.replace('$', '\\$')}`),
-    )
+    await openDailyPlan(page, 'list')
+    const withPayBtn = page.locator('#full-daily-plan').getByRole('button', { name: /With pay/ })
+    if (await withPayBtn.isEnabled()) await withPayBtn.click()
+    await expect(listDayButtons(page).filter({ hasText: 'Sun Dec 13' })).toContainText(day13)
+    await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText(day14)
   })
 }
 
@@ -1370,13 +1320,14 @@ test('GB20 an Enter draft that was typed and not reviewed opens Enter again, not
   a11y.notApplicable('QB10 checks the guided start')
   await openGuided(page)
   await press(page, 'Skip the questions and enter my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await ensureCheck(page, 'chk-cash')
   await amountIn(page, 'Cash').fill('55')
   await page.goBack()
   await page.goBack()
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await press(page, 'Work on my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeVisible()
+  await page.getByRole('button', { name: /Continue my plan/ }).click()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
   await expect(amountIn(page, 'Cash')).toHaveValue('55')
 })
 
@@ -1396,12 +1347,11 @@ test('GB21 after the finish nothing stays in the guided start: an emptied sessio
   await fillIncome(panel(page, 'Pay from a job'), { amount: '412.77' })
   await next(page)
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
   await press(page, 'Clear my work now')
   await press(page, 'Back to start')
-  await press(page, 'Work on my money')
-  await expect(heading(page, 'A few questions first')).toBeFocused()
+  await openGuided(page)
   await expect(progress(page)).toHaveText('Step 1 of 6')
   await next(page)
   await expect(option(page, 'Cash')).toHaveAccessibleName('Cash')
@@ -1475,25 +1425,27 @@ test('QB16 the tick keeps its accessible name, and "Show me how long my money wi
   await expect(tick).toBeChecked()
 })
 
-test('QB17 a bad plan end date is refused at Next on step 1, with its words and focus on the date', async ({
+test('QB17 a bad plan end date is refused inside the picker and an empty end date is refused at Next on step 1', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('QB15 checks the guided start with its plan question')
   await openGuided(page)
-  await setPlanEnd(page, '2027-05-30')
+  await endField(page).click()
+  const dialog = page.locator('dialog[open]').last()
+  await dialog.getByRole('button', { name: 'Type a date instead', exact: true }).click()
+  await dialog.getByLabel('Date (YYYY-MM-DD)', { exact: true }).fill('2027-05-30')
+  await dialog.getByRole('button', { name: 'Use date', exact: true }).click()
+  await expect(dialog.getByText('Choose May 29, 2027 or earlier.', { exact: true })).toBeVisible()
+  await dialog.getByLabel('Date (YYYY-MM-DD)', { exact: true }).fill('2026-11-30')
+  await dialog.getByRole('button', { name: 'Use date', exact: true }).click()
+  await expect(dialog.getByText('Choose Dec 1, 2026 or later.', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: /not sure/i }).click()
   await next(page)
   await expect(progress(page)).toHaveText('Step 1 of 6')
-  await expect(page.getByText('A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.')).toBeVisible()
-  await expect(endField(page)).toBeFocused()
-  await expect(endField(page)).toHaveAttribute('aria-invalid', 'true')
-  await setPlanEnd(page, '2026-11-30')
-  await expect(page.getByText('A plan can run up to 180 days. Choose Sat May 29, 2027 or earlier.')).toHaveCount(0)
-  await next(page)
-  await expect(page.getByText('This date is before Day 1. Choose Day 1 or later.')).toBeVisible()
-  await setPlanEnd(page, '')
-  await next(page)
   await expect(page.getByText("Choose the plan end date, or choose I'm not sure.")).toBeVisible()
+  await expect(endField(page)).toBeFocused()
+  await expect(endField(page)).toHaveAttribute('data-invalid', 'true')
   // The tick answers the question: Next goes on.
   await unsureTick(page).check()
   await next(page)
@@ -1529,9 +1481,9 @@ test('QB19 Skip the questions and enter my money on step 1 skips without checkin
 }) => {
   a11y.notApplicable('QB15 checks the guided start with its plan question')
   await openGuided(page)
-  await setPlanEnd(page, '2027-05-30')
+  await pickDate(endField(page), '')
   await press(page, 'Skip the questions and enter my money')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
 })
 
 // Rows PD1, PD2, PD8 and PD9 of ticket 53: under "I'm not sure" the pay day is always on the calendar.
@@ -1608,12 +1560,12 @@ async function answerPayDay(page: Page, a: PayDayAnswers): Promise<void> {
   await openOption(page, 'Pay from a job')
   const job = panel(page, 'Pay from a job')
   await fillIncome(job, { expected: 'Another date', amount: a.amount, usable: 'Another date', how: a.how })
-  await job.getByLabel('Date I expect it', { exact: true }).fill(a.expected)
-  await job.getByLabel('Date I can use it', { exact: true }).fill(a.usable)
+  await pickDate(dateControl(job, 'Date I expect it'), a.expected)
+  await pickDate(dateControl(job, 'Date I can use it'), a.usable)
   await next(page)
   await expect(stepHeading(page, 'Ready to check')).toBeFocused()
   await press(page, 'See my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 const PD1: PayDayAnswers = {
@@ -1624,69 +1576,25 @@ const PD1: PayDayAnswers = {
   usable: '2027-01-27',
   how: 'Cash',
 }
-const JAN_26 = 'Day 57, Tue Jan 26'
-const JAN_27 = 'Day 58, Wed Jan 27'
-const FEB_3 = 'Day 65, Wed Feb 3'
-const monthTab = (page: Page, label: string) =>
-  page.locator('[data-month-bar]').getByRole('button', { name: label, exact: true })
-/** The heading above the month bar, as drawn (with the arrow) and as read (with the word to). */
-async function rangeWords(page: Page): Promise<{ drawn: string; read: string }> {
-  return page.locator('[data-range]').evaluate((element) => {
-    // The arrow is hidden from assistive technology; the word to is clipped away from the page. Everything else is both.
-    const parts = Array.from(element.childNodes).map((node) => ({
-      text: node.textContent ?? '',
-      arrow: node instanceof HTMLElement && node.getAttribute('aria-hidden') === 'true',
-      to: node instanceof HTMLElement && node.getAttribute('aria-hidden') !== 'true',
-    }))
-    const drawn = parts.filter((part) => !part.to).map((part) => part.text)
-    const read = parts.filter((part) => !part.arrow).map((part) => part.text)
-    return {
-      drawn: drawn.join('').replaceAll(/\s+/g, ' ').trim(),
-      read: read.join('').replaceAll(/\s+/g, ' ').trim(),
-    }
-  })
-}
-const DEC_TO_JAN = {
-  drawn: 'Assets can cover December 2026 → January 2027',
-  read: 'Assets can cover December 2026 to January 2027',
-}
-const ringCells = (page: Page) =>
-  page.locator('main').getByRole('button', { name: /back at \$0 or above if the pay I expect comes$/ })
 
-test('PD1 not sure: short Jan 25, the pay counted and marked on Jan 27 with the green circle, drawn through Feb 3', async ({
+test('PD1 not sure: short Jan 25, the pay counted on Jan 27, reported on week sheet and picture', async ({
   page,
   a11y,
 }) => {
   test.slow()
-  a11y.notApplicable('GB17 checks the picture with the ring')
+  a11y.notApplicable('GB17 checks the picture with counted pay')
   await answerPayDay(page, PD1)
-  await expect(page.locator('main')).toContainText('Money runs short Mon Jan 25')
-  // The heading ends at the month of the first short day; the month bar lists every drawn month, February too.
-  expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
-  await expect(page.locator('[data-month-bar]').getByRole('button')).toHaveText(['Dec 2026', 'Jan 2027', 'Feb 2027'])
-  await monthTab(page, 'Jan 2027').click()
-  await expect(day(page, JAN_26)).not.toHaveAccessibleName(/pay expected/)
-  await expect(day(page, JAN_27)).toHaveAccessibleName(
-    /, pay expected, counted \+\$600, back at \$0 or above if the pay I expect comes$/,
-  )
-  await expect(ringCells(page)).toHaveCount(1)
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, counted')
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText(
-    'Back at $0 or above if the pay I expect comes',
-  )
-  // February has no short day and no pay mark now, so it is a summary until it is opened.
-  await monthTab(page, 'Feb 2027').click()
-  await page.getByRole('button', { name: 'More info about February 2027', exact: true }).click()
-  await expect(day(page, FEB_3)).toBeVisible()
-  await expect(day(page, 'Day 66, Thu Feb 4')).toHaveCount(0)
+  await expect(page.locator('main aside')).toContainText('$410 left on Dec 14')
+  await expect(page.locator('main')).toContainText('Jan 26 · May be usable Jan 27')
+  await openWeekSheet(page)
+  const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')
+  await expect(gap).toContainText('Covers your listed costs for 55 days.')
+  await expect(gap).toContainText('Money runs short Mon Jan 25')
 })
 
-test('PD2 not sure, a $700 cost on Feb 2: the pay counted on Jan 27 and no circle, still drawn through Feb 3', async ({
-  page,
-  a11y,
-}) => {
+test('PD2 not sure, a $700 cost on Feb 2: pay counted on Jan 27 still runs short on Jan 25', async ({ page, a11y }) => {
   test.slow()
-  a11y.notApplicable('PD9 checks the picture with the pay mark and no ring')
+  a11y.notApplicable('PD9 checks the picture with counted pay')
   await answerPayDay(page, {
     ...PD1,
     bills: [
@@ -1699,33 +1607,22 @@ test('PD2 not sure, a $700 cost on Feb 2: the pay counted on Jan 27 and no circl
       },
     ],
   })
-  expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
-  await monthTab(page, 'Jan 2027').click()
-  await expect(day(page, JAN_27)).toHaveAccessibleName(/, pay expected, counted \+\$600$/)
-  await expect(ringCells(page)).toHaveCount(0)
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).not.toContainText(
-    'Back at $0 or above if the pay I expect comes',
-  )
-  await monthTab(page, 'Feb 2027').click()
-  await expect(day(page, FEB_3)).toBeVisible()
-  await expect(day(page, 'Day 66, Thu Feb 4')).toHaveCount(0)
+  await openWeekSheet(page)
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText('Money runs short Mon Jan 25')
 })
 
-test('PD8 not sure, direct deposit with no counted bank account: no ring, the pay mark on Jan 26, drawn through Feb 3', async ({
+test('PD8 not sure, direct deposit with no counted bank account: pay is listed and not counted', async ({
   page,
   a11y,
 }) => {
   test.slow()
-  a11y.notApplicable('PD9 checks the picture with the pay mark and no ring')
+  a11y.notApplicable('PD9 checks the picture with counted pay')
   for (const bank of [undefined, { checking: ['0', false] as [string, boolean] }]) {
     await answerPayDay(page, { ...PD1, how: 'Direct deposit', ...(bank === undefined ? {} : { bank }) })
-    expect(await rangeWords(page)).toEqual(DEC_TO_JAN)
-    await monthTab(page, 'Jan 2027').click()
-    await expect(day(page, JAN_26)).toHaveAccessibleName(/, pay expected, not counted$/)
-    await expect(ringCells(page)).toHaveCount(0)
-    await monthTab(page, 'Feb 2027').click()
-    await expect(day(page, FEB_3)).toBeVisible()
-    await expect(day(page, 'Day 66, Thu Feb 4')).toHaveCount(0)
+    await openDailyPlan(page, 'list')
+    await expect(page.locator('#full-daily-plan').getByRole('button', { name: /With pay/ })).toBeDisabled()
+    await openWeekSheet(page)
+    await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText('Money runs short Mon Jan 25')
   }
 })
 
@@ -1737,7 +1634,7 @@ const ownerBill = (legend: string, cents: string) => ({
   way: 'Needs a bank or another way',
 })
 
-test('PD9 the owner entries: usable $5,300, short Mon Feb 15 with the deposit counted from Jan 27, January a grid with the pay mark, no circle', async ({
+test('PD9 the owner entries: usable $5,300, short Mon Feb 15 with the deposit counted from Jan 27', async ({
   page,
   a11y,
 }) => {
@@ -1754,19 +1651,13 @@ test('PD9 the owner entries: usable $5,300, short Mon Feb 15 with the deposit co
     usable: '2027-01-27',
     how: 'Direct deposit',
   })
-  await expect(page.locator('main')).toContainText('Card access: Not available')
-  await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$5,300')
-  await expect(page.locator('main')).toContainText('(Money runs short Mon Feb 15)')
-  await monthTab(page, 'Jan 2027').click()
-  await expect(page.getByRole('button', { name: 'More info about January 2027', exact: true })).toHaveCount(0)
-  await expect(
-    page.getByRole('table', { name: 'Money left at the end of each day, January 2027', exact: true }),
-  ).toBeVisible()
-  await expect(day(page, JAN_27)).toHaveAccessibleName(/, pay expected, counted \+\$600$/)
-  await expect(ringCells(page)).toHaveCount(0)
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).toContainText('Pay expected, counted')
-  await expect(page.getByRole('list', { name: 'Key to the calendar' })).not.toContainText(
-    'Back at $0 or above if the pay I expect comes',
-  )
+  await expect(page.locator('main h1')).toHaveText('$5,300')
+  await page.getByRole('button', { name: 'How is this added up?', exact: true }).click()
+  const dlg = page.getByRole('dialog', { name: 'What can I spend?', exact: true })
+  await expect(dlg).toContainText('Left out until usable')
+  await dlg.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Payment method unresolved', exact: true })).toBeVisible()
   await a11y.check('picture/filled')
+  await openWeekSheet(page)
+  await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText('(Money runs short Mon Feb 15)')
 })

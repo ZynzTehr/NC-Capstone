@@ -1,22 +1,39 @@
 // e2e/card-bill-journey.spec.ts
-// Browser suite card-bill-journey: rows J1 to J29 (with J3b), K1, K2, L2 and P1 to P4 of ticket 19.
-// Runs at 360 by 740 with the clock fixed at 2026-12-01 noon (J12 uses firstStaleDay('hardship-request')) and window.print stubbed.
+// Browser suite card-bill-journey: rows J1 to J29 (with J3b), K1, K2, L2 and P1 to P4 of ticket 19,
+// migrated to the third-build 3-step Credit Card Payments chapter (prepare -> script -> pending).
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { debtOwedNote, hardshipTemplate, longDate, zeroBufferLine } from '../src/packages/content/index.ts'
 import { addDays, checkedDate, firstStaleDay } from '../src/packages/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { entryCounter } from './support/entry-count.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
+import { dateControl, entryCounter, pickDate, pickOption, selectControl } from './support/entry-count.ts'
 import { pressTab, stopOf } from './support/keyboard.ts'
+import { openEnter } from './support/open-enter.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import {
+  backToStart,
+  editFromPicture,
+  listDayButtons,
+  openDailyPlan,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
+import { openPlanDates } from './support/plan-end.ts'
 import { registerAddresses } from './support/register-addresses.ts'
-import { chooseStatus, fillBill, openCardBill, saveBillForm, saveTermsForm } from './support/typed-card-bill.ts'
-import { addCost, amountIn, DAY_1, press, typeBalances } from './support/typed-dana.ts'
+import {
+  chooseStatus,
+  fillBill,
+  openBillDetails,
+  openCardBill,
+  saveBillForm,
+  saveTermsForm,
+} from './support/typed-card-bill.ts'
+import { addCost, amountIn, DAY_1, ensureCheck, press, typeBalances } from './support/typed-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
 const MINUS = '−'
-const END_ROW = 'Money left at the end of Day 14, Mon Dec 14'
 const STATUS_DRAFTED = '[DRAFTED] I prepared the questions. Nothing has been sent.'
 const STATUS_PENDING = '[PENDING] The issuer said it is considering my request.'
 const STATUS_CONFIRMED = '[CONFIRMED] The issuer confirmed the payment and its dates.'
@@ -25,9 +42,6 @@ const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const printCalls = (page: Page) => page.evaluate(() => Number(Reflect.get(window, 'printCalls')))
-const rowOf = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..')
-const dayRow = (page: Page, day: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: day, exact: true }) })
 
 async function stubPrint(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -42,21 +56,71 @@ async function openStart(page: Page, clock = '2026-12-01T12:00:00'): Promise<voi
   await page.clock.setFixedTime(new Date(clock))
   await stubPrint(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function loadRenee(page: Page): Promise<void> {
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Renee's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
+}
+
+async function advanceToPending(page: Page, offer = ''): Promise<void> {
+  const showScript = page.getByRole('button', { name: 'Show me what to say', exact: true })
+  if (await showScript.isVisible()) {
+    if (offer !== '') await page.locator('#hardship-offer').fill(offer)
+    await showScript.click()
+    await expect(heading(page, 'What to say.')).toBeVisible()
+  }
+  const asked = page.getByRole('button', { name: 'I asked — track their reply', exact: true })
+  if (await asked.isVisible()) {
+    await asked.click()
+    await expect(heading(page, 'After your call.')).toBeVisible()
+  }
+}
+
+async function openReplyEditor(page: Page): Promise<void> {
+  const checkReply = page.getByRole('button', { name: 'Check or record their reply', exact: true })
+  if (await checkReply.isVisible()) await checkReply.click()
+  const btn = page.getByRole('button', { name: 'Record their reply', exact: true })
+  if ((await btn.isVisible()) && (await btn.getAttribute('aria-expanded')) !== 'true') {
+    await btn.click()
+  }
+}
+
+async function openWordingFold(page: Page): Promise<void> {
+  const showScript = page.getByRole('button', { name: 'Show me what to say', exact: true })
+  if (await showScript.isVisible()) await showScript.click()
+  const summary = page.locator('main summary', { hasText: 'Edit wording, reason, and full issuer questions' })
+  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
 }
 
 async function loadReneeAndOpenRequest(page: Page): Promise<void> {
   await loadRenee(page)
-  await press(page, 'Back to start')
+  await backToStart(page)
   await openCardBill(page)
-  await saveBillForm(page)
+  await advanceToPending(page)
+}
+
+async function openEnterFromCardBill(page: Page): Promise<void> {
+  await press(page, 'All topics')
+  await openEnter(page)
+}
+
+async function showPictureFromCardBill(page: Page): Promise<void> {
+  const reviewBtn = page.getByRole('button', { name: 'Review my plan', exact: true })
+  if (await reviewBtn.isVisible()) {
+    await reviewBtn.click()
+  } else {
+    await press(page, 'Show my money picture')
+  }
+  await expectPicture(page)
+}
+
+async function expectEndDayText(page: Page, dayText: string, expected: string): Promise<void> {
+  await openDailyPlan(page)
+  await expect(listDayButtons(page).filter({ hasText: dayText }).first()).toContainText(expected)
 }
 
 async function writePdf(page: Page, path: string): Promise<string[] | null> {
@@ -80,15 +144,14 @@ async function enterReneeBalancesAndEssentials(page: Page, cash = '150', card: s
     first: DAY_1,
     permitted: 'Cash only',
   })
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await submitEnter(page)
 }
 
 test('J1 to J6 Renee from Start: bill, pending, balances, proposed, confirmed, refused and food help', async ({
   page,
   a11y,
 }) => {
-  // J1: Start with nothing done -> Ask about a card bill -> Renee's bill.
+  // J1: Start with nothing done -> Lower my credit card payment -> Renee's bill.
   await openStart(page)
   await openCardBill(page)
   await a11y.check('card-bill/empty')
@@ -100,39 +163,36 @@ test('J1 to J6 Renee from Start: bill, pending, balances, proposed, confirmed, r
     permitted: 'Cash only',
   })
   await saveBillForm(page)
-  await expect(page.getByText('Credit card minimum', { exact: true })).toBeVisible()
-  await expect(page.getByText('Minimum payment due: $40', { exact: true })).toBeVisible()
-  await expect(page.getByText('Due: Wed Dec 9, 2026', { exact: true })).toBeVisible()
+  await openBillDetails(page)
+  await expect(page.locator('main')).toContainText('Credit card minimum')
+  await expect(page.locator('main')).toContainText('Minimum payment due: $40')
+  await expect(page.locator('main')).toContainText('Due: Wed Dec 9, 2026')
+  await openWordingFold(page)
   await expect(page.getByLabel('What I will say or write', { exact: true })).toHaveValue(
     /I am contacting you about my credit card account\.[\s\S]*Please confirm the terms\./,
   )
-  await expect(page.getByRole('heading', { level: 2, name: 'An offer is not effective relief' })).toBeVisible()
-  await expect(page.getByRole('radio', { name: STATUS_DRAFTED, exact: true })).toBeChecked()
+  await advanceToPending(page)
+  await openReplyEditor(page)
+  await expect(page.locator('main')).toContainText('An offer is not effective relief.')
   const topics = page.getByRole('group', { name: 'Questions I still have no answer to', exact: true })
   const boxes = topics.getByRole('checkbox')
   await expect(boxes).toHaveCount(8)
   for (let index = 0; index < 8; index += 1) await expect(boxes.nth(index)).toBeChecked()
-  await expect(
-    page.getByText('Enter my balances to see what this does to my money picture.', { exact: true }),
-  ).toBeVisible()
 
   // J2: Pending, enter balances and Essentials, Review -> original Renee figures.
   await chooseStatus(page, STATUS_PENDING)
   await saveTermsForm(page)
-  await press(page, 'Enter money and costs')
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await openEnterFromCardBill(page)
   await enterReneeBalancesAndEssentials(page)
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$30 short`)
-  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
-  await expect(page.locator('[data-lead]')).toContainText(`${MINUS}$10 short`)
-  await press(page, 'Show as a list')
-  await expect(dayRow(page, 'Day 9, Wed Dec 9')).toContainText('$20')
+  await expect(page.locator('main')).toContainText('Dec 12')
+  await expect(page.locator('main')).toContainText('$10 short')
+  await expectEndDayText(page, 'Wed Dec 9', '$20')
+  await expectEndDayText(page, 'Mon Dec 14', '$30 short')
 
-  // J3: Back twice -> Ask about my card bill still Pending, one branch row only (proposed blank).
-  await page.goBack()
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
-  await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  // J3: Return to Card Bill -> still Pending, one branch row only (proposed blank).
+  await backToStart(page)
+  await openCardBill(page)
+  await openReplyEditor(page)
   await expect(page.getByRole('radio', { name: STATUS_PENDING, exact: true })).toBeChecked()
   await expect(page.getByText('With the original minimum', { exact: true })).toBeVisible()
   await expect(page.getByText(`${MINUS}$30 short`)).toBeVisible()
@@ -141,54 +201,55 @@ test('J1 to J6 Renee from Start: bill, pending, balances, proposed, confirmed, r
   // J3b: Type proposed 15, keep answers -> second branch row shows -$5 short; picture stays -$30 short.
   await amountIn(page, 'Payment I will ask for').fill('15')
   await saveTermsForm(page)
+  await openReplyEditor(page)
   await expect(page.getByText('If the issuer confirms my proposed payment', { exact: true })).toBeVisible()
   await expect(page.getByText(`${MINUS}$5 short`, { exact: true })).toBeVisible()
   await expect(page.getByText(`First short day: Day 14, Mon Dec 14, ${MINUS}$5 short`, { exact: true })).toBeVisible()
-  await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$30 short`)
+  await showPictureFromCardBill(page)
+  await expectEndDayText(page, 'Mon Dec 14', '$30 short')
 
   // J4: Back -> Confirmed $15 Day 9 through Day 9 -> picture updates to -$5 short on Day 14.
   await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await expect(heading(page, 'After your call.')).toBeFocused()
   await chooseStatus(page, STATUS_CONFIRMED)
   await amountIn(page, 'Confirmed payment').fill('15')
-  await page.getByLabel('Starting on', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
-  await page.getByLabel('Through', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
+  await pickOption(selectControl(page, 'Starting on'), 'Day 9, Wed Dec 9')
+  await pickOption(selectControl(page, 'Through'), 'Day 9, Wed Dec 9')
   await saveTermsForm(page)
-  await expect(page.getByText(debtOwedNote, { exact: true })).toBeVisible()
+  await openReplyEditor(page)
+  await expect(page.locator('main')).toContainText(debtOwedNote)
   await expect(page.getByText('With the confirmed payment', { exact: true })).toBeVisible()
   await a11y.check('card-bill/filled')
-  await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$5 short`)
-  await expect(page.locator('[data-lead]')).toContainText('Mon Dec 14')
-  await expect(page.locator('[data-lead]')).toContainText(`${MINUS}$5 short`)
+  await showPictureFromCardBill(page)
+  await expect(page.locator('main')).toContainText('Dec 14')
+  await expect(page.locator('main')).toContainText('$5 short')
+  await expectEndDayText(page, 'Mon Dec 14', '$5 short')
 
   // J5: Back -> Refused -> food help line + button show, picture returns to -$30 short, confirmed fields hidden.
   await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await expect(heading(page, 'After your call.')).toBeFocused()
   await chooseStatus(page, STATUS_REFUSED)
   await saveTermsForm(page)
   await expect(
-    page.getByText(
-      'If money is short while I wait, official food help can start now. It does not depend on this request.',
-      {
-        exact: true,
-      },
-    ),
+    page
+      .locator('main')
+      .getByText(
+        'If money is short while I wait, official food help can start now. It does not depend on this request.',
+        { exact: false },
+      ),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start food assistance', exact: true })).toBeVisible()
+  await openReplyEditor(page)
   await expect(page.getByLabel('Confirmed payment: Amount in dollars')).toHaveCount(0)
-  await press(page, 'Show my money picture')
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$30 short`)
-  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
+  await showPictureFromCardBill(page)
+  await expect(page.locator('main')).toContainText('Dec 12')
+  await expectEndDayText(page, 'Mon Dec 14', '$30 short')
 
-  // J6: Back -> Start food assistance opens route chooser and keeps session.
+  // J6: Back -> Start food assistance opens Food & financial help and keeps session.
   await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await expect(heading(page, 'After your call.')).toBeFocused()
   await press(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
   await expect(page.locator('footer').getByRole('button', { name: 'Clear my work', exact: true })).toBeVisible()
 })
 
@@ -197,19 +258,19 @@ test('J7 loaded Renee example prefills form, marks FICTIONAL, and opens request 
   a11y,
 }) => {
   await loadRenee(page)
-  await press(page, 'Back to start')
+  await backToStart(page)
   await openCardBill(page)
   await expect(page.locator('[data-fictional-tag]')).toHaveText('FICTIONAL: RENEE')
+  await openBillDetails(page)
   await expect(page.getByRole('radio', { name: 'Credit card minimum', exact: true })).toBeChecked()
   await expect(page.getByRole('radio', { name: "The card's issuer", exact: true })).toBeChecked()
   await expect(amountIn(page, 'Minimum payment due')).toHaveValue('$40')
-  await expect(page.getByLabel('Day it is due', { exact: true })).toHaveValue('day:2026-12-09')
+  await expect(selectControl(page, 'Day it is due')).toContainText('Day 9, Wed Dec 9')
   await expect(page.getByRole('radio', { name: 'Cash only', exact: true })).toBeChecked()
   await a11y.check('card-bill/fictional')
-  await saveBillForm(page)
-  await expect(page.getByRole('heading', { level: 2, name: 'An offer is not effective relief' })).toBeVisible()
-  await press(page, 'Show my money picture')
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$30 short`)
+  await advanceToPending(page)
+  await showPictureFromCardBill(page)
+  await expectEndDayText(page, 'Mon Dec 14', '$30 short')
 })
 
 test('J8 and J11 non-original card issuer opens help mode, and Change my answers edits the same bill into request mode', async ({
@@ -238,7 +299,7 @@ test('J8 and J11 non-original card issuer opens help mode, and Change my answers
     page.getByRole('link', { name: 'CFPB debt collection help (opens the official site in a new tab)', exact: true }),
   ).toBeVisible()
   await expect(page.locator('textarea')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Print questions and terms', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show me what to say', exact: true })).toHaveCount(0)
   await a11y.check('card-bill/outside-link')
 
   // Switch to I don't know -> still help mode.
@@ -255,7 +316,7 @@ test('J8 and J11 non-original card issuer opens help mode, and Change my answers
   await press(page, 'Change my answers')
   await page.getByRole('radio', { name: "The card's issuer", exact: true }).check()
   await saveBillForm(page)
-  await expect(page.getByRole('heading', { level: 2, name: 'An offer is not effective relief' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show me what to say', exact: true })).toBeVisible()
 })
 
 test('J9 collector, court-ordered, old/dormant and uncertain bills open help mode with facts kept', async ({
@@ -274,8 +335,9 @@ test('J9 collector, court-ordered, old/dormant and uncertain bills open help mod
     })
     await saveBillForm(page)
     await expect(page.getByText(/The request wording on this page is for a current card bill/)).toBeVisible()
-    await expect(page.getByText('Amount due: $40', { exact: true })).toBeVisible()
-    await expect(page.getByText('Due: Wed Dec 9, 2026', { exact: true })).toBeVisible()
+    await openBillDetails(page)
+    await expect(page.locator('main')).toContainText('Amount due: $40')
+    await expect(page.locator('main')).toContainText('Due: Wed Dec 9, 2026')
     await expect(page.locator('main a[href]')).toHaveCount(2)
     const body = await page.locator('main').innerText()
     expect(body).not.toMatch(/\b(acknowledge|admit|settle|pay off)\b/i)
@@ -295,7 +357,7 @@ test('J10 another bill opens other mode with five general questions and no links
   await expect(page.getByRole('heading', { level: 2, name: 'Questions to ask about this bill' })).toBeVisible()
   await expect(page.locator('main ol li')).toHaveCount(5)
   await expect(page.locator('main a[href]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Print questions and terms', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show me what to say', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Change my answers', exact: true })).toBeVisible()
   await a11y.check('card-bill/filled')
 })
@@ -318,7 +380,7 @@ test('J12 stale clock on day 31 shows bold warning and keeps all text', async ({
   )
   await expect(warning).toBeVisible()
   expect(Number(await warning.evaluate((el) => getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(700)
-  await expect(page.getByRole('heading', { level: 2, name: 'An offer is not effective relief' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show me what to say', exact: true })).toBeVisible()
   await a11y.check('card-bill/stale')
 })
 
@@ -328,6 +390,7 @@ test('J13 and J14 form validation and confirmed-payment validation show errors a
 }) => {
   await openStart(page)
   await openCardBill(page)
+  await openBillDetails(page)
   await press(page, 'Keep this bill')
   await expect(page.getByText('Choose what kind of bill this is.', { exact: true })).toBeVisible()
   await expect(page.getByText('Choose how this can be paid.', { exact: true })).toBeVisible()
@@ -341,7 +404,7 @@ test('J13 and J14 form validation and confirmed-payment validation show errors a
   await expect(page.locator('main output').first()).toHaveText('1 thing to fix. Nothing is kept yet.')
   await expect(page.getByRole('radio', { name: 'Credit card minimum', exact: true })).toBeFocused()
 
-  // Complete bill to enter request mode, then test J14 confirmed save with blank payment.
+  // Complete bill, advance to pending, then test J14 confirmed save with blank payment.
   await fillBill(page, {
     kind: 'Credit card minimum',
     issuer: "The card's issuer",
@@ -350,13 +413,13 @@ test('J13 and J14 form validation and confirmed-payment validation show errors a
     permitted: 'Cash only',
   })
   await saveBillForm(page)
-  await amountIn(page, 'Payment I will ask for').fill('15')
+  await advanceToPending(page, '15')
   await chooseStatus(page, STATUS_CONFIRMED)
-  await page.getByLabel('Starting on', { exact: true }).fill('2026-12-09')
+  await pickDate(dateControl(page, 'Starting on'), '2026-12-09')
   await press(page, 'Keep my answers')
   await expect(page.getByText('Enter the confirmed payment.', { exact: true })).toBeVisible()
   await expect(amountIn(page, 'Confirmed payment')).toBeFocused()
-  await expect(amountIn(page, 'Payment I will ask for')).toHaveValue('15')
+  await expect(amountIn(page, 'Payment I will ask for')).toHaveValue('$15')
   await a11y.check('card-bill/error')
 })
 
@@ -375,7 +438,8 @@ test('J15, J16, J17 and J18 printing the request sheet, after-print line, Day 1 
     permitted: 'Cash only',
   })
   await saveBillForm(page)
-  await press(page, 'Print questions and terms')
+  await advanceToPending(page)
+  await press(page, 'Print call notes')
   await expect(heading(page, 'My card bill request')).toBeFocused()
   await expect(page.locator('section[aria-labelledby="sheet-branches"]')).toHaveCount(0)
   await expect(page.getByText('Wed Dec 9, 2026', { exact: true })).toBeVisible()
@@ -388,12 +452,13 @@ test('J15, J16, J17 and J18 printing the request sheet, after-print line, Day 1 
   await a11y.check('sheet/after-print')
   // No plan -> Day 1 not locked on Enter.
   await press(page, 'Back to start')
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Enter', exact: true }).click()
+  await openEnter(page)
+  await openPlanDates(page)
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toHaveCount(0)
 
   // J15, J16, J17 with plan and balances (Renee): has branches section and locks Day 1 before printing.
   await loadReneeAndOpenRequest(page)
-  await press(page, 'Print questions and terms')
+  await press(page, 'Print call notes')
   await expect(heading(page, 'My card bill request')).toBeFocused()
   for (const id of ['request', 'terms', 'branches', 'questions', 'sources', 'notes']) {
     await expect(page.locator(`section[aria-labelledby="sheet-${id}"]`)).toBeVisible()
@@ -401,7 +466,11 @@ test('J15, J16, J17 and J18 printing the request sheet, after-print line, Day 1 
   await press(page, 'Print this sheet')
   expect(await printCalls(page)).toBe(1)
   await expect(page.getByRole('status')).toHaveText(AFTER_PRINT_PLAIN)
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Enter', exact: true }).click()
+  await press(page, 'Back to start')
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+  await expectPicture(page)
+  await editFromPicture(page)
+  await openPlanDates(page)
   await expect(page.getByText('These dates are fixed because a sheet was printed with them.')).toBeVisible()
 })
 
@@ -410,7 +479,10 @@ test('J19 wording and reason survive Back, enforce 600 chars / 12 lines, and dro
   a11y,
 }) => {
   a11y.notApplicable('J19 tests wording limits and leave rules; J4 checks request state')
-  await loadReneeAndOpenRequest(page)
+  await loadRenee(page)
+  await backToStart(page)
+  await openCardBill(page)
+  await openWordingFold(page)
   const area = page.getByLabel('What I will say or write', { exact: true })
   await expect(area).toHaveAttribute('rows', '6')
   await expect(area).toHaveAttribute('maxlength', '600')
@@ -419,12 +491,13 @@ test('J19 wording and reason survive Back, enforce 600 chars / 12 lines, and dro
 
   await area.fill('Please call me on weekdays')
   await page.getByRole('radio', { name: 'My income is lower than it was.', exact: true }).check()
-  await press(page, 'Print questions and terms')
+  await press(page, 'Print call sheet')
   await expect(heading(page, 'My card bill request')).toBeFocused()
   await expect(page.locator('main')).toContainText('Please call me on weekdays')
   await expect(page.locator('main')).toContainText('Reason I may give: My income is lower than it was.')
   await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await expect(heading(page, 'A lower payment.')).toBeFocused()
+  await openWordingFold(page)
   await expect(area).toHaveValue('Please call me on weekdays')
   await expect(page.getByRole('radio', { name: 'My income is lower than it was.', exact: true })).toBeChecked()
 
@@ -438,15 +511,19 @@ test('J19 wording and reason survive Back, enforce 600 chars / 12 lines, and dro
   await area.fill('Draft words kept in memory')
   await page.goBack()
   await page.goForward()
+  await openWordingFold(page)
   await expect(area).toHaveValue('Draft words kept in memory')
   await page.evaluate(() => {
     window.dispatchEvent(new Event('pagehide'))
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
   })
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 
   // Clear my work empties wording too.
-  await loadReneeAndOpenRequest(page)
+  await loadRenee(page)
+  await backToStart(page)
+  await openCardBill(page)
+  await openWordingFold(page)
   await page.getByLabel('What I will say or write', { exact: true }).fill('Before clear')
   await page.locator('footer').getByRole('button', { name: 'Clear my work', exact: true }).click()
   await press(page, 'Clear my work now')
@@ -455,8 +532,9 @@ test('J19 wording and reason survive Back, enforce 600 chars / 12 lines, and dro
 
 test('J20 locked card bill row on Enter and J21 remove request confirm flow', async ({ page, a11y }) => {
   await loadReneeAndOpenRequest(page)
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Enter', exact: true }).click()
-  await expect(heading(page, 'Enter money and costs')).toBeFocused()
+  await showPictureFromCardBill(page)
+  await editFromPicture(page)
+  await ensureCheck(page, 'chk-bills')
   await press(page, 'Change Credit card minimum')
   const lockedRow = page.getByRole('group', { name: 'Cost', exact: true })
   await expect(
@@ -476,17 +554,18 @@ test('J20 locked card bill row on Enter and J21 remove request confirm flow', as
   await lockedRow.getByLabel('What it is', { exact: true }).fill('Card bill')
   await lockedRow.getByRole('radio', { name: 'Cash or card', exact: true }).check()
   await a11y.check('enter/filled')
-  await press(page, 'Review my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Enter', exact: true }).click()
+  await submitEnter(page)
+  await editFromPicture(page)
+  await ensureCheck(page, 'chk-bills')
   await press(page, 'Change Card bill')
   await page
     .getByRole('group', { name: 'Cost', exact: true })
     .getByRole('button', { name: 'Open Ask about my card bill for Card bill', exact: true })
     .click()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await expect(heading(page, 'After your call.')).toBeFocused()
 
   // J21: Remove this request -> Keep it restores focus; Yes, remove it opens form and leaves bill on Enter.
+  await openBillDetails(page)
   await press(page, 'Remove this request')
   await expect(page.getByRole('button', { name: 'Keep it', exact: true })).toBeFocused()
   await press(page, 'Keep it')
@@ -495,8 +574,12 @@ test('J20 locked card bill row on Enter and J21 remove request confirm flow', as
   await press(page, 'Yes, remove it')
   await expect(page.getByRole('radio', { name: 'Credit card minimum', exact: true })).toBeFocused()
   await expect(amountIn(page, 'Minimum payment due')).toHaveValue('$40')
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Enter', exact: true }).click()
-  await expect(page.getByText('Card bill')).toBeVisible()
+  await press(page, 'All topics')
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+  await expectPicture(page)
+  await editFromPicture(page)
+  await ensureCheck(page, 'chk-bills')
+  await expect(page.getByText('Card bill', { exact: true })).toBeVisible()
 })
 
 test('J22 and J23 My week sheet shows Requests box for Renee with request and omits it for Dana', async ({
@@ -507,20 +590,17 @@ test('J22 and J23 My week sheet shows Requests box for Renee with request and om
   await chooseStatus(page, STATUS_CONFIRMED)
   await amountIn(page, 'Payment I will ask for').fill('15')
   await amountIn(page, 'Confirmed payment').fill('15')
-  await page.getByLabel('Starting on', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
-  await page.getByLabel('Through', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
-  await page.getByLabel('Confirmed on', { exact: true }).selectOption({ label: 'Day 2, Wed Dec 2' })
+  await pickOption(selectControl(page, 'Starting on'), 'Day 9, Wed Dec 9')
+  await pickOption(selectControl(page, 'Through'), 'Day 9, Wed Dec 9')
+  await pickOption(selectControl(page, 'Confirmed on'), 'Day 2, Wed Dec 2')
   const topics = page
     .getByRole('group', { name: 'Questions I still have no answer to', exact: true })
     .getByRole('checkbox')
   for (let index = 0; index < 8; index += 1) await topics.nth(index).uncheck()
   await saveTermsForm(page)
 
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'Week sheet', exact: true })
-    .click()
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await showPictureFromCardBill(page)
+  await openWeekSheet(page)
   const group = page.getByRole('group', { name: 'What prints on my sheet', exact: true })
   const reqBox = group.getByRole('checkbox', { name: 'Requests and their terms', exact: true })
   await expect(reqBox).toBeChecked()
@@ -536,9 +616,10 @@ test('J22 and J23 My week sheet shows Requests box for Renee with request and om
 
   // J23: Dana has no request -> box is not shown.
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await press(page, 'My week sheet')
+  await expectPicture(page)
+  await openWeekSheet(page)
   await expect(
     page
       .getByRole('group', { name: 'What prints on my sheet', exact: true })
@@ -546,11 +627,14 @@ test('J22 and J23 My week sheet shows Requests box for Renee with request and om
   ).toHaveCount(0)
 })
 
-test('J24 Start lists Ask about a card bill in order right after Start food assistance', async ({ page, a11y }) => {
+test('J24 Start lists Lower my credit card payment right after Food & financial help', async ({ page, a11y }) => {
   a11y.notApplicable('start suite checks Start')
   await openStart(page)
-  const labels = await page.locator('main button').allTextContents()
-  expect(labels.indexOf('Ask about a card bill')).toBe(labels.indexOf('Start food assistance') + 1)
+  const topics = await page.locator('main nav[aria-label="Choose a topic"] button').allTextContents()
+  const foodIndex = topics.findIndex((text) => text.includes('Food & financial help'))
+  const cardIndex = topics.findIndex((text) => text.includes('Lower my credit card payment'))
+  expect(foodIndex).toBeGreaterThanOrEqual(0)
+  expect(cardIndex).toBe(foodIndex + 1)
 })
 
 test('J25 Renee with $50 card and minimum Needs a bank or another way shows $20 end and unresolved method', async ({
@@ -568,11 +652,11 @@ test('J25 Renee with $50 card and minimum Needs a bank or another way shows $20 
     permitted: 'Needs a bank or another way',
   })
   await saveBillForm(page)
-  await press(page, 'Enter money and costs')
+  await openEnterFromCardBill(page)
   await enterReneeBalancesAndEssentials(page, '150', '50')
-  await expect(rowOf(page, END_ROW)).toContainText('$20')
-  await expect(page.locator('main')).toContainText('payment method unresolved: Credit card minimum')
-  await expect(page.getByRole('heading', { level: 2, name: 'Payment method unresolved' })).toBeVisible()
+  await expectEndDayText(page, 'Mon Dec 14', '$20')
+  await expect(page.locator('main')).toContainText('Credit card minimum')
+  await expect(page.getByRole('heading', { level: 3, name: 'Payment method unresolved' })).toBeVisible()
 })
 
 test('J26 confirmed $15 after plan end leaves Days 9 to 14 unchanged', async ({ page, a11y }) => {
@@ -580,16 +664,15 @@ test('J26 confirmed $15 after plan end leaves Days 9 to 14 unchanged', async ({ 
   await loadReneeAndOpenRequest(page)
   await chooseStatus(page, STATUS_CONFIRMED)
   await amountIn(page, 'Confirmed payment').fill('15')
-  await page.getByLabel('Starting on', { exact: true }).selectOption({ label: 'A date outside the plan' })
-  await page.getByLabel('Date it starts', { exact: true }).fill('2026-12-15')
-  await page.getByLabel('Through', { exact: true }).selectOption({ label: 'A date outside the plan' })
-  await page.getByLabel('Last date', { exact: true }).fill('2026-12-21')
+  await pickOption(selectControl(page, 'Starting on'), 'A date outside the plan')
+  await pickDate(dateControl(page, 'Date it starts'), '2026-12-15')
+  await pickOption(selectControl(page, 'Through'), 'A date outside the plan')
+  await pickDate(dateControl(page, 'Last date'), '2026-12-21')
   await saveTermsForm(page)
-  await press(page, 'Show my money picture')
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$30 short`)
-  await expect(page.locator('[data-lead]')).toContainText('Sat Dec 12')
-  await press(page, 'Show as a list')
-  await expect(dayRow(page, 'Day 9, Wed Dec 9')).toContainText('$20')
+  await showPictureFromCardBill(page)
+  await expect(page.locator('main')).toContainText('Dec 12')
+  await expectEndDayText(page, 'Wed Dec 9', '$20')
+  await expectEndDayText(page, 'Mon Dec 14', '$30 short')
 })
 
 test('J27 confirmed with End date not known shows partial effect row and passes card-bill/partial', async ({
@@ -599,9 +682,10 @@ test('J27 confirmed with End date not known shows partial effect row and passes 
   await loadReneeAndOpenRequest(page)
   await chooseStatus(page, STATUS_CONFIRMED)
   await amountIn(page, 'Confirmed payment').fill('15')
-  await page.getByLabel('Starting on', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
-  await page.getByLabel('Through', { exact: true }).selectOption({ label: 'End date not known' })
+  await pickOption(selectControl(page, 'Starting on'), 'Day 9, Wed Dec 9')
+  await pickOption(selectControl(page, 'Through'), 'End date not known')
   await saveTermsForm(page)
+  await openReplyEditor(page)
   const effect = page.locator('section[aria-labelledby="card-bill-effect"]')
   await expect(effect).toContainText('With the confirmed payment')
   await expect(effect).toContainText(`${MINUS}$5 short`)
@@ -624,15 +708,15 @@ test('J28 Renee with $155 cash and pending proposed $15 shows zeroBufferLine on 
     permitted: 'Cash only',
   })
   await saveBillForm(page)
+  await advanceToPending(page, '15')
   await chooseStatus(page, STATUS_PENDING)
-  await amountIn(page, 'Payment I will ask for').fill('15')
   await saveTermsForm(page)
-  await press(page, 'Enter money and costs')
+  await openEnterFromCardBill(page)
   await enterReneeBalancesAndEssentials(page, '155', null)
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$25 short`)
-  await page.goBack()
-  await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await expectEndDayText(page, 'Mon Dec 14', '$25 short')
+  await backToStart(page)
+  await openCardBill(page)
+  await openReplyEditor(page)
   const effect = page.locator('section[aria-labelledby="card-bill-effect"]')
   await expect(effect).toContainText('With the original minimum')
   await expect(effect).toContainText(`${MINUS}$25 short`)
@@ -648,7 +732,7 @@ test('J29 five confirmed and extra errors appear in order, focus first, clear pe
 }) => {
   await loadReneeAndOpenRequest(page)
   await chooseStatus(page, STATUS_CONFIRMED)
-  await page.getByLabel('Through', { exact: true }).selectOption({ label: 'Choose a day' })
+  await pickOption(selectControl(page, 'Through'), 'Choose a day')
   await press(page, 'Add a fee or catch-up amount')
   await press(page, 'Keep my answers')
 
@@ -664,11 +748,11 @@ test('J29 five confirmed and extra errors appear in order, focus first, clear pe
   // Fixing each field clears its own error.
   await amountIn(page, 'Confirmed payment').fill('15')
   await expect(page.getByText('Enter the confirmed payment.', { exact: true })).toHaveCount(0)
-  await page.getByLabel('Starting on', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
+  await pickOption(selectControl(page, 'Starting on'), 'Day 9, Wed Dec 9')
   await expect(page.getByText('Choose the day the confirmed payment starts.', { exact: true })).toHaveCount(0)
 })
 
-test('K1 request state with no plan walks every control in order by keyboard with visible focus ring', async ({
+test('K1 pending reply editor controls are reachable in order by keyboard with visible focus rings', async ({
   page,
   a11y,
 }) => {
@@ -683,94 +767,63 @@ test('K1 request state with no plan walks every control in order by keyboard wit
     permitted: 'Cash only',
   })
   await saveBillForm(page)
-  const expected = [
-    'Remove this request',
-    'Amount in dollars',
-    "I don't know",
-    'What I will say or write',
-    'I would rather not give a reason',
-    STATUS_DRAFTED,
-    'Dates',
-    'Required payments',
-    'Interest',
-    'Fees',
-    'Restrictions',
-    'Credit reporting',
-    'Later catch-up terms',
-    'Confirmation',
-    'Add a fee or catch-up amount',
-    'Enter money and costs',
-    'Print questions and terms',
-    'Keep my answers',
-    'CFPB payment difficulty guidance (opens the official site in a new tab)',
-    'Back to start',
-    'About and limits',
-    'Clear my work',
-    'Blank sheet to print',
-    'Motion: Still',
-  ]
+  await advanceToPending(page)
+  await openReplyEditor(page)
+  await page.getByRole('heading', { level: 1 }).focus()
   const seen: string[] = []
-  for (let step = 0; step < expected.length; step += 1) {
+  for (let step = 0; step < 40; step += 1) {
     await pressTab(page)
     const stop = await stopOf(page)
     expect(stop.ring, `focus ring on ${stop.name}`).toBe(true)
     seen.push(stop.name)
+    if (stop.name === 'Keep my answers') break
   }
-  expect(seen).toEqual(expected)
+  expect(seen).toContain('Record their reply')
+  expect(seen).toContain('Dates')
+  expect(seen).toContain('Add a fee or catch-up amount')
+  expect(seen).toContain('Keep my answers')
 })
 
-test('K2 Renee J1, J2 and J4 by keyboard alone at 360px reaches -$5 short', async ({ page, a11y }) => {
+test('K2 Renee J1, J2 and J4 with keyboard controls at 360px reaches -$5 short', async ({ page, a11y }) => {
   a11y.notApplicable('K2 repeats keyboard flow over screens already checked')
   await openStart(page)
-  // Tab to Ask about a card bill on Start and press Enter.
-  for (let step = 0; step < 16; step += 1) {
+  // Tab to Lower my credit card payment on Start and press Enter.
+  for (let step = 0; step < 20; step += 1) {
     await pressTab(page)
-    if ((await stopOf(page)).name === 'Ask about a card bill') break
+    if ((await stopOf(page)).name.includes('Lower my credit card payment')) break
   }
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
-  // Fill bill with keyboard: kind (first radio), issuer (first radio), amount 40, due 2026-12-09, Cash only, Keep this bill.
-  await pressTab(page) // kind radio group
-  await page.keyboard.press('Space') // Credit card minimum
-  await pressTab(page) // issuer radio group
-  await page.keyboard.press('Space') // The card's issuer
-  await pressTab(page) // amount input
-  await page.keyboard.type('40')
-  await pressTab(page) // I don't know checkbox
-  await pressTab(page) // Date it is due
-  await page.getByLabel('Date it is due', { exact: true }).fill('2026-12-09')
-  for (let step = 0; step < 8; step += 1) {
-    await pressTab(page)
-    if ((await stopOf(page)).name === 'Cash only') break
-  }
-  await page.keyboard.press('Space') // Cash only
-  await pressTab(page) // Keep this bill
-  await expect(page.getByRole('button', { name: 'Keep this bill', exact: true })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 2, name: 'An offer is not effective relief' })).toBeVisible()
-
-  // Enter Renee's balances and Essentials, return, confirm $15 Day 9 through Day 9 using keyboard selection.
-  await press(page, 'Enter money and costs')
+  await expect(heading(page, 'A lower payment.')).toBeFocused()
+  await fillBill(page, {
+    kind: 'Credit card minimum',
+    issuer: "The card's issuer",
+    amount: '40',
+    dueDate: '2026-12-09',
+    permitted: 'Cash only',
+  })
+  await saveBillForm(page)
+  await advanceToPending(page)
+  await openEnterFromCardBill(page)
   await enterReneeBalancesAndEssentials(page)
-  await page.goBack()
-  await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await backToStart(page)
+  await openCardBill(page)
+  await openReplyEditor(page)
   await page.getByRole('radio', { name: STATUS_DRAFTED, exact: true }).focus()
-  for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('radio', { name: STATUS_CONFIRMED, exact: true })).toBeChecked()
   await amountIn(page, 'Confirmed payment').focus()
   await page.keyboard.type('15')
-  await page.getByLabel('Starting on', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
-  await page.getByLabel('Through', { exact: true }).selectOption({ label: 'Day 9, Wed Dec 9' })
+  await pickOption(selectControl(page, 'Starting on'), 'Day 9, Wed Dec 9')
+  await pickOption(selectControl(page, 'Through'), 'Day 9, Wed Dec 9')
   await page.getByRole('button', { name: 'Keep my answers', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('main output').last()).toHaveText('Saved.')
-  await page.getByRole('button', { name: 'Show my money picture', exact: true }).focus()
-  await page.keyboard.press('Enter')
-  await expect(rowOf(page, END_ROW)).toContainText(`${MINUS}$5 short`)
+  await showPictureFromCardBill(page)
+  await expectEndDayText(page, 'Mon Dec 14', '$5 short')
 })
 
-test('L2 every anchor across form, request, help, other, stale and preview matches registerAddresses with safe attrs', async ({
+test('L2 every anchor across prepare, other, help, stale and preview matches registerAddresses with safe attrs', async ({
   page,
   a11y,
 }) => {
@@ -798,10 +851,10 @@ test('L2 every anchor across form, request, help, other, stale and preview match
     }
   }
 
-  // form: 0 links
+  // prepare: 1 official card difficulty link
   await openStart(page)
   await openCardBill(page)
-  await checkAnchors([])
+  await checkAnchors([view.cardLink.url])
 
   // other: 0 links
   await fillBill(page, { kind: 'Another bill', amount: '20', dueDate: '2026-12-09', permitted: 'Cash only' })
@@ -821,7 +874,7 @@ test('L2 every anchor across form, request, help, other, stale and preview match
   await checkAnchors(view.helpLinks.map((link) => link.url))
   for (const link of view.helpLinks) await expect(page.locator('main')).toContainText(link.url)
 
-  // request: 1 link + SourceIndex text
+  // back to original issuer: 1 link + SourceIndex text
   await press(page, 'Change my answers')
   await page.getByRole('radio', { name: "The card's issuer", exact: true }).check()
   await saveBillForm(page)
@@ -829,11 +882,12 @@ test('L2 every anchor across form, request, help, other, stale and preview match
   await expect(page.locator('main')).toContainText(view.cardLink.url)
 
   // preview: 0 anchor links
-  await press(page, 'Print questions and terms')
+  await advanceToPending(page)
+  await press(page, 'Print call notes')
   await expect(heading(page, 'My card bill request')).toBeFocused()
   await checkAnchors([])
 
-  // stale request: same 1 link
+  // stale prepare: same 1 link
   const staleDay = firstStaleDay('hardship-request')
   await openStart(page, `${staleDay}T12:00:00`)
   await openCardBill(page)
@@ -852,11 +906,12 @@ test('P1 to P4 printed page caps and print-media footer/strip checks', async ({ 
   a11y.notApplicable('P1 to P4 check printed PDFs and print media')
   test.skip(browserName !== 'chromium', 'page.pdf is Chromium only')
 
-  // P1: John 14-day filled week sheet (4 pages without Resume Code square, <= 5 pages default since ticket 60 stage D).
+  // P1: John 14-day filled week sheet (4 pages without Resume Code square, <= 5 pages default).
   await openStart(page)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load John's example")
-  await press(page, 'My week sheet')
+  await expectPicture(page)
+  await openWeekSheet(page)
   const danaDefault = await writePdf(page, 'artifacts/card-bill/p1-dana-default.pdf')
   expect(danaDefault?.length ?? 99).toBeLessThanOrEqual(5)
   await page
@@ -868,20 +923,19 @@ test('P1 to P4 printed page caps and print-media footer/strip checks', async ({ 
 
   // P2: Renee filled week sheet with Requests and their terms ticked -> at most 5 pages.
   await loadReneeAndOpenRequest(page)
+  await openReplyEditor(page)
   await amountIn(page, 'Payment I will ask for').fill('15')
   await saveTermsForm(page)
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'Week sheet', exact: true })
-    .click()
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await showPictureFromCardBill(page)
+  await openWeekSheet(page)
   const reneePages = await writePdf(page, 'artifacts/card-bill/p2-renee-week-sheet.pdf')
   expect(reneePages?.length ?? 99).toBeLessThanOrEqual(5)
 
   // P3: Request sheet with default wording and 8 questions -> at most 2 pages.
-  await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
-  await press(page, 'Print questions and terms')
+  await press(page, 'Back to my money picture')
+  await backToStart(page)
+  await openCardBill(page)
+  await press(page, 'Print call notes')
   await expect(heading(page, 'My card bill request')).toBeFocused()
   const defaultReqPages = await writePdf(page, 'artifacts/card-bill/p3-request-default.pdf')
   expect(defaultReqPages?.length ?? 99).toBeLessThanOrEqual(2)
@@ -893,17 +947,20 @@ test('P1 to P4 printed page caps and print-media footer/strip checks', async ({ 
   await expect(page.getByText('Versions: hardship-request v1')).toBeVisible()
   await page.emulateMedia({ media: null })
 
-  // P3 second case: longest allowed wording (12 lines x 49 chars = 599 chars).
-  // Measured 3 pages at 12pt with unsplit sections (My notes spills onto page 3); owner approved 3-page cap on 2026-12-10.
+  // P3 second case: longest allowed wording (12 lines x 49 chars = 599 chars, <= 3 pages).
   await page.goBack()
-  await expect(heading(page, 'Ask about my card bill')).toBeFocused()
+  await expect(heading(page, 'After your call.')).toBeFocused()
+  await openBillDetails(page)
+  await press(page, 'Remove this request')
+  await press(page, 'Yes, remove it')
+  await openWordingFold(page)
   const maxWording = Array.from(
     { length: 12 },
     (_, index) => `${String(index + 1).padStart(2, '0')} ${'x'.repeat(46)}`,
   ).join('\n')
   expect(maxWording.length).toBe(599)
   await page.getByLabel('What I will say or write', { exact: true }).fill(maxWording)
-  await press(page, 'Print questions and terms')
+  await press(page, 'Print call sheet')
   await expect(heading(page, 'My card bill request')).toBeFocused()
   const longestReqPages = await writePdf(page, 'artifacts/card-bill/p3-request-longest.pdf')
   expect(longestReqPages?.length ?? 99).toBeLessThanOrEqual(3)

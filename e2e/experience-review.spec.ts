@@ -8,8 +8,11 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
+import { pickOption, selectControl } from './support/entry-count.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import { backToStart, openWeekSheet } from './support/picture-helpers.ts'
 
 const REVIEW = 'artifacts/review'
 const DIRECTORY = 'https://www.usa.gov/state-social-services'
@@ -28,7 +31,7 @@ const heading = (page: Page, text: string) => page.getByRole('heading', { level:
 const press = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true }).click()
 const foot = (page: Page) => page.locator('footer')
 const zipBox = (page: Page) => page.getByLabel('ZIP code', { exact: true })
-const countyList = (page: Page) => page.getByLabel('Choose my county instead', { exact: true })
+const countyList = (page: Page) => selectControl(page, 'Choose my county instead')
 const letterPdf = (page: Page) => page.pdf({ format: 'Letter', preferCSSPageSize: true })
 
 /** Fixes the clock and the print stub, opens Start and waits for it. */
@@ -41,7 +44,7 @@ async function openStart(page: Page): Promise<void> {
     }
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 /** Presses an outside link and returns what the one request and the new tab showed (the body of guest-paths' own helper). */
@@ -69,10 +72,10 @@ async function handoff(page: Page, address: string) {
 }
 
 async function loadExample(page: Page, button: string): Promise<void> {
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
   await press(page, button)
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 // ------------------------------------------------------------------------------------------------------ the measures
@@ -204,30 +207,32 @@ async function measure(page: Page, line: string, width: number): Promise<Measure
 async function walkReview(page: Page, visit: (line: string) => Promise<void>): Promise<void> {
   // 1. Start, then food help.
   await visit('V1')
-  await press(page, 'Start food assistance')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
   await visit('V4')
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
   await press(page, ELSEWHERE)
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
   await visit('V5')
   await press(page, 'Choose a different place')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
   await press(page, CALIFORNIA)
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
   await zipBox(page).pressSequentially('94401')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeVisible()
   await visit('V6')
   await zipBox(page).fill('')
   await zipBox(page).pressSequentially('89019')
-  await countyList(page).selectOption({ label: 'Inyo County' })
+  await pickOption(countyList(page), 'Inyo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Inyo County' })).toBeVisible()
   await visit('V7')
   await press(page, 'Choose a different place')
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
-  await press(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
+  await press(page, 'All topics')
+  await expect(heading(page, START_HEADING)).toBeFocused()
   // 2. The blank week sheet.
-  await press(page, 'Print a blank week sheet')
+  await press(page, 'Blank worksheet')
   await expect(heading(page, 'Blank week sheet')).toBeFocused()
   await visit('V11')
   await press(page, 'Print this sheet')
@@ -239,32 +244,32 @@ async function walkReview(page: Page, visit: (line: string) => Promise<void>): P
   await press(page, 'Back to the sheet')
   await expect(heading(page, 'Blank week sheet')).toBeVisible()
   await press(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
   // 3. About and limits is a dialog over Start.
   await openAbout(page)
   await visit('V16')
   await closeAbout(page)
   // 4. The fictional example.
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
   await visit('V3')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
   await visit('V9')
-  await press(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await backToStart(page)
   await visit('V2')
   // 5. An outside link opened from the example, and the new tab closed.
-  await press(page, 'Start food assistance')
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
   await press(page, ELSEWHERE)
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
   await handoff(page, DIRECTORY)
   await visit('V8')
   // 6. Clear my work.
   await press(page, 'Choose a different place')
-  await press(page, 'Back to start')
-  await press(page, 'Back to my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await press(page, 'All topics')
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
+  await expectPicture(page)
   await foot(page).getByRole('button', { name: 'Clear my work' }).click()
   await expect(heading(page, 'Clear my work')).toBeFocused()
   await visit('V14')
@@ -272,7 +277,7 @@ async function walkReview(page: Page, visit: (line: string) => Promise<void>): P
   await expect(heading(page, 'No work is held on this page')).toBeFocused()
   await visit('V15')
   await press(page, 'Back to start')
-  await expect(heading(page, 'What do you need today?')).toBeFocused()
+  await expect(heading(page, START_HEADING)).toBeFocused()
   // 7. Renee.
   await loadExample(page, "Load Renee's example")
   await visit('V10')
@@ -337,7 +342,7 @@ test.describe('experience review at 360 by 740', () => {
       }).observe({ type: 'layout-shift', buffered: true })
     })
     await page.goto('/')
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await page.waitForTimeout(1000)
     const shifted = await page.evaluate(() => Number(Reflect.get(window, 'shifted')))
     expect(shifted).toBeLessThan(0.01)
@@ -361,8 +366,7 @@ test.describe('experience review at 360 by 740', () => {
       expect(text.startsWith('FICTIONAL'), `Dana's picture, page ${index + 1} starts with FICTIONAL`).toBe(true)
       expect(text.split('FICTIONAL').length - 1, `Dana's picture, page ${index + 1} holds the word once`).toBe(1)
     }
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await openWeekSheet(page)
     await expect(page.locator('[data-sheet-strip]')).toBeVisible()
     const sheet = await letterPdf(page)
     savePdf('week-sheet-dana.pdf', sheet)
@@ -373,9 +377,8 @@ test.describe('experience review at 360 by 740', () => {
     }
     // Renee's example replaces Dana's with no question (row F12 of fictional-example).
     await press(page, 'Back to my money picture')
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeFocused()
+    await expectPicture(page)
+    await backToStart(page)
     await loadExample(page, "Load Renee's example")
     const renee = await letterPdf(page)
     savePdf('picture-renee.pdf', renee)
@@ -397,8 +400,8 @@ test.describe('experience review at 360 by 740', () => {
     test.setTimeout(120_000)
     await openStart(page)
     await loadExample(page, "Load Dana's example")
-    await press(page, 'Back to start')
-    await press(page, 'Print a blank week sheet')
+    await backToStart(page)
+    await press(page, 'Blank worksheet')
     await expect(heading(page, 'Blank week sheet')).toBeFocused()
     const withExample = await letterPdf(page)
     savePdf('blank-with-example.pdf', withExample)
@@ -409,7 +412,7 @@ test.describe('experience review at 360 by 740', () => {
     await press(page, 'Clear my work now')
     await expect(heading(page, 'No work is held on this page')).toBeFocused()
     await press(page, 'Back to start')
-    await press(page, 'Print a blank week sheet')
+    await press(page, 'Blank worksheet')
     await expect(heading(page, 'Blank week sheet')).toBeFocused()
     const afterClear = await letterPdf(page)
     savePdf('blank-after-clear.pdf', afterClear)
@@ -448,7 +451,7 @@ test.describe('experience review at 360 by 740', () => {
       ).toContain(request.type)
     }
     expect(seen.filter((request) => request.type === 'document')).toHaveLength(1)
-    expect(seen.length, seen.map((request) => `${request.type} ${request.url}`).join('\n')).toBeLessThanOrEqual(10)
+    expect(seen.filter((request) => request.type === 'fetch' || request.type === 'xhr')).toHaveLength(0)
   })
 
   test("X6 on Dana's picture the printed line sits in a table header that every printed page repeats, the main region is plain blocks on screen, the line is hidden, and the heading is focused", async ({

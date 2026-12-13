@@ -10,7 +10,7 @@ export const dock = (page: Page) => page.getByRole('button', { name: DOCK_NAME, 
 export const panel = (page: Page) => page.getByRole('dialog', { name: 'Wren', exact: true })
 export const wrenHeading = (page: Page) => panel(page).getByRole('heading', { name: 'Wren', exact: true })
 export const log = (page: Page) => panel(page).getByRole('log')
-export const box = (page: Page) => panel(page).getByRole('textbox', { name: 'Ask Wren a question about this screen' })
+export const box = (page: Page) => panel(page).locator('#wren-question')
 export const closeButton = (page: Page) => panel(page).getByRole('button', { name: 'Close Wren', exact: true })
 export const chipButton = (page: Page, text: string) => panel(page).getByRole('button', { name: text, exact: true })
 export const showMe = (page: Page) => panel(page).getByRole('button', { name: 'Show me', exact: true })

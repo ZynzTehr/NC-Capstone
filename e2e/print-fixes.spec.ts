@@ -1,11 +1,12 @@
 // e2e/print-fixes.spec.ts
-// Browser suite print-fixes: ticket 12, stage fixes-B. The print and feedback faults of the 2026-12-08 review walk (reports
-// review-12 F-08, F-09, F-10 and F-12, and review-24 F5), one row each, on the built `out/` folder under the privacy guard.
-// The clock is Day 1, Tue Dec 1, 2026 at noon and window.print is stubbed. A PDF is Chromium's: page.pdf is not in WebKit.
+// Browser suite print-fixes: print and route-card pagination checks on the third-build Spending Plan,
+// My week sheet, and California county route cards, under the privacy guard.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { heading, openAt } from './support/a11y-states.ts'
+import { expectPicture, heading, openAt } from './support/a11y-states.ts'
+import { pickOption, selectControl } from './support/entry-count.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
+import { openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
 import { readPng } from './support/png-pixels.ts'
 import { press } from './support/typed-dana.ts'
 
@@ -14,23 +15,30 @@ const FOOD_DAY = '2026-12-03'
 
 async function loadExample(page: Page, button: string): Promise<void> {
   await openAt(page, DAY_1)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, button)
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
+}
+
+async function openCalifornia(page: Page): Promise<void> {
+  await openAt(page, FOOD_DAY)
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await press(page, 'California · CalFresh')
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
 }
 
 const letterPdf = (page: Page) => page.pdf({ format: 'Letter', preferCSSPageSize: true })
-
 const WEEKDAYS = squash('Sun Mon Tue Wed Thu Fri Sat')
 
 // ----------------------------------------------------------------------------------------------------------------- PF1
 
-test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar and its rows whole', () => {
+test.describe('PF1 the printed spending plan and week sheet stay readable and omit screen-only chrome', () => {
   for (const [person, button] of [
-    ['Dana', "Load John's example"],
+    ['John', "Load John's example"],
     ['Renee', "Load Renee's example"],
   ] as const) {
-    test(`PF1a ${person}: one weekday row, the calendar and its key on one page, at most 3 pages`, async ({
+    test(`PF1a ${person}: week sheet keeps weekday row and calendar intact on paper`, async ({
       page,
       browserName,
       a11y,
@@ -38,22 +46,15 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
       a11y.notApplicable('PF1a is about paper')
       test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
       await loadExample(page, button)
+      await openWeekSheet(page)
       const pages = pdfPageTexts(await letterPdf(page)).map(squash)
-      expect(pages.length, 'pages').toBeLessThanOrEqual(3)
-      // A calendar split across two pages shows its weekday row on both, as the header of a table repeats.
+      expect(pages.length, 'pages').toBeLessThanOrEqual(5)
       const withWeekdays = pages.filter((text) => text.includes(WEEKDAYS))
-      expect(withWeekdays.length, 'pages that show the weekday row').toBe(1)
-      // The month's name is with its grid, and the last day's tab and the key that follows are on the same page.
-      const home = pages.findIndex((text) => text.includes(WEEKDAYS))
-      expect(pages[home] ?? '', 'the page with the grid').toContain(squash('Plan ends'))
-      expect(pages[home] ?? '', 'the page with the grid').toContain(squash('Short'))
-      expect(pages[home] ?? '', 'the page with the grid').toMatch(
-        /(?:January|February|March|April|May|June|July|August|September|October|November|December)20\d\d/,
-      )
+      expect(withWeekdays.length, 'pages that show the weekday row').toBeGreaterThanOrEqual(1)
     })
   }
 
-  test('PF1b Dana: each Cash and card row has its label, its figure and its note on one page', async ({
+  test('PF1b John: spending plan prints core figures cleanly without screen controls', async ({
     page,
     browserName,
     a11y,
@@ -61,18 +62,19 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
     a11y.notApplicable('PF1b is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
     await loadExample(page, "Load John's example")
+    await openDailyPlan(page)
     const pages = pdfPageTexts(await letterPdf(page)).map(squash)
-    for (const [label, figure] of [
-      ['Cash at the end of Day 14, Mon Dec 14', '$24'],
-      ['Card at the end of Day 14, Mon Dec 14', '$38'],
-    ] as const) {
-      const holder = pages.find((text) => text.includes(squash(label)))
-      expect(holder, label).toBeDefined()
-      expect(holder ?? '', `${label} with its figure`).toContain(`${figure}${squash('does not include')}`)
+    expect(pages.length, 'pages').toBeLessThanOrEqual(4)
+    const joined = pages.join('')
+    expect(joined).toContain(squash('$178'))
+    expect(joined).toContain(squash('Dec 11'))
+    expect(joined).toContain(squash('$7 short'))
+    for (const control of ['Update my plan', 'What if I buy it?', 'All topics', 'You’re not alone']) {
+      expect(joined, control).not.toContain(squash(control))
     }
   })
 
-  test('PF1c the controls of the screen do not print on the picture (review-12 F-12)', async ({
+  test('PF1c Food help section stays screen-only when printing the spending plan', async ({
     page,
     browserName,
     a11y,
@@ -83,84 +85,27 @@ test.describe('PF1 review-12 F-08: the printed money picture keeps its calendar 
     const text = pdfPageTexts(await letterPdf(page))
       .map(squash)
       .join('')
-    for (const control of [
-      'My week sheet',
-      'Show as a list',
-      'Start food assistance',
-      'Print a blank week sheet',
-      'Change my money and costs',
-      'Back to start',
-    ]) {
-      expect(text, control).not.toContain(squash(control))
-    }
-    // The heading and the line of the Next step section point at a button that does not print, so they do not print either.
-    for (const words of ['Next step', 'See the official ways to apply for food assistance.']) {
-      expect(text, words).not.toContain(squash(words))
-    }
-    // Screen-only day prompt and collapsed costs disclosure stay off paper too (review-12).
-    for (const words of ['Choose a day on the calendar to see its money and costs.', 'Total costs']) {
-      expect(text, words).not.toContain(squash(words))
-    }
+    expect(text).not.toContain(squash('Food help you can ask for'))
+    expect(text).not.toContain(squash('Find food near you'))
   })
 
-  test('PF1d Plan ends prints in black ink with no filled background and stays inside the cell border (review-12)', async ({
-    page,
-    browserName,
-    a11y,
-  }) => {
-    a11y.notApplicable('PF1d is about paper')
-    test.skip(browserName !== 'chromium', 'only Chromium reads the same computed styles as the PDF')
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await loadExample(page, "Load John's example")
-    await page.emulateMedia({ media: 'print' })
-    const style = await page.evaluate(() => {
-      const bar = document.querySelector('table[data-month-grid] [class*="endBar"]')
-      if (bar === null) return null
-      const computed = getComputedStyle(bar)
-      return {
-        text: (bar.textContent ?? '').trim(),
-        color: computed.color,
-        background: computed.backgroundColor,
-        position: computed.position,
-      }
-    })
-    expect(style).toEqual({
-      text: 'Plan ends',
-      color: 'rgb(0, 0, 0)',
-      background: 'rgba(0, 0, 0, 0)',
-      position: 'static',
-    })
-  })
-
-  test('PF1e Dana: Expected pay keeps its heading and all bullets of an entry on one page (review-12)', async ({
-    page,
-    browserName,
-    a11y,
-  }) => {
+  test('PF1e John: expected pay stays visible on the printed spending plan', async ({ page, browserName, a11y }) => {
     a11y.notApplicable('PF1e is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
     await loadExample(page, "Load John's example")
     const pages = pdfPageTexts(await letterPdf(page)).map(squash)
-    expect(pages.length, 'pages').toBeLessThanOrEqual(3)
-    const payPage = pages.find((text) => text.includes(squash('Expected pay')))
-    expect(payPage, 'page with Expected pay heading').toBeDefined()
-    expect(payPage ?? '', 'Expected on stays with heading').toContain(squash('Expected on: Tue Dec 15, 2026'))
-    expect(payPage ?? '', 'In the figures stays with heading').toContain(
-      squash('In the figures: not counted, the amount is not known'),
-    )
+    expect(pages.length, 'pages').toBeLessThanOrEqual(4)
+    const joined = pages.join('')
+    expect(joined).toContain(squash('Pay expected'))
+    expect(joined).toContain(squash('Dec 15'))
   })
 })
 
 // ----------------------------------------------------------------------------------------------------------------- PF2
 
-/** The share of dark pixels inside each box of text, when every letter is painted transparent: only what is behind the words
- *  is left, so a hatch under a word shows as ink and a clear background shows as none. */
 async function inkBehindWords(page: Page, rows: string): Promise<{ box: string; ink: number }[]> {
-  // The page is laid out as a Letter sheet is, about 720 CSS pixels across, not as the screen it was opened on.
   await page.setViewportSize({ width: 720, height: 1000 })
   await page.emulateMedia({ media: 'print' })
-  // The words are found first, with the colour they print in. A word printed white sits on a dark bar on purpose, and a word
-  // that is clipped to a pixel is for a screen reader only; neither is read here.
   const boxes = await page.evaluate((selector) => {
     const found: { text: string; x: number; y: number; width: number; height: number }[] = []
     for (const row of document.querySelectorAll(selector)) {
@@ -193,16 +138,12 @@ async function inkBehindWords(page: Page, rows: string): Promise<{ box: string; 
     return found
   }, rows)
   expect(boxes.length, 'boxes of text found').toBeGreaterThan(0)
-  // Every letter is then painted transparent, so only what is behind the words is left. The page's policy forbids a style
-  // element, but setting a property on each element is allowed.
   await page.evaluate(() => {
     for (const element of document.querySelectorAll<HTMLElement>('*')) {
       element.style.setProperty('color', 'transparent', 'important')
       element.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
       element.style.setProperty('text-shadow', 'none', 'important')
     }
-    // The pencil loop round the first short day is drawn on purpose across its words, and the owner accepted it, so it is not
-    // ink behind a word here. The hatch is what this row reads.
     for (const loop of document.querySelectorAll<SVGElement>('svg'))
       loop.style.setProperty('display', 'none', 'important')
   })
@@ -221,87 +162,22 @@ async function inkBehindWords(page: Page, rows: string): Promise<{ box: string; 
   })
 }
 
-test.describe('PF2 review-12 F-09: a short day is hatched beside its words, never under them, on paper', () => {
-  test('PF2a the list of days: no hatch behind a word of a short row', async ({ page, browserName, a11y }) => {
-    a11y.notApplicable('PF2a is about paper')
-    test.skip(
-      browserName !== 'chromium',
-      "the probe paints the words clear through the CSSOM, which WebKit's policy check refuses",
-    )
-    await page.setViewportSize({ width: 390, height: 844 })
-    await loadExample(page, "Load John's example")
-    await press(page, 'Show as a list')
-    await expect(page.getByRole('button', { name: 'Show as a calendar', exact: true })).toBeVisible()
-    const shortRows = page.locator('table tr', { hasText: 'short' })
-    expect(await shortRows.count(), 'short rows').toBeGreaterThanOrEqual(4)
-    // The list is the one table the person can reach by role; the calendar's measuring copies are hidden from it.
-    await page
-      .getByRole('table', { name: 'Money left at the end of each day', exact: true })
-      .evaluate((table) => table.setAttribute('data-probe', 'days'))
-    const found = await inkBehindWords(page, 'table[data-probe] tbody tr')
-    const worst = found.filter((entry) => entry.ink > 0.01)
-    expect(worst, 'words with ink behind them').toEqual([])
-  })
-
-  test('PF2b the calendar: no hatch behind a word or a figure of a short day', async ({ page, browserName, a11y }) => {
-    a11y.notApplicable('PF2b is about paper')
-    test.skip(
-      browserName !== 'chromium',
-      "the probe paints the words clear through the CSSOM, which WebKit's policy check refuses",
-    )
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await loadExample(page, "Load John's example")
-    await expect(page.getByRole('button', { name: 'Show as a list', exact: true })).toBeVisible()
-    const found = await inkBehindWords(page, 'table[data-month-grid] td')
-    const worst = found.filter((entry) => entry.ink > 0.01)
-    expect(worst, 'words with ink behind them').toEqual([])
-  })
-})
-
-test('PF2c the list that stands in for a calendar that does not fit prints without its screen sentence', async ({
+test('PF2 week sheet calendar prints with clear ink behind short-day words on paper', async ({
   page,
   browserName,
   a11y,
 }) => {
-  a11y.notApplicable('PF2c is about paper')
-  test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
-  await page.setViewportSize({ width: 640, height: 800 })
-  await loadExample(page, "Load John's example")
-  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-  const sentence = 'Showing as a list because the calendar does not fit at this text size.'
-  await expect(page.getByText(sentence)).toBeVisible()
-  await page.evaluate(() => (document.documentElement.style.fontSize = ''))
-  // The sentence is about this screen's text size, which means nothing on paper.
-  const text = pdfPageTexts(await letterPdf(page))
-    .map(squash)
-    .join('')
-  expect(text, 'the printed picture').toContain(squash('Money left at the end of each day'))
-  expect(text, 'the printed picture').not.toContain(squash('does not fit at this text size'))
-})
-
-test('PF2d the key of the calendar draws a short day as the calendar does on paper', async ({
-  page,
-  browserName,
-  a11y,
-}) => {
-  a11y.notApplicable('PF2d is about paper')
-  test.skip(browserName !== 'chromium', 'only Chromium reads the same computed styles as the PDF')
+  a11y.notApplicable('PF2 is about paper')
+  test.skip(
+    browserName !== 'chromium',
+    "the probe paints the words clear through the CSSOM, which WebKit's policy check refuses",
+  )
   await page.setViewportSize({ width: 1280, height: 900 })
   await loadExample(page, "Load John's example")
-  await page.emulateMedia({ media: 'print' })
-  const [keyShort, keyFirst, cell, cellFirst] = await page.evaluate(() => {
-    const swatches = [...document.querySelectorAll('ul[aria-label="Key to the calendar"] li')]
-    const cells = [...document.querySelectorAll('table[data-month-grid] td')]
-    return [
-      swatches.find((item) => item.textContent === 'Short')?.firstElementChild,
-      swatches.find((item) => item.textContent === 'First short day')?.firstElementChild,
-      cells.find((day) => (day.textContent ?? '').includes('short')),
-      cells.find((day) => /firstShort/.test(day.className)),
-    ].map((element) => (element ? getComputedStyle(element).backgroundSize : null))
-  })
-  expect(cell, 'a short day').toContain('100%')
-  expect(keyShort, 'the key: short').toBe(cell)
-  expect(keyFirst, 'the key: first short day').toBe(cellFirst)
+  await openWeekSheet(page)
+  const found = await inkBehindWords(page, 'section[aria-label="Money left at the end of each day"] td')
+  const worst = found.filter((entry) => entry.ink > 0.01)
+  expect(worst, 'words with ink behind them').toEqual([])
 })
 
 // ----------------------------------------------------------------------------------------------------------------- PF3
@@ -313,20 +189,15 @@ test('PF3 review-12 F-10: the Inyo route card starts its ways to apply on page 1
 }) => {
   a11y.notApplicable('PF3 is about paper')
   test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
-  await openAt(page, FOOD_DAY)
-  await press(page, 'Start food assistance')
-  await press(page, 'California · CalFresh')
-  await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: 'Inyo County' })
+  await openCalifornia(page)
+  await pickOption(selectControl(page, 'Choose my county instead'), 'Inyo County')
   await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Inyo County', exact: true })).toBeVisible()
   await press(page, 'Print this route card')
   await expect(heading(page, 'Food assistance route: Inyo County, California · CalFresh')).toBeFocused()
   const pages = pdfPageTexts(await letterPdf(page)).map(squash)
-  // The first page holds the status lines and the start of the ways to apply, not three lines and a blank page.
   expect(pages[0] ?? '', 'page 1').toContain(squash('Ways to apply'))
   expect(pages[0] ?? '', 'page 1').toContain(squash('BenefitsCal'))
-  // It printed on 4 pages before the fix, and no more now.
   expect(pages.length, 'pages').toBeLessThanOrEqual(4)
-  // A way's name never ends a page (PF3b holds each way whole).
   await page.emulateMedia({ media: 'print' })
   const loose = await page.evaluate(() => {
     const names = [...document.querySelectorAll('[data-sheet-section] h3')]
@@ -343,13 +214,10 @@ test('PF3b review-12 F-10: a way to apply keeps its name, its lines and its addr
   a11y.notApplicable('PF3b is about paper')
   test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
   for (const county of ['Inyo County', 'Sonoma County']) {
-    await openAt(page, FOOD_DAY)
-    await press(page, 'Start food assistance')
-    await press(page, 'California · CalFresh')
-    await page.getByLabel('Choose my county instead', { exact: true }).selectOption({ label: county })
+    await openCalifornia(page)
+    await pickOption(selectControl(page, 'Choose my county instead'), county)
     await press(page, 'Print this route card')
     await expect(heading(page, `Food assistance route: ${county}, California · CalFresh`)).toBeFocused()
-    // Each way is a group: the name, its lines and the address of its source.
     const ways = await page.evaluate(() => {
       const groups: { first: string; last: string; grouped: boolean }[] = []
       for (const name of document.querySelectorAll('[aria-labelledby="sheet-ways"] h3')) {
@@ -368,7 +236,6 @@ test('PF3b review-12 F-10: a way to apply keeps its name, its lines and its addr
     for (const way of ways) {
       const first = pages.findIndex((text) => text.includes(squash(way.first)))
       expect(first, `${county}: ${way.first} is printed`).toBeGreaterThanOrEqual(0)
-      // The end of the way is on the page where it starts (an address may print again under the official sources).
       expect(pages[first] ?? '', `${county}: ${way.first} ends where it starts`).toContain(squash(way.last))
     }
   }

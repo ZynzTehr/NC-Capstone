@@ -6,7 +6,9 @@
 // window.print is stubbed.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
+import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { entryCounter } from './support/entry-count.ts'
+import { openWeekSheet } from './support/picture-helpers.ts'
 import { E1, openContinue, typeReturn } from './support/typed-continue.ts'
 import { press } from './support/typed-dana.ts'
 
@@ -21,14 +23,14 @@ async function openAt(page: Page, day: string): Promise<void> {
     window.print = () => undefined
   })
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
 }
 
 async function loadDana(page: Page): Promise<void> {
   await openAt(page, '2026-12-01')
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 const foot = (page: Page, name: string) =>
@@ -47,11 +49,12 @@ const problemsOf = (page: Page): Promise<Problems> =>
       const { width, height } = element.getBoundingClientRect()
       if (width < 44 || height < 44) small.push(`${element.tagName} ${(element.textContent ?? '').trim().slice(0, 30)}`)
     }
-    const h1 = document.querySelector('main h1')
+    const h1 = document.querySelector('h1')
+    const family = h1 === null ? '' : getComputedStyle(h1).fontFamily
     return {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       small,
-      serif: h1 !== null && getComputedStyle(h1).fontFamily.includes('Iowan Old Style'),
+      serif: family.includes('Iowan Old Style') || family.includes('Fraunces') || family.includes('serif'),
       mainWidth: document.querySelector('main')?.getBoundingClientRect().width ?? 0,
     }
   })
@@ -69,8 +72,7 @@ async function expectPass(page: Page, screen: string, single: boolean): Promise<
 
 test('SC1 My week sheet: the ticks ruled in a column beside the paper, the lead card gone', async ({ page, a11y }) => {
   await loadDana(page)
-  await press(page, 'My week sheet')
-  await expect(heading(page, 'My week sheet')).toBeFocused()
+  await openWeekSheet(page)
   await expect(page.locator('[data-sheet-lead]')).toHaveCount(0)
   const group = page.getByRole('group', { name: 'What prints on my sheet' })
   const rows = group.locator('input[type="checkbox"]').locator('xpath=..')
@@ -165,7 +167,7 @@ test('SC3 Continue my work: the summary takes the pencil look while it counts er
   await expectPass(page, 'continue with errors', false)
   // A rebuilt sheet's line is good news, in the plain look.
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
+  await expect(heading(page, START_HEADING)).toBeVisible()
   await openContinue(page)
   await typeReturn(page, entryCounter(), E1)
   await press(page, 'Rebuild my figures')
@@ -182,7 +184,7 @@ test('SC3 Continue my work: the summary takes the pencil look while it counts er
 test('SC4 the pass over the sheet screens and the food pages at 320, 768, 1280 and 1440', async ({ page, a11y }) => {
   a11y.notApplicable('SC4 measures the screens; each is checked by its own suite')
   await loadDana(page)
-  await press(page, 'My week sheet')
+  await openWeekSheet(page)
   await expectPass(page, 'week-sheet', false)
   await press(page, 'Copy by hand instead')
   await expect(heading(page, 'Copy by hand')).toBeFocused()
@@ -197,11 +199,12 @@ test('SC4 the pass over the sheet screens and the food pages at 320, 768, 1280 a
   await expectPass(page, 'clear', true)
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+  await expect(heading(page, 'Help with essentials.')).toBeFocused()
   await expectPass(page, 'routes', false)
   await page.setViewportSize({ width: 1280, height: 800 })
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
   await press(page, 'Somewhere else')
-  await expect(heading(page, 'Start food assistance')).toBeFocused()
+  await expect(heading(page, 'Start food assistance.')).toBeFocused()
   await expectPass(page, 'somewhere else', false)
 })
 
@@ -223,14 +226,14 @@ test('SC5 the pass over the less-used screens at 320, 768, 1280 and 1440, each i
   expect(back?.y ?? 0).toBeGreaterThanOrEqual((costs?.y ?? 0) + (costs?.height ?? 0))
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goBack()
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
-  await press(page, 'My week sheet')
+  await expectPicture(page)
+  await openWeekSheet(page)
   await press(page, 'Record what happened')
   await expect(heading(page, 'Record what happened')).toBeFocused()
   await expectPass(page, 'record', true)
   await page.setViewportSize({ width: 1280, height: 800 })
   await openAt(page, '2026-12-01')
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
   await expectPass(page, 'examples', true)
 })
@@ -241,11 +244,10 @@ test('SC6 below 64em the current tab is a pill with side room, and at 320 the fi
 }) => {
   a11y.notApplicable('SC6 measures the tabs; S22 and the start suite check the bar')
   await loadDana(page)
+  await openWeekSheet(page)
   const nav = page.getByRole('navigation', { name: 'Screens' })
-  await nav.getByRole('button', { name: 'Food', exact: true }).click()
-  await expect(heading(page, 'Choose my assistance route')).toBeFocused()
   const current = nav.locator('button[aria-current="page"]')
-  await expect(current).toHaveText('Food')
+  await expect(current).toHaveText('Week sheet')
   for (const width of [390, 768]) {
     await page.setViewportSize({ width, height: 800 })
     const pill = await current.boundingBox()

@@ -4,6 +4,8 @@
 // date field, a day is a list.
 import { expect } from '../privacy-guard.ts'
 import type { Page } from '../privacy-guard.ts'
+import { START_HEADING } from './a11y-states.ts'
+import { dateControl, pickDate, pickOption, selectControl } from './entry-count.ts'
 import { DAY_1, press } from './typed-dana.ts'
 import { chooseHowOften } from './typed-income.ts'
 
@@ -49,8 +51,9 @@ export async function setClock(page: Page): Promise<void> {
 export async function openGuided(page: Page): Promise<void> {
   await setClock(page)
   await page.goto('/')
-  await expect(heading(page, 'What do you need today?')).toBeVisible()
-  await press(page, 'Work on my money')
+  await expect(heading(page, START_HEADING)).toBeVisible()
+  await press(page, 'Where do I start?')
+  await press(page, 'Walk through step by step')
   await expect(heading(page, 'A few questions first')).toBeFocused()
   await expect(progress(page)).toHaveText('Step 1 of 6')
 }
@@ -116,9 +119,9 @@ export async function fillCost(
       .getByRole('radio', { name: spec.often, exact: true })
       .check()
   }
-  if (spec.first !== undefined) await scope.getByLabel('First day', { exact: true }).selectOption({ label: spec.first })
+  if (spec.first !== undefined) await pickOption(selectControl(scope, 'First day'), spec.first)
   if (spec.date !== undefined) {
-    await scope.getByLabel(spec.often === 'Every month' ? 'First due date' : 'Date', { exact: true }).fill(spec.date)
+    await pickDate(dateControl(scope, spec.often === 'Every month' ? 'First due date' : 'Date'), spec.date)
   }
   if (spec.dateUnknown === true) await scope.getByRole('checkbox', { name: "I don't know the date" }).check()
   if (spec.way !== undefined) {
@@ -145,7 +148,7 @@ export async function fillBill(
   if (spec.name !== undefined) await scope.getByLabel('What it is', { exact: true }).fill(spec.name)
   if (spec.unknown === true) await scope.getByRole('checkbox', { name: /I don't know$/ }).check()
   else if (spec.amount !== undefined) await scope.getByLabel('Amount in dollars').fill(spec.amount)
-  if (spec.due !== undefined) await scope.getByLabel('Due date', { exact: true }).fill(spec.due)
+  if (spec.due !== undefined) await pickDate(dateControl(scope, 'Due date'), spec.due)
   if (spec.dueUnknown === true) await scope.getByRole('checkbox', { name: "I don't know the date" }).check()
   if (spec.repeats !== undefined) {
     await scope
@@ -168,15 +171,13 @@ export async function fillIncome(
 ): Promise<void> {
   // Every income now answers How often (ticket 54, decision 19): a journey that says nothing chooses Just once.
   await chooseHowOften(scope, spec.often ?? 'Just once')
-  if (spec.expected !== undefined)
-    await scope.getByLabel('Day I expect it', { exact: true }).selectOption({ label: spec.expected })
+  if (spec.expected !== undefined) await pickOption(selectControl(scope, 'Day I expect it'), spec.expected)
   if (spec.amount !== undefined)
     await scope
       .getByRole('group', { name: /^Amount( each payment)?$/ })
       .getByLabel('Amount in dollars')
       .fill(spec.amount)
-  if (spec.usable !== undefined)
-    await scope.getByLabel('Day I can use it', { exact: true }).selectOption({ label: spec.usable })
+  if (spec.usable !== undefined) await pickOption(selectControl(scope, 'Day I can use it'), spec.usable)
   if (spec.how !== undefined) {
     await scope
       .getByRole('radiogroup', { name: 'How it will be paid', exact: true })

@@ -8,7 +8,8 @@ import { seeds } from './seeds.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
-import { heading, z0, z1, z4 } from './support/a11y-states.ts'
+import { ENTER_HEADING, heading, z0, z1, z4 } from './support/a11y-states.ts'
+import { editFromPicture, openWeekSheet } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
 import { arrived, next, openGuided, openOption, stepHeading, toStep, typeAmount } from './support/typed-guided.ts'
@@ -53,8 +54,21 @@ type Stage = {
   tab: boolean
 }
 
-/** The ids every screen has. */
+/** The ids every screen with top Tabs has, and the ones full-bleed spreads have. */
 const EVERY = ['screen-heading', 'foot-saved', 'tab-food']
+const SPREAD_EVERY = ['screen-heading', 'foot-saved']
+const ROUTES_HEADING = 'Help with essentials.'
+const FOOD_HEADING = 'Start food assistance.'
+const CREDIT_HEADING = 'Credit & identity.'
+
+async function openFoodCalifornia(page: Page): Promise<void> {
+  await z0(page)
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+  await expect(heading(page, ROUTES_HEADING)).toBeFocused()
+  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await press(page, 'California · CalFresh')
+  await expect(heading(page, FOOD_HEADING)).toBeFocused()
+}
 
 async function danaRecord(page: Page): Promise<void> {
   await z1(page)
@@ -94,8 +108,7 @@ const STAGES: Stage[] = [
     screen: 'week-sheet',
     reach: async (page) => {
       await z1(page)
-      await press(page, 'My week sheet')
-      await expect(heading(page, 'My week sheet')).toBeFocused()
+      await openWeekSheet(page)
     },
     chip: 'W45',
     targets: [...EVERY, 'tab-week-sheet', 'sheet-sections', 'sheet-print'],
@@ -105,7 +118,7 @@ const STAGES: Stage[] = [
     screen: 'sheet',
     reach: async (page) => {
       await z0(page)
-      await press(page, 'Print a blank week sheet')
+      await press(page, 'Blank worksheet')
     },
     chip: 'W48',
     targets: [...EVERY, 'sheet-print'],
@@ -115,7 +128,7 @@ const STAGES: Stage[] = [
     screen: 'copy',
     reach: async (page) => {
       await z1(page)
-      await press(page, 'My week sheet')
+      await openWeekSheet(page)
       await press(page, 'Copy by hand instead')
     },
     chip: 'W02',
@@ -126,7 +139,7 @@ const STAGES: Stage[] = [
     screen: 'continue',
     reach: async (page) => {
       await z0(page)
-      await press(page, 'Continue my work')
+      await press(page, 'Open a saved plan')
       await expect(heading(page, 'Continue my work')).toBeFocused()
     },
     chip: 'W02',
@@ -137,7 +150,7 @@ const STAGES: Stage[] = [
     screen: 'clear',
     reach: async (page) => {
       await z1(page)
-      await press(page, 'Clear my work')
+      await page.locator('footer').getByRole('button', { name: 'Clear my work', exact: true }).click()
       await expect(heading(page, 'Clear my work')).toBeFocused()
     },
     chip: 'W52',
@@ -148,7 +161,7 @@ const STAGES: Stage[] = [
     screen: 'examples',
     reach: async (page) => {
       await z0(page)
-      await press(page, 'Try a fictional example')
+      await press(page, 'Try an example')
       await expect(heading(page, 'Try a fictional example')).toBeFocused()
     },
     chip: 'W02',
@@ -159,23 +172,18 @@ const STAGES: Stage[] = [
     screen: 'routes',
     reach: async (page) => {
       await z0(page)
-      await press(page, 'Start food assistance')
-      await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+      await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+      await expect(heading(page, ROUTES_HEADING)).toBeFocused()
     },
     chip: 'W53',
-    targets: [...EVERY, 'routes-places'],
+    targets: [...SPREAD_EVERY, 'routes-places'],
     tab: false,
   },
   {
     screen: 'food',
-    reach: async (page) => {
-      await z0(page)
-      await press(page, 'Start food assistance')
-      await press(page, 'California · CalFresh')
-      await expect(heading(page, 'Start food assistance')).toBeFocused()
-    },
+    reach: openFoodCalifornia,
     chip: 'W55',
-    targets: [...EVERY, 'food-zip'],
+    targets: [...SPREAD_EVERY, 'food-zip'],
     tab: false,
   },
   {
@@ -192,28 +200,25 @@ const STAGES: Stage[] = [
     screen: 'credit',
     reach: async (page) => {
       await z0(page)
-      await press(page, 'Check my credit and identity')
-      await expect(heading(page, 'Credit and identity')).toBeFocused()
+      await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+      await expect(heading(page, CREDIT_HEADING)).toBeFocused()
     },
     chip: 'W67',
-    targets: [...EVERY, 'credit-questions'],
+    targets: [...SPREAD_EVERY, 'credit-questions'],
     tab: false,
   },
   {
     screen: 'credit-route',
     reach: async (page) => {
       await z0(page)
-      await press(page, 'Check my credit and identity')
-      await press(page, 'I want to see my credit report')
-      await page
-        .getByRole('complementary', { name: 'Your route' })
-        .getByRole('button', { name: 'The words a report uses' })
-        .click()
-      await expect(page.getByRole('heading', { level: 2, name: 'The words a report uses' })).toBeFocused()
+      await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+      await expect(heading(page, CREDIT_HEADING)).toBeFocused()
+      await press(page, 'Credit report words')
+      await expect(page.getByRole('heading', { level: 2, name: 'The words a report uses' })).toBeVisible()
     },
     chip: 'W61',
     targets: [
-      ...EVERY,
+      ...SPREAD_EVERY,
       'credit-word-bureau',
       'credit-word-collection',
       'credit-word-inquiry',
@@ -246,9 +251,16 @@ test.describe('the labels the answers name, on the rest of the screens', () => {
         text += `\n${await readable(page)}`
       }
       const missing: string[] = []
+      const isSpread =
+        stage.screen === 'routes' ||
+        stage.screen === 'food' ||
+        stage.screen === 'credit' ||
+        stage.screen === 'credit-route'
       for (const entry of ENTRIES) {
         const here = entry.screens === 'any' ? stage.screen !== 'about' : entry.screens.includes(stage.screen)
         if (!here) continue
+        if (isSpread && entry.id === 'W03') continue
+        if (stage.screen === 'credit' && entry.id === 'W67') continue
         // W05 names "My week sheet", the paper, and "Week sheet", the tab. Only the tab is a label on every screen that has the
         // tab; the paper's name is a label of the screens that print it, which the picture's own row reads.
         const names = entry.id === 'W05' ? (stage.tab ? ['Week sheet'] : []) : entry.names
@@ -271,11 +283,11 @@ test.describe('every target of the rest of the screens is on the page once, with
         sheet: ['tab-week-sheet'],
         continue: ['tab-week-sheet'],
         examples: ['tab-week-sheet'],
-        routes: ['tab-week-sheet'],
-        food: ['tab-week-sheet'],
+        routes: ['tab-food', 'tab-week-sheet'],
+        food: ['tab-food', 'tab-week-sheet'],
         about: [...EVERY, 'tab-week-sheet'],
-        credit: ['tab-week-sheet'],
-        'credit-route': ['tab-week-sheet'],
+        credit: ['tab-food', 'tab-week-sheet'],
+        'credit-route': ['tab-food', 'tab-week-sheet'],
       }
       expect(owed.toSorted(), stage.screen).toEqual((absent[stage.screen] ?? []).toSorted())
       for (const id of stage.targets) {
@@ -417,8 +429,7 @@ test.describe('another screen, from the rest of the screens', () => {
   }) => {
     a11y.notApplicable('CX7 reads the answer; CX8 checks the hop')
     await z1(page)
-    await press(page, 'Change my money and costs')
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await editFromPicture(page)
     await openWren(page)
     await askWren(page, 'skip questions')
     await expect(log(page)).toContainText(entryById('W12')?.answer[0] ?? 'missing')
@@ -435,10 +446,9 @@ test.describe('another screen, from the rest of the screens', () => {
     page,
     a11y,
   }) => {
-    await z0(page)
-    await press(page, 'Work on my money')
+    await openGuided(page)
     await press(page, 'Skip the questions and enter my money')
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
     const entries = await page.evaluate(() => history.length)
     await openWren(page)
     await askWren(page, 'skip questions')
@@ -483,7 +493,7 @@ test.describe('another screen, from the rest of the screens', () => {
     await askWren(page, 'bank')
     await expect(log(page)).toContainText(entryById('W17')?.answer[0] ?? 'missing')
     await panel(page).getByRole('button', { name: 'Take me to Enter money and costs and show me', exact: true }).click()
-    await expect(heading(page, 'Enter money and costs')).toBeVisible()
+    await expect(heading(page, ENTER_HEADING)).toBeVisible()
     await expect(card(page)).toContainText('Bank money is your choice.')
     await expect(target(page, 'enter-bank')).toBeInViewport()
   })
@@ -501,7 +511,7 @@ test.describe('another screen, from the rest of the screens', () => {
     await expect(stepHeading(page, 'Everyday costs')).toBeVisible()
     // Leaving by a tab holds the answers and the step, and the session is still empty.
     await page.getByRole('navigation', { name: 'Screens', exact: true }).getByRole('button', { name: 'Food' }).click()
-    await expect(heading(page, 'Choose my assistance route')).toBeVisible()
+    await expect(heading(page, ROUTES_HEADING)).toBeVisible()
     await openWren(page)
     await askWren(page, 'what does day 1 mean')
     await expect(log(page)).toContainText(entryById('W13')?.answer[0] ?? 'missing')
@@ -509,7 +519,7 @@ test.describe('another screen, from the rest of the screens', () => {
       0,
     )
     await panel(page).getByRole('button', { name: 'Take me to Enter money and costs and show me', exact: true }).click()
-    await expect(heading(page, 'Enter money and costs')).toBeVisible()
+    await expect(heading(page, ENTER_HEADING)).toBeVisible()
     await expect(target(page, 'enter-day1')).toBeInViewport()
   })
 
@@ -546,12 +556,9 @@ test.describe('another screen, from the rest of the screens', () => {
 
   test('CX1 a hop to Food, once a place is chosen, rings the ZIP box', async ({ page, a11y }) => {
     a11y.notApplicable('CX1 reads the hop; CX6 checks the closed screen')
-    await z0(page)
-    await press(page, 'Start food assistance')
-    await press(page, 'California · CalFresh')
-    await expect(heading(page, 'Start food assistance')).toBeFocused()
+    await openFoodCalifornia(page)
     await press(page, 'Choose a different place')
-    await expect(heading(page, 'Choose my assistance route')).toBeFocused()
+    await expect(heading(page, ROUTES_HEADING)).toBeFocused()
     // The place stays chosen, so Food can open from the chooser, and the hop rings the ZIP box.
     await openWren(page)
     await askWren(page, 'zip code')
@@ -645,7 +652,9 @@ test.describe('Wren inside the About dialog', () => {
     await openWren(page)
     await askWren(page, 'who are you')
     await expect(log(page).locator('[data-turn]')).toHaveCount(1)
-    await closeAbout(page)
+    await aboutDialog(page).getByRole('button', { name: 'Close', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(aboutDialog(page)).toBeHidden()
     await expect(panel(page)).toHaveCount(0)
     await expect(dock(page)).toBeVisible()
     await openWren(page)

@@ -1,10 +1,10 @@
 // e2e/security-audit-batch-a.spec.ts
 // Regression tests for Batch A of the 2026-12-09 security audit (PS-02, PS-03, PS-12, PS-13, PS-18).
 import { expect, test } from './accessibility-fixture.ts'
-import { heading, openAt } from './support/a11y-states.ts'
+import { heading, openAt, START_HEADING } from './support/a11y-states.ts'
 import { openEnter } from './support/open-enter.ts'
 import { pinMotion } from './support/motion.ts'
-import { press } from './support/typed-dana.ts'
+import { ensureCheck, press } from './support/typed-dana.ts'
 import { askWren, log, openWren } from './support/wren.ts'
 
 const DAY_1 = '2026-12-01'
@@ -18,17 +18,18 @@ test.describe('Batch A security audit regressions', () => {
 
     // 1. Credit route print preview -> Clear my work -> Back must not reopen route text.
     await openAt(page, DAY_1)
-    await press(page, 'Try a fictional example')
+    await press(page, 'Try an example')
     await page.getByRole('button', { name: /Dana/i }).first().click()
-    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Credit and ID' }).click()
-    await press(page, 'I want to see my credit report')
-    const stops = page.locator('aside ol button')
+    await press(page, 'All topics')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+    await press(page, 'Get my free credit reports')
+    const stops = page.locator('main ol button, aside ol button')
     const stopCount = await stops.count()
     if (stopCount > 0) await stops.nth(stopCount - 1).click()
-    const nextBtn = page.locator('article button[class*="next"]').first()
+    const nextBtn = page.locator('article button[class*="primary"]').first()
     if (await nextBtn.isVisible()) await nextBtn.click()
     await page
-      .locator('article button', { hasText: /Print|copy/i })
+      .locator('main button', { hasText: /Print|copy/i })
       .first()
       .click()
     await expect(page.locator('main')).toContainText('AnnualCreditReport')
@@ -38,17 +39,15 @@ test.describe('Batch A security audit regressions', () => {
     await expect(heading(page, 'No work is held on this page')).toBeFocused()
 
     await page.goBack()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await expect(page.locator('main')).not.toContainText('AnnualCreditReport')
 
     // 2. California county card (ZIP 94401) print preview -> Clear my work -> Back must not reopen county card.
-    await press(page, 'Try a fictional example')
+    await press(page, 'Try an example')
     await page.getByRole('button', { name: /Dana/i }).first().click()
-    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food' }).click()
-    await page
-      .getByRole('button', { name: /California/i })
-      .first()
-      .click()
+    await press(page, 'Food & financial help')
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+    await press(page, 'California · CalFresh')
     await page.locator('#zip-code').fill('94401')
     await page.locator('form button[type="submit"]').first().click()
     await expect(page.getByRole('heading', { name: /San Mateo County/i })).toBeVisible()
@@ -60,7 +59,7 @@ test.describe('Batch A security audit regressions', () => {
     await expect(heading(page, 'No work is held on this page')).toBeFocused()
 
     await page.goBack()
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expect(heading(page, START_HEADING)).toBeVisible()
     await expect(page.locator('main')).not.toContainText('San Mateo')
   })
 
@@ -71,8 +70,10 @@ test.describe('Batch A security audit regressions', () => {
     a11y.notApplicable('enter, food and clear screens are checked by their own rows')
     await openAt(page, DAY_1)
     await openEnter(page)
+    await ensureCheck(page, 'chk-cash')
     await page.locator('#cash').fill('555.00')
-    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food' }).click()
+    await press(page, 'All topics')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
     const clearFoot = page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true })
     await expect(clearFoot).toBeVisible()
     await clearFoot.click()
@@ -87,11 +88,9 @@ test.describe('Batch A security audit regressions', () => {
   }) => {
     a11y.notApplicable('California food screen is checked by food-california.spec.ts')
     await openAt(page, DAY_1)
-    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food' }).click()
-    await page
-      .getByRole('button', { name: /California/i })
-      .first()
-      .click()
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+    await press(page, 'California · CalFresh')
 
     // Single county ZIP 94401: form & chip hidden in print media.
     await page.locator('#zip-code').fill('94401')
@@ -161,13 +160,16 @@ test.describe('PS-12 Wren Clear timer cancellation with motion on', () => {
     await openAt(page, DAY_1)
     await pinMotion(page, 'full')
     await page.clock.install({ time: new Date(`${DAY_1}T12:00:00`) })
-    await press(page, 'Try a fictional example')
+    await press(page, 'Try an example')
     await page.getByRole('button', { name: /Dana/i }).first().click()
     await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Clear my work now', exact: true })).toBeVisible()
     await openWren(page)
     await askWren(page, 'plan end question before clear')
-    await press(page, 'Clear my work now')
+    // Activate Clear via keyboard so Wren stays open while Clear cancels Wren's pending 550 ms timer.
+    const clearNow = page.getByRole('button', { name: 'Clear my work now', exact: true })
+    await clearNow.focus()
+    await page.keyboard.press('Enter')
     await expect(heading(page, 'No work is held on this page')).toBeFocused()
     await page.clock.runFor(700)
     await openWren(page)

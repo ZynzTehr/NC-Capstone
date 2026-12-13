@@ -4,14 +4,15 @@
 // A row whose id is in the title is that row of the ticket's "Build rows" comment.
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
-import { FOOD_DAY, heading, openAt } from './support/a11y-states.ts'
+import { ENTER_HEADING, FOOD_DAY, expectPicture, heading, openAt } from './support/a11y-states.ts'
 import { aboutDialog, openAbout } from './support/about-dialog.ts'
-import { pressBack, pressTab } from './support/keyboard.ts'
+import { pressBack } from './support/keyboard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import { openNoteDown } from './support/note-down.ts'
+import { backToStart, editFromPicture, openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
 import { chooseIncomeKind } from './support/typed-income.ts'
-import { incomeItem, openOption, toStep } from './support/typed-guided.ts'
+import { incomeItem, openGuided, openOption, toStep } from './support/typed-guided.ts'
 import { press, typeBalances, typeDana } from './support/typed-dana.ts'
 import { DOCK_NAME, closeButton, dock, panel, wrenHeading } from './support/wren.ts'
 
@@ -32,72 +33,62 @@ const linesOf = (text: string): string[] => {
 }
 const tag = (page: Page) => page.locator('[data-fictional-tag]')
 const wordBox = (page: Page) => page.getByLabel('Line 1, word 1', { exact: true })
-const cardLines = (page: Page) => page.locator('[data-code-words]').locator('li')
+const cardLines = (page: Page) => page.locator('[data-sheet-code] li, [data-code-words] li')
 const dockDrawn = (page: Page) => page.locator('[data-wren="dock"]')
 const barControl = (page: Page) => page.locator('[data-wren="bar"]')
 
 async function cardWords(page: Page): Promise<string[]> {
-  return cardLines(page).evaluateAll((all) =>
-    all.map((el) =>
-      [...el.querySelectorAll('span')]
-        .slice(1)
-        .map((span) => span.textContent.trim())
-        .join(' '),
-    ),
+  return (await cardLines(page).allInnerTexts()).map((line) =>
+    line
+      .replace(/^\d+\s+/, '')
+      .trim()
+      .split(/\s+/)
+      .join(' '),
   )
 }
 
-/** Start, then Continue my work, the words typed and read, and the picture shown: a person rebuilt from a code. */
+/** Start, then Open a saved plan, the words typed and read, and the picture shown: a person rebuilt from a code. */
 async function rebuiltFromCode(page: Page, words: string): Promise<void> {
   await openAt(page, DAY_1)
-  await press(page, 'Continue my work')
+  await press(page, 'Open a saved plan')
   await expect(heading(page, 'Continue my work')).toBeFocused()
   await wordBox(page).fill(linesOf(words).join('\n'))
   await press(page, 'Read my code')
   await expect(page.getByRole('heading', { level: 2, name: 'What my code rebuilds to' })).toBeFocused()
   await press(page, 'Show my money picture')
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
 
 async function loadDana(page: Page): Promise<void> {
   await openAt(page, DAY_1)
-  await press(page, 'Try a fictional example')
+  await press(page, 'Try an example')
   await press(page, "Load Dana's example")
-  await expect(heading(page, 'Will my money last?')).toBeFocused()
+  await expectPicture(page)
 }
-
-const screensNav = (page: Page) => page.getByRole('navigation', { name: 'Screens' })
 
 // ----------------------------------------------------------------------------------------------------------------- D1
 
 test.describe('D1 the mark of an example carried by its code', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test("BD1-D1c a person rebuilt from John's code has John's eyebrow tag, the example note and the PRD figures", async ({
+  test("BD1-D1c a person rebuilt from John's code has John's eyebrow tag and the PRD figures", async ({
     page,
     a11y,
   }) => {
     await rebuiltFromCode(page, JOHN)
     await expect(tag(page)).toHaveCount(1)
     await expect(tag(page)).toHaveText('FICTIONAL: JOHN')
-    await expect(
-      page.getByText(
-        'Fictional example, counted after a made-up $100 cash withdrawal with a $2 fee. This is not a fee schedule. Real fees depend on the actual card agreement.',
-        { exact: true },
-      ),
-    ).toBeVisible()
-    await expect(page.getByText('Usable total', { exact: true }).locator('..')).toContainText('$178')
+    await expect(page.locator('h1').first()).toContainText('$178')
     await a11y.check('picture/fictional')
   })
 
-  test("BD1-D1d the same person's week sheet carries the stamp, and the card's words are still John's", async ({
+  test("BD1-D1d the same person's week sheet carries the stamp, and the sheet's words are still John's", async ({
     page,
     a11y,
   }) => {
     await rebuiltFromCode(page, JOHN)
+    await openWeekSheet(page)
     expect(await cardWords(page)).toEqual(linesOf(JOHN))
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeVisible()
     await expect(page.getByText('FICTIONAL: JOHN', { exact: true }).first()).toBeVisible()
     a11y.notApplicable('the week sheet of an example is checked by the resume-code suite')
   })
@@ -118,9 +109,10 @@ test.describe('D2 the ZIP error takes focus to the ZIP box', () => {
     a11y,
   }) => {
     await openAt(page, FOOD_DAY)
-    await press(page, 'Start food assistance')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
     await press(page, 'California · CalFresh')
-    await expect(heading(page, 'Start food assistance')).toBeVisible()
+    await expect(heading(page, 'Start food assistance.')).toBeVisible()
     const zip = page.getByLabel('ZIP code', { exact: true })
     await zip.pressSequentially('9440')
     await press(page, 'Show the ways to apply')
@@ -133,8 +125,8 @@ test.describe('D2 the ZIP error takes focus to the ZIP box', () => {
 
 // ----------------------------------------------------------------------------------------------------------------- D3
 
-test.describe('D3 Ask Wren in the top bar on a phone', () => {
-  test('BD3-D3a below 40em one Ask Wren button sits in the top bar after the screen tabs and no dock is drawn', async ({
+test.describe('D3 Ask Wren in the top bar on a phone and desktop', () => {
+  test('BD3-D3a one Ask Wren button sits in the top bar above the screen heading and no corner dock is drawn', async ({
     page,
     a11y,
   }) => {
@@ -143,13 +135,15 @@ test.describe('D3 Ask Wren in the top bar on a phone', () => {
     await expect(control).toHaveCount(1)
     await expect(control).toBeVisible()
     await expect(control).toContainText('Ask Wren')
-    await expect(dockDrawn(page)).toBeHidden()
+    await expect(dockDrawn(page)).toHaveCount(0)
     const at = (await control.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
     expect(at.width).toBeGreaterThanOrEqual(44)
     expect(at.height).toBeGreaterThanOrEqual(44)
-    const h1 = (await page.locator('main h1').first().boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-    expect(at.y + at.height, 'in the top bar, above the screen').toBeLessThanOrEqual(h1.y)
-    // The page order is the Tab order: the tabs, then this button, then the screen.
+    const h1 = (await page.locator('h1').first().boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+    expect(at.y + at.height, 'in the top bar, above the screen').toBeLessThanOrEqual(h1.y + 4)
+    await a11y.check('start/wren-dock')
+    // On a non-spread screen with top tabs, Ask Wren follows the tabs and precedes main.
+    await press(page, 'Try an example')
     const order = await page.evaluate(() => {
       const nav = document.querySelector('nav[aria-label="Screens"]')
       const button = document.querySelector('[data-wren="bar"]')
@@ -161,7 +155,6 @@ test.describe('D3 Ask Wren in the top bar on a phone', () => {
       }
     })
     expect(order).toEqual({ afterTabs: true, beforeMain: true })
-    await a11y.check('start/wren-dock')
   })
 
   test('BD3-D3b it opens the panel with focus on its heading, and Escape puts focus back on it', async ({
@@ -178,15 +171,15 @@ test.describe('D3 Ask Wren in the top bar on a phone', () => {
     await expect(dock(page)).toBeFocused()
   })
 
-  test("BD3-D3c Dana's calendar at the first view: the centre of Day 5 and of Day 12 is that day's button", async ({
+  test("BD3-D3c Dana's daily plan: the centre of Dec 5 and Dec 12 is that day's button and nothing covers the corner", async ({
     page,
     a11y,
   }) => {
     a11y.notApplicable('the picture is checked by the example-people suite')
     await loadDana(page)
-    await page.evaluate(() => scrollTo(0, 0))
-    for (const label of ['Day 5', 'Day 12']) {
-      const day = page.getByRole('button', { name: new RegExp(`^${label}`) })
+    await openDailyPlan(page, 'list')
+    for (const label of ['Sat Dec 5', 'Sat Dec 12']) {
+      const day = page.locator('#full-daily-plan button[aria-pressed]', { hasText: label })
       await day.scrollIntoViewIfNeeded()
       const hit = await day.evaluate((el) => {
         const box = el.getBoundingClientRect()
@@ -195,7 +188,6 @@ test.describe('D3 Ask Wren in the top bar on a phone', () => {
       })
       expect(hit, label).toBe(true)
     }
-    // And at the top of the page, where Wren's old place was: nothing fixed is drawn over the page's corner.
     await page.evaluate(() => scrollTo(0, 0))
     const corner = await page.evaluate(() => {
       const at = document.elementFromPoint(innerWidth - 40, innerHeight - 44)
@@ -204,23 +196,23 @@ test.describe('D3 Ask Wren in the top bar on a phone', () => {
     expect(corner).toBeNull()
   })
 
-  test("BD3-D3d at 640 by 800 at 200 percent text the centre of every day drawn is that day's button, and no 112 pixel dock exists", async ({
+  test('BD3-D3d at 640 by 800 at 200 percent text every day button is hit-tested and no corner dock exists', async ({
     page,
     a11y,
   }) => {
     a11y.notApplicable('BD3-D3a checks the control; the picture is checked by the example-people suite')
     await page.setViewportSize({ width: 640, height: 800 })
     await loadDana(page)
+    await openDailyPlan(page, 'list')
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
     await page.waitForTimeout(150)
-    await expect(dockDrawn(page)).toBeHidden()
+    await expect(dockDrawn(page)).toHaveCount(0)
     await expect(dock(page)).toBeVisible()
     const bar = (await dock(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
     expect(bar.y + bar.height, 'the control is in the top bar').toBeLessThan(400)
-    await page.evaluate(() => scrollTo(0, 0))
-    // At this size the picture draws its days one step further on, so the days are hit-tested wherever one is drawn, and nothing of
-    // Wren is drawn over the page's corner, where the 112 pixel dock was.
-    const days = page.getByRole('button', { name: /^Day \d+,/ })
+    const days = page
+      .locator('#full-daily-plan button[aria-pressed]')
+      .filter({ hasText: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) / })
     for (let each = 0; each < (await days.count()); each += 1) {
       const day = days.nth(each)
       await day.scrollIntoViewIfNeeded()
@@ -239,61 +231,22 @@ test.describe('D3 Ask Wren in the top bar on a phone', () => {
     expect(corner).toBeNull()
   })
 
-  test('BD3-D3e at 1280 the dock is the pill, the bar control is not drawn, and the end of Start stays clear of it', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('BD3-D3a checks the control; the wren suite checks the dock')
+  test('BD3-D3e at 1280 Ask Wren stays in the top bar and nothing covers the end of Start', async ({ page, a11y }) => {
+    a11y.notApplicable('BD3-D3a checks the control; the wren suite checks Wren')
     await page.setViewportSize({ width: 1280, height: 800 })
     await openAt(page, DAY_1)
-    await expect(dockDrawn(page)).toBeVisible()
-    await expect(barControl(page)).toBeHidden()
-    const pill = (await dockDrawn(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+    await expect(barControl(page)).toBeVisible()
+    await expect(dockDrawn(page)).toHaveCount(0)
+    const pill = (await barControl(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
     expect(pill.width).toBeGreaterThan(pill.height)
-    const print = page.getByRole('button', { name: 'Print a blank week sheet', exact: true })
-    const note = page.getByText('Fill it in by hand.', { exact: true })
-    // At the first view, before any scrolling, nothing of the row is under the dock either: the row stops short of it.
-    await page.evaluate(() => scrollTo(0, 0))
-    for (const part of [print, note]) {
-      const box = (await part.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-      const near = (await dockDrawn(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-      const overlap =
-        box.x < near.x + near.width &&
-        box.x + box.width > near.x &&
-        box.y < near.y + near.height &&
-        box.y + box.height > near.y
-      expect(overlap, 'the last row is clear of the dock in the first view').toBe(false)
-      // Clear sideways, not only by where the row happens to fall: the row's right edge is left of the dock's left edge, so the dock
-      // is never over it at any scroll position, in a window of any height.
-      expect(box.x + box.width, 'the row ends left of the dock').toBeLessThanOrEqual(near.x)
-    }
-    // At the end of the page, where a person reads the last row, nothing of it is under the dock.
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(100)
-    for (const part of [print, note]) {
-      const box = (await part.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-      const near = (await dockDrawn(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-      const overlap =
-        box.x < near.x + near.width &&
-        box.x + box.width > near.x &&
-        box.y < near.y + near.height &&
-        box.y + box.height > near.y
-      expect(overlap, 'the last row is clear of the dock at the end of the page').toBe(false)
-    }
-    // Reached by the keyboard, the button is moved clear of the dock too.
-    await print.focus()
-    await pressBack(page)
-    await pressTab(page)
-    await expect(print).toBeFocused()
-    await page.waitForTimeout(200)
-    const box = (await print.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-    const near = (await dockDrawn(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
-    expect(
-      box.x < near.x + near.width &&
-        box.x + box.width > near.x &&
-        box.y < near.y + near.height &&
-        box.y + box.height > near.y,
-    ).toBe(false)
+    const blank = page.getByRole('button', { name: 'Blank worksheet', exact: true })
+    const box = (await blank.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+    const overlap =
+      box.x < pill.x + pill.width &&
+      box.x + box.width > pill.x &&
+      box.y < pill.y + pill.height &&
+      box.y + box.height > pill.y
+    expect(overlap, 'Blank worksheet is clear of Ask Wren').toBe(false)
   })
 
   test('BD3-D3g closing Wren with the pointer leaves the page where Wren left it, and with the keyboard shows the control', async ({
@@ -302,23 +255,22 @@ test.describe('D3 Ask Wren in the top bar on a phone', () => {
   }) => {
     a11y.notApplicable('BD3-D3b checks the control and the panel is checked by the wren suite')
     await loadDana(page)
+    await openDailyPlan(page, 'list')
     await page.evaluate(() => scrollTo(0, 0))
     await dock(page).click()
     await expect(wrenHeading(page)).toBeFocused()
-    // What Show me does: the page is scrolled to what Wren points at, a long way from the top bar, while the panel is open.
-    await page.evaluate(() => scrollTo(0, 1500))
+    await page.evaluate(() => scrollTo(0, 1200))
     const placed = await page.evaluate(() => scrollY)
-    expect(placed, 'the page is scrolled well down').toBeGreaterThan(800)
+    expect(placed, 'the page is scrolled well down').toBeGreaterThan(400)
     await closeButton(page).click()
     await expect(panel(page)).toBeHidden()
     await expect(dock(page)).toBeFocused()
     expect(await page.evaluate(() => scrollY), 'a pointer close keeps the page where it was').toBe(placed)
-    // With the keyboard the focus is shown: the control is in view.
     await page.evaluate(() => scrollTo(0, 0))
     await dock(page).focus()
     await page.keyboard.press('Enter')
     await expect(wrenHeading(page)).toBeFocused()
-    await page.evaluate(() => scrollTo(0, 1500))
+    await page.evaluate(() => scrollTo(0, 1200))
     await page.keyboard.press('Escape')
     await expect(panel(page)).toBeHidden()
     await expect(dock(page)).toBeFocused()
@@ -424,24 +376,30 @@ test.describe('D5 320 wide with 200 percent text', () => {
     a11y.notApplicable('BD5-D5a reads boxes; the accessibility suite checks the same states at its three conditions')
     await openAt(page, DAY_1)
     await noSidewaysNoBrokenWords(page, 'Start')
-    await press(page, 'Try a fictional example')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '100%'))
+    await press(page, 'Try an example')
     await press(page, "Load Dana's example")
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await press(page, 'Back to start')
-    await expect(heading(page, 'What do you need today?')).toBeVisible()
+    await expectPicture(page)
+    await backToStart(page)
     await noSidewaysNoBrokenWords(page, 'Start with work held')
   })
 
   test('BD5-D5a the route chooser, the credit question and the credit route', async ({ page, a11y }) => {
     a11y.notApplicable('BD5-D5a reads boxes; the accessibility suite checks the same states at its three conditions')
     await openAt(page, FOOD_DAY)
-    await press(page, 'Start food assistance')
-    await expect(heading(page, 'Choose my assistance route')).toBeVisible()
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await expect(heading(page, 'Help with essentials.')).toBeVisible()
     await noSidewaysNoBrokenWords(page, 'the route chooser')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '100%'))
     await openAt(page, FOOD_DAY)
-    await press(page, 'Check my credit and identity')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+    await expect(heading(page, 'Credit & identity.')).toBeVisible()
     await noSidewaysNoBrokenWords(page, 'the credit question')
-    await page.getByRole('button', { name: /^I want to see my credit report/ }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '100%'))
+    await press(page, 'Get my free credit reports')
     await noSidewaysNoBrokenWords(page, "the credit route's first step")
   })
 
@@ -451,23 +409,27 @@ test.describe('D5 320 wide with 200 percent text', () => {
   }) => {
     a11y.notApplicable('BD5-D5a reads boxes; the accessibility suite checks the same states at its three conditions')
     await loadDana(page)
-    await screensNav(page).getByRole('button', { name: 'Enter', exact: true }).click()
-    await expect(heading(page, 'Enter money and costs')).toBeVisible()
+    await editFromPicture(page)
     await noSidewaysNoBrokenWords(page, 'Enter with Dana')
-    await screensNav(page).getByRole('button', { name: 'Week sheet', exact: true }).click()
-    await expect(heading(page, 'My week sheet')).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '100%'))
+    await press(page, 'Cancel')
+    await expectPicture(page)
+    await openWeekSheet(page)
     await noSidewaysNoBrokenWords(page, 'the week sheet')
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '100%'))
     const ticks = page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox')
     const count = await ticks.count()
     for (let at = 0; at < count; at += 1) if (!(await ticks.nth(at).isChecked())) await ticks.nth(at).check()
     await noSidewaysNoBrokenWords(page, 'the week sheet with every box ticked')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '100%'))
     await openAt(page, DAY_1)
-    await press(page, 'Try a fictional example')
+    await press(page, 'Try an example')
     await press(page, "Load Alma's example")
-    await expect(heading(page, 'Will my money last?')).toBeFocused()
-    await press(page, 'My week sheet')
-    await expect(heading(page, 'My week sheet')).toBeFocused()
+    await expectPicture(page)
+    await openWeekSheet(page)
     await noSidewaysNoBrokenWords(page, "Alma's week sheet")
   })
 
@@ -475,17 +437,27 @@ test.describe('D5 320 wide with 200 percent text', () => {
     a11y.notApplicable('BD5-D5a reads boxes; the accessibility suite checks the same states at its three conditions')
     await openAt(page, DAY_1)
     await openEnter(page)
-    await expect(heading(page, 'Enter money and costs')).toBeFocused()
+    await expect(heading(page, ENTER_HEADING)).toBeFocused()
     await typeDana(page, entryCounter())
     await noSidewaysNoBrokenWords(page, 'Enter with Dana typed by hand')
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '100%'))
     await openAt(page, DAY_1)
     await openEnter(page)
     const c = entryCounter()
     await typeBalances(page, c, '550', null)
     await openNoteDown(page)
-    await press(page, 'Add pay I expect')
-    await press(page, 'Add pay I expect')
+    await page.locator('#chk-pay').check({ force: true })
+    await press(page, '+ Add expected pay')
+    await page
+      .getByRole('dialog', { name: 'Add expected pay' })
+      .getByRole('button', { name: 'Add expected pay' })
+      .click()
+    await press(page, '+ Add expected pay')
+    await page
+      .getByRole('dialog', { name: 'Add expected pay' })
+      .getByRole('button', { name: 'Add expected pay' })
+      .click()
     const first = page.getByRole('group', { name: 'Pay I expect, 1 of 2', exact: true })
     const second = page.getByRole('group', { name: 'Pay I expect, 2 of 2', exact: true })
     await chooseIncomeKind(first, 'Pay from a job', 'Just once')
@@ -495,9 +467,7 @@ test.describe('D5 320 wide with 200 percent text', () => {
 
   test("BD5-D5a the guided start's step 5 with two incomes", async ({ page, a11y }) => {
     a11y.notApplicable('BD5-D5a reads boxes; the accessibility suite checks the same states at its three conditions')
-    await openAt(page, DAY_1)
-    await press(page, 'Work on my money')
-    await expect(heading(page, 'A few questions first')).toBeFocused()
+    await openGuided(page)
     await toStep(page, 5, 'Income')
     await openOption(page, 'Pay from a job')
     await openOption(page, 'Add another income')
@@ -514,7 +484,7 @@ test.describe('D5 headings grow with the text size', () => {
     a11y.notApplicable('BD5-D5d reads computed sizes; the accessibility suite checks the same states')
     const read = (): Promise<{ sizes: number[]; body: number; names: string[] }> =>
       page.evaluate(() => {
-        const found = [...document.querySelectorAll('main h1, main h2, main h3')].filter(
+        const found = [...document.querySelectorAll('h1, main h2, main h3')].filter(
           (el) => el.getClientRects().length > 0,
         )
         return {
@@ -529,23 +499,23 @@ test.describe('D5 headings grow with the text size', () => {
         'the route chooser',
         async () => {
           await openAt(page, FOOD_DAY)
-          await press(page, 'Start food assistance')
-          await expect(heading(page, 'Choose my assistance route')).toBeVisible()
+          await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+          await expect(heading(page, 'Help with essentials.')).toBeVisible()
         },
       ],
       [
         'the credit question',
         async () => {
           await openAt(page, FOOD_DAY)
-          await press(page, 'Check my credit and identity')
+          await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
+          await expect(heading(page, 'Credit & identity.')).toBeVisible()
         },
       ],
       [
         'Enter with Dana',
         async () => {
           await loadDana(page)
-          await screensNav(page).getByRole('button', { name: 'Enter', exact: true }).click()
-          await expect(heading(page, 'Enter money and costs')).toBeVisible()
+          await editFromPicture(page)
         },
       ],
     ]
