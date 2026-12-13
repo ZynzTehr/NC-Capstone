@@ -20,6 +20,7 @@ import { GuideArt } from '../../guide/guide-art'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
+import spread from '../../guide/guide-spread.module.css'
 import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
@@ -379,22 +380,22 @@ export function Enter(): ReactElement {
   const hasExistingPlan = session.snapshot !== null && session.plan !== null
 
   return (
-    <div className={styles.entryGrid}>
-      <div className={styles.paperLayer} aria-hidden="true">
+    <div className={spread.spread}>
+      <div className={spread.paperLayer} aria-hidden="true">
         <MaterialBackdrop tone="paper" />
       </div>
 
-      <div className={styles.headerCell}>
+      <div className={spread.headerCell}>
         <GuideHeader variant="paper" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
 
-      <main id="main" className={styles.mainCell}>
-        <div className={styles.subBar}>
-          <button type="button" className={styles.backLink} onClick={() => navigate('start')}>
+      <main id="main" className={spread.mainCell}>
+        <div className={spread.subBar}>
+          <button type="button" className={spread.backLink} onClick={() => navigate('start')}>
             <GuideIcon name="prev" size={16} />
             <span>All topics</span>
           </button>
-          <button type="button" className={styles.saveLink} onClick={chrome.openSaveOptions}>
+          <button type="button" className={spread.backLink} onClick={chrome.openSaveOptions}>
             <GuideIcon name="save" size={16} />
             <span>Save options</span>
             <GuideIcon name="caret" size={14} />
@@ -403,25 +404,25 @@ export function Enter(): ReactElement {
 
         <Eyebrow />
 
-        <div className={styles.chapterTag}>
-          <span className={styles.chapterNum} aria-hidden="true">
+        <div className={spread.chapterTag}>
+          <span className={spread.chapterNum} aria-hidden="true">
             02
           </span>
-          <span className={styles.chapterLabel}>Plan my money</span>
+          <span className={spread.chapterLabel}>Plan my money</span>
         </div>
 
-        <ScreenHeading className={styles.headline}>
-          My spending <em className={styles.headlineAccent}>plan.</em>
+        <ScreenHeading className={spread.headline}>
+          My spending <em className={spread.headlineAccent}>plan.</em>
         </ScreenHeading>
 
-        <p className={styles.lede}>
+        <p className={spread.lede}>
           Check what you have. If you don’t know a balance, choose “Not sure.” Enter 0 only if you know it’s zero.
         </p>
 
         <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
 
         <section className={styles.checkGroup} aria-labelledby="group-now" {...helpAttr('enter-money')}>
-          <h2 id="group-now" className={styles.groupHeading}>
+          <h2 id="group-now" className={spread.kicker}>
             Money I have now
           </h2>
           <div className={styles.twoCol}>
@@ -503,55 +504,37 @@ export function Enter(): ReactElement {
             </div>
           ) : null}
 
-          {showChecking ? (
-            <div className={styles.revealBox} {...helpAttr('enter-bank')}>
-              <MoneyField
-                id="bank:checking:amount"
-                label="Checking account"
-                value={draft.bank.checking.amount}
-                allowUnknown
-                look="stage"
-                onChange={(amount) => changeBank('checking', { amount }, 'bank:checking:amount')}
-                error={errors.get('bank:checking:amount')}
-              />
-              <label className={styles.countToggle}>
-                <input
-                  type="checkbox"
-                  checked={draft.bank.checking.counted}
-                  onChange={(event) =>
-                    changeBank('checking', { counted: event.target.checked }, 'bank:checking:amount')
-                  }
+          {(['checking', 'savings'] as const).map((kind) => {
+            const visible = kind === 'checking' ? showChecking : showSavings
+            if (!visible) return null
+            const label = kind === 'checking' ? 'Checking account' : 'Savings account'
+            const id = `bank:${kind}:amount`
+            return (
+              <div key={kind} className={styles.revealBox} {...(kind === 'checking' ? helpAttr('enter-bank') : {})}>
+                <MoneyField
+                  id={id}
+                  label={label}
+                  value={draft.bank[kind].amount}
+                  allowUnknown
+                  look="stage"
+                  onChange={(amount) => changeBank(kind, { amount }, id)}
+                  error={errors.get(id)}
                 />
-                <span>Count this checking balance toward my plan</span>
-              </label>
-            </div>
-          ) : null}
-
-          {showSavings ? (
-            <div className={styles.revealBox}>
-              <MoneyField
-                id="bank:savings:amount"
-                label="Savings account"
-                value={draft.bank.savings.amount}
-                allowUnknown
-                look="stage"
-                onChange={(amount) => changeBank('savings', { amount }, 'bank:savings:amount')}
-                error={errors.get('bank:savings:amount')}
-              />
-              <label className={styles.countToggle}>
-                <input
-                  type="checkbox"
-                  checked={draft.bank.savings.counted}
-                  onChange={(event) => changeBank('savings', { counted: event.target.checked }, 'bank:savings:amount')}
-                />
-                <span>Count this savings balance toward my plan</span>
-              </label>
-            </div>
-          ) : null}
+                <label className={styles.countToggle}>
+                  <input
+                    type="checkbox"
+                    checked={draft.bank[kind].counted}
+                    onChange={(event) => changeBank(kind, { counted: event.target.checked }, id)}
+                  />
+                  <span>Count this {kind} balance toward my plan</span>
+                </label>
+              </div>
+            )
+          })}
         </section>
 
         <section className={styles.checkGroup} aria-labelledby="group-in">
-          <h2 id="group-in" className={styles.groupHeading}>
+          <h2 id="group-in" className={spread.kicker}>
             Money coming in
           </h2>
           <CheckRow
@@ -588,7 +571,7 @@ export function Enter(): ReactElement {
         </section>
 
         <section className={styles.checkGroup} aria-labelledby="group-out">
-          <h2 id="group-out" className={styles.groupHeading}>
+          <h2 id="group-out" className={spread.kicker}>
             Expenses
           </h2>
           <CheckRow
@@ -804,15 +787,15 @@ export function Enter(): ReactElement {
           </div>
         </details>
 
-        <div className={styles.actions}>
-          <button type="button" className={styles.primaryCta} onClick={review}>
+        <div className={spread.actions}>
+          <button type="button" className={spread.primary} onClick={review}>
             <span>See my spending plan</span>
             <GuideIcon name="next" size={18} />
           </button>
           {hasExistingPlan ? (
             <button
               type="button"
-              className={styles.cancelLink}
+              className={spread.linkBtn}
               onClick={() => {
                 entry.drop()
                 navigate('picture')
@@ -823,7 +806,7 @@ export function Enter(): ReactElement {
           ) : (
             <button
               type="button"
-              className={styles.cancelLink}
+              className={spread.linkBtn}
               onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
             >
               Blank worksheet
@@ -832,7 +815,7 @@ export function Enter(): ReactElement {
         </div>
       </main>
 
-      <aside className={styles.deskCell} aria-label="Live available money tally">
+      <aside className={`${spread.sceneCell} ${styles.deskCell}`} aria-label="Live available money tally">
         <Lightroom scene="table" scrim="portrait" />
         <div className={styles.tallyBoard}>
           <div className={styles.receiptCard}>

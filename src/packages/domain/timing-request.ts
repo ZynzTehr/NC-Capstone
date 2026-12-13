@@ -12,7 +12,7 @@ export function timingOriginal(cost: DatedCost): TimingOriginal {
   if (cost.kind !== 'voluntaryHousehold') return refused({ kind: 'timingKindNotAllowed' })
   const { schedule, amount } = cost
   if (schedule.kind === 'daily') return refused({ kind: 'timingCostDaily' })
-  if (schedule.kind === 'monthly') return refused({ kind: 'timingCostMonthly' })
+  if (schedule.kind === 'monthly' || schedule.kind === 'weekly') return refused({ kind: 'timingCostMonthly' })
   if (amount.kind !== 'known') return refused({ kind: 'timingAmountUnknown' })
   if (amount.cents < 1) return refused({ kind: 'amountInvalid', field: 'amount' })
   if (schedule.on.kind !== 'known') return refused({ kind: 'timingDateUnknown' })

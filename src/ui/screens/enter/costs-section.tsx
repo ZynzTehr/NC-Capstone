@@ -55,16 +55,18 @@ const ISSUER_ORDER: ('original' | 'other' | 'unknown')[] = ['original', 'other',
 /** The choices of When that the guided start offers. It does not offer Every month yet. */
 export const WHEN_ORDER: ('once' | 'daily' | 'noDate')[] = ['once', 'daily', 'noDate']
 /** The choices of When on Enter and on Continue my work, with Every month between Every day and No date yet. */
-export const ENTER_WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'monthly', 'noDate']
+export const ENTER_WHEN_ORDER: CostDraft['when'][] = ['once', 'daily', 'weekly', 'monthly', 'noDate']
 export const WHEN_WORDS: Record<CostDraft['when'], string> = {
   once: 'One day',
   daily: 'Every day',
+  weekly: 'Every week',
   monthly: 'Every month',
   noDate: 'No date yet',
 }
 const AMOUNT_LABEL: Record<CostDraft['when'], string> = {
   once: 'Amount',
   daily: 'Amount each day',
+  weekly: 'Amount each week',
   monthly: 'Amount each month',
   noDate: 'Amount',
 }
@@ -211,6 +213,26 @@ function OpenCost(props: {
               otherDate={{ optionLabel: 'A date after the plan ends', fieldLabel: 'Date' }}
               error={errors.get(field('on'))}
             />
+          ) : null}
+          {cost.when === 'weekly' ? (
+            <>
+              <DateField
+                id={field('due')}
+                label="First due date"
+                hint="Choose the next day it is due. It repeats on the same weekday every week."
+                value={cost.due}
+                onChange={(due) => set({ due }, 'due')}
+                error={errors.get(field('due'))}
+              />
+              <DateField
+                id={field('dueLast')}
+                label="Last due date"
+                hint="Leave empty if it goes on."
+                value={cost.dueLast}
+                onChange={(dueLast) => set({ dueLast }, 'dueLast')}
+                error={errors.get(field('dueLast'))}
+              />
+            </>
           ) : null}
           {cost.when === 'monthly' ? (
             <>

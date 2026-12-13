@@ -6,6 +6,7 @@ import { forecast, formatMoney, isEmptySession, toForecastInput, type Projected 
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
+import spread from '../../guide/guide-spread.module.css'
 import { MaterialBackdrop } from '../../guide/lightroom'
 import { Eyebrow } from '../../parts/eyebrow'
 import { useEntryDraft, useMemory } from '../../shell/memory'
@@ -118,22 +119,22 @@ export function Start(): ReactElement {
   const canGuide = screens.guided?.canShow(memory) === true
 
   return (
-    <div className={styles.coverGrid}>
-      <div className={styles.paperLayer} aria-hidden="true">
+    <div className={`${spread.spread} ${styles.coverGrid}`}>
+      <div className={`${spread.paperLayer} ${styles.paperLayer}`} aria-hidden="true">
         <MaterialBackdrop tone="paper" />
       </div>
 
-      <div className={styles.headerCell}>
+      <div className={`${spread.headerCell} ${styles.headerCell}`}>
         <GuideHeader variant="cover" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
 
-      <main id="main" className={styles.mainCell}>
+      <main id="main" className={`${spread.mainCell} ${styles.mainCell}`}>
         <div className={styles.inside}>
           <Eyebrow />
-          <ScreenHeading className={styles.headline}>
-            What do you <em className={styles.headlineAccent}>need?</em>
+          <ScreenHeading className={`${spread.headline} ${styles.headline}`}>
+            What do you <em className={spread.headlineAccent}>need?</em>
           </ScreenHeading>
-          <p className={styles.lede}>
+          <p className={`${spread.lede} ${styles.lede}`}>
             A money guide for life after release.{' '}
             <button type="button" className={styles.startHelp} onClick={() => setWhereOpen(true)}>
               Where do I start?

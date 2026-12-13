@@ -65,6 +65,32 @@ function toDayDraft(date: LocalDate | null, plan: PlanWindow | null): IncomeDraf
   return { kind: 'other', date }
 }
 
+type PayDialogState = {
+  amountText: string
+  expectedDate: LocalDate | null
+  useOpen: boolean
+  detailsOpen: boolean
+  method: PayMethod
+  usableChoice: 'unknown' | '0' | '1' | '2' | '3' | 'custom'
+  customUsable: LocalDate | null
+  source: IncomeSource
+  repeats: PayRepeat
+  error: string
+}
+
+const INITIAL_STATE: PayDialogState = {
+  amountText: '',
+  expectedDate: null,
+  useOpen: false,
+  detailsOpen: false,
+  method: 'unknown',
+  usableChoice: 'unknown',
+  customUsable: null,
+  source: 'job',
+  repeats: 'once',
+  error: '',
+}
+
 export function AddPayDialog(props: {
   open: boolean
   plan: PlanWindow | null
@@ -75,30 +101,16 @@ export function AddPayDialog(props: {
   onAdd: (draft: IncomeDraft) => void
 }): ReactElement {
   const { open, plan, asOf, bankCounted, onClose, onOpenWren, onAdd } = props
-  const [amountText, setAmountText] = useState('')
-  const [expectedDate, setExpectedDate] = useState<LocalDate | null>(null)
-  const [useOpen, setUseOpen] = useState(false)
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const [method, setMethod] = useState<PayMethod>('unknown')
-  const [usableChoice, setUsableChoice] = useState<'unknown' | '0' | '1' | '2' | '3' | 'custom'>('unknown')
-  const [customUsable, setCustomUsable] = useState<LocalDate | null>(null)
-  const [source, setSource] = useState<IncomeSource>('job')
-  const [repeats, setRepeats] = useState<PayRepeat>('once')
-  const [error, setError] = useState('')
+  const [form, setForm] = useState<PayDialogState>(INITIAL_STATE)
+  const patch = (part: Partial<PayDialogState>): void => setForm((prev) => ({ ...prev, ...part }))
 
   const closeClean = useCallback((): void => {
-    setAmountText('')
-    setExpectedDate(null)
-    setUseOpen(false)
-    setDetailsOpen(false)
-    setMethod('unknown')
-    setUsableChoice('unknown')
-    setCustomUsable(null)
-    setSource('job')
-    setRepeats('once')
-    setError('')
+    setForm(INITIAL_STATE)
     onClose()
   }, [onClose])
+
+  const { amountText, expectedDate, useOpen, detailsOpen, method, usableChoice, customUsable, source, repeats, error } =
+    form
 
   const computedUsableDate: LocalDate | null =
     usableChoice === 'unknown'
@@ -121,7 +133,7 @@ export function AddPayDialog(props: {
   const submit = (): void => {
     const trimmed = amountText.trim()
     if (trimmed !== '' && !parseMoney(trimmed).ok) {
-      setError('Enter an amount like 120 or leave it blank if unsure.')
+      patch({ error: 'Enter an amount like 120 or leave it blank if unsure.' })
       return
     }
     onAdd({
@@ -160,10 +172,7 @@ export function AddPayDialog(props: {
               maxLength={13}
               value={amountText}
               aria-describedby="add-pay-amount-hint add-pay-error"
-              onChange={(event) => {
-                setAmountText(event.target.value)
-                setError('')
-              }}
+              onChange={(event) => patch({ amountText: event.target.value, error: '' })}
             />
           </div>
           <p id="add-pay-amount-hint" className={modal.small}>
@@ -181,11 +190,16 @@ export function AddPayDialog(props: {
           initialFocus={asOf}
           allowUnsure
           placeholderLabel="Choose a date"
-          onChange={setExpectedDate}
+          onChange={(next) => patch({ expectedDate: next })}
         />
 
         <div className={modal.rows}>
-          <button type="button" className={modal.row} aria-expanded={useOpen} onClick={() => setUseOpen((now) => !now)}>
+          <button
+            type="button"
+            className={modal.row}
+            aria-expanded={useOpen}
+            onClick={() => patch({ useOpen: !useOpen })}
+          >
             <strong>When can I use it?</strong>
             <GuideIcon name="caret" size={16} />
           </button>
@@ -197,7 +211,7 @@ export function AddPayDialog(props: {
                 options={METHOD_OPTIONS}
                 value={method}
                 onChange={(next) => {
-                  if (isMethod(next)) setMethod(next)
+                  if (isMethod(next)) patch({ method: next })
                 }}
               />
               <CustomSelect
@@ -214,7 +228,7 @@ export function AddPayDialog(props: {
                     next === '3' ||
                     next === 'custom'
                   ) {
-                    setUsableChoice(next)
+                    patch({ usableChoice: next })
                   }
                 }}
               />
@@ -226,7 +240,7 @@ export function AddPayDialog(props: {
                   initialFocus={expectedDate ?? asOf}
                   allowUnsure
                   placeholderLabel="Choose a date"
-                  onChange={setCustomUsable}
+                  onChange={(next) => patch({ customUsable: next })}
                 />
               ) : null}
             </div>
@@ -236,7 +250,7 @@ export function AddPayDialog(props: {
             type="button"
             className={modal.row}
             aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen((now) => !now)}
+            onClick={() => patch({ detailsOpen: !detailsOpen })}
           >
             <strong>
               {SOURCE_OPTIONS.find((s) => s.value === source)?.label ?? 'Job'} ·{' '}
@@ -252,7 +266,7 @@ export function AddPayDialog(props: {
                 options={SOURCE_OPTIONS}
                 value={source}
                 onChange={(next) => {
-                  if (isSource(next)) setSource(next)
+                  if (isSource(next)) patch({ source: next })
                 }}
               />
               <CustomSelect
@@ -261,7 +275,7 @@ export function AddPayDialog(props: {
                 options={EVERY_OPTIONS}
                 value={repeats}
                 onChange={(next) => {
-                  if (isRepeat(next)) setRepeats(next)
+                  if (isRepeat(next)) patch({ repeats: next })
                 }}
               />
             </div>

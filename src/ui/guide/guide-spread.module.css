@@ -1,0 +1,324 @@
+/* src/ui/guide/guide-spread.module.css */
+/* Shared third-build 53/47 editorial paper-and-scene spread layout, chapter chrome, tabs, and action controls. */
+.spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: 53% 47%;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  background: var(--g-dark-stage);
+}
+
+.paperLayer {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--g-paper);
+  box-shadow: 6px 0 17px var(--g-scrim-photo-2);
+}
+
+.paperLayer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  width: 1.25rem;
+  box-shadow: inset -6px 0 6px var(--g-seam-shade);
+  border-right: 2px dashed var(--g-seam);
+  transform: translateX(-0.625rem);
+  pointer-events: none;
+}
+
+.headerCell {
+  grid-column: 1;
+  grid-row: 1;
+  z-index: 4;
+  padding: 0.75rem clamp(1.5rem, 4.5vw, 5.5rem) 0 max(4.8vw, (100vw - 98.125rem) / 2);
+}
+
+.mainCell {
+  grid-column: 1;
+  grid-row: 2;
+  z-index: 2;
+  padding: 0.5rem clamp(1.5rem, 4.5vw, 5.5rem) 2.5rem max(4.8vw, (100vw - 98.125rem) / 2);
+  color: var(--g-navy);
+  font-family: var(--font-body);
+}
+
+.sceneCell {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem clamp(1.25rem, 3.5vw, 3.5rem);
+}
+
+.subBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.backLink:hover {
+  color: var(--g-indigo);
+}
+
+.chapterTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.5rem;
+}
+
+.chapterNum {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1.5px solid var(--g-navy);
+  border-radius: 50%;
+  font-family: var(--font-head);
+  font-size: 1rem;
+  color: var(--g-navy);
+}
+
+.chapterLabel {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--g-navy);
+}
+
+.headline {
+  margin: 0;
+  max-width: none;
+  font-family: var(--font-head);
+  font-size: clamp(2.5rem, min(5.2vw, 8.2vh), 5.5rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  color: var(--g-navy);
+}
+
+.headlineAccent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.12em;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  text-transform: lowercase;
+  color: var(--g-indigo);
+}
+
+.lede {
+  margin: 0.625rem 0 1.25rem;
+  max-width: 52ch;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--g-navy);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin: 0 0 1.25rem;
+  border-bottom: 1.5px solid var(--g-line);
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--control);
+  padding: 0.5rem 0.125rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1.5px;
+  background: transparent;
+  color: var(--g-muted);
+  font-size: 0.96875rem;
+  font-weight: 650;
+}
+
+.tab:hover {
+  color: var(--g-navy);
+}
+
+.tabActive {
+  color: var(--g-navy);
+  border-bottom-color: var(--g-indigo);
+}
+
+.card {
+  position: relative;
+  padding: 1.125rem 1.25rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.375rem;
+  background: var(--g-paper-pure);
+  box-shadow: var(--g-shadow-paper);
+}
+
+.note {
+  margin: 0;
+  max-width: none;
+  padding: 0.875rem 1rem;
+  border-left: 3px solid var(--g-gold-border);
+  background: var(--g-gold-note);
+  font-size: 0.96875rem;
+  line-height: 1.45;
+  color: var(--g-navy);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--g-line);
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3.375rem;
+  padding: 0.75rem 1.375rem;
+  border: 0;
+  border-radius: 0.4375rem;
+  background: var(--g-navy);
+  color: var(--g-paper);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.primary:hover {
+  background: var(--g-indigo);
+}
+
+.outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.125rem;
+  padding: 0.625rem 1.125rem;
+  border: 1.5px solid var(--g-navy);
+  border-radius: 0.4375rem;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.outline:hover {
+  background: var(--g-hover-tint);
+}
+
+.linkBtn {
+  min-height: var(--control);
+  padding: 0.25rem 0.375rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.linkBtn:hover {
+  color: var(--g-indigo);
+}
+
+.kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--g-ochre);
+}
+
+@media screen and (max-width: 56.25em) {
+  .spread {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+  }
+
+  .paperLayer {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    box-shadow: none;
+  }
+
+  .paperLayer::after {
+    display: none;
+  }
+
+  .headerCell {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0.5rem 5.5vw 0;
+  }
+
+  .mainCell {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0.375rem 5.5vw 1.75rem;
+  }
+
+  .sceneCell {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 1.5rem 5.5vw 2.25rem;
+  }
+}
+
+@media print {
+  .spread {
+    display: block;
+    min-height: 0;
+    background: transparent;
+  }
+
+  .paperLayer,
+  .sceneCell {
+    display: none;
+  }
+
+  .headerCell,
+  .mainCell {
+    padding: 0;
+  }
+}

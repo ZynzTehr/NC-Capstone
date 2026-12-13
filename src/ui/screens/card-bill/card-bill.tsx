@@ -94,6 +94,10 @@ function dueLineOf(bill: DatedCost, plan: PlanWindow | null): string {
     const end = schedule.last.kind === 'planEnd' ? 'plan end' : formatBillDate(plan, schedule.last.date)
     return `Every day from ${formatBillDate(plan, schedule.first)} through ${end}`
   }
+  if (schedule.kind === 'weekly') {
+    const end = schedule.last === undefined ? '' : ` through ${formatBillDate(plan, schedule.last)}`
+    return `Every week from ${formatBillDate(plan, schedule.first)}${end}`
+  }
   const end = schedule.last === undefined ? '' : ` through ${formatBillDate(plan, schedule.last)}`
   return `Every month from ${formatBillDate(plan, schedule.first)}${end}`
 }

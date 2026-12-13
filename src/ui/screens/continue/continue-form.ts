@@ -519,6 +519,13 @@ function incomeValues(income: IncomeDraft): IncomeExpectation {
 
 function returnScheduleOf(schedule: CostInput['schedule']): ReturnCost['schedule'] {
   if (schedule.kind === 'daily') return { kind: 'daily', first: schedule.first, last: schedule.last }
+  if (schedule.kind === 'weekly') {
+    return {
+      kind: 'weekly',
+      first: schedule.first,
+      ...(schedule.last === undefined ? {} : { last: schedule.last }),
+    }
+  }
   if (schedule.kind === 'monthly') {
     return {
       kind: 'monthly',

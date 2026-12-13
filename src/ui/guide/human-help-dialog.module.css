@@ -1,19 +1,7 @@
 /* src/ui/guide/human-help-dialog.module.css */
 .dialog {
   width: min(94vw, 31rem);
-  max-height: 90dvh;
-  padding: 0;
-  border: 0;
   border-radius: 0.9375rem;
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--g-paper);
-  color: var(--g-navy);
-  box-shadow: var(--g-shadow-modal);
-}
-
-.dialog::backdrop {
-  background: var(--g-modal-backdrop);
 }
 
 .top {
@@ -48,12 +36,6 @@
 
 .closeBtn {
   margin-left: auto;
-  flex: none;
-  justify-content: center;
-  width: var(--control);
-  height: var(--control);
-  border: 0;
-  border-radius: 50%;
   background: var(--g-white-faint);
   color: var(--g-white);
 }
@@ -65,13 +47,6 @@
 .body {
   position: relative;
   isolation: isolate;
-}
-
-.content {
-  position: relative;
-  z-index: 1;
-  padding: 1.25rem 1.5rem 1.5rem;
-  font-family: var(--font-body);
 }
 
 .lead {
@@ -115,12 +90,4 @@
   flex-direction: column;
   gap: 0.5rem;
   margin-bottom: 1rem;
-}
-
-.small {
-  margin: 0;
-  max-width: none;
-  font-size: 0.875rem;
-  line-height: 1.42;
-  color: var(--g-muted);
 }

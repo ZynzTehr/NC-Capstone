@@ -397,6 +397,10 @@ function whenPart(cost: DatedCost, plan: PlanWindow, planEnd: string): string {
   if (schedule.kind === 'once') {
     return schedule.on.kind === 'known' ? ` on ${dayLabel(plan, schedule.on.date)}` : ' with no date'
   }
+  if (schedule.kind === 'weekly') {
+    const first = ` every week from ${dayLabel(plan, schedule.first)}`
+    return schedule.last === undefined ? first : `${first} through ${dayLabel(plan, schedule.last)}`
+  }
   if (schedule.kind === 'monthly') {
     const first = ` every month on the ${ordinal(schedule.dayOfMonth)}, from ${dayLabel(plan, schedule.first)}`
     return schedule.last === undefined ? first : `${first} through ${dayLabel(plan, schedule.last)}`
@@ -422,7 +426,11 @@ function costShort(cost: DatedCost): string {
   if (schedule.kind === 'once') {
     return schedule.on.kind === 'known' ? `${amount} on ${formatDate(schedule.on.date)}` : `${amount} with no date`
   }
-  return schedule.kind === 'monthly' ? `${amount} every month` : `${amount} each day`
+  return schedule.kind === 'monthly'
+    ? `${amount} every month`
+    : schedule.kind === 'weekly'
+      ? `${amount} every week`
+      : `${amount} each day`
 }
 
 function sameValue(a: unknown, b: unknown): boolean {

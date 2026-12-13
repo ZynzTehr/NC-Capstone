@@ -1,7 +1,9 @@
 import { addDays, isLocalDate } from './dates'
 import { monthlyDates, monthlyFirstFits, monthlyOn } from './monthly'
+import { applyPayReceipt } from './receipt'
+import { weeklyDates, weeklyOn } from './weekly'
 import { dayOf, isPlanLength } from './plan-window'
-import { exampleSessions } from './fixtures'
+import { exampleSessions } from './example-sessions'
 import { emptySession } from './session'
 import { assertNever } from './assert-never'
 import { hardshipTermsFault, normalizedTerms } from './hardship'
@@ -84,6 +86,7 @@ function planEnd(plan: PlanWindow): LocalDate {
 function occurrenceDates(cost: Pick<DatedCost, 'schedule'>, plan: PlanWindow | null): LocalDate[] {
   const { schedule } = cost
   if (schedule.kind === 'once') return schedule.on.kind === 'known' ? [schedule.on.date] : []
+  if (schedule.kind === 'weekly') return plan === null ? [] : weeklyDates(schedule, planEnd(plan))
   if (schedule.kind === 'monthly') return plan === null ? [] : monthlyDates(schedule, planEnd(plan))
   let last: LocalDate
   if (schedule.last.kind === 'date') last = schedule.last.date
@@ -160,6 +163,14 @@ function checkCost(session: Session, input: CostInput): CostInput {
     if (schedule.on.kind === 'known') {
       checkDate(schedule.on.date, 'on')
       if (plan !== null && schedule.on.date < plan.start) fail({ kind: 'dateBeforePlanStart' })
+    }
+  } else if (schedule.kind === 'weekly') {
+    if (plan === null) fail({ kind: 'noPlan' })
+    checkDate(schedule.first, 'first')
+    if (schedule.first < plan.start) fail({ kind: 'dateBeforePlanStart' })
+    if (schedule.last !== undefined) {
+      checkDate(schedule.last, 'last')
+      if (schedule.last < schedule.first) fail({ kind: 'rangeReversed' })
     }
   } else if (schedule.kind === 'monthly') {
     if (plan === null) fail({ kind: 'noPlan' })
@@ -266,6 +277,9 @@ function sameScheduleValue(a: Schedule, b: Schedule): boolean {
     if (a.first !== b.first || a.last.kind !== b.last.kind) return false
     return a.last.kind !== 'date' || (b.last.kind === 'date' && a.last.date === b.last.date)
   }
+  if (a.kind === 'weekly' && b.kind === 'weekly') {
+    return a.first === b.first && a.last === b.last
+  }
   if (a.kind === 'monthly' && b.kind === 'monthly') {
     return a.dayOfMonth === b.dayOfMonth && a.first === b.first && a.last === b.last
   }
@@ -319,6 +333,7 @@ function keptStillOwed(session: Session, existing: DatedCost, stored: DatedCost)
     return entries
   const { schedule } = stored
   // An occurrence of a monthly cost keeps its answer for as long as that date is still one of its due dates.
+  if (schedule.kind === 'weekly') return entries.filter((e) => weeklyOn(schedule, e.date))
   if (schedule.kind === 'monthly') return entries.filter((e) => monthlyOn(schedule, e.date))
   if (schedule.kind !== 'once' || schedule.on.kind !== 'known') return []
   const date = schedule.on.date
@@ -487,6 +502,7 @@ function setPlan(session: Session, start: LocalDate, lengthDays: number, unsure:
     const early = session.costs.some(
       (c) =>
         (c.schedule.kind === 'once' && c.schedule.on.kind === 'known' && c.schedule.on.date < start) ||
+        (c.schedule.kind === 'weekly' && c.schedule.first < start) ||
         (c.schedule.kind === 'monthly' && c.schedule.first < start),
     )
     if (early) fail({ kind: 'dateBeforePlanStart' })
@@ -819,6 +835,18 @@ function run(session: Session, command: Command): { session: Session; createdId:
         },
         createdId: null,
       }
+    }
+    case 'recordPayReceipt': {
+      const done = applyPayReceipt(session, {
+        incomeIndex: command.incomeIndex,
+        receivedCents: command.receivedCents,
+        pocket: command.pocket,
+        alreadyIncluded: command.alreadyIncluded,
+        keepRemaining: command.keepRemaining,
+        remainingUsableOn: command.remainingUsableOn,
+      })
+      if (!done.ok) fail(done.rejection)
+      return { session: done.session, createdId: null }
     }
     default:
       return assertNever(command)

@@ -5,6 +5,7 @@ import { addDays } from './dates'
 import { monthlyClamped, monthlyDates, monthlyNext } from './monthly'
 import { emptySession } from './session'
 import { findTimingRequest, installmentsInEffect, sameInstallments } from './timing-request'
+import { weeklyDates, weeklyNext } from './weekly'
 import type {
   ActionId,
   ActionRecord,
@@ -36,12 +37,14 @@ import type {
   StillOwed,
   TimingStatus,
   Tri,
+  Weekly,
 } from './types'
 
 export type ReturnSchedule =
   | { kind: 'once'; on: LocalDate }
   | { kind: 'noDate' }
   | { kind: 'daily'; first: LocalDate; last: DailyLast }
+  | { kind: 'weekly'; first: LocalDate; last?: LocalDate }
   /** `dayOfMonth` is set only when `first` is a clamped date, the last day of a shorter month, so the day of the month
    *  cannot be read from it. The key is absent otherwise, so every other line is as it was. */
   | { kind: 'monthly'; first: LocalDate; last?: LocalDate; dayOfMonth?: number }
@@ -204,6 +207,44 @@ function monthlyLines(
   return lines
 }
 
+function weeklyLines(
+  cost: DatedCost,
+  schedule: Weekly,
+  common: CommonLine,
+  asOf: LocalDate,
+  planEnd: LocalDate,
+): Omit<ReturnCost, 'line'>[] {
+  const lines: Omit<ReturnCost, 'line'>[] = []
+  for (const date of weeklyDates(schedule, addDays(asOf, -1))) {
+    if (cost.paid.includes(date)) continue
+    const inForce = (cost.stillOwed ?? []).filter((e) => e.date === date && e.on >= asOf)
+    lines.push({
+      ...common,
+      schedule: { kind: 'once', on: date },
+      ...(inForce.length > 0 ? { stillOwed: inForce.map((e) => ({ date: e.date, on: e.on })) } : {}),
+    })
+  }
+  const weeklyLine = (first: LocalDate, last: LocalDate | undefined): Omit<ReturnCost, 'line'> => ({
+    ...common,
+    schedule: { kind: 'weekly', first, ...(last === undefined ? {} : { last }) },
+  })
+  const horizon = cost.paid.reduce((latest, date) => (date > latest ? date : latest), planEnd)
+  let open: LocalDate | null = null
+  let previous: LocalDate | null = null
+  let cursor = weeklyNext(schedule, addDays(asOf, -1))
+  while (cursor !== null && cursor <= horizon) {
+    if (cost.paid.includes(cursor)) {
+      if (open !== null && previous !== null) lines.push(weeklyLine(open, previous))
+      open = null
+    } else if (open === null) open = cursor
+    previous = cursor
+    cursor = weeklyNext(schedule, cursor)
+  }
+  if (open === null) open = cursor
+  if (open !== null) lines.push(weeklyLine(open, schedule.last))
+  return lines
+}
+
 function costLines(
   cost: DatedCost,
   asOf: LocalDate,
@@ -231,6 +272,7 @@ function costLines(
       },
     ]
   }
+  if (schedule.kind === 'weekly') return weeklyLines(cost, schedule, common, asOf, planEnd)
   if (schedule.kind === 'monthly') return monthlyLines(cost, schedule, common, asOf, planEnd)
   const lastDay = schedule.last.kind === 'date' ? schedule.last.date : planEnd
   const runs: { first: LocalDate; end: LocalDate }[] = []
@@ -429,6 +471,8 @@ function scheduleOfLine(line: ReturnSchedule): Schedule {
   switch (line.kind) {
     case 'daily':
       return { kind: 'daily', first: line.first, last: copy(line.last) }
+    case 'weekly':
+      return { kind: 'weekly', first: line.first, ...(line.last === undefined ? {} : { last: line.last }) }
     case 'monthly':
       return {
         kind: 'monthly',

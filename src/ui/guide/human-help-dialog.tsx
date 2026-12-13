@@ -5,6 +5,7 @@ import { useEffect, type ReactElement, type RefObject } from 'react'
 import { name } from '../../../app.config'
 import { somewhereElse } from '../../packages/content/records/somewhere-else'
 import { ExternalLink } from '../parts/external-link'
+import dlg from './guide-dialog.module.css'
 import { GuideIcon } from './guide-icons'
 import { MaterialBackdrop } from './lightroom'
 import styles from './human-help-dialog.module.css'
@@ -34,7 +35,7 @@ export function HumanHelpDialog(props: {
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={`${dlg.dialog} ${styles.dialog}`}
       aria-labelledby="human-help-title"
       onCancel={(event) => {
         event.preventDefault()
@@ -48,14 +49,19 @@ export function HumanHelpDialog(props: {
           <h2 id="human-help-title" className={styles.title}>
             You’re not alone
           </h2>
-          <button type="button" className={styles.closeBtn} aria-label="Close help options" onClick={onClose}>
+          <button
+            type="button"
+            className={`${dlg.closeBtn} ${styles.closeBtn}`}
+            aria-label="Close help options"
+            onClick={onClose}
+          >
             <GuideIcon name="close" size={20} />
           </button>
         </div>
       </div>
       <div className={styles.body}>
         <MaterialBackdrop tone="paper" />
-        <div className={styles.content}>
+        <div className={dlg.inner}>
           <p className={styles.lead}>
             If you want to talk with a real person about food, housing, shelter, IDs, or bills, dial or text{' '}
             <strong>211</strong> from a phone in the U.S.
@@ -77,7 +83,7 @@ export function HumanHelpDialog(props: {
               <ExternalLink link={directoryLink} text="Find my state social services agency (USAGov)" variant="ghost" />
             )}
           </div>
-          <p className={styles.small}>
+          <p className={dlg.small}>
             {name} cannot call for you or check whether a local office is open. Ask about hours, ID, and wait times
             before traveling.
           </p>

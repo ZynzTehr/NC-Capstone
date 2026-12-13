@@ -5,24 +5,27 @@
 // 3. "What can I do?" shortfall options
 // 4. "What if payday is late?" pure delay trial (frame 12-delay)
 // 5. "Update my plan" edit launcher
-import { useEffect, useMemo, useState, type ReactElement, type RefObject } from 'react'
+import { useMemo, useState, type ReactElement, type RefObject } from 'react'
 import {
   formatAmount,
   monthlyDates,
   parseMoney,
   planWindow,
+  weeklyDates,
   type CostId,
   type LocalDate,
+  type PayReceiptInput,
+  type ReceiptPocket,
   type Session,
 } from '../../../packages/domain'
+import { GuideDialog } from '../../guide/guide-dialog'
+import dlg from '../../guide/guide-dialog.module.css'
 import { GuideIcon } from '../../guide/guide-icons'
-import { MaterialBackdrop } from '../../guide/lightroom'
-import { formatReadableDate } from '../../parts/custom-calendar-picker'
+import { CustomCalendarPicker, formatReadableDate } from '../../parts/custom-calendar-picker'
 import { CustomSelect, type SelectOption } from '../../parts/custom-select'
 import { PAY_NAMED } from '../../shell/memory'
 import type { ScreenId } from '../../shell/screen-ids'
 import type { Subject } from '../../shell/memory'
-import { WrenAvatar } from '../../wren/wren-avatar'
 import {
   balancePhrase,
   dollarsOf,
@@ -34,9 +37,51 @@ import {
 } from './spending-plan-model'
 import styles from './money-dialogs.module.css'
 
-export type MoneyModalKind = 'purchase' | 'today' | 'options' | 'delay' | 'edit' | 'bills' | null
+export type MoneyModalKind = 'purchase' | 'today' | 'options' | 'delay' | 'edit' | 'bills' | 'receipt' | null
 
 export type BillStatusUpdate = { costId: CostId; date: LocalDate; paid: boolean }
+
+const OPTION_ROWS: readonly { title: string; subtitle: string; to: ScreenId }[] = [
+  {
+    title: 'Check my balances and costs',
+    subtitle: 'Review amounts, due dates, and how you can pay.',
+    to: 'enter',
+  },
+  {
+    title: 'Lower my credit card payment',
+    subtitle: 'Prepare what to say to your card company.',
+    to: 'card-bill',
+  },
+  {
+    title: 'Food & financial help',
+    subtitle: 'See the official ways to apply for food assistance. This step asks no money questions.',
+    to: 'routes',
+  },
+]
+
+const EDIT_NAV_ROWS: readonly { title: string; subtitle: string; to: ScreenId; subject?: Partial<Subject> }[] = [
+  {
+    title: 'Balances, costs & dates',
+    subtitle: 'Cash, release card, bank accounts, bills, and plan end date.',
+    to: 'enter',
+  },
+  {
+    title: 'Expected pay',
+    subtitle: 'Edit amount, arrival day, or when you can spend it.',
+    to: 'enter',
+    subject: { editCost: PAY_NAMED },
+  },
+  {
+    title: 'Update from today',
+    subtitle: 'Enter a fresh balance count and mark paid items.',
+    to: 'update',
+  },
+  {
+    title: 'Record what happened',
+    subtitle: 'Track applications, card checks, or responses.',
+    to: 'record',
+  },
+]
 
 const BILL_STATUS_OPTIONS: readonly SelectOption[] = [
   { value: 'due', label: 'Still due' },
@@ -66,6 +111,18 @@ function reviewableBills(
           paid: cost.paid.includes(date),
         })
       }
+    } else if (cost.schedule.kind === 'weekly') {
+      for (const date of weeklyDates(cost.schedule, win.end)) {
+        if (date < from) continue
+        rows.push({
+          key: `${cost.id}:${date}`,
+          costId: cost.id,
+          label: cost.label,
+          date,
+          cents,
+          paid: cost.paid.includes(date),
+        })
+      }
     } else if (cost.schedule.kind === 'monthly') {
       for (const date of monthlyDates(cost.schedule, win.end)) {
         if (date < from) continue
@@ -83,54 +140,6 @@ function reviewableBills(
   return rows.toSorted((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label))
 }
 
-function ModalShell(props: {
-  open: boolean
-  title: string
-  titleId: string
-  dialogRef: RefObject<HTMLDialogElement | null>
-  onClose: () => void
-  children: ReactElement
-}): ReactElement {
-  const { open, title, titleId, dialogRef, onClose, children } = props
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (dialog === null) return undefined
-    if (open && !dialog.open) dialog.showModal()
-    else if (!open && dialog.open) dialog.close()
-    const onBackdrop = (event: MouseEvent): void => {
-      if (event.target === dialog) onClose()
-    }
-    dialog.addEventListener('click', onBackdrop)
-    return () => dialog.removeEventListener('click', onBackdrop)
-  }, [open, dialogRef, onClose])
-
-  return (
-    <dialog
-      ref={dialogRef}
-      className={styles.dialog}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
-      <MaterialBackdrop tone="paper" />
-      <div className={styles.inner}>
-        <div className={styles.head}>
-          <h2 id={titleId} className={styles.title}>
-            {title}
-          </h2>
-          <button type="button" className={styles.closeBtn} aria-label="Close" onClick={onClose}>
-            <GuideIcon name="close" size={20} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </dialog>
-  )
-}
-
 export function MoneyDialog(props: {
   kind: MoneyModalKind
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -142,14 +151,67 @@ export function MoneyDialog(props: {
   onNavigate: (to: ScreenId, subject?: Partial<Subject>) => void
   onAddPurchase: (cents: number, method: 'either' | 'cash' | 'card' | 'bank') => void
   onUpdateBills: (changes: readonly BillStatusUpdate[]) => void
+  onRecordReceipt: (input: PayReceiptInput) => void
 }): ReactElement {
-  const { kind, dialogRef, session, plan, onClose, onOpenModal, onOpenWren, onNavigate, onAddPurchase, onUpdateBills } =
-    props
+  const {
+    kind,
+    dialogRef,
+    session,
+    plan,
+    onClose,
+    onOpenModal,
+    onOpenWren,
+    onNavigate,
+    onAddPurchase,
+    onUpdateBills,
+    onRecordReceipt,
+  } = props
   const [priceText, setPriceText] = useState('')
   const [method, setMethod] = useState<'either' | 'cash' | 'card' | 'bank'>('either')
   const [delayDays, setDelayDays] = useState(3)
   const bills = useMemo(() => reviewableBills(session), [session])
   const [billChoices, setBillChoices] = useState<Record<string, 'due' | 'paid'>>({})
+
+  const defaultPocket: ReceiptPocket =
+    session.snapshot?.bank?.checking !== undefined
+      ? 'checking'
+      : session.snapshot?.bank?.savings !== undefined
+        ? 'savings'
+        : 'cash'
+  const [receiptAmountText, setReceiptAmountText] = useState('')
+  const [receiptPocket, setReceiptPocket] = useState<ReceiptPocket>(defaultPocket)
+  const [alreadyIncluded, setAlreadyIncluded] = useState<boolean>(false)
+  const [keepRemaining, setKeepRemaining] = useState<boolean>(true)
+  const [remainingDate, setRemainingDate] = useState<LocalDate | null>(plan.upcomingPay?.usableDate ?? null)
+  const [receiptError, setReceiptError] = useState('')
+
+  const snap = session.snapshot
+  const pocketCents = (p: ReceiptPocket): number | null => {
+    const amt =
+      p === 'cash' ? snap?.cash : p === 'checking' ? snap?.bank?.checking?.amount : snap?.bank?.savings?.amount
+    return amt?.kind === 'known' ? amt.cents : null
+  }
+  const pocketLabel = (p: ReceiptPocket, name: string): string => {
+    const cents = pocketCents(p)
+    return cents === null ? name : `${name} · ${dollarsOf(cents)}`
+  }
+  const pocketOptions: SelectOption[] = [
+    { value: 'cash', label: pocketLabel('cash', 'Cash') },
+    { value: 'checking', label: pocketLabel('checking', 'Checking') },
+    ...(snap?.bank?.savings !== undefined ? [{ value: 'savings', label: pocketLabel('savings', 'Savings') }] : []),
+  ]
+  const currentCents = pocketCents(receiptPocket)
+  const currentPocketBalanceText = currentCents === null ? 'current' : dollarsOf(currentCents)
+  const parsedReceipt = receiptAmountText.trim() === '' ? null : parseMoney(receiptAmountText.trim())
+  const receiptCents =
+    parsedReceipt !== null && parsedReceipt.ok && parsedReceipt.amount.kind === 'known'
+      ? parsedReceipt.amount.cents
+      : null
+  const expectedPayCents = plan.upcomingPay?.cents ?? null
+  const remainingPreviewCents =
+    expectedPayCents !== null && receiptCents !== null && receiptCents > 0 && receiptCents < expectedPayCents
+      ? expectedPayCents - receiptCents
+      : null
 
   const methodOptions: SelectOption[] = [
     { value: 'either', label: 'Any money I can use' },
@@ -178,35 +240,32 @@ export function MoneyDialog(props: {
             ? 'What if payday is late?'
             : kind === 'bills'
               ? 'Review bills'
-              : 'Update my plan'
+              : kind === 'receipt'
+                ? 'Money received'
+                : 'Update my plan'
+
+  const showInlineWren = kind === 'purchase' || kind === 'bills' || kind === 'receipt'
+  const closeAndReset = (): void => {
+    setPriceText('')
+    setMethod('either')
+    setBillChoices({})
+    setReceiptAmountText('')
+    setReceiptError('')
+    onClose()
+  }
 
   return (
-    <ModalShell
+    <GuideDialog
       open={kind !== null}
       title={title}
       titleId="money-modal-title"
       dialogRef={dialogRef}
-      onClose={() => {
-        setPriceText('')
-        setMethod('either')
-        setBillChoices({})
-        onClose()
-      }}
+      onClose={closeAndReset}
+      onOpenWren={showInlineWren ? onOpenWren : undefined}
     >
       {kind === 'purchase' ? (
-        <div className={styles.stack}>
-          <button
-            type="button"
-            className={styles.wrenInline}
-            onClick={() => {
-              onClose()
-              onOpenWren()
-            }}
-          >
-            <WrenAvatar pose="rest" className={styles.wrenInlineBird} />
-            <span>Ask Wren</span>
-          </button>
-          <p className={styles.copy}>
+        <div className={dlg.stack}>
+          <p className={dlg.copy}>
             Try an extra cost for today. Leave out anything you already planned for. This won’t change your plan unless
             you add it.
           </p>
@@ -214,7 +273,7 @@ export function MoneyDialog(props: {
             <label htmlFor="trial-price" className={styles.fieldLabel}>
               How much would it cost?
             </label>
-            <div className={styles.cashIn}>
+            <div className={dlg.cashIn}>
               <span aria-hidden="true">$</span>
               <input
                 id="trial-price"
@@ -282,7 +341,7 @@ export function MoneyDialog(props: {
                     .
                   </p>
                   {trial.focusCosts.length > 0 ? (
-                    <p className={styles.small}>
+                    <p className={dlg.small}>
                       Due {shortDate(trial.focusDate)} · {trial.focusCosts.join(', ')}
                     </p>
                   ) : null}
@@ -298,78 +357,64 @@ export function MoneyDialog(props: {
                   </div>
                 ) : null}
 
-                <p className={styles.small}>
+                <p className={dlg.small}>
                   Includes your entries through {shortDate(trial.planEndDate)}. Your plan hasn’t changed.
                 </p>
               </div>
             )}
           </output>
 
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.primary}
-              onClick={() => {
-                setPriceText('')
-                onClose()
-              }}
-            >
+          <div className={dlg.actions}>
+            <button type="button" className={dlg.primary} onClick={closeAndReset}>
               <span>Back to my plan</span>
             </button>
             {trial !== null && trial.ok ? (
               <button
                 type="button"
-                className={styles.outline}
+                className={dlg.outline}
                 onClick={() => {
                   onAddPurchase(trial.cents, method)
-                  setPriceText('')
-                  onClose()
+                  closeAndReset()
                 }}
               >
                 Add this cost to my plan
               </button>
             ) : null}
             {priceText !== '' ? (
-              <button type="button" className={styles.linkBtn} onClick={() => setPriceText('')}>
+              <button type="button" className={dlg.linkBtn} onClick={() => setPriceText('')}>
                 Try another price
               </button>
             ) : null}
           </div>
         </div>
       ) : kind === 'today' ? (
-        <div className={styles.stack}>
-          <p className={styles.copy}>Based on your entries for {shortDate(plan.asOf)}. Expected pay is left out.</p>
+        <div className={dlg.stack}>
+          <p className={dlg.copy}>Based on your entries for {shortDate(plan.asOf)}. Expected pay is left out.</p>
           <div className={styles.pairs}>
-            {session.snapshot === null ? null : (
-              <>
-                <div className={styles.pair}>
-                  <span>Cash on hand</span>
-                  <strong>{formatAmount(session.snapshot.cash)}</strong>
-                </div>
-                {session.snapshot.card.amount.kind !== 'notApplicable' ? (
-                  <div className={styles.pair}>
-                    <span>Release card</span>
-                    <strong>
-                      {session.snapshot.card.access === 'available'
-                        ? formatAmount(session.snapshot.card.amount)
-                        : 'Left out until usable'}
-                    </strong>
+            {snap === null
+              ? null
+              : [
+                  ['Cash on hand', formatAmount(snap.cash)],
+                  ...(snap.card.amount.kind !== 'notApplicable'
+                    ? [
+                        [
+                          'Release card',
+                          snap.card.access === 'available' ? formatAmount(snap.card.amount) : 'Left out until usable',
+                        ],
+                      ]
+                    : []),
+                  ...(snap.bank?.checking?.counted === true
+                    ? [['Checking account', formatAmount(snap.bank.checking.amount)]]
+                    : []),
+                  ...(snap.bank?.savings?.counted === true
+                    ? [['Savings account', formatAmount(snap.bank.savings.amount)]]
+                    : []),
+                ].map(([label, value]) => (
+                  <div key={label} className={styles.pair}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
                   </div>
-                ) : null}
-                {session.snapshot.bank?.checking?.counted === true ? (
-                  <div className={styles.pair}>
-                    <span>Checking account</span>
-                    <strong>{formatAmount(session.snapshot.bank.checking.amount)}</strong>
-                  </div>
-                ) : null}
-                {session.snapshot.bank?.savings?.counted === true ? (
-                  <div className={styles.pair}>
-                    <span>Savings account</span>
-                    <strong>{formatAmount(session.snapshot.bank.savings.amount)}</strong>
-                  </div>
-                ) : null}
-              </>
-            )}
+                ))}
             <div className={`${styles.pair} ${styles.pairTotal}`}>
               <span>Money you can spend now</span>
               <strong>{balancePhrase(plan.usableTotal, plan.labelOf).replace(/ left$/, '')}</strong>
@@ -386,31 +431,31 @@ export function MoneyDialog(props: {
             </div>
           </div>
           {plan.shortfall !== null ? (
-            <p className={styles.reserve}>
+            <p className={dlg.note}>
               Without new pay, you’d be {dollarsOf(plan.shortfall.gapCents)} short on {shortDate(plan.shortfall.date)}.
             </p>
           ) : null}
-          <div className={styles.actions}>
+          <div className={dlg.actions}>
             <button
               type="button"
-              className={styles.primary}
+              className={dlg.primary}
               onClick={() => {
-                onClose()
+                closeAndReset()
                 onNavigate('enter')
               }}
             >
               <span>Update balances</span>
               <GuideIcon name="next" size={18} />
             </button>
-            <button type="button" className={styles.linkBtn} onClick={onClose}>
+            <button type="button" className={dlg.linkBtn} onClick={closeAndReset}>
               Back to plan
             </button>
           </div>
         </div>
       ) : kind === 'options' ? (
-        <div className={styles.stack}>
+        <div className={dlg.stack}>
           {plan.shortfall !== null ? (
-            <p className={styles.copy}>
+            <p className={dlg.copy}>
               <strong>
                 {dollarsOf(plan.shortfall.gapCents)} short on {shortDate(plan.shortfall.date)} without new pay.
               </strong>{' '}
@@ -418,61 +463,36 @@ export function MoneyDialog(props: {
               that day.
             </p>
           ) : (
-            <p className={styles.copy}>Review your balances, bills, or assistance routes from here.</p>
+            <p className={dlg.copy}>Review your balances, bills, or assistance routes from here.</p>
           )}
-          <div className={styles.editRows}>
-            <button
-              type="button"
-              className={styles.editRow}
-              onClick={() => {
-                onClose()
-                onNavigate('enter')
-              }}
-            >
-              <span>
-                <strong>Check my balances and costs</strong>
-                <small>Review amounts, due dates, and how you can pay.</small>
-              </span>
-              <GuideIcon name="next" size={18} />
-            </button>
-            <button
-              type="button"
-              className={styles.editRow}
-              onClick={() => {
-                onClose()
-                onNavigate('card-bill')
-              }}
-            >
-              <span>
-                <strong>Lower my credit card payment</strong>
-                <small>Prepare what to say to your card company.</small>
-              </span>
-              <GuideIcon name="next" size={18} />
-            </button>
-            <button
-              type="button"
-              className={styles.editRow}
-              onClick={() => {
-                onClose()
-                onNavigate('routes')
-              }}
-            >
-              <span>
-                <strong>Food & financial help</strong>
-                <small>See the official ways to apply for food assistance. This step asks no money questions.</small>
-              </span>
-              <GuideIcon name="next" size={18} />
-            </button>
+          <div className={dlg.rows}>
+            {OPTION_ROWS.map((item) => (
+              <button
+                key={item.to}
+                type="button"
+                className={dlg.row}
+                onClick={() => {
+                  closeAndReset()
+                  onNavigate(item.to)
+                }}
+              >
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{item.subtitle}</small>
+                </span>
+                <GuideIcon name="next" size={18} />
+              </button>
+            ))}
           </div>
-          <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={onClose}>
+          <div className={dlg.actions}>
+            <button type="button" className={dlg.primary} onClick={closeAndReset}>
               Back to my plan
             </button>
           </div>
         </div>
       ) : kind === 'delay' ? (
-        <div className={styles.stack}>
-          <p className={styles.copy}>Count from the day you can use the money. Your plan won’t change.</p>
+        <div className={dlg.stack}>
+          <p className={dlg.copy}>Count from the day you can use the money. Your plan won’t change.</p>
           <fieldset className={styles.delayOptions}>
             <legend className={styles.srOnly}>Days late</legend>
             {[1, 3, 7].map((days) => (
@@ -489,7 +509,7 @@ export function MoneyDialog(props: {
           </fieldset>
           {delay !== null && delay.ok ? (
             <output className={styles.trySlip} aria-live="polite">
-              <div className={styles.small}>Pay available</div>
+              <div className={dlg.small}>Pay available</div>
               <div className={styles.delayRoute}>
                 <span>{shortDate(delay.originalDate)}</span>
                 <GuideIcon name="next" size={18} />
@@ -524,38 +544,26 @@ export function MoneyDialog(props: {
                 </div>
               ) : null}
               {delay.afterPlanEnd ? (
-                <p className={styles.small}>You couldn’t use this money until after your plan ends.</p>
+                <p className={dlg.small}>You couldn’t use this money until after your plan ends.</p>
               ) : null}
             </output>
           ) : (
-            <p className={styles.copy}>{delay !== null && !delay.ok ? delay.reason : ''}</p>
+            <p className={dlg.copy}>{delay !== null && !delay.ok ? delay.reason : ''}</p>
           )}
-          <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={onClose}>
+          <div className={dlg.actions}>
+            <button type="button" className={dlg.primary} onClick={closeAndReset}>
               Back to my plan
             </button>
           </div>
         </div>
       ) : kind === 'bills' ? (
-        <div className={styles.stack}>
-          <button
-            type="button"
-            className={styles.wrenInline}
-            onClick={() => {
-              setBillChoices({})
-              onClose()
-              onOpenWren()
-            }}
-          >
-            <WrenAvatar pose="rest" className={styles.wrenInlineBird} />
-            <span>Ask Wren</span>
-          </button>
-          <p className={styles.copy}>
+        <div className={dlg.stack}>
+          <p className={dlg.copy}>
             Choose “Paid” if the money has already left your balance. These changes only affect your plan. Daily costs
             start on {shortDate(plan.asOf)}.
           </p>
           {bills.length === 0 ? (
-            <p className={styles.copy}>No dated bills are listed in this plan yet.</p>
+            <p className={dlg.copy}>No dated bills are listed in this plan yet.</p>
           ) : (
             <div className={styles.billList}>
               {bills.map((bill) => {
@@ -579,10 +587,10 @@ export function MoneyDialog(props: {
               })}
             </div>
           )}
-          <div className={styles.actions}>
+          <div className={dlg.actions}>
             <button
               type="button"
-              className={styles.primary}
+              className={dlg.primary}
               onClick={() => {
                 const changes: BillStatusUpdate[] = []
                 for (const bill of bills) {
@@ -592,31 +600,156 @@ export function MoneyDialog(props: {
                   if (nextPaid !== bill.paid) changes.push({ costId: bill.costId, date: bill.date, paid: nextPaid })
                 }
                 if (changes.length > 0) onUpdateBills(changes)
-                setBillChoices({})
-                onClose()
+                closeAndReset()
               }}
             >
               <span>Update my plan</span>
               <GuideIcon name="next" size={18} />
             </button>
+            <button type="button" className={dlg.linkBtn} onClick={closeAndReset}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : kind === 'receipt' ? (
+        <div className={dlg.stack}>
+          <p className={dlg.copy}>
+            Only enter money you can use now. If a check hasn’t cleared, come back when the funds are available.
+          </p>
+          {plan.upcomingPay !== null ? (
+            <p className={styles.receiptContext}>
+              <strong>
+                {plan.upcomingPay.income.source === 'socialSecurity'
+                  ? 'Social Security'
+                  : plan.upcomingPay.income.source === 'unemployment'
+                    ? 'Unemployment'
+                    : plan.upcomingPay.income.source === 'other'
+                      ? 'Other pay'
+                      : 'Job'}
+                {plan.upcomingPay.cents === null ? '' : ` · ${dollarsOf(plan.upcomingPay.cents)}`}
+                {plan.upcomingPay.expectedDate === null
+                  ? ''
+                  : ` · Expected ${shortDate(plan.upcomingPay.expectedDate)}`}
+              </strong>
+            </p>
+          ) : null}
+
+          <div className={styles.amountField}>
+            <label htmlFor="receipt-amount" className={styles.fieldLabel}>
+              How much can you use now?
+            </label>
+            <div className={dlg.cashIn}>
+              <span aria-hidden="true">$</span>
+              <input
+                id="receipt-amount"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                maxLength={13}
+                value={receiptAmountText}
+                aria-describedby="receipt-error"
+                onChange={(event) => {
+                  setReceiptAmountText(event.target.value)
+                  setReceiptError('')
+                }}
+              />
+            </div>
+            <output id="receipt-error" className={styles.error}>
+              {receiptError}
+            </output>
+          </div>
+
+          <CustomSelect
+            id="receipt-pocket"
+            label="Where is the money now?"
+            options={pocketOptions}
+            value={receiptPocket}
+            onChange={(next) => {
+              if (next === 'cash' || next === 'checking' || next === 'savings') setReceiptPocket(next)
+            }}
+          />
+
+          <fieldset className={styles.radioGroup}>
+            <legend className={styles.fieldLabel}>Is it already in the {currentPocketBalanceText} balance?</legend>
+            <label className={styles.radioRow}>
+              <input
+                type="radio"
+                name="receipt-included"
+                checked={!alreadyIncluded}
+                onChange={() => setAlreadyIncluded(false)}
+              />
+              <span>No, add it</span>
+            </label>
+            <label className={styles.radioRow}>
+              <input
+                type="radio"
+                name="receipt-included"
+                checked={alreadyIncluded}
+                onChange={() => setAlreadyIncluded(true)}
+              />
+              <span>Yes, it’s already included</span>
+            </label>
+          </fieldset>
+
+          {remainingPreviewCents !== null ? (
+            <div className={styles.restBlock}>
+              <label className={styles.checkInline}>
+                <input
+                  type="checkbox"
+                  checked={keepRemaining}
+                  onChange={(event) => setKeepRemaining(event.target.checked)}
+                />
+                <span>I still expect {dollarsOf(remainingPreviewCents)}</span>
+              </label>
+              {keepRemaining ? (
+                <CustomCalendarPicker
+                  id="receipt-rest-date"
+                  label="When can you use the rest? (optional)"
+                  value={remainingDate}
+                  initialFocus={plan.upcomingPay?.usableDate ?? plan.asOf}
+                  allowUnsure
+                  placeholderLabel="Choose a date"
+                  onChange={setRemainingDate}
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className={dlg.actions}>
             <button
               type="button"
-              className={styles.linkBtn}
+              className={dlg.primary}
               onClick={() => {
-                setBillChoices({})
-                onClose()
+                if (receiptCents === null || receiptCents < 1) {
+                  setReceiptError('Enter an amount greater than $0.')
+                  return
+                }
+                onRecordReceipt({
+                  incomeIndex: plan.upcomingPay?.index ?? 0,
+                  receivedCents: receiptCents,
+                  pocket: receiptPocket,
+                  alreadyIncluded,
+                  keepRemaining,
+                  remainingUsableOn: keepRemaining ? remainingDate : null,
+                })
+                closeAndReset()
               }}
             >
+              <span>Update my plan</span>
+              <GuideIcon name="next" size={18} />
+            </button>
+            <button type="button" className={dlg.linkBtn} onClick={closeAndReset}>
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <div className={styles.stack}>
-          <div className={styles.editRows}>
+        <div className={dlg.stack}>
+          <div className={dlg.rows}>
             <button
               type="button"
-              className={styles.editRow}
+              className={dlg.row}
               onClick={() => {
                 setBillChoices({})
                 onOpenModal('bills')
@@ -628,70 +761,31 @@ export function MoneyDialog(props: {
               </span>
               <GuideIcon name="next" size={18} />
             </button>
-            <button
-              type="button"
-              className={styles.editRow}
-              onClick={() => {
-                onClose()
-                onNavigate('enter')
-              }}
-            >
-              <span>
-                <strong>Balances, costs & dates</strong>
-                <small>Cash, release card, bank accounts, bills, and plan end date.</small>
-              </span>
-              <GuideIcon name="next" size={18} />
-            </button>
-            <button
-              type="button"
-              className={styles.editRow}
-              onClick={() => {
-                onClose()
-                onNavigate('enter', { editCost: PAY_NAMED })
-              }}
-            >
-              <span>
-                <strong>Expected pay</strong>
-                <small>Edit amount, arrival day, or when you can spend it.</small>
-              </span>
-              <GuideIcon name="next" size={18} />
-            </button>
-            <button
-              type="button"
-              className={styles.editRow}
-              onClick={() => {
-                onClose()
-                onNavigate('update')
-              }}
-            >
-              <span>
-                <strong>Update from today</strong>
-                <small>Enter a fresh balance count and mark paid items.</small>
-              </span>
-              <GuideIcon name="next" size={18} />
-            </button>
-            <button
-              type="button"
-              className={styles.editRow}
-              onClick={() => {
-                onClose()
-                onNavigate('record')
-              }}
-            >
-              <span>
-                <strong>Record what happened</strong>
-                <small>Track applications, card checks, or responses.</small>
-              </span>
-              <GuideIcon name="next" size={18} />
-            </button>
+            {EDIT_NAV_ROWS.map((item) => (
+              <button
+                key={item.title}
+                type="button"
+                className={dlg.row}
+                onClick={() => {
+                  closeAndReset()
+                  onNavigate(item.to, item.subject)
+                }}
+              >
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{item.subtitle}</small>
+                </span>
+                <GuideIcon name="next" size={18} />
+              </button>
+            ))}
           </div>
-          <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={onClose}>
+          <div className={dlg.actions}>
+            <button type="button" className={dlg.primary} onClick={closeAndReset}>
               Back to my plan
             </button>
           </div>
         </div>
       )}
-    </ModalShell>
+    </GuideDialog>
   )
 }

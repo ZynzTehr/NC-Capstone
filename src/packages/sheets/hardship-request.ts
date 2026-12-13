@@ -80,6 +80,10 @@ function dueText(cost: DatedCost, plan: PlanWindow | null): string {
     const end = schedule.last.kind === 'planEnd' ? 'plan end' : dateText(plan, schedule.last.date)
     return `Every day from ${dateText(plan, schedule.first)} through ${end}`
   }
+  if (schedule.kind === 'weekly') {
+    const end = schedule.last === undefined ? '' : ` through ${dateText(plan, schedule.last)}`
+    return `Every week from ${dateText(plan, schedule.first)}${end}`
+  }
   const end = schedule.last === undefined ? '' : ` through ${dateText(plan, schedule.last)}`
   return `Every month from ${dateText(plan, schedule.first)}${end}`
 }

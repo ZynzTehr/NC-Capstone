@@ -1,5 +1,6 @@
 import { addDays, isLocalDate } from './dates'
 import { monthlyDates, monthlyFirstFits, monthlyNext } from './monthly'
+import { weeklyDates, weeklyNext } from './weekly'
 import { dayOf, planWindow } from './plan-window'
 import { carriedOn, pendingOccurrences } from './return-update'
 import { assertNever } from './assert-never'
@@ -71,6 +72,10 @@ function checkPreconditions(input: ForecastInput): void {
       case 'daily':
         needDate(schedule.first, 'a first date')
         if (schedule.last.kind === 'date') needDate(schedule.last.date, 'a last date')
+        break
+      case 'weekly':
+        needDate(schedule.first, 'a first date')
+        if (schedule.last !== undefined) needDate(schedule.last, 'a last date')
         break
       case 'monthly':
         needDate(schedule.first, 'a first date')
@@ -228,6 +233,11 @@ function occurrencesOf(input: ForecastInput, cost: DatedCost, costIndex: number,
     const last = schedule.last.kind === 'date' && schedule.last.date < end ? schedule.last.date : end
     for (let date = schedule.first; date <= last; date = addDays(date, 1))
       list.push({ costIndex, cost, date, amount: cost.amount })
+  } else if (schedule.kind === 'weekly') {
+    const dates = weeklyDates(schedule, end)
+    const follower = weeklyNext(schedule, end)
+    if (follower !== null) dates.push(follower)
+    list = dates.map((date) => ({ costIndex, cost, date, amount: cost.amount }))
   } else {
     // Every occurrence through the run's last day, and the one that follows it: after the run it is owed later.
     const dates = monthlyDates(schedule, end)

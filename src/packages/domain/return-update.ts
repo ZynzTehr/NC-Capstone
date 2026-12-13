@@ -4,6 +4,7 @@ import { addDays, isLocalDate } from './dates'
 import { monthlyDates } from './monthly'
 import { MAX_PLAN_DAYS } from './plan-window'
 import { effectiveInstallmentsOf } from './timing-request'
+import { weeklyDates } from './weekly'
 import type {
   Amount,
   CostId,
@@ -37,6 +38,12 @@ export function onceOccurrences(
   const list: OnceOccurrence[] = []
   for (const cost of costs) {
     const { schedule } = cost
+    if (schedule.kind === 'weekly') {
+      if (planEnd !== undefined)
+        for (const date of weeklyDates(schedule, planEnd))
+          list.push({ costId: cost.id, date, amount: { ...cost.amount } })
+      continue
+    }
     if (schedule.kind === 'monthly') {
       if (planEnd !== undefined)
         for (const date of monthlyDates(schedule, planEnd))
@@ -88,7 +95,7 @@ export function dropForbidden(session: Session, costId: CostId): boolean {
   return (
     session.timingRequests.some((r) => r.costId === costId) ||
     session.hardshipRequest?.costId === costId ||
-    session.costs.some((c) => c.id === costId && c.schedule.kind === 'monthly')
+    session.costs.some((c) => c.id === costId && (c.schedule.kind === 'monthly' || c.schedule.kind === 'weekly'))
   )
 }
 

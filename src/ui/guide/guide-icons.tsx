@@ -5,41 +5,59 @@ import type { ReactElement } from 'react'
 import styles from './guide-icons.module.css'
 
 export type GuideIconName =
+  | 'add'
   | 'alert'
   | 'calendar'
+  | 'card'
   | 'caret'
   | 'check'
   | 'checkbox'
   | 'checked'
   | 'close'
   | 'device'
+  | 'edit'
+  | 'heartHand'
+  | 'info'
   | 'lock'
   | 'next'
   | 'paper'
+  | 'phone'
   | 'prev'
+  | 'print'
   | 'radio'
+  | 'save'
   | 'search'
   | 'selected'
   | 'shared'
   | 'swipe'
   | 'today'
-  | 'up'
-  | 'print'
-  | 'add'
   | 'turn'
-  | 'info'
-  | 'phone'
-  | 'card'
-  | 'edit'
-  | 'save'
-  | 'heartHand'
+  | 'up'
+
+const SIMPLE_PATHS: Partial<Record<GuideIconName, string>> = {
+  caret: 'M5 8.5 12 15l7-6.5',
+  check: 'm4 12 5 5L20 6',
+  close: 'm5 5 14 14M5 19 19 5',
+  next: 'M4 12h16m-7-7 7 7-7 7',
+  prev: 'M20 12H4m7-7-7 7 7 7',
+  swipe: 'M2 6h20m-4-3 4 3-4 3M6 3 2 6l4 3m4 12-5-6c-1-2 1-3 2-2l3 2V9a1.5 1.5 0 0 1 3 0v4c4 0 6 1 6 4l-1 4',
+  up: 'M5 19 19 5M6 5h13v13',
+  print: 'M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1',
+  add: 'M4 12h16M12 4v16',
+  turn: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.4',
+  phone: 'M6 3h3l2 5-3 2q2 4 6 6l2-3 5 2v3q0 3-3 3C11 21 3 13 3 6q0-3 3-3Z',
+  card: 'M2 5h20v14H2zM2 10h20M6 15h3',
+  edit: 'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
+  save: 'M5 4h14v17l-7-5-7 5z',
+}
 
 export function GuideIcon(props: { name: GuideIconName; size?: number; className?: string }): ReactElement {
   const { name, size = 20, className } = props
-  const cls = className === undefined ? styles.icon : `${styles.icon} ${className}`
+  const simple = SIMPLE_PATHS[name]
   return (
     <svg
-      className={cls}
+      className={className === undefined ? styles.icon : `${styles.icon} ${className}`}
       width={size}
       height={size}
       viewBox="0 0 24 24"
@@ -51,12 +69,12 @@ export function GuideIcon(props: { name: GuideIconName; size?: number; className
       aria-hidden="true"
       focusable="false"
     >
-      {iconBody(name)}
+      {simple === undefined ? complexIconBody(name) : <path d={simple} />}
     </svg>
   )
 }
 
-function iconBody(name: GuideIconName): ReactElement {
+function complexIconBody(name: GuideIconName): ReactElement {
   switch (name) {
     case 'alert':
       return (
@@ -73,10 +91,6 @@ function iconBody(name: GuideIconName): ReactElement {
           <path className={styles.goldFill} d="M15 13h3v4h-3z" />
         </>
       )
-    case 'caret':
-      return <path d="M5 8.5 12 15l7-6.5" />
-    case 'check':
-      return <path d="m4 12 5 5L20 6" />
     case 'checkbox':
       return <rect x="3" y="3" width="18" height="18" rx="4" />
     case 'checked':
@@ -86,8 +100,6 @@ function iconBody(name: GuideIconName): ReactElement {
           <path className={styles.paperStroke} d="m7 12 3 3 7-7" />
         </>
       )
-    case 'close':
-      return <path d="m5 5 14 14M5 19 19 5" />
     case 'device':
       return (
         <>
@@ -103,8 +115,6 @@ function iconBody(name: GuideIconName): ReactElement {
           <path d="M7 11V7a5 5 0 0 1 10 0v4m-5 4v2" />
         </>
       )
-    case 'next':
-      return <path d="M4 12h16m-7-7 7 7-7 7" />
     case 'paper':
       return (
         <>
@@ -112,8 +122,6 @@ function iconBody(name: GuideIconName): ReactElement {
           <path className={styles.redStroke} d="M3 14V8a2 2 0 0 1 4 0v4a1 1 0 0 1-2 0V9" />
         </>
       )
-    case 'prev':
-      return <path d="M20 12H4m7-7-7 7 7 7" />
     case 'radio':
       return <circle cx="12" cy="12" r="9" />
     case 'search':
@@ -139,10 +147,6 @@ function iconBody(name: GuideIconName): ReactElement {
           <path d="M14.5 7a1.5 1.5 0 0 1 0 3" />
         </>
       )
-    case 'swipe':
-      return (
-        <path d="M2 6h20m-4-3 4 3-4 3M6 3 2 6l4 3m4 12-5-6c-1-2 1-3 2-2l3 2V9a1.5 1.5 0 0 1 3 0v4c4 0 6 1 6 4l-1 4" />
-      )
     case 'today':
       return (
         <>
@@ -151,24 +155,6 @@ function iconBody(name: GuideIconName): ReactElement {
           <circle className={styles.goldFill} cx="12" cy="12" r="3" stroke="none" />
         </>
       )
-    case 'up':
-      return <path d="M5 19 19 5M6 5h13v13" />
-    case 'print':
-      return <path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1" />
-    case 'add':
-      return <path d="M4 12h16M12 4v16" />
-    case 'turn':
-      return <path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" />
-    case 'info':
-      return <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.4" />
-    case 'phone':
-      return <path d="M6 3h3l2 5-3 2q2 4 6 6l2-3 5 2v3q0 3-3 3C11 21 3 13 3 6q0-3 3-3Z" />
-    case 'card':
-      return <path d="M2 5h20v14H2zM2 10h20M6 15h3" />
-    case 'edit':
-      return <path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4" />
-    case 'save':
-      return <path d="M5 4h14v17l-7-5-7 5z" />
     default:
       return (
         <>

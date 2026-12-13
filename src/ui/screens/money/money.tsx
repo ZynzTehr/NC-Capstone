@@ -3,7 +3,7 @@
 // Full-bleed table.webp Lightroom scene, $75/$66 hero, red-clipped shortfall ticket, brass-spiral Coming up pad,
 // and expandable Money by day comparison (Without pay vs With pay) with List/Calendar toggle and serrated day receipt.
 import { useMemo, useRef, useState, type ReactElement } from 'react'
-import { formatDate, type LocalDate } from '../../../packages/domain'
+import { formatDate, type LocalDate, type Session } from '../../../packages/domain'
 import { GuideArt } from '../../guide/guide-art'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
@@ -35,13 +35,14 @@ function weekdayIndex(iso: LocalDate): number {
 
 export function Money(): ReactElement | null {
   const navigate = useNavigate()
-  const { session, dispatch } = useSession()
+  const { session, dispatch, restore } = useSession()
   const memory = useMemory()
   const wrenHolder = useWrenHolder()
   const chrome = useGuideChrome()
 
   const plan = useMemo(() => buildSpendingPlan(session), [session])
   const [modalKind, setModalKind] = useState<MoneyModalKind>(null)
+  const [undoState, setUndoState] = useState<{ label: string; previous: Session } | null>(null)
   const modalRef = useRef<HTMLDialogElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const fullPlanRef = useRef<HTMLElement>(null)
@@ -228,6 +229,22 @@ export function Money(): ReactElement | null {
             </aside>
           </section>
 
+          {undoState === null ? null : (
+            <output className={styles.undoBar}>
+              <span>{undoState.label}</span>
+              <button
+                type="button"
+                className={styles.undoBtn}
+                onClick={() => {
+                  restore(undoState.previous)
+                  setUndoState(null)
+                }}
+              >
+                Undo
+              </button>
+            </output>
+          )}
+
           <section className={styles.futurePage} aria-labelledby="coming-up-heading">
             <MaterialBackdrop tone="paper" />
             <div className={styles.rings} aria-hidden="true" />
@@ -300,7 +317,11 @@ export function Money(): ReactElement | null {
                     <p className={styles.rowNote}>{plan.upcomingPay.reasonNotCounted}</p>
                   ) : null}
                   <div className={styles.aheadActions}>
-                    <button type="button" className={styles.paidLink} onClick={() => navigate('update')}>
+                    <button
+                      type="button"
+                      className={styles.paidLink}
+                      onClick={(event) => openModal('receipt', event.currentTarget)}
+                    >
                       I got paid
                     </button>
                     {plan.upcomingPay.counted ? (
@@ -569,30 +590,23 @@ export function Money(): ReactElement | null {
               <button type="button" className={styles.quickLink} onClick={chrome.openSaveOptions}>
                 Save options
               </button>
-              <button
-                type="button"
-                className={styles.quickLink}
-                {...helpAttr('picture-food')}
-                onClick={() => navigate('routes')}
-              >
-                Food & financial help
-              </button>
-              <button
-                type="button"
-                className={styles.quickLink}
-                {...helpAttr('picture-update')}
-                onClick={() => navigate('update')}
-              >
-                Update from today
-              </button>
-              <button
-                type="button"
-                className={styles.quickLink}
-                {...helpAttr('picture-record')}
-                onClick={() => navigate('record')}
-              >
-                Record what happened
-              </button>
+              {(
+                [
+                  ['routes', 'picture-food', 'Food & financial help'],
+                  ['update', 'picture-update', 'Update from today'],
+                  ['record', 'picture-record', 'Record what happened'],
+                ] as const
+              ).map(([to, help, label]) => (
+                <button
+                  key={to}
+                  type="button"
+                  className={styles.quickLink}
+                  {...helpAttr(help)}
+                  onClick={() => navigate(to)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
         </main>
@@ -608,7 +622,8 @@ export function Money(): ReactElement | null {
         onOpenWren={() => wrenHolder.setOpen(true)}
         onNavigate={navigate}
         onAddPurchase={(cents, method) => {
-          dispatch({
+          const previous = session
+          const done = dispatch({
             type: 'addCost',
             cost: {
               label: 'Extra purchase',
@@ -620,10 +635,31 @@ export function Money(): ReactElement | null {
               issuer: 'notApplicable',
             },
           })
+          if (done.ok) setUndoState({ label: `Added ${dollarsOf(cents)} purchase today.`, previous })
         }}
         onUpdateBills={(changes) => {
+          const previous = session
+          let ok = false
           for (const change of changes) {
-            dispatch({ type: change.paid ? 'markPaid' : 'unmarkPaid', costId: change.costId, on: change.date })
+            const done = dispatch({
+              type: change.paid ? 'markPaid' : 'unmarkPaid',
+              costId: change.costId,
+              on: change.date,
+            })
+            if (done.ok) ok = true
+          }
+          if (ok) setUndoState({ label: 'Updated bill statuses.', previous })
+        }}
+        onRecordReceipt={(input) => {
+          const previous = session
+          const done = dispatch({ type: 'recordPayReceipt', ...input })
+          if (done.ok) {
+            setUndoState({
+              label: input.alreadyIncluded
+                ? `Recorded ${dollarsOf(input.receivedCents)} received (already in balance).`
+                : `Added ${dollarsOf(input.receivedCents)} to ${input.pocket}.`,
+              previous,
+            })
           }
         }}
       />

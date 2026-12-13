@@ -70,7 +70,7 @@ export type CostDraft = {
   key: string // the id, or 'newc1', 'newc2' and so on for an unsaved one
   label: string
   amount: MoneyDraft
-  when: 'once' | 'daily' | 'monthly' | 'noDate'
+  when: 'once' | 'daily' | 'weekly' | 'monthly' | 'noDate'
   on: DayDraft // read when `when` is 'once'
   first: DayDraft // read when `when` is 'daily'
   last: DayDraft // read when `when` is 'daily'
@@ -325,6 +325,10 @@ function costDraftOf(plan: PlanWindow | null, stored: DatedCost): CostDraft {
     when = 'daily'
     first = dayDraftOfDate(plan, schedule.first)
     last = schedule.last.kind === 'planEnd' ? { kind: 'planEnd' } : dayDraftOfDate(plan, schedule.last.date)
+  } else if (schedule.kind === 'weekly') {
+    when = 'weekly'
+    due = schedule.first
+    dueLast = schedule.last ?? ''
   } else {
     when = 'monthly'
     due = schedule.first
@@ -629,6 +633,20 @@ function monthlyScheduleOf(cost: CostDraft, base: string, errors: FieldError[]):
     : { kind: 'monthly', dayOfMonth, first: cost.due, last: cost.dueLast }
 }
 
+function weeklyScheduleOf(cost: CostDraft, base: string, errors: FieldError[]): Schedule | null {
+  const before = errors.length
+  if (cost.due === '') errors.push({ field: `${base}:due`, message: 'Choose the first due date.' })
+  else if (!isLocalDate(cost.due)) errors.push({ field: `${base}:due`, message: 'Enter a real date.' })
+  if (cost.dueLast !== '' && !isLocalDate(cost.dueLast))
+    errors.push({ field: `${base}:dueLast`, message: 'Enter a real date.' })
+  else if (cost.dueLast !== '' && isLocalDate(cost.due) && cost.dueLast < cost.due)
+    errors.push({ field: `${base}:dueLast`, message: 'The last day is before the first day.' })
+  if (errors.length > before) return null
+  return cost.dueLast === ''
+    ? { kind: 'weekly', first: cost.due }
+    : { kind: 'weekly', first: cost.due, last: cost.dueLast }
+}
+
 /** The checks on one cost that need no session, in the order of the fields, and the input they build. */
 export function costInputOf(cost: CostDraft): { ok: true; input: CostInput } | { ok: false; errors: FieldError[] } {
   const base = `c:${cost.key}`
@@ -644,6 +662,8 @@ export function costInputOf(cost: CostDraft): { ok: true; input: CostInput } | {
       errors.push({ field: `${base}:on`, message: 'Enter the date.' })
     else if (date === null) errors.push({ field: `${base}:on`, message: 'Choose the day, or choose No date yet.' })
     else schedule = { kind: 'once', on: { kind: 'known', date } }
+  } else if (cost.when === 'weekly') {
+    schedule = weeklyScheduleOf(cost, base, errors)
   } else if (cost.when === 'monthly') {
     schedule = monthlyScheduleOf(cost, base, errors)
   } else {
@@ -725,6 +745,7 @@ type Origin =
 
 function sameSchedule(a: Schedule, b: Schedule): boolean {
   if (a.kind === 'once') return b.kind === 'once' && sameDate(a.on, b.on)
+  if (a.kind === 'weekly') return b.kind === 'weekly' && a.first === b.first && a.last === b.last
   if (a.kind === 'monthly') {
     return b.kind === 'monthly' && a.dayOfMonth === b.dayOfMonth && a.first === b.first && a.last === b.last
   }
@@ -1097,6 +1118,9 @@ export function tryReview(draft: EntryDraft, session: Session): Session | null {
 
 function returnScheduleOf(schedule: Schedule): ReturnSchedule {
   if (schedule.kind === 'daily') return schedule
+  if (schedule.kind === 'weekly') {
+    return { kind: 'weekly', first: schedule.first, ...(schedule.last === undefined ? {} : { last: schedule.last }) }
+  }
   if (schedule.kind === 'monthly') {
     return {
       kind: 'monthly',
@@ -1129,6 +1153,7 @@ export function costOneLine(cost: CostDraft, plan: PlanWindow | null): string {
   const { schedule } = input
   let when: string
   if (schedule.kind === 'daily') when = 'every day'
+  else if (schedule.kind === 'weekly') when = `every week from ${dayLabel(plan, schedule.first)}`
   else if (schedule.kind === 'monthly')
     when = `every month on the ${ordinal(schedule.dayOfMonth ?? Number(schedule.first.slice(8, 10)))}`
   else when = schedule.on.kind === 'known' ? `on ${dayLabel(plan, schedule.on.date)}` : 'with no date'

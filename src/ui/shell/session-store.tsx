@@ -17,6 +17,8 @@ export type SessionStore = {
   /** Calls apply(session, command). On ok it stores the new session. On a rejection it stores nothing.
    *  It returns the result either way, so a screen can show a rejection beside its field. */
   dispatch: (command: Command) => ApplyResult
+  /** Restores an exact immutable Session snapshot in memory (used for Undo and explicit encrypted-plan unlock). */
+  restore: (next: Session) => void
 }
 
 type Inside = { store: SessionStore; latest: () => Session }
@@ -42,8 +44,15 @@ export function SessionProvider(props: { children: ReactNode }): ReactElement {
     }
     return result
   }, [])
+  const restore = useCallback((next: Session): void => {
+    current.current = next
+    setSession(next)
+  }, [])
   const latest = useCallback((): Session => current.current, [])
-  const inside = useMemo(() => ({ store: { session, dispatch }, latest }), [session, dispatch, latest])
+  const inside = useMemo(
+    () => ({ store: { session, dispatch, restore }, latest }),
+    [session, dispatch, restore, latest],
+  )
   return <StoreContext value={inside}>{props.children}</StoreContext>
 }
 

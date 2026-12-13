@@ -1,7 +1,7 @@
 // vite.config.ts
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
@@ -166,9 +166,20 @@ function testRegister(): Plugin {
   }
 }
 
+function cssScopeName(local: string, filename: string): string {
+  const rel = relative(process.cwd(), filename.split('?')[0] ?? filename).replaceAll('\\', '/')
+  let h = 2166136261
+  for (let i = 0; i < rel.length; i += 1) {
+    h ^= rel.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return `_${local}_${(h >>> 0).toString(36).slice(0, 4)}`
+}
+
 export default defineConfig({
   base: '/',
   envDir: false,
+  css: { modules: { generateScopedName: cssScopeName } },
   define: {
     LANDING_FILE_NAMES: JSON.stringify(landingFiles()),
     GUIDE_FILE_NAMES: JSON.stringify(guideFiles()),

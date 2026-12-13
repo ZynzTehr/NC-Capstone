@@ -523,6 +523,14 @@ function writeSchedule(w: Writer, schedule: ReturnSchedule, c: Ctx): void {
       if (schedule.last.kind === 'date') writeDay(w, schedule.last.date, c)
       return
     }
+    case 'weekly': {
+      w.write(3, 2)
+      w.write(3, 2)
+      writeDay(w, schedule.first, c)
+      w.flag(schedule.last !== undefined)
+      if (schedule.last !== undefined) writeDay(w, schedule.last, c)
+      return
+    }
     case 'monthly': {
       w.write(3, 2)
       w.write(2, 2)
@@ -557,7 +565,11 @@ function readSchedule(r: Reader, c: Ctx): ReturnSchedule {
       ? { kind: 'daily', first: start, last: { kind: 'date', date: readDay(r, c) } }
       : { kind: 'daily', first: start, last: { kind: 'planEnd' } }
   }
-  if (kind === 3) throw new Unreadable()
+  if (kind === 3) {
+    const start = readDay(r, c)
+    const last = r.flag() ? readDay(r, c) : undefined
+    return { kind: 'weekly', first: start, ...(last === undefined ? {} : { last }) }
+  }
   const start = readDay(r, c)
   const last = r.flag() ? readDay(r, c) : undefined
   const dayOfMonth = r.flag() ? (r.flag() ? r.read(5) : dayOfMonthOf(start)) : undefined

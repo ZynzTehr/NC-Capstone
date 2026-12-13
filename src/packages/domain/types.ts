@@ -44,10 +44,12 @@ export type ActionId = string // 'a' + number
 export type Once = { kind: 'once'; on: DateValue } // on unknown means "no date"
 export type DailyLast = { kind: 'date'; date: LocalDate } | { kind: 'planEnd' }
 export type Daily = { kind: 'daily'; first: LocalDate; last: DailyLast }
+/** Due every 7 days from `first`. `last` is the last due date allowed; absent when the cost goes on. */
+export type Weekly = { kind: 'weekly'; first: LocalDate; last?: LocalDate }
 /** Due on `dayOfMonth` of each month from `first`, and on the month's last day in a month too short for it.
  *  `dayOfMonth` is the day of `first`. `last` is the last due date allowed; the key is absent when the cost goes on. */
 export type Monthly = { kind: 'monthly'; dayOfMonth: number; first: LocalDate; last?: LocalDate }
-export type Schedule = Once | Daily | Monthly
+export type Schedule = Once | Daily | Weekly | Monthly
 
 /** 'bank' is "Bank only": paid from the bank pocket. 'otherOrBank' is "Needs a bank or another way" and stays unresolved. */
 export type PermittedMethod = 'cash' | 'card' | 'either' | 'bank' | 'otherOrBank' | 'unknown'
@@ -255,7 +257,16 @@ export type Command =
   | { type: 'addWithdrawal'; withdrawal: WithdrawalInput } // built in ticket 05
   | { type: 'editWithdrawal'; id: WithdrawalId; withdrawal: WithdrawalInput } // built in ticket 05
   | { type: 'removeWithdrawal'; id: WithdrawalId } // built in ticket 05
-  | { type: 'setWithdrawalReflected'; id: WithdrawalId; reflected: boolean } // built in ticket 05
+  | { type: 'setWithdrawalReflected'; id: WithdrawalId; reflected: boolean }
+  | {
+      type: 'recordPayReceipt'
+      incomeIndex: number
+      receivedCents: Cents
+      pocket: 'cash' | 'checking' | 'savings'
+      alreadyIncluded: boolean
+      keepRemaining: boolean
+      remainingUsableOn?: LocalDate | null
+    } // built in ticket 05
   | { type: 'addTimingRequest'; costId: CostId; proposed: Installment[] }
   | { type: 'editTimingRequest'; costId: CostId; proposed: Installment[] }
   | { type: 'setTimingStatus'; costId: CostId; status: TimingStatus }

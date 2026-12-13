@@ -104,7 +104,7 @@ export function moneyOnHand(session: Session): Cents | null {
 function countsAsThisMonthsRent(cost: Session['costs'][number], plan: Session['plan']): boolean {
   const { schedule } = cost
   if (schedule.kind === 'monthly') return true
-  if (schedule.kind === 'daily') return false
+  if (schedule.kind === 'daily' || schedule.kind === 'weekly') return false
   return schedule.on.kind !== 'known' || inIncomeMonth(plan, schedule.on.date)
 }
 

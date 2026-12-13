@@ -8,6 +8,7 @@ import type { CarriedCost, HowLong } from './how-long'
 import { repeatOf, sourceOf } from './income'
 import { ordinal } from './monthly'
 import { dayLabel, dayOf } from './plan-window'
+import { weeklyDayName } from './weekly'
 import type { ReturnAction, ReturnCost, ReturnHardship, ReturnTimingRequest } from './return-values'
 import type {
   ActionRecord,
@@ -206,6 +207,10 @@ function scheduleWords(schedule: ReturnCost['schedule'], plan: PlanWindow): stri
       return schedule.last.kind === 'planEnd'
         ? `${first} through plan end`
         : `${first} through ${dayLabel(plan, schedule.last.date)}`
+    }
+    case 'weekly': {
+      const first = `Every week on ${weeklyDayName(schedule.first)}, from ${dayLabel(plan, schedule.first)}`
+      return schedule.last === undefined ? first : `${first} through ${dayLabel(plan, schedule.last)}`
     }
     case 'monthly': {
       const first = `Every month on the ${ordinal(schedule.dayOfMonth ?? Number(schedule.first.slice(8, 10)))}, from ${dayLabel(plan, schedule.first)}`
