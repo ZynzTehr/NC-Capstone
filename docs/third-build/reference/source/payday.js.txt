@@ -1,0 +1,143 @@
+'use strict';
+// The plan stays untouched until a receipt is explicitly recorded.
+const paymentId=x=>x.index+'-'+x.slot;
+const paymentLabel=x=>{
+ const when=x.received?x.on?'Rest expected '+date(x.on):'No date yet for the rest':x.expected?(x.method==='check'?'Check expected ':'Expected ')+date(x.expected):'Date unknown';
+ return [sourcesLabel(x),x.cents==null?'Amount unknown':dollars(x.cents),when].join(' · ');
+};
+const sourcesLabel=x=>sources[s.m.income[x.index].source]+(s.m.income.filter(i=>sources[i.source]===x.source).length>1?' #'+(x.index+1):'');
+const afterDay=d=>new Date(Date.parse(startDate+'T12:00:00Z')+(d-1)*86400000).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+function payChoiceList(late){
+ return paymentChoices(s.m,late,forecast(s.m).length);
+}
+function paySelector(items,id){
+ const target=items.find(e=>e.on===day||e.expected===day)||items.find(e=>e.received)||items.find(e=>e.on>=s.m.asOf)||items.at(-1);
+ return items.length===1?`<div class="paymentLabel">${escapeText(paymentLabel(target))}</div><input type="hidden" id="${id}" value="${paymentId(target)}">`:
+ pick(id,'Which payment?',Object.fromEntries(items.map(x=>[paymentId(x),paymentLabel(x)])),paymentId(target));
+}
+const selectedPay=(id,late)=>payChoiceList(late).find(x=>paymentId(x)===userValue(id));
+function showPay(preview=false){
+ const m=s.m,tracked=m.income.some(i=>i.received?.length),receivable=payChoiceList(false).length>0,canTest=!needsBalance(m)&&payChoiceList(true).length>0;
+ modal(tracked?'Manage pay':'Expected pay',`${preview?tracked&&!receivable?'<p>You’ve recorded the pay on this list. Add your next payment to compare the two calendars.</p>':'<p>No future pay is included yet. Select a payment to check the amount, date and how it will arrive.</p>':''}<div class="entries${preview?' previewPay':''}">${payRows(m)}</div>
+ <div class="payOptions">${receivable?next('receive','I got paid'):''}${canTest?b('late','What if payday is late?','outline'):''}</div>
+ ${!canTest&&receivable?'<p class="small">To try a late payday, include a future cash payment or direct deposit in your plan.</p>':''}
+ ${tracked?fold('Payments received',m.income.map((i,index)=>i.received?.length?
+  i.received.map(r=>row(sources[i.source]+' · '+subdate(r.asOf),dollars(r.amount)+' · '+namedPockets[r.pocket])).join('')+
+  b('reverse:'+index,'Undo last entry for '+sources[i.source]):'').join('')):''}
+ <div class="payBottom">${b('money','Update balances '+icon('go',16))}${preview?b('costs','Change plan dates '+icon('go',16)):''}</div>`);
+}
+function showDelay(){
+ const items=payChoiceList(true);
+ if(!items.length)return showPay();
+ modal('What if payday is late?',`<div id="delayPane">${paySelector(items,'testPay')}
+ <p class="small">Count from the day you can use the money. Your plan won’t change.</p>
+ <div class="delayOptions" role="group" aria-label="Days late">${[1,3,7].map(n=>b('lateDays:'+n,numDays(n),'segment','aria-pressed="'+(n===3)+'"')).join('')}</div>
+ <div class="delaySlip" id="impact" aria-live="polite"></div>
+ <div class="actions">${b('close','Back to my plan','primary')+b('managePay','Expected pay')}</div></div>`);
+ drawDelay();
+}
+function drawDelay(n=Number($('#delayPane [aria-pressed=true]').dataset.do.split(':')[1])){
+ const x=selectedPay('testPay',true),on=x.on+n;
+ const {regular,delayed,trouble}=lateForecast(s.m,x,on);
+ const d=trouble?.d||x.on,t=delayed.at(d);
+ const account=t.end>=0&&['cash','bank','card'].find(k=>t.pockets[k]?.cents<0&&t.pockets[k].cents<regular.at(d).pockets[k]?.cents);
+ const amount=day=>account?day.pockets[account].cents:day.end;
+ const unit=account?(account==='bank'?'Bank':namedPockets[account]):'';
+ const items=[...(t.daily?[['Daily costs',t.daily]]:[]),...t.other.map(o=>[escapeText(o.kind),o.amount]),...t.fees.map(w=>['Withdrawal fee',cents(w.fee)])];
+ const label=trouble?(account?unit+' · ':'')+left(amount(t))+' on '+date(d):regular.firstProblem?'You’d still be short by the same amount':regular.daily===null?'Listed bills covered before daily costs':'You can still cover these costs';
+ const note=on>regular.length?'You couldn’t use this money until after your plan ends.':trouble&&delayed.at(on).end>=0&&!methodGap(delayed.at(on))?'You’d have '+left(delayed.at(on).end)+' in total on '+date(on)+'.':'';
+ const held=regular.daily===null||regular.incomplete.length||regular.pending.length||regular.missingFees||regular.issues.length||regular.ignored||inHand(s.m).some(k=>s.m[k]==='?');
+ $('#impact').innerHTML=`<div class="small">Pay available</div><div class="delayRoute">${date(x.on)} ${icon('go',22)} <strong>${afterDay(on)}</strong></div>
+ <h3 class="${trouble?'warning':''}">${label}</h3>
+ <div class="small">${account?unit+' balance':'End of day'} · ${date(d)}</div>
+ ${row('On time',left(amount(regular.at(d))))}${row(numDays(n)+' late',left(amount(t)))}
+ ${trouble&&items.length?`<div class="impactCosts"><strong>Due that day</strong>${items.map(([name,value])=>row(name,dollars(value))).join('')}</div>`:''}
+ ${note?'<p class="small">'+note+'</p>':''}
+ ${regular.firstProblem&&(!trouble||regular.firstProblem<trouble.d)?'<p class="small">Even with pay on time, you’d run short on '+date(regular.firstProblem)+'.</p>':''}
+ ${held?'<p class="small">This estimate leaves out any missing amounts.</p>':''}`;
+}
+function paymentParts(){
+ const x=selectedPay('receivedPay',false),v=cents(userValue('receivedAmount'));
+ return {x,v,partial:v!==null&&v>0&&x.cents!==null&&v<x.cents};
+}
+function chooseReceipt(){
+ const items=payChoiceList(false);
+ if(!items.length)return showPay();
+ const keys=inHand(s.m).filter(k=>k!=='card'&&cents(s.m[k])!==null);
+ if(!keys.length)return modal('Money received','<p>Enter your current cash or bank balance first. Then mark this payment as already included.</p>'+next('money','Update balances'));
+ modal('Money received',`<p>Only enter money you can use now. If a check hasn’t cleared, come back when the funds are available.</p><form id="receiveForm" novalidate autocomplete="off">
+ ${paySelector(items,'receivedPay')}
+ ${moneyField('receivedAmount','How much can you use now?','','0.00')}
+ ${pick('into','Where is the money now?',Object.fromEntries(keys.map(k=>[k,namedPockets[k]+' · '+dollars(cents(s.m[k]))])),keys[0])}
+ <fieldset><legend id="includedLabel">Is it in this balance?</legend>
+ <label class="tick"><input type="radio" name="included" id="addReceipt" value="add">No, add it</label>
+ <label class="tick"><input type="radio" name="included" id="hasReceipt" value="included">Yes, it’s already included</label>
+ </fieldset>
+ <div id="restChoice" hidden><label class="tick"><input id="waitRest" type="checkbox" checked><span id="waitLabel"></span></label>
+ <div id="restDate">${dateBox('restOn','When can you use the rest? (optional)',null,Math.min(LIMIT,s.m.asOf+1))}</div></div>
+ <div id="receivedPreview" class="balanceAfter" aria-live="polite"></div>
+ <p class="error" id="receiptError" role="alert"></p>
+ <div class="actions"><button class="primary">${laterCount()?'Review balances':'Record money received'} ${icon()}</button>${b('close','Cancel')}</div>
+ </form>`);
+ prefillReceipt();keeping.trackForm();
+}
+function laterCount(){
+ const today=indexed(s.m,todayString());
+ return validDay(today)&&today>s.m.asOf?today:0;
+}
+function prefillReceipt(){
+ const x=selectedPay('receivedPay',false),k=$('#into'),available=[...k.options].map(t=>t.value);
+ const useBank=x.method==='directDeposit';
+ k.value=(useBank?available.find(v=>v!=='cash'):available.find(v=>v==='cash'))||available[0];
+ $('#receivedAmount').value=x.cents?String(x.cents/100):'';
+ $('#waitRest').checked=true;
+ $('#restOn').min=iso(Math.min(LIMIT,(laterCount()||s.m.asOf)+1));
+ $('#restOn').value=x.on>(laterCount()||s.m.asOf)?iso(x.on):'';
+ $('#addReceipt').checked=$('#hasReceipt').checked=false;
+ updateReceipt();
+}
+function updateReceipt(){
+ const {x,v,partial}=paymentParts(),k=userValue('into'),before=cents(s.m[k]),added=$('#addReceipt').checked;
+ const known=added||$('#hasReceipt').checked;
+ $('#receiptError').textContent='';
+ $('#includedLabel').textContent='Is it already in the '+dollars(before)+' balance?';
+ $('#restChoice').hidden=!partial;
+ $('#restDate').hidden=!$('#waitRest').checked||(laterCount()||s.m.asOf)===LIMIT;
+ $('#waitLabel').textContent=partial?'I still expect '+dollars(x.cents-v):'';
+ const note=known&&v!==null?row(namedPockets[k]+' after this entry',dollars(before+(added?v:0))):'';
+ $('#receivedPreview').innerHTML=note+(laterCount()?'<small>Review today’s balances before saving. You last checked on '+fullDate(s.m.asOf)+'.</small>':!note?'<small>Only record money you can spend. Nothing moves between accounts.</small>':'');
+}
+function saveReceipt(){
+ if(!userValue('receivedAmount')||cents(userValue('receivedAmount'))===0)return err('receivedAmount','Enter an amount greater than $0.');
+ if(!readNumber('receivedAmount'))return;
+ const {x,v,partial}=paymentParts();
+ const added=$('#addReceipt').checked,waiting=partial&&$('#waitRest').checked;
+ if(!added&&!$('#hasReceipt').checked){$('#receiptError').textContent='Choose whether the balance already includes this payment.';$('#addReceipt').focus();return}
+ if(waiting&&!$('#restDate').hidden&&!validField('restOn',true))return;
+ const today=laterCount(),model=structuredClone(s.m);
+ if(today)model.asOf=today;
+ const pocket=userValue('into');
+ try{
+  recordPayment(model,{index:x.index,slot:x.slot,amount:v,pocket,added,closed:!waiting,restOn:waiting&&!$('#restDate').hidden?fieldDay('restOn'):null});
+ }catch(err){$('#receiptError').textContent=err.message;return}
+ if(today){
+  go('money');s.m.income=model.income;s.m[pocket]=model[pocket];paint();
+  $('#countDay').min=iso(today);
+  $('#countNote').textContent=dollars(v)+' entered. Check your balances and select “Update my plan” to save.';
+  return;
+ }
+ s.m=model;finishItem('receipt');
+ receiptNotice(dollars(v)+(added?' added to ':' already counted in ')+namedPockets[pocket].toLowerCase()+'.'+(waiting?' '+dollars(x.cents-v)+' still expected.':''),x.index);
+}
+function receiptNotice(text,index){
+ const target=$('.planHeadline');
+ const note=document.createElement('div');note.className='receiptNotice';note.setAttribute('role','status');
+ note.innerHTML=`${icon('check',18)}<strong>${escapeText(text)}</strong> ${index===undefined?'':b('reverse:'+index,'Undo')}`;
+ target.after(note);note.tabIndex=-1;note.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+}
+function reverseReceipt(index){
+ const i=s.m.income[index],r=i?.received?.at(-1);
+ if(!r)return;
+ const effect=canReverse(s.m,r)?'Your plan will subtract '+dollars(r.amount)+' from '+namedPockets[r.pocket].toLowerCase()+'.':'Your balance will stay the same.';
+ modal('Undo this entry?',`<p>${sources[i.source]} · ${dollars(r.amount)} · ${subdate(r.asOf)}</p><p>${effect} This only changes your plan.</p><div class="actions">${b('confirmReverse:'+index,'Undo entry','primary')+b('close','Cancel')}</div>`);
+}

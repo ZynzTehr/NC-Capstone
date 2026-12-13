@@ -1,0 +1,452 @@
+'use strict';
+// Only the encrypted option survives a normal tab close. Never serialize a DOM
+// tree, Wren conversation, selected file, pasted return code, or unlock phrase.
+const keeping=(()=>{
+ const tabKey='pocketstead.tab.1', deviceKey='pocketstead.device.1', skipKey='pocketstead.noDraft';
+ const formNames=['editItem','estimateForm','feeEntry','receiveForm','recordNote','review','setStart','helpLog','aidCheck','responseForm'];
+ let storage,mode='tab',secret,salt,current,last='',error='',recovering=false,paused=false,job=0,busy=false,offer=false,conflict=false;
+ let formBaseline='',pendingImport=null;
+ const sampleActive=tabKey+'.inPractice';
+ function trackForm(){formBaseline=JSON.stringify(rememberForm()?.values)}
+ function checkExit(){
+  const f=rememberForm();
+  if(!f||JSON.stringify(f.values)===formBaseline)return false;
+  show('Discard your changes?',`<p>These edits haven’t been added yet.</p><div class="actions"><button type="button" class="primary" data-keep="close">Keep editing</button><button type="button" class="link danger" data-keep="discard">Discard changes</button></div>`);
+  return true;
+ }
+ function resetLink(){
+  try{const url=new URL(location.href);url.searchParams.delete('example');url.searchParams.delete('start');history.replaceState(history.state,'',url)}catch{}
+ }
+ function tmpKey(){return s.m.fictional?tabKey+'.sample':tabKey}
+ const sample=()=>['payday','fees','rent'].includes(new URLSearchParams(location.search).get('example'));
+ function rememberForm(){
+  const f=$('#modal[open] form');
+  if(!f||!formNames.includes(f.id))return null;
+  const values={};
+  for(const el of f.elements){
+   if(!el.id||!el.matches('input,textarea,select')||['password','file','hidden'].includes(el.type))continue;
+   values[el.id]=el.matches('[type=checkbox],[type=radio]')?el.checked:el.value;
+  }
+  return {id:f.id,values,edit:f.id==='editItem'?editing:f.id==='feeEntry'?feeEdit:null,
+   through:f.dataset.through,commit:f.dataset.commit,index:f.dataset.index,expanded:[...f.querySelectorAll('details')].map(x=>x.open)};
+ }
+ function rebuildForm(f){
+  if(!f||!formNames.includes(f.id))return;
+  const e=f.edit;
+  switch(f.id){
+   case 'editItem':openItem(e.type,e.index,false,e.preview);break;
+   case 'feeEntry':feeItem(e.type,e.index);break;
+   case 'review':reviewBills(+f.through,f.commit==='true');break;
+   case 'estimateForm':estimateDaily();break;
+   case 'aidCheck':assistanceForm();break;
+   case 'helpLog':trackHelp();break;
+   case 'responseForm':editResponse();break;
+   case 'receiveForm':chooseReceipt();break;
+   case 'setStart':changeStart();break;
+   case 'recordNote':showNotes();if(/^\d+$/.test(f.index))$('#recordNote').dataset.index=f.index;break;
+  }
+  const form=$('#modal[open] form');
+  if(!form||form.id!==f.id)return;
+  for(const el of form.elements){
+   if(!el.id||!Object.hasOwn(f.values,el.id)||!el.matches('input,textarea,select'))continue;
+   const value=f.values[el.id];
+   if(typeof value==='boolean')el.checked=value;else el.value=value;
+   if(f.id==='review'&&el.id.startsWith('status'))handleMoneyInput(el);
+  }
+  form.querySelectorAll('details').forEach((d,i)=>d.open=!!f.expanded?.[i]);
+  if(f.id==='editItem')itemHint();
+  if(f.id==='estimateForm')sumDaily();
+  if(f.id==='feeEntry')updateFeePreview();
+  if(f.id==='receiveForm')updateReceipt();
+  if(f.id==='responseForm')$('#termFields').hidden=$('#responseStatus').value!=='confirmed';
+  const hint=document.createElement('p');
+  hint.className='recoveredForm';
+  hint.textContent='Your unfinished entries are here. Check them before you save.';
+  form.before(hint);
+ }
+ function snapshot(){
+  const form=rememberForm();
+  if(mode!=='device'&&!s.paperStep&&!started()&&!Object.keys(s.skipped||{}).length&&!form&&!s.m.span&&!s.m.time&&!s.m.proofList&&!s.m.fictional)return '';
+  return JSON.stringify({v:1,page,day,s,savedPlan,form,folds:[...document.querySelectorAll('#balances details,#spend:not(#balances #spend) details')].map(d=>d.open)});
+ }
+ function decode(raw){
+  const data=JSON.parse(raw,(key,value)=>{
+   if(['__proto__','constructor','prototype'].includes(key))throw Error();
+   return value;
+  });
+  const state=data?.s,m=state?.m;
+  if(data.v!==1||!Object.hasOwn(titleFor,data.page)||!m||!Number.isInteger(data.day)||!validDay(data.day)||
+     !/^\d{4}-\d\d-\d\d$/.test(m.start)||!Number.isInteger(m.asOf)||!validDay(m.asOf)||
+     ![0,1,2].includes(state.lesson)||!['read','0','1','2','3','4'].includes(state.credit)||!['cash','snap','now'].includes(state.food))throw Error();
+  for(const plan of [m,data.savedPlan].filter(Boolean)){
+   // An edit can contain unfinished amounts. Validate all committed lists and
+   // names through the existing plan reader without submitting the edit.
+   const test={...plan,ready:true,span:null,asOf:plan.asOf,cash:'0',daily:'0',card:'0',bank:'0',savings:'0',time:'',bill:'',due:''};
+   checkPlan({version:1,m:test,asked:false,ask:''});
+   if(plan.ready&&!forecast(plan))throw Error();
+  }
+  if(typeof state.zip!=='string'||!/^\d{0,5}$/.test(state.zip)||typeof state.county!=='string'||state.county&&!countyNames.includes(state.county))throw Error();
+  if(data.page==='plan'&&!m.ready)throw Error();
+  if(state.paperStep!==undefined&&![1,2,3].includes(state.paperStep))throw Error();
+  if(data.page==='plan'&&!forecast(m)?.at(data.day))data.day=m.asOf;
+  if(data.form?.id==='editItem'&&!['income','extras'].includes(data.form.edit?.type))throw Error();
+  if(data.form?.id==='feeEntry'&&!['rates','atm','purchase','maintenance','other'].includes(data.form.edit?.type))throw Error();
+  return data;
+ }
+ function restore(data){
+  recovering=true;
+  try{
+   if(!data.s.m.fictional)resetLink();
+   s=data.s;startDate=s.m.start;page=data.page;day=data.day;savedPlan=data.savedPlan;visit=Date.now();
+   paint(false);
+   document.querySelectorAll('#balances details,#spend:not(#balances #spend) details').forEach((d,i)=>d.open=!!data.folds?.[i]);
+   rebuildForm(data.form);
+   last=snapshot();offer=false;
+   $('#live').textContent='Welcome back. Your entries are here.';
+   try{history.replaceState({topic:page,visit},'')}catch{}
+  }finally{recovering=false}
+ }
+ const bytes=n=>crypto.getRandomValues(new Uint8Array(n));
+ function encode(a){
+  let bin='';for(let i=0;i<a.length;i+=8192)bin+=String.fromCharCode(...a.subarray(i,i+8192));
+  return btoa(bin);
+ }
+ const un64=v=>Uint8Array.from(atob(v),c=>c.charCodeAt(0));
+ async function derive(phrase,salt){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(phrase),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ }
+ async function seal(raw,key,salt){
+  const iv=bytes(12),buf=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(raw));
+  return JSON.stringify({salt:encode(salt),iv:encode(iv),data:encode(new Uint8Array(buf))});
+ }
+ async function unlock(phrase,value){
+  const box=JSON.parse(value),salt=un64(box.salt),key=await derive(phrase,salt);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(box.iv)},key,un64(box.data));
+  return {key,salt,record:decode(new TextDecoder().decode(plain))};
+ }
+ const status=()=>error?'Check saving':busy?'Saving…':mode==='off'?'Saving off':mode==='device'?'Saved on this device':last?'Save for later':'Save options';
+ function practiceStart(){
+  return `<button type="button" class="sampleStart" data-keep="personal">Start my own plan ${icon('go',17)}</button>`;
+ }
+ function pill(){
+  if(s.m.fictional)return practiceStart();
+  return `<button type="button" class="saveBadge" data-keep="options" aria-haspopup="dialog">${icon('save',15)}<span>${status()}</span>${icon('down',14)}</button>`;
+ }
+ function update(){
+  if(s.m.ready)delete s.paperStep;
+  if(page==='money'&&s.paperStep&&!savedPlan)showPaperStep();
+  for(const node of $$('.saveBadge span'))if(node.textContent!==status())node.textContent=status();
+  document.body.dataset.keep=error?'issue':mode;
+  const warning=$('#saveWarning');
+  if(warning){warning.hidden=!error;warning.textContent=error}
+  for(const notice of $$('.keepNotice'))if(notice.textContent!==explain())notice.textContent=explain();
+ }
+ function explain(){
+  if(error)return error;
+  if(mode==='device')return 'This browser saves your changes. You’ll need your passphrase next time. Keep a separate copy too.';
+  if(mode==='off')return 'Saving is off. Refreshing or closing this tab can erase your work.';
+  if(s.m.fictional)return 'These numbers are for practice. Your own plan starts separately.';
+  return 'You can refresh this page. To come back after closing it, save a copy first.';
+ }
+ function answer(){
+  if(error||mode!=='tab'||s.m.fictional||offer)return explain()+(offer?' A locked copy on this device is kept separately.':'');
+  return 'Choose Save for later and tell me whose device you’re using. On your own device, protect your copy with secret words. On a shared device, copy your plan by hand and clear your entries.';
+ }
+ function prompt(){
+  if(s.m.fictional||!s.m.ready)return '';
+  return `<div class="laterLine"><span class="keepNotice">${explain()}</span></div>`;
+ }
+ function keepMark(){
+  return `<div class="keepMark">${pill()}<span class="keepNotice">${explain()}</span></div>`;
+ }
+ function warn(){error='Couldn’t save your latest changes. Keep this tab open and make a copy.';busy=false;update()}
+ function write(value){
+  // Never let a stale tab silently replace, or revive, another tab’s work.
+  if(localStorage.getItem(deviceKey)!==current){
+   conflict=true;throw Error();
+  }
+  localStorage.setItem(deviceKey,value);current=value;
+ }
+ async function sync(){
+  if(paused||recovering||mode==='off'||conflict)return;
+  const raw=snapshot();
+  if(!raw){
+   if(last&&mode==='tab'){try{storage.removeItem(tmpKey());last='';update()}catch{warn()}}
+   return;
+  }
+  if(raw===last&&!error)return;
+  const n=++job;
+  try{
+   if(mode==='device'&&!s.m.fictional){
+    busy=true;last=raw;update();
+    const value=await seal(raw,secret,salt);
+    if(n!==job)return;
+    write(value);
+   }else {
+    storage.setItem(tmpKey(),raw);
+    if(s.m.fictional)storage.setItem(sampleActive,'yes');
+    else storage.removeItem(sampleActive);
+   }
+   last=raw;busy=false;error='';update();
+  }catch{if(n===job)warn()}
+ }
+ function erased(){
+  const key=tmpKey();
+  formBaseline='';
+  ++job;busy=false;last='';
+  let failed=false;paused=false;
+  try{storage?.removeItem(key);storage?.removeItem(sampleActive)}catch{failed=true}
+  if(mode==='device'){
+   try{if(localStorage.getItem(deviceKey)===current)localStorage.removeItem(deviceKey);else failed=true}catch{failed=true}
+   secret=salt=current=null;mode='tab';conflict=false;
+  }
+  resetLink();
+  offer=false;try{offer=!!localStorage.getItem(deviceKey)}catch{}
+  error=failed?'Couldn’t clear the saved copy. Check your browser’s site data.':'';
+  update();
+ }
+ function allowImport(plan,confirm){
+  if(mode==='device'&&plan.fictional){
+   $('#fileIssue').textContent='Lock your personal plan first. Then open this example as a guest.';
+   return false;
+  }
+  if(mode==='device'){
+   pendingImport=confirm;
+   show('Replace your saved plan?',`<p>Opening this file will replace the plan and notes saved on this device. Keep a copy of your current plan first if you need it.</p>${action('close','Keep my current plan','primary')}${action('replace','Replace saved plan')}`);
+   return false;
+  }
+  return true;
+ }
+ function resumeButton(){
+  return offer&&!started()?b('openLocked',icon('lock',16)+'Open my saved work','primary returnLocked'):'';
+ }
+ const dlg=()=>$('#keepDialog');
+ function show(title,html){
+  const box=dlg();
+  box.innerHTML=`<div class="between"><h2 id="keepTitle">${title}</h2><button type="button" aria-label="Close save options" data-keep="close">${icon('close')}</button></div>${html}<p id="keepError" class="error" role="alert"></p>`;
+  if(!box.open)box.showModal();
+  const heading=box.querySelector('h2');
+  heading.tabIndex=-1;heading.focus({preventScroll:true});
+  box.scrollTop=0;
+ }
+ const action=(key,label,style='link')=>`<button type="button" data-keep="${key}" class="${style}">${label} ${icon('go',16)}</button>`;
+ function optionsPanel(){
+  if(mode==='device')return show('Your private copy',`<p>${explain()}</p>
+   ${action('lock','Lock my work','primary')}
+   ${s.m.ready?action('copy','Download or print a copy'):''}
+   ${action('close','Back to the guide')}`);
+  if(s.m.fictional)return show('Practice plan',`<p>${explain()}</p>${practiceStart()}${action('copy','Print or copy this example')}`);
+  show('What are you using?',`<p>${explain()}</p>
+   <div class="deviceChoice">${action('own','My own phone or computer','primary')}
+   ${action('shared','A shared device','outline')}</div>
+   ${action('close','Keep working for now')}`);
+ }
+ function deviceChoice(own){
+  const copy=s.m.ready;
+  if(own)return show('On my own device',`<p>${offer?'There’s already a locked copy here. This visit won’t replace it.':'Use secret words to open your work here next time.'}</p>
+   ${!offer?action('setup','Save on this device','primary'):''}
+   ${copy?action('copy','Download or print a copy'):''}
+   ${action('options','Choose a different device')}`);
+  show('On a shared device',`<p>Write down what you need. Take your papers and choose “Clear entries” before leaving.</p>
+   <div class="deviceChoice">${copy?action('hand','Copy my plan by hand','primary'):action('notes','Copy my notes','primary')}
+   ${copy?action('printShared','Print my plan'):''}</div>
+   <details class="payFold"><summary>Temporary saving ${icon('down',15)}</summary><p>${mode==='off'?'Refreshing can erase your work.':'A temporary copy lets you refresh this tab. Turning saving off removes that copy.'}</p>${action(mode==='off'?'tab':'off',mode==='off'?'Turn on tab saving':'Turn off saving')}</details>
+   ${action('options','Choose a different device')}`);
+ }
+ function personal(){
+  if(!s.m.fictional)return;
+  let draft=null;
+  try{const raw=storage?.getItem(tabKey);if(raw)draft=decode(raw)}
+  catch{return show('Your earlier draft is still here','<p>It couldn’t be opened. Use another tab to start a new plan without replacing it.</p>')}
+  if(draft?.s.m.fictional)return;
+  dlg().close();$('#modal').close();$('#modal').replaceChildren();
+  ++job;formBaseline='';editing=feeEdit=savedPlan=null;last='';error='';paused=false;day=1;
+  resetLink();
+  try{storage?.removeItem(sampleActive)}catch{}
+  if(draft){
+   const locked=offer;restore(draft);offer=locked;update();return;
+  }
+  s=blank();visit=Date.now();startDate=s.m.start;
+  history.replaceState({topic:'money',visit},'');go('money',true);
+  $('#live').textContent='Your own plan. The practice amounts are gone.';
+  sync();
+ }
+ function startPaper(){
+  if(s.m.fictional){personal();if(s.m.fictional||s.m.ready||started())return}
+  if(s.m.ready||savedPlan){dlg().close();return go('money')}
+  s.paperStep=1;dlg().close();go('money');sync();
+ }
+ function showPaperStep(){
+  const form=$('#balances');
+  if(!form||!s.paperStep)return;
+  let info=$('#paperGuide');
+  if(!info){
+   info=document.createElement('section');info.id='paperGuide';info.tabIndex=-1;
+   form.before(info);
+   form.insertAdjacentHTML('beforeend','<div id="paperNav"></div>');
+  }
+  const n=s.paperStep;
+  if(info.dataset.step===String(n))return;
+  info.dataset.step=String(n);
+  const notes=[
+    ['What do you have today?','Use your current balances. Include any pay you already received here.'],
+    ['What’s still due?','Check your paper for unpaid bills and daily costs. Skip anything already taken out.'],
+    ['What’s still coming?','Add only payments you haven’t counted yet. Skip any that are already in your balances.']
+  ];
+  info.innerHTML=`<small>From my paper · ${n} of 3</small><h2>${notes[n-1][0]}</h2><p>${notes[n-1][1]}</p>`;
+  const groups=form.querySelectorAll(':scope > .pickSet');
+  groups[0].hidden=n!==1;groups[1].hidden=n!==3;
+  form.querySelector('#spend').hidden=n!==2;
+  for(const el of form.querySelectorAll(':scope > .actions,:scope > .zeroNote,:scope > details'))el.hidden=true;
+  const intro=$('.planIntro');if(intro)intro.hidden=true;
+  $('#paperNav').innerHTML=(n===1?'':action('paperPrev','Back'))+action(n===3?'paperReview':'paperNext',n===3?'Review my entries':'Next','primary');
+ }
+ function paperMove(move){
+  if(!s.paperStep||!$('#paperGuide'))return;
+  if(move==='paperReview'){
+   delete s.paperStep;paint(true);sync();return;
+  }
+  s.paperStep=Math.max(1,Math.min(3,s.paperStep+(move==='paperNext'?1:-1)));
+  showPaperStep();$('#paperGuide').focus();$('#paperGuide').scrollIntoView({block:'start'});sync();
+ }
+ function passwordForm(open){
+  show(open?'Open my saved work':'Save on this device',`<form id="keepPass" data-unlock="${open}" autocomplete="off">
+   <p>${open?'Enter the secret words you chose for Pocketstead.':'A passphrase is a few secret words you choose. Use at least 10 characters. This saves your plan and notes here. Use the same browser to come back.'}</p>
+   <label for="phrase">${open?'Your passphrase':'New passphrase'}</label>
+   <input type="password" id="phrase" autocomplete="off" spellcheck="false" required maxlength="128">
+   ${open?'':`<label for="repeatPhrase">Type it again</label><input type="password" id="repeatPhrase" required autocomplete="off" maxlength="128">
+   <p class="small">Use your own device. If you forget these words or clear browser data, you can lose access. Keep a paper or file copy too.</p>`}
+   <div class="actions"><button class="primary">${open?'Open my work':'Turn on saving'} ${icon()}</button><button type="button" class="link" data-keep="close">${open?'Use as guest':'Cancel'}</button></div></form>
+   ${open?fold('Forgot the words?',`<p>We can’t recover them. You can open a separate file or QR copy from the home page.</p><button type="button" data-keep="forget" class="link danger">Remove the locked copy</button>`):''}`);
+ }
+
+ async function submit(e){
+  e.preventDefault();e.stopPropagation();
+  const form=e.target,open=form.dataset.unlock==='true',phrase=$('#phrase').value;
+  const say=t=>{if(form.isConnected)$('#keepError').textContent=t};
+  if(!open&&phrase.trim().length<10)return say('Use at least 10 characters. Try a few words together.');
+  if(!open&&phrase!==$('#repeatPhrase').value)return say('The words don’t match. Try typing them again.');
+  if(!globalThis.crypto?.subtle)return say('This browser can’t protect a saved copy here. Use a file or paper instead.');
+  const send=form.querySelector('.primary');send.disabled=true;send.textContent=open?'Opening…':'Saving…';
+  try{
+   if(open){
+    const value=localStorage.getItem(deviceKey);
+    const box=await unlock(phrase,value);
+    if(!dlg().open||!form.isConnected)return;
+    current=value;secret=box.key;salt=box.salt;mode='device';offer=false;conflict=false;
+    dlg().close();restore(box.record);
+   }else{
+    const raw=snapshot();
+    if(!raw)return say('Start a plan or add a note first. Then choose Save on this device.');
+    if(s.m.fictional||!started()&&!rememberForm())return say('Start your own plan before saving on this device.');
+    decode(raw);
+    const seed=bytes(16),key=await derive(phrase,seed),value=await seal(raw,key,seed);
+    if(!dlg().open||!form.isConnected)return;
+    current=null;write(value);
+    secret=key;salt=seed;mode='device';last=raw;offer=false;
+    try{storage?.removeItem(tabKey);storage?.removeItem(skipKey)}catch{}
+    dlg().close();
+   }
+   error='';update();$('#live').textContent=open?'Your saved work is open.':'Saving is on. Keep your passphrase somewhere safe.';
+  }catch{
+   say(open?'Couldn’t open this copy. Check your words and try again. Your saved copy is still here.':'Couldn’t save on this device. Keep this tab open and save a separate copy.');
+  }finally{send.disabled=false;send.textContent=open?'Open my work':'Turn on saving'}
+ }
+ function lock(){
+  if(busy||error)return $('#keepError').textContent='Your latest changes haven’t been saved. Keep this tab open and try again.';
+  ++job;formBaseline='';secret=salt=null;mode='tab';last='';offer=true;paused=false;
+  $('#modal').close();$('#modal').replaceChildren();dlg().close();editing=feeEdit=savedPlan=null;s=blank();startDate=s.m.start;visit=Date.now();
+  go('home',true);passwordForm(true);
+ }
+ function act(action){
+  switch(action){
+   case 'discard':dlg().close();$('#modal').close();return sync();
+   case 'open':return passwordForm(true);
+   case 'setup':return passwordForm(false);
+   case 'options':return optionsPanel();
+   case 'personal':return personal();
+   case 'own':return deviceChoice(true);
+   case 'shared':return deviceChoice(false);
+   case 'printShared':dlg().close();if($('#modal').open)$('#modal').close();return printBudget(false);
+   case 'notes':dlg().close();return keepNotes(false);
+   case 'paper':return startPaper();
+   case 'paperNext':case 'paperPrev':case 'paperReview':return paperMove(action);
+   case 'replace':{const proceed=pendingImport;pendingImport=null;dlg().close();return proceed?.()}
+   case 'close':return dlg().close();
+   case 'hand':dlg().close();return keepNotes(true);
+   case 'copy':dlg().close();return saveOptions();
+   case 'lock':return lock();
+   case 'forget':return show('Remove the locked copy?',`<p>This deletes your saved work from this browser. You can’t undo it.</p><div class="actions"><button type="button" data-keep="open" class="primary">Keep my work</button><button type="button" data-keep="delete" class="link danger">Delete saved work</button></div>`);
+   case 'delete':
+    try{localStorage.removeItem(deviceKey);offer=false;dlg().close();paint(false)}catch{$('#keepError').textContent='Couldn’t remove the saved copy.'}
+    return;
+   case 'off':
+    try{storage?.removeItem(tmpKey());storage?.setItem(skipKey,'1')}catch{if(last){$('#keepError').textContent='Couldn’t remove this tab’s copy. Clear site data when you finish.';return}}
+    mode='off';last='';error='';break;
+   case 'tab':mode='tab';try{storage?.removeItem(skipKey)}catch{}sync();break;
+  }
+  update();dlg().close();
+ }
+ function bind(){
+  const box=dlg();
+  box.addEventListener('submit',submit);
+  box.addEventListener('input',e=>e.stopPropagation());
+  box.addEventListener('close',()=>{if(!box.open){pendingImport=null;box.replaceChildren()}});
+  document.addEventListener('click',e=>{
+   const a=e.target.closest('button[data-keep]');
+   if(a)return act(a.dataset.keep);
+   if(!box.open)sync();
+  });
+  // Document handlers run after edits. Capture the fields synchronously, even
+  // when a reload happens before the next paint.
+  for(const type of ['input','change','submit','close','toggle'])window.addEventListener(type,e=>{
+   if(!box.open&&e.target instanceof Element&&!e.target.closest('#wrenHelp,#community,#keepDialog'))sync();
+  },type==='close'||type==='toggle');
+  $('#modal').addEventListener('close',()=>{if(!$('#modal').open)formBaseline=''});
+  $('#modal').addEventListener('cancel',e=>{if(checkExit())e.preventDefault()});
+  window.addEventListener('popstate',()=>{if(!box.open)sync()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)sync()});
+  window.addEventListener('pagehide',sync);
+  window.addEventListener('beforeunload',e=>{
+   if((mode==='off'||busy||error)&&snapshot()){e.preventDefault();e.returnValue=true}
+  });
+  window.addEventListener('storage',e=>{
+   if(mode==='device'&&(e.key===deviceKey||e.key===null)&&localStorage.getItem(deviceKey)!==current){
+    conflict=true;error='Saved work changed in another tab. Save a copy here before leaving.';update();
+   }
+  });
+ }
+ function boot(){
+  bind();
+  try{offer=!!localStorage.getItem(deviceKey)}catch{}
+  let raw;
+  try{
+   storage=sessionStorage;
+   if(storage.getItem(skipKey))mode='off';
+   else {
+    const key=sample()?tabKey+'.sample':tabKey;
+    raw=storage.getItem(key);
+    if(!raw&&!sample()&&!offer&&storage.getItem(sampleActive)&&!new URLSearchParams(location.search).has('start'))raw=storage.getItem(tabKey+'.sample');
+    if(!raw){storage.setItem(tabKey+'.probe','1');storage.removeItem(tabKey+'.probe')}
+   }
+  }catch{mode='off';error='Tab saving is unavailable. Save a copy before you leave.'}
+  if(raw){
+   try{
+    const data=decode(raw);
+    if(!sample()||data.s.m.fictional&&(data.s.m.example||'payday')===new URLSearchParams(location.search).get('example')){
+     const locked=offer;
+     restore(data);offer=locked;
+     update();return true;
+    }
+   }catch{
+    paused=true;error='A previous draft couldn’t open. It hasn’t been replaced. Open a file copy or clear entries to start again.';
+    $('#modal').close();s=blank();savedPlan=null;page='home';startDate=s.m.start;
+   }
+  }
+  if(offer&&!sample()){paint(false);stageLight(true);passwordForm(true);update();return true}
+  return false;
+ }
+ return {boot,bind,act,sync,erased,answer,prompt,trackForm,checkExit,resetLink,allowImport,paperMove,canClear:()=>paused||!!Object.keys(s.skipped||{}).length,canTry:()=>mode!=='device'&&!paused&&!Object.keys(s.skipped||{}).length,keepMark,pill,resumeButton,explain,update,
+  clearText:()=>mode==='device'?'Remove the saved work from this browser and clear this tab? You can’t undo this.':'Remove your numbers, checkmarks, notes and draft in this tab? You can’t undo this.'};
+})();

@@ -1,0 +1,1092 @@
+'use strict';
+// Wren uses written answers and existing controls. No conversation or questions in the plan.
+const wren=(()=>{
+ // The barred tail and folded notebook wing belong to the guide, even at icon size.
+ let drawing=0;
+ function bird(pose='rest'){
+  const id='quill'+(++drawing),paint=k=>'url(#'+id+k+')';
+  const tilt={listen:-9,unsure:9,point:-15,glad:6}[pose]||0;
+  return `<svg class="wrenBird wr-${pose}" viewBox="0 0 150 130" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+   <linearGradient id="${id}back" x2=".42" y2="1"><stop stop-color="#ffcf67"/><stop offset=".42" stop-color="#d46a22"/><stop offset="1" stop-color="#693126"/></linearGradient>
+   <radialGradient id="${id}crown" cx=".32" cy=".14" r=".82"><stop stop-color="#ffda79"/><stop offset=".47" stop-color="#ed8a30"/><stop offset="1" stop-color="#aa4821"/></radialGradient>
+   <radialGradient id="${id}chest" cx=".26" cy=".18" r=".83"><stop stop-color="#fffcdf"/><stop offset=".6" stop-color="#ffe1a2"/><stop offset="1" stop-color="#df843c"/></radialGradient>
+   <linearGradient id="${id}leaf" x2=".82" y2=".94"><stop stop-color="#fffef4"/><stop offset=".5" stop-color="#fff6dd"/><stop offset="1" stop-color="#dca468"/></linearGradient>
+  </defs>
+  <g stroke="#281f26" stroke-width="3">
+   <g class="wr-leg" fill="none"><path d="M60 100l-3 15-10 4m10-4 4 4m15-17-2 13-7 4m7-4 6 4"/><path stroke="#df7a35" stroke-width="1.5" d="m57 113-9 4m26-3-7 3"/></g>
+   <g class="wr-body">
+    <g class="wr-tail">
+     <path fill="${paint('back')}" d="M87 72Q107 59 130 14C134 7 139 11 138 20L136 32C146 24 147 33 143 42Q130 78 96 89Z"/>
+     <path fill="#58302a" stroke="none" d="m118 35 6-9 12 6-1 9zm-10 15 5-7 28 5-5 9zm-8 12 5-7 27 6-7 7z"/>
+     <path fill="none" stroke="#ffbd66" stroke-width="2" d="M104 69Q123 51 136 27m-11 11 6 2m-13 10 15 3"/>
+    </g>
+    <path fill="${paint('back')}" d="M34 45Q66 14 100 62L118 78Q117 85 103 88C86 118 46 116 30 91Q18 67 34 45Z"/>
+    <path fill="${paint('chest')}" stroke="none" d="M31 54Q15 100 60 108Q80 111 95 95Q62 94 64 56Z"/>
+    <g stroke="#b76532" stroke-width="2" fill="none"><path d="m39 78 3 2 2-2m4 7 3 2 2-2m-16 4 3 2 2-2m14 6 3 2 2-2m6 3 3 2 2-2"/></g>
+    <g transform="rotate(${tilt} 53 56)"><g class="wr-head">
+     <path fill="${paint('crown')}" d="M25 47Q22 22 42 15L38 10Q42 9 50 11L48 6Q76 6 84 36L90 49Q82 51 73 58Q58 72 32 61Z"/>
+     <path fill="#743522" stroke="none" d="M26 42Q47 26 80 39L71 44 79 46Q51 62 26 50Z"/>
+     <path fill="#fff2c3" stroke="none" d="M25 39Q44 18 81 31Q50 26 26 45Z"/>
+     <path fill="${paint('chest')}" stroke="none" d="M27 49Q51 65 78 49Q59 72 27 70Z"/>
+     <path fill="none" stroke="#ffe29d" stroke-width="2" d="m42 20 7-2m5-3 6 2m-2 5 6 2m3 19 6-2m-7 7 3-1"/>
+     <path fill="#33242a" stroke-width="2" d="M31 43Q15 41 4 52L31 53Z"/><path fill="#ffb538" stroke-width="1.7" d="M6 52 31 49 30 55Z"/>
+     <g class="wr-eye">
+      <circle cx="46" cy="42" r="10.7" fill="#151721" stroke="#ffcc7c" stroke-width="2"/>
+      <circle cx="42.8" cy="38.2" r="3.35" fill="#fff" stroke="none"/><circle cx="50.6" cy="45.5" r="1.7" fill="#ffe8b8" stroke="none"/>
+     </g>
+    </g></g>
+    <g class="wr-wing">
+     <path fill="#893e26" d="M56 71Q61 52 92 64L119 83Q90 104 64 91Q52 85 56 71Z"/>
+     <path fill="${paint('leaf')}" stroke-width="2.1" d="M56 67Q70 53 86 61L119 81 76 89Q54 89 56 67Z"/>
+     <path fill="#e9c594" stroke-width="1.4" d="m119 81-37-8-13 14 15-4Z"/>
+     <path fill="none" stroke="#bf4027" d="M58 66 82 76 116 81"/>
+     <path fill="none" stroke-width="1.6" stroke="#906b4b" d="m68 63 14 6m-7-8 12 5"/>
+    </g>
+   </g>
+  </g></svg>`;
+ }
+ const button=(compact=false)=>`<button type="button" class="wrenAsk${compact?' inForm':''}" data-wren="open" aria-haspopup="dialog" aria-controls="wrenHelp">${bird()}<span>Ask Wren</span></button>`;
+ // Target candidates are tried in order, within the active form or screen only.
+ const entries={};
+ function add(id,q,answer,keywords='',to='',example=''){entries[id]={id,q,answer,terms:keywords.split('|').filter(Boolean),to,example}}
+ add('start','Where do I start?','If you need food now, start with Food today. If you have a release card, check its balance. Choose Plan my money to see how long it may last.','stuck|lost|where do i begin|help|confused|start here|first time','startHelp');
+ add('budget','How long will my money last?','Open your spending plan. Check what you have and what you need to pay. The calendar shows what’s left each day.','make a budget|budget|plan my money|how long|spending plan|money last|run out','budget .cell[aria-pressed=true] #balances>.actions>button.primary');
+ add('practice','Can I try it first?','Choose an example to practice with made-up numbers. If you’ve started your own plan, save a copy before trying an example.','practice|example|fictional|sample|try it','example');
+ add('purchase','What if I buy it?','Enter the price of something extra to compare today and later bills. Trying a price won’t change your plan.','try a purchase|what if i buy it|try a price|test a purchase','trial budget #balances>.actions>button.primary');
+ add('spent','I’ve already spent some today.','Update your cash or account balance to what’s there now. Choose Yes for daily costs already paid. Enter only what’s still left to pay that day. Keep the usual amount for later days.','already spent|spent today|daily cost twice','daily_yes money editPlan #pick-daily');
+ add('nextBill','What bill is due next?','Add bills under Bills & other expenses. Include the due date so the guide can show what’s next.','next bill|due next|next expense','editPlan #pick-extras');
+ add('afterBills','What’s left after all my bills?','Add your balances, bills and daily costs. Choose a date to see what’s left after the costs you entered.','after my bills|after all bills|left at the end','togglePlan #pick-extras');
+ add('leftOut','What’s left out of my total?','A blank cost, a fee you don’t know or a bill missing a date can change your total. Check the missing details before spending.','check payments|cost details missing|withdrawal left out|listed costs only|some costs missing|check earlier bills','planOptions editPlan');
+ add('tomorrow','What about tomorrow?','Use the calendar to see what’s due tomorrow. “Without pay” leaves out money that hasn’t arrived.','whats due tomorrow|tomorrow','togglePlan');
+ add('window','Why did my plan end date change?','Without an end date, Pocketstead looks ahead to include your next payments, costs and when money may run short. Add a new balance and those dates can move. Under Costs & dates, choose an end date to keep it fixed.','why that date|end date change|why does my plan end','costs editPlan #through');
+ add('library','How do I leave a shared computer?','Copy what you need on paper. Take it with you. Choose “Clear entries” and confirm before leaving. If you downloaded a file, clearing the guide won’t remove that file.','library computer|shared device|shared computer|borrowed phone','writeByHand savePlan reset');
+ add('offlineFood','How can I find food without a phone?','Use “Find my food bank” and enter your ZIP code on the next site. Look for pickup hours or delivery. If you can’t get there, ask a library or community worker to help check nearby options.','no phone food|food without a ride|meal delivery','todayFood .foodNow food:now food');
+ add('noPhone','What if I can’t call?','If you have internet, choose “Find help” and then “Visit 211.org.” You can also ask a library or community worker to look up an address and opening hours with you.','no phone|no service|cant call|no ride|no transportation');
+ add('turnedDown','What if the bank turned me down?','Ask why, then ask “Is there another account I can apply for? What does it cost?” If they used a checking account report, ask who made it and how to get a copy.','bank turned me down|denied a checking account|bank said no|couldnt open an account','.turnedDown>details>summary bank');
+ add('bankAddress','Can I open an account without a permanent address?','Ask the bank or credit union what it will accept. Try “I don’t have a permanent address. What can I use to show where I’m staying? Can I use a separate mailing address?”','bank without address|permanent address','bank');
+ add('pin','What if I don’t know my PIN?','A PIN is a secret code for your card. Don’t type it here. Check your card paperwork or use the official number on the card to ask how to set or reset it. If it’s lost or stolen, contact the card company right away.','pin|forgot pin|no pin','flip lesson:0 release');
+ add('cardTypes','Which kind of card do I have?','A release card holds money given to you. A credit card lets you borrow money that you have to repay. Lower payments and payment pauses are for a credit card bill.','card types|which card|credit vs release|different cards','cardGuide');
+ add('stillDue','Can I skip a payment while I wait?','Keep the original payment and due date in your plan until the company confirms a change. A promise to call back isn’t approval. Ask what you owe and when.','skip payment|still waiting for a decision|called me back','response #responseStatus');
+ add('supportRecord','What if child support built up while I was away?','Ask your child support agency for a list of charges and payments for the dates you were away. Ask how to request a review. I can’t tell you what you owe.','child support arrears|back child support','credit:4');
+ add('cashMove','Did I spend the cash I took out?','Taking out cash moves money from your card into your hand. Only the fees reduce the total you have. Don’t list the cash itself as another expense.','cash withdrawal twice|money moved|atm math','fees lesson:1');
+ add('feeUnknown','What if I don’t know an ATM fee?','Leave an unknown fee blank. Use 0 only if you know it’s free. Check the ATM screen before agreeing. Unknown fees aren’t in your totals.','unknown atm fee|not sure of fee','customFee');
+ add('noPay','What if I never get paid?','Check “Without pay” for the plan using money you have. Open Expected pay to update the payment. Only record money received once you can spend it.','never pay me|never see the money|if it never comes','project:0 togglePlan managePay');
+ add('paperPay','When does a paper check count?','A check can arrive before you can use it. Pocketstead leaves it out of both estimates. After you cash it or the deposit clears, choose “I got paid.” Enter only the amount you can use.','paper check|cash my check|check funds|check expected','receive managePay #method');
+ add('spendNow','What can I spend today?','On your plan, check Today. It starts with your balances and subtracts today’s listed costs. Later bills may still need that money. Expected pay stays out until you record it.','money today|spend today|spend now|can i spend|can i afford|safe to spend|left today|how much do i have|how much is left|what do i have left','todayMoney budget #balances>.actions>button.primary');
+ add('draft','Will my work still be here?','On your plan, open the saving options. Keep a copy before leaving a shared computer, then clear your entries.','draft|auto save|autosave|refresh|saved in this tab|keep my work|passphrase|my progress|lose my entries|start over|save on my phone','.saveBadge');
+ add('lostCard','What if my card is missing?','Contact the card company right away. Look for its number on your card paperwork or its official website. Ask them to block the card, check recent charges and explain how to get a replacement.','lost card|stolen card|missing card|lost my card|my release card is missing|cant find my card');
+ add('privacy','Who can see my entries?','Anyone with this tab open can see your work. On a shared device, turn saving off and clear your entries before you leave. Keep files and paper private.','saved automatically|what is saved|privacy|private|clear|erase|delete my data|shared computer|library|sign in|password|account required','reset');
+ add('about','Who is Wren?','I’m a guide with written answers. I can explain a word or point to a button. I can’t see your bank account or make decisions for you.','who are you|wren|are you ai|chatbot');
+ add('resume','How do I open a saved plan?','Choose “Open a saved plan” on the first page. Look in Downloads for a file named Pocketstead, or select a photo of your QR code. For handwritten notes, choose “I only have a paper copy.”','open a saved plan|load my plan|resume|come back|return to my plan|reopen|scan|code wont work','openPlan #planFile');
+ add('save','How do I keep my plan?','Choose “Save or print” on your plan. Keep a copy on paper or download it on your own device. Make a new copy after changes.','save|save my plan|print my plan|save as pdf|download|print|keep my plan','savePlan download budget print');
+ add('qr','What’s in the QR code?','It’s a square that holds your plan, including your numbers and notes. Keep it private. A photo of the whole square can reopen your plan.','qr|qr code|square|move to my phone|saved code','printCode #planFile savePlan openPlan');
+ add('byHand','How do I use a handwritten plan?','Choose “I only have a paper copy” under “Open a saved plan.” Enter what you have today and only the bills still due.','handwritten|by hand plan|paper copy|paper plan|hand written|wrote it down|wrote my plan','openPlan');
+ add('paper','What if I don’t have a printer?','Choose “Save or print” on your plan, then “Copy by hand.” Use any paper. You can also copy the blank worksheet.','no printer|without a printer|dont have a printer|cant print|blank worksheet|copy by hand|paper|write it down','writeByHand savePlan paper .paperDays');
+ add('worksheet','How do I use this sheet?','Write what you can spend at the top. Each day, add money you received and subtract costs. Carry what’s left to the next day.','blank sheet|week sheet|daily balance|worksheet','paper .paperDays');
+ add('choose','What should I check?','Check only the lines that fit you. Each check opens a place to enter the amount. Leave the rest alone.','checklist|boxes|what do i choose|skip|fill out|what do i check|start my plan','#pick-cash #pick-daily','If you only have cash, check Cash. You can add a card later.');
+ add('unknown','What if I don’t know the amount?','For balances, choose “Not sure.” For daily costs, choose “I don’t know yet.” Leave optional amounts blank if you’re unsure. Use 0 only if you know it’s zero.','unknown|not sure|dont know|no idea|leave blank|unsure|zero|missing amount|guess','[data-do^="unknown:"][aria-label^="Not"] skipDaily #amount #unit #cash #issuer #pick-cash');
+ add('access','What if my card won’t work?','Under Release card, choose “No, I can’t use it yet” or “I’m not sure.” The plan leaves the card out until you can spend the money.','cant use my card|card wont work|card access|locked card|card not working|activate|not activated|blocked card','#access #pick-card toRelease release');
+ add('separate','Why keep cash and cards separate?','Some bills need cash. You can have enough money in total and still be short on cash.','cash only|separate|cash short|can be paid by|payment method|how will i pay','#waysToPay>details>summary #pick-cash .cell.deficit','A $20 ride that takes cash still needs $20 in cash, even if you have $30 on a card.');
+ add('change','How do I change my plan?','Choose “Update my plan.” Pick the part that changed, then enter the new information.','edit|update|change my plan|change balance|change my numbers|update my plan|new balance','editPlan money budget');
+ add('timing','Why are there two pay dates?','“Pay expected” is when the money should arrive. “Pay available” is when you can spend it. Only “With pay” adds expected money, on the day you can use it.','pay available|pay expected|usable|use my pay|pay dates|when can i spend|two dates|payday|when can i use|available date|wait','#timing #payTiming>summary .cell:has(.availableTag) .cell:has(.payExpected) managePay item:income #pick-income','If pay arrives Friday but you can’t use it until Monday, count it on Monday.');
+ add('with','What does “With pay” include?','“Without pay” starts with money you already have. “With pay” adds expected cash or deposits to accounts in your plan on the date you can use them.','without pay|with pay|both forecasts|compare pay|compare calendars|expected income|what counts|forecast|pay not showing|why isnt my pay included','project:1 checkPay previewPay #method #pick-income','If a payment is uncertain, check “Without pay” first. Both views include money already in your balances.');
+ add('take','What is take-home pay?','Enter what you expect to get after taxes and other deductions. Use the amount for one payment.','take home|after taxes|net pay|take home pay|how much pay','#amount #pick-income');
+ add('late','What if payday is late?','On your plan, choose “What if it’s late?” by your expected pay to try a delay. The preview leaves your plan alone.', 'late|delay|payday late|late paycheck|paycheck is late|pay is late|payday is late|didnt get paid|late pay','late [data-do^="delayPay:"] .delayOptions>button managePay item:income #pick-income');
+ add('twoAmounts','Why are there two amounts?','Today starts with money you have, then takes out today’s costs. The calendar shows what could be left on the date you picked. Switching to “With pay” changes only the calendar.','why two amounts|two balances|two numbers|two totals','todayMoney .nowTile budget');
+ add('pendingPay','Can I use a pending payment?','Pending means the money may still be on hold. Check how much is available to use. Keep the rest under Expected pay until you can actually spend it.','pending payment|pending pay|check on hold|deposit pending|pending deposit|cant cash my check','managePay #pick-income');
+ add('forgot','I forgot my passphrase.','Pocketstead can’t recover your words. If your plan is open, save a file or paper copy now. If it’s locked, look for a plan file or QR copy. Keep the locked copy in case you remember.','forgot password|forgot the words|forgot my passphrase|forgot my password','savePlan openPlan');
+ add('checkPaid','Did my pay come in?','I can’t see your account. Check for money you can use now. If it’s still pending or you’re unsure, leave it under Expected pay. Once you can spend it, choose “I got paid.”','did i get paid|did my pay arrive|has my pay arrived|did i get my paycheck','managePay #pick-income');
+ add('received','I got paid. What do I do?','Open your pay list and choose “I got paid.” Enter what you can spend now. Tell the guide if it’s already in your balance so it’s counted once.','got paid|received|received pay|money received|i was paid|pay came|pay arrived|partial payment|already in my balance|twice','receive #receivedAmount [data-do^="gotPay:"] managePay #pick-income');
+ add('included','Is this money already in my balance?','If your balance already went up when you got paid, choose “Yes.” If it still shows the old amount, choose “No, add it.”','already included|count twice|add it|double count','#hasReceipt #inBalance');
+ add('dates','What do the calendar numbers mean?','Each day shows what you may have left after that day’s costs. Select a date to see how the guide got that amount.','day|calendar|daily total|money by day|calendar numbers|details|balance each day','.cell[aria-pressed=true] .cell');
+ add('short','What does “short” mean?','You may not have enough to cover a cost that day. Select the striped date to see which cost or payment method needs a closer look.','short|shortfall|minus|stripes|striped|negative|gap|red|not enough|run short','.cell.deficit .cell[aria-pressed=true]','If you have $12 and need $15, you’re $3 short.');
+ add('repeat','How do I add a bill that repeats?','Choose Bills & other expenses, then “Add a repeating cost.” Enter one payment and how often it’s due.','recurring|repeat|repeats|repeating cost|monthly bill|rent|weekly|every two weeks|how often','#repeat recurring #pick-extras costs editPlan');
+ add('paid','What if I paid a bill already?','If your balance already reflects a payment, mark that bill paid in Review bills. That keeps it from coming out twice.','paid bill|paid a bill|bills paid|already paid|review bills|drop a bill','managePaid editPlan #review');
+ add('estimate','How can I estimate daily costs?','Think about one day of meals, rides and other basics. Use “Help me estimate” to add them. Skip anything you’ve listed as a bill.','estimate|everyday costs|food and rides|how much per day','estimateDaily #foodDaily #pick-daily');
+
+ add('release','How do I check my card balance?','Look on the back of your release card for the help number. Ask how to check your balance for free. The card shown here is an example.','release card|card balance|prepaid|my balance|back of the card|check balance|how much is on my card','flip lesson:0 release toRelease #pick-card');
+ add('fees','Where do I add my card fees?','Choose Fees in the release card lesson, then “Plan my card fees.” The spending plan uses the same list. Enter each charge once.','fee|fees|card fees|add fees|fee list|fee schedule|enter my fees|plan my fees|find fees','customFee saveOnFees lesson:1 #pick-card release .feeHub>details:last-of-type>summary feeItem:atm');
+ add('atm','Why are there two ATM fees?','The card company and the ATM owner can each charge you. Check the fee list and the ATM screen before you agree.','withdrawal|atm|two fees|owner fee|take out cash|withdraw|atm fees|card company fee','charge:owner #owner feeItem:atm #cashOut lesson:1 customFee .feePage .picks>button','If you take out $20 and pay $5 in fees, $25 leaves your card. You keep $20 in cash. Only the $5 reduces your total.');
+ add('avoid','How could I pay less in fees?','Before using the card, ask how to get your money for free. Check both the card company’s fee and the ATM owner’s fee.','avoid fees|cheaper|pay less|free atm|avoid|save on fees|no fees|free withdrawal','saveOnFees .feeHub>details:first-of-type>summary customFee lesson:2 release #owner');
+ add('rate','Can I decide how much cash to take later?','Yes. Enter the fees you know and leave the cash amount blank. Choose “Remember these fees.” They count only when you plan a withdrawal.','remember fees|saved atm fees|decide later|remember these fees|rates','#cashOut feeItem:rates feeItem:atm customFee');
+ add('purchaseFee','Do I include what I bought?','Enter just the fee for each purchase and how many purchases you expect that day. Add what you buy separately in your expenses.','purchase|per purchase|purchases|swipe|transaction fee','#unit feeItem:purchase customFee');
+ add('maintenance','What is a maintenance fee?','It’s a fee for keeping the card open. Check when it starts and how often it repeats. Enter only the charges you expect.','maintenance|monthly fee|weekly fee|account fee|recurring fee','#feeRepeat feeItem:maintenance customFee');
+ add('charged','What if the fee already came out?','If your balance already includes this charge, skip it. For a charge on the day you checked the balance, you can mark it as already included.','fee already paid|fee already|paid a fee|already charged|already came out|counted twice','#inBalance');
+ add('cashout','When can I count a check as cash?','Count it when you can spend it. If money moved off the card, update the card balance too. Count each dollar once.','cash a check|check in the mail|mailed|refund|money back|cash out','phase:2 lesson:2 budget #pick-card');
+ add('banking','Can I move the money to my bank?','Ask the card company if they can transfer it, what it costs and when you can spend it. Check the new balances before updating your plan.','transfer|bank transfer|move money|credit union|my bank|have a bank account','.returnMat+.lessonPaper>details>summary lesson:2 bank release');
+ add('account','Do I need a bank account?','You can use this guide without one. If you want to open an account, ask which IDs they accept, what it costs and what else to bring.','bank account|open an account|open a bank|no id|bank documents|bank fees|checking account','bank .bankPage>div>details>summary release');
+ add('food','Where can I get food today?','Choose Food today under Food & financial help. Call the pantry before you travel. Ask when to come and what to bring.','food|hungry|no food|food today|food bank|need groceries|need food|havent eaten|nothing to eat|pantry|eat|emergency food','todayFood .foodPage>article>a.primary.foodNow food:now food');
+ add('benefits','How do I apply for food benefits?','Choose Food benefits, then “Find my state’s application.” In California, you can also check for CalFresh help here. The check doesn’t send an application.','snap|food stamps|food benefits|calfresh|groceries|food assistance|apply|application','food:snap food');
+ add('bills','Where can I get help with bills?','Open Food & financial help and choose Bill help. Look for programs in your area or call 211.','financial help|financial assistance|bill help|help with bills|rent help|pay my bills|utility help|help paying bills|pay my rent|help paying rent|cant make rent|cant afford rent|help with rent|cant pay rent|rent assistance|lights shut off|help with utilities','billHelp food:cash food');
+ add('proof','What documents might I need?','Look under Food benefits for “What documents might I need?” Mark what you have. Ask the office what else they’ll accept if you’re missing something.','proof|documents|paperwork|no pay stub|bring|missing documents','helpDocs .aidInsert>details:first-of-type>summary food:snap food');
+ add('house','Who counts in my household?','Open “Who should I count?” in the food check. If you’re unsure, choose “I’m not sure” and ask the county.','household|who do i count|how many people|who should i count','#aidCheck>details>summary #people checkHelp food:snap');
+ add('gross','What does “before taxes” mean?','Use the amount before taxes or other deductions come out. The amount that reached your bank may be smaller.','gross|taxes|before taxes|gross income|income this month','#gross checkHelp');
+ add('eligible','Can the guide tell me if I qualify?','Only the agency can decide. The food check helps you decide what to ask. It doesn’t apply for you or add money to your plan.','eligible|eligibility|qualify|approved for food|food check|faster help|expedited','checkHelp helpDocs countyHelp food:snap food');
+ add('track','Did I send an application?','Pocketstead only keeps notes. Mark “I submitted it” after you apply with the agency. Keep the receipt and write down any next date.','submitted|sent|follow up|track|application notes|confirmation number|deadline','trackHelp #sent food:snap');
+ add('hardship','What if I can’t pay my credit card?','Use “Lower my credit card payment” to prepare a call. Tell the company what you can pay. Ask when the new amount would start.','credit card|cant pay|card payment|hardship|lower payment|lower my payment|lower my bill|make a call','hardship #ask toPay #makeCall>.actions>button');
+ add('pause','What is a payment pause?','It means the card company agrees to let you pay later. They may call it forbearance. Ask about fees, interest and when payments restart.','pause|payment pause|forbearance|forebearance|pay later|pause payments','pausePay .payIntro>details>summary hardship toPay');
+ add('call','Does this contact the company?','No. The guide prepares words you can use. You make the call or send a message yourself.','send a message|script|call|what do i say|contact|ask for help','#makeCall>.actions>button #script hardship');
+ add('terms','When do I change the payment?','Wait for the company to confirm the amount and due date. Record their reply. Until then, keep the original payment in your plan.','confirmed|new amount|reply|agreed|if approved|original payment|when do i change','response asked #responseStatus .paySheet');
+ add('lateCode','What does 30 mean on the report?','In our example, the March payment was 30 days late. OK means the account was up to date. Your report may use other marks. Look for the key near the payment history.','late mark|payment history|late payment|report codes|ok on my report|what does ok mean','line:3 credit:0 credit');
+ add('balanceDate','Why is the balance different?','Look for the date next to the balance. The company may have sent that number before you made a payment. Compare it with a statement from the same month.','balance wrong|balance different|report balance|86|reported balance|last updated|balance on my report','line:2 credit:0 credit');
+ add('checkName','What if my address is wrong?','Compare the names and addresses on the report with your records. Mark any you don’t recognize. Ask the credit reporting company to correct mistakes.','address|addresses|wrong name|my name is wrong','line:0 credit:0 credit');
+ add('ownReport','Where do I get a free credit report?','Use AnnualCreditReport.com or call 877-322-8228. Give private details only to the official service. You can practice here without entering anything.','get my report|get a report|annualcreditreport|free report|free credit report|request a report|check my credit','[href^="https://www.annualcreditreport.com"] credit:0 credit');
+ add('score','Is a report the same as a credit score?','Your report lists your accounts and payment history. A credit score is a number calculated from information in a report. Start by checking for errors in the report.','score|fico|credit score','line:1 credit:0 credit');
+ add('child','What if a child support payment is missing?','Compare your receipts with the agency’s list of payments. Ask how the money was applied and how to correct an error. I can’t decide what you owe.','child support|childsupport|support payment|support payments','[id="creditDemo"].demo4 credit:4 credit');
+ add('id','What if I don’t have ID?','Ask the place you’re visiting what other documents it accepts before you go. If you need help replacing an ID, call 211 and ask about local services.','no id|dont have an id|dont have id|lost my id|need id|replace my id|identification');
+ add('person','Can I talk to a person?','For local help in the U.S., try 211. You can ask about food, housing or bills. You don’t have to explain your whole story.','211|a person|human|talk to someone|someone to talk to|real people|find help|housing|shelter|homeless|need a place to stay|somewhere to sleep|nowhere to stay|sleep tonight|place to stay|need help today|no money|out of money|no cash|penniless|case worker|caseworker');
+ add('counsel','Where can I get help with debt?','GreenPath offers free credit counseling. Ask what any payment plan would cost before signing up.','credit counseling|credit counselor|debt help|help with debt|debt counseling|debt counselor');
+ add('planner','What does fiduciary mean?','A fiduciary has a duty to put your interests first. Ask an advisor when that duty applies, how much you’ll pay and if you can get that in writing.','advisor|adviser|fiduciary|cfp|fiduciary advisor|fiduciary adviser');
+ add('free','Can I get free help planning my money?','Some volunteer financial planners offer free help. Ask what’s available and whether you need an appointment.','free planning|money coach|financial planning|financial planner|free advisor|free advice|free financial advice');
+ add('report','How do I read a credit report?','Start with the name and addresses. Check each account, amount and date against your records. Choose a line in the example to see what to check.','credit|credit report|report|credit history|accounts','line:0 credit:0 credit');
+ add('bureau','What is a credit bureau?','It’s a company that collects information about your accounts and payments to make a credit report.','credit bureau|bureau|credit reporting company','line:1 credit:0 credit');
+ add('collections','What does “collection” mean?','A company sent a bill to a debt collector. It may appear on your credit report. If it looks unfamiliar, check the details first.','collection|collections|collector','.creditInfo>details>summary credit:1 credit');
+ add('inquiry','What is an inquiry?','It’s a request to look at your credit file. Check the company name and the date on your report.','inquiry|inquiries|credit inquiry','line:4 credit:0 credit');
+ add('dispute','What is a dispute?','You ask for a mistake to be checked and corrected. Look for “How to ask for a correction.” Keep a copy of what you send.','dispute|wrong on my report|fix an error|correction|a mistake on my report|fix my credit report|mistake on my credit report','.disputeHelp .creditInfo:has(.plainDebt)>details>summary credit:1 credit');
+ add('debt','What if I don’t recognize an account?','“Unfamiliar debt” shows what to check. Wren can’t tell whether you owe money or which bill to pay first.', 'unfamiliar|unknown account|dont recognize|not my account|is this mine|not mine|not my debt|unknown bill|dont know this account|account i dont recognize|whose account|who is this company','#verifyAccount credit:1 credit');
+ add('theft','What if someone used my name?','Open “Identity theft” under Credit & identity theft. Use the recovery link there. Wren can’t verify a caller or message.','someone used my name|scam|identity theft|identity|fraud|stolen|stole|somebody used my name|ssn stolen|stole my identity|stole my social|identity stolen|someone used my social|someone opened|someone used my information|suspicious text|not my loan','#creditDemo.demo2 credit:2 identity credit');
+ add('freeze','What’s a freeze or fraud alert?','A credit freeze limits access to your credit report. You can still use the money in your bank account. A fraud alert asks lenders to check your identity before opening new credit.','freeze|fraud alert|credit freeze|freeze or fraud alert|my credit is frozen|alert on my credit','#creditDemo.demo3 credit:3 credit');
+ add('legal','Can Wren answer a legal question?','Wren can’t interpret a court order or decide what you owe. Ask a legal aid office or a lawyer about your situation.');
+ add('notes','What can I put in my notes?','Write a next step, a question or a date. Leave out private numbers. Notes can appear in saved and printed plans.','notes|reminder|my notes|write down','[data-do^="notes:"] textarea');
+ add('ownPlan','How do I leave the example?','Choose “Start my own plan.”','exit example|own plan|my real numbers','[data-keep="personal"]');
+ add('foodAddress','Can I apply for food benefits without a permanent address?','You can apply for SNAP without a permanent address. Ask the local office, “Where can I get mail about my application? Can I use this office or a shelter?”','snap without an address|food benefits without an address','countyHelp checkHelp food:snap');
+ add('pinOffline','How do I get help with my PIN without a phone?','Don’t share your PIN. Check the paperwork for the card company’s website or in-person help. You can ask a library or community worker for a phone to call the number on your card. Ask the card company how to set or reset the PIN.','pin without phone','flip lesson:0 release');
+ add('payUnknown','Can I leave the pay amount blank?','Yes. Leave the amount blank and enter the date if you know it. You can still add the payment. It stays out of the totals until you know how much you can use and when.','unknown pay amount','#amount');
+ add('gap','What does the shortage mean?','A shortage is how much more you’d need to cover the costs on that date. Your bill stays the same.','gap between my bills|what is the shortage','planOptions');
+ add('billInfo','Which payment is that?','Check the amount and due date in Review bills.','that bill','managePaid');
+ add('chosenDay','What happens on this date?','Open the daily plan and choose a date.','this date','togglePlan');
+ add('dailyTrial','What if I spend this much each day?','Tell me how much per day, like “$10 a day.”','try a daily amount','editPlan');
+ add('totalPrice','What’s the full price today?','I’m not sure of the total. Tell me one amount including fees and tax, like “$10.50”. I’ll try it without changing your plan.','one total with fees');
+ add('feePrice','How much is the extra fee?','Enter just the amount of the fee.','extra fee amount');
+ const guide={
+  cash:['What counts as cash?','cash|cash on hand','#cash #pick-cash'],
+  card:['What balance do I enter?','balance on card|spend now','#card #access #pick-card'],
+  bank:['Which bank balance do I use?','checking|savings|bank balance|available balance','#bank #savings #pick-bank'],
+  through:['When should my plan end?','end date|how many days|last day|longer|extend|plan ends','#through .lastDay #spend>details>summary costs editPlan'],
+  daily:['What are daily costs?','daily|daily costs|rides|meals','#daily #pick-daily'],
+  bill:['What is the minimum payment?','minimum|minimum payment|minimum due|due date','#bill #pick-bill hardship'],
+  incoming:['When does expected pay count?','expected pay|income|add pay|paycheck|add income|benefits|direct deposit','item:income #pick-income managePay'],
+  other:['Where do one-time costs go?','expense|expenses|one time|one time cost|bill|bills|add a cost|add expense|phone bill','item:extras #pick-extras costs editPlan'],
+  available:['How is my total added up?','total|available|total balance|how much|added up','.weekly .totalsMobile #tally']
+ };
+ for(const [id,[title,keys,to]] of Object.entries(guide))add(id,title,()=>guidance[id][1],keys,to);
+
+ // Keep guidance specific to the active task. A second dialog leaves unfinished fields untouched.
+ const onPage={
+  home:'start budget food person release benefits hardship report practice resume paper privacy',
+  money:'choose unknown incoming cash card fees bank daily other repeat bill estimate through separate available',
+  costs:'daily other repeat estimate through paid bill separate unknown',
+  plan:'with dates change timing late received save available short notes',
+  release:['release avoid cashout access fees account','atm fees avoid rate cashout banking','cashout banking account fees'],
+  fees:'atm avoid fees rate',
+  bank:'account banking turnedDown avoid notes',
+  hardship:'pause hardship call bill terms',
+  call:'call terms pause notes hardship',
+  food:{now:'food benefits bills proof',snap:'benefits proof eligible track house gross food bills',cash:'bills food benefits proof'},
+  credit:['report lateCode ownReport debt balanceDate checkName score theft freeze child','debt collections dispute theft report child','theft freeze ownReport debt report','freeze theft bureau report','child dispute legal report'],
+  paper:'worksheet paper resume save'
+ };
+ function screen(){
+  const m=s.m;
+  let keys=onPage[page];
+  if(page==='release')keys=keys[s.lesson];
+  if(page==='food')keys=keys[s.food];
+  if(page==='credit')keys=keys[+s.credit||0]+' inquiry bureau collections dispute';
+  if(page==='call'&&s.asked)keys='terms pause notes call';
+  if(page==='home'&&m.ready)keys='budget save resume food release hardship report privacy';
+  if(page==='money'){
+   if(savedPlan)keys='spent choose unknown received bank cash card access incoming';
+   if($('#pick-income:checked'))keys='timing incoming unknown '+keys;
+   if($('#pick-card:checked'))keys=(m.access==='yes'?'fees card atm ':'access release fees ')+keys;
+  }
+  if(page==='plan'){
+   if(!m.income.length)keys='dates change incoming save available notes';
+   else{
+    if(!payChoiceList(true).length)keys=keys.replace('late ','');
+    if(!payChoiceList(false).length)keys=keys.replace('received ','');
+   }
+   if($('.cell.deficit'))keys='short '+keys;
+   if($('.savingLink'))keys='avoid '+keys+' fees atm';
+   if(!$('.cell,.dayRow'))keys='unknown change access save';
+   keys='spendNow purchase '+(m.ready&&forecast(m).firstProblem?'gap ':'')+keys+' nextBill afterBills tomorrow spent leftOut noPay window draft';
+  }
+  if(m.fictional&&page==='home')keys='ownPlan '+keys;
+  return {title:page==='money'?'Spending plan':titleFor[page],keys};
+ }
+ function formContext(root){
+  if(root.querySelector('#tryPrice'))return 'purchase tomorrow spendNow leftOut';
+  if(root.querySelector('.kindsOfCards'))return 'cardTypes pin access';
+  if(root.querySelector('.helpDock'))return 'gap short leftOut food bills';
+  const has=sel=>root.querySelector(sel);
+  if(has('#feeEntry')){
+   if(has('#cashOut'))return 'atm '+(feeEdit.index==null?'rate ':'')+'avoid charged unknown';
+   return (has('#uses')?'purchaseFee':feeEdit.type==='maintenance'?'maintenance':'fees')+' charged unknown';
+  }
+  if(has('.feeHub'))return 'avoid fees atm purchaseFee maintenance charged rate';
+  if(has('#editItem'))return has('#timing')?'take payUnknown timing with incoming unknown':'other repeat unknown';
+  if(has('#receiveForm'))return 'included received timing';
+  if(has('#delayPane'))return 'late timing with';
+  if(has('.payOptions'))return (has('[data-do="receive"]')?'received ':'')+(has('[data-do="late"]')?'late ':'')+'timing with incoming';
+  if(has('#estimateForm'))return 'estimate daily unknown';
+  if(has('#aidCheck'))return 'house gross proof eligible';
+  if(has('#helpLog'))return 'track proof notes';
+  if(has('[data-do="editCheck"]'))return 'eligible proof track food';
+  if(has('#loadData'))return 'resume byHand qr privacy';
+  if(has('.handList'))return 'paper privacy resume';
+  if(has('[data-do="download"]'))return 'save paper qr privacy';
+  if(has('[data-do="managePaid"]'))return 'change paid '+(has('[data-do="customFee"]')?'fees ':'')+'incoming';
+  if(has('#review'))return 'paid repeat other';
+  if(has('#responseForm'))return 'terms pause call';
+  if(has('#recordNote'))return 'notes privacy save';
+  return '';
+ }
+ function attach(root){
+  if(formContext(root))root.querySelector('.between').after(asNode(button(true)));
+ }
+ function asNode(html){
+  const t=document.createElement('template');t.innerHTML=html;return t.content.firstElementChild;
+ }
+ const plain=t=>t.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ const guard=[
+  ['legal',/\b(?:court\w*|lawyer|attorney|sue|sued|suing|parole|probation|judgment|garnish\w*|fines?|restitution|legal)\b/],
+  ['eligible',/\b(?:eligib\w*|qualif\w*|approv\w*)\b/],
+  ['theft',/\b(?:scam\w*|fraud\w*|identity theft)\b/],
+  ['debt',/\b(?:owe\w*|owing|debt\w*)\b/]
+ ];
+ // Correct a single missing, extra, mistyped or transposed letter only when
+ // one familiar guide term fits. Never "correct" amounts or dates.
+ const vocabulary='release balance available money payment payments spending today paycheck payday expected received deposit income account checking withdrawal credit report dispute collection inquiry history identity stolen error alerts freeze fraud benefits qualify groceries pantry assistance budget minimum statement expenses monthly recurring support advisor fiduciary financial counselor planning privacy printer phone saving password calendar unknown hungry'.split(' ');
+ const common=new Set(('pending about there their could would should where which still when first every later happens getting enough working before help paying card debit saved have after without needed address notice charge charged freezer paying dollars amount confirm coming write ready monthly cost while calling checks current denied follow lawyer child judge around cash short never covered office really waiting accepted another yesterday together personal home letter changes showing deposit rent').split(' '));
+ function near(a,b){
+  if(Math.abs(a.length-b.length)>1)return false;
+  if(a.length>b.length)return near(b,a);
+  let k=0;while(k<a.length&&a[k]===b[k])k++;
+  if(b.length>a.length)return a.slice(k)===b.slice(k+1);
+  return a.slice(k+1)===b.slice(k+1)||a[k+1]===b[k]&&a[k]===b[k+1]&&a.slice(k+2)===b.slice(k+2);
+ }
+ function normalize(text){
+  const aliases={hlp:'help',needa:'need',neeed:'need',housin:'housing',payed:'paid',spnd:'spend',spen:'spend',crad:'card',cadr:'card',cardd:'card',wit:'with',gonna:'going to',recive:'receive',wats:'whats',wht:'what',fone:'phone',wut:'what',atmfees:'atm fees',balnce:'balance',bal:'balance',chk:'check',paychk:'paycheck',recieved:'received',recieve:'receive',wich:'which',wont:'wont',alot:'a lot',idk:'i dont know',grocerys:'groceries',benifits:'benefits',elgible:'eligible',forbarance:'forbearance',forbearence:'forbearance',forclosure:'foreclosure',finacial:'financial',counselling:'counseling',eatin:'eating',atms:'atm',fees:'fees'};
+  return plain(text).split(' ').map(w=>{
+   if(Object.hasOwn(aliases,w))return aliases[w];
+   if(!/^[a-z]{5,}$/.test(w)||vocabulary.includes(w)||common.has(w))return w;
+   const alternatives=vocabulary.filter(word=>near(w,word));
+   return alternatives.length===1?alternatives[0]:w;
+  }).join(' ').replace(/\bpay (check|day)\b/g,'pay$1').replace(/\b(?:can not|cannot)\b/g,'cant').replace(/\b(?:did not|didnt)\b/g,'didnt')
+   .replace(/\b(?:have not|havent)\b/g,'havent').replace(/\b(?:do not|dont)\b/g,'dont').replace(/\bwill not\b/g,'wont')
+   .replace(/\b(?:b4|befor)\b/g,'before').replace(/\b(?:funds|dollars available)\b/g,'money');
+ }
+ function intent(text,local){
+  const has=pattern=>pattern.test(text);
+  if(has(guard[0][1]))return ['legal'];
+  if(has(/\b(?:where (?:do|can|should) i (?:start|begin)|what (?:do|can|should) i do first|just got (?:out|released))\b/)&&!has(/\b(?:cash|money|card|food|id|housing|bills?|rent|help|hungry|credit)\b/))return ['start'];
+  if(has(/\b(?:identity papers|identity documents|id card|identification card)\b/)&&!has(/\b(?:using|used|opened|theft|fraud|scam)\b/))return ['id'];
+  if(has(/\bebt\b/)&&has(/\b(?:stolen|lost|missing|gone)\b/))return ['lostCard'];
+  if(has(/\b(?:forgot|forget|lost|dont remember|cant remember)\b.*\b(?:passphrase|password|words)\b/))return ['forgot'];
+  if(has(/\b(?:type|enter|put in|fill in|fill out)\b.*\b(?:all|everything|again)\b.*\bagain\b|\b(?:close|shut)\b.*\b(?:page|tab|this)\b/))return ['draft'];
+  if(has(/\b(?:two|both|2) (?:different )?(?:amounts|totals|numbers|balances)\b/)&&!has(/\b(?:card|fee|report|banks?)\b/))return ['twoAmounts'];
+  if(has(/\b(?:can i pay for|can i cover|how much can i afford)\b.*\b(?:bus|fare|ride|transportation|gas|phone|trip|pass)\b/))return ['spendNow'];
+  if(local.includes('spendNow')&&has(/^(?:what is|whats|show me|check) (?:my |the )?balance$/))return ['spendNow'];
+  if(has(/\b(?:why (?:did|has) my balance|what happened to my money|can i (?:buy|spend|afford))\b/)&&!has(/\b(?:bank|cash|card|credit|check|food|groceries|report|pay|paycheck|deposit|fees?|rent)\b/))return ['spendNow'];
+  if(has(/\b(?:no money for food|nothing to eat|food tonight|need food today)\b/))return ['food'];
+  if(has(/\b(?:where do i go for help|any help with money|need help with money|help me with money|who can help me)\b/)&&!has(/\b(?:credit|rent|bills?|food|card|fraud|housing|debt)\b/))return ['person'];
+  if(has(/\b(?:dont|wont|never) (?:get|receive) (?:my )?(?:paid|paycheck|pay)\b/)&&!has(/\b(?:yet|late|on time|today)\b/))return ['with'];
+  if(has(/\b(?:some|part|half) of (?:my |the )?(?:pay|paycheck|money|payment)\b/)&&has(/\b(?:got|received|paid|came)\b/))return ['received'];
+  if(has(/^(?:its |still |it says )?pending$/))return ['pendingPay'];
+  if(has(/\b(?:pending|on hold|cant cash|cannot cash|hasnt cleared)\b/)&&has(/\b(?:pay|paycheck|money|deposit|check|payment)\b/)&&!has(/\b(?:credit|rent|bill|card|charge)\b/))return ['pendingPay'];
+  if(has(/\b(?:credit|report)\b/)&&has(/\b(?:never had|never opened|dont recognize|didnt open|not mine|isnt mine)\b/))return ['debt'];
+  if(/^(?:i )?(?:need |want |can i get |can you )?help(?: me)?$/.test(text))return [local[0]||'start'];
+  if(has(/\b(?:account|identity|card)\b.*\b(?:hacked|compromised|taken over)\b/))return ['theft'];
+  if(has(/\b(?:outta|out of|no) (?:money|cash)\b/) && !has(/\b(?:no food|hungry|starving|rent|bills?|groceries|income|qualify|eligible|fees?|withdraw\w*)\b/))return ['person'];
+  if(has(/\b(?:food stamps|snap benefits|ebt|apply for food|food benefits)\b/) && !has(/\b(?:applied|already|approved|qualify|eligible|sent|documents|proof)\b/))return ['benefits'];
+  if(has(/\b(?:did i pay|have i paid|already paid|paid (?:my |the )?)\b.*\b(?:rent|bill|bills|electric|utilities|phone|minimum)\b/))return ['paid'];
+  if(has(/\b(?:unsure|not sure|dont know|how (?:can i tell|do i know|to check)|did i|did my|has my|have i)\b.*\b(?:paid|pay|check|paycheck|deposit)\b/)&&!has(/\b(?:bill|rent|fee|cost|late|delayed|how much)\b/))return ['checkPaid'];
+  if(has(/\b(?:my check|money|pay)\b.*\b(?:late|still waiting|didnt|hasnt|never|not here)\b/))return ['late'];
+  if(has(/\b(?:rent is due|behind on rent|due today|overdue rent)\b/) && !has(/\b(?:repeat|monthly|every|add)\b/))return ['bills'];
+  if(has(/\b(?:stole|steals|stolen|took|used|using)\b.*\b(?:my id|my social|my ssn|my identity|my info|my information)\b/))return ['theft'];
+  if(has(/\b(?:close|closing|refresh|leave|reopen|reload)\b/) && has(/\b(?:work|tab|save|plan|lose|browser|disappear|progress)\b/))return ['draft'];
+  if(has(/\b(?:someone|somebody|they)\b.*\b(?:opened|used|stole|took)\b.*\b(?:card|ssn|credit|name|identity|info|loan|account)\b|\b(?:identity|ssn|information|name) (?:was |got |is )?stolen\b|\b(?:stole|using) my (?:name|identity|ssn)\b/))return ['theft'];
+  if(has(/\b(?:scam|identity theft|fraudulent|fraud(?! alerts?\b))\b/))return ['theft'];
+  if(has(/\b(?:starving|hungry|havent eaten|nothing to eat|no food|food (?:now|today|tonight)|need a meal|where (?:can i|to) eat|food bank|food pantry)\b/))return ['food'];
+  if(has(/\b(?:qualify|eligible|eligibility|approved|approval)\b/))return null;
+  if(has(/\b(?:food|groceries)\b/)&&!has(/\b(?:stamps|snap|calfresh|benefits|application|assistance|cost|costs|budget|daily|spend)\b/))return ['food'];
+  if(has(/\b(?:lost|missing|stolen|stole|cant find)\b.*\b(?:my |the |a )?(?:release |prepaid )?card\b|\b(?:release |prepaid )?card (?:was |got |is )?(?:stolen|lost|missing)\b/)&&!has(/\bfees?\b/))return ['lostCard'];
+  if(has(/\b(?:passport|id|identification)\b/)&&has(/\b(?:lost|no|without|dont have|missing|replace)\b/) && !has(/\bbank\b/))return ['id'];
+  if(has(/\b(?:cant|wont|doesnt|not working|declined|blocked|locked|activation|activate|frozen)\b/)&&has(/\bcard\b/)&&!has(/\bpay\b|\bcredit card\b/))return ['access'];
+  if(has(/\b(?:behind on|help (?:with |paying )?|cant (?:cover|afford|pay)|money for|late on|shut off|evict\w*)\b.*\b(?:rent|bills?|power|utilities|gas|electric\w*)\b|\b(?:rent|lights?|electric\w*|utilities)\b.*\b(?:overdue|shut off|past due|assistance|help)\b/)&&!has(/\bcredit card\b/))return ['bills'];
+  if(has(/\b(?:passphrase|autosave|auto save|refresh|reload|lose my (?:work|plan|progress)|saving off|lock my (?:plan|work)|save on (?:my|this) device|close (?:my|the|this) tab)\b/))return ['draft'];
+  if(has(/\b(?:cant|didnt|havent|not|never|no|still waiting|waiting)\b.*\b(?:paid|paycheck|payday|pay came|pay arrived|deposit|received|got my pay)\b|\b(?:paycheck|pay|deposit|payday)\b.*\b(?:late|delayed|didnt|hasnt|havent|missing|never|not here|not come)\b/))return ['late'];
+  if(has(/\b(?:got (?:my |a )?(?:paycheck|pay|deposit|paid)|pay(?:check)? (?:is here|came in|went through|hit)|paid me|money (?:came in|arrived)|deposit (?:hit|arrived)|just got paid|received (?:my |a )?(?:payment|paycheck|pay))\b/))return ['received'];
+  if(has(/\b(?:already counted|included twice|double counted|already in (?:the|my) (?:total|balance))\b/))return ['included'];
+  if(has(/\b(?:paycheck|deposit|pay)\b/)&&has(/\b(?:spend|available|hold|use it|clears|two dates|pending|can i use)\b/))return ['timing'];
+  if(has(/\b(?:spend|use|left|available|afford)\b/)&&has(/\b(?:today|right now|now|actually|can i spend|can i use|to spend|have left)\b/)&&!has(/\b(?:card|atm|fee|food|bank|deposit|paycheck|rent|bill|pay)\b/))return ['spendNow'];
+  if(has(/\b(?:how much|what)\b.*\b(?:have|left|spend|my balance)\b.*\b(?:today|right now|now)\b/))return ['spendNow'];
+  if(has(/\b(?:my check|deposit|paycheck|pay)\b.*\b(?:arrive yet|here yet|come yet|show up|hit yet)\b/))return ['checkPaid'];
+  if(has(/\b(?:my card|release card)\b.*\b(?:empty|balance|zero|how much|money on it)\b/))return ['release'];
+  if(has(/\b(?:two|2|both) fees\b/))return ['atm'];
+  if(has(/\b(?:need|no|dont have) (?:any )?(?:money|cash) (?:right now|now|today)\b/))return ['person'];
+  if(has(/\b(?:money|balance|cash)\b.*\b(?:right now|today)\b/) && !has(/\b(?:atm|fees?|card)\b/))return ['spendNow'];
+  if(has(/\b(?:credit report|my report|my credit|account)\b.*\b(?:not mine|isnt mine|never opened|didnt open|dont recognize|dont know)\b/))return ['debt'];
+  if(has(/\b(?:freez\w*|frozen)\b/)&&has(/\bcredit\b/))return ['freeze'];
+  if(has(/\b(?:atm|withdraw\w*|take out cash)\b/)&&has(/\b(?:avoid|free|stop|less|without)\b/))return ['avoid'];
+  if(has(/\b(?:atm|withdraw\w*)\b.*\b(?:charge|fees?|cost|twice)\b|\bfees?\b.*\batm\b/))return ['atm'];
+  if(has(/\b(?:recurring|monthly|every (?:month|week)|repeating)\b/)&&has(/\b(?:bill|rent|cost|expense|payment)\b/)&&!has(/\bfee\b/))return ['repeat'];
+  if(has(/\b(?:credit card|minimum|card bill)\b/)&&has(/\b(?:cant|lower|smaller|afford|trouble|reduce)\b/)&&!has(/\bpause\b/))return ['hardship'];
+  if(has(/\b(?:talk|speak|call|reach)\b.*\b(?:human|person|someone|somebody|people)\b/)&&!has(/\b(?:credit|planner|debt|advisor|food)\b/))return ['person'];
+  if(has(/\b(?:dont know|not sure|unsure)\b.*\b(?:amount|how much|balance|cost)\b/))return ['unknown'];
+  return null;
+ }
+ function match(question,local=[]){
+  const original=String(question).slice(0,160);
+  const exact=Object.values(entries).find(e=>plain(e.q)===plain(original));
+  if(exact)return [exact.id];
+  const norm=normalize(original);
+  if(!norm||/^[\d ]+$/.test(norm)&&norm!=='30'&&norm!=='211'&&norm!=='86')return [];
+  const lookup=piece=>intent(piece,local)||rankedMatch(piece,local);
+  const parts=original.split(/\s+(?:and|also|plus|but|then|&)\s+|[?;,!]+|\.(?=\s+[a-z])/i).map(normalize).filter(Boolean);
+  if(parts.length>1){
+   const results=parts.map(lookup).filter(ids=>ids.length).map(ids=>ids[0]).filter(id=>id!=='start');
+   const ids=[...new Set(results)];
+   if(ids.length>1&&!ids.every(id=>['with','timing','incoming'].includes(id))){
+    const urgent=ids.filter(id=>['food','theft','legal','lostCard'].includes(id));
+    return [...new Set([...urgent,...ids])].slice(0,3);
+   }
+  }
+  return lookup(norm);
+ }
+ // Interpret the situation before searching labels. The question is discarded.
+ // Keep only the active topic, fields and a trial price while Wren is open.
+ function situation(){
+  const has=q=>root?.querySelector(q);
+  const form=has('form')?.id;
+  const pair=page==='plan'&&s.m.ready&&!savedPlan?compareForecasts(s.m):null;
+  const facts=pair&&shortfallFacts(pair);
+  const bills=pair?.[0].days.flatMap(t=>t.other.map(o=>({name:plain(o.kind),title:o.kind,key:o.key,when:date(t.d),amount:o.amount})));
+  const inTrial=has('#tryPrice');
+  return {page,form,fictional:s.m.fictional,lesson:s.lesson,pending:context.pending,bills,dailyMode:context.dailyMode,cardKind:!!has('.kindsOfCards'),incomeForm:!!has('#editItem #timing'),delay:!!has('#delayPane'),confirmed:s.m.response?.status==='confirmed',gapOpen:(root.id==='modal'||!s.showCalendar)&&!!has('.gapMath[open]'),selectedDay:root.id==='app'&&s.showCalendar&&!!has('#days'),gap:facts?{need:facts.need,amounts:facts.costs.map(x=>x[1])}:null,card:s.m.access,credit:s.credit,
+    line:has('.fileLine[aria-pressed=true]')?.dataset.do,food:s.food,ready:s.m.ready,
+    report:!!has('.fileLine'),asked:s.asked,previous:context.previous,price:context.price||(inTrial&&userValue('tryPrice')),
+    fee:!!has('#feeEntry'),house:!!has('#aidCheck'),trial:!!has('#tryPrice')};
+ }
+ function priceIn(q){
+  // Don't treat an amount owed, a date, an account number or a report code as a price.
+  if(/\d{7}|[/:]|\d{1,2}-\d{1,2}/.test(q))return null;
+  if(/\b(?:i have|i got|i only have|ive got|my balance is|i owe|i get paid|i make|i (?:have|got) about|i have only)\s*\$?\s*\d/i.test(q))return null;
+  if(/\b\d+\.\d{3,}\b|\b\d+\s*(?:days?|weeks?|months?|years?|hours?|minutes?)\b|-\s*\$?\d/i.test(q))return null;
+  const matches=q.match(/(?<![\d.])(?:[1-9]\d{0,2}(?:,\d{3})+|\d{1,6}(?:\.\d{1,2})?|\.\d{1,2})\b/g);
+  if(matches?.length>1)return null;
+  if(matches?.length===1&&/\b(?:cents?|pennies)\b/i.test(q))return (Number(matches[0])/100).toFixed(2);
+  if(matches?.length===1)return matches[0];
+  const words='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+  const value=plain(q).match(/\b([a-z]+) (?:bucks?|dollars?)\b/)?.[1];
+  return value&&words.includes(value)?String(words.indexOf(value)):null;
+ }
+ // Keep only choices and interpreted values, never the visitor's words.
+ function askWhich(question,options){
+  return {ids:[],price:null,clarification:{question,options:options.map(([label,id,meta={},words])=>({label,words,id,meta}))}};
+ }
+ function chooseMeaning(option){
+  return {ids:[option.id],price:null,...option.meta};
+ }
+ function resolveMeaning(text,prompt){
+  if(!prompt)return;
+  const opts=prompt.options;
+  const ordinal=['first','second','third'].indexOf(text.replace(/^(?:the |option )/,'').replace(/ one$/,''));
+  if(opts[ordinal])return chooseMeaning(opts[ordinal]);
+  const exact=opts.find(o=>plain(o.label)===text);
+  if(exact)return chooseMeaning(exact);
+  const dates=opts.filter(o=>o.meta.billKey&&o.words?.test(text));
+  if(dates.length===1)return chooseMeaning(dates[0]);
+  if(opts.some(o=>o.meta.billKey)&&/^(?:the )?(?:last|later|next|earlier|first)(?: one)?$/.test(text)&&opts.length===2)return chooseMeaning(opts[/last|later|next/.test(text)?1:0]);
+  const choices=opts.filter(o=>o.words?.test(text));
+  if(choices.length===1)return chooseMeaning(choices[0]);
+ }
+ function costPreview(price,base,fee){
+  return {price,parts:base&&fee?[base,fee]:null};
+ }
+ function feeQuestion(base,fee,explicit=false){
+  const total=base+fee;
+  const add=costPreview(valueText(total),base,fee);
+  if(explicit)return {ids:['purchase'],...add};
+  return askWhich('Is the '+dollars(fee)+' fee extra?',[
+   ['Yes, add it to '+dollars(base)+' · '+dollars(total)+' total','purchase',add,/^(?:yes|yep|yeah|extra|add|on top|plus|separate|it is extra|its extra)\b/],
+   ['No, it’s included in '+dollars(base),'purchase',{price:valueText(base)},/^(?:no|nope|included|already included|its included|part of)\b/],
+   ['Just try '+dollars(fee)+' instead','purchase',{price:valueText(fee)},/^(?:instead|just|only|replace)\b/]
+  ]);
+ }
+ function clarifyContext(q,ctx,local){
+  const t=normalize(q),test=re=>re.test(t)||re.test(plain(q)),answer=(id,meta={})=>({ids:[id],price:null,...meta});
+  if(test(/\b(?:stole|stolen|hacked|fraud|scam|theft|court order)\b/))return;
+  if(ctx.pending?.options.some(o=>o.meta.parts)&&test(/not extra|dont add|already included|already in (?:it|the price)|part of (?:it|the price)|its included/))return chooseMeaning(ctx.pending.options[1]);
+  const resolved=resolveMeaning(plain(q),ctx.pending);
+  if(resolved)return resolved;
+  if(!t||/^\d{7,}$/.test(t))return;
+  if(ctx.pending&&/^(?:no|nope|i dont know|not sure|im not sure|maybe)$/.test(t))return {ids:[],price:null,clarification:{...ctx.pending,question:'I’m still not sure. Which is closest?'}};
+  if(test(/^(?:my card|card|what about (?:the |my )?card|i need help with (?:the |my )?card|can you help me with my card)$/)&&ctx.page!=='release')return askWhich('Which card do you mean?',[
+    ['Release card','release',{},/release|given|gate/],['Credit card payment','hardship',{},/credit|payment|bill/],['I’m not sure','cardTypes',{},/not sure|dont know|difference/]
+  ]);
+  const vague=test(/^(?:this|that|it|this one|that one|why|what now|what about this|what is that|what is this|whats this|what does (?:it|this|that) mean|i dont (?:understand|get it)|can you explain (?:it|this|that)|explain (?:it|this|that)|im confused|help|im stuck)$/);
+  const plan=ctx.page==='plan',inAid=ctx.house||ctx.page==='food'||test(/\b(?:snap|calfresh|food stamps|food benefits)\b/);
+  // Read the task and the question together before using broad words like
+  // "paper", "owe", "bank" or "card" to look up an answer.
+  if((ctx.page==='bank'||test(/\b(?:bank|credit union|checking account|bank account)\b/))&&test(/\b(?:turned (?:me )?down|denied|said no|wouldnt let me|refused|rejected|cant open|couldnt open|wont open)\b/)&&!test(/credit card|loan|mortgage|payment|debit card|transaction/))return answer('turnedDown');
+  if((ctx.page==='call'||ctx.form==='responseForm')&&test(/\b(?:when (?:does|will|it|this|that|the new)|starts?|kicks? in|new date|offered|offer|said yes|told me yes|how much to pay|dont know (?:the |my )?(?:date|amount|when))\b/)&&!test(/call me back|havent heard|what should i say|how to start|start over/))return answer('terms');
+  if(ctx.page==='release'&&ctx.lesson===2&&(vague||test(/\b(?:use it|spend it|spend this|spend that|count it|count this|money yet|mailed|in the mail|cash now|have it now|have now|when can i|check yet)\b/))&&!test(/bank|fees?|credit card|paycheck/))return answer('cashout');
+  if(inAid&&test(/\b(?:did (?:it|you|i|we|this) (?:send|submit|go through|apply)|has (?:it|this) been (?:sent|submitted)|did it go|have i applied|am i done|is (?:it|this) sent|is (?:it|this) submitted|do i still need to apply)\b/))return answer('track');
+  if(ctx.delay&&(vague||test(/\b(?:date|when|days?|after|before|late|which|available|expected|from|until|why)\b/))&&!test(/already paid|got paid|paid me|bill is late/))return answer('late');
+  if(test(/\b(?:no food|nothing to eat|havent eaten|hungry|starving|need a meal|no money for food)\b/)&&!test(/phone|ride|cant call|transportation|shelter|nowhere to sleep|food stamps|apply/))return answer('food');
+  if(test(/(?:dont know (?:what to do|where to (?:start|go|begin))|just (?:got out|got home|came home|got released|got back)|first day (?:home|out)|where (?:do|should|can) i (?:start|begin))/)&&!test(/\b(?:cash|card|bills?|id|food|housing|rent|debt|job|credit|money|pay|bank|account|support|phone)\b/))return answer('start');
+  if(inAid&&test(/\b(?:proof|papers?|paperwork|documents?|what (?:do|should|can) i (?:bring|take|show))\b/)&&!test(/paper (?:check|copy|plan|budget|worksheet)|saved plan|by hand|print|credit report|already (?:sent|applied)/))return answer('proof');
+  if(inAid&&test(/\b(?:does (?:he|she|it|that) count|do they count|count (?:my|her|him|them)|include (?:my|her|him|them))\b/)&&test(/\b(?:he|she|they|her|him|them|roommate|cousins?|kids?|family|someone|people|friends?)\b/))return answer('house');
+  if((ctx.previous==='bankAddress'||ctx.page==='bank')&&test(/stay(?:ing)? with|sleep(?:ing)? (?:on|at)|live with|couch|temporary (?:address|place)|use (?:his|her|their) address/))return answer('bankAddress');
+  if((ctx.page==='credit'&&String(ctx.credit)==='3'||ctx.previous==='freeze'||test(/credit freeze|freeze (?:my )?credit/))&&test(/\b(?:bank|debit|cash|checking|savings|money|withdraw)\b/)&&!test(/bank (?:has |already )?froze|account (?:is |was )?frozen/))return answer('freeze');
+  if(test(/\b(?:isnt mine|is not mine|isnt even mine|not my (?:bill|debt|account)|dont (?:recognize|owe|remember) (?:this|that|the|a)|never opened)\b/)&&test(/\b(?:debt|bill|account|calling|collection|calls?|loan)\b/)&&!test(/dispute|correct|file|opened .*my name/))return answer('debt');
+  if(['call','hardship'].includes(ctx.page)&&test(/\b(?:owe|still due|still (?:need|have) to pay|dont have to pay|forgiven|erased|go away|pay nothing|have to pay|can i skip|still pay)\b/)&&!test(/child support|different bill|isnt mine/))return answer(ctx.confirmed?'terms':'stillDue');
+  if((ctx.page==='release'||ctx.page==='fees'||ctx.previous==='cashMove')&&test(/\b(?:for free|free of charge|without a fee|no fee|avoid (?:a |the )?fee|without paying)\b/))return answer('avoid');
+  if(test(/\bcard\b/)&&test(/\b(?:if it works|whether it works|if i can use it|dont know if it|not sure it works|if its active|not active|declined|cant use it)\b/)&&!test(/credit card|ebt|debit card|bank card/))return answer('access');
+  if(plan&&['wait','unsure'].includes(ctx.card)&&test(/why.*(?:zero|0|missing|left out|card)|where.*card|card.*(?:not counted|missing|left out)/))return answer('access');
+  if(ctx.fictional&&test(/\b(?:my own|real money|real numbers|stop practicing|exit|leave (?:the )?example|out of (?:the )?(?:example|sample)|start over|done practicing|start fresh|delete (?:the )?example)\b/))return answer('ownPlan');
+  if(test(/\b(?:address|mailing address|nowhere to live|place to live|no fixed place|homeless|staying in a shelter|living in my car)\b/)&&!test(/on my (?:credit )?report|wrong address on|credit bureau/)){
+   if(inAid)return answer('foodAddress');
+   if(ctx.page==='bank'||test(/\b(?:bank|account|credit union)\b/))return answer('bankAddress');
+   if(!ctx.report&&!test(/place to stay tonight|shelter tonight/))return askWhich('Where do you need an address?',[
+    ['Food benefits','foodAddress',{},/food|benefit|snap|calfresh/],['Bank account','bankAddress',{},/bank|account/],['Credit report','checkName',{},/report/]
+   ]);
+  }
+  if(ctx.page==='credit'&&String(ctx.credit)==='4'&&(vague||test(/\b(?:owe|debt|arrears|behind|locked up|support|charges|pay this|payments|prison|jail)\b/)))return answer('supportRecord');
+  if(test(/\bpin\b/)&&test(/no phone|cant call|cannot call|without a phone|phone is off/))return answer('pinOffline');
+  if(ctx.incomeForm&&test(/not sure how much|dont know (?:the )?(?:amount|how much)|amount (?:is )?unknown|dont know (?:what|how much) (?:they|i)|what if (?:i )?leave .*blank/))return answer('payUnknown');
+  if(ctx.incomeForm&&test(/dont know (?:the )?(?:day|date|when)|not sure when|what date|what day/))return answer('timing');
+  if(ctx.page==='credit'&&vague&&!ctx.line)return answer(['report','debt','theft','freeze','supportRecord'][Number(ctx.credit)]||'report');
+  if(ctx.cardKind&&vague)return answer('cardTypes');
+  if(ctx.form==='receiveForm'&&vague)return answer('included');
+  if(ctx.form==='review'&&vague)return answer('paid');
+  if(ctx.trial&&vague)return answer('purchase',{price:ctx.price});
+  if(ctx.gapOpen&&vague)return answer('gap');
+  const askingAmount=test(/\b(?:owe|due|which|mean|why|short|shortage|difference|gap|what is|where did|how did|do i pay|got|how much|how come|which one|how do you get)\b/);
+  const nums=(q.match(/(?:\d{1,3}(?:,\d{3})+|\d{1,6})(?:\.\d{1,2})?\b/g)||[]).map(n=>Math.round(Number(n.replace(',',''))*100));
+  const named=ctx.bills?.find(b=>b.name&&(' '+plain(q)+' ').includes(' '+b.name+' '));
+  function whichBill(id){
+   if(!named)return answer(id);
+   const candidates=ctx.bills.filter(b=>b.name===named.name);
+   const dated=candidates.filter(b=>b.when&&(' '+plain(q)+' ').includes(' '+plain(b.when)+' '));
+   const bills=dated.length?dated:candidates;
+   if(bills.length===1)return answer(id,{billKey:bills[0].key});
+   const choices=bills.slice(0,3).map(b=>{
+    const [month,num]=plain(b.when).split(' ');
+    const match=new RegExp('(?:^| )'+month+'[a-z]* '+num+'(?:st|nd|rd|th)?(?: |$)|^(?:the )?'+num+'(?:st|nd|rd|th)?$');
+    return [b.when+' · '+dollars(b.amount),id,{billKey:b.key},match];
+   });
+   if(bills.length>3)choices.push(['Review all dates','paid',{},/all|other|more/]);
+   return askWhich('Which payment for “'+named.title+'” do you mean?',choices);
+  }
+  const already=test(/\b(?:paid for|paid it|bought|paid (?:the|my|that)|already paid|took it out|came out|just paid|i paid|i spent)\b/);
+  if(!already&&['plan','home','money'].includes(ctx.page)&&test(/\b(?:in my pocket|thats (?:it|all)|all i have|to last|till|until)\b/)&&test(/\b(?:can i get|can i buy|can i afford|enough for|pay for|need both)\b/)&&test(/\b(?:and|both|plus)\b/)&&!test(/paycheck|loan|benefit|snap|food stamps/)){
+   return askWhich(ctx.fictional?'This is an example. Which money should we use?':'What do you want to check first?',[
+    [ctx.fictional?'Use my own money':'Start with what I have',ctx.fictional?'ownPlan':plan?'change':'choose',{},/my own|my money|balance|what i have|real/],
+    [ctx.fictional?'Try a total in this example':'Try the extra costs together','totalPrice',{},/example|both|combined|together|total/],
+    ['Find food today','food',{},/food|groceries|eat/]
+   ].filter(([label,id])=>id!=='food'||test(/food|groceries|eat|meal/)));
+  }
+  if(plan&&!already&&test(/\b(?:spend (?:it all|all of it|everything|the rest)|(?:how much|what) (?:can i |is )?(?:safely spend|safe to spend))\b/)&&!nums.length)return answer('spendNow');
+  if(plan&&already&&(named||test(/bill|rent|bus pass|card payment|minimum payment/))&&!test(/paycheck|got paid|they paid/))return whichBill('paid');
+  if(plan&&ctx.gap&&askingAmount&&!already&&!test(/\b(?:purchase|can i spend|buy|afford|fee|per day|a day|identity|account i|credit report)\b/)&&
+   (nums.includes(ctx.gap.need)||test(/shortfall|shortage|short on|gap|how (?:did|do) you get that|how much do i owe|which amount do i pay/)||nums.some(x=>ctx.gap.amounts.includes(x))&&test(/owe|due|pay the|pay my/)))return answer('gap');
+  if(plan&&named&&askingAmount&&!test(/\b(?:buy|spend|afford|can i get|enough for|can i pay for)\b/))return whichBill('billInfo');
+  if(plan&&ctx.selectedDay&&(vague||test(/this day|that day|this date|that date/))&&!test(/payday|change|move/))return answer('chosenDay');
+  if(plan&&vague&&ctx.previous==='purchase'&&ctx.price)return answer('purchase',{price:ctx.price});
+  if(plan&&ctx.previous==='gap'&&(vague||test(/^(?:how come|how did you get (?:it|that)|say it again|which one)$/)))return answer('gap');
+  const price=priceIn(q),prior=(ctx.previous==='purchase'||ctx.trial)?ctx.price:null;
+  if(ctx.previous==='totalPrice'&&price&&/^(?:(?:its|about|the total is|try|total|that would be) )?\d+(?: \d+)?(?: total| dollars?| bucks?)?$/.test(plain(q)))return answer('purchase',{price});
+  const math=test(/\b(?:buy|can i get|what if|afford|spend|pay for|costs?|purchase|price|spending|try|budget|extra|per day|a day|daily)\b/);
+  if(!already&&(math||prior)&&test(/\b(?:fee|tax|tip|charges?)\b/)&&(/%|¢|\b(?:percent|percentage|per cent)\b/i.test(q)||nums.length>1&&/\b(?:cents?|pennies)\b/i.test(q)))return answer('totalPrice');
+  if(!already&&test(/\b(?:daily|each day|a day|every day|everyday|per day|daily spending)\b/)&&price&&math){
+   if(test(/every (?:other|second)|per week|a week/))return answer('repeat');
+   if(test(/\b(?:extra|add|more|in addition|on top)\b/))return answer('dailyTrial',{price,dailyMode:'extra'});
+   if(test(/\b(?:total|instead|in all|replace)\b/))return answer('dailyTrial',{price,dailyMode:'total'});
+   return askWhich('Is '+dollars(cents(price))+' your whole daily budget?',[
+    ['Yes, that’s my total each day','dailyTrial',{price,dailyMode:'total'},/\b(?:yes|yeah|yep|total|whole|instead|in all)\b/],
+    ['It’s extra each day','dailyTrial',{price,dailyMode:'extra'},/\b(?:extra|more|add|plus|on top)\b/],
+    ['Just once today','purchase',{price},/\b(?:once|one time|just today)\b/]
+   ]);
+  }
+  if(!already&&nums.length<2&&prior&&price&&test(/\b(?:fee|fees|charge|charges|tax|taxes|tip|more|extra|additional|on top|plus|another|add)\b/)&&!test(/paycheck|income|atm|withdraw|per swipe|per purchase|cash out|maintenance/)){
+   if(test(/already included|includes|part of the price/))return answer('purchase',{price:prior});
+   return feeQuestion(cents(prior),cents(price),test(/^(?:plus|add|another)|on top|additional|extra fee|fee is extra/));
+  }
+  if(!already&&nums.length===2&&math&&test(/\b(?:fee|tax|tip)\b/)&&!test(/balance|i have|i got|atm|withdraw/)){
+   const feeFirst=/\b(?:fee|tax|tip)\b[^0-9]*\d.*\b(?:on|for)\b/i.test(q)||/\d+(?:\.\d+)?\s*(?:fee|tax|tip)\b.*\d/i.test(q);
+   const [base,fee]=feeFirst?[nums[1],nums[0]]:nums;
+   if(test(/including|included|includes/))return answer('purchase',{price:valueText(base)});
+   return feeQuestion(base,fee,test(/plus|on top|extra/));
+  }
+  if(prior&&!price&&test(/(?:what about|and|plus|is there|add|include|count) (?:a |the |my )?(?:fee|tax|tip)/))return answer('feePrice');
+  if(ctx.previous==='feePrice'&&price&&ctx.price)return feeQuestion(cents(ctx.price),cents(price));
+  if(!already&&math&&price&&test(/\b(?:a week|each week|weekly|every week|a month|monthly|per month|every month|each month|for \d+ days|times a day)\b/))return answer('repeat');
+  if(ctx.previous==='dailyTrial'&&price&&!already&&test(/^(?:what about|how about|try|instead|and|\d+)/))return answer('dailyTrial',{price,dailyMode:ctx.dailyMode});
+  if(plan&&test(/^(?:what if |and |but )?(?:i |its |it is )?(?:already paid|paid it|already spent it|paid that|paid already)$/)){
+   return askWhich('What did you pay for?',[
+    ['A bill on my plan','paid',{},/bill|listed|rent/],['Part of my daily costs','spent',{},/daily|food|ride/],['Something else','change',{},/other|else/]
+   ]);
+  }
+  if(vague&&!ctx.line&&!(ctx.page==='home'&&/start|help|stuck/.test(t))){
+   const options=plan?['spendNow',ctx.gap?'gap':'afterBills','change']:local.slice(0,3);
+   if(options.length)return askWhich('Which part would you like help with?',options.map(id=>[entries[id].q,id]));
+  }
+ }
+ function interpret(q,ctx={},local=[]){
+  const meaning=clarifyContext(q,ctx,local);
+  if(meaning)return meaning;
+  const raw=plain(q),t=normalize(q),has=re=>re.test(t)||re.test(raw);
+  const is=(...names)=>names.includes(ctx.previous);
+  const answer=(...ids)=>({ids,price:null});
+  const food=has(/\b(?:food|groceries|grocery|eat|meal|dinner|lunch|pantry|hungry|breakfast|snacks?)\b/);
+  const cash=has(/\b(?:card|atm|cash|withdraw\w*)\b/);
+  const pay=has(/\b(?:paycheck|payday|deposit|my pay|my check|paid me|check clears|income|wages|my money)\b/);
+  const already=has(/\b(?:spent|used up|bought|already paid|already spent|already used|just paid|already bought|paid for|took out of|came out of|i used)\b/);
+  const price=priceIn(q);
+  const morePrice=is('purchase')&&price&&has(/^(?:and |what (?:if |about )?|how (?:about |bout )?|instead |just |only |try |actually )?\d+(?: \d+)?(?: bucks| dollars)?(?: instead| more)?$/);
+  const wants=has(/\b(?:buy|buying|afford|costs? me|can i get|i get a|want a|pay for|can i (?:safely )?spend|spend on|if i spend|want to spend|wanna spend|ok to spend|okay to spend|spending an extra|have enough for|purchase|splurge|extra cost|try a price|money for a|if i take a|money left if|spnd|spen|bus fare)\b/);
+  const urgent=has(/\b(?:identity theft|fraud|stole|stolen|hacked|scam|opened in my name|court order)\b/);
+  if(urgent)return answer(...match(q,local));
+  if(has(/\b(?:left|forgot|lost|misplaced)\b.{0,29}\bcard\b.{0,28}\b(?:atm|machine|store|bus|cashier)\b|\batm (?:ate|kept|swallowed)\b/))return answer('lostCard');
+  if(has(/\b(?:need food|hungry|need to eat|no food|nothing to eat)\b/)&&!has(/(?:phone|ride|cant call|transportation)/))return answer(...match(q,local));
+  if(has(/\b(?:swipes|per swipe|per transaction|fee per purchase)\b/) && !has(/lost|stolen|havent|unknown|dont know/))return answer('purchaseFee');
+  if(has(/^(?:i )?(?:just )?(?:got out|came home|got released|got home)(?: (?:today|yesterday|of jail|of prison))?(?: now what| what now| where do i start| what do i do)?$/))return answer('start');
+  if(has(/\b(?:need|replace|get|find|without|lost|missing|no|dont have) (?:a |an |my |new |replacement |another |state )*(?:id|identification|social security card|birth certificate)\b/)&&!has(/bank|account|apply|food|hungry|eat|money|credit|benefits|documents/))return answer('id');
+  if(has(/\b(?:gate money|gate check|release money|release funds)\b/)&&!has(/deposit|lost|stolen|fee|tax/))return answer('release');
+  if(has(/\b(?:card|atm) (?:isnt|doesnt|didnt|aint|stopped|wont|is not|will not) (?:work|working|go through)\b/))return answer('access');
+  if(has(/\b(?:on|using|borrowed) (?:a |my )?(?:borrowed|shared|someone elses|friends|public|library) (?:device|phone|computer|tablet|laptop)\b/))return answer('library');
+  if(has(/before or after tax|after or before tax|take out taxes|amount before tax|include taxes/))return answer(ctx.house||ctx.page==='food'?'gross':'take');
+  if(has(/\b(?:change|edit|update|fix|correct) (?:the |my |this )?(?:cash|balance|balances|amount i have|bank balance|card balance)\b/))return answer('change');
+  if(has(/(?:half|some|only part|rest) (?:of )?(?:my |the )?(?:check|paycheck|pay|money|wages|deposit)\b|only got paid (?:part|half)|got paid less|paid me less/))return answer('received');
+  if(has(/\b(?:i bought it|just bought it|i paid some already|i already spent it|i spent it)\b/) && !has(/bill|credit card|rent|minimum|debt/))return answer('spent');
+  if(!wants&&!already&&has(/next (?:bill|cost|expense)|(?:bill|expense|payment|cost)s? (?:is |are )?due next|whats due next|what do i (?:have to )?pay next|which bill comes first|what bill should i pay first/))return answer('nextBill');
+  if(!wants&&!already&&has(/after (?:all |paying |i pay |i paid |my |the )*(?:bills|expenses|costs|payments)|left at the end(?: of my plan)?$/)&&!has(/today|tomorrow|daily|this morning/))return answer('afterBills');
+  if(has(/\b(?:pay my po|pay probation|parole fees|probation fees)\b/))return answer('legal');
+  if(has(/is my (?:money|plan|information|info) safe.*(?:back|here|close|leave)|can .* see my (?:money|numbers|plan|balances)/))return answer('privacy');
+  if(ctx.page==='plan'&&price&&!wants&&!already&&has(/what does (?:the |this )?\d+.* mean|do i (?:actually |really )?have|why (?:does it say|is it|do i have) \d+/))return answer('spendNow');
+  if(is('house')&&has(/\b(?:mom|dad|mother|father|roommate|kid|children|partner|boyfriend|girlfriend|wife|husband|sister|brother|them|her|him)\b/))return answer('house');
+  if(is('purchase')&&ctx.price&&!price&&has(/\b(?:in cash|pay cash|using cash|with cash|with my bank account|with my debit card|with my release card|use my release card|use my debit card)\b/))return {ids:['purchase'],price:ctx.price};
+  if(is('purchase')&&ctx.price&&!price&&has(/^(?:and |what about |how about |what if |what happens |what will i have |how much will i have |how much is left )?(?:tomorrow|the next day)(?: then)?$/))return {ids:['purchase'],price:ctx.price,tomorrow:true};
+  if(is('purchase')&&price&&has(/\b(?:if it costs|it costs|costs instead|make it|instead of|try it for)\b/))return {ids:['purchase'],price};
+  if(ctx.page==='plan'&&has(/\btomorrow\b/)&&has(/\b(?:spend|left|balance|end up with)\b/)&&!wants&& !is('purchase'))return answer('tomorrow');
+  if(ctx.page==='plan'&&has(/\bhow much can i spend tomorrow\b/))return answer('tomorrow');
+  if(has(/\b(?:who|do i|should i|am i|does|do we|would|count|include|household|live|living|stay|staying|sleep|crash|share|separate|separately)\b/)&&
+   (has(/\b(?:household|buy separately|buy food separate\w*|eat separately|cook separately|share (?:meals|groceries|food)|count (?:her|them|him)|include (?:her|him|them))\b/)||
+    ((food||ctx.house||ctx.food==='snap'||is('house'))&&has(/\b(?:sister\w*|family|brother\w*|mom|mother|aunt\w*|uncle\w*|roommate\w*|wife|spouse|girlfriend|boyfriend|parents?|couch|relative|friends?)\b/))))return answer('house');
+  if(has(/\b(?:no|dont have|without|cant use|lost|no working|out of|dont got)\b.*\b(?:phone|minutes|service|ride|car|transportation|way to get|bus fare)\b|\b(?:phone|service)\b.*\b(?:off|disconnected|dead|shut|broken|out of minutes)\b|\b(?:cant|cannot|unable to) (?:call|travel|get there|make calls)\b/)&&!has(/\b(?:pay my phone bill|phone payment)\b/))return answer(food||ctx.page==='food'||is('food','noPhone','benefits')?'offlineFood':'noPhone');
+  if(has(/\b(?:pin|pin number|pin code|pincode|personal identification number)\b/) && !has(/\bcredit (?:report|freeze)\b/))return answer('pin');
+  if(has(/\b(?:no address|no fixed|no permanent|without an address|dont have (?:a |an )?(?:permanent |mailing |fixed )?address|homeless|cant prove (?:my )?address)\b/)&&
+    (has(/\b(?:account|bank|checking|credit union)\b/)||ctx.page==='bank'||is('account','bankAddress')))return answer('bankAddress');
+  if(!(wants&&price)&&(ctx.report||has(/\b(?:march|credit report|payment history|report says)\b/))&&has(/\b(?:30|thirty|late code|ok|30d)\b/)&&!has(/\b(?:payday|paycheck|expected pay|income)\b/))return answer('lateCode');
+  if(ctx.line&&has(/^(?:what (?:about|is|does)|is that|do i owe|why (?:is|does)|what if|whats|explain|i dont understand|that|this)/)&&
+   has(/\b(?:that mean|this mean|this number|that number|this one|this line|that line|it mean|that amount|86|what is this|what is that|explain this)\b/))return answer(['checkName','debt','balanceDate','lateCode','inquiry'][Number(ctx.line.slice(5))]);
+  if(has(/\b(?:child support|support order)\b/)&&has(/\b(?:locked|jail|prison|incarcerated|release|released|adding up|behind|arrears|back pay)\b/))return answer('supportRecord');
+  if(has(/\b(?:release card|debit card|credit card|prepaid|ebt)\b/)&&
+    ((['hardship','call'].includes(ctx.page)&&has(/release|prepaid|ebt|debit/))||has(/\b(?:difference|same as|which card|what kind|what type|owe the|pay back|is this a|is it a|is that a)\b/)))return answer('cardTypes');
+  if(has(/\b(?:skip|stop paying|wait to pay|waiting for|call me back|havent heard|never (?:answered|called)|said maybe|waiting on|not heard)\b/)&&
+    (['call','hardship'].includes(ctx.page)||has(/minimum|credit card|company|card payment|payment pause/)||is('terms','approval','hardship','pause')))return answer('stillDue');
+  if((ctx.page==='fees'||ctx.lesson===1&&ctx.page==='release'||is('atm','cashMove')||has(/atm|withdraw\w*|took out/))&&has(/\b(?:did i spend|really spend|cost me|two amounts|where did .*go|went down|count twice|add it to cash|spent|lost|25 or 5|is that a cost)\b/))return answer('cashMove');
+  if(has(/\b(?:purchase fee|transaction fee|per purchase|per swipe|each swipe|each purchase|every time i (?:swipe|buy)|fee (?:for|when) (?:each|every|i))\b/)||
+     (ctx.fee||is('purchaseFee'))&&has(/\b(?:what i bought|purchases?|swipes?|price of|item cost|how many times)\b/)&&!has(/dont know|not sure|unknown/))return answer('purchaseFee');
+  if((ctx.fee||has(/\b(?:fee|charge|atm)\b/))&&has(/dont know|not sure|unsure|what if .*blank|no idea|what .*charge yet|unknown fee/))return answer('feeUnknown');
+  if(has(/check payments|withdrawal left out|how youll pay|some costs missing|listed costs only|not all costs|fees? left out|cost details missing|check (?:today|my payments)|what is missing|check earlier bills|why up to|what does up to/))return answer('leftOut');
+  if(has(/(?:why|how).*(?:end|longer|change.*(?:january|february|march|april|may|june|july|august|september|october|november|december)|stop|more days|number of days|go to next month)/)&&ctx.page==='plan'&&!has(/paycheck|payday|pay available|spend|expected pay/))return answer('window');
+  if(has(/(?:paper|handwrit|wrote .*down|wrote .*plan|wrote .*paper|worksheet)/)&&has(/back|tomorrow|reopen|open it|bring|come back|next time|enter|use my|again/))return answer('byHand');
+  if(has(/\b(?:library|shared|public computer|someone elses|borrowed|nobody can see|another persons)\b/)&&has(/sav|leave|work|hide|private|no one|nobody|plan|computer|done|finish/))return answer('library');
+  if(has(/come back|back tomorrow|tomorrow .*still|keep working|save for later|keep my place|finish later|next time i|pick up where|after i leave|save.*tomorrow|back later|leave and return/))return answer('draft');
+  if(has(/never pay me|dont pay me|doesnt pay me|wont pay me|pay .*never (?:comes|arrives)|no paycheck|what if (?:it|that|they|the money) (?:never|doesnt|wont) (?:come|arrive|show|happen)|never get (?:it|the money)/))return answer('noPay');
+  if((pay||has(/\bcheck\b/)||is('pendingPay','paperPay','with','timing','checkPaid'))&&
+    (has(/\b(?:paper check|cash it|cash my check|check cashing|check.*bank account|check.*showing|check.*with pay|check.*left out|check.*clear|bank.*cash my check)\b/)||
+     ctx.form==='editItem'&&has(/when can i use|cant use it yet|clear my check/)||is('paperPay')&&has(/what now|what next|how do i count|what about it/)))return answer('paperPay');
+  if(already&&(food||has(/\b(?:bus|ride|transportation|lunch|dinner|breakfast|meals?|fare|gas|daily|today|budget|daily costs|daily estimate|for the day|left to pay|already counted)\b/))&&!has(/\b(?:fee|rent|phone bill|minimum|card payment|regular bill)\b/))return answer('spent');
+  if(has(/how (?:much|many) (?:is |do i have )?(?:still |left )?to pay (?:for )?(?:that day|today)|today.*already paid|daily.*(?:twice|already|double)|same expense twice/))return answer('spent');
+  if(is('purchase','spendNow','with','timing','checkPaid','late','received','noPay')&&has(/\b(?:what if|and if|if|suppose)\b.*\b(?:late|delayed|next week|tomorrow instead)\b/))return answer('late');
+  if(wants&&price&&has(/\b(?:tomorrow|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/)&&!has(/\btoday\b/) && !has(/payday|paycheck/))return {ids:['purchase'],price:null,futureOnly:true};
+  if(!already&&wants&&price===null&&/\d/.test(q)&&has(/\b(?:can i get a|can i afford|can i spend|can i buy|if i buy|what if i spend)\b/)&&!has(/\b(?:no money|paycheck|food stamps|ebt|benefits)\b/))return {ids:['purchase'],price:null,clarifyPrice:true};
+  if((wants||morePrice||is('purchase')&&has(/instead|what about|what if/))&&!already&&!has(/cant afford|cant buy|cant pay|have no|no money|didnt|dont have|pending|check clears|release card balance|how much can i spend today and/)&&
+    (price!==null||has(/\b(?:buy|buying|purchase|try a price|extra cost|afford a|if i spend|have enough for|pay for a ride|bus fare)\b/))){
+    const ids=['purchase'];
+    if(has(/(?:and|but|if).*pay(?:check|day)?.*late/))ids.push('late');
+    return {ids,price:price||null};
+  }
+  if(is('purchase')&&(has(/\b(?:what about tomorrow|what happens next|can i do it|what about my bills|and tomorrow)\b/)))return {ids:['purchase'],price:ctx.price};
+  if(is('spent')&&has(/\b(?:where|how|do i|still|already|what about|today)\b/)&&!has(/credit|report|food help|identity|rent|paycheck|purchase/))return answer('spent');
+  if(ctx.page==='plan'&&has(/how much (?:is |will i have |do i have )?(?:left |after |for )?(?:tomorrow|after (?:my )?bills)|what about tomorrow|what do i owe tomorrow|whats due tomorrow/))return answer('tomorrow');
+  if(has(/\b(?:this card|my card|the card)\b/)&&has(/\b(?:which|what kind|difference|pay back|what type)\b/))return answer('cardTypes');
+  const hits=match(q,local);
+  if(hits.length===1&&hits[0]==='unknown'&&local.length&&!has(/\b(?:amount|number|zero|0|price|how much|balance|costs?|enter|put|blank|estimate|guess|dollars?)\b/)){
+   const topics=[...new Set([...local,'unknown'])].slice(0,3);
+   return askWhich('What are you unsure about?',topics.map(id=>[entries[id].q,id]));
+  }
+  // A single broad keyword from a different task is too little to go on.
+  if(hits.length===1&&local.length&&!local.includes(hits[0])&&raw.split(' ').length>4){
+   const hit=entries[hits[0]],padded=' '+raw+' ';
+   const words=hit.terms.filter(term=>padded.includes(' '+term+' '));
+   if(words.length===1&&/^(?:bills?|bank|paper|money|amount|check|credit|card|bring|print|help|unknown|pay|income|available|balance|cost|spend|total|date|payment|call|when|today|save)$/.test(words[0])){
+    return askWhich('Which part do you mean?',[hit.id,...local.slice(0,2)].map(id=>[entries[id].q,id]));
+   }
+  }
+  return answer(...hits);
+ }
+ function rankedMatch(question,local=[]){
+  const text=plain(question.slice(0,160));
+  if(!text)return [];
+  const exact=Object.values(entries).find(e=>text===plain(e.q));
+  if(exact)return [exact.id];
+  if(['help','stuck','im stuck','i am stuck','what do i do','what does this mean','where do i start'].includes(text)&&local[0])return [local[0]];
+  if(/^(?:(?:what is|whats|what does|define) )?(?:a )?(?:credit )?fraud alert(?: mean)?$/.test(text))return ['freeze'];
+  if(!guard[0][1].test(text)&&!/\b(?:scam\w*|stolen|stole|identity theft|identity fraud)\b/.test(text)){
+   if(/\b(?:starving|hungry|no food|need food today|food tonight|food now)\b/.test(text))return ['food'];
+   if(/\bchild ?support\b/.test(text))return ['child'];
+   if(/\b(?:debt (?:help|counsel\w*)|help (?:with |for |paying )?(?:my )?debts?|credit counsel\w*)\b/.test(text))return ['counsel'];
+   if(/\bfraud alerts?\b/.test(text)&&!/\b(?:stolen|scam|identity theft)\b/.test(text))return ['freeze'];
+   if(/\b(?:no id|lost my id|dont have (?:an? |my )?id)\b/.test(text)&&!/\bbank\b/.test(text))return ['id'];
+   if(/\b(?:free|volunteer)\b.*\b(?:financial |money )?(?:advis\w+|plann\w+)\b/.test(text))return ['free'];
+   if(/\b(?:payday|paycheck|pay day|pay check)\b/.test(text)&&/\b(?:late|delayed|delay)\b/.test(text))return ['late'];
+   if(/\b(?:mistake|error|wrong|incorrect)\b/.test(text)&&/\b(?:credit report|my report|reporting)\b/.test(text)&&!/\b(?:address|balance|name)\b/.test(text))return ['dispute'];
+   if(/\b30\b/.test(text)&&!/\b(?:payday|paycheck|cash|rent|bill|fee|dollars)\b/.test(text)&&(/\b(?:report|history|mean|code|mark|late)\b/.test(text)||text==='30'))return ['lateCode'];
+   if(local.includes('lateCode')&&/^(?:ok|what is ok|whats ok)$/.test(text))return ['lateCode'];
+  }
+  for(const [id,pattern] of guard)if(pattern.test(text)){
+   if(id==='debt'&&/\b(?:collections?|collector)\b/.test(text)&&!text.includes('owe'))return ['collections'];
+   if(id==='eligible'&&/\b(?:loan|card|payment|pause|credit|mortgage)\b/.test(text))return ['approval'];
+   return [id];
+  }
+  const padded=' '+text+' ';
+  const ranked=[];
+  for(const e of Object.values(entries)){
+   let score=0;
+   for(const key of e.terms)if(padded.includes(' '+key+' ')){
+    score=Math.max(score,key.split(' ').length*4+(key===text?4:0));
+   }
+   if(score&&e.id==='start'&&text!=='help'&&text.split(' ').length>1&&e.terms.find(k=>padded.includes(' '+k+' '))==='help')continue;
+   if(score)ranked.push({id:e.id,score:score+(local.includes(e.id)?1:0)});
+  }
+  ranked.sort((a,b)=>b.score-a.score);
+  return ranked.filter(x=>x.score>=ranked[0].score-1).slice(0,3).map(x=>x.id);
+ }
+ add('approval','Will the company agree?','Wren can’t predict approval. Ask the company what it can offer. Keep the original amount in your plan until you have a confirmed change.','','hardship #ask #responseStatus');
+ let opener,root,context,spot,anchor;
+ const panel=()=>$('#wrenHelp');
+ function target(entry){
+  if(entry.id==='benefits'&&root.id==='app'&&page==='food'&&s.food==='snap')return root.querySelector('.ruled>a.primary');
+  if(entry.id==='bills'&&page==='food'&&s.food==='cash'&&root.id==='app')return root.querySelector('.ruled a.out');
+  if((entry.id==='paper'||entry.id==='byHand')&&root.querySelector('#loadData'))return root.querySelector('#loadData summary');
+  if(entry.id==='timing'&&context.payLabel){
+   const label=[...root.querySelectorAll('.dayTags i')].find(el=>el.textContent===context.payLabel&&el.getClientRects().length);
+   if(label)return label.closest('button');
+  }
+  if(opener?.dataset.do==='help:'+entry.id){
+   const field=opener.closest('.amount,.lastDay')?.querySelector('input:not(:disabled)');
+   if(field)return field;
+  }
+  for(const key of entry.to.split(' ').filter(Boolean)){
+   const selector=/^[a-z]/.test(key)&&key!=='textarea'?'[data-do="'+key+'"]':key;
+   for(const el of root.querySelectorAll(selector)){
+    if(!el.matches(':is(.creditPage .tab,.lessonTab,.foodTabs .segment)[aria-pressed=true]')&&!el.disabled&&el.getClientRects().length&&!el.closest('[hidden],.onlyPrint'))return el;
+   }
+  }
+ }
+ function open(from,id){
+  clearPoint();
+  opener=from;root=from.closest('#modal')||$('#app');
+  const info=root.id==='modal'?{title:$('#title').textContent,keys:formContext(root)}:screen();
+  context={title:info.title,keys:[...new Set(info.keys.split(' ').concat(['person','draft','privacy','about']).filter(k=>entries[k]))]};
+  const dlg=panel();
+  if(id)present(id);else render();
+  dlg.showModal();
+  focusTitle();
+ }
+ function focusTitle(){
+  panel().scrollTop=0;$('#wrenHeading').focus({preventScroll:true});
+ }
+ function askForm(){
+  return `<form class="wrenSearch" autocomplete="off" novalidate>
+   <label for="wrenText">${context.pending?'Or type your answer':panel().dataset.answer?'Ask a follow-up':'Or type a question'}</label>
+   <div><input type="text" id="wrenText" maxlength="160" inputmode="search" enterkeyhint="search" aria-describedby="wrenPrivate" spellcheck="false" autocorrect="off" autocomplete="off"><button>Ask ${icon('go',17)}</button></div>
+   <p id="wrenPrivate">I use written answers. Leave out names and private numbers. Your question stays on this device.</p>
+  </form>`;
+ }
+ // Never navigate away from edits or open dialogs. Cross-topic links are deliberate actions.
+ function route(id){
+  if(!id||root.id==='modal'||savedPlan||['money','costs','hardship','call'].includes(page))return;
+  const routes=[
+   ['food','food','Find food today',()=>showFood('now')],
+   ['food','benefits eligible track gross house','See food benefits',()=>showFood('snap')],
+   ['food','proof','See document list',()=>showFood('snap','proof')],
+   ['food','bills','Find bill help',()=>showFood('cash')],
+   ['credit','child','Check child support',()=>{s.credit='4';go('credit')}],
+   ['credit','report bureau inquiry lateCode balanceDate checkName score ownReport','Read a report',()=>{s.credit='read';go('credit')}],
+   ['credit','theft','See identity theft help',()=>{s.credit='2';go('credit')}],
+   ['credit','debt collections dispute','Check an account',()=>{s.credit='1';go('credit')}],
+   ['credit','freeze','Compare protections',()=>{s.credit='3';go('credit')}],
+   ['bank','account','Explore bank accounts',()=>go('bank')],
+   ['release','banking cashout','See money back options',()=>go('release',false,2)],
+   ['release','release','Check card balance',()=>go('release',false,0)],
+   ['release','fees avoid atm rate maintenance purchaseFee','Check card fees',()=>go('release',false,1)],
+   ['hardship','pause hardship call','Plan a call',()=>go('hardship')],
+   ['paper','worksheet paper','See blank worksheet',()=>go('paper')],
+   ['home','resume byHand','Open a saved plan',resumePlan],
+   ['plan','nextBill afterBills purchase budget spendNow available change dates choose cash daily bill incoming with timing take short other separate repeat late checkPaid received save',s.m.ready?'Open my plan':'Plan my money',()=>go(s.m.ready?'plan':'money')]
+  ];
+  return routes.find(([dest,keys])=>(dest!==page||dest==='credit')&&keys.split(' ').includes(id));
+ }
+ function dailyAnswer(m,price,mode,today=todayString()){
+  const original=compareForecasts(m)[0],facts=moneySnapshot(m,original,today);
+  if(facts.stale||facts.uncertain)return nextConcern(m,original,facts);
+  const value=cents(price),current=cents(m.daily);
+  if(!value||value<0)return 'Enter a daily amount greater than $0.';
+  if(mode==='extra'&&current===null)return 'Enter your usual daily costs first. Then I can add an extra amount to each day.';
+  const total=value+(mode==='extra'?current:0);
+  if(total>99999999)return 'Check that daily amount and try again.';
+  const copy={...m,daily:valueText(total),span:original.length};
+  const adjusted=m.dayCost?.day===m.asOf&&m.dayCost.remaining!=='?';
+  if(adjusted&&mode==='extra')copy.dayCost={day:m.asOf,remaining:valueText(firstDaily(m)+value)};
+  const pair=compareForecasts(copy);
+  if(!pair)return 'Check your balances and dates first.';
+  const note=adjusted&&mode!=='extra'?' Today keeps the amount you said is still due.':'';
+  if(adjusted&&mode!=='extra'&&original.length===m.asOf)return 'Today keeps the amount you said is still due. Extend your plan to see later days.';
+  const outcome=p=>{
+   const d=p.at(p.firstProblem)||p.at(p.length);
+   return (methodGap(d)||estimateLabel(d.end,incompleteCosts(p)))+' on '+date(d.d)+'.';
+  };
+  return 'Trying '+dollars(total)+' a day through '+date(original.length)+'.'+note+' Without new pay, '+outcome(pair[0])+(pair[1].income?' With pay on time, '+outcome(pair[1]):'')+(incompleteCosts(pair[0])?' Some costs are missing.':'')+' Your plan hasn’t changed.';
+ }
+ function localAnswer(id){
+  const ready=s.m.ready&&!savedPlan;
+  if(id==='totalPrice'&&!ready)return 'Start with what you have now. Add the costs and dates you know. Then you can try a price for anything extra.';
+  if(id==='cashout'&&page==='release'&&s.lesson===2){
+   return ['You’ve only requested the $30 check in this example. You can’t spend it yet.','The $30 check is in the mail in this example. You can’t spend it yet.','In this example the $30 check has been cashed. You can count $30 in cash now.'][step]+' Count it once. If the money left your card, update that balance too.';
+  }
+  if(id==='track'&&page==='food')return 'This guide doesn’t send your application. If you applied through the county or BenefitsCal, check for a receipt. Mark “I submitted it” here only after you apply.';
+  if(id==='proof'&&page==='food')return 'Bring what you have, like ID, a pay stub or benefits letter, and rent or utility bills. Missing something? Keep your interview. Ask the county what else you can use.';
+  if(id==='terms'&&root.querySelector('#responseForm'))return 'Missing the amount or start date? Choose “I have an offer to review.” Ask the company, “What do I pay, and when is it due?” Keep the original payment in your plan until both are confirmed.';
+  if(id==='stillDue'&&s.m.response?.status==='confirmed'&&page==='call')return requestNote();
+  if(id==='stillDue'&&['call','hardship'].includes(page)&&!s.asked)return 'Asking for a pause doesn’t erase your balance. Your original payment is still due until the company agrees to a change. This guide hasn’t contacted them.';
+  if(id==='debt'&&page==='credit')return 'I can’t tell if the bill is yours. Compare the company name, amount and date with your records. Use “Unfamiliar debt” to check it. If someone used your name, open “Identity theft.”';
+  if(id==='access'&&page==='plan'&&['wait','unsure'].includes(s.m.access))return 'Your plan leaves out the release card until you can use it. This doesn’t tell you how much is on the card. Check the balance with the card company, then update your plan.';
+  if(id==='ownPlan')return s.m.fictional?'Choose “Start my own plan.” You’ll leave the example and see your own entries or a blank plan.':'You’re already in your own guide. Choose Plan my money to start or continue.';
+  if(id==='cardTypes'&&root.querySelector('.kindsOfCards')){
+   const i=Array.from(root.querySelectorAll('.cardTabs button')).findIndex(n=>n.getAttribute('aria-pressed')==='true');
+   const kind=cardKinds[i];if(kind)return kind[1]+'. '+kind[3];
+  }
+  if(id==='feePrice')return 'How much is the fee? Tell me just the amount. I’ll check whether to add it before I work out what’s left.';
+  if(id==='dailyTrial'){
+   if(!ready||!context.price)return 'Make a plan first. Then tell me an amount like “$10 a day.”';
+   return dailyAnswer(s.m,context.price,context.dailyMode);
+  }
+  if(ready&&['gap','billInfo','chosenDay','paid'].includes(id)){
+   const pair=compareForecasts(s.m),p=pair[0],f=moneySnapshot(s.m,p);
+   const listed=p.days.flatMap(d=>d.other.map(o=>({...o,date:d.d}))).find(o=>context.billKey&&o.key===context.billKey);
+   if(id==='paid')return (listed?listed.kind+' · '+dollars(listed.amount)+' is listed for '+date(listed.date)+'. ':'')+'Open Review bills. Mark just the payment you made as “Paid.” Check that your balance shows what you have now. Leave the next payment due.';
+   if(id==='billInfo'&&listed)return 'Your plan lists '+listed.kind+' · '+dollars(listed.amount)+' on '+date(listed.date)+'. Check your bill to confirm. If it’s paid, mark just that date in Review bills.';
+   if(f.stale||f.uncertain)return nextConcern(s.m,p,f);
+   if(id==='chosenDay'){
+    const v=forecast(s.m),d=v.at(day);
+    if(d)return date(day)+' · '+(v.include&&v.income?'With expected pay':'Without new pay')+'. You start with '+dollars(d.start)+'. '+(d.credit?'Pay adds '+dollars(d.credit)+'. ':'')+'Costs take '+dollars(d.debit)+'. '+(methodGap(d)||estimateLabel(d.end,incompleteCosts(v)))+'.';
+   }
+   const facts=shortfallFacts(pair);
+   if(facts?.t.card&&!facts.partial)return 'Your card payment is '+dollars(facts.t.card)+'. You’re short '+dollars(facts.need)+'. Without new pay on '+date(facts.t.d)+', you’d have '+dollars(facts.t.start)+' for '+dollars(facts.total)+' in costs.'+(facts.contrast?' '+facts.contrast:'');
+   if(facts)return facts.explanation+(facts.contrast?' '+facts.contrast:'');
+   return nextConcern(s.m,p,f);
+  }
+  if(id==='unknown'&&root.querySelector('#editItem #timing'))return entries.payUnknown.answer;
+  if(id==='timing'&&root.querySelector('#editItem #timing'))return 'Enter when you expect the money. Under “When can I use it?” choose “Another day” if you need to wait. If you don’t know yet, pick “I’m not sure.” The money stays out of your total.';
+
+  if(id==='purchase'){
+   if(!ready)return 'Finish entering your balances and costs first. You can try a price from your spending plan.';
+   const price=context.price;
+   if(context.futureOnly)return 'The price preview is for buying something today. To check a later date, open the calendar and pick that day.';
+   if(context.clarifyPrice)return 'Check that the money on your plan matches what you have now. Then tell me just the price you want to try, like “$5”.';
+   if(!price)return 'Try the price of an extra purchase. I’ll compare what’s left today and what happens to your upcoming bills. Your plan won’t change.';
+   const t=purchaseTrial(s.m,cents(price),context.method||'either');
+   if(t.blocked)return t.blocked;
+   const v=t.variants[0],when=v.now.d;
+   if(methodWarning(v))return methodWarning(v)+' Check whether you can pay another way or try a lower price. Your plan is unchanged.';
+   if(context.tomorrow||context.weekday){
+    const next=context.tomorrow?v.after.days[1]:v.after.days.slice(1).find(d=>date(d.d,{weekday:'long'}).toLowerCase()===context.weekday);
+    if(!next)return 'That day is past the end of your plan. Choose Costs & dates and extend the end date.';
+    const prior=v.before.at(next.d);
+    const total=day=>(day.end<0?'be ':'have ')+estimateLabel(day.end,t.partial).toLowerCase();
+    return 'If you spend '+dollars(t.amount)+' today, you’d '+total(next)+' after costs on '+date(next.d)+'. Without the purchase, you’d '+total(prior)+'. Both leave out expected pay.'+(methodGap(next)?' '+methodGap(next)+'.':'');
+   }
+   const current=estimateLabel(v.after.days[0].end,t.partial);
+   const why=v.now.other.filter(x=>x.kind!=='Extra purchase').map(x=>x.kind).slice(0,2);
+   const now='If you spend an extra '+dollars(t.amount)+' today, you’d '+(v.after.days[0].end<0?'be ':'have ')+current.toLowerCase()+' after today’s costs.';
+   const future=v.account?impactSentence(v):when===v.after.first?'':'Without new pay, '+impactSentence(v).replace(/^You/,'you');
+   const priceNote=context.parts?dollars(context.parts[0])+' + '+dollars(context.parts[1])+' = '+dollars(t.amount)+'.':'';
+   return [priceNote,now,future,why.length?'Due '+date(when)+' · '+why.join(', ')+'.':'',t.partial?'Some costs are missing.':''].filter(Boolean).join(' ');
+  }
+  if(id==='house')return 'Start with the people you usually buy and prepare food with. If you buy and cook separately from a sibling or roommate, you may count separately. Spouses living together and people under 22 living with a parent usually count together. Ask the county to check.';
+  if(id==='lateCode'&&$('.fileLine'))return 'On this sample, the 30 under March means 30 days late. It isn’t a $30 bill. OK means the payment was up to date. Check the key on your own report.';
+  if(id==='cashMove'&&page==='fees'&&choice!==''){
+   const fee=200+Number(choice)*100;
+   if([200,500,700].includes(fee))return 'You still have the $20 you took out. You spent '+dollars(fee)+' in fees. Your card now holds '+dollars(3000-fee)+'. Together you have '+dollars(5000-fee)+'.';
+  }
+  if(id==='spent'&&cents(s.m.daily)>0)return 'Start with the balance you have now. Choose Yes for costs already paid. If you planned '+dollars(cents(s.m.daily))+' today, enter only what’s left to pay. Tomorrow stays at '+dollars(cents(s.m.daily))+'.';
+  if(ready&&['nextBill','afterBills','leftOut','noPay','tomorrow','short'].includes(id)){
+   const p=compareForecasts(s.m)[0],f=moneySnapshot(s.m,p);
+   if(f.stale||f.uncertain)return nextConcern(s.m,p,f);
+   if(id==='nextBill'){
+    const due=p.days.find(t=>t.other.length);
+    if(p.pending.length)return 'An earlier bill still needs checking. Choose Review bills to say whether it was paid.';
+    if(!due)return p.incomplete.length?'Some costs are missing details. Check their dates and amounts.':'There are no upcoming bills listed through '+date(p.length)+'. You can add one in Costs & dates.';
+    const items=due.other.map(x=>x.kind+' · '+dollars(x.amount)).join(', ');
+    return 'Due '+date(due.d)+' · '+items+'. '+(due.daily?'Your daily costs add '+dollars(due.daily)+'. ':'')+'Check the date and amount on each bill.';
+   }
+   if(id==='afterBills'){
+    const withPay=compareForecasts(s.m)[1];
+    const ending=run=>estimateLabel(run.end,incompleteCosts(run)).toLowerCase();
+    const early=p.firstProblem&&p.firstProblem<p.length?' '+nextConcern(s.m,p,f):'';
+    return 'After the costs you entered through '+date(p.length)+', you’d '+(p.end<0?'be ':'have ')+ending(p)+' without new pay.'+(withPay.income?' If pay is ready on time, you’d '+(withPay.end<0?'be ':'have ')+ending(withPay)+'.':'')+early+(incompleteCosts(p)?' Some costs are missing.':'');
+   }
+   if(id==='leftOut'){
+    if(p.ignored||p.cardFees.blocked)return 'The withdrawal and its fees are left out because your release card isn’t marked usable. Check the card before counting that money.';
+    if(p.dayUnsure)return 'We kept your full daily estimate because you weren’t sure what you already paid. Update your balance to enter what’s still due.';
+    if(p.cardFees.missing)return entries.feeUnknown.answer;
+    if(p.pending.length)return 'An earlier bill is still on your list. Review it and mark whether you paid it or still owe it.';
+    if(f.excluded)return 'Your release card is left out until you confirm you can use it. Check your card before adding it.';
+    if(p.daily===null)return 'You haven’t entered daily costs. Meals or rides could leave you with less than you see here.';
+    if(p.incomplete.length)return 'Check the date and amount for '+p.incomplete[0].kind+'. Missing costs are left out.';
+    if(p.issues.length)return 'Check how you can pay for '+p.issues[0]+'. You might have enough in total but need cash or another way to pay.';
+    return 'Today counts your usable balances and the costs you entered for today. Expected pay is left out. Later bills can still use that money.';
+   }
+   if(id==='tomorrow'){
+    const t=p.days[1];if(!t)return 'Your plan ends today. Choose Costs & dates and extend the end date to see tomorrow.';
+    return 'Without new pay, tomorrow’s costs come to '+dollars(t.debit)+'. '+(t.other.length?'That includes '+t.other.map(x=>x.kind).join(', ')+'. ':'')+'At the end of '+date(t.d)+' you’d '+(t.end<0?'be ':'have ')+estimateLabel(t.end,incompleteCosts(p)).toLowerCase()+'.'+(methodGap(t)?' '+methodGap(t)+'.':'');
+   }
+   if(id==='short')return shortfallFacts(compareForecasts(s.m))?.explanation||'Short means you don’t have enough for a cost. '+nextConcern(s.m,p,f);
+   return nextConcern(s.m,p,f)+' Open the calendar and choose “Without pay” to see each day.';
+  }
+  if(id==='with'&&ready&&s.m.income.some(i=>i.method==='check'&&payReason(s.m,i)))return entries.paperPay.answer;
+  if(id==='draft'||id==='save'&&root.id==='app')return keeping.answer();
+
+  if(id==='received'&&s.m.income.length&&ready&&root.id==='app')return 'Choose “I got paid” for the right payment. Enter just the part you can use now. If more is coming, keep the rest as expected. If your balance already includes this money, tell the guide so it won’t add it twice.';
+  if(id==='received'&&!s.m.income.length)return 'I can’t see if money arrived. Check your cash or bank balance. If the pay is already there, enter the new balance once. Don’t add the payment again.';
+
+  if(id==='spendNow'&&s.m.ready){
+   const base=compareForecasts(s.m)[0],facts=moneySnapshot(s.m,base);
+   if(facts.stale)return 'Your last balance check was '+fullDate(s.m.asOf)+'. Update balances before deciding what you can spend today.';
+   if(facts.uncertain)return (facts.noneKnown?'':dollars(facts.onHand)+' is confirmed. ')+'A balance is missing. Check your cash and usable accounts first. Expected pay is left out.';
+   if(base.firstProblem&&!facts.partial&&!incompleteCosts(base)&&facts.after>0){
+    const day=base.at(base.firstProblem),warning=methodGap(day);
+    return (s.m.fictional?'In this example, ':'')+dollars(facts.after)+' is left after today’s costs. You still need money for later bills and daily costs. Without new pay, '+(warning?warning:'you’re already '+left(day.end).toLowerCase())+' on '+date(day.d)+'. Try a price to see what would change.';
+   }
+   const amt=estimateLabel(facts.after,facts.partial).replace(/^Up/,'up').replace(/^At/,'at');
+   if(facts.excluded&&facts.onHand===0)return 'You have no confirmed money to spend in this plan yet. Your release card is left out until you know you can use it. Check its balance or add other money you have.';
+   const warning=facts.restricted||facts.reasons[0];
+   return (s.m.fictional?'In this example, you':'You')+' have '+dollars(facts.onHand)+'. After '+dollars(facts.charges)+' in costs today, that’s '+amt+'. '+(warning?warning+'. ':'')+(base.firstProblem?'Looking ahead, '+nextConcern(s.m,base,facts).replace(/^At/,'at'):laterMoney(base,facts)||'Keep money for upcoming bills.');
+  }
+  if(root.id==='modal'){
+   const has=q=>root.querySelector(q);
+   if(id==='unknown'&&has('#feeEntry'))return 'Check your card’s fee list first. A blank fee means you don’t know it. Only enter 0 if you know it’s free.';
+   if(id==='paper'&&has('#loadData'))return 'For a plan without a QR code, choose “I only have a paper copy.” Use what you have today and enter the bills still due.';
+   if(id==='paper'&&has('.handList'))return 'Start with what you have today. Write down what you need to pay, how much and when. Keep your paper private.';
+   if(id==='fees'&&has('#feeName'))return 'Put a charge like a transfer or balance check here. Enter the fee, when you expect to pay it and whether it repeats.';
+   if(id==='fees'&&has('.feeHub'))return has('.feeBookings')?'Pick an entry to change it. To add a new charge, open “Add another fee or withdrawal.” Both calendars use this list.':'Pick what you expect to do with your card. You only need to enter each fee once.';
+   if(id==='change'&&has('[data-do="managePaid"]'))return 'Choose Update balances for money you have now, Expected pay for money coming in, or Costs & dates for bills.';
+   if(id==='received'&&has('#receiveForm'))return 'Enter the amount you can spend now. If more is coming, you can keep the rest on your plan.';
+   if(id==='late'&&has('#delayPane')){
+    const payment=selectedPay('testPay',true),n=Number(has('.delayOptions [aria-pressed=true]').dataset.do.split(':')[1]);
+    return 'Count from '+date(payment.on)+', when you could use the money. '+numDays(n)+' late means you could use it on '+afterDay(payment.on+n)+'. This is a preview. Your plan stays the same.';
+   }
+   if(id==='repeat'&&has('#expenseName'))return 'Choose how often you pay. Enter the first due date, then the last date if you know it. Choose “Once” for a single bill.';
+   if(id==='save'&&has('[data-do="download"]'))return 'Use “Download my plan” for a file or “Copy by hand” for paper. Make a new copy after changes.';
+  }
+  if(id==='dispute'&&page==='credit'&&$('.creditLeaf'))return 'A dispute is a request to check and fix an error. Open “I found a mistake on my report” for the next steps.';
+  if(id==='report'&&page==='credit'&&$('.creditLeaf'))return 'Check the name first. Choose the numbered lines to see what to check on each one. You don’t need your own report to try this.';
+  if(id==='fees'&&page==='plan'&&target(entries.fees))return 'Choose “Card fees & withdrawals.” Pick a fee to change it, or add a new one. Both calendars use this list.';
+  if(id==='fees'&&page==='money'&&root.id==='app')return 'Check Release card. Open the fee list below your card balance. Any fees you entered in the lesson are already there.';
+  if(id==='timing'&&page==='plan'&&root.id==='app'&&$('.forecastChoice [data-do="project:0"][aria-pressed="true"]'))return '“Pay expected” is when money should arrive. “Pay available” is when you can spend it. You’re looking at “Without pay,” so these dates are reminders. No expected pay is added.';
+  if(id==='with'&&page==='plan'&&root.id==='app'&&!$('.forecastChoice [data-do="project:1"]'))return 'There’s no pay to include yet. Choose “With pay” to add a payment or check why the guide left it out.';
+ }
+ // Use made-up figures even if an actual amount has already been entered.
+ function wrenExample(id){
+  const examples={
+   bill:['Card statement',[['Statement balance','$182'],['Minimum payment due','$25',true],['Payment due date','May 8',true]]],
+   atm:['Taking out cash',[['Cash you get','$20'],['Card company fee','$2'],['ATM owner fee','$3'],['Total fees','$5',true],['Leaves your card','$25']]],
+   timing:['Paycheck',[['Pay expected','Friday'],['Pay available','Monday',true]]],
+   separate:['A cash-only ride',[['Cash in hand','$10'],['On your card','$30'],['Ride costs','$15'],['Cash still needed','$5',true]]],
+   short:['Before your next pay',[['Money you have','$12'],['A bill due today','$15'],['You’re short','$3',true]]]
+  };
+  const example=examples[id];
+  if(!example)return '';
+  const [name,items]=example;
+  return `<div class="wrenSample"><div>Example · ${name}</div>${items.map(([term,value,on])=>`<div class="${on?'isKey':''}"><span>${term}</span><b>${value}</b></div>`).join('')}</div>`;
+ }
+ function render(id,hits){
+  const dlg=panel(),entry=entries[id],found=entry&&target(entry);
+  const human={person:'',noPhone:'',id:'',counsel:'credit',free:'free',planner:'planner'};
+  const jump=found?.matches('.creditPage .tab,[data-do=credit],[data-do=identity]');
+  const hop=(!found||jump)&&route(id);
+  const topic=escapeText(context.title);
+  const prompt=context.pending;
+  const heading=prompt?escapeText(prompt.question):entry?(id==='purchase'&&context.tomorrow?'What about tomorrow?':entry.q):hits?(hits.length?'Which should we look at first?':'Which part do you mean?'):'What can I help with?';
+  const pose=!entry?(prompt||hits&&!hits.length?'unsure':'listen'):found?'point':entry.id==='about'?'glad':'rest';
+  const list=ids=>ids.map(k=>`<button type="button" data-wren="${k}"><span>${entries[k].q}</span>${icon('go',18)}</button>`).join('');
+  const group=hits?.length?hits:context.keys.slice(0,3);
+  const rest=context.keys.filter(k=>!group.includes(k));
+  const answer=entry&&(localAnswer(id)||(typeof entry.answer==='function'?entry.answer():entry.answer));
+  const visual=(id==='short'&&s.m.ready||id==='atm'&&page==='fees')?'':wrenExample(id);
+  // Only offer a price test when today's balances are usable.
+  const today=id==='spendNow'&&page==='plan'&&s.m.ready&&!savedPlan&&moneySnapshot(s.m,compareForecasts(s.m)[0]);
+  const canTryPrice=today&&!today.stale&&!today.uncertain&&today.onHand>0;
+  const quick=entry&&root.id==='app'&&(id==='ownPlan'&&s.m.fictional?'Start my own plan':id==='byHand'&&page==='home'&&!s.m.ready?'Enter my paper plan':page==='plan'&&s.m.ready&&!savedPlan&&({spendNow:canTryPrice?'Try a price':'',gap:'Show my options',paid:'Review bills',billInfo:'Review bills',dailyTrial:'Edit daily costs',nextBill:'Review bills',afterBills:'Compare balances',change:'Update my plan',purchase:context.futureOnly?'See my calendar':'See what happens if I buy it',spent:'Update balances',tomorrow:'See my calendar',noPay:'See without pay',dates:'See my calendar',with:'Compare pay',window:'Change plan dates',short:'Show my options',leftOut:'Check my plan'})[id]);
+  const tip=visual?'':entry?.example;
+  const nextTopics=entry?context.choices?.filter(k=>k!==id)||[]:[];
+  dlg.innerHTML=`<div class="wrenHead">${bird(pose)}<div><strong>Wren</strong><span>${topic}</span></div>
+   <button type="button" data-wren="dismiss" aria-label="Close Wren">${icon('close',21)}</button></div>
+   <div class="wrenBody">
+    <h2 id="wrenHeading" tabindex="-1" autofocus>${heading}</h2>
+    ${prompt?`<div class="wrenChoices clarifyChoices">${prompt.options.map((o,i)=>`<button type="button" data-wren="pick:${i}"><span>${escapeText(o.label)}</span>${icon('go',17)}</button>`).join('')}</div><button type="button" data-wren="again" class="link">Something else</button>${askForm()}`:entry?`<p id="wrenReply">${escapeText(answer)}</p>
+      ${visual}${tip?`<p class="wrenExample">${escapeText(tip)}</p>`:''}
+      <div class="wrenNext">${quick?`<button type="button" class="primary" data-wren="action">${quick} ${icon()}</button>`:Object.hasOwn(human,id)?`<button type="button" class="primary" data-wren="people" data-section="${human[id]}">Find help ${icon()}</button>`:hop?`<button type="button" data-wren="go" class="primary">${hop[2]} ${icon()}</button>`:found?`<button type="button" data-wren="point" class="primary">Show me ${icon()}</button>`:'<button type="button" data-wren="dismiss" class="primary">Got it</button>'}
+       <button type="button" class="link" data-wren="again">More questions</button></div>${nextTopics.length?`<div class="wrenChoices moreFromYou">${list(nextTopics)}</div>`:''}${askForm()}`:
+    `${hits&&!hits.length?'<p>I’m not sure yet. Pick a topic or tell me a little more in your own words.</p>':''}
+     <div class="wrenChoices">${list(group)}${rest.length?`<details><summary>More questions ${icon('down',17)}</summary>${list(rest)}</details>`:''}</div>
+     ${askForm()}${supportLink(true)}`}
+   </div>`;
+  if(entry){
+   dlg.setAttribute('aria-describedby','wrenReply');
+   $('#wrenHeading').setAttribute('aria-describedby','wrenReply');
+  }else dlg.removeAttribute('aria-describedby');
+  if(dlg.open)focusTitle();
+ }
+ function dismiss(){
+  const back=opener;
+  panel().close();
+  panel().replaceChildren();delete panel().dataset.answer;
+  opener=context=root=null;
+  if(back?.isConnected)back.focus({preventScroll:true});
+ }
+ function clearPoint(){
+  if(!spot)return;
+  spot.remove();spot=null;
+  anchor?.classList.remove('wrenPointed');anchor=null;
+ }
+ function place(){
+  if(!anchor?.isConnected||!anchor.getClientRects().length)return clearPoint();
+  const box=anchor.getBoundingClientRect();
+  const pad=4;
+  Object.assign(spot.style,{top:box.top-pad+'px',left:box.left-pad+'px',width:box.width+pad*2+'px',height:box.height+pad*2+'px'});
+ }
+ function point(entry){
+  const el=target(entry);
+  if(!el){render();return}
+  const container=root.id==='modal'?root:document.body;
+  dismiss();
+  if(el.classList.contains('fileLine'))showReportLine(el,true);
+  anchor=el.closest('.pickLine,.amount,.tick,.dateField')||el;
+  if(anchor===el&&el.previousElementSibling?.matches('label')&&el.parentElement.children.length<=3)anchor=el.parentElement;
+  if(!el.matches('input,select,button,textarea,summary,a[href],[tabindex]'))el.setAttribute('tabindex','-1');
+  el.focus({preventScroll:true});
+  anchor.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+  anchor.classList.add('wrenPointed');
+  spot=asNode('<div class="wrenSpot" aria-hidden="true"></div>');
+  container.append(spot);
+  place();
+  const label=el.labels?.[0]?.textContent||el.getAttribute('aria-label')||el.querySelector('strong')?.textContent||el.innerText||'the next step';
+  $('#live').textContent='Wren highlighted '+label.trim().replace(/\s+/g,' ').slice(0,80);
+ }
+ function deliver(interpreted,words=''){
+  const matches=interpreted.ids;
+  context.pending=interpreted.clarification||null;
+  context.choices=matches.length>1?matches:[];
+  if(context.pending){
+   panel().dataset.answer='clarify';
+   render();return;
+  }
+  context.tomorrow=!!interpreted.tomorrow||/\btoday\b.*\btomorrow\b/.test(words);
+  context.weekday=/\btoday\b/.test(words)&&words.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/)?.[0];
+  context.futureOnly=!!interpreted.futureOnly;
+  context.clarifyPrice=!!interpreted.clarifyPrice;
+  context.billKey=interpreted.billKey;
+  context.parts=interpreted.parts;
+  context.dailyMode=interpreted.dailyMode;
+  if(matches.includes('purchase')||matches.includes('dailyTrial'))context.price=interpreted.price||(!context.clarifyPrice&&!context.futureOnly&&root.querySelector('#tryPrice')&&userValue('tryPrice'))||null;
+  else if(!matches.includes('feePrice'))context.price=null;
+  if(matches.length===1)present(matches[0]);
+  else{
+   panel().dataset.answer='clarify';
+   context.previous=null;
+   render(null,matches);
+  }
+ }
+ function bind(){
+  for(const event of ['pointerdown','keydown','wheel','touchstart'])document.addEventListener(event,clearPoint,{capture:true,passive:true});
+  document.addEventListener('close',e=>{if(e.target.id==='modal')clearPoint()},true);
+  window.addEventListener('resize',clearPoint);
+  window.addEventListener('scroll',()=>{if(spot)place()},true);
+  window.addEventListener('popstate',()=>{clearPoint();if(panel().open)dismiss()});
+  panel().addEventListener('cancel',e=>{e.preventDefault();dismiss()});
+  panel().addEventListener('submit',e=>{
+   e.preventDefault();e.stopPropagation();
+   const words=normalize($('#wrenText').value);
+   context.payLabel=words.includes('pay expected')?'Pay expected':words.includes('pay available')?'Pay available':'';
+   if(/\b(?:cash only|in cash|pay cash|with cash|using cash|cash fare)\b/.test(words))context.method='cash';
+   else if(/\b(?:with|using|use|on|from) (?:my |a )?release card\b/.test(words))context.method='card';
+   else if(/\b(?:with|using|use|on|from) (?:my |a )?(?:bank account|debit card|checking|savings)\b/.test(words))context.method='bank';
+   else if(/\b(?:any money|any account|either one)\b/.test(words))context.method='either';
+   else if(!['purchase','spendNow'].includes(context.previous))context.method='either';
+   const interpreted=interpret($('#wrenText').value,situation(),context.keys);
+   $('#wrenText').value='';
+   deliver(interpreted,words);
+  });
+  panel().addEventListener('input',e=>e.stopPropagation());
+  document.addEventListener('click',e=>{
+   const node=e.target.closest('[data-wren]');if(!node)return;
+   const key=node.dataset.wren;
+   if(key==='open')open(node);
+   else if(key.startsWith('pick:')){const selected=context.pending?.options[+key.slice(5)];if(selected)deliver(chooseMeaning(selected))}
+   else if(key==='people'){const topic=node.dataset.section;dismiss();openCommunity(topic)}
+   else if(key==='dismiss')dismiss();
+   else if(key==='again'){delete panel().dataset.answer;context.payLabel='';context.pending=null;context.previous=null;context.price=null;context.method='either';context.choices=[];render()}
+   else if(key==='action'){
+    const id=panel().dataset.answer,price=context.price,method=context.method,futureOnly=context.futureOnly,billKey=context.billKey;
+    dismiss();
+    if(id==='ownPlan')return keeping.act('personal');
+    if(id==='byHand')return keeping.act('paper');
+    if(id==='dailyTrial')return go('costs');
+    if(id==='paid'||id==='billInfo'){
+     reviewBills(forecast(s.m).length);
+     const field=billKey&&document.getElementById('status'+billKey);
+     if(field){field.focus();field.scrollIntoView({block:'center'})}
+     return;
+    }
+    if(id==='spendNow')return previewPurchase('','either');
+    if(id==='purchase'&&!futureOnly)return previewPurchase(price||'',method);
+    if(id==='spent')return go('money');
+    if(id==='change')return listMoney();
+    if(id==='nextBill'){
+     const plan=compareForecasts(s.m)[0];
+     return plan.pending.length||plan.days.some(t=>t.other.length)?reviewBills(plan.length):go('costs');
+    }
+    if(id==='window')return go('costs');
+    if(id==='gap'||id==='short'||id==='leftOut')return planOptions();
+    calendarOpen(true);
+    if((id==='noPay'||id==='tomorrow')&&s.m.withPay)changeProjection(false);
+    if(id==='tomorrow'&&forecast(s.m).days.length>1){
+     showListWeek(s.m.asOf+1);
+    }
+   }
+   else if(key==='go'){
+    const hop=route(panel().dataset.answer);
+    if(hop){
+     const id=panel().dataset.answer;
+     dismiss();hop[3]();
+     if(hop[0]==='credit'&&id!=='report'){
+      const key=entries[id].to.split(' ')[0];
+      const line=$('.fileLine[data-do="'+key+'"]');
+      if(line)showReportLine(line);
+     }
+    }
+   }
+   else if(key==='point')point(entries[panel().dataset.answer]);
+   else present(key);
+  });
+ }
+ function present(id){context.previous=id;panel().dataset.answer=id;render(id)}
+ return {bird,open,button,bind,attach,match,interpret,entries,onPage};
+})();

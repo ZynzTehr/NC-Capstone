@@ -1,0 +1,120 @@
+'use strict';
+function showStart(){
+ modal('Where should I start?',`<p>Take one step now. You can come back for the rest.</p><div class="indexRows">
+ ${editRow('todayFood','I need food today','Find a pantry or a number to call.')}
+ ${editRow('release','I have a card from release','Check the balance and fees first.')}
+ ${editRow('budget','I need to make my money last',s.m.ready?'Open your plan and check the next bill.':'Start with the money you can spend today.')}
+ ${editRow('hardship','I can’t make my card payment','Get ready to call your credit card company.')}
+ ${editRow('identity','Someone may have used my name','See who to contact first.')}
+ </div>${supportLink()}`);
+}
+const estimateFields={foodDaily:'Meals and snacks',travelDaily:'Rides or gas',otherDaily:'Other daily costs'};
+function estimateDaily(){
+ modal('Estimate one day',`<p>Think about a typical day. Skip anything you’ve already listed as a bill or a one-time cost.</p>
+ <form id="estimateForm" autocomplete="off" novalidate>
+ ${Object.entries(estimateFields).map(([key,label])=>moneyField(key,label,s.m.estimate?.[key]||'','Skip')).join('')}
+ <div id="estimateSum" class="slipTotal" aria-live="polite"></div>
+ <p class="small">Only the amounts you enter are included. You can change your estimate later.</p>
+ <div class="actions"><button class="primary">Use this estimate ${icon()}</button>${b('skipDaily','I don’t know yet')}</div></form>`);
+ sumDaily();
+}
+function sumDaily(){
+ const amounts=Object.keys(estimateFields).map(userValue).filter(Boolean).map(cents);
+ const total=amounts.length&&!amounts.includes(null)?amounts.reduce((a,v)=>a+v,0):null;
+ $('#estimateSum').innerHTML=row('Estimated daily cost',total===null?'—':dollars(total));
+ return total;
+}
+function setDaily(value,estimate){
+ const m=s.m;
+ if(estimate)m.estimate=estimate;else delete m.estimate;
+ m.daily=value;
+ if($('#modal').open)$('#modal').close();
+ paint(false);
+ const focus=value==='?'?'[data-do="skipDaily"]':'#daily';
+ $(focus).focus({preventScroll:true});$(focus).scrollIntoView({block:'nearest'});
+ $('#live').textContent=value==='?'?'Daily costs left out for now.':value?'Daily cost set to '+dollars(cents(value))+'.':'Enter a daily amount.';
+}
+function useEstimate(){
+ for(const k in estimateFields)if(!readNumber(k,true))return;
+ const total=sumDaily();
+ if(total===null)return err('foodDaily','Enter at least one cost or choose “I don’t know yet.”');
+ if(total>99999999)return err('otherDaily','Check your amounts. The total must be below $1 million.');
+ setDaily(String(total/100),Object.fromEntries(Object.keys(estimateFields).map(k=>[k,userValue(k)])));
+}
+function dailyControl(m){
+ const skip=m.daily==='?';
+ return `<div class="dailyControl">${moneyField('daily','What do you spend per day?',skip?'':m.daily,skip?'Left out for now':'0.00','',skip?'disabled':'')}
+ <div class="dailyLinks">${b('estimateDaily',m.estimate?'Edit my estimate':'Help me estimate')+b('skipDaily',skip?'Enter an amount':'I don’t know yet')}</div>
+ ${!skip?dayQuestion(m):''}
+ ${skip?'<p class="small">You’ll see your listed bills only. Add daily costs later to see how long your money lasts.</p>':''}</div>`;
+}
+function planHelp(p){
+ const m=s.m,access=['wait','unsure'].includes(m.access),short=p.firstProblem&&!p.unavailable;
+ const hasBill=billExists(),first=short?p.at(p.firstProblem):null;
+ const firstNames=first?.other.map(o=>escapeText(o.kind))||[];
+ const cause=firstNames.length===1?firstNames[0]+' · '+dollars(first.other[0].amount):firstNames.length?firstNames.length+' costs due':first?.daily?'Daily costs · '+dollars(first.daily):'';
+ const now=short&&iso(p.firstProblem)===todayString();
+ const key=access&&p.total===0?'Is your card ready to use?':short?now?'Need help today?':'Before '+date(p.firstProblem):p.unavailable||m.daily==='?'?'Start with what you know':'Food and bill help';
+ const estimate=helpEstimates(m,todayString());
+ const active=todayString()>=caPeriod.start&&todayString()<=caPeriod.end;
+ const suggest=active&&estimate.funds!==null&&estimate.pay!==null&&((estimate.funds<=10000&&estimate.pay<15000)||(estimate.home!==null&&estimate.home>estimate.funds+estimate.pay));
+ const limited=active&&estimate.funds!==null&&estimate.funds<=10000&&estimate.pay===null;
+ const check=active&&estimate.pay!==null&&estimate.pay<caPeriod.gross[0]*100;
+ const clue=suggest?'In California? Ask about faster food help.':check?'Check if your income fits CalFresh guidelines.':limited?'Check for food help even if you don’t know your income yet.':'';
+ const mini=`<div class="quickLinks">${access?b('toRelease','Can you use your card? '+icon('go',15)):''}${b('todayFood','Food today '+icon('go',15))}${b('checkHelp','Check food help '+icon('go',15))}${b('billHelp','Bill help '+icon('go',15))}</div>`;
+ if(!short&&!p.unavailable&&!suggest&&!check&&!limited&&!access&&m.daily!=='?')return `<div class="helpDock quietDock">${fold('Need help with food or bills?',mini)}</div>`;
+ return `<aside class="helpDock">
+ <div class="helpCue"><div><strong>${cause||key}</strong>${clue?'<span>'+clue+'</span>':short&&cause?'<span>Due '+date(p.firstProblem)+'</span>':''}</div></div>
+ ${mini}</aside>`
+}
+function nextAfterCall(){
+ const state=s.m.response?.status;
+ if(!['noAnswer','declined'].includes(state))return '';
+ return `<aside class="afterNo"><h3>${state==='noAnswer'?'Try another way':'Still short?'}</h3>
+ <p>${state==='noAnswer'?'Try the secure message option on your statement or call again. Write down when you’ll follow up.':'Ask if another payment date or hardship option is available. Check what you need for food and other bills today.'}</p>
+ <div class="quickLinks">${b('todayFood','Food today')+b('billHelp','Help with bills')+b('notes:call','Note my next step')}</div></aside>`;
+}
+function sharedTips(){
+ return `<p class="small">On a shared computer, copy what you need by hand. Take your papers with you. Choose “Clear entries” before you leave. That won’t delete a downloaded file.</p>`
+}
+function keepNotes(includePlan=false){
+ const m=s.m;
+ const notes=(m.notes||[]).map(n=>row(escapeText(n.topic)+' · '+escapeText(n.day),escapeText(n.text))).join('');
+ const progress=[...logLines(m),...gatheredProof(m)].map(v=>'<p>'+escapeText(v)+'</p>').join('');
+ const card=s.asked?'<h3>Card payment</h3><p>'+escapeText(requestNote())+'</p>':'';
+ let planSummary='';
+ if(includePlan&&m.ready){
+  const p=forecast(m),today=moneySnapshot(m,compareForecasts(m)[0]);
+  const per=e=>e.repeat==='once'?'':freqText(e.repeat)+' · ';
+  planSummary=`<h3>My spending plan</h3><p>${fullDate(m.asOf)}${m.span?' through '+fullDate(m.span):' · No end date set'}</p>
+  <h4>Money I have</h4>${inHand(m).map(k=>row(namedPockets[k],dollars(cents(m[k])))).join('')}
+  ${today.after!==null?row('After today’s costs',estimateLabel(today.after,today.partial)):''}<h4>Still to pay</h4>
+  ${['wait','unsure'].includes(m.access)?'<p>Release card left out. Check access first.</p>':''}
+  ${row('Daily costs',m.daily==='?'?'Unknown · Left out for now':dollars(cents(m.daily)))}
+  ${m.dayCost?.day===m.asOf?row('Still to spend · '+date(m.asOf),m.dayCost.remaining==='?'?'Check amount':dollars(firstDaily(m))):''}
+  ${[...new Set(occurrences(m).map(o=>o.id))].map(id=>{
+   const rows=occurrences(m).filter(o=>o.id===id&&!['paid','drop'].includes(o.mark)&&o.on<=p.length);
+   const o=rows[0];if(!o)return '';
+   const e=m.extras[o.index];
+   const info=o.on<m.asOf?'Check if paid':subdate(o.on);
+   return row(escapeText(o.kind)+' · '+info+(e&&rows.length>1?' · '+freqText(e.repeat)+' (check later dates)':''),dollars(cents(o.value)));
+  }).join('')}
+  ${m.extras.filter(e=>!e.date||e.date>p.length).map(e=>row(escapeText(e.kind)+' · '+subdate(e.date),dollars(cents(e.value)))).join('')}
+  ${m.withdrawals.filter(x=>!x.reflected&&x.date>=m.asOf).map(x=>row('Withdrawal · '+subdate(x.date)+' · '+chargeNote(x)+' fee',dollars(cents(x.value)))).join('')}
+  ${m.income.length?'<h4>Still coming</h4>'+m.income.map((i,index)=>{const x=incomeEvents(m,i,index)[0];return x?row(sources[i.source]+' · '+per(i)+(x.received?'Remaining · '+subdate(x.on):describePay(m,i))+' · '+methods[i.method],dollars(x.cents)):''}).join(''):''}
+  ${p.firstProblem&&!p.unavailable?row(p.include&&p.income?'With pay · Short on':'Without new pay · Short on',fullDate(p.firstProblem)+' · '+(methodGap(p.at(p.firstProblem))||left(p.at(p.firstProblem).end))):''}
+  <p class="small">To come back, choose “Open a saved plan” and “I only have a paper copy.”</p>`;
+ }
+ modal('Copy by hand',`<p>Write down the parts you want to keep. Keep them private.</p>
+ <div class="handList">${planSummary}${progress?'<h3>Food application</h3>'+progress:!includePlan&&!notes&&!card?'<p>Mark the documents you have, then come back here to copy your list.</p>':''}${card}${notes?'<h3>My notes</h3>'+notes:''}</div>
+ <div class="actions">${b('close','Done','primary')+(includePlan?b('reset','Clear entries when finished'):'')+(!includePlan?b('printNotes','Print these notes'):'')}</div>${sharedTips()}`)
+}
+function showBillHelp(){
+ modal('Help with bills',`${moreHelp()}<div class="actions">${b('todayFood','Find food today','primary')+b('checkHelp','Check CalFresh')+b('applyFood','Apply for SNAP')}</div>`);
+}
+function printNotesOnly(){
+ $('#notesOnPaper')?.remove();
+ const target=document.createElement('section');target.id='notesOnPaper';
+ target.innerHTML='<h2>Pocketstead · My notes</h2>'+$('#modal .handList').outerHTML;
+ document.body.append(target);$('#modal').close();window.print();
+}

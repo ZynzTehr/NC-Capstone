@@ -1,0 +1,268 @@
+'use strict';
+function cents(v){
+ const text=String(v??'').trim().replace(/^\$ */,'');
+ if(!/^(?:[0-9]{1,6}|[0-9]{1,3},[0-9]{3})(?:\.[0-9]{0,2})?$|^\.[0-9]{1,2}$/.test(text)) return null;
+ const [a,b='']=text.replace(',','').split('.');
+ return Number(a)*100+Number(b.padEnd(2,'0'));
+}
+function dollars(n){
+ if(n==null)return 'Unknown';
+ const places=n%100?2:0;
+ return (n<0?'−':'')+'$'+(Math.abs(n)/100).toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places});
+}
+const fresh=()=>({start:todayString(),asOf:1,income:[],withdrawals:[],withPay:false,marks:{},savingsOn:false,savings:'',cash:'',access:'none',card:'',bank:'',bankOn:false,span:null,daily:'',bill:'',due:'',extras:[],ready:false});
+const inHand=m=>['cash',...(m.access==='yes'?['card']:[]),...(m.bankOn?['bank']:[]),...(m.savingsOn?['savings']:[])];
+const needsBalance=m=>m.cash==='?'||m.access==='yes'&&m.card==='?';
+function totalNow(m){
+ let n=0;
+ for(const key of inHand(m)){if(m[key]==='?')continue;const value=cents(m[key]);if(value===null)return null;n+=value}
+ return n;
+}
+const LIMIT=180;
+function todayString(now=new Date()){
+ return [String(now.getFullYear()).padStart(4,'0'),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+}
+// Convert calendar days at UTC midnight so DST never drops or adds a day.
+function dateFor(start,d){
+ if(!Number.isInteger(d)||d<1||d>LIMIT)return '';
+ return new Date(Date.parse(start+'T00:00:00Z')+(d-1)*86400000).toISOString().slice(0,10);
+}
+function dayOf(start,value){
+ if(!value)return null;
+ const d=1+(Date.parse(value+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000;
+ return dateFor(start,d)===value?d:NaN;
+}
+const validDay=(d,max=LIMIT)=>Number.isInteger(+d)&&+d>0&&+d<=max;
+
+const engine=typeof module==='undefined'?PocketMath:require('./engine.js');
+const frequencies={once:'Once',weekly:'Weekly',everyTwoWeeks:'Every two weeks',monthly:'Monthly'};
+const sources={job:'Job',socialSecurity:'Social Security or disability',unemployment:'Unemployment',other:'Other income'};
+const methods={unknown:'Not sure yet',cash:'Cash',directDeposit:'Direct deposit',check:'Check',payCard:'Payroll card',other:'Other'};
+const pockets={either:'Any available money',cash:'Cash only',card:'Release card only',bank:'Bank account only',otherOrBank:'Bank or other method',unknown:'Not sure yet'};
+const namedPockets={cash:'Cash',card:'Release card',bank:'Checking',savings:'Savings'};
+const known=n=>n==null?{kind:'unknown'}:{kind:'known',cents:n};
+const knownDate=date=>date?{kind:'known',date}:{kind:'unknown'};
+const atDay=(m,d)=>dateFor(m.start,+d);
+const indexed=(m,date)=>dayOf(m.start,date);
+const methodFits=(m,i)=>engine.countsInFigures({method:i.method,amount:known(cents(i.value))},m.bankOn||m.savingsOn);
+// A receipt belongs to one payment in a series, never to the whole income.
+// Store received money in the actual count. Future forecasts contain only the unpaid remainder.
+function paySchedule(m,i,index){
+ const first=atDay(m,i.date),usable=atDay(m,i.usable);
+ const rows=engine.payments({expectedOn:knownDate(first),usableOn:knownDate(usable),repeats:i.repeat},m.start);
+ if(!rows.length&&!i.date)rows.push({day:null,payDay:null,usableDay:null});
+ return rows.map((p,slot)=>{
+  const records=(i.received||[]).filter(r=>r.slot===slot);
+  const received=records.reduce((n,r)=>n+r.amount,0),last=records.at(-1),amount=cents(i.value);
+  const closed=!!last&&(last.closed||amount===null||received>=amount);
+  const remaining=amount===null?null:Math.max(0,amount-received);
+  const on=last?last.restOn:indexed(m,p.day),expected=indexed(m,p.payDay),available=last?last.restOn:indexed(m,p.usableDay);
+  const counted=!closed&&remaining>0&&methodFits(m,i)&&on>m.asOf&&(last?!!last.restOn:engine.canBeCounted(p,m.start)&&i.timing!=='unknown');
+  return {index,slot,on,expected,available,source:sources[i.source],confirmed:i.confirmed==='yes',cents:remaining,method:i.method,received,closed,counted};
+ });
+}
+function incomeEvents(m,i,index){
+ return paySchedule(m,i,index).filter(x=>!x.closed);
+}
+function paymentChoices(m,late=false,through=m.span||LIMIT){
+ const out=m.income.flatMap((i,j)=>incomeEvents(m,i,j)).filter(x=>late
+  ? x.counted&&x.on<=through
+  : x.received||!x.slot||Math.min(x.expected||Infinity,x.on||Infinity)<=through);
+ return out.sort((a,b)=>(a.on||a.expected||999)-(b.on||b.expected||999));
+}
+function receivedTotal(i){return (i.received||[]).reduce((n,r)=>n+r.amount,0)}
+function recordPayment(m,{index,slot,amount,pocket,added,restOn=null,closed=false}){
+ const i=m.income[index],x=i&&incomeEvents(m,i,index).find(e=>e.slot===slot);
+ if(!x||!Number.isSafeInteger(amount)||amount<=0||amount>99999999)throw Error('Enter the amount you can use now.');
+ if(!inHand(m).includes(pocket)||!['cash','bank','savings'].includes(pocket)||cents(m[pocket])===null)throw Error('Enter your cash or bank balance first.');
+ if(typeof added!=='boolean')throw Error('Choose whether the money is already in your balance.');
+ const before=cents(m[pocket]),after=before+(added?amount:0);
+ if((i.received?.length||0)>=500)throw Error('This payment history is full. Save a copy before starting a new plan.');
+ if(after>99999999)throw Error('Check the amount and the balance before recording it.');
+ if(!added&&amount>before)throw Error('That’s more than the balance shown. Check the amount or update your balances first.');
+ const partial=x.cents!==null&&amount<x.cents&&!closed;
+ if(partial&&restOn!==null&&(!validDay(restOn)||restOn<=m.asOf))throw Error('Choose a date after the day you checked your balance, or leave it blank.');
+ const r={slot,amount,pocket,added,asOf:m.asOf,after,closed:!partial,restOn:partial?restOn:null};
+ if(added)m[pocket]=String(after/100);
+ (i.received??=[]).push(r);
+ return r;
+}
+function canReverse(m,r){
+ return r.added&&m.asOf===r.asOf&&inHand(m).includes(r.pocket)&&cents(m[r.pocket])===r.after;
+}
+function undoPayment(m,index){
+ const i=m.income[index],r=i?.received?.pop();
+ if(!r)return;
+ if(canReverse(m,r))m[r.pocket]=String((r.after-r.amount)/100);
+ if(!i.received.length)delete i.received;
+}
+function payReason(m,i){
+ if(i.received?.length){
+  const outstanding=incomeEvents(m,i,0);
+  if(!outstanding.length)return '';
+  const partial=outstanding.find(x=>x.received);
+  if(partial&&!partial.on)return 'Add a date for the remaining pay.';
+  if(partial?.on<=m.asOf)return 'Update your balance when the rest arrives.';
+  if(!partial&&m.span&&outstanding.every(x=>x.on>m.span))return '';
+  if(outstanding.some(x=>x.counted&&x.on<=(m.span||LIMIT)))return '';
+ }
+ if(!validDay(i.date))return 'Enter the date you expect the money.';
+ if(cents(i.value)===null)return 'Enter the amount when you know it.';
+ if(i.timing==='unknown')return 'Add the date you can spend it when you know it.';
+ if(i.method==='check')return 'Left out until you cash it or the deposit clears. Then choose “I got paid.”';
+ if(!methodFits(m,i))return i.method==='directDeposit'?'Add a bank account to your plan to include direct deposits.':'Record this money when you can spend it.';
+ const future=incomeEvents(m,i,0).filter(x=>x.counted);
+ if(!future.length)return +i.usable<=m.asOf&&i.repeat==='once'?'This pay was due by your balance date. Check if you received it.':'No future payments in this plan.';
+ if(future[0].on>(m.span||LIMIT))return +i.usable<=m.asOf?'The next payment comes after your plan ends.':'This payment comes after your plan ends.';
+ return '';
+}
+// A withdrawal transfers money between pockets. Only the fee reduces the combined balance.
+const hasCardCosts=m=>m.withdrawals.length>0||m.extras.some(e=>e.cardFee);
+const ordinaryCosts=m=>m.extras.filter(e=>!e.cardFee);
+const valueText=n=>n===null?'':String(n/100);
+function atmCharge(parts){
+ const values=[cents(parts.issuer),cents(parts.owner)];
+ const known=values.filter(v=>v!==null);
+ return {fee:known.length?valueText(known.reduce((a,b)=>a+b,0)):'',partial:known.length===1};
+}
+function unknownCharge(w){
+ return cents(w.fee)===null||!!(w.parts&&atmCharge(w.parts).partial);
+}
+function purchaseCharge(unit,uses){
+ const amount=cents(unit);
+ return !Number.isInteger(uses)||uses<1||uses>999||amount===null?'':valueText(amount*uses);
+}
+// Derive the subtotal from scheduled costs, including paid, moved and skipped occurrences.
+// A saved rate is a reference only. It never generates an extra withdrawal.
+function feeSummary(m,through=m.span||LIMIT){
+ const limit=Math.min(through,m.span||LIMIT);
+ if(!hasCardCosts(m))return {total:0,atm:0,count:0,missing:false,through:limit,blocked:false,included:0};
+ const rows=occurrences({...m,access:'yes',span:limit}).filter(o=>o.index>=0&&m.extras[o.index].cardFee&&o.on>=m.asOf&&o.on<=limit&&!['paid','drop'].includes(o.mark));
+ const visits=m.withdrawals.filter(w=>!w.reflected&&w.date>=m.asOf&&w.date<=limit);
+ const sum=list=>list.reduce((n,x)=>n+(cents(x)||0),0);
+ const atm=sum(visits.map(w=>w.fee));
+ const total=atm+sum(rows.map(x=>x.value));
+ const missing=visits.some(unknownCharge)||rows.some(o=>cents(o.value)===null);
+ const count=visits.length+rows.length;
+ return {total,atm,count,missing,through:limit,blocked:!!count&&m.access!=='yes',included:m.access==='yes'?total:0};
+}
+// Expand each due date under a stable key. A paid or moved occurrence does not change the rest of a series.
+function occurrences(m){
+ const rows=[];
+ const add=(id,d,kind,value,pocket='either',index=-1)=>{
+  const key=id+'_'+d,mark=m.marks[key]||'';
+  const on=typeof mark==='number'?mark:d;
+  rows.push({id,key,d,on,kind,value,pocket,index,mark,cardFee:m.extras[index]?.cardFee});
+ };
+ if(cents(m.bill)>0&&validDay(m.due))add('minimum',+m.due,'Credit card',m.bill,m.billPocket);
+ m.extras.forEach((e,index)=>{
+  if(e.cardFee&&m.access!=='yes')return;
+  const first=+e.date,stop=Math.min(+e.until||LIMIT,m.span||LIMIT);
+  if(!validDay(first)||first>stop)return;
+  let dates=[first];
+  if(e.repeat==='monthly')dates=engine.monthlyDates({kind:'monthly',first:atDay(m,first),dayOfMonth:+atDay(m,first).slice(8)},atDay(m,stop)).map(d=>indexed(m,d));
+  if(['weekly','everyTwoWeeks','daily'].includes(e.repeat)){
+   const step=e.repeat==='weekly'?7:e.repeat==='daily'?1:14;
+   for(let d=first+step;d<=stop;d+=step)dates.push(d);
+  }
+  dates.filter(d=>e.repeat!=='daily'||d>=m.asOf).forEach(d=>add(e.id||'e'+index,d,e.kind||'Expense',e.value,e.pocket,index));
+ });
+ return rows.sort((a,b)=>a.on-b.on);
+}
+function firstDaily(m){
+ const adjustment=m.dayCost;
+ return cents(m.daily)===null?null:adjustment?.day===m.asOf&&adjustment.remaining!=='?'?cents(adjustment.remaining):cents(m.daily);
+}
+function dailySum(m,days){
+ if(!days)return 0;
+ return firstDaily(m)+(days-1)*cents(m.daily);
+}
+function buildInput(m,proposal=null){
+ const total=totalNow(m), daily=cents(m.daily), due=m.bill?cents(m.bill):0, bill=proposal===null?due:proposal;
+ const span=m.span??LIMIT, first=m.asOf;
+ if(total===null||(daily===null&&m.daily!=='?')||due===null||!validDay(span)||!validDay(first,span)||!Number.isInteger(bill)||bill<0)return null;
+ if((due||bill)&&!validDay(m.due,span))return null;
+ if(m.extras.some(e=>(e.repeat!=='undated'&&!validDay(e.date,e.afterPlan?LIMIT:span))||e.value!==''&&cents(e.value)===null||e.until&&(!validDay(e.until)||e.until<e.date)))return null;
+ if(m.withdrawals.some(w=>!validDay(w.date,span)||cents(w.value)===null||w.fee&&cents(w.fee)===null))return null;
+ const asOf=atDay(m,first), amount=k=>known(cents(m[k]));
+ const snapshot={asOf,cash:amount('cash'),card:{amount:m.access==='none'?{kind:'notApplicable'}:amount('card'),access:({yes:'available',wait:'unavailable'})[m.access]||'unknown'},
+   bank:{...(m.bankOn?{checking:{counted:true,amount:amount('bank')}}:{}),...(m.savingsOn?{savings:{counted:true,amount:amount('savings')}}:{})}};
+ const list=occurrences(m), pending=list.filter(o=>o.on<first&&!['paid','drop'].includes(o.mark));
+ const costs=[],today=firstDaily(m);
+ if(daily!==null){
+  const dailyRow={id:'daily',label:'Daily costs',amount:known(daily),paid:[],permitted:m.dailyPocket||'either',assigned:'unassigned',kind:'everyday',issuer:'unknown'};
+  if(today!==daily)costs.push({...dailyRow,id:'todayOnly',amount:known(today),schedule:{kind:'once',on:knownDate(asOf)}});
+  if(today===daily||first<span)costs.push({...dailyRow,schedule:{kind:'daily',first:today===daily?asOf:atDay(m,first+1),last:{kind:'planEnd'}}});
+ }
+ const labels=new Map();
+ let last=first;
+ for(const o of list){
+  if(o.on<first||o.mark==='paid'||o.mark==='drop'||o.on>span)continue;
+  const id=o.key;
+  labels.set(id,o);
+  costs.push({id,label:o.kind,amount:known(o.id==='minimum'?bill:cents(o.value)),schedule:{kind:'once',on:knownDate(atDay(m,o.on))},paid:[],permitted:o.pocket,assigned:'unassigned',kind:o.id==='minimum'?'currentCardMinimum':'otherBill',issuer:'unknown'});
+  last=Math.max(last,o.on);
+ }
+ const withdrawals=m.withdrawals.map((w,j)=>({id:'w'+j,on:atDay(m,w.date),cashReceived:cents(w.value),fee:known(cents(w.fee)),reflected:w.date<first||w.reflected}));
+ const events=m.income.flatMap((i,j)=>incomeEvents(m,i,j));
+ for(const w of m.withdrawals)last=Math.max(last,w.date);
+ for(const i of m.income){
+  const next=events.find(e=>e.index===m.income.indexOf(i)&&e.on>=first);
+  if(next&&next.on<=span)last=Math.max(last,next.on);
+ }
+ const pay=events.filter(ev=>ev.counted).map(ev=>({on:atDay(m,ev.on),pocket:ev.method==='cash'?'cash':'bank',cents:ev.cents}));
+ const base={snapshot,costs,window:{start:m.start,lengthDays:span},withdrawals,effectiveInstallments:[],confirmedTerms:[]};
+ return {base,total,daily,bill,pay,events,labels,pending,first,span,last};
+}
+
+// Both views use the same count, costs and end date. Only the incoming cash flows change.
+function compareForecasts(m,proposal=null,delay=null){
+ const input=buildInput(m,proposal);
+ if(!input)return null;
+ const {base,total,daily,bill,pay,events,labels,pending,first,span,last}=input;
+ if(delay){
+  const choice=events.find(x=>x.index===delay.index&&x.slot===delay.slot&&x.counted);
+  if(!choice||!Number.isInteger(delay.on)||delay.on<=choice.on)throw Error('Choose a later day.');
+  choice.on=delay.on;
+  pay.splice(0,pay.length,...events.filter(e=>e.counted&&e.on<=span).map(e=>({on:atDay(m,e.on),pocket:e.method==='cash'?'cash':'bank',cents:e.cents})));
+ }
+ const without=engine.stepLedgers(base,span);
+ const withPay=pay.length?engine.stepLedgers({...base,pay},span):without;
+ let length=delay?.through??span;
+ if(m.span==null&&!delay){
+  const reach=run=>run.days.find(x=>x.combined.cents<0)?.day||(daily?LIMIT:first);
+  length=Math.max(last,reach(without),reach(withPay));
+ }
+ function make(run,include){
+  const actual=run.days.slice(0,length-first+1);
+  const {firstShortDay,pocketShortfall}=engine.scanShortfalls(actual);
+  const short=firstShortDay?.day||0;
+  const firstProblem=pocketShortfall&&(!short||pocketShortfall.day<short)?pocketShortfall.day:short;
+  const days=actual.map((a,j)=>{
+   const f=run.flows[j],d=a.day,other=f.costs.filter(k=>labels.has(k.costId)).map(k=>({...labels.get(k.costId),amount:k.amount.cents??null}));
+   return {d,card:other.find(x=>x.id==='minimum')?.amount||0,other,daily:j===0?firstDaily(m):daily,debit:f.debits.cents,start:f.available.cents,end:a.combined.cents,
+    credit:f.credits,events:events.filter(x=>x.on===d||x.expected===d),fees:f.fees.map(x=>m.withdrawals[+x.withdrawalId.slice(1)]),pockets:a};
+  });
+  const cost=days.reduce((v,x)=>v+x.debit,0),income=days.reduce((v,x)=>v+x.credit,0);
+  const cardFees=feeSummary(m,length);
+  return {dayUnsure:m.dayCost?.day===first&&m.dayCost.remaining==='?',cardFees,unavailable:run.usableTotal.kind==='unavailable',incomplete:m.extras.filter(e=>!e.date||!e.value&&occurrences(m).some(o=>o.id===e.id&&!['paid','drop'].includes(o.mark))),total,daily,bill,days,at:d=>days[d-first],end:days.at(-1).end,length,first,open:m.span==null,cover:firstProblem?firstProblem-first:days.length,short,firstProblem,cost,income,include,pocketShortfall,pending,
+   issues:run.unresolved.filter(x=>x.why!=='unassigned').map(x=>labels.get(x.costId)?.kind||'Daily costs'),missingFees:days.some(x=>x.fees.some(unknownCharge)),ignored:run.withdrawalsNotApplied.length,
+   extra:cost-days.reduce((a,x)=>a+x.card+(x.daily??0),0)};
+ }
+ return [make(without,false),make(withPay,true)];
+}
+function forecast(m,proposal=null){
+ const pair=compareForecasts(m,proposal);
+ return pair?.[m.income.length&&m.withPay?1:0]??null;
+}
+// Compare both forecasts over the same window, even for a plan with an automatic end.
+function lateForecast(m,choice,on){
+ const regular=compareForecasts(m)[1];
+ const delayed=compareForecasts(m,null,{...choice,on,through:regular.length})[1];
+ const trouble=delayed.days.find(t=>{
+  const prior=regular.at(t.d);
+  return t.end<0&&t.end<prior.end||['cash','bank','card'].some(k=>t.pockets[k]?.cents<0&&t.pockets[k].cents<prior.pockets[k]?.cents);
+ });
+ return {regular,delayed,trouble};
+}
+if(typeof module!=='undefined')module.exports={atmCharge,unknownCharge,purchaseCharge,feeSummary,paymentChoices,recordPayment,undoPayment,lateForecast,forecast,compareForecasts,buildInput,totalNow,cents,dollars,fresh,dateFor,dayOf,todayString,LIMIT,occurrences,incomeEvents,payReason};

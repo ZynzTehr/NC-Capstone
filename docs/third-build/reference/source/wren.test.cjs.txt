@@ -1,0 +1,93 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(__dirname+'/wren.js','utf8');
+const {entries,onPage,match}=vm.runInNewContext(source+'\n;wren');
+const samples=[
+ ['I just got out where do I start','start'],['Can I pay for a ride?','spendNow'],
+ ['why are there two amounts','twoAmounts'],['Can I buy a $20 bus pass?','spendNow'],
+ ['Is there any help with money','person'],['I got some of my pay','received'],
+ ['I got my check but it says pending','pendingPay'],['my paycheck says pending can i use it','pendingPay'],
+ ['do I need to type everything again','draft'],['i have no money for food','food'],
+ ['what if i forgot my passphrase','forgot'],['what if i dont get paid','with'],
+ ['i got a check but cant cash it','pendingPay'],['my report shows a bill I never had','debt'],
+ ['my ID card was stolen','id'],['my ebt card was stolen','lostCard'],['need my identity papers','id'],
+ ['i got payed','received'],['what can i spnd today','spendNow'],['my releese crad wont work','access'],
+ ['if i close this will i lose it','draft'],['how much do I really have right now','spendNow'],
+ ['i neeed hlp','start'],['what if someone steals my id','theft'],['my paychek didnt come','late'],
+ ['need cash today','person'],['my card is empty','release'],['I didnt get paid','late'],
+ ['my rent is overdue','bills'],['im outta cash','person'],['i need a place to stay tonight','person'],
+ ['I can’t buy groceries','food'],['i need food stamps','benefits'],['my acount was hacked','theft'],['i lost my id','id'],
+ ['what is forbarance','pause'],['how do i get my credit repot','report'],['i have a qestion about my balnce on my report','balanceDate'],
+ ['my money didnt come in','late'],['what is the difference between pay expected and pay available','timing'],
+ ['I’m not sure if I got paid yet','checkPaid'],['did my paycheck arrive?','checkPaid'],['did i pay rent already?','paid'],['i need to talk to a real person','person'],
+ ['What can i spend today?','spendNow'],['if i refresh is this saved?','draft'],['where is my passphrase','draft'],
+ ['There is a mistake on my credit report','dispute'],['I wrote my plan on paper','byHand'],
+ ['how can I see my pay if payday is 30 days late','late'],['what does $30 in cash mean','cash'],
+ ['What does 30 mean on a report?','lateCode'],['What is OK on my report?','lateCode'],['what is a credit score','score'],
+ ['How do I get a free credit report?','ownReport'],['I don’t recognize this account','debt'],['Someone stole my identity','theft'],
+ ['Should I freeze or add a fraud alert?','freeze'],['is this child support amount right','child'],['child support court order','legal'],
+ ['is there help with debt','counsel'],['talk to a person','person'],['Where can I sleep tonight?','person'],
+ ['I need help paying rent','bills'],['I have no ID','id'],['What’s a fiduciary?','planner'],['free financial planner','free'],
+ ['Where can I get credit counseling?','counsel'],['what is a debt collector','collections'],['I’m hungry and have no money','food'],
+ ['What is that address on my report?','checkName'],['What is a late mark?','lateCode'],['Why is my report balance different?','balanceDate'],
+ ['How do I get food today?','food'],['Can I open a bank account?','account'],['What does pay available mean?','timing'],
+ ['pay expected','timing'],['wait','timing'],['Is payday late?','late'],['What is take-home pay?','take'],
+ ['Did I get approved for SNAP?','eligible'],['can i qualify with no income','eligible'],['Will my credit card company approve it?','approval'],
+ ['is this a scam','theft'],['What is a fraud alert?','freeze'],['Who do I owe?','debt'],['How do I pay a court fine?','legal'],
+ ['What is an inquiry?','inquiry'],['dispute','dispute'],['credit bureau','bureau'],['collection','collections'],
+ ['avoid fees','avoid'],['i paid a fee already','charged'],['credit freeze','freeze'],['got paid','received'],
+ ['I don’t know the amount','unknown'],['Show me how I add a one-time cost','other'],['cash short','separate'],
+ ['what does short mean','short'],['Help','start'],['I have no printer','paper'],['i want to update my plan','change'],
+ ['Do you have a QR code?','qr'],['My release card is missing','lostCard'],['who are you','about'],
+ ['Where is the ATM owner fee?','atm'],['Payday is late','late'],['can i get a payment pause?','pause'],
+ ['what is forebearance','pause'],['What does zero mean','unknown'],['does the budget include my expected pay','incoming'],
+ ['How can I save my plan?','save'],['what is a minimum payment?','bill']
+];
+for(const [q,want] of samples)assert.equal(match(q)[0],want,q);
+for(const q of ['','<img src=x>','abc qwerty','123456789'])assert.equal(match(q).length,0);
+for(const [key,e] of Object.entries(entries))assert.equal(match(e.q)[0],key,e.q);
+for(const config of Object.values(onPage)){
+ for(const keys of typeof config==='string'?[config]:Object.values(config)){
+  assert.ok(keys.split(' ').length>=3);
+  for(const key of keys.split(' '))assert.ok(entries[key],key);
+ }
+}
+for(const [q,want] of [
+ ['how much can i spnd today and what if my paychek is late?',['spendNow','late']],
+ ['I need food and help with rent',['food','bills']],
+ ['cant use my release card and i need food',['food','access']],
+ ['i got paid but its already in my balance',['received','included']],
+ ['my rent is due and my check didnt come',['bills','late']],
+ ['my identity was stolen. can I freeze my credit? and who can help with bills',['theft','freeze','bills']]
+])assert.deepEqual([...match(q)],want,q);
+assert.equal(match('what is my balance',['spendNow'])[0],'spendNow');
+assert.equal(match('help',['choose'])[0],'choose');
+assert.equal(match('i am stuck',['dates'])[0],'dates');
+assert.equal(match('cash or fees').length,2);
+assert.equal(match('ok',['lateCode'])[0],'lateCode');
+assert.equal(match('payday is 30 days late')[0],'late');
+assert.equal(entries.lateCode.to.split(' ')[0],'line:3');
+assert.equal(entries.inquiry.to.split(' ')[0],'line:4');
+console.log(samples.length+' search cases, '+Object.keys(entries).length+' answer titles, plain language, scope limits and screen menus passed.');
+
+// Render the same content that ships in the standalone guide, without the event loop.
+const bundle=['engine','ledger','money','return','payday','sheets','assistance','guide-tools','card-fees','guide-help','wren','book']
+ .map(f=>fs.readFileSync(__dirname+'/'+f+'.js','utf8')).join('\n').split("document.addEventListener('submit'")[0];
+const preview=vm.runInNewContext(bundle+`
+ ;({topic(n){s=blank();s.credit=String(n);return creditPage()},links:peopleLinks,menu:supportLink()})`,
+ {TextDecoder,TextEncoder,document:{addEventListener(){}}});
+const report=preview.topic(0);
+assert.ok(report.indexOf('Sample credit report')<report.indexOf('Get my free reports'));
+for(let i=0;i<5;i++)assert.ok(report.includes('class="fileLine"')&&report.includes('data-do="line:'+i+'"'));
+assert.ok(report.includes('Mar<b>30</b>')&&report.includes('tel:+18773228228'));
+assert.ok(report.includes('I found a mistake on my report'));
+assert.ok(preview.topic(1).includes('Store receipt'));
+assert.ok(preview.topic(2).includes('tel:+18774384338'));
+assert.ok(preview.topic(3).includes('Tell all three'));
+assert.ok(preview.topic(4).includes('Agency record'));
+assert.ok(preview.menu.includes('Find help'));
+for(const link of Object.values(preview.links)){
+ const url=new URL(link);
+ assert.equal(url.protocol,'https:');assert.equal(url.search,'');
+}
+console.log('All five credit topics, report markers, phone numbers and support destinations passed.');

@@ -1,0 +1,6 @@
+@font-face{font-family:Newsreader;src:url('./newsreader.ttf') format('truetype');font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:Newsreader;src:url('./newsreader-italic.ttf') format('truetype');font-weight:400 600;font-style:italic;font-display:swap}
+@font-face{font-family:'DM Sans';src:url('./dm-sans.ttf') format('truetype');font-weight:400 500;font-style:normal;font-display:swap}
+@font-face{font-family:'DM Sans';src:url('./dm-sans-semibold.ttf') format('truetype');font-weight:600 800;font-style:normal;font-display:swap}
+@font-face{font-family:Anton;src:url('./anton-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Hand;src:url('./hand.woff2') format('woff2');font-weight:400;font-display:swap}

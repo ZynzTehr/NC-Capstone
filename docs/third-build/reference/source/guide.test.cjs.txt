@@ -1,0 +1,53 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const files=['engine','ledger','money','return','payday','sheets','county-ways','assistance','guide-tools'];
+const code=files.map(f=>fs.readFileSync(f+'.js','utf8')).join('\n');
+const {fresh,helpEstimates,compareHelp,housingKind,forecast,compareForecasts,packed,unpacked,recordPayment,logLines,countyWays,applications}=vm.runInNewContext(code+'\n;({fresh,helpEstimates,compareHelp,housingKind,forecast,compareForecasts,packed,unpacked,recordPayment,logLines,countyWays,applications})',{TextDecoder,TextEncoder});
+const day='2026-12-12',m={...fresh(),start:day,ready:true,cash:'40',daily:'?',span:14,bill:'20',due:7,
+ income:[{source:'job',date:4,value:'100',repeat:'once',timing:'same',usable:4,method:'cash',confirmed:'yes'}],
+ extras:[{id:'e1',kind:'Room rent',date:6,repeat:'once',value:'400',pocket:'cash'}]};
+const [a,b]=compareForecasts(m);
+assert.equal(a.at(6).end,-36000);assert.equal(b.at(6).end,-26000);assert.equal(b.end,-28000);
+assert.equal(a.daily,null);assert.equal(forecast({...m,daily:'0'}).daily,0);
+const snapshot=packed(m),suggest=patch=>helpEstimates({...m,...patch},day);
+const x=suggest({});assert.equal(x.funds,4000);assert.equal(x.pay,10000);assert.equal(x.home,40000);
+const check=(values={},today=day)=>compareHelp({size:1,gross:x.pay,funds:x.funds,home:x.home,...values},today);
+assert.equal(check().housing,true);assert.equal(check().little,true);assert.equal(check().low,true);
+assert.equal(check({gross:20000}).housing,true);assert.equal(check({gross:20000}).little,false);
+assert.equal(check({gross:20000,home:24000}).housing,false);
+assert.equal(check({gross:14999,funds:10000}).little,true);
+assert.equal(check({gross:15000,funds:10000}).little,false);
+assert.equal(check({gross:0,funds:10001}).little,false);
+for(const v of [undefined,null,-1,NaN]){
+ const q=check({gross:v});assert.equal(q.low,null);assert.equal(q.housing,false);assert.equal(q.little,false);
+ assert.equal(check({funds:v}).little,false);assert.equal(check({home:v}).housing,false);
+}
+for(const [index,dollars] of [2660,3608,4554,5500,6448,7394,8340,9288].entries()){
+ const size=index+1;
+ assert.equal(check({size,gross:dollars*100-1}).low,true);
+ assert.equal(check({size,gross:dollars*100+1}).low,false);
+}
+assert.equal(check({size:0}).little,false);assert.equal(check({size:9}).limit,null);
+assert.equal(check({},'2027-10-01').limit,null);assert.equal(check({},'2026-09-30').little,false);
+for(const kind of ['Rent','Room rent','My rent','RENT OR HOUSING','Mortgage','rent + utilities'])assert.equal(housingKind({kind}),true);
+assert.equal(housingKind({kind:'Car rent'}),false);assert.equal(housingKind({kind:'Room',costType:'housing'}),true);
+assert.equal(suggest({cash:'?'}).funds,null);
+assert.equal(suggest({access:'wait',card:'90'}).funds,null);
+assert.equal(suggest({savingsOn:true,savings:'?'}).funds,null);
+assert.equal(suggest({income:[]}).pay,null);
+assert.equal(suggest({income:[{...m.income[0],date:null,usable:null}]}).pay,null);
+assert.equal(suggest({income:[{...m.income[0],date:25,usable:25}]}).pay,null);
+assert.equal(suggest({income:[{...m.income[0],repeat:'weekly'}]}).pay,30000);
+assert.equal(suggest({extras:[...m.extras,{...m.extras[0],id:'e2',kind:'Electricity',value:'35'}]}).home,43500);
+assert.equal(suggest({extras:[{...m.extras[0],value:''}]}).home,null);
+assert.equal(packed(m),snapshot);
+const lifted=unpacked(snapshot).m;assert.equal(lifted.daily,'?');
+lifted.helpLog={sent:true,proof:true,due:'2026-12-29',next:'Ask about proof'};
+const back=unpacked(packed(lifted)).m;
+assert.ok(logLines(back).includes('Ask about proof'));assert.equal(forecast(back).total,4000);
+assert.throws(()=>unpacked(packed({...m,helpLog:{appointment:'invalid'}})));
+recordPayment(lifted,{index:0,slot:0,amount:10000,pocket:'cash',added:true});
+assert.equal(helpEstimates(lifted,day).pay,null);assert.equal(helpEstimates(lifted,day).funds,14000);
+assert.equal(Object.keys(applications).length,58);assert.equal(Object.keys(countyWays).length,55);
+assert.equal(countyWays.Lassen,undefined);assert.ok(countyWays['San Mateo'].channels.proofReturn);
+console.log('Assistance limits, housing, uncertain amounts, dates, county records, partial plans and saved follow-up passed.');

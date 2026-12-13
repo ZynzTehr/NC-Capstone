@@ -1,0 +1,211 @@
+'use strict';
+// Screening is a separate, user-confirmed comparison. Never add a possible benefit to cash.
+const aidSources={
+ apply:'https://benefitscal.com/',
+ limits:'https://cdss.ca.gov/portals/9/calfreshoutreach/220000_English_Income_Inserts_FFY2027.pdf',
+ rules:'https://www.cdss.ca.gov/cdssweb/entres/forms/English/SAWS2_PLUS.pdf#page=1',
+ rights:'https://www.cdss.ca.gov/inforesources/calfresh/rights-and-responsibilities',
+ proof:'https://www.cdss.ca.gov/cdssweb/entres/forms/English/SAWS_1.pdf#page=2',
+ offices:'https://www.cdss.ca.gov/county-offices',
+ cash:'https://www.cdss.ca.gov/general-assistance',
+ us:'https://www.usa.gov/benefit-finder'
+};
+// CDSS FFY 2027 gross monthly limits. Do not extrapolate uncovered sizes or dates.
+const caPeriod={start:'2026-10-01',end:'2027-09-30',gross:[2660,3608,4554,5500,6448,7394,8340,9288]};
+function compareHelp({size,gross,funds,home},today){
+ const valid=n=>Number.isSafeInteger(n)&&n>=0;
+ const current=today>=caPeriod.start&&today<=caPeriod.end;
+ const limit=current&&Number.isInteger(size)&&size>=1&&size<=caPeriod.gross.length?caPeriod.gross[size-1]*100:null;
+ const low=valid(gross)&&limit!==null?gross<limit:null;
+ const ready=current&&Number.isInteger(size)&&size>0&&valid(gross)&&valid(funds);
+ const little=ready&&gross<15000&&funds<=10000;
+ const housing=ready&&valid(home)&&home>gross+funds;
+ return {limit,low,little,housing,current};
+}
+// Names suggest amounts for review only. A person can always specify housing explicitly.
+function housingKind(e){
+ if(e.cardFee)return false;
+ if(e.costType==='housing'||e.costType==='utility')return true;
+ if(e.costType&&!['everyday','otherBill'].includes(e.costType))return false;
+ return /\b(rent|housing|mortgage|utilities|utility|electricity|electric|water bill|heating|gas bill|power bill)\b/i.test(e.kind)
+  && !/\b(car|auto|equipment|storage|truck|bike|rental car|deposit|insurance)\b/i.test(e.kind);
+}
+function helpEstimates(m,today){
+ const month=today.slice(0,7),inMonth=d=>validDay(d)&&atDay(m,d).startsWith(month);
+ const counted=m.ready&&atDay(m,m.asOf)===today&&!needsBalance(m)&&['none','yes'].includes(m.access)&&inHand(m).every(k=>cents(m[k])!==null);
+ const funds=counted?totalNow(m):null;
+ const batches=m.ready?m.income.flatMap((i,index)=>paySchedule(m,i,index).map(p=>({...p,amount:cents(i.value)}))):[];
+ const due=batches.filter(p=>inMonth(p.expected));
+ const pay=due.length&&!batches.some(p=>!p.expected)&&!due.some(p=>p.amount===null||p.received)?due.reduce((n,p)=>n+p.amount,0):null;
+ const housing=m.ready?m.extras.filter(housingKind):[];
+ const bills=occurrences({...m,span:LIMIT}).filter(o=>o.index>=0&&housing.includes(m.extras[o.index])&&inMonth(o.d)&&o.mark!=='drop');
+ const home=bills.length&&!housing.some(e=>!e.date||e.repeat==='daily')&&bills.every(o=>cents(o.value)!==null)?bills.reduce((n,o)=>n+cents(o.value),0):null;
+ const usable=n=>n!==null&&n<=99999999?n:null;
+ return {funds:usable(funds),pay:usable(pay),home:usable(home)};
+}
+const assistMonth=()=>new Date(todayString()+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+function assistanceForm(previous){
+ const m=s.m,est=helpEstimates(m,todayString()),initial=previous||{};
+ const hint=(id,value,label)=>value===null?'':b('useFigure:'+id+':'+value,label+' '+dollars(value),'useFigure link');
+ const field=(id,label,how,proposal,prompt)=>`<div class="aidField">${moneyField(id,label,initial[id]??'','Not sure')}
+ <p class="small">${how}</p>${hint(id,proposal,prompt)}</div>`;
+ modal('Check food help',`<div class="microTitle">California · CalFresh ${m.fictional?'· Example':''}</div>
+ <p>This check won’t send an application. Use your numbers for ${assistMonth()}. Leave unknown amounts blank. Enter 0 for none.</p>
+ ${ext('Outside California? Find my state’s program',source.snap,'link aidOther')}
+ <form id="aidCheck" autocomplete="off" novalidate>
+ ${pick('people','How many people are in your household?',{'':'I’m not sure',...Object.fromEntries(Array.from({length:8},(_,i)=>['n'+(i+1),i===0?'1 · Just me':String(i+1)])),many:'9 or more'},initial.people||'')}
+ ${fold('Who should I count?','<p>Start with yourself and the people you usually buy and prepare food with. Include a spouse you live with. If you’re under 22 and live with a parent, include them. Ask the county if you’re unsure who counts.</p>')}
+ ${field('gross','Income this month before taxes','Include money received and still expected for everyone.'+(est.pay!==null?' Use your plan amount only if it’s also the total before taxes.':''),est.pay,'Use plan amount ·')}
+ ${field('funds','Money you have now','Include everyone’s cash and bank balances. Ask how to count a release card.',est.funds,'Use my balance of')}
+ ${field('homeCost','Rent or mortgage plus utilities this month','Include bills you already paid.',est.home,'Use listed bills ·')}
+ <p class="small">Your answers stay in this browser. Nothing is sent or added to your balance.</p>
+ <div class="actions"><button class="primary">See what to ask ${icon()}</button>${b('helpDocs','What might I need?')}</div></form>`);
+}
+const currentAnswers=()=>Object.fromEntries(['people','gross','funds','homeCost'].map(k=>[k,userValue(k)]));
+function seeHelp(){
+ for(const id of ['gross','funds','homeCost'])if(!readNumber(id,true))return;
+ const form=currentAnswers();
+ const data={size:form.people==='many'?9:Number(form.people.slice(1)),gross:cents(form.gross),funds:cents(form.funds),home:cents(form.homeCost)};
+ const r=compareHelp(data,todayString());
+ const fast=r.little||r.housing;
+ const why=r.housing?'You have '+dollars(data.gross+data.funds)+' in income and money on hand. Your housing costs are higher at '+dollars(data.home)+'.':r.little?'You entered '+dollars(data.gross)+' in income this month and '+dollars(data.funds)+' on hand. Ask the county for a faster review.':'';
+ const explain=!r.current?'The saved limits are out of date. Ask the county for current rules.':
+   !r.limit?'Ask the county which household size and limits apply to you.':
+   data.gross===null?'You can still ask for help without a full income estimate.':
+   r.low?'Your income of '+dollars(data.gross)+' is below the monthly limit of '+dollars(r.limit)+' for '+(data.size===1?'one person':data.size+' people')+'.':
+   'Your income is at or above the '+dollars(r.limit)+' amount we checked. Other rules may apply. Ask the county to review your situation.';
+ s.aidDraft=form;
+ modal(fast?'Ask about faster food help':r.low?'CalFresh may help with groceries':'You can still ask for help',`<div class="microTitle">California · ${assistMonth()}${s.m.fictional?' · Example':''}</div>
+ ${fast?`<p>${why}</p><p>If you qualify, the county may provide food benefits within three days of applying.</p>`:''}
+ <p>${explain} Only the county decides who qualifies.</p>
+ <div class="applyStep"><strong>You haven’t applied through this guide.</strong>
+ <p>To apply in California, start on BenefitsCal or contact your county. Enter your answers there.</p>
+ ${ext('Start my application',aidSources.apply,'primary')}
+ <p class="small">Opens BenefitsCal in a new page. Your answers stay here.</p>
+ ${b('countyHelp','Find a county office '+icon('go',16))}</div>
+ <div class="askline">What to say</div>${quote(fast?'I need food soon. Can you check if I can get CalFresh within three days? What can I use as proof?':'Can you help me apply for CalFresh and check if I can get food sooner? What proof can I use?','helpQuote')}
+ <div class="actions">${b('todayFood','I need food today')}</div>
+ <div class="actions">${b('helpDocs','What might I need?')+b('editCheck','Change my answers')}</div>
+ ${r.current?fold('How this check works',`<p>We compare household income before taxes with a monthly amount. For faster help we check income under $150 with $100 or less on hand, or housing costs above income plus money on hand. Missing figures stay unknown. County rules about income, resources and utility allowances can change the result.</p>
+ <p>These figures are estimates. They don’t add money to your plan or send an application.</p>
+ ${ext('California limits · Oct 2026 to Sep 2027',aidSources.limits)}<br>${ext('Faster review rules',aidSources.rules)}<br>${ext('Your CalFresh rights',aidSources.rights)}`):ext('Ask about current limits',aidSources.offices)}
+ `);
+}
+
+
+function countyOptions(name){
+ const info=countyWays[name],age=info?(Date.parse(todayString())-Date.parse(info.checked))/86400000:Infinity;
+ const location=ext('Find a county office or phone number',aidSources.offices);
+ if(!info||age>30||age<0)return `<p>Check with the county for current ways to apply and send proof.</p>${location}`;
+ const c=info.channels;
+ const display=(item,title)=>{
+  if(!item)return '';
+  const links=item.links.map(([label,url])=>ext(escapeText(label),escapeText(url))).join('<br>');
+  return `<div class="way"><strong>${title}</strong>${item.lines.map(t=>'<p>'+escapeText(t)+'</p>').join('')}${item.caution?'<p class="small">'+escapeText(item.caution)+'</p>':''}${links?'<div class="wayLinks">'+links+'</div>':''}</div>`;
+ };
+ const offline=display(c.phone,'By phone')+display(c.inPerson,'In person')+display(c.mail,'By mail')+display(c.fax,'By fax');
+ return `${fold('Apply by phone or on paper',offline+location)}
+ ${fold('How to send proof',`<p>Follow the instructions and deadline on your notice. Keep a copy or receipt.</p>${display(c.proofReturn,'Ways to send documents')||'<p>Ask the county which ways it accepts proof.</p>'}${location}`)}
+ <p class="small">County details checked ${dateWord(info.checked)}. Confirm before you travel or send paperwork.</p>`;
+}
+const proofList=[
+ ['Who you are','An ID card, driver’s license or other proof of identity.'],
+ ['Income, if any','Recent pay stubs, a statement from your employer or a benefits letter.'],
+ ['Where you live','A lease or a recent bill showing your address, if you have one.'],
+ ['Housing and utilities','Rent receipts, a mortgage statement or utility bills.']
+];
+const gatheredProof=m=>['Proof of identity','Proof of income','Proof of address','Housing or utility bills'].filter((item,i)=>m.proofList?.[i]).map(v=>'Gathered · '+v);
+function proofGuide(){
+ return `<p>For CalFresh, gather what you have. These are examples. Your county will tell you what it needs.</p>
+ <p class="small">Check what you have. Nothing is submitted.</p>${checks(proofList,'proof')}
+ ${b('keepNotes','Copy or print what I have','link proofCopy')}
+ <h3>Missing something?</h3>
+ <p>You can start an application and keep your interview even if you’re missing proof. Ask the county for help getting it.</p>
+ ${fold('No pay stub, phone or permanent address?',`<ul class="questions"><li>I don’t have a pay stub. What other proof can I give you?</li><li>I have no wages right now. How do I show that?</li><li>I don’t have my own phone. How can I do the interview?</li><li>I don’t have a fixed address. Where can I receive notices?</li></ul>`)}
+ ${ext('California’s examples of proof',aidSources.proof)}`;
+}
+function moreHelp(){
+ return `<p>Need help with rent or other essentials? Ask about cash assistance. The rules depend on where you live.</p>
+ ${ext('Find government benefits in the U.S.',aidSources.us)}
+ <p>In California, ask your county about General Assistance or General Relief. Each county sets its own rules.</p>
+ ${ext('California cash assistance',aidSources.cash)}<br>${ext('Find a county office',aidSources.offices)}`
+}
+const actionFields={begun:'I started an application',sent:'I submitted it',receipt:'I kept a receipt or confirmation',proof:'They asked for proof',returned:'I sent proof',accepted:'They accepted my proof',interview:'I have an interview date',reply:'I received a decision',issued:'Benefits were issued',usable:'I can use them now'};
+const followDates={filed:'Date submitted',due:'Proof due by',appointment:'Interview date',follow:'When to check back'};
+function statusLine(m){
+ const l=m.helpLog;
+ if(!l)return '';
+ if(l.usable)return 'Benefits available';
+ if(l.issued)return 'Benefits issued';
+ if(l.reply)return 'Decision received';
+ if(l.proof&&!l.returned&&!l.accepted)return 'Proof requested';
+ if(l.returned&&!l.accepted)return 'Proof sent';
+ if(l.interview)return 'Interview scheduled';
+ if(l.sent)return 'Application sent';
+ if(l.begun)return 'Application started';
+ return 'My application notes';
+}
+const dateWord=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+function logLines(m){
+ const l=m.helpLog;
+ if(!l)return [];
+ const lines=Object.entries(actionFields).filter(([k])=>l[k]).map(([,v])=>v);
+ for(const [k,v] of Object.entries(followDates))if(l[k])lines.push(v+' · '+dateWord(l[k]));
+ if(l.next)lines.push(l.next);
+ return lines;
+}
+function trackHelp(){
+ const x=s.m.helpLog||{};
+ const item=k=>`<label class="tick"><input type="checkbox" id="${k}" ${x[k]?'checked':''}>${actionFields[k]}</label>`;
+ const when=k=>`<div class="dateField"><label for="${k}">${followDates[k]}</label><input type="date" min="1900-01-01" max="9899-12-31" id="${k}" value="${x[k]||''}"></div>`;
+ modal('My food application',`<p>Mark only what happened. Leave unknown dates blank. This won’t send a form or change your balance.</p>
+ <form id="helpLog" autocomplete="off">
+ ${item('begun')+item('sent')}
+ ${fold('Proof and receipts',item('receipt')+item('proof')+item('returned')+item('accepted'),x.receipt||x.proof||x.returned||x.accepted)}
+ ${fold('Interview and decision',item('interview')+item('reply')+item('issued')+item('usable'),x.interview||x.reply||x.issued||x.usable)}
+ ${fold('Add a date or deadline',`<div class="group2">${Object.keys(followDates).map(when).join('')}</div>`,Object.keys(followDates).some(k=>x[k]))}
+ <label for="logNext">What do I need to do next?</label><textarea id="logNext" rows="2" maxlength="200">${escapeText(x.next||'')}</textarea>
+ <p class="small">Skip names, ID numbers and passwords. Keep a copy before closing this tab.</p>
+ <button class="primary">Save application notes ${icon()}</button></form>`)
+}
+function recordHelp(){
+ const log={};
+ for(const k in actionFields)if($('#'+k).checked)log[k]=true;
+ for(const k in followDates)if(userValue(k))log[k]=userValue(k);
+ if(userValue('logNext'))log.next=userValue('logNext');
+ if(Object.keys(log).length)s.m.helpLog=log;else delete s.m.helpLog;
+ $('#modal').close();paint(false);
+ const target=$('#followUp');if(target){target.focus();target.scrollIntoView({block:'nearest'})}
+ $('#live').textContent='Application notes updated. Save a copy before you leave.';
+}
+function followUp(){
+ const l=s.m.helpLog;
+ return `<div id="followUp" tabindex="-1">${l?`<h3>${statusLine(s.m)}</h3>${l.next?'<p>'+escapeText(l.next)+'</p>':''}${Object.entries(followDates).map(([k,v])=>l[k]?row(v,dateWord(l[k])):'').join('')}
+ ${fold('What I recorded',logLines(s.m).map(v=>'<p>'+escapeText(v)+'</p>').join(''))}`:''}
+ <div class="actions">${b('trackHelp',icon('edit',17)+(l?'Update application notes':'Track my application'),'minor')+ (l?b('keepNotes','Keep a copy'):'')}</div></div>`;
+}
+function buyingFood(){
+ return `<h2>Help buying groceries</h2>
+ <p>SNAP helps pay for groceries. In California it’s called CalFresh.</p>
+ ${ext('Find my state’s application',source.snap,'primary')}
+ <div class="aidInsert"><span class="microTitle">In California?</span>
+ ${b('checkHelp','Check for CalFresh help '+icon(),'link mainAid')}
+ <p class="small">Check your income and see if faster help may be available.</p>
+ ${fold('What documents might I need?',proofGuide(),s.openFood==='proof')}
+ ${fold('County offices & ways to send proof',localPanel(),s.openFood==='county'||Boolean(s.zip||s.county))}</div>
+ ${fold('What happens after I apply?',`<p>Keep a receipt. Watch for an interview or a request for proof. Write down any deadline. Ask how you’ll receive a decision and when you can use any benefits.</p>`)}
+ ${followUp()}
+ `;
+}
+function showFood(which,part){
+ s.food=which;s.openFood=part||'';
+ if(page==='plan'||page==='call')s.moneyOrigin=s.m.ready;
+ if($('#modal').open&&$('#aidCheck'))s.aidDraft=currentAnswers();
+ if($('#modal').open)$('#modal').close();
+ if(page==='food')paint();else go('food');
+ if(part){
+  const dest=part==='county'?'#zip':'.aidInsert details[open] summary';
+  const focus=()=>{const input=$(dest);if(page==='food'&&input){input.focus({preventScroll:true});input.scrollIntoView({block:'center'})}};
+  requestAnimationFrame(()=>requestAnimationFrame(focus));
+ }
+}

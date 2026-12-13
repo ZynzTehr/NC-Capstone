@@ -1,0 +1,53 @@
+'use strict';
+// Render the real forms without booting the browser or writing any personal data.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const code=['engine','ledger','money','balance','return','payday','sheets','assistance','guide-tools','card-fees','book']
+ .map(f=>fs.readFileSync(__dirname+'/'+f+'.js','utf8')).join('\n').split("document.addEventListener('submit'")[0];
+const api=vm.runInNewContext(code+`
+ ;({fresh,initialChecks,compareForecasts,recordPayment,packed,unpacked,
+  render(model,choices){
+   s=blank();s.m=model;s.picks=choices;startDate=model.start;
+   return money();
+  },
+  switcherFor(model){
+   s=blank();s.m=model;startDate=model.start;
+   return switcher(compareForecasts(model));
+  }
+ })`,{TextDecoder,TextEncoder,document:{addEventListener(){}}});
+const fields={cash:'cash',card:'access',bank:'bank',savings:'savings',daily:'daily',income:'payList',bill:'bill',extras:'costList'};
+const sample=()=>({...api.fresh(),cash:'40',daily:'?',span:12,ready:true});
+for(let bits=0;bits<256;bits++){
+ const choices=Object.fromEntries(Object.keys(fields).map((k,i)=>[k,!!(bits&(1<<i))]));
+ const m=api.fresh(),html=api.render(m,choices);
+ for(const [key,id] of Object.entries(fields)){
+  assert.equal(html.includes('id="'+id+'"'),choices[key],bits+' '+key);
+ }
+ assert.equal(html.match(/data-pick=/g).length,8);
+ assert.ok(!html.includes('undefined'));
+}
+const cash=sample();
+assert.match(api.switcherFor(cash),/Without pay/);
+assert.match(api.switcherFor(cash),/With pay/);
+assert.match(api.switcherFor(cash),/data-do="previewPay"/);
+const m=sample(),i={date:4,usable:null,timing:'unknown',source:'job',method:'cash',repeat:'once',value:'100',confirmed:'unknown'};
+m.income.push(i);
+assert.match(api.switcherFor(m),/data-do="checkPay"/);
+assert.equal(api.compareForecasts(m)[1].income,0);
+i.timing='later';i.usable=6;
+for(const include of [false,true]){
+ m.withPay=include;
+ const html=api.switcherFor(m);
+ assert.match(html,/Up to \$40/);assert.match(html,/Up to \$140/);
+ const known=api.switcherFor({...m,daily:'0'});
+ assert.match(known,/\$40 left/);assert.match(known,/\$140 left/);
+ assert.ok(html.includes('data-do="project:'+Number(include)+'" class="projection" aria-pressed="true"'));
+}
+api.recordPayment(m,{index:0,slot:0,pocket:'cash',amount:10000,added:true});
+assert.match(api.switcherFor(m),/data-do="checkPay"/);
+for(const view of api.compareForecasts(m))assert.equal(view.end,14000);
+const card={...sample(),cash:'0',access:'yes',card:'95',extras:[{id:'e1',kind:'Phone',repeat:'once',date:4,value:'35',pocket:'either'}]};
+const restored=api.unpacked(api.packed(card)).m,checks=api.initialChecks(restored);
+assert.equal(checks.cash,false);assert.equal(checks.card,true);assert.equal(checks.daily,false);assert.equal(checks.extras,true);
+assert.equal(api.compareForecasts(restored)[0].end,6000);
+assert.equal(api.initialChecks(api.unpacked(api.packed({...card,cashListed:true})).m).cash,true);
+console.log('256 checklist combinations, calendar comparison, unknown dates, received pay and saved choices passed.');

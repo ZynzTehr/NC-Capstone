@@ -1,0 +1,70 @@
+'use strict';
+// Exercise Wren against the same currency and calendar code as the guide.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const script=['engine','ledger','money','return','payday','sheets','county-ways','assistance','guide-tools','card-fees','guide-help','keep','balance','focus','wren','book']
+ .map(n=>fs.readFileSync(__dirname+'/'+n+'.js','utf8')).join('\n').split("document.addEventListener('submit'")[0]
+ .replace('interpret,entries,onPage};','interpret,entries,onPage,dailyAnswer};');
+const {ask,daily,fresh}=vm.runInNewContext(script+`
+;({fresh,ask:wren.interpret,daily(m,mode){s=blank();s.m=m;startDate=m.start;return wren.dailyAnswer(m,'10',mode,m.start)}})
+`,{TextEncoder,TextDecoder,document:{addEventListener(){}},structuredClone});
+const plan={page:'plan',ready:true,gap:{need:1100,amounts:[900,2000]},bills:[14,21].map(n=>({name:'bus pass',title:'Bus pass',when:'Dec '+n,key:'bus'+n,amount:1200}))};
+const price={...plan,previous:'purchase',price:'10'};
+function question(q,ctx=plan){
+ const pending=ask(q,ctx).clarification;
+ assert.ok(pending?.options?.length>=2,'Expected Wren to clarify '+q);
+ return text=>ask(text,{...ctx,pending});
+}
+const mixed=question('I got twenty bucks in my pocket and thats it till Friday. can i get groceries and a bus pass?',{...plan,fictional:true});
+assert.equal(mixed('my own money').ids[0],'ownPlan');
+assert.equal(mixed('this example').ids[0],'totalPrice');
+assert.equal(mixed('food').ids[0],'food');
+assert.equal(ask('can i safely spend the whole 66?',plan).price,'66');
+const fee=question('What about the $2 fee?',price);
+assert.equal(+fee('yes add it').price,12);
+assert.equal(+fee('already included').price,10);
+assert.equal(+fee('just try the fee').price,2);
+assert.equal(+ask('Can I spend $15 including the $2 fee?',price).price,15);
+assert.equal(+fee('dont add it').price,10);
+assert.equal(ask('Can I spend $10 plus a 5% fee?',plan).ids[0],'totalPrice');
+assert.equal(ask('Can I spend $10 plus a 50 cent fee?',plan).ids[0],'totalPrice');
+assert.equal(+ask('$10.50',{...plan,previous:'totalPrice'}).price,10.5);
+const repeated=question('Can I spend $10 every day?');
+assert.equal(repeated('my total').dailyMode,'total');
+assert.equal(repeated('it is extra').dailyMode,'extra');
+assert.equal(repeated('just once').ids[0],'purchase');
+assert.ok(repeated('no').clarification);
+const bill=question('I already paid for that bus pass');
+assert.equal(bill('the 21st').billKey,'bus21');
+assert.equal(bill('first one').billKey,'bus14');
+assert.equal(ask('I paid for the bus pass on Dec 21',plan).billKey,'bus21');
+for(const [q,ctx,id] of [
+ ['the bank turned me down. where can i go now?',{page:'bank'},'turnedDown'],
+ ['he told me yes but i dont know when it starts',{page:'call',form:'responseForm'},'terms'],
+ ['Can i spend it now?',{page:'release',lesson:2},'cashout'],
+ ['did you send it in for me?',{page:'food',form:'helpLog'},'track'],
+ ['I just came home this morning and dont know what to do',{page:'home'},'start'],
+ ['I have no money and nothing to eat tonight',{page:'home'},'food'],
+ ['I have a card but dont know if it works',{page:'money'},'access'],
+ ['how do i get it all out for free',{page:'release',lesson:1},'avoid'],
+ ['What if im staying with my cousin?',{page:'bank',previous:'bankAddress'},'bankAddress'],
+ ['Im staying with my cousin, does he count?',{page:'food',house:true},'house'],
+ ['What papers should I bring?',{page:'food',house:true},'proof'],
+ ['Does that mean I dont owe them now?',{page:'call'},'stillDue'],
+ ['They keep calling about a bill that isn’t mine',{page:'credit',credit:1},'debt'],
+ ['Will that freeze the money in my bank?',{page:'credit',credit:3},'freeze'],
+ ['Is that 3 days after the 16th or the 18th?',{...plan,delay:true},'late'],
+ ['Do I owe $11 or $20?',plan,'gap'],['What does this mean?',{...plan,selectedDay:true},'chosenDay'],
+ ['What does this mean?',{...plan,gapOpen:true},'gap'],
+ ['I have nowhere to live, do I need an address?',{page:'food',house:true},'foodAddress'],
+ ['I have nowhere to live, do I need an address?',{page:'bank'},'bankAddress'],
+ ['I don’t have a PIN and I can’t call',{page:'card'},'pinOffline'],
+ ['I was locked up. Do I still owe this?',{page:'credit',credit:4},'supportRecord'],
+ ['I want to use my own numbers',{...plan,fictional:true},'ownPlan']
+])assert.equal(ask(q,ctx).ids[0],id,q);
+assert.equal(question('my card')('not sure').ids[0],'cardTypes');
+const m={...fresh(),start:'2026-12-13',ready:true,cash:'45',daily:'5',span:4};
+const before=JSON.stringify(m);
+assert.match(daily(m,'total'),/\$5 left on Dec 16/);
+assert.match(daily(m,'extra'),/\$15 short on Dec 16/);
+assert.equal(JSON.stringify(m),before);
+console.log('Context, dates, follow-ups, fee arithmetic and both daily previews passed without changing the plan.');

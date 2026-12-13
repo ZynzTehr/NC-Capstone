@@ -1,0 +1,113 @@
+'use strict';
+// Compose the same pages for the print menu and the browser's Print command.
+// Measure at paper width before pagination. Nothing from the editor is printed.
+function printBudget(withCode){
+ let code='';
+ if(withCode){
+  try{code=qrPicture(planText())}
+  catch{return modal('This plan won’t fit in one QR code','<p>Choose “Download my plan” to keep everything, including your notes.</p>'+b('savePlan','Back'))}
+ }
+ if($('#modal').open)$('#modal').close();
+ buildPrintSheets(code);
+ window.print();
+}
+function budgetLines(m,p,pair){
+ const lines=[];
+ const line=(name,detail,amount='')=>lines.push(`<div class="printEntry"><strong>${name}</strong><span>${detail}</span><b>${amount}</b></div>`);
+ const heading=t=>lines.push(`<div class="printHeading">${t}</div>`);
+ const known=p.unavailable?'Unknown':dollars(p.total);
+ const count=inHand(m).map(k=>namedPockets[k]+' '+dollars(cents(m[k]))).join(' · ');
+ line('Balances on '+date(m.asOf)+(m.time?' '+escapeText(m.time):''),count,known);
+ const payMethod=k=>!k||k==='either'?'':' · '+pockets[k];
+ heading('Costs');
+ if(p.daily===null)line('Daily costs','Not included. Add these when you know them.','Unknown');
+ else line('Daily costs',(firstDaily(m)!==p.daily?date(m.asOf)+' '+dollars(firstDaily(m))+' · then '+dollars(p.daily)+' a day':dollars(p.daily)+' × '+numDays(p.days.length))+payMethod(m.dailyPocket)+(p.dayUnsure?' · Check today’s amount':''),dollars(dailySum(m,p.days.length)));
+ if(cents(m.bill)>0)line('Minimum card payment','Due '+subdate(m.due)+payMethod(m.billPocket),dollars(cents(m.bill)));
+ for(const e of m.extras)line(escapeText(e.kind),freqText(e.repeat)+(e.date?' · '+subdate(e.date):'')+(e.until?' – '+date(e.until):'')+payMethod(e.pocket)+(m.span&&e.date>m.span?' · After plan ends':''),dollars(cents(e.value)));
+ for(const o of occurrences(m).filter(o=>o.mark))line(escapeText(o.kind),subdate(o.d)+' · '+(o.mark==='paid'?'Paid':o.mark==='drop'?'Left out of plan':'Planned for '+subdate(o.on)));
+ for(const w of m.withdrawals)line('Withdrawal',subdate(w.date)+' · Fee '+chargeNote(w)+(w.reflected||w.date<m.asOf?' · Already in balances':''),dollars(cents(w.value)));
+ if(hasCardCosts(m))line('Card fees',p.cardFees.blocked?'Left out until you can use the card':'Already included in costs',p.cardFees.blocked?'':feeTotalText(p.cardFees));
+ if(m.atmRates)line('Saved ATM fees','Card company + owner · Not deducted',rateParts(m.atmRates));
+ if(s.asked&&m.response?.linked)line('Card request',requestNote());
+ if(m.income.length)heading('Income');
+ for(const i of m.income){
+  line(sources[i.source],freqText(i.repeat)+' · '+methods[i.method]+' · '+(i.confirmed==='yes'?'Marked as confirmed':'Pay not confirmed'),dollars(cents(i.value)));
+  line('',describePay(m,i));
+  for(const r of i.received||[])line('Received '+subdate(r.asOf),namedPockets[r.pocket]+(r.added?' · Added to balance':' · Already in balance'),dollars(r.amount));
+ }
+ const flags=document.createElement('div');flags.innerHTML=cautions(p);
+ flags.querySelectorAll('button').forEach(n=>n.remove());
+ for(const paragraph of flags.querySelectorAll('p')){
+  const text=paragraph.textContent.trim();
+  if(text.length<210)line('Check',escapeText(text));
+  else for(let i=0;i<text.length;i+=200)line(i?'':'Check',escapeText(text.slice(i,i+200)));
+ }
+ if(m.helpLog||m.proofList){heading('Food application · Your notes');for(const item of [...logLines(m),...gatheredProof(m)])line('',escapeText(item))}
+ if(p.unavailable){line('Balance unknown','Fill in the missing balances before using this forecast.');return lines}
+ const compare=pair[1].income>0;
+ heading('Forecast through '+fullDate(p.length)+' · Costs '+dollars(p.cost));
+ const view=t=>t.firstProblem?'Short on '+date(t.firstProblem)+' · '+(methodGap(t.at(t.firstProblem))||left(t.at(t.firstProblem).end)):t.daily===null?'Daily costs left out':'Listed costs covered';
+ if(!compare)line('Starting balances only',view(p),left(p.end));
+ else for(const t of pair)line(t.include?'With '+dollars(t.income)+' expected':'Without expected pay',view(t),left(t.end));
+ const weekly=p.days.length>21;
+ heading((weekly?'Weekly balances and last day':'End of each day')+(compare?' · '+scenarioLabel(m):''));
+ const days=p.days.filter((a,i)=>!weekly||!((i+1)%7)||a.d===p.length);
+ for(let j=0;j<days.length;j+=3)lines.push(`<div class="printDays">${days.slice(j,j+3).map(t=>`<div><span>${date(t.d)}</span><strong>${dollars(t.end)}</strong></div>`).join('')}</div>`);
+ return lines;
+}
+function buildPrintSheets(code=''){
+ $('#planPrint')?.remove();
+ const m=s.m,pair=compareForecasts(m),p=pair[m.withPay&&m.income.length?1:0];
+ const root=document.createElement('div');
+ root.id='planPrint';root.setAttribute('aria-hidden','true');
+ document.body.append(root);
+ let sheet,number=0;
+ const newPage=()=>{
+  sheet=document.createElement('section');sheet.className='planSheet';
+  sheet.innerHTML=`<div class="printMast"><img src="pocketstead.svg" width="31" height="30" alt=""><b>Pocketstead</b><span>${m.fictional?'Example · ':''}My plan · ${fullDate(p.first)} – ${fullDate(p.length)}</span><strong>${++number}</strong></div>`;
+  root.append(sheet);
+ };
+ const remaining=()=>sheet.getBoundingClientRect().bottom-sheet.lastElementChild.getBoundingClientRect().bottom;
+ // Notes only use space available on an existing page. End each rule before the QR quiet zone.
+ const notes=(qr='')=>{
+  const space=remaining();
+  if(space<60&&!qr)return;
+  const block=document.createElement('div');block.className='writingSpace';
+  block.innerHTML=`<div class="printHeading">Notes</div>${qr?`<div class="codeColumn">${qr}<div>Keep private. In “Open a saved plan,” choose a photo of this QR code.</div></div>`:''}`;
+  sheet.append(block);
+  const column=block.querySelector('.codeColumn');
+  // A code and its caption always stay together. Reflow onto a new sheet if necessary.
+  if(column&&column.getBoundingClientRect().bottom>sheet.getBoundingClientRect().bottom-2){
+   block.remove();
+   // Use closer row spacing when it will save a page, preserving the type and QR sizes.
+   if(!sheet.classList.contains('compact')){
+    sheet.classList.add('compact');
+    notes(qr);return;
+   }
+   notes();newPage();notes(qr);return;
+  }
+  const boundary=column?.getBoundingClientRect().bottom??0;
+  const count=Math.floor((remaining()-2)/29);
+  for(let n=0;n<count;n++){
+   const rule=document.createElement('i');
+   if(block.getBoundingClientRect().bottom<boundary)rule.className='shortRule';
+   block.append(rule);
+  }
+ };
+ newPage();
+ const lines=budgetLines(m,p,pair);
+ for(let j=0;j<lines.length;j++){
+  let html=lines[j];
+  if(html.includes('class="printHeading"')&&j+1<lines.length)html+=lines[++j];
+  const part=document.createElement('div');part.className='printPart';part.innerHTML=html;
+  sheet.append(part);
+  if(remaining()<2&&sheet.children.length>2){
+   part.remove();notes();newPage();sheet.append(part);
+  }
+ }
+ // Reclaim space for handwriting when the last few rows would crowd it out.
+ if(remaining()<150)sheet.classList.add('compact');
+ notes(code);
+ for(const el of root.querySelectorAll('.printMast strong'))el.textContent+=' / '+number;
+ return root;
+}

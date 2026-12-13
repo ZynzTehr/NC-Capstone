@@ -1,0 +1,22 @@
+'use strict';
+process.chdir(__dirname);
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const read=x=>fs.readFileSync(x,'utf8');
+const assets={};
+const data=x=>{
+ const mime={ttf:'font/ttf',woff2:'font/woff2',webp:'image/webp',svg:'image/svg+xml'}[x.split('.').pop()];
+ assert.ok(mime);if(!assets[x])assets[x]='data:'+mime+';base64,'+fs.readFileSync(x).toString('base64');return assets[x]
+};
+const rules=(read('media/fonts.css').split('\n').filter(x=>!x.includes('family:Hand')).join('\n')+'\n'+read('book.css')).replace(/url\(['"]?(?:\.\/|media\/)([\w.-]+)['"]?\)/g,(_,file)=>{ const uri=data('media/'+file); if(uri.startsWith('data:font'))return 'url("'+uri+'")'; return 'var(--asset-'+file.replaceAll('.','-')+')' });
+const css=':root{'+Object.entries(assets).filter(([,uri])=>!uri.startsWith("data:font")).map(([file,uri])=>'--asset-'+file.slice(6).replaceAll('.','-')+':url("'+uri+'")').join(';')+'}\n'+rules;
+const pics=Object.fromEntries(['food','phone','chip','patch','clip','coin','key','pencil','sprout'].map(x=>[x,data('media/'+x+'.webp')]));
+const js="'use strict';\nconst pictures="+JSON.stringify(pics)+';\n'+['engine','ledger','local','money','return','payday','sheets','county-ways','assistance','guide-tools','card-fees','guide-help','keep','balance','focus','wren','book'].map(x=>read(x+'.js')).join('\n').replace('src="media/$'+'{name}.webp"',()=> 'src="$'+'{pictures[name]}"').replaceAll('src="pocketstead.svg"',()=> 'src="'+data('pocketstead.svg')+'"');
+new (require('node:vm').Script)(js);
+assert.doesNotMatch(js,/<\/script>|src="media\//);
+const doc=read('index.html').replace('href="pocketstead.svg"',()=> 'href="'+data('pocketstead.svg')+'"').replace(/<link rel="stylesheet"[^>]+>\n/g,'').replace(/<script defer src="[^"]+"><\/script>/g,'').replace('</head>',()=>'<style>\n'+css+'</style>\n</head>').replace('</body>',()=>'<script>\n'+js+'\n</script>\n</body>');
+const licenses=['DM-Sans-OFL.txt','Newsreader-OFL.txt','Anton-OFL.txt'].map(x=>read('media/'+x)).join('\n\n');
+assert.doesNotMatch(doc,/@font-face\s*\{[^}]*src:var\(/);
+for(const [,key] of doc.matchAll(/var\((--asset-[\w-]+)\)/g))assert.ok(doc.includes(key+':url("data:'));
+assert.doesNotMatch(doc,/src="media\/|href="book\.css|<script defer/);
+fs.writeFileSync('../Pocketstead-First-Week.html',doc+'\n<!--\n'+licenses.replace(/-->/g,'–>')+'\n-->\n');
+console.log('offline build',doc.length,'bytes',Object.keys(assets).length,'embedded assets')

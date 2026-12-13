@@ -1,0 +1,96 @@
+'use strict';
+// Keep resources independent of the plan and any partially completed form.
+const peopleLinks={
+ local:'https://211.org/',
+ pantry:'https://www.feedingamerica.org/find-your-local-foodbank',
+ credit:'https://www.greenpath.com/resources-tools/faq/',
+ free:'https://www.financialplanningassociation.org/advocacy/pro-bono-program/consumers',
+ planner:'https://www.letsmakeaplan.org/find-a-cfp-professional',
+ duty:'https://www.cfp.net/ethics/code-of-ethics-and-standards-of-conduct'
+};
+const heartHand=()=>`<svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path fill="#f7bd57" d="M17 15C15 13 9 10 10 6q2-6 7-2 6-4 7 2c1 4-5 7-7 9Z"/><path d="M2 18h6v10H2zM8 19q4-4 10 0 3 2-1 4h-4m6-2 7-4q5-2 4 2L19 28q-2 1-11-2"/></svg>`;
+function supportLink(inWren=false){
+ return `<button type="button" class="supportLink" ${inWren?'data-wren="people"':'data-do="community"'} aria-haspopup="dialog">${heartHand()}<span>You’re not alone. <u>Find help</u></span>${icon('go',17)}</button>`;
+}
+function openCommunity(topic=''){
+ const box=$('#community');
+ const rows=[
+  ['pantry','I need food today',`<p>Use your ZIP code to find a food bank. Ask where you can pick up food today, when to come and what to bring.</p>${ext('Find food with Feeding America',peopleLinks.pantry)}`],
+  ['credit','I need help with bills or debt',`<p>For rent or utility help, call 211. For help sorting through debt or reading a credit report, GreenPath offers free credit counseling.</p>${phone('800-550-1961')}<p>Ask about fees before signing up for a payment plan.</p>${ext('GreenPath services and costs',peopleLinks.credit)}`],
+  ['free','I want free financial planning',`<p>Ask a volunteer planner to help you work out what to pay now and what can wait. Programs and openings vary by area.</p>${ext('Find a volunteer through the Financial Planning Association',peopleLinks.free)}`],
+  ['planner','I want help choosing an advisor',`<p>An advisor acting as a <b>fiduciary</b> must put your interests first. A Certified Financial Planner (CFP®) has that duty when giving a client financial advice.</p><p><b>There may be a fee.</b> Ask before you agree.</p><p class="callWords">“Will you always act as a fiduciary for me? How much will I pay? Can I get that in writing?”</p>${ext('Find a CFP® professional',peopleLinks.planner)}${ext('Read the CFP Board’s rules',peopleLinks.duty)}`]
+ ];
+ box.innerHTML=`<div class="peopleTop">${heartHand()}<h2 tabindex="-1" id="peopleTitle" autofocus>You’re not alone.</h2>${b('endHelp',icon('close',21),'','aria-label="Close help"')}</div>
+ <div class="peopleBody">
+ <p><b>Not sure who to call?</b> In the U.S., dial 211 to ask about food, a place to stay or help with bills.</p>
+ <div class="actions"><a href="tel:211" class="primary">${icon('phone')}Call 211</a>${ext('Visit 211.org',peopleLinks.local)}</div>
+ <p class="callWords">“I’m in ____. I need help with ____. Where can I go today?”</p>
+ <p class="small">Links open another site in a new tab. Your plan stays here.</p>
+ ${rows.map(([id,title,body])=>fold(title,body,topic===id)).join('')}
+ ${b('endHelp','Back to the guide','link')}</div>`;
+ box.showModal();
+ box.scrollTop=0;
+ const active=box.querySelector('details[open] summary');
+ if(active){active.focus({preventScroll:true});active.scrollIntoView({block:'start'})}
+}
+
+// Text remains selectable and readable by assistive technology. The example is
+// fixed, fictional, and never reads from or writes to the visitor’s plan.
+const fileParts=[
+ ['Personal information','Alex Rivera · 22 Maple St.','Is this you?', 'Check your name and each address. Mark any mistakes or places you’ve never lived.'],
+ ['Account','Pine Bank · Store card ••24','Is the card yours?', 'A bank may run a store’s card. Compare the last digits and opening date with your own records.'],
+ ['Balance reported June 30','$86','Do the dates match?', 'This is what the bank said Alex owed on June 30. A payment made in July might be missing. Check the statement for June.'],
+ ['Payment history','','What does 30 mean?', 'In this example, the March payment was 30 days late. OK means the account was up to date. Check the key on your own report. It may use different marks.'],
+ ['Inquiry · May 9','Lake Auto Finance','Who looked at the report?', 'An inquiry is a request to see your credit. Did you apply for a car loan around May 9? If you’re unsure, check with the company.']
+];
+function reportCaption(n){
+ return `<div class="fileTeach"><div class="teachTop">${wren.bird(n===4?'glad':'point')}<div>
+ <span>Wren · ${n+1} of 5</span><h3>${fileParts[n][2]}</h3></div></div>
+ <p id="fileAdvice">${fileParts[n][3]}</p>
+ <div class="fileMoves">${n?b('line:'+(n-1),icon('back',17)+'Back'):'<button type="button" data-wren="open" class="link">Ask a question</button>'}
+ ${n<4?b('line:'+(n+1),'Next line '+icon('go',17),'turnFile'):b('line:0','Start again '+icon('turn',17),'turnFile')}</div></div>`;
+}
+function practiceReport(){
+ const months=['Jan','Feb','Mar','Apr','May','Jun'];
+ const history=`<span class="fileHistory">${months.map((m,n)=>`<span>${m}<b>${n===2?'30':'OK'}</b></span>`).join('')}</span>`;
+ return `<article class="creditLeaf" aria-label="Practice reading a credit report">
+ <div class="fileTitle"><span>Sample credit report</span><small>Example only</small></div>
+ <p class="fileHint">Choose a line. Wren will explain it.</p>
+ ${fileParts.map(([name,value],i)=>b('line:'+i,`<span class="lineNo">${i+1}</span><span class="fileData"><span>${name}</span><strong>${value||history}</strong>${i===1?'<small>Opened April 12, 2023</small>':''}</span>${icon('go',16)}`,'fileLine',`aria-pressed="${i===0}" aria-controls="reportLesson"`)).join('')}
+ <div id="reportLesson">${reportCaption(0)}</div>
+ <div class="onlyPrint">${fileParts.map(([name,,,tip])=>`<p><b>${name}</b> · ${tip}</p>`).join('')}</div>
+ </article>`;
+}
+function showReportLine(button,pointing=false){
+ const i=Number(button.dataset.do.split(':')[1]);
+ const rows=$$('.fileLine'),row=rows[i],lesson=$('#reportLesson');
+ if(!row||!lesson)return;
+ rows.forEach(btn=>btn.setAttribute('aria-pressed',btn===row));
+ lesson.innerHTML=reportCaption(i);
+ if(pointing)return;
+ row.focus({preventScroll:true});
+ const top=row.getBoundingClientRect().top,end=lesson.getBoundingClientRect().bottom;
+ if(top<8||end>innerHeight-8)window.scrollBy({top:Math.min(top-12,end-innerHeight+12),behavior:'instant'});
+ $('#live').textContent=fileParts[i][2]+' '+fileParts[i][3];
+}
+function compareAccount(){
+ return `<article class="exampleScene matchScene"><div class="sceneLabel">Practice · made-up numbers</div>
+ <div class="pairDocs"><div><small>Credit report</small><b>Pine Bank</b>Store card <mark>••24</mark></div><div><small>Store receipt</small><b>North Shop</b>Card <mark>••24</mark></div></div>
+ <h3>Could these be the same card?</h3>
+ <div class="actions">${['Yes','No','I’m not sure'].map((t,i)=>b('compareAccount:'+i,t,'tryAnswer','aria-pressed="false"')).join('')}</div>
+ <div id="compareTip" role="status"></div></article>
+ <p class="creditLead" id="verifyAccount">Still unsure? Call the number on your card or statement. Ask which store the account belongs to.</p>`;
+}
+function compareAnswer(el,value){
+ $$('.tryAnswer').forEach(btn=>btn.setAttribute('aria-pressed',btn===el));
+ $('#compareTip').textContent=['Yes, they could.','They could still match.','Let’s check the numbers.'][value]+' Both end in 24. To check, look for the bank’s name on the back of the card too.';
+ $('#compareTip').scrollIntoView({block:'nearest'});
+}
+function creditScene(i){
+ const protect=`<div class="bureauMap">${['Freeze','Initial fraud alert'].map((name,j)=>`<div><b>${name}</b><span aria-hidden="true">${[1,2,3].map(n=>`<i class="${j&&n>1?'sent':''}">${n}</i>`).join('')}</span><strong>${j?'Tell one':'Tell all three'}</strong></div>`).join('')}</div><p>For a freeze, contact Equifax, Experian and TransUnion separately. For an initial fraud alert, one company tells the other two.</p>`;
+ const theft=`<div class="messageSample"><small>Example text · Unknown sender</small><p>“New card opened in your name. Tap here to cancel.”</p></div>
+ <h3>Didn’t open a card?</h3><p>Don’t tap the link or reply. Look up the company’s number yourself. Ask for the fraud department.</p>`;
+ const payment=`<div class="pairDocs"><div><small>Your receipt</small><b>May 3</b>Paid <mark>$80</mark></div><div><small>Agency record</small><b>May 3</b>Listed <mark>$50</mark></div></div>
+ <h3>The amounts differ by $30.</h3><p>Ask how the $80 was applied. There may be another entry. Keep your receipt.</p>`;
+ return `<article id="creditDemo" class="exampleScene demo${i}">${i!==2?'<div class="sceneLabel">'+(i===3?'Credit reporting companies':'Example · child support')+'</div>':''}${i===2?theft:i===3?protect:payment}</article>`;
+}

@@ -1,0 +1,201 @@
+'use strict';
+// Lesson and plan edit the same dated records. The fictional ATM lesson uses none of these fields.
+const feeLabels={atm:'Take out cash',purchase:'Pay with the card',maintenance:'Keep the card open',other:'Other card fee'};
+const feeTitles={atm:'ATM withdrawal',purchase:'Purchase fees',maintenance:'Maintenance fee',other:'Other card fee'};
+const chargeNote=w=>w.fee?(unknownCharge(w)?'At least ':'')+dollars(cents(w.fee)):'Unknown';
+const feeTotalText=q=>q.missing?(q.total?'At least '+dollars(q.total):'Fee unknown'):dollars(q.total);
+const rateParts=parts=>[parts.issuer,parts.owner].map(v=>dollars(cents(v))).join(' + ');
+const feeAction=m=>hasCardCosts(m)||m.atmRates?'Review my card fees':'Plan my card fees';
+function bankOptions(){
+ return `<p><strong>Have an account?</strong> Ask the card company if you can move the balance to your bank or credit union. Check the fee and when you can spend it. Count the money just once.</p>
+ <p><strong>Want to open one?</strong> Ask which IDs they accept, how to show where you live and how much you need to open it. They may ask for an ID, proof of address and an identification number. Ask about alternatives if you’re missing a document.</p>
+ ${ext('What to bring to a bank or credit union',source.bank)}`;
+}
+function avoidFees(q,open=false){
+ const saving=q.atm>0&&!q.missing?`<div class="feeCompare">${row('ATM fees you entered',dollars(q.atm))}${row('With no ATM fees',dollars(q.atm)+' more to keep')}</div>`:'';
+ const bank=bankOptions();
+ return fold('How can I pay less?',`${saving}
+ <p><strong>Before using the card</strong>, ask if you can get the full balance free by check, transfer or cash. Ask whether using the card changes your options.</p>
+ <p><strong>Getting cash?</strong> Ask which ATMs are free. Check the machine’s screen for a second fee before you agree. Consider how much cash you can carry safely.</p>
+ ${fold('Paying by card', '<p>Check whether using a PIN or signing costs less. Ask when the next account fee starts and whether you can avoid it.</p>'+ext('See a sample fee list',source.fees))}
+ ${fold('Using or opening a bank account',bank)}`,open);
+}
+function feeHighlight(q){
+ if(!q.count||q.blocked||!q.total)return '';
+ return b('saveOnFees',feeTotalText(q)+' in card fees · Ways to pay less '+icon('go',15),'link savingLink');
+}
+function cardChargeRows(m){
+ const items=m.withdrawals.map((w,j)=>({date:w.date,html:editRow('feeItem:atm:'+j,dollars(cents(w.value))+' cash · '+subdate(w.date),
+    w.reflected||w.date<m.asOf?'Already in balances':w.parts?'Card + ATM · '+rateParts(w.parts):'ATM fee',chargeNote(w))}));
+ const pending=occurrences({...m,access:'yes'}).filter(o=>o.cardFee&&o.on>=m.asOf&&o.on<=(m.span||LIMIT)&&!['paid','drop'].includes(o.mark));
+ m.extras.forEach((e,j)=>{
+  if(!e.cardFee)return;
+  const times=pending.filter(o=>o.id===e.id);
+  const paid=m.marks[e.id+'_'+e.date];
+  const rate=e.cardFee==='purchase'?e.uses+' × '+dollars(cents(e.unit))+' · ':e.repeat==='once'?'':freqText(e.repeat)+' · ';
+  const state=times.length>1?' · '+times.length+' × '+dollars(cents(e.value)):times.length?'':paid==='paid'?' · Paid':paid==='drop'?' · Skipped':m.span&&e.date>m.span?' · After plan ends':' · Left out';
+  const date=times[0]?.on||e.date;
+  const total=cents(e.value)===null?'Unknown':dollars(cents(e.value)*Math.max(1,times.length));
+  items.push({date,html:editRow('feeItem:'+e.cardFee+':'+j,e.kind,rate+subdate(date)+state,total)});
+ });
+ return items.sort((a,b)=>a.date-b.date).map(item=>item.html).join('')+(m.atmRates?editRow('feeItem:rates','Saved ATM fees','Use on your next withdrawal · Not charged yet',rateParts(m.atmRates)):'');
+}
+function showFeeForm(savings=false){
+ const m=s.m,q=feeSummary(m),active=hasCardCosts(m)||!!m.atmRates,lesson=['release','fees'].includes(page);
+ const hints={atm:'Cash and ATM fees',purchase:'Fee for each purchase',maintenance:'Weekly or monthly fees',other:'Balance check, transfer or another fee'};
+ const balance=totalNow(m),leftOver=balance!==null&&!needsBalance(m)&&!missingBank(m)&&!q.missing&&!q.blocked&&q.count&&balance>=q.total;
+ const prompt=q.blocked?'Confirm you can use your card in the spending plan to include these fees.':q.missing?'Some fees are unknown. Only known amounts are included.':!q.count?'No fees due in this plan.':
+  leftOver?dollars(balance-q.total)+' of your starting money left after fees alone.':'Included once in both calendars.';
+ const amount=q.count?feeTotalText(q):'$0';
+ const repeat=m.extras.some(e=>e.cardFee&&e.repeat!=='once');
+ const dates=repeat?' through '+subdate(q.through):'';
+ const receipt=active?`<div class="feeTicket">
+ <div class="microTitle">${q.blocked?'Card fees · Not counted yet':'Card fees'+dates}</div><strong>${amount}</strong>
+ <p>${prompt}</p>${repeat&&!m.span?'<p class="small">No end date set. Repeating fees are shown for up to 180 days.</p>':''}</div>`:'';
+ const add=Object.keys(feeLabels).map(k=>editRow('feeItem:'+k,feeLabels[k],hints[k])).join('');
+ const done=lesson?(m.ready&&m.access==='yes'?next('plan','See my plan'):next('money',m.ready?'Check my card balance':'Continue to my plan')):b('close','Done','primary');
+ const help=`<p class="small">Use the fee list that came with your card. If you lost it, ask the card company for a copy. Leave unknown amounts blank and enter 0 if it’s free. ${ext('How to read a fee list',source.fees)}</p>`;
+ modal('My card fees',`<div class="feeHub">
+ ${active?receipt:'<p>Choose what you expect to do. Add only fees you haven’t already counted.</p>'}
+ ${active?avoidFees(q,savings):''}
+ ${active?'<div class="indexRows feeBookings">'+cardChargeRows(m)+'</div>':''}
+ ${active?fold('Add another fee or withdrawal',add):'<div class="indexRows feeChoices">'+add+'</div>'}
+ ${!active?fold('I don’t know my fees',help):''}
+ ${!active?avoidFees(q):''}
+ <div class="actions">${done}</div>
+ ${page==='plan'&&q.blocked?b('money','Check my card access'):''}
+ </div>`);
+}
+function cardFeePlanLink(m,view){
+ const summary=view?.cardFees||feeSummary(m);
+ const show=hasCardCosts(m);
+ const value=summary.blocked?'Not counted yet':summary.count?feeTotalText(summary):'';
+ const title=show?'Card fees & withdrawals':m.atmRates?'Review saved ATM fees':'Check fees & ways to save';
+ return b('customFee',`<span>${title}</span>${value?'<b>'+value+'</b>':''}${icon('go',17)}`,'feeLink link');
+}
+let feeEdit=null;
+function feeItem(type,index){
+ const m=s.m,atm=type==='atm'||type==='rates',rates=type==='rates',buy=type==='purchase';
+ const record=index==null?null:(atm?m.withdrawals:m.extras)[index];
+ const latest=m.withdrawals.at(-1);
+ const parts=record?record.parts:m.atmRates||latest?.parts;
+ const copy=!record&&!rates&&(atm?!!parts:buy&&m.extras.some(e=>e.cardFee==='purchase'));
+ const unit=record?.unit??m.extras.findLast(e=>e.cardFee==='purchase')?.unit??'';
+ const combined=!!record&&!record.parts&&atm;
+ feeEdit={type,index,combined};
+ const date=record?.date??m.asOf;
+ const when=dateBox('feeDay',atm?'Withdrawal date':buy?'Purchase date':'First charge date',date,Math.min(m.asOf,date),m.span?Math.max(m.span,date):LIMIT);
+ const repeat=record?.repeat||'once';
+ const timing=buy?'':`<div class="group2">${pick('feeRepeat','How often?',{...frequencies,daily:'Daily'},repeat)}
+ <div id="feeUntilWrap" ${repeat==='once'?'hidden':''}>${dateBox('feeUntil','Ends on (optional)',record?.until,Math.min(m.asOf,date))}</div></div>`;
+ const paid=record&&(atm?record.reflected:m.marks[record.id+'_'+record.date]==='paid');
+ const already=`<label id="feeCounted" class="tick" ${date!==m.asOf?'hidden':''}><input id="inBalance" type="checkbox" ${paid?'checked':''}>${atm?'My balances already include this withdrawal and its fees':'My card balance already includes this charge'}</label>`;
+ const unknown='<p class="small">Enter 0 for free. Leave a fee blank if you’re unsure.</p>';
+ const tips={
+  atm:'Find the card company fee on your fee list. Check the ATM screen for the owner’s fee before you agree.',
+  purchase:'Enter the fee only. Put what you buy in your expenses separately.',
+  maintenance:'Look for a weekly or monthly fee. Ask when it starts and if there’s a way to avoid it.',
+  other:'Use this for a fee such as a balance check or transfer. Leave out fees already in your expenses.'
+ };
+ const fields=atm?`${combined?moneyField('atmFee','Total fees',record.fee,'Unknown'):'<div class="group2">'+moneyField('issuer','Card company fee',parts?.issuer||'','Unknown')+moneyField('owner','ATM owner fee',parts?.owner||'','Unknown')+'</div>'}
+ ${unknown}
+ ${moneyField('cashOut','How much cash will you take out?',record?.value||'',record?'Amount':'Decide later')}
+ <div id="feeTiming">${when}${already}</div>`:
+ `${type==='other'?'<label for="feeName">What’s the fee for?</label><input type="text" id="feeName" maxlength="36" placeholder="Balance check" value="'+escapeText(record?.kind||'')+'">'+fieldError('feeName'):''}
+ ${buy?'<div class="group2">'+moneyField('unit','Fee per purchase',unit,'Unknown')+'<div class="amount"><label for="uses">Purchases that day</label><input id="uses" inputmode="numeric" maxlength="3" value="'+(record?.uses||1)+'">'+fieldError('uses')+'</div></div>':moneyField('unit','Fee each time',record?.value||'','Unknown')}
+ ${unknown}${when}${timing}${already}`;
+ modal(atm?'Take out cash':feeTitles[type],`<form id="feeEntry" autocomplete="off" novalidate>
+ <p>${tips[atm?'atm':type]}</p>
+ ${copy?'<p class="small reusedFee">We filled in your last fees. Check them for this transaction.</p>':''}
+ ${fields}
+ <div id="feePreview" class="feeTicket" aria-live="polite"></div>
+ <p id="feeWarning" class="error" role="alert"></p>
+ ${record&&record.id&&Object.keys(m.marks).some(k=>k.startsWith(record.id+'_'))?'<p class="small">Changing the dates resets earlier payment marks for this fee.</p>':''}
+ <div class="actions"><button class="primary" id="feeSave">Save to my plan</button>${b('customFee','Back')+((record||rates)?b('removeFee','Remove','link danger'):'')}</div>
+ </form>`);
+ updateFeePreview();
+}
+function feeValues(){
+ const {type,combined}=feeEdit,atm=type==='atm'||type==='rates';
+ const parts=atm&&!combined?{issuer:userValue('issuer'),owner:userValue('owner')}:null;
+ const uses=type==='purchase'?Number(userValue('uses')):1;
+ const fee=parts?atmCharge(parts).fee:atm?userValue('atmFee'):type==='purchase'?purchaseCharge(userValue('unit'),uses):userValue('unit');
+ return {atm,parts,uses,fee,date:fieldDay('feeDay'),cash:atm?userValue('cashOut'):''};
+}
+function updateFeePreview(){
+ const {type,index}=feeEdit,{atm,parts,uses,fee,date,cash}=feeValues();
+ const n=cents(fee),later=atm&&!cash&&index==null;
+ if(atm)$('#feeTiming').hidden=later;
+ if($('#feeUntilWrap'))$('#feeUntilWrap').hidden=userValue('feeRepeat')==='once';
+ $('#feeCounted').hidden=date!==s.m.asOf;
+ $('#feeWarning').textContent='';
+ $('#feeSave').textContent=later?'Remember these fees':index==null?'Save to my plan':'Save changes';
+ const label=atm?'ATM fees':type==='purchase'?(Number.isInteger(uses)&&uses>0?uses+' × '+dollars(cents(userValue('unit'))):'Purchase fees'):'Each charge';
+ const partial=parts&&atmCharge(parts).partial;
+ let text=later?'Add a cash amount to put this withdrawal in your plan. Otherwise we’ll keep the fees for next time.':
+  date<s.m.asOf||date===s.m.asOf&&$('#inBalance').checked?'Already in your balances. We won’t subtract it again.':
+  partial||n===null?'Unknown fees are left out. You can update them later.':
+  atm?'Only the fees reduce your total money.':$('#feeRepeat')&&userValue('feeRepeat')!=='once'&&!s.m.span?'With no end date, the plan repeats this for up to 180 days.':'This charge goes on your release card.';
+ if(atm&&!later&&n!==null&&cents(cash)!==null&&!partial&&date>=s.m.asOf&&!(date===s.m.asOf&&$('#inBalance').checked)){
+  const out=cents(cash)+n;
+  text=dollars(out)+' comes off the card. You keep '+dollars(cents(cash))+' in cash.';
+  if(s.m.access==='yes'&&cents(s.m.card)!==null&&out>cents(s.m.card))text+=' That’s more than your card balance.';
+ }
+ $('#feePreview').innerHTML=row(label,(partial?'At least ':'')+dollars(n))+'<p>'+text+'</p>';
+}
+function saveFee(remove=false,allowDuplicate=false){
+ const m=s.m,{type,index}=feeEdit,{atm,parts,uses,fee,date,cash}=feeValues();
+ const list=atm?m.withdrawals:m.extras,old=index==null?null:list[index];
+ const ratesOnly=atm&&!cash&&index==null;
+ if(remove){
+  if(old?.id)removeMarks(m,old.id);
+  if(old)list.splice(index,1);else delete m.atmRates;
+ }else{
+  for(const k of atm?(parts?['issuer','owner']:['atmFee']):['unit'])if(!readNumber(k,true))return;
+  if(fee&&cents(fee)===null){$('#feeWarning').textContent='Check your amounts. The total must be below $1 million.';return}
+  if(ratesOnly){
+   if(!parts.issuer&&!parts.owner)return err('issuer','Enter a fee or add a cash amount below.');
+   m.atmRates=parts;
+  }else{
+   if(!old&&list.length>=500){$('#feeWarning').textContent='Your plan is full. Remove an entry to add another.';return}
+   if(atm&&(!readNumber('cashOut')||!cents(cash)))return err('cashOut','Enter the amount of cash, more than $0.');
+   if(type==='purchase'&&(!/^\d{1,3}$/.test(userValue('uses'))||uses<1))return err('uses','Enter 1 to 999 purchases.');
+   if(!validField('feeDay'))return;
+   const counted=date<m.asOf||date===m.asOf&&$('#inBalance').checked;
+   let entry;
+   if(atm){
+    entry={value:cash,date,reflected:counted,fee,...(parts?{parts}:{})};
+   }else{
+    const repeat=type==='purchase'?'once':userValue('feeRepeat');
+    const until=repeat==='once'?null:fieldDay('feeUntil');
+    if(repeat!=='once'&&(!validField('feeUntil',true)||until&&until<date))return err('feeUntil','Choose the first charge date or a later date.');
+    const id=old?.id||'e'+(Math.max(0,...list.map(e=>+e.id.slice(1)))+1);
+    const kind=type==='other'?userValue('feeName')||feeTitles.other:feeTitles[type];
+    entry={id,kind,cardFee:type,costType:'otherBill',value:fee,date,repeat,until,pocket:'card',afterPlan:!!m.span&&date>m.span};
+    if(type==='purchase'){entry.unit=userValue('unit');entry.uses=uses}
+   }
+   const duplicate=list.some((e,j)=>j!==index&&e.date===date&&(atm?cents(e.value)===cents(cash):cents(e.value)===cents(fee)&&(e.cardFee===type||/\bfees?\b/i.test(e.kind))));
+   if(duplicate&&!allowDuplicate){
+    $('#feeWarning').innerHTML='You already have a similar entry that day. Is this a separate charge? '+b('confirmFee','Yes, add it separately');
+    return;
+   }
+   if(!atm){
+    if(old&&(date!==old.date||entry.repeat!==old.repeat||entry.until!==old.until))removeMarks(m,old.id);
+    const key=entry.id+'_'+date;
+    if(date===m.asOf){if(counted)m.marks[key]='paid';else if(m.marks[key]==='paid')delete m.marks[key]}
+   }else if(!old)delete m.atmRates;
+   if(old)list[index]=entry;else list.push(entry);
+  }
+  if(m.access==='none')m.access='unsure';
+  if(s.picks)s.picks.card=true;
+  if(s.skipped?.card)delete s.skipped.card;
+ }
+ delete s.aidDraft;feeEdit=null;
+ if(m.ready&&page==='plan'){
+  const p=forecast(m);
+  day=Math.max(p.first,Math.min(p.length,day));
+ }
+ if($('#modal').open)$('#modal').close();
+ paint(false);showFeeForm();
+ $('#live').textContent=remove?'Entry removed.':ratesOnly?'Fees remembered for your next withdrawal.':'Fee list updated.';
+}

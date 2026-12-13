@@ -1,0 +1,291 @@
+'use strict';
+function example(){
+ modal('Try a sample plan',`<p>Start with $75 and spend $9 a day. A $120 paycheck is expected in three days. You can spend it two days later.</p><p class="small">Compare your balance with and without that paycheck. Try changing payday or a bill.</p>${next('loadExample','Open example')}
+ <div class="indexRows">${editRow('case:rent','When rent comes first','Try a food assistance check with $40 on hand and $400 rent.')}</div>
+ ${fold('More sample plans',Object.entries(exampleNames).filter(([k])=>k!=='rent').map(([k,[name,line]])=>editRow('case:'+k,name,line)).join(''))}`);
+}
+const exampleNames={
+ fees:['Card fees · What’s left','Two ATM visits, five purchases and a maintenance fee'],
+ rent:['Room rent · Food help','Check the numbers for food assistance'],
+ dana:['Dana · Release card','A deposit, rent and a monthly card fee'],
+ renee:['Renee · Credit card','See what a lower minimum could change'],
+ alma:['Alma · First paycheck','A phone bill comes before payday'],
+ wendell:['Wendell · Weekly deposits','Checking, savings and a bus pass'],
+ noor:['Noor · Monthly bills','Rent and phone payments over two months'],
+ lena:['Lena · Cash withdrawal','Enough in total, but short on cash'],
+ gus:['Gus · Unknown costs','A bill with no amount and a cost with no date']
+};
+function practicePlan(id){
+ if(id==='fees')return {...fresh(),ready:true,fictional:true,example:'fees',span:7,cash:'0',access:'yes',card:'100',daily:'?',
+  withdrawals:[1,4].map(date=>({date,value:'20',fee:'4',parts:{issuer:'2',owner:'2'},reflected:false})),
+  extras:[{id:'e1',kind:'Purchase fees',cardFee:'purchase',pocket:'card',unit:'0.50',uses:5,value:'2.5',repeat:'once',date:3},
+   {id:'e2',kind:'Maintenance fee',cardFee:'maintenance',pocket:'card',value:'3',repeat:'weekly',date:6}],
+  income:[{source:'job',date:5,value:'50',repeat:'once',timing:'later',usable:7,method:'cash',confirmed:'yes'}]};
+ if(id==='rent')return {...fresh(),ready:true,fictional:true,example:'rent',span:14,cash:'40',daily:'?',withPay:true,bill:'20',due:7,
+  income:[{source:'job',date:4,value:'100',repeat:'once',timing:'same',usable:4,method:'cash',confirmed:'yes'}],
+  extras:[{id:'e1',kind:'Room rent',costType:'housing',date:6,repeat:'once',value:'400',pocket:'cash'}]};
+ const x=cases[id],snap=x.snapshot,amount=a=>a.kind==='known'?String(a.cents/100):'';
+ const m={...fresh(),ready:true,fictional:true,example:id,start:x.plan.start,span:x.plan.lengthDays,
+  cash:amount(snap.cash),card:amount(snap.card.amount),daily:'0',access:snap.card.amount.kind==='notApplicable'?'none':snap.card.access==='available'?'yes':'unsure'};
+ const num=date=>indexed(m,date);
+ for(const [k,name] of [['bank','checking'],['savings','savings']])if(snap.bank?.[name]){
+  m[k+'On']=snap.bank[name].counted;m[k]=amount(snap.bank[name].amount);
+ }
+ for(const c of x.costs){
+  const sc=c.schedule,date=num(sc.first||sc.on?.date),value=amount(c.amount),pocket=c.assigned==='unassigned'?c.permitted:c.assigned;
+  if(c.kind==='currentCardMinimum'){m.bill=value;m.due=date;m.billPocket=pocket}
+  else if(sc.kind==='daily'&&m.daily==='0'){m.daily=value;m.dailyPocket=pocket}
+  else m.extras.push({...(c.label==='Release-card monthly fee'&&pocket==='card'?{cardFee:'maintenance'}:{}),kind:c.label,id:'e'+(m.extras.length+1),value,date,pocket,repeat:date?sc.kind:'undated',until:null,afterPlan:date>m.span});
+ }
+ m.withdrawals=x.withdrawals.map(w=>({date:num(w.on),value:String(w.cashReceived/100),fee:amount(w.fee),reflected:w.reflected}));
+ const i=x.income;
+ if(i){
+  const date=num(i.expectedOn.date),usable=num(i.usableOn.date);
+  m.income.push({value:amount(i.amount),date,usable,repeat:i.repeats||'once',source:i.source||'job',method:i.method,confirmed:i.confirmed,timing:!usable?'unknown':date===usable?'same':'later'});
+ }
+ return m;
+}
+function openPractice(id){
+ if(!previewExample)keeping.resetLink();
+ s=blank();s.m=practicePlan(id);startDate=s.m.start;$('#modal').close();go('plan');
+}
+function loadExample(){
+ if(!previewExample)keeping.resetLink();
+ s=blank();startDate=todayString();
+ Object.assign(s.m,{ready:true,fictional:true,span:12,cash:'40',bankOn:true,bank:'35',daily:'9',bill:'20',due:6,
+  income:[{source:'job',date:4,usable:6,repeat:'everyTwoWeeks',value:'120',timing:'later',method:'directDeposit',confirmed:'yes'}],
+  extras:[{id:'e1',kind:'Bus pass',date:2,pocket:'either',value:'12',repeat:'weekly',until:null}]});
+ $('#modal').close();go('plan');
+}
+// The portable file and QR formats are independent of private-device recovery.
+function packed(m,ask='',asked=false){
+ const data=JSON.stringify({version:1,m,ask,asked});
+ let hash=0;
+ for(let j=0;j<data.length;j++)hash=(Math.imul(hash,31)+data.charCodeAt(j))>>>0;
+ return 'PS1.'+hash.toString(36)+'.'+data;
+}
+function checkPlan(data){
+ const check=value=>{if(!value)throw Error('Invalid plan')};
+ const str=(v,n=60)=>typeof v==='string'&&v.length<=n;
+ const amt=(v,optional=false)=>str(v,13)&&(optional&&!v||cents(v)!==null);
+ const numeric=v=>typeof v==='number'&&validDay(v);
+ const key=(v,list)=>str(v)&&Object.hasOwn(list,v);
+ const {m,ask,asked}=data;
+ check(data.version===1&&m&&str(m.start,10)&&/^\d{4}-\d{2}-\d{2}$/.test(m.start)&&m.start>='1900-01-01'&&m.start<'9900-01-01'&&atDay(m,1)===m.start);
+ check(numeric(m.asOf)&&(m.span===null||numeric(m.span))&&m.ready===true&&typeof asked==='boolean'&&amt(ask,true));
+ check(['none','wait','yes','unsure'].includes(m.access));
+ check(m.cashListed===undefined||typeof m.cashListed==='boolean');
+ check(['bankOn','savingsOn','withPay'].every(k=>typeof m[k]==='boolean'));
+ check(['cash','bank','savings','card'].every(k=>m[k]==='?'||amt(m[k],true))&&(m.daily==='?'||amt(m.daily))&&amt(m.bill,true));
+ check(!m.time||str(m.time,5)&&/^\d{2}:\d{2}$/.test(m.time));
+ check(!m.due||numeric(m.due));
+ for(const k of ['dailyPocket','billPocket'])check(m[k]===undefined||key(m[k],pockets));
+ for(const list of [m.income,m.extras,m.withdrawals,m.notes||[]])check(Array.isArray(list)&&list.length<=500);
+ check(m.income.length<=6);
+ for(const i of m.income){
+  if(i.received!==undefined){
+   check(Array.isArray(i.received)&&i.received.length<=500);
+   for(const r of i.received){
+    check(Number.isInteger(r.slot)&&r.slot>=0&&r.slot<LIMIT&&numeric(r.asOf)&&r.asOf<=m.asOf);
+    check(Number.isInteger(r.amount)&&r.amount>0&&r.amount<=99999999&&Number.isInteger(r.after)&&r.after>=r.amount&&r.after<=99999999);
+    check(['cash','bank','savings'].includes(r.pocket)&&typeof r.added==='boolean'&&typeof r.closed==='boolean');
+    check(r.restOn===null||numeric(r.restOn)&&r.restOn>r.asOf);
+   }
+  }
+  check(key(i.source,sources)&&key(i.repeat,frequencies)&&key(i.method,methods)&&amt(i.value,true)&&['yes','no','unknown'].includes(i.confirmed)&&['same','unknown','later'].includes(i.timing));
+  check(numeric(i.date)||i.date===null&&i.repeat==='once');
+  check(i.timing==='unknown'?i.usable===null:i.timing==='same'?i.usable===i.date:numeric(i.usable)&&i.usable>=i.date);
+ }
+ const ids=new Set();
+ for(const e of m.extras){
+  if(e.cardFee!==undefined){
+   check(['purchase','maintenance','other'].includes(e.cardFee)&&e.pocket==='card'&&numeric(e.date)&&e.repeat!=='undated');
+   if(e.cardFee==='purchase')check(amt(e.unit,true)&&Number.isInteger(e.uses)&&e.uses>=1&&e.uses<=999&&e.value===purchaseCharge(e.unit,e.uses));
+  }
+  check(str(e.kind,42)&&e.kind&&amt(e.value,true)&&(e.repeat==='undated'?e.date===null:numeric(e.date))&&key(e.pocket,pockets)&&(['daily','undated'].includes(e.repeat)||key(e.repeat,frequencies)));
+  check(!e.until||numeric(e.until)&&e.until>=e.date);
+  check(str(e.id)&&/^e[1-9]\d{0,7}$/.test(e.id)&&!ids.has(e.id));ids.add(e.id);
+ }
+ const partsOkay=q=>q&&amt(q.issuer,true)&&amt(q.owner,true)&&amt(atmCharge(q).fee,true);
+ if(m.atmRates!==undefined)check(partsOkay(m.atmRates));
+ for(const w of m.withdrawals){
+  check(numeric(w.date)&&amt(w.value)&&amt(w.fee,true)&&typeof w.reflected==='boolean');
+  if(w.parts!==undefined)check(partsOkay(w.parts)&&atmCharge(w.parts).fee===w.fee);
+ }
+ check(m.marks&&typeof m.marks==='object'&&!Array.isArray(m.marks));
+ for(const [id,v] of Object.entries(m.marks))check(/^(?:minimum|e\d+)_\d+$/.test(id)&&(numeric(v)||['drop','paid'].includes(v)));
+ for(const note of m.notes||[])check(str(note.topic)&&str(note.text,200)&&str(note.day,10));
+ if(m.dayCost!==undefined)check(m.dayCost&&numeric(m.dayCost.day)&&(m.dayCost.remaining==='?'||amt(m.dayCost.remaining)));
+ if(m.estimate)check(['foodDaily','travelDaily','otherDaily'].every(k=>amt(m.estimate[k],true))&&m.daily!=='?');
+ if(m.proofList)check(Array.isArray(m.proofList)&&m.proofList.length===4&&m.proofList.every(v=>typeof v==='boolean'));
+ if(m.helpLog){
+  const l=m.helpLog;
+  check(typeof l==='object'&&!Array.isArray(l));
+  for(const [k,v] of Object.entries(l)){
+   if(['filed','due','appointment','follow'].includes(k))check(str(v,10)&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&dateFor(v,1)===v);
+   else if(k==='next')check(str(v,200));
+   else check(['begun','sent','receipt','proof','returned','accepted','interview','reply','issued','usable'].includes(k)&&v===true);
+  }
+ }
+ if(m.example)check(key(m.example,exampleNames));
+ if(m.response)check(key(m.response.status,responses)&&amt(m.response.old,true)&&amt(m.response.value,true)&&(!m.response.due||numeric(m.response.due))&&(!m.response.oldDate||numeric(m.response.oldDate)));
+ check(forecast(m));return data;
+}
+function unpacked(text){
+ if(typeof text!=='string'||text.length>120000)throw Error('Invalid size');
+ if(!text.startsWith('PS1.'))return legacyPlan(text);
+ const data=JSON.parse(text.slice(text.indexOf('.',4)+1));
+ if(packed(data.m,data.ask,data.asked)!==text)throw Error('Invalid checksum');
+ return checkPlan(data);
+}
+// Where supported, import the app's original printed word or square code as a dated plan.
+// A plan we cannot represent completely is refused instead of silently discarding any of its payments.
+function legacyPlan(text){
+ const decoded=engine.decodeResume(engine.wordsOfCompact(text)||text.toLowerCase().split(/\s+/));
+ if(!decoded.ok)throw Error('Unknown code');
+ const v=decoded.values;
+ const unsupported=()=>{throw Error('Unsupported original')};
+ if(v.timingRequests?.length||v.hardshipRequest||v.actionSummaries?.length)unsupported();
+ const dollarsText=a=>a.kind==='known'?String(a.cents/100):'';
+ const m={...fresh(),start:v.planStart,span:v.planLength,ready:true,fictional:!!decoded.fictional,cash:dollarsText(v.cash)||'?',card:dollarsText(v.card)||(v.cardAccess?'?':''),daily:'0',
+  access:!v.cardAccess?'none':v.cardAccess==='available'?'yes':v.cardAccess==='unavailable'?'wait':'unsure'};
+ const num=date=>date?indexed(m,date):null;
+ m.asOf=num(v.countedOn);
+ for(const [k,name] of [['bank','checking'],['savings','savings']])if(v.bank?.[name]?.counted){
+  m[k+'On']=true;m[k]=dollarsText(v.bank[name].amount)||'?';
+ }
+ m.withdrawals=v.withdrawals.map(w=>({date:num(w.on),value:String(w.cashReceived/100),fee:dollarsText(w.fee),reflected:false}));
+ m.income=(v.income?[v.income,...(v.moreIncome||[])]:[]).map(i=>{
+  const date=num(i.expectedOn.date),usable=num(i.usableOn.date);
+  return {value:dollarsText(i.amount),date,usable,repeat:i.repeats||'once',source:i.source||'job',method:i.method,confirmed:i.confirmed,timing:!usable?'unknown':date===usable?'same':'later'};
+ });
+ for(const c of v.costs){
+  if(c.stillOwed?.length||c.schedule.dayOfMonth||c.kind==='voluntaryHousehold')unsupported();
+  const sc=c.schedule,value=dollarsText(c.amount),pocket=c.assigned==='unassigned'?c.permitted:c.assigned;
+  const date=num(sc.on||sc.first);
+  if(value&&c.kind==='currentCardMinimum'&&sc.kind==='once'&&!m.bill){m.bill=value;m.due=date;m.billPocket=pocket}
+  else m.extras.push({...(c.label==='Release-card monthly fee'&&pocket==='card'?{cardFee:'maintenance'}:{}),kind:c.label,id:'e'+(m.extras.length+1),value,date,pocket,afterPlan:date>m.span,repeat:sc.kind==='noDate'?'undated':sc.kind,until:num(typeof sc.last==='string'?sc.last:sc.last?.date)});
+ }
+ try{return checkPlan({version:1,m,ask:'',asked:false})}catch{return unsupported()}
+}
+function qrPicture(text){
+ const {size,data}=engine.QR.create(text,{errorCorrectionLevel:'M'}).modules;
+ let path='';
+ data.forEach((bit,j)=>{if(bit)path+='M'+(j%size+4)+' '+(Math.floor(j/size)+4)+'h1v1h-1z'});
+ return `<svg class="returnQR" viewBox="0 0 ${size+8} ${size+8}" shape-rendering="crispEdges" role="img" aria-label="Your plan code"><rect width="100%" height="100%" fill="white"/><path fill="black" d="${path}"/></svg>`;
+}
+const planText=()=>{
+ const m={...s.m};
+ if(!m.bankOn)m.bank='';
+ if(!m.savingsOn)m.savings='';
+ if(m.access!=='yes')m.card='';
+ return packed(m,cents(s.ask)===null?'':s.ask,s.asked);
+};
+function saveOptions(){
+ const text=planText();
+ modal('Save or print my plan',`<p>Keep copies private. Your file and QR code include your numbers and notes.</p>${keeping.keepMark()}
+ <div class="indexRows">
+ ${editRow('writeByHand','Copy by hand','Use any paper. No printer or phone needed.')}
+ ${editRow('download','Download my plan','On your own device, look in Downloads for a file named Pocketstead with today’s date.')}
+ ${editRow('print','Print my plan',s.m.helpLog||s.m.proofList?'Includes saved food application notes and checked documents.':'Balances, costs and space for notes')}
+ ${new TextEncoder().encode(text).length<=2300?editRow('printCode','Print with a QR code','Use a photo of the code to reopen your plan.'):''}</div>
+ <p class="small">Save a new copy after each change.</p>${sharedTips()}`);
+}
+function downloadPlan(){
+ const url=URL.createObjectURL(new Blob([planText()],{type:'text/plain'}));
+ const link=document.createElement('a');
+ link.href=url;link.download='Pocketstead-'+todayString()+'.txt';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);$('#modal').close();
+}
+function resumePlan(){
+ modal('Open a saved plan',`<form id="loadData" autocomplete="off">
+ <p class="small">Look in Downloads for your Pocketstead file (.txt) or choose a photo of the whole QR code.</p>
+ ${fold('I only have a paper copy',`<p>Use the balances you have today. Enter bills you still need to pay. Skip payments already taken out.</p><button type="button" class="link" data-keep="paper">${s.m.ready&&!s.m.fictional?'Update my balances':'Enter my paper plan'} ${icon('go',16)}</button>`)}
+ <label for="planFile">Plan file or QR code photo</label><input type="file" id="planFile" accept="text/plain,.txt,image/*">
+ ${fold('Or paste a saved code',`<label for="returnCode">Paste the full plan text or the words from your original Pocketstead code</label><textarea id="returnCode" maxlength="120000" rows="4" spellcheck="false"></textarea>`)}
+ ${started()?'<p class="notice">Opening a plan replaces your entries in this tab.</p>':''}
+ <p class="error" role="alert" id="fileIssue"></p>
+ <div class="actions"><button class="primary">Open my plan ${icon()}</button>${b('close','Cancel')}</div></form>`);
+}
+async function readPhoto(file){
+ const bitmap=await createImageBitmap(file);
+ const ratio=Math.min(1,1800/Math.max(bitmap.width,bitmap.height)),c=document.createElement('canvas');
+ c.width=bitmap.width*ratio;c.height=bitmap.height*ratio;
+ const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
+ return engine.jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data||'';
+}
+async function loadData(){
+ const dialog=$('#loadData'),file=$('#planFile').files[0];
+ try{
+  const photo=file?.type.startsWith('image/');
+  if(file&&file.size>(photo?15000000:120000))throw Error('Invalid size');
+  const text=file?(photo?await readPhoto(file):await file.text()):userValue('returnCode');
+  if(!text)throw Error('Missing file');
+  const data=unpacked(text.trim());
+  if(!dialog.isConnected||!$('#modal').open)return;
+  const accept=()=>{
+  if(!dialog.isConnected||!$('#modal').open)return;
+  keeping.resetLink();startDate=data.m.start;s={...blank(),m:data.m,ask:data.ask,asked:data.asked};
+  data.m.proofList?.forEach((flag,i)=>s.checks['proof'+i]=flag);
+  savedPlan=null;editing=null;visit=Date.now();$('#modal').close();$('#modal').innerHTML='';go('plan');keeping.sync();
+  };
+  if(keeping.allowImport(data.m,accept))accept();
+ }catch(e){if(dialog.isConnected)$('#fileIssue').textContent=e.message==='Unsupported original'?'This code has details we can’t open here. Use it in the version of Pocketstead that printed it.':'Choose a Pocketstead plan file, paste the full code, or try a clearer photo. Your entries haven’t changed.'}
+}
+if(typeof module!=='undefined')module.exports={packed,unpacked,qrPicture};
+
+
+const responses={waiting:'Waiting for a decision',noAnswer:'No one answered',declined:'The company said no',offered:'I have an offer to review',confirmed:'New payment confirmed'};
+function requestNote(){
+ const r=s.m.response;
+ if(r?.status!=='confirmed')return responses[r?.status||'waiting']+'. Your original minimum is still due.';
+ const due=cents(r.value)===0?'No payment due on ':dollars(cents(r.value))+' due on ';
+ return (r.linked?'Plan updated. ':'Reply saved. ')+due+subdate(r.due)+'.';
+}
+function editResponse(){
+ const m=s.m,r=m.response,linked=r?.linked??billExists();
+ modal('What did the company say?',`<form id="responseForm" novalidate autocomplete="off">
+ ${pick('responseStatus','Card company’s answer',responses,r?.status||'waiting')}
+ <div id="termFields" ${r?.status==='confirmed'?'':'hidden'}>
+ ${moneyField('revised','New amount due',r?.value||'','0.00')+dateBox('revisedDate','New due date',r?.due||m.due,m.asOf,m.span||LIMIT)}
+ <label class="tick"><input id="termsOk" type="checkbox">The company confirmed this amount and date.</label>${fieldError('termsOk')}
+ </div>
+ <p class="small">${linked?'Your plan changes only when you record a confirmed amount and date. Enter any fees or later payments under “Costs & dates.”':'This saves a note. It won’t change any bills in your plan.'}</p>
+ <div class="actions"><button class="primary">Save reply ${icon()}</button></div></form>`);
+}
+function saveResponse(){
+ const m=s.m,r=m.response,status=userValue('responseStatus'),yes=status==='confirmed';
+ if(yes&&(!readNumber('revised')||!validField('revisedDate')))return;
+ if(yes&&!$('#termsOk').checked)return err('termsOk','Check this box only if the company agreed to the amount and date.');
+ const linked=r?.linked??billExists(),old=r?.old??m.bill,oldDate=r?.oldDate??m.due;
+ m.response={status,linked,old,oldDate,value:yes?userValue('revised'):'',due:yes?fieldDay('revisedDate'):null};
+ if(linked){
+  m.bill=yes?m.response.value:old;m.due=yes?m.response.due:oldDate;
+  if(m.due!==oldDate)removeMarks(m,'minimum');
+ }
+ $('#modal').close();paint();
+}
+const noteTopics={release:'Release card',bank:'Bank',food:'Food help',credit:'Credit',call:'Card payment',plan:'My plan'};
+function showNotes(topic){
+ const notes=s.m.notes||[];
+ modal('My notes',`<p class="small">Note a call, an application or what to do next. Leave out names, account numbers and passwords.</p>
+ ${notes.map((n,i)=>`<div class="noteLine"><strong>${escapeText(n.topic)} · ${escapeText(n.day)}</strong><p>${escapeText(n.text)}</p>${b('notesEdit:'+i,'Edit')} ${b('removeNote:'+i,'Remove')}</div>`).join('')}
+ <form id="recordNote" autocomplete="off">
+ ${pick('noteKind','Topic',noteTopics,topic||page)}
+ <div><label for="noteText">What happened or what’s next?</label><textarea id="noteText" rows="2" maxlength="200" required></textarea></div>
+ <div class="actions"><button class="primary">Save note ${icon()}</button>${b('close','Done')}</div>
+ <p class="small">${s.m.ready?'Your saved plan can include these notes.':'You can copy or print your notes without a spending plan.'}</p>${notes.length?b('keepNotes','Copy by hand or print '+icon('go',16)):''}
+ </form>`);
+}
+function recordNote(){
+ const m=s.m;m.notes??=[];
+ const item={topic:noteTopics[userValue('noteKind')],text:userValue('noteText'),day:todayString()};
+ if(!item.text)return;
+ const index=$('#recordNote').dataset.index;
+ if(index)m.notes[+index]=item;else m.notes.push(item);
+ showNotes();
+}
+function countyApplication(name){
+ const record=countyWays[name]?applications[name]:null;
+ return (record?`<p>${escapeText(record.agency)}</p>${ext('How to apply through your county',record.url)}`:'')+'<p>'+ext('Apply online at BenefitsCal','https://benefitscal.com/')+'</p>'+countyOptions(name);
+}

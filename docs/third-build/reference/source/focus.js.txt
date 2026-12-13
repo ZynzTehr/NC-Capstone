@@ -1,0 +1,228 @@
+'use strict';
+// A trial is a copy with a one-time expense, compared over the original dates.
+// Even if that expense causes an earlier shortfall, later bills must stay visible.
+function purchaseTrial(m,amount,method='either',today=todayString()){
+ const pair=compareForecasts(m);
+ if(!pair)return {blocked:'Enter your balances and make a plan first.'};
+ const base=pair[0],facts=moneySnapshot(m,base,today);
+ if(facts.stale)return {blocked:'Update your balances for today first.'};
+ if(facts.uncertain)return {blocked:'Enter your missing balance first. An unknown amount could change the answer.'};
+ if(!Number.isInteger(amount)||amount<=0||amount>99999999)return {blocked:'Enter a price greater than $0.'};
+ if(!['either','cash','bank','card'].includes(method))return {blocked:'Choose how you would pay.'};
+ if(method==='card'&&m.access!=='yes')return {blocked:'Your plan has no usable release card. Check your balance or try another way to pay.'};
+ if(method==='bank'&&!m.bankOn&&!m.savingsOn)return {blocked:'Your plan has no bank balance. Add one or try another way to pay.'};
+ const id='tryCost'+m.extras.length;
+ const copy={...m,span:base.length,extras:[...m.extras,{kind:'Extra purchase',id,value:valueText(amount),pocket:method,date:m.asOf,repeat:'once'}]};
+ const trial=compareForecasts(copy);
+ if(!trial)return {blocked:'Check your balances and dates first.'};
+ const variants=pair.map((before,i)=>{
+  const after=trial[i],when=after.firstProblem||before.firstProblem||after.days.find(t=>t.d>m.asOf&&(t.other.length||t.fees.length))?.d||after.length;
+  const issue=after.pocketShortfall;
+  return {partial:incompleteCosts(base),before,after,when,old:before.at(when),now:after.at(when),account:issue&&issue.day===when&&after.at(when).end>=0?issue:null};
+ });
+ return {amount,variants,facts,hasPay:pair[1].income>0,partial:incompleteCosts(base)};
+}
+function methodWarning(v){
+ if(!v.account||v.when!==v.after.first)return '';
+ const name={cash:'cash',bank:'your bank account',card:'your release card'}[v.account.pocket];
+ return 'You’re '+dollars(-v.account.cents)+' short '+(v.account.pocket==='cash'?'in cash':(v.account.pocket==='bank'?'in ':'on ')+name)+' today.';
+}
+function impactSentence(v){
+ const gap=v.account;
+ if(gap)return methodGap(v.now)+' on '+date(v.when)+'. Check how you can pay.';
+ if(v.now.end<0){
+  const earlier=v.old.end<0?' instead of '+dollars(-v.old.end):'';
+  return 'You’d be '+(v.partial?'at least ':'')+left(v.now.end)+' on '+date(v.when)+earlier+'.';
+ }
+ return 'You’d have '+estimateLabel(v.now.end,v.partial).replace(/^Up/,'up')+' on '+date(v.when)+' after the costs you entered.';
+}
+function comparePayImpact(t){
+ const [noPay,withPay]=t.variants;
+ const day=withPay.after.at(noPay.when);
+ const same=day.end===noPay.now.end&&methodGap(day)===methodGap(noPay.now);
+ if(same&&noPay.after.firstProblem)return 'That pay wouldn’t change the shortage on '+date(day.d)+'.';
+ if(withPay.after.firstProblem&&withPay.when<=day.d)return impactSentence(withPay);
+ const also=withPay.after.firstProblem?' '+impactSentence(withPay):'';
+ return 'You’d '+(day.end<0?'be ':'have ')+estimateLabel(day.end,t.partial).toLowerCase()+' on '+date(day.d)+'.'+also;
+}
+function previewPurchase(value='',method='either'){
+ const m=s.m;
+ if(!m.ready||savedPlan)return;
+ const f=moneySnapshot(m,compareForecasts(m)[0]);
+ if(f.stale||f.uncertain)return todayMoney();
+ const choices={either:'Any money I can use',cash:'Cash',...(m.access==='yes'?{card:'Release card'}:{}),...(m.bankOn||m.savingsOn?{bank:'Bank account'}:{})};
+ modal('What if I buy it?',`<div class="purchaseTrial">
+ <p>Try an extra cost for today. Leave out anything you already planned for. This won’t change your plan.</p>
+ ${moneyField('tryPrice','How much would it cost?',value,'0.00')}
+ ${Object.keys(choices).length>2?pick('tryMethod','How would you pay?',choices,method):''}
+ <div id="trialResult" role="status" aria-live="polite"></div>
+ <div class="actions">${b('close','Back to my plan','primary')}${b('trialReset','Try another price')}</div></div>`);
+ drawPurchase();
+ if(!value)$('#tryPrice').focus();
+}
+function drawPurchase(){
+ const value=userValue('tryPrice'),out=$('#trialResult');
+ if(!value){out.innerHTML='';return}
+ const t=purchaseTrial(s.m,cents(value),$('#tryMethod')?.value||'either');
+ if(t.blocked){out.textContent=t.blocked;return}
+ const v=t.variants[0],warning=methodWarning(v);
+ if(warning){
+  out.innerHTML=`<div class="trySlip"><strong class="tryLow">${warning}</strong>
+   <p>Check whether you can pay another way or try a lower price.</p>
+   <p class="small">Expected pay won’t cover a cost today. Your plan is unchanged.</p></div>`;
+  return;
+ }
+ const line=(label,message)=>`<div class="impactLine"><strong>${label}</strong><p>${message}</p></div>`;
+ const why=v.now.other.map(x=>escapeText(x.kind)).filter(k=>k!=='Extra purchase').join(', ');
+ out.innerHTML=`<div class="trySlip">
+ <div class="tryTop">After today’s costs</div>
+ <div class="tryNumbers"><div>Without it<strong>${estimateLabel(t.facts.after,t.partial)}</strong></div>${icon('go',18)}<div>With it<strong class="${v.after.days[0].end<0?'tryLow':''}">${estimateLabel(v.after.days[0].end,t.partial)}</strong></div></div>
+ ${line(t.hasPay?'Without expected pay':'Looking ahead',impactSentence(v))}
+ ${why?`<p class="small">Due ${date(v.when)} · ${why}</p>`:''}
+ ${t.hasPay?line('If pay is ready on time',comparePayImpact(t)):''}
+ ${t.partial?'<p class="small">Some costs are missing. You could have less than this.</p>':''}
+ ${t.facts.excluded?'<p class="small">Your release card is left out.</p>':''}
+ <p class="small">Includes your entries through ${date(v.after.length)}. Keep money for bills after that date.</p></div>
+ ${v.after.firstProblem?b('planOptions','Review my plan without this purchase '+icon('go',17)):''}`;
+}
+// Use the same warning on the plan, the detail sheet and in Wren’s answer.
+function nextConcern(m,p,f){
+ if(f.stale)return 'Your last balance check was '+fullDate(m.asOf)+'. Update it for today.';
+ if(f.uncertain)return 'Check the missing balance before you spend.';
+ const t=p.at(p.firstProblem);
+ if(!t)return laterMoney(p,f)||'Keep money for costs you haven’t added yet.';
+ return (methodGap(t)||estimateLabel(t.end,incompleteCosts(p)))+' on '+date(t.d)+' without new pay.';
+}
+// The note, its expanded arithmetic and Wren all describe the same day.
+function shortfallFacts(pair){
+ const p=pair[0],t=p.at(p.firstProblem);
+ if(!t||p.unavailable||t.end>=0||methodGap(t))return null;
+ const alt=pair[1].at(t.d),partial=incompleteCosts(p);
+ const total=t.debit,need=-t.end;
+ const costs=t.other.map(x=>[x.kind,x.amount]);
+ if(t.daily!==null&&t.daily>0)costs.unshift(['Daily costs',t.daily]);
+ if(t.fees.length)costs.push(['ATM fees',t.fees.some(unknownCharge)?null:t.fees.reduce((sum,x)=>sum+cents(x.fee),0)]);
+ const extra=total-costs.reduce((sum,x)=>sum+(x[1]||0),0);
+ if(extra>0)costs.push(['Other costs',extra]);
+ const contrast=alt&&alt.end!==t.end?'If pay is ready on time, '+(methodGap(alt)?methodGap(alt):'you’d '+(alt.end<0?'be ':'have ')+estimateLabel(alt.end,partial).toLowerCase())+'.':'';
+ const summary='You’d start with '+dollars(t.start)+' and need '+(partial?'at least ':'')+dollars(total)+' for the day.';
+ const breakdown=costs.map(([name,amount])=>name+' '+dollars(amount)).join(', ');
+ const explanation='Without new pay on '+date(t.d)+', '+summary.slice(0,1).toLowerCase()+summary.slice(1)+' '+breakdown+'. The gap is '+(partial?'at least ':'')+dollars(need)+'.';
+ return {t,total,need,costs,contrast,summary,explanation,partial};
+}
+function shortfallDetails(facts,open=false){
+ const {t,costs,need,partial}=facts;
+ return `<details class="gapMath"${open?' open':''}><summary>How we got this amount ${icon('down',15)}</summary><div>
+ ${row('Start of '+date(t.d),dollars(t.start))}
+ ${costs.map(([name,amount])=>row(escapeText(name),amount==null?'Unknown':'−'+dollars(amount))).join('')}
+ ${row('Still needed',(partial?'At least ':'')+dollars(need),'result')}
+ ${partial?'<p>Only known costs are counted.</p>':''}</div></details>`;
+}
+function planOptions(){
+ const m=s.m,pair=compareForecasts(m),p=pair[0],f=moneySnapshot(m,p),facts=!f.stale&&!f.uncertain&&shortfallFacts(pair);
+ const d=p.firstProblem||p.first,t=p.at(d);
+ modal('What can I do?',`<p><strong>${nextConcern(m,p,f)}</strong></p>
+ ${facts?shortfallDetails(facts,true):t.other.map(x=>row(escapeText(x.kind)+' · '+date(t.d),dollars(x.amount))).join('')}
+ ${p.pending.length?b('managePaid','Check earlier bills'):''}
+ ${f.uncertain||f.stale||f.excluded?editRow('money','Update my balances','Check which money you can use.'):''}
+ ${editRow('costs','Check my costs','Review amounts, due dates and how you can pay.')}
+ ${m.income.length?editRow('managePay','Check my pay','Review a check, deposit or cash payment.'):''}
+ ${billExists()?editRow('toPay','Lower my credit card payment','Prepare what to say to the card company.'):''}
+ ${planHelp(p)}${cautions(p)}
+ <div class="actions">${b('close','Back to my plan','primary')}</div>`);
+}
+function upcoming(m,p){
+ const items=[];
+ const bill=p.days.flatMap(t=>t.other.map(x=>({...x,when:t.d})))[0];
+ if(bill)items.push({d:bill.when,icon:'paper',name:escapeText(bill.kind),label:'Due '+date(bill.when),amount:dollars(bill.amount),go:'nextBill:'+bill.when});
+ const atm=m.access==='yes'&&m.withdrawals.find(x=>x.date>=m.asOf&&!(x.date===m.asOf&&x.reflected));
+ if(atm)items.push({d:atm.date,icon:'card',name:'ATM fees',label:date(atm.date)+' · '+dollars(cents(atm.value))+' cash',amount:unknownCharge(atm)?'Check fee':dollars(cents(atm.fee)),go:'customFee'});
+ const pay=paymentChoices(m,false,p.length)[0];
+ if(pay){
+  const i=m.income[pay.index],due=pay.received?pay.on:pay.expected||pay.on;
+  const label=pay.method==='check'?'Check expected':pay.received?'Rest expected':'Pay expected';
+  const info=pay.method==='check'?'Count it after you cash it or the deposit clears.':!pay.counted?payReason(m,i):pay.available!==pay.expected&&!pay.received?'May be usable '+date(pay.available):'';
+  items.push({d:due||LIMIT+1,icon:'save',name:label,label:due?date(due):'Date unknown',amount:dollars(pay.cents),go:'managePay',info,actions:b('gotPay:'+paymentId(pay),'I got paid','paidLink')+(pay.counted?b('delayPay:'+paymentId(pay),'What if it’s late?'):'')});
+ }
+ const list=items.sort((a,b)=>a.d-b.d).map(it=>`<div class="aheadRow">
+ ${b(it.go,`${icon(it.icon,21)}<span>${it.name}<small>${it.label}</small></span><strong>${it.amount}</strong>${icon('go',17)}`,'aheadBtn')}
+ ${it.info?`<p class="small">${escapeText(it.info)}</p>`:''}
+ ${it.actions?`<div class="aheadActions">${it.actions}</div>`:''}</div>`).join('');
+ return `<section class="futurePage"><h2>Coming up</h2>
+ ${list||'<p>No upcoming bills or pay listed.</p>'}
+ <div class="aheadBottom">${!pay?b(m.income.length?'managePay':'item:income',m.income.length?'Manage pay':icon('add',15)+'Expected pay'):''}${!bill?b('item:extras',icon('add',15)+'Add a bill'):''}${b('savePlan',icon('save',16)+'Save or print')}</div></section>`;
+}
+function planHeadline(m,pair){
+ const p=pair[0],f=moneySnapshot(m,p),missing=f.stale||f.uncertain,short=p.firstProblem&&p.at(p.firstProblem);
+ const reason=f.restricted||(f.excluded?'Release card left out':f.reasons[0]);
+ const label=f.stale?'Last check · '+date(m.asOf):f.uncertain||f.excluded?'Money confirmed':date(m.asOf)+' · Money on hand';
+ const main=f.noneKnown?'Unknown':dollars(f.onHand);
+ const info=missing?nextConcern(m,p,f):f.excluded&&f.onHand===0?'Check if you can use your release card.':`<b>${estimateLabel(f.after,f.partial)}</b> after today’s costs`;
+ const nextDay=short&&short.d===m.asOf+1?'Tomorrow':short?date(short.d):date(p.length);
+ const problem=short&&(methodGap(short)||estimateLabel(short.end,incompleteCosts(p)));
+ const nextBill=short?.other?.[0],facts=!missing&&shortfallFacts(pair);
+ const horizon=short?nextDay+' · Without new pay':'Without new pay';
+ const note=short?(nextBill?escapeText(nextBill.kind)+' · '+dollars(nextBill.amount)+' due. ':'')+(short.daily?dollars(short.daily)+' in daily costs.':''):'';
+ const outlook=missing?'Check balances first':problem|| (p.daily===null&&!p.cost?'Add your costs':forecastLabel(p,p.end)+' on '+date(p.length));
+ const action=missing?'money':p.daily===null&&!p.cost?'costs':'planOptions';
+ const advice=missing?'Update balances':p.daily===null&&!p.cost?'Add costs':problem?'Show my options':'See the details';
+ return `<div class="planHeadline focusHead">
+ <div class="personalToday">
+ <div class="nowKicker">${m.fictional?(m.example?escapeText(exampleNames[m.example][0].split(' · ')[0])+' · ':'')+'Example · ':''}${label}</div>
+ <h1 class="${main.length>7?'longMoney':''}" aria-label="${label} · ${main}">${main}</h1>
+ <p class="lede">${info} ${missing?'':b('todayMoney',icon('info',19),'mathInfo','aria-label="How is this added up?"')}</p>
+ ${reason&&!missing?b(f.excluded&&!f.restricted?'money':'planOptions',reason+' '+icon('go',16),'nowHint'):''}
+ <div class="actions">${missing?next('money','Update balances'):next('trial','What if I buy it?')}${b('editPlan',icon('edit',16)+'Update my plan','minor')}</div>
+ </div>
+ <aside class="aheadTicket">${art('clip','clip')}<div class="nowKicker">${missing?'Before spending':horizon}</div>
+ <h2>${outlook}</h2>
+ ${facts?`<p>${facts.summary}</p>${facts.contrast?`<p class="gapContrast">${facts.contrast}</p>`:''}${shortfallDetails(facts)}`:!missing&&note?`<p>${note}</p>`:''}
+ ${!missing&&p.daily===null?'<p>Daily costs are left out.</p>':''}
+ ${!missing&&p.dayUnsure?'<p>We kept your full daily estimate.</p>':''}
+ ${b(action,advice+' '+icon('go',17),'link')}</aside></div>
+ `;
+}
+function planFront(m,pair){
+ return planHeadline(m,pair)+upcoming(m,pair[0]);
+}
+function calendarOpen(open){
+ const cal=$('#fullPlan'),button=$('#togglePlan');
+ if(!cal||!button)return;
+ s.showCalendar=open;cal.hidden=!open;
+ if(open&&$('#days')&&!!$('#days .dayRows')!==(dayLayout()==='list'))$('#days').innerHTML=calendar(forecast(s.m));
+ button.setAttribute('aria-expanded',open);
+ button.innerHTML=(open?'Hide daily plan':'See daily plan & calendar')+' '+icon(open?'up':'down',18);
+ if(open){cal.focus({preventScroll:true});cal.scrollIntoView({block:'start'})}
+ else{button.focus({preventScroll:true});$('.planHeadline').scrollIntoView({block:'start'})}
+}
+function payShortcut(id,delay){
+ const x=payChoiceList(delay).find(item=>paymentId(item)===id);
+ if(!x)return showPay();
+ if(delay)showDelay();else chooseReceipt();
+ const sel=$(delay?'#testPay':'#receivedPay');
+ if(sel&&sel.tagName==='SELECT'){
+  sel.value=id;
+  if(delay)drawDelay();else prefillReceipt();
+  keeping.trackForm();
+ }
+}
+
+const cardKinds=[
+ ['Release','Release card','Your money','The money put on this card is yours. Check the available balance and any fees.','Where can I get my money without a fee?'],
+ ['Credit','Credit card','Borrowed money','You pay back what you borrow. Look for the minimum payment and due date on your bill.','What if I can’t pay the minimum this month?'],
+ ['Debit','Debit card','Your bank balance','The money comes from a bank or credit union account. Check the available amount before spending.','What happens if I spend more than I have?'],
+ ['EBT','Benefits card','Benefits','Look for “EBT” or the name of your benefits program. Food benefits are for eligible food. Keep them separate from cash.','How do I check my food and cash balances separately?']
+];
+function cardGuide(){
+ const i=['hardship','call'].includes(page)?1:0;
+ modal('Which card is this?',`<div class="kindsOfCards">
+ <p>A release card holds your money. A lower payment request is for a <b>credit card bill</b>.</p>
+ <div class="cardTabs">${cardKinds.map(([name],j)=>b('whichCard:'+j,name,'segment','aria-pressed="'+(i===j)+'"')).join('')}</div>
+ <div id="cardLesson" aria-live="polite"></div><p class="small">Examples only. Compare the words on your card or paperwork. Leave your card number and PIN private.</p>${b('close','Back to the guide','primary')}</div>`);
+ selectKind(i);
+}
+function selectKind(i){
+ const [name,title,label,description,question]=cardKinds[i];
+ $$('.cardTabs button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ $('#cardLesson').innerHTML=`<div class="demoCard kind${i}" aria-hidden="true"><b>${title}</b>${art('chip','cardChip')}<span>•••• &nbsp; •••• &nbsp; •••• &nbsp; ••••</span><small>EXAMPLE</small></div><h3>${label}</h3><p>${description}</p><div class="askline">What to ask</div>${quote(question,'cardKindWords')}`;
+}

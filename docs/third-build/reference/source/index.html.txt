@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#fff9eb">
+<title>Pocketstead · Money after release</title>
+<link rel="icon" href="pocketstead.svg">
+<link rel="stylesheet" href="media/fonts.css">
+<link rel="stylesheet" href="book.css?v=keep12">
+<script defer src="local.js"></script><script defer src="engine.js"></script><script defer src="ledger.js?v=keep12"></script><script defer src="money.js?v=keep12"></script><script defer src="return.js?v=keep12"></script><script defer src="payday.js?v=keep12"></script><script defer src="sheets.js?v=keep12"></script><script defer src="county-ways.js?v=keep12"></script><script defer src="assistance.js?v=keep12"></script><script defer src="guide-tools.js?v=keep12"></script><script defer src="card-fees.js?v=keep12"></script><script defer src="guide-help.js?v=keep12"></script><script defer src="keep.js?v=keep12"></script><script defer src="balance.js?v=keep12"></script><script defer src="focus.js?v=keep12"></script><script defer src="wren.js?v=keep12"></script><script defer src="book.js?v=keep12"></script>
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="saveWarning" role="alert" hidden></div><div id="app"></div><div class="sr" aria-live="polite" id="live"></div>
+<dialog id="modal" aria-labelledby="title"></dialog>
+<dialog id="wrenHelp" aria-labelledby="wrenHeading"></dialog>
+<dialog id="community" aria-labelledby="peopleTitle"></dialog>
+<dialog id="keepDialog" aria-labelledby="keepTitle"></dialog>
+<noscript>This guide uses JavaScript to work in your browser.</noscript>
+</body></html>

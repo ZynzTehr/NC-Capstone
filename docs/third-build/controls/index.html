@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Pocketstead · Try the new controls</title>
+<link rel="stylesheet" href="../reference/media/fonts.css">
+<link rel="stylesheet" href="controls.css">
+<script src="controls.js" defer></script>
+</head>
+<body>
+<header><img src="../reference/pocketstead.svg" alt=""> Pocketstead</header>
+<main>
+  <img class="clip" src="../reference/media/clip.webp" alt="">
+  <small>Practice · Fictional paycheck</small>
+  <h1>When can I <em>use it?</em></h1>
+  <p>You expect $120 on Dec 16. When can you start using it?</p>
+  <div class="field">
+    <span id="payLabel">How will it arrive?</span>
+    <button class="box" type="button" role="combobox" id="method" aria-labelledby="payLabel" aria-expanded="false" aria-controls="methods" aria-haspopup="listbox"><span>Direct deposit</span><img class="caret" src="icons/caret.svg" alt=""></button>
+    <div role="listbox" id="methods" aria-labelledby="payLabel" hidden></div>
+  </div>
+  <div class="field">
+    <span id="dateLabel">When can you spend it?</span>
+    <button class="box" id="date" aria-haspopup="dialog" aria-labelledby="dateLabel value"><span id="value">Dec 18, 2026</span><img src="icons/calendar.svg" alt=""></button>
+  </div>
+  <label class="repeat"><input id="repeat" type="checkbox">This pay repeats every two weeks</label>
+  <div class="note" role="status" id="summary"></div>
+  <div class="actions"><button id="choose" class="primary">Keep a copy</button><button id="leave">Leave practice</button></div>
+  <p class="caption">Controls preview only. Nothing here is saved or sent.</p>
+</main>
+<dialog id="dates" aria-labelledby="datesTitle">
+  <div class="top"><h2 id="datesTitle">Pay available</h2><button data-close aria-label="Close calendar"><img src="icons/close.svg" alt=""></button></div>
+  <div class="month"><button id="earlier" aria-label="Previous month"><img src="icons/prev.svg" alt=""></button><strong aria-live="polite" id="month"></strong><button id="later" aria-label="Next month"><img src="icons/next.svg" alt=""></button></div>
+  <div id="days"></div>
+  <p class="caption" id="gesture">Use the arrows or swipe to change months.</p>
+  <button id="unsure">I’m not sure yet</button>
+</dialog>
+<dialog id="devices" aria-labelledby="deviceTitle">
+  <div class="top"><h2 id="deviceTitle">Whose device is this?</h2><button data-close aria-label="Close device choices"><img src="icons/close.svg" alt=""></button></div>
+  <p id="deviceNote">Choose a device to see your options. Nothing is saved unless you choose to save it.</p>
+  <button class="tile" id="own"><img src="icons/device.svg" alt="">My own phone or computer<img src="icons/next.svg" alt=""></button>
+  <button class="tile" id="shared"><img src="icons/shared.svg" alt="">A shared or borrowed device<img src="icons/next.svg" alt=""></button>
+  <button class="primary" id="reviewConsent" hidden>See private save options</button>
+  <button data-close>Keep working</button>
+</dialog>
+<dialog id="consent" aria-labelledby="consentTitle">
+  <div class="top"><h2 id="consentTitle">Save on this device?</h2><button data-close aria-label="Cancel private save"><img src="icons/close.svg" alt=""></button></div>
+  <div id="consentBody">
+    <p>Keep an encrypted copy of your plan in this browser. Your saved plan will update as you make changes.</p>
+    <p>You’ll need your passphrase to open it again. If you forget it or clear this browser’s data, you could lose your copy.</p>
+    <label class="repeat"><input type="checkbox" id="agree">Save my plan in this browser on my own device.</label>
+    <button class="primary" id="proceed" disabled>Continue to passphrase</button>
+    <button data-close>Keep working without saving</button>
+  </div>
+  <div id="consentResult" hidden>
+    <p role="status" tabindex="-1" id="sample">This is a preview. No passphrase or plan was saved.</p>
+    <p>In the app, you’d create a passphrase, confirm it, then choose “Save my plan.” Next time, choose “Open a plan” and unlock it.</p>
+    <button class="primary" data-close>Back to practice</button>
+  </div>
+</dialog>
+<dialog id="warning" aria-labelledby="warningTitle" aria-describedby="warningCopy">
+  <img class="warningIcon" src="icons/alert.svg" alt="">
+  <h2 id="warningTitle">Leave without a copy?</h2>
+  <p id="warningCopy">Leaving clears your entries. Keep a copy first if you want to use them later.</p>
+  <button class="primary" data-close autofocus>Keep working</button>
+  <button id="copyFirst">Keep a copy first</button>
+  <button id="discard">Clear this example</button>
+</dialog>
+</body></html>

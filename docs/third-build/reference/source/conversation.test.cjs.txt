@@ -1,0 +1,103 @@
+'use strict';
+// Exercise the interpreter used by Wren's question form. A screen and an
+// in-session follow-up can change an answer even when the words are identical.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(__dirname+'/wren.js','utf8');
+const {entries,interpret}=vm.runInNewContext(source+'\n;wren');
+const plan={page:'plan',ready:true};
+const household={page:'food',food:'snap',house:true,form:'aidCheck'};
+const report={page:'credit',report:true,line:'line:3'};
+const trying={...plan,previous:'purchase',price:'10'};
+const ids=[...source.matchAll(/\badd\('([^']+)'/g)].map(m=>m[1]);
+assert.equal(ids.length,new Set(ids).size,'A Wren answer replaced another answer.');
+assert.equal(entries.purchase.q,'What if I buy it?');
+assert.equal(interpret('and tomorrow?',trying).tomorrow,true);
+const cases=[
+ [plan,'I want to spend $20','purchase','20'],
+ [plan,'Can I buy a $10 bus pass next week?','purchase'],
+ [plan,'Will I have enough after my bills?','afterBills'],
+ [plan,'how much is left after my bills','afterBills'],
+ [plan,'what is my next bill','nextBill'],
+ [plan,'how do i change my balance','change'],
+ [plan,'what if i get half my check','received'],
+ [plan,'I bought it','spent'],
+ [plan,'what if im on someone elses phone?','library'],
+ [plan,'what does the $11 mean','spendNow'],
+ [plan,'do I really have $75?','spendNow'],
+ [plan,'Where can I get my gate money?','release'],
+ [plan,'my card isnt working','access'],
+ [{page:'money'},'Do I put the amount in before or after tax','take'],
+ [household,'Do I put the amount in before or after tax','gross'],
+ [{page:'home'},'I need my ID','id'],
+ [{page:'home'},'i got out today now what','start'],
+ [{page:'release',lesson:1,fee:true},'Do I include what I bought?','purchaseFee'],
+ [plan,'How much is a purchase fee?','purchaseFee'],
+ [plan,'They charge me for each swipe','purchaseFee'],
+ [plan,'Can I buy a $.50 snack?','purchase','.50'],
+ [plan,'Can I buy a snack for 75 cents?','purchase','0.75'],
+ [plan,'I only have $25. Can I afford a ride?','purchase'],
+ [plan,'Can I buy a 30 day pass?','purchase'],
+ [plan,'I have $25. Can I get a $12 bus pass?','purchase'],
+ [plan,'Can I spend $7.50 with my debit card?','purchase','7.50'],
+ [household,'I sleep at my sisters but we buy food separate. do i count her?','house'],
+ [household,'I buy groceries separate. Should I include my brother?','house'],
+ [{...household,previous:'house'},'What about my mom?','house'],
+ [{page:'food',food:'now'},'My phone is off and i have no ride. where can i eat?','offlineFood'],
+ [{page:'food',food:'now'},'I stay with my family but need food today','food'],
+ [{page:'home'},'I just got out. I need to eat tonight and I have no ID',['food','id']],
+ [plan,'i just spent $5 on food how do i put that in','spent'],
+ [plan,'i already spent 5 of my daily 6 dollars. what do i do?','spent'],
+ [plan,'I spent $5 on a bus','spent'],
+ [plan,'What does check payments mean?','leftOut'],
+ [plan,'What does up to mean?','leftOut'],
+ [plan,'Why did my plan change to January?','window'],
+ [plan,'how much will i have tomorrow?','tomorrow'],
+ [plan,'How much can I spend tomorrow?','tomorrow'],
+ [plan,'Can I spend $10 on a bus pass today?','purchase','10'],
+ [plan,'Can I buy a $2.50 bus ticket?','purchase','2.50'],
+ [plan,'Can I afford a $30.99 phone?','purchase','30.99'],
+ [plan,'Can I spend $5 on food today?','purchase','5'],
+ [trying,'What about $5 instead?','purchase','5'],
+ [trying,'What about five bucks instead?','purchase','5'],
+ [trying,'if it costs $7','purchase','7'],
+ [trying,'what if I pay cash instead?','purchase','10'],
+ [trying,'what if I use my release card?','purchase','10'],
+ [trying,'what about tomorrow?','purchase','10'],
+ [trying,'What if it is late?','late'],
+ [trying,'what if it never comes?','noPay'],
+ [plan,'What happens if they never pay me?','noPay'],
+ [plan,'My check is on hold. Can I use it?','pendingPay'],
+ [plan,'Why isnt my check showing up in With pay?','paperPay'],
+ [{page:'money',form:'editItem'},'when can i use a paper check if i dont have a bank account','paperPay'],
+ [plan,'how much can i spend today and what if my paycheck is late?',['spendNow','late']],
+ [{page:'hardship'},'Is that for my release card?','cardTypes'],
+ [{page:'call'},'They said they will call me back can i skip this payment?','stillDue'],
+ [{page:'bank'},'i dont have a permanent address. can i open an account?','bankAddress'],
+ [{page:'release',lesson:0},'The number on the back wants a pin and i dont have one','pin'],
+ [{page:'fees'},'did i spend 25 or 5 dollars','cashMove'],
+ [{page:'fees',form:'feeEntry',fee:true},'I dont know what the atm will charge yet','feeUnknown'],
+ [report,'does 30 mean I owe 30 dollars?','lateCode'],
+ [report,'what does this mean?','lateCode'],
+ [{...report,line:'line:2'},'what does this mean?','balanceDate'],
+ [report,'is that my credit score?','score'],
+ [{page:'credit',credit:'4'},'i was locked up and my child support kept adding up what do i do?','supportRecord'],
+ [plan,'Can I come back tomorrow and keep working?','draft'],
+ [plan,'im at the library how do i save this so nobody can see it?','library'],
+ [{page:'paper'},'how do i bring my paper back tomorrow','byHand'],
+ [plan,'I left my card at the ATM','lostCard'],
+ [{page:'release'},'my release card was stolen','lostCard'],
+ [trying,'someone stole my identity','theft'],
+ [plan,'my identity was stolen. can I freeze my credit? and who can help with bills',['theft','freeze','bills']],
+ [plan,'i have no money for food','food']
+];
+const misses=[];
+for(const [ctx,q,want,price=null] of cases){
+ const ask=ctx.page==='plan'?['spendNow','purchase','with','dates','change','timing','late','received','short']: [];
+ const got=interpret(q,ctx,ask);
+ for(const id of got.ids)assert.ok(entries[id],q+' resolved to unknown topic '+id);
+ const topics=Array.isArray(want)?want:[want];
+ if(topics.some((name,i)=>got.ids[i]!==name)||got.price!==price)misses.push([q,topics.join('+'),price,got.ids.join('+'),got.price]);
+}
+if(misses.length)console.table(misses);
+assert.equal(misses.length,0,'Wren conversation cases failed');
+console.log(cases.length+' context, follow-up, price, privacy and urgent-help questions passed.');

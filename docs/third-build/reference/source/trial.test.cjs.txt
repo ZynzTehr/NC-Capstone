@@ -1,0 +1,111 @@
+'use strict';
+// Exercise the real ledger, price preview, and daily-cost review without a browser.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const script=['engine','ledger','money','return','payday','sheets','county-ways','assistance','guide-tools','card-fees','guide-help','keep','balance','focus','wren','book']
+ .map(n=>fs.readFileSync(__dirname+'/'+n+'.js','utf8')).join('\n').split("document.addEventListener('submit'")[0];
+const api=vm.runInNewContext(script+`
+;({fresh,compareForecasts,moneySnapshot,firstDaily,dailySum,recordPayment,packed,unpacked,estimateLabel,dayPayLabels,
+ review(m,prior,answer,value){s=blank();s.m=m;savedPlan=prior;s.dayEdit={day:m.asOf,answer,value};return applyDayCost(m,true)},
+ trial(m,amount,pocket,date){s=blank();s.m=m;startDate=m.start;return purchaseTrial(m,amount,pocket,date)},
+ methodWarning,comparePayImpact, impact:impactSentence})
+`,{TextEncoder,TextDecoder,document:{addEventListener(){}}});
+const today='2026-12-13',model=(patch={})=>({...api.fresh(),start:today,ready:true,cash:'18',daily:'6',span:4,...patch});
+const pay=()=>({date:3,usable:3,method:'cash',timing:'same',confirmed:'yes',repeat:'once',source:'job',value:'125'});
+const bill=(patch={})=>({date:2,id:'e1',kind:'Phone',repeat:'once',value:'10',pocket:'either',...patch});
+const entered=(m,price=1000,method='either',date=today)=>{const before=JSON.stringify(m),t=api.trial(m,price,method,date);assert.equal(JSON.stringify(m),before,'trying a price must not alter the plan');return t};
+
+const first=model(),m=model({cash:'13'});
+assert.equal(entered(first).facts.after,1200);
+assert.equal(api.review(m,first,'yes','1'),true);
+assert.equal(api.firstDaily(m),100);
+assert.equal(api.dailySum(m,4),1900);
+const saved=api.unpacked(api.packed(m)).m;
+assert.equal(api.firstDaily(saved),100);
+assert.equal(entered(saved).facts.after,1200);
+assert.equal(entered(saved).variants[0].after.at(1).end,200);
+for(const run of api.compareForecasts(saved)){
+ assert.equal(run.at(1).daily,100); assert.equal(run.at(1).end,1200);
+ assert.equal(run.at(2).daily,600); assert.equal(run.at(2).end,600);
+ assert.equal(run.at(3).end,0); assert.equal(run.at(4).end,-600);
+ assert.equal(run.cost,1900); assert.equal(run.extra,0);
+}
+assert.equal(api.firstDaily({...saved,asOf:2}),600);
+const rolled=entered({...saved,asOf:2},100,'cash','2026-12-14');
+assert.equal(rolled.facts.after,700);assert.equal(rolled.variants[0].after.at(2).end,600);
+assert.equal(api.review(m,first,'yes','0'),true);
+assert.equal(entered({...m,span:1}).facts.after,1300);
+assert.equal(api.review(m,first,'unknown',''),true);
+assert.equal(entered(m).partial,true);assert.equal(entered(m).facts.after,700);
+assert.equal(api.review(m,first,'no',''),true);
+assert.equal(m.dayCost,undefined);assert.equal(entered(m).partial,false);
+
+for(const span of [4,null]){
+ const b=model({span,extras:[bill()],income:[pay()]});
+ for(const withPay of [false,true]){
+  const trial=entered({...b,withPay});assert.equal(trial.hasPay,true);
+  assert.match(api.comparePayImpact(trial),/wouldn’t change the shortage on Dec 14/);
+  for(const v of trial.variants){
+   assert.equal(v.before.length,v.after.length);
+   assert.equal(v.after.at(1).end,200);
+   assert.equal(v.when,2); assert.equal(v.old.end,-400);assert.equal(v.now.end,-1400);
+   assert.match(api.impact(v),/\$14 short.*Dec 14.*instead of \$4/);
+  }
+  assert.equal(trial.variants[0].after.at(3).end,-2000);
+  assert.equal(trial.variants[1].after.at(3).end,10500);
+ }
+ api.recordPayment(b,{index:0,slot:0,amount:4000,pocket:'cash',added:true,restOn:3});
+ const partial=entered(b);
+ assert.equal(partial.facts.onHand,5800);assert.equal(partial.variants[1].after.income,8500);
+ assert.equal(partial.variants[1].after.at(3).end,10500);
+}
+const check=model({income:[{...pay(),method:'check'}]});
+assert.equal(entered(check).hasPay,false);
+assert.equal(entered(check).variants[1].after.at(3).credit,0);
+assert.ok(!api.dayPayLabels(api.compareForecasts(check)[1].at(3)).includes('Pay available'));
+for(const price of [0,-1,1.25,100000000,NaN])assert.ok(entered(first,price).blocked);
+assert.ok(entered(first,1000,'invalid').blocked);
+assert.ok(entered(first,1000,'cash','2026-12-14').blocked);
+assert.ok(entered(model({cash:'?'})).blocked);
+assert.ok(entered(model({bankOn:true,bank:'?'})).blocked);
+assert.ok(entered(model({daily:'?'})).partial);
+assert.ok(entered(model({extras:[bill({value:''})]})).partial);
+
+const atm=(fee,reflected=false,access='yes')=>model({cash:'2',access,card:'48',withdrawals:[{date:1,value:'20',fee,reflected}]});
+const transfer=entered(atm('5'));
+assert.equal(transfer.facts.fees,500);assert.equal(transfer.facts.after,3900);
+assert.equal(transfer.variants[0].after.at(1).end,2900);
+assert.equal(entered(atm('5',true)).facts.after,4400);
+assert.equal(entered(atm('')).partial,true);
+for(const status of ['wait','unsure']){
+ const unavailable=entered(atm('5',false,status));
+ assert.equal(unavailable.facts.onHand,200);assert.equal(unavailable.facts.fees,0);
+ assert.equal(unavailable.variants[0].after.at(1).end,-1400);
+}
+const constrained=model({cash:'12',bankOn:true,bank:'40',extras:[bill({pocket:'cash'})]});
+const gap=entered(constrained,1000,'cash').variants[0];
+assert.equal(gap.when,2);assert.equal(gap.account.pocket,'cash');
+assert.equal(gap.account.cents,-800);assert.equal(gap.now.end,2000);
+assert.match(api.impact(gap),/cash.*\$8 short/i);
+assert.equal(entered(constrained,1000,'bank').variants[0].account,null);
+
+const later=entered(model({cash:'35',daily:'6',span:6,income:[pay()]}),1000);
+assert.equal(later.variants[0].when,5);
+assert.match(api.comparePayImpact(later),/\$120 left on Dec 17/);
+assert.ok(entered(model(),1000,'bank').blocked);assert.ok(entered(model(),1000,'card').blocked);
+const cashGap=entered(model({cash:'40',bankOn:true,bank:'35',daily:'9'}),4500,'cash').variants[0];
+assert.equal(api.methodWarning(cashGap),'You’re $5 short in cash today.');
+assert.equal(api.methodWarning(gap),'');
+let checked=0;
+for(const span of [1,2,5,14,null])for(const value of ['0','1.25','6','10.01'])for(const price of [1,125,1000,2500]){
+ const item=model({span,cash:'19.23',daily:'6.25',dayCost:{day:1,remaining:value}});
+ for(const v of entered(item,price).variants){
+  assert.equal(v.before.days.length,v.after.days.length);
+  for(const day of v.before.days){
+   const after=v.after.at(day.d);
+   assert.equal(after.end,day.end-price);
+   assert.equal(after.debit-day.debit,day.d===1?price:0);
+   checked++;
+  }
+ }
+}
+console.log('Purchase previews, daily cost updates, saved plans, cash-only bills, blocked cards, fees, missing amounts, partial pay and '+checked+' day comparisons passed.');

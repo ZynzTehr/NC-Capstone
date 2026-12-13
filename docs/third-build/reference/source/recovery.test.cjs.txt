@@ -1,0 +1,63 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const crypto=require('node:crypto').webcrypto;
+const script=['engine','ledger','money','return','payday','sheets','county-ways','assistance','guide-tools','card-fees','guide-help','keep','balance','wren','book']
+ .map(n=>fs.readFileSync(__dirname+'/'+n+'.js','utf8')).join('\n').split("document.addEventListener('submit'")[0]
+ .replace('return {boot,bind,act,sync,erased,','return {decode,derive,unlock,seal,boot,bind,act,sync,erased,');
+const {fresh,compareForecasts,moneySnapshot,estimateLabel,practicePlan,exampleNames,keeping,blank,todayString,recordPayment}=vm.runInNewContext(script+
+ '\n;({fresh,compareForecasts,moneySnapshot,estimateLabel,practicePlan,exampleNames,keeping,blank,todayString,recordPayment})',
+ {TextEncoder,TextDecoder,document:{addEventListener(){}},crypto,btoa,atob});
+const dump=(m,page='plan',extra={})=>JSON.stringify({v:1,s:{...blank(),m},page,day:m.asOf,...extra});
+for(const id of Object.keys(exampleNames)){
+ const m=practicePlan(id);
+ const snap=keeping.decode(dump(m)).s.m;
+ assert.equal(JSON.stringify(snap),JSON.stringify(m),id);
+ const both=compareForecasts(snap);
+ assert.equal(moneySnapshot(m,both[0],m.start).onHand,both[0].total,id);
+ assert.equal(moneySnapshot(m,both[0],'1990-11-11').after,null,id);
+}
+const m={...fresh(),ready:true,cash:'38',daily:'12',span:3,
+ income:[{source:'job',date:2,usable:3,repeat:'once',value:'125',timing:'later',method:'cash',confirmed:'yes'}]};
+const facts=(m,now=todayString())=>moneySnapshot(m,compareForecasts(m)[0],now);
+for(const withPay of [false,true]){
+ const x={...m,withPay};
+ assert.equal(facts(x).after,2600);assert.equal(facts(x).onHand,3800);
+ assert.equal(compareForecasts(x)[1].at(2).credit,0);assert.equal(compareForecasts(x)[1].at(3).credit,12500);
+ assert.equal(facts({...x,access:'wait',card:'600'}).after,2600);
+ assert.equal(facts({...x,access:'unsure',card:'600'}).excluded,true);
+ assert.equal(facts({...x,cash:'?'}).noneKnown,true);
+ assert.equal(facts({...x,cash:'?',bankOn:true,bank:'20'}).after,null);
+ assert.equal(facts({...x,daily:'?'}).partial,true);
+ assert.equal(facts({...x,daily:'0'}).partial,false);
+ assert.equal(facts({...x,cash:'5'}).after,-700);
+ const atm={...x,access:'yes',card:'45',withdrawals:[{date:1,value:'20',fee:'4',reflected:false}]};
+ const fee=facts(atm);
+ assert.equal(fee.after,6700);assert.equal(fee.charges,1600);assert.equal(fee.fees,400);
+ assert.equal(facts({...atm,withdrawals:[{date:1,value:'20',fee:'',reflected:false}]}).partial,true);
+}
+assert.equal(estimateLabel(3400,true),'Up to $34');
+assert.equal(estimateLabel(-1300,true),'At least $13 short');
+const pending={...m,ready:false,cash:'41.'};
+const raw=dump(pending,'money',{savedPlan:m,form:{id:'editItem',edit:{type:'extras'},values:{expenseName:'Test item'}}});
+const read=keeping.decode(raw);
+assert.equal(read.s.m.cash,'41.');assert.equal(read.savedPlan.cash,'38');
+assert.equal(read.form.values.expenseName,'Test item');
+for(const invalid of ['not json','{}','{"__proto__":{}}',dump({...m,ready:false}),dump(m,'noSuchPage')])assert.throws(()=>keeping.decode(invalid));
+recordPayment(m,{index:0,slot:0,amount:12500,pocket:'cash',added:true,closed:true});
+assert.equal(facts(m).after,15100);assert.equal(compareForecasts(m)[1].income,0);
+assert.equal(keeping.decode(dump(m)).s.m.cash,'163');
+console.log('All practice plans, today vs forecast, fees, unknowns, received money, stale balances and uncommitted edits passed.');
+(async()=>{
+ const seed=crypto.getRandomValues(new Uint8Array(16));
+ const secret='test phrase in a test';
+ const key=await keeping.derive(secret,seed);
+ const sealed=await keeping.seal(raw,key,seed);
+ assert.ok(!sealed.includes('Test item')&&!sealed.includes(secret));
+ assert.notEqual(sealed,await keeping.seal(raw,key,seed));
+ await assert.rejects(keeping.unlock('wrong phrase',sealed));
+ const tampered=JSON.parse(sealed);
+ tampered.data=(tampered.data[0]==='a'?'b':'a')+tampered.data.slice(1);
+ await assert.rejects(keeping.unlock(secret,JSON.stringify(tampered)));
+ assert.equal(JSON.stringify((await keeping.unlock(secret,sealed)).record),raw);
+ console.log('Protected copy, wrong passphrase, tamper detection and successful reopening passed.');
+})().catch(e=>{console.error(e);process.exitCode=1});

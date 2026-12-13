@@ -1,0 +1,776 @@
+'use strict';
+// The saved plan is kept intact while the person edits either half of it.
+let savedPlan=null, editing=null;
+const freqText=t=>({daily:'Daily',undated:'No date yet'})[t]||frequencies[t]||'Once';
+const balanceField=(k,label,tip)=>{
+ const unknown=s.m[k]==='?';
+ return moneyField(k,label,unknown?'':s.m[k],unknown?'Unknown':'0.00',tip,unknown?'disabled':'').replace('</label>',()=>'</label>'+b('unknown:'+k,unknown?'Enter amount':'Not sure','link unknown','aria-label="'+(unknown?'Enter amount for ':'Not sure about ')+label+'"'));
+};
+const timeField=m=>fold('Time of balance check (optional)',`<label for="countTime">Time I checked my balances</label><input type="time" id="countTime" value="${escapeText(m.time||'')}">`,!!m.time);
+const subdate=d=>validDay(d)?date(+d):'Date unknown';
+const fieldError=id=>`<p class="error" role="alert" id="${id}Error"></p>`;
+const pick=(id,label,items,v)=>`<div><label for="${id}">${label}</label><select id="${id}">${options(Object.entries(items),v)}</select></div>`;
+const dateBox=(id,label,d,min=1,max=LIMIT)=>`<div class="dateField"><label for="${id}">${label}</label><input type="date" id="${id}" value="${atDay(s.m,d)}" min="${iso(min)}" max="${iso(max)}" aria-describedby="${id}Error">${fieldError(id)}</div>`;
+const fieldDay=id=>dayOf(startDate,$('#'+id).value);
+const validField=(id,optional=false)=>{
+ const e=$('#'+id);
+ return err(id,e.validity.valid&&(optional&&!e.value||validDay(fieldDay(id)))?'':'Choose a date from '+fullDate(dayOf(startDate,e.min))+' through '+fullDate(dayOf(startDate,e.max))+'.');
+};
+const userValue=id=>$('#'+id).value.trim();
+const editRow=(action,title,small,value='')=>b(action,`<span><strong>${escapeText(title)}</strong><small>${escapeText(small)}</small></span><b>${value}</b>${icon('go',18)}`,'editRow');
+const costKinds={everyday:'Everyday expense',housing:'Rent or mortgage',utility:'Utilities',otherBill:'Other bill',oldDormant:'Old debt',collector:'Debt with a collector',ordered:'Court-ordered payment',unknown:'Not sure'};
+const scenarioLabel=m=>m.withPay&&m.income.length?'With expected pay':'Without expected pay';
+const describePay=(m,i)=>{
+ if(i.received?.length){
+  const active=incomeEvents(m,i,0),partial=active.find(x=>x.received),next=active.find(x=>x.on>m.asOf);
+  return dollars(receivedTotal(i))+' received'+(partial?' · '+dollars(partial.cents)+' still expected'+(partial.on?' '+subdate(partial.on):' · Date unknown'):next?' · Next payment '+subdate(next.on):!active.length?' · Nothing more expected':'');
+ }
+ const dates=validDay(i.date)?(i.method==='check'?'Check expected ':'Pay expected ')+subdate(i.date)+(i.timing==='unknown'||!methodFits(m,i)?'':i.date===i.usable?' · May be usable that day':' · May be usable '+subdate(i.usable)):'Date unknown';
+ const reason=payReason(m,i);
+ return dates+(reason?' · '+reason:'');
+};
+const payRows=m=>m.income.map((i,j)=>editRow('item:income:'+j,sources[i.source]+' · '+freqText(i.repeat),describePay(m,i),dollars(cents(i.value)))).join('')+
+ (m.income.length<6?b('item:income',icon('add',17)+'Add expected pay','link addEntry'):'<p class="small">You can track six income sources. Edit or remove one to make room.</p>');
+const extraRows=m=>m.extras.map((e,j)=>e.cardFee?'':editRow('item:extras:'+j,e.kind,(freqText(e.repeat))+(e.date?' · '+subdate(e.date):'')+(m.span&&e.date>m.span?' · After plan ends':'')+(e.until?' – '+subdate(e.until):'')+(e.pocket!=='either'?' · '+pockets[e.pocket]:'')+(m.marks[e.id+'_'+e.date]==='paid'&&e.repeat==='once'?' · Paid':''),dollars(cents(e.value)))).join('');
+const withdrawalRows=m=>cardFeePlanLink(m)+(m.access==='yes'?b('feeItem:atm',icon('add',17)+'Add a withdrawal','link addEntry'):'');
+const excluded=()=>['unsure','wait'].includes(s.m.access)?`<p class="exclusion">Release card not included. ${s.m.access==='unsure'?'You’re unsure whether you can use it.':'You can’t spend that money yet.'}</p>`:'';
+// The checklist is only a draft. Never export unchecked entries or count hidden amounts.
+function initialChecks(m){
+ return {cash:!!m.cash&&(m.cash!=='0'||m.cashListed===true),card:m.access!=='none'||hasCardCosts(m)||!!m.atmRates,bank:m.bankOn,savings:m.savingsOn,
+  income:!!m.income.length,daily:!!m.daily&&m.daily!=='?',extras:!!ordinaryCosts(m).length,bill:!!m.bill};
+}
+const checklist=()=>s.picks??=initialChecks(s.m);
+const pickLabels={cash:'Cash',card:'Release card',bank:'Checking account',savings:'Savings account',income:'Expected pay',daily:'Daily costs',extras:'Bills & other expenses',bill:'Credit card minimum'};
+function pickLine(k,inside,note=''){
+ const on=checklist()[k];
+ return `<div class="planLine${on?' on':''}"><label class="pickLine">
+ <input type="checkbox" id="pick-${k}" data-pick="${k}" ${on?'aria-controls="part-'+k+'"':''} ${on?'checked':''}>
+ <span>${pickLabels[k].replace(' account','<span class="accountWord"> account</span>')}</span>${note?'<small aria-hidden="true">'+note+'</small>':''}</label>
+ ${on?'<div class="pickBody" id="part-'+k+'">'+inside()+'</div>':''}</div>`;
+}
+function checkItem(k,on){
+ const m=s.m,picks=checklist();
+ if(!on&&(k==='income'&&m.income.length||k==='extras'&&ordinaryCosts(m).length||k==='card'&&(hasCardCosts(m)||m.atmRates))){
+  $('#pick-'+k).checked=true;
+  if(k==='card')return showFeeForm();
+  const label=k==='income'?'payments':'expenses';
+  return modal('Your '+label+' are still here',`<p>To take something off your plan, open the entry and choose “Remove.”</p><div class="entries">${k==='income'?payRows(m):extraRows(m)}</div>${b('close','Back to my list','primary')}`);
+ }
+ const fields={cash:{cash:'0'},bank:{bankOn:false,bank:''},savings:{savingsOn:false,savings:''},
+  card:{access:'none',card:''},daily:{daily:'?',dailyPocket:'either',estimate:undefined},bill:{bill:'',due:'',billPocket:'either'}};
+ const empty=fields[k];
+ if(empty){
+  const saved=s.skipped??={};
+  if(!on){
+   saved[k]=Object.fromEntries(Object.keys(empty).map(f=>[f,m[f]]));
+   Object.assign(m,empty);
+  }else{
+   Object.assign(m,saved[k]||({cash:{cash:''},card:{access:'unsure'},daily:{daily:''}}[k]||{}));
+   if(k==='bank'||k==='savings')m[k+'On']=true;
+   delete saved[k];
+  }
+ }
+ picks[k]=on;
+ // Keep dates, other inputs and the running total in place while one row opens.
+ const preview=document.createElement('template');
+ preview.innerHTML=page==='money'?money():costs();
+ const part='#pick-'+k;
+ $(part).closest('.planLine').replaceWith(preview.content.querySelector(part).closest('.planLine'));
+ if(k==='daily'||k==='bill')$('#waysToPay').replaceWith(preview.content.querySelector('#waysToPay'));
+ if(k==='bank'||k==='savings'){
+  if($('#payList'))$('#payList').innerHTML=payRows(m)+' '+help('incoming','expected pay');
+ }
+ updateTotals();
+ const item=$('#pick-'+k);
+ item.focus({preventScroll:true});
+ if(on){
+  const body=$('#part-'+k);
+  if(body.getBoundingClientRect().height<innerHeight*.75)body.scrollIntoView({block:'nearest'});
+ }
+ $('#live').textContent=pickLabels[k]+(on?' included.':' left out. Check it again to bring it back.');
+}
+const missingBank=m=>m.bankOn&&m.bank==='?'||m.savingsOn&&m.savings==='?';
+function tally(){
+ const m=s.m,picks=checklist(),n=needsBalance(m)||missingBank(m)?null:totalNow(m);
+ const keys=inHand(m).filter(k=>picks[k]);
+ const list=keys.map(k=>row(namedPockets[k],dollars(cents(m[k])))).join('');
+ return `<div class="ledgerhead"><span>Available on ${subdate(m.asOf)}</span>${help('available','the total')}</div>
+ <strong class="bigfigure">${n===null?'—':dollars(n)}</strong>
+ ${list}${excluded()}<p class="small">${!keys.length?'Start with the money you can spend today.':n===null?'Enter each balance to see your total.':m.income.length?'Expected pay stays separate until you receive it.':'Include only money you can spend now.'}</p>
+ ${m.income.length?row('Expected pay',m.income.length+' listed'):''}
+ ${picks.daily?row('Daily costs',dollars(cents(m.daily))):''}
+ ${ordinaryCosts(m).length?row('Other expenses',ordinaryCosts(m).length+' listed'):''}
+ ${hasCardCosts(m)?row('Card fees',m.access==='yes'?feeTotalText(feeSummary(m)):'Left out'):''}
+ ${picks.bill?row('Minimum payment',dollars(cents(m.bill))):''}`;
+}
+function cardFields(m){
+ return `<label for="access">Can you use your release card?</label>
+ <select id="access">${options([['unsure','I’m not sure'],['yes','Yes, I can use it'],['wait','No, I can’t use it yet'],...(m.withdrawals.length?[['none','I no longer have it']]:[])],m.access)}</select>
+ <div id="cardPart" ${m.access==='yes'?'':'hidden'}>${balanceField('card','Available on the card','card')}</div>
+ ${!savedPlan?'<div id="guideLink">'+b('toRelease','How to check a release card '+icon('go',16))+'</div>':''}
+ <div id="atmRows" class="entries" >${withdrawalRows(m)}</div>`;
+}
+function costFields(m){
+ const picks=checklist();
+ const bill=()=>`<div class="formGroup">
+ ${moneyField('bill','Minimum payment due',m.bill,'0.00','bill')}
+ <div id="dueWrap" ${cents(m.bill)>0?'':'hidden'}>${dateSelect('due','Due date',m.due)}</div></div>`;
+ const others=()=>`<div class="entries" id="costList">${extraRows(m)}
+ ${b('item:extras',icon('add',17)+'Add a one-time cost','link addEntry')} ${b('recurring',icon('add',17)+'Add a repeating cost','link addEntry')} ${help('other','other costs')}</div>`;
+ const methods=(picks.daily&&m.daily!=='?'?pick('dailyPocket','Daily costs',pockets,m.dailyPocket||'either'):'')+(picks.bill?pick('billPocket','Credit card minimum',pockets,m.billPocket||'either'):'');
+ return `<fieldset class="pickSet"><legend>Expenses</legend>
+ ${pickLine('daily',()=>dailyControl(m)+'<p id="dailyTotal" class="small"></p>','Meals, rides')}
+ ${pickLine('extras',others,'Rent, phone, one-time costs')}
+ ${pickLine('bill',bill)}
+ </fieldset>
+ <div id="waysToPay">${methods?fold('How will I pay these costs?',methods):''}</div>
+ ${fold(m.span?'Plan ends '+subdate(m.span):'Choose an end date (optional)',lastDay(),!!m.span)}`;
+}
+function money(){
+ const m=s.m,picks=checklist();
+ if(!picks.cash&&!m.cash)m.cash='0';
+ const intro=savedPlan?'Update <em>balances.</em>':'My spending <em>plan.</em>';
+ const start=savedPlan?dateBox('countDay','Day I checked my balances',m.asOf,savedPlan.asOf)+'<p class="small" id="countNote"></p>':`<div class="dateStamp">Balances on ${fullDate(m.asOf)} ${!m.income.length&&!m.withdrawals.length&&!m.extras.length&&!m.span&&!m.due?b('startDay','Change date'):''}</div>`;
+ const timing=savedPlan?start+timeField(m):fold('When I checked my balances',start+timeField(m),m.asOf!==1||m.start!==todayString());
+ return `<div class="workdesk planner"><section class="workPage">
+ ${section(2,savedPlan?'Update my plan':'Plan my money')}<h1>${intro}</h1>
+ <p class="planIntro">Check what you have. If you don’t know a balance, choose “Not sure.” Enter 0 only if you know it’s zero.</p>
+ <form id="balances" novalidate autocomplete="off">
+ ${savedPlan?timing:''}
+ <fieldset class="pickSet"><legend>Money I have now</legend>
+ ${pickLine('cash',()=>balanceField('cash','Cash on hand','cash'))}
+ ${pickLine('card',()=>cardFields(m))}
+ ${pickLine('bank',()=>balanceField('bank','Available in checking','bank'))}
+ ${pickLine('savings',()=>balanceField('savings','Available in savings','bank'))}
+ </fieldset>
+ <div class="totalsMobile" aria-live="polite"></div>
+ ${savedPlan&&cents(m.daily)>0?dayQuestion(m,true):''}
+ <fieldset class="pickSet"><legend>Money coming in</legend>
+ ${pickLine('income',()=>'<div class="entries" id="payList">'+payRows(m)+' '+help('incoming','expected pay')+'</div>','Paychecks or benefits')}</fieldset>
+ ${!savedPlan?'<div id="spend">'+costFields(m)+'</div>':''}
+ <p class="zeroNote" id="zeroNote"></p>
+ <div class="actions"><button class="primary">${savedPlan?'Update my plan':'Show my plan'} ${icon()}</button>${savedPlan?b('leaveEdit:plan','Cancel'):''}</div>${savedPlan?'':timing}
+ </form></section><aside class="bookBoard">${lightroom('table')}<div class="tally receipt" id="tally">${tally()}</div>${art('pencil','deskPencil')}</aside></div>`;
+}
+function costs(){
+ const m=s.m;
+ return `<div class="workdesk costDesk planner"><section class="workPage">
+ ${section(2,'Update my plan')}<h1>Costs <em>& dates.</em></h1>
+ <p class="planIntro">Check the costs you want to include.</p>
+ <form id="spend" novalidate autocomplete="off">
+ ${costFields(m)}
+ ${hasCardCosts(m)||m.access==='yes'?cardFeePlanLink(m):''}
+ <div class="actions"><button class="primary">Update my plan ${icon()}</button>${b('leaveEdit:plan','Cancel')}</div>
+ </form></section><aside class="bookBoard">${lightroom("table")}
+ <div class="receipt tally"><span class="ledgerhead">Starting with</span><strong class="bigfigure">${needsBalance(m)?'Unknown':dollars(totalNow(m))}</strong>
+ <div id="debits"></div>${excluded()}</div>${art('pencil','deskPencil')}</aside></div>`;
+}
+function listMoney(){
+ const m=s.m;
+ modal('Update my plan',`<div class="indexRows">
+ ${editRow('money','Update balances','Cash, release card and bank accounts · '+subdate(m.asOf),needsBalance(m)?'Unknown':dollars(totalNow(m)))}
+ ${editRow('managePay','Expected pay',m.income.length?m.income.length+' listed · Record money received or edit dates':'Add income and when you can spend it')}
+ ${editRow('costs','Costs & dates','Daily costs, bills and other expenses · '+(m.span?'Through '+subdate(m.span):'No end date set'))}
+ ${m.access!=='none'||hasCardCosts(m)||m.atmRates?editRow('customFee','Card fees & withdrawals','See what the card costs and ways to pay less'):''}
+ ${editRow('managePaid','Review bills','All bills through '+subdate(forecast(m).length))}
+ </div><p class="small">Select “Expected pay” to record money you received or see what happens if it’s late.</p>`);
+}
+function openItem(type,index,recurring=false,preview=false){
+ const m=s.m,record=m[type][index],i=record||{},isPay=type==='income',isCost=type==='extras',at=record?'Edit ':'Add ';
+ if(type==='withdrawals')return feeItem('atm',index);
+ if(record?.cardFee)return feeItem(record.cardFee,index);
+ if(isPay&&!record&&m.income.length>=6)return;
+ editing={type,index,preview};
+ const title=isPay?'expected pay':isCost?'a cost':'a withdrawal';
+ const repeat=i.repeat||(recurring?'monthly':'once');
+ let body='';
+ if(isPay){
+  body=`${moneyField('amount','Take-home amount each time',i.value,'Unknown')}<p class="small">After taxes and deductions. Leave it blank if you’re unsure.</p>
+  ${dateBox('when','Pay expected on',i.date)}
+  <details id="payTiming" class="payFold" ${record?'open':''}>
+  <summary>When can I use it? ${icon('down',16)}</summary>
+  ${pick('method','How will it arrive?',methods,i.method||'unknown')}
+  ${pick('timing','When can you spend it?',{same:'Same day',later:'Another day',unknown:'I’m not sure'},i.timing||'unknown')}
+  <div id="useWrap" ${i.timing==='later'?'':'hidden'}>${dateBox('usable','Pay available on',i.usable)}</div>
+  </details>
+  <details class="payFold" id="payExtras" ${record&&((i.source&&i.source!=='job')||repeat!=='once'||i.confirmed==='yes')?'open':''}>
+  <summary><span id="payDescription">Source and repeat payments</span> ${icon('down',16)}</summary>
+  <div class="group2">${pick('source','Income source',sources,i.source)+pick('repeat','How often?',frequencies,repeat)}</div>
+  ${pick('confirmed','Has the payer confirmed it?',{unknown:'I’m not sure',yes:'Yes',no:'No'},i.confirmed||'unknown')}
+  </details>
+  ${i.received&&m.asOf<LIMIT?incomeEvents(m,i,index).filter(x=>x.received).map(x=>dateBox('remainder'+x.slot,dollars(x.cents)+' left to receive · available on (optional)',x.on>m.asOf?x.on:null,m.asOf+1)).join(''):''}
+  <p id="incomeHint" class="tip small" role="status"></p>
+  ${i.received?.length?'<p class="small">Removing this income clears the payment history. Money you received stays in your balance.</p>':''}`;
+ }else if(isCost){
+  body=`<label for="expenseName">What’s it for?</label><input id="expenseName" type="text" maxlength="42" placeholder="Bus pass, rent, phone…" value="${escapeText(i.kind||'')}">${fieldError('expenseName')}
+  <div class="group2">${moneyField('amount','Amount',i.value,'Unknown')+pick('repeat','How often?',{once:'Once',daily:'Daily',weekly:'Weekly',everyTwoWeeks:'Every two weeks',monthly:'Monthly',undated:'No date yet'},repeat)}</div>
+  <div class="group2">${dateBox('when','Due date',i.date,1,LIMIT)}<div id="untilWrap" ${['once','undated'].includes(repeat)?'hidden':''}>${dateBox('until','Last day to repeat (optional)',i.until)}</div></div>
+  ${fold('Payment method & type of cost (optional)',pick('pocket','Pay with',pockets,i.pocket||'either')+pick('costType','Type of cost',costKinds,i.costType||'everyday'),!!i.pocket&&i.pocket!=='either'||!!i.costType&&i.costType!=='everyday')}
+  <p id="repeatHint" class="small"></p>
+  ${i.id&&Object.keys(m.marks).some(k=>k.startsWith(i.id+'_'))?'<p class="small">Changing the schedule clears which payments you marked paid, moved or left out.</p>':''}`;
+ }
+ modal(at+title,`<form id="editItem" autocomplete="off" novalidate>${body}<div class="actions"><button class="primary">${record?'Save changes':isPay?'Add expected pay':isCost?'Add cost':'Add withdrawal'} ${icon('go',18)}</button>${record?b('removeEntry','Remove','link danger'):b('close','Cancel')}</div></form>`);
+ itemHint();
+}
+function readIncome(){
+ const date=fieldDay('when'),timing=userValue('timing');
+ const item={date,value:userValue('amount'),timing,usable:timing==='later'?fieldDay('usable'):timing==='same'?date:null,method:userValue('method'),source:userValue('source'),confirmed:userValue('confirmed'),repeat:userValue('repeat')};
+ const records=s.m.income[editing.index]?.received;
+ if(records){
+  item.received=structuredClone(records);
+  for(const el of $$('#editItem input[id^="remainder"]')){
+   const record=item.received.findLast(r=>'remainder'+r.slot===el.id);
+   record.restOn=fieldDay(el.id);
+  }
+ }
+ return item;
+}
+function itemHint(){
+ const m=s.m;
+ if($('#incomeHint')){
+  const i=readIncome();
+  const timing=$('#payTiming');
+  if(timing&&!timing.dataset.seen&&i.date&&cents(i.value)!==null){timing.open=true;timing.dataset.seen='1'}
+  $('#payDescription').textContent=sources[i.source]+' · '+freqText(i.repeat)+' · Change details';
+  $('#useWrap').hidden=i.timing!=='later';
+  const future=incomeEvents(m,i,0);
+  if(i.received&&!future.some(x=>!x.on||x.on<=(m.span||LIMIT))){
+   $('#incomeHint').textContent='Money received.'+(future.length?' The next payment falls after this plan.':'');return;
+  }
+  if(!i.date&&!i.value){$('#incomeHint').textContent='';return}
+  const reason=i.timing==='later'&&!validDay(i.usable)?'Choose when you can spend the money.':payReason(m,i);
+  $('#incomeHint').textContent=(reason?'Not in the totals yet. '+reason:'“With pay” adds this money on '+subdate(future.find(t=>t.counted)?.on)+'.')+(i.repeat!=='once'&&i.usable>i.date?' Each payment becomes available '+numDays(i.usable-i.date)+' after its expected date.':'');
+ }else if($('#repeatHint')){
+  const r=userValue('repeat');
+  $('#untilWrap').hidden=['once','undated'].includes(r);$('#when').closest('.dateField').hidden=r==='undated';
+  $('#repeatHint').textContent=r!=='undated'&&m.span&&fieldDay('when')>m.span?'This cost falls after your end date. Extend your plan to include it.':r==='undated'?'This cost stays on your list. Add a date to include it in your total.':r==='once'?'Leave the amount blank if you’re unsure. Your total won’t include it.':(r==='monthly'?'If the date doesn’t exist next month, the plan uses the last day of that month. ':'')+'Leave the last date blank to repeat until your plan ends.';
+ }
+}
+function removeMarks(m,id){
+ for(const k of Object.keys(m.marks))if(k.startsWith(id+'_'))delete m.marks[k];
+}
+function saveItem(remove=false){
+ const m=s.m,{type,index}=editing,list=m[type],old=list[index],isPay=type==='income';
+ if(remove){
+  if(old?.id)removeMarks(m,old.id);
+  list.splice(index,1);
+ }else{
+  let entry;
+  if(type==='extras'&&!userValue('expenseName'))return err('expenseName','Give this cost a name.');
+  const undated=type==='extras'&&userValue('repeat')==='undated';
+  if(!readNumber('amount',isPay||type==='extras')||!undated&&!validField('when',isPay&&userValue('repeat')==='once'&&userValue('timing')!=='later'))return;
+  const date=undated?null:fieldDay('when'),value=userValue('amount');
+  if(isPay){
+   entry=readIncome();
+   for(const date of $$('#editItem input[id^="remainder"]'))if(!validField(date.id,true))return;
+   if(entry.timing==='later'&&(!validDay(entry.usable)||entry.usable<date))$('#payTiming').open=true;
+   if(entry.timing==='later'&&(!validField('usable')||entry.usable<date))return err('usable','Choose the day you expect the money or a later day.');
+  }else if(type==='extras'){
+   const repeat=userValue('repeat'),until=repeat==='once'||undated?null:fieldDay('until');
+   if(!undated&&repeat!=='once'&&(!validField('until',true)||until&&until<date))return err('until','Choose the first due date or a later date.');
+   entry={afterPlan:date>(m.span||LIMIT),costType:userValue('costType'),id:old?.id||'e'+(Math.max(0,...list.map(e=>+e.id.slice(1)))+1),kind:userValue('expenseName'),value,date,repeat,until,pocket:userValue('pocket')};
+   if(old&&(date!==old.date||repeat!==old.repeat||until!==old.until))removeMarks(m,old.id);
+  }
+  if(old)list[index]=entry;else list.push(entry);
+ }
+ if(!m.income.length)m.withPay=false;
+ if(remove&&s.picks&&!(type==='extras'?ordinaryCosts(m):list).length)s.picks[type]=false;
+ if(page==='plan'&&type==='income'){
+  const available=compareForecasts(m)?.[1].income>0;
+  if(!available||editing.preview)m.withPay=available;
+ }
+ finishItem(type);
+}
+function finishItem(type){
+ delete s.aidDraft;
+ $('#modal').close();editing=null;
+ if(page==='plan'){
+  const p=forecast(s.m);
+  if(s.m.withPay&&!p.income)s.m.withPay=false;
+  day=Math.min(Math.max(day,p.first),p.length);
+  paint(false);
+  if(type==='income')$('#live').textContent='Expected pay updated. '+scenarioLabel(s.m)+'.';
+ }else{
+  paint(false);
+  const target=type==='income'?'payList':type==='extras'?'costList':'atmRows';
+  $('#pick-'+type)?.focus({preventScroll:true});
+  $('#'+target)?.scrollIntoView({block:'nearest'});
+ }
+}
+
+
+function countNote(){
+ const m=s.m;
+ if(!$('#countNote'))return;
+ const later=m.asOf!==savedPlan.asOf;
+ const extended=m.span&&m.asOf>m.span;
+ $('#countNote').textContent=(later?'Enter your new balances. Include pay you can already use.':'Enter your balances for that day.')+(extended?' This will extend your plan to '+subdate(m.asOf)+'.':'');
+}
+function updateTotals(){
+ const m=s.m, picks=checklist();
+ if(page==='money'){
+  $('#tally').innerHTML=tally();
+  const t=needsBalance(m)||missingBank(m)?null:totalNow(m),has=inHand(m).some(k=>picks[k]);
+  $('.totalsMobile').innerHTML=(has?row('Available on '+subdate(m.asOf),t===null?'Unknown':dollars(t)):'')+excluded();
+  $('#zeroNote').textContent=has?'':picks.card?'Your plan starts at $0 until you have money you can use.':'No balances selected. Your plan starts at $0.';
+  countNote();
+ }
+ if($('#todayHint'))$('#todayHint').textContent=dayHint(m);
+ if($('#through')){
+  const change=$('[data-do="startDay"]');
+  if(change)change.hidden=!!(m.income.length||m.withdrawals.length||m.extras.length||m.span||m.due);
+  datesChanged();
+  const d=cents(m.daily),chosen=validDay(m.span),n=chosen?m.span-m.asOf+1:0;
+  const first=pendingDaily(m),sum=n>0&&first!==null?first+(n-1)*d:d;
+  if($('#dailyTotal'))$('#dailyTotal').textContent=d===null||!chosen||n<1?'':(first!==d?'First day '+dollars(first)+' · then '+dollars(d)+' a day':dollars(d)+' × '+numDays(n))+' = '+dollars(sum);
+  if($('#debits'))$('#debits').innerHTML=(picks.daily?row(n>0?'Daily costs · '+numDays(n):'Per day',d===null?'—':dollars(sum)):'')+(picks.bill?row('Minimum payment',dollars(cents(m.bill))):'')+(ordinaryCosts(m).length?row('Other costs',ordinaryCosts(m).length+' listed'):'')+(hasCardCosts(m)?row('Card fees',m.access==='yes'?feeTotalText(feeSummary(m)):'Left out'):'')+(m.income.length?row('Expected pay',m.income.length+' listed'):'');
+ }
+}
+function dayQuestion(m,update=false){
+ const prior=m.dayCost?.day===m.asOf?m.dayCost.remaining:null;
+ const current=s.dayEdit?.day===m.asOf?s.dayEdit:null;
+ const value=current?.value??(prior&&prior!=='?'?prior:'');
+ const answer=current?.answer??(update||prior===null?'':prior==='?'?'unknown':'yes');
+ const content=`<fieldset class="dayReview">
+ <legend>Already paid for some of your daily costs on <span id="dailyDate">${date(m.asOf)}</span>?</legend>
+ <p class="small" id="todayHint">${dayHint(m)}</p>
+ <div class="dayPicks">${[['yes','Yes'],['no','No'],['unknown','I’m not sure']].map(([k,label])=>`<label><input name="dayChoice" type="radio" id="daily_${k}" value="${k}" ${answer===k?'checked':''}>${label}</label>`).join('')}</div>
+ <p role="alert" id="dayIssue" class="error"></p>
+ <div id="dayRemainder" ${answer==='yes'?'':'hidden'}>${moneyField('stillDue','How much is left to pay for that day?',value,'0.00')}<p class="small">Meals, rides or other daily costs only. Enter 0 if you’ve paid for everything.</p></div>
+ <p class="small" id="dayUnsure" ${answer==='unknown'?'':'hidden'}>We’ll keep the full daily amount in the plan for now. You can change it later.</p></fieldset>`;
+ return update?content:fold('Already spent some today?',content,!!answer);
+}
+function dayHint(m){
+ const n=cents(m.daily);
+ return (n===null?'': 'Usually '+dollars(n)+' a day. ')+(m.dayCost?.day===m.asOf&&m.dayCost.remaining!=='?'?'You last had '+dollars(firstDaily(m))+' left to pay that day. ':'')+'Later days stay the same.';
+}
+function pendingDaily(m){
+ const a=s.dayEdit;
+ if(!a||a.day!==m.asOf)return firstDaily(m);
+ return a.answer==='yes'?cents(a.value):cents(m.daily);
+}
+function applyDayCost(m,update=false){
+ if(!cents(m.daily)){delete m.dayCost;return true}
+ const a=s.dayEdit?.day===m.asOf?s.dayEdit:null;
+ if(update&&!a&&savedPlan&&(m.asOf!==savedPlan.asOf||inHand(m).some(k=>m[k]!==savedPlan[k]))){
+  $('#dayIssue').textContent='Choose Yes, No or “I’m not sure” so we can account for today’s spending.';
+  $('#daily_yes').focus();return false;
+ }
+ if(!a)return true;
+ if(a.answer==='yes'&&cents(a.value)===null){
+  const fold=$('#stillDue').closest('details');if(fold)fold.open=true;
+  return err('stillDue','Enter what you still need to pay, or choose “I’m not sure.”');
+ }
+ if(a.answer==='no')delete m.dayCost;
+ else m.dayCost={day:m.asOf,remaining:a.answer==='unknown'?'?':a.value};
+ return true;
+}
+function beginEdit(nextPage){
+ if(savedPlan&&nextPage!==page){
+  delete s.picks;delete s.skipped;
+  s.m=savedPlan;savedPlan=null;delete s.dayEdit;
+ }
+ if(!savedPlan&&s.m.ready&&['money','costs'].includes(nextPage)){
+  delete s.picks;delete s.skipped;
+  delete s.dayEdit;savedPlan=s.m;
+  s.m=structuredClone(s.m);
+  s.m.ready=false;
+  if(nextPage==='money'){
+   const today=indexed(s.m,todayString());
+   if(validDay(today)&&today>s.m.asOf){s.m.asOf=today;s.m.time='';delete s.m.dayCost}
+  }
+ }
+}
+function submitBalances(){
+ const m=s.m;
+ if(savedPlan&&!validField('countDay'))return;
+ if(checklist().cash&&m.cash==='0')m.cashListed=true;else delete m.cashListed;
+ if(!inHand(m).every(k=>!checklist()[k]||m[k]==='?'||readNumber(k)))return;
+ if(checklist().income&&!m.income.length)return openItem('income',null);
+ if(!savedPlan)return submitCosts();
+ if(!applyDayCost(m,true))return;
+ if(m.span&&m.span<m.asOf)m.span=m.asOf;
+ if(occurrences(m).some(o=>o.on<=m.asOf&&!['paid','drop'].includes(o.mark))||m.withdrawals.some(w=>w.date===m.asOf))return reviewBills(m.asOf,true);
+ commitPlan();
+}
+function submitCosts(){
+ const m=s.m;
+ if(!$('#through').validity.valid)$('#through').closest('details').open=true;
+ if(!validField('through',true))return;
+ if(!checklist().daily)m.daily='?';
+ if(!m.daily)return err('daily','Enter a daily cost, try “Help me estimate” or choose “I don’t know yet.”');
+ if(m.daily!=='?'&&!readNumber('daily'))return;
+ if(!applyDayCost(m))return;
+ if(checklist().extras&&!ordinaryCosts(m).length)return openItem('extras',null);
+ if(checklist().bill&&!readNumber('bill'))return;
+ if(cents(m.bill)>0&&!validField('due'))return;
+ if(!cents(m.bill))m.due='';
+ const through=m.span||LIMIT;
+ for(const e of m.extras)e.afterPlan=+e.date>through;
+ const latest=Math.max(m.asOf,m.response?.linked?+m.response.oldDate:0,...m.withdrawals.map(x=>x.date),...Object.values(m.marks).filter(Number.isInteger));
+ if(latest>through){$('#through').closest('details').open=true;return err('through','A moved payment or withdrawal is listed on '+fullDate(latest)+'. Extend the plan or move that entry.')}
+ if(savedPlan&&savedPlan.due!==m.due)removeMarks(m,'minimum');
+ if(occurrences(m).some(o=>o.on<m.asOf&&!['paid','drop'].includes(o.mark)))return reviewBills(m.asOf,true);
+ commitPlan();
+}
+function commitPlan(){
+ const m=s.m;
+ const view=forecast(m);
+ if(!view)return;
+ if(m.withPay&&!view.income)m.withPay=false;
+ if(savedPlan&&(cents(m.bill)!==cents(savedPlan.bill)||m.due!==savedPlan.due))payChanged();
+ delete s.picks;delete s.skipped;
+ delete s.dayEdit;m.ready=true;savedPlan=null;go('plan');
+}
+function reviewBills(through,commit=false){
+ const m=s.m;
+ if(!commit)through=forecast(m).length;
+ const items=occurrences(m).filter(o=>o.on<=through||o.d<=through&&o.mark);
+ const unplaced=m.extras.filter(e=>!e.date);
+ const outside=m.extras.filter(e=>e.date>through);
+ const extraInfo=commit?'':[...unplaced,...outside].map(e=>row(escapeText(e.kind||'Expense'),e.date?'After plan · '+date(e.date):'Needs a date')).join('');
+ const moves=m.withdrawals.map((w,j)=>w.date===m.asOf?pick('taken'+j,dollars(cents(w.value))+' withdrawal · '+subdate(w.date),{yes:'Already in my balances',no:'I haven’t taken it out yet'},w.reflected?'yes':'no'):'').join('');
+ const pending=items.filter(o=>o.on<m.asOf&&!['paid','drop'].includes(o.mark));
+ modal(commit?'Check bills':'Review bills',`<p class="small">Choose “Paid” if the money has already left your balance. These changes only affect your plan. Daily costs start on ${date(m.asOf)}.</p>
+ <form id="review" data-commit="${commit}" data-through="${through}" novalidate>
+ ${moves}
+ ${items.map((o,index)=>{
+  const before=o.d<m.asOf;
+  const status=o.mark==='paid'||o.mark==='drop'?o.mark:typeof o.mark==='number'&&o.on>=m.asOf?'move':before?'unknown':'due';
+  const labels={...(before?{unknown:'Not sure · leave out of total',owed:'Still due · include on '+subdate(m.asOf)}:{due:'Still due'}),paid:'Paid',move:'Change the date in my plan',drop:'Leave out of my plan'};
+  const group=index&&items[index-1].on===o.on?'':'<h3 class="reviewDate">'+fullDate(o.on)+'</h3>';
+  return `${group}<div class="dueReview">${pick('status'+o.key,escapeText(o.kind)+' · '+dollars(cents(o.value))+'<span class="sr"> on '+date(o.on)+'</span>'+(o.on!==o.d?' · from '+subdate(o.d):''),labels,status)}
+   <div id="date${o.key}" ${status==='move'?'':'hidden'}>${dateBox('move'+o.key,'New date in my plan',status==='move'?o.on:m.asOf,m.asOf,m.span||LIMIT)}</div></div>`;
+ }).join('')}
+ ${extraInfo?'<h3 class="reviewDate">Outside these dates</h3>'+extraInfo+'<p class="small">Use Costs & dates to include these.</p>':''}
+ ${!items.length&&!moves&&!extraInfo?'<p class="tip">No bills to review through '+subdate(through)+'.</p>':''}
+ ${pending.length?'<p class="small">Bills marked “Not sure” stay on your list. Your totals won’t include them.</p>':''}
+ <div class="actions"><button class="primary">Update my plan ${icon()}</button>${b('close','Cancel')}</div></form>`);
+}
+function saveReview(form){
+ const m=s.m,next={...m.marks};
+ for(const o of occurrences(m)){
+  if(!$('#status'+o.key))continue;
+  const status=userValue('status'+o.key);
+  if(status==='move'&&!validField('move'+o.key))return;
+  if(status==='due'||status==='unknown')delete next[o.key];
+  else next[o.key]=status==='move'?fieldDay('move'+o.key):status==='owed'?m.asOf:status;
+ }
+ m.marks=next;
+ m.withdrawals.forEach((w,j)=>{if($('#taken'+j))w.reflected=userValue('taken'+j)==='yes';else if(w.date<m.asOf)w.reflected=true});
+ $('#modal').close();
+ if(form.dataset.commit==='true')return commitPlan();
+ finishItem('marks');
+}
+function handleMoneyInput(el){
+ const m=s.m,k=el.id;
+ if(el.closest('#editItem')){itemHint();return true}
+ if(el.closest('#review')){
+  if(k.startsWith('status'))$('#date'+k.slice(6)).hidden=el.value!=='move';
+  return true;
+ }
+ if(!el.closest('#balances,#spend'))return false;
+ if(k.startsWith('daily_')||k==='stillDue'){
+  const answer=k==='stillDue'?'yes':el.value;
+  s.dayEdit={day:m.asOf,answer,value:userValue('stillDue')};
+  $('#dayRemainder').hidden=answer!=='yes';$('#dayUnsure').hidden=answer!=='unknown';$('#dayIssue').textContent='';
+  updateTotals();return true;
+ }
+ if(k==='countTime'){m.time=el.value;return true}
+ if(k==='through'){
+  m.span=fieldDay(k);
+  if($('#atmRows'))$('#atmRows').innerHTML=withdrawalRows(m);
+  if(page==='costs'&&$('.feeLink'))$('.feeLink').outerHTML=cardFeePlanLink(m);
+  $('#through').closest('details').querySelector('summary').firstChild.textContent=validDay(m.span)?'Plan ends '+subdate(m.span):'Choose an end date (optional)';
+  const rows=$$('#costList .editRow');
+  if(rows.length){const template=document.createElement('template');template.innerHTML=extraRows(m);rows.forEach((n,i)=>n.replaceWith(template.content.children[0]))}
+  if($('#due'))err('due');
+ }else if(k==='countDay'){
+  const d=fieldDay(k);
+  if(validDay(d)&&d>=savedPlan.asOf&&d!==m.asOf){
+   delete s.dayEdit;
+   if(d===savedPlan.asOf&&savedPlan.dayCost)m.dayCost=structuredClone(savedPlan.dayCost);else delete m.dayCost;
+   m.asOf=d;
+   if($('.dayReview'))$('.dayReview').outerHTML=dayQuestion(m,true);
+   m.time=d===savedPlan.asOf?savedPlan.time||'':'';$('#countTime').value=m.time;
+   if($('#atmRows'))$('#atmRows').innerHTML=withdrawalRows(m);
+  }
+  if($('#payList'))$('#payList').innerHTML=payRows(m)+' '+help('incoming','expected pay');
+ }else if(['access','cash','card','bank','savings','daily','due','bill','dailyPocket','billPocket'].includes(k)){
+  if(k==='daily')delete m.estimate;
+  m[k]=k==='due'?fieldDay('due'):userValue(k);
+  if(k==='access'){
+   $('#cardPart').hidden=m.access!=='yes';
+   $('#atmRows').innerHTML=withdrawalRows(m);
+  }
+  if(k==='bill')$('#dueWrap').hidden=!(cents(m.bill)>0);
+ }
+ updateTotals();return true;
+}
+function changeStart(){
+ modal('When did you check your balances?',`<form id="setStart" novalidate><div class="dateField"><label for="begin">Day I checked my balances</label><input type="date" id="begin" value="${startDate}" min="${new Date(Date.parse(todayString())-179*86400000).toISOString().slice(0,10)}" max="${todayString()}">${fieldError('begin')}</div>
+ <div class="actions"><button class="primary">Set date ${icon()}</button></div></form>`);
+}
+function setStart(){
+ if(!$('#begin').validity.valid||!userValue('begin'))return err('begin','Choose today or a date within the past 180 days.');
+ startDate=s.m.start=userValue('begin');$('#modal').close();paint(false);
+}
+
+
+const left=n=>n<0?dollars(-n)+' short':n===0?'$0 left':dollars(n)+' left';
+// The date labels describe the payment schedule in either forecast.
+function payStage(x,d){
+ if(x.method==='check')return x.expected===d?'Check expected':'Check funds';
+ if(!x.counted||!x.confirmed)return x.available===d&&x.available!==x.expected?'Check funds':'Pay expected';
+ return x.available===d?'Pay available':'Pay expected';
+}
+const dayPayLabels=t=>[...new Set(t.events.map(x=>payStage(x,t.d)))];
+function eventLine(p,d,x){
+ const e=s.m.income[x.index],stage=payStage(x,d);
+ const plus=x.counted&&p.include&&d===x.on;
+ const detail=x.method==='check'?'Left out until you cash the check or the deposit clears.':!x.counted?payReason(s.m,e)||'Check your balance before counting this pay.':x.expected===d&&x.on!==d?(x.available?'May be usable '+date(x.available):'You haven’t said when it’s available')
+  :plus?'Included in this estimate':'This view leaves out expected pay';
+ return `<div class="payLine ${plus?'credited':'excludedPay'}">${row(x.source+(x.received?' · still expected':''),(plus?'+':'')+dollars(x.cents))}<small><b>${stage}</b> · ${detail}<br>${methods[e.method]} · ${e.confirmed==='yes'?'You marked this as confirmed':'Pay not confirmed'}</small></div>`;
+}
+function methodGap(t){
+ if(t.end<0)return '';
+ const key=['cash','card','bank'].find(k=>t.pockets[k]?.cents<0);
+ return key?(key==='bank'?'Bank':namedPockets[key])+' · '+left(t.pockets[key].cents):'';
+}
+function breakdown(p,d){
+ const t=p.at(d);
+ const balances=[['cash','Cash'],['card','Release card'],['bank','Bank']].filter(([k])=>['complete','partial'].includes(t.pockets[k]?.kind));
+ const allocation=balances.length>1?fold('Cash, card and bank balances',balances.map(([k,n])=>row(n,dollars(t.pockets[k].cents))).join('')+
+  '<p class="small">Each balance shows only the costs you chose to pay that way. Your daily total also subtracts costs you can pay any way.</p>'):'';
+ return `<div class="between"><h3>${date(d,{weekday:'long',month:'short',day:'numeric'})}</h3>${tag('Day '+d)}</div>
+ ${row('Start of day',dollars(t.start))}
+ ${t.events.map(x=>eventLine(p,d,x)).join('')}
+ ${t.daily!==null?row(t.daily===p.daily?'Daily costs':'Still to pay today','−'+dollars(t.daily)):''}
+ ${t.other.map(x=>row(escapeText(x.kind)+(x.d!==x.on?' · from '+subdate(x.d):''),x.amount===null?'Unknown':'−'+dollars(x.amount))).join('')}
+ ${t.fees.map(x=>row('Cash from release card · '+dollars(cents(x.value)),unknownCharge(x)?'Fee · '+chargeNote(x):'−'+dollars(cents(x.fee))+' fee')).join('')}
+ ${row(methodGap(t)?'Total left':'End of day',forecastLabel(p,t.end),'final')}
+ ${methodGap(t)?'<p class="methodGap">'+methodGap(t)+'</p>':''}
+ ${t.other.length?b('managePaid','Review bills '+icon('go',15)):''}
+ ${t.events.length?b('managePay','Manage pay '+icon('go',15)):''}${allocation}`;
+}
+function costTag(t){
+ if(t.other.length>1)return t.other.length+' costs';
+ if(t.card)return 'Card bill';
+ if(t.other[0]?.cardFee)return 'Card fee';
+ if(t.other.length){
+  const name=t.other[0].kind.trim();
+  const words=name.split(/\s+/);
+  return name&&name.length<=10&&words.length<=2&&words.every(w=>w.length<=7)?name:'Cost due';
+ }
+ return t.fees.length?'Cash from card':'';
+}
+// Use the same day and forecast when switching layouts. The list is a week at a time.
+function dayLayout(){
+ return s.dayLayout==='list'||s.dayLayout==='calendar'?s.dayLayout:
+   typeof matchMedia==='function'&&matchMedia('(max-width:790px)').matches?'list':'calendar';
+}
+function dailyList(p){
+ const first=p.first+7*Math.floor((day-p.first)/7),last=Math.min(p.length,first+6);
+ const skip=(d,back)=>b('week:'+d,icon(back?'back':'go',18),'monthBtn','aria-label="'+(back?'Previous':'Next')+' seven days" '+(d<p.first||d>p.length?'disabled':''));
+ return `<div class="listTop">${skip(first-1,true)}<strong>${date(first)}${first===last?'':' – '+date(last)}</strong>${skip(last+1,false)}</div>
+ <div class="dayRows">${p.days.filter(t=>t.d>=first&&t.d<=last).map(t=>{
+  const sel=t.d===day,warning=t.end<0||methodGap(t);
+  const notes=[...dayPayLabels(t),...t.other.map(o=>o.kind),...(t.fees.length?['ATM']:[])];
+  const headline=date(t.d,{weekday:'short',month:'short',day:'numeric'});
+  const balance=methodGap(t)||forecastLabel(p,t.end);
+  const btn=b('day:'+t.d,`<span>${headline}${notes.length?'<small>'+escapeText(notes.join(' · '))+'</small>':''}</span><strong>${balance}</strong>${icon(sel?'up':'down',16)}`,
+    'dayRow'+(warning?' dayRisk':''),'aria-expanded="'+sel+'" aria-pressed="'+sel+'"');
+  return btn+(sel?'<div class="inlineDay">'+breakdown(p,day)+'</div>':'');
+ }).join('')}</div>`;
+}
+function calendar(p){
+ const list=dayLayout()==='list';
+ return `<div class="viewSwitch" role="group" aria-label="Choose a view">
+ ${b('dayLayout:list','List','segment','aria-pressed="'+list+'"')}
+ ${b('dayLayout:calendar','Calendar','segment','aria-pressed="'+!list+'"')}</div>
+ ${list?dailyList(p):monthGrid(p)}`;
+}
+function setDayLayout(kind){
+ if(!['calendar','list'].includes(kind))return;
+ s.dayLayout=kind;
+ $('#days').innerHTML=calendar(forecast(s.m));
+ $('[data-do="dayLayout:'+kind+'"]').focus({preventScroll:true});
+ $('#live').textContent=(kind==='list'?'List':'Calendar')+' view. '+date(day);
+}
+function showListWeek(d){
+ const p=forecast(s.m);
+ if(!p.at(d))return;
+ day=d;$('#days').innerHTML=calendar(p);
+ updateDay();
+ const btn=$('[data-do="day:'+day+'"]');
+ btn?.focus({preventScroll:true});btn?.scrollIntoView({block:'center',behavior:'instant'});
+}
+function choosePlanDay(d,el){
+ if(dayLayout()==='list'){
+  if(d!==day)return showListWeek(d);
+  const details=el.nextElementSibling;
+  if(!details?.classList.contains('inlineDay'))return;
+  details.hidden=!details.hidden;
+  el.setAttribute('aria-expanded',!details.hidden);
+  el.querySelector('svg:last-child')?.classList.toggle('turned',details.hidden);
+  return;
+ }
+ day=d;$$('.cell').forEach(a=>a.setAttribute('aria-pressed',a===el));updateDay();
+ if(typeof matchMedia==='function'&&matchMedia('(max-width:790px)').matches)$('#dayDetail').scrollIntoView({block:'center'});
+}
+function monthGrid(p){
+ const selected=iso(day).slice(0,7);
+ const month=p.days.filter(t=>iso(t.d).startsWith(selected));
+ const first=month[0].d,last=month.at(-1).d;
+ const startColumn=new Date(iso(first)+'T00:00:00Z').getUTCDay()+1;
+ // Keep the words and dates together when a grid cell is only a few letters wide.
+ const key=new Map();
+ for(const t of month){
+  for(const name of dayPayLabels(t)){
+   if(!key.has(name))key.set(name,[]);
+   key.get(name).push(date(t.d,{day:'numeric'}));
+  }
+ }
+ const marker=name=>name==='Pay available'?'usable':name==='Check funds'?'check':name==='Check expected'?'paper':'duePay';
+ const rowKey=(id,label)=>'<span><i class="calMark '+id+'"></i>'+escapeText(label)+'</span>';
+ const legend=[...key].map(([label,days])=>rowKey(marker(label),label+' · '+days.join(', ')));
+ if(month.some(t=>costTag(t)||methodGap(t)))legend.push(rowKey('outgoing','Bill or cost'));
+ return `<div class="calTop">
+ ${b('month:'+(first-1),icon('back'),'monthBtn','aria-label="Previous month" '+(first===p.first?'disabled':''))}
+ <h2>${date(day,{month:'long',year:'numeric'})}</h2>
+ ${b('month:'+(last+1),icon(),'monthBtn','aria-label="Next month" '+(last===p.length?'disabled':''))}</div>
+ <div class="calendar">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(t=>`<span aria-hidden="true">${t}</span>`).join('')}
+ ${month.map((a,i)=>{
+  const cost=costTag(a),pay=dayPayLabels(a);
+  const gap=methodGap(a),short=gap&&(gap.startsWith('Release card')?'Card':gap.split(' · ')[0])+' short';
+  const tags=[...pay,short||cost].filter(Boolean);
+  const symbols=tags.length?'<span class="miniMarks" aria-hidden="true">'+[...new Set(pay.map(marker).concat(short||cost?['outgoing']:[]))].map(id=>'<i class="calMark '+id+'"></i>').join('')+'</span>':'';
+  const marks=tags.length?`<span class="dayTags">${tags.map(label=>`<i class="${label==='Pay available'?'availableTag':label==='Pay expected'?'expectedTag payExpected':'expectedTag'}">${escapeText(label)}</i>`).join('')}</span>`:'';
+  const costs=a.other.map(o=>o.kind+' '+dollars(o.amount));
+  const description=escapeText([date(a.d),forecastLabel(p,a.end),gap,...costs,a.fees.length?'Cash from release card':'',...pay].filter(Boolean).join(', '));
+  return b('day:'+a.d,`<strong>${date(a.d,{day:'numeric'})}</strong><span>${dollars(a.end)}</span>${marks}${symbols}`,
+   'cell '+(a.end<0||methodGap(a)?'deficit':'')+(a.d===p.first?' firstDay':'')+(dollars(a.end).length>6?' wideNum':''),
+   `aria-label="${description}" aria-pressed="${day===a.d}" ${i?'':'style="grid-column:'+startColumn+'"'}`);
+ }).join('')}</div>${legend.length?'<div class="calendarKey">'+legend.join('')+'</div>':''}`;
+}
+function updateDay(){
+ const p=forecast(s.m);
+ $('#dayDetail').innerHTML=breakdown(p,day);
+ refreshRibbon();
+ $('#glance').textContent=date(day)+' · '+(methodGap(p.at(day))||forecastLabel(p,p.at(day).end));
+}
+function headline(p){
+ if(p.unavailable)return ['Check <em>balances.</em>','Enter the missing cash or release card balance to see how long your money lasts.'];
+ if(missingBank(s.m)&&!p.short)return ['Check <em>bank balances.</em>',left(p.end)+' based on known balances only.'+(p.daily===null?' Daily costs are left out.':'')];
+ if(!p.short&&p.cardFees.missing)return ['Check <em>card fees.</em>',left(p.end)+' before any unknown fees.'];
+ if(p.daily===null&&!p.short)return ['Your <em>plan so far.</em>',p.cost?left(p.end)+(p.cardFees.included===p.cost?' after card fees.':' after listed costs.')+' Daily costs are left out.':p.income?left(p.end)+' on '+date(p.length)+' with expected pay. No costs included.':dollars(p.total)+' available. Add daily costs or bills when you know them.'];
+ if(p.incomplete.length&&!p.short)return ['Check <em>missing details.</em>',left(p.end)+'. Costs missing an amount or date aren’t included.'];
+ if(p.pocketShortfall&&(!p.short||p.pocketShortfall.day<p.short)){
+  const q=p.pocketShortfall,name=q.pocket==='bank'?'Bank':namedPockets[q.pocket];
+  return [name+' short on <em>'+date(q.day)+'.</em>',dollars(-q.cents)+' short for costs that must be paid this way. '+(p.short?'Your total falls below $0 on '+date(p.short)+'.':'Your total covers the costs, but you need a different way to pay.')];
+ }
+ if(p.pending.length&&!p.short)return ['Check <em>earlier bills.</em>',left(p.end)+'. Earlier bills still need review.'];
+ if(!p.short&&(p.issues.length||p.ignored||p.missingFees))return ['Check <em>payment details.</em>',left(p.end)+' based on the amounts you entered.'];
+ if(!p.cost)return ['No costs due.',p.pending.length?'Check your earlier bills below.':'Add costs to see how long your money will last.'];
+ if(p.short){
+  const label=iso(p.short)===todayString()?'Short <em>today.</em>':`Short on <em>${date(p.short)}.</em>`;
+  const intro=p.cover&&p.daily?numDays(p.cover)+' covered. ':'';
+  const back=p.days.find(x=>x.d>p.short&&x.end>=0);
+  const finish=back?' You’re back to $0 or more on '+date(back.d)+'.':p.short<p.length&&p.end!==p.at(p.short).end?' '+left(p.end)+' by '+date(p.length)+'.':'';
+  return [label,intro+left(p.at(p.short).end)+(iso(p.short)===todayString()?' today.':' that day.')+finish];
+ }
+ if(p.open&&p.daily)return ['Covered through <em>'+date(p.length)+'.</em>',left(p.end)+' at the end of this estimate.'];
+ return ['Listed costs covered.',left(p.end)+' on '+date(p.length)+'.'+(!p.end?' That leaves nothing for extra costs.':'')];
+}
+function cautions(p){
+ const m=s.m,a=p.pocketShortfall,out=[];
+ const unknown=inHand(m).filter(k=>m[k]==='?');
+ if(p.daily===null&&!p.unavailable&&!p.short&&p.cost)out.push(b('includeDaily','Add daily costs'));
+ if(p.daily===null&&p.short)out.push('Daily costs are left out. '+b('includeDaily','Add daily costs'));
+ if(unknown.length&&!p.unavailable)out.push('Balance missing · '+unknown.map(k=>namedPockets[k]).join(', ')+'. '+b('money','Edit balances'));
+ const incomplete=p.incomplete.filter(e=>!e.cardFee);
+ if(incomplete.length)out.push('Missing date or amount · '+incomplete.map(e=>escapeText(e.kind)).join(', ')+'. '+b('costs','Add details'));
+ if(a&&p.short&&a.day>=p.short&&a.cents!==p.at(a.day).end)out.push((a.pocket==='bank'?'Bank':namedPockets[a.pocket])+' is '+dollars(-a.cents)+' short on '+date(a.day)+' for costs that must be paid this way.');
+ const after=m.extras.filter(e=>m.span&&e.date>m.span);
+ if(after.length)out.push('Due after your plan ends · '+after.map(e=>escapeText(e.kind)+' on '+subdate(e.date)).join(', ')+'. '+b('costs','Extend plan'));
+ if(p.issues.length)out.push('Choose another way to pay for '+[...new Set(p.issues)].map(escapeText).join(', ')+'. '+b('costs','Edit costs'));
+ if(p.cardFees.blocked)out.push('Card fees and withdrawals are left out until you can use the card. '+b('customFee','Review fees'));
+ else if(p.cardFees.missing)out.push('Some card fees are unknown. Only known amounts are included. '+b('customFee','Check fees'));
+ else if(p.ignored)out.push('Withdrawals aren’t included because the card is unavailable.');
+ if(p.pending.length)out.push(p.pending.length+' earlier '+(p.pending.length===1?'bill is':'bills are')+' left out. '+b('managePaid','Review now'));
+ for(const i of m.income.filter(i=>i.received?.length)){
+  for(const x of incomeEvents(m,i,0).filter(x=>x.received&&!x.counted)){
+   const note=!x.on?'Enter when you can spend the rest.':x.on<=m.asOf?'Check whether it arrived.':payReason(m,i);
+   out.push(dollars(x.cents)+' still expected · '+x.source+'. '+note+' '+b('managePay','Review pay'));
+  }
+ }
+ const uncounted=m.income.filter(i=>!i.received?.length&&payReason(m,i)).length;
+ if(uncounted)out.push(uncounted+' income '+(uncounted===1?'source is':'sources are')+' left out. '+b('managePay','See why'));
+ return excluded()+(out.length?`<div class="flags">${out.map(t=>'<p>'+t+'</p>').join('')}</div>`:'');
+}
+function switcher(pair){
+ const hasPay=pair[1].income>0,listed=s.m.income.length>0;
+ const side=(t,i)=>{
+  if(i&&!hasPay)return b(listed?'checkPay':'previewPay','<strong>With pay</strong><span>'+(listed?'See why pay is left out':'Add expected pay')+icon(listed?'go':'add',15)+'</span>','projection setupPay','aria-haspopup="dialog"');
+  const active=Number(hasPay&&s.m.withPay)===i;
+  return b('project:'+i,`<strong>${i?'With':'Without'} pay${active?icon('check',16):''}</strong><span>${forecastLabel(t,t.end)} on ${date(t.length)}</span>${t.firstProblem&&(t.firstProblem<t.length||t.end>=0)?'<span>You may need more on '+date(t.firstProblem)+'</span>':''}`,
+   'projection','aria-pressed="'+active+'"');
+ };
+ return `<div class="forecastChoice" role="group" aria-label="Compare balances with and without expected pay">${pair.map(side).join('')}</div>`;
+}
+function plan(){
+ const m=s.m,pair=compareForecasts(m),p=pair[pair[1].income>0&&m.withPay?1:0];
+ const openPay=pair[1].income>0,scheduled=p.days.some(t=>t.events.length);
+ return `<section class="planPage guidePlan"><div class="backPlate">${lightroom('table')}</div>
+ ${planFront(m,pair)}
+ <div class="calendarLink">${b('togglePlan',(s.showCalendar?'Hide daily plan':'See daily plan & calendar')+' '+icon(s.showCalendar?'up':'down',18),'primary','id="togglePlan" aria-controls="fullPlan" aria-expanded="'+!!s.showCalendar+'"')}</div>
+ <div id="fullPlan" tabindex="-1" ${s.showCalendar?'':'hidden'}>
+ ${moneyRibbon(m,pair,day)}
+ ${cautions(p)}
+ ${p.unavailable?`<article class="bound partial"><h2>Still on your list</h2>${row('Daily costs',dollars(p.daily))}${hasCardCosts(m)?cardFeePlanLink(m,p):''}${p.bill?row('Credit card minimum',dollars(p.bill)):''}${extraRows(m)}<div class="actions">${next('money','Enter balances')}${b('costs','Edit costs & dates')}</div></article>`:`
+ <div class="calendarSpread"><article class="bound"><div class="rings"></div>
+ <div class="between"><h2>Money by day</h2>${tag('Balance on '+date(m.asOf)+' · '+dollars(p.total))}</div>
+ ${switcher(pair)}
+ <p class="small rangeLine">${p.open?'We show through '+date(p.length)+' to include upcoming costs, pay and when you may run short. ':'Plan ends '+date(p.length)+'. '}${b('costs','Change end date')}</p>
+ ${m.income.some(i=>i.received?.length)?'<p class="small paidBasis">Both views keep money you’ve already counted.</p>':''}
+ <div id="days">${calendar(p)}</div><p class="dayGlance" id="glance">${date(day)} · ${methodGap(p.at(day))||forecastLabel(p,p.at(day).end)}</p><p class="small dayHint">Choose a date for details. ${p.firstProblem?'<span class="gapkey">Stripes mark days you may run short.</span>':''}${scheduled?' Pay dates are estimates.':''}</p>
+ </article>
+ <aside class="receipt strip">${art('clip','clip')}<div id="dayDetail" aria-live="polite">${breakdown(p,day)}</div>
+ <div class="weekly">${row('Starting balance · '+date(p.first),dollars(p.total))}${openPay?(p.include?row('Expected pay added','+'+dollars(p.income)):row('Expected pay','Left out')):''}${row('Costs through '+date(p.length),'−'+dollars(p.cost))}${row('On '+date(p.length),forecastLabel(p,p.end))}</div>
+ ${m.access==='yes'||hasCardCosts(m)||m.atmRates?cardFeePlanLink(m,p):''}
+ ${b('costs',icon('edit',15)+'Edit costs & dates','minor')}</aside></div>
+ <div class="planFoot"><p class="small">${p.include&&openPay?'Expected pay can change. Your starting balance stays the same.':'Only the balances you entered are included.'} ${help('available','the total')}</p>
+ <div>${billExists()?next('toPay',s.asked?'Review my request':'Compare a lower card payment'):b('home','See all topics '+icon(),'outline')}</div></div>
+ `}${b('closeCalendar','Back to summary '+icon('up',16),'minor toSummary')}</div>
+ ${s.asked&&(m.response?.linked||billExists())?'<p class="notice">'+requestNote()+'</p>':''}
+ ${keeping.prompt()}</section>`;
+}
+// Keep the calendar on the same date and in the same place while the visitor compares outcomes.
+function changeProjection(include){
+ if(s.m.withPay===include||!$('.forecastChoice'))return;
+ const old=forecast(s.m);
+ if(!include&&!old.income&&!s.m.withPay)return;
+ s.m.withPay=include;
+ const nextPlan=forecast(s.m);
+ const area=$('.planPage'),draft=document.createElement('template');
+ draft.innerHTML=plan();
+ const nextArea=draft.content.querySelector('.planPage');
+ const previousTop=$('.forecastChoice').getBoundingClientRect().top;
+ $('.moneyRibbon').replaceWith(nextArea.querySelector('.moneyRibbon'));
+ for(const selector of ['.bound','.strip','.planFoot']){
+  area.querySelector(selector).innerHTML=nextArea.querySelector(selector).innerHTML;
+ }
+ $('.projection[aria-pressed=true]').focus({preventScroll:true});
+ const delta=$('.forecastChoice').getBoundingClientRect().top-previousTop;
+ if(delta&&window.scrollY>0)window.scrollBy({top:delta,behavior:'instant'});
+ $('#live').textContent=scenarioLabel(s.m)+'. '+forecastLabel(nextPlan,nextPlan.end)+' on '+date(nextPlan.length);
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const cells=$$('.calendar .cell').filter(c=>{
+  const d=Number(c.dataset.do.split(':')[1]);
+  return old.at(d).end!==nextPlan.at(d).end;
+ });
+ for(const [index,cell] of cells.entries()){
+  cell.animate([{boxShadow:'inset 0 0 0 2px #c88122',transform:'translateY(1px)'},{boxShadow:'inset 0 0 0 0 transparent',transform:'none'}],{duration:355,delay:index*11,easing:'ease-out'});
+ }
+ $('#dayDetail').animate([{opacity:.48,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:250,easing:'ease-out'});
+}

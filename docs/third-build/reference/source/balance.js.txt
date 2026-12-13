@@ -1,0 +1,93 @@
+'use strict';
+// Today is anchored to the most recent balance check. Never use a selected
+// calendar date or the with-pay forecast to work out what's on hand.
+function moneySnapshot(m,base,today=todayString()){
+ const first=base.days[0],date=atDay(m,m.asOf),stale=date!==today;
+ const missing=inHand(m).filter(k=>cents(m[k])===null);
+ const onHand=inHand(m).reduce((sum,k)=>sum+(cents(m[k])??0),0);
+ const noneKnown=missing.length>0&&inHand(m).every(k=>missing.includes(k)||k==='cash'&&m.cashListed===false);
+ const excluded=m.access==='wait'||m.access==='unsure';
+ const reasons=[];
+ if(missing.length)reasons.push('Check balances');
+ if(first.fees.some(unknownCharge)||first.other.some(x=>x.cardFee&&x.amount===null))reasons.push('Fee missing');
+ if(first.other.some(x=>x.amount===null&&!x.cardFee)||m.extras.some(x=>!x.date))reasons.push('Cost details missing');
+ if(base.pending.length)reasons.push('Check earlier bills');
+ if(base.dayUnsure)reasons.push('Check today’s costs');
+ if(base.issues.length)reasons.push('Check how you’ll pay');
+ if(base.ignored)reasons.push('Withdrawal left out');
+ if(base.daily===null)reasons.push('Daily costs left out');
+ if(excluded)reasons.push('Release card left out');
+ const gap=['cash','card','bank'].find(k=>first.pockets[k]?.cents<0);
+ const restricted=gap?(gap==='bank'?'Bank':namedPockets[gap])+' short':'';
+ const uncertain=!!(missing.length||base.unavailable);
+ const partial=reasons.some(r=>r!=='Release card left out');
+ return {onHand,noneKnown,partial,stale,date,missing,excluded,reasons,restricted,uncertain,charges:first.debit,
+  after:stale||uncertain?null:first.end,fees:first.fees.reduce((n,x)=>n+(cents(x.fee)??0),0)};
+}
+function estimateLabel(n,partial){
+ if(!partial)return left(n);
+ return n<0?'At least '+left(n):'Up to '+dollars(n);
+}
+function incompleteCosts(p){
+ return !!(p.dayUnsure||p.cardFees.missing||p.ignored||p.issues.length||p.incomplete.length||p.daily===null||p.pending.length);
+}
+function forecastLabel(p,end){
+ return p.unavailable?'Check balances':missingBank(s.m)?left(end)+' (known balances)':estimateLabel(end,incompleteCosts(p));
+}
+function laterMoney(p,f){
+ if(f.stale||f.uncertain||p.length<=p.first||incompleteCosts(p))return '';
+ if(p.pocketShortfall&&p.pocketShortfall.day<=p.length&&p.end>=0)return 'Check how you’ll pay each bill. Some costs need a specific account or cash.';
+ const intro=p.end<0?'you’d be ':'you’d have ';
+ return 'Without expected pay, '+intro+left(p.end)+' on '+date(p.length)+' after listed costs.';
+}
+function moneyRibbon(m,pair,selected){
+ const base=pair[0],f=moneySnapshot(m,base),p=pair[1].income&&m.withPay?pair[1]:base;
+ const t=p.at(selected)||p.days[0],view=p.include?'With pay':'Without pay';
+ const issue=f.stale?'Update balances':f.restricted||f.reasons[0];
+ const label=f.stale?'Last check · '+date(m.asOf):f.noneKnown?'Today':f.uncertain?'Known balance':'Today · '+dollars(f.onHand);
+ const after=f.noneKnown?'Unknown':f.after===null?dollars(f.onHand):estimateLabel(f.after,f.partial);
+ const detail=issue||'After today’s costs';
+ const warning=incompleteCosts(p);
+ const projected=f.uncertain?'Check balances':methodGap(t)||estimateLabel(t.end,warning);
+ const active=`<span class="nowLabel">${view} ${icon('down',14)}</span><strong>${projected}</strong><small>${date(t.d)} · ${warning?'Some costs missing':'Estimate'}</small>`;
+ return `<div class="moneyRibbon" data-today="${todayString()}" role="group" aria-label="Today and your forecast">
+ ${b('todayMoney',`<span class="nowLabel">${label} ${icon('info',14)}</span><strong>${after}</strong><small>${detail}</small>`,'nowTile'+(issue||f.after<0?' watchNow':''),'aria-haspopup="dialog"')}
+ ${b('viewDay',active,'viewTile'+(t.end<0||methodGap(t)?' needsMoney':''),'aria-haspopup="dialog"')}</div>`;
+}
+function refreshRibbon(){
+ const el=$('.moneyRibbon');
+ if(el&&page==='plan')el.outerHTML=moneyRibbon(s.m,compareForecasts(s.m),day);
+}
+function checkBalanceDate(){
+ const ribbon=$('.moneyRibbon');
+ if(ribbon&&ribbon.dataset.today!==todayString()){
+  refreshRibbon();const h=$('.focusHead');if(h)h.outerHTML=planHeadline(s.m,compareForecasts(s.m));
+ }
+}
+function todayMoney(){
+ const m=s.m,p=compareForecasts(m)[0],f=moneySnapshot(m,p),t=p.days[0];
+ const amounts=inHand(m).map(k=>row(namedPockets[k],dollars(cents(m[k])))).join('');
+ const items=t.other.map(x=>row(escapeText(x.kind),x.amount===null?'Unknown':'−'+dollars(x.amount))).join('');
+ const later=!f.uncertain&&p.firstProblem?nextConcern(m,p,f):laterMoney(p,f);
+ const gap=f.restricted&&t.end>=0?methodGap(t):'';
+ modal(f.stale?'Check today’s balances':'What can I spend?',`<div class="countSheet">
+ <p>${f.stale?'These amounts are from '+fullDate(m.asOf)+'. Enter today’s balances before using them.':'Based on your entries for '+fullDate(m.asOf)+'. Expected pay is left out.'}</p>
+ ${amounts}
+ ${f.excluded?'<p class="small">Your release card is left out until you can use it.</p>':''}
+ ${f.noneKnown?'':row(f.uncertain?'Known balance':'Balance you entered',dollars(f.onHand),'final')}
+ ${f.stale?'':`${t.daily===null?'<p class="small">Daily costs are left out.</p>':row(t.daily===p.daily?'Daily costs':'Still to pay today','−'+dollars(t.daily))}
+ ${items}${t.fees.length?row('ATM fees',(t.fees.some(unknownCharge)?'At least ':'')+dollars(f.fees)):''}
+ ${f.uncertain?'<p>Enter the missing balance to see what’s left.</p>':row('After today’s listed costs',estimateLabel(f.after,f.partial),'final')}
+ ${gap?`<p class="methodGap">${gap}. Check how you can pay.</p>`:''}
+ ${f.reasons.filter(v=>!['Daily costs left out','Check balances','Release card left out'].includes(v)).map(v=>`<p class="small">${v}. Only known amounts are counted.</p>`).join('')}
+ ${later?`<p class="reserve">${later}</p>`:'<p class="small">Later bills can still use this money. Check the calendar before spending extra.</p>'}`}
+ </div><div class="actions">${next('money','Update balances')+(!f.uncertain&&!f.stale?b('trial','What if I buy it?'):'')+b('close','Back to plan')}</div>`);
+}
+function viewDay(){
+ const pair=compareForecasts(s.m),p=pair[1].income&&s.m.withPay?pair[1]:pair[0];
+ const which=p.include?'With pay':'Without pay';
+ modal('Calendar estimate',`<p><b>${which} · ${fullDate(day)}</b></p>
+ <p>${p.include?'This estimate adds expected money on the day you can use it. Your money today stays the same.':'This estimate counts the balances you entered and leaves out expected pay.'}</p>
+ ${!p.unavailable?`<div class="countSheet">${breakdown(p,day)}</div>
+ <div class="actions">${pair[1].income?b('useForecast:'+(p.include?'0':'1'),'See '+(p.include?'without':'with')+' pay '+icon(),'primary'):b('previewPay','Add expected pay')}${b('close','Back to plan')}</div>`:next('money','Update balances')}`);
+}

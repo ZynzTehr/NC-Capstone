@@ -1,0 +1,816 @@
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const art=(name,cls='')=>`<img alt="" draggable="false" class="art ${cls}" src="media/${name}.webp">`;
+const marks={go:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',up:'M5 19 19 5M6 5h13v13',down:'m5 9 7 7 7-7',close:'M5 5l14 14M19 5 5 19',print:'M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1',lock:'M5 10h14v11H5zM8 10V6a4 4 0 0 1 8 0v4m-4 5v2',copy:'M8 8h12v13H8zM5 16H3V3h12v2',add:'M4 12h16M12 4v16',check:'m4 12 5 5L20 6',turn:'M3 11a9 9 0 1 1 2 7M3 4v7h7',info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.4',phone:'M6 3h3l2 5-3 2q2 4 6 6l2-3 5 2v3q0 3-3 3C11 21 3 13 3 6q0-3 3-3Z',card:'M2 5h20v14H2zM2 10h20M6 15h3',edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',paper:'M5 3h10l4 4v14H5ZM14 3v5h5M9 12h6m-6 4h5',save:'M5 4h14v17l-7-5-7 5z'};
+const icon=(name='go',size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="${marks[name]}"/></svg>`;
+const escapeText=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const b=(a,t,c='link',attrs='')=>`<button type="button" data-do="${a}" class="${c}" ${attrs}>${t}</button>`;
+const next=(a,t,c='')=>b(a,t+icon(),'primary '+c);
+const print=(label='Print this page')=>b('print',icon('print',18)+label,'minor');
+const ext=(t,url,c='link out')=>`<a class="${c}" href="${url}" target="_blank" rel="noopener noreferrer">${t} ${icon('up',16)}<span class="sr"> (opens a new tab)</span></a>`;
+const phone=n=>`<a class="phone" href="tel:${n.length===3?'':'+1'}${n.replace(/\D/g,'')}">${icon('phone',17)} ${n}</a>`;
+const help=(key,name)=>{
+ const text={incoming:'When does it count?',bill:'Where do I look?',other:'What goes here?',available:'How is this added up?'}[key];
+ return text?b('help:'+key,text,'link explain'):b('help:'+key,'?','hint',`aria-label="Help with ${name}"`);
+};
+const pad=n=>String(n).padStart(2,'0');
+let startDate=todayString();
+const iso=d=>dateFor(startDate,d);
+const date=(d=1,opts={month:'short',day:'numeric'})=>new Date(iso(d)+'T12:00:00Z').toLocaleDateString('en-US',{...opts,timeZone:'UTC'});
+const numDays=n=>n===1?'1 day':n+' days';
+const fullDate=d=>date(d,{month:'short',day:'numeric',year:'numeric'});
+const options=(items,value)=>items.map(([k,t])=>`<option value="${k}" ${String(k)===String(value)?'selected':''}>${t}</option>`).join('');
+const moneyField=(key,label,value='',placeholder='—',helpKey='',attrs='')=>`<div class="amount"><div><label for="${key}">${label}</label> ${helpKey?help(helpKey,({daily:'daily costs',bill:'the minimum payment'}[helpKey]||label)):''}</div><div class="cashIn"><span aria-hidden="true">$</span><input inputmode="decimal" id="${key}" autocomplete="off" value="${escapeText(value)}" placeholder="${placeholder}" maxlength="13" aria-describedby="${key}Error" ${attrs}></div><p class="error" role="alert" id="${key}Error"></p></div>`;
+const fold=(title,body,open=false)=>`<details ${open?'open':''}><summary>${title}${icon('down',16)}</summary><div class="detailsBody">${body}</div></details>`;
+const section=(n,txt)=>`<p class="eyebrow"><span>${pad(n)}</span> ${txt}</p>`;
+const tag=t=>`<span class="label">${t}</span>`;
+const row=(name,value,cl='')=>`<div class="pair ${cl}"><span>${name}</span><strong>${value}</strong></div>`;
+const quote=(t,id='script')=>`<blockquote id="${id}">${t}</blockquote>`;
+const copied=(id='script')=>b('copy:'+id,icon('copy',16)+'Copy script','minor')+'<span class="status" role="status"></span>';
+const logo=()=>b('home','<img alt="" class="brandIcon" src="pocketstead.svg">Pocketstead','brand','aria-label="Pocketstead home"');
+const blank=()=>({m:fresh(),ask:'',asked:false,checks:{},lesson:0,edge:'',credit:'read',reply:'',zip:'',county:'',food:'now',moneyOrigin:false});
+let s=blank(),page='home',day=1,flipped=false,choice='',step=0,charge='atm';
+const billExists=()=>!needsBalance(s.m)&&s.m.ready&&cents(s.m.bill)>0&&!['paid','drop'].includes(s.m.marks['minimum_'+s.m.due])&&(s.m.marks['minimum_'+s.m.due]||s.m.due)>=s.m.asOf;
+const started=()=>s.m.helpLog||s.aidDraft||savedPlan||s.m.income.length||s.m.withdrawals.length||s.m.savingsOn||s.m.notes?.length||s.m.ready||s.picks&&Object.values(s.picks).some(Boolean)||s.m.cash&&s.m.cash!=='0'||s.m.access!=='none'||s.m.bankOn||s.m.bank||s.m.card||s.m.daily||s.m.bill||s.m.extras.length||s.ask||s.asked||s.zip||s.county||s.m.atmRates||Object.keys(s.checks).length>0;
+const titleFor={home:'Money after release',money:'Money available',costs:'Expenses',plan:'My plan',release:'Release card',fees:'Fees',bank:'Bank accounts',food:'Food help',hardship:'Card payments',call:'My call sheet',credit:'Credit and identity',paper:'Blank worksheet'};
+const backMap={money:'home',costs:'money',plan:'home',release:'home',fees:'release',bank:'release',food:'home',hardship:'home',call:'hardship',credit:'home',paper:'home'};
+const returnTo=()=>savedPlan?'plan':page==='call'&&s.asked?(billExists()?'plan':'home'):s.moneyOrigin&&['food','hardship','release'].includes(page)?(s.m.ready?'plan':'money'):backMap[page];
+const bar=()=>`<header>${logo()}<div class="tools">${page!=='home'&&returnTo()!=='home'?b('home','All topics','minor toIndex'):''}${page!=='home'||started()||keeping.canClear()?b('reset','Clear entries','minor'):''}${wren.button()}</div></header>`;
+const backLine=()=>{let dest=returnTo();return b(dest,icon('back',17)+(dest==='home'?'All topics':titleFor[dest]),'back minor')};
+const source={
+  prepaid:'https://www.consumerfinance.gov/ask-cfpb/how-do-i-check-my-prepaid-card-balance-en-503/',
+  fees:'https://www.consumerfinance.gov/consumer-tools/prepaid-cards/understand-fees/',
+  bank:'https://files.consumerfinance.gov/f/documents/cfpb_adult-fin-ed_checklist-for-opening-an-account.pdf',
+  pay:'https://www.consumerfinance.gov/ask-cfpb/what-should-i-do-if-i-cant-pay-my-credit-card-bills-en-1697/',
+  food:'https://www.feedingamerica.org/find-your-local-foodbank',snap:'https://www.usa.gov/food-stamps',
+  pantry:'https://www.usa.gov/emergency-food-assistance',
+  reportGuide:'https://files.consumerfinance.gov/f/documents/cfpb_understand_your_credit_report_handout.pdf',
+  report:'https://www.annualcreditreport.com/',fraud:'https://www.identitytheft.gov/',
+  error:'https://www.consumerfinance.gov/ask-cfpb/how-do-i-dispute-an-error-on-my-credit-report-en-314/',
+  debt:'https://www.consumerfinance.gov/ask-cfpb/should-i-dispute-a-creditor-on-my-credit-report-if-i-dont-recognize-the-company-en-1331/',
+  freeze:'https://consumer.ftc.gov/articles/credit-freezes-and-fraud-alerts',
+  child:'https://www.usa.gov/child-support'
+};
+// A single day, seen through five tasks. Choose any scene in any order.
+const reels=['ride','table','market','call','lamp'];
+const setting={release:'ride',fees:'ride',bank:'table',paper:'table',money:'table',costs:'table',plan:'table',food:'market',hardship:'call',call:'call',credit:'lamp'};
+let lastScene='ride';
+const currentScene=()=>page==='call'&&s.asked?'night':setting[page];
+function lightroom(scene){
+ const views=scene?[scene]:[...reels,'night'];
+ return `<div aria-hidden="true" class="lightroom" data-scene="${scene||lastScene}">
+ ${views.map(k=>`<div class="frame ${k}"></div>`).join('')}
+ <canvas class="weather"></canvas></div>`;
+}
+function sceneTitle(index,label,title){
+ return `<div class="titleScene screen">${lightroom(currentScene())}<div class="letters">${section(index,label)}<h1>${title}</h1></div></div>`;
+}
+// Each image is still. Draw a short practical lighting cue in the scene's own coordinates.
+// Never move the controls or loop motion while someone reads.
+let motionId=0;
+function stageLight(play){
+ cancelAnimationFrame(motionId);
+ const room=$('.lightroom'),cv=$('.weather');
+ if(!room||!cv||!play||!cv.clientWidth||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const scene=room.dataset.scene, ctx=cv.getContext('2d');
+ if(!ctx)return;
+ const w=room.clientWidth,h=room.clientHeight;
+ if(!w||!h)return;
+ const ratio=Math.min(1.5,devicePixelRatio||1);
+ cv.width=w*ratio;cv.height=h*ratio;
+ const z=Math.max(w/1122,h/1402), start=performance.now();
+ const rs=Array.from({length:34},(_,i)=>[310+((i*127)%748),84+(i*97%625),i*13.61]);
+ const pos=parseFloat(getComputedStyle(room.querySelector('.frame.'+scene)).backgroundPositionY)/100;
+ ctx.setTransform(z*ratio,0,0,z*ratio,(w-z*1122)*ratio*.5,(h-z*1402)*ratio*(Number.isFinite(pos)?pos:.5));
+ const glow=(x,y,r,strength,color='255,204,116')=>{
+  if(strength<=0)return;
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,'rgba('+color+','+strength+')');g.addColorStop(1,'rgba('+color+',0)');
+  ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+ };
+ let prev=0;
+ function tick(now){
+  if(!cv.isConnected)return;
+  if(now-prev<32){motionId=requestAnimationFrame(tick);return}
+  prev=now;
+  const t=(now-start)/1000;
+  ctx.clearRect(-1,-1,1124,1404);
+  if(t>=4.7)return;
+  ctx.globalAlpha=Math.min(1,t*2.8,(4.7-t)/1.3);
+  if(scene==='ride'){
+   const sun=.18+.33*Math.pow(Math.cos(2.8*t),4);
+   glow(520,350,280,sun);
+   ctx.save();ctx.translate(520,350);ctx.scale(1,.018);glow(0,0,620,sun);ctx.restore();
+   for(const [x,y,n] of rs){
+    const hit=Math.max(0,Math.sin(5*t+n))**9;
+    glow(x,y,9,hit*.6);
+    glow(x,y,3,hit*.95,'255,247,220');
+   }
+  }else if(scene==='table'){
+   // A wisp of steam twists above the cup.
+   for(let j=0;j<3;j++){
+    for(let i=0;i<110;i++){
+     const a=i/110;
+     const x=550+42*j+Math.sin(9*a-2.7*t+j)*a*38-a*a*58;
+     glow(x,232-217*a,8+20*a,.046*Math.sin(a*Math.PI)*(.58+.42*Math.sin(t*3-12*a+j)),'249,238,219');
+    }
+   }
+  }else if(scene==='night'){
+   glow(156,440,328,.14+.06*Math.cos(t*1.6));
+   for(const [i,x] of [576,786,959].entries())glow(x,[104,232,212][i],47,.45*Math.min(1,t-i*.7));
+  }else if(scene==='lamp'){
+   glow(371,350,344,.28*Math.min(1,t*2));
+   for(const [i,x] of [490,621,808,994].entries())glow(x,554-i*27,22,.58*Math.min(1,t-i*.7));
+  }else{
+   const isCall=scene==='call';
+   glow(isCall?494:164,isCall?200:316,285,.26+.1*Math.sin(t*2));
+   for(const [x,y,n] of rs)glow(x+18*Math.sin(n+t*.6),y-t*(n%14+7),1.5+n%4,.4*Math.cos(n+t)**2,'255,237,198');
+  }
+  motionId=requestAnimationFrame(tick);
+ }
+ motionId=requestAnimationFrame(tick);
+}
+
+function cover(){
+ const m=s.m;
+ const choices=[
+ ['release','Use my release card','Check your balance and the cost of getting cash.'],
+ ['budget',m.ready?'See my spending plan':s.picks&&Object.values(s.picks).some(Boolean)?'Continue my plan':'Plan my money',m.ready?`${m.span?'Through '+date(m.span):'From '+date(m.asOf)} · ${needsBalance(m)?'Check balances':dollars(totalNow(m))+' to start'}`:'See what’s left after bills and daily costs.'],
+ ['food','Food & financial help',m.helpLog?statusLine(m)+' · Review my next step':m.proofList?'Review the documents I have for food benefits.':'Find food today, check for benefits or get help with bills.'],
+ ['hardship',s.asked?'Review my payment request':'Lower my credit card payment',s.asked?'Review the answer and what’s still due.':'Plan a call to your credit card company.'],
+ ['credit','Credit & identity theft','Read a report, check a debt or protect your name.']
+ ];
+ return `<main id="main" class="cover"><section class="contents">
+ ${bar()}
+ <div class="inside"><h1>What do you <em>need?</em></h1>
+ <p class="lede">A money guide for life after release. ${b('startHelp','Where do I start?','startHelp link')}</p>
+ ${keeping.resumeButton()}<nav aria-label="Choose a topic">${choices.map(([key,t,n],i)=>b(key,`<span class="idx">${pad(i+1)}</span><span><strong>${t}</strong><small>${n}</small></span>${icon('go',23)}`,'topic',`data-index="${i}"`)).join('')}</nav>
+ ${supportLink()}${keeping.keepMark()}<div class="resumeLinks">${b('openPlan','Open a saved plan')}${b('paper','Blank worksheet')}${!started()&&keeping.canTry()?b('example','Try an example'):''}</div></div></section>
+ <aside class="denim" aria-label="Explore what’s in the pocket">${lightroom()}
+ <div class="jeans" data-hover="none">
+ <div class="stuff" aria-hidden="true">
+ <div class="slip" data-do="budget"><span>MY PLAN</span><small>Money in hand</small><div class="dash"></div><div class="dash"></div></div>
+
+ <div class="fieldbook" data-do="paper"><div class="bookbinding"></div><div class="booktitle">FIRST WEEK<br>HOME</div><div class="guideTag">POCKET MONEY GUIDE</div><div class="sunburst"></div></div>
+ <div class="walletCard" data-do="release">${sampleCard(true)}</div>
+ <div class="loose">${art('food','groceries')+art('phone','linePhone')}<div class="reportSlip">CREDIT<br>REPORT<hr>Account<br><b>Review</b></div></div>
+ </div>
+ <div class="lip"></div>
+ <div class="emblem">${art('patch')}</div>
+ </div></aside></main>`;
+}
+function sampleCard(cover=false){
+ return `<div class="plastic"><div class="guilloche">${Array.from({length:28},(_,i)=>`<i style="--i:${i}"></i>`).join('')}</div><div class="debitTitle">Release card</div>${art('chip','chip')}<div class="emboss">•••• &nbsp;•••• &nbsp;•••• &nbsp; ••••</div><div class="cardNote">${cover?'PREPAID':'EXAMPLE ONLY'}</div></div>`
+}
+
+const guidance={
+ through:['Which end date should I pick?','Choose the last day you want to plan for. If you need your money to last until Friday morning, choose Thursday. Leave it blank to see how long your money lasts, up to 180 days.'],
+ cash:['Cash on hand','Count the bills and coins you can spend today. Leave out checks you can’t cash yet and money someone may send.'],
+ card:['Release card','Enter only what you can spend on the card now. If you asked for a check or transfer, check how much is still on the card. Count each dollar once.'],
+ bank:['Bank balance','Look for “available balance” in your bank app or ask your bank. Leave out money you can’t spend yet or already counted elsewhere.'],
+ daily:['Daily costs','Add what you spend on a typical day. For example, $6 for meals and $4 for rides is $10 a day. Enter bills and one-time costs separately.'],
+ bill:['Minimum payment','This is the least your card company asks you to pay by the due date. Look for these two lines on your statement.'],
+ incoming:['Expected pay','Enter money you expect, such as paychecks or benefits. “With pay” adds cash and deposits to accounts in your plan on the day you can use them, even if unconfirmed. For checks and payroll cards, choose “Money received” when you can spend the money.'],
+ other:['Other costs','Include each cost once. For example, if a bus pass covers the next two weeks, enter it here and leave those rides out of daily costs.'],
+ available:['What’s included','Your total adds up the money you can spend. If a bill needs cash, choose “Cash only” for that bill. You’ll see if you have enough cash, even when your total covers the bill.']
+};
+const dateSelect=(id,label,value)=>`<div class="dateField"><label for="${id}">${label}</label>
+ <input type="date" id="${id}" max="${iso(s.m.span||LIMIT)}" min="${startDate}" value="${iso(+value)}" aria-describedby="${id}Error">
+ <p class="error" role="alert" id="${id}Error"></p></div>`;
+const lastDay=()=>`<div class="dateField lastDay">
+ <label for="through">Last day of my plan <span>(optional)</span></label> ${help('through','the last day')}
+ <input type="date" id="through" min="${iso(s.m.asOf)}" max="${iso(LIMIT)}" value="${iso(s.m.span)}" aria-describedby="throughError period">
+ <p class="error" role="alert" id="throughError"></p>
+ <div id="period" class="small"></div></div>`;
+function datesChanged(){
+ const m=s.m, through=$('#through');
+ const start=date(m.asOf);
+ through.max=iso(LIMIT);
+ $$('#spend input[type="date"]:not(#through)').forEach(el=>el.max=iso(validDay(m.span)?m.span:LIMIT));
+ $('#period').innerHTML=validDay(m.span)?`${start} – ${fullDate(m.span)} · ${numDays(m.span-m.asOf+1)} ${b('noEnd','Clear date','link')}`:'Unsure? Leave blank to see how long your money lasts.';
+}
+function lessonObject(){
+ if(s.lesson===1){
+  const notes={atm:'This ATM isn’t one of the card company’s partners. In this example, the company charges you $2.',owner:'The machine’s owner charges another $3 here. Look for this fee on the ATM screen.'};
+  return `<div class="mat feeMat">${lightroom("ride")}<div class="disclosure"><span class="label">Example · Take out $20</span><h2>Two separate fees</h2>
+  ${[['atm','Card company fee','$2'],['owner','ATM owner’s fee','$3']].map(([k,n,v])=>b('charge:'+k,`<span>${n}</span><b>${v}</b>`,'disclose',`aria-pressed="${charge===k}"`)).join('')}
+  <p class="feeNote" aria-live="polite">${notes[charge]}</p></div><p class="caption">Select a fee to see why it’s charged.</p></div>`;
+ }
+ if(s.lesson===2){
+  return `<div class="mat returnMat">${lightroom("ride")}<div class="envelope"><div class="envTop"><b>Money left on card</b><span>EXAMPLE</span></div>
+  <div class="envLine">Check amount <strong>$30.00</strong></div>
+  <div class="stamp">${['REQUESTED','IN THE MAIL','CASHED'][step]}</div></div>
+  <div class="milestones">${['Requested','Mailed','Cashed'].map((n,i)=>b('phase:'+i,n,'segment',`aria-pressed="${i===step}"`)).join('')}</div>
+  <p class="caption" aria-live="polite">${['New example · You asked for a $30 check. You have $0 in cash so far.','The $30 check is in the mail. You have $0 in cash so far.','You received $30 in this example. Count it once, as cash.'][step]}</p></div>`;
+ }
+ return flipObject();
+}
+const lessons=[
+ ['Check your balance','A release card is a prepaid card you may have received when you came home. Your available balance is what you can spend now.','Look for the phone number on the back. Some calls cost money. Check your fee list first if you have it.','How much can I spend today? How can I check my balance for free?'],
+ ['Check the fees','Taking cash out of an ATM can cost you two fees. One comes from the card company and one from the ATM owner.','Find “ATM withdrawal” on your fee list. Read the ATM screen for a second charge. If the total is unclear, ask before going ahead.','Where can I get cash without fees? Does the ATM owner also charge?'],
+ ['Get the money left on your card','Ask whether you can get the money by check, bank transfer or cash pickup. Each option may cost a different amount.','Ask what ID or address you need, how long it takes and whether the card will stop working. Count the money once, when you can use it.','How can I get my full balance back? What will it cost and when can I use the money?']
+];
+function flipObject(){return `<div class="mat">${lightroom("ride")}
+ <div class="flipCase ${flipped?'flipped':''}">
+ <button class="revolver" data-do="flip" aria-label="Turn the example card over" aria-pressed="${flipped}">
+ <span class="cardSurface" aria-hidden="true">${sampleCard()}</span>
+ <span class="cardReverse" aria-hidden="true"><span class="stripe"></span><span class="signature"></span><b>Cardholder help</b><span class="numberring">1-800-XXX-XXXX</span><small>EXAMPLE ONLY</small></span>
+ </button></div>
+ ${b('flip',icon('turn',19)+(flipped?'See the front':'Turn the card over'),'rotateCard')}
+ <p class="caption" aria-live="polite">${flipped?'Find the help number on your own card or paperwork.':'Example card. Yours may look different.'}</p></div>
+ `}
+function release(){
+ const [title,intro,how,words]=lessons[s.lesson];
+ const end=s.lesson===2;
+ return `<section class="releasePage">
+ <div class="releaseTop"><div>${section(1,'Release card')}<h1>Using <em>your card.</em></h1></div>
+ <div class="steps">${['Balance','Fees','Money back'].map((v,i)=>b('lesson:'+i,`<span>${i+1}</span>${v}`,'lessonTab',`aria-pressed="${s.lesson===i}"`)).join('')}</div></div>
+ <div class="cardStage">
+ ${lessonObject()}
+ <article class="lessonPaper"><h2>${title}</h2><p>${intro}</p><p>${how}</p>
+ ${s.lesson===0?b('cardGuide','Which kind of card do I have? '+icon('go',16)):''}
+ ${end?fold('Can I move it to a bank?',bankOptions()):''}
+ ${!end?fold('Where’s my fee list?',`<p>Look for “Fees” or “Fee schedule” in the papers that came with your card. Lost them? Use the website printed on your card or ask the office that gave it to you for a copy.</p>${ext('See a sample fee list',source.fees)}`):''}
+ <div class="askline">What to ask</div>${quote(words)}
+ <div class="actions">${end?next('budget',s.m.ready?'See my plan':'Enter my balances'):s.lesson===1?next('customFee',feeAction(s.m)):next('lesson:1','Check for fees')}
+ ${s.lesson===1?b('fees','Try a fee example')+b('lesson:2','Get my balance back'):!end?b('budget',s.m.ready?'See my plan':'Enter my balances'):b('bank','Explore bank accounts')}</div>
+ </article></div>
+ <div class="footTools">${s.lesson===2?'':b('bank','Do I need a bank account? '+icon('go',16))}${print('Print all questions')}${ext('How to check a prepaid card balance',source.prepaid)}${ext('Prepaid card fee guide',source.fees)}</div>
+ ${fold('Compare two card examples',`<p>Check the name and code on your own paperwork. Your card may have different rules.</p><h3>JPY8</h3><p>This California card agreement explains how to request a check before you use the card. Ask which address they have for you and what changes after you use it.</p>${ext('Read the JPY8 agreement (PDF)','https://juicefin.com/wp-content/uploads/2025/12/JPY8-11122025-002.pdf')}<h3>Release Pay</h3><p>See the card company’s options for a paper check or bank transfer. Ask when you can use the money.</p>${ext('See Release Pay options','https://releasepay.com/')}`)}
+ <div class="onlyPrint"><h2>Release card questions</h2>${lessons.map(([t,,h,q])=>`<h3>${t}</h3><p>${h}</p>${quote(q)}`).join('')}</div></section>`;
+}
+function fees(){
+ return `<section class="feePage"><div>${section(1,'Release card · Try it')}<h1>What does cash <em>really cost?</em></h1>
+ <p class="lede">You have $50 on your card. You take out $20 in cash. The card company charges $2. Pick the ATM owner’s fee to see what’s left.</p>
+ <fieldset><legend>ATM owner’s fee</legend><div class="picks">${['0','3','5'].map(v=>b('feeDemo:'+v,dollars(+v*100),'segment',`aria-pressed="${choice===v}"`)).join('')}</div></fieldset>
+ <div id="feeResult" aria-live="polite"></div>
+ <div class="actions">${next('customFee','Use my own fees')}${b('lesson:2','How to get my balance back')}</div>
+ <p class="small">Practice stays separate. Use your own fees to add them to your plan.</p>${ext('How to read a card’s fee list',source.fees)}</div>
+ <div class="slate">${lightroom('ride')}<div class="receipt">${art('coin','bigCoin')}<div id="atmSum"></div></div></div></section>`;
+}
+function paintFee(){
+ const fee=choice===''?null:+choice;
+ $('#atmSum').innerHTML=`<h2>ATM receipt</h2>${tag('Practice only')}${row('Starting balance','$50')+row('Cash taken out','−$20')+row('Card company fee','−$2')+row('ATM owner’s fee',fee===null?'Choose a fee':'−$'+fee)+row('Still on card',fee===null?'—':'$'+(28-fee),'final')}`;
+ $('#feeResult').innerHTML=fee===null?'':`<p class="notice">You have $20 in cash and $${28-fee} on the card. You paid $${2+fee} in fees.</p>`;
+}
+const bankTopics=[['Monthly fee','What do I pay each month? Is there a way to avoid that fee?'],['Money needed to open an account','How much do I need to start? Is there a minimum to keep in the account?'],['Access to money','Where can I use an ATM without a fee? How long before a deposited check is available?'],['If I don’t have enough money','Will you turn down the payment or cover it and charge me an overdraft fee? Can I turn that off?'],['What to bring','Which IDs or other documents can I use? What if I don’t have a permanent address or phone?'],['Deposit insurance','Is the money in this account federally insured? Who protects it if the bank closes?']];
+function checks(items,id){
+ return `<div class="checks">${items.map(([title,t],i)=>`<label class="tick"><input data-tick="${id+i}" type="checkbox" ${(id==='proof'?s.m.proofList?.[i]:s.checks[id+i])?'checked':''}><span>${title?`<b>${title}</b>`:''}${t}</span></label>`).join('')}</div>`;
+}
+function bank(){
+ return `<section class="bankPage"><div>${section(1,'Bank accounts')}<h1>Before you <em>open one.</em></h1><p class="lede">You can use Pocketstead without a bank account. If you want one, compare fees and ask what documents you need.</p>
+ <div class="lessonNote">${art('sprout','sprout')}<h2>Compare the cost</h2><p>One account charges $5 every month. Another charges $2 each time you use an ATM. Which costs less for four withdrawals a month?</p>
+ ${answers('bank',['$5 monthly','$2 per use'],0,'Four $2 fees add up to $8. In this example the $5 account costs $3 less. Check other fees too.')}
+ </div>${fold('What might I need?',bankOptions())}
+ <div class="turnedDown">${fold('What if they turned me down?',`<p>Ask why. If the bank used a checking account report, ask which company made it and how to get a copy.</p><p>“Is there another account I can apply for? What would it cost each month?”</p>${ext('Why a bank might say no','https://www.consumerfinance.gov/ask-cfpb/why-was-i-denied-a-checking-account-en-1113/')}`)}</div></div>
+ <div class="bankScene">${lightroom('table')}<article class="ruled">${art('clip','clip')}<h2>At the bank</h2><p class="small">Check off each question as you ask it.</p>${checks(bankTopics,'bank')}${print('Print my checklist')}</article></div></section>`;
+}
+function answers(id,items,right,why){
+ return `<div class="picks">${items.map((t,i)=>b('answer:'+id+':'+i,t,'segment',`aria-pressed="${s.reply===id+i}"`)).join('')}</div>
+ <p class="feedback" aria-live="polite">${s.reply.startsWith(id)?(s.reply===id+right?'That’s right. ':'Here’s how to check. ')+why:''}</p>`;
+}
+const critical=['How much will I pay? When does it start and end?','Will fees or interest change? When do I have to pay the rest?','Can I still use my card? How will this show up on my credit report?','Can you send me the agreement in writing?'];
+const comparePlan=()=>{const a=cents(s.ask);return billExists()&&a!==null&&a<cents(s.m.bill)?forecast(s.m,a):null};
+const resultCell=p=>{
+ if(!p)return '<span>Try a lower amount.</span>';
+ const covered=p.unavailable?'Check balances':p.daily===null?'Listed bills only':!p.cost?'No costs':p.open&&!p.daily&&!p.firstProblem?'Costs covered':(p.open&&!p.firstProblem?'At least ':'')+numDays(p.cover)+' covered';
+ return `<strong>${covered}</strong><span>${left(p.end)} on ${date(p.length)}</span>`;
+};
+function hardship(){
+ const linked=billExists(),m=s.m;
+ return `<section class="payPage">${sceneTitle(4,'Credit card payments',linked?'What if I <em>paid less?</em>':'A lower <em>payment.</em>')}
+ <div class="payIntro">
+  <p class="lede">If you can’t pay the minimum, contact your credit card company. Ask whether they can lower it for a while or pause payments.</p>
+ ${b('cardGuide','Is this for my release card? '+icon('go',16),'minor cardQuestion')}
+ ${fold('What is a payment pause?',`<p>A payment pause lets you pay later if the card company agrees. They may call it “forbearance.” Ask about fees, interest and when you’ll need to catch up.</p><p><strong>Example</strong> · The company says it will review your $15 request. Does your $40 minimum change yet?</p>${answers('pause',['Yes','No'],1,'You still owe $40 unless the company confirms a new amount and start date.') }`,s.reply.startsWith('pause'))}
+ ${ext('What to do if you can’t pay the minimum',source.pay)}
+ </div><article class="receipt paySheet">
+ <h2>${linked?'Compare payments':'Prepare my call'}</h2>
+ <form id="makeCall" novalidate autocomplete="off">
+ ${moneyField('ask',linked?'What can you pay?':'What can you pay? (optional)',s.ask,linked?'0.00':'Optional')}
+ <p class="small">Can’t pay this time? ${b('pausePay','Try $0 for a pause','link pauseLink')}</p>
+ ${linked?`<input id="range" type="range" min="0" max="${cents(m.bill)}" value="${comparePlan()?cents(s.ask):cents(m.bill)}" aria-label="Try a lower payment"><div class="between small"><span>$0</span><span>${dollars(cents(m.bill))} now</span></div>
+ <div class="compare"><div>Current plan<p>${resultCell(forecast(m))}</p></div><div>If approved<p id="ifYes" aria-live="polite">${resultCell(comparePlan())}</p></div></div>
+ <div class="tracks" aria-hidden="true"></div><p class="trialNote small" aria-live="polite"></p>`:''}
+ <p class="small">${linked?'Your plan still includes '+dollars(cents(m.bill))+'. ':'The original minimum stays due until the company agrees. '}You still owe the remaining balance.</p>
+ <div class="actions"><button class="primary">Show me what to say ${icon()}</button></div><p class="small">This only prepares a script. You make the call.</p></form>
+ </article></section>`;
+}
+function updateTrial(){
+ const q=comparePlan(),m=s.m,original=forecast(m);
+ $('#ifYes').innerHTML=resultCell(q);
+ $('#range').value=q?cents(s.ask):cents(m.bill);
+ $('#range').setAttribute('aria-valuetext',q?dollars(cents(s.ask)):'Current minimum '+dollars(cents(m.bill)));
+ $('.trialNote').textContent=q?`If approved, you’d keep ${dollars(original.bill-q.bill)} more on ${date(+m.due)}.${original.short&&original.short===q.short?' You’d still run short on '+date(original.short)+'.':''}`:'';
+ const length=Math.max(original.days.length,q?.days.length||0);
+ $('.tracks').innerHTML=Array.from({length:Math.min(36,length)},(_,i)=>{
+  const d=Math.ceil((i+1)*length/Math.min(36,length));
+  return `<i class="${d<=original.cover?'covered':q&&d<=q.cover?'newDay':''}"></i>`;
+ }).join('');
+}
+const words=()=>`I’m having trouble paying my credit card minimum. ${cents(s.ask)===null?'':cents(s.ask)===0?'I can’t make a payment this time. ':`I can pay ${dollars(cents(s.ask))} this time. `}${cents(s.ask)===0?'Could I get a temporary payment pause?':'Could you lower my minimum for now?'} When would that start, and how long would it last?`;
+function afterCall(){
+ const m=s.m;
+ const requested=cents(s.ask);
+ return `<section class="callPage followUp">${sceneTitle(4,'Credit card payments',m.response?'Your <em>call notes.</em>':'After <em>your call.</em>')}
+ <div class="script"><h2>What’s still due</h2>
+ <p class="lede">${requestNote()}</p>
+ <article class="followNote">
+ ${m.response?.linked||billExists()?row('Original minimum · '+fullDate(+(m.response?.oldDate||m.due)),dollars(cents(m.response?.old||m.bill))):'<p>Check the minimum and due date on your statement.</p>'}
+ ${row('Your request',requested===null?'Lower minimum':requested===0?'Payment pause':dollars(requested))}
+ <div class="pending">${responses[m.response?.status||'waiting']}</div>
+ </article></div>
+ <div class="actions">${next('response',m.response?'Edit their reply':'Record their reply')}${m.ready?b('plan','Review my plan'):b('home','All topics')}${print('Print call notes')}</div>
+ ${nextAfterCall()||`<div class="followQuestions"><h2>What to confirm</h2>${checks(critical.map(t=>['',t]),'call')}</div>`}
+ ${fold('Review the call script',quote(words())+copied())}
+ <div class="actions">${m.response?.status==='confirmed'?'':b('asked','Clear reply and return to script')}</div>
+ <p class="small">Keep a private copy before you leave.</p></section>`;
+}
+function callPage(){
+ if(s.asked)return afterCall();
+ return `<section class="callPage">${sceneTitle(4,'Credit card payments','What <em>to say.</em>')}
+ <div class="script">
+  <p class="lede">Call the number on your credit card or use the company’s secure messages. Here’s one way to ask.</p>${quote(words())}
+ <div class="actions">${copied()}${b('hardship','Edit amount')}${print('Print call sheet')}</div>
+ <p class="notice">${billExists()?`Your <b>${dollars(cents(s.m.bill))}</b> payment is still due on ${date(+s.m.due)}.`:'Your original payment stays due.'} Change your plan only after the company confirms the amount and date.</p>
+ </div><article class="ruled"><h2>Before hanging up</h2>${checks(critical.map(t=>['',t]),'call')}
+ ${b('asked','I’ve asked for a change','outline')}
+ <p class="small">Next, record their reply or note that you’re still waiting.</p>
+ ${billExists()?b('plan','Review my plan '+icon('go',17)):b('home','Back to all topics '+icon('go',17))}</article></section>`;
+}
+
+function localPanel(){
+ const entries=directory[s.county]||[];
+ return `<div class="localBody">
+ <form id="locate" novalidate autocomplete="off"><label for="zip">California ZIP code</label>
+ <div class="lookup"><input id="zip" type="text" inputmode="numeric" maxlength="5" value="${escapeText(s.zip)}" aria-describedby="zipError"><button class="primary">Find county</button></div><p class="error" id="zipError" role="alert"></p><div id="matches"></div></form>
+ <label for="county">Or choose a California county</label><select id="county">${options([['','Select county'],...countyNames.map(n=>[n,n])],s.county)}</select>
+ <div id="contacts" tabindex="-1">${s.county?`<h3>${escapeText(s.county)} County</h3><p>${s.food==='now'?'Call for pickup locations and hours before you go.':'Choose how to apply or check where to send proof.'}</p>${s.food!=='now'?countyApplication(s.county):entries.map(([name,url,tel])=>`<div class="bankLine"><b>${name}</b><div>${phone(tel)} ${url?ext('Website',url):''}</div></div>`).join('')}
+ ${s.food!=='now'?'':ext('See the food bank directory',['Lake','Siskiyou','Trinity'].includes(s.county)?'https://www.cdss.ca.gov/food-banks':'https://www.cafoodbanks.org/our-members/')}`:''}</div></div>`;
+}
+function foodPage(){
+ const snack=s.food==='now';
+ return `<section class="foodPage">${sceneTitle(3,'Food & financial help','Help with <em>essentials.</em>')}<div class="foodHead">
+  <div class="foodTabs">${b('food:now','Food today','segment',`aria-pressed="${snack}"`)+b('food:snap','Food benefits','segment',`aria-pressed="${s.food==='snap'}"`)+b('food:cash','Bill help','segment',`aria-pressed="${s.food==='cash'}"`)}</div>
+ </div>
+ <article class="ruled">${snack?`<h2>Where to get food today</h2>
+ <p>Call ${phone('211')} if available in your area. Or enter your ZIP code on Feeding America’s site and look for a nearby food pantry.</p>
+ ${ext('Find my food bank',source.food,'primary foodNow')}
+ ${fold('No phone or ride?',`<p>Use the food bank link above. Enter your ZIP code and look for pickup times or delivery. A library or community center may be able to help you check.</p>${quote('I can’t call or get a ride. Can you help me find food nearby or ask about delivery?','foodRide')}`)}
+ <div class="askline">Call before you travel</div>
+ ${quote('Where can I pick up food today? What time should I come, and what should I bring?')}
+ ${fold('In California? Search by ZIP or county',localPanel(),Boolean(s.zip||s.county))}
+ ${ext('More ways to get emergency food',source.pantry)}`:
+ s.food==='cash'?'<h2>Help paying bills</h2>'+moreHelp()+b('checkHelp','Check for CalFresh help','outline'):buyingFood()}
+ <div class="footTools">${print(snack?'Print contacts & worksheet':s.food==='snap'?'Print checklist & worksheet':'Print bill help')}</div>
+ <div class="onlyPrint"><h2>${s.food==='cash'?'Bill help notes':'Food assistance notes'}</h2>${['Office and phone','Date contacted','Application submitted','Confirmation number','Interview date','What to send and by when','What I sent','Reply from the office','Next step and date'].map(t=>row(t,'________________________')).join('')}</div>
+ </article></section>`;
+}
+const tabNames=['Read a report','Unfamiliar debt','Identity theft','Freeze or fraud alert','Child support'];
+const creditTopics=[
+ ['A credit report shows your accounts and how you’ve paid. Try the example below.','Get my free reports','report'],
+ ['A store card can show up under a bank’s name. Start by matching the last digits.','How to check an unknown account','debt'],
+ ['If someone used your information, contact the business and make a recovery plan.','Make a recovery plan','fraud'],
+ ['A freeze limits access to your credit report. An alert asks lenders to check it’s really you before opening new credit.','How to set up a freeze or alert','freeze'],
+ ['If a child support amount looks wrong, compare the agency’s payment history with your receipts.','Find my state agency','child']
+];
+function creditFile(i){
+ if(i===0)return practiceReport();
+ if(i===1)return compareAccount();
+ const headings=['','','What to do next','Who to contact','Compare the records'];
+ const pages=[
+ [],[],
+ [['Contact the business','Ask its fraud department to secure the affected account. Write down who you spoke to and when.'],['Make a recovery plan','Follow the steps at IdentityTheft.gov. Save a copy of the plan somewhere private.'],['Review other accounts','Check your reports for other accounts you don’t recognize. Write down what to check next.']],
+ [['Credit freeze','Contact all three credit reporting companies separately — Equifax, Experian and TransUnion. Keep each confirmation.'],['Initial fraud alert','If you suspect identity theft, ask one of those companies for a fraud alert. It will notify the other two.']],
+ [['Request a payment history','Ask for dates, amounts and how each payment was applied.'],['Compare your records','Match the agency’s entries with receipts and the date on your report.'],['Ask about differences','Find out how to request a correction and when to check back.']]
+ ];
+ return `<article class="report"><div class="between"><h2>${headings[i]}</h2></div>${art('clip','clip')}
+ ${checks(pages[i],'report'+i+'-')}
+ ${i===2?b('credit:3','Compare a freeze and an alert '+icon('go',16)):i===3?'<p class="small">Use “How to set up a freeze or alert” to find phone numbers and websites.</p>':quote('Can you help me match the balance on my credit report to your records?')}</article>`;
+}
+function creditPage(){
+ const i=Number(s.credit)||0;
+ const [info,label,url]=creditTopics[i];
+ return `<section class="creditPage">${sceneTitle(5,'Money guide','Credit & <em>identity.</em>')}
+  <nav class="tabs" aria-label="Credit and identity topics">${tabNames.map((title,j)=>b('credit:'+j,title,'tab',`aria-pressed="${i===j}"`)).join('')}</nav>
+ <div class="learnSpread"><h2 class="sr">${tabNames[i]}</h2>
+ <p class="creditLead">${info}</p>
+ ${i<2?creditFile(i):creditScene(i)}
+ <div class="creditInfo">
+ ${i===0?'<h2>Ready to check your own?</h2>':''}
+ ${ext(label,source[url],'primary')}
+ ${i===0?`<p class="small">AnnualCreditReport.com opens in a new tab.<br>Or call ${phone('877-322-8228')}</p>`:i===2?`<p class="small">IdentityTheft.gov opens in a new tab.<br>Or report identity theft by phone ${phone('877-438-4338')}</p>`:'<p class="small">Opens another site in a new tab.</p>'}
+ ${i===1?fold('A debt collector contacted me',`<p>Write down the caller’s name and company. Ask for written details before sharing personal information.</p>${quote('Can you send me the name of the original creditor, the amount and how you calculated it?','debtWords')}${b('identity','Someone may have used my name '+icon('go',16))}`):''}
+ ${i===0?fold('I found a mistake on my report',`<p>Write down what looks wrong. Contact the credit reporting company and the business that gave it the information. Keep copies of what you send.</p>${ext('How to ask for a correction (file a dispute)',source.error)}`):''}
+ ${i===1||i===4?ext('How to ask for a correction (file a dispute)',source.error,'link out disputeHelp'):''}
+ ${i===0?`<div>${b('credit:1','I don’t recognize an account '+icon('go',16),'link plainDebt')}</div>${ext('See a longer sample report (3-page PDF)',source.reportGuide)}`:''}
+ <p class="small">Keep your report private. Pocketstead won’t ask for your Social Security number.</p>
+ </div>
+ ${i>1?creditFile(i):''}</div><div class="endPaper">${print('Print this topic')}</div></section>`;
+}
+function paper(){
+ return `<section class="paperPage"><div><h1>Work on <em>paper.</em></h1><p class="lede">Take a blank sheet with you. Write down what you can use, then subtract each day’s costs. No entries from this tab are included.</p>
+ <div class="actions">${b('print',icon('print')+'Print blank sheet','primary')+b('money','Enter my balances')}</div></div>
+ <div class="printScene">${lightroom('table')}<article class="ruled"><h2>My spending plan</h2><p>From ___________ through ___________</p>
+ ${['Cash','Available on my release card','Checking','Savings','Total available','Daily costs','One-time costs and dates','Costs that repeat and dates','Pay expected on ___ / ___','Pay available on ___ / ___'].map(t=>row(t,'$ ___________')).join('')}
+ <p class="small">Start with what you have. Add pay once, when you can spend it. Subtract that day’s costs. Write the date and what’s left below. Start the next day with that amount.</p>
+ <div class="paperDays">${Array.from({length:10},(_,j)=>row('___ / ___','$ ______')).join('')}</div>
+ </article></div></section>`;
+}
+function pageHTML(){
+ const views={money,costs,plan,release,fees,bank,food:foodPage,hardship,call:callPage,credit:creditPage,paper};
+ if(page==='home')return cover();
+ const onFilm=['hardship','call','food','credit'].includes(page);
+ return `<div class="shell ${onFilm?'portrait':page==='plan'?'overview':'workspace'}">${bar()}<main id="main">${backLine()}${['money','costs','plan'].includes(page)?keeping.pill():''}${views[page]()}${['plan','release','bank','call','food','credit'].includes(page)?'<div class="notesBar">'+b('notes:'+page,icon('edit',16)+'My notes','minor')+'</div>':''}</main>
+ <div class="printNotes"><h3>${page==='call'?'Confirmation number and date':page==='food'?'Contact, address and next date':'Notes'}</h3><i></i><i></i><i></i></div>
+ <div class="helpBase">${supportLink()}</div><footer>${['money','costs','plan'].includes(page)?'':keeping.pill()} No sign-in. ${b('home','Back to all topics')}</footer></div>`;
+}
+function paint(focus=true,target){
+ const y=window.scrollY;
+ if(focus)$('#live').textContent='';
+ if(page!=='home')lastScene=currentScene();
+ document.body.dataset.page=page;
+ $('#app').innerHTML=pageHTML();
+ stageLight(focus);
+ document.title='Pocketstead · '+titleFor[page];
+ if(page==='fees')paintFee();
+ if(page==='money'||page==='costs')updateTotals();
+ if(page==='hardship'&&billExists())updateTrial();
+ keeping.update();
+ if(focus){
+  const el=$('h1');el.tabIndex=-1;el.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+ }else{
+  window.scrollTo(0,y);
+  if(target)$(target)?.focus({preventScroll:true});
+ }
+}
+let visit=Date.now();
+const cuts=new Set();
+function stopScene(){
+ for(const end of [...cuts])end();
+}
+function playCue(node,frames,ms=480,finish=()=>{}){
+ if(!node||!node.animate){finish();return}
+ const motion=node.animate(frames,{duration:ms,easing:'cubic-bezier(.19,.8,.24,1)'});
+ const end=()=>{if(cuts.delete(end)){motion.cancel();finish()}};
+ cuts.add(end);
+ motion.onfinish=end;
+}
+for(const type of ['input','keydown','wheel','pointerdown'])document.addEventListener(type,stopScene,{capture:true,passive:true});
+function changeScene(render,animate=true){
+ stopScene();
+ if(!animate||matchMedia('(prefers-reduced-motion:reduce)').matches){render();return}
+ // Change content synchronously. Only the scenery and the physical prop travel.
+ const oldRoom=$('.lightroom'),oldBox=oldRoom?.getBoundingClientRect();
+ const origin=$('.walletCard,.flipCase,.disclosure,.envelope,.slate .receipt')?.getBoundingClientRect();
+ const fromPocket=$('.denim .jeans');
+ const wasTable=$('.bookBoard,.backPlate');
+ render();
+ const room=$('.lightroom'),box=room?.getBoundingClientRect();
+ if(!box||!box.width)return;
+ const sameSide=oldBox&&oldBox.width&&Math.abs(box.x-oldBox.x)<90;
+ const wide=matchMedia('(min-width:901px)').matches;
+ if(sameSide&&oldRoom.dataset.scene!==room.dataset.scene){
+  const still=oldRoom.querySelector('.frame.'+oldRoom.dataset.scene);
+  if(still){
+   const layer=still.cloneNode(false);
+   layer.className='frame '+oldRoom.dataset.scene;
+   room.append(layer);
+   playCue(layer,[{opacity:1},{opacity:0}],680,()=>layer.remove());
+  }
+ }else if(!sameSide){
+  playCue(room,[{opacity:.3},{opacity:1}],490);
+ }
+ if(fromPocket&&wide&&sameSide&&page!=='home'){
+  // Only the foreground fabric drops. The card crosses the seam independently.
+  const foreground=document.createElement('div');
+  foreground.className='pocketExit';foreground.setAttribute('aria-hidden','true');
+  foreground.append(fromPocket.querySelector('.lip'),fromPocket.querySelector('.emblem'));
+  room.append(foreground);
+  playCue(foreground,[{translate:'0 0'},{translate:'0 44vh'}],540,()=>foreground.remove());
+ }
+ const prop=$('.flipCase,.disclosure,.envelope,.slate .receipt');
+ if(prop){
+  const dest=prop.getBoundingClientRect();
+  const delta=origin&&wide&&sameSide?origin.left+origin.width/2-dest.left-dest.width/2:0;
+  const rise=origin&&wide&&sameSide?origin.top+origin.height/2-dest.top-dest.height/2:42;
+  const startSize=origin&&wide&&sameSide?Math.max(.72,Math.min(1,origin.width/dest.width)):.93;
+  playCue(prop,[
+   {translate:delta+'px '+rise+'px',rotate:fromPocket?'-7deg':'5deg',scale:startSize,opacity:fromPocket?1:.28},
+   {translate:'0 0',rotate:'0deg',scale:1,opacity:1}
+  ],595);
+ }
+ const text=$('.titleScene .letters');
+ if(text)playCue(text,[{opacity:.12,translate:'0 30px'},{opacity:1,translate:'0 0'}],560);
+ if(wasTable&&$('.bound'))playCue($('.bound'),[{opacity:.48,translate:'0 28px',rotate:'-2deg'},{opacity:1,translate:'0 0',rotate:'0deg'}],450);
+ if(page==='home')playCue($('.jeans'),[{translate:'0 100px'},{translate:'0 0'}],480);
+}
+function go(nextPage,back=false,lessonIndex,discard=false){
+ if(!titleFor[nextPage])return;
+ if(!discard&&savedPlan&&nextPage!==page&&['money','costs'].includes(page)&&(s.dayEdit||JSON.stringify({...s.m,ready:true})!==JSON.stringify(savedPlan))){
+  return modal('Leave without updating?',`<p>Your plan still has the old amounts. To keep your changes, choose “Keep editing” and then “Update my plan.”</p><div class="actions">${b('close','Keep editing','primary')+b('leaveEdit:'+nextPage,'Discard changes','link danger')}</div>`);
+ }
+ if($('#modal').open)$('#modal').close();
+ if(['money','costs'].includes(nextPage))delete s.aidDraft;
+ beginEdit(nextPage);
+ if(nextPage==='costs'&&(!savedPlan||totalNow(s.m)===null))nextPage='money';
+ if(nextPage==='plan'&&(!s.m.ready||!forecast(s.m)))nextPage='money';
+ if(nextPage==='home')s.moneyOrigin=false;
+ if(nextPage==='hardship'&&s.asked)nextPage='call';
+ if(nextPage==='plan'){const p=forecast(s.m);day=p.firstProblem||p.days.find(t=>t.credit)?.d||p.length;}
+ if(nextPage==='release'){flipped=false;if(lessonIndex!==undefined){s.lesson=lessonIndex;step=0}else if(page!=='fees'&&page!=='bank')s.lesson=0}
+ if(nextPage==='fees')choice='';
+ if(!back&&page!==nextPage)try{history.pushState({topic:nextPage,visit},'')}catch{}
+ const old=page;
+ page=nextPage;
+ changeScene(()=>paint(),!back&&old!==page&&!(old==='fees'&&page==='release'));
+}
+function modal(title,html){
+ const el=$('#modal');el.scrollTop=0;
+ el.innerHTML=`<div class="between"><h2 id="title">${title}</h2>${b('close',icon('close'),'minor','aria-label="Close"')}</div>${html}`;
+ wren.attach(el);
+ if(!el.open)el.showModal();else el.querySelector('[data-do="close"]').focus({preventScroll:true});
+ keeping.trackForm();
+}
+function err(id,txt=''){
+ const el=$('#'+id);
+ $('#'+id+'Error').textContent=txt;el.setAttribute('aria-invalid',txt?'true':'false');
+ if(txt)el.focus();
+ return !txt;
+}
+function readNumber(id,optional=false){
+ const v=$('#'+id).value.trim();
+ if(!v)return err(id,optional?'':'Enter an amount. Use 0 if there is none.');
+ if(cents(v)===null)return err(id,'Enter an amount from $0 to $999,999.99, like 25 or 25.50.');
+ return err(id);
+}
+function validateAsk(){
+ if(!readNumber('ask',!billExists()))return false;
+ return !billExists()||cents(s.ask)<cents(s.m.bill)||err('ask','Choose less than '+dollars(cents(s.m.bill))+'.');
+}
+function lookup(){
+ const z=s.zip;
+ if(z.length!==5||!areas[z])return err('zip','Enter a five-digit California ZIP code or choose your county below.');
+ const ids=areas[z];
+ if(ids.length===1)return setCounty(countyNames[ids[0]]);
+ $('#matches').innerHTML=`<p>This ZIP crosses county lines. Which county are you in?</p>${ids.map(n=>b('pick:'+n,countyNames[n],'outline')).join('')}`;
+ $('#matches button').focus();
+}
+function setCounty(name){
+ s.county=name;paint(false);
+ $('#contacts').focus();
+}
+function payChanged(){
+ s.ask='';s.asked=false;s.reply='';s.m.response=null;
+ for(const k of Object.keys(s.checks))if(k.startsWith('call'))delete s.checks[k];
+}
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ const m=s.m;
+ switch(e.target.id){
+ case 'balances':if(s.paperStep)return keeping.paperMove(s.paperStep===3?'paperReview':'paperNext');return submitBalances();
+ case 'estimateForm':return useEstimate();
+ case 'aidCheck':return seeHelp();
+ case 'helpLog':return recordHelp();
+ case 'spend':return submitCosts();
+ case 'editItem':return saveItem();
+ case 'review':return saveReview(e.target);
+ case 'setStart':return setStart();
+ case 'loadData':return loadData();
+ case 'responseForm':return saveResponse();
+ case 'recordNote':return recordNote();
+ case 'receiveForm':return saveReceipt();
+ case 'feeEntry':return saveFee();
+ case 'makeCall':if(validateAsk())go('call');break;
+ case 'locate':lookup();break;
+ }
+});
+function switchPageDetail(html,selector,buttons,action){
+ const template=document.createElement('template');
+ template.innerHTML=html;
+ const detail=template.content.querySelector(selector);
+ $(selector).replaceWith(detail);
+ $$(buttons).forEach(el=>el.setAttribute('aria-pressed',el.dataset.do===action));
+ if(document.activeElement===document.body)$('[data-do="'+action+'"]')?.focus({preventScroll:true});
+ detail.classList.add('leafTurn');
+}
+function handleInput(e){
+ const el=e.target,k=el.id,v=el.value?.trim(),m=s.m;
+ if(k==='tryPrice'||k==='tryMethod')return drawPurchase();
+ if(el.dataset.pick)return checkItem(el.dataset.pick,el.checked);
+ if(el.closest('#feeEntry')){if($('#'+k+'Error'))err(k);return updateFeePreview()}
+ if(el.dataset.tick){
+  s.checks[el.dataset.tick]=el.checked;
+  if(/^proof[0-3]$/.test(el.dataset.tick)){
+   const list=Array.from({length:4},(_,i)=>!!s.checks['proof'+i]);
+   if(list.some(Boolean))m.proofList=list;else delete m.proofList;
+  }
+  return;
+ }
+ if(!k)return;
+ if(k==='testPay')return drawDelay();
+ if(el.closest('#estimateForm')){err(k);return sumDaily()}
+ if(el.closest('#aidCheck')){if($('#'+k+'Error'))err(k);return}
+ if(el.closest('#receiveForm')){
+  if(k==='receivedPay')return prefillReceipt();
+  if(k==='into')$('#addReceipt').checked=$('#hasReceipt').checked=false;
+  if($('#'+k+'Error'))err(k);
+  return updateReceipt();
+ }
+ if($('#'+k+'Error'))err(k);
+ if(k==='responseStatus'){$('#termFields').hidden=v!=='confirmed';return}
+ if(handleMoneyInput(el))return;
+ if(k==='range'||k==='ask'){
+  const max=cents(m.bill);
+  if(k==='range'){
+   const unit=max>=1000?100:max>=100?10:1, num=el.matches(':active')?Math.min(max,Math.round(+v/unit)*unit):+v;
+   s.ask=num===max?'':String(num/100);
+   $('#ask').value=s.ask;err('ask');
+  }else s.ask=v;
+  if(billExists()){updateTrial();if(k==='ask'&&s.ask&&(cents(s.ask)===null||cents(s.ask)>=max))validateAsk()}
+ }else if(k==='zip'){
+  s.zip=v.replace(/\D/g,'').slice(0,5);el.value=s.zip;s.county='';$('#county').value='';$('#contacts').innerHTML='';$('#matches').innerHTML='';
+ }
+}
+document.addEventListener('input',handleInput);
+document.addEventListener('change',e=>{
+ if(e.target.id==='county'&&e.target.value){s.zip='';setCounty(e.target.value)}
+});
+
+document.addEventListener('click',async e=>{
+ const el=e.target.closest('[data-do]');if(!el)return;
+ const raw=el.dataset.do,[act,val,arg]=raw.split(':'),m=s.m;
+ const redraw=()=>paint(false,`[data-do="${raw}"]`);
+ if(raw==='food'&&page==='home'){s.food=m.helpLog||m.proofList?'snap':'now';s.openFood=m.proofList&&!m.helpLog?'proof':''}
+ if(titleFor[raw])return go(raw);
+ switch(act){
+ case 'budget':return go(m.ready?'plan':'money');
+ case 'includeDaily':go('costs');checkItem('daily',true);$('#daily').focus();return;
+ case 'community':return openCommunity();
+ case 'endHelp':return $('#community').close();
+ case 'startHelp':return showStart();
+ case 'pausePay':$('#ask').value='0';handleInput({target:$('#ask')});$('#ask').focus();return;
+ case 'identity':s.credit='2';return go('credit');
+ case 'estimateDaily':return estimateDaily();
+ case 'skipDaily':return setDaily(m.daily==='?'&&!el.closest('#estimateForm')?'':'?');
+ case 'checkHelp':return assistanceForm(s.aidDraft);
+ case 'editCheck':return assistanceForm(s.aidDraft);
+ case 'useFigure':{
+  const input=$('#'+val);input.value=String(Number(arg)/100);err(val);input.focus();return;
+ }
+ case 'countyHelp':return showFood('snap','county');
+ case 'helpDocs':return showFood('snap','proof');
+ case 'applyFood':return showFood('snap');
+ case 'todayFood':return showFood('now');
+ case 'billHelp':return showBillHelp();
+ case 'trackHelp':return trackHelp();
+ case 'keepNotes':return keepNotes(false);
+ case 'writeByHand':return keepNotes(true);
+ case 'printNotes':return printNotesOnly();
+ case 'toRelease':s.moneyOrigin=true;return go('release');
+ case 'toPay':s.moneyOrigin=true;return go('hardship');
+ case 'toFood':s.moneyOrigin=true;return go('food');
+ case 'help':return wren.open(el,val);
+ case 'leaveEdit':return go(val,false,undefined,true);
+ case 'close':if(!keeping.checkExit())$('#modal').close();return;
+ case 'openLocked':return keeping.act('open');
+ case 'reset':return modal('Clear your entries?',`<p>${keeping.clearText()}</p><div class="actions">${b('close','Keep working','outline')+b('clear','Clear everything','primary')}</div>`);
+ case 'clear':keeping.erased();$('#modal').close();$('#modal').innerHTML='';savedPlan=null;editing=null;s=blank();lastScene='ride';startDate=s.m.start;visit=Date.now();choice='';step=0;charge="atm";go('home',true);$('#live').textContent='Your entries are cleared.';return;
+ case 'print':if($('#modal').open)$('#modal').close();return page==='plan'?printBudget(false):window.print();
+ case 'flip':flipped=!flipped;$('.flipCase').classList.toggle('flipped',flipped);$('.revolver').setAttribute('aria-pressed',flipped);$('.rotateCard').innerHTML=icon('turn',19)+(flipped?'See the front':'Turn the card over');$('.caption').textContent=flipped?'Find the help number on your own card or paperwork.':'Example card. Yours may look different.';return;
+ case 'lesson':{
+  const same=page==='release';
+  s.lesson=+val;flipped=false;step=0;
+  if(!same){go('release');return}
+  const turn=()=>{
+   $('.mat').outerHTML=lessonObject();
+   const template=document.createElement('template');template.innerHTML=release();
+   for(const selector of ['.lessonPaper','.footTools'])$(selector).replaceWith(template.content.querySelector(selector));
+   $$('.lessonTab').forEach((v,i)=>v.setAttribute('aria-pressed',i===s.lesson));
+   stageLight(true);
+   if(!el.classList.contains('lessonTab')){$('.lessonTab[aria-pressed=true]').focus({preventScroll:true});$('.steps').scrollIntoView({block:matchMedia('(max-width:900px)').matches?'start':'nearest'})}
+  };
+  changeScene(turn);
+  return;
+ }
+ case 'charge':charge=val;switchPageDetail(lessonObject(),'.feeNote','.disclose',raw);return;
+ case 'phase':step=+val;redraw();return;
+ case 'feeDemo':choice=val;$$('[data-do^="feeDemo:"]').forEach(a=>a.setAttribute('aria-pressed',a===el));paintFee();return;
+ case 'customFee':return showFeeForm();
+ case 'saveOnFees':return showFeeForm(true);
+ case 'feeItem':return feeItem(val,arg===undefined?null:+arg);
+ case 'removeFee':return saveFee(true);
+ case 'confirmFee':return saveFee(false,true);
+ case 'answer':s.reply=val+arg;redraw();return;
+ case 'asked':changeScene(()=>{s.asked=!s.asked;s.m.response=null;paint()});return;
+ case 'credit':s.credit=val;switchPageDetail(creditPage(),'.learnSpread','.tabs .tab',raw);
+ if(!el.classList.contains('tab')){const current=$('.creditPage .tab[aria-pressed=true]');current.focus({preventScroll:true});current.scrollIntoView({block:'center'})}
+ return;
+ case 'line':return showReportLine(el);
+ case 'compareAccount':return compareAnswer(el,val);
+ case 'food':s.food=val;s.openFood='';switchPageDetail(foodPage(),'.foodPage .ruled','.foodTabs button',raw);return;
+ case 'pick':return setCounty(countyNames[val]);
+ case 'noEnd':$('#through').value='';handleInput({target:$('#through')});$('#through').focus();return;
+ case 'month':return showListWeek(+val);
+ case 'cardGuide':return cardGuide();
+ case 'whichCard':return selectKind(+val);
+ case 'trial':return previewPurchase();
+ case 'trialReset':$('#tryPrice').value='';drawPurchase();$('#tryPrice').focus();return;
+ case 'gotPay':return payShortcut(val,false);
+ case 'delayPay':return payShortcut(val,true);
+ case 'nextBill':return reviewBills(+val);
+ case 'planOptions':return planOptions();
+ case 'togglePlan':return calendarOpen($('#fullPlan').hidden);
+ case 'closeCalendar':return calendarOpen(false);
+ case 'editPlan':return listMoney();
+ case 'unknown':{
+  const input=$('#'+val),toggle=m[val]!=='?';
+  m[val]=toggle?'?':'';input.disabled=toggle;input.value='';input.placeholder=toggle?'Unknown':'0.00';
+  el.textContent=toggle?'Enter amount':'Not sure';el.setAttribute('aria-label',(toggle?'Enter amount for ':'Not sure about ')+$('label[for="'+val+'"]').textContent);
+  err(val);updateTotals();if(!toggle)input.focus();return;
+ }
+ case 'startDay':return changeStart();
+ case 'managePay':return showPay();
+ case 'late':return showDelay();
+ case 'lateDays':$$('#delayPane .segment').forEach(n=>n.setAttribute('aria-pressed',n===el));return drawDelay(+val);
+ case 'receive':return chooseReceipt();
+ case 'reverse':return reverseReceipt(+val);
+ case 'confirmReverse':undoPayment(m,+val);finishItem('receipt');return receiptNotice('Payment entry undone.');
+ case 'managePaid':return reviewBills(day);
+ case 'atmEdit':return showFeeForm();
+ case 'item':return openItem(val,arg===undefined?null:+arg,false,!!el.closest('.previewPay'));
+ case 'recurring':return openItem('extras',null,true);
+ case 'removeEntry':return saveItem(true);
+ case 'todayMoney':return todayMoney();
+ case 'viewDay':return viewDay();
+ case 'useForecast':$('#modal').close();changeProjection(!!+val);$('.viewTile').focus({preventScroll:true});return;
+ case 'project':return changeProjection(!!+val);
+ case 'previewPay':return openItem('income',null,false,true);
+ case 'checkPay':return showPay(true);
+ case 'savePlan':return s.m.fictional?saveOptions():keeping.act('options');
+ case 'openPlan':return resumePlan();
+ case 'download':return downloadPlan();
+ case 'example':return example();
+ case 'case':return openPractice(val);
+ case 'loadExample':return loadExample();
+ case 'printCode':return printBudget(true);
+ case 'response':return editResponse();
+ case 'notes':return showNotes(val);
+ case 'notesEdit':{
+  const note=m.notes[val];$('#recordNote').dataset.index=val;$('#noteKind').value=Object.keys(noteTopics).find(k=>noteTopics[k]===note.topic)||'plan';
+  $('#noteText').value=note.text;$('#noteText').focus();return;
+ }
+ case 'removeNote':s.m.notes.splice(+val,1);return showNotes();
+ case 'day':return choosePlanDay(+val,el);
+ case 'dayLayout':return setDayLayout(val);
+ case 'week':return showListWeek(+val);
+ case 'copy':{
+  const content=$('#'+val),dest=el.nextElementSibling;
+  try{await navigator.clipboard.writeText(content.innerText);dest.textContent='Copied to this device’s clipboard.'}
+  catch{const r=document.createRange();r.selectNodeContents(content);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);dest.textContent='Text selected. Choose Copy on your device.'}return;
+ }
+ }
+});
+function reveal(e){
+ if(page!=='home'||e.pointerType==='touch'||!matchMedia('(min-width:580px) and (prefers-reduced-motion:no-preference)').matches)return;
+ const el=e.target.closest('[data-index]');
+ if(el&&!el.contains(e.relatedTarget)){
+  $('.jeans').dataset.hover=el.dataset.index;$('.lightroom').dataset.scene=el.dataset.index==='3'&&s.asked?'night':reels[+el.dataset.index];stageLight(true);
+ }
+}
+function restore(e){
+ if(page==='home'&&e.target.closest('nav')&&!e.relatedTarget?.closest?.('nav')){
+  $('.jeans').dataset.hover='none';$('.lightroom').dataset.scene=lastScene;stageLight(true);
+ }
+}
+document.addEventListener('pointerover',reveal);document.addEventListener('focusin',reveal);
+document.addEventListener('pointerout',restore);document.addEventListener('focusout',restore);
+window.addEventListener('resize',stopScene);
+$('.skip').addEventListener('click',e=>{
+ e.preventDefault();
+ const main=$('#main');
+ main.tabIndex=-1;
+ main.focus();
+});
+window.addEventListener('popstate',e=>{
+ if($('#keepDialog').open){$('#keepDialog').close();return}
+ if($('#community').open){$('#community').close();return}
+ if($('#modal').open){if(!keeping.checkExit())$('#modal').close();return}
+ go(e.state?.visit===visit?e.state.topic:'home',true);
+});
+let shut=[];
+window.addEventListener('beforeprint',()=>{if($('#notesOnPaper'))return;if(page==='plan'){if(!$('#planPrint'))buildPrintSheets();return}shut=$$('details:not([open])');shut.forEach(n=>n.open=true)});
+window.addEventListener('afterprint',()=>{$('#notesOnPaper')?.remove();shut.forEach(n=>n.open=false);$('#planPrint')?.remove();shut=[]});
+wren.bind();
+window.addEventListener('pageshow',checkBalanceDate);
+document.addEventListener('visibilitychange',checkBalanceDate);
+setInterval(()=>{if(!document.hidden&&page==='plan')checkBalanceDate()},60000);
+const previewExample=new URLSearchParams(location.search).get('example');
+if(keeping.boot()){ /* A recovered draft takes priority. */ }
+else if(previewExample==='payday')loadExample();
+else if(previewExample==='rent'||previewExample==='fees')openPractice(previewExample);
+else if(new URLSearchParams(location.search).get('start')==='credit')go('credit');
+else if(new URLSearchParams(location.search).get('start')==='fees')go('release',false,1);
+else if(new URLSearchParams(location.search).get('start')==='plan')go('money');
+else {paint(false);stageLight(true);if(new URLSearchParams(location.search).get('start')==='help')openCommunity()}
+keeping.update();

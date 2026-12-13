@@ -1,0 +1,29 @@
+'use strict';
+const {fresh,forecast,dateFor,dayOf}=require('./ledger.js'),assert=require('node:assert/strict');
+let n=0,dt=0;
+for(const start of ['2026-12-11','2028-02-29','2027-01-01','2026-08-02']){
+for(let i=1;i<=180;i++){assert.equal(dayOf(start,dateFor(start,i)),i);dt++}}
+assert.equal(dayOf('2026-12-11','2026-12-11'),1);assert.equal(dateFor('2026-12-11',22),'2027-01-01');
+for(const span of [null,1,2,5,7,14,21,31,89,180]){
+ for(const cash of ['0','7.65','30','125','5000']){
+  for(const usage of ['unsure','none','yes','wait']){
+   for(const daily of ['0','1.15','10','75.33']){
+    for(const due of [1,Math.ceil((span||180)/2),span||180]){
+    const m={...fresh(),cash,span,daily,bill:'40',due,bankOn:true,bank:'10',access:usage,card:'45',extras:[{date:1,value:'2'},{date:due,value:'3'}]};
+    for(const proposal of [null,1000,0]){
+     const p=forecast(m,proposal);
+     const at=Math.round(+cash*100)+(usage==='yes'?4500:0)+1000;
+     assert.equal(p.total,at);
+     const testEnd=i=>at-i*Math.round(+daily*100)-200-(i>=due?300+(proposal??4000):0);
+     const first=Array.from({length:span||180},(_,i)=>i+1).find(i=>testEnd(i)<0)||0;
+     assert.equal(p.short,first);
+     assert.equal(p.length,span??Math.max(due,first||(+daily?180:1)));
+     assert.equal(p.end,testEnd(p.length));assert.equal(m.bill,'40');n++;
+    }
+   }
+  }
+ }
+}}
+for(const invalid of [NaN,181,0,0.2,-1])assert.equal(forecast({...fresh(),cash:'1',daily:'1',span:invalid}),null);
+const m={...fresh(),cash:'40',daily:'5',extras:[{date:'15',value:'11'}],span:8};assert.equal(forecast(m),null);m.span=null;assert.equal(forecast(m).short,9);assert.equal(forecast(m).length,15);
+console.log(n+' balance+date cases; '+dt+' local-date round trips, invalid dates, cost after first gap OK');
