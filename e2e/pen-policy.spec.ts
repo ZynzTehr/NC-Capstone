@@ -85,7 +85,7 @@ for (const attack of ATTACKS) {
         expect(control.effect, `${attack.id} control (${directive}) must succeed`).toBe(true)
       }
       expect(policyProblems(await guard.problems(), allowedCodesFor(attack, true), null)).toEqual([])
-      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.unrouteAll({ behavior: 'wait' })
     }
   })
 }

@@ -447,12 +447,24 @@ export default function LandingMotion(props: Props): ReactElement | null {
     }
 
     let torn = false
+    let stopping = false
     let targetP = startP
     let shownP = startP
     let lastTick = 0
     let rafId = 0
+    let lastWidth = innerWidth
+    let lastHeight = innerHeight
+
+    const stopSoon = (): void => {
+      if (torn || stopping) return
+      stopping = true
+      cancelAnimationFrame(rafId)
+      rafId = 0
+      queueMicrotask(() => stop())
+    }
 
     const render = (): void => {
+      if (torn || stopping) return
       draw(filmAt(shownP, narrow), shownP)
       // The page ends when the smoothed picture reaches the end.
       if (targetP >= 1 && shownP >= 1 && !ended) {
@@ -463,6 +475,16 @@ export default function LandingMotion(props: Props): ReactElement | null {
 
     const step = (now: number): void => {
       rafId = 0
+      if (torn || stopping || ended) return
+      if (innerWidth !== lastWidth || innerHeight !== lastHeight) {
+        lastWidth = innerWidth
+        lastHeight = innerHeight
+        measure()
+        if (!fits()) {
+          stop()
+          return
+        }
+      }
       const dt = lastTick === 0 ? 1 / 60 : Math.min(0.05, Math.max(0, (now - lastTick) / 1000))
       lastTick = now
       const diff = targetP - shownP
@@ -475,11 +497,11 @@ export default function LandingMotion(props: Props): ReactElement | null {
       const capped = Math.sign(diff) * Math.min(Math.abs(easeStep), MAX_SPEED * dt)
       shownP = Math.min(1, Math.max(0, shownP + capped))
       render()
-      if (!torn && !ended && Math.abs(targetP - shownP) > 0) rafId = requestAnimationFrame(step)
+      if (!torn && !stopping && !ended && Math.abs(targetP - shownP) > 0) rafId = requestAnimationFrame(step)
     }
 
     const schedule = (): void => {
-      if (torn || ended || rafId !== 0) return
+      if (torn || stopping || ended || rafId !== 0) return
       if (Math.abs(targetP - shownP) <= 1e-5) {
         shownP = targetP
         render()
@@ -499,15 +521,29 @@ export default function LandingMotion(props: Props): ReactElement | null {
       start: 'top top',
       end: 'bottom bottom',
       onUpdate: (st) => {
+        if (torn || stopping) return
+        if (innerWidth !== lastWidth || innerHeight !== lastHeight) {
+          // A viewport shrink clamps scrollTop before resize/onRefresh runs; check fit first so clamped scroll cannot advance the act.
+          lastWidth = innerWidth
+          lastHeight = innerHeight
+          measure()
+          if (!fits()) {
+            stopSoon()
+            return
+          }
+        }
         targetP = st.progress
         schedule()
       },
       onRefresh: (st) => {
+        if (torn || stopping) return
+        lastWidth = innerWidth
+        lastHeight = innerHeight
         measure()
         // A window that has become too small for an act ends the film and gives the stacked page back. It is not torn down
         // from inside ScrollTrigger's own refresh.
         if (!fits()) {
-          queueMicrotask(stop)
+          stopSoon()
         } else {
           targetP = st.progress
           render()
@@ -519,10 +555,12 @@ export default function LandingMotion(props: Props): ReactElement | null {
     const stop = (): void => {
       if (torn) return
       torn = true
+      stopping = true
       cancelAnimationFrame(rafId)
       rafId = 0
       reduce.removeEventListener('change', onReduce)
       phone.removeEventListener('change', onPhone)
+      removeEventListener('resize', onResize)
       removeEventListener(POSTER_FONT_EVENT, onFont)
       // Killed, not reverted, so nothing is drawn on the way out.
       trigger.kill()
@@ -537,14 +575,23 @@ export default function LandingMotion(props: Props): ReactElement | null {
     }
     const onPhone = (): void => {
       narrow = phone.matches
+      lastWidth = innerWidth
+      lastHeight = innerHeight
       measure()
       if (!fits()) stop()
       else render()
+    }
+    const onResize = (): void => {
+      lastWidth = innerWidth
+      lastHeight = innerHeight
+      measure()
+      if (!fits()) stop()
     }
     // The poster face may arrive after the film has started: the lines are measured again, and the film ends if they no longer fit.
     const onFont = (): void => ScrollTrigger.refresh()
     reduce.addEventListener('change', onReduce)
     phone.addEventListener('change', onPhone)
+    addEventListener('resize', onResize)
     addEventListener(POSTER_FONT_EVENT, onFont)
     return stop
   }, [root, stage, startAt, onFilm, onLate, onAct, onFinish, onAhead])

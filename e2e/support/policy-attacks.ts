@@ -339,7 +339,7 @@ export async function runAttack(page: Page, attack: Attack): Promise<Outcome> {
       Reflect.deleteProperty(window, '__pwn')
     })
     await page.evaluate(`(async () => {${attack.code}})()`)
-    await page.waitForTimeout(500)
+    await page.waitForTimeout(process.env['CI'] ? 1000 : 500)
     const state = await page
       .evaluate(() => {
         const raw: unknown = Reflect.get(window, '__violations')
