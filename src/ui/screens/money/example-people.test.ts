@@ -459,7 +459,7 @@ describe('the six example people and their figures', () => {
     expect(pictureOf('renee').end?.money.figure).toBe('−$30 short')
   })
 
-  test('loading each person gives that person and no other, and nine are on offer', () => {
+  test('loading each person gives that person and no other, and ten are on offer', () => {
     expect(Object.keys(exampleSessions)).toEqual([
       'dana',
       'john',
@@ -470,6 +470,7 @@ describe('the six example people and their figures', () => {
       'noor',
       'lena',
       'gus',
+      'payday',
     ])
     for (const id of everyone) {
       expect(exampleSessions[id].fictional).toBe(id)

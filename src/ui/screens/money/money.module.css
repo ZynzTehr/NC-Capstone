@@ -1,549 +1,1014 @@
 /* src/ui/screens/money/money.module.css */
-/* The fictional example's note, under the lead: a quiet box. */
-.note {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-3);
-  border: var(--edge) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--card);
-}
-
-.lead {
-  overflow-wrap: anywhere;
-  margin: var(--space-4) 0;
-  padding: var(--space-3) 0;
-  border-top: var(--edge) solid var(--ink);
-  border-bottom: var(--edge) solid var(--ink);
-}
-
-.section {
-  /* The measuring copy of the calendar sits inside its section while the list shows. */
-  position: relative;
-  margin-top: var(--space-5);
-  overflow-wrap: anywhere;
-}
-
-/* A section heading takes the serif heading of base.css, as in the mockup. */
+/* Third-build Spending Plan overview spread over table.webp Lightroom backdrop. */
 .sectionHeading {
   margin: 0 0 var(--space-3);
   font-size: var(--text-h2);
 }
 
-.row {
+.stage {
+  position: relative;
+  min-height: 100svh;
+  overflow-x: clip;
+  isolation: isolate;
+  background: var(--g-dark-stage);
+  color: var(--g-paper);
+  font-family: var(--font-body);
+}
+
+.backPlate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.shell {
+  position: relative;
+  z-index: 1;
+  max-width: 85.625rem;
+  margin: 0 auto;
+  padding: 0 clamp(1.125rem, 5vw, 3.5rem) 2.5rem;
+}
+
+.main {
+  padding-top: 0.5rem;
+}
+
+.topRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-2) 0;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
 }
 
-.label {
-  flex: 1 1 12rem;
-  min-width: 0;
+.topRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.backLink,
+.saveBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0.25rem 0.25rem 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-paper);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.backLink:hover,
+.saveBadge:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.sampleStart {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--control);
+  padding: 0.5rem 0.9375rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: var(--g-gold-pill);
+  color: var(--g-navy);
+  font-size: 0.9375rem;
   font-weight: 700;
-  overflow-wrap: anywhere;
 }
 
-.text {
-  flex: 0 1 auto;
-  max-width: 100%;
-  font-family: var(--serif);
-  font-size: var(--text-figure);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  overflow-wrap: anywhere;
+.sampleStart:hover {
+  background: var(--g-gold-soft);
 }
 
-.list {
-  margin: 0 0 var(--space-3);
-  overflow-wrap: anywhere;
+.kickerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
 }
 
-/* My week sheet, the picture's one primary button, sits straight under the calendar (ticket 61, stage 3b, U1 C). */
-.sheetRow {
-  margin-top: var(--space-4);
-}
-
-.sheetRow > button {
+.kickerRow :global(p) {
   margin: 0;
 }
 
-/* The counted-pay rule as two items that must both be true (ticket 61, stage 3b, U4 B). */
-.ruleList {
-  margin: var(--space-1) 0 var(--space-3);
-  padding: 0 0 0 1.25rem;
-  list-style: disc;
-  overflow-wrap: anywhere;
+.focusHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2.5rem 5vw;
+  max-width: 71.875rem;
+  margin: 0 auto;
+  padding: 0.375rem 0 1.25rem;
 }
 
-.ruleList li {
-  margin: 0.15rem 0;
+.personalToday {
+  min-width: 0;
 }
 
-/* The kind above an income's lines when two or more are listed (ticket 54). */
-.payHeading {
-  margin: var(--space-3) 0 var(--space-1);
-  font-size: var(--text-h3);
+.nowKicker {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  color: var(--g-gold-bright);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
+.nowKicker::before {
+  content: '';
+  width: 1.625rem;
+  height: 2px;
+  background: currentColor;
 }
 
-.caption {
-  padding-bottom: var(--space-2);
-  text-align: left;
+.heroFigure {
+  margin: 0.875rem 0 0.25rem;
+  max-width: none;
+  font-family: var(--font-serif);
+  font-size: clamp(4.5rem, 8vw, 8.25rem);
+  font-weight: 500;
+  line-height: 0.96;
+  letter-spacing: -0.06em;
+  font-variant-numeric: lining-nums;
+  color: var(--g-paper);
+}
+
+.heroLong {
+  font-size: clamp(2.125rem, 5.4vw, 5rem);
+}
+
+.lede {
+  margin: 0;
+  max-width: 32em;
+  font-size: clamp(1.0625rem, 1.6vw, 1.4375rem);
+  line-height: 1.38;
+  color: var(--g-paper);
+}
+
+.ledeStrong {
+  color: var(--g-gold-kicker);
   font-weight: 700;
 }
 
-.table th,
-.table td {
-  padding: var(--space-2) var(--space-2) var(--space-2) 0;
-  border-top: var(--edge) solid var(--rule);
-  vertical-align: top;
-  overflow-wrap: anywhere;
+.infoBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  min-width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-paper);
 }
 
-.table thead th {
-  text-align: left;
-  border-top: 0;
-  border-bottom: var(--edge) solid var(--ink);
+.infoBtn:hover {
+  background: var(--g-white-faint);
 }
 
-.table thead th.amountColumn {
-  text-align: right;
-}
-
-.dayCell {
-  font-weight: 400;
-  text-align: left;
-}
-
-.table td {
-  padding-right: 0;
-}
-
-.caveatRow {
+.heroActions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-1);
-  margin: 0 0 var(--space-3);
+  align-items: center;
+  gap: 0.625rem 1.25rem;
+  margin-top: 1.25rem;
 }
 
-.caveatRow .caveat {
-  margin-bottom: 0;
+.primaryLight {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.375rem;
+  padding: 0.75rem 1.375rem;
+  border: 1px solid var(--g-white-rule);
+  border-radius: 0.4375rem;
+  background: var(--g-navy);
+  color: var(--g-paper);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--g-navy-shadow);
 }
 
-.caveat {
-  margin: 0 0 var(--space-3);
+.primaryLight:hover {
+  background: var(--g-indigo);
+}
+
+.minorLight {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control);
+  padding: 0.5rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-paper);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.minorLight:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Right-hand tilted shortfall ticket with binder clip (docs/third-build/VISUAL.md) */
+.aheadTicket {
+  position: relative;
+  min-width: 0;
+  margin: 0.875rem 0.4375rem 0.625rem;
+  border-radius: 0.25rem;
+  border-left: 6px solid var(--g-gold-edge);
+  background: var(--g-paper);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(1deg);
+  isolation: isolate;
+}
+
+.aheadTicket::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 1.3125rem;
+  z-index: 2;
+  width: 2.125rem;
+  height: 3px;
+  background: var(--g-clip-bar);
+  transform: rotate(0.5deg);
+}
+
+.clip {
+  position: absolute;
+  top: -1.5rem;
+  right: 0.875rem;
+  z-index: 3;
+  width: 3rem;
+  height: auto;
+  transform: rotate(2deg);
+  filter: drop-shadow(1px 1px 1px var(--g-clip-shadow));
+}
+
+.ticketInner {
+  position: relative;
+  z-index: 1;
+  padding: clamp(1.375rem, 2.1vw, 2.25rem);
+}
+
+.ticketKicker {
+  padding-right: 1.875rem;
+  color: var(--g-ochre);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+
+.ticketHeading {
+  margin: 0.75rem 0 0.375rem;
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 3.1vw, 3.1875rem);
+  font-weight: 550;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  color: var(--g-navy);
+}
+
+.ticketCopy {
+  margin: 0 0 0.375rem;
+  max-width: none;
+  font-size: 1.0625rem;
+  line-height: 1.38;
+}
+
+.gapContrast {
+  margin: 0.5rem 0 0.25rem;
+  max-width: none;
+  color: var(--g-forest);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.gapMath {
+  margin: 0.375rem 0 0;
+  border: 0;
+}
+
+.gapSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--control);
+  padding: 0.5rem 0;
+  border-top: 1px dashed var(--g-line);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+
+.gapSummary::-webkit-details-marker {
+  display: none;
+}
+
+.gapBody {
+  padding-bottom: 0.375rem;
+}
+
+.gapPair {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--g-line-soft);
+  font-size: 0.96875rem;
+}
+
+.gapPair strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.gapResult {
+  border-top: 1px solid var(--g-navy);
+  border-bottom: 0;
+  color: var(--g-red-dark);
   font-weight: 700;
 }
 
-.caveatLine {
+.ticketLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control);
+  padding: 0.375rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ticketLink:hover {
+  color: var(--g-indigo);
+}
+
+/* Brass-spiral Coming up pad */
+.futurePage {
+  position: relative;
+  max-width: 71.875rem;
+  margin: 1rem auto 0;
+  border-radius: 0.3125rem;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-pad);
+  isolation: isolate;
+}
+
+.rings {
+  position: absolute;
+  top: -0.625rem;
+  left: 1.125rem;
+  right: 1.125rem;
+  z-index: 2;
+  height: 1.25rem;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 22px,
+    var(--g-ring-dark) 22px,
+    var(--g-ring-light) 24px,
+    var(--g-ring-mid) 26px,
+    var(--g-ring-edge) 27px,
+    transparent 28px 36px
+  );
+}
+
+.futureInner {
+  position: relative;
+  z-index: 1;
+  padding: 1.5rem clamp(1.125rem, 2.5vw, 2.625rem) 0.75rem;
+}
+
+.futureHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.futureTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 2.5vw, 2.125rem);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  color: var(--g-navy);
+}
+
+.savePrintBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--control);
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.aheadRow {
+  border-top: 1px solid var(--g-line);
+  padding: 0.25rem 0 0.5rem;
+}
+
+.aheadBtn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.5rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  text-align: left;
+}
+
+.aheadBtn:hover .aheadLabel strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.rowIcon {
+  color: var(--g-navy);
+}
+
+.aheadLabel strong {
   display: block;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
-/* The expected pay the figures count, said once under the calendar. */
-.payNote {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-3);
-  border-left: 4px solid var(--green);
-  background: var(--card-tint);
+.aheadLabel small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--g-muted);
 }
 
-.payNote .caveatLine + .caveatLine {
-  margin-top: var(--space-1);
-  padding-left: 0;
-  border-left: 0;
-  font-weight: 400;
+.aheadAmount {
+  font-family: var(--font-serif);
+  font-size: clamp(1.375rem, 2.2vw, 1.6875rem);
+  font-weight: 550;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.03em;
 }
 
-/* The look of the redesign mockup (ticket 55), on screen only. The calendar's day cards print as they are drawn: a
-   browser print of the picture is not one of the product's printed pages (ticket 56, decision 6). */
-@media screen {
-  /* The screen's name stays for assistive technology; the mockup hides its own heading and leads with the poster. */
-  .title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  /* The lead is the mockup's poster headline (ticket 56): a small label, the poster, the line under it, then the end of
-     the plan as a sentence. */
-  .lead {
-    margin: 0;
-    padding: 0.5rem 0 0.875rem;
-    border: 0;
-  }
-
-  .hlLabel {
-    margin: 0;
-    color: var(--muted-ink);
-    font-size: 1.0625rem;
-    font-weight: 700;
-  }
-
-  .posterDate,
-  .posterSentence,
-  .posterCant {
-    margin: 0.125rem 0 0.5rem;
-    font-family: var(--serif);
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: -0.03em;
-  }
-
-  .posterDate {
-    font-size: clamp(3.25rem, 6.4vw, 5rem);
-  }
-
-  .posterSentence {
-    max-width: none;
-    font-size: clamp(2.125rem, 4.4vw, 3rem);
-    letter-spacing: -0.02em;
-  }
-
-  .posterCant {
-    font-size: clamp(2.5rem, 5vw, 3.625rem);
-    letter-spacing: -0.02em;
-  }
-
-  .subPoster {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 1.5rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-
-  .leadButton {
-    margin-top: var(--space-4);
-  }
-
-  /* The end of the plan: its label, then its figure, as one sentence. */
-  .endLine {
-    margin: 0.25rem 0 0;
-    font-size: 1.125rem;
-  }
-
-  .endLabel {
-    font-weight: 400;
-  }
-
-  .endLine [data-projected] {
-    display: inline;
-    text-align: left;
-  }
-
-  .endLine [data-projected] > strong {
-    display: inline;
-    font-family: var(--font);
-    font-size: 1.125rem;
-    line-height: inherit;
-  }
-
-  .endLine [data-projected] > span {
-    display: block;
-    font-size: 1rem;
-    font-weight: 600;
-  }
-
-  /* The end figure as the poster, when a figure leaves something out and so stays first. */
-  .poster,
-  .leadRow {
-    display: block;
-    padding: 0;
-  }
-
-  .leadRow {
-    margin-top: var(--space-3);
-  }
-
-  .poster .label,
-  .leadRow .label {
-    display: block;
-    color: var(--muted-ink);
-  }
-
-  .poster [data-projected],
-  .leadRow [data-projected] {
-    text-align: left;
-  }
-
-  .poster [data-projected] > strong {
-    margin: 0.125rem 0 var(--space-2);
-    font-size: clamp(3.25rem, 6.4vw, 5rem);
-    line-height: 0.95;
-    letter-spacing: -0.03em;
-  }
-
-  /* The cash that runs short first stays directly under the lead. */
-  .lead .leadRow {
-    margin-top: var(--space-2);
-  }
-
-  /* The caveat: "Covers the costs you listed only." as a plain line, then "Not an all-clear." set off by a thick rule. */
-  .caveat {
-    margin: 0 0 var(--space-3);
-    font-size: 1.125rem;
-    font-weight: 400;
-  }
-
-  .caveatLine + .caveatLine {
-    margin-top: 0.625rem;
-    padding-left: var(--space-3);
-    border-left: 5px solid var(--ink);
-    font-weight: 700;
-  }
-
-  .note {
-    color: var(--muted-ink);
-    font-size: 0.9375rem;
-  }
-
-  /* The calendar card, the mockup's raised card at every width (ticket 56). On a phone it is inset by the page's gutters
-     with smaller padding; below 24.25em seven cards would be under 44 pixels wide inside it, so there it is a band across
-     the page. */
-  .calendarCard {
-    --calendar-pad: 1.125rem;
-    padding: var(--space-4) var(--calendar-pad);
-    border: var(--edge-field) solid var(--ink);
-    border-radius: var(--radius-large);
-    background: var(--card);
-    box-shadow: var(--shadow-card);
-  }
-
-  /* The heading and Show as a list share a row, and wrap when they do not fit. */
-  .calendarHead {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0 var(--space-4);
-    margin-bottom: var(--space-2);
-  }
-
-  .calendarHead .sectionHeading {
-    margin: 0;
-    font-size: 1.375rem;
-  }
-
-  .calendarHead button {
-    margin-top: 0;
-    margin-right: 0;
-  }
-
-  /* The place of the calendar while the days cannot fill in: a dashed box. */
-  .placeholder {
-    padding: 1.625rem 1.375rem;
-    border: var(--edge-field) dashed var(--ink);
-    border-radius: 0.875rem;
-    color: var(--muted-ink);
-    font-size: 1.125rem;
-    font-weight: 600;
-  }
-
-  /* Every section under the calendar takes the mockup's food help block: a 2 pixel rule, 40 pixels above, 20 below, a
-     25.5 pixel heading and rows parted by dashed lines. */
-  .rest > section {
-    max-width: 46rem;
-    margin-top: 2.5rem;
-    padding-top: 1.25rem;
-    border-top: var(--edge-field) solid var(--ink);
-  }
-
-  .rest > section > .sectionHeading {
-    font-size: 1.59375rem;
-  }
-
-  .rest > section p {
-    margin-bottom: 0.5rem;
-  }
-
-  .rest > section .list {
-    margin: 0 0 var(--space-2);
-    padding: 0;
-    list-style: none;
-  }
-
-  .rest > section .list li {
-    padding: var(--space-2) 0;
-    border-bottom: var(--edge) dashed var(--rule);
-  }
-
-  .rest > section .row {
-    padding: var(--space-2) 0;
-    border-bottom: var(--edge) dashed var(--rule);
-  }
-
-  .rest > section .label {
-    font-weight: 600;
-  }
-
-  .rows {
-    margin: 0 0 var(--space-2);
-  }
-
-  .dlRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 var(--space-3);
-    padding: var(--space-2) 0;
-    border-bottom: var(--edge) dashed var(--rule);
-  }
-
-  .dlRow dt {
-    margin: 0;
-    font-weight: 600;
-  }
-
-  /* The figure reaches the row's right edge whether it stands beside its label or under it, and the lines that say what it
-     leaves out read from the left. */
-  .dlRow dd {
-    flex: 1 1 auto;
-    margin: 0;
-    min-width: 0;
-    text-align: right;
-  }
-
-  .dlRow [data-projected] > span {
-    text-align: left;
-  }
-
-  .dlRow [data-projected] > strong {
-    font-size: 1.25rem;
-  }
-
-  /* The next step: a line, then the two buttons beside it, then the links. */
-  .next {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.875rem 2.5rem;
-    margin-top: 2.5rem;
-    padding-top: 1.25rem;
-    border-top: var(--edge-field) solid var(--ink);
-  }
-
-  .nextHeading {
-    margin: 0;
-    font-size: 1.625rem;
-  }
-
-  .nextLine {
-    margin: 2px 0 0;
-    color: var(--muted-ink);
-  }
-
-  .nextButtons {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .nextButtons > button {
-    margin: 0;
-  }
-
-  .linkRow {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 1.375rem;
-    margin-top: 1.125rem;
-  }
-
-  .linkRow > button {
-    margin-top: 0;
-    margin-right: 0;
-  }
+.rowNote {
+  margin: 0 0 0.5rem;
+  max-width: none;
+  font-size: 0.9375rem;
+  color: var(--g-muted);
 }
 
-@media screen and (max-width: 40em) {
-  .posterDate,
-  .poster [data-projected] > strong {
-    font-size: 3.5rem;
-  }
-
-  .posterSentence {
-    font-size: 2.25rem;
-  }
-
-  .posterCant {
-    font-size: 2.5rem;
-  }
-
-  .subPoster {
-    font-size: 1.3125rem;
-  }
+.aheadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1.125rem;
+  padding-bottom: 0.25rem;
 }
 
-@media screen and (max-width: 40em) {
-  .calendarCard {
-    --calendar-pad: 0.25rem;
-    padding: 0.75rem var(--calendar-pad);
-    box-shadow: 4px 4px 0 var(--ink);
+.paidLink {
+  min-height: var(--control);
+  padding: 0.375rem 0.9375rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: var(--g-forest);
+  color: var(--g-white);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.paidLink:hover {
+  background: var(--g-forest-dark);
+}
+
+.lateLink {
+  min-height: var(--control);
+  padding: 0.375rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.calendarToggleRow {
+  display: flex;
+  justify-content: center;
+  margin: 2rem 0 1rem;
+}
+
+.togglePlanBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 3.375rem;
+  padding: 0.75rem 1.375rem;
+  border: 1px solid var(--g-paper);
+  border-radius: 0.4375rem;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  box-shadow: var(--g-shadow-paper);
+}
+
+.togglePlanBtn:hover {
+  background: var(--g-gold-selected);
+}
+
+.caretFlipped {
+  transform: rotate(180deg);
+}
+
+/* Expandable Money by day spread */
+.fullPlan {
+  max-width: 85.625rem;
+  margin: 1.5rem auto 0;
+}
+
+.calendarSpread {
+  display: grid;
+  grid-template-columns: minmax(0, 62fr) minmax(0, 34fr);
+  align-items: start;
+  gap: 2rem;
+}
+
+.bound {
+  position: relative;
+  border-radius: 0.25rem;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-pad);
+  isolation: isolate;
+}
+
+.boundInner {
+  position: relative;
+  z-index: 1;
+  padding: 1.75rem clamp(1rem, 2.2vw, 2.5rem) 1.5rem;
+}
+
+.boundHead {
+  margin-bottom: 0.75rem;
+}
+
+.boundSub {
+  margin: 0;
+  max-width: none;
+  font-size: 0.9375rem;
+  color: var(--g-muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.forecastSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  margin: 0.875rem 0 0.5rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: var(--g-day-bg);
+}
+
+.projBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-height: 3.25rem;
+  padding: 0.625rem 0.75rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--g-navy);
+  text-align: left;
+  font-size: 0.9375rem;
+}
+
+.projBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.projBtn strong {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.projBtn span {
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.projActive {
+  background: var(--g-navy);
+  color: var(--g-paper);
+}
+
+.projActive strong {
+  color: var(--g-gold-kicker);
+}
+
+.payCountNotice {
+  margin: 0.5rem 0 0.75rem;
+  max-width: none;
+  padding: 0.625rem 0.875rem;
+  border-left: 3px solid var(--g-forest);
+  background: var(--g-forest-bg);
+  color: var(--g-navy);
+  font-size: 0.9rem;
+}
+
+.inlineLink {
+  display: inline;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-indigo);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.viewSwitch {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.75rem 0;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--g-day-bg);
+}
+
+.viewBtn {
+  flex: 1;
+  justify-content: center;
+  min-height: var(--control);
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.viewActive {
+  background: var(--g-navy);
+  color: var(--g-paper);
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3125rem;
+  margin-top: 0.75rem;
+}
+
+.weekdayHead {
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--g-muted);
+}
+
+.calPad {
+  min-height: 3.5rem;
+}
+
+.calCell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 4rem;
+  padding: 0.375rem 0.125rem;
+  border: 1px solid var(--g-cell-border);
+  border-radius: 0.25rem;
+  background: var(--g-cell-green);
+  color: var(--g-navy);
+  line-height: 1.1;
+}
+
+.calDeficit {
+  color: var(--g-red-dark);
+  background: var(--g-deficit-hatch);
+}
+
+.calSelected {
+  background: var(--g-navy);
+  color: var(--g-white);
+  border-color: var(--g-navy);
+}
+
+.calNum {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 550;
+}
+
+.calBal {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.tagUsable,
+.tagExpected {
+  font-style: normal;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.2rem;
+}
+
+.tagUsable {
+  background: var(--g-forest-badge);
+  color: var(--g-white);
+}
+
+.tagExpected {
+  background: var(--g-gold-soft);
+  color: var(--g-navy);
+}
+
+.dayRows {
+  margin-top: 0.5rem;
+}
+
+.dayRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0.625rem 0.5625rem;
+  border: 0;
+  border-top: 1px solid var(--g-line-soft);
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.dayRow strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--g-forest);
+}
+
+.dayRowRisk strong {
+  color: var(--g-red-dark);
+}
+
+.dayRowActive {
+  border-radius: 0.375rem;
+  background: var(--g-navy);
+  color: var(--g-paper);
+}
+
+.dayRowActive strong {
+  color: var(--g-gold-kicker);
+}
+
+/* Serrated day detail receipt */
+.strip {
+  position: relative;
+  border-radius: 0.25rem;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(1deg);
+  isolation: isolate;
+}
+
+.stripClip {
+  position: absolute;
+  top: -1.375rem;
+  right: 1rem;
+  z-index: 3;
+  width: 2.75rem;
+  height: auto;
+  transform: rotate(6deg);
+  filter: drop-shadow(1px 1px 1px var(--g-clip-shadow));
+}
+
+.stripInner {
+  position: relative;
+  z-index: 1;
+  padding: 1.75rem 1.375rem 1.25rem;
+}
+
+.stripTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--g-navy);
+}
+
+.stripSub {
+  margin: 0.25rem 0 0.875rem;
+  max-width: none;
+  font-size: 0.875rem;
+  color: var(--g-muted);
+}
+
+.stripRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.stripPair {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--g-line-soft);
+  font-size: 1rem;
+}
+
+.stripPair strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.stripCredit {
+  color: var(--g-forest-dark);
+}
+
+.stripFinal {
+  border-bottom: 0;
+  padding-top: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.stripShort {
+  color: var(--g-red-dark);
+}
+
+.supportFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  max-width: 71.875rem;
+  margin: 1.5rem auto 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--g-white-rule);
+}
+
+.supportBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control);
+  border: 0;
+  background: transparent;
+  color: var(--g-paper);
+  font-size: 0.96875rem;
+  font-weight: 600;
+}
+
+.findHelp {
+  text-underline-offset: 4px;
+}
+
+.quickNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.125rem;
+}
+
+.quickLink {
+  min-height: var(--control);
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-gold-bright);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media screen and (max-width: 49.375em) {
+  .focusHead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
   }
 
-  .calendarHead {
-    padding: 0 0.5rem;
+  .heroFigure {
+    font-size: clamp(3.875rem, 14vw, 5.75rem);
   }
 
-  .calendarHead .sectionHeading {
-    font-size: 1.1875rem;
+  .aheadTicket {
+    margin: 1rem 0 0;
+    transform: rotate(-0.45deg);
+  }
+
+  .aheadTicket::before {
+    width: 1.5625rem;
+    right: 1.1875rem;
+  }
+
+  .clip {
+    top: -1.125rem;
+    width: 2.25rem;
+  }
+
+  .calendarSpread {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .strip {
+    transform: none;
   }
 }
 
 @media screen and (max-width: 24.25em) {
-  .calendarCard {
-    --calendar-pad: 0px;
-    margin-right: calc(-1 * var(--space-4));
-    margin-left: calc(-1 * var(--space-4));
-    padding: 0.75rem var(--calendar-pad);
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-    box-shadow: none;
+  .aheadBtn {
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
-  .calendarHead {
-    padding: 0 var(--space-4);
+  .rowIcon {
+    display: none;
   }
 }
 
-@media screen and (max-width: 40em) {
-  .next {
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: 0.625rem;
-  }
-}
-
-/* On paper (review-12 F-08). Each Cash and card row is not cut across two pages: a row keeps its label, its figure and its
-   note together. The calendar's own rules are in calendar.module.css. */
 @media print {
-  .calendarHead {
-    break-after: avoid;
+  .stage {
+    min-height: 0;
+    background: transparent;
+    color: var(--ink);
   }
 
-  .dlRow,
-  .row,
-  .list {
-    break-inside: avoid;
-  }
-
-  .sectionHeading {
-    break-after: avoid;
+  .backPlate,
+  .topRow,
+  .heroActions,
+  .calendarToggleRow,
+  .supportFoot {
+    display: none;
   }
 }

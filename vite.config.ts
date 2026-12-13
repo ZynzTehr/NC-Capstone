@@ -272,6 +272,13 @@ export default defineConfig({
         },
       },
       {
+        // CustomSelect implements the WAI-ARIA select-only combobox/listbox pattern to replace native <select> controls.
+        files: ['src/ui/parts/custom-select.tsx'],
+        rules: {
+          'jsx-a11y/prefer-tag-over-role': 'off',
+        },
+      },
+      {
         // Only src/ui/shell/history.ts may use history, location and window (PS-05). navigation and all other holders stay banned.
         files: HISTORY_LIFTED_FILES,
         rules: {

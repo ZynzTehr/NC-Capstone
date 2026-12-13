@@ -10,13 +10,14 @@
 .jeans {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: 65%;
   z-index: 2;
-  width: max(100%, 78svh);
+  width: max(100%, 75svh);
+  min-width: 100%;
   aspect-ratio: 1122 / 1402;
-  transform: translate(-50%, -44%);
+  transform: translate(-50%, -42%);
   container-type: inline-size;
-  mask-image: linear-gradient(0deg, transparent, var(--g-white) 9% 94%, transparent);
+  isolation: isolate;
 }
 
 .pocketBase {
@@ -25,6 +26,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  clip-path: polygon(0 42%, 100% 42%, 100% 100%, 0 100%);
 }
 
 .jeansShade {
@@ -32,16 +34,17 @@
   inset: 0;
   z-index: 5;
   pointer-events: none;
-  background: linear-gradient(115deg, var(--g-white-faint) 2%, transparent 35%, var(--g-scrim-photo-2) 100%);
-  opacity: 0.55;
+  background: linear-gradient(162deg, var(--g-white-faint) 43%, var(--g-scrim-photo-2) 56%, transparent 64%);
+  clip-path: polygon(0 42%, 100% 42%, 100% 100%, 0 100%);
 }
 
 .stuff {
   position: absolute;
   inset: 0 3.5% 57.5% 3.5%;
   z-index: 2;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, var(--g-white) 3% 97%, transparent);
+  overflow: visible;
+  mask-image: linear-gradient(var(--g-white) 0 98.5%, transparent 100%);
+  clip-path: inset(-37% 0 0);
 }
 
 .lipWrap {
@@ -213,10 +216,10 @@
 
 .emblem {
   position: absolute;
-  top: 55%;
-  left: 37%;
+  top: 51%;
+  left: 39%;
   z-index: 4;
-  width: 27%;
+  width: 24%;
   transform: rotate(-7deg);
   filter: drop-shadow(2px 4px 3px var(--g-scrim-photo-1));
 }
@@ -274,9 +277,10 @@
 
   .jeans {
     top: 0;
-    left: 78%;
-    width: clamp(26.25rem, 65vw, 33.125rem);
-    transform: translate(-50%, -10%) rotate(4deg);
+    left: 84%;
+    width: clamp(20rem, 70vw, 31rem);
+    min-width: 0;
+    transform: translate(-50%, -4%) rotate(4deg);
     mask-image: linear-gradient(90deg, transparent, var(--g-white) 9% 96%, transparent);
   }
 }

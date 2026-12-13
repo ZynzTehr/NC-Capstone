@@ -80,7 +80,7 @@ describe('the guided start breakpoint', () => {
     )
     expect(found.length).toBeGreaterThan(5)
     for (const { file, condition } of found) {
-      expect(condition, file).toMatch(/^(screen and )?\((min-width: 64em|max-width: (40|24\.25|20\.75)em)\)$/)
+      expect(condition, file).toMatch(/^(screen and )?\((min-width: 64em|max-width: (49\.375|40|24\.25|20\.75)em)\)$/)
     }
     for (const [file, text] of Object.entries(sheets)) {
       for (const match of text.matchAll(/@media[^{]*\{/g)) expect(match[0], file).not.toMatch(/\d\s*px/)

@@ -173,13 +173,15 @@ export function Start(): ReactElement {
               <span>
                 You’re not alone. <u className={styles.findHelp}>Find help</u>
               </span>
+              <GuideIcon name="next" size={16} />
             </button>
           </div>
 
           <div className={styles.keepMark}>
             <button type="button" className={styles.saveBadge} onClick={chrome.openSaveOptions}>
-              <GuideIcon name="lock" size={16} />
+              <GuideIcon name="save" size={16} />
               <span>Save options</span>
+              <GuideIcon name="caret" size={14} />
             </button>
             <span className={styles.keepNotice}>This tab only · Nothing is saved unless you choose it.</span>
           </div>

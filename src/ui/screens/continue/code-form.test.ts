@@ -137,9 +137,9 @@ describe('a code read and rebuilt', () => {
     expect(readCode(analyse(made.words.join(' ')))).toEqual({ ok: false, outcome: { kind: 'unreadable' } })
   })
 
-  test('EX9: a fictional mark of 10 to 15 matches every line and cannot be read, which is the message of R44', () => {
+  test('EX9: a fictional mark of 11 to 15 matches every line and cannot be read, which is the message of R44', () => {
     const stream = resumeStream(wordsOf(prdDanaSession).split(' '))
-    for (let mark = 10; mark <= 15; mark++) {
+    for (let mark = 11; mark <= 15; mark++) {
       const marked = [...stream]
       for (let bit = 0; bit < 4; bit++) marked[10 + bit] = Math.floor(mark / 2 ** (3 - bit)) % 2
       const outcome = analyse(wordsOfStream(marked).join(' ')).outcome

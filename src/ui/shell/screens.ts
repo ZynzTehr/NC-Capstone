@@ -90,6 +90,7 @@ export const screens: Registry = {
     Component: Money,
     wide: true,
     eyebrow: true,
+    spread: true,
   },
   update: {
     id: 'update',

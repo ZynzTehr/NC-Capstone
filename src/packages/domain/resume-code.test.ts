@@ -745,7 +745,7 @@ describe('the codec', () => {
     expect(wordsOf(reneeValues, 'renee')).toEqual(renee)
   })
 
-  test('RC19: a padding bit that is 1 and a fictional mark of 10 to 15 all read as unreadable, with no values', () => {
+  test('RC19: a padding bit that is 1 and a fictional mark of 11 to 15 all read as unreadable, with no values', () => {
     // Renee's code, not Dana's: with the 4-bit mark Dana's values fill her 13 data words with no padding bit left.
     const body = resumeBody(reneeValues, 'renee') ?? []
     const words = wordsOf(reneeValues, 'renee')
@@ -756,16 +756,27 @@ describe('the codec', () => {
     flipped[paddingAt] = 1
     const padded = decodeResume(wordsOfStream(flipped))
     expect(padded).toEqual({ ok: false, reason: 'unreadable' })
-    // The mark is 4 bits, right after word 1's 10 bits of header. 0 is none and 1 to 9 are the nine example people.
-    for (let mark = 10; mark <= 15; mark++) {
+    // The mark is 4 bits, right after word 1's 10 bits of header. 0 is none and 1 to 10 are the ten example people.
+    for (let mark = 11; mark <= 15; mark++) {
       const marked = [...stream]
       for (const [at, bit] of bitsOf(mark, 4).entries()) marked[10 + at] = bit
       expect(decodeResume(wordsOfStream(marked)), `mark ${mark}`).toEqual({ ok: false, reason: 'unreadable' })
     }
   })
 
-  test('RC21: the mark is 4 bits and each example person has its own number, 1 to 9', () => {
-    const people: readonly ExampleId[] = ['dana', 'renee', 'alma', 'tomas', 'wendell', 'noor', 'lena', 'gus', 'john']
+  test('RC21: the mark is 4 bits and each example person has its own number, 1 to 10', () => {
+    const people: readonly ExampleId[] = [
+      'dana',
+      'renee',
+      'alma',
+      'tomas',
+      'wendell',
+      'noor',
+      'lena',
+      'gus',
+      'john',
+      'payday',
+    ]
     for (const [at, person] of people.entries()) {
       const words = wordsOf(danaValues, person)
       const stream = resumeStream(words)

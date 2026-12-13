@@ -5,6 +5,7 @@
 // prompt: only the session does.
 import type { ScreenId } from '../shell/screen-ids'
 import type { TargetId, WrenScreen } from './targets'
+import type { ClarifyChoice } from './wren-clarify'
 import type { RefusalId } from './wren-words'
 
 /** The log holds this many turns. */
@@ -14,6 +15,8 @@ export const LOG_LIMIT = 12
 export type Reply =
   | { kind: 'entry'; id: string; point: Point | null; alt: string | null }
   | { kind: 'refusal'; id: RefusalId; point?: Point | null }
+  | { kind: 'local'; heading?: string; lines: readonly string[]; priceCents?: number }
+  | { kind: 'clarify'; prompt: string; note: string; choices: readonly ClarifyChoice[] }
   | { kind: 'none' }
 
 /** What an answer can do about the thing it names. `here` points at it on this screen; `hop` takes the person to another

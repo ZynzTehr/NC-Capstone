@@ -19,6 +19,23 @@ export function Examples(): ReactElement {
       <p>These people are fictional. Loading one fills the page with made-up figures you can look at.</p>
       {open ? (
         <ul className={styles.list}>
+          <li className={styles.item}>
+            <button
+              type="button"
+              className={controls.primary}
+              aria-describedby="example-payday-note"
+              onClick={() => {
+                dispatch({ type: 'loadExample', example: 'payday' })
+                navigate('picture')
+              }}
+            >
+              Load Payday comparison example
+            </button>
+            <p id="example-payday-note" className={styles.line}>
+              Fictional Dec 13–24 plan: $40 cash and $35 in checking ($75 usable), $9 daily costs, $12 bus passes, $20
+              credit card minimum on Dec 18, and $120 direct deposit expected Dec 16 / usable Dec 18.
+            </p>
+          </li>
           {CHOICES.map((choice) => (
             <li key={choice.example} className={styles.item}>
               <button

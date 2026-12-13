@@ -43,6 +43,7 @@ import { breatheOnce } from '../motion/moves'
 import { replyFor, replyForChip, type Facts } from './reply'
 import { Spotlight } from './spotlight'
 import { guidedTargetArrives, type TargetId, type WrenScreen } from './targets'
+import { evaluatePurchaseForWren, matchLocalClarification, type ClarifyChoice } from './wren-clarify'
 import type { Hop, Reply, Turn } from './wren-holder'
 import { WrenAvatar, type Pose } from './wren-avatar'
 import { WrenPanel } from './wren-panel'
@@ -73,7 +74,7 @@ function opener(corner: HTMLButtonElement | null, top: HTMLButtonElement | null)
   return corner !== null && getComputedStyle(corner).display !== 'none' ? corner : top
 }
 
-type Mood = 'glad' | 'unsure' | 'pointing' | null
+type Mood = 'glad' | 'unsure' | 'pointing' | 'thinking' | null
 type Spot = { key: number; target: TargetId; callout: string }
 
 const titleOf = (to: ScreenId): string => screens[to]?.title ?? to
@@ -82,6 +83,8 @@ const titleOf = (to: ScreenId): string => screens[to]?.title ?? to
  *  otherwise. */
 function moodOf(reply: Reply): Mood {
   if (reply.kind === 'refusal' || reply.kind === 'none') return 'unsure'
+  if (reply.kind === 'clarify') return 'thinking'
+  if (reply.kind === 'local') return 'glad'
   return reply.point?.kind === 'here' || reply.point?.kind === 'hop' ? 'pointing' : 'glad'
 }
 
@@ -213,7 +216,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const arrive = useCallback(
     (hop: Hop): void => {
       const { reply } = hop.turn
-      if (reply.kind === 'none') return
+      if (reply.kind !== 'entry' && reply.kind !== 'refusal') return
       const target = arrivalTargetOf(reply, hop.to)
       let tries = 0
       const look = (): void => {
@@ -451,7 +454,33 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     },
     [holder, later, showMood, still],
   )
-  const onAsk = (text: string): void => answer(text, replyFor(answerFor(text, screen), screen, facts), false)
+  const onAsk = (text: string): void => {
+    const priorPrice =
+      state.log.toReversed().find((turn) => turn.reply.kind === 'local' && turn.reply.priceCents !== undefined)
+        ?.reply ?? null
+    const priorCents = priorPrice !== null && priorPrice.kind === 'local' ? (priorPrice.priceCents ?? null) : null
+    const local = inside === undefined ? matchLocalClarification(text, memory.session, priorCents) : null
+    if (local !== null) {
+      answer(text, local, false)
+      return
+    }
+    answer(text, replyFor(answerFor(text, screen), screen, facts), false)
+  }
+  const onClarifyChoice = (choice: ClarifyChoice): void => {
+    if (choice.action.kind === 'tryPrice') {
+      answer(choice.label, evaluatePurchaseForWren(memory.session, choice.action.cents), false)
+      return
+    }
+    answer(
+      choice.label,
+      {
+        kind: 'local',
+        heading: 'Tell me what to try',
+        lines: ['Type a question or dollar amount below, like “$12 today”. Your plan stays unchanged.'],
+      },
+      false,
+    )
+  }
   const onChip = (id: string): void => {
     const entry = entryById(id)
     if (entry === undefined) return
@@ -480,7 +509,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   }, [inside, holder, screen, facts, answer])
   const onShow = (turn: Turn): void => {
     const { reply } = turn
-    if (reply.kind === 'none' || reply.point?.kind !== 'here') return
+    if ((reply.kind !== 'entry' && reply.kind !== 'refusal') || reply.point?.kind !== 'here') return
     // The page may have changed since the answer: the thing must still be there. When it is gone the button goes with it and the
     // answer stays, and focus moves to the panel's heading so it is not lost with the button.
     const target = reply.point.target
@@ -494,7 +523,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   }
   const onTake = (turn: Turn): void => {
     const { reply } = turn
-    if (reply.kind === 'none' || reply.point?.kind !== 'hop') return
+    if ((reply.kind !== 'entry' && reply.kind !== 'refusal') || reply.point?.kind !== 'hop') return
     holder.setHop({ to: reply.point.to, turn })
     navigate(reply.point.to)
   }
@@ -556,6 +585,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
           onAsk={onAsk}
           onChip={onChip}
           onWord={onWord}
+          onClarifyChoice={onClarifyChoice}
           onShow={onShow}
           onTake={onTake}
         />

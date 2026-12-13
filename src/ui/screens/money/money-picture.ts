@@ -280,6 +280,8 @@ const EXAMPLE_NOTES: Record<ExampleId, string> = {
   noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
   lena: 'Fictional example. A made-up $90 cash withdrawal with a $2 fee comes after the money was counted, so only the fee is lost. Cash can run short before the total does. This is not a fee schedule. Real fees depend on the actual card agreement.',
   gus: 'Fictional example. Some answers are missing, so the figures say what they leave out. Entering the missing amounts fills them in.',
+  payday:
+    'Fictional example. Pay is expected Dec 16 and usable Dec 18. Compare Without pay and With pay before spending extra.',
 }
 
 function dateText(plan: PlanWindow, value: DateValue): string {

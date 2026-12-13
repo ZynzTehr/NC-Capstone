@@ -63,7 +63,7 @@ const ROWS: Row[] = [
   },
   {
     card: 'F13',
-    file: 'src/ui/screens/money/money.tsx',
+    file: 'src/ui/screens/money/money-dialogs.tsx',
     now: 'See the official ways to apply for food assistance. This step asks no money questions.',
     was: 'Official ways to apply for food assistance. No money questions.',
   },

@@ -250,7 +250,7 @@
   height: 2.2rem;
   display: block;
 }
-@media screen and (max-width: 38rem) {
+@media screen and (max-width: 38em) {
   .askBar {
     padding: 0 0.625rem 0 0.15rem;
     font-size: 0.875rem;
@@ -274,148 +274,200 @@
   }
 }
 
-/* The panel: a non-modal dialog at the bottom right, over the dock's place. On a phone it spans the width and is at most
-   70 percent of the window high, so the top 30 percent of the page stays in view. */
+/* Dimmed blurred backdrop behind the centered Wren sheet (matches frames 09-clarify & 10-answer). */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: var(--g-modal-backdrop);
+  backdrop-filter: blur(4px);
+}
+.backdrop[hidden] {
+  display: none;
+}
+
+/* The centered third-build Wren sheet with starry curved forest-green header, scrollable body, and warm input footer. */
 .panel {
   position: fixed;
-  /* A dialog's own sheet pins both sides: the left is let go, so the panel sits at the right. */
-  left: auto;
-  right: max(var(--space-4), env(safe-area-inset-right));
-  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
   z-index: 40;
   display: flex;
   flex-direction: column;
-  width: 25rem;
-  max-width: calc(100vw - 1rem);
-  height: min(41.25rem, 100dvh - 2.5rem);
+  width: min(94vw, 29.0625rem);
+  max-height: 91dvh;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
-  border: var(--edge-field) solid var(--ink);
-  border-radius: var(--radius-large);
-  background: var(--card);
-  box-shadow: var(--shadow-card);
-  color: var(--ink);
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.125rem 1.125rem 0.75rem 0.75rem;
+  background: var(--g-paper);
+  box-shadow: var(--g-shadow-modal);
+  color: var(--g-navy);
+  font-family: var(--font-body);
 }
 .panel[hidden] {
   display: none;
 }
-@media (max-width: 40em) {
-  .panel {
-    right: var(--space-2);
-    left: var(--space-2);
-    bottom: max(var(--space-2), env(safe-area-inset-bottom));
-    width: auto;
-    max-width: none;
-    height: min(calc(70dvh - var(--space-2)), 40rem);
-  }
-}
 
 .head {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 1;
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: var(--edge-field) solid var(--ink);
-  background: var(--paper-2);
+  gap: 0.625rem;
+  min-height: 7.75rem;
+  padding: 0.625rem 1.25rem 0 0.9375rem;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--g-paper);
+  background:
+    radial-gradient(circle at 11% 27%, var(--g-wren-star) 0 1px, transparent 2px),
+    radial-gradient(circle at 77% 34%, var(--g-wren-star) 0 1px, transparent 2px),
+    radial-gradient(circle at 36% 24%, var(--g-wren-star) 0 1px, transparent 1.5px),
+    radial-gradient(ellipse at 5% 94%, var(--g-wren-glow), transparent 54%),
+    linear-gradient(155deg, var(--g-wren-head-1), var(--g-wren-head-2));
 }
-.head .face {
-  width: 3.75rem;
-  height: 3.75rem;
-  margin: 0;
-  border: var(--edge-field) solid var(--ink);
-  background: var(--card);
+.head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  z-index: 2;
+  height: 1.6875rem;
+  background: var(--g-paper);
+  clip-path: polygon(0 35%, 9% 44%, 21% 52%, 38% 69%, 62% 81%, 78% 76%, 90% 59%, 100% 32%, 100% 100%, 0 100%);
+  pointer-events: none;
 }
-.head .face svg {
-  width: 3.375rem;
-  height: 3.375rem;
+.headBackdrop {
+  z-index: -2;
+  opacity: 0.42;
+}
+.headMoon {
+  position: absolute;
+  left: 1.3125rem;
+  bottom: 1rem;
+  z-index: 0;
+  width: 5.9375rem;
+  height: 5.9375rem;
+  border-radius: 50%;
+  background: var(--g-gold-bright);
+  box-shadow: 0 0 48px var(--g-gold-wash);
+}
+.headBird {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  align-self: flex-end;
+  margin-bottom: 0.25rem;
+}
+.headAvatar {
+  width: 8.3125rem;
+  height: 7.125rem;
+  display: block;
 }
 .title {
+  position: relative;
+  z-index: 3;
   flex: 1;
   min-width: 0;
+  margin-top: -0.625rem;
 }
-.title h2 {
+.headTitle {
   margin: 0;
-  font-size: 1.3125rem;
+  font-family: var(--font-serif);
+  font-size: 2.4375rem;
+  font-weight: 550;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--g-paper);
 }
 .where {
-  margin: 0;
-  color: var(--muted-ink);
+  margin: 0.2rem 0 0;
+  color: var(--g-gold-note);
   font-size: 0.875rem;
+  font-weight: 550;
   line-height: 1.3;
 }
 .close {
+  position: relative;
+  z-index: 3;
   flex: none;
+  align-self: flex-start;
   justify-content: center;
   width: var(--control);
   height: var(--control);
+  margin: 0.125rem -0.5rem 0 auto;
   padding: 0;
-  border: var(--edge-field) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--ink);
+  border: 0;
+  border-radius: 50%;
+  background: var(--g-white-faint);
+  color: var(--g-white);
 }
 .close:hover {
-  background: var(--field);
+  background: var(--g-white-hover);
 }
 .close svg {
   width: 1.25rem;
   height: 1.25rem;
-  stroke: var(--ink);
-  stroke-width: 2.5;
+  stroke: var(--g-white);
+  stroke-width: 2.4;
   stroke-linecap: round;
   fill: none;
 }
 
-.notice {
-  flex: none;
-  margin: 0;
-  max-width: none;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: var(--edge) solid var(--rule);
-  background: var(--row-fill);
-  color: var(--muted-ink);
-  font-size: 0.875rem;
-}
-/* When the head and the notice take no more than a third of the panel (read in wren-panel.tsx), the notice stays under the head,
-   so "Written answers, not AI" is always in view. Otherwise, as at a large text size, it scrolls with the log, which needs the
-   room. */
-.noticeStays {
-  position: sticky;
-  top: var(--wren-head, 0);
-  z-index: 1;
+.bodyScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.875rem 1.625rem 1.25rem;
 }
 
-/* The panel is the one box that scrolls, so every part is reachable by keyboard from the controls inside it. Its head stays at the
-   top, so Close is always in view; the log, the questions and the box scroll under it. Nothing else sticks: a foot that stayed
-   would leave no room for the log at a large text size. */
+.greeting p {
+  margin: 0 0 0.625rem;
+  font-size: 1rem;
+  line-height: 1.46;
+  max-width: none;
+}
+
 .log {
   display: flex;
-  flex: 1 0 auto;
   flex-direction: column;
-  gap: var(--space-3);
-  min-height: 7rem;
-  padding: var(--space-3) var(--space-3) var(--space-2);
+  gap: 0.875rem;
 }
-/* One question and its answer: the question on the right, the answer on the left, with a gap between them. */
 .turn {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 0.625rem;
+}
+.localReply p {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.46;
+  max-width: none;
+}
+.localReply p + p {
+  margin-top: 0.625rem;
+}
+.clarifyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 .bubble {
   align-self: flex-start;
   max-width: 100%;
-  padding: var(--space-3);
-  border: var(--edge-card) solid var(--ink);
-  border-radius: 0.875rem 0.875rem 0.875rem 0.25rem;
-  background: var(--field);
-  box-shadow: 2px 2px 0 var(--ink);
-  line-height: 1.45;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.75rem 0.75rem 0.75rem 0.25rem;
+  background: var(--g-paper-pure);
+  line-height: 1.46;
   overflow-wrap: anywhere;
 }
 .bubble p {
@@ -427,15 +479,15 @@
 }
 .mine {
   align-self: flex-end;
-  border-radius: 0.875rem 0.875rem 0.25rem 0.875rem;
-  background: var(--primary);
-  box-shadow: none;
-  color: var(--on-action);
+  border: 0;
+  border-radius: 0.75rem 0.75rem 0.25rem 0.75rem;
+  background: var(--g-navy);
+  color: var(--g-paper);
 }
 .tag {
   display: block;
   margin: 0 0 var(--space-1);
-  color: var(--muted-ink);
+  color: var(--g-muted);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -448,8 +500,67 @@
   margin-top: var(--space-3);
 }
 .cannot {
-  color: var(--muted-ink);
+  color: var(--g-muted);
   font-size: 0.9375rem;
+}
+.localHeading,
+.clarifyPrompt {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.625rem, 5.2vw, 2.0625rem);
+  font-weight: 580;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  color: var(--g-navy);
+}
+.clarifyChoices {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.25rem;
+}
+.clarifyBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--g-line-field);
+  border-radius: 0.4375rem;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 650;
+  text-align: left;
+}
+.clarifyBtn:hover,
+.clarifyBtn:focus-visible {
+  background: var(--g-gold-selected);
+  color: var(--g-navy);
+}
+.clarifyBtn svg {
+  color: var(--g-indigo);
+}
+.clarifyOther {
+  align-self: flex-start;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.clarifyOther:hover {
+  color: var(--g-indigo);
+}
+.chipsWrap {
+  margin-top: 1rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--g-line);
 }
 .thinking {
   align-self: flex-start;
@@ -478,32 +589,43 @@
 }
 
 .small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   justify-content: center;
-  min-height: var(--control);
-  padding: var(--space-2) var(--space-4);
-  border: var(--edge-field) solid var(--primary);
-  border-radius: var(--radius);
+  min-height: 3rem;
+  padding: 0.5rem 1.125rem;
+  border: 1px solid var(--g-navy);
+  border-radius: 0.4375rem;
   background: transparent;
-  color: var(--primary);
+  color: var(--g-navy);
   font-weight: 700;
   text-align: center;
 }
 .small:hover {
-  background: var(--ghost-hover);
+  background: var(--g-hover-tint);
 }
 .solid {
-  background: var(--primary);
-  color: var(--on-action);
+  background: var(--g-navy);
+  color: var(--g-paper);
 }
 .solid:hover {
-  background: var(--primary-hover);
+  background: var(--g-indigo);
 }
 
 .foot {
   flex: none;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border-top: var(--edge-field) solid var(--ink);
-  background: var(--card);
+  padding: 1rem 1.625rem 1.125rem;
+  border-top: 1px dashed var(--g-line);
+  background: var(--g-gold-wash);
+}
+.notice {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+  max-width: none;
+  color: var(--g-muted);
+  font-size: 0.84375rem;
+  line-height: 1.35;
 }
 .chipBox {
   min-width: 0;
@@ -563,13 +685,13 @@
   flex: 1;
   min-width: 0;
   min-height: 3rem;
-  padding: var(--space-2) var(--space-3);
-  border: var(--edge-field) solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--field);
-  color: var(--ink);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--g-line-field);
+  border-radius: 0.4375rem;
+  background: var(--g-paper-field);
+  color: var(--g-navy);
   font: inherit;
-  font-size: 1.0625rem;
+  font-size: 1rem;
 }
 .form .small {
   min-height: 3rem;

@@ -109,6 +109,7 @@ describe('Dana ($4,000 release card, 45 days) and John ($140 cash / $38 card, 14
       'noor',
       'lena',
       'gus',
+      'payday',
     ])
     for (const session of Object.values(exampleSessions)) {
       expect(session.costs.some((cost) => cost.kind === 'voluntaryHousehold')).toBe(false)

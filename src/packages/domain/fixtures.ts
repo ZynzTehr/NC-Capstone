@@ -570,6 +570,78 @@ export const gusExampleSession: Session = {
   nextId: 5,
 }
 
+/** Payday comparison case (docs/third-build/SPEC.md): Dec 13-24, 2026; $40 cash + $35 checking = $75 usable; $9/day daily costs
+ *  ($66 left Dec 13); $12 bus passes Dec 14 and Dec 21; $20 credit card minimum Dec 18 ($11 short without pay, $109 left with pay);
+ *  $120 direct deposit expected Dec 16, usable Dec 18 ($77 short Dec 24 without pay, $43 left with pay). */
+export const paydayExampleSession: Session = {
+  ...base,
+  fictional: 'payday',
+  plan: { start: '2026-12-13', lengthDays: 12 },
+  snapshot: {
+    asOf: '2026-12-13',
+    time: null,
+    cash: known(4000),
+    card: noCardFunds,
+    bank: { checking: { amount: known(3500), counted: true } },
+  },
+  costs: [
+    {
+      id: 'c1',
+      label: 'Daily costs',
+      amount: known(900),
+      schedule: throughPlanEnd('2026-12-13'),
+      permitted: 'either',
+      assigned: 'unassigned',
+      kind: 'everyday',
+      issuer: 'notApplicable',
+      paid: [],
+    },
+    {
+      id: 'c2',
+      label: 'Bus pass',
+      amount: known(1200),
+      schedule: oneDay('2026-12-14'),
+      permitted: 'either',
+      assigned: 'unassigned',
+      kind: 'everyday',
+      issuer: 'notApplicable',
+      paid: [],
+    },
+    {
+      id: 'c3',
+      label: 'Credit card minimum',
+      amount: known(2000),
+      schedule: oneDay('2026-12-18'),
+      permitted: 'either',
+      assigned: 'unassigned',
+      kind: 'currentCardMinimum',
+      issuer: 'original',
+      paid: [],
+    },
+    {
+      id: 'c4',
+      label: 'Bus pass',
+      amount: known(1200),
+      schedule: oneDay('2026-12-21'),
+      permitted: 'either',
+      assigned: 'unassigned',
+      kind: 'everyday',
+      issuer: 'notApplicable',
+      paid: [],
+    },
+  ],
+  income: {
+    amount: known(12000),
+    expectedOn: on('2026-12-16'),
+    usableOn: on('2026-12-18'),
+    method: 'directDeposit',
+    confirmed: 'yes',
+    source: 'job',
+    repeats: 'once',
+  },
+  nextId: 5,
+}
+
 export const exampleSessions: Record<ExampleId, Session> = {
   dana: danaExampleSession,
   john: johnExampleSession,
@@ -580,4 +652,5 @@ export const exampleSessions: Record<ExampleId, Session> = {
   noor: noorExampleSession,
   lena: lenaExampleSession,
   gus: gusExampleSession,
+  payday: paydayExampleSession,
 }
