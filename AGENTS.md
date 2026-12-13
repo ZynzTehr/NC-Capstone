@@ -14,7 +14,7 @@ A free static website for people in their first week home after release: usable 
 
 ## Policy
 
-- Get the owner's word in the current conversation before a push, a merge to `main`, a deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, or sending repository text to another vendor's command line. An earlier approval does not carry over.
+- Get the owner's word in the current conversation before a push, a deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, or sending repository text to another vendor's command line. An earlier approval does not carry over. Local commits on `second-build` and local fast-forward merges from `second-build` into `main` (switching back to `second-build`) are pre-authorized once checks pass (owner's word, 2026-12-12).
 - This repository is public and the agent toolkit is private. Never force-add an ignored path, and never copy text from `.agents/` (other than `LOCAL-RULES.md` and `rules/`) or `docs/agents/` into a tracked file.
 - Build tickets one at a time in this checkout on `second-build`, the owner's branch for the work after the 1-to-1 pass (2026-12-06; `integrate/first-build` and `main` hold everything before it). Use no worktrees and no ticket branches.
 - Never read, search or edit `MyNewAgent/`; it is a stale copy of the toolkit. The active one is `.agents/`.
@@ -33,3 +33,7 @@ A free static website for people in their first week home after release: usable 
 - Test the security policy only against the built `out/` folder served as static files, never against the development server.
 
 <!-- myagent-context:end -->
+
+## Local commit and merge policy
+
+Standing owner authorization (2026-12-12, kept outside the managed block so refreshes preserve it): after requested changes pass verification, commit on `second-build`, fast-forward merge `second-build` into `main`, and switch back to `second-build` without stopping to ask. Pushing (`git push`, including to `main` which auto-deploys on Vercel) and manual deploys still require the owner's word in the current conversation.

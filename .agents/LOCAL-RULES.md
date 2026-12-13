@@ -20,7 +20,7 @@ Read [authored content](rules/authored-content.md) when changing guides, request
 
 - `MyNewAgent/` is a stale reference copy of the toolkit. Never read, search or edit it. The active toolkit is `.agents/`.
 - The toolkit is private and this repository is public. Never force-add an ignored path, and never copy toolkit text into a tracked file.
-- One writer per checkout. Implementers work in this checkout on `second-build` (the owner's word, 2026-12-06) and commit there. There are no worktree workers and no ticket branches.
+- One writer per checkout. Implementers work in this checkout on `second-build` (the owner's word, 2026-12-06). After requested changes pass verification, commit on `second-build`, fast-forward merge `second-build` into `main`, and switch back to `second-build` without stopping to ask (the owner's word, 2026-12-12). There are no worktree workers and no ticket branches.
 - After each ticket the coordinator reruns the ticket's named check and the project check command, runs the tier review on `<Baseline>...HEAD`, then commits the ticket file as `Done NN: <title>`.
 - Ticket claims are written `claude@local`, not the machine name.
 
@@ -32,4 +32,4 @@ Every implementer brief names `.agents/skills/tdd/SKILL.md` as a file to apply. 
 
 ## Needs the owner's word in the current conversation
 
-Push, merge to `main`, deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, and sending repository text to another vendor's command line.
+Push, deploy, a new dependency, any third-party runtime origin, removing a worktree or branch, and sending repository text to another vendor's command line. Local commits on `second-build` and local fast-forward merges from `second-build` into `main` are pre-authorized once checks pass (the owner's word, 2026-12-12).
