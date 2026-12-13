@@ -1,6 +1,8 @@
 // src/ui/parts/day-picker.tsx
+// Accessible plan-day selector backed by CustomSelect (replacing native <select>).
 import type { ReactElement } from 'react'
 import { dayLabel, planWindow, type LocalDate, type PlanWindow } from '../../packages/domain'
+import { CustomSelect, type SelectOption } from './custom-select'
 import { DateField } from './date-field'
 import { describedBy } from './describe-ids'
 import type { DayDraft } from './field-values'
@@ -19,8 +21,7 @@ export type DayPickerProps = {
   unknownLabel?: string
   planEndLabel?: string
   error?: string
-  /** Called with the field's outer box when it is put on the page and with null when it is taken off. Its identity must not change
-   *  from one render to the next. */
+  /** Called with the field's outer box when it is put on the page and with null when it is taken off. */
   rootRef?: (element: HTMLDivElement | null) => void
 }
 
@@ -59,37 +60,35 @@ export function DayPicker(props: DayPickerProps): ReactElement {
   const { id, label, plan, from, value, onChange, otherDate, unknownLabel, planEndLabel, error, rootRef } = props
   const hint = plan === null ? 'Enter Day 1 first.' : props.hint
   const days = plan === null ? [] : planWindow(plan).days.filter((entry) => from === undefined || entry.date >= from)
+  const labelId = `${id}-label`
+  const options: SelectOption[] = [
+    { value: NONE, label: 'Choose a day' },
+    ...(plan === null ? [] : days.map((entry) => ({ value: DAY + entry.date, label: dayLabel(plan, entry.date) }))),
+    ...(planEndLabel === undefined ? [] : [{ value: PLAN_END, label: planEndLabel }]),
+    ...(otherDate === undefined ? [] : [{ value: OTHER, label: otherDate.optionLabel }]),
+    ...(unknownLabel === undefined ? [] : [{ value: UNKNOWN, label: unknownLabel }]),
+  ]
+
   return (
     <div {...invalidProps(styles.field, error)} {...(rootRef === undefined ? {} : { ref: rootRef })}>
-      <label htmlFor={id} className={styles.label}>
+      <span id={labelId} className={styles.label}>
         {label}
-      </label>
+      </span>
       {hint === undefined ? null : (
         <p id={`${id}-hint`} className={styles.hint}>
           {hint}
         </p>
       )}
-      <select
+      <CustomSelect
         id={id}
-        className={`${styles.input} ${styles.select}`}
+        labelledBy={labelId}
+        options={options}
         value={selectValue(value)}
         disabled={plan === null}
-        aria-invalid={error === undefined ? undefined : true}
-        aria-describedby={describedBy(id, hint, error)}
-        onChange={(event) => onChange(draftOfSelect(event.target.value))}
-      >
-        <option value={NONE}>Choose a day</option>
-        {plan === null
-          ? null
-          : days.map((entry) => (
-              <option key={entry.date} value={DAY + entry.date}>
-                {dayLabel(plan, entry.date)}
-              </option>
-            ))}
-        {planEndLabel === undefined ? null : <option value={PLAN_END}>{planEndLabel}</option>}
-        {otherDate === undefined ? null : <option value={OTHER}>{otherDate.optionLabel}</option>}
-        {unknownLabel === undefined ? null : <option value={UNKNOWN}>{unknownLabel}</option>}
-      </select>
+        invalid={error !== undefined}
+        describedBy={describedBy(id, hint, error)}
+        onChange={(next) => onChange(draftOfSelect(next))}
+      />
       {error === undefined ? null : (
         <p id={`${id}-error`} className={styles.error}>
           {error}

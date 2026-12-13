@@ -26,10 +26,24 @@ export function CustomSelect(props: {
   value: string
   onChange: (value: string) => void
   describedBy?: string
+  invalid?: boolean
+  onTriggerNode?: (node: HTMLButtonElement | null) => void
   className?: string
   disabled?: boolean
 }): ReactElement {
-  const { id, label, labelledBy, options, value, onChange, describedBy, className, disabled = false } = props
+  const {
+    id,
+    label,
+    labelledBy,
+    options,
+    value,
+    onChange,
+    describedBy,
+    invalid,
+    onTriggerNode,
+    className,
+    disabled = false,
+  } = props
   const autoLabelId = useId()
   const listId = `${id}-listbox`
   const labelId = labelledBy ?? (label !== undefined ? autoLabelId : undefined)
@@ -46,6 +60,14 @@ export function CustomSelect(props: {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const typedRef = useRef({ text: '', at: 0 })
+
+  const assignTrigger = useCallback(
+    (node: HTMLButtonElement | null): void => {
+      buttonRef.current = node
+      onTriggerNode?.(node)
+    },
+    [onTriggerNode],
+  )
 
   const checkPosition = useCallback((): void => {
     const trigger = buttonRef.current
@@ -154,7 +176,7 @@ export function CustomSelect(props: {
         </span>
       )}
       <button
-        ref={buttonRef}
+        ref={assignTrigger}
         id={id}
         type="button"
         role="combobox"
@@ -165,6 +187,7 @@ export function CustomSelect(props: {
         aria-controls={listId}
         aria-labelledby={labelId}
         aria-describedby={describedBy}
+        aria-invalid={invalid === true ? true : undefined}
         aria-activedescendant={activeOptionId}
         onClick={() => (open ? collapse(false, true) : expand())}
         onKeyDown={onKeyDown}

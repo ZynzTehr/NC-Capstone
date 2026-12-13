@@ -75,7 +75,7 @@ export function CaliforniaFood(): ReactElement {
   const state = route('california', today)
   const choices = useMemo(() => countyChoices(), [])
   const resultRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLSelectElement>(null)
+  const listRef = useRef<HTMLButtonElement>(null)
   const zipRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -99,7 +99,9 @@ export function CaliforniaFood(): ReactElement {
         error={search.error}
         list={search.list}
         choices={choices}
-        listRef={listRef}
+        listRef={(node) => {
+          listRef.current = node
+        }}
         zipRef={zipRef}
         onType={(text) => setSearch((current) => typeZip(current, text))}
         onShow={() => setSearch((current) => pressShow(current))}

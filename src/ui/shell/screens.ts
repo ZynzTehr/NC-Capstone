@@ -63,6 +63,7 @@ export const screens: Registry = {
     Component: Enter,
     wide: true,
     eyebrow: true,
+    spread: true,
   },
   guided: {
     id: 'guided',

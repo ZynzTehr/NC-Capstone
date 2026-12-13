@@ -15,6 +15,7 @@ import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { helpAttr, type TargetId } from '../../wren/targets'
 import { PocketScene } from './pocket-scene'
+import { WhereToStartDialog } from './where-to-start-dialog'
 import styles from './start.module.css'
 
 type CoverTopic = {
@@ -60,6 +61,7 @@ export function Start(): ReactElement {
   const enterDraft = useEntryDraft()
   const chrome = useGuideChrome()
   const [hovered, setHovered] = useState<number | null>(null)
+  const [whereOpen, setWhereOpen] = useState(false)
 
   const forecastInput = toForecastInput(session)
   const planReady = forecastInput !== null
@@ -133,11 +135,7 @@ export function Start(): ReactElement {
           </ScreenHeading>
           <p className={styles.lede}>
             A money guide for life after release.{' '}
-            <button
-              type="button"
-              className={styles.startHelp}
-              onClick={() => navigate(canGuide ? 'guided' : planReady ? 'picture' : 'enter')}
-            >
+            <button type="button" className={styles.startHelp} onClick={() => setWhereOpen(true)}>
               Where do I start?
             </button>
           </p>
@@ -218,6 +216,15 @@ export function Start(): ReactElement {
       </main>
 
       <PocketScene hovered={hovered} className={styles.asideCell} />
+
+      <WhereToStartDialog
+        open={whereOpen}
+        planReady={planReady}
+        canGuide={canGuide}
+        onClose={() => setWhereOpen(false)}
+        onNavigate={navigate}
+        onOpenHumanHelp={chrome.openHumanHelp}
+      />
     </div>
   )
 }

@@ -34,7 +34,7 @@ const ROWS: Row[] = [
   {
     card: 'F07',
     file: 'src/ui/screens/enter/enter.tsx',
-    now: "Add the money I have now and the costs I need to cover. Not sure? Choose I don't know.",
+    now: 'Check what you have. If you don’t know a balance, choose “Not sure.” Enter 0 only if you know it’s zero.',
     was: "What you have now and what you must pay. Not sure? Choose I don't know.",
   },
   {

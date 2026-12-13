@@ -88,13 +88,17 @@ export function swipeMonthDirection(dx: number, dy: number): -1 | 0 | 1 {
 export function CustomCalendarPicker(props: {
   id: string
   label: string
+  labelledBy?: string
+  hideLabel?: boolean
   value: LocalDate | null
   min?: LocalDate
   max?: LocalDate
   initialFocus?: LocalDate
   allowUnsure?: boolean
   unsureLabel?: string
+  placeholderLabel?: string
   describedBy?: string
+  invalid?: boolean
   onChange: (value: LocalDate | null) => void
   className?: string
   disabled?: boolean
@@ -102,20 +106,25 @@ export function CustomCalendarPicker(props: {
   const {
     id,
     label,
+    labelledBy,
+    hideLabel = false,
     value,
     min,
     max,
     initialFocus,
     allowUnsure = false,
     unsureLabel = 'I’m not sure yet',
+    placeholderLabel,
     describedBy,
+    invalid,
     onChange,
     className,
     disabled = false,
   } = props
 
   const titleId = useId()
-  const labelId = useId()
+  const autoLabelId = useId()
+  const labelId = labelledBy ?? autoLabelId
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const daysRef = useRef<HTMLDivElement>(null)
@@ -277,9 +286,11 @@ export function CustomCalendarPicker(props: {
 
   return (
     <div className={className === undefined ? styles.field : `${styles.field} ${className}`}>
-      <span id={labelId} className={styles.label}>
-        {label}
-      </span>
+      {hideLabel ? null : (
+        <span id={labelId} className={styles.label}>
+          {label}
+        </span>
+      )}
       <button
         ref={triggerRef}
         id={id}
@@ -289,6 +300,7 @@ export function CustomCalendarPicker(props: {
         aria-haspopup="dialog"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
+        data-invalid={invalid === true ? 'true' : undefined}
         onClick={() => {
           setCursor(clampLocalDate(value ?? initialFocus ?? min ?? '2026-12-13', min, max))
           setTypedText(value ?? '')
@@ -297,7 +309,9 @@ export function CustomCalendarPicker(props: {
           setOpen(true)
         }}
       >
-        <span className={styles.valueText}>{value === null ? unsureLabel : formatReadableDate(value)}</span>
+        <span className={styles.valueText}>
+          {value === null ? (placeholderLabel ?? unsureLabel) : formatReadableDate(value)}
+        </span>
         <GuideIcon name="calendar" size={20} className={styles.glyph} />
       </button>
 

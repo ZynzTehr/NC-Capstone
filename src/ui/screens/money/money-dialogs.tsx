@@ -5,10 +5,19 @@
 // 3. "What can I do?" shortfall options
 // 4. "What if payday is late?" pure delay trial (frame 12-delay)
 // 5. "Update my plan" edit launcher
-import { useEffect, useState, type ReactElement, type RefObject } from 'react'
-import { formatAmount, parseMoney, type Session } from '../../../packages/domain'
+import { useEffect, useMemo, useState, type ReactElement, type RefObject } from 'react'
+import {
+  formatAmount,
+  monthlyDates,
+  parseMoney,
+  planWindow,
+  type CostId,
+  type LocalDate,
+  type Session,
+} from '../../../packages/domain'
 import { GuideIcon } from '../../guide/guide-icons'
 import { MaterialBackdrop } from '../../guide/lightroom'
+import { formatReadableDate } from '../../parts/custom-calendar-picker'
 import { CustomSelect, type SelectOption } from '../../parts/custom-select'
 import { PAY_NAMED } from '../../shell/memory'
 import type { ScreenId } from '../../shell/screen-ids'
@@ -25,7 +34,54 @@ import {
 } from './spending-plan-model'
 import styles from './money-dialogs.module.css'
 
-export type MoneyModalKind = 'purchase' | 'today' | 'options' | 'delay' | 'edit' | null
+export type MoneyModalKind = 'purchase' | 'today' | 'options' | 'delay' | 'edit' | 'bills' | null
+
+export type BillStatusUpdate = { costId: CostId; date: LocalDate; paid: boolean }
+
+const BILL_STATUS_OPTIONS: readonly SelectOption[] = [
+  { value: 'due', label: 'Still due' },
+  { value: 'paid', label: 'Paid' },
+]
+
+function reviewableBills(
+  session: Session,
+): { key: string; costId: CostId; label: string; date: LocalDate; cents: number | null; paid: boolean }[] {
+  if (session.plan === null || session.snapshot === null) return []
+  const win = planWindow(session.plan)
+  const from = session.snapshot.asOf
+  const rows: { key: string; costId: CostId; label: string; date: LocalDate; cents: number | null; paid: boolean }[] =
+    []
+  for (const cost of session.costs) {
+    if (cost.schedule.kind === 'daily') continue
+    const cents = cost.amount.kind === 'known' ? cost.amount.cents : null
+    if (cost.schedule.kind === 'once' && cost.schedule.on.kind === 'known') {
+      const date = cost.schedule.on.date
+      if (date >= from && date <= win.end) {
+        rows.push({
+          key: `${cost.id}:${date}`,
+          costId: cost.id,
+          label: cost.label,
+          date,
+          cents,
+          paid: cost.paid.includes(date),
+        })
+      }
+    } else if (cost.schedule.kind === 'monthly') {
+      for (const date of monthlyDates(cost.schedule, win.end)) {
+        if (date < from) continue
+        rows.push({
+          key: `${cost.id}:${date}`,
+          costId: cost.id,
+          label: cost.label,
+          date,
+          cents,
+          paid: cost.paid.includes(date),
+        })
+      }
+    }
+  }
+  return rows.toSorted((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label))
+}
 
 function ModalShell(props: {
   open: boolean
@@ -81,14 +137,19 @@ export function MoneyDialog(props: {
   session: Session
   plan: SpendingPlanData
   onClose: () => void
+  onOpenModal: (kind: Exclude<MoneyModalKind, null>) => void
   onOpenWren: () => void
   onNavigate: (to: ScreenId, subject?: Partial<Subject>) => void
   onAddPurchase: (cents: number, method: 'either' | 'cash' | 'card' | 'bank') => void
+  onUpdateBills: (changes: readonly BillStatusUpdate[]) => void
 }): ReactElement {
-  const { kind, dialogRef, session, plan, onClose, onOpenWren, onNavigate, onAddPurchase } = props
+  const { kind, dialogRef, session, plan, onClose, onOpenModal, onOpenWren, onNavigate, onAddPurchase, onUpdateBills } =
+    props
   const [priceText, setPriceText] = useState('')
   const [method, setMethod] = useState<'either' | 'cash' | 'card' | 'bank'>('either')
   const [delayDays, setDelayDays] = useState(3)
+  const bills = useMemo(() => reviewableBills(session), [session])
+  const [billChoices, setBillChoices] = useState<Record<string, 'due' | 'paid'>>({})
 
   const methodOptions: SelectOption[] = [
     { value: 'either', label: 'Any money I can use' },
@@ -115,7 +176,9 @@ export function MoneyDialog(props: {
           ? 'What can I do?'
           : kind === 'delay'
             ? 'What if payday is late?'
-            : 'Update my plan'
+            : kind === 'bills'
+              ? 'Review bills'
+              : 'Update my plan'
 
   return (
     <ModalShell
@@ -126,6 +189,7 @@ export function MoneyDialog(props: {
       onClose={() => {
         setPriceText('')
         setMethod('either')
+        setBillChoices({})
         onClose()
       }}
     >
@@ -472,9 +536,98 @@ export function MoneyDialog(props: {
             </button>
           </div>
         </div>
+      ) : kind === 'bills' ? (
+        <div className={styles.stack}>
+          <button
+            type="button"
+            className={styles.wrenInline}
+            onClick={() => {
+              setBillChoices({})
+              onClose()
+              onOpenWren()
+            }}
+          >
+            <WrenAvatar pose="rest" className={styles.wrenInlineBird} />
+            <span>Ask Wren</span>
+          </button>
+          <p className={styles.copy}>
+            Choose “Paid” if the money has already left your balance. These changes only affect your plan. Daily costs
+            start on {shortDate(plan.asOf)}.
+          </p>
+          {bills.length === 0 ? (
+            <p className={styles.copy}>No dated bills are listed in this plan yet.</p>
+          ) : (
+            <div className={styles.billList}>
+              {bills.map((bill) => {
+                const current = billChoices[bill.key] ?? (bill.paid ? 'paid' : 'due')
+                return (
+                  <div key={bill.key} className={styles.billBlock}>
+                    <h3 className={styles.billDate}>{formatReadableDate(bill.date)}</h3>
+                    <CustomSelect
+                      id={`bill-status-${bill.key}`}
+                      label={`${bill.label} · ${bill.cents === null ? 'Unknown' : dollarsOf(bill.cents)}`}
+                      options={BILL_STATUS_OPTIONS}
+                      value={current}
+                      onChange={(next) => {
+                        if (next === 'due' || next === 'paid') {
+                          setBillChoices((prev) => ({ ...prev, [bill.key]: next }))
+                        }
+                      }}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => {
+                const changes: BillStatusUpdate[] = []
+                for (const bill of bills) {
+                  const chosen = billChoices[bill.key]
+                  if (chosen === undefined) continue
+                  const nextPaid = chosen === 'paid'
+                  if (nextPaid !== bill.paid) changes.push({ costId: bill.costId, date: bill.date, paid: nextPaid })
+                }
+                if (changes.length > 0) onUpdateBills(changes)
+                setBillChoices({})
+                onClose()
+              }}
+            >
+              <span>Update my plan</span>
+              <GuideIcon name="next" size={18} />
+            </button>
+            <button
+              type="button"
+              className={styles.linkBtn}
+              onClick={() => {
+                setBillChoices({})
+                onClose()
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
       ) : (
         <div className={styles.stack}>
           <div className={styles.editRows}>
+            <button
+              type="button"
+              className={styles.editRow}
+              onClick={() => {
+                setBillChoices({})
+                onOpenModal('bills')
+              }}
+            >
+              <span>
+                <strong>Review bills</strong>
+                <small>Mark upcoming bills as paid or still due.</small>
+              </span>
+              <GuideIcon name="next" size={18} />
+            </button>
             <button
               type="button"
               className={styles.editRow}

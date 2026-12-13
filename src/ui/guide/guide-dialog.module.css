@@ -1,0 +1,250 @@
+/* src/ui/guide/guide-dialog.module.css */
+/* Shared third-build cream paper modal shell, buttons, and inputs. */
+.dialog {
+  position: relative;
+  width: min(94vw, 31.75rem);
+  max-height: 91dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5625rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-modal);
+}
+
+.wide {
+  width: min(94vw, 34rem);
+}
+
+.dialog::backdrop {
+  background: var(--g-modal-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.inner {
+  position: relative;
+  z-index: 1;
+  padding: clamp(1.125rem, 4vw, 1.875rem);
+  font-family: var(--font-body);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.625rem, 5vw, 2.25rem);
+  font-weight: 560;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  color: var(--g-navy);
+}
+
+.closeBtn {
+  flex: none;
+  justify-content: center;
+  width: var(--control);
+  height: var(--control);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-navy);
+}
+
+.closeBtn:hover {
+  background: var(--g-hover-tint);
+}
+
+.wrenInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--control);
+  margin: -0.125rem 0 0.5rem;
+  padding: 0.125rem 0.25rem 0.125rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.wrenInline:hover {
+  color: var(--g-indigo);
+}
+
+.wrenBird {
+  width: 2.125rem;
+  height: 1.875rem;
+  display: block;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.copy {
+  margin: 0;
+  max-width: none;
+  font-size: 1rem;
+  line-height: 1.46;
+}
+
+.small {
+  margin: 0.375rem 0 0;
+  max-width: none;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--g-muted);
+}
+
+.rows {
+  border-top: 1px solid var(--g-line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.75rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--g-line);
+  background: transparent;
+  color: var(--g-navy);
+  text-align: left;
+}
+
+.row:hover,
+.row:focus-visible {
+  color: var(--g-indigo);
+}
+
+.row strong {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.row small {
+  display: block;
+  margin-top: 0.18rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--g-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1.125rem;
+  margin-top: 0.25rem;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  padding: 0.625rem 1.25rem;
+  border: 0;
+  border-radius: 0.4375rem;
+  background: var(--g-navy);
+  color: var(--g-paper);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.primary:hover {
+  background: var(--g-indigo);
+}
+
+.outline {
+  min-height: 3.25rem;
+  padding: 0.625rem 1.125rem;
+  border: 1px solid var(--g-navy);
+  border-radius: 0.4375rem;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.outline:hover {
+  background: var(--g-hover-tint);
+}
+
+.linkBtn {
+  min-height: var(--control);
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.linkBtn:hover {
+  color: var(--g-indigo);
+}
+
+.cashIn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 2px solid var(--g-navy);
+  padding: 0.25rem 0;
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  color: var(--g-navy);
+}
+
+.cashIn input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control);
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.cashIn input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.cashIn:focus-within {
+  border-color: var(--g-indigo);
+}
+
+.note {
+  margin: 0;
+  max-width: none;
+  padding: 0.75rem 0.9375rem;
+  border-left: 3px solid var(--g-gold-border);
+  background: var(--g-gold-note);
+  font-size: 0.9375rem;
+  line-height: 1.42;
+  color: var(--g-navy);
+}

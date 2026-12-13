@@ -9,6 +9,7 @@ import {
   zipShowButton,
 } from '../../../packages/content/index'
 import controls from '../../parts/controls.module.css'
+import { CustomSelect } from '../../parts/custom-select'
 import { describedBy } from '../../parts/describe-ids'
 import surface from '../../parts/surface.module.css'
 import fields from '../../parts/text-field.module.css'
@@ -28,7 +29,7 @@ export function ZipForm(props: {
   onType: (text: string) => void
   onShow: () => void
   onList: (id: string) => void
-  listRef: Ref<HTMLSelectElement>
+  listRef: (node: HTMLButtonElement | null) => void
   zipRef: Ref<HTMLInputElement>
 }): ReactElement {
   const { zip, error, list, choices, onType, onShow, onList, listRef, zipRef } = props
@@ -77,23 +78,14 @@ export function ZipForm(props: {
         </button>
       </div>
       <div className={`${fields.field} ${styles.listField}`}>
-        <label htmlFor={LIST} className={fields.label}>
-          {countyListLabel}
-        </label>
-        <select
+        <CustomSelect
           id={LIST}
-          ref={listRef}
-          className={`${fields.input} ${styles.select}`}
+          onTriggerNode={listRef}
+          label={countyListLabel}
+          options={[{ value: '', label: countyListFirst }, ...choices.map((c) => ({ value: c.id, label: c.name }))]}
           value={list}
-          onChange={(event) => onList(event.target.value)}
-        >
-          <option value="">{countyListFirst}</option>
-          {choices.map((choice) => (
-            <option key={choice.id} value={choice.id}>
-              {choice.name}
-            </option>
-          ))}
-        </select>
+          onChange={onList}
+        />
       </div>
     </form>
   )

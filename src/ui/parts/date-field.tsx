@@ -1,7 +1,12 @@
 // src/ui/parts/date-field.tsx
+// Accessible date field backed by CustomCalendarPicker (modal 44x44 calendar + typed YYYY-MM-DD fallback),
+// replacing native <input type="date"> across all entry, update, guided, and record screens.
 import type { ReactElement, ReactNode } from 'react'
+import { isLocalDate } from '../../packages/domain'
+import { todayLocal } from '../shell/today'
 import { HelpMark, type HelpMarkSpec } from '../wren/help-mark'
 import { helpAttr, type TargetId } from '../wren/targets'
+import { CustomCalendarPicker } from './custom-calendar-picker'
 import { describedBy } from './describe-ids'
 import { invalidProps } from './field-error'
 import styles from './date-field.module.css'
@@ -14,28 +19,31 @@ export type DateFieldProps = {
   value: string
   onChange: (value: string) => void
   error?: string
-  /** The first and last date the browser's picker offers. A typed date outside them is still checked by the screen. */
+  /** The first and last date the calendar picker offers. A typed date outside them is still checked by the screen. */
   min?: string
   max?: string
   /** Written under the field, inside its highlight when it is in error, such as the tick that goes with a date. */
   children?: ReactNode
   /** The box cannot be used: its label and hint are muted and its value is not shown. Nothing moves; the tick under it is still used. */
   disabled?: boolean
-  /** Called with the field's outer box when it is put on the page and with null when it is taken off, such as the growth a field
-   *  that appears takes. Its identity must not change from one render to the next. */
+  /** Called with the field's outer box when it is put on the page and with null when it is taken off. */
   rootRef?: (element: HTMLDivElement | null) => void
-  /** The id Wren points at, set on the field's outer box (ticket 58). */
+  /** The id Wren points at, set on the field's outer box. */
   help?: TargetId
-  /** Optional "?" word button placed beside (never inside) the label (ticket 58, stage D). */
+  /** Optional "?" word button placed beside (never inside) the label. */
   helpMark?: HelpMarkSpec
 }
 
 export function DateField(props: DateFieldProps): ReactElement {
   const { id, label, hint, value, onChange, error, min, max, children, help, helpMark, disabled, rootRef } = props
+  const labelId = `${id}-label`
+  const safeValue = disabled === true || !isLocalDate(value) ? null : value
+  const safeMin = min !== undefined && isLocalDate(min) ? min : undefined
+  const safeMax = max !== undefined && isLocalDate(max) ? max : undefined
   const labelNode = (
-    <label htmlFor={id} className={disabled === true ? `${styles.label} ${styles.muted}` : styles.label}>
+    <span id={labelId} className={disabled === true ? `${styles.label} ${styles.muted}` : styles.label}>
       {label}
-    </label>
+    </span>
   )
   return (
     <div
@@ -56,19 +64,21 @@ export function DateField(props: DateFieldProps): ReactElement {
           {hint}
         </p>
       )}
-      <input
+      <CustomCalendarPicker
         id={id}
-        type="date"
-        className={styles.input}
-        value={disabled === true ? '' : value}
+        label={label}
+        labelledBy={labelId}
+        hideLabel
+        value={safeValue}
+        min={safeMin}
+        max={safeMax}
+        initialFocus={todayLocal()}
+        allowUnsure
+        placeholderLabel="Choose a date"
         disabled={disabled}
-        min={min}
-        max={max}
-        autoComplete="off"
-        spellCheck={false}
-        aria-invalid={error === undefined ? undefined : true}
-        aria-describedby={describedBy(id, hint, error)}
-        onChange={(event) => onChange(event.target.value)}
+        invalid={error !== undefined}
+        describedBy={describedBy(id, hint, error)}
+        onChange={(next) => onChange(next ?? '')}
       />
       {error === undefined ? null : (
         <p id={`${id}-error`} className={styles.error}>

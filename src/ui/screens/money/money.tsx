@@ -604,6 +604,7 @@ export function Money(): ReactElement | null {
         session={session}
         plan={plan}
         onClose={closeModal}
+        onOpenModal={(next) => setModalKind(next)}
         onOpenWren={() => wrenHolder.setOpen(true)}
         onNavigate={navigate}
         onAddPurchase={(cents, method) => {
@@ -619,6 +620,11 @@ export function Money(): ReactElement | null {
               issuer: 'notApplicable',
             },
           })
+        }}
+        onUpdateBills={(changes) => {
+          for (const change of changes) {
+            dispatch({ type: change.paid ? 'markPaid' : 'unmarkPaid', costId: change.costId, on: change.date })
+          }
         }}
       />
     </div>
