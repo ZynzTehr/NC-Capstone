@@ -1452,7 +1452,13 @@ test.describe('the film', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openFilm(page)
     await stopAt(page, 0.5)
-    await expect.poll(async () => (await seen(page)).words[1]?.opacity ?? 0).toBeGreaterThan(0.9)
+    await expect
+      .poll(() =>
+        act(page, 2)
+          .locator('[data-part="art"]')
+          .evaluate((element) => Number(getComputedStyle(element).opacity)),
+      )
+      .toBeGreaterThan(0.9)
     await page.setViewportSize({ width: 640, height: 300 })
     await expect(stageOf(page)).toHaveCount(0)
     await expect(page.locator('main[data-level="full"]')).toBeVisible()
