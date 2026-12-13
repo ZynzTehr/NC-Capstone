@@ -68,7 +68,7 @@ describe('PA1 each answer is the owner approved words, on the screens the owner 
     expect(w74?.target).toEqual({ continue: 'continue-code' })
     expect(w74?.screens).toEqual(['continue'])
     expect(entryById('W50')?.answer).toEqual([
-      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
+      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from "To continue on the website", or unlock an encrypted copy on your own device.',
     ])
     expect(entryById('W50')?.chip).toBe('How do I use my sheet here?')
   })

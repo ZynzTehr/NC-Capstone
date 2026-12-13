@@ -82,7 +82,7 @@ const ROWS: Row[] = [
   {
     card: 'saved to kept',
     file: 'src/ui/screens/about/about.tsx',
-    now: "What you type stays in this browser tab's memory. It is not kept and it is not sent anywhere.",
+    now: 'We keep your plan in this tab unless you choose to save an encrypted copy on your own device. Nothing is sent anywhere.',
     was: "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
   },
 ]
@@ -169,10 +169,10 @@ describe('the word tables, word for word', () => {
   })
   test('F21, F22: Wren says the words of the code and Scan a code (W08, a held medium card, is as it was)', () => {
     expect(entry('W47').answer).toEqual([
-      'The site keeps nothing. Bring your sheet back, open Continue my work on Start, and type the words of its code, or choose Scan a code. You can also type its numbered values.',
+      'Bring your sheet back, open Continue my work, and type the words of its code, choose Scan a code, or type its numbered values. On your own device, you can also unlock an encrypted copy.',
     ])
     expect(entry('W50').answer).toEqual([
-      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
+      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from "To continue on the website", or unlock an encrypted copy on your own device.',
     ])
     expect(entry('W08').answer[0]).toBe(
       'If you have a sheet this site printed for you, type its numbered values in here. The page then picks up where the sheet left off.',
@@ -189,7 +189,9 @@ describe('the word tables, word for word', () => {
     ])
   })
   test('saved to kept: the other places', () => {
-    expect(entry('W05').answer[1]).toBe('Nothing is kept here, so the paper is how you come back.')
+    expect(entry('W05').answer[1]).toBe(
+      'Print your sheet on paper, or choose Save options on your own device to keep an encrypted copy.',
+    )
     expect(entry('W34').answer[1]).toBe('Nothing is kept here, so the paper is how you come back.')
     expect(entry('W39').answer[1]).toBe('This count replaces your last one. Nothing is kept on this device.')
     expect(updateWords.intro).toBe(
@@ -285,12 +287,33 @@ describe('the sweep: no string a person reads says this computer, or says saved 
     'Save without printing',
     // Third-build cover and authorized personal-device saving labels (docs/third-build/PRIVATE-SAVE.md).
     'Save options',
+    'Save conflict',
+    'Save failed',
+    'Save on this device',
+    'Save my plan',
+    'Saved on this device',
+    'Saved copy',
+    'Saved on ',
+    'saved plan',
+    'saved copy',
+    'saved browser copy',
     'Open a saved plan',
+    'Open a plan saved on this device',
     'Save or print',
     'This tab only · Nothing is saved unless you choose it.',
     'unless you choose to save an encrypted copy on your own device',
+    'Saved only if you choose it on your own device.',
+    'not saved yet',
+    'not yet saved',
+    'last saved encrypted',
+    'encrypted copy saved',
+    'Encrypted copy saved',
+    'never saved to this browser',
+    'could not be saved',
+    'stored in this browser',
+    'included in a saved copy',
   ]
-  const KEEP_WHOLE = ['Saved.']
+  const KEEP_WHOLE = ['Saved.', 'Saved on']
   test('"this computer" is in no source string', () => {
     const hits: string[] = []
     for (const file of sourceFiles('src')) {

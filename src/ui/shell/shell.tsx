@@ -1,6 +1,7 @@
 // src/ui/shell/shell.tsx
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { name } from '../../../app.config'
+import { PrivateSaveProvider } from '../private-save/private-save-context'
 import { ErrorBoundary } from './error-boundary'
 import { ErrorScreen } from './error-screen'
 import { Frame } from './frame'
@@ -152,9 +153,11 @@ export function Shell(): ReactElement {
   return (
     <SessionProvider>
       <MemoryProvider>
-        <LandingGate>
-          <ShellBody />
-        </LandingGate>
+        <PrivateSaveProvider>
+          <LandingGate>
+            <ShellBody />
+          </LandingGate>
+        </PrivateSaveProvider>
       </MemoryProvider>
     </SessionProvider>
   )

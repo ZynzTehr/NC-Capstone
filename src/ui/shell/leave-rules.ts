@@ -2,21 +2,29 @@
 // Leaving the document ends the session. The shell calls this hook once.
 import { useEffect } from 'react'
 import { isEmptySession, type ApplyResult, type Command, type Session } from '../../packages/domain'
+import { usePrivateSave } from '../private-save/private-save-context'
 import { useDropEntryDraft } from './memory'
 import { useSession } from './session-store'
 
-type Deps = { dispatch: (command: Command) => ApplyResult; dropEntryDraft: () => void; openStart: () => void }
+type Deps = {
+  dispatch: (command: Command) => ApplyResult
+  dropEntryDraft: () => void
+  openStart: () => void
+  resetPrivateSave?: () => void
+}
 
-/** The two handlers: L4 on pagehide and L5 on a pageshow. Both drop the draft that was not reviewed. */
+/** The two handlers: L4 on pagehide and L5 on a pageshow. Both drop keys, pending saves, and unreviewed drafts. */
 export function leaveHandlers(deps: Deps): { leave: () => void; show: (event: { persisted: boolean }) => void } {
-  const { dispatch, dropEntryDraft, openStart } = deps
+  const { dispatch, dropEntryDraft, openStart, resetPrivateSave } = deps
   return {
     leave: () => {
+      resetPrivateSave?.()
       dropEntryDraft()
       dispatch({ type: 'clear' })
     },
     show: (event) => {
       if (!event.persisted) return
+      resetPrivateSave?.()
       dropEntryDraft()
       dispatch({ type: 'clear' })
       openStart()
@@ -24,10 +32,10 @@ export function leaveHandlers(deps: Deps): { leave: () => void; show: (event: { 
   }
 }
 
-/** True when the browser's own leave prompt is armed. Only work in the session arms it: what a screen holds in its own
- *  state, such as a ZIP code typed on the food screen, is not work. */
-export function armsLeavePrompt(session: Session): boolean {
-  return !isEmptySession(session)
+/** True when the browser's own leave prompt is armed. Only unsaved work in the session arms it:
+ *  a ZIP typed on Food is not work, and a confirmed up-to-date encrypted save disarms the prompt. */
+export function armsLeavePrompt(session: Session, synced = false): boolean {
+  return !isEmptySession(session) && !synced
 }
 
 /** Calls `run` when the page is hidden for good (`pagehide`). */
@@ -36,13 +44,13 @@ export function onPageHide(run: () => void): () => void {
   return () => window.removeEventListener('pagehide', run)
 }
 
-/** Sets the browser's own leave prompt while work is in memory (L2, L3), drops the session when the document
- *  is hidden for good (L4) and when a stored copy of the page is shown again (L5). `openStart` shows Start in
- *  place of the current entry. */
+/** Sets the browser's own leave prompt while unsaved work is in memory (L2, L3), drops keys and session when
+ *  the document is hidden for good (L4) and when a stored copy of the page is shown again (L5). */
 export function useLeaveRules(openStart: () => void): void {
   const { session, dispatch } = useSession()
   const dropEntryDraft = useDropEntryDraft()
-  const hasWork = armsLeavePrompt(session)
+  const { synced, resetOnPageExit } = usePrivateSave()
+  const hasWork = armsLeavePrompt(session, synced)
 
   useEffect(() => {
     if (!hasWork) return undefined
@@ -55,12 +63,12 @@ export function useLeaveRules(openStart: () => void): void {
   }, [hasWork])
 
   useEffect(() => {
-    const { leave, show } = leaveHandlers({ dispatch, dropEntryDraft, openStart })
+    const { leave, show } = leaveHandlers({ dispatch, dropEntryDraft, openStart, resetPrivateSave: resetOnPageExit })
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', show)
     return () => {
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('pageshow', show)
     }
-  }, [dispatch, dropEntryDraft, openStart])
+  }, [dispatch, dropEntryDraft, openStart, resetOnPageExit])
 }

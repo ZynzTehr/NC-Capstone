@@ -20,6 +20,7 @@ import {
   type TypedWord,
 } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
+import { useGuideChrome } from '../../guide/guide-chrome'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
 import { focusField } from '../../parts/focus-field'
@@ -125,10 +126,14 @@ function Section(props: { id: string; heading: string; line?: string; children: 
 
 function Blocked(): ReactElement {
   const navigate = useNavigate()
+  const chrome = useGuideChrome()
   return (
     <div className={continueStyles.measure}>
       <ScreenHeading>{continueWords.heading}</ScreenHeading>
       <p>{continueWords.blocked}</p>
+      <button type="button" className={controls.plain} onClick={chrome.openSaveOptions}>
+        Open an encrypted plan from this device
+      </button>
       <button type="button" className={controls.plain} onClick={() => navigate('clear')}>
         {continueWords.clearWork}
       </button>
@@ -141,6 +146,7 @@ function Blocked(): ReactElement {
 
 function ContinueForm(): ReactElement {
   const navigate = useNavigate()
+  const chrome = useGuideChrome()
   const { session, dispatch } = useSession()
   const holder = useContinueDraft()
   // Read once, while rendering, so every place list is judged on the same day.
@@ -477,6 +483,18 @@ function ContinueForm(): ReactElement {
   return (
     <>
       <ScreenHeading>{continueWords.heading}</ScreenHeading>
+      <section aria-labelledby="continue-device-heading" className={enter.section}>
+        <h2 id="continue-device-heading" className={enter.sectionHeading}>
+          Open a plan saved on this device
+        </h2>
+        <p>
+          If you chose to save an encrypted copy in this browser on your own device, you can look for it and unlock it
+          with your passphrase. Nothing is checked until you ask.
+        </p>
+        <button type="button" className={controls.plain} onClick={chrome.openSaveOptions}>
+          Open from this device
+        </button>
+      </section>
       <CodePanel
         grid={codeGrid}
         analysis={analysis}

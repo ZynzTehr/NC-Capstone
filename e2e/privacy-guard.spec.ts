@@ -685,4 +685,58 @@ test.describe('review fixes: every code can fail', () => {
       expect(seedFormsIn(sample).length, sample).toBeGreaterThan(0)
     }
   })
+
+  test('PS-19b storage reads and throwing attempts are observed on default tests', async ({ page, guard }) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      void localStorage.getItem('plan_vault_v1')
+    })
+    await expect.poll(async () => has(await guard.problems(), 'storage-read')).toBe(true)
+    expect(
+      guard.storageOps().some((op) => op.area === 'local' && op.method === 'getItem' && op.key === 'plan_vault_v1'),
+    ).toBe(true)
+  })
+})
+
+test.describe('allowEncryptedSave self-tests', () => {
+  test.use({ autoCheck: false, allowEncryptedSave: true })
+  test.beforeEach(({ a11y }) => a11y.notApplicable('guard self-test'))
+
+  test('ES1 permits only opaque plan_vault_v1 and still catches extra keys, sessionStorage, clear, and plaintext seeds', async ({
+    page,
+    guard,
+  }) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'plan_vault_v1',
+        JSON.stringify({ v: 1, s: 'AAAAAAAAAAAAAAAAAAAAAA', i: 'AAAAAAAAAAAAAAAA', c: 'AAAAAAAAAAAAAAAAAAAAAA' }),
+      )
+    })
+    expect(await guard.problems()).toEqual([])
+
+    // Plaintext seed inside plan_vault_v1 MUST still fail seed check.
+    await page.evaluate(() => {
+      localStorage.setItem('plan_vault_v1', JSON.stringify({ v: 1, leak: 'SEED-LABEL-KQ7' }))
+    })
+    expect(has(await guard.problems(), 'seed')).toBe(true)
+
+    // Any second key in localStorage MUST fail storage-local.
+    await page.evaluate(() => {
+      localStorage.setItem('other_key', 'x')
+    })
+    expect(has(await guard.problems(), 'storage-local')).toBe(true)
+
+    // Any sessionStorage access MUST fail storage-session.
+    await page.evaluate(() => {
+      sessionStorage.setItem('s', 'x')
+    })
+    expect(has(await guard.problems(), 'storage-session')).toBe(true)
+
+    // localStorage.clear() MUST fail storage-clear.
+    await page.evaluate(() => {
+      localStorage.clear()
+    })
+    expect(has(await guard.problems(), 'storage-clear')).toBe(true)
+  })
 })

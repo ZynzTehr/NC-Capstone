@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { findBans, importSpecifiers, NAVIGATOR_FILES, testFileProblems } from './source-bans.ts'
+import { findBans, importSpecifiers, NAVIGATOR_FILES, PRIVATE_SAVE_FILE, testFileProblems } from './source-bans.ts'
 
 const UI = 'src/ui/screens/x/x.tsx'
 const CSS = 'src/ui/styles/x.css'
@@ -1355,5 +1355,69 @@ describe('pen-test B47 and T2 allowlist (ticket 37, rows S3, S4 and S6)', () => 
     const code = "import { test } from './accessibility-fixture.ts'\ntest.use({ autoCheck: false })\n"
     expect(testFileProblems('e2e/pen-policy.spec.ts', code)).toEqual([])
     expect(testFileProblems('e2e/pen-injection.spec.ts', code)).toEqual(['T2 e2e/pen-injection.spec.ts: autoCheck'])
+  })
+})
+
+describe('private-save narrow B1 and T5 bounds (PRIVATE-SAVE.md)', () => {
+  const ADAPTER = PRIVATE_SAVE_FILE
+
+  test('B1 allows only the three constant-key operations in encrypted-plan.ts and rejects all other forms', () => {
+    for (const allowed of [
+      'const raw = localStorage.getItem(PRIVATE_PLAN_KEY)',
+      'localStorage.setItem(PRIVATE_PLAN_KEY, raw)',
+      'localStorage.removeItem(PRIVATE_PLAN_KEY)',
+    ]) {
+      expect(ids(ADAPTER, allowed), allowed).toEqual([])
+    }
+    for (const forbidden of [
+      'localStorage.clear()',
+      "localStorage.getItem('plan_vault_v1')",
+      'localStorage.setItem(dynamicKey, raw)',
+      'localStorage.removeItem(otherKey)',
+      'localStorage.key(0)',
+      'localStorage.length',
+      'const s = localStorage',
+      "localStorage['getItem'](PRIVATE_PLAN_KEY)",
+      'window.localStorage.getItem(PRIVATE_PLAN_KEY)',
+      'globalThis.localStorage.getItem(PRIVATE_PLAN_KEY)',
+      'const x = \\u006cocalStorage.getItem(PRIVATE_PLAN_KEY)',
+    ]) {
+      expect(caught(ADAPTER, forbidden, 'B1'), forbidden).toBe(true)
+    }
+    expect(caught(ADAPTER, 'sessionStorage.getItem(PRIVATE_PLAN_KEY)', 'B2')).toBe(true)
+  })
+
+  test('B1 stays active in every other file including sibling files in src/ui/private-save/', () => {
+    for (const path of [
+      'src/ui/private-save/private-save-context.tsx',
+      'src/ui/private-save/second-adapter.ts',
+      'src/ui/guide/save-options-dialog.tsx',
+      'src/ui/shell/shell.tsx',
+    ]) {
+      expect(caught(path, 'localStorage.getItem(PRIVATE_PLAN_KEY)', 'B1'), path).toBe(true)
+      expect(caught(path, 'localStorage.setItem(PRIVATE_PLAN_KEY, raw)', 'B1'), path).toBe(true)
+    }
+  })
+
+  test('the real encrypted-plan.ts defines the single constant key, imports only domain, and has zero top-level storage access', () => {
+    const source = readFileSync(ADAPTER, 'utf8')
+    expect(findBans(ADAPTER, source)).toEqual([])
+    expect(source).toContain("export const PRIVATE_PLAN_KEY = 'plan_vault_v1'")
+    expect(source).toContain('export const PBKDF2_ITERATIONS = 600_000')
+    expect(importSpecifiers(source)).toEqual(['../../packages/domain'])
+    const lines = source.split('\n')
+    for (const line of lines) {
+      if (/\blocalStorage\b/.test(line)) {
+        // Every call must sit inside an indented function body, never at module top level.
+        expect(line.startsWith('  ')).toBe(true)
+      }
+    }
+  })
+
+  test('T5 allows allowEncryptedSave only in privacy-guard and encrypted-save specs', () => {
+    const code = "import { test } from './accessibility-fixture.ts'\ntest.use({ allowEncryptedSave: true })\n"
+    expect(testFileProblems('e2e/encrypted-save.spec.ts', code)).toEqual([])
+    expect(testFileProblems('e2e/privacy-guard.spec.ts', code)).toEqual([])
+    expect(testFileProblems('e2e/start.spec.ts', code)).toEqual(['T5 e2e/start.spec.ts: allowEncryptedSave'])
   })
 })

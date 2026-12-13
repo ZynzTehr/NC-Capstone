@@ -140,6 +140,7 @@ describe('the boxes of My week sheet', () => {
     expect(startSectionsFor(withRecord)).not.toContain('resumeCode')
     expect(values(withRecord)).toContain('resumeCode')
     expect(startSectionsFor(danaExampleSession)).toContain('resumeCode')
+    expect(startSectionsFor(danaExampleSession, true)).not.toContain('resumeCode')
   })
 })
 

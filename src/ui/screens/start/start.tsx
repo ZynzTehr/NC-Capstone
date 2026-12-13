@@ -8,6 +8,7 @@ import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import spread from '../../guide/guide-spread.module.css'
 import { MaterialBackdrop } from '../../guide/lightroom'
+import { usePrivateSave } from '../../private-save/private-save-context'
 import { Eyebrow } from '../../parts/eyebrow'
 import { useEntryDraft, useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -61,6 +62,7 @@ export function Start(): ReactElement {
   const memory = useMemory()
   const enterDraft = useEntryDraft()
   const chrome = useGuideChrome()
+  const save = usePrivateSave()
   const [hovered, setHovered] = useState<number | null>(null)
   const [whereOpen, setWhereOpen] = useState(false)
 
@@ -179,10 +181,26 @@ export function Start(): ReactElement {
           <div className={styles.keepMark}>
             <button type="button" className={styles.saveBadge} onClick={chrome.openSaveOptions}>
               <GuideIcon name="save" size={16} />
-              <span>Save options</span>
+              <span>
+                {save.status === 'saving'
+                  ? 'Saving…'
+                  : save.status === 'synced'
+                    ? 'Saved on this device'
+                    : save.status === 'conflict'
+                      ? 'Save conflict'
+                      : save.status === 'failed'
+                        ? 'Save failed'
+                        : 'Save options'}
+              </span>
               <GuideIcon name="caret" size={14} />
             </button>
-            <span className={styles.keepNotice}>This tab only · Nothing is saved unless you choose it.</span>
+            <span className={styles.keepNotice}>
+              {save.status === 'synced'
+                ? 'Encrypted copy saved · Closing locks access.'
+                : save.deviceChoice === 'shared'
+                  ? 'Shared device · This tab only. Closing clears your work.'
+                  : 'This tab only · Nothing is saved unless you choose it.'}
+            </span>
           </div>
 
           <div className={styles.resumeLinks}>

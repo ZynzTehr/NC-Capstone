@@ -4,6 +4,13 @@ import { test as base, expect, type Page, type Request, type Response } from '@p
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
 import { seeds, seedSearchForms } from './seeds.ts'
 
+export type StorageOp = {
+  area: 'local' | 'session'
+  method: 'getItem' | 'setItem' | 'removeItem' | 'clear' | 'key'
+  key: string
+  failed: boolean
+}
+
 export type Guard = {
   /** Runs the body as a named step, then check(). */
   step(name: string, body: () => Promise<void>): Promise<void>
@@ -11,6 +18,10 @@ export type Guard = {
   problems(): Promise<string[]>
   /** Fails the test when problems() is not empty, and prints every entry. */
   check(): Promise<void>
+  /** Every observed localStorage/sessionStorage operation (including reads and throwing attempts). */
+  storageOps(): StorageOp[]
+  /** Clears recorded storage operations (used after test-fixture setup before asserting zero app access). */
+  resetStorageOps(): void
 }
 
 function filesUnder(dir: string, prefix: string, found: Set<string>): void {
@@ -109,10 +120,27 @@ async function readPage(page: Page): Promise<PageState | null> {
       } catch {
         skipped.push('storage-opfs')
       }
+      Reflect.set(window, '__guardReading', true)
+      let local: [string, string][] = []
+      let session: [string, string][] = []
+      try {
+        try {
+          local = Object.entries(localStorage)
+        } catch {
+          skipped.push('storage-local')
+        }
+        try {
+          session = Object.entries(sessionStorage)
+        } catch {
+          skipped.push('storage-session')
+        }
+      } finally {
+        Reflect.set(window, '__guardReading', false)
+      }
       return {
         cookie: document.cookie,
-        local: Object.entries(localStorage),
-        session: Object.entries(sessionStorage),
+        local,
+        session,
         databases,
         caches: cacheKeys,
         registrations,
@@ -131,12 +159,23 @@ async function readPage(page: Page): Promise<PageState | null> {
 /** The message of every automatic check that failed a test's teardown. The self-test G29 reads it. */
 export const autoCheckFailures: string[] = []
 
-export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: string[]; siteFolder: string }>({
+export const test = base.extend<{
+  guard: Guard
+  autoCheck: boolean
+  allowEncryptedSave: boolean
+  extraPaths: string[]
+  siteFolder: string
+}>({
   autoCheck: [true, { option: true }],
+  allowEncryptedSave: [false, { option: true }],
   extraPaths: [[], { option: true }],
   siteFolder: ['out', { option: true }],
   guard: [
-    async ({ context, page, baseURL, autoCheck, extraPaths, siteFolder, browserName }, use, testInfo) => {
+    async (
+      { context, page, baseURL, autoCheck, allowEncryptedSave, extraPaths, siteFolder, browserName },
+      use,
+      testInfo,
+    ) => {
       const siteOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin
       const isSiteOrigin = (url: string): boolean => {
         try {
@@ -324,11 +363,26 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
 
       // The load id of the first history write of each page load, as the page wrote it.
       const ownLoadIds = new Set<string>()
+      const observedStorageOps: StorageOp[] = []
 
       await context.exposeBinding(
         '__guardEvent',
         (_source, kind: string, detail: string, extra: string, first: string) => {
           if (kind === 'violation') add('policy-violation', detail)
+          if (kind === 'storage') {
+            const area = detail === 'session' ? 'session' : 'local'
+            const [methodRaw, failedRaw] = extra.split(':')
+            const method: StorageOp['method'] =
+              methodRaw === 'getItem' ||
+              methodRaw === 'setItem' ||
+              methodRaw === 'removeItem' ||
+              methodRaw === 'clear' ||
+              methodRaw === 'key'
+                ? methodRaw
+                : 'getItem'
+            observedStorageOps.push({ area, method, key: first, failed: failedRaw === '1' })
+            if (method === 'clear') add('storage-clear', `${area}Storage.clear()`)
+          }
           if (kind === 'history') {
             // detail is the JSON of the state argument, extra is the address argument made absolute.
             if (detail !== '') {
@@ -355,6 +409,37 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           const binding: unknown = Reflect.get(window, '__guardEvent')
           if (typeof binding === 'function') binding('violation', `${event.violatedDirective} ${event.blockedURI}`, '')
         })
+        for (const method of ['getItem', 'setItem', 'removeItem', 'clear', 'key'] as const) {
+          const original = Storage.prototype[method]
+          if (typeof original !== 'function') continue
+          Reflect.set(Storage.prototype, method, function (this: Storage, ...args: unknown[]) {
+            let area: 'local' | 'session' = 'local'
+            try {
+              if (this === window.sessionStorage) area = 'session'
+            } catch {
+              area = 'local'
+            }
+            const firstArg = args[0]
+            const key =
+              method === 'clear'
+                ? ''
+                : typeof firstArg === 'string' || typeof firstArg === 'number'
+                  ? String(firstArg)
+                  : ''
+            let failed = false
+            try {
+              return Reflect.apply(original, this, args)
+            } catch (error) {
+              failed = true
+              throw error
+            } finally {
+              if (Reflect.get(window, '__guardReading') !== true) {
+                const binding: unknown = Reflect.get(window, '__guardEvent')
+                if (typeof binding === 'function') binding('storage', area, `${method}:${failed ? '1' : '0'}`, key)
+              }
+            }
+          })
+        }
         for (const method of ['pushState', 'replaceState'] as const) {
           const original = History.prototype[method]
           History.prototype[method] = function (state: unknown, title: string, url?: string | URL | null) {
@@ -403,7 +488,24 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
           scanSeedsInto(addNow, 'the page title', state.title)
           if (state.cookie !== '') addNow('storage-cookie', state.cookie)
           scanSeedsInto(addNow, 'a cookie', state.cookie)
-          if (state.local.length > 0) addNow('storage-local', `${state.local.length} entries`)
+          if (allowEncryptedSave) {
+            const unexpected = state.local.filter(([key]) => key !== 'plan_vault_v1')
+            if (unexpected.length > 0) {
+              addNow('storage-local', `unexpected key(s): ${unexpected.map(([key]) => key).join(',')}`)
+            }
+            for (const op of observedStorageOps) {
+              if (op.area === 'session') addNow('storage-session', `${op.method}(${op.key})`)
+              else if (op.method !== 'clear' && op.key !== 'plan_vault_v1')
+                addNow('storage-local', `${op.method}(${op.key})`)
+            }
+          } else {
+            if (state.local.length > 0) addNow('storage-local', `${state.local.length} entries`)
+            for (const op of observedStorageOps) {
+              if (op.method === 'getItem' || op.method === 'key') {
+                addNow('storage-read', `${op.area}Storage.${op.method}(${op.key})`)
+              }
+            }
+          }
           if (state.session.length > 0) addNow('storage-session', `${state.session.length} entries`)
           for (const [key, value] of [...state.local, ...state.session])
             scanSeedsInto(addNow, 'a storage entry', `${key}=${value}`)
@@ -438,6 +540,10 @@ export const test = base.extend<{ guard: Guard; autoCheck: boolean; extraPaths: 
         },
         problems,
         check,
+        storageOps: () => [...observedStorageOps],
+        resetStorageOps: () => {
+          observedStorageOps.length = 0
+        },
       }
 
       await use(guard)

@@ -122,7 +122,7 @@ export function applyCardFee(session: Session, input: CardFeeInput): CardFeeResu
             withdrawal: { on: input.date, cashReceived, fee: input.fee, reflected },
           }
     const res = apply(session, command)
-    if (!res.ok) return { ok: false, reason: 'Could not save this withdrawal to your plan.' }
+    if (!res.ok) return { ok: false, reason: 'Could not update this withdrawal in your plan.' }
     return {
       ok: true,
       session: res.session,

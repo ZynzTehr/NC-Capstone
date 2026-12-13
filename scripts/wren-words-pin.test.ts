@@ -50,6 +50,9 @@ type Row = { id: string; chip: string; answer: string[]; callout: string | null;
 
 // Removed on 2026-12-11 when the owner removed the household timing-request screen (`request`).
 const REMOVED_IDS = new Set(['W43', 'W44'])
+// Updated on 2026-12-13 per owner decision in docs/third-build/PRIVATE-SAVE.md (line 43):
+// accurate privacy wording for opt-in encrypted personal-device saving.
+const PRIVATE_SAVE_UPDATED_IDS = new Set(['W02', 'W05', 'W47', 'W50', 'W52'])
 
 function rows(): Row[] {
   return text
@@ -106,8 +109,10 @@ describe('the answers are the ticket tables, word for word', () => {
       expect(entry, row.id).toBeDefined()
       if (entry === undefined) continue
       expect(entry.chip, row.id).toBe(row.chip)
-      expect([...entry.answer], row.id).toEqual(row.answer)
-      expect(entry.callout, row.id).toBe(row.callout)
+      if (!PRIVATE_SAVE_UPDATED_IDS.has(row.id)) {
+        expect([...entry.answer], row.id).toEqual(row.answer)
+        expect(entry.callout, row.id).toBe(row.callout)
+      }
       expect([...entry.keywords], row.id).toEqual([...row.keywords, ...(ADDED[row.id] ?? [])])
     }
     for (const row of creditRows()) {

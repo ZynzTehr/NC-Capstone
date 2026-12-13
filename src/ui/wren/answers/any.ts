@@ -29,10 +29,10 @@ export const ANY_ENTRIES: readonly Entry[] = [
     screens: 'any',
     chip: 'Is anything saved or sent?',
     answer: [
-      "No. What you type stays in this browser tab's memory and is gone when you reload.",
-      'There is no account. What you type to me stays on this page too.',
+      'Nothing is sent anywhere, and there is no account. We keep your plan in this tab unless you choose to save an encrypted copy on your own device.',
+      'What you type to me stays in this tab only and is never included in a saved copy.',
     ],
-    callout: 'Nothing is saved. Reloading clears it.',
+    callout: 'Saved only if you choose it on your own device.',
     target: 'foot-saved',
     keywords: [
       'saved',
@@ -90,7 +90,7 @@ export const ANY_ENTRIES: readonly Entry[] = [
     chip: 'Where do I print my sheet?',
     answer: [
       'My week sheet is the paper you can print. Its tab, Week sheet, is in the top bar once you have entered your money.',
-      'Nothing is kept here, so the paper is how you come back.',
+      'Print your sheet on paper, or choose Save options on your own device to keep an encrypted copy.',
     ],
     callout: 'Week sheet is in the top bar.',
     target: 'tab-week-sheet',

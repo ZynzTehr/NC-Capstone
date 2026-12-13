@@ -10,7 +10,9 @@ import {
   type WeekSheetSection,
 } from '../../../packages/sheets/index'
 import { toForecastInput, toReturnValues } from '../../../packages/domain'
+import { useGuideChrome } from '../../guide/guide-chrome'
 import { CheckList } from '../../parts/check-list'
+import { usePrivateSave } from '../../private-save/private-save-context'
 import controls from '../../parts/controls.module.css'
 import { fictionalTagText } from '../../parts/eyebrow-words'
 import { SheetView } from '../../parts/sheet-view'
@@ -43,6 +45,8 @@ const NOTES_ID = 'actionNotes'
 
 export function WeekSheetScreen(): ReactElement | null {
   const navigate = useNavigate()
+  const chrome = useGuideChrome()
+  const save = usePrivateSave()
   const memory = useMemory()
   const guideQuestion = useGuideQuestion()
   const { session, dispatch } = useSession()
@@ -53,7 +57,7 @@ export function WeekSheetScreen(): ReactElement | null {
   const [sections, setSections] = useState<string[]>(() =>
     held !== null && held.kind === 'weekSheet' && held.options !== undefined
       ? held.options.sections.filter((value) => options.some((option) => option.value === value))
-      : startSectionsFor(memory.session),
+      : startSectionsFor(memory.session, save.deviceChoice === 'shared'),
   )
   const [facts, setFacts] = useState<string[]>(() =>
     held !== null && held.kind === 'weekSheet' && held.options !== undefined ? held.options.applicationFacts : [],
@@ -175,6 +179,12 @@ export function WeekSheetScreen(): ReactElement | null {
               error={error === '' ? undefined : error}
             />
             {weeksNotice !== null && sections.includes('costs') ? <p>{weeksNotice}</p> : null}
+            {sections.includes('resumeCode') ? (
+              <p>
+                The return code holds your plan dates, balances, bills and expected pay, and leaves out Wren chats and
+                free-text notes. It is not encrypted — anyone who sees it can read those figures.
+              </p>
+            ) : null}
             {sections.includes('applicationSummary') ? (
               <CheckList
                 id="applicationFacts"
@@ -234,8 +244,13 @@ export function WeekSheetScreen(): ReactElement | null {
                 Print this sheet
               </button>
               <p className={styles.closing}>
-                Keep the paper and its return values. A website address alone does not bring my work back.
+                {save.deviceChoice === 'shared'
+                  ? 'On a shared printer, collect every page from the tray and clear this tab before you leave.'
+                  : 'Keep the paper and its return values. A website address alone does not bring my work back.'}
               </p>
+              <button type="button" className={controls.plain} onClick={chrome.openSaveOptions}>
+                Save options
+              </button>
               {hasPicture ? (
                 <button type="button" className={controls.choice} onClick={() => leave('picture')}>
                   Back to my money picture

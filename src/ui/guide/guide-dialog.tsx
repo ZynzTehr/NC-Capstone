@@ -1,7 +1,8 @@
 // src/ui/guide/guide-dialog.tsx
 // Shared accessible third-build modal dialog primitive used across Cover, Entry, Spending Plan, and Save flows.
-// Handles native showModal()/close(), backdrop click dismissal, Escape cancel, paper backdrop, and optional Ask Wren link.
-import { useEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react'
+// Handles native showModal()/close(), backdrop click dismissal, Escape cancel, dirty-editor discard guard,
+// paper backdrop, and optional Ask Wren link.
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { WrenAvatar } from '../wren/wren-avatar'
 import { GuideIcon } from './guide-icons'
 import { MaterialBackdrop } from './lightroom'
@@ -15,11 +16,29 @@ export function GuideDialog(props: {
   onOpenWren?: () => void
   dialogRef?: RefObject<HTMLDialogElement | null>
   wide?: boolean
+  /** When true, closing via X, backdrop, or Escape asks "Discard your changes?" with Keep editing focused first. */
+  dirty?: boolean
   children: ReactNode
 }): ReactElement {
-  const { open, title, titleId, onClose, onOpenWren, dialogRef, wide = false, children } = props
+  const { open, title, titleId, onClose, onOpenWren, dialogRef, wide = false, dirty = false, children } = props
   const fallbackRef = useRef<HTMLDialogElement>(null)
   const activeRef = dialogRef ?? fallbackRef
+  const keepEditingRef = useRef<HTMLButtonElement>(null)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const showDiscard = open && dirty && confirmDiscard
+
+  useEffect(() => {
+    if (showDiscard) keepEditingRef.current?.focus()
+  }, [showDiscard])
+
+  const requestClose = useCallback((): void => {
+    if (dirty && !showDiscard) {
+      setConfirmDiscard(true)
+      return
+    }
+    setConfirmDiscard(false)
+    onClose()
+  }, [dirty, showDiscard, onClose])
 
   useEffect(() => {
     const dialog = activeRef.current
@@ -27,11 +46,11 @@ export function GuideDialog(props: {
     if (open && !dialog.open) dialog.showModal()
     else if (!open && dialog.open) dialog.close()
     const onBackdrop = (event: MouseEvent): void => {
-      if (event.target === dialog) onClose()
+      if (event.target === dialog) requestClose()
     }
     dialog.addEventListener('click', onBackdrop)
     return () => dialog.removeEventListener('click', onBackdrop)
-  }, [open, activeRef, onClose])
+  }, [open, activeRef, requestClose])
 
   return (
     <dialog
@@ -40,6 +59,15 @@ export function GuideDialog(props: {
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
+        if (showDiscard) {
+          setConfirmDiscard(false)
+          return
+        }
+        if (dirty) {
+          setConfirmDiscard(true)
+          return
+        }
+        setConfirmDiscard(false)
         onClose()
       }}
     >
@@ -49,15 +77,47 @@ export function GuideDialog(props: {
           <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
-          <button type="button" className={styles.closeBtn} aria-label="Close" onClick={onClose}>
+          <button type="button" className={styles.closeBtn} aria-label="Close" onClick={requestClose}>
             <GuideIcon name="close" size={20} />
           </button>
         </div>
+        {showDiscard ? (
+          <div className={styles.discardBox} role="alertdialog" aria-labelledby={`${titleId}-discard`}>
+            <p id={`${titleId}-discard`} className={styles.discardTitle}>
+              Discard your changes?
+            </p>
+            <p className={styles.copy}>Closing now drops only the unsaved edits in this box.</p>
+            <div className={styles.actions}>
+              <button
+                ref={keepEditingRef}
+                type="button"
+                className={styles.primary}
+                onClick={() => setConfirmDiscard(false)}
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                className={styles.outline}
+                onClick={() => {
+                  setConfirmDiscard(false)
+                  onClose()
+                }}
+              >
+                Discard changes
+              </button>
+            </div>
+          </div>
+        ) : null}
         {onOpenWren === undefined ? null : (
           <button
             type="button"
             className={styles.wrenInline}
             onClick={() => {
+              if (dirty) {
+                setConfirmDiscard(true)
+                return
+              }
               onClose()
               onOpenWren()
             }}

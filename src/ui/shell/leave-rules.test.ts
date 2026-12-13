@@ -62,5 +62,25 @@ describe('the leave-page prompt', () => {
     // A ZIP is state of the food screen alone. The session is what the prompt reads, and a typed ZIP is not in it.
     expect(armsLeavePrompt(emptySession)).toBe(false)
     expect(armsLeavePrompt(danaExampleSession)).toBe(true)
+    expect(armsLeavePrompt(danaExampleSession, true)).toBe(false)
+    expect(armsLeavePrompt(danaExampleSession, false)).toBe(true)
+  })
+  test('pagehide and persisted pageshow invoke resetPrivateSave to drop keys and invalidate pending writes', () => {
+    let resets = 0
+    const holder = createEntryHolder()
+    const handlers = leaveHandlers({
+      dispatch: (command) => apply(emptySession, command),
+      dropEntryDraft: holder.drop,
+      openStart: () => undefined,
+      resetPrivateSave: () => {
+        resets += 1
+      },
+    })
+    handlers.leave()
+    expect(resets).toBe(1)
+    handlers.show({ persisted: false })
+    expect(resets).toBe(1)
+    handlers.show({ persisted: true })
+    expect(resets).toBe(2)
   })
 })

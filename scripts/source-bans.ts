@@ -23,6 +23,8 @@ const LANDING_FOLDER = 'src/ui/landing/'
 const GUIDE_ART_FILE = 'src/ui/guide/guide-art.tsx'
 /** The one audited guide font loader that may construct FontFace strictly from GUIDE_FILES / LANDING_FILES. */
 const GUIDE_FONTS_FILE = 'src/ui/guide/guide-fonts.ts'
+/** The single audited consent-gated encrypted personal-device storage adapter (owner decision 2026-12-13, PRIVATE-SAVE.md). */
+export const PRIVATE_SAVE_FILE = 'src/ui/private-save/encrypted-plan.ts'
 
 const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
 
@@ -85,7 +87,19 @@ const NAVIGATOR_FILE_RULES: Rule[] = Object.keys(NAVIGATOR_FILES).map((file) => 
 const SCAN_PANEL = 'src/ui/screens/continue/scan-panel.tsx'
 
 const RULES: Rule[] = [
-  { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE },
+  { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE, skip: (path) => path === PRIVATE_SAVE_FILE },
+  // In the single encrypted-save adapter, localStorage may be named only as a bare identifier calling getItem, setItem, or
+  // removeItem on the single constant key PRIVATE_PLAN_KEY. clear(), dynamic keys, brackets, holders, aliasing and escapes fail.
+  {
+    id: 'B1',
+    patterns: [
+      /\blocalStorage\b(?!\s*\.\s*(?:getItem\s*\(\s*PRIVATE_PLAN_KEY\s*\)|setItem\s*\(\s*PRIVATE_PLAN_KEY\s*,|removeItem\s*\(\s*PRIVATE_PLAN_KEY\s*\)))/,
+      IDENTIFIER_ESCAPE,
+    ],
+    across: [/\.\s*localStorage\b/, /\[\s*["'\x60]localStorage["'\x60]\s*\]/],
+    kinds: CODE,
+    only: (path) => path === PRIVATE_SAVE_FILE,
+  },
   { id: 'B2', patterns: [/\bsessionStorage\b/], kinds: CODE },
   { id: 'B3', patterns: [/\bindexedDB\b/], kinds: CODE },
   { id: 'B5', patterns: [/\bcaches\b/], kinds: CODE },
@@ -654,6 +668,12 @@ export function testFileProblems(path: string, text: string): string[] {
     !['e2e/privacy-guard.ts', 'e2e/privacy-guard.spec.ts', 'e2e/smoke.spec.ts'].includes(path)
   ) {
     problems.push(`T3 ${path}: extraPaths`)
+  }
+  if (
+    text.includes('allowEncryptedSave') &&
+    !['e2e/privacy-guard.ts', 'e2e/privacy-guard.spec.ts', 'e2e/encrypted-save.spec.ts'].includes(path)
+  ) {
+    problems.push(`T5 ${path}: allowEncryptedSave`)
   }
   return problems
 }

@@ -116,6 +116,15 @@ export function CardFeeDialog(props: {
     closeClean()
   }
 
+  const dirty =
+    cashText.trim() !== '' ||
+    issuerFeeText.trim() !== '' ||
+    ownerFeeText.trim() !== '' ||
+    label.trim() !== '' ||
+    feeUnknown ||
+    reflected ||
+    editingId !== null
+
   return (
     <GuideDialog
       open={open}
@@ -123,10 +132,11 @@ export function CardFeeDialog(props: {
       titleId="card-fee-modal-title"
       onClose={closeClean}
       onOpenWren={onOpenWren}
+      dirty={dirty}
     >
       <div className={dlg.stack}>
         <p className={dlg.copy}>
-          Fees saved here update your Spending Plan once — no double counting. Practice choices never appear here.
+          Fees updated here change your Spending Plan once — no double counting. Practice choices never appear here.
         </p>
 
         {savedEntries.length > 0 ? (
@@ -350,7 +360,7 @@ export function CardFeeDialog(props: {
 
         <div className={dlg.actions}>
           <button type="button" className={dlg.primary} onClick={submit}>
-            <span>{editingId !== null ? 'Save fee change' : 'Add to my plan'}</span>
+            <span>{editingId !== null ? 'Apply fee change' : 'Add to my plan'}</span>
             <GuideIcon name="next" size={18} />
           </button>
           <button type="button" className={dlg.linkBtn} onClick={closeClean}>

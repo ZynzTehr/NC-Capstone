@@ -86,6 +86,7 @@ describe('the strings of ticket 45', () => {
     expect(ENTER_WHEN_ORDER.map((when) => WHEN_WORDS[when])).toEqual([
       'One day',
       'Every day',
+      'Every week',
       'Every month',
       'No date yet',
     ])

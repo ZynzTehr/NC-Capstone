@@ -9,6 +9,7 @@ import { PocketMark } from '../guide/guide-icons'
 import { HumanHelpDialog } from '../guide/human-help-dialog'
 import { SaveOptionsDialog } from '../guide/save-options-dialog'
 import { MotionDialog } from '../motion/motion-dialog'
+import { usePrivateSave } from '../private-save/private-save-context'
 import { useMotionLevel } from '../motion/motion-provider'
 import { footLabel } from '../motion/motion-words'
 import { AboutDialog } from '../screens/about/about'
@@ -47,10 +48,8 @@ const footActions: FootAction[] = [
   },
 ]
 
-/** The foot's two fixed lines: the bold one, and the demonstration line at the right (its words are in
- *  demonstration-line.ts, which the opening page reads too). The same words are in the plain page that index.html holds for
- *  a browser without scripts. */
-const SAVED_LINE = 'Nothing is saved. Reloading clears it.'
+/** The foot's privacy status line when no encrypted browser copy is active. */
+const SAVED_LINE = 'We keep your plan in this tab unless you choose to save an encrypted copy on your own device.'
 
 /** An action is shown when its screen can show what the action would put in memory. */
 function shown(action: FootAction, memory: Memory, screen: ScreenId, draftHeld: boolean): boolean {
@@ -104,6 +103,13 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   const humanHelp = useModalDialog()
   const saveOptions = useModalDialog()
   const { level } = useMotionLevel()
+  const save = usePrivateSave()
+  const savedFootLine =
+    save.status === 'saving'
+      ? 'Saving encrypted copy on this device…'
+      : save.status === 'synced'
+        ? 'Saved on this device (encrypted). Closing this tab locks access.'
+        : SAVED_LINE
   // Wren, the helper in the corner, is drawn on every screen but not while the opening page is open and not on the error screen.
   const landingOpen = useLandingOpen()
   const helper = wrenShown(screen, landingOpen, error)
@@ -179,7 +185,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       <footer className={`${styles.foot} screen-only`} data-frame="foot">
         <div className={styles.bar}>
           <span className={styles.saved} {...helpAttr('foot-saved')}>
-            {SAVED_LINE}
+            {savedFootLine}
           </span>
           <button type="button" className={controls.plain} onClick={about.show}>
             About and limits

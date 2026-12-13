@@ -248,3 +248,109 @@
   line-height: 1.42;
   color: var(--g-navy);
 }
+
+.primary:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.statusOk {
+  margin: 0;
+  max-width: none;
+  padding: 0.75rem 0.9375rem;
+  border-radius: 0.4375rem;
+  background: var(--g-ok-bg);
+  color: var(--g-ok-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.statusWarn {
+  margin: 0;
+  max-width: none;
+  padding: 0.75rem 0.9375rem;
+  border: 1px solid var(--g-late-edge);
+  border-radius: 0.4375rem;
+  background: var(--g-late-bg);
+  color: var(--g-late-ink);
+  font-size: 0.9375rem;
+  line-height: 1.42;
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  min-height: var(--control);
+  padding: 0.375rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--g-navy);
+  cursor: pointer;
+}
+
+.checkRow input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.125rem 0 0;
+  accent-color: var(--g-navy);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fieldLabel {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--g-navy);
+}
+
+.textInput {
+  min-height: var(--control);
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--g-navy);
+  border-radius: 0.4375rem;
+  background: var(--g-paper);
+  color: var(--g-navy);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.textInput:focus-visible {
+  border-color: var(--g-indigo);
+}
+
+.previewBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9375rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.4375rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.discardBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin-bottom: 0.875rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--g-late-edge);
+  border-radius: 0.4375rem;
+  background: var(--g-late-bg);
+  color: var(--g-late-ink);
+}
+
+.discardTitle {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}

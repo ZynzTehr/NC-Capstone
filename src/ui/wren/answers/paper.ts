@@ -42,7 +42,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     screens: ['week-sheet', 'sheet', 'copy', 'continue', 'clear'],
     chip: 'How do I come back to my work?',
     answer: [
-      'The site keeps nothing. Bring your sheet back, open Continue my work on Start, and type the words of its code, or choose Scan a code. You can also type its numbered values.',
+      'Bring your sheet back, open Continue my work, and type the words of its code, choose Scan a code, or type its numbered values. On your own device, you can also unlock an encrypted copy.',
     ],
     callout: null,
     target: null,
@@ -74,7 +74,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     screens: ['continue'],
     chip: 'How do I use my sheet here?',
     answer: [
-      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from the box "To continue on the website". Nothing is kept on this device.',
+      'Type or paste the words of the code on your sheet, or choose Scan a code. You can also type the numbered values from "To continue on the website", or unlock an encrypted copy on your own device.',
     ],
     callout: null,
     target: null,
@@ -99,8 +99,8 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     screens: ['clear'],
     chip: 'What does Clear my work do?',
     answer: [
-      'This clears the work held on this page. It cannot be undone.',
-      'Printed copies, downloads and browser history are outside this page, and clearing does not reach them.',
+      'This clears the work held in this tab and locks access if you were saving. It cannot be undone.',
+      'Printed copies, downloads, browser history and any encrypted copy you chose to save stay separate until you remove them.',
     ],
     callout: 'Press this to clear your work.',
     target: { clear: 'clear-button' },

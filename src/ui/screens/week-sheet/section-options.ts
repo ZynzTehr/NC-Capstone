@@ -58,11 +58,11 @@ export function sectionOptionsFor(session: Session): SectionOption[] {
 }
 
 /** The boxes ticked when no choice is held. A session with a request or a record starts with the code unticked: its sheet
- *  is longer, and the code would take it past the owner's page caps. The return values on it carry the same work, and the
- *  box can still be ticked. */
-export function startSectionsFor(session: Session): WeekSheetSection[] {
-  const longer = hasRequest(session) || session.actionRecords.length > 0
-  const start = longer ? START_SECTIONS.filter((section) => section !== 'resumeCode') : START_SECTIONS
+ *  is longer, and the code would take it past the owner's page caps. Shared devices also start with the code unticked so
+ *  the person explicitly chooses before printing a return code. */
+export function startSectionsFor(session: Session, sharedDevice = false): WeekSheetSection[] {
+  const omitCode = sharedDevice || hasRequest(session) || session.actionRecords.length > 0
+  const start = omitCode ? START_SECTIONS.filter((section) => section !== 'resumeCode') : START_SECTIONS
   return hasRequest(session) ? [...start, 'requests'] : start
 }
 

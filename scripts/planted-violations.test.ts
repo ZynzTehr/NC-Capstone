@@ -220,7 +220,7 @@ describe('RM10 navigator.mediaDevices in one file only, and a muted video only (
     // The files are named once, in the table of scripts/source-bans.ts, and the config reads that table.
     expect(config).not.toMatch(/src\/ui\/screens\/continue\/camera\.ts/)
     expect(config).not.toMatch(/src\/ui\/motion\/device-signals\.ts/)
-    expect(config).toContain("import { NAVIGATOR_FILES } from './scripts/source-bans.ts'")
+    expect(config).toContain("import { NAVIGATOR_FILES, PRIVATE_SAVE_FILE } from './scripts/source-bans.ts'")
     expect(config.match(/Object\.keys\(NAVIGATOR_FILES\)/g)).toHaveLength(1)
     const lift = /files: NAVIGATOR_LIFTED_FILES[\s\S]*?\n {6}\},/.exec(config)?.[0] ?? ''
     expect(lift).toContain("BANNED_GLOBALS.filter((banned) => banned !== 'navigator')")
@@ -314,5 +314,22 @@ describe('pen-test dynamic code execution bans (ticket 37, row S2)', () => {
     const indirect = lint(PLANTED, "export const v = (0, eval)('1')\n")
     expect(indirect.status).not.toBe(0)
     expect(indirect.output).toMatch(/no-eval|no-restricted-globals/)
+  })
+})
+
+describe('private-save narrow lint lift (PRIVATE-SAVE.md)', () => {
+  test('localStorage fails Oxlint in sibling private-save files and everywhere else, while real encrypted-plan.ts passes', () => {
+    for (const path of [
+      'src/ui/private-save/zz-planted.ts',
+      'src/ui/private-save/zz-planted.tsx',
+      'src/ui/guide/zz-planted.ts',
+    ]) {
+      const result = lint(path, "export const v = localStorage.getItem('plan_vault_v1')\n")
+      expect(result.status, path).not.toBe(0)
+      expect(result.output, path).toContain('no-restricted-globals')
+      expect(result.output, path).toContain("'localStorage'")
+    }
+    const real = spawnSync('vp', ['lint', 'src/ui/private-save/encrypted-plan.ts'], { encoding: 'utf8' })
+    expect(real.status, `${real.stdout}${real.stderr}`).toBe(0)
   })
 })

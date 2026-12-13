@@ -254,6 +254,16 @@ export function MoneyDialog(props: {
     onClose()
   }
 
+  const billsDirty =
+    kind === 'bills' &&
+    bills.some((bill) => {
+      const chosen = billChoices[bill.key]
+      return chosen !== undefined && (chosen === 'paid') !== bill.paid
+    })
+  const receiptDirty =
+    kind === 'receipt' &&
+    (receiptAmountText.trim() !== '' || alreadyIncluded || !keepRemaining || remainingDate !== null)
+
   return (
     <GuideDialog
       open={kind !== null}
@@ -262,6 +272,7 @@ export function MoneyDialog(props: {
       dialogRef={dialogRef}
       onClose={closeAndReset}
       onOpenWren={showInlineWren ? onOpenWren : undefined}
+      dirty={billsDirty || receiptDirty}
     >
       {kind === 'purchase' ? (
         <div className={dlg.stack}>

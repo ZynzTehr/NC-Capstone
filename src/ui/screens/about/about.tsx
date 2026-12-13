@@ -51,8 +51,8 @@ const SECTIONS: { heading: string; lines: readonly Line[]; licences?: true }[] =
     heading: 'What happens to what you type',
     lines: [
       'There is no account and no sign-in.',
-      "What you type stays in this browser tab's memory. It is not kept and it is not sent anywhere.",
-      'Closing or reloading this page loses your work. Paper is the way to keep it.',
+      'We keep your plan in this tab unless you choose to save an encrypted copy on your own device. Nothing is sent anywhere.',
+      'Without browser saving, closing or reloading this page clears your work. Paper, a return code, or an opt-in encrypted copy on your own device are the ways to come back.',
       aboutLine,
       'Official sites open in a new tab. They receive only what you type there yourself.',
       'The company that hosts this site keeps ordinary connection records, such as the time and the internet address of your device. They contain nothing you type.',
