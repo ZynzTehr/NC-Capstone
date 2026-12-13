@@ -111,7 +111,22 @@ async function passLanding(page: Page): Promise<void> {
   } catch {
     return
   }
-  await page.locator('[data-landing-open] > [data-landing-chrome] button').first().click()
+  const skip = page.locator('[data-landing-open] > [data-landing-chrome] button').first()
+  try {
+    await skip.click({ timeout: process.env['CI'] ? 10_000 : 5000 })
+  } catch (error) {
+    const alreadyApp = await page
+      .evaluate(() => {
+        const heading = document.querySelector('main h1')
+        return (
+          heading !== null &&
+          heading.closest('[inert]') === null &&
+          document.querySelector('[data-landing-open]') === null
+        )
+      })
+      .catch(() => false)
+    if (!alreadyApp) throw error
+  }
   await page.waitForLoadState('networkidle')
   await page.evaluate(() => {
     // Skip leaves Start's heading as the place the next Tab starts from. Focusing the body for a moment, and letting it go,

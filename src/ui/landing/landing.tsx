@@ -214,7 +214,7 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
   const fontSettled = usePosterFont()
   // Act 2's files are asked for once the first act has gone by 60 percent (Full only; the other levels bring both stills with the
   // page). The film says when, and the stacked page says it when act 2 comes into view.
-  const [ahead, setAhead] = useState(false)
+  const [ahead, setAhead] = useState(() => typeof IntersectionObserver === 'undefined')
   const second = level !== 'full' || ahead
   const root = useRef<HTMLElement | null>(null)
   const stage = useRef<HTMLDivElement | null>(null)
@@ -296,6 +296,10 @@ export default function Landing(props: { onLate: (late: boolean) => void; onFini
   // film says when the button changes.
   useEffect(() => {
     if (film) return undefined
+    if (typeof IntersectionObserver === 'undefined') {
+      for (const act of acts.current) act?.setAttribute('data-seen', '')
+      return undefined
+    }
     const [, , third] = acts.current
     const marks = new IntersectionObserver(
       (entries) => {
