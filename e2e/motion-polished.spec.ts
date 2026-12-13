@@ -1191,7 +1191,7 @@ test.describe('the opening page ends', () => {
     a11y.notApplicable('MB15 reads the animations the landing exit starts')
     await page.clock.setFixedTime(new Date('2026-12-01T09:00:00'))
     await page.goto('/')
-    await page.locator('[data-landing-chrome] button').first().click()
+    await page.locator('[data-landing-open] > [data-landing-chrome] button').first().click()
     const found = await movingOf(page)
     const by = (name: string) => found.filter((one) => one.name === name)
     expect(by('frame-in')).toMatchObject([{ duration: 260, properties: ['opacity', 'transform'] }])
@@ -1219,7 +1219,7 @@ test.describe('the opening film ends by scrolling', () => {
     test.setTimeout(60_000)
     await page.clock.setFixedTime(new Date('2026-12-01T09:00:00'))
     await page.goto('/')
-    await expect(page.locator('[data-landing-chrome] button').first()).toBeVisible()
+    await expect(page.locator('[data-landing-open] > [data-landing-chrome] button').first()).toBeVisible()
     await page.waitForFunction(() => document.querySelector('main > div[data-landing-chrome]') !== null)
     await page.evaluate(() => {
       const after: { names: string[]; opacity: number }[] = []

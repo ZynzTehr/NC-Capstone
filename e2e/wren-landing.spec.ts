@@ -14,7 +14,7 @@ test('while the opening page is open there is no Wren in the page, and after it 
   await page.goto('/')
   await expect(page.locator('[data-landing-open]')).toBeVisible()
   await expect(page.locator('[data-wren]')).toHaveCount(0)
-  await page.locator('[data-landing-chrome] button').first().click()
+  await page.locator('[data-landing-open] > [data-landing-chrome] button').first().click()
   await expect(page.locator('[data-landing-open]')).toHaveCount(0)
   await expect(dock(page)).toBeVisible()
   // The dock is not inside a layer the gate scales, and it can be pressed.

@@ -433,10 +433,12 @@ test.describe('the still version', () => {
       }, text)
       const found = await page.evaluate(() => {
         const chip = document.querySelector('[data-landing-open] > div:first-child > span')
-        const rects = [chip, ...document.querySelectorAll('[data-landing-chrome] button')].map((element) => {
-          const { left, top, right, bottom } = element?.getBoundingClientRect() ?? new DOMRect()
-          return { left, top, right, bottom }
-        })
+        const rects = [chip, ...document.querySelectorAll('[data-landing-open] > [data-landing-chrome] button')].map(
+          (element) => {
+            const { left, top, right, bottom } = element?.getBoundingClientRect() ?? new DOMRect()
+            return { left, top, right, bottom }
+          },
+        )
         return {
           shown: chip !== null && chip.getClientRects().length > 0,
           chip: rects[0] ?? null,
