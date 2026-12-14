@@ -2,7 +2,7 @@
 // Third-build Credit & Identity chapter (frames 26-report, 27-identity, 28-support).
 // Interactive readable-text fictional credit report with numbered rows + Wren explanations,
 // identity theft example & IdentityTheft.gov handoff, and child support receipt comparison.
-import { useCallback, useState, type ReactElement } from 'react'
+import { useCallback, useRef, useState, type ReactElement } from 'react'
 import { name } from '../../../../app.config'
 import {
   creditChoices,
@@ -145,13 +145,28 @@ export function Credit(): ReactElement {
   ).filter((id) => choices.some((choice) => choice.id === id))
 
   const [tab, setTab] = useState<CreditTabId>(() => availableTabs[0] ?? 'credit-report')
-  const [rowIdx, setRowIdx] = useState<number>(3)
+  const [rowIdx, setRowIdx] = useState<number>(0)
   const [idChecks, setIdChecks] = useState<boolean[]>([false, false, false, false])
   const [trayNode, setTrayNode] = useState<HTMLDivElement | null>(null)
+  const reportCardRef = useRef<HTMLElement>(null)
   const stepRow = useCallback((delta: -1 | 1) => {
     setRowIdx((i) => Math.max(0, Math.min(SAMPLE_ROWS.length - 1, i + delta)))
   }, [])
   useSwipe(trayNode, tab === 'credit-report', stepRow)
+
+  const chooseTab = (id: CreditTabId): void => {
+    setTab(id)
+    if (typeof document !== 'undefined' && document.documentElement.clientWidth >= 900) {
+      document.documentElement.scrollTop = 0
+    }
+  }
+
+  const selectRow = (idx: number): void => {
+    setRowIdx(idx)
+    requestAnimationFrame(() => {
+      reportCardRef.current?.scrollIntoView({ block: 'end' })
+    })
+  }
 
   const openRoute = (route: string, step = 1): void => navigate('credit-route', { credit: { route, step } })
 
@@ -192,7 +207,7 @@ export function Credit(): ReactElement {
             role="tab"
             aria-selected={tab === id}
             className={tab === id ? `${styles.tabBtn} ${styles.tabBtnActive}` : styles.tabBtn}
-            onClick={() => setTab(id)}
+            onClick={() => chooseTab(id)}
           >
             {TAB_LABELS[id]}
           </button>
@@ -217,10 +232,9 @@ export function Credit(): ReactElement {
         ) : (
           <>
             <p className={styles.lead}>
-              A credit report shows your accounts and how you’ve paid. It is different from a credit score. Try the
-              example below.
+              A credit report shows your accounts and how you’ve paid. Try the example below.
             </p>
-            <section className={styles.reportCard} aria-labelledby="sample-report-heading">
+            <section ref={reportCardRef} className={styles.reportCard} aria-labelledby="sample-report-heading">
               <header className={styles.reportHead}>
                 <h2 id="sample-report-heading" className={styles.reportTitle}>
                   Sample credit report
@@ -237,7 +251,7 @@ export function Credit(): ReactElement {
                         type="button"
                         className={active ? `${styles.rowBtn} ${styles.rowBtnActive}` : styles.rowBtn}
                         aria-pressed={active}
-                        onClick={() => setRowIdx(idx)}
+                        onClick={() => selectRow(idx)}
                       >
                         <span className={active ? `${styles.rowNum} ${styles.rowNumActive}` : styles.rowNum}>
                           {idx + 1}
@@ -260,7 +274,7 @@ export function Credit(): ReactElement {
                             </span>
                           ) : null}
                         </span>
-                        <GuideIcon name="next" size={16} />
+                        <GuideIcon name="next" size={16} className={styles.rowArrow} />
                       </button>
                     </li>
                   )
@@ -269,38 +283,33 @@ export function Credit(): ReactElement {
 
               <div ref={setTrayNode} className={styles.wrenTray}>
                 <div className={styles.wrenTop}>
-                  <WrenAvatar pose="rest" className={styles.wrenBird} />
+                  <WrenAvatar
+                    key={rowIdx}
+                    pose={rowIdx === SAMPLE_ROWS.length - 1 ? 'glad' : 'pointing'}
+                    className={styles.wrenBird}
+                  />
                   <div>
                     <p className={styles.wrenMeta}>{`Wren · ${rowIdx + 1} of ${SAMPLE_ROWS.length}`}</p>
                     <h3 className={styles.wrenHead}>{row.wrenHead}</h3>
                   </div>
                 </div>
-                <p>{row.wrenText}</p>
+                <p className={styles.wrenCopy}>{row.wrenText}</p>
                 <div className={styles.wrenFoot}>
                   <button
                     type="button"
                     className={spread.linkBtn}
-                    onClick={() => setRowIdx((i) => (i === 0 ? SAMPLE_ROWS.length - 1 : i - 1))}
+                    onClick={() => selectRow(rowIdx === 0 ? SAMPLE_ROWS.length - 1 : rowIdx - 1)}
                   >
                     <GuideIcon name="prev" size={15} />
                     <span>Back</span>
                   </button>
                   <button
                     type="button"
-                    className={spread.linkBtn}
-                    onClick={() =>
-                      openRoute(row.nextRoute, row.nextRoute === 'credit-report' && row.id === 'balance' ? 4 : 1)
-                    }
+                    className={styles.nextLineBtn}
+                    onClick={() => selectRow((rowIdx + 1) % SAMPLE_ROWS.length)}
                   >
-                    {row.nextLabel}
-                  </button>
-                  <button
-                    type="button"
-                    className={spread.primary}
-                    onClick={() => setRowIdx((i) => (i + 1) % SAMPLE_ROWS.length)}
-                  >
-                    <span>Next line</span>
-                    <GuideIcon name="next" size={16} />
+                    <span>{rowIdx < SAMPLE_ROWS.length - 1 ? 'Next line' : 'Start again'}</span>
+                    <GuideIcon name={rowIdx < SAMPLE_ROWS.length - 1 ? 'next' : 'turn'} size={16} />
                   </button>
                 </div>
               </div>
@@ -371,26 +380,31 @@ export function Credit(): ReactElement {
             <section className={styles.chatCard} aria-labelledby="id-theft-example-heading">
               <p className={styles.chatSender}>Example text · Unknown sender</p>
               <blockquote className={styles.chatBubble}>“New card opened in your name. Tap here to cancel.”</blockquote>
-              <h2 id="id-theft-example-heading" className={spread.slipHead}>
+              <h2 id="id-theft-example-heading" className={styles.sceneHead}>
                 Didn’t open a card?
               </h2>
-              <p>Don’t tap the link or reply. Look up the company’s number yourself. Ask for the fraud department.</p>
+              <p className={styles.sceneBody}>
+                Don’t tap the link or reply. Look up the company’s number yourself. Ask for the fraud department.
+              </p>
             </section>
 
             {idTheftLink === null ? null : (
-              <div>
+              <div className={styles.ctaWrap}>
                 <ExternalLink link={idTheftLink} text="Make a recovery plan" variant="primary" />
               </div>
             )}
-            <p className={styles.muted}>IdentityTheft.gov opens in a new tab.</p>
-            <p>
-              Or report identity theft by phone:{' '}
+            <p className={styles.infoSmall}>
+              IdentityTheft.gov opens in a new tab.
+              <br />
+              Or report identity theft by phone{' '}
               <span className={styles.phoneLine}>
                 <GuideIcon name="phone" size={16} />
                 <span>877-438-4338</span>
               </span>
             </p>
-            <p className={styles.muted}>Keep your report private. {name} won’t ask for your Social Security number.</p>
+            <p className={styles.infoSmall}>
+              Keep your report private. {name} won’t ask for your Social Security number.
+            </p>
             <section className={spread.goldSlip} aria-labelledby="id-next-steps-heading">
               <h2 id="id-next-steps-heading" className={spread.slipHead}>
                 What to do next
@@ -468,51 +482,58 @@ export function Credit(): ReactElement {
         ) : (
           <>
             <p className={styles.lead}>
-              Child support is a court or agency order, separate from a consumer credit debt. If an amount looks wrong,
-              compare the agency’s payment history with your receipts.
+              If a child support amount looks wrong, compare the agency’s payment history with your receipts.
             </p>
             <section className={styles.chatCard} aria-labelledby="support-example-heading">
-              <p className={styles.exampleStamp}>Example · Child support</p>
+              <p className={styles.sceneLabel}>Example · Child support</p>
               <div className={styles.compareGrid}>
                 <div className={styles.slipLeft}>
                   <p className={styles.slipTitle}>Your receipt</p>
                   <p className={styles.slipDate}>May 3</p>
-                  <p>
+                  <p className={styles.slipLine}>
                     Paid <span className={styles.slipAmt}>$80</span>
                   </p>
                 </div>
                 <div className={styles.slipRight}>
                   <p className={styles.slipTitle}>Agency record</p>
                   <p className={styles.slipDate}>May 3</p>
-                  <p>
+                  <p className={styles.slipLine}>
                     Listed <span className={styles.slipAmt}>$50</span>
                   </p>
                 </div>
               </div>
-              <h2 id="support-example-heading" className={spread.slipHead}>
+              <h2 id="support-example-heading" className={styles.sceneHead}>
                 The amounts differ by $30.
               </h2>
-              <p>Ask how the $80 was applied. There may be another entry. Keep your receipt.</p>
+              <p className={styles.sceneBody}>
+                Ask how the $80 was applied. There may be another entry. Keep your receipt.
+              </p>
             </section>
 
             {caSupportLink === null ? null : (
-              <div>
-                <ExternalLink link={caSupportLink} text="Find my state agency (California)" variant="primary" />
+              <div className={styles.ctaWrap}>
+                <ExternalLink link={caSupportLink} text="Find my state agency" variant="primary" />
               </div>
             )}
-            <p className={styles.muted}>
-              Opens another site in a new tab.{stateDirLink === undefined ? '' : ' Outside California?'}
-            </p>
-            {stateDirLink === undefined ? null : (
-              <div>
-                <ExternalLink link={stateDirLink} text="Find my state agency directory" variant="plain" compact />
-              </div>
-            )}
+            <p className={styles.infoSmall}>Opens another site in a new tab.</p>
             {disputeLink === null ? null : (
-              <div>
+              <div className={styles.disputeWrap}>
                 <ExternalLink
                   link={disputeLink}
                   text="How to ask for a correction (file a dispute)"
+                  variant="plain"
+                  compact
+                />
+              </div>
+            )}
+            <p className={styles.infoSmall}>
+              Keep your report private. {name} won’t ask for your Social Security number.
+            </p>
+            {stateDirLink === undefined ? null : (
+              <div className={styles.disputeWrap}>
+                <ExternalLink
+                  link={stateDirLink}
+                  text="Outside California? Find my state agency directory"
                   variant="plain"
                   compact
                 />

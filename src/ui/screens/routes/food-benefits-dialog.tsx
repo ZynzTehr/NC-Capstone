@@ -20,6 +20,7 @@ import { CustomSelect } from '../../parts/custom-select'
 import { ExternalLink } from '../../parts/external-link'
 import { useSession } from '../../shell/session-store'
 import { todayLocal } from '../../shell/today'
+import styles from './routes.module.css'
 
 const stateDirLink = somewhereElse.links[0]
 const HOUSEHOLD_OPTIONS = [
@@ -38,6 +39,15 @@ function parseOpt(text: string): { kind: 'blank' } | { kind: 'known'; cents: Cen
   return p.ok && p.amount.kind === 'known' ? { kind: 'known', cents: p.amount.cents } : { kind: 'bad' }
 }
 
+function monthLabel(today: string | null): string | null {
+  if (today === null) return null
+  return new Date(`${today}T12:00:00Z`).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 function MoneyRow(props: {
   id: string
   label: string
@@ -46,11 +56,11 @@ function MoneyRow(props: {
   onChange: (v: string) => void
 }): ReactElement {
   return (
-    <div className={dlg.field}>
-      <label htmlFor={props.id} className={dlg.label}>
+    <div className={styles.aidField}>
+      <label htmlFor={props.id} className={styles.aidLabel}>
         {props.label}
       </label>
-      <div className={dlg.cashIn}>
+      <div className={styles.aidCashIn}>
         <span aria-hidden="true">$</span>
         <input
           id={props.id}
@@ -61,7 +71,7 @@ function MoneyRow(props: {
           onChange={(e) => props.onChange(e.target.value)}
         />
       </div>
-      <p className={dlg.hint}>{props.hint}</p>
+      <p className={styles.aidHint}>{props.hint}</p>
     </div>
   )
 }
@@ -179,10 +189,12 @@ export function FoodBenefitsDialog(props: {
       onClose={onClose}
       onOpenWren={onOpenWren}
     >
-      <p className={spread.kicker}>California · CalFresh</p>
-      <p className={dlg.lead}>This check won’t send an application. Leave unknown amounts blank. Enter 0 for none.</p>
+      <p className={styles.dialogKicker}>California · CalFresh</p>
+      <p className={styles.dialogLead}>
+        {`This check won’t send an application.${monthLabel(today) === null ? '' : ` Use your numbers for ${monthLabel(today)}.`} Leave unknown amounts blank. Enter 0 for none.`}
+      </p>
       {stateDirLink === undefined ? null : (
-        <div>
+        <div className={styles.dialogOtherLink}>
           <ExternalLink
             link={stateDirLink}
             text="Outside California? Find my state’s program"
@@ -192,7 +204,7 @@ export function FoodBenefitsDialog(props: {
           />
         </div>
       )}
-      <div className={dlg.field}>
+      <div className={styles.householdSelect}>
         <CustomSelect
           id="food-household"
           label="How many people are in your household?"
@@ -204,7 +216,7 @@ export function FoodBenefitsDialog(props: {
           }}
         />
       </div>
-      <details className={spread.fold}>
+      <details className={styles.dialogFold}>
         <summary>
           <span>Who should I count?</span>
           <GuideIcon name="caret" size={18} />
@@ -216,7 +228,7 @@ export function FoodBenefitsDialog(props: {
       <MoneyRow
         id="food-income"
         label="Income this month before taxes"
-        hint={`Gross pay before taxes, not take-home pay.${planIncome === null ? '' : ' Suggested from your plan — change if gross pay differs.'}`}
+        hint={`Include money received and still expected for everyone.${planIncome === null ? '' : ' Use your plan amount only if it matches your total before taxes.'}`}
         value={incomeText}
         onChange={(v) => {
           setIncomeText(v)
@@ -226,7 +238,7 @@ export function FoodBenefitsDialog(props: {
       <MoneyRow
         id="food-money"
         label="Money you have now"
-        hint={`Cash, release card, and bank balances.${planMoney === null ? '' : ' Suggested from your plan — edit if needed.'}`}
+        hint={`Include everyone’s cash and bank balances. Ask how to count a release card.${planMoney === null ? '' : ' Edit if needed.'}`}
         value={moneyText}
         onChange={(v) => {
           setMoneyText(v)
@@ -235,8 +247,8 @@ export function FoodBenefitsDialog(props: {
       />
       <MoneyRow
         id="food-rent"
-        label="Rent and utilities this month (optional)"
-        hint={`Used to check 3-day help when rent exceeds income plus cash.${planRentCents === null ? '' : ' Suggested from your plan.'}`}
+        label="Rent or mortgage plus utilities this month"
+        hint={`Include bills you already paid.${planRentCents === null ? '' : ' Suggested from your plan.'}`}
         value={rentText}
         onChange={(v) => {
           setRentText(v)

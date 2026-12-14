@@ -1,5 +1,256 @@
 /* src/ui/screens/card-bill/card-bill.module.css */
 /* Third-build Credit Card Payments / Hardship spread styles (frames 23-hardship, 24-call, 25-pending). */
+.introLede {
+  margin: 0.125rem 0 0.5rem;
+  max-width: 52ch;
+  font-size: 1.03125rem;
+  line-height: 1.46;
+  color: var(--g-navy);
+}
+
+.releaseLinkRow {
+  margin: 0 0 0.25rem;
+}
+
+.tightFold {
+  border-top: 1px solid var(--g-line-soft);
+  border-bottom: 1px solid var(--g-line-soft);
+  margin: 0.375rem 0 0.375rem;
+}
+
+.tightFold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--control);
+  padding: 0.375rem 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--g-navy);
+}
+
+.tightFold summary::-webkit-details-marker {
+  display: none;
+}
+
+.extLinkRow {
+  margin: 0.125rem 0 0.75rem;
+}
+
+.prepCard {
+  margin-block: 0.875rem 0.75rem;
+  padding: 1.375rem 1.75rem 1.25rem;
+}
+
+.prepHead {
+  margin: 0 0 0.625rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.625rem, 2.5vw, 2rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--g-navy);
+}
+
+.offerLabel {
+  display: block;
+  margin: 0 0 0.125rem;
+  font-size: 0.96875rem;
+  font-weight: 700;
+  color: var(--g-navy);
+}
+
+.moneyRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-bottom: 0.125rem;
+  border-bottom: 2px solid var(--g-navy);
+  margin: 0.125rem 0 0.375rem;
+}
+
+.dollar {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  color: var(--g-navy);
+}
+
+.moneyInput {
+  width: 100%;
+  min-height: var(--control);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  color: var(--g-navy);
+}
+
+.moneyInput::placeholder {
+  font-family: var(--font-serif);
+  color: var(--g-muted);
+}
+
+.moneyInput:focus {
+  outline: none;
+}
+
+.moneyRow:has(.moneyInput:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.pauseLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  margin: 0 0 0.25rem;
+  max-width: none;
+  font-size: 0.9375rem;
+  color: var(--g-muted);
+}
+
+.dueHint {
+  margin: 0 0 0.875rem;
+  max-width: none;
+  font-size: 0.9375rem;
+  line-height: 1.42;
+  color: var(--g-muted);
+}
+
+.fullBtn {
+  width: 100%;
+  min-height: 3.125rem;
+  justify-content: space-between;
+  margin-top: 0;
+}
+
+.prepFoot {
+  margin: 0.625rem 0 0;
+  font-size: 0.90625rem;
+  color: var(--g-muted);
+}
+
+/* Frame 24-call */
+.scriptLede {
+  margin: 0.125rem 0 0.875rem;
+  max-width: 52ch;
+  font-size: 1.03125rem;
+  line-height: 1.46;
+  color: var(--g-navy);
+}
+
+.scriptQuote {
+  margin: 0 0 0.625rem;
+  padding: 0.125rem 0 0.125rem 1rem;
+  border-left: 3px solid var(--g-gold);
+  font-family: var(--font-serif);
+  font-size: clamp(1.3125rem, 1.85vw, 1.6875rem);
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.022em;
+  max-width: 38ch;
+  color: var(--g-navy);
+}
+
+.scriptActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.callNotice {
+  display: block;
+  margin: 0.75rem 0 1.25rem;
+  max-width: 52ch;
+  padding: 0.6875rem 0 0.6875rem 1rem;
+  border-left: 4px solid var(--g-gold);
+  background: transparent;
+  font-size: 0.96875rem;
+  line-height: 1.45;
+  color: var(--g-navy);
+}
+
+.hangupCard {
+  position: relative;
+  margin: 1rem 0 1.25rem;
+  padding: clamp(1.375rem, 2.5vw, 2rem);
+  border: 0;
+  border-radius: 0;
+  background: var(--g-paper-pure);
+  box-shadow:
+    inset 4px 0 0 var(--g-gold-border),
+    0 2px var(--g-day-bg),
+    0 5px var(--g-paper),
+    var(--g-shadow-paper);
+}
+
+.minorAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--control);
+  padding: 0.25rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.96875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.minorAction:hover {
+  color: var(--g-indigo);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Frame 25-pending */
+.pendingHead {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--g-navy);
+}
+
+.pendingLede {
+  margin: 0 0 0.875rem;
+  max-width: 52ch;
+  font-size: 1.03125rem;
+  line-height: 1.46;
+  color: var(--g-navy);
+}
+
+.pendingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.confirmSection {
+  margin: 1.25rem 0 1rem;
+}
+
+.confirmHead {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.625rem, 2.3vw, 2rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--g-navy);
+}
+
 .linkRow {
   display: flex;
   flex-wrap: wrap;
@@ -25,52 +276,6 @@
 
 .inlineAction:hover {
   color: var(--g-navy);
-}
-
-.moneyRow {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding-bottom: 0.375rem;
-  border-bottom: 2px solid var(--g-navy);
-  margin: 0.5rem 0 0.75rem;
-}
-
-.dollar {
-  font-family: var(--font-serif);
-  font-size: 1.75rem;
-  color: var(--g-navy);
-}
-
-.moneyInput {
-  width: 100%;
-  min-height: var(--control);
-  border: 0;
-  background: transparent;
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-  color: var(--g-navy);
-}
-
-.moneyInput:focus {
-  outline: none;
-}
-
-.moneyRow:has(.moneyInput:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-
-.fullBtn {
-  width: 100%;
-  justify-content: space-between;
-  margin-top: 0.75rem;
-}
-
-.prepFoot {
-  margin: 0.75rem 0 0;
-  font-size: 0.9375rem;
-  color: var(--g-muted);
 }
 
 .compareBlock {
@@ -169,7 +374,7 @@
 }
 
 .summaryTable {
-  margin: 1rem 0 1.25rem;
+  margin: 0.75rem 0 1.125rem;
   border-top: 2px solid var(--g-navy);
   border-bottom: 2px solid var(--g-navy);
 }
@@ -180,7 +385,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 0.375rem 1rem;
-  padding: 0.75rem 0;
+  padding: 0.6875rem 0;
   border-top: 1px solid var(--g-line-soft);
 }
 
@@ -189,8 +394,9 @@
 }
 
 .summaryVal {
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
+  letter-spacing: -0.025em;
   color: var(--g-navy);
   font-variant-numeric: tabular-nums;
 }
@@ -199,6 +405,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  font-size: 0.96875rem;
   font-weight: 650;
   color: var(--g-navy);
 }
@@ -274,4 +481,98 @@
 .summary:empty,
 .status:empty {
   margin: 0;
+}
+
+@media screen and (min-width: 56.25em) and (max-height: 49.7em) {
+  .introLede {
+    margin: 0 0 0.375rem;
+    font-size: 1rem;
+  }
+
+  .releaseLinkRow {
+    margin-bottom: 0.125rem;
+  }
+
+  .tightFold {
+    margin: 0.25rem 0;
+  }
+
+  .extLinkRow {
+    margin: 0.125rem 0 0.625rem;
+  }
+
+  .prepCard {
+    margin-block: 0.5rem 0.5rem;
+    padding: 0.9375rem 1.5rem 0.875rem;
+  }
+
+  .prepHead {
+    margin-bottom: 0.375rem;
+  }
+
+  .dueHint {
+    margin-bottom: 0.625rem;
+  }
+
+  .fullBtn {
+    min-height: 2.875rem;
+  }
+
+  .prepFoot {
+    margin-top: 0.5rem;
+  }
+
+  .scriptLede {
+    margin-bottom: 0.625rem;
+  }
+
+  .scriptQuote {
+    margin-bottom: 0.5rem;
+  }
+
+  .scriptActions {
+    margin: 0.125rem 0 0.75rem;
+  }
+
+  .callNotice {
+    margin: 0.5rem 0 1rem;
+    padding-block: 0.5rem;
+  }
+
+  .hangupCard {
+    margin-top: 0.875rem;
+    padding: 1.25rem 1.625rem;
+  }
+
+  .pendingActions {
+    margin: 0.875rem 0 1.25rem;
+  }
+
+  .confirmSection {
+    margin: 1rem 0 0.75rem;
+  }
+}
+
+@media screen and (max-width: 56.25em) {
+  .minorAction {
+    font-size: 0.9375rem;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .minorAction svg {
+    display: none;
+  }
+
+  .prepCard {
+    padding: 1.25rem 1.25rem 1.125rem;
+  }
+
+  .hangupCard {
+    padding: 1.25rem;
+  }
+
+  .summaryVal {
+    font-size: 1.1875rem;
+  }
 }

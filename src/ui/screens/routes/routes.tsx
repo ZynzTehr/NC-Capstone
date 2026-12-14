@@ -15,6 +15,7 @@ import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import { helpAttr } from '../../wren/targets'
 import { FoodBenefitsDialog } from './food-benefits-dialog'
+import styles from './routes.module.css'
 
 type HelpTab = 'today' | 'benefits' | 'bills'
 
@@ -55,12 +56,12 @@ export function Routes(): ReactElement {
         </button>
       </div>
 
-      <div className={spread.pillTabs} role="tablist" aria-label="Help topics">
+      <div className={styles.foodTabs} role="tablist" aria-label="Help topics">
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'today'}
-          className={tab === 'today' ? `${spread.pillTab} ${spread.pillTabActive}` : spread.pillTab}
+          className={tab === 'today' ? `${styles.foodTab} ${styles.foodTabActive}` : styles.foodTab}
           onClick={() => setTab('today')}
         >
           Food today
@@ -69,7 +70,7 @@ export function Routes(): ReactElement {
           type="button"
           role="tab"
           aria-selected={tab === 'benefits'}
-          className={tab === 'benefits' ? `${spread.pillTab} ${spread.pillTabActive}` : spread.pillTab}
+          className={tab === 'benefits' ? `${styles.foodTab} ${styles.foodTabActive}` : styles.foodTab}
           onClick={() => setTab('benefits')}
         >
           Food benefits
@@ -78,7 +79,7 @@ export function Routes(): ReactElement {
           type="button"
           role="tab"
           aria-selected={tab === 'bills'}
-          className={tab === 'bills' ? `${spread.pillTab} ${spread.pillTabActive}` : spread.pillTab}
+          className={tab === 'bills' ? `${styles.foodTab} ${styles.foodTabActive}` : styles.foodTab}
           onClick={() => setTab('bills')}
         >
           Bill help
@@ -86,19 +87,29 @@ export function Routes(): ReactElement {
       </div>
 
       {tab === 'today' ? (
-        <section className={spread.goldSlip} aria-labelledby="food-today-heading">
-          <h2 id="food-today-heading" className={spread.slipHead}>
+        <section className={styles.foodCard} aria-labelledby="food-today-heading">
+          <h2 id="food-today-heading" className={styles.cardHead}>
             Where to get food today
           </h2>
-          <p className={spread.lede}>
-            Dial or text <GuideIcon name="phone" size={16} /> <strong>211</strong> if available in your area. Or look up
-            a nearby food bank online — no budget or sign-up needed.
+          <p className={styles.cardLede}>
+            Dial or text{' '}
+            <span className={styles.phoneNum}>
+              <GuideIcon name="phone" size={16} />
+              <span>211</span>
+            </span>{' '}
+            if available in your area. Or look up a nearby food bank online — no budget or sign-up needed.
           </p>
-          <div>
-            <ExternalLink link={foodFinderLink()} text="Find my food bank" variant="primary" hasSourceIndex={false} />
+          <div className={styles.ctaWrap}>
+            <ExternalLink
+              link={foodFinderLink()}
+              text="Find my food bank"
+              variant="primary"
+              hasSourceIndex={false}
+              compact
+            />
           </div>
 
-          <details className={spread.fold}>
+          <details className={styles.cardFold}>
             <summary>
               <span>No phone or ride?</span>
               <GuideIcon name="caret" size={18} />
@@ -111,12 +122,12 @@ export function Routes(): ReactElement {
             </div>
           </details>
 
-          <p className={spread.kicker}>Call before you travel</p>
-          <blockquote className={spread.quoteBox}>
-            “Where can I pick up food today? What time should I come, and what should I bring?”
+          <p className={styles.askKicker}>Call before you travel</p>
+          <blockquote className={styles.callQuote}>
+            Where can I pick up food today? What time should I come, and what should I bring?
           </blockquote>
 
-          <details className={spread.fold}>
+          <details className={styles.cardFold}>
             <summary {...helpAttr('routes-places')}>
               <span>{hasCalifornia ? 'In California? Search by ZIP or county' : 'Choose your state or area'}</span>
               <GuideIcon name="caret" size={18} />
@@ -143,7 +154,7 @@ export function Routes(): ReactElement {
           </details>
 
           {emergencyFoodLink === undefined ? null : (
-            <div>
+            <div className={styles.moreLinkWrap}>
               <ExternalLink
                 link={emergencyFoodLink}
                 text="More ways to get emergency food"
@@ -157,11 +168,11 @@ export function Routes(): ReactElement {
       ) : null}
 
       {tab === 'benefits' ? (
-        <section className={spread.goldSlip} aria-labelledby="food-benefits-heading">
-          <h2 id="food-benefits-heading" className={spread.slipHead}>
+        <section className={styles.foodCard} aria-labelledby="food-benefits-heading">
+          <h2 id="food-benefits-heading" className={styles.cardHead}>
             {hasCalifornia ? 'Monthly food benefits (SNAP / CalFresh)' : 'Monthly food benefits (SNAP)'}
           </h2>
-          <p className={spread.lede}>
+          <p className={styles.cardLede}>
             Food benefits help pay for groceries each month. Only the county or state agency decides who gets benefits
             and how fast help starts — applying is free.
           </p>
@@ -187,11 +198,12 @@ export function Routes(): ReactElement {
                 text={hasCalifornia ? 'Outside California? Find my state’s program' : 'Find my state’s program'}
                 variant="plain"
                 hasSourceIndex={false}
+                compact
               />
             </div>
           )}
 
-          <details className={spread.fold}>
+          <details className={styles.cardFold}>
             <summary>
               <span>What proof you may be asked for</span>
               <GuideIcon name="caret" size={18} />
@@ -217,11 +229,11 @@ export function Routes(): ReactElement {
       ) : null}
 
       {tab === 'bills' ? (
-        <section className={spread.goldSlip} aria-labelledby="bill-help-heading">
-          <h2 id="bill-help-heading" className={spread.slipHead}>
+        <section className={styles.foodCard} aria-labelledby="bill-help-heading">
+          <h2 id="bill-help-heading" className={styles.cardHead}>
             Help with bills and talking with someone
           </h2>
-          <p className={spread.lede}>
+          <p className={styles.cardLede}>
             If a credit card bill, utility, or rent payment will run short, reach out early. You can prepare a credit
             card call script here or contact local human help.
           </p>
@@ -242,6 +254,7 @@ export function Routes(): ReactElement {
                 text="CFPB: What to do if you can’t pay a bill"
                 variant="plain"
                 hasSourceIndex={false}
+                compact
               />
             </div>
           )}

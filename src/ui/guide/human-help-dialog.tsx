@@ -3,7 +3,6 @@
 // four topic accordions (food, bills/debt, free planning, choosing an advisor with non-fiduciary caution),
 // and verified official links strictly through ExternalLink (no phone-scheme links, no unverified URLs).
 import { useEffect, useLayoutEffect, type ReactElement, type RefObject } from 'react'
-import { name } from '../../../app.config'
 import { hardshipTemplateRecord } from '../../packages/content/records/hardship-template'
 import { somewhereElse } from '../../packages/content/records/somewhere-else'
 import { ExternalLink } from '../parts/external-link'
@@ -57,7 +56,7 @@ export function HumanHelpDialog(props: {
           <div className={styles.top}>
             <MaterialBackdrop tone="green" />
             <div className={styles.topInner}>
-              <GuideIcon name="heartHand" size={24} className={styles.heart} />
+              <GuideIcon name="heartHand" size={26} className={styles.heart} />
               <h2 id="human-help-title" className={styles.title}>
                 You’re not alone.
               </h2>
@@ -73,20 +72,20 @@ export function HumanHelpDialog(props: {
           </div>
           <div className={styles.body}>
             <MaterialBackdrop tone="paper" />
-            <div className={dlg.inner}>
+            <div className={styles.bodyInner}>
               <p className={styles.lead}>
-                <strong>Not sure who to call?</strong> In the U.S., dial or text 211 to ask about food, a place to stay,
-                or help with bills.
+                <strong>Not sure who to call?</strong> In the U.S., dial 211 to ask about food, a place to stay or help
+                with bills.
               </p>
               <div className={styles.callRow}>
                 <span className={styles.dialBadge}>
                   <GuideIcon name="phone" size={18} />
-                  <span>Dial or text 211</span>
+                  <span>Call 211</span>
                 </span>
                 {directoryLink === undefined ? null : (
                   <ExternalLink
                     link={directoryLink}
-                    text="Find state agencies (USAGov)"
+                    text="Find state agencies"
                     variant="plain"
                     hasSourceIndex={false}
                     compact
@@ -96,12 +95,9 @@ export function HumanHelpDialog(props: {
               <blockquote className={styles.script}>
                 “I’m in ____. I need help with ____. Where can I go today?”
               </blockquote>
-              <p className={styles.note}>
-                Links open another site in a new tab. Your plan stays here. {name} cannot call for you or check local
-                hours.
-              </p>
+              <p className={styles.note}>Links open another site in a new tab. Your plan stays here.</p>
 
-              <details className={spread.fold}>
+              <details className={styles.helpFold}>
                 <summary>
                   <span>I need food today</span>
                   <GuideIcon name="caret" size={18} />
@@ -125,7 +121,7 @@ export function HumanHelpDialog(props: {
                 </div>
               </details>
 
-              <details className={spread.fold}>
+              <details className={styles.helpFold}>
                 <summary>
                   <span>I need help with bills or debt</span>
                   <GuideIcon name="caret" size={18} />
@@ -160,7 +156,7 @@ export function HumanHelpDialog(props: {
                 </div>
               </details>
 
-              <details className={spread.fold}>
+              <details className={styles.helpFold}>
                 <summary>
                   <span>I want free financial planning</span>
                   <GuideIcon name="caret" size={18} />
@@ -174,7 +170,7 @@ export function HumanHelpDialog(props: {
                 </div>
               </details>
 
-              <details className={spread.fold}>
+              <details className={styles.helpFold}>
                 <summary>
                   <span>I want help choosing an advisor</span>
                   <GuideIcon name="caret" size={18} />
@@ -187,6 +183,10 @@ export function HumanHelpDialog(props: {
                   </p>
                 </div>
               </details>
+
+              <button type="button" className={styles.backBtn} onClick={onClose}>
+                Back to the guide
+              </button>
             </div>
           </div>
         </>
