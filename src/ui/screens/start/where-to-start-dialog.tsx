@@ -59,13 +59,17 @@ export function WhereToStartDialog(props: {
         <div className={modal.actions}>
           <button
             type="button"
-            className={modal.linkBtn}
+            className={modal.supportBtn}
             onClick={(event) => {
               onClose()
               onOpenHumanHelp(event)
             }}
           >
-            You’re not alone. Find help →
+            <GuideIcon name="heartHand" size={20} />
+            <span>
+              You’re not alone. <span className={modal.findHelp}>Find help</span>
+            </span>
+            <GuideIcon name="next" size={16} />
           </button>
           {canGuide ? (
             <button

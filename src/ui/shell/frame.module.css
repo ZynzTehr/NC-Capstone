@@ -136,10 +136,11 @@
    demonstration line pushed to the right. The row wraps on a narrow screen. A link keeps its 44 pixel height, so the row
    takes none of the text button's own margin. */
 .foot {
-  border-top: var(--edge) solid var(--rule);
-  padding: 1.125rem 0 2.5rem;
-  color: var(--muted-ink);
-  font-size: 0.9375rem;
+  border-top: 1px solid var(--g-line-soft);
+  background: var(--g-paper);
+  padding: 0.625rem 0 0.875rem;
+  color: var(--g-muted);
+  font-size: 0.875rem;
 }
 
 /* From 64em the dock sits over the side column's side of the page, so the side sticks only while it is no taller than the window

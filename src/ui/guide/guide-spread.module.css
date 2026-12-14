@@ -106,7 +106,7 @@
   padding: 2.25rem clamp(1.5rem, 3.8vw, 3.5rem) clamp(2rem, 6vh, 3.5rem);
 }
 
-@media screen and (min-width: 64em) {
+@media screen and (min-width: 56.25em) {
   .sceneCellLeft {
     position: sticky;
     top: 0;
@@ -116,6 +116,8 @@
 
   :global(body):has(dialog[open]) .sceneCellLeft {
     position: relative;
+    height: auto;
+    max-height: none;
   }
 }
 

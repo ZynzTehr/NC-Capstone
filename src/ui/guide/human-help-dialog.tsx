@@ -2,7 +2,7 @@
 // "You're not alone." modal dialog (frame 29-people): plain readable 211 guidance, words to say,
 // four topic accordions (food, bills/debt, free planning, choosing an advisor with non-fiduciary caution),
 // and verified official links strictly through ExternalLink (no phone-scheme links, no unverified URLs).
-import { useEffect, type ReactElement, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, type ReactElement, type RefObject } from 'react'
 import { name } from '../../../app.config'
 import { hardshipTemplateRecord } from '../../packages/content/records/hardship-template'
 import { somewhereElse } from '../../packages/content/records/somewhere-else'
@@ -25,17 +25,22 @@ export function HumanHelpDialog(props: {
 }): ReactElement {
   const { open, dialogRef, onClose } = props
 
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    if (open && !dialog.open) dialog.showModal()
+    else if (!open && dialog.open) dialog.close()
+  }, [open, dialogRef])
+
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog === null) return undefined
-    if (open && !dialog.open) dialog.showModal()
-    else if (!open && dialog.open) dialog.close()
     const onBackdrop = (event: MouseEvent): void => {
       if (event.target === dialog) onClose()
     }
     dialog.addEventListener('click', onBackdrop)
     return () => dialog.removeEventListener('click', onBackdrop)
-  }, [open, dialogRef, onClose])
+  }, [dialogRef, onClose])
 
   return (
     <dialog
@@ -76,7 +81,7 @@ export function HumanHelpDialog(props: {
               <div className={styles.callRow}>
                 <span className={styles.dialBadge}>
                   <GuideIcon name="phone" size={18} />
-                  <span>Dial 211</span>
+                  <span>Dial or text 211</span>
                 </span>
                 {directoryLink === undefined ? null : (
                   <ExternalLink link={directoryLink} text="Find state agencies (USAGov)" variant="plain" />

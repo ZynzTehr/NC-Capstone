@@ -36,9 +36,33 @@ import {
 } from './spending-plan-model'
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const
+const LONG_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const
 
 function weekdayIndex(iso: LocalDate): number {
   return new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))).getUTCDay()
+}
+
+function monthRangeLabel(first: LocalDate | undefined, last: LocalDate | undefined): string {
+  if (first === undefined) return ''
+  const m1 = LONG_MONTHS[Number(first.slice(5, 7)) - 1] ?? ''
+  const y1 = first.slice(0, 4)
+  if (last === undefined || first.slice(0, 7) === last.slice(0, 7)) return `${m1} ${y1}`
+  const m2 = LONG_MONTHS[Number(last.slice(5, 7)) - 1] ?? ''
+  const y2 = last.slice(0, 4)
+  return y1 === y2 ? `${m1} – ${m2} ${y1}` : `${m1} ${y1} – ${m2} ${y2}`
 }
 
 export function Money(): ReactElement | null {
@@ -100,6 +124,13 @@ export function Money(): ReactElement | null {
   const pocketShort = plan.withoutPay.pocketShortfall
   const showPocketShort = pocketShort !== null && (plan.shortfall === null || pocketShort.date < plan.shortfall.date)
   const leadPadCount = activeForecast.days[0] !== undefined ? weekdayIndex(activeForecast.days[0].date) : 0
+  const billsByDate = new Map<LocalDate, string>()
+  for (const bill of plan.upcomingBills) {
+    if (!billsByDate.has(bill.date)) billsByDate.set(bill.date, bill.label)
+  }
+  const activeDayEntry = activeForecast.days.find((d) => d.date === activeDay)
+  const monthLabel = monthRangeLabel(activeForecast.days[0]?.date, activeForecast.days.at(-1)?.date)
+  const hasCardBill = session.costs.some((c) => c.kind === 'currentCardMinimum' && c.issuer === 'original')
 
   return (
     <div className={styles.stage}>
@@ -466,6 +497,20 @@ export function Money(): ReactElement | null {
                           {shortDate(plan.asOf)} – {shortDate(plan.planEndDate)} · Covers listed costs only.
                         </p>
                       </div>
+                      <button type="button" className={styles.boundEditBtn} onClick={() => navigate('enter')}>
+                        <GuideIcon name="edit" size={15} />
+                        <span>Edit costs &amp; dates</span>
+                      </button>
+                    </div>
+
+                    <div className={styles.planSummaryStrip}>
+                      <span>
+                        Balance on {shortDate(plan.asOf)} · <strong>{heroFigure}</strong>
+                      </span>
+                      <span>
+                        End of plan ({shortDate(plan.planEndDate)}) ·{' '}
+                        <strong>{balancePhrase(activeForecast.endBalance, plan.labelOf)}</strong>
+                      </span>
                     </div>
 
                     <fieldset className={styles.forecastSwitch}>
@@ -540,48 +585,55 @@ export function Money(): ReactElement | null {
                     </fieldset>
 
                     {viewMode === 'calendar' ? (
-                      <div className={styles.calendarGrid}>
-                        {WEEKDAYS.map((wd) => (
-                          <span key={wd} className={styles.weekdayHead} aria-hidden="true">
-                            {wd}
-                          </span>
-                        ))}
-                        {Array.from({ length: leadPadCount }, (_, i) => (
-                          <span key={`pad-${i}`} className={styles.calPad} aria-hidden="true" />
-                        ))}
-                        {activeForecast.days.map((day) => {
-                          const short = isShort(day.combined)
-                          const selected = activeDay === day.date
-                          const expectedMark = plan.upcomingPay?.expectedDate === day.date
-                          const usableMark = plan.hasCountedPay && (plan.input.pay ?? []).some((p) => p.on === day.date)
-                          return (
-                            <button
-                              key={day.date}
-                              type="button"
-                              aria-pressed={selected}
-                              className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${selected ? ` ${styles.calSelected}` : ''}`}
-                              onClick={() => setSelectedDay(day.date)}
-                            >
-                              <span className={styles.srOnly}>{formatDate(day.date).replace(/\s+\d+$/, '')} </span>
-                              <strong className={styles.calNum}>{Number(day.date.slice(8, 10))}</strong>
-                              <span className={styles.srOnly}>, </span>
-                              <span className={styles.calBal}>{compactBalance(day.combined)}</span>
-                              <span className={styles.srOnly}>
-                                {day.combined.kind === 'complete' || day.combined.kind === 'partial'
-                                  ? short
-                                    ? ' short'
-                                    : ' left'
-                                  : ' no figure'}
-                              </span>
-                              {usableMark ? (
-                                <span className={styles.tagUsable}>Pay</span>
-                              ) : expectedMark ? (
-                                <span className={styles.tagExpected}>Exp</span>
-                              ) : null}
-                            </button>
-                          )
-                        })}
-                      </div>
+                      <>
+                        {monthLabel === '' ? null : <div className={styles.calMonth}>{monthLabel}</div>}
+                        <div className={styles.calendarGrid}>
+                          {WEEKDAYS.map((wd) => (
+                            <span key={wd} className={styles.weekdayHead} aria-hidden="true">
+                              {wd}
+                            </span>
+                          ))}
+                          {Array.from({ length: leadPadCount }, (_, i) => (
+                            <span key={`pad-${i}`} className={styles.calPad} aria-hidden="true" />
+                          ))}
+                          {activeForecast.days.map((day) => {
+                            const short = isShort(day.combined)
+                            const selected = activeDay === day.date
+                            const expectedMark = plan.upcomingPay?.expectedDate === day.date
+                            const usableMark =
+                              plan.hasCountedPay && (plan.input.pay ?? []).some((p) => p.on === day.date)
+                            const billTag = billsByDate.get(day.date)
+                            return (
+                              <button
+                                key={day.date}
+                                type="button"
+                                aria-pressed={selected}
+                                className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${selected ? ` ${styles.calSelected}` : ''}`}
+                                onClick={() => setSelectedDay(day.date)}
+                              >
+                                <span className={styles.srOnly}>{formatDate(day.date).replace(/\s+\d+$/, '')} </span>
+                                <strong className={styles.calNum}>{Number(day.date.slice(8, 10))}</strong>
+                                <span className={styles.srOnly}>, </span>
+                                <span className={styles.calBal}>{compactBalance(day.combined)}</span>
+                                <span className={styles.srOnly}>
+                                  {day.combined.kind === 'complete' || day.combined.kind === 'partial'
+                                    ? short
+                                      ? ' short'
+                                      : ' left'
+                                    : ' no figure'}
+                                </span>
+                                {usableMark ? (
+                                  <span className={styles.tagUsable}>Pay</span>
+                                ) : expectedMark ? (
+                                  <span className={styles.tagExpected}>Exp</span>
+                                ) : billTag !== undefined ? (
+                                  <span className={styles.tagBill}>{billTag}</span>
+                                ) : null}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </>
                     ) : (
                       <div className={styles.dayRows}>
                         {activeForecast.days.map((day) => {
@@ -610,6 +662,9 @@ export function Money(): ReactElement | null {
                     <MaterialBackdrop tone="receipt" />
                     <GuideArt name="clip" className={styles.stripClip} />
                     <div className={styles.stripInner}>
+                      {activeDayEntry === undefined ? null : (
+                        <div className={styles.stripKicker}>Day {activeDayEntry.day}</div>
+                      )}
                       <h3 className={styles.stripTitle}>{receipt.heading}</h3>
                       <p className={styles.stripSub}>
                         {withPay && plan.hasCountedPay ? 'With expected pay' : 'Without expected pay'}
@@ -639,6 +694,31 @@ export function Money(): ReactElement | null {
                             {balancePhrase(receipt.endBalance, plan.labelOf)}
                           </strong>
                         </div>
+                      </div>
+                      {!withPay &&
+                      plan.upcomingPay !== null &&
+                      plan.upcomingPay.expectedDate === activeDay &&
+                      plan.upcomingPay.cents !== null ? (
+                        <p className={styles.stripNote}>
+                          Expected pay ({dollarsOf(plan.upcomingPay.cents)}) is left out of the Without pay view.
+                        </p>
+                      ) : null}
+                      <div className={styles.stripActions}>
+                        <button
+                          type="button"
+                          className={styles.stripLink}
+                          onClick={(event) => openModal('bills', event.currentTarget)}
+                        >
+                          Review bills
+                        </button>
+                        <button type="button" className={styles.stripLink} onClick={() => navigate('enter')}>
+                          Edit costs &amp; dates
+                        </button>
+                        {hasCardBill ? (
+                          <button type="button" className={styles.stripLink} onClick={() => navigate('card-bill')}>
+                            Compare a lower card payment
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   </aside>

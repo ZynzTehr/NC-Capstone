@@ -649,7 +649,58 @@
 }
 
 .boundHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
   margin-bottom: 0.75rem;
+}
+
+.boundEditBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--control);
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--g-indigo);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.boundEditBtn:hover {
+  color: var(--g-navy);
+}
+
+.planSummaryStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.375rem;
+  background: var(--g-forest);
+  color: var(--g-paper);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.planSummaryStrip strong {
+  color: var(--g-gold-kicker);
+}
+
+.calMonth {
+  margin: 0.75rem 0 0.375rem;
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  color: var(--g-navy);
 }
 
 .boundSub {
@@ -831,7 +882,12 @@
 }
 
 .tagUsable,
-.tagExpected {
+.tagExpected,
+.tagBill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-style: normal;
   font-size: 0.6875rem;
   font-weight: 700;
@@ -846,6 +902,11 @@
 
 .tagExpected {
   background: var(--g-gold-soft);
+  color: var(--g-navy);
+}
+
+.tagBill {
+  background: var(--g-gold-note);
   color: var(--g-navy);
 }
 
@@ -892,12 +953,78 @@
 /* Serrated day detail receipt */
 .strip {
   position: relative;
-  border-radius: 0.25rem;
+  overflow: visible;
+  margin-block: 0.5rem;
   background: var(--g-paper-pure);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(1deg);
   isolation: isolate;
+}
+
+.strip::before,
+.strip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(135deg, transparent 6px, var(--g-paper-pure) 6.2px) 0 0 / 11px 10px;
+  pointer-events: none;
+}
+
+.strip::before {
+  bottom: calc(100% - 1px);
+}
+
+.strip::after {
+  top: calc(100% - 1px);
+  transform: rotate(180deg);
+}
+
+.stripKicker {
+  margin: 0 0 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--g-ochre);
+}
+
+.stripNote {
+  margin: 0.625rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--g-line);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--g-muted);
+}
+
+.stripActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  margin-top: 0.625rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--g-line-soft);
+}
+
+.stripLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0.125rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-indigo);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.stripLink:hover {
+  color: var(--g-navy);
 }
 
 .stripClip {

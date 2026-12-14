@@ -11,6 +11,31 @@
   margin-bottom: 0.25rem;
 }
 
+.labelRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.quickFillBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--g-line);
+  border-radius: 999px;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.quickFillBtn:hover {
+  background: var(--g-gold-selected);
+}
+
 .error {
   display: block;
   margin: 0.25rem 0 0;

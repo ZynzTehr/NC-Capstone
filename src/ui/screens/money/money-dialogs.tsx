@@ -161,11 +161,12 @@ export function MoneyDialog(props: {
       : session.snapshot?.bank?.savings !== undefined
         ? 'savings'
         : 'cash'
+  const defaultRemainingDate = plan.upcomingPay?.usableDate ?? null
   const [receiptAmountText, setReceiptAmountText] = useState('')
   const [receiptPocket, setReceiptPocket] = useState<ReceiptPocket>(defaultPocket)
-  const [alreadyIncluded, setAlreadyIncluded] = useState<boolean>(false)
+  const [alreadyIncluded, setAlreadyIncluded] = useState<boolean | null>(null)
   const [keepRemaining, setKeepRemaining] = useState<boolean>(true)
-  const [remainingDate, setRemainingDate] = useState<LocalDate | null>(plan.upcomingPay?.usableDate ?? null)
+  const [remainingDate, setRemainingDate] = useState<LocalDate | null>(defaultRemainingDate)
   const [receiptError, setReceiptError] = useState('')
 
   const snap = session.snapshot
@@ -233,6 +234,9 @@ export function MoneyDialog(props: {
     setMethod('either')
     setBillChoices({})
     setReceiptAmountText('')
+    setAlreadyIncluded(null)
+    setKeepRemaining(true)
+    setRemainingDate(defaultRemainingDate)
     setReceiptError('')
     onClose()
   }
@@ -245,7 +249,10 @@ export function MoneyDialog(props: {
     })
   const receiptDirty =
     kind === 'receipt' &&
-    (receiptAmountText.trim() !== '' || alreadyIncluded || !keepRemaining || remainingDate !== null)
+    (receiptAmountText.trim() !== '' ||
+      alreadyIncluded !== null ||
+      !keepRemaining ||
+      remainingDate !== defaultRemainingDate)
 
   return (
     <GuideDialog
@@ -661,9 +668,27 @@ export function MoneyDialog(props: {
           ) : null}
 
           <div className={styles.amountField}>
-            <label htmlFor="receipt-amount" className={styles.fieldLabel}>
-              How much can you use now?
-            </label>
+            <div className={styles.labelRow}>
+              <label htmlFor="receipt-amount" className={styles.fieldLabel}>
+                How much can you use now?
+              </label>
+              {expectedPayCents !== null ? (
+                <button
+                  type="button"
+                  className={styles.quickFillBtn}
+                  onClick={() => {
+                    setReceiptAmountText(
+                      expectedPayCents % 100 === 0
+                        ? String(expectedPayCents / 100)
+                        : (expectedPayCents / 100).toFixed(2),
+                    )
+                    setReceiptError('')
+                  }}
+                >
+                  Use expected ({dollarsOf(expectedPayCents)})
+                </button>
+              ) : null}
+            </div>
             <div className={dlg.cashIn}>
               <span aria-hidden="true">$</span>
               <input
@@ -702,8 +727,11 @@ export function MoneyDialog(props: {
               <input
                 type="radio"
                 name="receipt-included"
-                checked={!alreadyIncluded}
-                onChange={() => setAlreadyIncluded(false)}
+                checked={alreadyIncluded === false}
+                onChange={() => {
+                  setAlreadyIncluded(false)
+                  setReceiptError('')
+                }}
               />
               <span>No, add it</span>
             </label>
@@ -711,8 +739,11 @@ export function MoneyDialog(props: {
               <input
                 type="radio"
                 name="receipt-included"
-                checked={alreadyIncluded}
-                onChange={() => setAlreadyIncluded(true)}
+                checked={alreadyIncluded === true}
+                onChange={() => {
+                  setAlreadyIncluded(true)
+                  setReceiptError('')
+                }}
               />
               <span>Yes, it’s already included</span>
             </label>
@@ -749,6 +780,10 @@ export function MoneyDialog(props: {
               onClick={() => {
                 if (receiptCents === null || receiptCents < 1) {
                   setReceiptError('Enter an amount greater than $0.')
+                  return
+                }
+                if (alreadyIncluded === null) {
+                  setReceiptError('Choose whether this money is already in your balance.')
                   return
                 }
                 onRecordReceipt({

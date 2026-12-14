@@ -2,10 +2,17 @@
 .dialog {
   width: min(94vw, 31rem);
   border-radius: 0.9375rem;
+  overflow: hidden;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .top {
   position: relative;
+  flex: none;
   isolation: isolate;
   overflow: hidden;
   color: var(--g-white);
@@ -21,6 +28,7 @@
 }
 
 .heart {
+  flex: none;
   color: var(--g-gold-bright);
 }
 
@@ -46,6 +54,8 @@
 
 .body {
   position: relative;
+  flex: 1 1 auto;
+  overflow-y: auto;
   isolation: isolate;
 }
 

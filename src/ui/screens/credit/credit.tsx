@@ -103,6 +103,13 @@ const HISTORY_MONTHS = [
   { month: 'Jun', code: 'OK', late: false },
 ] as const
 
+const ID_CHECKS = [
+  'Call the company’s fraud department using a number you looked up yourself.',
+  'Place a free 1-year fraud alert or credit freeze with the three credit bureaus.',
+  'Build your recovery plan at IdentityTheft.gov and save or print a copy.',
+  'Write down the date, who you spoke with, and any confirmation number.',
+] as const
+
 function linkById(view: CreditRouteView | null, id: string): OfficialLink | null {
   if (view === null) return null
   return view.sourceIndex.find((link) => link.id === id) ?? null
@@ -139,6 +146,7 @@ export function Credit(): ReactElement {
 
   const [tab, setTab] = useState<CreditTabId>(() => availableTabs[0] ?? 'credit-report')
   const [rowIdx, setRowIdx] = useState<number>(3)
+  const [idChecks, setIdChecks] = useState<boolean[]>([false, false, false, false])
   const [trayNode, setTrayNode] = useState<HTMLDivElement | null>(null)
   const stepRow = useCallback((delta: -1 | 1) => {
     setRowIdx((i) => Math.max(0, Math.min(SAMPLE_ROWS.length - 1, i + delta)))
@@ -383,6 +391,31 @@ export function Credit(): ReactElement {
               </span>
             </p>
             <p className={styles.muted}>Keep your report private. {name} won’t ask for your Social Security number.</p>
+            <section className={spread.goldSlip} aria-labelledby="id-next-steps-heading">
+              <h2 id="id-next-steps-heading" className={spread.slipHead}>
+                What to do next
+              </h2>
+              {ID_CHECKS.map((item, idx) => {
+                const on = idChecks[idx] === true
+                return (
+                  <label key={item} className={spread.checkRow}>
+                    <input
+                      type="checkbox"
+                      className={spread.srCheck}
+                      checked={on}
+                      onChange={() => setIdChecks((prev) => prev.map((v, i) => (i === idx ? !v : v)))}
+                    />
+                    <span
+                      className={on ? `${spread.checkBox} ${spread.checkBoxOn}` : spread.checkBox}
+                      aria-hidden="true"
+                    >
+                      {on ? <GuideIcon name="check" size={14} /> : null}
+                    </span>
+                    <span>{item}</span>
+                  </label>
+                )
+              })}
+            </section>
             <div className={spread.actions}>
               <button type="button" className={spread.outline} onClick={() => openRoute('credit-identity', 1)}>
                 <span>See all identity theft steps</span>

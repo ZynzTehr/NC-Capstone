@@ -97,6 +97,26 @@
   color: var(--g-indigo);
 }
 
+.supportBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.96875rem;
+  font-weight: 600;
+}
+
+.findHelp {
+  color: var(--g-forest);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .wrenBird {
   width: 2.125rem;
   height: 1.875rem;
