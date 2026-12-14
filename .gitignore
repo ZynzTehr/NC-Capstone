@@ -82,3 +82,6 @@ Thumbs.db
 
 # Planted lint violations (scripts/planted-violations.test.ts)
 zz-planted.*
+
+# Local motion review rubric
+/animations.md
