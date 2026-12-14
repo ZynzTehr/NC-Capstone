@@ -79,9 +79,8 @@ export function notFoundProblems(res: Fetched): string[] {
   return problems
 }
 
-/** The line that the share card and the share tags carry: the coordinator's placeholder of 2026-12-09, kept for the owner's wording read. */
-export const SHARE_LINE =
-  'From your first day home, start planning: your money, the first short day, and one next step toward a steadier life.'
+/** The line that the share card and the share tags carry (updated per owner choice, 2026-12-13). */
+export const SHARE_LINE = 'Budget helper tool.'
 
 /** The content type a brand file is served with, by its extension. */
 const BRAND_TYPES: Readonly<Record<string, string>> = { svg: 'image/svg+xml', png: 'image/png' }
