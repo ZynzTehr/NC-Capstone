@@ -2,10 +2,11 @@
 // "You're not alone." modal dialog (frame 29-people): plain readable 211 guidance, words to say,
 // four topic accordions (food, bills/debt, free planning, choosing an advisor with non-fiduciary caution),
 // and verified official links strictly through ExternalLink (no phone-scheme links, no unverified URLs).
-import { useEffect, useLayoutEffect, type ReactElement, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
 import { hardshipTemplateRecord } from '../../packages/content/records/hardship-template'
 import { somewhereElse } from '../../packages/content/records/somewhere-else'
 import { ExternalLink } from '../parts/external-link'
+import { TopScrollbar } from '../parts/top-scrollbar'
 import dlg from './guide-dialog.module.css'
 import { GuideIcon } from './guide-icons'
 import spread from './guide-spread.module.css'
@@ -23,6 +24,7 @@ export function HumanHelpDialog(props: {
   onClose: () => void
 }): ReactElement {
   const { open, dialogRef, onClose } = props
+  const bodyRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current
@@ -70,7 +72,8 @@ export function HumanHelpDialog(props: {
               </button>
             </div>
           </div>
-          <div className={styles.body}>
+          <TopScrollbar targetRef={bodyRef} variant="modal" />
+          <div ref={bodyRef} className={styles.body}>
             <MaterialBackdrop tone="paper" />
             <div className={styles.bodyInner}>
               <p className={styles.lead}>

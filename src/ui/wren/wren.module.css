@@ -326,12 +326,16 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  scrollbar-width: none;
   border: 0;
   border-radius: 1.125rem 1.125rem 0.75rem 0.75rem;
   background: var(--g-paper);
   box-shadow: var(--g-shadow-modal);
   color: var(--g-navy);
   font-family: var(--font-body);
+}
+.panel::-webkit-scrollbar {
+  display: none;
 }
 .panel[hidden] {
   display: none;
@@ -474,7 +478,11 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
   padding: 0.5rem 1.375rem 0.75rem;
+}
+.bodyScroll::-webkit-scrollbar {
+  display: none;
 }
 
 .greeting p {

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactElement, type RefObject } from '
 import type { ContentDate } from '../../packages/content/index'
 import { GuideIcon } from '../guide/guide-icons'
 import { MaterialBackdrop } from '../guide/lightroom'
+import { TopScrollbar } from '../parts/top-scrollbar'
 import { answerLinesFor, chipsOf, entryById, suggestedFor, termsOf } from './answers'
 import { MAX_QUESTION } from './match'
 import type { WrenScreen } from './targets'
@@ -376,6 +377,8 @@ export function WrenPanel(props: PanelProps): ReactElement {
             <Cross />
           </button>
         </div>
+
+        <TopScrollbar targetRef={scrollBox} variant="wren" active={!hidden} />
 
         <div className={styles.bodyScroll} ref={scrollBox}>
           {activeClarify !== null ? (

@@ -19,6 +19,7 @@ import { wrenShown } from '../wren/wren-shown'
 import controls from '../parts/controls.module.css'
 import { Eyebrow } from '../parts/eyebrow'
 import { nameRepeats } from '../parts/name-repeats'
+import { TopScrollbar } from '../parts/top-scrollbar'
 import styles from './frame.module.css'
 import { DEMONSTRATION_LINE } from './demonstration-line'
 import { useLandingOpen } from './landing-gate'
@@ -145,7 +146,12 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   )
   return (
     <GuideChromeContext value={guideChrome}>
-      {landingOpen ? null : <GuidePreloader />}
+      {landingOpen ? null : (
+        <>
+          <GuidePreloader />
+          <TopScrollbar variant="page" />
+        </>
+      )}
       {spread ? null : (
         <div className={`${styles.top} screen-only`} data-frame="top">
           <div className={styles.bar}>

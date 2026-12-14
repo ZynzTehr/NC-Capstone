@@ -8,11 +8,17 @@
   padding: 0;
   border: 0;
   border-radius: 0.5625rem;
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   background: var(--g-paper);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-modal);
+  font-family: var(--font-body);
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .wide {
@@ -24,10 +30,6 @@
   border-radius: 0.875rem;
 }
 
-.compact .inner {
-  padding: 1.5rem;
-}
-
 .dialog::backdrop {
   background: var(--g-modal-backdrop);
   backdrop-filter: blur(4px);
@@ -37,19 +39,38 @@
   backdrop-filter: none;
 }
 
-.inner {
+.head {
   position: relative;
   z-index: 1;
-  padding: clamp(1.125rem, 4vw, 1.875rem);
-  font-family: var(--font-body);
-}
-
-.head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  padding: clamp(1.125rem, 4vw, 1.875rem) clamp(1.125rem, 4vw, 1.875rem) 0.25rem;
+}
+
+.compact .head {
+  padding: 1.5rem 1.5rem 0.25rem;
+}
+
+.body {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 0.25rem clamp(1.125rem, 4vw, 1.875rem) clamp(1.125rem, 4vw, 1.875rem);
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.compact .body {
+  padding: 0.25rem 1.5rem 1.5rem;
 }
 
 .title {

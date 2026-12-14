@@ -2,8 +2,9 @@
 // The Motion setting (ticket 62): the browser's own modal dialog, opened by the foot's Motion button, as About and limits
 // is. A choice of Automatic, Full, Light or Still, and a status line that says which level is in force and why. A dialog
 // never animates out: it closes at once, by Escape or by Close. Its text is in the page only while it is open.
-import type { ReactElement, RefObject } from 'react'
+import { useRef, type ReactElement, type RefObject } from 'react'
 import controls from '../parts/controls.module.css'
+import { TopScrollbar } from '../parts/top-scrollbar'
 import styles from './motion-dialog.module.css'
 import { useMotionLevel } from './motion-provider'
 import { CHOICES, CLOSE_LABEL, DEVICE_NOTE, HEADING, INTRO, LAST_LINE, LEGEND, statusLine } from './motion-words'
@@ -15,6 +16,7 @@ export function MotionDialog(props: {
 }): ReactElement {
   const { open, dialogRef, onClose } = props
   const { level, reason, choice, setChoice, reduceOn } = useMotionLevel()
+  const bodyRef = useRef<HTMLElement>(null)
   return (
     <dialog
       ref={dialogRef}
@@ -32,7 +34,8 @@ export function MotionDialog(props: {
               {CLOSE_LABEL}
             </button>
           </div>
-          <section className={styles.body} aria-labelledby="motion-heading" tabIndex={0}>
+          <TopScrollbar targetRef={bodyRef} variant="modal" />
+          <section ref={bodyRef} className={styles.body} aria-labelledby="motion-heading" tabIndex={0}>
             <p className={styles.intro}>{INTRO}</p>
             <fieldset className={styles.group}>
               <legend className={styles.legend}>{LEGEND}</legend>

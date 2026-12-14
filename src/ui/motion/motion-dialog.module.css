@@ -11,6 +11,7 @@
   background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-dialog);
+  overflow: hidden;
 }
 
 /* A rule on the open dialog alone, so a closed one stays hidden. */
@@ -49,7 +50,12 @@
   min-height: 0;
   padding: var(--space-4) var(--space-5) var(--space-5);
   overflow: auto;
+  scrollbar-width: none;
   border-radius: 0 0 calc(var(--radius-dialog) - var(--edge-field)) calc(var(--radius-dialog) - var(--edge-field));
+}
+
+.body::-webkit-scrollbar {
+  display: none;
 }
 
 .body p {

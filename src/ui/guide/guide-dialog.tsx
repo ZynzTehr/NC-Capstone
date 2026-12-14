@@ -12,6 +12,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { TopScrollbar } from '../parts/top-scrollbar'
 import { WrenAvatar } from '../wren/wren-avatar'
 import { GuideIcon } from './guide-icons'
 import { MaterialBackdrop } from './lightroom'
@@ -44,6 +45,7 @@ export function GuideDialog(props: {
   } = props
   const fallbackRef = useRef<HTMLDialogElement>(null)
   const activeRef = dialogRef ?? fallbackRef
+  const bodyRef = useRef<HTMLDivElement>(null)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const showDiscard = open && dirty && confirmDiscard
@@ -106,15 +108,16 @@ export function GuideDialog(props: {
       {open ? (
         <>
           <MaterialBackdrop tone="paper" />
-          <div className={styles.inner}>
-            <div className={styles.head}>
-              <h2 id={titleId} className={styles.title}>
-                {title}
-              </h2>
-              <button type="button" className={styles.closeBtn} aria-label="Close" onClick={requestClose}>
-                <GuideIcon name="close" size={20} />
-              </button>
-            </div>
+          <div className={styles.head}>
+            <h2 id={titleId} className={styles.title}>
+              {title}
+            </h2>
+            <button type="button" className={styles.closeBtn} aria-label="Close" onClick={requestClose}>
+              <GuideIcon name="close" size={20} />
+            </button>
+          </div>
+          <TopScrollbar targetRef={bodyRef} variant="modal" />
+          <div ref={bodyRef} className={styles.body}>
             {showDiscard ? (
               <div className={styles.discardBox} role="alertdialog" aria-labelledby={`${titleId}-discard`}>
                 <p id={`${titleId}-discard`} className={styles.discardTitle}>

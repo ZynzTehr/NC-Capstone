@@ -1,9 +1,10 @@
 // src/ui/screens/about/about.tsx
-import { useState, type ReactElement, type RefObject } from 'react'
+import { useRef, useState, type ReactElement, type RefObject } from 'react'
 import { payRuleWords } from '../../../packages/domain'
 import { CREDIT_HEADING, CREDIT_LINE } from '../../landing/landing-words'
 import { MaterialBackdrop } from '../../guide/lightroom'
 import controls from '../../parts/controls.module.css'
+import { TopScrollbar } from '../../parts/top-scrollbar'
 import { helpAttr } from '../../wren/targets'
 import { Wren, WrenBoundary } from '../../wren/wren'
 import { aboutLine } from '../../wren/wren-words'
@@ -97,6 +98,7 @@ export function AboutDialog(props: {
 }): ReactElement {
   const { open, dialogRef, onClose, wren } = props
   const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
+  const bodyRef = useRef<HTMLElement>(null)
   return (
     <dialog
       ref={dialogRef}
@@ -115,7 +117,8 @@ export function AboutDialog(props: {
               Close
             </button>
           </div>
-          <section className={styles.body} aria-label="About and limits, the text" tabIndex={0}>
+          <TopScrollbar targetRef={bodyRef} variant="modal" />
+          <section ref={bodyRef} className={styles.body} aria-label="About and limits, the text" tabIndex={0}>
             {SECTIONS.map((section) => (
               <div key={section.heading} {...(section.heading === KEEP_OFF ? helpAttr('about-keep-off') : {})}>
                 <h3>{section.heading}</h3>

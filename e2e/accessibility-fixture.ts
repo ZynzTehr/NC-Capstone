@@ -268,7 +268,33 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
                 style.position === 'fixed' &&
                 element.matches('[data-landing-chrome]') &&
                 document.querySelector('[data-landing-open]') !== null
-              if (!allowed && !landingChrome) fixed.push(element.tagName.toLowerCase())
+              // The guide page top scrollbar may be fixed along the top edge (<= 16px tall) when it covers no control at the top of the page.
+              const coversTop =
+                style.position === 'fixed' &&
+                element.matches('[data-guide-scrollbar]') &&
+                [...document.querySelectorAll(selector)].some((control) => {
+                  if (
+                    element.contains(control) ||
+                    !shown.has(control) ||
+                    control.closest('[data-wren]') !== null ||
+                    control.closest('dialog[open]') !== null
+                  )
+                    return false
+                  const box = control.getBoundingClientRect()
+                  const fixedControl = getComputedStyle(control).position === 'fixed'
+                  const topAtRest = fixedControl ? box.top : box.top + document.documentElement.scrollTop
+                  const bottomAtRest = fixedControl ? box.bottom : box.bottom + document.documentElement.scrollTop
+                  return (
+                    box.left < side.right && box.right > side.left && topAtRest < side.bottom && bottomAtRest > side.top
+                  )
+                })
+              const guideScrollbar =
+                style.position === 'fixed' &&
+                element.matches('[data-guide-scrollbar]') &&
+                side.height <= 16 &&
+                side.top <= 1 &&
+                !coversTop
+              if (!allowed && !landingChrome && !guideScrollbar) fixed.push(element.tagName.toLowerCase())
             }
             const tag = element.tagName.toLowerCase()
             const text = (element.textContent ?? '').trim()
