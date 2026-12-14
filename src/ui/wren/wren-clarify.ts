@@ -346,7 +346,12 @@ export function matchLocalClarification(
       ])
     }
   }
-  if (amounts.length === 0 && wantsBuy && /\b(buy|spend|afford|purchase|get it|pay for it)\b/.test(norm)) {
+  if (
+    amounts.length === 0 &&
+    wantsBuy &&
+    /\b(buy|spend|afford|purchase|get it|pay for it)\b/.test(norm) &&
+    !/\b(took out|withdraw|withdrew|atm|moved)\b/.test(norm)
+  ) {
     return loc('How much does it cost?', [
       'Tell me the dollar amount, like “$10 today”. I never guess a price or change your plan.',
     ])
