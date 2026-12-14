@@ -5,6 +5,7 @@ import { GuideDialog } from '../../guide/guide-dialog'
 import modal from '../../guide/guide-dialog.module.css'
 import { GuideIcon } from '../../guide/guide-icons'
 import type { ScreenId } from '../../shell/screen-ids'
+import styles from './start.module.css'
 
 type Choice = { title: string; subtitle: string; to: ScreenId }
 
@@ -35,14 +36,14 @@ export function WhereToStartDialog(props: {
 
   return (
     <GuideDialog open={open} title="Where should I start?" titleId="where-start-title" onClose={onClose}>
-      <div className={modal.stack}>
+      <div className={`${modal.stack} ${styles.whereStack}`}>
         <p className={modal.copy}>Take one step now. You can come back for the rest.</p>
         <div className={modal.rows}>
           {choices.map((choice) => (
             <button
               key={choice.title}
               type="button"
-              className={modal.row}
+              className={`${modal.row} ${styles.whereRow}`}
               onClick={() => {
                 onClose()
                 onNavigate(choice.to)
@@ -56,25 +57,25 @@ export function WhereToStartDialog(props: {
             </button>
           ))}
         </div>
-        <div className={modal.actions}>
+        <div className={styles.whereFooter}>
           <button
             type="button"
-            className={modal.supportBtn}
+            className={`${modal.supportBtn} ${styles.whereSupport}`}
             onClick={(event) => {
               onClose()
               onOpenHumanHelp(event)
             }}
           >
-            <GuideIcon name="heartHand" size={20} />
+            <GuideIcon name="heartHand" size={26} />
             <span>
               You’re not alone. <span className={modal.findHelp}>Find help</span>
             </span>
-            <GuideIcon name="next" size={16} />
+            <GuideIcon name="next" size={17} />
           </button>
           {canGuide ? (
             <button
               type="button"
-              className={modal.linkBtn}
+              className={`${modal.linkBtn} ${styles.whereGuided}`}
               onClick={() => {
                 onClose()
                 onNavigate('guided')

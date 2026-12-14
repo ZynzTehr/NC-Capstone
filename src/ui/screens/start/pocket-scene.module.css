@@ -281,7 +281,7 @@
 
 @media screen and (max-width: 56.25em) {
   .denim {
-    min-height: clamp(10rem, 32vw, 15.3125rem);
+    min-height: clamp(8.5rem, 32vw, 15.3125rem);
   }
 
   .denim::after {
@@ -296,10 +296,40 @@
   .jeans {
     top: 0;
     left: 84%;
-    width: clamp(20rem, 70vw, 31rem);
+    width: clamp(16rem, 70vw, 31rem);
     min-width: 0;
     transform: translate(-50%, -4%) rotate(4deg);
     mask-image: linear-gradient(90deg, transparent, var(--g-white) 9% 96%, transparent);
+  }
+}
+
+@media screen and (max-width: 37.5em) {
+  .denim {
+    min-height: clamp(8.125rem, 36vw, 12.625rem);
+  }
+
+  .jeans {
+    left: 84%;
+    width: 70vw;
+    transform: translate(-50%, -4%) rotate(4deg);
+  }
+
+  .fieldbook {
+    top: 21%;
+    left: 26%;
+    transform: rotate(6deg);
+  }
+
+  .booktitle {
+    font-size: 6.8cqw;
+  }
+
+  .guideTag {
+    font-size: 1.35cqw;
+  }
+
+  .emblem {
+    display: none;
   }
 }
 

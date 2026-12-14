@@ -202,7 +202,7 @@ test('EM10 adding an empty cost leaves the live tally intact at $178 and 4 liste
 test('EM13 blank Enter never shows $0 in the live tally', async ({ page, a11y }) => {
   await openBlank(page)
   await expect(tally(page)).toContainText('Not entered')
-  await expect(tally(page)).toContainText('Costs listed: none yet')
+  await expect(tally(page)).toContainText('Start with the money you can spend today.')
   await expect(tally(page)).not.toContainText('$0')
   await expect(rows(page)).toHaveCount(0)
   expect(

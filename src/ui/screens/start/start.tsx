@@ -170,11 +170,11 @@ export function Start(): ReactElement {
 
           <div className={styles.supportRow}>
             <button type="button" className={styles.supportLink} onClick={chrome.openHumanHelp}>
-              <GuideIcon name="heartHand" size={18} />
+              <GuideIcon name="heartHand" size={26} />
               <span>
                 You’re not alone. <span className={styles.findHelp}>Find help</span>
               </span>
-              <GuideIcon name="next" size={16} />
+              <GuideIcon name="next" size={17} />
             </button>
           </div>
 

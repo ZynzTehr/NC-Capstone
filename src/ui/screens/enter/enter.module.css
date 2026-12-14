@@ -1,5 +1,23 @@
 /* src/ui/screens/enter/enter.module.css */
 /* Entry-specific checklist rows and angled desk receipt (spread layout and buttons live in guide-spread.module.css). */
+.mobileBanner {
+  display: none;
+}
+
+.mobileBannerScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(var(--g-scrim-header), transparent 68%);
+}
+
+.entryLede {
+  margin: 0.5rem 0 1rem;
+  font-size: 1rem;
+  line-height: 1.42;
+}
+
 .summary {
   display: block;
   margin: 0 0 0.75rem;
@@ -10,13 +28,23 @@
 }
 
 .checkGroup {
-  margin-bottom: 1.375rem;
+  margin-bottom: 1rem;
+}
+
+.groupKicker {
+  margin: 0 0 0.375rem;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--g-ochre);
 }
 
 .twoCol {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 1.25rem;
+  gap: 0 0.75rem;
 }
 
 .checkRow {
@@ -25,8 +53,8 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  min-height: 3.375rem;
-  padding: 0.625rem 0.25rem 0.625rem 0;
+  min-height: 2.9375rem;
+  padding: 0.4375rem 0.25rem 0.4375rem 0;
   border: 0;
   border-top: 1px solid var(--g-line);
   border-bottom: 1px solid var(--g-line);
@@ -35,6 +63,7 @@
   color: var(--g-navy);
   font-size: 1.0625rem;
   font-weight: 650;
+  line-height: 1.25;
   text-align: left;
   cursor: pointer;
 }
@@ -196,7 +225,7 @@
 .deskCell {
   justify-content: flex-end;
   padding-top: 3rem;
-  padding-bottom: clamp(2.5rem, 11svh, 6.5rem);
+  padding-bottom: clamp(2rem, 7svh, 4.75rem);
 }
 
 @media screen and (min-width: 64em) {
@@ -215,18 +244,18 @@
 .tallyBoard {
   position: relative;
   z-index: 2;
-  width: min(100%, 28.5rem);
+  width: min(88%, 30.5rem);
 }
 
 .receiptCard {
   position: relative;
   overflow: visible;
   margin-block: 0.5rem;
-  padding: 1.75rem clamp(1.375rem, 2.8vw, 2.25rem) 2rem;
+  padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1.5rem, 3vw, 2.5rem);
   background: var(--g-paper-pure);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-paper);
-  transform: rotate(-2deg);
+  transform: rotate(-3deg);
 }
 
 .receiptCard::before,
@@ -267,8 +296,8 @@
 .receiptHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-start;
   gap: 0.25rem 0.75rem;
 }
 
@@ -292,19 +321,19 @@
 
 .receiptFigure {
   display: block;
-  margin: 0.375rem 0 0.5rem;
+  margin: 0.5rem 0 0.875rem;
   font-family: var(--font-head);
-  font-size: clamp(2.75rem, 5vw, 4.25rem);
+  font-size: clamp(2.5rem, 4.3vw, 4.25rem);
   font-weight: 400;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
   color: var(--g-navy);
 }
 
 .receiptSub {
   margin: 0;
   max-width: none;
-  font-size: 1rem;
+  font-size: 0.96875rem;
   color: var(--g-muted);
 }
 
@@ -338,43 +367,251 @@
   color: var(--g-muted);
 }
 
-.pencilArt {
+.pencilLayer {
   position: absolute;
-  right: -2.25rem;
-  bottom: -3.125rem;
+  inset: 0;
   z-index: 3;
-  width: clamp(8.5rem, 15.5vw, 11rem);
-  height: auto;
-  transform: rotate(-14deg);
+  overflow: hidden;
   pointer-events: none;
-  filter: drop-shadow(3px 8px 10px var(--g-scrim-photo-1));
 }
 
-@media screen and (max-width: 56.25em) {
-  .deskCell {
-    padding-top: 1.5rem;
+.pencilArt {
+  position: absolute;
+  right: -5.5%;
+  bottom: 3%;
+  width: min(31%, 11.5rem);
+  height: auto;
+  transform: rotate(-23deg);
+  pointer-events: none;
+  filter: drop-shadow(3px 7px 6px var(--g-scrim-photo-1));
+}
+
+/* Add Expected Pay dialog (19-income, 20-income-dates) */
+.payStack {
+  gap: 0.75rem;
+}
+
+.payFieldLabel {
+  display: block;
+  font-size: 0.96875rem;
+  font-weight: 700;
+  color: var(--g-navy);
+}
+
+.payCashIn {
+  font-size: 1.875rem;
+}
+
+.payError {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--g-red-ink);
+}
+
+.payError:empty {
+  display: none;
+  margin: 0;
+}
+
+.payFold {
+  border-top: 1px dashed var(--g-line);
+  padding-top: 0.25rem;
+}
+
+.payFoldBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 0.96875rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.payFoldBtn:hover {
+  color: var(--g-indigo);
+}
+
+.caretOpen {
+  transform: rotate(180deg);
+}
+
+.payFoldBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6875rem;
+  padding: 0.25rem 0 0.375rem;
+}
+
+.payTip {
+  display: block;
+  margin: 0;
+  min-height: 1.375rem;
+  padding: 0.625rem 0.875rem;
+  border-left: 3px solid var(--g-gold);
+  background: var(--g-gold-note);
+  font-size: 0.90625rem;
+  line-height: 1.4;
+  color: var(--g-navy);
+}
+
+@media screen and (min-width: 56.25em) and (max-height: 49.7em) {
+  .entryMainCell {
+    padding-top: 0.125rem;
+  }
+
+  .entrySubBar {
+    margin-bottom: 0.25rem;
+  }
+
+  .entryHeadline {
+    font-size: clamp(2.5rem, min(4.8vw, 7.6vh), 5rem);
+  }
+
+  .entryLede {
+    margin: 0.4375rem 0 0.9375rem;
+    font-size: 0.96875rem;
+    line-height: 1.4;
+  }
+
+  .checkGroup {
+    margin-bottom: 0.9375rem;
+  }
+
+  .checkRow {
+    min-height: 2.875rem;
+    padding: 0.4rem 0.25rem 0.4rem 0;
+    font-size: 1rem;
+  }
+}
+
+@media screen and (max-width: 33.5em), screen and (min-width: 56.3125em) and (max-width: 67.5em) {
+  .accountWord {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .twoCol {
-    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0.5rem;
   }
 
+  .twoCol .checkRow {
+    gap: 0.5rem;
+    padding-inline: 0;
+    font-size: 1rem;
+  }
+}
+
+@media screen and (max-width: 56.25em) {
+  .entryHeaderCell {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-start;
+    min-height: clamp(7.75rem, 31vw, 12rem);
+    padding: 0.375rem 5.5vw 0.625rem;
+    background: var(--g-dark-stage);
+  }
+
+  .mobileBanner {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .entryHeaderCell [data-guide-header] {
+    border-bottom: 0;
+    color: var(--g-paper);
+  }
+
+  .entryHeaderCell [data-guide-header] header svg {
+    background: var(--g-paper);
+    border-radius: 50%;
+    padding: 2px;
+  }
+
+  .entryHeaderCell [data-guide-header] header button,
+  .entryHeaderCell [data-guide-header] header span,
+  .entryHeaderCell [data-guide-header] > div > button {
+    text-shadow: 0 2px 8px var(--g-scrim-photo-1);
+  }
+
+  .entryMainCell {
+    padding-top: 0.5rem;
+  }
+
+  .entrySubBar {
+    margin-bottom: 0.375rem;
+  }
+
+  .entryLede {
+    margin: 0.375rem 0 0.875rem;
+    font-size: 0.96875rem;
+  }
+
+  .checkGroup {
+    margin-bottom: 0.875rem;
+  }
+
+  .deskCell {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+  }
+
+  .pencilLayer,
   .pencilArt {
     display: none;
   }
 }
 
-@media screen and (max-width: 24em) {
+@media screen and (max-width: 26.25em) {
+  .checkRowWithHint {
+    display: grid;
+    grid-template-columns: 1.375rem minmax(0, 1fr);
+    gap: 0.125rem 0.625rem;
+    align-items: center;
+    padding: 0.4375rem 0;
+    min-height: 3.125rem;
+  }
+
+  .checkRowWithHint .checkBox {
+    grid-row: 1 / 3;
+  }
+
+  .checkRowWithHint .checkLabel {
+    grid-column: 2;
+  }
+
+  .checkRowWithHint .checkHint,
+  .checkRowWithHint .keptTag {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+@media screen and (max-width: 21em) {
+  .twoCol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .revealBox {
     padding: 0.75rem 0.5rem;
   }
+}
 
-  .checkRow {
-    flex-wrap: wrap;
-  }
-
-  .checkHint {
-    flex-basis: 100%;
-    text-align: left;
+@media print {
+  .mobileBanner {
+    display: none;
   }
 }

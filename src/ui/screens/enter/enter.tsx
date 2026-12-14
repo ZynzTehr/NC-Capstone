@@ -101,23 +101,27 @@ function CheckRow(props: {
   id: string
   checked: boolean
   label: string
+  labelSuffix?: string
   hint?: string
   hasData?: boolean
   help?: TargetId
   onToggle: () => void
 }): ReactElement {
-  const { id, checked, label, hint, hasData = false, help, onToggle } = props
+  const { id, checked, label, labelSuffix, hint, hasData = false, help, onToggle } = props
+  const hasHint = hint !== undefined || (!checked && hasData)
+  const rowClasses = [styles.checkRow, checked ? styles.checkRowOn : '', hasHint ? styles.checkRowWithHint : '']
+    .filter(Boolean)
+    .join(' ')
   return (
-    <label
-      htmlFor={id}
-      className={checked ? `${styles.checkRow} ${styles.checkRowOn}` : styles.checkRow}
-      {...(help === undefined ? {} : helpAttr(help))}
-    >
+    <label htmlFor={id} className={rowClasses} {...(help === undefined ? {} : helpAttr(help))}>
       <input id={id} type="checkbox" checked={checked} className={styles.srCheck} onChange={onToggle} />
       <span className={checked ? `${styles.checkBox} ${styles.checkBoxOn}` : styles.checkBox} aria-hidden="true">
         {checked ? <GuideIcon name="check" size={14} /> : null}
       </span>
-      <span className={styles.checkLabel}>{label}</span>
+      <span className={styles.checkLabel}>
+        {label}
+        {labelSuffix === undefined ? null : <span className={styles.accountWord}>{labelSuffix}</span>}
+      </span>
       {hint === undefined ? (
         !checked && hasData ? (
           <span className={styles.keptTag}>Kept</span>
@@ -381,6 +385,12 @@ export function Enter(): ReactElement {
     !showCard && !hasMoneyValue(draft.card) ? { ...draft, card: { text: '', choice: 'noCard' } } : draft,
     session,
   )
+  const hasNoMoney =
+    !hasMoneyValue(draft.cash) &&
+    (!showCard || !hasMoneyValue(draft.card)) &&
+    !bankHolds(draft.bank.checking) &&
+    !bankHolds(draft.bank.savings) &&
+    draft.costs.length === 0
   const usableFigure = tally.usable === null ? 'Not entered' : tally.usable.figure
   const usableFlash = useFlash(usableFigure)
   const hasAnyExpensesOpen = showDaily || showBills || showCardBill || draft.costs.length > 0
@@ -392,12 +402,16 @@ export function Enter(): ReactElement {
         <MaterialBackdrop tone="paper" />
       </div>
 
-      <div className={spread.headerCell}>
+      <div className={`${spread.headerCell} ${styles.entryHeaderCell}`}>
+        <div className={styles.mobileBanner} aria-hidden="true">
+          <Lightroom scene="table" focal="top" scrim="default" />
+          <span className={styles.mobileBannerScrim} />
+        </div>
         <GuideHeader variant="paper" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
 
-      <main id="main" className={spread.mainCell}>
-        <div className={spread.subBar}>
+      <main id="main" className={`${spread.mainCell} ${styles.entryMainCell}`}>
+        <div className={`${spread.subBar} ${styles.entrySubBar}`}>
           <button type="button" className={spread.backLink} onClick={() => navigate('start')}>
             <GuideIcon name="prev" size={16} />
             <span>All topics</span>
@@ -418,18 +432,18 @@ export function Enter(): ReactElement {
           <span className={spread.chapterLabel}>Plan my money</span>
         </div>
 
-        <ScreenHeading className={spread.headline}>
+        <ScreenHeading className={`${spread.headline} ${styles.entryHeadline}`}>
           My spending <em className={spread.headlineAccent}>plan.</em>
         </ScreenHeading>
 
-        <p className={spread.lede}>
+        <p className={`${spread.lede} ${styles.entryLede}`}>
           Check what you have. If you don’t know a balance, choose “Not sure.” Enter 0 only if you know it’s zero.
         </p>
 
         <output className={`${styles.summary} ${errorSummaryClass}`}>{summary}</output>
 
         <section className={styles.checkGroup} aria-labelledby="group-now" {...helpAttr('enter-money')}>
-          <h2 id="group-now" className={spread.kicker}>
+          <h2 id="group-now" className={styles.groupKicker}>
             Money I have now
           </h2>
           <div className={styles.twoCol}>
@@ -501,7 +515,8 @@ export function Enter(): ReactElement {
             <CheckRow
               id="chk-checking"
               checked={showChecking}
-              label="Checking account"
+              label="Checking"
+              labelSuffix=" account"
               hasData={bankHolds(draft.bank.checking)}
               help="enter-bank"
               onToggle={() => setShowChecking((now) => !now)}
@@ -509,7 +524,8 @@ export function Enter(): ReactElement {
             <CheckRow
               id="chk-savings"
               checked={showSavings}
-              label="Savings account"
+              label="Savings"
+              labelSuffix=" account"
               hasData={bankHolds(draft.bank.savings)}
               onToggle={() => setShowSavings((now) => !now)}
             />
@@ -545,7 +561,7 @@ export function Enter(): ReactElement {
         </section>
 
         <section className={styles.checkGroup} aria-labelledby="group-in">
-          <h2 id="group-in" className={spread.kicker}>
+          <h2 id="group-in" className={styles.groupKicker}>
             Money coming in
           </h2>
           <CheckRow
@@ -587,7 +603,7 @@ export function Enter(): ReactElement {
         </section>
 
         <section className={styles.checkGroup} aria-labelledby="group-out">
-          <h2 id="group-out" className={spread.kicker}>
+          <h2 id="group-out" className={styles.groupKicker}>
             Expenses
           </h2>
           <CheckRow
@@ -859,7 +875,7 @@ export function Enter(): ReactElement {
                 {usableFigure}
               </p>
               <p className={styles.receiptSub}>
-                {tally.nothing !== null ? 'Start with the money you can spend today.' : tally.costs}
+                {hasNoMoney ? 'Start with the money you can spend today.' : tally.costs}
               </p>
               {showCard && draft.card.choice !== 'noCard' && draft.cardAccess !== 'available' ? (
                 <p className={styles.receiptExclusion}>
@@ -895,6 +911,8 @@ export function Enter(): ReactElement {
               ) : null}
             </div>
           </div>
+        </div>
+        <div className={styles.pencilLayer} aria-hidden="true">
           <GuideArt name="pencil" className={styles.pencilArt} />
         </div>
       </aside>

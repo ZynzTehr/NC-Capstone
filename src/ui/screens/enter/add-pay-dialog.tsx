@@ -16,6 +16,8 @@ import modal from '../../guide/guide-dialog.module.css'
 import { GuideIcon } from '../../guide/guide-icons'
 import { CustomCalendarPicker } from '../../parts/custom-calendar-picker'
 import { CustomSelect, type SelectOption } from '../../parts/custom-select'
+import { shortDate } from '../money/spending-plan-model'
+import styles from './enter.module.css'
 import type { IncomeDraft } from './entry-form'
 
 const METHOD_OPTIONS: readonly SelectOption[] = [
@@ -69,6 +71,7 @@ type PayDialogState = {
   amountText: string
   expectedDate: LocalDate | null
   useOpen: boolean
+  timingSeen: boolean
   detailsOpen: boolean
   method: PayMethod
   usableChoice: 'unknown' | '0' | '1' | '2' | '3' | 'custom'
@@ -82,6 +85,7 @@ const INITIAL_STATE: PayDialogState = {
   amountText: '',
   expectedDate: null,
   useOpen: false,
+  timingSeen: false,
   detailsOpen: false,
   method: 'unknown',
   usableChoice: 'unknown',
@@ -102,7 +106,15 @@ export function AddPayDialog(props: {
 }): ReactElement {
   const { open, plan, asOf, bankCounted, onClose, onOpenWren, onAdd } = props
   const [form, setForm] = useState<PayDialogState>(INITIAL_STATE)
-  const patch = (part: Partial<PayDialogState>): void => setForm((prev) => ({ ...prev, ...part }))
+  const patch = (part: Partial<PayDialogState>): void =>
+    setForm((prev) => {
+      const next = { ...prev, ...part }
+      const trimmed = next.amountText.trim()
+      if (!next.timingSeen && next.expectedDate !== null && trimmed !== '' && parseMoney(trimmed).ok) {
+        return { ...next, useOpen: true, timingSeen: true }
+      }
+      return next
+    })
 
   const closeClean = useCallback((): void => {
     setForm(INITIAL_STATE)
@@ -121,14 +133,19 @@ export function AddPayDialog(props: {
           ? null
           : addDays(expectedDate, Number(usableChoice))
 
-  const whyNotCounted: string | null =
-    method === 'check'
-      ? 'Paper checks stay listed but out of “With pay” until cashed or cleared.'
-      : method === 'directDeposit' && !bankCounted
-        ? 'Direct deposit counts in “With pay” only when a bank account is counted in your plan.'
-        : method === 'other' || method === 'payCard' || method === 'unknown'
-          ? 'Expected pay counts in “With pay” only when it arrives as cash or direct deposit to a counted bank account.'
-          : null
+  const trimmedAmount = amountText.trim()
+  const tipText =
+    trimmedAmount === '' && expectedDate === null
+      ? ''
+      : method === 'check'
+        ? 'Not in the totals yet. Paper checks stay listed until cashed or cleared.'
+        : method === 'directDeposit' && !bankCounted
+          ? 'Not in the totals yet. Direct deposit counts when a bank account is counted in your plan.'
+          : computedUsableDate === null
+            ? 'Not in the totals yet. Add the date you can spend it when you know it.'
+            : method === 'other' || method === 'payCard' || method === 'unknown'
+              ? 'Not in the totals yet. Expected pay counts in “With pay” only as cash or direct deposit to a counted bank account.'
+              : `Expected pay stays out of today’s total. “With pay” adds it from ${shortDate(computedUsableDate)}.`
 
   const submit = (): void => {
     const trimmed = amountText.trim()
@@ -156,12 +173,12 @@ export function AddPayDialog(props: {
       onClose={closeClean}
       onOpenWren={onOpenWren}
     >
-      <div className={modal.stack}>
+      <div className={`${modal.stack} ${styles.payStack}`}>
         <div>
-          <label htmlFor="add-pay-amount" className={modal.copy}>
-            <strong>Take-home amount each time</strong>
+          <label htmlFor="add-pay-amount" className={styles.payFieldLabel}>
+            Take-home amount each time
           </label>
-          <div className={modal.cashIn}>
+          <div className={`${modal.cashIn} ${styles.payCashIn}`}>
             <span aria-hidden="true">$</span>
             <input
               id="add-pay-amount"
@@ -178,7 +195,7 @@ export function AddPayDialog(props: {
           <p id="add-pay-amount-hint" className={modal.small}>
             After taxes and deductions. Leave it blank if you’re unsure.
           </p>
-          <output id="add-pay-error" className={modal.small}>
+          <output id="add-pay-error" className={styles.payError}>
             {error}
           </output>
         </div>
@@ -193,18 +210,18 @@ export function AddPayDialog(props: {
           onChange={(next) => patch({ expectedDate: next })}
         />
 
-        <div className={modal.rows}>
+        <div className={styles.payFold}>
           <button
             type="button"
-            className={modal.row}
+            className={styles.payFoldBtn}
             aria-expanded={useOpen}
-            onClick={() => patch({ useOpen: !useOpen })}
+            onClick={() => patch({ useOpen: !useOpen, timingSeen: true })}
           >
-            <strong>When can I use it?</strong>
-            <GuideIcon name="caret" size={16} />
+            <span>When can I use it?</span>
+            <GuideIcon name="caret" size={16} className={useOpen ? styles.caretOpen : undefined} />
           </button>
           {useOpen ? (
-            <div className={modal.stack}>
+            <div className={styles.payFoldBody}>
               <CustomSelect
                 id="add-pay-method"
                 label="How will it arrive?"
@@ -245,21 +262,23 @@ export function AddPayDialog(props: {
               ) : null}
             </div>
           ) : null}
+        </div>
 
+        <div className={styles.payFold}>
           <button
             type="button"
-            className={modal.row}
+            className={styles.payFoldBtn}
             aria-expanded={detailsOpen}
             onClick={() => patch({ detailsOpen: !detailsOpen })}
           >
-            <strong>
+            <span>
               {SOURCE_OPTIONS.find((s) => s.value === source)?.label ?? 'Job'} ·{' '}
               {EVERY_OPTIONS.find((e) => e.value === repeats)?.label ?? 'Once'} · Change details
-            </strong>
-            <GuideIcon name="caret" size={16} />
+            </span>
+            <GuideIcon name="caret" size={16} className={detailsOpen ? styles.caretOpen : undefined} />
           </button>
           {detailsOpen ? (
-            <div className={modal.stack}>
+            <div className={styles.payFoldBody}>
               <CustomSelect
                 id="add-pay-source"
                 label="Where is it from?"
@@ -282,10 +301,7 @@ export function AddPayDialog(props: {
           ) : null}
         </div>
 
-        <p className={modal.note}>
-          {whyNotCounted ??
-            'Expected pay never enters your money on hand today. It appears only in the “With pay” comparison from its usable date.'}
-        </p>
+        <output className={styles.payTip}>{tipText}</output>
 
         <div className={modal.actions}>
           <button type="button" className={modal.primary} onClick={submit}>

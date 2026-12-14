@@ -5,10 +5,13 @@ import { useState, type ReactElement } from 'react'
 import { name } from '../../../../app.config'
 import { bankTitle, cardGuide } from '../../../packages/content/index'
 import { GuideArt } from '../../guide/guide-art'
+import { useGuideChrome } from '../../guide/guide-chrome'
+import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import { GuideSpread } from '../../guide/guide-spread'
 import spread from '../../guide/guide-spread.module.css'
-import { MaterialBackdrop } from '../../guide/lightroom'
+import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { Eyebrow } from '../../parts/eyebrow'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -47,6 +50,7 @@ const BANK_CHECKLIST: readonly { id: string; title: string; question: string }[]
 
 export function Bank(): ReactElement {
   const navigate = useNavigate()
+  const chrome = useGuideChrome()
   const guide = cardGuide(todayLocal())
   const [quizPick, setQuizPick] = useState<'monthly' | 'perUse' | null>(null)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
@@ -115,129 +119,146 @@ export function Bank(): ReactElement {
   )
 
   return (
-    <GuideSpread scene="table" scrim="portrait" asideLabel="Questions to ask at the bank" aside={checklistAside}>
-      <div className={spread.subBar}>
-        <button type="button" className={spread.backLink} onClick={() => navigate('card-guide')}>
-          <GuideIcon name="prev" size={16} />
-          <span>Release card</span>
-        </button>
-        <button type="button" className={spread.linkBtn} onClick={() => navigate('start')}>
-          All topics
-        </button>
+    <div className={spread.spread}>
+      <div className={spread.paperLayer} aria-hidden="true">
+        <MaterialBackdrop tone="paper" />
       </div>
 
-      <div className={spread.chapterTag}>
-        <span className={spread.chapterNum} aria-hidden="true">
-          01
-        </span>
-        <span className={spread.chapterLabel}>Bank accounts</span>
+      <div className={spread.headerCell}>
+        <GuideHeader variant="paper" showAllTopics askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
 
-      <ScreenHeading className={spread.headline}>
-        Before you <em className={spread.headlineAccent}>open one.</em>
-      </ScreenHeading>
-
-      <p className={spread.lede}>
-        You can use {name} without a bank account. If you want one, compare fees and ask what documents you need.
-      </p>
-
-      {guide.warning === null ? null : <p className={styles.warning}>{guide.warning}</p>}
-
-      <section className={styles.quizCard} aria-labelledby="bank-quiz-heading">
-        <MaterialBackdrop tone="yellow" />
-        <GuideArt name="sprout" className={styles.sproutArt} />
-        <div className={styles.quizInner}>
-          <h2 id="bank-quiz-heading" className={styles.subHeading}>
-            Compare the cost
-          </h2>
-          <p className={styles.copy}>
-            One account charges $5 every month. Another charges $2 each time you use an ATM. Which costs less for four
-            withdrawals a month?
-          </p>
-          <div className={styles.quizBtns}>
-            <button
-              type="button"
-              aria-pressed={quizPick === 'monthly'}
-              className={quizPick === 'monthly' ? `${styles.quizBtn} ${styles.quizBtnOn}` : styles.quizBtn}
-              onClick={() => setQuizPick('monthly')}
-            >
-              $5 monthly
-            </button>
-            <button
-              type="button"
-              aria-pressed={quizPick === 'perUse'}
-              className={quizPick === 'perUse' ? `${styles.quizBtn} ${styles.quizBtnOn}` : styles.quizBtn}
-              onClick={() => setQuizPick('perUse')}
-            >
-              $2 per use
-            </button>
-          </div>
-          <output aria-live="polite">
-            {quizPick === 'monthly' ? (
-              <p className={styles.quizFeedback}>
-                Right — $5 monthly costs less than 4 × $2 ($8). If you only withdraw twice ($4), per-use costs less.
-                Practice only — nothing is added to your plan.
-              </p>
-            ) : quizPick === 'perUse' ? (
-              <p className={styles.quizFeedback}>
-                Four withdrawals at $2 each comes to $8 — $3 more than the $5 monthly fee. Count how often you’ll
-                actually pull cash before picking.
-              </p>
-            ) : null}
-          </output>
+      <main id="main" className={spread.mainCell}>
+        <Eyebrow />
+        <div className={spread.subBar}>
+          <button type="button" className={spread.backLink} onClick={() => navigate('card-guide')}>
+            <GuideIcon name="prev" size={16} />
+            <span>Release card</span>
+          </button>
         </div>
-      </section>
 
-      <details className={styles.fold}>
-        <summary className={styles.foldSummary}>
-          <span>What might I need?</span>
-          <GuideIcon name="caret" size={16} />
-        </summary>
-        <div className={styles.foldBody}>
-          {guide.bank.intro.map((line) => (
-            <p key={line} className={styles.copy}>
-              {line}
-            </p>
-          ))}
-          <p className={styles.copy}>
-            Most banks ask for a government ID, Social Security number or ITIN, and proof of address. Call ahead to
-            confirm which release papers or alternative IDs they accept.
-          </p>
+        <div className={spread.chapterTag}>
+          <span className={spread.chapterNum} aria-hidden="true">
+            01
+          </span>
+          <span className={spread.chapterLabel}>Bank accounts</span>
         </div>
-      </details>
 
-      <details className={styles.fold}>
-        <summary className={styles.foldSummary}>
-          <span>What if they turned me down?</span>
-          <GuideIcon name="caret" size={16} />
-        </summary>
-        <div className={styles.foldBody}>
-          {guide.bank.notes.map((line) => (
-            <p key={line} className={styles.copy}>
-              {line}
+        <ScreenHeading className={spread.headline}>
+          Before you <em className={spread.headlineAccent}>open one.</em>
+        </ScreenHeading>
+
+        <p className={spread.lede}>
+          You can use {name} without a bank account. If you want one, compare fees and ask what documents you need.
+        </p>
+
+        {guide.warning === null ? null : <p className={styles.warning}>{guide.warning}</p>}
+
+        <section className={styles.quizCard} aria-labelledby="bank-quiz-heading">
+          <MaterialBackdrop tone="yellow" />
+          <GuideArt name="sprout" className={styles.sproutArt} />
+          <div className={styles.quizInner}>
+            <h2 id="bank-quiz-heading" className={styles.subHeading}>
+              Compare the cost
+            </h2>
+            <p className={styles.copy}>
+              One account charges $5 every month. Another charges $2 each time you use an ATM. Which costs less for four
+              withdrawals a month?
             </p>
-          ))}
-          <p className={styles.copy}>
-            Ask about “second-chance” checking or Bank On certified accounts with no overdraft fees. You can also check
-            local credit unions.
-          </p>
-          {guide.bank.links.map((link) => (
-            <div key={link.id}>
-              <ExternalLink link={link} variant="plain" />
+            <div className={styles.quizBtns}>
+              <button
+                type="button"
+                aria-pressed={quizPick === 'monthly'}
+                className={quizPick === 'monthly' ? `${styles.quizBtn} ${styles.quizBtnOn}` : styles.quizBtn}
+                onClick={() => setQuizPick('monthly')}
+              >
+                $5 monthly
+              </button>
+              <button
+                type="button"
+                aria-pressed={quizPick === 'perUse'}
+                className={quizPick === 'perUse' ? `${styles.quizBtn} ${styles.quizBtnOn}` : styles.quizBtn}
+                onClick={() => setQuizPick('perUse')}
+              >
+                $2 per use
+              </button>
             </div>
-          ))}
-        </div>
-      </details>
+            <output aria-live="polite">
+              {quizPick === 'monthly' ? (
+                <p className={styles.quizFeedback}>
+                  Right — $5 monthly costs less than 4 × $2 ($8). If you only withdraw twice ($4), per-use costs less.
+                  Practice only — nothing is added to your plan.
+                </p>
+              ) : quizPick === 'perUse' ? (
+                <p className={styles.quizFeedback}>
+                  Four withdrawals at $2 each comes to $8 — $3 more than the $5 monthly fee. Count how often you’ll
+                  actually pull cash before picking.
+                </p>
+              ) : null}
+            </output>
+          </div>
+        </section>
 
-      <details className={styles.fold}>
-        <summary className={styles.foldSummary}>
-          <span>{guide.head.checkedLine}</span>
-          <GuideIcon name="caret" size={16} />
-        </summary>
-        <div className={styles.foldBody}>
-          <SourceIndex links={guide.bank.links} />
-        </div>
-      </details>
-    </GuideSpread>
+        <details className={styles.fold}>
+          <summary className={styles.foldSummary}>
+            <span>What might I need?</span>
+            <GuideIcon name="caret" size={16} />
+          </summary>
+          <div className={styles.foldBody}>
+            {guide.bank.intro.map((line) => (
+              <p key={line} className={styles.copy}>
+                {line}
+              </p>
+            ))}
+            <p className={styles.copy}>
+              Most banks ask for a government ID, Social Security number or ITIN, and proof of address. Call ahead to
+              confirm which release papers or alternative IDs they accept.
+            </p>
+          </div>
+        </details>
+
+        <details className={styles.fold}>
+          <summary className={styles.foldSummary}>
+            <span>What if they turned me down?</span>
+            <GuideIcon name="caret" size={16} />
+          </summary>
+          <div className={styles.foldBody}>
+            {guide.bank.notes.map((line) => (
+              <p key={line} className={styles.copy}>
+                {line}
+              </p>
+            ))}
+            <p className={styles.copy}>
+              Ask about “second-chance” checking or Bank On certified accounts with no overdraft fees. You can also
+              check local credit unions.
+            </p>
+            {guide.bank.links.map((link) => (
+              <div key={link.id}>
+                <ExternalLink link={link} variant="plain" />
+              </div>
+            ))}
+          </div>
+        </details>
+
+        <details className={styles.fold}>
+          <summary className={styles.foldSummary}>
+            <span>{guide.head.checkedLine}</span>
+            <GuideIcon name="caret" size={16} />
+          </summary>
+          <div className={styles.foldBody}>
+            <SourceIndex links={guide.bank.links} />
+          </div>
+        </details>
+      </main>
+
+      <aside
+        className={`${spread.sceneCell} ${styles.bankAside}`}
+        aria-label="Questions to ask at the bank"
+        data-side-column=""
+      >
+        <Lightroom scene="table" scrim="portrait" />
+        {checklistAside}
+      </aside>
+    </div>
   )
 }
