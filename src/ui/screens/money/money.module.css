@@ -880,7 +880,8 @@
 }
 
 .calFirstShort.calSelected::before {
-  border-color: var(--g-gold-bright);
+  border-color: var(--g-mark-spark);
+  border-width: 2.5px;
 }
 
 .calNum {

@@ -340,12 +340,12 @@
 
 .pencilArt {
   position: absolute;
-  right: -1.75rem;
-  bottom: -2rem;
+  right: -2.25rem;
+  bottom: -3.125rem;
   z-index: 3;
-  width: clamp(9.5rem, 21vw, 13.5rem);
+  width: clamp(8.5rem, 15.5vw, 11rem);
   height: auto;
-  transform: rotate(-16deg);
+  transform: rotate(-14deg);
   pointer-events: none;
   filter: drop-shadow(3px 8px 10px var(--g-scrim-photo-1));
 }
