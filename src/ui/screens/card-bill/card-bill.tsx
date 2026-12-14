@@ -90,12 +90,12 @@ const CALL_CHECKS = [
   'Can you send me the agreement in writing?',
 ] as const
 const CHAPTERS: Record<StepView, SpreadChapter> = {
-  prepare: { num: '04', label: 'Credit card payments', head: 'A lower', accent: 'payment.' },
-  script: { num: '04', label: 'Credit card payments', head: 'What', accent: 'to say.' },
-  pending: { num: '04', label: 'Credit card payments', head: 'After', accent: 'your call.' },
+  prepare: { topic: 'hardship', label: 'Credit card payments', head: 'A lower', accent: 'payment.' },
+  script: { topic: 'hardship', label: 'Credit card payments', head: 'What', accent: 'to say.' },
+  pending: { topic: 'hardship', label: 'Credit card payments', head: 'After', accent: 'your call.' },
 }
 const COMPARE_CHAPTER: SpreadChapter = {
-  num: '04',
+  topic: 'hardship',
   label: 'Credit card payments',
   head: 'What if I',
   accent: 'paid less?',

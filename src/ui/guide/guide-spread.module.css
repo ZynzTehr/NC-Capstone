@@ -134,18 +134,6 @@
   margin-bottom: 0.875rem;
 }
 
-.portraitNum {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1.5px solid var(--g-paper);
-  border-radius: 50%;
-  font-family: var(--font-head);
-  font-size: 1rem;
-  color: var(--g-paper);
-}
-
 .portraitLabel {
   font-size: 0.8125rem;
   font-weight: 700;
@@ -209,18 +197,6 @@
   align-items: center;
   gap: 0.625rem;
   margin-bottom: 0.5rem;
-}
-
-.chapterNum {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1.5px solid var(--g-navy);
-  border-radius: 50%;
-  font-family: var(--font-head);
-  font-size: 1rem;
-  color: var(--g-navy);
 }
 
 .chapterLabel {
@@ -693,12 +669,6 @@
 
   .portraitTag {
     margin-bottom: 0.5rem;
-  }
-
-  .portraitNum {
-    width: 2rem;
-    height: 2rem;
-    font-size: 0.9375rem;
   }
 
   .portraitLabel {

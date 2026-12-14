@@ -123,7 +123,7 @@ export function Food(): ReactElement {
     <GuideSpread
       scene="market"
       layout="sceneLeft"
-      chapter={{ num: '03', label: 'Food & financial help', head: 'Start food', accent: 'assistance.' }}
+      chapter={{ topic: 'food', label: 'Food & financial help', head: 'Start food', accent: 'assistance.' }}
     >
       <div className={spread.subBar}>
         <button type="button" className={spread.backLink} onClick={() => navigate('routes')}>

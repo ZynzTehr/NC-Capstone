@@ -134,7 +134,7 @@ function ReadyRoute(props: { view: Ready; entryStep: number }): ReactElement {
       scene="lamp"
       layout="sceneLeft"
       showEyebrow={false}
-      chapter={{ num: '05', label: 'Money guide', head: 'Credit &', accent: 'identity.', asHeading: false }}
+      chapter={{ topic: 'credit', label: 'Money guide', head: 'Credit &', accent: 'identity.', asHeading: false }}
     >
       <div className={spread.subBar}>
         <button type="button" className={spread.backLink} onClick={() => navigate('credit')}>
@@ -252,7 +252,7 @@ function RouteFallback(props: { view: Exclude<CreditRouteView, { view: 'ready' }
       scene="lamp"
       layout="sceneLeft"
       showEyebrow={false}
-      chapter={{ num: '05', label: 'Money guide', head: 'Credit &', accent: 'identity.', asHeading: false }}
+      chapter={{ topic: 'credit', label: 'Money guide', head: 'Credit &', accent: 'identity.', asHeading: false }}
     >
       <ScreenHeading className={styles.routeTitle}>{view.head.title}</ScreenHeading>
       <p className={styles.checked}>{view.head.checkedLine}</p>

@@ -22,6 +22,7 @@ import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import spread from '../../guide/guide-spread.module.css'
 import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { TopicObject } from '../../guide/topic-object'
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
 import { DayPicker } from '../../parts/day-picker'
@@ -426,9 +427,7 @@ export function Enter(): ReactElement {
         <Eyebrow />
 
         <div className={spread.chapterTag}>
-          <span className={spread.chapterNum} aria-hidden="true">
-            02
-          </span>
+          <TopicObject id="money" size="tag" />
           <span className={spread.chapterLabel}>Plan my money</span>
         </div>
 

@@ -11,6 +11,7 @@ import { GuideIcon } from '../../guide/guide-icons'
 import { GuideSpread } from '../../guide/guide-spread'
 import spread from '../../guide/guide-spread.module.css'
 import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { TopicObject } from '../../guide/topic-object'
 import { Eyebrow } from '../../parts/eyebrow'
 import { ExternalLink } from '../../parts/external-link'
 import { SourceIndex } from '../../parts/source-index'
@@ -138,9 +139,7 @@ export function Bank(): ReactElement {
         </div>
 
         <div className={spread.chapterTag}>
-          <span className={spread.chapterNum} aria-hidden="true">
-            01
-          </span>
+          <TopicObject id="release" size="tag" />
           <span className={spread.chapterLabel}>Bank accounts</span>
         </div>
 

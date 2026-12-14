@@ -1,6 +1,6 @@
 // src/ui/screens/start/start.tsx
 // Third-build cover spread (frame 01-cover): tactile cream contents sheet on the left with stitched seam,
-// five numbered topic links, human-help and save-options links, bottom resumption links, and reactive denim pocket on the right.
+// five topic links paired with tactile pocket objects, human-help and save-options links, bottom resumption links, and reactive denim pocket on the right.
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { forecast, formatMoney, toForecastInput, type Projected } from '../../../packages/domain'
 import { useGuideChrome } from '../../guide/guide-chrome'
@@ -9,6 +9,7 @@ import { GuideIcon } from '../../guide/guide-icons'
 import spread from '../../guide/guide-spread.module.css'
 import { MaterialBackdrop } from '../../guide/lightroom'
 import { isReducedMotion } from '../../guide/scene-transition'
+import { TopicObject, type TopicId } from '../../guide/topic-object'
 import { useMotionLevel } from '../../motion/motion-provider'
 import { usePrivateSave } from '../../private-save/private-save-context'
 import { Eyebrow } from '../../parts/eyebrow'
@@ -23,7 +24,7 @@ import { WhereToStartDialog } from './where-to-start-dialog'
 import styles from './start.module.css'
 
 type CoverTopic = {
-  id: 'release' | 'money' | 'food' | 'hardship' | 'credit'
+  id: TopicId
   sceneIndex: number
   title: string
   subtitle: string
@@ -173,7 +174,7 @@ export function Start(): ReactElement {
           </p>
 
           <nav ref={navRef} className={styles.topicNav} aria-label="Choose a topic">
-            {topics.map((topic, index) => (
+            {topics.map((topic) => (
               <button
                 key={topic.id}
                 type="button"
@@ -187,9 +188,17 @@ export function Start(): ReactElement {
                 }}
                 onClick={() => navigate(topic.to)}
               >
-                <span className={styles.idx} aria-hidden="true">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
+                <TopicObject
+                  id={topic.id}
+                  size="cover"
+                  className={
+                    topic.id === 'release'
+                      ? `${styles.topicArt} ${styles.topicArtCard}`
+                      : topic.id === 'money'
+                        ? `${styles.topicArt} ${styles.topicArtPlan}`
+                        : styles.topicArt
+                  }
+                />
                 <span className={styles.topicText}>
                   <strong className={styles.topicTitle}>{topic.title}</strong>
                   <small className={styles.topicSub}>{topic.subtitle}</small>

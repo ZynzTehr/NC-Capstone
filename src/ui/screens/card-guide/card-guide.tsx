@@ -26,6 +26,7 @@ import spread from '../../guide/guide-spread.module.css'
 import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
 import { SampleReleaseCard } from '../../guide/sample-release-card'
 import { captureSceneDeparture, skipNextSceneTravel, usePropCue } from '../../guide/scene-transition'
+import { TopicObject } from '../../guide/topic-object'
 import { useSwipe } from '../../guide/use-swipe'
 import { Eyebrow } from '../../parts/eyebrow'
 import { ExternalLink } from '../../parts/external-link'
@@ -411,9 +412,7 @@ export function CardGuide(): ReactElement {
           {tryFees ? (
             <>
               <div className={spread.chapterTag}>
-                <span className={spread.chapterNum} aria-hidden="true">
-                  01
-                </span>
+                <TopicObject id="release" size="tag" />
                 <span className={spread.chapterLabel}>Release card · Try it</span>
               </div>
 
@@ -426,9 +425,7 @@ export function CardGuide(): ReactElement {
           ) : (
             <>
               <div className={spread.chapterTag}>
-                <span className={spread.chapterNum} aria-hidden="true">
-                  01
-                </span>
+                <TopicObject id="release" size="tag" />
                 <span className={spread.chapterLabel}>Release card</span>
               </div>
 

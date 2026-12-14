@@ -85,28 +85,6 @@
   color: var(--g-indigo);
 }
 
-.idx {
-  display: grid;
-  place-items: center;
-  width: clamp(2.25rem, 3.2vw, 3.25rem);
-  aspect-ratio: 1;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-family: var(--font-head);
-  font-size: clamp(1.0625rem, 1.4vw, 1.5rem);
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0.015em;
-  color: var(--g-indigo);
-}
-
-.topic:hover .idx,
-.topic:focus-visible .idx {
-  background: var(--g-gold);
-  color: var(--g-navy);
-  border-color: var(--g-navy);
-}
-
 .topicText {
   min-width: 0;
 }
@@ -393,11 +371,6 @@
     font-size: clamp(1.0625rem, 4.7vw, 1.375rem);
   }
 
-  .idx {
-    width: 1.9375rem;
-    font-size: 0.9375rem;
-  }
-
   .topicSub {
     font-size: 0.875rem;
     line-height: 1.32;
@@ -427,11 +400,6 @@
     font-size: 1rem;
   }
 
-  .idx {
-    width: 1.5rem;
-    font-size: 0.875rem;
-  }
-
   .topicArrow {
     width: 18px;
     height: 18px;
@@ -448,20 +416,39 @@
     transform: translateX(5px);
   }
 
-  :root[data-motion='full'] .idx {
+  :root[data-motion='full'] .topicArt {
     transition:
-      background-color 200ms ease,
-      color 200ms ease;
+      transform 200ms cubic-bezier(0.18, 0.79, 0.27, 1.03),
+      filter 200ms ease;
   }
 
-  :root[data-motion='light'] .idx {
-    transition:
-      background-color var(--motion-fast) var(--motion-ease-state),
-      color var(--motion-fast) var(--motion-ease-state);
+  :root[data-motion='full'] .topic:hover .topicArt,
+  :root[data-motion='full'] .topic:focus-visible .topicArt {
+    transform: translateY(-2px) rotate(3deg) scale(1.09);
+    filter: drop-shadow(0 4px 5px var(--g-scrim-photo-3));
+  }
+
+  :root[data-motion='full'] .topic:hover .topicArtCard,
+  :root[data-motion='full'] .topic:focus-visible .topicArtCard {
+    transform: translateY(-2px) rotate(-2deg) scale(1.09);
+  }
+
+  :root[data-motion='full'] .topic:hover .topicArtPlan,
+  :root[data-motion='full'] .topic:focus-visible .topicArtPlan {
+    transform: translateY(-2px) rotate(1deg) scale(1.09);
+  }
+
+  :root[data-motion='light'] .topic {
+    transition: color var(--motion-fast) var(--motion-ease-state);
   }
 }
 
 @media print {
+  .topic {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .topicArt,
   .supportRow,
   .keepMark,
   .resumeLinks {

@@ -49,7 +49,7 @@ export function Routes(): ReactElement {
     <GuideSpread
       scene="market"
       layout="sceneLeft"
-      chapter={{ num: '03', label: 'Food & financial help', head: 'Help with', accent: 'essentials.' }}
+      chapter={{ topic: 'food', label: 'Food & financial help', head: 'Help with', accent: 'essentials.' }}
       after={
         <FoodBenefitsDialog
           open={checkOpen}

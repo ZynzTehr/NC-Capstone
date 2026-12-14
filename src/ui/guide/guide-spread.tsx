@@ -10,9 +10,10 @@ import { GuideHeader } from './guide-header'
 import spread from './guide-spread.module.css'
 import { Lightroom, MaterialBackdrop, type ScrimKind } from './lightroom'
 import { isFullMotion, playSceneCue, readSceneDeparture } from './scene-transition'
+import { TopicObject, type TopicId } from './topic-object'
 
 export type SpreadChapter = {
-  num: string
+  topic: TopicId
   label: string
   head: string
   accent: string
@@ -50,7 +51,7 @@ export function GuideSpread(props: {
   } = props
   const chrome = useGuideChrome()
   const titleRef = useRef<HTMLDivElement>(null)
-  const titleKey = chapter === undefined ? '' : `${chapter.num}|${chapter.head}|${chapter.accent}`
+  const titleKey = chapter === undefined ? '' : `${chapter.topic}|${chapter.head}|${chapter.accent}`
   const prevTitleKeyRef = useRef<string | null>(null)
   const left = layout === 'sceneLeft'
   const sceneClasses = [left ? spread.sceneCellLeft : spread.sceneCell, asideClassName].filter(Boolean).join(' ')
@@ -86,9 +87,7 @@ export function GuideSpread(props: {
       {chapter === undefined ? null : (
         <div ref={titleRef} className={spread.portraitTitle}>
           <div className={spread.portraitTag}>
-            <span className={spread.portraitNum} aria-hidden="true">
-              {chapter.num}
-            </span>
+            <TopicObject id={chapter.topic} size="portrait" />
             <span className={spread.portraitLabel}>{chapter.label}</span>
           </div>
           {chapter.asHeading === false ? (

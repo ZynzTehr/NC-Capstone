@@ -211,7 +211,7 @@ export function Credit(): ReactElement {
       scene="lamp"
       layout="sceneLeft"
       showEyebrow={false}
-      chapter={{ num: '05', label: 'Money guide', head: 'Credit &', accent: 'identity.' }}
+      chapter={{ topic: 'credit', label: 'Money guide', head: 'Credit &', accent: 'identity.' }}
     >
       <div className={spread.subBar}>
         <button type="button" className={spread.backLink} onClick={() => navigate('start')}>
