@@ -2,13 +2,14 @@
 // Third-build Spending Plan spread (frames 08-payday, 11-purchase, 12-delay, 13-receipt, 14-days, 15-with-pay, 16-other-view, 17-bills).
 // Scoped table.webp Lightroom plates (zero position:fixed/sticky), $75/$66 hero, red-clipped shortfall ticket,
 // brass-spiral Coming up pad, two-tone MoneyRibbon, spiral Money by day pad, and serrated day/plan receipt.
-import { Fragment, useMemo, useRef, useState, type ReactElement } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
   formatAmount,
   formatDate,
   formatMoney,
   unresolvedWords,
   type LocalDate,
+  type Projected,
   type Session,
 } from '../../../packages/domain'
 import { GuideArt } from '../../guide/guide-art'
@@ -16,6 +17,9 @@ import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { isFullMotion, playSceneCue, readSceneDeparture } from '../../guide/scene-transition'
+import { useSwipe } from '../../guide/use-swipe'
+import { play } from '../../motion/play'
 import { Eyebrow } from '../../parts/eyebrow'
 import { PAY_NAMED, useMemory, useWrenHolder } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
@@ -201,6 +205,15 @@ function DayBreakdown(props: {
   )
 }
 
+function sameProjected(a: Projected | undefined, b: Projected | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b
+  if (a.kind !== b.kind) return false
+  if ((a.kind === 'complete' || a.kind === 'partial') && (b.kind === 'complete' || b.kind === 'partial')) {
+    return a.cents === b.cents
+  }
+  return true
+}
+
 function MiniMarkIcon(props: { kind: MiniMarkKind }): ReactElement {
   const { kind } = props
   const cls =
@@ -213,7 +226,7 @@ function MiniMarkIcon(props: { kind: MiniMarkKind }): ReactElement {
           : kind === 'check'
             ? `${styles.calMark} ${styles.calMarkCheck}`
             : styles.calMark
-  return <i className={cls} aria-hidden="true" />
+  return <span className={cls} aria-hidden="true" />
 }
 
 export function Money(): ReactElement | null {
@@ -232,6 +245,20 @@ export function Money(): ReactElement | null {
   const openerRef = useRef<HTMLElement | null>(null)
   const fullPlanRef = useRef<HTMLElement>(null)
   const heroRef = useRef<HTMLElement>(null)
+  const toggleDailyBtnRef = useRef<HTMLButtonElement>(null)
+  const boundRef = useRef<HTMLDivElement>(null)
+  const forecastSwitchRef = useRef<HTMLFieldSetElement>(null)
+  const dayDetailRef = useRef<HTMLElement>(null)
+  const undoBarRef = useRef<HTMLOutputElement>(null)
+  const [calendarGridNode, setCalendarGridNode] = useState<HTMLDivElement | null>(null)
+  const pendingPayShiftRef = useRef<{
+    targetWithPay: boolean
+    previousTop: number | null
+    changedDates: Set<string>
+  } | null>(null)
+  const monthShiftRef = useRef<{ dir: -1 | 1; targetMonth: string } | null>(null)
+  const arrivedFromTableRef = useRef(false)
+  const [liveStatus, setLiveStatus] = useState('')
 
   const [showDaily, setShowDaily] = useState(false)
   const [withPay, setWithPay] = useState(false)
@@ -248,7 +275,169 @@ export function Money(): ReactElement | null {
     null
   const [selectedDay, setSelectedDay] = useState<LocalDate | null>(defaultDay)
 
+  const activeWithPayNow = plan !== null && withPay && plan.hasCountedPay
+  const activeForecastNow = plan === null ? null : activeWithPayNow ? plan.withPay : plan.withoutPay
+  const activeDayNow =
+    plan === null || activeForecastNow === null
+      ? null
+      : selectedDay !== null && activeForecastNow.days.some((d) => d.date === selectedDay)
+        ? selectedDay
+        : (plan.shortfall?.date ?? activeForecastNow.days[0]?.date ?? plan.asOf)
+  const activeMonthKeyNow = activeDayNow === null ? '' : activeDayNow.slice(0, 7)
+
+  const stepCalendarMonth = useCallback(
+    (dir: -1 | 1): void => {
+      if (activeForecastNow === null || activeMonthKeyNow === '') return
+      const slice = activeForecastNow.days.filter((d) => d.date.slice(0, 7) === activeMonthKeyNow)
+      const visible = slice.length > 0 ? slice : activeForecastNow.days
+      const firstDate = visible[0]?.date
+      const lastDate = visible.at(-1)?.date
+      const firstIdx = firstDate === undefined ? -1 : activeForecastNow.days.findIndex((d) => d.date === firstDate)
+      const lastIdx = lastDate === undefined ? -1 : activeForecastNow.days.findIndex((d) => d.date === lastDate)
+      const target =
+        dir < 0
+          ? firstIdx > 0
+            ? (activeForecastNow.days[firstIdx - 1]?.date ?? null)
+            : null
+          : lastIdx >= 0 && lastIdx + 1 < activeForecastNow.days.length
+            ? (activeForecastNow.days[lastIdx + 1]?.date ?? null)
+            : null
+      if (target === null) return
+      const targetMonth = target.slice(0, 7)
+      monthShiftRef.current = { dir, targetMonth }
+      setSelectedDay(target)
+      const targetDays = activeForecastNow.days.filter((d) => d.date.slice(0, 7) === targetMonth)
+      const label = monthRangeLabel(targetDays[0]?.date, targetDays.at(-1)?.date)
+      if (label !== '') setLiveStatus(`${label}.`)
+    },
+    [activeForecastNow, activeMonthKeyNow],
+  )
+
+  useSwipe(calendarGridNode, showDaily && viewMode === 'calendar', stepCalendarMonth)
+
+  // S07: remember if we arrived directly from the table (Enter/Bank) so the bound book rises in 450ms when opened.
+  useLayoutEffect(() => {
+    const departure = readSceneDeparture()
+    if (departure?.wasTable === true) arrivedFromTableRef.current = true
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!showDaily || !arrivedFromTableRef.current || !isFullMotion()) return undefined
+    arrivedFromTableRef.current = false
+    return playSceneCue(
+      boundRef.current,
+      [
+        { opacity: 0.48, translate: '0 28px', rotate: '-2deg' },
+        { opacity: 1, translate: '0 0', rotate: '0deg' },
+      ],
+      450,
+      undefined,
+      'bound-rise',
+    )
+  }, [showDaily])
+
+  // M06 & M07: scroll anchor preservation, staggered amber highlight ONLY on changed calendar cells, and day-detail lift.
+  useLayoutEffect(() => {
+    const shift = pendingPayShiftRef.current
+    if (shift === null || shift.targetWithPay !== activeWithPayNow) return
+    pendingPayShiftRef.current = null
+    if (shift.previousTop !== null && forecastSwitchRef.current !== null && scrollY > 0) {
+      const delta = forecastSwitchRef.current.getBoundingClientRect().top - shift.previousTop
+      if (Math.abs(delta) >= 0.5) scrollBy({ top: delta, behavior: 'instant' })
+    }
+    if (!isFullMotion()) return
+    const shiftColor =
+      typeof getComputedStyle === 'function'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--g-pay-shift').trim()
+        : ''
+    if (calendarGridNode !== null && shiftColor !== '') {
+      const buttons = [...calendarGridNode.querySelectorAll<HTMLButtonElement>('[data-day]')].filter((btn) => {
+        const dayKey = btn.dataset['day']
+        return dayKey !== undefined && shift.changedDates.has(dayKey)
+      })
+      buttons.forEach((cell, idx) => {
+        void play(
+          cell,
+          [
+            { boxShadow: `inset 0 0 0 2px ${shiftColor}`, transform: 'translateY(1px)' },
+            { boxShadow: 'inset 0 0 0 0 transparent', transform: 'none' },
+          ],
+          { id: 'pay-shift', duration: 355, delay: idx * 11, easing: 'ease-out' },
+          'full',
+        )
+      })
+    }
+    if (dayDetailRef.current !== null) {
+      void play(
+        dayDetailRef.current,
+        [
+          { opacity: 0.48, transform: 'translateY(5px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { id: 'day-detail-shift', duration: 250, easing: 'ease-out' },
+        'full',
+      )
+    }
+  }, [activeWithPayNow, calendarGridNode])
+
+  // F05: directional month shift in Full motion only.
+  useLayoutEffect(() => {
+    const shift = monthShiftRef.current
+    if (shift === null || shift.targetMonth !== activeMonthKeyNow) return
+    monthShiftRef.current = null
+    if (!isFullMotion() || calendarGridNode === null) return
+    void play(
+      calendarGridNode,
+      [
+        { opacity: 0.6, transform: `translateX(${shift.dir * 16}px)` },
+        { opacity: 1, transform: 'none' },
+      ],
+      { id: 'cal-month-shift', duration: 210, easing: 'ease-out' },
+      'full',
+    )
+  }, [activeMonthKeyNow, calendarGridNode])
+
+  // M12: focus and scroll into view when an undo / receipt notice appears.
+  useEffect(() => {
+    if (undoState === null || undoBarRef.current === null) return
+    undoBarRef.current.focus({ preventScroll: true })
+    undoBarRef.current.scrollIntoView({ block: 'nearest' })
+  }, [undoState])
+
   if (plan === null) return null
+
+  const toggleForecastPay = (next: boolean): void => {
+    const nextActive = next && plan.hasCountedPay
+    if (nextActive === activeWithPayNow) return
+    const prevDays = new Map((activeWithPayNow ? plan.withPay : plan.withoutPay).days.map((d) => [d.date, d.combined]))
+    const nextForecastObj = nextActive ? plan.withPay : plan.withoutPay
+    const changedDates = new Set<string>()
+    for (const day of nextForecastObj.days) {
+      if (!sameProjected(prevDays.get(day.date), day.combined)) changedDates.add(day.date)
+    }
+    pendingPayShiftRef.current = {
+      targetWithPay: nextActive,
+      previousTop: forecastSwitchRef.current?.getBoundingClientRect().top ?? null,
+      changedDates,
+    }
+    setWithPay(next)
+    setLiveStatus(
+      `${nextActive ? 'With pay' : 'Without pay'}. ${balancePhrase(nextForecastObj.endBalance, plan.labelOf)} on ${shortDate(plan.planEndDate)}.`,
+    )
+  }
+
+  const animateDetailLift = (): void => {
+    if (!isFullMotion() || dayDetailRef.current === null) return
+    void play(
+      dayDetailRef.current,
+      [
+        { opacity: 0.48, transform: 'translateY(5px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { id: 'day-detail-shift', duration: 250, easing: 'ease-out' },
+      'full',
+    )
+  }
 
   const openModal = (kind: Exclude<MoneyModalKind, null>, trigger: HTMLElement | null): void => {
     openerRef.current = trigger
@@ -426,8 +615,8 @@ export function Money(): ReactElement | null {
 
   return (
     <div className={styles.stage}>
-      <div className={styles.backPlate} aria-hidden="true">
-        <Lightroom scene="table" scrim="overview" playLight />
+      <div className={styles.backPlate} aria-hidden="true" data-scene-table="">
+        <Lightroom scene="table" scrim="overview" playLight wasTable />
       </div>
 
       <div className={styles.shell}>
@@ -585,7 +774,7 @@ export function Money(): ReactElement | null {
           </section>
 
           {undoState === null ? null : (
-            <output className={styles.undoBar}>
+            <output ref={undoBarRef} tabIndex={-1} className={styles.undoBar}>
               <span>{undoState.label}</span>
               <button
                 type="button"
@@ -652,6 +841,7 @@ export function Money(): ReactElement | null {
 
           <div className={styles.calendarToggleRow}>
             <button
+              ref={toggleDailyBtnRef}
               type="button"
               className={styles.togglePlanBtn}
               aria-expanded={showDaily}
@@ -665,6 +855,8 @@ export function Money(): ReactElement | null {
                     fullPlanRef.current?.focus({ preventScroll: true })
                     fullPlanRef.current?.scrollIntoView({ block: 'start' })
                   })
+                } else {
+                  queueMicrotask(() => toggleDailyBtnRef.current?.focus({ preventScroll: true }))
                 }
               }}
             >
@@ -726,7 +918,7 @@ export function Money(): ReactElement | null {
                       : styles.calendarSpread
                   }
                 >
-                  <div className={styles.bound}>
+                  <div ref={boundRef} className={styles.bound}>
                     <MaterialBackdrop tone="bound" />
                     <div className={styles.rings} aria-hidden="true" />
                     <div className={styles.boundInner}>
@@ -739,13 +931,13 @@ export function Money(): ReactElement | null {
                         </span>
                       </div>
 
-                      <fieldset className={styles.forecastSwitch}>
+                      <fieldset ref={forecastSwitchRef} className={styles.forecastSwitch}>
                         <legend className={styles.srOnly}>Compare forecast with or without pay</legend>
                         <button
                           type="button"
                           className={!activeWithPay ? `${styles.projBtn} ${styles.projActive}` : styles.projBtn}
                           aria-pressed={!activeWithPay}
-                          onClick={() => setWithPay(false)}
+                          onClick={() => toggleForecastPay(false)}
                         >
                           <strong className={styles.projTitle}>
                             <span>Without pay</span>
@@ -763,7 +955,7 @@ export function Money(): ReactElement | null {
                           className={activeWithPay ? `${styles.projBtn} ${styles.projActive}` : styles.projBtn}
                           aria-pressed={activeWithPay}
                           disabled={!plan.hasCountedPay}
-                          onClick={() => setWithPay(true)}
+                          onClick={() => toggleForecastPay(true)}
                         >
                           <strong className={styles.projTitle}>
                             <span>With pay</span>
@@ -813,7 +1005,11 @@ export function Money(): ReactElement | null {
                           type="button"
                           className={viewMode === 'list' ? `${styles.viewBtn} ${styles.viewActive}` : styles.viewBtn}
                           aria-pressed={viewMode === 'list'}
-                          onClick={() => setViewMode('list')}
+                          onClick={() => {
+                            if (viewMode === 'list') return
+                            setViewMode('list')
+                            setLiveStatus('List view.')
+                          }}
                         >
                           List
                         </button>
@@ -823,7 +1019,11 @@ export function Money(): ReactElement | null {
                             viewMode === 'calendar' ? `${styles.viewBtn} ${styles.viewActive}` : styles.viewBtn
                           }
                           aria-pressed={viewMode === 'calendar'}
-                          onClick={() => setViewMode('calendar')}
+                          onClick={() => {
+                            if (viewMode === 'calendar') return
+                            setViewMode('calendar')
+                            setLiveStatus('Calendar view.')
+                          }}
                         >
                           Calendar
                         </button>
@@ -838,9 +1038,7 @@ export function Money(): ReactElement | null {
                                 className={styles.monthBtn}
                                 aria-label="Previous month"
                                 disabled={prevMonthDate === null}
-                                onClick={() => {
-                                  if (prevMonthDate !== null) setSelectedDay(prevMonthDate)
-                                }}
+                                onClick={() => stepCalendarMonth(-1)}
                               >
                                 <GuideIcon name="prev" size={18} />
                               </button>
@@ -850,15 +1048,13 @@ export function Money(): ReactElement | null {
                                 className={styles.monthBtn}
                                 aria-label="Next month"
                                 disabled={nextMonthDate === null}
-                                onClick={() => {
-                                  if (nextMonthDate !== null) setSelectedDay(nextMonthDate)
-                                }}
+                                onClick={() => stepCalendarMonth(1)}
                               >
                                 <GuideIcon name="next" size={18} />
                               </button>
                             </div>
                           )}
-                          <div className={styles.calendarGrid}>
+                          <div ref={setCalendarGridNode} className={styles.calendarGrid}>
                             {WEEKDAYS.map((wd) => (
                               <span key={wd} className={styles.weekdayHead} aria-hidden="true">
                                 {wd}
@@ -893,9 +1089,19 @@ export function Money(): ReactElement | null {
                                 <button
                                   key={day.date}
                                   type="button"
+                                  data-day={day.date}
                                   aria-pressed={selected}
                                   className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${firstShort ? ` ${styles.calFirstShort}` : ''}${selected ? ` ${styles.calSelected}` : ''}${isFirstDay ? ` ${styles.calFirstDay}` : ''}${tags.length > 0 ? ` ${styles.calHasTags}` : ''}`}
-                                  onClick={() => setSelectedDay(day.date)}
+                                  onClick={() => {
+                                    setSelectedDay(day.date)
+                                    animateDetailLift()
+                                    if (
+                                      typeof matchMedia === 'function' &&
+                                      matchMedia('(max-width: 49.375em)').matches
+                                    ) {
+                                      queueMicrotask(() => dayDetailRef.current?.scrollIntoView({ block: 'center' }))
+                                    }
+                                  }}
                                 >
                                   <span className={styles.srOnly}>{formatDate(day.date).replace(/\s+\d+$/, '')} </span>
                                   <strong className={styles.calNum}>{Number(day.date.slice(8, 10))}</strong>
@@ -912,7 +1118,7 @@ export function Money(): ReactElement | null {
                                     <>
                                       <span className={styles.dayTags}>
                                         {tags.map((tag) => (
-                                          <i
+                                          <span
                                             key={tag.label}
                                             className={
                                               tag.kind === 'available'
@@ -923,7 +1129,7 @@ export function Money(): ReactElement | null {
                                             }
                                           >
                                             {tag.label}
-                                          </i>
+                                          </span>
                                         ))}
                                       </span>
                                       <span className={styles.miniMarks} aria-hidden="true">
@@ -1071,6 +1277,8 @@ export function Money(): ReactElement | null {
 
                   {receipt === null ? null : (
                     <aside
+                      id="day-detail"
+                      ref={dayDetailRef}
                       className={styles.strip}
                       aria-label={viewMode === 'list' ? 'Plan totals' : `Details for ${receipt.heading}`}
                       data-day-panel={viewMode === 'calendar' ? '' : undefined}
@@ -1197,6 +1405,10 @@ export function Money(): ReactElement | null {
         </main>
       </div>
 
+      <output className={styles.srOnly} aria-live="polite">
+        {liveStatus}
+      </output>
+
       <MoneyDialog
         kind={modalKind}
         dialogRef={modalRef}
@@ -1204,7 +1416,7 @@ export function Money(): ReactElement | null {
         plan={plan}
         activeDay={activeDay}
         withPay={activeWithPay}
-        onToggleWithPay={(next) => setWithPay(next)}
+        onToggleWithPay={(next) => toggleForecastPay(next)}
         onClose={closeModal}
         onOpenModal={(next) => setModalKind(next)}
         onOpenWren={() => wrenHolder.setOpen(true)}

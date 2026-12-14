@@ -120,9 +120,11 @@ export function CustomSelect(props: {
     const onRelayout = (): void => checkPosition()
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('scroll', onRelayout, { passive: true, capture: true })
+    if (typeof addEventListener === 'function') addEventListener('resize', onRelayout, { passive: true })
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('scroll', onRelayout, true)
+      if (typeof removeEventListener === 'function') removeEventListener('resize', onRelayout)
     }
   }, [open, checkPosition])
 

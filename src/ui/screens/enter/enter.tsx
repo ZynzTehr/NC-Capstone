@@ -404,7 +404,7 @@ export function Enter(): ReactElement {
 
       <div className={`${spread.headerCell} ${styles.entryHeaderCell}`}>
         <div className={styles.mobileBanner} aria-hidden="true">
-          <Lightroom scene="table" focal="top" scrim="default" />
+          <Lightroom scene="table" focal="top" scrim="default" wasTable />
           <span className={styles.mobileBannerScrim} />
         </div>
         <GuideHeader variant="paper" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
@@ -853,8 +853,8 @@ export function Enter(): ReactElement {
         aria-label="Live available money tally"
         data-side-column=""
       >
-        <Lightroom scene="table" scrim="portrait" />
-        <div className={styles.tallyBoard}>
+        <Lightroom scene="table" scrim="portrait" playLight wasTable />
+        <div className={styles.tallyBoard} data-scene-table="">
           <div className={styles.receiptCard} {...helpAttr('enter-assets')}>
             <MaterialBackdrop tone="receipt" />
             <div className={styles.receiptInner}>

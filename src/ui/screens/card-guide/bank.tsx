@@ -99,7 +99,7 @@ export function Bank(): ReactElement {
               <span className={isOn ? `${styles.checkBox} ${styles.checkBoxOn}` : styles.checkBox} aria-hidden="true">
                 {isOn ? <GuideIcon name="check" size={14} /> : null}
               </span>
-              <span className={styles.bankCheckText}>
+              <span className={isOn ? `${styles.bankCheckText} ${styles.bankCheckDone}` : styles.bankCheckText}>
                 <strong>{item.title}</strong>
                 <span>{item.question}</span>
               </span>
@@ -185,12 +185,12 @@ export function Bank(): ReactElement {
             </div>
             <output aria-live="polite">
               {quizPick === 'monthly' ? (
-                <p className={styles.quizFeedback}>
+                <p key="monthly" className={styles.quizFeedback}>
                   Right — $5 monthly costs less than 4 × $2 ($8). If you only withdraw twice ($4), per-use costs less.
                   Practice only — nothing is added to your plan.
                 </p>
               ) : quizPick === 'perUse' ? (
-                <p className={styles.quizFeedback}>
+                <p key="perUse" className={styles.quizFeedback}>
                   Four withdrawals at $2 each comes to $8 — $3 more than the $5 monthly fee. Count how often you’ll
                   actually pull cash before picking.
                 </p>
@@ -256,7 +256,7 @@ export function Bank(): ReactElement {
         aria-label="Questions to ask at the bank"
         data-side-column=""
       >
-        <Lightroom scene="table" scrim="portrait" />
+        <Lightroom scene="table" scrim="portrait" playLight />
         {checklistAside}
       </aside>
     </div>

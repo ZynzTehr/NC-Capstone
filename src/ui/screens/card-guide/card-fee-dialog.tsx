@@ -142,7 +142,7 @@ export function CardFeeDialog(props: {
         </p>
 
         {savedEntries.length > 0 ? (
-          <div className={styles.savedList}>
+          <div key={savedEntries.length} className={`${styles.savedList} ${styles.feeTicket}`}>
             <div className={styles.fieldLabel}>Already in your plan</div>
             {savedEntries.map((entry) => (
               <div key={entry.id} className={styles.savedItem}>

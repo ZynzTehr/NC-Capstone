@@ -340,7 +340,7 @@ export function MoneyDialog(props: {
             {trial === null ? null : !trial.ok ? (
               <p className={styles.error}>{trial.reason}</p>
             ) : (
-              <div className={styles.trySlip}>
+              <div key={`${trial.cents}-${method}`} className={styles.trySlip}>
                 <div className={styles.tryTop}>After today’s costs</div>
                 <div className={styles.tryNumbers}>
                   <div>
@@ -653,7 +653,9 @@ export function MoneyDialog(props: {
               <div className={styles.delayRoute}>
                 <span>{shortDate(delay.originalDate)}</span>
                 <GuideIcon name="next" size={18} />
-                <strong>{shortDate(delay.delayedDate)}</strong>
+                <strong key={delay.delayedDate} className={styles.delayDateEm}>
+                  {shortDate(delay.delayedDate)}
+                </strong>
               </div>
               <h3 className={isShort(delay.lateBalance) ? styles.delayShortTitle : styles.delayTitle}>
                 {isShort(delay.lateBalance)

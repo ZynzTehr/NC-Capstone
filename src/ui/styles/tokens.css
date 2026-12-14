@@ -320,4 +320,6 @@
   --g-ok-ink: #174d42;
   --g-chat-bg: #e1e8ed;
   --g-chat-ink: #172837;
+  --g-pay-shift: #c88122;
+  --g-card-glint: rgb(255 253 213 / 0.47);
 }

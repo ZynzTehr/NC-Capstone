@@ -12,6 +12,7 @@ import {
   type OfficialLink,
 } from '../../../packages/content/index'
 import { somewhereElse } from '../../../packages/content/records/somewhere-else'
+import { GuideArt } from '../../guide/guide-art'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideIcon } from '../../guide/guide-icons'
 import { GuideSpread } from '../../guide/guide-spread'
@@ -110,6 +111,21 @@ const ID_CHECKS = [
   'Write down the date, who you spoke with, and any confirmation number.',
 ] as const
 
+const SUPPORT_CHECKS: readonly { title: string; detail: string }[] = [
+  {
+    title: 'Request a payment history',
+    detail: 'Ask for dates, amounts and how each payment was applied.',
+  },
+  {
+    title: 'Compare your records',
+    detail: 'Match the agency’s entries with receipts and the date on your report.',
+  },
+  {
+    title: 'Ask about differences',
+    detail: 'Find out how to request a correction and when to check back.',
+  },
+]
+
 function linkById(view: CreditRouteView | null, id: string): OfficialLink | null {
   if (view === null) return null
   return view.sourceIndex.find((link) => link.id === id) ?? null
@@ -145,8 +161,10 @@ export function Credit(): ReactElement {
   ).filter((id) => choices.some((choice) => choice.id === id))
 
   const [tab, setTab] = useState<CreditTabId>(() => availableTabs[0] ?? 'credit-report')
+  const [tabChanged, setTabChanged] = useState(false)
   const [rowIdx, setRowIdx] = useState<number>(0)
   const [idChecks, setIdChecks] = useState<boolean[]>([false, false, false, false])
+  const [supportChecks, setSupportChecks] = useState<boolean[]>([false, false, false])
   const [trayNode, setTrayNode] = useState<HTMLDivElement | null>(null)
   const reportCardRef = useRef<HTMLElement>(null)
   const stepRow = useCallback((delta: -1 | 1) => {
@@ -155,11 +173,19 @@ export function Credit(): ReactElement {
   useSwipe(trayNode, tab === 'credit-report', stepRow)
 
   const chooseTab = (id: CreditTabId): void => {
-    setTab(id)
+    if (id !== tab) {
+      setTab(id)
+      setTabChanged(true)
+    }
     if (typeof document !== 'undefined' && document.documentElement.clientWidth >= 900) {
       document.documentElement.scrollTop = 0
     }
   }
+  const reportMotionClass = tabChanged ? `${styles.reportCard} ${styles.practiceLeafTurn}` : styles.reportCard
+  const chatMotionClass = tabChanged ? `${styles.chatCard} ${styles.practiceLeafTurn}` : styles.chatCard
+  const folderMotionClass = tabChanged
+    ? `${styles.folderCard} ${styles.folderTurn}`
+    : `${styles.folderCard} ${styles.folderPlace}`
 
   const selectRow = (idx: number): void => {
     setRowIdx(idx)
@@ -231,10 +257,15 @@ export function Credit(): ReactElement {
           )
         ) : (
           <>
-            <p className={styles.lead}>
+            <p key="lead-report" className={styles.lead}>
               A credit report shows your accounts and how you’ve paid. Try the example below.
             </p>
-            <section ref={reportCardRef} className={styles.reportCard} aria-labelledby="sample-report-heading">
+            <section
+              key="card-report"
+              ref={reportCardRef}
+              className={reportMotionClass}
+              aria-labelledby="sample-report-heading"
+            >
               <header className={styles.reportHead}>
                 <h2 id="sample-report-heading" className={styles.reportTitle}>
                   Sample credit report
@@ -338,11 +369,11 @@ export function Credit(): ReactElement {
           <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-debt', 1)} />
         ) : (
           <>
-            <p className={styles.lead}>
+            <p key="lead-debt" className={styles.lead}>
               An unfamiliar debt is not always identity theft and not always a mistake. Find out what it is before you
               reply or pay.
             </p>
-            <section className={styles.chatCard} aria-labelledby="debt-distinguish-heading">
+            <section key="card-debt" className={chatMotionClass} aria-labelledby="debt-distinguish-heading">
               <h2 id="debt-distinguish-heading" className={spread.slipHead}>
                 Mistake, old debt, or identity theft?
               </h2>
@@ -374,10 +405,10 @@ export function Credit(): ReactElement {
           <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-identity', 1)} />
         ) : (
           <>
-            <p className={styles.lead}>
+            <p key="lead-identity" className={styles.lead}>
               If someone used your information, contact the business and make a recovery plan.
             </p>
-            <section className={styles.chatCard} aria-labelledby="id-theft-example-heading">
+            <section key="card-identity" className={chatMotionClass} aria-labelledby="id-theft-example-heading">
               <p className={styles.chatSender}>Example text · Unknown sender</p>
               <blockquote className={styles.chatBubble}>“New card opened in your name. Tap here to cancel.”</blockquote>
               <h2 id="id-theft-example-heading" className={styles.sceneHead}>
@@ -405,7 +436,40 @@ export function Credit(): ReactElement {
             <p className={styles.infoSmall}>
               Keep your report private. {name} won’t ask for your Social Security number.
             </p>
-            <section className={spread.goldSlip} aria-labelledby="id-next-steps-heading">
+            <section key="folder-support" className={folderMotionClass} aria-labelledby="support-compare-heading">
+              <GuideArt name="clip" className={styles.folderClip} />
+              <h2 id="support-compare-heading" className={spread.slipHead}>
+                Compare the records
+              </h2>
+              {SUPPORT_CHECKS.map((item, idx) => {
+                const on = supportChecks[idx] === true
+                return (
+                  <label key={item.title} className={spread.checkRow}>
+                    <input
+                      type="checkbox"
+                      className={spread.srCheck}
+                      checked={on}
+                      onChange={() => setSupportChecks((prev) => prev.map((v, i) => (i === idx ? !v : v)))}
+                    />
+                    <span
+                      className={on ? `${spread.checkBox} ${spread.checkBoxOn}` : spread.checkBox}
+                      aria-hidden="true"
+                    >
+                      {on ? <GuideIcon name="check" size={14} /> : null}
+                    </span>
+                    <span className={styles.folderCheckBody}>
+                      <strong className={on ? styles.checkDone : undefined}>{item.title}</strong>
+                      <span className={styles.folderCheckDetail}>{item.detail}</span>
+                    </span>
+                  </label>
+                )
+              })}
+              <blockquote className={spread.quoteBox}>
+                Can you help me match the balance on my credit report to your records?
+              </blockquote>
+            </section>
+            <section key="folder-identity" className={folderMotionClass} aria-labelledby="id-next-steps-heading">
+              <GuideArt name="clip" className={styles.folderClip} />
               <h2 id="id-next-steps-heading" className={spread.slipHead}>
                 What to do next
               </h2>
@@ -425,7 +489,7 @@ export function Credit(): ReactElement {
                     >
                       {on ? <GuideIcon name="check" size={14} /> : null}
                     </span>
-                    <span>{item}</span>
+                    <span className={on ? styles.checkDone : undefined}>{item}</span>
                   </label>
                 )
               })}
@@ -446,10 +510,10 @@ export function Credit(): ReactElement {
           <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-protect', 1)} />
         ) : (
           <>
-            <p className={styles.lead}>
+            <p key="lead-protect" className={styles.lead}>
               You can protect your credit file for free. A freeze and a fraud alert work differently.
             </p>
-            <section className={styles.chatCard} aria-labelledby="freeze-compare-heading">
+            <section key="card-protect" className={chatMotionClass} aria-labelledby="freeze-compare-heading">
               <h2 id="freeze-compare-heading" className={spread.slipHead}>
                 Free freeze vs. fraud alert
               </h2>
@@ -481,10 +545,10 @@ export function Credit(): ReactElement {
           <UnavailableNotice view={activeRouteView} onOpen={() => openRoute('credit-support', 1)} />
         ) : (
           <>
-            <p className={styles.lead}>
+            <p key="lead-support" className={styles.lead}>
               If a child support amount looks wrong, compare the agency’s payment history with your receipts.
             </p>
-            <section className={styles.chatCard} aria-labelledby="support-example-heading">
+            <section key="card-support" className={chatMotionClass} aria-labelledby="support-example-heading">
               <p className={styles.sceneLabel}>Example · Child support</p>
               <div className={styles.compareGrid}>
                 <div className={styles.slipLeft}>
@@ -529,6 +593,38 @@ export function Credit(): ReactElement {
             <p className={styles.infoSmall}>
               Keep your report private. {name} won’t ask for your Social Security number.
             </p>
+            <section key="folder-support" className={folderMotionClass} aria-labelledby="support-compare-heading">
+              <GuideArt name="clip" className={styles.folderClip} />
+              <h2 id="support-compare-heading" className={spread.slipHead}>
+                Compare the records
+              </h2>
+              {SUPPORT_CHECKS.map((item, idx) => {
+                const on = supportChecks[idx] === true
+                return (
+                  <label key={item.title} className={spread.checkRow}>
+                    <input
+                      type="checkbox"
+                      className={spread.srCheck}
+                      checked={on}
+                      onChange={() => setSupportChecks((prev) => prev.map((v, i) => (i === idx ? !v : v)))}
+                    />
+                    <span
+                      className={on ? `${spread.checkBox} ${spread.checkBoxOn}` : spread.checkBox}
+                      aria-hidden="true"
+                    >
+                      {on ? <GuideIcon name="check" size={14} /> : null}
+                    </span>
+                    <span className={styles.folderCheckBody}>
+                      <strong className={on ? styles.checkDone : undefined}>{item.title}</strong>
+                      <span className={styles.folderCheckDetail}>{item.detail}</span>
+                    </span>
+                  </label>
+                )
+              })}
+              <blockquote className={spread.quoteBox}>
+                Can you help me match the balance on my credit report to your records?
+              </blockquote>
+            </section>
             {stateDirLink === undefined ? null : (
               <div className={styles.disputeWrap}>
                 <ExternalLink

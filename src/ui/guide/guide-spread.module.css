@@ -291,7 +291,7 @@
 }
 
 .pillTabActive:hover {
-  background: var(--g-navy-hover);
+  background: var(--g-navy);
 }
 
 .card,
@@ -397,6 +397,10 @@
   display: none;
 }
 
+.fold[open] > summary svg {
+  transform: rotate(180deg);
+}
+
 .foldBody {
   padding: 0 0 1rem;
   font-size: 0.96875rem;
@@ -490,6 +494,11 @@
 
 .primary:hover {
   background: var(--g-indigo);
+}
+
+.primary:active {
+  transform: translateY(2px);
+  box-shadow: none;
 }
 
 .outline {
@@ -768,6 +777,16 @@
   .goldSlip,
   .serratedCard {
     padding: 0.875rem 0.75rem;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .primary svg {
+    transition: translate 200ms ease;
+  }
+
+  :root[data-motion='full'] .primary:hover svg {
+    translate: 3px 0;
   }
 }
 

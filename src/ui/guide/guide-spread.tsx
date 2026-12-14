@@ -1,7 +1,7 @@
 // src/ui/guide/guide-spread.tsx
 // Reusable third-build editorial paper-and-scene spread shell shared across guide chapters.
 // Supports both paper-left (53/47, card/bank/plan) and scene-left (45/55, food/hardship/credit) layouts.
-import type { ReactElement, ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { Eyebrow } from '../parts/eyebrow'
 import { ScreenHeading } from '../shell/screen-heading'
 import { useGuideChrome } from './guide-chrome'
@@ -9,6 +9,7 @@ import type { GuideSceneKey } from './guide-assets'
 import { GuideHeader } from './guide-header'
 import spread from './guide-spread.module.css'
 import { Lightroom, MaterialBackdrop, type ScrimKind } from './lightroom'
+import { isFullMotion, playSceneCue, readSceneDeparture } from './scene-transition'
 
 export type SpreadChapter = {
   num: string
@@ -24,6 +25,7 @@ export function GuideSpread(props: {
   layout?: 'paperLeft' | 'sceneLeft'
   scrim?: ScrimKind
   playLight?: boolean
+  playKey?: number
   showEyebrow?: boolean
   chapter?: SpreadChapter
   asideLabel?: string
@@ -36,7 +38,8 @@ export function GuideSpread(props: {
     scene,
     layout = 'paperLeft',
     scrim = layout === 'sceneLeft' ? 'portrait' : 'default',
-    playLight = false,
+    playLight = true,
+    playKey = 0,
     showEyebrow = true,
     chapter,
     asideLabel,
@@ -46,9 +49,31 @@ export function GuideSpread(props: {
     after,
   } = props
   const chrome = useGuideChrome()
+  const titleRef = useRef<HTMLDivElement>(null)
+  const titleKey = chapter === undefined ? '' : `${chapter.num}|${chapter.head}|${chapter.accent}`
+  const prevTitleKeyRef = useRef<string | null>(null)
   const left = layout === 'sceneLeft'
   const sceneClasses = [left ? spread.sceneCellLeft : spread.sceneCell, asideClassName].filter(Boolean).join(' ')
   const sceneHasContent = aside !== undefined || chapter !== undefined
+
+  useLayoutEffect(() => {
+    const prevKey = prevTitleKeyRef.current
+    prevTitleKeyRef.current = titleKey
+    if (titleKey === '' || titleRef.current === null || !isFullMotion()) return undefined
+    const switchedInPlace = prevKey !== null && prevKey !== titleKey
+    const departure = switchedInPlace ? null : readSceneDeparture()
+    if (!switchedInPlace && departure === null) return undefined
+    return playSceneCue(
+      titleRef.current,
+      [
+        { opacity: 0.12, translate: '0 30px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      560,
+      undefined,
+      'scene-title',
+    )
+  }, [titleKey])
 
   const sceneEl = (
     <aside
@@ -57,9 +82,9 @@ export function GuideSpread(props: {
       aria-hidden={sceneHasContent ? undefined : true}
       data-side-column=""
     >
-      <Lightroom scene={scene} scrim={scrim} playLight={playLight} />
+      <Lightroom scene={scene} scrim={scrim} playLight={playLight} playKey={playKey} />
       {chapter === undefined ? null : (
-        <div className={spread.portraitTitle}>
+        <div ref={titleRef} className={spread.portraitTitle}>
           <div className={spread.portraitTag}>
             <span className={spread.portraitNum} aria-hidden="true">
               {chapter.num}

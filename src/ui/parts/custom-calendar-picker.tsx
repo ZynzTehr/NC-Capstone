@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -15,7 +16,9 @@ import {
 import { addDays, daysBetween, isLocalDate, type LocalDate } from '../../packages/domain'
 import { GuideIcon } from '../guide/guide-icons'
 import { MaterialBackdrop } from '../guide/lightroom'
+import { isFullMotion } from '../guide/scene-transition'
 import { swipeDirection, useSwipe } from '../guide/use-swipe'
+import { play } from '../motion/play'
 import styles from './custom-calendar-picker.module.css'
 
 const MONTHS = [
@@ -137,6 +140,7 @@ export function CustomCalendarPicker(props: {
   const valueId = `${id}-value`
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const weekGridRef = useRef<HTMLDivElement>(null)
   const [daysNode, setDaysNode] = useState<HTMLDivElement | null>(null)
 
   const fallbackDate: LocalDate = clampLocalDate(value ?? initialFocus ?? min ?? '2026-12-13', min, max)
@@ -145,11 +149,15 @@ export function CustomCalendarPicker(props: {
   const [typedOpen, setTypedOpen] = useState(false)
   const [typedText, setTypedText] = useState(value ?? '')
   const [typedError, setTypedError] = useState('')
+  const [liveMonth, setLiveMonth] = useState('')
+  const monthDirRef = useRef<-1 | 0 | 1>(0)
+  const prevMonthKeyRef = useRef<string>(fallbackDate.slice(0, 7))
 
   const closeAndReturn = useCallback((): void => {
     setOpen(false)
     setTypedOpen(false)
     setTypedError('')
+    setLiveMonth('')
     queueMicrotask(() => triggerRef.current?.focus())
   }, [])
 
@@ -174,6 +182,31 @@ export function CustomCalendarPicker(props: {
   }, [open, cursor, typedOpen, daysNode])
 
   const { year, month } = partsOf(cursor)
+  const monthKey = cursor.slice(0, 7)
+
+  useLayoutEffect(() => {
+    if (!open) {
+      prevMonthKeyRef.current = monthKey
+      monthDirRef.current = 0
+      return
+    }
+    if (prevMonthKeyRef.current === monthKey) return
+    prevMonthKeyRef.current = monthKey
+    const dir = monthDirRef.current
+    monthDirRef.current = 0
+    if (dir !== 0 && isFullMotion() && weekGridRef.current !== null) {
+      void play(
+        weekGridRef.current,
+        [
+          { opacity: 0.55, transform: `translateX(${dir * 16}px)` },
+          { opacity: 1, transform: 'none' },
+        ],
+        { id: 'picker-month-shift', duration: 210, easing: 'ease-out' },
+        'full',
+      )
+    }
+  }, [open, monthKey])
+
   const firstWeekday = weekdayOf(makeIso(year, month, 1))
   const totalDays = daysInMonth(year, month)
   const prevLastDay = makeIso(
@@ -189,9 +222,12 @@ export function CustomCalendarPicker(props: {
     (delta: -1 | 1): void => {
       if (delta === -1 && !canGoEarlier) return
       if (delta === 1 && !canGoLater) return
-      setCursor((current) => shiftMonth(current, delta, min, max))
+      monthDirRef.current = delta
+      const next = shiftMonth(cursor, delta, min, max)
+      setCursor(next)
+      if (next.slice(0, 7) !== cursor.slice(0, 7)) setLiveMonth(formatMonthHeading(next))
     },
-    [canGoEarlier, canGoLater, max, min],
+    [canGoEarlier, canGoLater, cursor, max, min],
   )
 
   useSwipe(daysNode, open, stepMonth)
@@ -221,7 +257,12 @@ export function CustomCalendarPicker(props: {
                   : null
     if (offset === null) return
     event.preventDefault()
-    setCursor(clampLocalDate(addDays(cursor, offset), min, max))
+    const next = clampLocalDate(addDays(cursor, offset), min, max)
+    if (next.slice(0, 7) !== cursor.slice(0, 7)) {
+      monthDirRef.current = next > cursor ? 1 : -1
+      setLiveMonth(formatMonthHeading(next))
+    }
+    setCursor(next)
   }
 
   const applyTyped = (): void => {
@@ -274,6 +315,7 @@ export function CustomCalendarPicker(props: {
           setTypedText(value ?? '')
           setTypedError('')
           setTypedOpen(false)
+          setLiveMonth('')
           setOpen(true)
         }}
       >
@@ -287,6 +329,7 @@ export function CustomCalendarPicker(props: {
       <dialog
         ref={dialogRef}
         className={styles.dialog}
+        data-study-dialog=""
         aria-labelledby={titleId}
         onCancel={(event) => {
           event.preventDefault()
@@ -336,7 +379,7 @@ export function CustomCalendarPicker(props: {
                     </span>
                   ))}
                 </div>
-                <div className={styles.week}>
+                <div ref={weekGridRef} className={styles.week}>
                   {cells.map((cellDate, index) => {
                     if (cellDate === null) return <span key={`pad-${index}`} className={styles.pad} />
                     const outOfRange =
@@ -423,6 +466,9 @@ export function CustomCalendarPicker(props: {
                   )}
                 </div>
               ) : null}
+              <output className={styles.srOnly} aria-live="polite">
+                {liveMonth}
+              </output>
             </div>
           </>
         ) : null}

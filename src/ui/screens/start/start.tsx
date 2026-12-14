@@ -1,13 +1,15 @@
 // src/ui/screens/start/start.tsx
 // Third-build cover spread (frame 01-cover): tactile cream contents sheet on the left with stitched seam,
 // five numbered topic links, human-help and save-options links, bottom resumption links, and reactive denim pocket on the right.
-import { useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { forecast, formatMoney, toForecastInput, type Projected } from '../../../packages/domain'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import spread from '../../guide/guide-spread.module.css'
 import { MaterialBackdrop } from '../../guide/lightroom'
+import { isReducedMotion } from '../../guide/scene-transition'
+import { useMotionLevel } from '../../motion/motion-provider'
 import { usePrivateSave } from '../../private-save/private-save-context'
 import { Eyebrow } from '../../parts/eyebrow'
 import { useEntryDraft, useMemory } from '../../shell/memory'
@@ -63,8 +65,35 @@ export function Start(): ReactElement {
   const enterDraft = useEntryDraft()
   const chrome = useGuideChrome()
   const save = usePrivateSave()
+  const { level } = useMotionLevel()
+  const navRef = useRef<HTMLElement>(null)
   const [hovered, setHovered] = useState<number | null>(null)
   const [whereOpen, setWhereOpen] = useState(false)
+
+  const canPreview = (): boolean =>
+    level === 'full' &&
+    !isReducedMotion() &&
+    (typeof matchMedia !== 'function' || matchMedia('(min-width: 580px)').matches)
+
+  const activeHovered = level === 'full' ? hovered : null
+
+  useEffect(() => {
+    const nav = navRef.current
+    if (nav === null) return undefined
+    const onPointerLeave = (event: PointerEvent): void => {
+      if (event.pointerType !== 'touch') setHovered(null)
+    }
+    const onFocusOut = (event: FocusEvent): void => {
+      const nextTarget = event.relatedTarget
+      if (!(nextTarget instanceof Node) || !nav.contains(nextTarget)) setHovered(null)
+    }
+    nav.addEventListener('pointerleave', onPointerLeave)
+    nav.addEventListener('focusout', onFocusOut)
+    return () => {
+      nav.removeEventListener('pointerleave', onPointerLeave)
+      nav.removeEventListener('focusout', onFocusOut)
+    }
+  }, [])
 
   const forecastInput = toForecastInput(session)
   const planReady = forecastInput !== null
@@ -143,17 +172,19 @@ export function Start(): ReactElement {
             </button>
           </p>
 
-          <nav className={styles.topicNav} aria-label="Choose a topic">
+          <nav ref={navRef} className={styles.topicNav} aria-label="Choose a topic">
             {topics.map((topic, index) => (
               <button
                 key={topic.id}
                 type="button"
                 className={styles.topic}
                 {...(topic.help === undefined ? {} : helpAttr(topic.help))}
-                onMouseEnter={() => setHovered(topic.sceneIndex)}
-                onMouseLeave={() => setHovered((now) => (now === topic.sceneIndex ? null : now))}
-                onFocus={() => setHovered(topic.sceneIndex)}
-                onBlur={() => setHovered((now) => (now === topic.sceneIndex ? null : now))}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch' && canPreview()) setHovered(topic.sceneIndex)
+                }}
+                onFocus={() => {
+                  if (canPreview()) setHovered(topic.sceneIndex)
+                }}
                 onClick={() => navigate(topic.to)}
               >
                 <span className={styles.idx} aria-hidden="true">
@@ -232,7 +263,7 @@ export function Start(): ReactElement {
         </div>
       </main>
 
-      <PocketScene hovered={hovered} className={styles.asideCell} />
+      <PocketScene hovered={activeHovered} hardshipActive={hardshipActive} className={styles.asideCell} />
 
       <WhereToStartDialog
         open={whereOpen}

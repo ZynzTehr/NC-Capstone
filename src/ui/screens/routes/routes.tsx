@@ -28,7 +28,17 @@ export function Routes(): ReactElement {
   const wrenHolder = useWrenHolder()
   const [today] = useState(todayLocal)
   const [tab, setTab] = useState<HelpTab>('today')
+  const [tabChanged, setTabChanged] = useState(false)
   const [checkOpen, setCheckOpen] = useState(false)
+
+  const chooseTab = (next: HelpTab): void => {
+    if (next === tab) return
+    setTab(next)
+    setTabChanged(true)
+  }
+  const cardMotionClass = tabChanged
+    ? `${styles.foodCard} ${styles.foodCardTurn}`
+    : `${styles.foodCard} ${styles.foodCardPlace}`
 
   const choices = routes(today)
   const hasCalifornia = choices.some((c) => c.id === 'california')
@@ -62,7 +72,7 @@ export function Routes(): ReactElement {
           role="tab"
           aria-selected={tab === 'today'}
           className={tab === 'today' ? `${styles.foodTab} ${styles.foodTabActive}` : styles.foodTab}
-          onClick={() => setTab('today')}
+          onClick={() => chooseTab('today')}
         >
           Food today
         </button>
@@ -71,7 +81,7 @@ export function Routes(): ReactElement {
           role="tab"
           aria-selected={tab === 'benefits'}
           className={tab === 'benefits' ? `${styles.foodTab} ${styles.foodTabActive}` : styles.foodTab}
-          onClick={() => setTab('benefits')}
+          onClick={() => chooseTab('benefits')}
         >
           Food benefits
         </button>
@@ -80,14 +90,14 @@ export function Routes(): ReactElement {
           role="tab"
           aria-selected={tab === 'bills'}
           className={tab === 'bills' ? `${styles.foodTab} ${styles.foodTabActive}` : styles.foodTab}
-          onClick={() => setTab('bills')}
+          onClick={() => chooseTab('bills')}
         >
           Bill help
         </button>
       </div>
 
       {tab === 'today' ? (
-        <section className={styles.foodCard} aria-labelledby="food-today-heading">
+        <section key="today" className={cardMotionClass} aria-labelledby="food-today-heading">
           <h2 id="food-today-heading" className={styles.cardHead}>
             Where to get food today
           </h2>
@@ -168,7 +178,7 @@ export function Routes(): ReactElement {
       ) : null}
 
       {tab === 'benefits' ? (
-        <section className={styles.foodCard} aria-labelledby="food-benefits-heading">
+        <section key="benefits" className={cardMotionClass} aria-labelledby="food-benefits-heading">
           <h2 id="food-benefits-heading" className={styles.cardHead}>
             {hasCalifornia ? 'Monthly food benefits (SNAP / CalFresh)' : 'Monthly food benefits (SNAP)'}
           </h2>
@@ -229,7 +239,7 @@ export function Routes(): ReactElement {
       ) : null}
 
       {tab === 'bills' ? (
-        <section className={styles.foodCard} aria-labelledby="bill-help-heading">
+        <section key="bills" className={cardMotionClass} aria-labelledby="bill-help-heading">
           <h2 id="bill-help-heading" className={styles.cardHead}>
             Help with bills and talking with someone
           </h2>

@@ -34,7 +34,7 @@
 }
 
 .foodTabActive:hover {
-  background: var(--g-navy-hover);
+  background: var(--g-navy);
 }
 
 .foodCard {
@@ -108,6 +108,10 @@
 
 .cardFold summary::-webkit-details-marker {
   display: none;
+}
+
+.cardFold[open] > summary svg {
+  transform: rotate(180deg);
 }
 
 .askKicker {
@@ -197,6 +201,10 @@
 
 .dialogFold summary::-webkit-details-marker {
   display: none;
+}
+
+.dialogFold[open] > summary svg {
+  transform: rotate(180deg);
 }
 
 .aidField {
@@ -316,5 +324,30 @@
 
   .foodCard {
     padding: 1rem 0.75rem;
+  }
+}
+
+@keyframes food-place {
+  from {
+    translate: 0 16px;
+    rotate: -1.3deg;
+  }
+}
+
+@keyframes food-leaf-turn {
+  from {
+    transform: perspective(1050px) rotateY(-12deg) translateY(8px);
+    opacity: 0.48;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .foodCardPlace {
+    animation: food-place 400ms cubic-bezier(0.19, 0.71, 0.25, 1) backwards;
+  }
+
+  :root[data-motion='full'] .foodCardTurn {
+    transform-origin: 0% 10%;
+    animation: food-leaf-turn 390ms cubic-bezier(0.17, 0.7, 0.17, 1) backwards;
   }
 }

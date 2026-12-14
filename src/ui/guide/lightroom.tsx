@@ -1,11 +1,22 @@
 // src/ui/guide/lightroom.tsx
-// Photographic scene layer and bounded practical lighting cue (VISUAL.md).
+// Photographic scene layer, bounded practical lighting cue (L01–L08), and declarative scene transition layers (S02–S04).
 // Renders images via audited GuideArt (zero CSS url()) with solid fallback surfaces underneath.
-import { useEffect, useRef, type ReactElement } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { useMotionLevel } from '../motion/motion-provider'
+import { useLandingOpen } from '../shell/landing-gate'
 import { GuideArt } from './guide-art'
 import type { GuideSceneKey } from './guide-assets'
 import styles from './lightroom.module.css'
+import {
+  captureSceneDeparture,
+  isFullMotion,
+  isSameSideRoom,
+  isWideViewport,
+  playSceneCue,
+  readSceneDeparture,
+  setLastScene,
+  toSceneRect,
+} from './scene-transition'
 
 const ALL_SCENES: readonly GuideSceneKey[] = ['ride', 'table', 'market', 'call', 'lamp', 'night']
 
@@ -24,24 +35,132 @@ const SCRIM_CLASS: Record<ScrimKind, string | undefined> = {
   portrait: styles.scrimPortrait,
 }
 
+function readObjectPositionY(el: Element | null, fallback: number): number {
+  if (el === null || typeof getComputedStyle !== 'function') return fallback
+  const parts = getComputedStyle(el).objectPosition.trim().split(/\s+/)
+  const yPart = parts[1] ?? parts[0] ?? ''
+  if (yPart.endsWith('%')) {
+    const num = Number.parseFloat(yPart)
+    if (Number.isFinite(num)) return num / 100
+  }
+  if (yPart === 'top') return 0
+  if (yPart === 'bottom') return 1
+  if (yPart === 'center') return 0.5
+  return fallback
+}
+
 export function Lightroom(props: {
   scene: GuideSceneKey
   scenes?: readonly GuideSceneKey[]
   scrim?: ScrimKind
   focal?: 'center' | 'top' | 'mid'
   playLight?: boolean
+  playKey?: number
+  isPocket?: boolean
+  wasTable?: boolean
   className?: string
 }): ReactElement {
-  const { scene, scenes, scrim = 'default', focal = 'center', playLight = false, className } = props
+  const {
+    scene,
+    scenes,
+    scrim = 'default',
+    focal = 'center',
+    playLight = false,
+    playKey = 0,
+    isPocket = false,
+    wasTable = false,
+    className,
+  } = props
   const { level } = useMotionLevel()
+  const landingOpen = useLandingOpen()
   const roomRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const fadeLayerRef = useRef<HTMLDivElement>(null)
+  const pocketExitRef = useRef<HTMLDivElement>(null)
+  const prevSceneRef = useRef<GuideSceneKey>(scene)
+  const latestRef = useRef({ scene, isPocket, wasTable })
+
+  const [fadingScene, setFadingScene] = useState<GuideSceneKey | null>(null)
+  const [showPocketExit, setShowPocketExit] = useState(false)
+
   const views = scenes ?? [scene]
   const focalClass = focal === 'top' ? styles.frameTop : focal === 'mid' ? styles.frameMid : ''
+  const allowLight = playLight && !landingOpen && level === 'full'
+
+  useLayoutEffect(() => {
+    latestRef.current = { scene, isPocket, wasTable }
+  }, [scene, isPocket, wasTable])
 
   useEffect(() => {
-    if (!playLight || level !== 'full') return undefined
-    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    if (!isPocket) setLastScene(scene)
+  }, [isPocket, scene])
+
+  // Mount handoff (S02, S03, S04) and unmount departure snapshot.
+  useLayoutEffect(() => {
+    const room = roomRef.current
+    if (!landingOpen && isFullMotion() && room !== null) {
+      const departure = readSceneDeparture()
+      if (departure !== null) {
+        const box = toSceneRect(room)
+        if (box !== null) {
+          const sameSide = isSameSideRoom(departure.roomRect, box)
+          if (sameSide && departure.scene !== latestRef.current.scene) {
+            setFadingScene(departure.scene)
+          } else if (!sameSide) {
+            playSceneCue(room, [{ opacity: 0.3 }, { opacity: 1 }], 490, undefined, 'scene-cross')
+          }
+          if (departure.fromPocket && isWideViewport() && sameSide && !latestRef.current.isPocket) {
+            setShowPocketExit(true)
+          }
+        }
+      }
+    }
+    return () => {
+      captureSceneDeparture({
+        scene: latestRef.current.scene,
+        room,
+        fromPocket: latestRef.current.isPocket,
+        wasTable: latestRef.current.wasTable,
+      })
+    }
+  }, [landingOpen])
+
+  // In-place scene swap on a stayed-mounted Lightroom (e.g. Hardship call -> night, A04 / S02).
+  useLayoutEffect(() => {
+    const prev = prevSceneRef.current
+    prevSceneRef.current = scene
+    if (prev !== scene && !isPocket && !landingOpen && isFullMotion()) {
+      setFadingScene(prev)
+    }
+  }, [scene, isPocket, landingOpen])
+
+  useLayoutEffect(() => {
+    if (fadingScene === null) return undefined
+    return playSceneCue(
+      fadeLayerRef.current,
+      [{ opacity: 1 }, { opacity: 0 }],
+      680,
+      () => setFadingScene(null),
+      'scene-fade',
+    )
+  }, [fadingScene])
+
+  useLayoutEffect(() => {
+    if (!showPocketExit) return undefined
+    return playSceneCue(
+      pocketExitRef.current,
+      [{ translate: '0 0' }, { translate: '0 44vh' }],
+      540,
+      () => setShowPocketExit(false),
+      'pocket-exit',
+    )
+  }, [showPocketExit])
+
+  // Bounded 4.7s single-pass practical light canvas (L01–L08, F03, F08).
+  useEffect(() => {
+    if (!allowLight || playKey < 0) return undefined
+    const reducedQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+    if (reducedQuery?.matches === true) return undefined
     const room = roomRef.current
     const canvas = canvasRef.current
     if (room === null || canvas === null) return undefined
@@ -56,7 +175,9 @@ export function Lightroom(props: {
     canvas.height = Math.round(h * ratio)
     const scale = Math.max(w / 1122, h / 1402)
     const start = performance.now()
-    const yRatio = focal === 'top' ? 0.18 : focal === 'mid' ? 0.34 : 0.5
+    const fallbackY = focal === 'top' ? 0.18 : focal === 'mid' ? 0.34 : 0.5
+    const activeFrame = room.querySelector('img')
+    const yRatio = readObjectPositionY(activeFrame, fallbackY)
     ctx.setTransform(
       scale * ratio,
       0,
@@ -88,7 +209,15 @@ export function Lightroom(props: {
     const onVisibility = (): void => {
       if (document.visibilityState === 'hidden') stop()
     }
+    const onReduceChange = (): void => {
+      if (reducedQuery?.matches === true) stop()
+    }
     document.addEventListener('visibilitychange', onVisibility)
+    reducedQuery?.addEventListener('change', onReduceChange)
+    if (typeof addEventListener === 'function') {
+      addEventListener('beforeprint', stop)
+      addEventListener('resize', stop, { passive: true })
+    }
 
     const tick = (now: number): void => {
       if (!active || !canvas.isConnected) return
@@ -154,9 +283,14 @@ export function Lightroom(props: {
     frameId = requestAnimationFrame(tick)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
+      reducedQuery?.removeEventListener('change', onReduceChange)
+      if (typeof removeEventListener === 'function') {
+        removeEventListener('beforeprint', stop)
+        removeEventListener('resize', stop)
+      }
       stop()
     }
-  }, [playLight, level, scene, focal])
+  }, [allowLight, scene, focal, playKey])
 
   return (
     <div
@@ -164,6 +298,7 @@ export function Lightroom(props: {
       className={className === undefined ? styles.room : `${styles.room} ${className}`}
       aria-hidden="true"
       data-scene={scene}
+      data-lightroom=""
     >
       {views.map((key) => (
         <GuideArt
@@ -172,8 +307,23 @@ export function Lightroom(props: {
           className={`${styles.frame} ${focalClass}${key === scene ? ` ${styles.frameActive}` : ''}`}
         />
       ))}
-      {playLight && level === 'full' ? <canvas ref={canvasRef} className={styles.weather} /> : null}
+      {fadingScene === null ? null : (
+        <div ref={fadeLayerRef} data-scene-fade="" aria-hidden="true">
+          <GuideArt name={fadingScene} className={`${styles.frame} ${focalClass} ${styles.frameActive}`} />
+        </div>
+      )}
+      {allowLight ? <canvas ref={canvasRef} className={styles.weather} /> : null}
       <span className={SCRIM_CLASS[scrim]} />
+      {showPocketExit ? (
+        <div ref={pocketExitRef} data-pocket-exit="" aria-hidden="true">
+          <div data-pocket-exit-lip="">
+            <GuideArt name="pocket" />
+          </div>
+          <div data-pocket-exit-emblem="">
+            <GuideArt name="patch" />
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

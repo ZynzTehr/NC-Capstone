@@ -215,6 +215,10 @@
   display: none;
 }
 
+.fold[open] > .foldSummary svg {
+  transform: rotate(180deg);
+}
+
 .foldBody {
   padding: 0.5rem 0 1rem;
   display: flex;
@@ -498,6 +502,7 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .twoCol {
@@ -607,6 +612,42 @@
 
   .revealBox {
     padding: 0.75rem 0.5rem;
+  }
+}
+
+@keyframes entry-appear {
+  from {
+    translate: 6px 0;
+    opacity: 0.7;
+  }
+}
+
+@keyframes entry-lay-down {
+  from {
+    translate: 8px 36px;
+    rotate: 3deg;
+    opacity: 0.2;
+  }
+}
+
+@keyframes entry-open-pick {
+  from {
+    opacity: 0.25;
+    transform: translateY(-4px);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .entryMainCell {
+    animation: entry-appear 320ms ease-out backwards;
+  }
+
+  :root[data-motion='full'] .receiptCard {
+    animation: entry-lay-down 470ms cubic-bezier(0.21, 0.87, 0.26, 1) both;
+  }
+
+  :root[data-motion='full'] .revealBox {
+    animation: entry-open-pick 180ms ease-out backwards;
   }
 }
 

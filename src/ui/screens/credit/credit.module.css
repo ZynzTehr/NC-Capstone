@@ -35,7 +35,7 @@
 }
 
 .tabBtnActive:hover {
-  background: var(--g-navy-hover);
+  background: var(--g-navy);
 }
 
 .reportCard {
@@ -192,7 +192,7 @@
 
 .months {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(2.4rem, 1fr));
   gap: 0.1875rem;
   margin-top: 0.25rem;
   max-width: 22rem;
@@ -375,6 +375,67 @@
 
 .disputeWrap {
   margin: 0 0 0.625rem;
+}
+
+/* Manila folder checklist card with binder clip (27-identity, 28-support) */
+.folderCard {
+  position: relative;
+  margin: 1.75rem 0.625rem 1.375rem 0.5rem;
+  padding: 1.75rem clamp(1.25rem, 4vw, 2rem) 1.375rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.1875rem;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  box-shadow:
+    -8px 12px 0 var(--g-folder-tan),
+    -9px 13px 1px var(--g-folder-edge),
+    var(--g-shadow-paper);
+  transform: rotate(0.9deg);
+  isolation: isolate;
+}
+
+.folderCard::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: -18px;
+  z-index: -1;
+  width: 39%;
+  height: 28px;
+  border-radius: 10px 16px 0 0;
+  background: var(--g-folder-tan);
+  transform: skewX(-15deg);
+  clip-path: inset(0 0 10px);
+  pointer-events: none;
+}
+
+.folderClip {
+  position: absolute;
+  top: -1.5rem;
+  right: 1rem;
+  z-index: 2;
+  width: 2.75rem;
+  height: auto;
+  transform: rotate(5deg);
+  filter: drop-shadow(1px 3px 3px var(--g-clip-shadow));
+  pointer-events: none;
+}
+
+.folderCheckBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.folderCheckDetail {
+  font-size: 0.90625rem;
+  color: var(--g-muted);
+}
+
+.checkDone {
+  text-decoration: line-through;
+  opacity: 0.72;
 }
 
 .compareGrid {
@@ -850,7 +911,68 @@
     padding-inline: 0.5rem;
   }
 
+  .reportHead,
+  .reportHint {
+    margin-inline: 0.5rem;
+  }
+
+  .rowList {
+    padding-inline: 0.375rem;
+  }
+
+  .rowBtn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    padding: 0.375rem 0.25rem;
+  }
+
+  .folderCard {
+    margin: 1.5rem 0.25rem 1.125rem;
+    padding: 1.25rem 0.75rem 1rem;
+    transform: none;
+  }
+
   .tabBtn {
     white-space: normal;
+  }
+}
+
+@keyframes credit-appear {
+  from {
+    translate: 6px 0;
+    opacity: 0.7;
+  }
+}
+
+@keyframes credit-place {
+  from {
+    translate: 0 16px;
+    rotate: -1.3deg;
+  }
+}
+
+@keyframes credit-leaf-turn {
+  from {
+    transform: perspective(1050px) rotateY(-12deg) translateY(8px);
+    opacity: 0.48;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .lead {
+    animation: credit-appear 320ms ease-out backwards;
+  }
+
+  :root[data-motion='full'] .practiceLeafTurn {
+    animation: credit-leaf-turn 370ms ease-out backwards;
+  }
+
+  :root[data-motion='full'] .folderPlace {
+    animation: credit-place 400ms cubic-bezier(0.19, 0.71, 0.25, 1) backwards;
+  }
+
+  :root[data-motion='full'] .folderTurn {
+    transform-origin: 0% 10%;
+    animation: credit-leaf-turn 390ms cubic-bezier(0.17, 0.7, 0.17, 1) backwards;
   }
 }

@@ -40,6 +40,13 @@
   }
 }
 
+@keyframes paper-up {
+  from {
+    opacity: 0;
+    transform: translateY(9px) rotate(-0.5deg);
+  }
+}
+
 @keyframes panel-in {
   from {
     opacity: 0;
@@ -116,9 +123,14 @@
     animation: screen-fade var(--motion-fast) var(--motion-ease-state) backwards;
   }
 
-  /* Dialogs open with a fade, a 6 pixel rise and a scale from 98 percent. They close at once (decision 11): only [open] animates. */
+  /* Dialogs open with a fade, a 6 pixel rise and a scale from 98 percent. They close at once (decision 11): only [open] animates.
+     Guide paper modals settle in with a 9 pixel lift and slight tilt (A07), while screen-only chrome dialogs keep dialog-in. */
   :root[data-motion='full'] dialog[open]:not([data-wren]) {
     animation: dialog-in var(--motion-dialog) var(--motion-ease) backwards;
+  }
+
+  :root[data-motion='full'] dialog[open]:not([data-wren]):not(.screen-only):not([data-study-dialog]) {
+    animation: paper-up 230ms ease-out backwards;
   }
 
   :root[data-motion='light'] dialog[open]:not([data-wren]) {
@@ -184,4 +196,52 @@
       background-color var(--motion-fast) var(--motion-ease-state),
       border-color var(--motion-fast) var(--motion-ease-state);
   }
+}
+
+/* Declarative scene transition layers rendered inside Lightroom (S02, S04): static layout only; animated via play(). */
+[data-scene-fade] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-pocket-exit] {
+  position: absolute;
+  left: 50%;
+  top: 65%;
+  z-index: 1;
+  width: max(100%, 75svh);
+  min-width: 100%;
+  aspect-ratio: 1122 / 1402;
+  transform: translate(-50%, -42%);
+  pointer-events: none;
+}
+
+[data-pocket-exit-lip] {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(41.9% 0 0 0);
+  filter: drop-shadow(0 -3px 4px var(--g-scrim-photo-1));
+}
+
+[data-pocket-exit-lip] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+[data-pocket-exit-emblem] {
+  position: absolute;
+  top: 55%;
+  left: 37%;
+  width: 27%;
+  transform: rotate(-7deg);
+  filter: drop-shadow(2px 4px 3px var(--g-scrim-photo-1));
+}
+
+[data-pocket-exit-emblem] img {
+  width: 100%;
+  height: auto;
+  display: block;
 }

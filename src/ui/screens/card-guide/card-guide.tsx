@@ -1,7 +1,7 @@
 // src/ui/screens/card-guide/card-guide.tsx
 // Third-build Release Card spread (frames 03-card, 04-card-back, 05-fees, 06-mail).
 // Preserves reviewed card-guide content, freshness/withdrawn gates, question editor, and single-source-of-truth fees.
-import { useCallback, useState, type ReactElement } from 'react'
+import { useCallback, useRef, useState, type ReactElement } from 'react'
 import {
   asksHeading,
   cardGuide,
@@ -25,6 +25,7 @@ import { GuideSpread } from '../../guide/guide-spread'
 import spread from '../../guide/guide-spread.module.css'
 import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
 import { SampleReleaseCard } from '../../guide/sample-release-card'
+import { captureSceneDeparture, skipNextSceneTravel, usePropCue } from '../../guide/scene-transition'
 import { useSwipe } from '../../guide/use-swipe'
 import { Eyebrow } from '../../parts/eyebrow'
 import { ExternalLink } from '../../parts/external-link'
@@ -67,6 +68,49 @@ const MAIL_STAGES: readonly { id: MailStage; label: string; stamp: string; capti
 
 const PRACTICE_OWNER_FEES: readonly (0 | 300 | 500)[] = [0, 300, 500]
 
+const CARD_KINDS: readonly {
+  tab: string
+  title: string
+  label: string
+  description: string
+  question: string
+  tone: 'sun' | 'jean' | 'grass' | 'cloth'
+}[] = [
+  {
+    tab: 'Release',
+    title: 'Release card',
+    label: 'Your money',
+    description: 'The money put on this card is yours. Check the available balance and any fees.',
+    question: 'Where can I get my money without a fee?',
+    tone: 'sun',
+  },
+  {
+    tab: 'Credit',
+    title: 'Credit card',
+    label: 'Borrowed money',
+    description: 'You pay back what you borrow. Look for the minimum payment and due date on your bill.',
+    question: 'What if I can’t pay the minimum this month?',
+    tone: 'jean',
+  },
+  {
+    tab: 'Debit',
+    title: 'Debit card',
+    label: 'Your bank balance',
+    description: 'The money comes from a bank or credit union account. Check the available amount before spending.',
+    question: 'What happens if I spend more than I have?',
+    tone: 'grass',
+  },
+  {
+    tab: 'EBT',
+    title: 'Benefits card',
+    label: 'Benefits',
+    description:
+      'Look for “EBT” or the name of your benefits program. Food benefits are for eligible food. Keep them separate from cash.',
+    question: 'How do I check my food and cash balances separately?',
+    tone: 'cloth',
+  },
+]
+
 export function CardGuide(): ReactElement {
   const navigate = useNavigate()
   const { session, restore } = useSession()
@@ -81,16 +125,41 @@ export function CardGuide(): ReactElement {
   const [tab, setTab] = useState<LessonTab>('balance')
   const [tryFees, setTryFees] = useState(false)
   const [feeFocus, setFeeFocus] = useState<'atm' | 'owner'>('atm')
+  const [feeFocusChanged, setFeeFocusChanged] = useState(false)
   const [flipped, setFlipped] = useState(false)
   const [ownerFee, setOwnerFee] = useState<0 | 300 | 500>(300)
-  const [mailStage, setMailStage] = useState<MailStage>('mailed')
+  const [mailStage, setMailStage] = useState<MailStage>('requested')
   const [cardKindOpen, setCardKindOpen] = useState(false)
+  const [cardKindIdx, setCardKindIdx] = useState(0)
   const [feeModalOpen, setFeeModalOpen] = useState(false)
   const [undoState, setUndoState] = useState<{ label: string; previous: Session } | null>(null)
   const [stageNode, setStageNode] = useState<HTMLDivElement | null>(null)
+  const [playKey, setPlayKey] = useState(0)
+  const scenePanelRef = useRef<HTMLElement>(null)
+  const propRef = useRef<HTMLDivElement | null>(null)
+  const viewKey = tryFees ? 'try' : tab
+
+  const bindCardStage = useCallback((el: HTMLDivElement | null) => {
+    setStageNode(el)
+    propRef.current = el
+  }, [])
+
+  usePropCue(propRef, viewKey)
+
   const switchView = (nextTab: LessonTab, nextTry: boolean): void => {
+    if (nextTab === tab && nextTry === tryFees) return
+    if (tryFees && !nextTry) skipNextSceneTravel()
+    captureSceneDeparture({
+      scene: 'ride',
+      room: scenePanelRef.current?.querySelector('[data-lightroom]') ?? null,
+      prop: propRef.current,
+    })
     setTab(nextTab)
     setTryFees(nextTry)
+    setFlipped(false)
+    setMailStage('requested')
+    setFeeFocusChanged(false)
+    setPlayKey((k) => k + 1)
     document.documentElement.scrollTop = 0
   }
 
@@ -130,10 +199,20 @@ export function CardGuide(): ReactElement {
   const agreementsLink = guide.balanceSources[0]
   const planReady = session.snapshot !== null && session.plan !== null
 
+  const activeCardKind = CARD_KINDS[cardKindIdx] ?? CARD_KINDS[0]!
+  const cardKindClass =
+    activeCardKind.tone === 'sun'
+      ? styles.demoCardSun
+      : activeCardKind.tone === 'jean'
+        ? styles.demoCardJean
+        : activeCardKind.tone === 'cloth'
+          ? styles.demoCardCloth
+          : styles.demoCardGrass
+
   const aside = (
-    <div className={styles.stageInner}>
+    <div key={viewKey} className={styles.stageInner}>
       {tryFees ? (
-        <div className={styles.atmReceipt}>
+        <div ref={propRef} className={styles.atmReceipt} data-scene-prop="">
           <MaterialBackdrop tone="receipt" />
           <GuideArt name="coin" className={styles.coinArt} />
           <div className={styles.atmInner}>
@@ -160,7 +239,7 @@ export function CardGuide(): ReactElement {
         </div>
       ) : tab === 'mail' ? (
         <>
-          <div className={styles.mailCheck}>
+          <div ref={propRef} className={styles.mailCheck} data-scene-prop="">
             <div className={styles.mailInner}>
               <MaterialBackdrop tone="reportBlue" />
               <div className={styles.mailContent}>
@@ -173,7 +252,9 @@ export function CardGuide(): ReactElement {
                   <strong className={styles.mailAmount}>$30.00</strong>
                 </div>
                 <div className={styles.stampRow}>
-                  <span className={styles.stamp}>{activeMail.stamp}</span>
+                  <span key={activeMail.id} className={styles.stamp}>
+                    {activeMail.stamp}
+                  </span>
                 </div>
               </div>
             </div>
@@ -195,14 +276,17 @@ export function CardGuide(): ReactElement {
         </>
       ) : tab === 'fees' ? (
         <>
-          <div className={styles.feeDisclosure}>
+          <div ref={propRef} className={styles.feeDisclosure} data-scene-prop="">
             <span className={styles.feeKicker}>Example · Take out $20</span>
             <h2 className={styles.feeTitle}>Two separate fees</h2>
             <button
               type="button"
               aria-pressed={feeFocus === 'atm'}
               className={feeFocus === 'atm' ? `${styles.discloseBtn} ${styles.discloseBtnOn}` : styles.discloseBtn}
-              onClick={() => setFeeFocus('atm')}
+              onClick={() => {
+                setFeeFocus('atm')
+                setFeeFocusChanged(true)
+              }}
             >
               <span>Card company fee</span>
               <strong>$2</strong>
@@ -211,12 +295,19 @@ export function CardGuide(): ReactElement {
               type="button"
               aria-pressed={feeFocus === 'owner'}
               className={feeFocus === 'owner' ? `${styles.discloseBtn} ${styles.discloseBtnOn}` : styles.discloseBtn}
-              onClick={() => setFeeFocus('owner')}
+              onClick={() => {
+                setFeeFocus('owner')
+                setFeeFocusChanged(true)
+              }}
             >
               <span>ATM owner’s fee</span>
               <strong>$3</strong>
             </button>
-            <p className={styles.feeNote} aria-live="polite">
+            <p
+              key={feeFocus}
+              className={feeFocusChanged ? `${styles.feeNote} ${styles.feeNoteSwap}` : styles.feeNote}
+              aria-live="polite"
+            >
               {feeFocus === 'atm'
                 ? 'This ATM isn’t one of the card company’s partners. In this example, the company charges you $2.'
                 : 'The machine’s owner charges another $3 here. Look for this fee on the ATM screen.'}
@@ -226,9 +317,9 @@ export function CardGuide(): ReactElement {
         </>
       ) : (
         <>
-          <div ref={setStageNode} className={styles.cardStage}>
+          <div ref={bindCardStage} className={styles.cardStage} data-scene-prop="">
             <div className={flipped ? `${styles.cardRotor} ${styles.cardFlipped}` : styles.cardRotor}>
-              <div className={styles.cardFace} aria-hidden={flipped}>
+              <div className={`${styles.cardFace} ${styles.cardFront}`} aria-hidden={flipped}>
                 <SampleReleaseCard variant="lesson" />
               </div>
               <div className={`${styles.cardFace} ${styles.cardBack}`} aria-hidden={!flipped}>
@@ -372,15 +463,16 @@ export function CardGuide(): ReactElement {
         </div>
 
         <section
+          ref={scenePanelRef}
           className={styles.cardScenePanel}
           aria-label="Interactive release card illustration"
           data-side-column=""
         >
-          <Lightroom scene="ride" playLight />
+          <Lightroom scene="ride" playLight playKey={playKey} />
           {aside}
         </section>
 
-        <div className={styles.cardBody}>
+        <div key={viewKey} className={styles.cardBody}>
           {tryFees ? (
             <>
               <p className={`${spread.lede} ${styles.feeLede}`}>
@@ -664,20 +756,39 @@ export function CardGuide(): ReactElement {
       >
         <div className={dlg.stack}>
           <p className={dlg.copy}>
-            <strong>Release card (prepaid):</strong> Given at release with your money loaded on it. No bank account is
-            attached, and it may have monthly or withdrawal fees.
+            A release card holds your money. A lower payment request is for a <strong>credit card bill</strong>.
           </p>
-          <p className={dlg.copy}>
-            <strong>Bank debit card:</strong> Connected to a checking account you already opened at a bank or credit
-            union.
-          </p>
-          <p className={dlg.copy}>
-            <strong>Pay card:</strong> Issued by an employer to receive wages. Ask how to withdraw or transfer your
-            paycheck for free.
+          <div className={styles.cardKindTabs}>
+            {CARD_KINDS.map((kind, idx) => (
+              <button
+                key={kind.tab}
+                type="button"
+                aria-pressed={cardKindIdx === idx}
+                className={cardKindIdx === idx ? `${styles.cardKindTab} ${styles.cardKindTabOn}` : styles.cardKindTab}
+                onClick={() => setCardKindIdx(idx)}
+              >
+                {kind.tab}
+              </button>
+            ))}
+          </div>
+          <div aria-live="polite">
+            <div key={activeCardKind.tab} className={`${styles.demoCard} ${cardKindClass}`} aria-hidden="true">
+              <strong className={styles.demoCardTitle}>{activeCardKind.title}</strong>
+              <GuideArt name="chip" className={styles.demoCardChip} />
+              <span className={styles.demoCardNum}>•••• · •••• · •••• · ••••</span>
+              <small className={styles.demoCardTag}>EXAMPLE</small>
+            </div>
+            <h3 className={styles.demoCardLabel}>{activeCardKind.label}</h3>
+            <p className={dlg.copy}>{activeCardKind.description}</p>
+            <div className={spread.kicker}>What to ask</div>
+            <blockquote className={styles.askQuote}>{activeCardKind.question}</blockquote>
+          </div>
+          <p className={dlg.small}>
+            Examples only. Compare the words on your card or paperwork. Leave your card number and PIN private.
           </p>
           <div className={dlg.actions}>
             <button type="button" className={dlg.primary} onClick={() => setCardKindOpen(false)}>
-              Got it
+              Back to the guide
             </button>
           </div>
         </div>
