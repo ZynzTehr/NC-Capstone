@@ -8,11 +8,11 @@
   width: calc(100% - 2rem);
   max-width: 40rem;
   padding: 0;
-  border: 1px solid var(--g-line);
+  border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-dialog);
   background: var(--g-paper);
   color: var(--g-navy);
-  box-shadow: var(--g-shadow-modal);
+  box-shadow: var(--shadow-dialog);
   overflow: hidden;
   /* The dialog is the container its head is sized by, so the head answers to the text size (a root font size at 200 percent,
      or the browser's own setting) and not only to the window. */

@@ -664,7 +664,7 @@
   background: var(--g-paper);
   color: var(--g-navy);
   box-shadow:
-    0 2px 0 var(--rule),
+    0 2px 0 var(--g-day-bg),
     0 5px 0 var(--g-paper),
     var(--g-shadow-paper);
   isolation: isolate;

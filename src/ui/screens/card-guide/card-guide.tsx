@@ -395,7 +395,12 @@ export function CardGuide(): ReactElement {
 
           <p className={styles.disclaimer}>Practice stays separate. Use your own fees to add them to your plan.</p>
           {agreementsLink === undefined ? null : (
-            <ExternalLink link={agreementsLink} text="How to read a card’s fee list" variant="plain" />
+            <ExternalLink
+              link={agreementsLink}
+              text="How to read a card’s fee list"
+              variant="plain"
+              hasSourceIndex={false}
+            />
           )}
         </>
       ) : (

@@ -598,6 +598,7 @@ export function Money(): ReactElement | null {
                           ))}
                           {activeForecast.days.map((day) => {
                             const short = isShort(day.combined)
+                            const firstShort = activeForecast.firstShortDay?.date === day.date
                             const selected = activeDay === day.date
                             const expectedMark = plan.upcomingPay?.expectedDate === day.date
                             const usableMark =
@@ -608,7 +609,7 @@ export function Money(): ReactElement | null {
                                 key={day.date}
                                 type="button"
                                 aria-pressed={selected}
-                                className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${selected ? ` ${styles.calSelected}` : ''}`}
+                                className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${firstShort ? ` ${styles.calFirstShort}` : ''}${selected ? ` ${styles.calSelected}` : ''}`}
                                 onClick={() => setSelectedDay(day.date)}
                               >
                                 <span className={styles.srOnly}>{formatDate(day.date).replace(/\s+\d+$/, '')} </span>

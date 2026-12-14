@@ -1,5 +1,6 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 345_000
+// Raised on owner authorization (2026-12-13) from 345_000 to 360_000 to accommodate full third-build parity features.
+export const FIRST_LOAD_LIMIT_BYTES = 360_000
 /** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
 export const STILL_CHUNK_LIMIT_BYTES = 20_000
 /** The motion chunk of the opening page: GSAP with ScrollTrigger and the film's code, script and stylesheet together, gzipped

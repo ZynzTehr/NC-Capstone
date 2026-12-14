@@ -397,6 +397,8 @@
 .calActual {
   display: block;
   margin-top: var(--space-1);
+  font-size: 0.9375rem;
+  line-height: 1.25;
 }
 
 .calLine {

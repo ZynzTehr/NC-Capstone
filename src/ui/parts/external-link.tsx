@@ -15,11 +15,15 @@ export function ExternalLink(props: {
   link: OfficialLink
   text?: string
   variant: 'primary' | 'plain' | 'ghost'
+  /** Set false on dialogs or tabs that do not render a SourceIndex section, so no broken promise appears. */
+  hasSourceIndex?: boolean
+  /** Set true inside compact dialogs or multi-link cards where a single notice above already reminds the person. */
+  compact?: boolean
 }): ReactElement {
-  const { link, text, variant } = props
+  const { link, text, variant, hasSourceIndex = true, compact = false } = props
   const navigate = useNavigate()
   const { session } = useSession()
-  const hasWork = toReturnValues(session) !== null
+  const hasWork = toReturnValues(session) !== null && !compact
   useLayoutEffect(() => {
     if (!hasWork) return undefined
     nameRepeats(PRINT_FIRST)
@@ -46,7 +50,11 @@ export function ExternalLink(props: {
       >
         {`${text ?? link.label} ${newTabNote}`}
       </a>
-      <p className={styles.note}>{linkNotWorking}</p>
+      {hasSourceIndex ? (
+        <p className={styles.note}>{linkNotWorking}</p>
+      ) : compact ? null : (
+        <p className={styles.note}>Official address: {link.url}</p>
+      )}
     </>
   )
 }

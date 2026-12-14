@@ -505,12 +505,17 @@ export function Credit(): ReactElement {
             </p>
             {stateDirLink === undefined ? null : (
               <div>
-                <ExternalLink link={stateDirLink} text="Find my state agency directory" variant="plain" />
+                <ExternalLink link={stateDirLink} text="Find my state agency directory" variant="plain" compact />
               </div>
             )}
             {disputeLink === null ? null : (
               <div>
-                <ExternalLink link={disputeLink} text="How to ask for a correction (file a dispute)" variant="plain" />
+                <ExternalLink
+                  link={disputeLink}
+                  text="How to ask for a correction (file a dispute)"
+                  variant="plain"
+                  compact
+                />
               </div>
             )}
             <div className={spread.actions}>

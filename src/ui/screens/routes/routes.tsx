@@ -95,7 +95,7 @@ export function Routes(): ReactElement {
             a nearby food bank online — no budget or sign-up needed.
           </p>
           <div>
-            <ExternalLink link={foodFinderLink()} text="Find my food bank" variant="primary" />
+            <ExternalLink link={foodFinderLink()} text="Find my food bank" variant="primary" hasSourceIndex={false} />
           </div>
 
           <details className={spread.fold}>
@@ -144,7 +144,13 @@ export function Routes(): ReactElement {
 
           {emergencyFoodLink === undefined ? null : (
             <div>
-              <ExternalLink link={emergencyFoodLink} text="More ways to get emergency food" variant="plain" />
+              <ExternalLink
+                link={emergencyFoodLink}
+                text="More ways to get emergency food"
+                variant="plain"
+                hasSourceIndex={false}
+                compact
+              />
             </div>
           )}
         </section>
@@ -180,6 +186,7 @@ export function Routes(): ReactElement {
                 link={stateDirectoryLink}
                 text={hasCalifornia ? 'Outside California? Find my state’s program' : 'Find my state’s program'}
                 variant="plain"
+                hasSourceIndex={false}
               />
             </div>
           )}
@@ -230,7 +237,12 @@ export function Routes(): ReactElement {
           </div>
           {billHelpLink === null ? null : (
             <div>
-              <ExternalLink link={billHelpLink} text="CFPB: What to do if you can’t pay a bill" variant="plain" />
+              <ExternalLink
+                link={billHelpLink}
+                text="CFPB: What to do if you can’t pay a bill"
+                variant="plain"
+                hasSourceIndex={false}
+              />
             </div>
           )}
           <p>

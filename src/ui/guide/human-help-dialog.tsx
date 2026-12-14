@@ -84,7 +84,13 @@ export function HumanHelpDialog(props: {
                   <span>Dial or text 211</span>
                 </span>
                 {directoryLink === undefined ? null : (
-                  <ExternalLink link={directoryLink} text="Find state agencies (USAGov)" variant="plain" />
+                  <ExternalLink
+                    link={directoryLink}
+                    text="Find state agencies (USAGov)"
+                    variant="plain"
+                    hasSourceIndex={false}
+                    compact
+                  />
                 )}
               </div>
               <blockquote className={styles.script}>
@@ -107,7 +113,13 @@ export function HumanHelpDialog(props: {
                   </p>
                   {emergencyFoodLink === undefined ? null : (
                     <div>
-                      <ExternalLink link={emergencyFoodLink} text="USAGov: emergency food help" variant="plain" />
+                      <ExternalLink
+                        link={emergencyFoodLink}
+                        text="USAGov: emergency food help"
+                        variant="plain"
+                        hasSourceIndex={false}
+                        compact
+                      />
                     </div>
                   )}
                 </div>
@@ -129,12 +141,20 @@ export function HumanHelpDialog(props: {
                         link={cfpbBillsLink}
                         text="CFPB: trouble paying credit card bills"
                         variant="plain"
+                        hasSourceIndex={false}
+                        compact
                       />
                     </div>
                   )}
                   {cfpbDebtLink === undefined ? null : (
                     <div>
-                      <ExternalLink link={cfpbDebtLink} text="CFPB: debt collection help" variant="plain" />
+                      <ExternalLink
+                        link={cfpbDebtLink}
+                        text="CFPB: debt collection help"
+                        variant="plain"
+                        hasSourceIndex={false}
+                        compact
+                      />
                     </div>
                   )}
                 </div>

@@ -863,10 +863,24 @@
   background: var(--g-deficit-hatch);
 }
 
+.calFirstShort::before {
+  content: '';
+  position: absolute;
+  inset: 2px -2px;
+  border: 2px solid var(--g-red-ink);
+  border-radius: 49% 44% 53% 49%;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+
 .calSelected {
   background: var(--g-navy);
   color: var(--g-white);
   border-color: var(--g-navy);
+}
+
+.calFirstShort.calSelected::before {
+  border-color: var(--g-gold-bright);
 }
 
 .calNum {

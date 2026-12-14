@@ -115,7 +115,7 @@ export function FoodBenefitsDialog(props: {
         <div className={spread.note}>
           <p>{limitsView.warning}</p>
           {limitsView.sources.map((link) => (
-            <ExternalLink key={link.id} link={link} variant="plain" />
+            <ExternalLink key={link.id} link={link} variant="plain" hasSourceIndex={false} compact />
           ))}
         </div>
       )
@@ -183,7 +183,13 @@ export function FoodBenefitsDialog(props: {
       <p className={dlg.lead}>This check won’t send an application. Leave unknown amounts blank. Enter 0 for none.</p>
       {stateDirLink === undefined ? null : (
         <div>
-          <ExternalLink link={stateDirLink} text="Outside California? Find my state’s program" variant="plain" />
+          <ExternalLink
+            link={stateDirLink}
+            text="Outside California? Find my state’s program"
+            variant="plain"
+            hasSourceIndex={false}
+            compact
+          />
         </div>
       )}
       <div className={dlg.field}>

@@ -24,8 +24,8 @@
    tabs. Its content keeps the column's width, so the name starts where the screen starts. The row wraps, so on a phone
    the tabs go under the name; there is no menu button. */
 .top {
-  border-bottom: var(--edge) solid var(--rule);
-  background: var(--header-fill);
+  border-bottom: 1px solid var(--g-line);
+  background: var(--g-paper);
 }
 
 .bar {
@@ -58,7 +58,7 @@
   align-items: center;
   gap: 0.5rem;
   max-width: 100%;
-  color: var(--ink);
+  color: var(--g-navy);
   font-family: var(--font-body);
   font-size: min(1.375rem, 8.5vw);
   font-weight: 700;
@@ -100,21 +100,21 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--muted-ink);
+  color: var(--g-muted);
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.2;
 }
 
 .tab:hover {
-  background: var(--paper-2);
-  color: var(--ink);
+  background: var(--g-hover-tint);
+  color: var(--g-navy);
 }
 
 .tab[aria-current='page'],
 .tab[aria-current='page']:hover {
-  background: var(--ink);
-  color: var(--on-action);
+  background: var(--g-navy);
+  color: var(--g-paper);
 }
 
 /* A tab's colour eases (ticket 62, stage 3). */
