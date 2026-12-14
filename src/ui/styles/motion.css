@@ -43,7 +43,8 @@
 @keyframes panel-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.97);
+    translate: 0 9px;
+    rotate: -0.5deg;
   }
 }
 
@@ -136,10 +137,9 @@
     animation: dialog-fade var(--motion-fast) var(--motion-ease-state) backwards;
   }
 
-  /* Wren's panel grows out of the dock's corner, at Full only; at Light it fades. */
+  /* Wren's panel settles into the center, at Full only; at Light it fades. */
   :root[data-motion='full'] [data-wren='panel']:not([hidden]) {
-    transform-origin: 100% 100%;
-    animation: panel-in var(--motion-screen) var(--motion-ease) backwards;
+    animation: panel-in 230ms ease-out backwards;
   }
 
   :root[data-motion='light'] [data-wren='panel']:not([hidden]) {
