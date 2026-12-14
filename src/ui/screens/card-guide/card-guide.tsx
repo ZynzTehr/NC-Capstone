@@ -75,6 +75,7 @@ export function CardGuide(): ReactElement {
   const [question, setQuestion] = useState(() => startingQuestion(holder.read(), defaultQuestion))
   const [tab, setTab] = useState<LessonTab>('balance')
   const [tryFees, setTryFees] = useState(false)
+  const [feeFocus, setFeeFocus] = useState<'atm' | 'owner'>('atm')
   const [flipped, setFlipped] = useState(false)
   const [ownerFee, setOwnerFee] = useState<0 | 300 | 500>(300)
   const [mailStage, setMailStage] = useState<MailStage>('mailed')
@@ -181,6 +182,37 @@ export function CardGuide(): ReactElement {
           </div>
           <output className={styles.stageCaption}>{activeMail.caption}</output>
         </>
+      ) : tab === 'fees' ? (
+        <>
+          <div className={styles.feeDisclosure}>
+            <span className={styles.feeKicker}>Example · Take out $20</span>
+            <h2 className={styles.feeTitle}>Two separate fees</h2>
+            <button
+              type="button"
+              aria-pressed={feeFocus === 'atm'}
+              className={feeFocus === 'atm' ? `${styles.discloseBtn} ${styles.discloseBtnOn}` : styles.discloseBtn}
+              onClick={() => setFeeFocus('atm')}
+            >
+              <span>Card company fee</span>
+              <strong>$2</strong>
+            </button>
+            <button
+              type="button"
+              aria-pressed={feeFocus === 'owner'}
+              className={feeFocus === 'owner' ? `${styles.discloseBtn} ${styles.discloseBtnOn}` : styles.discloseBtn}
+              onClick={() => setFeeFocus('owner')}
+            >
+              <span>ATM owner’s fee</span>
+              <strong>$3</strong>
+            </button>
+            <p className={styles.feeNote} aria-live="polite">
+              {feeFocus === 'atm'
+                ? 'This ATM isn’t one of the card company’s partners. In this example, the company charges you $2.'
+                : 'The machine’s owner charges another $3 here. Look for this fee on the ATM screen.'}
+            </p>
+          </div>
+          <p className={styles.stageCaption}>Select a fee to see why it’s charged.</p>
+        </>
       ) : (
         <>
           <div ref={setStageNode} className={styles.cardStage}>
@@ -195,10 +227,10 @@ export function CardGuide(): ReactElement {
                   <span>Cardholder help</span>
                   <span className={styles.phoneRing}>
                     1-800-XXX-XXXX
-                    <svg className={styles.ringOval} viewBox="0 0 180 48" aria-hidden="true" focusable="false">
+                    <svg className={styles.ringOval} viewBox="0 0 210 58" aria-hidden="true" focusable="false">
                       <path
                         className={styles.ringPath}
-                        d="M14 29C22 10 148 5 168 18C179 25 162 41 110 43C54 45 7 40 12 24"
+                        d="M16 32C24 8 178 4 198 20C208 29 190 50 126 52C58 54 6 48 12 27"
                       />
                     </svg>
                   </span>
@@ -446,8 +478,21 @@ export function CardGuide(): ReactElement {
                   <span>Check for fees</span>
                   <GuideIcon name="next" size={18} />
                 </button>
+                <button
+                  type="button"
+                  className={spread.linkBtn}
+                  onClick={() => navigate(planReady ? 'picture' : 'enter')}
+                >
+                  {planReady ? 'See my plan' : 'Enter my balances'}
+                </button>
                 <button type="button" className={spread.linkBtn} onClick={() => switchView('fees', true)}>
                   Try a fee example
+                </button>
+              </div>
+              <div className={styles.footTools}>
+                <button type="button" className={styles.inlineAction} onClick={() => navigate('bank')}>
+                  <span>Do I need a bank account?</span>
+                  <GuideIcon name="next" size={16} />
                 </button>
               </div>
             </>
@@ -500,6 +545,12 @@ export function CardGuide(): ReactElement {
                 </button>
                 <button type="button" className={spread.linkBtn} onClick={() => switchView('mail', false)}>
                   How to get my balance back
+                </button>
+              </div>
+              <div className={styles.footTools}>
+                <button type="button" className={styles.inlineAction} onClick={() => navigate('bank')}>
+                  <span>Do I need a bank account?</span>
+                  <GuideIcon name="next" size={16} />
                 </button>
               </div>
             </>

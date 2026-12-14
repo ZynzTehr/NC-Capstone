@@ -308,9 +308,31 @@
 }
 
 .serratedCard {
+  overflow: visible;
+  margin-block: 0.75rem;
   border-radius: 0;
-  border-top: 2px dashed var(--g-line);
-  border-bottom: 2px dashed var(--g-line);
+  border-top: 0;
+  border-bottom: 0;
+}
+
+.serratedCard::before,
+.serratedCard::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  height: 8px;
+  background: linear-gradient(135deg, transparent 6px, var(--g-paper-pure) 6.2px) 0 0 / 11px 10px;
+  pointer-events: none;
+}
+
+.serratedCard::before {
+  bottom: calc(100% - 1px);
+}
+
+.serratedCard::after {
+  top: calc(100% - 1px);
+  transform: rotate(180deg);
 }
 
 .slipHead {

@@ -121,6 +121,9 @@ export function Bank(): ReactElement {
           <GuideIcon name="prev" size={16} />
           <span>Release card</span>
         </button>
+        <button type="button" className={spread.linkBtn} onClick={() => navigate('start')}>
+          All topics
+        </button>
       </div>
 
       <div className={spread.chapterTag}>

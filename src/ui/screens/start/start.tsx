@@ -72,6 +72,7 @@ export function Start(): ReactElement {
   const usable = forecastInput === null ? null : forecast(forecastInput).usableTotal
   const moneyCopy = moneySubtitle(planReady, draftHeld, usable)
   const creditAvailable = screens.credit?.canShow(memory) === true
+  const hardshipActive = session.hardshipRequest !== null && session.hardshipRequest.status !== 'drafted'
 
   const topics: CoverTopic[] = [
     {
@@ -100,8 +101,8 @@ export function Start(): ReactElement {
     {
       id: 'hardship',
       sceneIndex: 3,
-      title: 'Lower my credit card payment',
-      subtitle: 'Plan a call to your credit card company.',
+      title: hardshipActive ? 'Review my payment request' : 'Lower my credit card payment',
+      subtitle: hardshipActive ? 'Review the answer and what’s still due.' : 'Plan a call to your credit card company.',
       to: 'card-bill',
     },
     ...(creditAvailable

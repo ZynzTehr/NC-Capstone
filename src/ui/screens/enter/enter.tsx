@@ -452,21 +452,6 @@ export function Enter(): ReactElement {
                 setShowCard((now) => !now)
               }}
             />
-            <CheckRow
-              id="chk-checking"
-              checked={showChecking}
-              label="Checking account"
-              hasData={bankHolds(draft.bank.checking)}
-              help="enter-bank"
-              onToggle={() => setShowChecking((now) => !now)}
-            />
-            <CheckRow
-              id="chk-savings"
-              checked={showSavings}
-              label="Savings account"
-              hasData={bankHolds(draft.bank.savings)}
-              onToggle={() => setShowSavings((now) => !now)}
-            />
           </div>
 
           {showCash ? (
@@ -511,6 +496,24 @@ export function Enter(): ReactElement {
               )}
             </div>
           ) : null}
+
+          <div className={styles.twoCol}>
+            <CheckRow
+              id="chk-checking"
+              checked={showChecking}
+              label="Checking account"
+              hasData={bankHolds(draft.bank.checking)}
+              help="enter-bank"
+              onToggle={() => setShowChecking((now) => !now)}
+            />
+            <CheckRow
+              id="chk-savings"
+              checked={showSavings}
+              label="Savings account"
+              hasData={bankHolds(draft.bank.savings)}
+              onToggle={() => setShowSavings((now) => !now)}
+            />
+          </div>
 
           {(['checking', 'savings'] as const).map((kind) => {
             const visible = kind === 'checking' ? showChecking : showSavings
@@ -858,6 +861,13 @@ export function Enter(): ReactElement {
               <p className={styles.receiptSub}>
                 {tally.nothing !== null ? 'Start with the money you can spend today.' : tally.costs}
               </p>
+              {showCard && draft.card.choice !== 'noCard' && draft.cardAccess !== 'available' ? (
+                <p className={styles.receiptExclusion}>
+                  {draft.cardAccess === 'unavailable'
+                    ? 'Release card not included — unavailable funds aren’t counted in usable money.'
+                    : 'Release card not included yet — choose Available once you confirm you can use it.'}
+                </p>
+              ) : null}
               {tallyInfoOpen ? (
                 <>
                   <dl className={styles.receiptBreakdown}>

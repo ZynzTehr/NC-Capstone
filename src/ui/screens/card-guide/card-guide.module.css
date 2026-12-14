@@ -257,7 +257,7 @@
   left: 8%;
   right: 8%;
   height: 14%;
-  background: repeating-linear-gradient(-45deg, var(--g-paper-pure) 0 4px, var(--g-line-soft) 4px 7px);
+  background: repeating-linear-gradient(-45deg, var(--g-paper) 0 3px, var(--g-paper-pure) 3px 6px);
 }
 
 .helpLine {
@@ -287,16 +287,17 @@
 
 .ringOval {
   position: absolute;
-  inset: -20% -8%;
-  width: 116%;
-  height: 140%;
+  inset: -32% -14%;
+  width: 128%;
+  height: 164%;
   pointer-events: none;
 }
 
 .ringPath {
   fill: none;
   stroke: var(--g-red-ink);
-  stroke-width: 2.2;
+  stroke-width: 2.3;
+  stroke-linecap: round;
 }
 
 .backNote {
@@ -339,17 +340,118 @@
   text-shadow: 0 1px 6px var(--g-scrim-photo-1);
 }
 
+/* Step 2 interactive Two separate fees disclosure card */
+.feeDisclosure {
+  width: min(100%, 26rem);
+  padding: 1.75rem 1.75rem 1.625rem;
+  background: var(--g-paper-pure);
+  color: var(--g-navy);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(-3deg);
+  text-align: left;
+}
+
+.feeKicker {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--g-muted);
+}
+
+.feeTitle {
+  margin: 0.375rem 0 0.875rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.625rem, 2.6vw, 2.125rem);
+  font-weight: 560;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--g-navy);
+}
+
+.discloseBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--control);
+  padding: 0.625rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--g-line);
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1.0625rem;
+  font-weight: 550;
+  text-align: left;
+}
+
+.discloseBtn:hover {
+  background: var(--g-hover-tint);
+}
+
+.discloseBtn strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.discloseBtnOn {
+  background: linear-gradient(178deg, transparent 9%, var(--g-gold-soft) 10% 85%, transparent 86%);
+  font-weight: 700;
+}
+
+.discloseBtnOn:hover {
+  background: linear-gradient(178deg, transparent 9%, var(--g-gold-soft) 10% 85%, transparent 86%);
+}
+
+.feeNote {
+  margin: 0.875rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--g-line-soft);
+  font-size: 0.96875rem;
+  line-height: 1.45;
+  color: var(--g-navy);
+}
+
+.footTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.5rem;
+}
+
 /* ATM practice receipt + coin (05-fees) */
 .atmReceipt {
   position: relative;
+  overflow: visible;
   width: min(100%, 26.5rem);
+  margin-block: 0.5rem;
   padding: 1.875rem 1.75rem 2rem;
-  border-top: 4px dashed var(--g-line);
-  border-bottom: 4px dashed var(--g-line);
   background: var(--g-paper-pure);
   color: var(--g-navy);
-  box-shadow: var(--g-shadow-pad);
+  box-shadow: var(--g-shadow-paper);
   transform: rotate(-2deg);
+}
+
+.atmReceipt::before,
+.atmReceipt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(135deg, transparent 6px, var(--g-paper-pure) 6.2px) 0 0 / 11px 10px;
+  pointer-events: none;
+}
+
+.atmReceipt::before {
+  bottom: calc(100% - 1px);
+}
+
+.atmReceipt::after {
+  top: calc(100% - 1px);
+  transform: rotate(180deg);
 }
 
 .coinArt {
@@ -406,7 +508,7 @@
   padding: 0.5rem;
   background: var(--g-paper-pure);
   color: var(--g-navy);
-  box-shadow: var(--g-shadow-pad);
+  box-shadow: var(--g-shadow-paper);
   transform: rotate(2.5deg);
 }
 
@@ -561,7 +663,10 @@
   border-radius: 0.25rem;
   background: var(--g-paper);
   color: var(--g-navy);
-  box-shadow: var(--g-shadow-pad);
+  box-shadow:
+    0 2px 0 var(--rule),
+    0 5px 0 var(--g-paper),
+    var(--g-shadow-paper);
   isolation: isolate;
 }
 
@@ -740,6 +845,7 @@
     padding-top: 0.5rem;
   }
 
+  .feeDisclosure,
   .atmReceipt,
   .mailCheck,
   .quizCard {

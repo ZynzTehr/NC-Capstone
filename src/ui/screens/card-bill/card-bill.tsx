@@ -20,7 +20,9 @@ import {
   costKindWords,
   dateWithYear,
   dayLabel,
+  forecast,
   formatAmount,
+  formatMoney,
   hardshipQuestionIds,
   hardshipStatusMeanings,
   hardshipStatusOrder,
@@ -34,6 +36,8 @@ import {
   type AssignedPocket,
   type CostKind,
   type DatedCost,
+  type ForecastInput,
+  type ForecastResult,
   type HardshipStatus,
   type PermittedMethod,
   type PlanWindow,
@@ -60,6 +64,7 @@ import { useSession } from '../../shell/session-store'
 import { useNavigate } from '../../shell/shell'
 import { todayLocal } from '../../shell/today'
 import { errorSummary, PERMITTED_ORDER, type FieldError } from '../enter/entry-form'
+import { dollarsOf, shortDate } from '../money/spending-plan-model'
 import {
   nextExtraKey,
   submitBill,
@@ -88,6 +93,31 @@ const CHAPTERS: Record<StepView, SpreadChapter> = {
   prepare: { num: '04', label: 'Credit card payments', head: 'A lower', accent: 'payment.' },
   script: { num: '04', label: 'Credit card payments', head: 'What', accent: 'to say.' },
   pending: { num: '04', label: 'Credit card payments', head: 'After', accent: 'your call.' },
+}
+const COMPARE_CHAPTER: SpreadChapter = {
+  num: '04',
+  label: 'Credit card payments',
+  head: 'What if I',
+  accent: 'paid less?',
+}
+
+function summarizeCompare(res: ForecastResult): { covered: number; headline: string; sub: string } {
+  if (res.endBalance.kind === 'unavailable') {
+    return {
+      covered: 0,
+      headline: 'Check balances',
+      sub: `Through ${shortDate(res.window.end)}`,
+    }
+  }
+  const covered =
+    res.firstShortDay === null ? res.days.length : res.days.filter((entry) => entry.day < res.firstShortDay!.day).length
+  const headline = `${covered} ${covered === 1 ? 'day' : 'days'} covered`
+  const endText = formatMoney(res.endBalance, () => '').figure
+  return {
+    covered,
+    headline,
+    sub: `${endText} on ${shortDate(res.window.end)}`,
+  }
 }
 
 const pick = <T extends string>(order: readonly T[], value: string): T | null =>
@@ -380,7 +410,42 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
 
   const branches = hardshipBranchRows(session)
   const payNote = branches.length > 0 ? hardshipPayNote(session) : null
-  const hasPicture = toForecastInput(session) !== null
+  const baseInput = toForecastInput(session)
+  const hasPicture = baseInput !== null
+  const canCompare =
+    baseInput !== null &&
+    bill !== null &&
+    bill.kind === 'currentCardMinimum' &&
+    bill.issuer === 'original' &&
+    bill.amount.kind === 'known' &&
+    bill.amount.cents > 0
+  const billCents = canCompare && bill.amount.kind === 'known' ? bill.amount.cents : null
+  const parsedOffer = offerText.trim() === '' ? null : parseMoney(offerText.trim())
+  const trialCents =
+    billCents !== null &&
+    parsedOffer?.ok &&
+    parsedOffer.amount.kind === 'known' &&
+    parsedOffer.amount.cents >= 0 &&
+    parsedOffer.amount.cents < billCents
+      ? parsedOffer.amount.cents
+      : null
+  const originalForecast = canCompare ? forecast(baseInput) : null
+  const trialForecast =
+    canCompare && trialCents !== null
+      ? forecast({
+          ...baseInput,
+          costs: baseInput.costs.map((cost) =>
+            cost.id === bill.id ? { ...cost, amount: { kind: 'known', cents: trialCents } } : cost,
+          ),
+          confirmedTerms: baseInput.confirmedTerms.filter((term) => term.costId !== bill.id),
+        } satisfies ForecastInput)
+      : null
+  const origSummary = originalForecast === null ? null : summarizeCompare(originalForecast)
+  const trialSummary = trialForecast === null ? null : summarizeCompare(trialForecast)
+  const dueShort =
+    bill !== null && bill.schedule.kind === 'once' && bill.schedule.on.kind === 'known'
+      ? shortDate(bill.schedule.on.date)
+      : null
   const currentStatus: HardshipStatus = req?.status ?? 'asked'
   const dotClass =
     currentStatus === 'confirmedEffective'
@@ -401,9 +466,10 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
     { value: 'none', label: words.reasonNone },
     ...reasons.map((r) => ({ value: r.id, label: r.text })),
   ]
+  const activeChapter = step === 'prepare' && canCompare ? COMPARE_CHAPTER : CHAPTERS[step]
 
   return (
-    <GuideSpread scene={step === 'pending' ? 'night' : 'call'} layout="sceneLeft" chapter={CHAPTERS[step]}>
+    <GuideSpread scene={step === 'pending' ? 'night' : 'call'} layout="sceneLeft" chapter={activeChapter}>
       <div className={spread.subBar}>
         <button
           type="button"
@@ -498,10 +564,10 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
           ))}
           <section className={spread.serratedCard} aria-labelledby="prepare-call-heading">
             <h2 id="prepare-call-heading" className={spread.slipHead}>
-              Prepare my call
+              {canCompare ? 'Compare payments' : 'Prepare my call'}
             </h2>
             <label htmlFor="hardship-offer">
-              <strong>What can you pay? (optional)</strong>
+              <strong>{canCompare ? 'What can you pay?' : 'What can you pay? (optional)'}</strong>
             </label>
             <div className={styles.moneyRow}>
               <span className={styles.dollar} aria-hidden="true">
@@ -512,7 +578,7 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
                 type="text"
                 inputMode="decimal"
                 className={styles.moneyInput}
-                placeholder="Optional"
+                placeholder={canCompare ? '0.00' : 'Optional'}
                 value={offerText}
                 onChange={(e) => {
                   setOfferText(e.target.value)
@@ -534,14 +600,80 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
                 Try $0 for a pause
               </button>
             </p>
+            {canCompare && billCents !== null && originalForecast !== null && origSummary !== null ? (
+              <div className={styles.compareBlock}>
+                <input
+                  id="hardship-range"
+                  type="range"
+                  className={styles.rangeSlider}
+                  min={0}
+                  max={billCents}
+                  step={100}
+                  value={trialCents ?? billCents}
+                  aria-label="Try a lower payment"
+                  aria-valuetext={
+                    trialCents !== null ? dollarsOf(trialCents) : `Current minimum ${dollarsOf(billCents)}`
+                  }
+                  onChange={(e) => {
+                    const nextCents = Number(e.target.value)
+                    setOfferText(nextCents % 100 === 0 ? String(nextCents / 100) : (nextCents / 100).toFixed(2))
+                    setOfferError('')
+                  }}
+                />
+                <div className={styles.rangeScale}>
+                  <span>$0</span>
+                  <span>{dollarsOf(billCents)} now</span>
+                </div>
+                <div className={styles.compareGrid}>
+                  <div className={styles.compareCell}>
+                    <span className={styles.compareLabel}>Current plan</span>
+                    <strong className={styles.compareBig}>{origSummary.headline}</strong>
+                    <span className={styles.compareSub}>{origSummary.sub}</span>
+                  </div>
+                  <div className={`${styles.compareCell} ${styles.compareCellGold}`} aria-live="polite">
+                    <span className={styles.compareLabel}>If approved</span>
+                    {trialSummary !== null ? (
+                      <>
+                        <strong className={styles.compareBig}>{trialSummary.headline}</strong>
+                        <span className={styles.compareSub}>{trialSummary.sub}</span>
+                      </>
+                    ) : (
+                      <span className={styles.compareEmpty}>Try a lower amount.</span>
+                    )}
+                  </div>
+                </div>
+                <div className={styles.tracks} aria-hidden="true">
+                  {Array.from({ length: Math.min(36, Math.max(1, originalForecast.days.length)) }, (_, index) => {
+                    const total = originalForecast.days.length
+                    const bars = Math.min(36, Math.max(1, total))
+                    const d = Math.ceil(((index + 1) * total) / bars)
+                    const cls =
+                      d <= origSummary.covered
+                        ? `${styles.trackSeg} ${styles.trackCovered}`
+                        : trialSummary !== null && d <= trialSummary.covered
+                          ? `${styles.trackSeg} ${styles.trackNew}`
+                          : styles.trackSeg
+                    return <span key={index} className={cls} />
+                  })}
+                </div>
+                <p className={styles.trialNote} aria-live="polite">
+                  {trialCents !== null && trialForecast !== null
+                    ? `If approved, you’d keep ${dollarsOf(billCents - trialCents)} more${dueShort === null ? '' : ` on ${dueShort}`}.${originalForecast.firstShortDay !== null && trialForecast.firstShortDay !== null && originalForecast.firstShortDay.date === trialForecast.firstShortDay.date ? ` You’d still run short on ${shortDate(originalForecast.firstShortDay.date)}.` : ''}`
+                    : ''}
+                </p>
+              </div>
+            ) : null}
             <p className={spread.muted}>
-              The original minimum stays due until the company agrees. You still owe the remaining balance.
+              {billCents !== null
+                ? `Your plan still includes ${dollarsOf(billCents)}. `
+                : 'The original minimum stays due until the company agrees. '}
+              You still owe the remaining balance.
             </p>
             <button type="button" className={`${spread.primary} ${styles.fullBtn}`} onClick={onShowScript}>
               <span>Show me what to say</span>
               <GuideIcon name="next" size={18} />
             </button>
-            <p className={spread.muted}>This only prepares a script. You make the call.</p>
+            <p className={styles.prepFoot}>This only prepares a script. You make the call.</p>
           </section>
 
           {req === null ? null : (
@@ -710,7 +842,17 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
             </button>
           </div>
           <p className={spread.note}>
-            Your original payment stays due. Change your plan only after the company confirms the amount and date.
+            {bill !== null && bill.amount.kind === 'known' ? (
+              <>
+                Your <strong>{formatAmount(bill.amount)}</strong> payment is still due
+                {bill.schedule.kind === 'once' && bill.schedule.on.kind === 'known'
+                  ? ` on ${fmtDate(plan, bill.schedule.on.date)}`
+                  : ''}
+                . Change your plan only after the company confirms the amount and date.
+              </>
+            ) : (
+              'Your original payment stays due. Change your plan only after the company confirms the amount and date.'
+            )}
           </p>
           <section className={`${spread.goldSlip} ${styles.section}`} aria-labelledby="hangup-heading">
             <h2 id="hangup-heading" className={spread.slipHead}>
@@ -1020,6 +1162,37 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
             </h3>
             <CallChecklist checked={checks} onToggle={toggleCheck} />
           </section>
+          <details className={spread.fold}>
+            <summary>
+              <span>Review the call script</span>
+              <GuideIcon name="caret" size={18} />
+            </summary>
+            <div className={spread.foldBody}>
+              <blockquote className={spread.quoteBox}>{script.quote}</blockquote>
+            </div>
+          </details>
+          {currentStatus !== 'confirmedEffective' ? (
+            <div className={styles.linkRow}>
+              <button
+                type="button"
+                className={spread.linkBtn}
+                onClick={() => {
+                  if (req !== null) {
+                    const res = dispatch({ type: 'setHardshipStatus', status: 'drafted' })
+                    if (res.ok) {
+                      const next = toCardBillDraft(res.session, billOf(res.session, subject.costId))
+                      setDraft(next)
+                      cardBill.writeDraft({ draft: next, session: res.session })
+                    }
+                  }
+                  setShowReplyEditor(false)
+                  goStep('script')
+                }}
+              >
+                Clear reply and return to script
+              </button>
+            </div>
+          ) : null}
           {currentStatus === 'refused' || currentStatus === 'noAnswer' ? (
             <p className={spread.note}>
               {words.foodHelpLine}{' '}

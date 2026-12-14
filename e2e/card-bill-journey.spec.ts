@@ -496,7 +496,7 @@ test('J19 wording and reason survive Back, enforce 600 chars / 12 lines, and dro
   await expect(page.locator('main')).toContainText('Please call me on weekdays')
   await expect(page.locator('main')).toContainText('Reason I may give: My income is lower than it was.')
   await page.goBack()
-  await expect(heading(page, 'A lower payment.')).toBeFocused()
+  await expect(heading(page, 'What if I paid less?')).toBeFocused()
   await openWordingFold(page)
   await expect(area).toHaveValue('Please call me on weekdays')
   await expect(page.getByRole('radio', { name: 'My income is lower than it was.', exact: true })).toBeChecked()
