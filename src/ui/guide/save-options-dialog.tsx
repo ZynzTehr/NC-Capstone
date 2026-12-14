@@ -75,13 +75,20 @@ function Row(props: { title: string; sub: string; onClick: () => void }): ReactE
 }
 
 function Btn(props: {
-  kind: 'primary' | 'outline' | 'linkBtn'
+  kind: 'primary' | 'outline' | 'linkBtn' | 'linkRow'
   label: string
   disabled?: boolean
   arrow?: boolean
   onClick: () => void
 }): ReactElement {
-  const cls = props.kind === 'primary' ? modal.primary : props.kind === 'outline' ? modal.outline : modal.linkBtn
+  const cls =
+    props.kind === 'primary'
+      ? modal.primary
+      : props.kind === 'outline'
+        ? modal.outline
+        : props.kind === 'linkRow'
+          ? modal.linkRow
+          : modal.linkBtn
   return (
     <button type="button" className={cls} disabled={props.disabled} onClick={props.onClick}>
       <span>{props.label}</span>
@@ -129,7 +136,7 @@ export function SaveOptionsDialog(props: {
         title="Save options"
         titleId="save-options-title"
         onClose={props.onClose}
-        wide
+        compact
       >
         <div />
       </GuideDialog>
@@ -276,7 +283,14 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
   }
 
   return (
-    <GuideDialog open dialogRef={dialogRef} title={titles[view]} titleId="save-options-title" onClose={closeClean} wide>
+    <GuideDialog
+      open
+      dialogRef={dialogRef}
+      title={titles[view]}
+      titleId="save-options-title"
+      onClose={closeClean}
+      compact
+    >
       <div className={modal.stack}>
         {notice !== null ? <output className={modal.statusOk}>{notice}</output> : null}
         {formError !== null ? <output className={modal.statusWarn}>{formError}</output> : null}
@@ -284,12 +298,13 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
         {view === 'device' ? (
           <>
             <p className={modal.copy}>
-              We keep your plan in this tab unless you choose to save an encrypted copy on your own device.
+              Closing or reloading clears this tab. To come back after closing it, keep a copy first.
             </p>
-            <div className={modal.rows}>
-              <Row
-                title="My own phone or computer"
-                sub="Save an encrypted copy here, unlock a saved plan, or manage this browser."
+            <div className={modal.choiceStack}>
+              <Btn
+                kind="primary"
+                label="My own phone or computer"
+                arrow
                 onClick={() => {
                   save.chooseDevice('own')
                   setConsent(false)
@@ -298,9 +313,10 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
                   setView('own')
                 }}
               />
-              <Row
-                title="A shared or borrowed device"
-                sub="Stay in this tab only. Write down what you need or print a copy."
+              <Btn
+                kind="outline"
+                label="A shared or borrowed device"
+                arrow
                 onClick={() => {
                   save.chooseDevice('shared')
                   setFormError(null)
@@ -310,8 +326,8 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
               />
             </div>
             <div className={modal.actions}>
-              {canPrint ? <Btn kind="outline" label="Keep a paper copy" onClick={openPaper} /> : null}
-              <Btn kind="linkBtn" label="Keep working" onClick={closeClean} />
+              <Btn kind="linkRow" label="Keep working" arrow onClick={closeClean} />
+              {canPrint ? <Btn kind="linkRow" label="Keep a paper copy" arrow onClick={openPaper} /> : null}
             </div>
           </>
         ) : null}
@@ -711,20 +727,25 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
               Shared mode never checks, opens, changes or deletes browser storage. Watch shared printers and collect
               every page you print.
             </p>
+            {canPrint || hasWork ? (
+              <div className={modal.choiceStack}>
+                {canPrint ? <Btn kind="primary" label="Keep a paper copy" arrow onClick={openPaper} /> : null}
+                {hasWork ? (
+                  <Btn
+                    kind="outline"
+                    label="Clear this tab"
+                    arrow
+                    onClick={() => {
+                      closeClean()
+                      navigate('clear')
+                    }}
+                  />
+                ) : null}
+              </div>
+            ) : null}
             <div className={modal.actions}>
-              {canPrint ? <Btn kind="primary" label="Keep a paper copy" onClick={openPaper} /> : null}
-              {hasWork ? (
-                <Btn
-                  kind="outline"
-                  label="Clear this tab"
-                  onClick={() => {
-                    closeClean()
-                    navigate('clear')
-                  }}
-                />
-              ) : null}
-              <Btn kind="linkBtn" label="Change device choice" onClick={() => setView('device')} />
-              <Btn kind="linkBtn" label="Keep working" onClick={closeClean} />
+              <Btn kind="linkRow" label="Change device choice" arrow onClick={() => setView('device')} />
+              <Btn kind="linkRow" label="Keep working" arrow onClick={closeClean} />
             </div>
           </>
         ) : null}

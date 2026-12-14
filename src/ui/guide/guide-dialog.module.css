@@ -18,9 +18,22 @@
   width: min(94vw, 34rem);
 }
 
+.compact {
+  width: min(92vw, 28.4375rem);
+  border-radius: 0.875rem;
+}
+
+.compact .inner {
+  padding: 1.5rem;
+}
+
 .dialog::backdrop {
   background: var(--g-modal-backdrop);
   backdrop-filter: blur(4px);
+}
+
+.compact::backdrop {
+  backdrop-filter: none;
 }
 
 .inner {
@@ -204,6 +217,49 @@
 }
 
 .linkBtn:hover {
+  color: var(--g-indigo);
+}
+
+.choiceStack {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.375rem 0;
+}
+
+.choiceStack .primary,
+.choiceStack .outline {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 3.375rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+}
+
+.choiceStack .outline {
+  border-color: var(--g-line-field);
+}
+
+.linkRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-navy);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.linkRow span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.linkRow:hover {
   color: var(--g-indigo);
 }
 

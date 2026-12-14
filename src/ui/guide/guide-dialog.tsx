@@ -25,11 +25,23 @@ export function GuideDialog(props: {
   onOpenWren?: () => void
   dialogRef?: RefObject<HTMLDialogElement | null>
   wide?: boolean
+  compact?: boolean
   /** When true, closing via X, backdrop, or Escape asks "Discard your changes?" with Keep editing focused first. */
   dirty?: boolean
   children: ReactNode
 }): ReactElement {
-  const { open, title, titleId, onClose, onOpenWren, dialogRef, wide = false, dirty = false, children } = props
+  const {
+    open,
+    title,
+    titleId,
+    onClose,
+    onOpenWren,
+    dialogRef,
+    wide = false,
+    compact = false,
+    dirty = false,
+    children,
+  } = props
   const fallbackRef = useRef<HTMLDialogElement>(null)
   const activeRef = dialogRef ?? fallbackRef
   const keepEditingRef = useRef<HTMLButtonElement>(null)
@@ -67,7 +79,9 @@ export function GuideDialog(props: {
   return (
     <dialog
       ref={activeRef}
-      className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog}
+      className={
+        wide ? `${styles.dialog} ${styles.wide}` : compact ? `${styles.dialog} ${styles.compact}` : styles.dialog
+      }
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
