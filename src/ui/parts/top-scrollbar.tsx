@@ -1,12 +1,13 @@
 // src/ui/parts/top-scrollbar.tsx
 // Reusable horizontal top-edge scrollbar for guide pages and modal dialogs: hides the native vertical side scrollbar
-// when the scroll target overflows and paints a pointer-draggable, click-to-jump rail on canvas using live --g-* tokens
-// so zero inline style attributes ever enter the DOM (CSP / MB10 compliant). Auto-hides whenever content fits without
-// scrolling and stays out of the Tab order (aria-hidden="true").
+// when the scroll target overflows and renders a pointer-draggable, click-to-jump rail using a decorative React SVG
+// of three <rect> primitives (zero inline style attributes, zero forbidden tags, zero imperative non-data attributes).
+// Auto-hides whenever content fits without scrolling and stays out of the Tab order (aria-hidden="true").
 import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type RefObject,
@@ -30,11 +31,14 @@ export type TopScrollbarProps = {
   active?: boolean
 }
 
-type TrackMetrics = {
-  trackWidth: number
+type TrackView = {
+  width: number
+  height: number
   thumb: number
   offset: number
 }
+
+const INITIAL_VIEW: TrackView = { width: 100, height: 6, thumb: MIN_THUMB_PX, offset: 0 }
 
 /** True when `scrollHeight` exceeds `viewportHeight` past the sub-pixel tolerance. */
 export function isScrollable(viewportHeight: number, scrollHeight: number): boolean {
@@ -76,112 +80,23 @@ function setScrollTop(element: HTMLElement, top: number): void {
   element.scrollTop = top
 }
 
-function roundedPill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
-  if (!(w > 0 && h > 0)) return
-  const r = Math.min(w / 2, h / 2)
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.lineTo(x + w - r, y)
-  ctx.arcTo(x + w, y, x + w, y + r, r)
-  ctx.lineTo(x + w, y + h - r)
-  ctx.arcTo(x + w, y + h, x + w - r, y + h, r)
-  ctx.lineTo(x + r, y + h)
-  ctx.arcTo(x, y + h, x, y + h - r, r)
-  ctx.lineTo(x, y + r)
-  ctx.arcTo(x, y, x + r, y, r)
-  ctx.closePath()
-}
-
-function paintTrack(
-  bar: HTMLSpanElement,
-  canvas: HTMLCanvasElement,
-  metrics: TrackMetrics,
-  hovered: boolean,
-  dragging: boolean,
-): void {
-  const width = canvas.clientWidth
-  const height = canvas.clientHeight
-  if (!(width > 0 && height > 0)) return
-  const dpr = Math.min(2, devicePixelRatio || 1)
-  const pixelW = Math.max(1, Math.round(width * dpr))
-  const pixelH = Math.max(1, Math.round(height * dpr))
-  if (canvas.width !== pixelW || canvas.height !== pixelH) {
-    canvas.width = pixelW
-    canvas.height = pixelH
-  }
-  const ctx = canvas.getContext('2d')
-  if (ctx === null) return
-
-  const computed = getComputedStyle(bar)
-  const readToken = (name: string): string => computed.getPropertyValue(name).trim()
-  const forced = matchMedia('(forced-colors: active)').matches
-
-  const grooveColor = forced ? 'Canvas' : readToken('--ts-groove')
-  const fillStart = forced ? 'CanvasText' : readToken('--ts-fill-start')
-  const fillEnd = forced ? 'CanvasText' : readToken('--ts-fill-end')
-  const thumbColor = forced
-    ? 'Highlight'
-    : dragging
-      ? readToken('--ts-thumb-drag')
-      : hovered
-        ? readToken('--ts-thumb-hover')
-        : readToken('--ts-thumb')
-  const thumbRing = forced ? 'CanvasText' : readToken('--ts-thumb-ring')
-
-  ctx.save()
-  ctx.scale(dpr, dpr)
-  ctx.clearRect(0, 0, width, height)
-
-  // Soft sage groove
-  roundedPill(ctx, 0, 0, width, height)
-  ctx.fillStyle = grooveColor
-  ctx.fill()
-  if (forced) {
-    ctx.strokeStyle = 'CanvasText'
-    ctx.lineWidth = 1
-    ctx.stroke()
-  }
-
-  // Deep forest green progress fill clipped inside groove
-  const fillW = fillScale(metrics.trackWidth, metrics.offset, metrics.thumb) * width
-  if (fillW > 0.5) {
-    ctx.save()
-    roundedPill(ctx, 0, 0, width, height)
-    ctx.clip()
-    const grad = ctx.createLinearGradient(0, 0, width, 0)
-    grad.addColorStop(0, fillStart)
-    grad.addColorStop(1, fillEnd)
-    ctx.fillStyle = grad
-    roundedPill(ctx, 0, 0, fillW, height)
-    ctx.fill()
-    ctx.restore()
-  }
-
-  // Warm terracotta / navy draggable thumb with crisp cream inset ring
-  const thumbW = Math.min(width, metrics.thumb)
-  const thumbX = clamp(metrics.offset, 0, Math.max(0, width - thumbW))
-  roundedPill(ctx, thumbX, 0, thumbW, height)
-  ctx.fillStyle = thumbColor
-  ctx.fill()
-  if (!forced && height >= 4) {
-    roundedPill(ctx, thumbX + 0.5, 0.5, Math.max(0, thumbW - 1), Math.max(0, height - 1))
-    ctx.strokeStyle = thumbRing
-    ctx.lineWidth = 1
-    ctx.stroke()
-  }
-
-  ctx.restore()
+function sameView(a: TrackView, b: TrackView): boolean {
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    Math.abs(a.thumb - b.thumb) < 0.25 &&
+    Math.abs(a.offset - b.offset) < 0.25
+  )
 }
 
 function attachScrollbar(
   bar: HTMLSpanElement,
-  canvas: HTMLCanvasElement,
+  svg: SVGSVGElement,
   isPage: boolean,
   active: boolean,
   scrollEl: HTMLElement | null,
-  metricsRef: RefObject<TrackMetrics>,
-  hoverRef: RefObject<boolean>,
-  dragRef: RefObject<{ active: boolean; offset: number; pointerId: number }>,
+  metricsRef: RefObject<TrackView>,
+  onView: (next: TrackView) => void,
 ): (() => void) | undefined {
   const root = document.documentElement
 
@@ -212,14 +127,18 @@ function attachScrollbar(
     if (bar.hidden) bar.hidden = false
     if (!bar.hasAttribute('data-scroll-visible')) bar.setAttribute('data-scroll-visible', '')
 
-    const trackWidth = canvas.clientWidth
+    const rect = svg.getBoundingClientRect()
+    const width = Math.max(1, Math.round(rect.width))
+    const height = Math.max(4, Math.round(rect.height))
     const maxScroll = Math.max(0, total - viewport)
     const progress = maxScroll > 0 ? clamp(scrollEl.scrollTop / maxScroll, 0, 1) : 0
-    const thumb = thumbWidth(trackWidth, viewport, total)
-    const offset = thumbOffset(progress, trackWidth, thumb)
-    const next: TrackMetrics = { trackWidth, thumb, offset }
-    metricsRef.current = next
-    paintTrack(bar, canvas, next, hoverRef.current, dragRef.current.active)
+    const thumb = thumbWidth(width, viewport, total)
+    const offset = thumbOffset(progress, width, thumb)
+    const next: TrackView = { width, height, thumb, offset }
+    if (!sameView(metricsRef.current, next)) {
+      metricsRef.current = next
+      onView(next)
+    }
   }
 
   const schedule = (): void => {
@@ -231,7 +150,7 @@ function attachScrollbar(
   schedule()
 
   const resizeObserver = new ResizeObserver(schedule)
-  resizeObserver.observe(canvas)
+  resizeObserver.observe(svg)
   resizeObserver.observe(scrollEl)
   const observedChildren = new Set<Element>()
   const observeChildren = (): void => {
@@ -293,9 +212,9 @@ function attachScrollbar(
 export function TopScrollbar(props: TopScrollbarProps): ReactElement {
   const { targetRef, variant, active = true } = props
   const barRef = useRef<HTMLSpanElement | null>(null)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const metricsRef = useRef<TrackMetrics>({ trackWidth: 0, thumb: MIN_THUMB_PX, offset: 0 })
-  const hoverRef = useRef(false)
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const metricsRef = useRef<TrackView>(INITIAL_VIEW)
+  const [view, setView] = useState<TrackView>(INITIAL_VIEW)
   const drag = useRef<{ active: boolean; offset: number; pointerId: number }>({
     active: false,
     offset: 0,
@@ -306,53 +225,47 @@ export function TopScrollbar(props: TopScrollbarProps): ReactElement {
   useLayoutEffect(() => {
     if (variant !== 'page') return undefined
     const bar = barRef.current
-    const canvas = canvasRef.current
-    if (bar === null || canvas === null) return undefined
-    return attachScrollbar(bar, canvas, true, active, document.documentElement, metricsRef, hoverRef, drag)
+    const svg = svgRef.current
+    if (bar === null || svg === null) return undefined
+    return attachScrollbar(bar, svg, true, active, document.documentElement, metricsRef, setView)
   }, [active, variant])
 
   // Modal/Wren scrollbars bind in useEffect so later-sibling targetRef nodes and parent showModal() effects have committed.
   useEffect(() => {
     if (variant === 'page') return undefined
     const bar = barRef.current
-    const canvas = canvasRef.current
-    if (bar === null || canvas === null) return undefined
-    return attachScrollbar(bar, canvas, false, active, targetRef?.current ?? null, metricsRef, hoverRef, drag)
+    const svg = svgRef.current
+    if (bar === null || svg === null) return undefined
+    return attachScrollbar(bar, svg, false, active, targetRef?.current ?? null, metricsRef, setView)
   }, [active, targetRef, variant])
 
-  const repaint = (): void => {
-    const bar = barRef.current
-    const canvas = canvasRef.current
-    if (bar !== null && canvas !== null)
-      paintTrack(bar, canvas, metricsRef.current, hoverRef.current, drag.current.active)
-  }
-
   const scrollToPointer = (clientX: number, grabOffset: number): void => {
-    const canvas = canvasRef.current
-    const bar = barRef.current
+    const svg = svgRef.current
     const isPage = variant === 'page'
     const scrollEl = isPage ? document.documentElement : (targetRef?.current ?? null)
-    if (canvas === null || bar === null || scrollEl === null) return
-    const rect = canvas.getBoundingClientRect()
+    if (svg === null || scrollEl === null) return
+    const rect = svg.getBoundingClientRect()
     const viewport = isPage ? innerHeight : scrollEl.clientHeight
     const total = scrollEl.scrollHeight
     const maxScroll = Math.max(0, total - viewport)
     if (!(maxScroll > 0)) return
-    const thumb = thumbWidth(rect.width, viewport, total)
-    const p = progressFromPointer(clientX, rect.left, rect.width, thumb, grabOffset)
+    const width = Math.max(1, Math.round(rect.width))
+    const height = Math.max(4, Math.round(rect.height))
+    const thumb = thumbWidth(width, viewport, total)
+    const p = progressFromPointer(clientX, rect.left, width, thumb, grabOffset)
     setScrollTop(scrollEl, p * maxScroll)
-    const offset = thumbOffset(p, rect.width, thumb)
-    const next: TrackMetrics = { trackWidth: rect.width, thumb, offset }
+    const offset = thumbOffset(p, width, thumb)
+    const next: TrackView = { width, height, thumb, offset }
     metricsRef.current = next
-    paintTrack(bar, canvas, next, hoverRef.current, drag.current.active)
+    setView(next)
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLSpanElement>): void => {
     if (event.pointerType === 'mouse' && event.button !== 0) return
     const bar = barRef.current
-    const canvas = canvasRef.current
-    if (bar === null || canvas === null) return
-    const rect = canvas.getBoundingClientRect()
+    const svg = svgRef.current
+    if (bar === null || svg === null) return
+    const rect = svg.getBoundingClientRect()
     const current = metricsRef.current
     const thumbLeft = rect.left + current.offset
     const thumbRight = thumbLeft + current.thumb
@@ -366,7 +279,6 @@ export function TopScrollbar(props: TopScrollbarProps): ReactElement {
       // Synthetic pointer events carry no active pointer id; dragging still tracks via move/up events.
     }
     if (!hitThumb) scrollToPointer(event.clientX, offset)
-    else repaint()
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLSpanElement>): void => {
@@ -384,10 +296,15 @@ export function TopScrollbar(props: TopScrollbarProps): ReactElement {
     } catch {
       // Ignore release errors when capture was not active.
     }
-    repaint()
   }
 
   const variantClass = variant === 'page' ? styles.page : variant === 'wren' ? styles.wren : styles.modal
+  const radius = Number((view.height / 2).toFixed(2))
+  const fillW = Number(Math.max(0, fillScale(view.width, view.offset, view.thumb) * view.width).toFixed(2))
+  const thumbW = Number(Math.max(0, Math.min(view.width, view.thumb) - 0.5).toFixed(2))
+  const thumbX = Number(clamp(view.offset, 0, Math.max(0, view.width - thumbW)).toFixed(2))
+  const innerH = Number(Math.max(2, view.height - 1).toFixed(2))
+  const innerR = Number((innerH / 2).toFixed(2))
 
   return (
     <span
@@ -397,20 +314,31 @@ export function TopScrollbar(props: TopScrollbarProps): ReactElement {
       data-guide-scrollbar=""
       data-scrollbar-variant={variant}
       data-part="guide-scrollbar"
-      onPointerEnter={() => {
-        hoverRef.current = true
-        repaint()
-      }}
-      onPointerLeave={() => {
-        hoverRef.current = false
-        repaint()
-      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      <canvas ref={canvasRef} className={styles.track} />
+      <svg
+        ref={svgRef}
+        className={styles.track}
+        aria-hidden="true"
+        focusable="false"
+        preserveAspectRatio="none"
+        viewBox={`0 0 ${view.width} ${view.height}`}
+      >
+        <rect className={styles.groove} x={0} y={0} width={view.width} height={view.height} rx={radius} />
+        <rect className={styles.fill} x={0} y={0} width={fillW} height={view.height} rx={radius} />
+        <rect
+          className={styles.thumb}
+          x={thumbX}
+          y={0.5}
+          width={thumbW}
+          height={innerH}
+          rx={innerR}
+          data-part="guide-scrollbar-thumb"
+        />
+      </svg>
     </span>
   )
 }

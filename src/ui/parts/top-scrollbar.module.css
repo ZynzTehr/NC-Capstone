@@ -1,6 +1,6 @@
 /* src/ui/parts/top-scrollbar.module.css */
 /* Complementary top-edge scrollbar for guide pages and modals. Uses soft sage groove, deep forest fill, and warm
-   terracotta thumb tokens, hiding the native vertical scrollbar only when overflow is present without shifting layout. */
+   terracotta thumb tokens on a decorative SVG rail, hiding native vertical scrollbars only when overflow is present. */
 :root[data-guide-scroll] {
   scrollbar-width: none;
   scroll-padding-top: 10px;
@@ -11,13 +11,6 @@
 }
 
 .bar {
-  --ts-groove: var(--g-forest-bg);
-  --ts-fill-start: var(--g-forest-deep);
-  --ts-fill-end: var(--g-forest);
-  --ts-thumb: var(--g-gold-edge);
-  --ts-thumb-hover: var(--g-red-selected);
-  --ts-thumb-drag: var(--g-navy);
-  --ts-thumb-ring: var(--g-paper-pure);
   display: none;
   padding: 1px 3px;
   border-bottom: 1px solid var(--g-line-soft);
@@ -66,9 +59,52 @@
   cursor: grab;
 }
 
+.groove {
+  fill: var(--g-forest-bg);
+}
+
+.fill {
+  fill: var(--g-forest);
+}
+
+.bar:hover .fill {
+  fill: var(--g-forest-deep);
+}
+
+.thumb {
+  fill: var(--g-gold-edge);
+  stroke: var(--g-paper-pure);
+  stroke-width: 1;
+}
+
+.bar:hover .thumb {
+  fill: var(--g-red-selected);
+}
+
 .bar[data-dragging],
 .bar[data-dragging] .track {
   cursor: grabbing;
+}
+
+.bar[data-dragging] .thumb {
+  fill: var(--g-navy);
+}
+
+@media (forced-colors: active) {
+  .groove {
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-width: 1;
+  }
+
+  .fill {
+    fill: CanvasText;
+  }
+
+  .thumb {
+    fill: Highlight;
+    stroke: CanvasText;
+  }
 }
 
 @media print {
