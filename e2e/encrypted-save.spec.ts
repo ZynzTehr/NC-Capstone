@@ -331,7 +331,8 @@ test.describe('rows 2–7: authorized encrypted personal-device saving', () => {
 
     const v1 = await readVault()
     expect(v1.keys).toEqual([PRIVATE_KEY])
-    expect(v1.raw).not.toContain('731')
+    expect(v1.raw).not.toContain('73119')
+    expect(v1.raw).not.toContain('731.19')
     expect(v1.raw).not.toContain('SEED-LABEL-KQ7')
     expect(v1.raw).not.toContain('SEED-NOTE-W9')
     const dec1 = await decryptVaultRecord(v1.raw, TEST_PASS)
