@@ -4,15 +4,20 @@
 import {
   addDays,
   calendarDays,
+  countsInFigures,
   daysBetween,
   forecast,
   formatAmount,
   formatDate,
   formatMoney,
   incomesOf,
+  livePay,
   payReachDates,
+  payments,
   planWindow,
+  sourceOf,
   toForecastInput,
+  weekdayOf,
   type CalendarDay,
   type Cents,
   type CostId,
@@ -21,8 +26,10 @@ import {
   type ForecastInput,
   type ForecastResult,
   type IncomeExpectation,
+  type IncomeSource,
   type LocalDate,
   type MoneyText,
+  type PayMethod,
   type Projected,
   type Session,
 } from '../../../packages/domain'
@@ -32,6 +39,30 @@ export type CostOccurrence = {
   label: string
   cents: Cents | null
   kind: DatedCost['kind']
+}
+
+export type DayPayStage = 'Pay available' | 'Pay expected' | 'Check expected' | 'Check funds'
+
+export type DayPayEvent = {
+  key: string
+  incomeIndex: number
+  sourceLabel: string
+  methodLabel: string
+  confirmedText: string
+  cents: Cents | null
+  expectedDate: LocalDate | null
+  usableDate: LocalDate | null
+  creditDate: LocalDate | null
+  stage: DayPayStage
+  counted: boolean
+  reasonNotCounted: string | null
+  isCheck: boolean
+}
+
+export type PocketBalanceRow = {
+  pocket: 'cash' | 'card' | 'bank'
+  label: string
+  balance: Projected
 }
 
 export type ShortfallBreakdown = {
@@ -76,6 +107,12 @@ export type SpendingPlanData = {
   shortfall: ShortfallBreakdown | null
   upcomingBills: UpcomingBill[]
   upcomingPay: UpcomingPay | null
+  totalCostsCents: Cents
+  totalCountedPayCents: Cents
+  hasAnyPayEvents: boolean
+  payEventsByDate: Map<LocalDate, DayPayEvent[]>
+  costsByDate: Map<LocalDate, CostOccurrence[]>
+  costTagByDate: Map<LocalDate, string>
   labelOf: (costId: CostId) => string
 }
 
@@ -106,17 +143,54 @@ export type PayDelayResult =
       focusDate: LocalDate
       onTimeBalance: Projected
       lateBalance: Projected
+      delayedDateBalance: Projected | null
       afterPlanEnd: boolean
       dueItems: CostOccurrence[]
     }
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
+const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
+
+const SOURCE_LABELS: Record<IncomeSource, string> = {
+  job: 'Job',
+  socialSecurity: 'Social Security',
+  unemployment: 'Unemployment',
+  other: 'Other pay',
+}
+
+const METHOD_LABELS: Record<PayMethod, string> = {
+  cash: 'Cash',
+  check: 'Check',
+  directDeposit: 'Direct deposit',
+  payCard: 'Pay card',
+  other: 'Other',
+  unknown: 'Method unknown',
+}
 
 /** Short month + day label such as "Dec 13". */
 export function shortDate(iso: LocalDate): string {
   const month = Number(iso.slice(5, 7))
   const day = Number(iso.slice(8, 10))
   return `${SHORT_MONTHS[month - 1] ?? ''} ${day}`
+}
+
+/** Full weekday + short month + day such as "Friday, Dec 18". */
+export function longDayHeading(iso: LocalDate): string {
+  return `${LONG_WEEKDAYS[weekdayOf(iso)] ?? ''}, ${shortDate(iso)}`
+}
+
+/** Short weekday + comma + short month + day such as "Sun, Dec 13". */
+export function shortDayHeading(iso: LocalDate): string {
+  return `${SHORT_WEEKDAYS[weekdayOf(iso)] ?? ''}, ${shortDate(iso)}`
+}
+
+export function incomeSourceLabel(source?: IncomeSource): string {
+  return SOURCE_LABELS[source ?? 'job']
+}
+
+export function payMethodLabel(method: PayMethod): string {
+  return METHOD_LABELS[method]
 }
 
 /** Dollar string from signed or non-negative integer cents via domain formatter. */
@@ -188,6 +262,99 @@ function startBalanceOfDay(result: ForecastResult, dayIndex: number): Cents | nu
   return prev !== undefined && (prev.kind === 'complete' || prev.kind === 'partial') ? prev.cents : null
 }
 
+function payNotCountedReason(income: IncomeExpectation, bankCounted: boolean): string | null {
+  if (income.method === 'check') return 'Checks stay out until cashed or cleared.'
+  if (income.method === 'directDeposit' && !bankCounted) return 'Direct deposit needs a counted bank account.'
+  if (income.method === 'other' || income.method === 'payCard' || income.method === 'unknown')
+    return 'Stays out until you choose cash or a counted bank account.'
+  if (income.amount.kind !== 'known') return 'Add the amount and when you can use it to compare With pay.'
+  if (income.expectedOn.kind !== 'known' && income.usableOn.kind !== 'known')
+    return 'Add the amount and when you can use it to compare With pay.'
+  return null
+}
+
+function buildPayEventsByDate(
+  session: Session,
+  asOf: LocalDate,
+  planEndDate: LocalDate,
+): Map<LocalDate, DayPayEvent[]> {
+  const map = new Map<LocalDate, DayPayEvent[]>()
+  const bank = session.snapshot?.bank
+  const bankCounted = bank?.checking?.counted === true || bank?.savings?.counted === true
+  const first = session.plan?.start ?? asOf
+  const incomes = incomesOf(session)
+
+  const push = (date: LocalDate, event: DayPayEvent): void => {
+    if (date < asOf || date > planEndDate) return
+    const list = map.get(date) ?? []
+    list.push(event)
+    map.set(date, list)
+  }
+
+  for (const [incomeIndex, income] of incomes.entries()) {
+    const sourceLabel = incomeSourceLabel(sourceOf(income))
+    const methodLabel = payMethodLabel(income.method)
+    const confirmedText = income.confirmed === 'yes' ? 'You marked this as confirmed' : 'Pay not confirmed'
+    const cents = income.amount.kind === 'known' ? income.amount.cents : null
+    const incomeCounts = countsInFigures(income, bankCounted)
+    const reasonNotCounted = incomeCounts ? null : payNotCountedReason(income, bankCounted)
+    const isCheck = income.method === 'check'
+
+    for (const [paymentIndex, payment] of payments(income, first).entries()) {
+      const expectedDate = payment.payDay
+      const usableDate = payment.usableDay
+      const creditDate = incomeCounts && payment.day > asOf ? payment.day : null
+      const dates = new Set<LocalDate>()
+      if (expectedDate !== null) dates.add(expectedDate)
+      if (usableDate !== null) dates.add(usableDate)
+      if (creditDate !== null) dates.add(creditDate)
+
+      for (const date of dates) {
+        let stage: DayPayStage
+        if (isCheck) {
+          stage = expectedDate === date ? 'Check expected' : 'Check funds'
+        } else if (!incomeCounts || income.confirmed !== 'yes') {
+          stage = usableDate === date && usableDate !== expectedDate ? 'Check funds' : 'Pay expected'
+        } else {
+          stage = usableDate === date || creditDate === date ? 'Pay available' : 'Pay expected'
+        }
+        push(date, {
+          key: `${incomeIndex}-${paymentIndex}-${date}`,
+          incomeIndex,
+          sourceLabel,
+          methodLabel,
+          confirmedText,
+          cents,
+          expectedDate,
+          usableDate,
+          creditDate,
+          stage,
+          counted: creditDate !== null,
+          reasonNotCounted,
+          isCheck,
+        })
+      }
+    }
+  }
+  return map
+}
+
+function buildCostTag(nonDaily: readonly CostOccurrence[], hasFees: boolean): string | null {
+  if (nonDaily.length > 1) return `${nonDaily.length} costs`
+  const only = nonDaily[0]
+  if (only !== undefined) {
+    if (only.kind === 'currentCardMinimum') return 'Card bill'
+    const trimmed = only.label.trim()
+    const words = trimmed.split(/\s+/)
+    if (trimmed !== '' && trimmed.length <= 10 && words.length <= 2 && words.every((w) => w.length <= 7)) {
+      return trimmed
+    }
+    return 'Cost due'
+  }
+  if (hasFees) return 'Cash from card'
+  return null
+}
+
 function buildUpcomingPay(session: Session, input: ForecastInput): UpcomingPay | null {
   const incomes = incomesOf(session)
   if (incomes.length === 0) return null
@@ -199,19 +366,10 @@ function buildUpcomingPay(session: Session, input: ForecastInput): UpcomingPay |
   const explicitUsable = first.usableOn.kind === 'known' ? first.usableOn.date : null
   const usableDate = explicitUsable ?? expectedDate
   const cents = first.amount.kind === 'known' ? first.amount.cents : null
-  const counted = (input.pay?.length ?? 0) > 0
+  const counted = livePay(input).length > 0
   const assumedFromExpected = counted && explicitUsable === null && expectedDate !== null
 
-  let reasonNotCounted: string | null = null
-  if (!counted) {
-    if (first.method === 'check') reasonNotCounted = 'Checks stay out until cashed or cleared.'
-    else if (first.method === 'directDeposit' && !bankCounted)
-      reasonNotCounted = 'Direct deposit needs a counted bank account.'
-    else if (first.method === 'other' || first.method === 'unknown')
-      reasonNotCounted = 'Stays out until you choose cash or a counted bank account.'
-    else if (cents === null || usableDate === null)
-      reasonNotCounted = 'Add the amount and when you can use it to compare With pay.'
-  }
+  const reasonNotCounted = counted ? null : payNotCountedReason(first, bankCounted)
 
   return {
     index: 0,
@@ -240,15 +398,38 @@ export function buildSpendingPlan(session: Session): SpendingPlanData | null {
 
   const withoutPay = forecast({ ...input, pay: undefined })
   const withPay = forecast(input)
-  const hasCountedPay = (input.pay?.length ?? 0) > 0
-  const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
   const asOf = session.snapshot.asOf
   const planEndDate = planWindow(input.window).end
+  const activeLivePay = livePay(input).filter((entry) => entry.on <= planEndDate)
+  const hasCountedPay = activeLivePay.length > 0
+  const totalCountedPayCents = activeLivePay.reduce((sum, entry) => sum + entry.cents, 0)
+  const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
   const calDays = calendarDays({ ...input, pay: undefined }, 'plan')
   const calByDate = new Map((calDays ?? []).map((day) => [day.date, day]))
   const todayDay = withoutPay.days[0]
   const todayAfter = todayDay?.combined ?? withoutPay.usableTotal
   const todayCosts = costsFromDay(session, calByDate.get(asOf))
+
+  const costsByDate = new Map<LocalDate, CostOccurrence[]>()
+  const costTagByDate = new Map<LocalDate, string>()
+  let totalCostsCents: Cents = 0
+  for (const day of withoutPay.days) {
+    const calDay = calByDate.get(day.date)
+    const items = costsFromDay(session, calDay)
+    costsByDate.set(day.date, items)
+    for (const item of items) {
+      if (item.cents !== null) totalCostsCents += item.cents
+    }
+    const nonDaily = items.filter((item) => {
+      const cost = session.costs.find((c) => c.id === item.costId)
+      return cost !== undefined && cost.schedule.kind !== 'daily'
+    })
+    const tag = buildCostTag(nonDaily, (calDay?.fees.length ?? 0) > 0)
+    if (tag !== null) costTagByDate.set(day.date, tag)
+  }
+
+  const payEventsByDate = buildPayEventsByDate(session, asOf, planEndDate)
+  const hasAnyPayEvents = payEventsByDate.size > 0
 
   let shortfall: ShortfallBreakdown | null = null
   if (withoutPay.firstShortDay !== null) {
@@ -302,6 +483,12 @@ export function buildSpendingPlan(session: Session): SpendingPlanData | null {
     shortfall,
     upcomingBills,
     upcomingPay,
+    totalCostsCents,
+    totalCountedPayCents,
+    hasAnyPayEvents,
+    payEventsByDate,
+    costsByDate,
+    costTagByDate,
     labelOf,
   }
 }
@@ -393,6 +580,7 @@ export function tryPayDelay(session: Session, delayDays: number): PayDelayResult
   const focusDate = delayedForecast.firstShortDay?.date ?? originalDate
   const onTimeDay = base.withPay.days.find((d) => d.date === focusDate)
   const lateDay = delayedForecast.days.find((d) => d.date === focusDate)
+  const delayedDay = delayedForecast.days.find((d) => d.date === delayedDate)
   const afterPlanEnd = daysBetween(base.planEndDate, delayedDate) > 0
   const dueItems = costsOnDate(session, base.input, focusDate)
 
@@ -404,12 +592,13 @@ export function tryPayDelay(session: Session, delayDays: number): PayDelayResult
     focusDate,
     onTimeBalance: onTimeDay?.combined ?? base.withPay.endBalance,
     lateBalance: lateDay?.combined ?? delayedForecast.endBalance,
+    delayedDateBalance: delayedDay?.combined ?? null,
     afterPlanEnd,
     dueItems,
   }
 }
 
-/** Formats day balances and costs for the Day Detail serrated receipt. */
+/** Formats day balances, pay events, pocket balances, and costs for the Day Detail serrated receipt. */
 export function dayReceipt(
   data: SpendingPlanData,
   session: Session,
@@ -417,12 +606,17 @@ export function dayReceipt(
   withPay: boolean,
 ): {
   date: LocalDate
+  dayNumber: number
   heading: string
+  longHeading: string
   startCents: Cents | null
   payCountedCents: Cents | null
+  payEvents: DayPayEvent[]
   costs: CostOccurrence[]
+  hasBills: boolean
   endBalance: Projected
   endText: MoneyText
+  pocketBalances: PocketBalanceRow[]
 } | null {
   const active = withPay && data.hasCountedPay ? data.withPay : data.withoutPay
   const index = active.days.findIndex((day: DayBalances) => day.date === date)
@@ -431,15 +625,37 @@ export function dayReceipt(
   if (entry === undefined) return null
   const payCountedCents =
     withPay && data.hasCountedPay
-      ? (data.input.pay ?? []).filter((p) => p.on === date).reduce((sum, p) => sum + p.cents, 0)
+      ? livePay(data.input)
+          .filter((p) => p.on === date)
+          .reduce((sum, p) => sum + p.cents, 0)
       : 0
+  const costs = data.costsByDate.get(date) ?? costsOnDate(session, data.input, date)
+  const hasBills = costs.some((item) => {
+    const cost = session.costs.find((c) => c.id === item.costId)
+    return cost !== undefined && cost.schedule.kind !== 'daily'
+  })
+  const pocketBalances: PocketBalanceRow[] = []
+  if (entry.cash.kind === 'complete' || entry.cash.kind === 'partial') {
+    pocketBalances.push({ pocket: 'cash', label: 'Cash', balance: entry.cash })
+  }
+  if (entry.card.kind === 'complete' || entry.card.kind === 'partial') {
+    pocketBalances.push({ pocket: 'card', label: 'Release card', balance: entry.card })
+  }
+  if (entry.bank !== undefined && (entry.bank.kind === 'complete' || entry.bank.kind === 'partial')) {
+    pocketBalances.push({ pocket: 'bank', label: 'Bank', balance: entry.bank })
+  }
   return {
     date,
+    dayNumber: entry.day,
     heading: formatDate(date),
+    longHeading: longDayHeading(date),
     startCents: startBalanceOfDay(active, index),
     payCountedCents: payCountedCents > 0 ? payCountedCents : null,
-    costs: costsOnDate(session, data.input, date),
+    payEvents: data.payEventsByDate.get(date) ?? [],
+    costs,
+    hasBills,
     endBalance: entry.combined,
     endText: formatMoney(entry.combined, data.labelOf),
+    pocketBalances,
   }
 }

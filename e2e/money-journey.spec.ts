@@ -32,7 +32,6 @@ import { openEnter } from './support/open-enter.ts'
 import {
   backToStart,
   editFromPicture,
-  listDayButtons,
   openDailyPlan,
   openTodayBreakdown,
   openWeekSheet,
@@ -94,11 +93,21 @@ const amountOf = (page: Page, legend: string) =>
   page.getByRole('group', { name: legend, exact: true }).getByLabel('Amount in dollars')
 const ticket = (page: Page) => page.locator('main aside').first()
 
-/** Reads one day's balance text from the Spending Plan daily list view. */
+/** Reads one day's balance text from the Spending Plan 7-day List view (paging weeks as needed). */
 async function pictureDay(page: Page, dateText: string): Promise<string> {
   await openDailyPlan(page, 'list')
-  const btn = listDayButtons(page).filter({ has: page.locator('span', { hasText: new RegExp(`^${dateText}$`) }) })
-  return (await btn.locator('strong').innerText()).trim()
+  const commaDate = dateText.replace(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /, '$1, ')
+  const rows = page.locator('#full-daily-plan button[aria-pressed][aria-expanded]')
+  const match = rows.filter({ has: page.locator('span', { hasText: new RegExp(`^${commaDate}$`) }) })
+  if ((await match.count()) === 0) {
+    const prev = page.locator('#full-daily-plan').getByRole('button', { name: 'Previous seven days', exact: true })
+    while ((await match.count()) === 0 && (await prev.isEnabled())) await prev.click()
+  }
+  if ((await match.count()) === 0) {
+    const next = page.locator('#full-daily-plan').getByRole('button', { name: 'Next seven days', exact: true })
+    while ((await match.count()) === 0 && (await next.isEnabled())) await next.click()
+  }
+  return (await match.first().locator('strong').innerText()).trim()
 }
 
 async function expectDays(page: Page, wanted: Record<string, string>): Promise<void> {

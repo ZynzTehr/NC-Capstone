@@ -1,10 +1,13 @@
 // src/ui/screens/money/money-dialogs.tsx
 // Accessible modal dialogs for the Spending Plan:
-// 1. "What if I buy it?" pure purchase trial (frame 11-purchase) with CustomSelect and optional Add Cost action
+// 1. "What if I buy it?" pure purchase trial (frame 11-purchase)
 // 2. "What can I spend?" today breakdown
-// 3. "What can I do?" shortfall options
-// 4. "What if payday is late?" pure delay trial (frame 12-delay)
-// 5. "Update my plan" edit launcher
+// 3. "Calendar estimate" ribbon forecast dialog with 1-tap Without/With pay switch
+// 4. "What can I do?" shortfall options
+// 5. "What if payday is late?" pure delay trial with serrated slip (frame 12-delay)
+// 6. "Review bills" bill status editor (frame 17-bills)
+// 7. "Money received" pay receipt recorder (frame 13-receipt)
+// 8. "Update my plan" edit launcher
 import { useMemo, useState, type ReactElement, type RefObject } from 'react'
 import {
   formatAmount,
@@ -24,21 +27,32 @@ import { GuideIcon } from '../../guide/guide-icons'
 import { CustomCalendarPicker, formatReadableDate } from '../../parts/custom-calendar-picker'
 import { CustomSelect, type SelectOption } from '../../parts/custom-select'
 import { notCountedLines } from '../../parts/not-counted'
-import { PAY_NAMED } from '../../shell/memory'
+import { PAY_NAMED, type Subject } from '../../shell/memory'
 import type { ScreenId } from '../../shell/screen-ids'
-import type { Subject } from '../../shell/memory'
+import styles from './money-dialogs.module.css'
 import {
   balancePhrase,
+  dayReceipt,
   dollarsOf,
+  incomeSourceLabel,
   isShort,
+  longDayHeading,
   shortDate,
   tryPayDelay,
   tryPurchase,
   type SpendingPlanData,
 } from './spending-plan-model'
-import styles from './money-dialogs.module.css'
 
-export type MoneyModalKind = 'purchase' | 'today' | 'options' | 'delay' | 'edit' | 'bills' | 'receipt' | null
+export type MoneyModalKind =
+  | 'purchase'
+  | 'today'
+  | 'estimate'
+  | 'options'
+  | 'delay'
+  | 'edit'
+  | 'bills'
+  | 'receipt'
+  | null
 
 export type BillStatusUpdate = { costId: CostId; date: LocalDate; paid: boolean }
 
@@ -128,6 +142,9 @@ export function MoneyDialog(props: {
   dialogRef: RefObject<HTMLDialogElement | null>
   session: Session
   plan: SpendingPlanData
+  activeDay: LocalDate
+  withPay: boolean
+  onToggleWithPay: (next: boolean) => void
   onClose: () => void
   onOpenModal: (kind: Exclude<MoneyModalKind, null>) => void
   onOpenWren: () => void
@@ -141,6 +158,9 @@ export function MoneyDialog(props: {
     dialogRef,
     session,
     plan,
+    activeDay,
+    withPay,
+    onToggleWithPay,
     onClose,
     onOpenModal,
     onOpenWren,
@@ -212,23 +232,35 @@ export function MoneyDialog(props: {
       ? tryPurchase(session, parsedPrice.amount.cents, method)
       : null
   const delay = kind === 'delay' ? tryPayDelay(session, delayDays) : null
+  const estimateReceipt = kind === 'estimate' ? dayReceipt(plan, session, activeDay, withPay) : null
+
+  const payContextLine =
+    plan.upcomingPay === null
+      ? null
+      : [
+          incomeSourceLabel(plan.upcomingPay.income.source),
+          ...(plan.upcomingPay.cents === null ? [] : [dollarsOf(plan.upcomingPay.cents)]),
+          ...(plan.upcomingPay.expectedDate === null ? [] : [`Expected ${shortDate(plan.upcomingPay.expectedDate)}`]),
+        ].join(' · ')
 
   const title =
     kind === 'purchase'
       ? 'What if I buy it?'
       : kind === 'today'
         ? 'What can I spend?'
-        : kind === 'options'
-          ? 'What can I do?'
-          : kind === 'delay'
-            ? 'What if payday is late?'
-            : kind === 'bills'
-              ? 'Review bills'
-              : kind === 'receipt'
-                ? 'Money received'
-                : 'Update my plan'
+        : kind === 'estimate'
+          ? 'Calendar estimate'
+          : kind === 'options'
+            ? 'What can I do?'
+            : kind === 'delay'
+              ? 'What if payday is late?'
+              : kind === 'bills'
+                ? 'Review bills'
+                : kind === 'receipt'
+                  ? 'Money received'
+                  : 'Update my plan'
 
-  const showInlineWren = kind === 'purchase' || kind === 'bills' || kind === 'receipt'
+  const showInlineWren = kind === 'purchase' || kind === 'delay' || kind === 'bills' || kind === 'receipt'
   const closeAndReset = (): void => {
     setPriceText('')
     setMethod('either')
@@ -265,10 +297,9 @@ export function MoneyDialog(props: {
       dirty={billsDirty || receiptDirty}
     >
       {kind === 'purchase' ? (
-        <div className={dlg.stack}>
+        <div className={styles.purchaseStack}>
           <p className={dlg.copy}>
-            Try an extra cost for today. Leave out anything you already planned for. This won’t change your plan unless
-            you add it.
+            Try an extra cost for today. Leave out anything you already planned for. This won’t change your plan.
           </p>
           <div className={styles.amountField}>
             <label htmlFor="trial-price" className={styles.fieldLabel}>
@@ -336,8 +367,10 @@ export function MoneyDialog(props: {
                   <p>
                     You’d {isShort(trial.afterFocus) ? 'be ' : 'have '}
                     {balancePhrase(trial.afterFocus, plan.labelOf)} on {shortDate(trial.focusDate)}
-                    {isShort(trial.beforeFocus) && isShort(trial.afterFocus)
-                      ? ` instead of ${balancePhrase(trial.beforeFocus, plan.labelOf)}`
+                    {isShort(trial.beforeFocus) &&
+                    isShort(trial.afterFocus) &&
+                    (trial.beforeFocus.kind === 'complete' || trial.beforeFocus.kind === 'partial')
+                      ? ` instead of ${dollarsOf(-trial.beforeFocus.cents)}`
                       : ''}
                     .
                   </p>
@@ -359,7 +392,7 @@ export function MoneyDialog(props: {
                 ) : null}
 
                 <p className={dlg.small}>
-                  Includes your entries through {shortDate(trial.planEndDate)}. Your plan hasn’t changed.
+                  Includes your entries through {shortDate(trial.planEndDate)}. Keep money for bills after that date.
                 </p>
               </div>
             )}
@@ -476,6 +509,75 @@ export function MoneyDialog(props: {
             </button>
           </div>
         </div>
+      ) : kind === 'estimate' ? (
+        <div className={dlg.stack}>
+          <p className={dlg.copy}>
+            <strong>
+              {withPay && plan.hasCountedPay ? 'With pay' : 'Without pay'} · {longDayHeading(activeDay)}
+            </strong>
+          </p>
+          <p className={dlg.copy}>
+            {withPay && plan.hasCountedPay
+              ? 'This estimate adds expected money on the day you can use it. Your money today stays the same.'
+              : 'This estimate counts the balances you entered and leaves out expected pay.'}
+          </p>
+          {estimateReceipt === null ? null : (
+            <div className={styles.pairs}>
+              {estimateReceipt.startCents === null ? null : (
+                <div className={styles.pair}>
+                  <span>Start of day</span>
+                  <strong>{dollarsOf(estimateReceipt.startCents)}</strong>
+                </div>
+              )}
+              {estimateReceipt.payCountedCents === null ? null : (
+                <div className={styles.pair}>
+                  <span>Expected pay</span>
+                  <strong>+{dollarsOf(estimateReceipt.payCountedCents)}</strong>
+                </div>
+              )}
+              {estimateReceipt.costs.map((cost) => (
+                <div key={`${cost.costId}-${cost.label}`} className={styles.pair}>
+                  <span>{cost.label}</span>
+                  <strong>{cost.cents === null ? 'Unknown' : `−${dollarsOf(cost.cents)}`}</strong>
+                </div>
+              ))}
+              <div className={`${styles.pair} ${styles.pairTotal}`}>
+                <span>End of day</span>
+                <strong>{balancePhrase(estimateReceipt.endBalance, plan.labelOf)}</strong>
+              </div>
+            </div>
+          )}
+          <div className={dlg.actions}>
+            {plan.hasCountedPay ? (
+              <button
+                type="button"
+                className={dlg.primary}
+                onClick={() => {
+                  onToggleWithPay(!withPay)
+                  closeAndReset()
+                }}
+              >
+                <span>{withPay ? 'See without pay' : 'See with pay'}</span>
+                <GuideIcon name="next" size={18} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={dlg.primary}
+                onClick={() => {
+                  closeAndReset()
+                  onNavigate('enter', { editCost: PAY_NAMED })
+                }}
+              >
+                <span>Add expected pay</span>
+                <GuideIcon name="next" size={18} />
+              </button>
+            )}
+            <button type="button" className={dlg.linkBtn} onClick={closeAndReset}>
+              Back to plan
+            </button>
+          </div>
+        </div>
       ) : kind === 'options' ? (
         <div className={dlg.stack}>
           {session.plan !== null && plan.withoutPay.withdrawalsNotApplied.length > 0
@@ -524,8 +626,13 @@ export function MoneyDialog(props: {
           </div>
         </div>
       ) : kind === 'delay' ? (
-        <div className={dlg.stack}>
-          <p className={dlg.copy}>Count from the day you can use the money. Your plan won’t change.</p>
+        <div className={styles.delayStack}>
+          {payContextLine !== null ? (
+            <p className={styles.receiptContext}>
+              <strong>{payContextLine}</strong>
+            </p>
+          ) : null}
+          <p className={styles.delayLead}>Count from the day you can use the money. Your plan won’t change.</p>
           <fieldset className={styles.delayOptions}>
             <legend className={styles.srOnly}>Days late</legend>
             {[1, 3, 7].map((days) => (
@@ -541,8 +648,8 @@ export function MoneyDialog(props: {
             ))}
           </fieldset>
           {delay !== null && delay.ok ? (
-            <output className={styles.trySlip} aria-live="polite">
-              <div className={dlg.small}>Pay available</div>
+            <output className={styles.delaySlip} aria-live="polite">
+              <div className={styles.delaySlipSmall}>Pay available</div>
               <div className={styles.delayRoute}>
                 <span>{shortDate(delay.originalDate)}</span>
                 <GuideIcon name="next" size={18} />
@@ -553,21 +660,20 @@ export function MoneyDialog(props: {
                   ? `${balancePhrase(delay.lateBalance, plan.labelOf)} on ${shortDate(delay.focusDate)}`
                   : `You’d still have ${balancePhrase(delay.lateBalance, plan.labelOf)} on ${shortDate(delay.focusDate)}`}
               </h3>
+              <div className={styles.delaySlipSmall}>End of day · {shortDate(delay.focusDate)}</div>
               <div className={styles.pairs}>
                 <div className={styles.pair}>
-                  <span>On time ({shortDate(delay.focusDate)})</span>
+                  <span>On time</span>
                   <strong>{balancePhrase(delay.onTimeBalance, plan.labelOf)}</strong>
                 </div>
                 <div className={styles.pair}>
-                  <span>
-                    {delay.delayDays === 1 ? '1 day' : `${delay.delayDays} days`} late ({shortDate(delay.focusDate)})
-                  </span>
+                  <span>{delay.delayDays === 1 ? '1 day' : `${delay.delayDays} days`} late</span>
                   <strong>{balancePhrase(delay.lateBalance, plan.labelOf)}</strong>
                 </div>
               </div>
               {delay.dueItems.length > 0 ? (
-                <div className={styles.impactLine}>
-                  <strong>Due {shortDate(delay.focusDate)}</strong>
+                <div className={styles.delayCosts}>
+                  <strong className={styles.delayCostsTitle}>Due that day</strong>
                   {delay.dueItems.map((item) => (
                     <div key={`${item.costId}-${item.label}`} className={styles.pair}>
                       <span>{item.label}</span>
@@ -577,7 +683,14 @@ export function MoneyDialog(props: {
                 </div>
               ) : null}
               {delay.afterPlanEnd ? (
-                <p className={dlg.small}>You couldn’t use this money until after your plan ends.</p>
+                <p className={styles.delaySlipNote}>You couldn’t use this money until after your plan ends.</p>
+              ) : delay.delayedDateBalance !== null &&
+                !isShort(delay.delayedDateBalance) &&
+                delay.focusDate !== delay.delayedDate ? (
+                <p className={styles.delaySlipNote}>
+                  You’d have {balancePhrase(delay.delayedDateBalance, plan.labelOf)} in total on{' '}
+                  {shortDate(delay.delayedDate)}.
+                </p>
               ) : null}
             </output>
           ) : (
@@ -587,11 +700,21 @@ export function MoneyDialog(props: {
             <button type="button" className={dlg.primary} onClick={closeAndReset}>
               Back to my plan
             </button>
+            <button
+              type="button"
+              className={styles.cancelBtn}
+              onClick={() => {
+                closeAndReset()
+                onNavigate('enter', { editCost: PAY_NAMED })
+              }}
+            >
+              Expected pay
+            </button>
           </div>
         </div>
       ) : kind === 'bills' ? (
-        <div className={dlg.stack}>
-          <p className={dlg.copy}>
+        <div className={styles.billsStack}>
+          <p className={styles.billsIntro}>
             Choose “Paid” if the money has already left your balance. These changes only affect your plan. Daily costs
             start on {shortDate(plan.asOf)}.
           </p>
@@ -620,7 +743,7 @@ export function MoneyDialog(props: {
               })}
             </div>
           )}
-          <div className={dlg.actions}>
+          <div className={styles.billsActions}>
             <button
               type="button"
               className={dlg.primary}
@@ -639,56 +762,26 @@ export function MoneyDialog(props: {
               <span>Update my plan</span>
               <GuideIcon name="next" size={18} />
             </button>
-            <button type="button" className={dlg.linkBtn} onClick={closeAndReset}>
+            <button type="button" className={styles.cancelBtn} onClick={closeAndReset}>
               Cancel
             </button>
           </div>
         </div>
       ) : kind === 'receipt' ? (
-        <div className={dlg.stack}>
-          <p className={dlg.copy}>
+        <div className={styles.receiptStack}>
+          <p className={styles.receiptLead}>
             Only enter money you can use now. If a check hasn’t cleared, come back when the funds are available.
           </p>
-          {plan.upcomingPay !== null ? (
+          {payContextLine !== null ? (
             <p className={styles.receiptContext}>
-              <strong>
-                {plan.upcomingPay.income.source === 'socialSecurity'
-                  ? 'Social Security'
-                  : plan.upcomingPay.income.source === 'unemployment'
-                    ? 'Unemployment'
-                    : plan.upcomingPay.income.source === 'other'
-                      ? 'Other pay'
-                      : 'Job'}
-                {plan.upcomingPay.cents === null ? '' : ` · ${dollarsOf(plan.upcomingPay.cents)}`}
-                {plan.upcomingPay.expectedDate === null
-                  ? ''
-                  : ` · Expected ${shortDate(plan.upcomingPay.expectedDate)}`}
-              </strong>
+              <strong>{payContextLine}</strong>
             </p>
           ) : null}
 
           <div className={styles.amountField}>
-            <div className={styles.labelRow}>
-              <label htmlFor="receipt-amount" className={styles.fieldLabel}>
-                How much can you use now?
-              </label>
-              {expectedPayCents !== null ? (
-                <button
-                  type="button"
-                  className={styles.quickFillBtn}
-                  onClick={() => {
-                    setReceiptAmountText(
-                      expectedPayCents % 100 === 0
-                        ? String(expectedPayCents / 100)
-                        : (expectedPayCents / 100).toFixed(2),
-                    )
-                    setReceiptError('')
-                  }}
-                >
-                  Use expected ({dollarsOf(expectedPayCents)})
-                </button>
-              ) : null}
-            </div>
+            <label htmlFor="receipt-amount" className={styles.fieldLabel}>
+              How much can you use now?
+            </label>
             <div className={dlg.cashIn}>
               <span aria-hidden="true">$</span>
               <input
@@ -711,15 +804,17 @@ export function MoneyDialog(props: {
             </output>
           </div>
 
-          <CustomSelect
-            id="receipt-pocket"
-            label="Where is the money now?"
-            options={pocketOptions}
-            value={receiptPocket}
-            onChange={(next) => {
-              if (next === 'cash' || next === 'checking' || next === 'savings') setReceiptPocket(next)
-            }}
-          />
+          <div className={styles.compactControl}>
+            <CustomSelect
+              id="receipt-pocket"
+              label="Where is the money now?"
+              options={pocketOptions}
+              value={receiptPocket}
+              onChange={(next) => {
+                if (next === 'cash' || next === 'checking' || next === 'savings') setReceiptPocket(next)
+              }}
+            />
+          </div>
 
           <fieldset className={styles.radioGroup}>
             <legend className={styles.fieldLabel}>Is it already in the {currentPocketBalanceText} balance?</legend>
@@ -760,15 +855,17 @@ export function MoneyDialog(props: {
                 <span>I still expect {dollarsOf(remainingPreviewCents)}</span>
               </label>
               {keepRemaining ? (
-                <CustomCalendarPicker
-                  id="receipt-rest-date"
-                  label="When can you use the rest? (optional)"
-                  value={remainingDate}
-                  initialFocus={plan.upcomingPay?.usableDate ?? plan.asOf}
-                  allowUnsure
-                  placeholderLabel="Choose a date"
-                  onChange={setRemainingDate}
-                />
+                <div className={styles.compactControl}>
+                  <CustomCalendarPicker
+                    id="receipt-rest-date"
+                    label="When can you use the rest? (optional)"
+                    value={remainingDate}
+                    initialFocus={plan.upcomingPay?.usableDate ?? plan.asOf}
+                    allowUnsure
+                    placeholderLabel="Choose a date"
+                    onChange={setRemainingDate}
+                  />
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -800,7 +897,7 @@ export function MoneyDialog(props: {
               <span>Update my plan</span>
               <GuideIcon name="next" size={18} />
             </button>
-            <button type="button" className={dlg.linkBtn} onClick={closeAndReset}>
+            <button type="button" className={styles.cancelBtn} onClick={closeAndReset}>
               Cancel
             </button>
           </div>

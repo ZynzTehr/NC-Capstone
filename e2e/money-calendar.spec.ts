@@ -11,7 +11,6 @@ import {
   backToStart,
   calendarDayButtons,
   editFromPicture,
-  listDayButtons,
   openDailyPlan,
   openWeekSheet,
   submitEnter,
@@ -40,9 +39,28 @@ const CARD_LINE = 'does not include: card money, access not confirmed'
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const ticket = (page: Page) => page.locator('main aside').first()
 const receipt = (page: Page) => page.locator('#full-daily-plan aside')
+const dayPanel = (page: Page) => page.locator('#full-daily-plan [data-day-panel]')
+const listRowButtons = (page: Page) => page.locator('#full-daily-plan button[aria-pressed][aria-expanded]')
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+/** Pages the 7-day List view until a day matching `shortLabel` (e.g. "Sat, Dec 5") is visible, then returns its button. */
+async function findListDay(page: Page, shortLabel: string) {
+  const row = listRowButtons(page).filter({ hasText: shortLabel })
+  if ((await row.count()) > 0) return row.first()
+  const prev = page.locator('#full-daily-plan').getByRole('button', { name: 'Previous seven days', exact: true })
+  while (await prev.isEnabled()) {
+    await prev.click()
+    if ((await row.count()) > 0) return row.first()
+  }
+  const next = page.locator('#full-daily-plan').getByRole('button', { name: 'Next seven days', exact: true })
+  while (await next.isEnabled()) {
+    await next.click()
+    if ((await row.count()) > 0) return row.first()
+  }
+  return row.first()
+}
 
 async function openStart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
@@ -115,7 +133,7 @@ test('CB1 John: shortfall ticket shows Dec 11 -$7, calendar holds 14 days, and d
   const cells = calendarDayButtons(page)
   await expect(cells).toHaveCount(14)
   await cells.filter({ hasText: /^Fri Dec 11/ }).click()
-  await expect(receipt(page)).toContainText('Fri Dec 11')
+  await expect(receipt(page)).toContainText('Friday, Dec 11')
   await expect(receipt(page)).toContainText('Food')
   await expect(receipt(page)).toContainText('−$6')
   await expect(receipt(page)).toContainText('Bus')
@@ -132,19 +150,23 @@ test('CB3 List and Calendar views keep the 14 days and selected day receipt in s
   await calendarDayButtons(page)
     .filter({ hasText: /^Sat Dec 5/ })
     .click()
-  await expect(receipt(page)).toContainText('Sat Dec 5')
+  await expect(receipt(page)).toContainText('Saturday, Dec 5')
   await expect(receipt(page)).toContainText('$53 left')
   await page.locator('#full-daily-plan').getByRole('button', { name: 'List', exact: true }).click()
-  const rows = listDayButtons(page)
-  await expect(rows).toHaveCount(14)
-  await expect(rows.first()).toContainText('Tue Dec 1')
+  const rows = listRowButtons(page)
+  await expect(rows).toHaveCount(7)
+  await expect(rows.first()).toContainText('Tue, Dec 1')
   await expect(rows.first()).toContainText('$153 left')
-  await expect(rows.nth(10)).toContainText('Fri Dec 11')
-  await expect(rows.nth(10)).toContainText('$7 short')
-  await expect(receipt(page)).toContainText('Sat Dec 5')
+  await expect(dayPanel(page)).toContainText('Family contribution')
+  await expect(dayPanel(page)).toContainText('$53 left')
+  const fri11 = await findListDay(page, 'Fri, Dec 11')
+  await expect(fri11).toContainText('$7 short')
   await page.locator('#full-daily-plan').getByRole('button', { name: 'Calendar', exact: true }).click()
   await expect(calendarDayButtons(page)).toHaveCount(14)
-  await expect(receipt(page)).toContainText('Sat Dec 5')
+  await calendarDayButtons(page)
+    .filter({ hasText: /^Sat Dec 5/ })
+    .click()
+  await expect(receipt(page)).toContainText('Saturday, Dec 5')
 })
 
 test('CB4 assigning Food to Cash on Enter surfaces Cash runs short first on Wed Dec 9 and clears Food from unresolved', async ({
@@ -318,16 +340,15 @@ test('CB16 John on Dec 5: day receipt shows $123 start, Food -$6, Bus -$4, Famil
 }) => {
   await loadExample(page, 'Dana')
   await openDailyPlan(page, 'list')
-  await listDayButtons(page).filter({ hasText: 'Sat Dec 5' }).click()
-  await expect(receipt(page)).toContainText('Sat Dec 5')
-  await expect(receipt(page)).toContainText('$123')
-  await expect(receipt(page)).toContainText('Food')
-  await expect(receipt(page)).toContainText('−$6')
-  await expect(receipt(page)).toContainText('Bus')
-  await expect(receipt(page)).toContainText('−$4')
-  await expect(receipt(page)).toContainText('Family contribution')
-  await expect(receipt(page)).toContainText('−$60')
-  await expect(receipt(page)).toContainText('$53 left')
+  await (await findListDay(page, 'Sat, Dec 5')).click()
+  await expect(dayPanel(page)).toContainText('$123')
+  await expect(dayPanel(page)).toContainText('Food')
+  await expect(dayPanel(page)).toContainText('−$6')
+  await expect(dayPanel(page)).toContainText('Bus')
+  await expect(dayPanel(page)).toContainText('−$4')
+  await expect(dayPanel(page)).toContainText('Family contribution')
+  await expect(dayPanel(page)).toContainText('−$60')
+  await expect(dayPanel(page)).toContainText('$53 left')
   await a11y.check('picture/filled')
 })
 
@@ -339,13 +360,13 @@ test('CB17 switching days updates the day receipt cleanly with zero console erro
   })
   await loadExample(page, 'Dana')
   await openDailyPlan(page, 'list')
-  await listDayButtons(page).filter({ hasText: 'Sat Dec 5' }).click()
-  await expect(receipt(page)).toContainText('Family contribution')
-  await listDayButtons(page).filter({ hasText: 'Fri Dec 11' }).click()
-  await expect(receipt(page)).toContainText('$7 short')
-  await expect(receipt(page)).not.toContainText('Family contribution')
-  await listDayButtons(page).filter({ hasText: 'Sat Dec 5' }).click()
-  await expect(receipt(page)).toContainText('$53 left')
+  await (await findListDay(page, 'Sat, Dec 5')).click()
+  await expect(dayPanel(page)).toContainText('Family contribution')
+  await (await findListDay(page, 'Fri, Dec 11')).click()
+  await expect(dayPanel(page)).toContainText('$7 short')
+  await expect(dayPanel(page)).not.toContainText('Family contribution')
+  await (await findListDay(page, 'Sat, Dec 5')).click()
+  await expect(dayPanel(page)).toContainText('$53 left')
   expect(problems).toEqual([])
 })
 
@@ -381,11 +402,13 @@ test('CB21 not sure with no short day in 180 days covers through May 29 with zer
   await typeNotSure(page, '180')
   await expect(ticket(page)).toContainText('$0 left on May 29')
   await openDailyPlan(page, 'list')
-  const rows = listDayButtons(page)
-  await expect(rows).toHaveCount(180)
-  await expect(rows.first()).toContainText('Tue Dec 1')
-  await expect(rows.last()).toContainText('Sat May 29')
-  await expect(rows.last()).toContainText('$0 left')
+  const rows = listRowButtons(page)
+  await expect(rows).toHaveCount(7)
+  await expect(rows.first()).toContainText('Tue, Dec 1')
+  await expect(page.locator('#full-daily-plan aside')).toContainText('On May 29')
+  await expect(page.locator('#full-daily-plan aside')).toContainText('$0 left')
+  const may29 = await findListDay(page, 'Sat, May 29')
+  await expect(may29).toContainText('$0 left')
   expect(await sideways(page)).toBe(0)
   await a11y.check('picture/filled')
 })
@@ -463,7 +486,7 @@ test('CB28 and CB29 expected pay after plan stays out of the 14-day grid while p
   for (const spec of DANA_COSTS) await addCost(page, counter, spec)
   await submitEnter(page)
   await openDailyPlan(page, 'calendar')
-  const marked = calendarDayButtons(page).filter({ hasText: /Exp/ })
+  const marked = calendarDayButtons(page).filter({ hasText: /Pay expected/ })
   await expect(marked).toHaveCount(1)
   await expect(marked.first()).toContainText('Wed Dec 9')
   await a11y.check('picture/filled')
@@ -490,7 +513,8 @@ test('CB40 multi-month plan starting Dec 20 crosses into January cleanly', async
   await expect(ticket(page)).toContainText('Dec 30')
   await expect(ticket(page)).toContainText('$10 short')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page)).toHaveCount(21)
-  await expect(listDayButtons(page).filter({ hasText: 'Fri Jan 1' })).toContainText('$30 short')
+  await expect(listRowButtons(page)).toHaveCount(7)
+  await expect(await findListDay(page, 'Fri, Jan 1')).toContainText('$30 short')
+  await expect(page.locator('#full-daily-plan aside')).toContainText('On Jan 9')
   await a11y.check('picture/partial')
 })

@@ -1,8 +1,8 @@
 // src/ui/screens/money/money.tsx
-// Third-build Spending Plan spread (frames 08-payday, 11-purchase, 12-delay, 14-days, 15-with-pay, 16-other-view).
-// Full-bleed table.webp Lightroom scene, $75/$66 hero, red-clipped shortfall ticket, brass-spiral Coming up pad,
-// and expandable Money by day comparison (Without pay vs With pay) with List/Calendar toggle and serrated day receipt.
-import { useMemo, useRef, useState, type ReactElement } from 'react'
+// Third-build Spending Plan spread (frames 08-payday, 11-purchase, 12-delay, 13-receipt, 14-days, 15-with-pay, 16-other-view, 17-bills).
+// Scoped table.webp Lightroom plates (zero position:fixed/sticky), $75/$66 hero, red-clipped shortfall ticket,
+// brass-spiral Coming up pad, two-tone MoneyRibbon, spiral Money by day pad, and serrated day/plan receipt.
+import { Fragment, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
   formatAmount,
   formatDate,
@@ -33,9 +33,13 @@ import {
   dollarsOf,
   isShort,
   shortDate,
+  shortDayHeading,
+  type DayPayEvent,
+  type DayPayStage,
+  type SpendingPlanData,
 } from './spending-plan-model'
 
-const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 const LONG_MONTHS = [
   'January',
   'February',
@@ -51,6 +55,8 @@ const LONG_MONTHS = [
   'December',
 ] as const
 
+type MiniMarkKind = 'duePay' | 'usable' | 'outgoing' | 'paper' | 'check'
+
 function weekdayIndex(iso: LocalDate): number {
   return new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))).getUTCDay()
 }
@@ -63,6 +69,151 @@ function monthRangeLabel(first: LocalDate | undefined, last: LocalDate | undefin
   const m2 = LONG_MONTHS[Number(last.slice(5, 7)) - 1] ?? ''
   const y2 = last.slice(0, 4)
   return y1 === y2 ? `${m1} – ${m2} ${y1}` : `${m1} ${y1} – ${m2} ${y2}`
+}
+
+function payStageMarker(stage: DayPayStage): MiniMarkKind {
+  if (stage === 'Pay available') return 'usable'
+  if (stage === 'Check funds') return 'check'
+  if (stage === 'Check expected') return 'paper'
+  return 'duePay'
+}
+
+function payEventDetail(
+  event: DayPayEvent,
+  date: LocalDate,
+  activeWithPay: boolean,
+): { credited: boolean; detail: string } {
+  const credited = event.counted && activeWithPay && event.creditDate === date
+  if (event.isCheck) {
+    return { credited: false, detail: 'Left out until you cash the check or the deposit clears.' }
+  }
+  if (!event.counted) {
+    return { credited: false, detail: event.reasonNotCounted ?? 'Check your balance before counting this pay.' }
+  }
+  if (event.expectedDate === date && event.creditDate !== date) {
+    return {
+      credited: false,
+      detail:
+        event.usableDate !== null
+          ? `May be usable ${shortDate(event.usableDate)}`
+          : 'You haven’t said when it’s available',
+    }
+  }
+  if (credited) return { credited: true, detail: 'Included in this estimate' }
+  return { credited: false, detail: 'This view leaves out expected pay' }
+}
+
+function DayBreakdown(props: {
+  plan: SpendingPlanData
+  receipt: NonNullable<ReturnType<typeof dayReceipt>>
+  activeWithPay: boolean
+  inline?: boolean
+  onReviewBills: (trigger: HTMLElement) => void
+  onManagePay: () => void
+}): ReactElement {
+  const { plan, receipt, activeWithPay, inline = false, onReviewBills, onManagePay } = props
+  return (
+    <>
+      {inline ? null : (
+        <div className={styles.stripHead}>
+          <h3 className={styles.stripTitle}>{receipt.longHeading}</h3>
+          <span className={styles.stripDayTag}>Day {receipt.dayNumber}</span>
+        </div>
+      )}
+      <div className={styles.stripRows}>
+        {receipt.startCents === null ? null : (
+          <div className={styles.stripPair}>
+            <span>Start of day</span>
+            <strong>{dollarsOf(receipt.startCents)}</strong>
+          </div>
+        )}
+        {receipt.payEvents.map((event) => {
+          const { credited, detail } = payEventDetail(event, receipt.date, activeWithPay)
+          const amountText =
+            event.cents === null ? 'Unknown' : credited ? `+${dollarsOf(event.cents)}` : dollarsOf(event.cents)
+          return (
+            <div
+              key={event.key}
+              className={
+                credited ? `${styles.payLine} ${styles.payLineCredited}` : `${styles.payLine} ${styles.payLineExcluded}`
+              }
+            >
+              <div className={styles.payLinePair}>
+                <span>{event.sourceLabel}</span>
+                <strong>{amountText}</strong>
+              </div>
+              <small className={styles.payLineMeta}>
+                <strong>{event.stage}</strong> · {detail}
+                <br />
+                {event.methodLabel} · {event.confirmedText}
+              </small>
+            </div>
+          )
+        })}
+        {receipt.costs.map((cost) => (
+          <div key={`${cost.costId}-${cost.label}`} className={styles.stripPair}>
+            <span>{cost.label}</span>
+            <strong>{cost.cents === null ? 'Unknown' : `−${dollarsOf(cost.cents)}`}</strong>
+          </div>
+        ))}
+        <div className={`${styles.stripPair} ${styles.stripFinal}`}>
+          <span>End of day</span>
+          <strong>{balancePhrase(receipt.endBalance, plan.labelOf)}</strong>
+        </div>
+      </div>
+      {receipt.hasBills || receipt.payEvents.length > 0 ? (
+        <div className={styles.stripActions}>
+          {receipt.hasBills ? (
+            <button type="button" className={styles.stripLink} onClick={(e) => onReviewBills(e.currentTarget)}>
+              <span>Review bills</span>
+              <GuideIcon name="next" size={14} />
+            </button>
+          ) : null}
+          {receipt.payEvents.length > 0 ? (
+            <button type="button" className={styles.stripLink} onClick={onManagePay}>
+              <span>Manage pay</span>
+              <GuideIcon name="next" size={14} />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {receipt.pocketBalances.length > 1 ? (
+        <details className={styles.pocketFold}>
+          <summary className={styles.pocketSummary}>
+            <span>Cash, card and bank balances</span>
+            <GuideIcon name="caret" size={15} />
+          </summary>
+          <div className={styles.pocketBody}>
+            {receipt.pocketBalances.map((row) => (
+              <div key={row.pocket} className={styles.stripPair}>
+                <span>{row.label}</span>
+                <strong>{compactBalance(row.balance)}</strong>
+              </div>
+            ))}
+            <p className={styles.pocketNote}>
+              Each balance shows only the costs you chose to pay that way. Your daily total also subtracts costs you can
+              pay any way.
+            </p>
+          </div>
+        </details>
+      ) : null}
+    </>
+  )
+}
+
+function MiniMarkIcon(props: { kind: MiniMarkKind }): ReactElement {
+  const { kind } = props
+  const cls =
+    kind === 'usable'
+      ? `${styles.calMark} ${styles.calMarkUsable}`
+      : kind === 'outgoing'
+        ? `${styles.calMark} ${styles.calMarkOutgoing}`
+        : kind === 'paper'
+          ? `${styles.calMark} ${styles.calMarkPaper}`
+          : kind === 'check'
+            ? `${styles.calMark} ${styles.calMarkCheck}`
+            : styles.calMark
+  return <i className={cls} aria-hidden="true" />
 }
 
 export function Money(): ReactElement | null {
@@ -80,9 +231,11 @@ export function Money(): ReactElement | null {
   const modalRef = useRef<HTMLDialogElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const fullPlanRef = useRef<HTMLElement>(null)
+  const heroRef = useRef<HTMLElement>(null)
 
   const [showDaily, setShowDaily] = useState(false)
   const [withPay, setWithPay] = useState(false)
+  const [listExpanded, setListExpanded] = useState(true)
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>(() =>
     typeof matchMedia === 'function' && matchMedia('(max-width: 49.375em)').matches ? 'list' : 'calendar',
   )
@@ -112,25 +265,164 @@ export function Money(): ReactElement | null {
       })
   }
 
-  const activeForecast = withPay && plan.hasCountedPay ? plan.withPay : plan.withoutPay
+  const activeWithPay = withPay && plan.hasCountedPay
+  const activeForecast = activeWithPay ? plan.withPay : plan.withoutPay
   const activeDay =
     selectedDay !== null && activeForecast.days.some((d) => d.date === selectedDay)
       ? selectedDay
       : (plan.shortfall?.date ?? activeForecast.days[0]?.date ?? plan.asOf)
-  const receipt = dayReceipt(plan, session, activeDay, withPay)
+  const receipt = dayReceipt(plan, session, activeDay, activeWithPay)
   const heroFigure = balancePhrase(plan.usableTotal, plan.labelOf).replace(/ left$/, '')
   const usableText = formatMoney(plan.usableTotal, plan.labelOf)
   const endText = formatMoney(plan.withoutPay.endBalance, plan.labelOf)
   const pocketShort = plan.withoutPay.pocketShortfall
   const showPocketShort = pocketShort !== null && (plan.shortfall === null || pocketShort.date < plan.shortfall.date)
-  const leadPadCount = activeForecast.days[0] !== undefined ? weekdayIndex(activeForecast.days[0].date) : 0
-  const billsByDate = new Map<LocalDate, string>()
-  for (const bill of plan.upcomingBills) {
-    if (!billsByDate.has(bill.date)) billsByDate.set(bill.date, bill.label)
-  }
   const activeDayEntry = activeForecast.days.find((d) => d.date === activeDay)
-  const monthLabel = monthRangeLabel(activeForecast.days[0]?.date, activeForecast.days.at(-1)?.date)
   const hasCardBill = session.costs.some((c) => c.kind === 'currentCardMinimum' && c.issuer === 'original')
+
+  // Calendar month slice anchored to activeDay
+  const activeMonthKey = activeDay.slice(0, 7)
+  const monthDays = activeForecast.days.filter((d) => d.date.slice(0, 7) === activeMonthKey)
+  const visibleMonthDays = monthDays.length > 0 ? monthDays : activeForecast.days
+  const firstMonthDate = visibleMonthDays[0]?.date
+  const lastMonthDate = visibleMonthDays.at(-1)?.date
+  const firstMonthIdx =
+    firstMonthDate === undefined ? -1 : activeForecast.days.findIndex((d) => d.date === firstMonthDate)
+  const lastMonthIdx = lastMonthDate === undefined ? -1 : activeForecast.days.findIndex((d) => d.date === lastMonthDate)
+  const prevMonthDate = firstMonthIdx > 0 ? (activeForecast.days[firstMonthIdx - 1]?.date ?? null) : null
+  const nextMonthDate =
+    lastMonthIdx >= 0 && lastMonthIdx + 1 < activeForecast.days.length
+      ? (activeForecast.days[lastMonthIdx + 1]?.date ?? null)
+      : null
+  const leadPadCount = firstMonthDate !== undefined ? weekdayIndex(firstMonthDate) : 0
+  const monthLabel = monthRangeLabel(firstMonthDate, lastMonthDate)
+
+  // Compact mobile calendar key for visible month
+  const calendarKeyPay = new Map<DayPayStage, number[]>()
+  let calendarKeyHasBill = false
+  for (const day of visibleMonthDays) {
+    const stages = new Set((plan.payEventsByDate.get(day.date) ?? []).map((e) => e.stage))
+    for (const stage of stages) {
+      const nums = calendarKeyPay.get(stage) ?? []
+      nums.push(Number(day.date.slice(8, 10)))
+      calendarKeyPay.set(stage, nums)
+    }
+    if (plan.costTagByDate.has(day.date)) calendarKeyHasBill = true
+  }
+
+  // List 7-day week slice anchored to activeDay
+  const activeIdx = Math.max(
+    0,
+    activeForecast.days.findIndex((d) => d.date === activeDay),
+  )
+  const weekStart = Math.floor(activeIdx / 7) * 7
+  const weekDays = activeForecast.days.slice(weekStart, weekStart + 7)
+  const prevWeekDate = weekStart > 0 ? (activeForecast.days[weekStart - 1]?.date ?? null) : null
+  const nextWeekDate =
+    weekStart + 7 < activeForecast.days.length ? (activeForecast.days[weekStart + 7]?.date ?? null) : null
+  const weekFirst = weekDays[0]?.date
+  const weekLast = weekDays.at(-1)?.date
+  const weekRangeLabel =
+    weekFirst === undefined
+      ? ''
+      : weekLast === undefined || weekFirst === weekLast
+        ? shortDate(weekFirst)
+        : `${shortDate(weekFirst)} – ${shortDate(weekLast)}`
+
+  // Ribbon readings
+  const cardExcluded =
+    session.snapshot?.card.amount.kind !== 'notApplicable' && session.snapshot?.card.access !== 'available'
+  const ribbonNowLabel = plan.usableTotal.kind === 'unavailable' ? 'Today' : `Today · ${heroFigure}`
+  const ribbonNowDetail =
+    plan.usableTotal.kind === 'unavailable'
+      ? 'Check balances'
+      : cardExcluded
+        ? 'Release card left out'
+        : 'After today’s costs'
+  const ribbonNowWarn = plan.usableTotal.kind === 'unavailable' || isShort(plan.todayAfter) || cardExcluded
+  const ribbonDayShort = activeDayEntry !== undefined && isShort(activeDayEntry.combined)
+  const ribbonDayPartial = activeDayEntry?.combined.kind === 'partial'
+
+  // Coming up next bill & next pay sorted chronologically
+  const nextBill = plan.upcomingBills[0] ?? null
+  const nextPay = plan.upcomingPay
+  const payAfterBill =
+    nextBill !== null &&
+    nextPay !== null &&
+    (nextPay.expectedDate ?? nextPay.usableDate ?? '9999-12-31') >= nextBill.date
+
+  const billRow =
+    nextBill === null ? null : (
+      <div key={`${nextBill.costId}-${nextBill.date}`} className={styles.aheadRow}>
+        <button
+          type="button"
+          className={styles.aheadBtn}
+          onClick={() => {
+            setSelectedDay(nextBill.date)
+            setShowDaily(true)
+            queueMicrotask(() => {
+              fullPlanRef.current?.focus({ preventScroll: true })
+              fullPlanRef.current?.scrollIntoView({ block: 'start' })
+            })
+          }}
+        >
+          <GuideIcon name="paper" size={21} className={styles.rowIcon} />
+          <span className={styles.aheadLabel}>
+            <strong>{nextBill.label}</strong>
+            <small>Due {shortDate(nextBill.date)}</small>
+          </span>
+          <strong className={styles.aheadAmount}>
+            {nextBill.cents === null ? 'Unknown' : dollarsOf(nextBill.cents)}
+          </strong>
+          <GuideIcon name="next" size={17} />
+        </button>
+      </div>
+    )
+
+  const payInfoLine =
+    nextPay === null
+      ? null
+      : nextPay.reasonNotCounted !== null
+        ? nextPay.reasonNotCounted
+        : nextPay.usableDate !== null && nextPay.usableDate !== nextPay.expectedDate
+          ? `May be usable ${shortDate(nextPay.usableDate)}`
+          : null
+
+  const payRow =
+    nextPay === null ? null : (
+      <div key="upcoming-pay" className={styles.aheadRow} {...helpAttr('picture-key-pay')}>
+        <button type="button" className={styles.aheadBtn} onClick={() => navigate('enter', { editCost: PAY_NAMED })}>
+          <GuideIcon name="save" size={21} className={styles.rowIcon} />
+          <span className={styles.aheadLabel}>
+            <strong>{nextPay.income.method === 'check' ? 'Check expected' : 'Pay expected'}</strong>
+            <small>{nextPay.expectedDate === null ? 'Date unknown' : shortDate(nextPay.expectedDate)}</small>
+          </span>
+          <strong className={styles.aheadAmount}>
+            {nextPay.cents === null ? 'Unknown' : dollarsOf(nextPay.cents)}
+          </strong>
+          <GuideIcon name="next" size={17} />
+        </button>
+        {payInfoLine !== null ? <p className={styles.rowNote}>{payInfoLine}</p> : null}
+        <div className={styles.aheadActions}>
+          <button
+            type="button"
+            className={styles.paidLink}
+            onClick={(event) => openModal('receipt', event.currentTarget)}
+          >
+            I got paid
+          </button>
+          {nextPay.counted ? (
+            <button
+              type="button"
+              className={styles.lateLink}
+              onClick={(event) => openModal('delay', event.currentTarget)}
+            >
+              What if it’s late?
+            </button>
+          ) : null}
+        </div>
+      </div>
+    )
 
   return (
     <div className={styles.stage}>
@@ -164,11 +456,11 @@ export function Money(): ReactElement | null {
             </div>
           </div>
 
-          <section className={styles.focusHead} aria-label="Today and upcoming shortfall">
+          <section ref={heroRef} className={styles.focusHead} aria-label="Today and upcoming shortfall">
             <div className={styles.personalToday} {...helpAttr('picture-usable')}>
               <div className={styles.kickerRow}>
                 <div className={styles.nowKicker}>
-                  {session.fictional !== null ? `Example · ` : ''}
+                  {session.fictional !== null ? 'Example · ' : ''}
                   {shortDate(plan.asOf)} · Money on hand
                 </div>
                 <Eyebrow />
@@ -327,104 +619,19 @@ export function Money(): ReactElement | null {
                 </button>
               </div>
 
-              {plan.upcomingBills.slice(0, 1).map((bill) => (
-                <div key={`${bill.costId}-${bill.date}`} className={styles.aheadRow}>
-                  <button
-                    type="button"
-                    className={styles.aheadBtn}
-                    onClick={() => {
-                      setSelectedDay(bill.date)
-                      setShowDaily(true)
-                      queueMicrotask(() => fullPlanRef.current?.scrollIntoView({ block: 'start' }))
-                    }}
-                  >
-                    <GuideIcon name="paper" size={21} className={styles.rowIcon} />
-                    <span className={styles.aheadLabel}>
-                      <strong>{bill.label}</strong>
-                      <small>Due {shortDate(bill.date)}</small>
-                    </span>
-                    <strong className={styles.aheadAmount}>
-                      {bill.cents === null ? 'Unknown' : dollarsOf(bill.cents)}
-                    </strong>
-                    <GuideIcon name="next" size={17} />
-                  </button>
-                </div>
-              ))}
+              {payAfterBill ? (
+                <>
+                  {billRow}
+                  {payRow}
+                </>
+              ) : (
+                <>
+                  {payRow}
+                  {billRow}
+                </>
+              )}
 
-              {plan.upcomingPay !== null ? (
-                <div className={styles.aheadRow} {...helpAttr('picture-key-pay')}>
-                  <button
-                    type="button"
-                    className={styles.aheadBtn}
-                    onClick={() => navigate('enter', { editCost: PAY_NAMED })}
-                  >
-                    <GuideIcon name="save" size={21} className={styles.rowIcon} />
-                    <span className={styles.aheadLabel}>
-                      <strong>{plan.upcomingPay.income.method === 'check' ? 'Check expected' : 'Pay expected'}</strong>
-                      <small>
-                        {plan.upcomingPay.expectedDate === null
-                          ? 'Date unknown'
-                          : shortDate(plan.upcomingPay.expectedDate)}
-                        {plan.upcomingPay.usableDate !== null &&
-                        plan.upcomingPay.usableDate !== plan.upcomingPay.expectedDate
-                          ? ` · May be usable ${shortDate(plan.upcomingPay.usableDate)}`
-                          : ''}
-                      </small>
-                    </span>
-                    <strong className={styles.aheadAmount}>
-                      {plan.upcomingPay.cents === null ? 'Unknown' : dollarsOf(plan.upcomingPay.cents)}
-                    </strong>
-                    <GuideIcon name="next" size={17} />
-                  </button>
-                  {plan.upcomingPay.reasonNotCounted !== null ? (
-                    <p className={styles.rowNote}>{plan.upcomingPay.reasonNotCounted}</p>
-                  ) : null}
-                  <div className={styles.aheadActions}>
-                    <button
-                      type="button"
-                      className={styles.paidLink}
-                      onClick={(event) => openModal('receipt', event.currentTarget)}
-                    >
-                      I got paid
-                    </button>
-                    {plan.upcomingPay.counted ? (
-                      <button
-                        type="button"
-                        className={styles.lateLink}
-                        onClick={(event) => openModal('delay', event.currentTarget)}
-                      >
-                        What if it’s late?
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              {plan.upcomingBills.slice(1, 3).map((bill) => (
-                <div key={`${bill.costId}-${bill.date}`} className={styles.aheadRow}>
-                  <button
-                    type="button"
-                    className={styles.aheadBtn}
-                    onClick={() => {
-                      setSelectedDay(bill.date)
-                      setShowDaily(true)
-                      queueMicrotask(() => fullPlanRef.current?.scrollIntoView({ block: 'start' }))
-                    }}
-                  >
-                    <GuideIcon name="paper" size={21} className={styles.rowIcon} />
-                    <span className={styles.aheadLabel}>
-                      <strong>{bill.label}</strong>
-                      <small>Due {shortDate(bill.date)}</small>
-                    </span>
-                    <strong className={styles.aheadAmount}>
-                      {bill.cents === null ? 'Unknown' : dollarsOf(bill.cents)}
-                    </strong>
-                    <GuideIcon name="next" size={17} />
-                  </button>
-                </div>
-              ))}
-
-              {plan.upcomingBills.length === 0 && plan.upcomingPay === null ? (
+              {nextBill === null && nextPay === null ? (
                 <p className={styles.rowNote}>No upcoming bills or pay listed yet.</p>
               ) : null}
 
@@ -435,20 +642,6 @@ export function Money(): ReactElement | null {
                     {plan.withoutPay.unresolved.map((item) => (
                       <li key={item.costId}>
                         {plan.labelOf(item.costId)}: {unresolvedWords[item.why]}.
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-
-              {plan.withoutPay.owedLater.length > 0 ? (
-                <section aria-label="Owed later" className={styles.noteSection}>
-                  <h3 className={styles.noteHeading}>Owed later</h3>
-                  <ul className={styles.noteList}>
-                    {plan.withoutPay.owedLater.map((item) => (
-                      <li key={`${item.costId}-${item.on}`}>
-                        {plan.labelOf(item.costId)}: {formatAmount(item.amount)} on {formatDate(item.on)},{' '}
-                        {item.on.slice(0, 4)}. Owed later, and not in the end figure.
                       </li>
                     ))}
                   </ul>
@@ -467,7 +660,12 @@ export function Money(): ReactElement | null {
               onClick={() => {
                 const next = !showDaily
                 setShowDaily(next)
-                if (next) queueMicrotask(() => fullPlanRef.current?.focus({ preventScroll: false }))
+                if (next) {
+                  queueMicrotask(() => {
+                    fullPlanRef.current?.focus({ preventScroll: true })
+                    fullPlanRef.current?.scrollIntoView({ block: 'start' })
+                  })
+                }
               }}
             >
               <span>{showDaily ? 'Hide daily plan' : 'See daily plan & calendar'}</span>
@@ -483,245 +681,483 @@ export function Money(): ReactElement | null {
               className={styles.fullPlan}
               aria-labelledby="money-by-day-heading"
             >
-              <div className={styles.calendarSpread}>
-                <div className={styles.bound}>
-                  <MaterialBackdrop tone="bound" />
-                  <div className={styles.rings} aria-hidden="true" />
-                  <div className={styles.boundInner}>
-                    <div className={styles.boundHead}>
-                      <div>
-                        <h2 id="money-by-day-heading" className={styles.sectionHeading}>
+              <div className={styles.dailyBackPlate} aria-hidden="true">
+                <Lightroom scene="table" scrim="overview" />
+              </div>
+
+              <div className={styles.fullPlanInner}>
+                <fieldset className={styles.moneyRibbon}>
+                  <legend className={styles.srOnly}>Today and your forecast</legend>
+                  <button
+                    type="button"
+                    className={ribbonNowWarn ? `${styles.nowTile} ${styles.watchNow}` : styles.nowTile}
+                    aria-haspopup="dialog"
+                    onClick={(event) => openModal('today', event.currentTarget)}
+                  >
+                    <MaterialBackdrop tone="green" />
+                    <span className={styles.nowLabel}>
+                      {ribbonNowLabel} <GuideIcon name="info" size={14} />
+                    </span>
+                    <strong className={styles.ribbonFigure}>{balancePhrase(plan.todayAfter, plan.labelOf)}</strong>
+                    <small className={styles.ribbonSub}>{ribbonNowDetail}</small>
+                  </button>
+                  <button
+                    type="button"
+                    className={ribbonDayShort ? `${styles.viewTile} ${styles.needsMoney}` : styles.viewTile}
+                    aria-haspopup="dialog"
+                    onClick={(event) => openModal('estimate', event.currentTarget)}
+                  >
+                    <span className={styles.nowLabel}>
+                      {activeWithPay ? 'With pay' : 'Without pay'} <GuideIcon name="caret" size={14} />
+                    </span>
+                    <strong className={styles.ribbonFigure}>
+                      {activeDayEntry === undefined ? heroFigure : balancePhrase(activeDayEntry.combined, plan.labelOf)}
+                    </strong>
+                    <small className={styles.ribbonSub}>
+                      {shortDate(activeDay)} · {ribbonDayPartial ? 'Some costs missing' : 'Estimate'}
+                    </small>
+                  </button>
+                </fieldset>
+
+                <div
+                  className={
+                    viewMode === 'list'
+                      ? `${styles.calendarSpread} ${styles.calendarSpreadList}`
+                      : styles.calendarSpread
+                  }
+                >
+                  <div className={styles.bound}>
+                    <MaterialBackdrop tone="bound" />
+                    <div className={styles.rings} aria-hidden="true" />
+                    <div className={styles.boundInner}>
+                      <div className={styles.boundHead}>
+                        <h2 id="money-by-day-heading" className={styles.boundTitle}>
                           Money by day
                         </h2>
-                        <p className={styles.boundSub}>
-                          {shortDate(plan.asOf)} – {shortDate(plan.planEndDate)} · Covers listed costs only.
-                        </p>
+                        <span className={styles.balanceTag}>
+                          Balance on {shortDate(plan.asOf)} · {heroFigure}
+                        </span>
                       </div>
-                      <button type="button" className={styles.boundEditBtn} onClick={() => navigate('enter')}>
-                        <GuideIcon name="edit" size={15} />
-                        <span>Edit costs &amp; dates</span>
-                      </button>
-                    </div>
 
-                    <div className={styles.planSummaryStrip}>
-                      <span>
-                        Balance on {shortDate(plan.asOf)} · <strong>{heroFigure}</strong>
-                      </span>
-                      <span>
-                        End of plan ({shortDate(plan.planEndDate)}) ·{' '}
-                        <strong>{balancePhrase(activeForecast.endBalance, plan.labelOf)}</strong>
-                      </span>
-                    </div>
-
-                    <fieldset className={styles.forecastSwitch}>
-                      <legend className={styles.srOnly}>Compare forecast with or without pay</legend>
-                      <button
-                        type="button"
-                        className={!withPay ? `${styles.projBtn} ${styles.projActive}` : styles.projBtn}
-                        aria-pressed={!withPay}
-                        onClick={() => setWithPay(false)}
-                      >
-                        <strong>Without pay</strong>
-                        <span>
-                          {plan.shortfall !== null
-                            ? `${dollarsOf(plan.shortfall.gapCents)} short ${shortDate(plan.shortfall.date)}`
-                            : `${balancePhrase(plan.withoutPay.endBalance, plan.labelOf)} ${shortDate(plan.planEndDate)}`}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        className={
-                          withPay && plan.hasCountedPay ? `${styles.projBtn} ${styles.projActive}` : styles.projBtn
-                        }
-                        aria-pressed={withPay && plan.hasCountedPay}
-                        disabled={!plan.hasCountedPay}
-                        onClick={() => setWithPay(true)}
-                      >
-                        <strong>With pay</strong>
-                        <span>
-                          {plan.hasCountedPay
-                            ? `${balancePhrase(plan.withPay.endBalance, plan.labelOf)} ${shortDate(plan.planEndDate)}`
-                            : 'No countable pay listed'}
-                        </span>
-                      </button>
-                    </fieldset>
-
-                    {withPay && plan.hasCountedPay ? (
-                      <p className={styles.payCountNotice}>
-                        Includes expected pay from its usable day
-                        {plan.payAssumedUsable
-                          ? ' (assumed usable on the expected day because no separate usable day was entered)'
-                          : ''}
-                        . To change or remove it, open{' '}
+                      <fieldset className={styles.forecastSwitch}>
+                        <legend className={styles.srOnly}>Compare forecast with or without pay</legend>
                         <button
                           type="button"
-                          className={styles.inlineLink}
-                          onClick={() => navigate('enter', { editCost: PAY_NAMED })}
+                          className={!activeWithPay ? `${styles.projBtn} ${styles.projActive}` : styles.projBtn}
+                          aria-pressed={!activeWithPay}
+                          onClick={() => setWithPay(false)}
                         >
-                          Expected pay
-                        </button>
-                        .
-                      </p>
-                    ) : null}
-
-                    <fieldset className={styles.viewSwitch}>
-                      <legend className={styles.srOnly}>Day layout</legend>
-                      <button
-                        type="button"
-                        className={viewMode === 'list' ? `${styles.viewBtn} ${styles.viewActive}` : styles.viewBtn}
-                        aria-pressed={viewMode === 'list'}
-                        onClick={() => setViewMode('list')}
-                      >
-                        List
-                      </button>
-                      <button
-                        type="button"
-                        className={viewMode === 'calendar' ? `${styles.viewBtn} ${styles.viewActive}` : styles.viewBtn}
-                        aria-pressed={viewMode === 'calendar'}
-                        onClick={() => setViewMode('calendar')}
-                      >
-                        Calendar
-                      </button>
-                    </fieldset>
-
-                    {viewMode === 'calendar' ? (
-                      <>
-                        {monthLabel === '' ? null : <div className={styles.calMonth}>{monthLabel}</div>}
-                        <div className={styles.calendarGrid}>
-                          {WEEKDAYS.map((wd) => (
-                            <span key={wd} className={styles.weekdayHead} aria-hidden="true">
-                              {wd}
-                            </span>
-                          ))}
-                          {Array.from({ length: leadPadCount }, (_, i) => (
-                            <span key={`pad-${i}`} className={styles.calPad} aria-hidden="true" />
-                          ))}
-                          {activeForecast.days.map((day) => {
-                            const short = isShort(day.combined)
-                            const firstShort = activeForecast.firstShortDay?.date === day.date
-                            const selected = activeDay === day.date
-                            const expectedMark = plan.upcomingPay?.expectedDate === day.date
-                            const usableMark =
-                              plan.hasCountedPay && (plan.input.pay ?? []).some((p) => p.on === day.date)
-                            const billTag = billsByDate.get(day.date)
-                            return (
-                              <button
-                                key={day.date}
-                                type="button"
-                                aria-pressed={selected}
-                                className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${firstShort ? ` ${styles.calFirstShort}` : ''}${selected ? ` ${styles.calSelected}` : ''}`}
-                                onClick={() => setSelectedDay(day.date)}
-                              >
-                                <span className={styles.srOnly}>{formatDate(day.date).replace(/\s+\d+$/, '')} </span>
-                                <strong className={styles.calNum}>{Number(day.date.slice(8, 10))}</strong>
-                                <span className={styles.srOnly}>, </span>
-                                <span className={styles.calBal}>{compactBalance(day.combined)}</span>
-                                <span className={styles.srOnly}>
-                                  {day.combined.kind === 'complete' || day.combined.kind === 'partial'
-                                    ? short
-                                      ? ' short'
-                                      : ' left'
-                                    : ' no figure'}
-                                </span>
-                                {usableMark ? (
-                                  <span className={styles.tagUsable}>Pay</span>
-                                ) : expectedMark ? (
-                                  <span className={styles.tagExpected}>Exp</span>
-                                ) : billTag !== undefined ? (
-                                  <span className={styles.tagBill}>{billTag}</span>
-                                ) : null}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <div className={styles.dayRows}>
-                        {activeForecast.days.map((day) => {
-                          const short = isShort(day.combined)
-                          const selected = activeDay === day.date
-                          return (
-                            <button
-                              key={day.date}
-                              type="button"
-                              aria-pressed={selected}
-                              className={`${styles.dayRow}${short ? ` ${styles.dayRowRisk}` : ''}${selected ? ` ${styles.dayRowActive}` : ''}`}
-                              onClick={() => setSelectedDay(day.date)}
-                            >
-                              <span>{formatDate(day.date)}</span>
-                              <strong>{balancePhrase(day.combined, plan.labelOf)}</strong>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {receipt === null ? null : (
-                  <aside className={styles.strip} aria-label={`Details for ${receipt.heading}`} data-day-panel="">
-                    <MaterialBackdrop tone="receipt" />
-                    <GuideArt name="clip" className={styles.stripClip} />
-                    <div className={styles.stripInner}>
-                      {activeDayEntry === undefined ? null : (
-                        <div className={styles.stripKicker}>Day {activeDayEntry.day}</div>
-                      )}
-                      <h3 className={styles.stripTitle}>{receipt.heading}</h3>
-                      <p className={styles.stripSub}>
-                        {withPay && plan.hasCountedPay ? 'With expected pay' : 'Without expected pay'}
-                      </p>
-                      <div className={styles.stripRows}>
-                        {receipt.startCents === null ? null : (
-                          <div className={styles.stripPair}>
-                            <span>Start of day</span>
-                            <strong>{dollarsOf(receipt.startCents)}</strong>
-                          </div>
-                        )}
-                        {receipt.payCountedCents === null ? null : (
-                          <div className={`${styles.stripPair} ${styles.stripCredit}`}>
-                            <span>Expected pay usable</span>
-                            <strong>+{dollarsOf(receipt.payCountedCents)}</strong>
-                          </div>
-                        )}
-                        {receipt.costs.map((cost) => (
-                          <div key={`${cost.costId}-${cost.label}`} className={styles.stripPair}>
-                            <span>{cost.label}</span>
-                            <strong>{cost.cents === null ? 'Unknown' : `−${dollarsOf(cost.cents)}`}</strong>
-                          </div>
-                        ))}
-                        <div className={`${styles.stripPair} ${styles.stripFinal}`}>
-                          <span>End of day</span>
-                          <strong className={isShort(receipt.endBalance) ? styles.stripShort : undefined}>
-                            {balancePhrase(receipt.endBalance, plan.labelOf)}
+                          <strong className={styles.projTitle}>
+                            <span>Without pay</span>
+                            {!activeWithPay ? <GuideIcon name="check" size={15} /> : null}
                           </strong>
-                        </div>
-                      </div>
-                      {!withPay &&
-                      plan.upcomingPay !== null &&
-                      plan.upcomingPay.expectedDate === activeDay &&
-                      plan.upcomingPay.cents !== null ? (
-                        <p className={styles.stripNote}>
-                          Expected pay ({dollarsOf(plan.upcomingPay.cents)}) is left out of the Without pay view.
+                          <span>
+                            {balancePhrase(plan.withoutPay.endBalance, plan.labelOf)} on {shortDate(plan.planEndDate)}
+                          </span>
+                          {plan.shortfall !== null && plan.shortfall.date < plan.planEndDate ? (
+                            <span>You may need more on {shortDate(plan.shortfall.date)}</span>
+                          ) : null}
+                        </button>
+                        <button
+                          type="button"
+                          className={activeWithPay ? `${styles.projBtn} ${styles.projActive}` : styles.projBtn}
+                          aria-pressed={activeWithPay}
+                          disabled={!plan.hasCountedPay}
+                          onClick={() => setWithPay(true)}
+                        >
+                          <strong className={styles.projTitle}>
+                            <span>With pay</span>
+                            {activeWithPay ? <GuideIcon name="check" size={15} /> : null}
+                          </strong>
+                          <span>
+                            {plan.hasCountedPay
+                              ? `${balancePhrase(plan.withPay.endBalance, plan.labelOf)} on ${shortDate(plan.planEndDate)}`
+                              : 'No countable pay listed'}
+                          </span>
+                          {plan.hasCountedPay &&
+                          plan.withPay.firstShortDay !== null &&
+                          plan.withPay.firstShortDay.date < plan.planEndDate ? (
+                            <span>You may need more on {shortDate(plan.withPay.firstShortDay.date)}</span>
+                          ) : null}
+                        </button>
+                      </fieldset>
+
+                      <p className={styles.rangeLine}>
+                        Plan ends {shortDate(plan.planEndDate)}.{' '}
+                        <button type="button" className={styles.rangeLink} onClick={() => navigate('enter')}>
+                          Change end date
+                        </button>
+                      </p>
+
+                      {activeWithPay ? (
+                        <p className={styles.payCountNotice}>
+                          Includes expected pay from its usable day
+                          {plan.payAssumedUsable
+                            ? ' (assumed usable on the expected day because no separate usable day was entered)'
+                            : ''}
+                          . To change or remove it, open{' '}
+                          <button
+                            type="button"
+                            className={styles.inlineLink}
+                            onClick={() => navigate('enter', { editCost: PAY_NAMED })}
+                          >
+                            Expected pay
+                          </button>
+                          .
                         </p>
                       ) : null}
-                      <div className={styles.stripActions}>
+
+                      <fieldset className={styles.viewSwitch}>
+                        <legend className={styles.srOnly}>Day layout</legend>
                         <button
                           type="button"
-                          className={styles.stripLink}
-                          onClick={(event) => openModal('bills', event.currentTarget)}
+                          className={viewMode === 'list' ? `${styles.viewBtn} ${styles.viewActive}` : styles.viewBtn}
+                          aria-pressed={viewMode === 'list'}
+                          onClick={() => setViewMode('list')}
                         >
-                          Review bills
+                          List
                         </button>
-                        {hasCardBill ? (
-                          <button type="button" className={styles.stripLink} onClick={() => navigate('card-bill')}>
-                            Compare a lower card payment
-                          </button>
-                        ) : null}
-                      </div>
+                        <button
+                          type="button"
+                          className={
+                            viewMode === 'calendar' ? `${styles.viewBtn} ${styles.viewActive}` : styles.viewBtn
+                          }
+                          aria-pressed={viewMode === 'calendar'}
+                          onClick={() => setViewMode('calendar')}
+                        >
+                          Calendar
+                        </button>
+                      </fieldset>
+
+                      {viewMode === 'calendar' ? (
+                        <>
+                          {monthLabel === '' ? null : (
+                            <div className={styles.calTop}>
+                              <button
+                                type="button"
+                                className={styles.monthBtn}
+                                aria-label="Previous month"
+                                disabled={prevMonthDate === null}
+                                onClick={() => {
+                                  if (prevMonthDate !== null) setSelectedDay(prevMonthDate)
+                                }}
+                              >
+                                <GuideIcon name="prev" size={18} />
+                              </button>
+                              <h3 className={styles.calMonthTitle}>{monthLabel}</h3>
+                              <button
+                                type="button"
+                                className={styles.monthBtn}
+                                aria-label="Next month"
+                                disabled={nextMonthDate === null}
+                                onClick={() => {
+                                  if (nextMonthDate !== null) setSelectedDay(nextMonthDate)
+                                }}
+                              >
+                                <GuideIcon name="next" size={18} />
+                              </button>
+                            </div>
+                          )}
+                          <div className={styles.calendarGrid}>
+                            {WEEKDAYS.map((wd) => (
+                              <span key={wd} className={styles.weekdayHead} aria-hidden="true">
+                                {wd}
+                              </span>
+                            ))}
+                            {Array.from({ length: leadPadCount }, (_, i) => (
+                              <span key={`pad-${i}`} className={styles.calPad} aria-hidden="true" />
+                            ))}
+                            {visibleMonthDays.map((day) => {
+                              const short = isShort(day.combined)
+                              const firstShort = activeForecast.firstShortDay?.date === day.date
+                              const selected = activeDay === day.date
+                              const isFirstDay = day.date === plan.asOf
+                              const payStages = [
+                                ...new Set((plan.payEventsByDate.get(day.date) ?? []).map((e) => e.stage)),
+                              ]
+                              const costTag = plan.costTagByDate.get(day.date) ?? null
+                              const tags: { label: string; kind: 'available' | 'expected' | 'bill' }[] = [
+                                ...payStages.map((stage): { label: string; kind: 'available' | 'expected' } => ({
+                                  label: stage,
+                                  kind: stage === 'Pay available' ? 'available' : 'expected',
+                                })),
+                                ...(costTag === null ? [] : [{ label: costTag, kind: 'bill' as const }]),
+                              ]
+                              const miniKinds: MiniMarkKind[] = [
+                                ...new Set([
+                                  ...payStages.map(payStageMarker),
+                                  ...(costTag === null ? [] : (['outgoing'] as const)),
+                                ]),
+                              ]
+                              return (
+                                <button
+                                  key={day.date}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  className={`${styles.calCell}${short ? ` ${styles.calDeficit}` : ''}${firstShort ? ` ${styles.calFirstShort}` : ''}${selected ? ` ${styles.calSelected}` : ''}${isFirstDay ? ` ${styles.calFirstDay}` : ''}${tags.length > 0 ? ` ${styles.calHasTags}` : ''}`}
+                                  onClick={() => setSelectedDay(day.date)}
+                                >
+                                  <span className={styles.srOnly}>{formatDate(day.date).replace(/\s+\d+$/, '')} </span>
+                                  <strong className={styles.calNum}>{Number(day.date.slice(8, 10))}</strong>
+                                  <span className={styles.srOnly}>, </span>
+                                  <span className={styles.calBal}>{compactBalance(day.combined)}</span>
+                                  <span className={styles.srOnly}>
+                                    {day.combined.kind === 'complete' || day.combined.kind === 'partial'
+                                      ? short
+                                        ? ' short'
+                                        : ' left'
+                                      : ' no figure'}
+                                  </span>
+                                  {tags.length > 0 ? (
+                                    <>
+                                      <span className={styles.dayTags}>
+                                        {tags.map((tag) => (
+                                          <i
+                                            key={tag.label}
+                                            className={
+                                              tag.kind === 'available'
+                                                ? styles.tagUsable
+                                                : tag.kind === 'expected'
+                                                  ? styles.tagExpected
+                                                  : styles.tagBill
+                                            }
+                                          >
+                                            {tag.label}
+                                          </i>
+                                        ))}
+                                      </span>
+                                      <span className={styles.miniMarks} aria-hidden="true">
+                                        {miniKinds.map((mk) => (
+                                          <MiniMarkIcon key={mk} kind={mk} />
+                                        ))}
+                                      </span>
+                                    </>
+                                  ) : null}
+                                </button>
+                              )
+                            })}
+                          </div>
+
+                          {calendarKeyPay.size > 0 || calendarKeyHasBill ? (
+                            <div className={styles.calendarKey}>
+                              {[...calendarKeyPay.entries()].map(([stage, nums]) => (
+                                <span key={stage}>
+                                  <MiniMarkIcon kind={payStageMarker(stage)} />
+                                  {stage} · {nums.join(', ')}
+                                </span>
+                              ))}
+                              {calendarKeyHasBill ? (
+                                <span>
+                                  <MiniMarkIcon kind="outgoing" />
+                                  Bill or cost
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
+
+                          {activeDayEntry === undefined ? null : (
+                            <p className={styles.dayGlance}>
+                              {shortDate(activeDay)} · {balancePhrase(activeDayEntry.combined, plan.labelOf)}
+                            </p>
+                          )}
+
+                          <p className={styles.dayHint}>
+                            Choose a date for details.{' '}
+                            {activeForecast.firstShortDay !== null ? (
+                              <>
+                                <span className={styles.gapKey}>Stripes mark days you may run short.</span>{' '}
+                              </>
+                            ) : null}
+                            {plan.hasAnyPayEvents ? 'Pay dates are estimates.' : null}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className={styles.listTop}>
+                            <button
+                              type="button"
+                              className={styles.monthBtn}
+                              aria-label="Previous seven days"
+                              disabled={prevWeekDate === null}
+                              onClick={() => {
+                                if (prevWeekDate !== null) {
+                                  setSelectedDay(prevWeekDate)
+                                  setListExpanded(true)
+                                }
+                              }}
+                            >
+                              <GuideIcon name="prev" size={18} />
+                            </button>
+                            <strong className={styles.listRangeTitle}>{weekRangeLabel}</strong>
+                            <button
+                              type="button"
+                              className={styles.monthBtn}
+                              aria-label="Next seven days"
+                              disabled={nextWeekDate === null}
+                              onClick={() => {
+                                if (nextWeekDate !== null) {
+                                  setSelectedDay(nextWeekDate)
+                                  setListExpanded(true)
+                                }
+                              }}
+                            >
+                              <GuideIcon name="next" size={18} />
+                            </button>
+                          </div>
+                          <div className={styles.dayRows}>
+                            {weekDays.map((day) => {
+                              const short = isShort(day.combined)
+                              const selected = activeDay === day.date
+                              const expanded = selected && listExpanded
+                              const payLabels = [
+                                ...new Set((plan.payEventsByDate.get(day.date) ?? []).map((e) => e.stage)),
+                              ]
+                              const nonDailyLabels = (plan.costsByDate.get(day.date) ?? [])
+                                .filter((c) => {
+                                  const match = session.costs.find((sc) => sc.id === c.costId)
+                                  return match !== undefined && match.schedule.kind !== 'daily'
+                                })
+                                .map((c) => c.label)
+                              const notes = [...payLabels, ...nonDailyLabels]
+                              return (
+                                <Fragment key={day.date}>
+                                  <button
+                                    type="button"
+                                    aria-pressed={selected}
+                                    aria-expanded={expanded}
+                                    className={`${styles.dayRow}${short ? ` ${styles.dayRowRisk}` : ''}${selected ? ` ${styles.dayRowActive}` : ''}`}
+                                    onClick={() => {
+                                      if (selected) {
+                                        setListExpanded((open) => !open)
+                                      } else {
+                                        setSelectedDay(day.date)
+                                        setListExpanded(true)
+                                      }
+                                    }}
+                                  >
+                                    <span className={styles.dayRowLabel}>
+                                      <span>{shortDayHeading(day.date)}</span>
+                                      {notes.length > 0 ? <small>{notes.join(' · ')}</small> : null}
+                                    </span>
+                                    <strong className={styles.dayRowBal}>
+                                      {balancePhrase(day.combined, plan.labelOf)}
+                                    </strong>
+                                    <GuideIcon
+                                      name="caret"
+                                      size={16}
+                                      className={expanded ? styles.caretFlipped : undefined}
+                                    />
+                                  </button>
+                                  {expanded && receipt !== null ? (
+                                    <div className={styles.inlineDay} data-day-panel="">
+                                      <DayBreakdown
+                                        plan={plan}
+                                        receipt={receipt}
+                                        activeWithPay={activeWithPay}
+                                        inline
+                                        onReviewBills={(trigger) => openModal('bills', trigger)}
+                                        onManagePay={() => navigate('enter', { editCost: PAY_NAMED })}
+                                      />
+                                    </div>
+                                  ) : null}
+                                </Fragment>
+                              )
+                            })}
+                          </div>
+                        </>
+                      )}
                     </div>
-                  </aside>
-                )}
+                  </div>
+
+                  {receipt === null ? null : (
+                    <aside
+                      className={styles.strip}
+                      aria-label={viewMode === 'list' ? 'Plan totals' : `Details for ${receipt.heading}`}
+                      data-day-panel={viewMode === 'calendar' ? '' : undefined}
+                    >
+                      <MaterialBackdrop tone="receipt" />
+                      <GuideArt name="clip" className={styles.stripClip} />
+                      <div className={styles.stripInner}>
+                        {viewMode === 'calendar' ? (
+                          <DayBreakdown
+                            plan={plan}
+                            receipt={receipt}
+                            activeWithPay={activeWithPay}
+                            onReviewBills={(trigger) => openModal('bills', trigger)}
+                            onManagePay={() => navigate('enter', { editCost: PAY_NAMED })}
+                          />
+                        ) : null}
+
+                        <div className={viewMode === 'list' ? `${styles.weekly} ${styles.weeklyTop}` : styles.weekly}>
+                          <div className={styles.weeklyPair}>
+                            <span>Starting balance · {shortDate(plan.asOf)}</span>
+                            <strong>{heroFigure}</strong>
+                          </div>
+                          {plan.hasCountedPay ? (
+                            <div className={styles.weeklyPair}>
+                              <span>{activeWithPay ? 'Expected pay added' : 'Expected pay'}</span>
+                              <strong>{activeWithPay ? `+${dollarsOf(plan.totalCountedPayCents)}` : 'Left out'}</strong>
+                            </div>
+                          ) : null}
+                          <div className={styles.weeklyPair}>
+                            <span>Costs through {shortDate(plan.planEndDate)}</span>
+                            <strong>−{dollarsOf(plan.totalCostsCents)}</strong>
+                          </div>
+                          <div className={`${styles.weeklyPair} ${styles.weeklyFinal}`}>
+                            <span>On {shortDate(plan.planEndDate)}</span>
+                            <strong>{balancePhrase(activeForecast.endBalance, plan.labelOf)}</strong>
+                          </div>
+                        </div>
+
+                        <button type="button" className={styles.stripEditBtn} onClick={() => navigate('enter')}>
+                          <GuideIcon name="edit" size={15} />
+                          <span>Edit costs &amp; dates</span>
+                        </button>
+                      </div>
+                    </aside>
+                  )}
+                </div>
+
+                <div className={styles.planFoot}>
+                  <p className={styles.planFootNote}>
+                    {activeWithPay
+                      ? 'Expected pay can change. Your starting balance stays the same. Covers listed costs only.'
+                      : 'Only the balances you entered are included. Covers listed costs only.'}
+                  </p>
+                  {hasCardBill ? (
+                    <button type="button" className={styles.primaryLight} onClick={() => navigate('card-bill')}>
+                      <span>Compare a lower card payment</span>
+                      <GuideIcon name="next" size={18} />
+                    </button>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  className={styles.toSummary}
+                  onClick={() => {
+                    setShowDaily(false)
+                    queueMicrotask(() => heroRef.current?.scrollIntoView({ block: 'start' }))
+                  }}
+                >
+                  <span>Back to summary</span>
+                  <GuideIcon name="caret" size={16} className={styles.caretFlipped} />
+                </button>
               </div>
+            </section>
+          ) : null}
+
+          {plan.withoutPay.owedLater.length > 0 ? (
+            <section aria-label="Owed later" className={styles.section}>
+              <h2 className={styles.sectionHeading}>Owed later</h2>
+              <ul className={styles.noteList}>
+                {plan.withoutPay.owedLater.map((item) => (
+                  <li key={`${item.costId}-${item.on}`}>
+                    {plan.labelOf(item.costId)}: {formatAmount(item.amount)} on {formatDate(item.on)},{' '}
+                    {item.on.slice(0, 4)}. Owed later, and not in the end figure.
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
 
@@ -766,6 +1202,9 @@ export function Money(): ReactElement | null {
         dialogRef={modalRef}
         session={session}
         plan={plan}
+        activeDay={activeDay}
+        withPay={activeWithPay}
+        onToggleWithPay={(next) => setWithPay(next)}
         onClose={closeModal}
         onOpenModal={(next) => setModalKind(next)}
         onOpenWren={() => wrenHolder.setOpen(true)}

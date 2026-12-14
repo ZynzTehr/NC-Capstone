@@ -30,11 +30,28 @@ describe('SPEC.md comparison case through src/packages/domain', () => {
     const dec16 = dayReceipt(plan, paydayExampleSession, '2026-12-16', true)
     expect(dec16?.payCountedCents).toBeNull()
     expect(dec16?.endBalance).toEqual({ kind: 'complete', cents: 2700 })
+    expect(dec16?.payEvents[0]?.stage).toBe('Pay expected')
 
-    // Dec 18 With pay counts $120
+    // Dec 18 With pay counts $120 and exposes contextual pay & pocket rows
     const dec18 = dayReceipt(plan, paydayExampleSession, '2026-12-18', true)
+    expect(dec18?.longHeading).toBe('Friday, Dec 18')
+    expect(dec18?.dayNumber).toBe(6)
     expect(dec18?.payCountedCents).toBe(12000)
     expect(dec18?.endBalance).toEqual({ kind: 'complete', cents: 10900 })
+    expect(dec18?.payEvents[0]).toMatchObject({
+      sourceLabel: 'Job',
+      stage: 'Pay available',
+      methodLabel: 'Direct deposit',
+      confirmedText: 'You marked this as confirmed',
+    })
+    expect(dec18?.pocketBalances.map((p) => p.label)).toEqual(['Cash', 'Bank'])
+
+    // Plan totals and calendar tags
+    expect(plan.totalCostsCents).toBe(15200)
+    expect(plan.totalCountedPayCents).toBe(12000)
+    expect(plan.costTagByDate.get('2026-12-14')).toBe('Bus pass')
+    expect(plan.costTagByDate.get('2026-12-18')).toBe('Card bill')
+    expect(plan.costTagByDate.get('2026-12-21')).toBe('Bus pass')
   })
 
   test('$12 extra purchase trial ($10 + $2 fee) yields $54 today and $23 short Dec 18 without mutating session', () => {
@@ -64,6 +81,7 @@ describe('SPEC.md comparison case through src/packages/domain', () => {
     expect(delay.focusDate).toBe('2026-12-18')
     expect(delay.onTimeBalance).toEqual({ kind: 'complete', cents: 10900 })
     expect(delay.lateBalance).toEqual({ kind: 'complete', cents: -1100 })
+    expect(delay.delayedDateBalance).toEqual({ kind: 'complete', cents: 7000 })
     expect(delay.afterPlanEnd).toBe(false)
   })
 })

@@ -7,7 +7,7 @@ import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-stat
 import { dateControl, entryCounter, pickDate } from './support/entry-count.ts'
 import { pinMotion } from './support/motion.ts'
 import { openEnter } from './support/open-enter.ts'
-import { calendarDayButtons, listDayButtons, openDailyPlan, submitEnter } from './support/picture-helpers.ts'
+import { calendarDayButtons, openDailyPlan, submitEnter } from './support/picture-helpers.ts'
 import { unsureTick } from './support/plan-end.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
 import {
@@ -184,10 +184,15 @@ test('PL3c pay in January: shortfall shows Jan 25 without pay and With pay switc
     .locator('#full-daily-plan')
     .getByRole('button', { name: /With pay/ })
     .click()
-  await listDayButtons(page).filter({ hasText: 'Wed Jan 27' }).click()
-  const receipt = page.locator('#full-daily-plan aside')
-  await expect(receipt).toContainText('Expected pay usable')
-  await expect(receipt).toContainText('+$600')
+  const jan27 = page.locator('#full-daily-plan button[aria-pressed][aria-expanded]').filter({ hasText: 'Wed, Jan 27' })
+  if ((await jan27.count()) === 0) {
+    const nextWeek = page.locator('#full-daily-plan').getByRole('button', { name: 'Next seven days', exact: true })
+    while ((await jan27.count()) === 0 && (await nextWeek.isEnabled())) await nextWeek.click()
+  }
+  await jan27.click()
+  const dayPanel = page.locator('#full-daily-plan [data-day-panel]')
+  await expect(dayPanel).toContainText('Included in this estimate')
+  await expect(dayPanel).toContainText('+$600')
 })
 
 /** $100 cash, Food $10/day, pay $50 expected & usable Day 12: Day 11 short (-$10), Day 12 recovers ($30) with pay. */
@@ -261,7 +266,7 @@ test('PL5 with reduced motion nothing on the picture animates when selecting day
   await calendarDayButtons(page)
     .filter({ hasText: /^Fri Dec 11/ })
     .click()
-  await expect(page.locator('#full-daily-plan aside')).toContainText('Fri Dec 11')
+  await expect(page.locator('#full-daily-plan aside')).toContainText('Friday, Dec 11')
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
 })
 
@@ -280,12 +285,12 @@ test.describe('with motion', () => {
     await calendarDayButtons(page)
       .filter({ hasText: /^Sat Dec 5/ })
       .click()
-    await expect(receipt).toContainText('Sat Dec 5')
+    await expect(receipt).toContainText('Saturday, Dec 5')
     await expect(receipt).toContainText('$53 left')
     await calendarDayButtons(page)
       .filter({ hasText: /^Fri Dec 11/ })
       .click()
-    await expect(receipt).toContainText('Fri Dec 11')
+    await expect(receipt).toContainText('Friday, Dec 11')
     await expect(receipt).toContainText('$7 short')
   })
 })
