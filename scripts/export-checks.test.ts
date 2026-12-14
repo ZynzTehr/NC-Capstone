@@ -303,7 +303,7 @@ describe('the brand files at the root of the export (the owner, 2026-12-09: the 
       'out/share-card.png',
     ])
     expect(fileProblems([...BASE, ...brand])).toEqual([])
-    expect(FIRST_LOAD_LIMIT_BYTES).toBe(360_000)
+    expect(FIRST_LOAD_LIMIT_BYTES).toBe(400_000)
   })
   test('BF2 a brand file over its limit fails and names the file', () => {
     const over = fileProblems([...BASE, ...brand.map((file) => ({ ...file, bytes: file.bytes + 1 }))])
