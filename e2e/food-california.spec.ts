@@ -207,8 +207,8 @@ async function checkLinks(page: Page, expected: [string, string][]): Promise<voi
     await expect(link).toHaveAttribute('target', '_blank')
     expect(((await link.getAttribute('rel')) ?? '').split(/\s+/).toSorted()).toEqual(['noopener', 'noreferrer'])
     await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer')
-    await expect(link.locator('xpath=following-sibling::*[1]')).toHaveText(NOT_WORKING)
   }
+  await expect(main(page).getByText(NOT_WORKING, { exact: true })).toHaveCount(1)
 }
 
 async function expectSourceIndex(page: Page, entries: string[]): Promise<void> {

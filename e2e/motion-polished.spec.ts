@@ -12,7 +12,13 @@ import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-stat
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { chooseMotion, FAST_DEVICE, motionButton, stubDevice } from './support/motion.ts'
 import { openEnter } from './support/open-enter.ts'
-import { editFromPicture, openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import {
+  calendarDayButtons,
+  editFromPicture,
+  openDailyPlan,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
 import { setPlanEnd } from './support/plan-end.ts'
 import { press } from './support/typed-dana.ts'
 import {
@@ -572,7 +578,9 @@ test.describe('the Polished motion of the screens, at Full', () => {
     await startSampler()
     await submitEnter(page)
     await openDailyPlan(page, 'calendar')
-    await page.locator('#full-daily-plan button[aria-pressed]', { hasText: /Dec 16/ }).click()
+    await calendarDayButtons(page)
+      .filter({ hasText: /Dec 16/ })
+      .click()
     await expect(page.locator('[data-day-panel]')).toContainText('$57 short')
     await page.waitForTimeout(250)
     const afterEndDate = await stopSampler()

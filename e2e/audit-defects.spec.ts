@@ -10,7 +10,7 @@ import { pressBack } from './support/keyboard.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import { openNoteDown } from './support/note-down.ts'
-import { backToStart, editFromPicture, openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
+import { backToStart, editFromPicture, findListDay, openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
 import { chooseIncomeKind } from './support/typed-income.ts'
 import { incomeItem, openGuided, openOption, toStep } from './support/typed-guided.ts'
 import { press, typeBalances, typeDana } from './support/typed-dana.ts'
@@ -179,7 +179,7 @@ test.describe('D3 Ask Wren in the top bar on a phone and desktop', () => {
     await loadDana(page)
     await openDailyPlan(page, 'list')
     for (const label of ['Sat Dec 5', 'Sat Dec 12']) {
-      const day = page.locator('#full-daily-plan button[aria-pressed]', { hasText: label })
+      const day = await findListDay(page, label)
       await day.scrollIntoViewIfNeeded()
       const hit = await day.evaluate((el) => {
         const box = el.getBoundingClientRect()

@@ -9,7 +9,8 @@ import { openEnter } from './support/open-enter.ts'
 import {
   calendarDayButtons,
   editFromPicture,
-  listDayButtons,
+  expandListDay,
+  findListDay,
   openDailyPlan,
   openTodayBreakdown,
   openWeekSheet,
@@ -177,13 +178,13 @@ for (const who of ['Dana', 'Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus'] as
     await expect(ticket(page)).toContainText(want.ticketDate)
     await expect(ticket(page)).toContainText(want.ticketHead)
     await openDailyPlan(page, 'list')
-    await expect(listDayButtons(page).filter({ hasText: want.endDay })).toContainText(want.endWithoutPay)
+    await expect(await findListDay(page, want.endDay)).toContainText(want.endWithoutPay)
     if (want.endWithPay !== undefined) {
       await page
         .locator('#full-daily-plan')
         .getByRole('button', { name: /With pay/ })
         .click()
-      await expect(listDayButtons(page).filter({ hasText: want.endDay })).toContainText(want.endWithPay)
+      await expect(await findListDay(page, want.endDay)).toContainText(want.endWithPay)
     }
     await a11y.check('picture/fictional')
   })
@@ -198,17 +199,17 @@ test('EX3 Alma: Without pay stays short on Dec 7, With pay adds $150 on Dec 10 t
   await expect(ticket(page)).toContainText('Dec 7')
   await expect(ticket(page)).toContainText('$6 short')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$62 short')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$62 short')
   await page
     .locator('#full-daily-plan')
     .getByRole('button', { name: /With pay/ })
     .click()
   await expect(page.locator('#full-daily-plan')).toContainText('Includes expected pay from its usable day')
-  await listDayButtons(page).filter({ hasText: 'Thu Dec 10' }).click()
-  await expect(receipt(page)).toContainText('Expected pay usable')
-  await expect(receipt(page)).toContainText('+$150')
-  await expect(receipt(page)).toContainText('$120 left')
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$88 left')
+  const dayPanel = await expandListDay(page, 'Thu Dec 10')
+  await expect(dayPanel).toContainText('Pay available')
+  await expect(dayPanel).toContainText('+$150')
+  await expect(dayPanel).toContainText('$120 left')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$88 left')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('$80')
   await a11y.check('picture/fictional')
 })
@@ -297,9 +298,9 @@ test('EX7 Lena: cash runs short on Dec 11 before total on Dec 12, and Dec 2 carr
   await expect(ticket(page)).toContainText('Dec 12')
   await expect(ticket(page)).toContainText('$1 short')
   await openDailyPlan(page, 'list')
-  await listDayButtons(page).filter({ hasText: 'Wed Dec 2' }).click()
-  await expect(receipt(page)).toContainText('ATM withdrawal fee')
-  await expect(receipt(page)).toContainText(`${MINUS}$2`)
+  const dayPanel = await expandListDay(page, 'Wed Dec 2')
+  await expect(dayPanel).toContainText('ATM withdrawal fee')
+  await expect(dayPanel).toContainText(`${MINUS}$2`)
   await a11y.check('picture/fictional')
 })
 
@@ -488,16 +489,16 @@ test('NP1 guided start with Cash pay: Day 11 -$8 short, With pay lifts Day 13 to
   await expect(ticket(page)).toContainText('Dec 11')
   await expect(ticket(page)).toContainText('$8 short')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).filter({ hasText: 'Fri Dec 11' })).toContainText('$8 short')
-  await expect(listDayButtons(page).filter({ hasText: 'Sat Dec 12' })).toContainText('$16 short')
+  await expect(await findListDay(page, 'Fri Dec 11')).toContainText('$8 short')
+  await expect(await findListDay(page, 'Sat Dec 12')).toContainText('$16 short')
   await page
     .locator('#full-daily-plan')
     .getByRole('button', { name: /With pay/ })
     .click()
-  await listDayButtons(page).filter({ hasText: 'Sun Dec 13' }).click()
-  await expect(receipt(page)).toContainText('+$100')
-  await expect(receipt(page)).toContainText('$76 left')
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$68 left')
+  const dayPanel = await expandListDay(page, 'Sun Dec 13')
+  await expect(dayPanel).toContainText('+$100')
+  await expect(dayPanel).toContainText('$76 left')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$68 left')
   await a11y.check('picture/partial')
 })
 
@@ -518,7 +519,7 @@ test('CP3b same guided run with method unknown: Day 11 to 14 stay -$8 to -$32 an
     ['Sun Dec 13', '$24 short'],
     ['Mon Dec 14', '$32 short'],
   ] as const) {
-    await expect(listDayButtons(page).filter({ hasText: label })).toContainText(figure)
+    await expect(await findListDay(page, label)).toContainText(figure)
   }
   await a11y.check('picture/partial')
 })
@@ -535,11 +536,11 @@ test('CP19 Remove expected pay in Enter returns Alma Day 14 from $88 left (With 
     .locator('#full-daily-plan')
     .getByRole('button', { name: /With pay/ })
     .click()
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$88 left')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$88 left')
   await editFromPicture(page)
   await press(page, 'Remove expected pay')
   await submitEnter(page)
   await openDailyPlan(page, 'list')
   await expect(page.locator('#full-daily-plan').getByRole('button', { name: /With pay/ })).toBeDisabled()
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$62 short')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$62 short')
 })

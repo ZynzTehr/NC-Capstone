@@ -30,6 +30,7 @@ import { pickOption, selectControl } from './support/entry-count.ts'
 import { chooseRadio, domStops, enterTo, pressBack, stopOf, tabTo, typeAt, walkStops } from './support/keyboard.ts'
 import { openNoteDown } from './support/note-down.ts'
 import { openEnter } from './support/open-enter.ts'
+import { collectAllListDays, openDailyPlan } from './support/picture-helpers.ts'
 import { openPlanDates } from './support/plan-end.ts'
 import { fillBill, openBillDetails, openCardBill, saveBillForm } from './support/typed-card-bill.ts'
 import { ensureCheck, press } from './support/typed-dana.ts'
@@ -319,7 +320,7 @@ test('J1 Start to food help by keyboard', async ({ page, a11y, context }) => {
   const anchor = page.getByRole('link', { name: link, exact: true })
   await expect(anchor).toHaveAttribute('target', '_blank')
   expect(await anchor.getAttribute('href')).toMatch(/^https:\/\//)
-  await expect(anchor.locator('xpath=following-sibling::*[1]')).toHaveText(linkNotWorking)
+  await expect(page.locator('main').getByText(linkNotWorking, { exact: true })).toHaveCount(1)
   const history = await page.evaluate(() => ({ length: window.history.length, state: window.history.state as unknown }))
   const opened = context.waitForEvent('page')
   await page.keyboard.press('Enter')
@@ -479,15 +480,13 @@ test('J3 paper values typed through Continue my work, then Update from today', a
   await expect(page.locator('main h1')).toHaveText('$70')
   await expect(page.locator('main aside')).toContainText('$0 left on Dec 14')
   await checked(page, a11y, 'picture/filled')
-  await page.getByRole('button', { name: 'See daily plan & calendar', exact: true }).click()
-  const dayButtons = page.locator('#full-daily-plan button', { hasText: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Dec \d+/ })
-  await expect(dayButtons).toHaveCount(8)
-  const figures = await dayButtons.evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const match = /\$\d+/.exec(button.textContent ?? '')
-      return match?.[0] ?? ''
-    }),
-  )
+  await openDailyPlan(page, 'list')
+  const dayTexts = await collectAllListDays(page)
+  expect(dayTexts).toHaveLength(8)
+  const figures = dayTexts.map((text) => {
+    const match = /\$\d+/.exec(text)
+    return match?.[0] ?? ''
+  })
   expect(figures).toEqual(['$70', '$60', '$50', '$40', '$30', '$20', '$10', '$0'])
 })
 

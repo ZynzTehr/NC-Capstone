@@ -12,7 +12,7 @@ import { openEnter } from './support/open-enter.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import {
   editFromPicture,
-  listDayButtons,
+  findListDay,
   openDailyPlan,
   openTodayBreakdown,
   openWeekSheet,
@@ -350,8 +350,8 @@ test('K6 an approved, issued and usable answer changes no figure on John', async
   await backToPicture(page)
   await expect(main(page)).toContainText('Dec 11')
   await expect(main(page)).toContainText('$7 short')
-  await openDailyPlan(page)
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' }).first()).toContainText('$37 short')
+  await openDailyPlan(page, 'list')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$37 short')
   await editFromPicture(page)
   await ensureCheck(page, 'chk-daily')
   await expect(main(page)).toContainText('$6; Every day')

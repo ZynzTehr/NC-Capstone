@@ -8,7 +8,7 @@ import { entryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import {
   calendarDayButtons,
-  listDayButtons,
+  findListDay,
   openDailyPlan,
   openTodayBreakdown,
   submitEnter,
@@ -71,7 +71,7 @@ test('FIT1 a pay day that is not short stays inside its calendar card at 320, 39
     const cells = calendarDayButtons(page)
     await expect(cells).toHaveCount(14)
     expect(await partsPastTheirCard(page), `${width}: parts past their card`).toEqual([])
-    await expect(cells.filter({ hasText: /^Wed Dec 9/ })).toContainText('Exp')
+    await expect(cells.filter({ hasText: /^Wed Dec 9/ })).toContainText('Pay expected')
     expect(await sideways(page), `${width}: sideways scroll`).toBeLessThanOrEqual(0)
   }
   a11y.notApplicable('FIT1 reads the sizes of the picture that CB48 checks')
@@ -149,8 +149,8 @@ test('FIT4 John at 390: last plan day fits cleanly in both List and Calendar vie
   await press(page, "Load John's example")
   await expectPicture(page)
   await openDailyPlan(page, 'list')
-  const listLast = listDayButtons(page).last()
-  await expect(listLast).toContainText('Mon Dec 14')
+  const listLast = await findListDay(page, 'Mon Dec 14')
+  await expect(listLast).toContainText('Mon, Dec 14')
   await expect(listLast).toContainText('$37 short')
   const listBox = await listLast.boundingBox()
   expect(listBox?.height ?? 0).toBeGreaterThanOrEqual(44)

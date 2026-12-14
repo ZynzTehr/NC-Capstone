@@ -7,8 +7,8 @@ import { dateControl, entryCounter, pickDate, pickOption, selectControl } from '
 import { openEnter } from './support/open-enter.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import {
+  collectAllListDays,
   editFromPicture,
-  listDayButtons,
   openDailyPlan,
   openWeekSheet,
   submitEnter,
@@ -59,8 +59,8 @@ test('EB1 a 10 day plan: the plan line, the end balance and 10 days drawn', asyn
   await typeFood(page, '100', '2026-12-10')
   await expect(page.locator('main aside')).toContainText('$0 left on Dec 10')
   await openDailyPlan(page, 'list')
-  await expect(page.locator('#full-daily-plan')).toContainText('Dec 1 – Dec 10')
-  await expect(listDayButtons(page)).toHaveCount(10)
+  await expect(page.locator('#full-daily-plan')).toContainText('Plan ends Dec 10')
+  expect(await collectAllListDays(page)).toHaveLength(10)
   await a11y.check('picture/filled')
 })
 
@@ -68,7 +68,7 @@ test('EB2 a 30 day plan across a month end', async ({ page, a11y }) => {
   await typeFood(page, '300', '2027-01-18', '2026-12-20')
   await expect(page.locator('main aside')).toContainText('$0 left on Jan 18')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page)).toHaveCount(30)
+  expect(await collectAllListDays(page)).toHaveLength(30)
   await a11y.check('picture/filled')
 })
 
@@ -93,7 +93,7 @@ test('EB3 Day 180 is accepted, the day after it is refused, and all 180 days are
   await submitEnter(page)
   await expect(page.locator('main aside')).toContainText('$0 left on May 29')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page)).toHaveCount(180)
+  expect(await collectAllListDays(page)).toHaveLength(180)
   await a11y.check('picture/filled')
 })
 

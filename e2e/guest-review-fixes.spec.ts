@@ -9,7 +9,13 @@ import { aboutDialog, openAbout } from './support/about-dialog.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { pressTab } from './support/keyboard.ts'
 import { openEnter } from './support/open-enter.ts'
-import { openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import {
+  calendarDayButtons,
+  expandListDay,
+  openDailyPlan,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
 import { readPng } from './support/png-pixels.ts'
 import { DAY_1 as FIRST_DAY, addCost, press, typeBalances } from './support/typed-dana.ts'
 import { DOCK_NAME, dock, panel } from './support/wren.ts'
@@ -113,12 +119,21 @@ test.describe('RA2 review-12 F-02: choosing a day in the daily plan shows its fu
       await page.setViewportSize({ width, height })
       await loadDana(page)
       await openDailyPlan(page, width < 768 ? 'list' : 'calendar')
-      await page.locator('#full-daily-plan button[aria-pressed]', { hasText: /Dec 5\b/ }).click()
-      const receipt = page.locator('[data-day-panel]')
-      await expect(receipt).toBeVisible()
-      await expect(receipt).toContainText('Sat Dec 5')
-      await expect(receipt).toContainText('Family contribution')
-      await expect(receipt).toContainText('$53 left')
+      if (width < 768) {
+        const dayPanel = await expandListDay(page, 'Sat Dec 5')
+        await expect(dayPanel).toBeVisible()
+        await expect(dayPanel).toContainText('Family contribution')
+        await expect(dayPanel).toContainText('$53 left')
+      } else {
+        await calendarDayButtons(page)
+          .filter({ hasText: /^Sat Dec 5\b/ })
+          .click()
+        const receipt = page.locator('[data-day-panel]')
+        await expect(receipt).toBeVisible()
+        await expect(receipt).toContainText('Saturday, Dec 5')
+        await expect(receipt).toContainText('Family contribution')
+        await expect(receipt).toContainText('$53 left')
+      }
       expect(await noSideways(page)).toBe(0)
       a11y.notApplicable('RA2a reads the day receipt that the accessibility suite checks')
     })

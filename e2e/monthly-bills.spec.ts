@@ -6,7 +6,13 @@ import type { Page } from './privacy-guard.ts'
 import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { dateControl, entryCounter, pickDate } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
-import { listDayButtons, openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import {
+  collectAllListDays,
+  findListDay,
+  openDailyPlan,
+  openWeekSheet,
+  submitEnter,
+} from './support/picture-helpers.ts'
 import { extendPlanTo, openPlanDates, setPlanEnd, unsureTick } from './support/plan-end.ts'
 import { openContinue, returnLinesOf, typeReturn } from './support/typed-continue.ts'
 import { addCost, costBox, ensureCheck, press, typeBalances, type CostSpec } from './support/typed-dana.ts'
@@ -86,7 +92,7 @@ test('MB2 not sure about the plan: Rent repeats monthly into Jan 2027 and week s
   await expect(page.locator('main aside')).toContainText('Jan 1')
   await expect(page.locator('main aside')).toContainText('$200 short')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).first()).toContainText('$400')
+  await expect(await findListDay(page, 'Tue Dec 1')).toContainText('$400')
   await a11y.check('picture/filled')
   await openWeekSheet(page)
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
@@ -137,7 +143,7 @@ test('MB5 update on Day 8: Paid and Still owed are offered and Take it off my li
   await question.getByRole('radio', { name: 'Paid', exact: true }).check()
   await pressUpdate(page)
   await openDailyPlan(page, 'list')
-  const rows = await listDayButtons(page).allInnerTexts()
+  const rows = await collectAllListDays(page)
   expect(rows).toHaveLength(7)
   for (const row of rows) expect(row).toContain('$400')
 })
@@ -243,7 +249,7 @@ test('MB9 a 21 day plan with rent on Day 18: counted on its day and next due dat
   await expect(page.getByText('Rent: $600 on Fri Dec 18, 2026. Owed later, and not in the end figure.')).toHaveCount(0)
   await expect(page.getByText('Rent: $600 on Mon Jan 18, 2027. Owed later, and not in the end figure.')).toBeVisible()
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).filter({ hasText: 'Fri Dec 18' })).toContainText('$100 left')
+  await expect(await findListDay(page, 'Fri Dec 18')).toContainText('$100 left')
   await a11y.check('picture/filled')
 })
 

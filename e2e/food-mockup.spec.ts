@@ -85,7 +85,7 @@ test('FM3 the food-bank box shows heading, address, official finder link and fal
   const address = part.getByText('https://www.cafoodbanks.org/find-food/', { exact: true })
   await expect(address).toBeVisible()
   await expect(link).toBeVisible()
-  await expect(part.getByText(/^Link not working\?/)).toBeVisible()
+  await expect(page.locator('main').getByText(/^Link not working\?/)).toBeVisible()
   await page.setViewportSize(PHONE)
   const phoneTitle = await box(title)
   const phoneLink = await box(link)
@@ -152,8 +152,8 @@ test('FM6 the ways to apply are a definition list with six rows and safe outside
   expect(text.y).toBeGreaterThanOrEqual(label.y + label.height - 1)
   for (const link of await routeCard(page).locator('a').all()) {
     await expect(link).toContainText('(opens the official site in a new tab)')
-    await expect(link.locator('xpath=following-sibling::p[1]')).toContainText('Link not working?')
   }
+  await expect(page.locator('main').getByText(/^Link not working\?/)).toBeVisible()
 })
 
 test('FM7 the proof options are a native fold and the card foot holds the print and switch buttons', async ({

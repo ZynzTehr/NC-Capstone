@@ -5,7 +5,13 @@ import { name } from '../app.config.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture } from './support/a11y-states.ts'
-import { backToStart, listDayButtons, openDailyPlan, openTodayBreakdown } from './support/picture-helpers.ts'
+import {
+  backToStart,
+  collectAllListDays,
+  findListDay,
+  openDailyPlan,
+  openTodayBreakdown,
+} from './support/picture-helpers.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -91,11 +97,11 @@ test("F2 John's 14-day example shows the spending plan figures and daily list", 
   await breakdown.getByRole('button', { name: 'Close', exact: true }).click()
 
   await openDailyPlan(page, 'list')
-  const days = listDayButtons(page)
-  await expect(days).toHaveCount(14)
-  await expect(days.filter({ hasText: 'Mon Dec 7' })).toContainText('$33 left')
-  await expect(days.filter({ hasText: 'Fri Dec 11' })).toContainText('$7 short')
-  await expect(days.filter({ hasText: 'Mon Dec 14' })).toContainText('$37 short')
+  const allDays = await collectAllListDays(page)
+  expect(allDays).toHaveLength(14)
+  await expect(await findListDay(page, 'Mon Dec 7')).toContainText('$33 left')
+  await expect(await findListDay(page, 'Fri Dec 11')).toContainText('$7 short')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$37 short')
   expect(page.url()).toBe(ORIGIN)
 })
 
@@ -145,12 +151,11 @@ test("F5 Renee's example shows the cash running short on Dec 12 and -$30 on Dec 
   await breakdown.getByRole('button', { name: 'Close', exact: true }).click()
 
   await openDailyPlan(page, 'list')
-  const days = listDayButtons(page)
-  await expect(days.filter({ hasText: 'Wed Dec 9' })).toContainText('$20 left')
-  await expect(days.filter({ hasText: 'Fri Dec 11' })).toContainText('$0 left')
-  await expect(days.filter({ hasText: 'Sat Dec 12' })).toContainText('$10 short')
-  await expect(days.filter({ hasText: 'Sun Dec 13' })).toContainText('$20 short')
-  await expect(days.filter({ hasText: 'Mon Dec 14' })).toContainText('$30 short')
+  await expect(await findListDay(page, 'Wed Dec 9')).toContainText('$20 left')
+  await expect(await findListDay(page, 'Fri Dec 11')).toContainText('$0 left')
+  await expect(await findListDay(page, 'Sat Dec 12')).toContainText('$10 short')
+  await expect(await findListDay(page, 'Sun Dec 13')).toContainText('$20 short')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$30 short')
   await expect(page.getByRole('region', { name: 'Payment method unresolved' })).toHaveCount(0)
 })
 

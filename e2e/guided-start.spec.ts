@@ -10,7 +10,8 @@ import { openEnter } from './support/open-enter.ts'
 import {
   backToStart,
   editFromPicture,
-  listDayButtons,
+  expandListDay,
+  findListDay,
   openDailyPlan,
   openWeekSheet,
   submitEnter,
@@ -94,8 +95,8 @@ test('QB1 Dana-like answers reach the money picture, and Enter then adds the res
   await expect(page.locator('main aside')).toContainText('Dec 11 · Without new pay')
   await expect(page.locator('main aside')).toContainText('$7 short')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 7' })).toContainText('$33 left')
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$37 short')
+  await expect(await findListDay(page, 'Mon Dec 7')).toContainText('$33 left')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$37 short')
 })
 
 test('QB2 the options sit in one row, one panel opens at a time, and the advisory comes first', async ({
@@ -484,11 +485,11 @@ test('QB7 bills ask for a due date and Repeats every month or Just once, and Pho
   await page.setViewportSize({ width: 1280, height: 900 })
   await submitEnter(page)
   await openDailyPlan(page, 'list')
-  await listDayButtons(page).filter({ hasText: 'Sat Dec 5' }).click()
-  await expect(page.locator('#full-daily-plan aside')).toContainText('Child support')
-  await expect(page.locator('#full-daily-plan aside')).toContainText(`${MINUS}$50`)
-  await expect(page.locator('#full-daily-plan aside')).toContainText('Rent or housing')
-  await expect(page.locator('#full-daily-plan aside')).toContainText(`${MINUS}$600`)
+  const dayPanel = await expandListDay(page, 'Sat Dec 5')
+  await expect(dayPanel).toContainText('Child support')
+  await expect(dayPanel).toContainText(`${MINUS}$50`)
+  await expect(dayPanel).toContainText('Rent or housing')
+  await expect(dayPanel).toContainText(`${MINUS}$600`)
   await expect(page.getByRole('button', { name: /Prepare a request for Child support/ })).toHaveCount(0)
 })
 
@@ -718,9 +719,9 @@ test('QB11 Renee-like answers reach the PRD figures after No card', async ({ pag
   await expect(page.locator('main aside')).toContainText('Dec 12 · Without new pay')
   await expect(page.locator('main aside')).toContainText('$10 short')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).filter({ hasText: 'Wed Dec 9' })).toContainText('$20 left')
-  await expect(listDayButtons(page).filter({ hasText: 'Sun Dec 13' })).toContainText('$20 short')
-  await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText('$30 short')
+  await expect(await findListDay(page, 'Wed Dec 9')).toContainText('$20 left')
+  await expect(await findListDay(page, 'Sun Dec 13')).toContainText('$20 short')
+  await expect(await findListDay(page, 'Mon Dec 14')).toContainText('$30 short')
 })
 
 test('QB12 by keyboard alone: an option opens with Space, the fields can be typed in, and Enter presses Next', async ({
@@ -1226,18 +1227,17 @@ test('GB17 With pay forecast counts $50 on Day 13, taking Day 13 from short back
   test.slow()
   await answerRing(page, { legend: JOB, amount: '50', expected: DAY_13 })
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).filter({ hasText: 'Fri Dec 11' })).toContainText('At least $10 short')
-  await expect(listDayButtons(page).filter({ hasText: 'Sun Dec 13' })).toContainText('At least $30 short')
+  await expect(await findListDay(page, 'Fri Dec 11')).toContainText('At least $10 short')
+  await expect(await findListDay(page, 'Sun Dec 13')).toContainText('At least $30 short')
   await page
     .locator('#full-daily-plan')
     .getByRole('button', { name: /With pay/ })
     .click()
   await expect(page.locator('#full-daily-plan')).toContainText('Includes expected pay from its usable day')
-  await listDayButtons(page).filter({ hasText: 'Sun Dec 13' }).click()
-  const receipt = page.locator('#full-daily-plan aside')
-  await expect(receipt).toContainText('Expected pay usable')
-  await expect(receipt).toContainText('+$50')
-  await expect(receipt).toContainText('Up to $20 left')
+  const dayPanel = await expandListDay(page, 'Sun Dec 13')
+  await expect(dayPanel).toContainText('Included in this estimate')
+  await expect(dayPanel).toContainText('+$50')
+  await expect(dayPanel).toContainText('Up to $20 left')
   for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 740 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
@@ -1272,8 +1272,8 @@ for (const [row, fault, income, [day13, day14]] of NO_RING) {
     await openDailyPlan(page, 'list')
     const withPayBtn = page.locator('#full-daily-plan').getByRole('button', { name: /With pay/ })
     if (await withPayBtn.isEnabled()) await withPayBtn.click()
-    await expect(listDayButtons(page).filter({ hasText: 'Sun Dec 13' })).toContainText(day13)
-    await expect(listDayButtons(page).filter({ hasText: 'Mon Dec 14' })).toContainText(day14)
+    await expect(await findListDay(page, 'Sun Dec 13')).toContainText(day13)
+    await expect(await findListDay(page, 'Mon Dec 14')).toContainText(day14)
   })
 }
 
@@ -1586,7 +1586,9 @@ test('PD1 not sure: short Jan 25, the pay counted on Jan 27, reported on week sh
   await answerPayDay(page, PD1)
   await expect(page.locator('main aside')).toContainText('Jan 25')
   await expect(page.locator('main aside')).toContainText('$10 short')
-  await expect(page.locator('main')).toContainText('Jan 26 · May be usable Jan 27')
+  const comingUp = page.getByRole('region', { name: 'Coming up', exact: true })
+  await expect(comingUp).toContainText('Jan 26')
+  await expect(comingUp).toContainText('May be usable Jan 27')
   await openWeekSheet(page)
   const gap = page.locator('section[aria-labelledby="sheet-firstGap"]')
   await expect(gap).toContainText('Covers your listed costs for 55 days.')

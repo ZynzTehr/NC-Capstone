@@ -367,7 +367,7 @@ test('D4 stale Somewhere else keeps directory link and warns once', async ({ pag
   })
   const elsewhereLinks = linksOf('somewhere-else')
   await expect(directoryLink).toHaveAttribute('href', elsewhereLinks[0]?.url ?? '')
-  await expect(directoryLink.locator('xpath=following-sibling::*[1]')).toHaveText(LINK_NOT_WORKING)
+  await expect(main(page).getByText(LINK_NOT_WORKING, { exact: true })).toHaveCount(1)
   await expectSourcesListed(page, elsewhereLinks)
   await expectStopsMatchFocusable(page)
   await a11y.check('food/stale')
@@ -526,8 +526,8 @@ test('E6 pressing an outside link preserves session, history and John 14-day for
     'Before I open this link: print or copy my work. This page can lose it while I am away.',
   )
   await expect(benefitsLink.locator('xpath=preceding-sibling::button[1]')).toHaveText('Print or copy my work first')
-  await expect(benefitsLink.locator('xpath=following-sibling::*[1]')).toHaveText(LINK_NOT_WORKING)
   const sources = main(page).locator('h2', { hasText: 'Official sources' }).locator('..')
+  await expect(sources).toContainText(LINK_NOT_WORKING)
   await expect(sources).toContainText(benefitsUrl)
 
   const beforeLen = await page.evaluate(() => history.length)
@@ -597,15 +597,15 @@ test('L1 every outside link across food, guide, bank and card-bill screens has l
     const anchors = main(page).locator('a[href^="http"]')
     const count = await anchors.count()
     expect(count).toBe(expectedCount)
-    await expect(main(page).getByText(LINK_NOT_WORKING, { exact: true })).toHaveCount(count)
+    await expect(main(page).getByText(LINK_NOT_WORKING, { exact: true })).toHaveCount(1)
     const sourcesText =
       (await main(page).locator('h2', { hasText: 'Official sources' }).locator('..').textContent()) ?? ''
+    expect(sourcesText).toContain(LINK_NOT_WORKING)
     for (let i = 0; i < count; i += 1) {
       const link = anchors.nth(i)
       const href = (await link.getAttribute('href')) ?? ''
       expect(allowed.has(href), `unregistered href ${href}`).toBe(true)
       if (scopeUrls !== undefined) expect(scopeUrls.has(href), `unexpected href ${href}`).toBe(true)
-      await expect(link.locator('xpath=following-sibling::*[1]')).toHaveText(LINK_NOT_WORKING)
       expect(sourcesText).toContain(href)
     }
     if (requireCensus) expect(sourcesText).toContain(zipTableSource.link.url)

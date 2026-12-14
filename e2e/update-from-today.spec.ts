@@ -13,7 +13,7 @@ import { openEnter } from './support/open-enter.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import {
   backToStart,
-  listDayButtons,
+  collectAllListDays,
   openDailyPlan,
   openTodayBreakdown,
   openWeekSheet,
@@ -49,16 +49,13 @@ const dayBox = (page: Page) => selectControl(page, 'Day I counted this money')
 const amountIn = (page: Page, legend: string) => group(page, legend).getByLabel('Amount in dollars')
 
 const dayText = (n: number) => `Day ${n}, ${WEEKDAYS[(n - 1) % 7]} Dec ${n}`
-const shortDay = (n: number) => `${WEEKDAYS[(n - 1) % 7]} Dec ${n}`
+const shortDay = (n: number) => `${WEEKDAYS[(n - 1) % 7]}, Dec ${n}`
 
-/** List-view day balances on the Spending Plan, normalized as `<weekday Dec N> <figure>` (e.g. `Mon Dec 7 $70 left`). */
+/** List-view day balances on the Spending Plan across all 7-day pages, normalized as `<weekday, Dec N> <figure>`. */
 async function expectDays(page: Page, first: number, figures: string[]): Promise<void> {
   await openDailyPlan(page, 'list')
-  const buttons = listDayButtons(page)
-  await expect(buttons).toHaveCount(figures.length)
-  const actual = await buttons.evaluateAll((els) =>
-    els.map((el) => (el.textContent ?? '').replaceAll(/\s+/g, ' ').trim()),
-  )
+  const actual = (await collectAllListDays(page)).map((text) => text.replaceAll(/\s+/g, ' ').trim())
+  expect(actual).toHaveLength(figures.length)
   for (const [index, figure] of figures.entries()) {
     expect(actual[index], `day ${first + index}`).toContain(shortDay(first + index))
     expect(actual[index], `day ${first + index}`).toContain(figure)

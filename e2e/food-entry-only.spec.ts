@@ -161,8 +161,8 @@ test('F4 each outside link has the safe attributes and the line beneath it', asy
     await expect(link).toHaveAttribute('target', '_blank')
     expect(((await link.getAttribute('rel')) ?? '').split(/\s+/).toSorted()).toEqual(['noopener', 'noreferrer'])
     await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer')
-    await expect(link.locator('xpath=following-sibling::*[1]')).toHaveText(NOT_WORKING)
   }
+  await expect(page.locator('main').getByText(NOT_WORKING, { exact: true })).toHaveCount(1)
   await expect(page.locator('main a')).toHaveCount(2)
 })
 

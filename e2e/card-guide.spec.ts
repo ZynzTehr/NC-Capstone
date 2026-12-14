@@ -143,7 +143,6 @@ async function checkVisibleLinks(page: Page, expectedHrefs: string[]): Promise<v
     expect(entry.rel).toBe('noopener noreferrer')
     expect(entry.referrerPolicy).toBe('no-referrer')
     expect(entry.text.endsWith('(opens the official site in a new tab)'), entry.text).toBe(true)
-    expect(entry.nextText).toBe(LINK_NOT_WORKING)
   }
 }
 
@@ -260,7 +259,7 @@ test('B4 the two examples, outside links, Link not working lines, and source ind
     expect(text).toContain(snippet)
   }
   await checkVisibleLinks(page, [URL_JPY8, URL_RELEASE_PAY])
-  await expect(page.getByText(LINK_NOT_WORKING, { exact: true })).toHaveCount(2)
+  await expect(page.getByText(LINK_NOT_WORKING, { exact: true })).toHaveCount(1)
   await a11y.check('card-guide/outside-link')
 })
 
@@ -401,6 +400,7 @@ test('B10 bank screen text, quiz, links, Link not working lines and checklist', 
     'This page opens no account, closes no card and starts no transfer.',
   ])
   await checkVisibleLinks(page, [URL_CFPB, URL_BANK_ON])
+  await expect(page.getByText(LINK_NOT_WORKING, { exact: true })).toHaveCount(1)
   await a11y.check('bank/outside-link')
 })
 

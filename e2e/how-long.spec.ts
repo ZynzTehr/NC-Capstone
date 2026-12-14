@@ -7,8 +7,8 @@ import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-stat
 import { entryCounter, pickDate } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import {
+  collectAllListDays,
   editFromPicture,
-  listDayButtons,
   openDailyPlan,
   openWeekSheet,
   submitEnter,
@@ -299,8 +299,9 @@ test('EU15 partial and short after the plan: note opens the sheet row and days s
   await typeUnknownCard(page, [{ label: 'Food', amount: '6', when: 'Every day', first: DAY_1, permitted: 'Cash only' }])
   await expect(page.locator('main aside')).toContainText('Up to $16 left on Dec 14')
   await openDailyPlan(page, 'list')
-  await expect(listDayButtons(page).last()).toContainText('Mon Dec 14')
-  await expect(listDayButtons(page).last()).toContainText('$16')
+  const allDays = await collectAllListDays(page)
+  expect(allDays.at(-1)).toContain('Mon, Dec 14')
+  expect(allDays.at(-1)).toContain('$16')
   await a11y.check('picture/partial')
   const { row } = await sheetRow(page)
   await expect(row).toContainText(`${PARTIAL} ${EU2} (Money runs short Thu Dec 17) ${CARRY}`)

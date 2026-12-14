@@ -40,15 +40,76 @@ export async function openDailyPlan(page: Page, mode?: 'list' | 'calendar'): Pro
   }
 }
 
-/** List-view day row buttons inside `#full-daily-plan`. */
+/** List-view day row buttons visible on the current 7-day page inside `#full-daily-plan`. */
 export const listDayButtons = (page: Page) =>
   page
-    .locator('#full-daily-plan button[aria-pressed]')
-    .filter({ hasText: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d+/ })
+    .locator('#full-daily-plan button[aria-pressed][aria-expanded]')
+    .filter({ hasText: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+/ })
+
+/** Normalizes "Fri Dec 11" -> "Fri, Dec 11" for List-view row headings. */
+function normalizeListLabel(label: string): string {
+  return label.replace(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) ([A-Z][a-z]{2} \d+)/, '$1, $2')
+}
+
+/** Pages the 7-day List view until the row matching `label` (e.g. "Fri Dec 11" or "Fri, Dec 11") is visible. */
+export async function findListDay(page: Page, label: string) {
+  const needle = normalizeListLabel(label)
+  const row = listDayButtons(page).filter({ hasText: needle })
+  if ((await row.count()) > 0) return row.first()
+  const prev = page.locator('#full-daily-plan').getByRole('button', { name: 'Previous seven days', exact: true })
+  while (await prev.isEnabled()) {
+    await prev.click()
+    if ((await row.count()) > 0) return row.first()
+  }
+  const next = page.locator('#full-daily-plan').getByRole('button', { name: 'Next seven days', exact: true })
+  while (await next.isEnabled()) {
+    await next.click()
+    if ((await row.count()) > 0) return row.first()
+  }
+  return row.first()
+}
+
+/** Pages to `label` in List view, ensures its inline day panel is expanded, and returns that panel locator. */
+export async function expandListDay(page: Page, label: string) {
+  const row = await findListDay(page, label)
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+  return page.locator('#full-daily-plan [data-day-panel]')
+}
+
+/** Walks every 7-day List page from first to last and returns the text of every day row across the full plan. */
+export async function collectAllListDays(page: Page): Promise<string[]> {
+  const prev = page.locator('#full-daily-plan').getByRole('button', { name: 'Previous seven days', exact: true })
+  while (await prev.isEnabled()) await prev.click()
+  const next = page.locator('#full-daily-plan').getByRole('button', { name: 'Next seven days', exact: true })
+  const collected: string[] = []
+  for (;;) {
+    collected.push(...(await listDayButtons(page).allInnerTexts()))
+    if (!(await next.isEnabled())) break
+    await next.click()
+  }
+  return collected
+}
 
 /** Calendar-view day buttons inside `#full-daily-plan`. */
 export const calendarDayButtons = (page: Page) =>
   page.locator('#full-daily-plan button[aria-pressed]').filter({ has: page.locator('strong', { hasText: /^\d+$/ }) })
+
+/** Pages the monthly Calendar view until the day cell matching `label` (e.g. "Fri Dec 11" or "Dec 16") is visible. */
+export async function findCalendarDay(page: Page, label: string | RegExp) {
+  const cell = calendarDayButtons(page).filter({ hasText: label })
+  if ((await cell.count()) > 0) return cell.first()
+  const prev = page.locator('#full-daily-plan').getByRole('button', { name: 'Previous month', exact: true })
+  while (await prev.isEnabled()) {
+    await prev.click()
+    if ((await cell.count()) > 0) return cell.first()
+  }
+  const next = page.locator('#full-daily-plan').getByRole('button', { name: 'Next month', exact: true })
+  while (await next.isEnabled()) {
+    await next.click()
+    if ((await cell.count()) > 0) return cell.first()
+  }
+  return cell.first()
+}
 
 /** Opens "What can I spend?" breakdown modal on the Spending Plan. */
 export async function openTodayBreakdown(page: Page) {

@@ -7,7 +7,7 @@ import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture, heading } from './support/a11y-states.ts'
 import { pressTab } from './support/keyboard.ts'
 import { chooseMotion, pinMotion } from './support/motion.ts'
-import { openDailyPlan } from './support/picture-helpers.ts'
+import { expandListDay, openDailyPlan } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
 
 async function openStart(page: Page): Promise<void> {
@@ -80,8 +80,8 @@ test.describe('Spending Plan motion on a phone', () => {
     await danaAt(page, 'full')
     const before = await traces(page)
     await openDailyPlan(page, 'list')
-    await page.locator('#full-daily-plan button[aria-pressed]', { hasText: /Fri Dec 11/ }).click()
-    await expect(page.locator('[data-day-panel]')).toContainText('$7 short')
+    const dayPanel = await expandListDay(page, 'Fri Dec 11')
+    await expect(dayPanel).toContainText('$7 short')
     expect(await traces(page)).toEqual(before)
   })
 

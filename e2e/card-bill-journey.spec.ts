@@ -14,7 +14,7 @@ import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import {
   backToStart,
   editFromPicture,
-  listDayButtons,
+  findListDay,
   openDailyPlan,
   openWeekSheet,
   submitEnter,
@@ -119,8 +119,8 @@ async function showPictureFromCardBill(page: Page): Promise<void> {
 }
 
 async function expectEndDayText(page: Page, dayText: string, expected: string): Promise<void> {
-  await openDailyPlan(page)
-  await expect(listDayButtons(page).filter({ hasText: dayText }).first()).toContainText(expected)
+  await openDailyPlan(page, 'list')
+  await expect(await findListDay(page, dayText)).toContainText(expected)
 }
 
 async function writePdf(page: Page, path: string): Promise<string[] | null> {
@@ -847,7 +847,9 @@ test('L2 every anchor across prepare, other, help, stale and preview matches reg
       expect(item.href.includes('?'), item.href).toBe(false)
       expect(item.target).toBe('_blank')
       expect(item.rel).toBe('noopener noreferrer')
-      expect(item.nextText).toContain('Link not working?')
+    }
+    if (expectedHrefs.length > 0) {
+      await expect(page.locator('main').getByText(/^Link not working\?/)).toHaveCount(1)
     }
   }
 

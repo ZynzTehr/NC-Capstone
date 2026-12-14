@@ -9,13 +9,7 @@ import { dateControl, entryCounter, pickDate, pickOption, selectControl } from '
 import { domStops, walkStops } from './support/keyboard.ts'
 import { openEnter } from './support/open-enter.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
-import {
-  editFromPicture,
-  listDayButtons,
-  openDailyPlan,
-  openWeekSheet,
-  submitEnter,
-} from './support/picture-helpers.ts'
+import { editFromPicture, expandListDay, openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
 import { unsureTick } from './support/plan-end.ts'
 import { openContinue, returnLinesOf, typeReturn } from './support/typed-continue.ts'
 import { DAY_1, addCost, ensureCheck, press, typeBalances, typeDana, type CostSpec } from './support/typed-dana.ts'
@@ -178,9 +172,9 @@ test('IB1 guided: a weekly job income of $50 in cash counts in With pay forecast
     .getByRole('button', { name: /With pay/ })
     .click()
   await expect(page.locator('#full-daily-plan')).toContainText('Includes expected pay from its usable day')
-  await listDayButtons(page).filter({ hasText: 'Fri Dec 4' }).click()
-  await expect(page.locator('#full-daily-plan aside')).toContainText('Expected pay usable')
-  await expect(page.locator('#full-daily-plan aside')).toContainText('+$50')
+  const dayPanel = await expandListDay(page, 'Fri Dec 4')
+  await expect(dayPanel).toContainText('Included in this estimate')
+  await expect(dayPanel).toContainText('+$50')
   await openWeekSheet(page)
   await expect(page.locator('section[aria-labelledby="sheet-firstGap"]')).toContainText(
     'Covers your listed costs through the 180 days counted, if the pay I expect comes.',
@@ -202,8 +196,8 @@ test('IB4 Enter: two incomes on one day, one counted and one not, agree across p
     .locator('#full-daily-plan')
     .getByRole('button', { name: /With pay/ })
     .click()
-  await listDayButtons(page).filter({ hasText: 'Fri Dec 4' }).click()
-  await expect(page.locator('#full-daily-plan aside')).toContainText('+$120')
+  const dayPanel = await expandListDay(page, 'Fri Dec 4')
+  await expect(dayPanel).toContainText('+$120')
   await openWeekSheet(page)
   const lines = (await returnLinesOf(page)).filter((line) => line.number === '8')
   expect(lines).toHaveLength(2)
