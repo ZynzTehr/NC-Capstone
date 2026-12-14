@@ -111,12 +111,9 @@ export function AboutDialog(props: {
           <MaterialBackdrop tone="paper" />
           <div className={styles.head}>
             <h2 id="about-heading">{TITLE}</h2>
-            <div className={styles.headActions}>
-              {wren ? <span ref={setAskSlot} className={styles.askSlot} /> : null}
-              <button type="button" className={controls.choice} onClick={() => dialogRef.current?.close()}>
-                Close
-              </button>
-            </div>
+            <button type="button" className={controls.choice} onClick={() => dialogRef.current?.close()}>
+              Close
+            </button>
           </div>
           <section className={styles.body} aria-label="About and limits, the text" tabIndex={0}>
             {SECTIONS.map((section) => (
@@ -147,9 +144,12 @@ export function AboutDialog(props: {
             ))}
           </section>
           {wren ? (
-            <WrenBoundary>
-              <Wren inside={{ dialog: dialogRef, title: TITLE }} bar={askSlot} />
-            </WrenBoundary>
+            <div className={styles.foot}>
+              <span ref={setAskSlot} className={styles.askSlot} />
+              <WrenBoundary>
+                <Wren inside={{ dialog: dialogRef, title: TITLE }} bar={askSlot} />
+              </WrenBoundary>
+            </div>
           ) : null}
         </>
       ) : null}

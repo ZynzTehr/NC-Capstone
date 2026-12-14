@@ -712,9 +712,6 @@ export function Money(): ReactElement | null {
                         >
                           Review bills
                         </button>
-                        <button type="button" className={styles.stripLink} onClick={() => navigate('enter')}>
-                          Edit costs &amp; dates
-                        </button>
                         {hasCardBill ? (
                           <button type="button" className={styles.stripLink} onClick={() => navigate('card-bill')}>
                             Compare a lower card payment
