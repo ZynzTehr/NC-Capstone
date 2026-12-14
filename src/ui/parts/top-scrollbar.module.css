@@ -1,24 +1,25 @@
 /* src/ui/parts/top-scrollbar.module.css */
 /* Complementary top-edge scrollbar for guide pages and modals. Uses soft sage groove, deep forest fill, and warm
-   terracotta thumb tokens, hiding the native vertical scrollbar only when overflow is present. */
+   terracotta thumb tokens, hiding the native vertical scrollbar only when overflow is present without shifting layout. */
 :root[data-guide-scroll] {
   scrollbar-width: none;
-  scroll-padding-top: 12px;
+  scroll-padding-top: 10px;
 }
 
 :root[data-guide-scroll]::-webkit-scrollbar {
   display: none;
 }
 
-@media screen {
-  :root[data-guide-scroll] body {
-    padding-top: 12px;
-  }
-}
-
 .bar {
+  --ts-groove: var(--g-forest-bg);
+  --ts-fill-start: var(--g-forest-deep);
+  --ts-fill-end: var(--g-forest);
+  --ts-thumb: var(--g-gold-edge);
+  --ts-thumb-hover: var(--g-red-selected);
+  --ts-thumb-drag: var(--g-navy);
+  --ts-thumb-ring: var(--g-paper-pure);
   display: none;
-  padding: 2px 3px;
+  padding: 1px 3px;
   border-bottom: 1px solid var(--g-line-soft);
   background: var(--g-paper-field);
   cursor: pointer;
@@ -41,7 +42,7 @@
   left: 0;
   right: 0;
   z-index: 20;
-  height: 12px;
+  height: 9px;
 }
 
 .modal,
@@ -58,62 +59,16 @@
   border-top: 1px solid var(--g-line-soft);
 }
 
-.groove {
-  position: relative;
+.track {
   display: block;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--g-forest-bg);
-}
-
-.fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--g-forest-deep), var(--g-forest));
-  transform-origin: 0 50%;
-  transform: scaleX(var(--scroll-fill, 0));
-  pointer-events: none;
-}
-
-.thumb {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: var(--scroll-thumb, 48px);
-  border-radius: 999px;
-  background: var(--g-gold-edge);
-  box-shadow: inset 0 0 0 1px var(--g-paper-pure);
-  transform: translateX(var(--scroll-x, 0px));
   cursor: grab;
 }
 
-.bar:hover .thumb {
-  background: var(--g-red-selected);
-}
-
 .bar[data-dragging],
-.bar[data-dragging] .thumb {
+.bar[data-dragging] .track {
   cursor: grabbing;
-}
-
-.bar[data-dragging] .thumb {
-  background: var(--g-navy);
-}
-
-@media (forced-colors: active) {
-  .groove {
-    border: 1px solid CanvasText;
-  }
-
-  .thumb {
-    background: Highlight;
-    box-shadow: none;
-  }
 }
 
 @media print {

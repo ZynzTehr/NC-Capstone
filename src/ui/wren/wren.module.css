@@ -930,7 +930,7 @@
 
 @media screen and (prefers-reduced-motion: no-preference) {
   :root[data-motion='full'] .headAvatar {
-    animation: wrArrive 520ms ease-out both;
+    animation: wrArrive 520ms ease-out backwards;
   }
   :root[data-motion='full']
     :is(.headAvatar, button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad'])

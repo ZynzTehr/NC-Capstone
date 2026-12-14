@@ -430,11 +430,8 @@ export function Money(): ReactElement | null {
     if (!isFullMotion() || dayDetailRef.current === null) return
     void play(
       dayDetailRef.current,
-      [
-        { opacity: 0.48, transform: 'translateY(5px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      { id: 'day-detail-shift', duration: 250, easing: 'ease-out' },
+      [{ opacity: 0.55 }, { opacity: 1 }],
+      { id: 'day-detail-fade', duration: 180, easing: 'ease-out' },
       'full',
     )
   }
