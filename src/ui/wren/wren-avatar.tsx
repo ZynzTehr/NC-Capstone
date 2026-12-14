@@ -9,7 +9,7 @@ export type Pose = (typeof POSES)[number]
 
 type Look = {
   tilt: number
-  wingShift?: 'point' | 'glad' | 'think'
+  wingShift?: 'think'
   dots?: true
   spark?: true
 }
@@ -17,15 +17,13 @@ type Look = {
 const LOOKS: Record<Pose, Look> = {
   rest: { tilt: 0 },
   listening: { tilt: -9 },
-  thinking: { tilt: 6, wingShift: 'think', dots: true },
-  pointing: { tilt: -15, wingShift: 'point' },
-  glad: { tilt: 6, wingShift: 'glad', spark: true },
+  thinking: { tilt: 9, wingShift: 'think', dots: true },
+  pointing: { tilt: -15 },
+  glad: { tilt: 6, spark: true },
   unsure: { tilt: 9 },
 }
 
 const WING_TRANSFORM: Record<NonNullable<Look['wingShift']>, string> = {
-  point: 'rotate(-16 60 70)',
-  glad: 'rotate(-10 60 70)',
   think: 'rotate(8 60 70)',
 }
 

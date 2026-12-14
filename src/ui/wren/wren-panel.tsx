@@ -80,7 +80,7 @@ function Reply(props: {
   if (reply.kind === 'local') {
     return (
       <div className={styles.localReply}>
-        {reply.heading === undefined ? null : <p className={styles.localHeading}>{reply.heading}</p>}
+        {reply.heading === undefined ? null : <h3 className={styles.localHeading}>{reply.heading}</h3>}
         {reply.lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
@@ -359,10 +359,12 @@ export function WrenPanel(props: PanelProps): ReactElement {
         }}
       >
         <div className={styles.head} ref={head}>
-          <MaterialBackdrop tone="green" className={styles.headBackdrop} />
-          <div className={styles.headMoon} aria-hidden="true" />
+          <div className={styles.headArt} aria-hidden="true">
+            <MaterialBackdrop tone="green" className={styles.headBackdrop} />
+            <div className={styles.headMoon} />
+          </div>
           <div className={styles.headBird}>
-            <WrenAvatar pose={pose} className={styles.headAvatar} />
+            <WrenAvatar key={state.log.length} pose={pose} className={styles.headAvatar} />
           </div>
           <div className={styles.title}>
             <h2 id={PANEL_HEADING_ID} ref={headingRef} tabIndex={-1} className={styles.headTitle}>

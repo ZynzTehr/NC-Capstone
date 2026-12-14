@@ -39,7 +39,7 @@ import type { ScreenId } from '../shell/screen-ids'
 import { screens } from '../shell/screens'
 import { entryById, targetFor } from './answers'
 import { findTarget } from './dom'
-import { answerFor } from './match'
+import { answerFor, guardFor } from './match'
 import { breatheOnce } from '../motion/moves'
 import { replyFor, replyForChip, type Facts } from './reply'
 import { Spotlight } from './spotlight'
@@ -50,6 +50,7 @@ import {
   matchLocalClarification,
   type ClarifyChoice,
 } from './wren-clarify'
+import { matchGuideKnowledge, matchSpecificGuideTopic } from './wren-guide-knowledge'
 import type { Hop, Reply, Turn } from './wren-holder'
 import { WrenAvatar, type Pose } from './wren-avatar'
 import { WrenPanel } from './wren-panel'
@@ -470,8 +471,21 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
       answer(text, local, false)
       return
     }
+    const guard = guardFor(text)
+    if (guard === null && inside === undefined) {
+      const specific = matchSpecificGuideTopic(text, screen, memory.session)
+      if (specific !== null) {
+        answer(text, specific, false)
+        return
+      }
+    }
     const matched = replyFor(answerFor(text, screen), screen, facts)
     if (matched.kind === 'none' && inside === undefined) {
+      const topic = matchGuideKnowledge(text, screen, memory.session)
+      if (topic !== null) {
+        answer(text, topic, false)
+        return
+      }
       let streak = 0
       for (let i = state.log.length - 1; i >= 0; i -= 1) {
         const rep = state.log[i]?.reply
