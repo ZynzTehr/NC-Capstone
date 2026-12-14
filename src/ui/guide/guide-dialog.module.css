@@ -1,9 +1,10 @@
 /* src/ui/guide/guide-dialog.module.css */
 /* Shared third-build cream paper modal shell, buttons, and inputs. */
 .dialog {
-  position: relative;
+  position: fixed;
+  margin: auto;
   width: min(94vw, 31.75rem);
-  max-height: 91dvh;
+  max-height: min(90dvh, calc(100dvh - 2rem));
   padding: 0;
   border: 0;
   border-radius: 0.5625rem;

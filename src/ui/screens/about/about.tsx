@@ -1,7 +1,8 @@
 // src/ui/screens/about/about.tsx
-import type { ReactElement, RefObject } from 'react'
+import { useState, type ReactElement, type RefObject } from 'react'
 import { payRuleWords } from '../../../packages/domain'
 import { CREDIT_HEADING, CREDIT_LINE } from '../../landing/landing-words'
+import { MaterialBackdrop } from '../../guide/lightroom'
 import controls from '../../parts/controls.module.css'
 import { helpAttr } from '../../wren/targets'
 import { Wren, WrenBoundary } from '../../wren/wren'
@@ -95,6 +96,7 @@ export function AboutDialog(props: {
   wren: boolean
 }): ReactElement {
   const { open, dialogRef, onClose, wren } = props
+  const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
   return (
     <dialog
       ref={dialogRef}
@@ -106,17 +108,17 @@ export function AboutDialog(props: {
     >
       {open ? (
         <>
+          <MaterialBackdrop tone="paper" />
           <div className={styles.head}>
             <h2 id="about-heading">{TITLE}</h2>
-            <button type="button" className={controls.choice} onClick={() => dialogRef.current?.close()}>
-              Close
-            </button>
+            <div className={styles.headActions}>
+              {wren ? <span ref={setAskSlot} className={styles.askSlot} /> : null}
+              <button type="button" className={controls.choice} onClick={() => dialogRef.current?.close()}>
+                Close
+              </button>
+            </div>
           </div>
-          <section
-            className={wren ? `${styles.body} ${styles.bodyHelper}` : styles.body}
-            aria-label="About and limits, the text"
-            tabIndex={0}
-          >
+          <section className={styles.body} aria-label="About and limits, the text" tabIndex={0}>
             {SECTIONS.map((section) => (
               <div key={section.heading} {...(section.heading === KEEP_OFF ? helpAttr('about-keep-off') : {})}>
                 <h3>{section.heading}</h3>
@@ -146,7 +148,7 @@ export function AboutDialog(props: {
           </section>
           {wren ? (
             <WrenBoundary>
-              <Wren inside={{ dialog: dialogRef, title: TITLE }} />
+              <Wren inside={{ dialog: dialogRef, title: TITLE }} bar={askSlot} />
             </WrenBoundary>
           ) : null}
         </>

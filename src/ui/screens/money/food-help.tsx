@@ -15,8 +15,10 @@ import {
 import {
   foodComesFirst,
   foodHelpHint,
+  forecast,
   formatAmount,
   runsShortDate,
+  toForecastInput,
   type FoodHelpGate,
   type FoodHelpHint,
   type RentHelp,
@@ -105,10 +107,17 @@ function ThreeDaysPart(props: {
   )
 }
 
-function ShortDayPart(props: { date: string }): ReactElement {
+function ShortDayPart(props: { date: string; withoutPayShort: string | null }): ReactElement {
+  const { date, withoutPayShort } = props
   return (
     <>
-      <h3 className={food.subHeading}>{shortHeading(runsShortDate(props.date))}</h3>
+      <h3 className={food.subHeading}>{shortHeading(runsShortDate(date))}</h3>
+      {withoutPayShort !== null && withoutPayShort !== date ? (
+        <p className={food.muted}>
+          That date counts your expected pay. Without new pay, your plan first runs short on{' '}
+          {runsShortDate(withoutPayShort)}.
+        </p>
+      ) : null}
       <p>{words.foodBanks}</p>
       <ExternalLink link={foodFinderLink()} text={words.findFood} variant="plain" />
     </>
@@ -134,8 +143,17 @@ export function useFoodFirst(): boolean {
 
 /** The parts of the hint, in order. Absent when no part shows. */
 export function FoodHelpSection(): ReactElement | null {
+  const { session } = useSession()
   const { hint, view } = useFoodHint()
   if (hint === null) return null
+  const baseInput = toForecastInput(session)
+  const withoutPayShort =
+    baseInput === null
+      ? null
+      : (forecast({ ...baseInput, pay: [] }).days.find((d) => {
+          const c = d.combined
+          return (c.kind === 'complete' || c.kind === 'partial') && c.cents < 0
+        })?.date ?? null)
   return (
     <section aria-labelledby={HEADING_ID} className={`${styles.section} screen-only`}>
       <h2 id={HEADING_ID} className={styles.sectionHeading}>
@@ -148,7 +166,7 @@ export function FoodHelpSection(): ReactElement | null {
       {hint.threeDays === null && hint.rent === undefined ? null : (
         <ThreeDaysPart kind={hint.threeDays} rent={hint.rent} />
       )}
-      {hint.shortOn === null ? null : <ShortDayPart date={hint.shortOn} />}
+      {hint.shortOn === null ? null : <ShortDayPart date={hint.shortOn} withoutPayShort={withoutPayShort} />}
     </section>
   )
 }

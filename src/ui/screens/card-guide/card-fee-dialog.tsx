@@ -117,13 +117,15 @@ export function CardFeeDialog(props: {
   }
 
   const dirty =
-    cashText.trim() !== '' ||
-    issuerFeeText.trim() !== '' ||
-    ownerFeeText.trim() !== '' ||
-    label.trim() !== '' ||
+    editingId !== null ||
+    kind !== 'withdrawal' ||
+    label !== 'Release-card fee' ||
+    cashText !== '20' ||
+    issuerFeeText !== '2' ||
+    ownerFeeText !== '3' ||
+    date !== defaultDate ||
     feeUnknown ||
-    reflected ||
-    editingId !== null
+    reflected
 
   return (
     <GuideDialog

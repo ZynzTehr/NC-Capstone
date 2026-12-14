@@ -205,8 +205,8 @@ function ReadyRoute(props: { view: Ready; entryStep: number }): ReactElement {
             className={styles.back}
             onClick={() => (footer.back.leaves ? navigate('credit') : setPosition(previousPosition(position)))}
           >
-            <span aria-hidden="true">&larr; </span>
-            {footer.back.label}
+            <GuideIcon name="prev" size={16} />
+            <span>{footer.back.label}</span>
           </button>
           {footer.next === null ? null : (
             <button type="button" className={spread.primary} onClick={() => setPosition(nextPosition(position, total))}>

@@ -61,20 +61,26 @@ export function GuideDialog(props: {
     onClose()
   }, [dirty, showDiscard, onClose])
 
+  // Own showModal()/close() solely from `open` so parent re-renders never close/reopen the dialog or steal input focus.
   useLayoutEffect(() => {
     const dialog = activeRef.current
     if (dialog === null) return undefined
     if (open && !dialog.open) dialog.showModal()
     else if (!open && dialog.open) dialog.close()
+    return () => {
+      if (dialog.open) dialog.close()
+    }
+  }, [open, activeRef])
+
+  useEffect(() => {
+    const dialog = activeRef.current
+    if (dialog === null) return undefined
     const onBackdrop = (event: MouseEvent): void => {
       if (event.target === dialog) requestClose()
     }
     dialog.addEventListener('click', onBackdrop)
-    return () => {
-      dialog.removeEventListener('click', onBackdrop)
-      if (dialog.open) dialog.close()
-    }
-  }, [open, activeRef, requestClose])
+    return () => dialog.removeEventListener('click', onBackdrop)
+  }, [activeRef, requestClose])
 
   return (
     <dialog

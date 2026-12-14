@@ -27,8 +27,14 @@ export function PocketScene(props: { hovered: number | null; className?: string 
             <div className={styles.slipInner}>
               <span>MY PLAN</span>
               <small>Money in hand</small>
-              <div className={styles.dash} />
-              <div className={styles.dash} />
+              <div className={styles.notes}>
+                <div className={styles.noteLine}>Cash + card balance first</div>
+                <div className={styles.noteLine}>Bus pass · groceries · phone</div>
+                <div className={styles.noteLine}>Rent &amp; bills due this week</div>
+                <div className={styles.noteLine}>Check when payday clears</div>
+                <div className={styles.noteLine}>Keep a buffer for Friday</div>
+                <div className={styles.noteLine} />
+              </div>
             </div>
           </div>
 

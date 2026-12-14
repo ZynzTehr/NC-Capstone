@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { GuideArt } from './guide-art'
 import styles from './sample-release-card.module.css'
 
-const GUILLOCHE_COUNT = 22
+const GUILLOCHE_COUNT = 28
 
 export function SampleReleaseCard(props: { variant: 'cover' | 'lesson'; className?: string }): ReactElement {
   const { variant, className } = props
@@ -13,17 +13,17 @@ export function SampleReleaseCard(props: { variant: 'cover' | 'lesson'; classNam
     <div className={className === undefined ? styles.plastic : `${styles.plastic} ${className}`}>
       <svg className={styles.guilloche} viewBox="0 0 320 200" aria-hidden="true" focusable="false">
         {Array.from({ length: GUILLOCHE_COUNT }, (_, index) => {
-          const cx = 225 + index * 3.8
-          const rot = 24 + index * 2.1
+          const cx = 224 + index * 5.76
+          const rot = 25 + index * 2
           return (
             <ellipse
               key={index}
               className={styles.ring}
               cx={cx}
-              cy={102}
-              rx={78}
-              ry={126}
-              transform={`rotate(${rot} ${cx} 102)`}
+              cy={110}
+              rx={86.4}
+              ry={140}
+              transform={`rotate(${rot} ${cx} 110)`}
             />
           )
         })}

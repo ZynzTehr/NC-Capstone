@@ -72,9 +72,9 @@
 }
 
 .fieldbook {
-  top: 26%;
-  left: 32%;
-  width: 55%;
+  top: 17%;
+  left: 33%;
+  width: 54%;
   aspect-ratio: 0.78;
   border-radius: 0.8cqw 1.9cqw 0.8cqw 0.7cqw;
   color: var(--g-cloth-ink);
@@ -84,7 +84,7 @@
     4px 4px 0 var(--g-cloth-spine-2),
     7px 5px 0 var(--g-cloth-spine-3),
     9px 6px 22px var(--g-scrim-photo-1);
-  transform: rotate(9deg);
+  transform: rotate(8deg);
   overflow: hidden;
   clip-path: inset(0 round 0.8cqw 1.9cqw 0.8cqw 0.7cqw);
   isolation: isolate;
@@ -105,7 +105,7 @@
   top: 4%;
   z-index: 2;
   font-family: var(--font-body);
-  font-size: 1.8cqw;
+  font-size: 1.65cqw;
   font-weight: 700;
   letter-spacing: 0.14em;
 }
@@ -116,7 +116,7 @@
   top: 9%;
   z-index: 2;
   font-family: var(--font-head);
-  font-size: 9.1cqw;
+  font-size: 8.6cqw;
   font-weight: 400;
   line-height: 1.03;
   letter-spacing: -0.025em;
@@ -162,21 +162,35 @@
 
 .slipInner small {
   display: block;
-  margin: 1.3cqw 0;
+  margin: 0.9cqw 0 0.7cqw;
   font-family: var(--font-body);
-  font-size: 2cqw;
+  font-size: 1.95cqw;
   font-weight: 500;
   line-height: 1.2;
 }
 
-.dash {
-  height: 2cqw;
-  border-block: 1px dashed var(--g-line);
+.notes {
+  border-top: 1px dashed var(--g-line);
+}
+
+.noteLine {
+  min-height: 3.15cqw;
+  padding: 0.35cqw 0.2cqw 0.15cqw;
+  border-bottom: 1px dashed var(--g-line);
+  font-family: var(--font-hand);
+  font-size: 2.65cqw;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--g-indigo);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .walletCard {
-  top: 72%;
-  left: 11%;
+  top: 66%;
+  left: 10%;
   width: 59%;
   transform: rotate(-10deg);
   filter: drop-shadow(3px 3px 10px var(--g-scrim-photo-1));
@@ -219,10 +233,10 @@
 
 .emblem {
   position: absolute;
-  top: 51%;
-  left: 39%;
+  top: 55%;
+  left: 37%;
   z-index: 4;
-  width: 24%;
+  width: 27%;
   transform: rotate(-7deg);
   filter: drop-shadow(2px 4px 3px var(--g-scrim-photo-1));
 }
@@ -237,6 +251,7 @@
 }
 
 .jeans[data-hover='1'] .slip {
+  width: 50%;
   transform: translate(-15%, -20%) rotate(-7deg);
   z-index: 4;
 }

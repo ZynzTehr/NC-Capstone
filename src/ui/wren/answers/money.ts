@@ -200,10 +200,10 @@ export const MONEY_ENTRIES: readonly Entry[] = [
   {
     id: 'W26',
     screens: ['picture'],
-    chip: 'What is the red circle?',
+    chip: 'What is my first short day?',
     answer: [
-      'The red circle marks the first short day. That is the first day the money you counted does not cover the costs you listed.',
-      'If there is no circle on your calendar, no day is marked short.',
+      'Your first short day is the first date the money you counted does not cover the costs you listed without new pay.',
+      'If your plan covers every listed cost through the end date, no short day is marked.',
     ],
     callout: 'This is the first short day.',
     target: 'picture-first-short',
@@ -262,14 +262,14 @@ export const MONEY_ENTRIES: readonly Entry[] = [
   {
     id: 'W30',
     screens: ['picture'],
-    chip: 'What does Not an all-clear mean?',
+    chip: 'What does Covers listed costs only mean?',
     answer: [
-      'The figures cover only the costs you listed. A day that is not marked short is not a promise about the days after it.',
+      'The figures cover only the costs you listed. A day that is not marked short is not a promise about unlisted costs or days after the plan ends.',
     ],
     callout: 'This line is always here.',
     target: 'picture-not-all-clear',
-    term: 'not an all-clear',
-    keywords: ['all clear', 'not an all clear', 'am i ok', 'am i fine', 'okay', 'promise', 'are my figures right'],
+    term: 'listed costs only',
+    keywords: ['all clear', 'not an all clear', 'listed costs', 'am i ok', 'am i fine', 'okay', 'promise'],
     names: [],
   },
   {
