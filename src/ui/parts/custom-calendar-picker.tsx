@@ -15,7 +15,6 @@ import {
 } from 'react'
 import { addDays, daysBetween, isLocalDate, type LocalDate } from '../../packages/domain'
 import { GuideIcon } from '../guide/guide-icons'
-import { MaterialBackdrop } from '../guide/lightroom'
 import { isFullMotion } from '../guide/scene-transition'
 import { swipeDirection, useSwipe } from '../guide/use-swipe'
 import { play } from '../motion/play'
@@ -328,7 +327,7 @@ export function CustomCalendarPicker(props: {
 
       <dialog
         ref={dialogRef}
-        className={styles.dialog}
+        className={`${styles.dialog} surface-paper`}
         data-study-dialog=""
         aria-labelledby={titleId}
         onCancel={(event) => {
@@ -338,7 +337,6 @@ export function CustomCalendarPicker(props: {
       >
         {open ? (
           <>
-            <MaterialBackdrop tone="paper" />
             <div className={styles.inner}>
               <div className={styles.top}>
                 <h2 id={titleId} className={styles.title}>

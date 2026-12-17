@@ -391,6 +391,7 @@
   pointer-events: none;
 }
 .headBackdrop {
+  position: absolute;
   inset: 0 0 2px 0;
   z-index: 0;
   opacity: 1;

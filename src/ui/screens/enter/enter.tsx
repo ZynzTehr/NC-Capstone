@@ -21,7 +21,7 @@ import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import spread from '../../guide/guide-spread.module.css'
-import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { Lightroom } from '../../guide/lightroom'
 import { TopicObject } from '../../guide/topic-object'
 import controls from '../../parts/controls.module.css'
 import { DateField } from '../../parts/date-field'
@@ -399,9 +399,7 @@ export function Enter(): ReactElement {
 
   return (
     <div className={spread.spread}>
-      <div className={spread.paperLayer} aria-hidden="true">
-        <MaterialBackdrop tone="paper" />
-      </div>
+      <div className={`${spread.paperLayer} surface-paper`} aria-hidden="true" />
 
       <div className={`${spread.headerCell} ${styles.entryHeaderCell}`}>
         <div className={styles.mobileBanner} aria-hidden="true">
@@ -854,8 +852,7 @@ export function Enter(): ReactElement {
       >
         <Lightroom scene="table" scrim="portrait" playLight wasTable />
         <div className={styles.tallyBoard} data-scene-table="">
-          <div className={styles.receiptCard} {...helpAttr('enter-assets')}>
-            <MaterialBackdrop tone="receipt" />
+          <div className={`${styles.receiptCard} surface-receipt`} {...helpAttr('enter-assets')}>
             <div className={styles.receiptInner}>
               <div className={styles.receiptHead}>
                 <span className={styles.receiptDate}>

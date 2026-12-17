@@ -15,7 +15,6 @@ import {
 import { TopScrollbar } from '../parts/top-scrollbar'
 import { WrenAvatar } from '../wren/wren-avatar'
 import { GuideIcon } from './guide-icons'
-import { MaterialBackdrop } from './lightroom'
 import styles from './guide-dialog.module.css'
 
 export function GuideDialog(props: {
@@ -87,9 +86,9 @@ export function GuideDialog(props: {
   return (
     <dialog
       ref={activeRef}
-      className={
+      className={`${
         wide ? `${styles.dialog} ${styles.wide}` : compact ? `${styles.dialog} ${styles.compact}` : styles.dialog
-      }
+      } surface-paper`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
@@ -107,7 +106,6 @@ export function GuideDialog(props: {
     >
       {open ? (
         <>
-          <MaterialBackdrop tone="paper" />
           <div className={styles.head}>
             <h2 id={titleId} className={styles.title}>
               {title}

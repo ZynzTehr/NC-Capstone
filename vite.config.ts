@@ -98,7 +98,6 @@ const WINDOW_LIFTED_FILES = [
   'src/ui/screens/preview/preview.tsx',
 ]
 const HISTORY_LIFTED_FILES = ['src/ui/shell/history.ts']
-const FONT_FACE_LIFTED_FILES = ['src/ui/guide/guide-fonts.ts']
 /** The files that may use the global navigator: the keys of the allowed-files table in scripts/source-bans.ts (ticket 60, stage D,
  *  the camera; ticket 62, stage 2, the signals that choose how much moves; the owner's word of 2026-12-08 for both). The lint rule
  *  cannot tell navigator.mediaDevices from navigator.clipboard, so row B17 of that scan holds each file to its own properties:
@@ -201,19 +200,6 @@ export default defineConfig({
             ...BANNED_GLOBALS,
             ...ADDRESS_GLOBALS,
             ...HOLDER_GLOBALS.filter((holder) => holder !== 'window'),
-          ],
-          'no-restricted-properties': ['error', ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS])],
-        },
-      },
-      {
-        // Only src/ui/guide/guide-fonts.ts may construct FontFace until native @font-face replaces it (Phase 2).
-        files: FONT_FACE_LIFTED_FILES,
-        rules: {
-          'no-restricted-globals': [
-            'error',
-            ...BANNED_GLOBALS.filter((banned) => banned !== 'FontFace'),
-            ...ADDRESS_GLOBALS,
-            ...HOLDER_GLOBALS,
           ],
           'no-restricted-properties': ['error', ...bannedProperties([...BANNED_GLOBALS, ...ADDRESS_GLOBALS])],
         },

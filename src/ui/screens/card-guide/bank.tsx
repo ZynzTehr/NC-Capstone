@@ -10,7 +10,7 @@ import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import { GuideSpread } from '../../guide/guide-spread'
 import spread from '../../guide/guide-spread.module.css'
-import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { Lightroom } from '../../guide/lightroom'
 import { TopicObject } from '../../guide/topic-object'
 import { Eyebrow } from '../../parts/eyebrow'
 import { ExternalLink } from '../../parts/external-link'
@@ -79,8 +79,7 @@ export function Bank(): ReactElement {
   }
 
   const checklistAside = (
-    <div className={styles.bankSheet}>
-      <MaterialBackdrop tone="paper" />
+    <div className={`${styles.bankSheet} surface-paper`}>
       <GuideArt name="clip" className={styles.sheetClip} />
       <div className={styles.sheetInner}>
         <h2 className={styles.subHeading}>At the bank</h2>
@@ -121,9 +120,7 @@ export function Bank(): ReactElement {
 
   return (
     <div className={spread.spread}>
-      <div className={spread.paperLayer} aria-hidden="true">
-        <MaterialBackdrop tone="paper" />
-      </div>
+      <div className={`${spread.paperLayer} surface-paper`} aria-hidden="true" />
 
       <div className={spread.headerCell}>
         <GuideHeader variant="paper" showAllTopics askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
@@ -153,8 +150,7 @@ export function Bank(): ReactElement {
 
         {guide.warning === null ? null : <p className={styles.warning}>{guide.warning}</p>}
 
-        <section className={styles.quizCard} aria-labelledby="bank-quiz-heading">
-          <MaterialBackdrop tone="yellow" />
+        <section className={`${styles.quizCard} surface-yellow`} aria-labelledby="bank-quiz-heading">
           <GuideArt name="sprout" className={styles.sproutArt} />
           <div className={styles.quizInner}>
             <h2 id="bank-quiz-heading" className={styles.subHeading}>

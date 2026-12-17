@@ -23,7 +23,7 @@ import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import { GuideSpread } from '../../guide/guide-spread'
 import spread from '../../guide/guide-spread.module.css'
-import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { Lightroom } from '../../guide/lightroom'
 import { SampleReleaseCard } from '../../guide/sample-release-card'
 import { captureSceneDeparture, skipNextSceneTravel, usePropCue } from '../../guide/scene-transition'
 import { TopicObject } from '../../guide/topic-object'
@@ -213,8 +213,7 @@ export function CardGuide(): ReactElement {
   const aside = (
     <div key={viewKey} className={styles.stageInner}>
       {tryFees ? (
-        <div ref={propRef} className={styles.atmReceipt} data-scene-prop="">
-          <MaterialBackdrop tone="receipt" />
+        <div ref={propRef} className={`${styles.atmReceipt} surface-receipt`} data-scene-prop="">
           <GuideArt name="coin" className={styles.coinArt} />
           <div className={styles.atmInner}>
             <h2 className={styles.receiptTitle}>ATM receipt</h2>
@@ -241,8 +240,7 @@ export function CardGuide(): ReactElement {
       ) : tab === 'mail' ? (
         <>
           <div ref={propRef} className={styles.mailCheck} data-scene-prop="">
-            <div className={styles.mailInner}>
-              <MaterialBackdrop tone="reportBlue" />
+            <div className={`${styles.mailInner} surface-report-blue`}>
               <div className={styles.mailContent}>
                 <div className={styles.mailHead}>
                   <h2 className={styles.mailTitle}>Money left on card</h2>
@@ -363,9 +361,7 @@ export function CardGuide(): ReactElement {
 
   return (
     <div className={tryFees ? `${styles.cardSpread} ${styles.cardSpreadFees}` : styles.cardSpread}>
-      <div className={`${spread.paperLayer} ${styles.cardPaperLayer}`} aria-hidden="true">
-        <MaterialBackdrop tone="paper" />
-      </div>
+      <div className={`${spread.paperLayer} ${styles.cardPaperLayer} surface-paper`} aria-hidden="true" />
 
       <div className={`${spread.headerCell} ${styles.cardHeaderCell}`}>
         <GuideHeader

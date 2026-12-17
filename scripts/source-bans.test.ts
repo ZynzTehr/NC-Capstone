@@ -412,7 +412,7 @@ describe('final pass: code forms only, print allowed, extra bans', () => {
   })
 })
 
-describe('guide-art.tsx and guide-fonts.ts narrow media lifts (ADR 0005)', () => {
+describe('guide-art.tsx narrow media lift (ADR 0005)', () => {
   test('an image or a film anywhere outside audited files fails B31', () => {
     for (const path of ['src/ui/screens/start/start.tsx', 'src/ui/shell/frame.tsx', 'src/ui/parts/sheet-view.tsx']) {
       expect(count(path, '<img src="/guide/pocket.webp" alt="" />', 'B31'), path).toBe(1)
@@ -420,16 +420,14 @@ describe('guide-art.tsx and guide-fonts.ts narrow media lifts (ADR 0005)', () =>
     }
     expect(count('src/ui/screens/about/about.tsx', '<img src="/a.png" alt="" />', 'B31')).toBe(1)
   })
-  test('guide-art.tsx may render <img> strictly from GUIDE_FILES and guide-fonts.ts may construct FontFace only', () => {
+  test('guide-art.tsx may render <img> strictly from GUIDE_FILES and FontFace is banned everywhere', () => {
     const ART = 'src/ui/guide/guide-art.tsx'
-    const FONTS = 'src/ui/guide/guide-fonts.ts'
     expect(ids(ART, '<img src={GUIDE_FILES.pocket} alt="" />')).toEqual([])
     expect(ids(ART, '<img src={GUIDE_FILES[name]} alt="" />')).toEqual([])
     expect(count(ART, '<img src="/guide/pocket.webp" alt="" />', 'B31')).toBe(1)
     expect(count(ART, '<img src={path} alt="" />', 'B31')).toBe(1)
     expect(count(ART, '<video src={GUIDE_FILES.pocket} muted />', 'B31')).toBeGreaterThan(0)
     expect(count('src/ui/guide/other.tsx', '<img src={GUIDE_FILES.pocket} alt="" />', 'B31')).toBe(1)
-    expect(ids(FONTS, "new FontFace('DM Sans', 'url(/guide/dm-sans.ttf)')")).toEqual([])
     expect(count(ART, "new FontFace('DM Sans', 'url(/guide/dm-sans.ttf)')", 'B31')).toBe(1)
   })
 })
@@ -1162,7 +1160,6 @@ describe('PS-05 audit bypass probes, app.config.ts and SiteFileLink', () => {
     }
     // Each sub-form inside the multi-statement probes is also caught on its own.
     expect(ids(UI, 'void new FontFace("f", "url(/leak)").load()').length).toBeGreaterThan(0)
-    expect(ids('src/ui/guide/guide-fonts.ts', 'const face = new FontFace("Anton", `url(${path})`)')).toEqual([])
     expect(ids(UI, 'void new Audio("/leak")').length).toBeGreaterThan(0)
     expect(ids(UI, 'el.style.backgroundImage = "url(/leak)"').length).toBeGreaterThan(0)
     expect(ids(UI, '<input type="image" src="/leak" />').length).toBeGreaterThan(0)

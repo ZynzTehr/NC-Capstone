@@ -2,9 +2,7 @@
 import { useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { name } from '../../../app.config'
 import { isEmptySession } from '../../packages/domain'
-import { GuidePreloader } from '../guide/guide-art'
 import { GuideChromeContext } from '../guide/guide-chrome'
-import { useGuideFonts } from '../guide/guide-fonts'
 import { PocketMark } from '../guide/guide-icons'
 import { HumanHelpDialog } from '../guide/human-help-dialog'
 import { SaveOptionsDialog } from '../guide/save-options-dialog'
@@ -112,7 +110,6 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
         : SAVED_LINE
   // Wren, the helper in the corner, is drawn on every screen except the error screen.
   const helper = wrenShown(screen, error)
-  useGuideFonts()
   const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
   const guideChrome = useMemo(
     () => ({
@@ -142,7 +139,6 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   )
   return (
     <GuideChromeContext value={guideChrome}>
-      <GuidePreloader />
       <TopScrollbar variant="page" />
       {spread ? null : (
         <div className={`${styles.top} screen-only`} data-frame="top">

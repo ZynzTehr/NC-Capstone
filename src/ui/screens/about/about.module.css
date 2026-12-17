@@ -10,7 +10,7 @@
   padding: 0;
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-dialog);
-  background: var(--g-paper);
+  background-color: var(--g-paper);
   color: var(--g-navy);
   box-shadow: var(--shadow-dialog);
   overflow: hidden;

@@ -10,6 +10,7 @@ import type { Page } from './privacy-guard.ts'
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { ENTER_HEADING, heading, z0, z1, z4 } from './support/a11y-states.ts'
 import { openWeekSheet } from './support/picture-helpers.ts'
+import { nonStaticRequests } from './support/ports.ts'
 import { press } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
 import {
@@ -558,6 +559,8 @@ test.describe('Wren inside the About dialog', () => {
     const entries = await page.evaluate(() => history.length)
     await openAbout(page)
     await openWren(page)
+    const typingRequests: string[] = []
+    page.on('request', (request) => typingRequests.push(request.url()))
     for (const seed of seeds) await askWren(page, seed.typed)
     await askWren(page, 'ssn 123 45 6789')
     await askWren(page, 'what should i not type')
@@ -572,6 +575,7 @@ test.describe('Wren inside the About dialog', () => {
     await expect(aboutDialog(page)).toBeHidden()
     await openWren(page)
     await expect(log(page)).not.toContainText('ssn')
-    expect(requests).toEqual([])
+    expect(nonStaticRequests(requests)).toEqual([])
+    expect(typingRequests).toEqual([])
   })
 })

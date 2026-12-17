@@ -8,7 +8,7 @@ import { useGuideChrome } from './guide-chrome'
 import type { GuideSceneKey } from './guide-assets'
 import { GuideHeader } from './guide-header'
 import spread from './guide-spread.module.css'
-import { Lightroom, MaterialBackdrop, type ScrimKind } from './lightroom'
+import { Lightroom, type ScrimKind } from './lightroom'
 import { isFullMotion, playSceneCue, readSceneDeparture } from './scene-transition'
 import { TopicObject, type TopicId } from './topic-object'
 
@@ -118,9 +118,7 @@ export function GuideSpread(props: {
 
   return (
     <div className={left ? `${spread.spread} ${spread.spreadSceneLeft}` : spread.spread}>
-      <div className={left ? spread.paperLayerRight : spread.paperLayer} aria-hidden="true">
-        <MaterialBackdrop tone="paper" />
-      </div>
+      <div className={`${left ? spread.paperLayerRight : spread.paperLayer} surface-paper`} aria-hidden="true" />
       <div className={left ? spread.headerCellRight : spread.headerCell}>
         <GuideHeader variant="paper" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>

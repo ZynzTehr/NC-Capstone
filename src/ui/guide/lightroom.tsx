@@ -327,39 +327,3 @@ export function Lightroom(props: {
 }
 
 export const COVER_SCENES: readonly GuideSceneKey[] = ALL_SCENES
-
-export type MaterialTone = 'paper' | 'receipt' | 'bound' | 'green' | 'yellow' | 'red' | 'twill' | 'reportBlue'
-
-const MATERIAL_IMAGE: Record<MaterialTone, 'paper' | 'green' | 'yellow' | 'red' | 'twill'> = {
-  paper: 'paper',
-  receipt: 'paper',
-  bound: 'paper',
-  green: 'green',
-  yellow: 'yellow',
-  red: 'red',
-  twill: 'twill',
-  reportBlue: 'paper',
-}
-
-const TONE_CLASS: Record<MaterialTone, string | undefined> = {
-  paper: styles.paper,
-  receipt: styles.receipt,
-  bound: styles.bound,
-  green: styles.toneForest,
-  yellow: styles.toneSun,
-  red: styles.toneCloth,
-  twill: styles.twill,
-  reportBlue: styles.reportBlue,
-}
-
-/** Tactile texture layer behind a card, sheet, cover panel, or fieldbook. Decorative only. */
-export function MaterialBackdrop(props: { tone: MaterialTone; className?: string }): ReactElement {
-  const { tone, className } = props
-  const toneClass = TONE_CLASS[tone]
-  return (
-    <span className={className === undefined ? styles.material : `${styles.material} ${className}`} aria-hidden="true">
-      <GuideArt name={MATERIAL_IMAGE[tone]} className={styles.materialImg} />
-      <span className={toneClass === undefined ? styles.materialVeil : `${styles.materialVeil} ${toneClass}`} />
-    </span>
-  )
-}

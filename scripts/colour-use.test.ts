@@ -16,9 +16,9 @@ function stylesheets(): string[] {
     .toSorted()
 }
 
-/** Every raw colour in a file as '<file>: <text>'. */
+/** Every raw colour in a file as '<file>: <text>', ignoring asset paths inside url(...). */
 function rawColours(file: string): string[] {
-  const text = readFileSync(file, 'utf8')
+  const text = readFileSync(file, 'utf8').replaceAll(/url\([^)]*\)/g, 'url()')
   return RAW_COLOUR.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => `${file}: ${match[0]}`))
 }
 

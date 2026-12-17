@@ -9,7 +9,7 @@ import { aboutDialog, closeAbout } from './support/about-dialog.ts'
 import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { pinMotion } from './support/motion.ts'
 import { openWeekSheet } from './support/picture-helpers.ts'
-import { E2E_ORIGIN } from './support/ports.ts'
+import { E2E_ORIGIN, nonStaticRequests } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -181,7 +181,7 @@ test('S3 to S6 About opens as a dialog over Start, adds no entry and leaves the 
   expect(page.url()).toBe(ORIGIN)
   expect(await entryCount(page)).toBe(before)
   expect(await entryState(page)).toEqual(state)
-  expect(requests).toEqual([])
+  expect(nonStaticRequests(requests)).toEqual([])
 
   await expect(aboutDialog(page).getByRole('heading', { level: 2, name: 'About and limits' })).toBeVisible()
   await expect(aboutDialog(page).getByRole('heading', { level: 3 })).toHaveText(ABOUT_HEADINGS)
@@ -199,7 +199,7 @@ test('S3 to S6 About opens as a dialog over Start, adds no entry and leaves the 
   await closeAbout(page)
   await expect(page.getByRole('button', { name: 'About and limits', exact: true })).toBeFocused()
   expect(await mark(page)).toBe('still here')
-  expect(requests).toEqual([])
+  expect(nonStaticRequests(requests)).toEqual([])
 })
 
 test('S6b a press on About right after the dialog closes opens it again with its text', async ({ page, a11y }) => {

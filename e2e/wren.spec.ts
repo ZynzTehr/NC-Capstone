@@ -26,6 +26,7 @@ import { pdfPageTexts, squash } from './support/pdf-text.ts'
 import { openEnter } from './support/open-enter.ts'
 import { pinMotion } from './support/motion.ts'
 import { editFromPicture, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
+import { nonStaticRequests } from './support/ports.ts'
 import { addCost, costBox, DANA_COSTS, press, typeBalances, typePay } from './support/typed-dana.ts'
 import { addEnterPay, fillEnterPayAt } from './support/typed-income.ts'
 import {
@@ -591,6 +592,8 @@ test.describe('privacy, print and the build', () => {
     page.on('request', (request) => requests.push(request.url()))
     const entries = await page.evaluate(() => history.length)
     await openWren(page)
+    const typingRequests: string[] = []
+    page.on('request', (request) => typingRequests.push(request.url()))
     for (const seed of seeds) await askWren(page, seed.typed)
     await askWren(page, 'ssn 123 45 6789')
     // A spotlight is part of the session too (PV1 from stage B).
@@ -605,7 +608,8 @@ test.describe('privacy, print and the build', () => {
     expect(await page.title()).not.toContain('123')
     await page.keyboard.press('Escape')
     await openWren(page)
-    expect(requests).toEqual([])
+    expect(nonStaticRequests(requests)).toEqual([])
+    expect(typingRequests).toEqual([])
     // The next screen has none of it.
     await page.keyboard.press('Escape')
     await page.locator('[data-guide-header] header button').click()
@@ -710,7 +714,7 @@ test.describe('privacy, print and the build', () => {
     expect(Math.abs((around?.x ?? 0) - ((at?.x ?? 0) - 8))).toBeLessThanOrEqual(1)
     expect(Math.abs((around?.width ?? 0) - ((at?.width ?? 0) + 16))).toBeLessThanOrEqual(1)
     await page.keyboard.press('Escape')
-    expect(requests).toEqual([])
+    expect(nonStaticRequests(requests)).toEqual([])
     expect(await violations.jsonValue()).toEqual([])
   })
 })

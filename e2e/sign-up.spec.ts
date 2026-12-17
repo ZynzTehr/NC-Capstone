@@ -8,6 +8,7 @@ import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import { heading, START_HEADING } from './support/a11y-states.ts'
 import { pressBack, pressTab } from './support/keyboard.ts'
+import { nonStaticRequests } from './support/ports.ts'
 
 const SIZES = [
   { width: 390, height: 844 },
@@ -101,7 +102,7 @@ for (const size of SIZES) {
         length: history.length,
       }))
       expect(after).toEqual(before)
-      expect(requests).toEqual([])
+      expect(nonStaticRequests(requests)).toEqual([])
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
       await a11y.check('start/empty')

@@ -6,7 +6,7 @@
   padding: clamp(1.125rem, 2.5vw, 1.5rem);
   border-radius: 0.25rem;
   border-left: 6px solid var(--g-gold-edge);
-  background: var(--g-paper);
+  background-color: var(--g-paper);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-paper);
 }
@@ -296,7 +296,7 @@
   margin: 0.875rem 0.4375rem 0.625rem;
   border-radius: 0.25rem;
   border-left: 6px solid var(--g-gold-edge);
-  background: var(--g-paper);
+  background-color: var(--g-paper);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(1deg);
@@ -482,7 +482,7 @@
   max-width: 71.875rem;
   margin: 0.875rem auto 0;
   border-radius: 0.3125rem;
-  background: var(--g-paper);
+  background-color: var(--g-paper);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-pad);
   isolation: isolate;
@@ -720,7 +720,7 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: 0.6875rem 0 0 0.6875rem;
-  background: var(--g-forest);
+  background-color: var(--g-forest);
   color: var(--g-white);
 }
 
@@ -794,7 +794,7 @@
 .bound {
   position: relative;
   border-radius: 0.25rem;
-  background: var(--g-paper);
+  background-color: var(--g-paper);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-pad);
   isolation: isolate;
@@ -1332,7 +1332,7 @@
   position: relative;
   overflow: visible;
   margin-top: 0.5rem;
-  background: var(--g-paper-pure);
+  background-color: var(--g-paper-pure);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(1deg);

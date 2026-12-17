@@ -545,7 +545,7 @@
   width: min(96%, 28.125rem);
   margin-block: 0.5rem;
   padding: 2rem 2.25rem 2.125rem;
-  background: var(--g-paper-pure);
+  background-color: var(--g-paper-pure);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(-3deg);
@@ -644,7 +644,7 @@
   overflow: hidden;
   padding: 1.75rem 1.75rem 1.5rem;
   border: 2px solid var(--g-navy);
-  background: var(--g-report-bg-top);
+  background-color: var(--g-report-bg-top);
 }
 
 .mailInner::after {
@@ -811,7 +811,7 @@
   padding: 1.5rem 1.875rem 1.25rem;
   border-left: 5px solid var(--g-gold-border);
   border-radius: 0.1875rem;
-  background: var(--g-paper);
+  background-color: var(--g-paper);
   color: var(--g-navy);
   box-shadow:
     0 2px 0 var(--g-day-bg),

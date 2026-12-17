@@ -10,7 +10,7 @@
   border-radius: 0.5625rem;
   overflow: hidden;
   overscroll-behavior: contain;
-  background: var(--g-paper);
+  background-color: var(--g-paper);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-modal);
   font-family: var(--font-body);

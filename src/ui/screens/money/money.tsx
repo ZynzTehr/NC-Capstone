@@ -16,7 +16,7 @@ import { GuideArt } from '../../guide/guide-art'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
-import { Lightroom, MaterialBackdrop } from '../../guide/lightroom'
+import { Lightroom } from '../../guide/lightroom'
 import { isFullMotion, playSceneCue, readSceneDeparture } from '../../guide/scene-transition'
 import { useSwipe } from '../../guide/use-swipe'
 import { play } from '../../motion/play'
@@ -691,8 +691,7 @@ export function Money(): ReactElement | null {
               </div>
             </div>
 
-            <aside className={styles.aheadTicket} {...helpAttr('picture-howlong')}>
-              <MaterialBackdrop tone="paper" />
+            <aside className={`${styles.aheadTicket} surface-paper`} {...helpAttr('picture-howlong')}>
               <GuideArt name="clip" className={styles.clip} />
               <div className={styles.ticketInner}>
                 <div className={styles.ticketKicker}>
@@ -786,8 +785,7 @@ export function Money(): ReactElement | null {
             </output>
           )}
 
-          <section className={styles.futurePage} aria-labelledby="coming-up-heading">
-            <MaterialBackdrop tone="paper" />
+          <section className={`${styles.futurePage} surface-paper`} aria-labelledby="coming-up-heading">
             <div className={styles.rings} aria-hidden="true" />
             <div className={styles.futureInner}>
               <div className={styles.futureHead}>
@@ -879,11 +877,14 @@ export function Money(): ReactElement | null {
                   <legend className={styles.srOnly}>Today and your forecast</legend>
                   <button
                     type="button"
-                    className={ribbonNowWarn ? `${styles.nowTile} ${styles.watchNow}` : styles.nowTile}
+                    className={
+                      ribbonNowWarn
+                        ? `${styles.nowTile} ${styles.watchNow} surface-green`
+                        : `${styles.nowTile} surface-green`
+                    }
                     aria-haspopup="dialog"
                     onClick={(event) => openModal('today', event.currentTarget)}
                   >
-                    <MaterialBackdrop tone="green" />
                     <span className={styles.nowLabel}>
                       {ribbonNowLabel} <GuideIcon name="info" size={14} />
                     </span>
@@ -915,8 +916,7 @@ export function Money(): ReactElement | null {
                       : styles.calendarSpread
                   }
                 >
-                  <div ref={boundRef} className={styles.bound}>
-                    <MaterialBackdrop tone="bound" />
+                  <div ref={boundRef} className={`${styles.bound} surface-bound`}>
                     <div className={styles.rings} aria-hidden="true" />
                     <div className={styles.boundInner}>
                       <div className={styles.boundHead}>
@@ -1276,11 +1276,10 @@ export function Money(): ReactElement | null {
                     <aside
                       id="day-detail"
                       ref={dayDetailRef}
-                      className={styles.strip}
+                      className={`${styles.strip} surface-receipt`}
                       aria-label={viewMode === 'list' ? 'Plan totals' : `Details for ${receipt.heading}`}
                       data-day-panel={viewMode === 'calendar' ? '' : undefined}
                     >
-                      <MaterialBackdrop tone="receipt" />
                       <GuideArt name="clip" className={styles.stripClip} />
                       <div className={styles.stripInner}>
                         {viewMode === 'calendar' ? (

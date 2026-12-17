@@ -11,7 +11,7 @@ import { pressTab } from './support/keyboard.ts'
 import { chooseMotion, pinMotion } from './support/motion.ts'
 import { backToStart } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
-import { E2E_ORIGIN } from './support/ports.ts'
+import { E2E_ORIGIN, nonStaticRequests } from './support/ports.ts'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -546,7 +546,7 @@ test('CE1 and CE2 no field, no request, no storage, no address change on any cre
     await page.getByRole('button', { name: 'Pick a different question' }).click()
     await expect(page.locator(FORM_CONTROLS)).toHaveCount(0)
   }
-  expect(requests).toEqual([])
+  expect(nonStaticRequests(requests)).toEqual([])
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
   a11y.notApplicable('proved by credit/empty')
 })

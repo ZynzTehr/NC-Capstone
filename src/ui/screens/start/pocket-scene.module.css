@@ -5,7 +5,7 @@
   overflow: hidden;
   clip-path: inset(0);
   min-height: 100%;
-  background: var(--g-dark-stage);
+  background-color: var(--g-dark-stage);
 }
 
 .jeans {

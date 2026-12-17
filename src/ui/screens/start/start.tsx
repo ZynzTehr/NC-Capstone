@@ -7,7 +7,6 @@ import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
 import spread from '../../guide/guide-spread.module.css'
-import { MaterialBackdrop } from '../../guide/lightroom'
 import { isReducedMotion } from '../../guide/scene-transition'
 import { TopicObject, type TopicId } from '../../guide/topic-object'
 import { useMotionLevel } from '../../motion/motion-provider'
@@ -150,9 +149,7 @@ export function Start(): ReactElement {
 
   return (
     <div className={`${spread.spread} ${styles.coverGrid}`}>
-      <div className={`${spread.paperLayer} ${styles.paperLayer}`} aria-hidden="true">
-        <MaterialBackdrop tone="paper" />
-      </div>
+      <div className={`${spread.paperLayer} ${styles.paperLayer} surface-paper`} aria-hidden="true" />
 
       <div className={`${spread.headerCell} ${styles.headerCell}`}>
         <GuideHeader variant="cover" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />

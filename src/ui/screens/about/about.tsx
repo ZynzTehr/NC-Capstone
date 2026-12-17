@@ -1,7 +1,6 @@
 // src/ui/screens/about/about.tsx
 import { useRef, useState, type ReactElement, type RefObject } from 'react'
 import { payRuleWords } from '../../../packages/domain'
-import { MaterialBackdrop } from '../../guide/lightroom'
 import controls from '../../parts/controls.module.css'
 import { TopScrollbar } from '../../parts/top-scrollbar'
 import { helpAttr } from '../../wren/targets'
@@ -97,7 +96,7 @@ export function AboutDialog(props: {
   return (
     <dialog
       ref={dialogRef}
-      className={`screen-only ${styles.dialog}`}
+      className={`screen-only ${styles.dialog} surface-paper`}
       aria-labelledby="about-heading"
       onClose={(event) => {
         if (!event.currentTarget.open) onClose()
@@ -105,7 +104,6 @@ export function AboutDialog(props: {
     >
       {open ? (
         <>
-          <MaterialBackdrop tone="paper" />
           <div className={styles.head}>
             <h2 id="about-heading">{TITLE}</h2>
             <button type="button" className={controls.choice} onClick={() => dialogRef.current?.close()}>

@@ -80,28 +80,3 @@ export const KNOWN_GUIDE_FILE_NAMES: readonly string[] = [
   'twill.webp',
   'yellow.webp',
 ]
-
-/** Fixed, deterministic image order fetched once upon entering the guide, independent of chapter or user entries. */
-export const GUIDE_IMAGE_KEYS: readonly GuideImageKey[] = [
-  'paper',
-  'twill',
-  'pocket',
-  'patch',
-  'chip',
-  'clip',
-  'ride',
-  'table',
-  'market',
-  'call',
-  'night',
-  'lamp',
-  'green',
-  'yellow',
-  'red',
-  'food',
-  'phone',
-  'pencil',
-  'coin',
-  'key',
-  'sprout',
-]

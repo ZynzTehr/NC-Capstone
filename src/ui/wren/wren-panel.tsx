@@ -5,7 +5,6 @@
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
 import type { ContentDate } from '../../packages/content/index'
 import { GuideIcon } from '../guide/guide-icons'
-import { MaterialBackdrop } from '../guide/lightroom'
 import { TopScrollbar } from '../parts/top-scrollbar'
 import { answerLinesFor, chipsOf, entryById, suggestedFor, termsOf } from './answers'
 import { MAX_QUESTION } from './match'
@@ -361,7 +360,7 @@ export function WrenPanel(props: PanelProps): ReactElement {
       >
         <div className={styles.head} ref={head}>
           <div className={styles.headArt} aria-hidden="true">
-            <MaterialBackdrop tone="green" className={styles.headBackdrop} />
+            <div className={`${styles.headBackdrop} surface-green`} />
             <div className={styles.headMoon} />
           </div>
           <div className={styles.headBird}>

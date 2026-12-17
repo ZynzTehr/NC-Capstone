@@ -256,7 +256,7 @@
   overflow: visible;
   margin-block: 0.5rem;
   padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1.5rem, 3vw, 2.5rem);
-  background: var(--g-paper-pure);
+  background-color: var(--g-paper-pure);
   color: var(--g-navy);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(-3deg);

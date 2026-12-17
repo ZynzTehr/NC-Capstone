@@ -11,7 +11,6 @@ import dlg from './guide-dialog.module.css'
 import { GuideIcon } from './guide-icons'
 import spread from './guide-spread.module.css'
 import styles from './human-help-dialog.module.css'
-import { MaterialBackdrop } from './lightroom'
 
 const directoryLink = somewhereElse.links[0]
 const emergencyFoodLink = somewhereElse.links[1]
@@ -55,8 +54,7 @@ export function HumanHelpDialog(props: {
     >
       {open ? (
         <>
-          <div className={styles.top}>
-            <MaterialBackdrop tone="green" />
+          <div className={`${styles.top} surface-green`}>
             <div className={styles.topInner}>
               <GuideIcon name="heartHand" size={26} className={styles.heart} />
               <h2 id="human-help-title" className={styles.title}>
@@ -73,8 +71,7 @@ export function HumanHelpDialog(props: {
             </div>
           </div>
           <TopScrollbar targetRef={bodyRef} variant="modal" />
-          <div ref={bodyRef} className={styles.body}>
-            <MaterialBackdrop tone="paper" />
+          <div ref={bodyRef} className={`${styles.body} surface-paper`}>
             <div className={styles.bodyInner}>
               <p className={styles.lead}>
                 <strong>Not sure who to call?</strong> In the U.S., dial 211 to ask about food, a place to stay or help

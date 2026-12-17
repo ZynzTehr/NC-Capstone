@@ -19,8 +19,6 @@ const BOTH: ('code' | 'css')[] = ['code', 'css']
 
 /** The one audited guide image component that may render <img> strictly from GUIDE_FILES. */
 const GUIDE_ART_FILE = 'src/ui/guide/guide-art.tsx'
-/** The one audited guide font loader that may construct FontFace strictly from GUIDE_FILES. */
-const GUIDE_FONTS_FILE = 'src/ui/guide/guide-fonts.ts'
 /** The single audited consent-gated encrypted personal-device storage adapter (owner decision 2026-12-13, PRIVATE-SAVE.md). */
 export const PRIVATE_SAVE_FILE = 'src/ui/private-save/encrypted-plan.ts'
 
@@ -114,7 +112,6 @@ const RULES: Rule[] = [
     id: 'B31',
     patterns: [/\bFontFace\b/],
     kinds: CODE,
-    skip: (path) => path === GUIDE_FONTS_FILE,
   },
   // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use. The scan reads one line at a time, so
   // the forms that split the word from its property over two lines are read against the whole file. One accepted cost, on the
